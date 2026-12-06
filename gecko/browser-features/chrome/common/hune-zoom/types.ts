@@ -11,3 +11,14 @@ export const SCALE_EVENT = "HuneZoomScale";
 export const PILL_ID = "hune-zoom-pill";
 /** The page context menu entry. */
 export const MENU_ITEM_ID = "hune-context-zoom";
+/** The page's zoom level, shown while it changes (Ctrl+wheel, Ctrl +/-). */
+export const LEVEL_ID = "hune-zoom-level";
+/** How long the level stays after the last change. */
+export const LEVEL_MS = 1500;
+/** A zoom change this soon after a navigation or tab switch is Firefox applying the site's level, not the user. */
+export const NAV_QUIET_MS = 1200;
+
+/** The label of a zoom factor: 1.1 is "110 %". */
+export function zoomLabel(zoom: number): string {
+  return `${Math.round(zoom * 100)} %`;
+}

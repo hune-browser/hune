@@ -1,3 +1,5 @@
+@import url("private.css");
+
 /* Hune's font in Floorp's modal dialog (space edit and other forms,
  * pages-modal-child). Registered as a user sheet by the hune-theme feature,
  * so its !important rules win over the page's own. */

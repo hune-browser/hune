@@ -6,9 +6,9 @@
 
 :root[hune-theme] menupopup,
 :root[hune-theme] panel {
-  --panel-background: var(--hune-panel) !important;
+  --panel-background: var(--hune-popup) !important;
   --panel-color: var(--hune-text) !important;
-  --panel-border-color: var(--hune-border) !important;
+  --panel-border-color: var(--hune-popup-line) !important;
   --panel-border-radius: var(--hune-r-tile) !important;
   --panel-shadow: 0 12px 40px -10px var(--hune-card-shadow) !important;
 }
@@ -73,9 +73,9 @@
 }
 
 :root[hune-theme] :is(panel, menupopup)::part(content) {
-  background-color: var(--hune-panel) !important;
+  background-color: var(--hune-popup) !important;
   color: var(--hune-text) !important;
-  border-color: var(--hune-border) !important;
+  border-color: var(--hune-popup-line) !important;
   border-radius: var(--hune-r-tile) !important;
 }
 
@@ -85,9 +85,9 @@
 }
 
 :root[hune-theme] tooltip {
-  background-color: var(--hune-panel) !important;
+  background-color: var(--hune-popup) !important;
   color: var(--hune-text) !important;
-  border-color: var(--hune-border) !important;
+  border-color: var(--hune-popup-line) !important;
   border-radius: 8px !important;
 }
 
@@ -95,7 +95,7 @@
    systems without a compositor. */
 :root[hune-theme] :is(panel, menupopup) panelview,
 :root[hune-theme] :is(panel, menupopup) panelmultiview {
-  background-color: var(--hune-panel) !important;
+  background-color: var(--hune-popup) !important;
 }
 
 /* ---- Main menu (design/refonte/04-main-menu.html, T3). hune-theme/appmenu.ts
