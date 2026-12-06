@@ -204,3 +204,21 @@ No Floorp file. Hune's files:
 | `browser-features/chrome/common/hune-space-theme/` (new feature, its test in `hune/features_test.ts` and `hune/check.ts` `FEATURES`) | The space theme panel and the variables it sets on the window and on Hune's pages; spaces read and written only through `hune-spaces/api.ts`, in its `spaces.ts`; the theme is kept in the space's look (`theme`) | Redesign T12 |
 | `hune/chrome/theme/space-theme.css`, `hune/prefs/space-theme.js` (no pref yet) | The look of each space, the panel, the loading card (#56) | Redesign T12 |
 | `hune/visual.ts` (screens `space-theme-gradient`, `space-theme-plain`, `space-theme-rose`, `loading`; the local page `/slow`; `closeOverlays` closes the panel) | The panel and the loading card in the visual bench | Redesign T12 |
+
+## v0.9 P0: blockers
+
+| File | Why | Phase |
+| --- | --- | --- |
+| `browser-features/modules/modules/NoranekoStartup.sys.mts` | Every dev-server fallback removed (`launchDevPorts`, `localhost` new tab, welcome and new tab fallbacks, Floorp's new tab preference check); `AboutNewTab.newTabURL` is `about:newtab`, which is Hune's page | v0.9 P0 |
+| `hune/chrome/modules/HuneAdblock.sys.mjs`, `hune/adblock_test.ts` | uBlock Origin's toolbar button moves to the extensions panel after a fresh install | v0.9 P0 |
+| `hune/prefs/hune.js` | `media.videocontrols.picture-in-picture.video-toggle.enabled` off | v0.9 P0 |
+| `hune/qa.ts` split into `hune/qa-{core,pages,onboarding,features,system,packs,newtab,startup}.ts`; new `hune/qa-sandbox.ts`, `hune/devurls.ts` | Checks in modules; temporary APPDATA for every launched process; `newtab-url`, `no-dev-urls`, `adblock-unpinned`, `real-folders` checks; the report reads one run only | v0.9 P0 |
+| `hune/visual.ts` (`Expect`, `EXPECT_SCRIPT`, import fixture in a temporary AppData), `hune/package.ts` (`assertNoDevUrls`), `hune/session-smoke.ts`, `hune/measure.ts`, `hune/netlog.ts` (isolated environment) | A wrong screen fails the bench; the bench no longer writes real profile folders; no dev address in a package | v0.9 P0 |
+| `hune/chrome/modules/HuneDevUrls.sys.mjs` (new), `NoranekoStartup.sys.mts` (one `register()` call) | Profiles from the dev-server new tab bug: the override pref is cleared and restored tabs on a dev port go to `about:newtab` | v0.9 P0 review |
+| `hune/qa-sandbox.ts` (`launchHune`, `startGuard`, `guardRealFolders`, `endGuard`), `hune/{smoke,actors,compare,update-smoke,measure,netlog,session-smoke,perfmon}.ts` | Every browser the scripts start goes through `launchHune` (temporary USERPROFILE, APPDATA, LOCALAPPDATA, TEMP); every script guards the real browser folders | v0.9 P0 review |
+| `bridge/loader-modules/tsdown.config.ts` (`import.meta.env.MODE` defaults to `development`), `tools/src/builder.ts` (release builds pass `--env.MODE=production` to loader-modules) | Release builds of the modules and actors compile their dev-server code out | v0.9 P0 dev URLs |
+| `browser-features/modules/common/dev-port-offset.ts`, `bridge/startup/src/dev_port_offset.ts` (`@__NO_SIDE_EFFECTS__` on `launchDevPorts`) | An unused dev-port resolver is dropped from release bundles, with the `localhost:${port}` builder it carries | v0.9 P0 dev URLs |
+| `browser-features/modules/modules/BrowserGlue.sys.mts`, `actors/NRPluginStoreParent.sys.mts` | The dev web actors and the dev plugin store gate are `false` in a release build, whatever the prefs say | v0.9 P0 dev URLs |
+| `browser-features/modules/actors/NR{StartPage,SearchEngine,WelcomePage,Workspaces}Child.sys.mts`, `NR{WelcomePage,Workspaces}Parent.sys.mts` | Dev-port trust checks compiled out of release builds; debug lines no longer print the dev port | v0.9 P0 dev URLs |
+| `browser-features/modules/modules/NoranekoUpdateChecker.sys.mts`, `os-automotor/OSFrontEndManager.sys.mts` | Both always used a dev address (`update.xml` on port 5173, progress window on 5192); release builds have none, the checker returns nothing and no window opens (neither module is imported today) | v0.9 P0 dev URLs |
+| `browser-features/chrome/common/designs/utils/css.ts` (`getDevIconBasePath`) | The raw-CSS branch's icon base is the designs dev server only in a dev build | v0.9 P0 dev URLs |

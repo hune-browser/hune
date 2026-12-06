@@ -12,6 +12,7 @@ import {
   turnOn,
   UBLOCK_ID,
   UBLOCK_URL,
+  UBLOCK_WIDGET,
 } from "./chrome/modules/HuneAdblock.sys.mjs";
 
 interface FakeAddon {
@@ -59,9 +60,13 @@ function fake(opts: {
   installed?: FakeAddon | null;
   downloads?: FakeAddon;
   fail?: Error;
+  /** Where uBlock's button already is: before the install, or only after it. */
+  widget?: "before" | "after";
 } = {}) {
+  const listeners: { onWidgetAfterCreation(id: string): void }[] = [];
   let installed = opts.installed ?? null;
   const log: unknown[][] = [];
+  let installedNow = false;
   let release: () => void = () => {};
   const gate = new Promise<void>((r) => (release = r));
   const deps = {
@@ -76,6 +81,7 @@ function fake(opts: {
             if (opts.fail) throw opts.fail;
             const a = opts.downloads ?? addon();
             if (a.id === UBLOCK_ID) installed = a;
+            installedNow = true;
             return a;
           },
         });
@@ -88,8 +94,25 @@ function fake(opts: {
       },
     },
     runningExtension: (id: string) => `extension:${id}`,
+    CustomizableUI: {
+      AREA_ADDONS: "unified-extensions-area",
+      getPlacementOfWidget: () =>
+        opts.widget === "before" || (opts.widget === "after" && installedNow)
+          ? { area: "nav-bar" }
+          : null,
+      addWidgetToArea: (id: string, area: string) => {
+        log.push(["addWidgetToArea", id, area]);
+      },
+      addListener: (l: { onWidgetAfterCreation(id: string): void }) => {
+        listeners.push(l);
+      },
+      removeListener: (l: unknown) => {
+        listeners.splice(listeners.indexOf(l as never), 1);
+      },
+    },
+    defer: (fn: () => void) => fn(),
   };
-  return { deps, log, release };
+  return { deps, log, release, listeners };
 }
 
 Deno.test("missing: installs from the policy's AMO address, by id", async () => {
@@ -173,4 +196,42 @@ Deno.test("another add-on at that address is removed, not kept", async () => {
   await assertRejects(() => turnOn(deps), Error, "unexpected add-on");
   assertEquals(other.calls, ["uninstall"]);
   assertEquals(log.filter((l) => l[0] === "permissions"), []);
+});
+
+Deno.test("fresh install: the button moves off the toolbar into the extensions panel", async () => {
+  const { deps, log, release, listeners } = fake();
+  release();
+  await turnOn(deps);
+  assertEquals(log.filter((l) => l[0] === "addWidgetToArea"), []);
+  assertEquals(listeners.length, 1);
+  listeners[0].onWidgetAfterCreation("other-browser-action");
+  assertEquals(listeners.length, 1);
+  listeners[0].onWidgetAfterCreation(UBLOCK_WIDGET);
+  assertEquals(listeners.length, 0);
+  assertEquals(log.filter((l) => l[0] === "addWidgetToArea"), [
+    ["addWidgetToArea", UBLOCK_WIDGET, "unified-extensions-area"],
+  ]);
+});
+
+Deno.test("button there right after the install: moved at once", async () => {
+  const { deps, log, release, listeners } = fake({ widget: "after" });
+  release();
+  await turnOn(deps);
+  assertEquals(listeners.length, 0);
+  assertEquals(log.filter((l) => l[0] === "addWidgetToArea").length, 1);
+});
+
+Deno.test("a button the user placed before survives a reinstall", async () => {
+  const { deps, log, release, listeners } = fake({ widget: "before" });
+  release();
+  await turnOn(deps);
+  assertEquals(listeners.length, 0);
+  assertEquals(log.filter((l) => l[0] === "addWidgetToArea"), []);
+});
+
+Deno.test("already installed: the toolbar is left as the user has it", async () => {
+  const { deps, log, listeners } = fake({ installed: addon(UBLOCK_ID, true) });
+  await turnOn(deps);
+  assertEquals(listeners.length, 0);
+  assertEquals(log, []);
 });

@@ -20,6 +20,8 @@ export const UBLOCK_URL =
 export const CHOICE_PREF = "hune.adblock.choice";
 const PRIVATE_ALLOWED = "internal:privateBrowsingAllowed";
 const TAG = "[hune-adblock]";
+/** The toolbar button Gecko makes for the add-on (makeWidgetId + suffix). */
+export const UBLOCK_WIDGET = "ublock0_raymondhill_net-browser-action";
 
 let pending = null;
 
@@ -30,8 +32,38 @@ export async function adblockState(deps) {
   return addon.userDisabled ? "off" : "on";
 }
 
+/**
+ * Moves uBlock's button from the toolbar to the extensions panel, once,
+ * right after a fresh install. The button does not exist yet when install
+ * returns, so a listener waits for it. Pinning it back by hand stays.
+ */
+export function unpinFromToolbar(deps) {
+  const cui = deps.CustomizableUI;
+  const move = () => cui.addWidgetToArea(UBLOCK_WIDGET, cui.AREA_ADDONS);
+  if (cui.getPlacementOfWidget(UBLOCK_WIDGET)) {
+    move();
+    return;
+  }
+  const listener = {
+    onWidgetAfterCreation(widgetId) {
+      if (widgetId !== UBLOCK_WIDGET) return;
+      cui.removeListener(listener);
+      deps.defer(move);
+    },
+  };
+  cui.addListener(listener);
+}
+
 async function install(deps) {
   const am = deps.AddonManager;
+  // A button the user placed before survives a reinstall: only a fresh one
+  // moves to the extensions panel.
+  let hadPlacement = true;
+  try {
+    hadPlacement = !!deps.CustomizableUI.getPlacementOfWidget(UBLOCK_WIDGET);
+  } catch (e) {
+    console.error(TAG, "placement", e);
+  }
   const installer = await am.getInstallForURL(UBLOCK_URL, { id: UBLOCK_ID });
   if (!installer) throw new Error("no install for " + UBLOCK_URL);
   const addon = await installer.install();
@@ -46,6 +78,11 @@ async function install(deps) {
     deps.runningExtension?.(UBLOCK_ID),
   );
   if (addon.isActive) await addon.reload();
+  try {
+    if (!hadPlacement) unpinFromToolbar(deps);
+  } catch (e) {
+    console.error(TAG, "unpin", e);
+  }
   return addon;
 }
 
@@ -83,9 +120,14 @@ function geckoDeps() {
   const { ExtensionPermissions } = ChromeUtils.importESModule(
     "resource://gre/modules/ExtensionPermissions.sys.mjs",
   );
+  const { CustomizableUI } = ChromeUtils.importESModule(
+    "moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs",
+  );
   return {
     AddonManager,
     ExtensionPermissions,
+    CustomizableUI,
+    defer: (fn) => Services.tm.dispatchToMainThread(fn),
     runningExtension: (id) => WebExtensionPolicy.getByID(id)?.extension,
   };
 }
