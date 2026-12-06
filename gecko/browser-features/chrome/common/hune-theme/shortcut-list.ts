@@ -365,6 +365,13 @@ export const SHORTCUT_LIST: ShortcutEntry[] = [
   },
   {
     section: "Spaces and layout",
+    keys: "Ctrl+Shift+Space",
+    action: "New space",
+    ids: ["hune-key-space-new"],
+    hune: true,
+  },
+  {
+    section: "Spaces and layout",
     keys: "Ctrl+Alt+Right",
     action: "Next space",
     ids: ["hune-key-space-next"],

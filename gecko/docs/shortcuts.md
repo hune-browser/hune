@@ -116,6 +116,7 @@ previews (`browser.ctrlTab.sortByRecentlyUsed`). A page that uses Ctrl+H
 | --- | --- |
 | Ctrl+B | Compact mode: hide the sidebar and, as set, the top bar (Hune) |
 | Ctrl+1 to 9 | Go to space 1 to 9 (the tab of that number with one space) (Hune) |
+| Ctrl+Shift+Space | New space (Hune) |
 | Ctrl+Alt+Right | Next space (Hune) |
 | Ctrl+Alt+Left | Previous space (Hune) |
 | Alt+click | Glance at a link (Hune) |
