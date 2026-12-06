@@ -285,7 +285,13 @@ function testAnimationAndSpaceKeys(): void {
   assertEquals(parseAnimationMs(-5), 0, "never negative");
   assertEquals(parseAnimationMs("fast"), 240, "not a number");
   const ids = SPACE_KEYS.map((k) => k.id).join();
-  assertEquals(ids, "hune-key-space-next,hune-key-space-prev", "space keys");
+  assertEquals(
+    ids,
+    "hune-key-space-next,hune-key-space-prev,hune-key-space-new",
+    "space keys",
+  );
+  assertEquals(SPACE_KEYS[2].keycode, "VK_SPACE", "Ctrl+Shift+Space");
+  assertEquals(SPACE_KEYS[2].modifiers, "accel,shift", "new space");
   assertEquals(SPACE_KEYS[0].modifiers, "accel,alt", "Ctrl+Alt+arrows");
 }
 
@@ -296,19 +302,26 @@ function testLayoutMenuChoices(): void {
   assertEquals(compactChoice(true, "top"), "all", "old top-only mode");
   assertEquals(
     JSON.stringify(compactPrefs("sidebar", "full")),
-    '{"enabled":true,"mode":"left"}',
+    '{"enabled":true,"mode":"left","iconsOnly":null}',
     "hide the sidebar",
   );
   assertEquals(
     JSON.stringify(compactPrefs("all", "left")),
-    '{"enabled":true,"mode":"full"}',
+    '{"enabled":true,"mode":"full","iconsOnly":null}',
     "hide the top bar too",
   );
   assertEquals(
     JSON.stringify(compactPrefs("off", "full")),
-    '{"enabled":false,"mode":"full"}',
+    '{"enabled":false,"mode":"full","iconsOnly":false}',
     "off keeps the mode for Ctrl+B",
   );
+  assertEquals(
+    JSON.stringify(compactPrefs("icons", "left")),
+    '{"enabled":false,"mode":"left","iconsOnly":true}',
+    "icons only: the sidebar stays, narrow",
+  );
+  assertEquals(compactChoice(false, "left", true), "icons", "icons only");
+  assertEquals(compactChoice(true, "left", true), "sidebar", "compact wins");
   assertEquals(parseUrlbarPosition("sidebar"), "sidebar", "address side");
   assertEquals(parseUrlbarPosition("bottom"), "top", "unknown: on top");
   assertEquals(parseTopbarMode("hidden"), "hidden", "hidden");

@@ -222,10 +222,38 @@ No Floorp file. Hune's files:
 | `browser-features/modules/actors/NR{StartPage,SearchEngine,WelcomePage,Workspaces}Child.sys.mts`, `NR{WelcomePage,Workspaces}Parent.sys.mts` | Dev-port trust checks compiled out of release builds; debug lines no longer print the dev port | v0.9 P0 dev URLs |
 | `browser-features/modules/modules/NoranekoUpdateChecker.sys.mts`, `os-automotor/OSFrontEndManager.sys.mts` | Both always used a dev address (`update.xml` on port 5173, progress window on 5192); release builds have none, the checker returns nothing and no window opens (neither module is imported today) | v0.9 P0 dev URLs |
 | `browser-features/chrome/common/designs/utils/css.ts` (`getDevIconBasePath`) | The raw-CSS branch's icon base is the designs dev server only in a dev build | v0.9 P0 dev URLs |
+
+## v0.9 P2: sidebar, spaces and compact mode
+
+No Floorp file unless listed. Hune's files:
+
+| File | Why | Phase |
+| --- | --- | --- |
+| `browser-features/chrome/common/hune-spaces/actions.ts` (new, re-exported by `api.ts`), `hune/chrome/theme/sidebar.css` (`#hune-sidebar-actions`), `hune/sidebar_test.ts` (new, in `check.ts`) | `addSidebarAction`: icon buttons at the end of the "New tab" row, the hook P3 uses for its new folder button | v0.9 P2 |
+| `browser-features/chrome/common/hune-theme/peek.ts` (new), `index.ts`, `controller.ts`, `hune/chrome/theme/compact.css` | Compact mode: 12 px edge zones (side, and top while the top bar hides) with a 60 ms rest, the top bar back over the page, the peeking sidebar at its real width | v0.9 P2 |
+| `hune-theme/layout.ts`, `controller.ts`, `hune/chrome/theme/sidebar.css` | "Icons only" in the layout menu's compact choices, rows and space mark centred; "New tab" the size of a tab row; the sidebar's glow does not stretch when the sidebar is resized | v0.9 P2 |
+| `browser-features/chrome/common/hune-theme/tab-menu.ts` (new), `sidebar.css` (`[hune-hide]`) | The tab menu hides what does not apply (space entries with one space, two-tab entries with one tab, reopen or close duplicates with nothing to do) without touching Floorp's workspaces files | v0.9 P2 |
+| `hune-spaces/index.ts`, `dialog.ts` (`focus`), `sidebar.css` (`#hune-spaces`) | A click on the space's name opens its menu (rename, icon, theme, snapshot, delete); the space bar is a surface of its own | v0.9 P2 |
+| `hune-theme/locale.ts` (four lines appended at the end of each language, P9's file) | "Icons only" and the space deletion strings: `locales_pages_test.ts` fails on an untranslated feature string, so `check.ts` would not pass otherwise; P9 reviews them | v0.9 P2 |
+| `hune/chrome/theme/menus.css` (the "Menu rows, hover and active" block only; P5 leaves it) | Menu rows under the pointer: 10 % ink over the menu's surface, 14 % pressed | v0.9 P2 |
+| `hune/qa-sidebar.ts` (new), `hune/qa.ts` (imports and `go` lines), `hune/qa_sandbox_test.ts` (`powershell` in `qa-sidebar.ts`), `hune/visual.ts` (screens `compact-top-reveal`, `sidebar-icons-only`, `menu-tab-single`, `menu-spaces-click`; `closeOverlays` resets them) | QA checks `compact-reveal`, `icons-only-geometry`, `sidebar-resize`, `tab-menu-context`, `newtab-row`, `space-menu`, `menu-hover` and their bench screens | v0.9 P2 |
+| `hune-theme/shortcuts.ts` (`SPACE_KEYS`: `hune-key-space-new`, Ctrl+Shift+Space), `index.ts` (its command), `layout.ts` (`extensionsEmptyState` watches the box), `hune/qa-sidebar.ts` (`extensions-empty`) | A shortcut for a new space (P5 lists it in `shortcut-list.ts`); the empty extensions panel keeps Hune's words after Firefox's Fluent pass | v0.9 P2 |
 | `hune/chrome/theme/{frame,menus,misc,topbar}.css`, `hune.css`, `pages.css` (one `@import` line each), new `private.css`, `private-mark.svg`, `private-logo.svg` | Chrome and popups: `--hune-popup` (panel colour washed with the space colour) for menus, panels and the address results; address field keeps its size on focus, 2 px ring, side field ends inside the sidebar; site panel redone; zoom pill; window buttons reach the corner; private window and about:privatebrowsing in Hune's graphite, not violet | v0.9 P5 |
 | `browser-features/chrome/common/hune-zoom/{index,types}.ts` | Page zoom level pill (Ctrl+wheel, Ctrl +/-, menu) with a reset, 1.5 s | v0.9 P5 |
 | `browser-features/chrome/common/hune-theme/shortcut-list.ts` (new), `hune/shortcuts.ts` (new), `docs/shortcuts.md` | One list of every shortcut of the window; the doc's tables are generated from it | v0.9 P5 |
 | `hune/qa-chrome.ts` (new), `hune/qa.ts` (import, `go` lines, default list), `hune/visual.ts` (popup screens appended), `hune/check.ts`, `hune/{chrome_popups,shortcuts}_test.ts` | QA checks urlbar-focus, popup-tint, caption-corner, private, zoom-pill, shortcuts, edge-distance | v0.9 P5 |
+
+## v0.9 P4: space theme and transparency
+
+No Floorp file. Hune's files:
+
+| File | Why | Phase |
+| --- | --- | --- |
+| `browser-features/chrome/common/hune-space-theme/{index,model,panel}.ts`, its test | In-panel colour picker (saturation and brightness area, hue strip, hex field) instead of a hidden `<input type=color>`; the global tint (`hune.theme.tint`, `hune.theme.tint.angle`) under every space; the transparency control only where Windows 11 draws a backdrop | v0.9 P4 |
+| `hune/chrome/theme/space-theme.css`, `hune/prefs/space-theme.js` | The loading backdrop (#56) removed; the tint layer; the frame stays plain without a backdrop; the picker's look; the tint prefs | v0.9 P4 |
+| `hune/qa-theme.ts` (new), `hune/qa.ts` (registration lines), `hune/qa_sandbox_test.ts` (one `NOT_A_BROWSER` line) | QA `space-colour`, `mica`, `loading-clean`, `global-tint` (CA-40 to CA-43) | v0.9 P4 |
+| `hune/visual.ts` (screen `space-theme-picker`, `loading` title) | The picker and the plain loading card in the bench | v0.9 P4 |
+| `browser-features/chrome/common/hune-theme/locale.ts` (three strings in each dictionary) | "Hue", "Saturation and brightness", "Hex colour": the page locale test needs them in the 11 languages (P9's file, lines added only) | v0.9 P4 |
 | `.github/workflows/hune-gecko-windows.yml` (input `installer_bench`, last steps) | Times the installer on the runner (packing variants, Defender on and off, omni.ja, Firefox's installer) and uploads `installer-bench` | v0.9 P8 |
 | `hune/installer/hune.iss`, `hune/installer.ts` (`HuneCompression`, `HuneSolid`, `--out`, `--compression`, `--solid`) | Packing overridable for the bench; defaults unchanged | v0.9 P8 |
 | `hune/branding/icon.svg`, `icon-small.svg`, `icons/*`, `icon-sheet.py` | App icon with air around the mark (56 to 62 % of the tile); a local script draws a comparison sheet beside Windows icons into `_dist` (not committed: third-party pixels) | v0.9 P8 |

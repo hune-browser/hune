@@ -14,8 +14,12 @@ import { ICONS } from "./spaces.ts";
 import {
   customColor,
   DIRECTIONS,
+  hexToHsv,
+  type HSV,
+  hsvToHex,
   LIMITS,
   normalizeAngle,
+  parseHex,
   PRESETS,
   resolve,
   stopColor,
@@ -190,18 +194,114 @@ export function openPanel(doc: Document, o: PanelOptions): Panel {
   }
   const add = button(doc, "hst-swatch hst-add", tr("Custom colour"));
   add.append(svg(doc, UI_PATHS.plus, 14));
-  const picker = h(doc, "input", "hst-picker");
-  picker.type = "color";
-  picker.tabIndex = -1;
-  picker.setAttribute("aria-hidden", "true");
+  add.setAttribute("aria-expanded", "false");
+  swatches.append(add);
+
+  // --- the picked colour, drawn in the panel (no system dialog)
+  const pick = h(doc, "div", "hst-pick");
+  pick.hidden = true;
+  const sv = h(doc, "div", "hst-sv");
+  const svDot = h(doc, "span", "hst-sv-dot");
+  sv.append(svDot);
+  const hue = h(doc, "div", "hst-hue");
+  const hueDot = h(doc, "span", "hst-hue-dot");
+  hue.append(hueDot);
+  for (
+    const [el, name] of [[sv, tr("Saturation and brightness")], [
+      hue,
+      tr("Hue"),
+    ]] as const
+  ) {
+    el.tabIndex = 0;
+    el.setAttribute("role", "slider");
+    el.setAttribute("aria-label", name);
+  }
+  hue.setAttribute("aria-valuemin", "0");
+  hue.setAttribute("aria-valuemax", "359");
+  const hexField = h(doc, "label", "field hst-hex");
+  const preview = h(doc, "span", "hst-preview");
+  const hexInput = h(doc, "input");
+  hexInput.type = "text";
+  hexInput.maxLength = 7;
+  hexInput.spellcheck = false;
+  hexInput.setAttribute("aria-label", tr("Hex colour"));
+  hexField.append(preview, hexInput);
+  pick.append(sv, hue, hexField);
   add.addEventListener("click", () => {
-    picker.value = stopColor(theme.stops[editing], o.mode()).toLowerCase();
-    picker.click();
+    pick.hidden = !pick.hidden;
+    paint();
   });
-  picker.addEventListener("input", () => {
-    setStop(customColor(picker.value, o.mode()));
+
+  /** The picker's own colour: kept apart so a grey does not lose its hue. */
+  let hsv: HSV = [0, 0, 1];
+  let frame = 0;
+  const pickNow = () => {
+    frame = 0;
+    setStop(customColor(hsvToHex(hsv), o.mode()));
+  };
+  const pickSoon = (next: HSV) => {
+    hsv = next;
+    paintPick();
+    if (!frame) frame = doc.defaultView?.requestAnimationFrame(pickNow) ?? 0;
+  };
+  const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
+  const svAt = (e: PointerEvent): HSV => {
+    const r = sv.getBoundingClientRect();
+    return [
+      hsv[0],
+      clamp01((e.clientX - r.left) / r.width),
+      1 - clamp01((e.clientY - r.top) / r.height),
+    ];
+  };
+  const hueAt = (e: PointerEvent): HSV => {
+    const r = hue.getBoundingClientRect();
+    return [
+      Math.min(359, clamp01((e.clientX - r.left) / r.width) * 360),
+      hsv[1],
+      hsv[2],
+    ];
+  };
+  for (const [el, at] of [[sv, svAt], [hue, hueAt]] as const) {
+    el.addEventListener("pointerdown", (e) => {
+      el.setPointerCapture(e.pointerId);
+      el.focus();
+      pickSoon(at(e));
+    });
+    el.addEventListener("pointermove", (e) => {
+      if (el.hasPointerCapture(e.pointerId)) pickSoon(at(e));
+    });
+  }
+  const arrows = (e: KeyboardEvent): [number, number] | null => {
+    const step = e.shiftKey ? 10 : 1;
+    const by: Record<string, [number, number]> = {
+      ArrowRight: [step, 0],
+      ArrowLeft: [-step, 0],
+      ArrowUp: [0, step],
+      ArrowDown: [0, -step],
+    };
+    return by[e.key] ?? null;
+  };
+  sv.addEventListener("keydown", (e) => {
+    const d = arrows(e);
+    if (!d) return;
+    e.preventDefault();
+    pickSoon([
+      hsv[0],
+      clamp01(hsv[1] + d[0] / 100),
+      clamp01(hsv[2] + d[1] / 100),
+    ]);
   });
-  swatches.append(add, picker);
+  hue.addEventListener("keydown", (e) => {
+    const d = arrows(e);
+    if (!d) return;
+    e.preventDefault();
+    pickSoon([(hsv[0] + d[0] + d[1] + 360) % 360, hsv[1], hsv[2]]);
+  });
+  hexInput.addEventListener("input", () => {
+    const hex = parseHex(hexInput.value);
+    if (hex) pickSoon(hexToHsv(hex));
+  });
+  hexInput.addEventListener("change", () => paintPick());
 
   // --- orientation
   const orientLabel = label(tr("Orientation"));
@@ -288,6 +388,11 @@ export function openPanel(doc: Document, o: PanelOptions): Panel {
     () => theme.transparency,
     (v) => ({ transparency: v }),
   );
+  const frostLabel = label(tr("Frost"));
+  // Only Windows 11's backdrop puts the desktop behind the frame: without
+  // it there is nothing to see through, so no control (CA-41).
+  transparency.row.hidden = !doc.defaultView?.matchMedia("(-moz-windows-mica)")
+    ?.matches;
 
   // --- markers
   const toggle = (text: string, hint: string, key: "glow" | "follow") => {
@@ -326,9 +431,10 @@ export function openPanel(doc: Document, o: PanelOptions): Panel {
     bgLabel,
     grad,
     swatches,
+    pick,
     orientLabel,
     orient,
-    label(tr("Frost")),
+    frostLabel,
     blur.row,
     transparency.row,
     label(tr("Markers")),
@@ -382,10 +488,17 @@ export function openPanel(doc: Document, o: PanelOptions): Panel {
       b.setAttribute("aria-checked", String(sameStop(current, key)));
     }
     const custom = typeof current !== "string";
-    add.classList.toggle("on", custom);
+    add.classList.toggle("on", custom || !pick.hidden);
+    add.setAttribute("aria-expanded", String(!pick.hidden));
     if (custom) add.style.background = current[mode];
     else add.style.removeProperty("background");
+    const shown = stopColor(current, mode).toUpperCase();
+    if (hsvToHex(hsv) !== shown) hsv = hexToHsv(shown);
+    paintPick();
     for (const el of [orientLabel, orient]) el.hidden = !isGradient;
+    // Blur softens the line between the two colours: a plain fill has none.
+    blur.row.hidden = !isGradient;
+    frostLabel.hidden = blur.row.hidden && transparency.row.hidden;
     degrees.textContent = `${r.angle}°`;
     dial.setAttribute("aria-valuenow", String(r.angle));
     for (const b of quick.children as HTMLCollectionOf<HTMLElement>) {
@@ -395,6 +508,21 @@ export function openPanel(doc: Document, o: PanelOptions): Panel {
     transparency.paint();
     glow.paint();
     follow.paint();
+  }
+
+  function paintPick(): void {
+    const hex = hsvToHex(hsv);
+    pick.style.setProperty("--pick", hex);
+    pick.style.setProperty("--hue", hsvToHex([hsv[0], 1, 1]));
+    svDot.style.left = `${hsv[1] * 100}%`;
+    svDot.style.top = `${(1 - hsv[2]) * 100}%`;
+    hueDot.style.left = `${(hsv[0] / 360) * 100}%`;
+    sv.setAttribute(
+      "aria-valuetext",
+      `${Math.round(hsv[1] * 100)} %, ${Math.round(hsv[2] * 100)} %`,
+    );
+    hue.setAttribute("aria-valuenow", String(Math.round(hsv[0])));
+    if (doc.activeElement !== hexInput) hexInput.value = hex;
   }
 
   let closed = false;

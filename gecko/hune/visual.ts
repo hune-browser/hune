@@ -1229,6 +1229,35 @@ const SCREENS: Screen[] = [
       await sleep(1000);
     },
   },
+  // v0.9 P2 (CA-20, CA-21): the top bar brought back over the page in
+  // compact mode, and the sidebar with icons only.
+  {
+    id: "compact-top-reveal",
+    title: "Compact mode, the top bar brought back from the top edge",
+    group: "window",
+    async prep(c) {
+      await sidebarMockup(c);
+      await setPref(c, "hune.compact.mode", "full");
+      await setPref(c, "hune.compact.enabled", true);
+      await sleep(800);
+      await c.chrome(
+        `document.documentElement.setAttribute("hune-topbar-peek", "");`,
+      );
+      await sleep(800);
+    },
+  },
+  {
+    id: "sidebar-icons-only",
+    title: "Sidebar with icons only (layout menu)",
+    group: "window",
+    async prep(c) {
+      await sidebarMockup(c);
+      await c.chrome(
+        `document.getElementById("hune-layout-compact-icons")?.doCommand();`,
+      );
+      await sleep(1500);
+    },
+  },
 
   // Last of the window: spaces change the switcher for the screens after.
   {
@@ -1308,8 +1337,26 @@ const SCREENS: Screen[] = [
     },
   })),
   {
+    id: "space-theme-picker",
+    title: "Space theme, a colour picked in the panel (v0.9 P4)",
+    group: "window",
+    async prep(c: Ctx) {
+      await openSpaceTheme(c, "leaf", {
+        ...SPACE_THEMES[0][3],
+        c2: "#7FB3D5/#10202A",
+      });
+      await c.chrome(
+        `const p = document.getElementById("hune-space-theme");
+         p.querySelectorAll(".hst-stop")[1]?.click();
+         p.querySelector(".hst-add")?.click();`,
+      );
+      await sleep(400);
+    },
+  },
+  {
     id: "loading",
-    title: "A page still loading: the space's background and the gust line",
+    title:
+      "A page still loading: the card stays plain, the line in the address bar (v0.9 P4)",
     group: "window",
     async prep(c) {
       await openSpaceTheme(c, "home", SPACE_THEMES[0][3]);
@@ -1431,6 +1478,34 @@ const SCREENS: Screen[] = [
          n?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true,
            screenX: window.screenX + 120, screenY: window.screenY + 860 }));`,
       );
+      await sleep(1200);
+    },
+  },
+  // v0.9 P2 (CA-23, CA-25): the tab menu with one tab and one space, the
+  // space's menu from a click on its name.
+  {
+    id: "menu-tab-single",
+    title: "Tab context menu, one tab in one space",
+    group: "popups",
+    async prep(c) {
+      await c.chrome(
+        `for (const t of [...gBrowser.tabs]) if (t !== gBrowser.selectedTab) gBrowser.removeTab(t, { animate: false });
+         gBrowser.translateTabContextMenu();`,
+      );
+      await sleep(500);
+      await c.chrome(
+        `document.getElementById("tabContextMenu")
+           .openPopup(gBrowser.selectedTab, "after_start", 0, 0, true);`,
+      );
+      await sleep(1200);
+    },
+  },
+  {
+    id: "menu-spaces-click",
+    title: "Space menu, opened by a click on the space's name",
+    group: "popups",
+    async prep(c) {
+      await c.chrome(`document.querySelector(".hune-spaces-name")?.click();`);
       await sleep(1200);
     },
   },
@@ -1722,6 +1797,10 @@ async function closeOverlays(c: Ctx): Promise<void> {
      try { gBrowser.getFindBar?.().then((b) => b.close()); } catch {}
      for (const t of [...gBrowser.tabs]) if (t.pinned) gBrowser.unpinTab(t);
      document.documentElement.removeAttribute("hune-sidebar-peek");
+     document.documentElement.removeAttribute("hune-topbar-peek");
+     if (!document.getElementById("tabbrowser-tabs").hasAttribute("expanded")) {
+       document.getElementById("hune-layout-compact-off")?.doCommand();
+     }
      try { CustomizableUI.setToolbarVisibility("PersonalToolbar", false); } catch {}
      for (const d of document.querySelectorAll("[data-tip-shown]")) d.removeAttribute("data-tip-shown");`,
   ).catch(() => {});

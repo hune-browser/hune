@@ -6,12 +6,40 @@
 
 /* Ctrl+B or the layout menu: the sidebar hides (hune-compact-mode "left"),
    or the sidebar and the top bar ("full"); the page card takes the whole
-   width. The pointer at the window's edge slides the sidebar back over the
-   page card (hune-sidebar-peek, set by hune-theme/index.ts): exactly the
-   card's height, its top and bottom, never over the top bar (mock-up 01,
-   "peek"). One motion, as long as hune.ui.animationMs says. */
-:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"]) #browser {
+   width. The pointer resting in the zone along the window's edge slides
+   the sidebar back over the page card (hune-sidebar-peek, set by
+   hune-theme/peek.ts): exactly the card's height, its top and bottom,
+   never over the top bar (mock-up 01, "peek"). One motion, as long as
+   hune.ui.animationMs says. */
+:root[hune-theme][hune-compact="true"] #browser {
   position: relative;
+}
+
+/* The zones that catch the pointer (peek.ts): one along the sidebar's edge
+   of the window, one along the top while the top bar hides. Over the page,
+   under the bars they bring back. */
+:root[hune-theme] :is(#hune-edge-side, #hune-edge-top) {
+  display: none;
+  position: absolute;
+  z-index: 9;
+}
+
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"]) #hune-edge-side {
+  display: block;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: var(--hune-edge);
+}
+
+:root[hune-theme][sidebar-positionend][hune-compact="true"]:not([hune-compact-mode="top"]) #hune-edge-side {
+  inset-inline: auto 0;
+}
+
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"]) #hune-edge-top {
+  display: block;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: var(--hune-edge);
 }
 
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"]) #sidebar-launcher-splitter {
@@ -29,7 +57,9 @@
   top: 4px !important;
   bottom: var(--hune-gap) !important;
   inset-inline: var(--hune-gap) auto !important;
-  width: var(--sb-w) !important;
+  /* The width the sidebar had in the layout (resized or icons only),
+     measured by hune-theme/index.ts. */
+  width: var(--hune-sb-w, var(--sb-w)) !important;
   margin: 0 !important;
   height: auto !important;
   min-height: 0 !important;
@@ -41,41 +71,48 @@
   background-color: color-mix(in oklab, var(--hune-panel) 55%, var(--hune-frame)) !important;
   border-radius: var(--hune-r-tile);
   box-shadow: var(--shadow-2);
-  /* Hidden off the edge, its last 4 px left at the window's edge to catch
-     the pointer. */
-  transform: translateX(calc(-100% - var(--hune-gap) + 4px));
+  /* Hidden wholly past the edge: the edge zone catches the pointer. It
+     slides out with the wind's ease and fades on the way. */
+  transform: translateX(calc(-100% - var(--hune-gap)));
   opacity: 0;
-  transition: transform var(--hune-anim) var(--hune-ease-wind), opacity 0s linear var(--hune-anim);
+  transition: transform var(--hune-anim) var(--hune-ease-soft), opacity var(--hune-anim) var(--hune-ease-soft);
 }
 
 :root[hune-theme][sidebar-positionend][hune-compact="true"]:not([hune-compact-mode="top"]) #sidebar-container {
   inset-inline: auto var(--hune-gap) !important;
-  transform: translateX(calc(100% + var(--hune-gap) - 4px));
+  transform: translateX(calc(100% + var(--hune-gap)));
 }
 
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"])[hune-sidebar-peek] #sidebar-container,
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"]) #sidebar-container:focus-within {
   transform: none;
   opacity: 1;
-  transition: transform var(--hune-anim) var(--hune-ease-wind), opacity 0s;
+  transition: transform var(--hune-anim) var(--hune-ease-wind), opacity calc(var(--hune-anim) / 2) var(--hune-ease-soft);
 }
 
-/* The top bar hides too ("full"), and comes back while the pointer is on
-   it. Its height is measured by hune-theme/topbar.ts. */
-:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"]) #navigator-toolbox:not(:hover, :focus-within) {
-  margin-top: calc(-1 * (var(--hune-bar) + var(--hune-bookmarks-h, 0px)) + 4px) !important;
+/* The top bar hides too ("full"): wholly above the window, it comes back
+   over the page (no page moves) while hune-topbar-peek is set (the pointer
+   resting at the top edge, peek.ts) or the address field has the focus
+   (Ctrl+L). Its height is measured by hune-theme/topbar.ts. */
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"]) #navigator-toolbox {
+  position: relative;
+  z-index: 11;
+  margin-top: calc(-1 * (var(--hune-bar) + var(--hune-bookmarks-h, 0px))) !important;
   opacity: 0;
+  transition: transform var(--hune-anim) var(--hune-ease-soft), opacity var(--hune-anim) var(--hune-ease-soft);
+}
+
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"])[hune-topbar-peek] #navigator-toolbox,
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"]) #navigator-toolbox:focus-within {
+  transform: translateY(calc(var(--hune-bar) + var(--hune-bookmarks-h, 0px)));
+  opacity: 1;
+  box-shadow: var(--shadow-2);
+  transition: transform var(--hune-anim) var(--hune-ease-wind), opacity calc(var(--hune-anim) / 2) var(--hune-ease-soft);
 }
 
 /* In compact mode the tab list does not rise beside the bookmarks bar. */
 :root[hune-theme][hune-urlbar-placed][hune-compact="true"] #sidebar-container {
   margin-top: 0 !important;
-}
-
-:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"]) #navigator-toolbox {
-  position: relative;
-  z-index: 11;
-  transition: margin-top var(--hune-anim) var(--hune-ease-wind), opacity 0s;
 }
 
 @media (prefers-reduced-motion: reduce) {
