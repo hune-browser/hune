@@ -3,10 +3,10 @@
 // Packs the loose chrome, modules and resources of a Hune folder into
 // Gecko's two omni.ja archives (stored, not deflated), the way Firefox ships
 // them: omni.ja next to hune.exe and browser/omni.ja. Fewer files to install
-// and to open at start; the size is the same. Opt-in for now
-// (package.ts --omni): the checks that read loose files (strings.ts
-// --runtime, package.ts --check-names) must run on an unpacked folder.
-// Numbers and the reason it is not the default: docs/light.md, "Package size".
+// and to open at start; the size is the same. The default of package.ts
+// (--no-omni keeps loose files): the checks that read loose files
+// (strings.ts --runtime, package.ts --check-names) run before packing.
+// Numbers: docs/light.md, "Package size".
 //
 //   deno run -A hune/omni.ts <Hune folder>
 

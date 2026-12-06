@@ -26,6 +26,18 @@
 ; shortcut, the window and its notifications are one app for Windows.
 #define HuneAumid "FlukxStudio.Hune"
 
+; Default packing; hune/installer.ts --compression/--solid override them for
+; the run-time bench (hune/installer/bench.ps1, docs/light.md).
+#ifndef HuneCompression
+#define HuneCompression "lzma2/ultra64"
+#endif
+#ifndef HuneSolid
+#define HuneSolid "yes"
+#endif
+#ifndef HuneDict
+#define HuneDict "262144"
+#endif
+
 [Setup]
 AppId={{{#HuneAppId}}
 AppName=Hune
@@ -59,13 +71,13 @@ WizardImageFile={#HuneWizardImage}
 WizardSmallImageFile={#HuneWizardSmallImage}
 UninstallDisplayIcon={app}\hune.exe
 UninstallDisplayName=Hune
-Compression=lzma2/ultra64
-SolidCompression=yes
+Compression={#HuneCompression}
+SolidCompression={#HuneSolid}
 ; 2026-12-04 (docs/light.md, "Package size"): a 256 MB dictionary (the
 ; package is about 400 MB, ultra64 has 64 MB) and the longest match length,
 ; with files sorted by extension below, measured -2.2 MB with xz on the
 ; same files. Setup needs about the dictionary's size in memory to unpack.
-LZMADictionarySize=262144
+LZMADictionarySize={#HuneDict}
 LZMANumFastBytes=273
 LZMAUseSeparateProcess=yes
 ChangesAssociations=yes
@@ -89,6 +101,31 @@ fr.DeleteData=Supprimer aussi vos données Hune sur cet ordinateur (favoris, his
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+
+[InstallDelete]
+; An older setup laid the chrome and modules out as loose files; omni.ja holds them now.
+; Same list as GRE_ITEMS and APP_ITEMS of hune/omni.ts.
+Type: filesandordirs; Name: "{app}\chrome"
+Type: filesandordirs; Name: "{app}\components"
+Type: filesandordirs; Name: "{app}\modules"
+Type: filesandordirs; Name: "{app}\moz-src"
+Type: filesandordirs; Name: "{app}\res"
+Type: filesandordirs; Name: "{app}\localization"
+Type: filesandordirs; Name: "{app}\hyphenation"
+Type: filesandordirs; Name: "{app}\actors"
+Type: filesandordirs; Name: "{app}\contentaccessible"
+Type: filesandordirs; Name: "{app}\defaults"
+Type: filesandordirs; Name: "{app}\noraneko"
+Type: filesandordirs; Name: "{app}\hune"
+Type: files; Name: "{app}\greprefs.js"
+Type: filesandordirs; Name: "{app}rowser\actors"
+Type: filesandordirs; Name: "{app}rowser\chrome"
+Type: filesandordirs; Name: "{app}rowser\components"
+Type: filesandordirs; Name: "{app}rowser\defaults"
+Type: filesandordirs; Name: "{app}rowser\localization"
+Type: filesandordirs; Name: "{app}rowser\modules"
+Type: files; Name: "{app}\chrome.manifest"
+Type: files; Name: "{app}rowser\chrome.manifest"
 
 [Files]
 Source: "{#HuneSource}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs sortfilesbyextension
