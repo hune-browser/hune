@@ -9,6 +9,7 @@ import {
   mergeRuns,
   renderReport,
   type Run,
+  sessionBroken,
   shotName,
 } from "./visual.ts";
 
@@ -352,4 +353,49 @@ Deno.test("CA-02 : four shards (theme x scale) merge into one run with every cap
   } finally {
     Deno.removeSync(root, { recursive: true });
   }
+});
+
+Deno.test("visual: a shard without visual.json is a failed line, the others still merge", () => {
+  const root = Deno.makeTempDirSync();
+  try {
+    const good = path.join(root, "visual-shard-day-1x");
+    Deno.mkdirSync(path.join(good, "shots"), { recursive: true });
+    Deno.writeFileSync(path.join(good, "shots", "a.png"), new Uint8Array([1]));
+    const run: Run = {
+      generated: "",
+      bin: "x",
+      shots: [{
+        screen: "a",
+        title: "A",
+        group: "pages",
+        theme: "day",
+        scale: 1,
+        file: "shots/a.png",
+        huneErrors: [],
+        otherErrors: [],
+      }],
+      uncovered: [],
+      changes: {},
+    };
+    Deno.writeTextFileSync(path.join(good, "visual.json"), JSON.stringify(run));
+    const empty = path.join(root, "visual-shard-night-2x");
+    Deno.mkdirSync(path.join(empty, "shots"), { recursive: true });
+    const shots = mergeRuns([good, empty], path.join(root, "merged"));
+    assertEquals(shots.length, 2);
+    assertEquals(shots[0].file, "shots/a.png");
+    assertEquals(shots[1].file, "");
+    assertStringIncludes(
+      shots[1].error ?? "",
+      "no visual.json in visual-shard-night-2x",
+    );
+  } finally {
+    Deno.removeSync(root, { recursive: true });
+  }
+});
+
+Deno.test("visual: a Marionette read timeout ends the session, a page error does not", () => {
+  assert(sessionBroken("Read timeout (30000ms)"));
+  assert(sessionBroken("Error: Marionette connection closed"));
+  assert(!sessionBroken("expected: an error page is shown"));
+  assert(!sessionBroken("no answer after 90000 ms"));
 });

@@ -196,6 +196,11 @@ jobs:
             .github
           persist-credentials: false
 
+      - name: Audit writes to the real browser folders (diagnostic)
+        continue-on-error: true
+        shell: pwsh
+        run: ./hune/ci/folder-audit.ps1 -Start
+
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.9.x
@@ -294,6 +299,12 @@ jobs:
           cp -r _dist/hune-session-smoke "$QA/" 2>/dev/null || true
           deno run -A hune/qa.ts report --out "$QA"
 
+      - name: Who wrote into the real browser folders (diagnostic)
+        if: ${{ always() }}
+        continue-on-error: true
+        shell: pwsh
+        run: ./hune/ci/folder-audit.ps1 -Report
+
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         with:
@@ -336,6 +347,11 @@ jobs:
           sparse-checkout: gecko
           persist-credentials: false
 
+      - name: Audit writes to the real browser folders (diagnostic)
+        continue-on-error: true
+        shell: pwsh
+        run: ./hune/ci/folder-audit.ps1 -Start
+
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.9.x
@@ -363,6 +379,12 @@ jobs:
       - name: Visual bench (${{ matrix.theme }} ${{ matrix.scale }}x)
         continue-on-error: true
         run: deno run -A hune/visual.ts --bin "${{ steps.install.outputs.dir }}" --out _dist/hune-visual --themes ${{ matrix.theme }} --scales ${{ matrix.scale }} --lang ${{ inputs.lang }}
+
+      - name: Who wrote into the real browser folders (diagnostic)
+        if: ${{ always() }}
+        continue-on-error: true
+        shell: pwsh
+        run: ./hune/ci/folder-audit.ps1 -Report
 
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
