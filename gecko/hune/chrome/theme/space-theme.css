@@ -24,6 +24,7 @@
 @property --angle { syntax: "<angle>"; inherits: true; initial-value: 180deg; }
 @property --frost-spread { syntax: "<percentage>"; inherits: true; initial-value: 50%; }
 @property --frost-opacity { syntax: "<percentage>"; inherits: true; initial-value: 100%; }
+@property --tint-angle { syntax: "<angle>"; inherits: true; initial-value: 180deg; }
 
 /* ------------------------------------------------------------ the frame */
 
@@ -50,7 +51,19 @@
   transition: --hune-space var(--hst-ease), --g1 var(--hst-ease),
     --g2 var(--hst-ease), --angle var(--hst-ease), --sp-ink var(--hst-ease),
     --glow var(--hst-ease), --hune-glow var(--hst-ease),
-    --frost-spread var(--hst-ease), --frost-opacity var(--hst-ease);
+    --frost-spread var(--hst-ease), --frost-opacity var(--hst-ease),
+    --tint-angle var(--hst-ease);
+}
+
+/* The global tint (hune.theme.tint): under every space's colour, so it is
+   the whole look of a space without a theme and shows through the
+   transparency of one with a theme. */
+:root[hune-theme][hune-space-theme]:not([privatebrowsingmode]) {
+  --tint: var(--frame);
+}
+
+:root[hune-theme][hune-tint][hune-space-theme="none"]:not([privatebrowsingmode]) {
+  --frost-opacity: 0%;
 }
 
 /* While the panel is open, changes show at once. */
@@ -71,8 +84,9 @@
   --hst-layers:
     radial-gradient(circle at 0% 100%, color-mix(in oklab, var(--glow) 55%, transparent) 0, transparent 34%),
     linear-gradient(var(--angle),
-      color-mix(in oklab, var(--g1) var(--frost-opacity), var(--frame)) calc(50% - var(--frost-spread)),
-      color-mix(in oklab, var(--g2) var(--frost-opacity), var(--frame)) calc(50% + var(--frost-spread)));
+      color-mix(in oklab, var(--g1) var(--frost-opacity), transparent) calc(50% - var(--frost-spread)),
+      color-mix(in oklab, var(--g2) var(--frost-opacity), transparent) calc(50% + var(--frost-spread))),
+    linear-gradient(var(--tint-angle), var(--tint), var(--frame));
 }
 
 /* sidebar-main is styled apart: an id in this list would outweigh its rule. */
@@ -86,11 +100,19 @@
   background-image:
     radial-gradient(120% 40% at 0% 100%, var(--hune-glow), transparent 70%),
     var(--hst-layers) !important;
-  background-attachment: scroll, fixed, fixed !important;
+  background-attachment: scroll, fixed, fixed, fixed !important;
 }
 
-/* Windows 11 backdrop (experimental, off by default): the frame lets the
-   desktop through, the page card stays opaque. */
+/* Without Windows 11's backdrop there is nothing behind the frame: it stays
+   plain, whatever the space's transparency (the panel hides it, CA-41). */
+@media not (-moz-windows-mica) {
+  :root[hune-theme][hune-space-theme="on"]:not([privatebrowsingmode]) {
+    --frost-opacity: 100% !important;
+  }
+}
+
+/* Windows 11 backdrop: the frame lets the desktop through, the page card
+   stays opaque. */
 @media (-moz-windows-mica) {
   :root[hune-theme][hune-space-theme="on"]:not([privatebrowsingmode]) {
     --frame: transparent;
@@ -99,6 +121,18 @@
 
   :root[hune-theme][hune-space-theme="on"]:not([privatebrowsingmode]) :is(body, #navigator-toolbox, #browser, sidebar-main) {
     background-color: transparent !important;
+  }
+
+  /* The layers once, on the body: painted again on each part inside it,
+     their transparency would add up to an opaque frame (CI spike, v0.9 P4). */
+  :root[hune-theme][hune-space-theme="on"]:not([privatebrowsingmode]) :is(#navigator-toolbox, #browser, #sidebar-container) {
+    background-image: none !important;
+  }
+
+  /* The sidebar keeps the glow only: the marker of the space. */
+  :root[hune-theme][hune-space-theme="on"]:not([privatebrowsingmode]) sidebar-main {
+    background-image: radial-gradient(circle at 0% 100%, color-mix(in oklab, var(--glow) 55%, transparent) 0, transparent 34%) !important;
+    background-attachment: fixed !important;
   }
 }
 
@@ -120,45 +154,6 @@
 
 :root[hune-theme][hune-space-theme="on"][hune-space-follow]:not([privatebrowsingmode]) #hune-spaces .hune-spaces-name svg {
   stroke: var(--sp-ink) !important;
-}
-
-/* ------------------------------------------------------ loading (#56) */
-
-/* While the selected tab loads and its page has painted nothing yet, the
-   card shows the space's background with the gust line, not a blank or
-   black card. It sits under the page, so the first paint covers it at
-   once: nothing waits for it. The line starts after a moment, so a quick
-   load shows no motion. */
-:root[hune-theme]:has(#tabbrowser-tabs .tabbrowser-tab[selected][busy]) #tabbrowser-tabpanels .browserStack {
-  background-color: var(--hune-frame) !important;
-  background-image:
-    linear-gradient(90deg, transparent, color-mix(in oklab, var(--sp-ink, var(--hune-dusk)) 70%, transparent), transparent),
-    var(--hst-layers, none) !important;
-  background-size: 28% 2px, auto !important;
-  background-repeat: no-repeat !important;
-  background-attachment: scroll, fixed !important;
-  background-position: -40% 50%, 0 0;
-  animation: hst-gust 1.6s 400ms var(--hune-ease-wind) infinite backwards;
-}
-
-:root[hune-theme]:has(#tabbrowser-tabs .tabbrowser-tab[selected][busy]) #tabbrowser-tabpanels .browserStack {
-  --hst-layers:
-    radial-gradient(circle at 0% 100%, color-mix(in oklab, var(--glow, transparent) 55%, transparent) 0, transparent 34%),
-    linear-gradient(var(--angle, 180deg),
-      color-mix(in oklab, var(--g1, var(--hune-frame)) var(--frost-opacity, 100%), var(--frame)) calc(50% - var(--frost-spread, 50%)),
-      color-mix(in oklab, var(--g2, var(--hune-frame)) var(--frost-opacity, 100%), var(--frame)) calc(50% + var(--frost-spread, 50%)));
-}
-
-@keyframes hst-gust {
-  from { background-position: -40% 50%, 0 0; }
-  to { background-position: 140% 50%, 0 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :root[hune-theme] #tabbrowser-tabpanels .browserStack {
-    animation: none !important;
-    background-position: 50% 50%, 0 0 !important;
-  }
 }
 
 /* ------------------------------------------------------------ the panel */
@@ -332,12 +327,62 @@
   color: var(--muted);
 }
 
-#hune-space-theme .hst-picker {
+/* The picked colour, in the panel: saturation and brightness, hue, hex. */
+#hune-space-theme .hst-pick {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+#hune-space-theme :is(.hst-sv, .hst-hue) {
+  position: relative;
+  touch-action: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+#hune-space-theme .hst-sv {
+  height: 112px;
+  border-radius: var(--r-control);
+  background-color: var(--hue);
+  background-image:
+    linear-gradient(to top, #000, transparent),
+    linear-gradient(to right, #fff, transparent);
+}
+
+#hune-space-theme .hst-hue {
+  height: 12px;
+  border-radius: 999px;
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+}
+
+#hune-space-theme :is(.hst-sv-dot, .hst-hue-dot) {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 50%;
+  background: var(--pick);
+  box-shadow: 0 0 0 2px #fff, 0 1px 4px rgba(0, 0, 0, .35);
   pointer-events: none;
+}
+
+#hune-space-theme .hst-hue-dot {
+  top: 50%;
+  background: var(--hue);
+}
+
+#hune-space-theme .hst-hex input {
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+}
+
+#hune-space-theme .hst-preview {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--pick);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 
 #hune-space-theme .hst-orient {
@@ -457,7 +502,7 @@
   box-shadow: 0 0 0 1.5px var(--sp-ink), 0 1px 3px rgba(0, 0, 0, .2);
 }
 
-#hune-space-theme :is(.hst-icon, .hst-stop, .hst-swatch, .hst-quick > button, .hst-range):focus-visible {
+#hune-space-theme :is(.hst-icon, .hst-stop, .hst-swatch, .hst-quick > button, .hst-range, .hst-sv, .hst-hue):focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }

@@ -11,6 +11,18 @@ globalThis.HuneLocales.ru = {
   "Good morning": "Доброе утро",
   "Good afternoon": "Добрый день",
   "Good evening": "Добрый вечер",
+  "Clock and greeting": "Clock and greeting",
+  "The time and a greeting above the search field.":
+    "The time and a greeting above the search field.",
+  "Recent links": "Recent links",
+  "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.":
+    "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.",
+  "Tasks button": "Tasks button",
+  "The small button at the bottom left that opens your to-do list.":
+    "The small button at the bottom left that opens your to-do list.",
+  "Orange horizon at night": "Orange horizon at night",
+  "The night picture with the orange horizon, instead of the plain starry sky.":
+    "The night picture with the orange horizon, instead of the plain starry sky.",
   "Search or enter address": "Введите запрос или адрес",
   "Most visited": "Часто посещаемые",
   "Sites you visit often will gather here.":

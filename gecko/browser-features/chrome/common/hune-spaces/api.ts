@@ -146,3 +146,9 @@ export function spaceMenuItems(): readonly SpaceMenuItem[] {
 export function sidebarSlot(doc: Document): Element | null {
   return doc.getElementById(SIDEBAR_SLOT_ID);
 }
+
+export {
+  addSidebarAction,
+  SIDEBAR_ACTIONS_ID,
+  type SidebarAction,
+} from "./actions.ts";

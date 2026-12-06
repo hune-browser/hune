@@ -10,16 +10,21 @@ import {
   defaultTheme,
   DIRECTIONS,
   fromFlat,
+  hexToHsv,
+  hsvToHex,
   inkFor,
   inkOf,
   lookColorOf,
   MIN_TEXT_CONTRAST,
   normalizeAngle,
   ON_INK,
+  parseHex,
   PRESETS,
   readableFrame,
   resolve,
   TEXT,
+  TINT_VARS,
+  tintVars,
   toFlat,
 } from "../model.ts";
 import {
@@ -205,6 +210,53 @@ function testVars(): void {
   assertEquals(BASE.day, "#F5ECDF", "day base is the frame token");
 }
 
+function testPicker(): void {
+  for (
+    const hex of [
+      "#E0763A",
+      "#000000",
+      "#FFFFFF",
+      "#808080",
+      "#3B6E8F",
+      "#FF00FF",
+      "#12AB34",
+    ]
+  ) {
+    assertEquals(hsvToHex(hexToHsv(hex)), hex, `${hex}: hex to HSV and back`);
+  }
+  assertEquals(hsvToHex([0, 1, 1]), "#FF0000", "pure hue 0");
+  assertEquals(hsvToHex([120, 1, 1]), "#00FF00", "pure hue 120");
+  assertEquals(hsvToHex([240, 1, 0.5]), "#000080", "half value");
+  const [h, s, v] = hexToHsv("#808080");
+  assert(h === 0 && s === 0, "grey: no hue, no saturation");
+  assert(Math.abs(v - 128 / 255) < 1e-9, "grey value");
+  assertEquals(parseHex("e0763a"), "#E0763A", "no hash, lower case");
+  assertEquals(parseHex(" #E0763A "), "#E0763A", "spaces");
+  assertEquals(parseHex("#E076"), null, "too short");
+  assertEquals(parseHex("#GG763A"), null, "not hex");
+}
+
+function testTint(): void {
+  assertEquals(tintVars("", 90, "day"), null, "no tint");
+  assertEquals(tintVars("teal", 90, "day"), null, "not a colour");
+  for (const mode of MODES) {
+    for (const hex of ["#FF0000", "#000000", "#FFFFFF", "#3B6E8F"]) {
+      const v = tintVars(hex, 405, mode);
+      assert(v !== null, `${hex} ${mode}: a tint`);
+      assert(
+        contrast(TEXT[mode], v["--tint"]) >= MIN_TEXT_CONTRAST,
+        `${hex} ${mode}: text reads on the tint (${v["--tint"]})`,
+      );
+      assertEquals(v["--tint-angle"], "45deg", "angle wraps");
+    }
+  }
+  assertEquals(
+    TINT_VARS.join(),
+    Object.keys(tintVars("#FF0000", 0, "day") ?? {}).join(),
+    "names listed",
+  );
+}
+
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
     {
@@ -224,6 +276,14 @@ export async function runAllTests(): Promise<void> {
       name:
         "CA-01 : the window's variables (--g1, --g2, --angle, --sp-ink, --glow)",
       fn: testVars,
+    },
+    {
+      name: "CA-40 : the in-panel picker's colour model (HSV, hex field)",
+      fn: testPicker,
+    },
+    {
+      name: "CA-43 : the global tint: any colour, its angle, readable",
+      fn: testTint,
     },
   ];
   await runTests("huneSpaceTheme.test.ts", tests);

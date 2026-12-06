@@ -302,7 +302,7 @@ seconds. Before this work: installer 126.3 MB, zip 175.4 MB, unpacked
 | 1. Floorp new tab wallpapers (`pages-newtab/assets/*.avif`, 97 files) removed | 115.8 MB | | 411.3 MB | 12,861 |
 | 2. Rest of Floorp's new tab and welcome pages removed (`pages-newtab`, `pages-welcome`, second copy of the 131 woff2 fonts) | 111.0 MB | 158.7 MB | 403.1 MB | 12,692 |
 | 3. `Compression=lzma2/ultra64` (was `lzma2/max`) | 108.0 MB | 158.7 MB | 403.1 MB | 12,692 |
-| 4. `--omni` (opt-in, not the default) | 108.8 MB | 151.1 MB | 405.6 MB | 59 |
+| 4. `omni.ja` (now the default; `--no-omni` opts out) | 108.8 MB | 151.1 MB | 405.6 MB | 59 |
 
 Steps 1 to 3 are in the default package. Checks on the default (non-omni)
 build: `session-smoke.ts --bin` OK (0 console errors), `prefcheck.ts` 0 differ
@@ -353,14 +353,10 @@ Details:
   does not shrink. Checks on the packed build: `session-smoke.ts --bin` OK
   (4 of 4 runs; one run on the unpacked build failed because the welcome tab
   opened over the settings tab, a race that exists without omni.ja),
-  `prefcheck.ts` 0 differ, the pages above load. **Not the default**,
-  because `strings.ts --check --runtime` and `package.ts --check-names`
-  read loose files and would pass without looking at anything on a packed
-  folder, and CI runs them on the package: they must run on the unpacked
-  folder first (or learn to read the archives). To turn it on: add `--omni`
-  to the package step of `.github/workflows/hune-gecko-windows.yml` after
-  moving those two checks before it; the update zip is the same folder, so
-  it benefits too.
+  `prefcheck.ts` 0 differ, the pages above load. **Not the default at the
+time (2026-12-03)**; it is since 2026-12-06 (see "Installer run time"
+below, which also says how the checks that read loose files run before the
+packing).
 - **Nothing else removed.** DevTools (19.9 MB) stays. The 131 `pages-settings`
   fonts are the subsets of the font families by script; not checked file by
   file. `hyphenation` (5.6 MB) and `dictionaries` stay: they are features.
@@ -684,3 +680,91 @@ Sources: Floorp's Windows build docs
 Mozilla bug 984306 (https://bugzilla.mozilla.org/show_bug.cgi?id=984306).
 The "several hours" and disk figures are general knowledge of Firefox
 builds, not measured here.
+
+## Installer run time (v0.9 P8, 2026-12-06)
+
+Thomas: the installer is slow to run (extracting), not to download. Measured
+on the CI Windows runner (`windows-latest`, workflow `hune-gecko-windows.yml`
+with `installer_bench=true`, script `hune/installer/bench.ps1`, runs
+47685282862 failed on a script bug, 47694126440 and 47696683601 are the two
+good ones). Silent per-user install into a scratch folder, in seconds, wall
+clock, the package of 0.1.0-gecko.1 (372 MB unpacked). "Defender excluded"
+adds the target folder to Defender's exclusions; on this runner it changed
+nothing (the runner's own state is unknown), so the antivirus share is not
+measured here: it has to be timed on a real PC.
+
+| Case | Setup | Files | Defender on | Excluded |
+| --- | --- | --- | --- | --- |
+| Plain copy of the same files (robocopy), the floor | | 12,505 | 5.6 s | 5.7 s |
+| **Hune today** (lzma2/ultra64, solid, 256 MB dictionary) | 96.5 MB | 12,507 | **17.9 s** | 19.5 s |
+| Same, dictionary 64 / 16 / 4 MB | 97.5 / 99.7 / 101.7 MB | 12,507 | 17.8 / 17.8 / 17.9 s | 19.0 / 19.1 / 19.1 s |
+| lzma2/fast, solid | 106.6 MB | 12,507 | 20.0 s | 18.8 s |
+| zip (deflate) | 136.9 MB | 12,507 | 15.4 s | 13.8 s |
+| **omni.ja, same packing** | 96.3 MB | 60 | **9.9 s** | 9.8 s |
+| omni.ja, dictionary 16 MB | 99.6 MB | 60 | 9.9 s | 10.0 s |
+| omni.ja + zip | 137.2 MB | 60 | 6.0 s | 5.9 s |
+| Firefox's full installer (latest, same runner) | 96.5 MB | 80 | 13.0 s | 11.7 s |
+
+Where the time goes (Hune today, 17.9 s):
+
+- **About 10 s is LZMA decoding** of 372 MB on one thread (the omni.ja build,
+  60 files, still takes 9.9 s). It does not depend on the dictionary size
+  (4 MB to 256 MB: same time, a bigger setup), nor on "fast" against
+  "ultra" (decoding speed follows the amount of data, and fast is 10 MB
+  bigger and not quicker). Only a cheaper codec helps: zip decodes about
+  twice as fast but the setup is 40 MB bigger (137 MB against 96.5 MB), a
+  worse deal for the download.
+- **About 8 s is the 12,500 small files** (create, write, close each; the
+  plain copy shows the filesystem alone costs 5.6 s). Packing chrome and
+  resources into `omni.ja` (`package.ts`, which packs by default; `--no-omni` keeps loose files; 60 files) removes it:
+  17.9 s to 9.9 s, setup size unchanged (96.3 MB), faster than Firefox's
+  installer (13.0 s) on the same runner. On a PC where Defender scans each
+  new file this should gain more; to measure there: time
+  `Hune-...-setup.exe /VERYSILENT /CURRENTUSER /DIR=<scratch>` with and
+  without `Add-MpPreference -ExclusionPath <scratch>` (administrator).
+- A stub installer stays out (decision 4): it would not shorten the
+  extraction.
+
+Decision (2026-12-06, Thomas asked for a faster run): `package.ts` packs
+chrome and resources into `omni.ja` **by default** (`--no-omni` keeps the
+loose files). The packing of `hune.iss` stays (lzma2/ultra64, solid, 256 MB
+dictionary: a smaller one only makes the setup bigger). Before and after, the
+same runner and package: silent install **17.9 s to 9.9 s** (12,507 files to
+60), setup 96.5 MB to 96.3 MB, Firefox's installer 13.0 s. Measured again
+on the final omni.ja package (run 47704640644, bench artifact): 15.8 s
+loose against **8.9 s** omni.ja, Firefox 11.9 s (the runner varies by a
+few seconds from one run to the next; the ratio holds). The two archives
+weigh 61.0 MB (`omni.ja`) and 54.8 MB (`browser/omni.ja`).
+
+What the default changes, and how each risk is covered:
+
+- **Checks that read loose files.** `strings.ts --check --runtime` and the
+  file-name and dev-address checks used to run on the finished folder.
+  `package.ts` now runs all three before packing (file names, dev addresses
+  in files and in archives, the visible Firefox text of the built-in
+  languages); `strings.ts --runtime` on an already packed folder says so
+  instead of passing silently.
+- **Updates.** The per-file list (`hune-release`, `release.ts`) treats
+  `omni.ja` and `browser/omni.ja` as two files. A copy installed before this
+  change has thousands of loose files that the new list no longer has, so
+  `planUpdate` takes the whole zip (too many changes); later releases fetch
+  only the archive that changed (`update_test.ts`, "P8: an omni.ja layout
+  updates a loose one by the zip, and itself by files"). Cost: a release
+  that changes Hune's interface re-downloads the archive holding it
+  (61.0 and 54.8 MB before compression), where loose files used to update
+  a few kilobytes of CSS; the zip
+  mode applies when the changed archives weigh more than half of the zip.
+- **The first update of a pre-omni copy** is therefore a full zip once.
+- The installer's upgrade path (`smoke.ps1`: install, install over it,
+  uninstall) runs on the omni package in CI like the rest.
+
+`hune/installer.ts` takes `--compression`, `--solid`, `--dict` and `--out`
+for such measurements; the defaults are unchanged.
+
+The private window's own icon: `private_browsing.exe` (the "New private
+window" shortcut and the private taskbar group) carries Hune's private icon
+(`rcedit --set-icon`). The window icon of a private window comes from a
+second icon group inside `hune.exe`; rcedit's `--set-icon` replaces only the
+first group and has no option for another, so it stays Hune's standard icon.
+Writing that group needs a resource editor that targets a group id (not in
+the pipeline); left as is.

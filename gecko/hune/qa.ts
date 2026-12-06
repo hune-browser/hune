@@ -42,6 +42,7 @@
 //   network     hosts contacted in N idle seconds against docs/connections.md.
 //   prefs       hune/prefcheck.ts against the running build (0 differ) and
 //               strict tracking protection on a new profile.
+//   newtab-page the new tab page: its three switches, at most five links, the desert picture
 //   newtab      first start in French opens one tab, the welcome tour; the
 //               tour with an import from a hand-made Zen profile; then
 //               Ctrl+T and the New tab button each open a tab, again after
@@ -59,6 +60,11 @@
 //               GITHUB_ACTIONS is set; not in the CI pass any more: add
 //               `qa.ts --bin <installed> --only packs` as a step of
 //               hune-gecko-test.yml to run it again.
+//   compact-reveal, icons-only-geometry, sidebar-resize, tab-menu-context,
+//   newtab-row, space-menu, menu-hover  the sidebar, compact mode, the tab
+//               and space menus and the menu rows' hover (v0.9 P2, CA-20 to
+//               CA-26, hune/qa-sidebar.ts). compact-reveal and menu-hover
+//               move the real cursor: CI runner only.
 //   packs-download  only with --only packs-download, on a light build
 //               (package.ts --packs): a local server stands in for
 //               hune.packs.baseUrl (--packs-dir, default
@@ -104,6 +110,7 @@ import {
   checkZoomPill,
 } from "./qa-chrome.ts";
 import { checkNewTab } from "./qa-newtab.ts";
+import { checkNewTabPage } from "./qa-newtab-page.ts";
 import {
   checkBookmarks,
   checkEnginesLogos,
@@ -127,6 +134,16 @@ import {
 
 import { startGuard } from "./qa-sandbox.ts";
 import {
+  checkCompactReveal,
+  checkExtensionsEmpty,
+  checkIconsOnly,
+  checkMenuHover,
+  checkNewTabRow,
+  checkSidebarResize,
+  checkSpaceMenu,
+  checkTabMenuContext,
+} from "./qa-sidebar.ts";
+import {
   checkAdblockUnpinned,
   checkNewTabUrl,
   checkNoDevUrls,
@@ -141,6 +158,14 @@ export * from "./qa-features.ts";
 export * from "./qa-system.ts";
 export * from "./qa-packs.ts";
 export * from "./qa-newtab.ts";
+import {
+  checkGlobalTint,
+  checkLoadingClean,
+  checkMica,
+  checkSpaceColour,
+} from "./qa-theme.ts";
+export * from "./qa-theme.ts";
+export * from "./qa-sidebar.ts";
 export * from "./qa-chrome.ts";
 
 /** Runs a command and writes step-<name>.json (CI steps in the report). */
@@ -224,7 +249,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   const only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,onboarding-fit,import-progress,import-favicons,engines-logos,onboarding-spaces,onboarding-language",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,onboarding-fit,import-progress,import-favicons,engines-logos,onboarding-spaces,onboarding-language",
   ).split(",");
   const langs = arg("--langs", "en-US,fr,de").split(",");
   const themes = arg("--themes", "day,night").split(",");
@@ -257,6 +282,7 @@ async function main(): Promise<void> {
   await go("migration", (d, f) => checkMigration(bin, d, f));
   await go("newtab", (d, f) => checkNewTab(bin, d, f));
   await go("newtab-url", (d, f) => checkNewTabUrl(bin, d, f));
+  await go("newtab-page", (d, f) => checkNewTabPage(bin, d, f));
   await go("no-dev-urls", (d, f) => checkNoDevUrls(bin, d, f));
   await go("adblock-unpinned", (d, f) => checkAdblockUnpinned(bin, d, f));
   await go("sandbox-dirs", (d, f) => checkSandboxDirs(bin, d, f));
@@ -268,6 +294,14 @@ async function main(): Promise<void> {
   await go("shortcuts", (d, f) => checkShortcuts(bin, d, f));
   await go("edge-distance", (d, f) => checkEdgeDistance(bin, d, f));
   await go("media", (d, f) => checkMedia(bin, d, f));
+  await go("compact-reveal", (d, f) => checkCompactReveal(bin, d, f));
+  await go("icons-only-geometry", (d, f) => checkIconsOnly(bin, d, f));
+  await go("sidebar-resize", (d, f) => checkSidebarResize(bin, d, f));
+  await go("tab-menu-context", (d, f) => checkTabMenuContext(bin, d, f));
+  await go("newtab-row", (d, f) => checkNewTabRow(bin, d, f));
+  await go("space-menu", (d, f) => checkSpaceMenu(bin, d, f));
+  await go("menu-hover", (d, f) => checkMenuHover(bin, d, f));
+  await go("extensions-empty", (d, f) => checkExtensionsEmpty(bin, d, f));
   await go(
     "prelaunch",
     (d, f) => checkPrelaunch(bin, Number(arg("--prelaunch-rounds", "4")), d, f),
@@ -276,6 +310,10 @@ async function main(): Promise<void> {
     "network",
     (d, f) => checkNetwork(bin, Number(arg("--network-seconds", "120")), d, f),
   );
+  await go("space-colour", (d, f) => checkSpaceColour(bin, d, f));
+  await go("mica", (d, f) => checkMica(bin, d, f));
+  await go("loading-clean", (d, f) => checkLoadingClean(bin, d, f));
+  await go("global-tint", (d, f) => checkGlobalTint(bin, d, f));
   await go("packs", (d, f) => checkPacks(bin, d, f));
   await go(
     "packs-download",

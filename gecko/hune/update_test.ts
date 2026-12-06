@@ -734,6 +734,40 @@ Deno.test("paths: relative, inside the folder, nothing cmd.exe reads", () => {
   ) assertEquals(safeRelativePath(bad), false, bad);
 });
 
+Deno.test("P8: an omni.ja layout updates a loose one by the zip, and itself by files", () => {
+  const omni = [
+    entry("hune.exe", SHA_A, 10),
+    entry("omni.ja", SHA_B, 10),
+    entry("browser/omni.ja", SHA_B, 10),
+    entry("xul.dll", SHA_A, 10),
+  ];
+  // A copy installed before omni.ja packing: thousands of loose files, all
+  // gone from the new list. Too many changes: the zip swaps the folder.
+  const loose: [string, number, string?][] = [
+    ["hune.exe", 10, SHA_A],
+    ["xul.dll", 10, SHA_A],
+    ...Array.from(
+      { length: MAX_CHANGED_FILES + 1 },
+      (_, i): [string, number] => [`browser/chrome/f${i}.js`, 3],
+    ),
+  ];
+  assertEquals(planUpdate(index(omni), installed(loose), 1e9).mode, "zip");
+  // Later releases: only the archive that changed is fetched.
+  const next = planUpdate(
+    index([omni[0], entry("omni.ja", SHA_A, 12), omni[2], omni[3]]),
+    installed([
+      ["hune.exe", 10, SHA_A],
+      ["omni.ja", 10, SHA_B],
+      ["browser/omni.ja", 10, SHA_B],
+      ["xul.dll", 10, SHA_A],
+    ]),
+    1000,
+  );
+  assertEquals(next.mode, "files");
+  assertEquals(next.put.map((f) => f.path), ["omni.ja"]);
+  assertEquals(next.remove, []);
+});
+
 Deno.test("a per-file list is checked before it is used", () => {
   const good = index([entry("hune.exe"), entry("browser/omni.ja", SHA_B, 0)]);
   assertEquals(
