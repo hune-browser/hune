@@ -34,6 +34,9 @@
 #ifndef HuneSolid
 #define HuneSolid "yes"
 #endif
+#ifndef HuneDict
+#define HuneDict "262144"
+#endif
 
 [Setup]
 AppId={{{#HuneAppId}}
@@ -74,7 +77,7 @@ SolidCompression={#HuneSolid}
 ; package is about 400 MB, ultra64 has 64 MB) and the longest match length,
 ; with files sorted by extension below, measured -2.2 MB with xz on the
 ; same files. Setup needs about the dictionary's size in memory to unpack.
-LZMADictionarySize=262144
+LZMADictionarySize={#HuneDict}
 LZMANumFastBytes=273
 LZMAUseSeparateProcess=yes
 ChangesAssociations=yes

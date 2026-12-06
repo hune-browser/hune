@@ -95,12 +95,13 @@ function Build-Setup([string]$name, [string]$src, [string[]]$extra) {
 
 $variants = @(
   @{ name = 'lzma-ultra64-solid (current)'; src = $Source; extra = @() },
-  @{ name = 'lzma-fast-solid'; src = $Source; extra = @('--compression', 'lzma2/fast') },
-  @{ name = 'zip'; src = $Source; extra = @('--compression', 'zip') }
+  @{ name = 'lzma-ultra64-solid dict 64 MB'; src = $Source; extra = @('--dict', '65536') },
+  @{ name = 'lzma-ultra64-solid dict 16 MB'; src = $Source; extra = @('--dict', '16384') },
+  @{ name = 'lzma-ultra64-solid dict 4 MB'; src = $Source; extra = @('--dict', '4096') }
 )
 if ($OmniSource) {
   $variants += @{ name = 'omni.ja + current packing'; src = $OmniSource; extra = @() }
-  $variants += @{ name = 'omni.ja + zip'; src = $OmniSource; extra = @('--compression', 'zip') }
+  $variants += @{ name = 'omni.ja + dict 16 MB'; src = $OmniSource; extra = @('--dict', '16384') }
 }
 
 # A plain copy of the same files: the floor for any installer.

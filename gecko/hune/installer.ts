@@ -11,7 +11,7 @@
 // (Inno Setup's compiler is a Windows program).
 //
 //   deno run -A hune/installer.ts [--iscc <ISCC.exe>] [--source <Hune folder>]
-//       [--out <folder>] [--compression <Inno spec>] [--solid yes|no]
+//       [--out <folder>] [--compression <Inno spec>] [--solid yes|no] [--dict <KB>]
 //
 // --out, --compression and --solid are for the run-time bench
 // (hune/installer/bench.ps1); the default packing is the one in hune.iss.
@@ -108,7 +108,7 @@ export function isccArgs(
   version: string,
   source: string,
   outDir: string,
-  packing: { compression?: string; solid?: string } = {},
+  packing: { compression?: string; solid?: string; dict?: string } = {},
 ): string[] {
   const icons = path.join(ROOT, "hune", "branding", "icons");
   const art = path.join(ROOT, "hune", "installer", "art");
@@ -128,6 +128,7 @@ export function isccArgs(
   };
   if (packing.compression) defines.HuneCompression = packing.compression;
   if (packing.solid) defines.HuneSolid = packing.solid;
+  if (packing.dict) defines.HuneDict = packing.dict;
   return [
     "/Qp",
     ...Object.entries(defines).map(([k, v]) => `/D${k}=${v}`),
@@ -191,6 +192,7 @@ async function main(): Promise<void> {
     args: isccArgs(version, source, outDir, {
       compression: arg("--compression"),
       solid: arg("--solid"),
+      dict: arg("--dict"),
     }),
     stdout: "inherit",
     stderr: "inherit",
