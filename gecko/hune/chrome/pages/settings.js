@@ -422,6 +422,38 @@
               keywords:
                 "wallpaper background colour color gradient photo photos image desert dunes new tab",
             },
+            {
+              kind: "toggle",
+              label: "Orange horizon at night",
+              hint: "The night picture with the orange horizon, instead of the plain starry sky.",
+              pref: "hune.newtab.glow",
+              fallback: true,
+              keywords: "new tab night glow horizon orange desert picture",
+            },
+            {
+              kind: "toggle",
+              label: "Clock and greeting",
+              hint: "The time and a greeting above the search field.",
+              pref: "hune.newtab.clock",
+              fallback: true,
+              keywords: "new tab clock time date greeting hello",
+            },
+            {
+              kind: "toggle",
+              label: "Recent links",
+              hint: "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.",
+              pref: "hune.newtab.frequent",
+              fallback: true,
+              keywords: "new tab shortcuts links sites frequent recent favourites bookmarks",
+            },
+            {
+              kind: "toggle",
+              label: "Tasks button",
+              hint: "The small button at the bottom left that opens your to-do list.",
+              pref: "hune.newtab.tasks",
+              fallback: true,
+              keywords: "new tab tasks todo to-do list button",
+            },
           ],
         },
         {

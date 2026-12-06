@@ -37,6 +37,10 @@ on:
         description: "With test: interface language of the visual bench (en-US, fr-FR...)"
         type: string
         default: "en-US"
+      installer_bench:
+        description: "Time the installer's run (packing variants, Defender on and off, omni.ja, Firefox's installer) and upload installer-bench"
+        type: boolean
+        default: false
   push:
     branches: [gecko]
     paths:
@@ -192,6 +196,28 @@ jobs:
       - name: Checks of Hune's TypeScript (format, lint, types, tests)
         if: ${{ always() }}
         run: deno run -A hune/check.ts
+
+      # docs/light.md, "Installer run time". Last, because it repackages the
+      # runtime with --no-omni to time the loose files (the package above is
+      # the omni.ja one, which is what ships).
+      - name: Installer run-time bench
+        if: ${{ inputs.installer_bench }}
+        shell: pwsh
+        run: |
+          $iscc = Join-Path $PWD '_tools/inno/ISCC.exe'
+          $omni = Join-Path $PWD '_dist/bench-omni'
+          Copy-Item -Recurse '_dist/hune-package/windows/Hune' $omni
+          Get-ChildItem $omni/omni.ja, $omni/browser/omni.ja | ForEach-Object { '{0} {1:N1} MB' -f $_.FullName, ($_.Length / 1e6) }
+          deno run -A hune/package.ts --target windows --skip-ui-build --no-omni --rcedit (Join-Path $PWD '_tools/rcedit-x64.exe')
+          ./hune/installer/bench.ps1 -Iscc $iscc -Source (Join-Path $PWD '_dist/hune-package/windows/Hune') -OmniSource $omni -Out _dist/installer-bench
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.installer_bench }}
+        with:
+          name: installer-bench
+          path: gecko/_dist/installer-bench
+          retention-days: 14
+          if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}

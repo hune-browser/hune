@@ -10,6 +10,18 @@ globalThis.HuneLocales.fr = {
   "Good morning": "Bonjour",
   "Good afternoon": "Bon après-midi",
   "Good evening": "Bonsoir",
+  "Clock and greeting": "Heure et salutation",
+  "The time and a greeting above the search field.":
+    "L’heure et une salutation au-dessus de la barre de recherche.",
+  "Recent links": "Liens récents",
+  "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.":
+    "Jusqu’à cinq pages de votre historique et de vos marque-pages, sous la barre de recherche. Rien ne quitte votre appareil.",
+  "Tasks button": "Bouton Tâches",
+  "The small button at the bottom left that opens your to-do list.":
+    "Le petit bouton en bas à gauche qui ouvre votre liste de tâches.",
+  "Orange horizon at night": "Horizon orangé la nuit",
+  "The night picture with the orange horizon, instead of the plain starry sky.":
+    "L’image de nuit avec l’horizon orangé, au lieu du ciel étoilé simple.",
   "Search or enter address": "Rechercher ou saisir une adresse",
   "Most visited": "Les plus visités",
   "Sites you visit often will gather here.":

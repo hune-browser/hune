@@ -11,6 +11,18 @@ globalThis.HuneLocales.pt = {
   "Good morning": "Bom dia",
   "Good afternoon": "Boa tarde",
   "Good evening": "Boa noite",
+  "Clock and greeting": "Clock and greeting",
+  "The time and a greeting above the search field.":
+    "The time and a greeting above the search field.",
+  "Recent links": "Recent links",
+  "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.":
+    "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.",
+  "Tasks button": "Tasks button",
+  "The small button at the bottom left that opens your to-do list.":
+    "The small button at the bottom left that opens your to-do list.",
+  "Orange horizon at night": "Orange horizon at night",
+  "The night picture with the orange horizon, instead of the plain starry sky.":
+    "The night picture with the orange horizon, instead of the plain starry sky.",
   "Search or enter address": "Pesquise ou digite um endereço",
   "Most visited": "Mais visitados",
   "Sites you visit often will gather here.":

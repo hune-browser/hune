@@ -4,7 +4,7 @@
  * them sits under the page's text in both themes. */
 
 :root {
-  --wp-picture: url("backgrounds/dunes-day.webp");
+  --wp-picture: url("backgrounds/desert-day.webp");
 
   --wp-base: #FBF6EE;
   --wp-sand: #F3E7D6;
@@ -22,7 +22,7 @@
 }
 
 :root[hune-theme="night"] {
-  --wp-picture: url("backgrounds/dunes-night.webp");
+  --wp-picture: url("backgrounds/desert-night.webp");
 
   --wp-base: #0E0C11;
   --wp-sand: #1A1720;
