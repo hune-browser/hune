@@ -348,10 +348,6 @@ export async function checkMica(
       d.control = String(e);
     }
   }
-  if (noBackdrop) {
-    d.runs = [];
-    return noBackdrop;
-  }
   const runs: MicaRun[] = [
     { name: "off", prefs: { "widget.windows.mica": false } },
     {
@@ -371,12 +367,51 @@ export async function checkMica(
   ];
   for (const r of runs) await micaRun(bin, r);
   d.runs = runs;
-  const off = runs[0].read;
-  if (!off) {
+  const off = runs[0];
+  const clear = (c: unknown) =>
+    c === "transparent" || /^rgba?\(.*,\s*0\)$/.test(String(c));
+  const layers = ["root", "body", "toolbox", "sidebar"] as const;
+  // What Hune controls, whatever the machine draws: with the backdrop on,
+  // the window's Gecko media feature matches and every layer of the frame
+  // is transparent, so the OS backdrop shows; off, the frame is painted.
+  for (const r of runs) {
+    const st = r.state;
+    if (!st) {
+      f.push(finding(
+        "mica",
+        `${r.name}: the window's state could not be read`,
+        r.error ?? "",
+        "visible bug",
+        "hune/chrome/theme/space-theme.css",
+      ));
+      continue;
+    }
+    if (r === off) {
+      if (st.micaMedia || layers.every((l) => clear(st[l]))) {
+        f.push(finding(
+          "mica",
+          "off: the frame is see-through without the backdrop",
+          JSON.stringify(st),
+          "visible bug",
+          "hune/chrome/theme/space-theme.css",
+        ));
+      }
+    } else if (!st.micaMedia || !layers.every((l) => clear(st[l]))) {
+      f.push(finding(
+        "mica",
+        `${r.name}: the frame is not transparent where the backdrop is on`,
+        JSON.stringify(st),
+        "visible bug",
+        "hune/chrome/theme/space-theme.css",
+      ));
+    }
+  }
+  if (noBackdrop) return noBackdrop;
+  if (!off.read) {
     f.push(finding(
       "mica",
       "the plain frame could not be read",
-      runs[0].error ?? "",
+      off.error ?? "",
       "visible bug",
     ));
     return;
@@ -392,15 +427,15 @@ export async function checkMica(
       ));
       continue;
     }
-    r.moved = distance(r.read.frame, off.frame);
+    r.moved = distance(r.read.frame, off.read.frame);
     r.towards = distance(r.read.frame, r.read.desktop) <
-      distance(off.frame, off.desktop);
+      distance(off.read.frame, off.read.desktop);
     if (r.moved < 12 || !r.towards) {
       f.push(finding(
         "mica",
         `${r.name}: the frame does not let the desktop through`,
         JSON.stringify({
-          plain: off.frame,
+          plain: off.read.frame,
           frame: r.read.frame,
           desktop: r.read.desktop,
           active: r.active,
@@ -423,69 +458,109 @@ const QUIET_PREFS = {
 const PANEL_SOURCE = "browser-features/chrome/common/hune-space-theme/panel.ts";
 
 /**
- * Opens the panel, the picker, then drags in the saturation and brightness
- * area with the window's own mouse events, then types a hex. Each step
- * reads the dot, the hex field and the window's --g1 two frames later.
+ * The picker, read from the window: the panel (the last one that is not
+ * closing), its area and dot, the hex field and the window's --g1.
  */
-const PICK_SCRIPT = `
-  return (async () => {
+const PICK_PRELUDE = `
   const frames = (n) => new Promise((r) => {
     const step = () => (n-- > 0 ? requestAnimationFrame(step) : r());
     step();
   });
   const root = document.documentElement;
-  const g1 = () => getComputedStyle(root).getPropertyValue("--g1").trim();
   const panels = document.querySelectorAll("#hune-space-theme:not(.closing)");
   const panel = panels[panels.length - 1];
-  if (!panel) return { error: "no panel" };
-  const out = { nativeColorInputs: panel.querySelectorAll("input[type=color]").length };
-  panel.querySelector(".hst-add").click();
-  await frames(2);
-  const sv = panel.querySelector(".hst-sv");
-  const dot = panel.querySelector(".hst-sv-dot");
-  const hex = panel.querySelector(".hst-hex input");
-  out.pickerShown = !!sv && sv.getBoundingClientRect().height > 0;
-  if (!out.pickerShown) return out;
+  const sv = panel && panel.querySelector(".hst-sv");
   const read = () => {
     const a = sv.getBoundingClientRect();
-    const b = dot.getBoundingClientRect();
+    const b = panel.querySelector(".hst-sv-dot").getBoundingClientRect();
     return {
       x: (b.left + b.width / 2 - a.left) / a.width,
       y: (b.top + b.height / 2 - a.top) / a.height,
-      hex: hex.value,
-      g1: g1(),
+      hex: panel.querySelector(".hst-hex input").value,
+      g1: getComputedStyle(root).getPropertyValue("--g1").trim(),
     };
   };
-  out.before = read();
-  const r = sv.getBoundingClientRect();
-  const u = window.windowUtils;
-  const at = (fx, fy) => [r.left + r.width * fx, r.top + r.height * fy];
-  // The arguments EventUtils.synthesizeMouse passes: a widget-level mouse
-  // event, so the pointer events and the capture are the real ones.
-  const mouse = (type, [x, y], buttons) =>
-    u.sendMouseEvent(type, x, y, 0, type === "mousemove" ? 0 : 1, 0, false, 0,
-      MouseEvent.MOZ_SOURCE_MOUSE, false, false, buttons, 0);
-  try {
-    mouse("mousedown", at(0.8, 0.2), 1);
+`;
+
+/** Opens the custom colour picker; its area's rectangle and the first read. */
+const PICK_OPEN = `${PICK_PRELUDE}
+  return (async () => {
+    if (!panel) return { error: "no panel" };
+    const out = { nativeColorInputs: panel.querySelectorAll("input[type=color]").length };
+    panel.querySelector(".hst-add").click();
     await frames(2);
-    out.down = read();
-    mouse("mousemove", at(0.3, 0.6), 1);
-    await frames(2);
-    out.moved = read();
-    mouse("mouseup", at(0.3, 0.6), 0);
-  } catch (e) {
-    return { ...out, error: "mouse events: " + e };
-  }
-  hex.focus();
-  hex.value = "#2E86C1";
-  hex.dispatchEvent(new Event("input", { bubbles: true }));
-  await frames(2);
-  out.typed = read();
-  out.looks = Services.prefs.getStringPref("hune.spaces.looks", "{}");
-  panel.querySelector(".hst-foot .btn.primary")?.click();
-  return out;
+    const area = panel.querySelector(".hst-sv");
+    out.pickerShown = !!area && area.getBoundingClientRect().height > 0;
+    if (!out.pickerShown) return out;
+    const r = area.getBoundingClientRect();
+    out.rect = { left: r.left, top: r.top, width: r.width, height: r.height };
+    out.before = read();
+    return out;
   })();
 `;
+
+/** Two frames later: the picker's read. */
+const PICK_READ = `${PICK_PRELUDE}
+  return (async () => { await frames(2); return read(); })();
+`;
+
+/** Types a hex, reads, applies the colour. */
+const PICK_TYPE = `${PICK_PRELUDE}
+  return (async () => {
+    const hex = panel.querySelector(".hst-hex input");
+    hex.focus();
+    hex.value = "#2E86C1";
+    hex.dispatchEvent(new Event("input", { bubbles: true }));
+    await frames(2);
+    const typed = read();
+    const looks = Services.prefs.getStringPref("hune.spaces.looks", "{}");
+    panel.querySelector(".hst-foot .btn.primary")?.click();
+    return { typed, looks };
+  })();
+`;
+
+/**
+ * One mouse event on the window: the widget-level one of windowUtils where
+ * it has it, else the pointer actions of Marionette (both give the page
+ * the real pointer events, so setPointerCapture finds its pointer).
+ */
+async function mouse(
+  m: MarionetteClient,
+  type: "mousedown" | "mousemove" | "mouseup",
+  x: number,
+  y: number,
+): Promise<void> {
+  const viaUtils = await m.executeScript(
+    `const u = window.windowUtils;
+     if (typeof u.sendMouseEvent !== "function") return false;
+     u.sendMouseEvent(${JSON.stringify(type)}, ${x}, ${y}, 0,
+       ${
+      type === "mousemove" ? 0 : 1
+    }, 0, false, 0, MouseEvent.MOZ_SOURCE_MOUSE,
+       false, false, ${type === "mouseup" ? 0 : 1}, 0);
+     return true;`,
+  );
+  if (viaUtils) return;
+  const step = type === "mousedown"
+    ? [
+      { type: "pointerMove", duration: 0, x: Math.round(x), y: Math.round(y) },
+      {
+        type: "pointerDown",
+        button: 0,
+      },
+    ]
+    : type === "mousemove"
+    ? [{ type: "pointerMove", duration: 0, x: Math.round(x), y: Math.round(y) }]
+    : [{ type: "pointerUp", button: 0 }];
+  await m.send("WebDriver:PerformActions", {
+    actions: [{
+      type: "pointer",
+      id: "mouse",
+      parameters: { pointerType: "mouse" },
+      actions: step,
+    }],
+  });
+}
 
 interface PickRead {
   x: number;
@@ -511,7 +586,14 @@ export async function checkSpaceColour(
       Boolean,
       20,
     );
-    const r = await s.m.executeScript(PICK_SCRIPT) as {
+    const open = await s.m.executeScript(PICK_OPEN) as {
+      error?: string;
+      nativeColorInputs: number;
+      pickerShown: boolean;
+      rect: { left: number; top: number; width: number; height: number };
+      before: PickRead;
+    };
+    const r: {
       error?: string;
       nativeColorInputs: number;
       pickerShown: boolean;
@@ -520,7 +602,24 @@ export async function checkSpaceColour(
       moved: PickRead;
       typed: PickRead;
       looks: string;
-    };
+    } = { ...open } as never;
+    if (open.pickerShown && !open.error) {
+      const { left, top, width, height } = open.rect;
+      const at = (fx: number, fy: number): [number, number] => [
+        left + width * fx,
+        top + height * fy,
+      ];
+      try {
+        await mouse(s.m, "mousedown", ...at(0.8, 0.2));
+        r.down = await s.m.executeScript(PICK_READ);
+        await mouse(s.m, "mousemove", ...at(0.3, 0.6));
+        r.moved = await s.m.executeScript(PICK_READ);
+        await mouse(s.m, "mouseup", ...at(0.3, 0.6));
+      } catch (e) {
+        r.error = "mouse events: " + (e instanceof Error ? e.message : e);
+      }
+      if (!r.error) Object.assign(r, await s.m.executeScript(PICK_TYPE));
+    }
     d.result = r;
     const bad = (what: string) =>
       f.push(

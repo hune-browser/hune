@@ -222,6 +222,10 @@ No Floorp file. Hune's files:
 | `browser-features/modules/actors/NR{StartPage,SearchEngine,WelcomePage,Workspaces}Child.sys.mts`, `NR{WelcomePage,Workspaces}Parent.sys.mts` | Dev-port trust checks compiled out of release builds; debug lines no longer print the dev port | v0.9 P0 dev URLs |
 | `browser-features/modules/modules/NoranekoUpdateChecker.sys.mts`, `os-automotor/OSFrontEndManager.sys.mts` | Both always used a dev address (`update.xml` on port 5173, progress window on 5192); release builds have none, the checker returns nothing and no window opens (neither module is imported today) | v0.9 P0 dev URLs |
 | `browser-features/chrome/common/designs/utils/css.ts` (`getDevIconBasePath`) | The raw-CSS branch's icon base is the designs dev server only in a dev build | v0.9 P0 dev URLs |
+| `hune/chrome/theme/{frame,menus,misc,topbar}.css`, `hune.css`, `pages.css` (one `@import` line each), new `private.css`, `private-mark.svg`, `private-logo.svg` | Chrome and popups: `--hune-popup` (panel colour washed with the space colour) for menus, panels and the address results; address field keeps its size on focus, 2 px ring, side field ends inside the sidebar; site panel redone; zoom pill; window buttons reach the corner; private window and about:privatebrowsing in Hune's graphite, not violet | v0.9 P5 |
+| `browser-features/chrome/common/hune-zoom/{index,types}.ts` | Page zoom level pill (Ctrl+wheel, Ctrl +/-, menu) with a reset, 1.5 s | v0.9 P5 |
+| `browser-features/chrome/common/hune-theme/shortcut-list.ts` (new), `hune/shortcuts.ts` (new), `docs/shortcuts.md` | One list of every shortcut of the window; the doc's tables are generated from it | v0.9 P5 |
+| `hune/qa-chrome.ts` (new), `hune/qa.ts` (import, `go` lines, default list), `hune/visual.ts` (popup screens appended), `hune/check.ts`, `hune/{chrome_popups,shortcuts}_test.ts` | QA checks urlbar-focus, popup-tint, caption-corner, private, zoom-pill, shortcuts, edge-distance | v0.9 P5 |
 
 ## v0.9 P4: space theme and transparency
 
