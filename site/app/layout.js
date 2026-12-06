@@ -25,6 +25,9 @@ export const viewport = {
 // While html.anim-pending is set (no JS, reduced motion, or any page but the home page: never; only the home page runs Motion.js), sections.css holds the start states of the scroll animations
 // until Motion.js has set them itself, so the final content never flashes. A 6 s timer removes it if that never happens.
 // Every load starts at the top so the hero intro is always seen: no scroll restoration on reload.
+// Leaving the page (a reload, a link to another site) fades it out: the browser keeps showing the old page until the
+// new one paints, and the new one starts with its hero hidden, so without the fade the finished page would vanish
+// at once before the intro. It comes back on its own if no page replaces it (a download, a mail link, the back cache).
 // The hero stays hidden while data-intro="wait" (globals.css) and Hero.js takes over; if its script has not run
 // within 12 s (failed or very slow), the hero simply shows, still, and Hero.js then skips the intro.
 const theme = `var r = document.documentElement, t; try { t = localStorage.getItem('hune-theme'); } catch (e) {}
@@ -33,7 +36,10 @@ r.classList.add('js');
 if (location.pathname === '/' && !matchMedia('(prefers-reduced-motion: reduce)').matches) { r.classList.add('anim-pending'); setTimeout(function () { r.classList.remove('anim-pending'); }, 6000); }
 r.dataset.intro = 'wait';
 setTimeout(function () { if (r.dataset.intro === 'wait') r.dataset.intro = 'off'; }, 12000);
-if (!location.hash) { history.scrollRestoration = 'manual'; scrollTo(0, 0); }`;
+if (!location.hash) { history.scrollRestoration = 'manual'; scrollTo(0, 0); }
+var back = function () { delete r.dataset.leave; };
+addEventListener('beforeunload', function () { r.dataset.leave = ''; setTimeout(back, 3000); });
+addEventListener('pageshow', function (e) { if (e.persisted) back(); });`;
 
 export default function RootLayout({ children }) {
   return (

@@ -9,6 +9,7 @@
 /* A long in-page jump fades the page out and back in (SmoothScroll.js) */
 html[data-jump] body { transition: opacity .2s var(--ease-soft); }
 html[data-jump="out"] body { opacity: 0; }
+html[data-leave] body { opacity: 0; transition: opacity .22s var(--ease-soft); }
 ::selection { background: color-mix(in srgb, var(--dusk) 30%, transparent); color: inherit; }
 html { -webkit-font-smoothing: antialiased; background: var(--bg); }
 body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); }
