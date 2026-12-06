@@ -72,10 +72,3 @@ for (const ico of ["hune.ico", "private/private.ico"]) {
     for (const s of [16, 24, 32, 48, 256]) assert(sizes.has(s), `no ${s}px`);
   });
 }
-
-Deno.test("icon-sheet.png exists", async () => {
-  const st = await Deno.stat(
-    path.join(ICONS, "..", "icon-sheet.png"),
-  );
-  assert(st.size > 1000);
-});

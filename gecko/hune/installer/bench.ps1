@@ -12,8 +12,8 @@
 # application id, which would replace a real install on a PC; Defender
 # exclusions need an administrator):
 #
-#   pwsh -File hune/installer/bench.ps1 -Iscc <ISCC.exe> -Source <Hune folder>
-#       [-OmniSource <Hune folder packed with --omni>] -Out _dist/installer-bench
+#   pwsh -File hune/installer/bench.ps1 -Iscc <ISCC.exe> -Source <Hune folder, loose files>
+#       [-OmniSource <Hune folder packed in omni.ja>] -Out _dist/installer-bench
 
 param(
   [Parameter(Mandatory = $true)][string]$Iscc,
@@ -94,14 +94,10 @@ function Build-Setup([string]$name, [string]$src, [string[]]$extra) {
 }
 
 $variants = @(
-  @{ name = 'lzma-ultra64-solid (current)'; src = $Source; extra = @() },
-  @{ name = 'lzma-ultra64-solid dict 64 MB'; src = $Source; extra = @('--dict', '65536') },
-  @{ name = 'lzma-ultra64-solid dict 16 MB'; src = $Source; extra = @('--dict', '16384') },
-  @{ name = 'lzma-ultra64-solid dict 4 MB'; src = $Source; extra = @('--dict', '4096') }
+  @{ name = 'loose files (before)'; src = $Source; extra = @() }
 )
 if ($OmniSource) {
-  $variants += @{ name = 'omni.ja + current packing'; src = $OmniSource; extra = @() }
-  $variants += @{ name = 'omni.ja + dict 16 MB'; src = $OmniSource; extra = @('--dict', '16384') }
+  $variants += @{ name = 'omni.ja (ships)'; src = $OmniSource; extra = @() }
 }
 
 # A plain copy of the same files: the floor for any installer.

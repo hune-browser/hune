@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: MPL-2.0
 #
-# Draws hune/branding/icon-sheet.png: Hune's icon at 16, 24, 32 and 48 px
+# Draws _dist/icon-sheet.png (not committed: it holds Windows icon pixels): Hune's icon at 16, 24, 32 and 48 px
 # beside three Windows icons (a folder, Edge, Settings), on a light and a dark
 # background, each size once at 1x and once enlarged 4x. The Windows icons are
 # read from this PC at run time (PrivateExtractIcons); nothing of theirs is
-# kept in the repository except their pixels in the sheet, a comparison aid.
+# kept in the repository: the sheet is a local comparison aid.
 #
 #   python -I hune/branding/icon-sheet.py
 #
@@ -118,7 +118,9 @@ def main() -> None:
                 panel.alpha_composite(icon, (pad + c * cell, y))
             y += size * z + pad
         sheet.paste(panel, (p * panel_w, 0))
-    sheet.convert("RGB").save(os.path.join(HERE, "icon-sheet.png"), optimize=True)
+    out = os.path.join(HERE, "..", "..", "_dist")
+    os.makedirs(out, exist_ok=True)
+    sheet.convert("RGB").save(os.path.join(out, "icon-sheet.png"), optimize=True)
 
 
 if __name__ == "__main__":

@@ -353,14 +353,10 @@ Details:
   does not shrink. Checks on the packed build: `session-smoke.ts --bin` OK
   (4 of 4 runs; one run on the unpacked build failed because the welcome tab
   opened over the settings tab, a race that exists without omni.ja),
-  `prefcheck.ts` 0 differ, the pages above load. **Not the default**,
-  because `strings.ts --check --runtime` and `package.ts --check-names`
-  read loose files and would pass without looking at anything on a packed
-  folder, and CI runs them on the package: they must run on the unpacked
-  folder first (or learn to read the archives). To turn it on: add `--omni`
-  to the package step of `.github/workflows/hune-gecko-windows.yml` after
-  moving those two checks before it; the update zip is the same folder, so
-  it benefits too.
+  `prefcheck.ts` 0 differ, the pages above load. **Not the default at the
+time (2026-12-03)**; it is since 2026-12-06 (see "Installer run time"
+below, which also says how the checks that read loose files run before the
+packing).
 - **Nothing else removed.** DevTools (19.9 MB) stays. The 131 `pages-settings`
   fonts are the subsets of the font families by script; not checked file by
   file. `hyphenation` (5.6 MB) and `dictionaries` stay: they are features.
@@ -729,12 +725,42 @@ Where the time goes (Hune today, 17.9 s):
 - A stub installer stays out (decision 4): it would not shorten the
   extraction.
 
-Decision: keep the packing of `hune.iss` (lzma2/ultra64, solid, 256 MB; the
-dictionary stays as is, a smaller one only makes the setup bigger). The gain
-is `--omni` as the default of `package.ts`, which P8 does not own and which
-changes what ships (docs/light.md "omni.ja": the earlier note found no gain
-on the installer's size; it did not time the run). It needs the session smoke
-test on an omni package and the per-file updater checked, so it is left to the
-coordinator: one flag in the "Build UI and package" step of the workflows and
-in `release.yml`. `hune/installer.ts` now takes `--compression`, `--solid`,
-`--dict` and `--out` for such measurements; the defaults are unchanged.
+Decision (2026-12-06, Thomas asked for a faster run): `package.ts` packs
+chrome and resources into `omni.ja` **by default** (`--no-omni` keeps the
+loose files). The packing of `hune.iss` stays (lzma2/ultra64, solid, 256 MB
+dictionary: a smaller one only makes the setup bigger). Before and after, the
+same runner and package: silent install **17.9 s to 9.9 s** (12,507 files to
+60), setup 96.5 MB to 96.3 MB, Firefox's installer 13.0 s.
+
+What the default changes, and how each risk is covered:
+
+- **Checks that read loose files.** `strings.ts --check --runtime` and the
+  file-name and dev-address checks used to run on the finished folder.
+  `package.ts` now runs all three before packing (file names, dev addresses
+  in files and in archives, the visible Firefox text of the built-in
+  languages); `strings.ts --runtime` on an already packed folder says so
+  instead of passing silently.
+- **Updates.** The per-file list (`hune-release`, `release.ts`) treats
+  `omni.ja` and `browser/omni.ja` as two files. A copy installed before this
+  change has thousands of loose files that the new list no longer has, so
+  `planUpdate` takes the whole zip (too many changes); later releases fetch
+  only the archive that changed (`update_test.ts`, "P8: an omni.ja layout
+  updates a loose one by the zip, and itself by files"). Cost: a release
+  that changes Hune's interface re-downloads the archive holding it
+  (sizes: bench run artifact `installer-bench`, step "Installer run-time
+  bench"), where loose files used to update a few kilobytes of CSS; the zip
+  mode applies when the changed archives weigh more than half of the zip.
+- **The first update of a pre-omni copy** is therefore a full zip once.
+- The installer's upgrade path (`smoke.ps1`: install, install over it,
+  uninstall) runs on the omni package in CI like the rest.
+
+`hune/installer.ts` takes `--compression`, `--solid`, `--dict` and `--out`
+for such measurements; the defaults are unchanged.
+
+The private window's own icon: `private_browsing.exe` (the "New private
+window" shortcut and the private taskbar group) carries Hune's private icon
+(`rcedit --set-icon`). The window icon of a private window comes from a
+second icon group inside `hune.exe`; rcedit's `--set-icon` replaces only the
+first group and has no option for another, so it stays Hune's standard icon.
+Writing that group needs a resource editor that targets a group id (not in
+the pipeline); left as is.
