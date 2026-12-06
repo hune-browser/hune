@@ -187,6 +187,10 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
     "exe": "launchHune itself",
   },
   "qa-system.ts": { "Deno.execPath()": "runs prefcheck.ts" },
+  "qa-theme.ts": {
+    '"powershell"':
+      "reads the screen under the window, sets the CI runner's desktop colour",
+  },
   "qa.ts": { "cmd[0]": "`qa.ts step`: CI steps that are not browsers" },
   "update-smoke.ts": { '"taskkill"': "stops the updated Hune" },
   "upstream.ts": { '"git"': "git" },

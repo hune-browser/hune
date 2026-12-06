@@ -30,6 +30,10 @@ import {
   defaultTheme,
   lookColorOf,
   resolve,
+  TINT_ANGLE_PREF,
+  TINT_PREF,
+  TINT_VARS,
+  tintVars,
 } from "./model.ts";
 import { openPanel, type Panel, PANEL_ID } from "./panel.ts";
 import {
@@ -52,6 +56,8 @@ const ATTR = "hune-space-theme";
 const FOLLOW_ATTR = "hune-space-follow";
 /** Set while the panel is open: changes show without the cross-fade. */
 const EDITING_ATTR = "hune-space-theme-editing";
+/** Set when the global tint (Settings > Appearance) is on. */
+const TINT_ATTR = "hune-tint";
 
 function isPrivate(): boolean {
   try {
@@ -116,6 +122,16 @@ export default class HuneSpaceTheme extends NoraComponentBase {
 
     const [themes, setThemes] = createSignal(readThemes());
     const stopWatching = onSpacesChanged(() => setThemes(readThemes()));
+
+    const readTint = () => ({
+      color: Services.prefs.getStringPref(TINT_PREF, ""),
+      angle: Services.prefs.getIntPref(TINT_ANGLE_PREF, 180),
+    });
+    const [tint, setTint] = createSignal(readTint());
+    const tintObserver = { observe: () => setTint(readTint()) };
+    for (const p of [TINT_PREF, TINT_ANGLE_PREF]) {
+      Services.prefs.addObserver(p, tintObserver);
+    }
 
     /** What the window and the pages show now. */
     let current: { vars: Vars; follow: boolean } = {
@@ -183,6 +199,15 @@ export default class HuneSpaceTheme extends NoraComponentBase {
         paintPages();
         // The panel edits one space: it closes when another one is shown.
         if (panel && panelSpace !== id) panel.close();
+      });
+      createEffect(() => {
+        const { color, angle } = tint();
+        const vars = tintVars(color, angle, mode());
+        for (const name of TINT_VARS) root.style.removeProperty(name);
+        for (const [name, value] of Object.entries(vars ?? {})) {
+          root.style.setProperty(name, value);
+        }
+        root.toggleAttribute(TINT_ATTR, !!vars);
       });
       return dispose;
     });
@@ -256,6 +281,11 @@ export default class HuneSpaceTheme extends NoraComponentBase {
     onCleanup(() => {
       dispose();
       stopWatching();
+      for (const p of [TINT_PREF, TINT_ANGLE_PREF]) {
+        Services.prefs.removeObserver(p, tintObserver);
+      }
+      for (const name of TINT_VARS) root.style.removeProperty(name);
+      root.removeAttribute(TINT_ATTR);
       removeMenuItem();
       modeObserver.disconnect();
       globalThis.removeEventListener("DOMContentLoaded", onPageLoad, true);

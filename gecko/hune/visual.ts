@@ -1308,8 +1308,26 @@ const SCREENS: Screen[] = [
     },
   })),
   {
+    id: "space-theme-picker",
+    title: "Space theme, a colour picked in the panel (v0.9 P4)",
+    group: "window",
+    async prep(c: Ctx) {
+      await openSpaceTheme(c, "leaf", {
+        ...SPACE_THEMES[0][3],
+        c2: "#7FB3D5/#10202A",
+      });
+      await c.chrome(
+        `const p = document.getElementById("hune-space-theme");
+         p.querySelectorAll(".hst-stop")[1]?.click();
+         p.querySelector(".hst-add")?.click();`,
+      );
+      await sleep(400);
+    },
+  },
+  {
     id: "loading",
-    title: "A page still loading: the space's background and the gust line",
+    title:
+      "A page still loading: the card stays plain, the line in the address bar (v0.9 P4)",
     group: "window",
     async prep(c) {
       await openSpaceTheme(c, "home", SPACE_THEMES[0][3]);
