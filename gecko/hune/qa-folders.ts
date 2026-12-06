@@ -357,7 +357,19 @@ export async function checkFolders(
     d.foldSleep = asleep;
     d.foldProbe = await chrome(
       m,
-      `return { probe: window.__huneFolderSleep ?? null, tabs: gBrowser.getAllTabGroups().find((x) => x.label === "Recipes").tabs.map((t) => [t.linkedBrowser?.currentURI?.spec, t.selected, t.hidden, t.hasAttribute("busy")]) };`,
+      `return (async () => {
+       const tabs = gBrowser.getAllTabGroups().find((x) => x.label === "Recipes").tabs;
+       const out = { probe: window.__huneFolderSleep ?? null, before: tabs.map((t) => [t.linkedBrowser?.currentURI?.spec, t.selected, t.hidden, t.hasAttribute("busy"), t.hasAttribute("pending"), !!t.undiscardable]) };
+       out.discard = [];
+       for (const t of tabs) { try { out.discard.push([gBrowser.discardBrowser(t, true), t.hasAttribute("pending")]); } catch (e) { out.discard.push(String(e)); } }
+       const loose = gBrowser.addTrustedTab("about:robots");
+       await new Promise((r) => setTimeout(r, 1500));
+       try { await gBrowser.explicitUnloadTabs([loose]); } catch (e) { out.looseErr = String(e); }
+       await new Promise((r) => setTimeout(r, 1500));
+       out.loosePending = loose.hasAttribute("pending");
+       try { out.looseDiscard = [gBrowser.discardBrowser(loose, true), loose.hasAttribute("pending")]; } catch (e) { out.looseDiscardErr = String(e); }
+       return out;
+       })();`,
     );
     if (!asleep?.every(Boolean)) {
       fail("a folded folder's tabs do not sleep", asleep);
