@@ -428,6 +428,7 @@ const PANEL_SOURCE = "browser-features/chrome/common/hune-space-theme/panel.ts";
  * reads the dot, the hex field and the window's --g1 two frames later.
  */
 const PICK_SCRIPT = `
+  return (async () => {
   const frames = (n) => new Promise((r) => {
     const step = () => (n-- > 0 ? requestAnimationFrame(step) : r());
     step();
@@ -474,6 +475,7 @@ const PICK_SCRIPT = `
   out.looks = Services.prefs.getStringPref("hune.spaces.looks", "{}");
   panel.querySelector(".hst-foot .btn.primary")?.click();
   return out;
+  })();
 `;
 
 interface PickRead {
@@ -644,6 +646,7 @@ export async function checkLoadingClean(
 }
 
 const TINT_STATE = `
+  return (async () => {
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   const root = document.documentElement;
   const cs = getComputedStyle(root);
@@ -655,6 +658,7 @@ const TINT_STATE = `
     space: root.getAttribute("hune-space-theme"),
     body: getComputedStyle(document.body).backgroundImage,
   };
+  })();
 `;
 
 export async function checkGlobalTint(
