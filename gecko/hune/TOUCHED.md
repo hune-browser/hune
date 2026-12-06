@@ -242,3 +242,15 @@ No Floorp file unless listed. Hune's files:
 | `browser-features/chrome/common/hune-zoom/{index,types}.ts` | Page zoom level pill (Ctrl+wheel, Ctrl +/-, menu) with a reset, 1.5 s | v0.9 P5 |
 | `browser-features/chrome/common/hune-theme/shortcut-list.ts` (new), `hune/shortcuts.ts` (new), `docs/shortcuts.md` | One list of every shortcut of the window; the doc's tables are generated from it | v0.9 P5 |
 | `hune/qa-chrome.ts` (new), `hune/qa.ts` (import, `go` lines, default list), `hune/visual.ts` (popup screens appended), `hune/check.ts`, `hune/{chrome_popups,shortcuts}_test.ts` | QA checks urlbar-focus, popup-tint, caption-corner, private, zoom-pill, shortcuts, edge-distance | v0.9 P5 |
+
+## v0.9 P4: space theme and transparency
+
+No Floorp file. Hune's files:
+
+| File | Why | Phase |
+| --- | --- | --- |
+| `browser-features/chrome/common/hune-space-theme/{index,model,panel}.ts`, its test | In-panel colour picker (saturation and brightness area, hue strip, hex field) instead of a hidden `<input type=color>`; the global tint (`hune.theme.tint`, `hune.theme.tint.angle`) under every space; the transparency control only where Windows 11 draws a backdrop | v0.9 P4 |
+| `hune/chrome/theme/space-theme.css`, `hune/prefs/space-theme.js` | The loading backdrop (#56) removed; the tint layer; the frame stays plain without a backdrop; the picker's look; the tint prefs | v0.9 P4 |
+| `hune/qa-theme.ts` (new), `hune/qa.ts` (registration lines), `hune/qa_sandbox_test.ts` (one `NOT_A_BROWSER` line) | QA `space-colour`, `mica`, `loading-clean`, `global-tint` (CA-40 to CA-43) | v0.9 P4 |
+| `hune/visual.ts` (screen `space-theme-picker`, `loading` title) | The picker and the plain loading card in the bench | v0.9 P4 |
+| `browser-features/chrome/common/hune-theme/locale.ts` (three strings in each dictionary) | "Hue", "Saturation and brightness", "Hex colour": the page locale test needs them in the 11 languages (P9's file, lines added only) | v0.9 P4 |

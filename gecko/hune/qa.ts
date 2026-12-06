@@ -142,6 +142,13 @@ export * from "./qa-features.ts";
 export * from "./qa-system.ts";
 export * from "./qa-packs.ts";
 export * from "./qa-newtab.ts";
+import {
+  checkGlobalTint,
+  checkLoadingClean,
+  checkMica,
+  checkSpaceColour,
+} from "./qa-theme.ts";
+export * from "./qa-theme.ts";
 export * from "./qa-sidebar.ts";
 export * from "./qa-chrome.ts";
 
@@ -226,7 +233,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   const only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint",
   ).split(",");
   const langs = arg("--langs", "en-US,fr,de").split(",");
   const themes = arg("--themes", "day,night").split(",");
@@ -280,6 +287,10 @@ async function main(): Promise<void> {
     "network",
     (d, f) => checkNetwork(bin, Number(arg("--network-seconds", "120")), d, f),
   );
+  await go("space-colour", (d, f) => checkSpaceColour(bin, d, f));
+  await go("mica", (d, f) => checkMica(bin, d, f));
+  await go("loading-clean", (d, f) => checkLoadingClean(bin, d, f));
+  await go("global-tint", (d, f) => checkGlobalTint(bin, d, f));
   await go("packs", (d, f) => checkPacks(bin, d, f));
   await go(
     "packs-download",
