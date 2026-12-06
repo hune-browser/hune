@@ -1546,7 +1546,68 @@ const SCREENS: Screen[] = [
       await sleep(1500);
     },
   },
+  {
+    id: "panel-site",
+    title: "Site panel (the shield)",
+    group: "popups",
+    async prep(c) {
+      await c.open(c.base);
+      await c.chrome(`gTrustPanelHandler.showPopup({});`);
+      await sleep(1800);
+    },
+  },
+  {
+    id: "panel-extensions",
+    title: "Extensions panel",
+    group: "popups",
+    async prep(c) {
+      await c.chrome(`gUnifiedExtensions.togglePanel();`);
+      await sleep(1500);
+    },
+  },
+  // Menus in a space with a colour: set last, the colour stays on the window.
+  {
+    id: "menu-main-space-warm",
+    title: "Main menu in a warm space",
+    group: "popups",
+    async prep(c) {
+      await spaceColour(c, "#d94f3a");
+      await c.chrome(`PanelUI.show();`);
+      await sleep(1500);
+    },
+  },
+  {
+    id: "menu-main-space-cool",
+    title: "Main menu in a cool space",
+    group: "popups",
+    async prep(c) {
+      await spaceColour(c, "#3a6fd9");
+      await c.chrome(`PanelUI.show();`);
+      await sleep(1500);
+    },
+  },
+  {
+    id: "panel-site-space-cool",
+    title: "Site panel in a cool space",
+    group: "popups",
+    async prep(c) {
+      await spaceColour(c, "#3a6fd9");
+      await c.open(c.base);
+      await c.chrome(`gTrustPanelHandler.showPopup({});`);
+      await sleep(1800);
+    },
+  },
 ];
+
+/** The window as if the current space had this colour (the space theme feature sets the same tokens). */
+async function spaceColour(c: Ctx, colour: string): Promise<void> {
+  await c.chrome(
+    `document.documentElement.setAttribute("hune-space-theme", "on");
+     document.documentElement.style.setProperty("--g1", arguments[0]);`,
+    [colour],
+  );
+  await sleep(400);
+}
 
 /** Screens that cannot be captured by this bench, whatever the machine. */
 export const NOT_COVERED: Uncovered[] = [
@@ -1559,6 +1620,16 @@ export const NOT_COVERED: Uncovered[] = [
     screen: "Link context menu",
     why:
       "a trusted right click on a link needs the OS pointer; the page and tab menus are captured instead",
+  },
+  {
+    screen: "Private window and its start page",
+    why:
+      "a private window is a second OS window: the bench captures the first. QA `private` opens one, reads its tokens and writes the start page's pixels to shots/private-newtab.png",
+  },
+  {
+    screen: "Zoom level pill",
+    why:
+      "it lives 1.5 s after a zoom change: QA `zoom-pill` reads it while it shows",
   },
   {
     screen: "Ctrl+Tab held down",
@@ -1817,6 +1888,23 @@ async function capture(
   };
 }
 
+type Started = Awaited<ReturnType<typeof start>>;
+
+/**
+ * Errors after which the Marionette client stays out of step with the
+ * browser (tools/src/browser_connector.ts reads the answers in order and
+ * leaves a late one in the stream): the session is of no more use.
+ */
+export function sessionBroken(error: string): boolean {
+  return /Read timeout|Marionette connection closed|Invalid response|Broken pipe|connection (was )?reset/i
+    .test(error);
+}
+
+/** Whether the session still answers (a read timeout swallowed by `poll` hides it). */
+function answers(c: Ctx): Promise<boolean> {
+  return within(10_000, c.chrome("return 1;")).then(() => true, () => false);
+}
+
 async function runSession(
   bin: string,
   out: string,
@@ -1845,7 +1933,6 @@ async function runSession(
       huneErrors: [],
       otherErrors: [],
     }));
-  let s: Awaited<ReturnType<typeof start>>;
   const startOnce = () =>
     start(bin, {
       headed: popupMode,
@@ -1866,12 +1953,11 @@ async function runSession(
         MOZ_HEADLESS_HEIGHT: String(size[1]),
       },
     });
-  try {
-    // Marionette sometimes never opens its port on the runner: a fresh
-    // profile and one more try, then up to three.
+  // Marionette sometimes never opens its port on the runner: a fresh
+  // profile and one more try, then up to three.
+  const openSession = async (): Promise<Started> => {
     let last: unknown;
-    s = undefined as unknown as typeof s;
-    for (let attempt = 1; attempt <= 3 && !s; attempt++) {
+    for (let attempt = 1; attempt <= 3; attempt++) {
       try {
         const started = await startOnce();
         // The web content process sometimes never comes up on a runner: every
@@ -1889,52 +1975,98 @@ async function runSession(
           await quit(started);
           throw new Error("the content process never drew a local page");
         }
-        s = started;
+        try {
+          await started.m.send("WebDriver:SetWindowRect", {
+            x: 0,
+            y: 0,
+            width: size[0],
+            height: size[1],
+          });
+        } catch { /* the default size stays */ }
+        return started;
       } catch (e) {
         last = e;
         console.log(`[visual] start ${attempt} failed: ${e}`);
       }
     }
-    if (!s) throw last;
+    throw last;
+  };
+  let s: Started;
+  try {
+    s = await openSession();
   } catch (e) {
     return fail(`start: ${e instanceof Error ? e.message : e}`);
   }
-  const { m } = s;
-  try {
-    await m.send("WebDriver:SetWindowRect", {
-      x: 0,
-      y: 0,
-      width: size[0],
-      height: size[1],
-    });
-  } catch { /* the default size stays */ }
   const c: Ctx = {
-    m,
+    m: s.m,
     theme,
     scale,
     base,
     popups: popupMode,
     settle: 1200,
     async chrome(script, args = []) {
-      await m.setContext("chrome");
-      return await m.executeScript(script, args);
+      await c.m.setContext("chrome");
+      return await c.m.executeScript(script, args);
     },
     async open(url, ready = DRAWN) {
-      await openTab(m, url);
-      await poll(() => within(5000, m.executeScript(ready)), Boolean, 25);
+      await openTab(c.m, url);
+      await poll(() => within(5000, c.m.executeScript(ready)), Boolean, 25);
       await sleep(600);
-      await m.setContext("chrome");
+      await c.m.setContext("chrome");
     },
   };
-  try {
+  const prepare = async () => {
     await sleep(3000);
     await plantImportFixture(c).catch((e) =>
       console.log(`[visual] import fixture not planted: ${e}`)
     );
     await closeOverlays(c);
+  };
+  // After a Marionette read timeout the client answers out of step for the
+  // rest of the session (night 2x, run 47701045762: every call timed out
+  // for 6 minutes, then the bench died without visual.json). A fresh
+  // session, once, and the screen again.
+  let restarted = false;
+  const restart = async (why: string): Promise<boolean> => {
+    if (restarted) return false;
+    restarted = true;
+    console.log(`[visual] ${theme} ${scale}x: ${why}; a new session`);
+    await quit(s);
+    try {
+      s = await openSession();
+    } catch (e) {
+      console.log(`[visual] ${theme} ${scale}x: no new session: ${e}`);
+      return false;
+    }
+    c.m = s.m;
+    await prepare();
+    return true;
+  };
+  const broken = async (error: string) =>
+    sessionBroken(error) || !await answers(c);
+  const shoot = (sc: Screen, name: string) =>
+    capture(out, c, sc, name, popupMode).catch((e) => ({
+      file: "",
+      error: String(e),
+      huneErrors: [],
+      otherErrors: [],
+    }));
+  // Once the second session stops answering too, the screens left are
+  // failed lines, not 30 s timeouts each until the job's limit.
+  let dead = "";
+  try {
+    await prepare();
     for (const sc of wanted) {
       const name = shotName({ screen: sc.id, theme, scale });
-      const r = await capture(out, c, sc, name, popupMode);
+      let r = dead
+        ? { file: "", error: dead, huneErrors: [], otherErrors: [] }
+        : await shoot(sc, name);
+      if (!dead && r.error && await broken(r.error)) {
+        if (await restart(r.error)) r = await shoot(sc, name);
+        if (r.error && await broken(r.error)) {
+          dead = `the session stopped answering (${r.error})`;
+        }
+      }
       shots.push({
         screen: sc.id,
         title: sc.title,
@@ -1944,11 +2076,20 @@ async function runSession(
         ...r,
       });
       console.log(`[visual] ${theme} ${scale}x ${sc.id}: ${r.error ?? "ok"}`);
-      await closeOverlays(c);
+      if (dead) continue;
+      try {
+        await closeOverlays(c);
+      } catch (e) {
+        if (!await restart(String(e))) {
+          dead = `the session stopped answering (${e})`;
+        }
+      }
     }
+    const m = c.m;
     // The settings: one capture per section, ids read from the page.
     if (
-      groups.includes("pages") && (!only.length || only.includes("settings"))
+      !dead && groups.includes("pages") &&
+      (!only.length || only.includes("settings"))
     ) {
       try {
         const ids = await settingsSections(c);
@@ -2012,7 +2153,22 @@ async function runSession(
           otherErrors: [],
         });
       }
-      await closeOverlays(c);
+      await closeOverlays(c).catch(() => {});
+    } else if (
+      dead && groups.includes("pages") &&
+      (!only.length || only.includes("settings"))
+    ) {
+      shots.push({
+        screen: "settings",
+        title: "Settings",
+        group: "pages",
+        theme,
+        scale,
+        file: "",
+        error: dead,
+        huneErrors: [],
+        otherErrors: [],
+      });
     }
   } finally {
     await quit(s);
@@ -2099,9 +2255,26 @@ export function mergeRuns(dirs: string[], out: string): Shot[] {
   Deno.mkdirSync(shotsOut, { recursive: true });
   const merged: Shot[] = [];
   for (const dir of dirs) {
-    const run: Run = JSON.parse(
-      Deno.readTextFileSync(path.join(dir, "visual.json")),
-    );
+    let run: Run;
+    try {
+      run = JSON.parse(Deno.readTextFileSync(path.join(dir, "visual.json")));
+    } catch (e) {
+      // A shard that stopped before its report: said, and the others merged.
+      merged.push({
+        screen: "bench",
+        title: "The bench itself",
+        group: "pages",
+        theme: path.basename(dir),
+        scale: 0,
+        file: "",
+        error: `no visual.json in ${path.basename(dir)}: ${
+          e instanceof Error ? e.message : e
+        }`,
+        huneErrors: [],
+        otherErrors: [],
+      });
+      continue;
+    }
     for (const s of run.shots) {
       // Shards run on Windows (backslashes); the merge may run anywhere.
       s.file = s.file.replaceAll("\\", "/");
@@ -2235,6 +2408,20 @@ async function main(): Promise<void> {
         }
       }
     }
+  } catch (e) {
+    // Still a visual.json, so visual-merge reads this shard and says why.
+    console.log(`[visual] the bench stopped: ${e}`);
+    shots.push({
+      screen: "bench",
+      title: "The bench itself",
+      group: "pages",
+      theme: themes.join(","),
+      scale: scales[0],
+      file: "",
+      error: `the bench stopped: ${e instanceof Error ? e.message : e}`,
+      huneErrors: [],
+      otherErrors: [],
+    });
   } finally {
     await server.shutdown();
   }
