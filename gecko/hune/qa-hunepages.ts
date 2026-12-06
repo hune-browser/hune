@@ -137,7 +137,8 @@ export async function checkNetError(
     try {
       await openTab(s.m, url);
       const shown = await poll(
-        () => s.m.executeScript("return location.href;"),
+        // On an error page location.href is still the failed address.
+        () => s.m.executeScript("return document.documentURI;"),
         (h) => String(h).startsWith("about:neterror"),
         20,
       );
