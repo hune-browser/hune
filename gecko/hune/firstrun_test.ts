@@ -16,6 +16,7 @@ import {
   DONE_PREF,
   engineIconCandidates,
   FEATURES,
+  fetchEngineIcon,
   HEIGHT,
   iconLinkFromHtml,
   looksFromStore,
@@ -401,6 +402,16 @@ Deno.test("CA-14 : first spaces from rows: names, looks, unknown looks dropped, 
   assertEquals(MAX_SPACES, 5);
 });
 
+Deno.test("CA-14 : a colour or icon that is only an Object.prototype key is not a look", () => {
+  assertEquals(
+    spaceSpecs([
+      { name: "A", color: "constructor", icon: "toString" },
+      { name: "B", color: "__proto__", icon: "hasOwnProperty" },
+    ]),
+    [{ name: "A" }, { name: "B" }],
+  );
+});
+
 Deno.test("CA-14 : looks are written for the spaces that exist, and wait for the others", () => {
   const store = JSON.stringify({
     order: ["a", "b"],
@@ -480,11 +491,116 @@ Deno.test("CA-13 : an engine without an icon is asked at its own site, web addre
     "https://search.brave.com/favicon.ico",
     "https://search.brave.com/apple-touch-icon.png",
   ]);
-  assertEquals(engineIconCandidates("http://localhost:8080").length, 2);
+  assertEquals(engineIconCandidates("http://localhost:8080"), []);
+  assertEquals(engineIconCandidates("http://192.168.1.1"), []);
+  assertEquals(
+    engineIconCandidates("http://localhost:8080", { allowLocal: true }).length,
+    2,
+  );
   assertEquals(engineIconCandidates(""), []);
   assertEquals(engineIconCandidates(undefined), []);
   assertEquals(engineIconCandidates("chrome://browser/skin"), []);
   assertEquals(engineIconCandidates("https://x.example/path"), []);
+});
+
+const PNG_BYTES = Uint8Array.from(
+  atob(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  ),
+  (c) => c.charCodeAt(0),
+);
+
+function site(handler: (url: URL) => Response | null) {
+  const hits: string[] = [];
+  const server = Deno.serve(
+    { hostname: "127.0.0.1", port: 0, onListen: () => {} },
+    (req) => {
+      const url = new URL(req.url);
+      hits.push(url.pathname);
+      return handler(url) ?? new Response("", { status: 404 });
+    },
+  );
+  return {
+    origin: `http://127.0.0.1:${server.addr.port}`,
+    hits,
+    close: () => server.shutdown(),
+  };
+}
+
+const png = () =>
+  new Response(PNG_BYTES, { headers: { "content-type": "image/png" } });
+
+Deno.test("CA-13 : an engine icon: the site's own files, then its page's link; never a redirect, never too big, never off the public web", async () => {
+  const ok = site((u) => u.pathname === "/favicon.ico" ? png() : null);
+  const linked = site((u) =>
+    u.pathname === "/"
+      ? new Response('<link rel="icon" href="/static/i.png">', {
+        headers: { "content-type": "text/html" },
+      })
+      : u.pathname === "/static/i.png"
+      ? png()
+      : null
+  );
+  const elsewhere = site(() => png());
+  const redirecting = site((u) =>
+    u.pathname === "/favicon.ico"
+      ? new Response(null, {
+        status: 302,
+        headers: { location: `${elsewhere.origin}/favicon.ico` },
+      })
+      : null
+  );
+  const big = site((u) =>
+    u.pathname === "/favicon.ico"
+      ? new Response(new Uint8Array(300 * 1024), {
+        headers: { "content-type": "image/png" },
+      })
+      : null
+  );
+  const streamed = site((u) =>
+    u.pathname === "/favicon.ico"
+      ? new Response(
+        new ReadableStream({
+          start(c) {
+            for (let i = 0; i < 40; i++) c.enqueue(new Uint8Array(10_000));
+            c.close();
+          },
+        }),
+        { headers: { "content-type": "image/png" } },
+      )
+      : null
+  );
+  try {
+    const local = { allowLocal: true };
+    assert(
+      (await fetchEngineIcon(ok.origin, local))?.startsWith(
+        "data:image/png;base64,",
+      ),
+    );
+    assert(
+      (await fetchEngineIcon(linked.origin, local))?.startsWith(
+        "data:image/png;base64,",
+      ),
+      "the icon the page names",
+    );
+    assertEquals(await fetchEngineIcon(redirecting.origin, local), null);
+    assertEquals(elsewhere.hits, [], "the redirect was not followed");
+    assertEquals(await fetchEngineIcon(big.origin, local), null);
+    assertEquals(
+      await fetchEngineIcon(streamed.origin, local),
+      null,
+      "a stream with no length is cut at the limit",
+    );
+    // Off the public web (every server here is on this machine): nothing is
+    // asked at all.
+    const before = ok.hits.length;
+    assertEquals(await fetchEngineIcon(ok.origin, { allowLocal: false }), null);
+    assertEquals(ok.hits.length, before);
+  } finally {
+    for (
+      const s of [ok, linked, elsewhere, redirecting, big, streamed]
+    ) await s.close();
+  }
 });
 
 const PAGES = path.join(HERE, "chrome", "pages");
@@ -514,37 +630,10 @@ Deno.test("CA-10 : no native <select> in Hune's pages (the pages of phase P6 wai
   }
 });
 
-Deno.test("CA-10 : the themed select is a combobox with a listbox, used by the welcome and the importer", () => {
-  const select = Deno.readTextFileSync(path.join(PAGES, "ui-select.js"));
-  for (
-    const part of [
-      'role", "combobox"',
-      'role", "listbox"',
-      'role", "option"',
-      "aria-activedescendant",
-      "ArrowDown",
-      "Escape",
-    ]
-  ) assert(select.includes(part), `ui-select.js lacks ${part}`);
-  for (const page of ["welcome", "settings"]) {
-    assert(
-      /content\/ui-select\.js/.test(
-        Deno.readTextFileSync(path.join(PAGES, `${page}.html`)),
-      ),
-      `${page}.html loads ui-select.js before import.js`,
-    );
-  }
-  assert(/HuneSelect\.create/.test(read("chrome/pages/import.js")));
-  assert(/\.hui-list/.test(read("chrome/pages/ui.css")));
-});
-
-Deno.test("CA-15 : changing the language does not reload the welcome page", () => {
-  const js = read("chrome/pages/welcome.js");
-  assert(/HuneI18n\.setLanguage\(code\)/.test(js));
-  assert(!/location\.(search|reload|href)\s*=\s*[^;]*step=language/.test(js));
-  assert(!/location\.reload/.test(js));
-  assert(/setLanguage/.test(read("chrome/pages/i18n.js")));
-});
+// The themed select and the language change are proven in the browser, not
+// by reading their source: QA `onboarding-fit` opens the menu, picks with the
+// keyboard and checks it stays in the window; `onboarding-language` marks the
+// document and reads it again after the click.
 
 Deno.test("N2, N4 : the system language is read from the OS, and the import rows are translated", () => {
   const js = read("chrome/pages/welcome.js");

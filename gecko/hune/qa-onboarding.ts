@@ -343,19 +343,36 @@ const PLANT_PROFILES = `
       });
       await cookies.close();
     }
+    return base;
   })();
 `;
+
+/** What a local site was asked: the path and the headers that must be absent. */
+interface Hit {
+  path: string;
+  referer: string | null;
+  cookie: string | null;
+}
 
 /** A web server on a free local port, closed with the returned function. */
 function serve(
   handler: (req: Request) => Response | Promise<Response>,
-): { origin: string; close: () => Promise<void> } {
+): { origin: string; hits: Hit[]; close: () => Promise<void> } {
+  const hits: Hit[] = [];
   const server = Deno.serve(
     { hostname: "127.0.0.1", port: 0, onListen: () => {} },
-    handler,
+    (req) => {
+      hits.push({
+        path: new URL(req.url).pathname,
+        referer: req.headers.get("referer"),
+        cookie: req.headers.get("cookie"),
+      });
+      return handler(req);
+    },
   );
   return {
     origin: `http://127.0.0.1:${server.addr.port}`,
+    hits,
     close: () => server.shutdown(),
   };
 }
@@ -378,9 +395,22 @@ function iconSite(delayMs = 0, hasIcon = true) {
   });
 }
 
-async function plant(s: Session, fixture: Fixture): Promise<void> {
+/** Makes the fixture; returns the temporary folder it lives in. */
+async function plant(s: Session, fixture: Fixture): Promise<string> {
   await s.m.setContext("chrome");
-  await s.m.executeScript(PLANT_PROFILES, [fixture]);
+  return await s.m.executeScript(PLANT_PROFILES, [fixture]);
+}
+
+/** Deletes the fixture's folder (the check's own temporary AppData). */
+async function unplant(s: Session, base: string | undefined): Promise<void> {
+  if (!base) return;
+  try {
+    await s.m.setContext("chrome");
+    await s.m.executeScript(
+      "return IOUtils.remove(arguments[0], { recursive: true, ignoreAbsent: true });",
+      [base],
+    );
+  } catch { /* the sandbox is deleted with the run */ }
 }
 
 const FIREFOX = { dir: "Mozilla/Firefox", profile: "Fixture" };
@@ -431,8 +461,9 @@ export async function checkOnboardingFit(
     prefs: { "browser.aboutwelcome.enabled": false },
   });
   const { m } = s;
+  let base: string | undefined;
   try {
-    await plant(s, {
+    base = await plant(s, {
       browsers: FOUR_BROWSERS,
       origins: [site.origin],
       bookmarks: 30,
@@ -522,6 +553,15 @@ export async function checkOnboardingFit(
         inside: !!r && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight };
       button.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       out.closed = !document.querySelector(".hui-list");
+      // The keyboard alone: open, move, choose.
+      const select = button.closest(".hui-select");
+      let changed = 0;
+      select.addEventListener("change", () => changed++);
+      const key = (k) => button.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+      key("ArrowDown");
+      key("ArrowDown");
+      key("Enter");
+      out.keyboard = { value: select.value, changed, closed: !document.querySelector(".hui-list") };
       return out;
     `);
     d.select = menu;
@@ -547,6 +587,7 @@ export async function checkOnboardingFit(
       ));
     }
   } finally {
+    await unplant(s, base);
     await quit(s);
     await site.close();
   }
@@ -567,8 +608,9 @@ export async function checkImportProgress(
     prefs: { "browser.aboutwelcome.enabled": false },
   });
   const { m } = s;
+  let base: string | undefined;
   try {
-    await plant(s, {
+    base = await plant(s, {
       browsers: [FIREFOX],
       origins: ["http://127.0.0.1:9"],
       bookmarks: 300,
@@ -663,6 +705,7 @@ export async function checkImportProgress(
       ));
     }
   } finally {
+    await unplant(s, base);
     await quit(s);
   }
 }
@@ -679,12 +722,28 @@ export async function checkImportFavicons(
 ): Promise<void> {
   const sites = [iconSite(), iconSite(), iconSite(0, false)];
   const slow = [iconSite(30_000), iconSite(30_000)];
+  const elsewhere = iconSite();
+  const redirecting = serve(() =>
+    new Response(null, {
+      status: 302,
+      headers: { location: `${elsewhere.origin}/favicon.ico` },
+    })
+  );
+  const big = serve(() =>
+    new Response(new Uint8Array(300 * 1024), {
+      headers: { "content-type": "image/png" },
+    })
+  );
   const s = await start(bin, {
-    prefs: { "browser.aboutwelcome.enabled": false },
+    prefs: {
+      "browser.aboutwelcome.enabled": false,
+      "hune.test.allowLocalIcons": true,
+    },
   });
   const { m } = s;
+  let base: string | undefined;
   try {
-    await plant(s, {
+    base = await plant(s, {
       browsers: [FIREFOX],
       origins: sites.map((x) => x.origin),
       bookmarks: 30,
@@ -760,7 +819,46 @@ export async function checkImportFavicons(
         "hune/chrome/modules/HuneImportIcons.sys.mjs",
       ));
     }
+    // No cookie and no referrer went out; a redirect is not followed; an icon
+    // past the byte limit is not stored; off the test allowance a loopback
+    // site is not asked at all.
+    const leaks = sites.flatMap((x) => x.hits).filter((h) =>
+      h.referer !== null || h.cookie !== null
+    );
+    await m.setContext("chrome");
+    const limits = await m.executeScript(
+      `const { HuneImportIcons } = ChromeUtils.importESModule("resource://hune-modules/HuneImportIcons.sys.mjs");
+       const [redirecting, big, plain] = arguments[0];
+       const run = (u) => HuneImportIcons.fetch([u], { signal: new AbortController().signal });
+       const out = { redirect: await run(redirecting + "/p"), big: await run(big + "/p") };
+       Services.prefs.setBoolPref("hune.test.allowLocalIcons", false);
+       out.loopback = await run(plain + "/p");
+       return out;`,
+      [[redirecting.origin, big.origin, sites[0].origin]],
+    );
+    const plainHits = sites[0].hits.length;
+    d.limits = {
+      limits,
+      leaks,
+      followed: elsewhere.hits.length,
+      plainHits,
+    };
+    if (
+      leaks.length || elsewhere.hits.length || limits.redirect.found ||
+      limits.big.found || limits.loopback.total !== 0
+    ) {
+      f.push(finding(
+        "import-favicons",
+        "an icon request leaked a cookie or referrer, followed a redirect, passed the size limit or reached this machine without the test allowance",
+        JSON.stringify(d.limits),
+        "visible bug",
+        "hune/chrome/modules/HuneImportIcons.sys.mjs",
+      ));
+    }
     // Cancelled: sites that never answer; the run ends at once, no icon.
+    await m.executeScript(
+      'Services.prefs.setBoolPref("hune.test.allowLocalIcons", true);',
+    );
     await m.setContext("chrome");
     const t0 = Date.now();
     const cancelled = await m.executeScript(
@@ -782,8 +880,11 @@ export async function checkImportFavicons(
       ));
     }
   } finally {
+    await unplant(s, base);
     await quit(s);
-    for (const x of [...sites, ...slow]) await x.close();
+    for (const x of [...sites, ...slow, elsewhere, redirecting, big]) {
+      await x.close();
+    }
   }
 }
 
@@ -808,15 +909,21 @@ async function iconsOf(
 }
 
 /**
- * CA-13: Brave, Ecosia, Qwant and You.com, when the search service lists
- * them, show their logo (an image that loaded); offline, a letter tile and
- * no broken image.
+ * CA-13: an engine tile shows the engine's logo, from the engine's own site
+ * when the search service has none, and a letter when the site has none.
+ * Deterministic: four engines are added on local servers (the test pref
+ * `hune.test.allowLocalIcons` lets the icon request reach them) — one with
+ * /favicon.ico, one whose page names its icon, one with none, one that
+ * redirects to another server — and the tiles are read. The same call with
+ * the pref off must not reach any server, and no request may carry a cookie
+ * or a referrer. Brave, Ecosia, Qwant and You.com on the real internet are
+ * read as information only (`details.internet`), never as a finding.
  */
 export async function checkEnginesLogos(
   bin: string,
   d: Record<string, unknown>,
   f: Finding[],
-): Promise<string | void> {
+): Promise<void> {
   const READ = `
     return [...document.querySelectorAll("#engines .engine")].map((e) => {
       const img = e.querySelector(".logo img");
@@ -825,108 +932,196 @@ export async function checkEnginesLogos(
         letter: !!e.querySelector(".logo.blank") };
     });
   `;
-  const WANTED = /^(brave|ecosia|qwant|you\.com)/i;
-  const run = async (
-    prefs: Record<string, string | number | boolean>,
-    wait: number,
-  ) => {
+  type Tile = {
+    name: string;
+    image: boolean;
+    loaded: boolean;
+    letter: boolean;
+  };
+  const withIcon = serve((req) =>
+    new URL(req.url).pathname === "/favicon.ico"
+      ? new Response(PNG, { headers: { "content-type": "image/png" } })
+      : new Response("", { status: 404 })
+  );
+  const linked = serve((req) => {
+    const path = new URL(req.url).pathname;
+    return path === "/"
+      ? new Response('<head><link rel="icon" href="/static/i.png"></head>', {
+        headers: { "content-type": "text/html" },
+      })
+      : path === "/static/i.png"
+      ? new Response(PNG, { headers: { "content-type": "image/png" } })
+      : new Response("", { status: 404 });
+  });
+  const none = serve(() => new Response("", { status: 404 }));
+  const elsewhere = serve(() =>
+    new Response(PNG, { headers: { "content-type": "image/png" } })
+  );
+  const redirecting = serve((req) =>
+    new URL(req.url).pathname === "/favicon.ico"
+      ? new Response(null, {
+        status: 302,
+        headers: { location: `${elsewhere.origin}/favicon.ico` },
+      })
+      : new Response("", { status: 404 })
+  );
+  const servers = [withIcon, linked, none, elsewhere, redirecting];
+  const engines: Array<[string, string]> = [
+    ["QA Engine Icon", withIcon.origin],
+    ["QA Engine Linked", linked.origin],
+    ["QA Engine None", none.origin],
+    ["QA Engine Redirect", redirecting.origin],
+  ];
+  try {
     const s = await start(bin, {
       prefs: {
         "browser.aboutwelcome.enabled": false,
-        "browser.search.region": "FR",
-        ...prefs,
+        "hune.test.allowLocalIcons": true,
       },
     });
     try {
-      await openWelcome(s.m, "search");
-      await poll(
-        () =>
-          s.m.executeScript(
-            "return document.querySelectorAll('#engines .engine').length;",
-          ),
-        (n: number) => n > 0,
-        45,
+      await s.m.setContext("chrome");
+      const added: string[] = await s.m.executeScript(
+        `return (async () => {
+          const { SearchService } = ChromeUtils.importESModule("moz-src:///toolkit/components/search/SearchService.sys.mjs");
+          await SearchService.init();
+          const out = [];
+          for (const [name, origin] of arguments[0]) {
+            const url = origin + "/search?q={searchTerms}";
+            try {
+              await SearchService.addUserEngine({ name, url, alias: "" });
+              out.push("ok " + name);
+            } catch (first) {
+              try {
+                await SearchService.addUserEngine(name, url, "");
+                out.push("ok " + name);
+              } catch (e) { out.push(name + ": " + first + " / " + e); }
+            }
+          }
+          return out;
+        })();`,
+        [engines],
       );
-      let engines: Array<
-        { name: string; image: boolean; loaded: boolean; letter: boolean }
-      > = [];
-      for (let i = 0; i < wait; i++) {
-        engines = await s.m.executeScript(READ);
-        if (engines.every((e) => e.loaded || !WANTED.test(e.name))) break;
-        await sleep(1000);
+      d.added = added;
+      if (added.some((x) => !x.startsWith("ok "))) {
+        f.push(finding(
+          "engines-logos",
+          "the check could not add its local engines",
+          added.join("\n"),
+          "visible bug",
+          "hune/qa-onboarding.ts",
+        ));
+        return;
       }
-      return engines;
+      await openWelcome(s.m, "search");
+      let tiles: Tile[] = [];
+      for (let i = 0; i < 40; i++) {
+        tiles = await s.m.executeScript(READ);
+        const mine = tiles.filter((t) => t.name.startsWith("QA Engine"));
+        const settled = mine.length === 4 &&
+          mine.find((t) => t.name === "QA Engine Icon")?.loaded &&
+          mine.find((t) => t.name === "QA Engine Linked")?.loaded;
+        if (settled) break;
+        await sleep(500);
+      }
+      // Let the two that have none finish too.
+      await sleep(1500);
+      tiles = await s.m.executeScript(READ);
+      const tile = (n: string) => tiles.find((t) => t.name === n);
+      d.tiles = tiles.filter((t) => t.name.startsWith("QA Engine"));
+      for (const n of ["QA Engine Icon", "QA Engine Linked"]) {
+        if (!tile(n)?.loaded) {
+          f.push(finding(
+            "engines-logos",
+            `${n} shows no logo`,
+            JSON.stringify(tile(n) ?? null),
+            "visible bug",
+            "hune/chrome/modules/HuneFirstRun.sys.mjs",
+          ));
+        }
+      }
+      for (const n of ["QA Engine None", "QA Engine Redirect"]) {
+        const t = tile(n);
+        if (!t || t.image || !t.letter) {
+          f.push(finding(
+            "engines-logos",
+            `${n} should show its letter, not an image`,
+            JSON.stringify(t ?? null),
+            "visible bug",
+            "hune/chrome/modules/HuneFirstRun.sys.mjs",
+          ));
+        }
+      }
+      if (elsewhere.hits.length) {
+        f.push(finding(
+          "engines-logos",
+          "a redirect to another server was followed",
+          JSON.stringify(elsewhere.hits),
+          "visible bug",
+          "hune/chrome/modules/HuneFirstRun.sys.mjs",
+        ));
+      }
+      const leaks = servers.flatMap((x) => x.hits).filter((h) =>
+        h.referer !== null || h.cookie !== null
+      );
+      if (leaks.length) {
+        f.push(finding(
+          "engines-logos",
+          "an icon request carried a cookie or a referrer",
+          JSON.stringify(leaks),
+          "visible bug",
+          "hune/chrome/modules/HuneFirstRun.sys.mjs",
+        ));
+      }
+      // Off the test allowance, this machine's own servers are not asked.
+      const before = withIcon.hits.length;
+      await s.m.setContext("chrome");
+      const refused = await s.m.executeScript(
+        `Services.prefs.setBoolPref("hune.test.allowLocalIcons", false);
+         const { fetchEngineIcon } = ChromeUtils.importESModule("resource://hune-modules/HuneFirstRun.sys.mjs");
+         return fetchEngineIcon(arguments[0]);`,
+        [withIcon.origin],
+      );
+      d.refused = { result: refused, newHits: withIcon.hits.length - before };
+      if (refused !== null || withIcon.hits.length !== before) {
+        f.push(finding(
+          "engines-logos",
+          "a loopback site was asked for an icon without the test allowance",
+          JSON.stringify(d.refused),
+          "visible bug",
+          "hune/chrome/modules/HuneImportCore.mjs",
+        ));
+      }
     } finally {
       await quit(s);
     }
-  };
-  const online = await run({}, 25);
-  d.online = online;
-  const wanted = online.filter((e) => WANTED.test(e.name));
-  // A site that serves no icon to this runner (a bot wall, no /favicon.ico)
-  // cannot be blamed on the page: the runner asks the site itself, and only
-  // an engine whose icon the runner can get must show it.
-  const SITES: Record<string, string> = {
-    brave: "https://search.brave.com",
-    ecosia: "https://www.ecosia.org",
-    qwant: "https://www.qwant.com",
-    "you.com": "https://you.com",
-  };
-  const served: Record<string, string> = {};
-  for (const e of wanted) {
-    if (e.loaded) continue;
-    const site = SITES[
-      Object.keys(SITES).find((k) => e.name.toLowerCase().startsWith(k)) ?? ""
-    ];
-    try {
-      const res = await fetch(`${site}/favicon.ico`, {
-        signal: AbortSignal.timeout(10_000),
-      });
-      const type = res.headers.get("content-type") ?? "";
-      served[e.name] = `${res.status} ${type}`;
-      await res.body?.cancel();
-      if (!res.ok || !/^image\//.test(type)) {
-        e.letter = true;
-        continue;
-      }
-    } catch (error) {
-      served[e.name] = String(error);
-      continue;
-    }
-    f.push(finding(
-      "engines-logos",
-      `${e.name} shows no logo`,
-      JSON.stringify(e),
-      "visible bug",
-      "hune/chrome/pages/welcome.js",
-    ));
+  } finally {
+    for (const x of servers) await x.close();
   }
-  d.served = served;
-  // Offline: nothing answers (a proxy that refuses); letters, no broken image.
-  const offline = await run({
-    "network.proxy.type": 1,
-    "network.proxy.http": "127.0.0.1",
-    "network.proxy.http_port": 9,
-    "network.proxy.ssl": "127.0.0.1",
-    "network.proxy.ssl_port": 9,
-    "network.proxy.allow_hijacking_localhost": true,
-  }, 3);
-  d.offline = offline;
-  for (const e of offline) {
-    if (e.image && !e.loaded) {
-      f.push(finding(
-        "engines-logos",
-        `${e.name} shows a broken image offline`,
-        JSON.stringify(e),
-        "visible bug",
-        "hune/chrome/pages/welcome.js",
-      ));
-    }
-  }
-  if (!wanted.length) {
-    return `none of Brave, Ecosia, Qwant, You.com is listed for this region (${
-      online.map((e) => e.name).join(", ")
-    })`;
+
+  // The real internet: information only (a site may block a CI runner).
+  const s = await start(bin, {
+    prefs: {
+      "browser.aboutwelcome.enabled": false,
+      "browser.search.region": "FR",
+    },
+  });
+  try {
+    await openWelcome(s.m, "search");
+    await poll(
+      () =>
+        s.m.executeScript(
+          "return document.querySelectorAll('#engines .engine').length;",
+        ),
+      (n: number) => n > 0,
+      45,
+    );
+    await sleep(15_000);
+    d.internet = await s.m.executeScript(READ);
+  } catch (e) {
+    d.internet = `not read: ${e}`;
+  } finally {
+    await quit(s);
   }
 }
 

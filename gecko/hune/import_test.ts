@@ -15,6 +15,7 @@ import {
   amoPackageUrl,
   chromiumExtensionName,
   createPasswordStep,
+  dataUrlOf,
   fetchIcons,
   firefoxExtensions,
   HISTORY_DAYS_DEFAULT,
@@ -23,7 +24,9 @@ import {
   importHistory,
   installOne,
   isAmoUrl,
+  isPublicHost,
   MAX_VISITS_PER_PAGE,
+  readBounded,
   rowState,
   summarize,
   uniqueNames,
@@ -679,25 +682,6 @@ Deno.test("CA-12 : a step's report is a row state; the summary counts what came 
   );
 });
 
-Deno.test("CA-12 : the welcome rows wait, run and end in the order the QA run reads", () => {
-  const js = Deno.readTextFileSync(
-    path.join(
-      path.dirname(path.fromFileUrl(import.meta.url)),
-      "chrome",
-      "pages",
-      "import.js",
-    ),
-  );
-  const welcome = js.slice(js.indexOf("async function mountWelcome"));
-  assert(/setRow\(row, "waiting"\)/.test(welcome), "ticked rows start waiting");
-  assert(/core\.rowState\(ok\)/.test(welcome), "reports go through rowState");
-  assert(/core\.summarize\(/.test(welcome), "a summary at the end");
-  assert(
-    /class="imp-bar"|el\("span", "imp-bar"\)/.test(welcome),
-    "a bar per row",
-  );
-});
-
 Deno.test("CA-16 : icons are asked once per site, web addresses only", () => {
   const targets = iconTargets([
     "https://a.example/one",
@@ -715,6 +699,101 @@ Deno.test("CA-16 : icons are asked once per site, web addresses only", () => {
     },
     { origin: "http://b.example:8080", pages: ["http://b.example:8080/x"] },
   ]);
+});
+
+Deno.test("CA-16 : a bookmark cannot send the browser into the user's own network", () => {
+  for (
+    const host of [
+      "localhost",
+      "app.localhost",
+      "127.0.0.1",
+      "10.0.0.5",
+      "172.16.0.1",
+      "172.31.255.255",
+      "192.168.1.10",
+      "169.254.169.254",
+      "100.64.0.1",
+      "0.0.0.0",
+      "224.0.0.1",
+      "printer.local",
+      "nas.internal",
+      "router.lan",
+      "gateway.home.arpa",
+      "intranet",
+      "wiki",
+      "[::1]",
+      "::1",
+      "fe80::1",
+      "",
+    ]
+  ) assertEquals(isPublicHost(host), false, host);
+  for (
+    const host of [
+      "example.com",
+      "www.example.co.uk",
+      "8.8.8.8",
+      "172.32.0.1",
+      "172.15.0.1",
+      "100.63.0.1",
+      "localhost.example.com",
+      "EXAMPLE.org.",
+    ]
+  ) assertEquals(isPublicHost(host), true, host);
+  assertEquals(
+    iconTargets([
+      "http://localhost:3000/x",
+      "http://192.168.0.1/",
+      "https://printer.local/",
+      "http://[::1]:8080/",
+      "https://example.com/a",
+    ]).map((t: { origin: string }) => t.origin),
+    ["https://example.com"],
+  );
+  assertEquals(
+    iconTargets(["http://localhost:3000/x"], { allowLocal: true }).length,
+    1,
+    "tests may reach their own server",
+  );
+});
+
+Deno.test("CA-16 : an answer is read through a byte limit, from its length or from the stream", async () => {
+  const png = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
+  const ok = await readBounded(
+    new Response(png, { headers: { "content-type": "image/png" } }),
+    100,
+  );
+  assertEquals([...(ok?.bytes ?? [])], [...png]);
+  assertEquals(ok?.type, "image/png");
+  // Declared too big: refused without reading.
+  let read = 0;
+  const declared = new Response(
+    new ReadableStream({
+      pull(c) {
+        read++;
+        c.enqueue(new Uint8Array(10));
+      },
+    }),
+    { headers: { "content-length": "5000" } },
+  );
+  assertEquals(await readBounded(declared, 100), null);
+  assertEquals(read <= 1, true, "the stream was not read");
+  // No length: cut as soon as it goes past the limit.
+  let chunks = 0;
+  const streamed = new Response(
+    new ReadableStream({
+      pull(c) {
+        chunks++;
+        c.enqueue(new Uint8Array(40));
+      },
+    }),
+  );
+  assertEquals(await readBounded(streamed, 100), null);
+  assert(chunks < 10, `stopped at the limit (${chunks} chunks)`);
+  assertEquals(await readBounded(new Response(""), 100), null);
+  assertEquals(
+    dataUrlOf(new Uint8Array([104, 105]), "image/png; charset=x"),
+    "data:image/png;base64,aGk=",
+  );
 });
 
 Deno.test("CA-16 : the icon fetch counts found and failed, a few sites at a time", async () => {
@@ -758,32 +837,4 @@ Deno.test("CA-16 : cancelling stops the fetch before the next site", async () =>
   assert(r.cancelled);
   assert(asked < 20, `stopped early (asked ${asked})`);
   assertEquals(r.found, asked);
-});
-
-Deno.test("CA-16 : the icon module sends no cookie and no referrer, and asks nothing on its own", () => {
-  const js = Deno.readTextFileSync(
-    path.join(
-      path.dirname(path.fromFileUrl(import.meta.url)),
-      "chrome",
-      "modules",
-      "HuneImportIcons.sys.mjs",
-    ),
-  );
-  assert(js.includes('credentials: "omit"'));
-  assert(js.includes('referrerPolicy: "no-referrer"'));
-  assert(js.includes("AbortSignal.timeout"));
-  const page = Deno.readTextFileSync(
-    path.join(
-      path.dirname(path.fromFileUrl(import.meta.url)),
-      "chrome",
-      "pages",
-      "import.js",
-    ),
-  );
-  const click = page.slice(page.indexOf("async function offerIcons"));
-  assert(
-    click.indexOf("go.addEventListener") <
-      click.indexOf("HuneImportIcons.fetch"),
-    "the fetch runs from the button's click only",
-  );
 });

@@ -58,7 +58,9 @@ export async function importHistory({
     const pages = new Map();
     for (const r of rows) {
       const url = r.url;
-      if (!VALID_URL.test(url) || url.length > 65536 || !URL.canParse(url)) continue;
+      if (!VALID_URL.test(url) || url.length > 65536 || !URL.canParse(url)) {
+        continue;
+      }
       const n = seen.get(url) ?? 0;
       if (n >= MAX_VISITS_PER_PAGE) continue;
       seen.set(url, n + 1);
@@ -77,7 +79,9 @@ export async function importHistory({
       const batch = list.slice(i, i + INSERT_BATCH);
       try {
         await insertMany(batch);
-        for (const page of batch) if (!counted.has(page.url)) counted.add(page.url);
+        for (const page of batch) {
+          if (!counted.has(page.url)) counted.add(page.url);
+        }
         added = counted.size;
       } catch (_) {
         // One bad page rejects its whole batch: put them in one by one.
@@ -132,7 +136,9 @@ export function firefoxExtensions(jsonText) {
 
 /** The addons.mozilla.org API address of an extension, by its id. */
 export function amoApiUrl(id) {
-  return `https://addons.mozilla.org/api/v5/addons/addon/${encodeURIComponent(id)}/`;
+  return `https://addons.mozilla.org/api/v5/addons/addon/${
+    encodeURIComponent(id)
+  }/`;
 }
 
 /** True for an https address on addons.mozilla.org or its CDN. */
@@ -225,7 +231,9 @@ export function chromiumExtensionName(manifest, messages) {
   const m = /^__MSG_(.+)__$/.exec(raw);
   if (!m) return raw.trim() || null;
   if (!messages || typeof messages !== "object") return null;
-  const key = Object.keys(messages).find((k) => k.toLowerCase() === m[1].toLowerCase());
+  const key = Object.keys(messages).find((k) =>
+    k.toLowerCase() === m[1].toLowerCase()
+  );
   const text = key ? messages[key]?.message : null;
   return typeof text === "string" && text.trim() ? text.trim() : null;
 }
@@ -307,11 +315,87 @@ export const ICON_MAX_BYTES = 256 * 1024;
 export const ICON_CONCURRENCY = 4;
 export const ICON_GAP_MS = 60;
 
+/** Tests only: lets the icon requests reach this machine's own servers. */
+export const ALLOW_LOCAL_ICONS_PREF = "hune.test.allowLocalIcons";
+
+/**
+ * Whether a host may be asked for an icon: a name on the public web or a
+ * public address. Never this machine, a private or link-local address, a
+ * one-label (intranet) name, or `.local`, `.internal`, `.lan`, `.localhost`
+ * and `.home.arpa` names: a bookmark must not make the browser send a
+ * request into the user's own network.
+ */
+export function isPublicHost(hostname) {
+  const host = String(hostname).toLowerCase().replace(/\.$/, "");
+  if (!host || host.includes(":") || host.startsWith("[")) return false;
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
+    const [a, b] = host.split(".").map(Number);
+    return !(
+      a === 0 || a === 10 || a === 127 || a >= 224 ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 192 && b === 0) ||
+      (a === 198 && (b === 18 || b === 19))
+    );
+  }
+  if (!host.includes(".")) return false;
+  return !/(^|\.)(localhost|local|internal|lan|home\.arpa|intranet|corp)$/
+    .test(host);
+}
+
+/**
+ * A response's body, at most `max` bytes: refused at once when its
+ * content-length is larger, and cut off (null) as soon as the stream goes
+ * past the limit, so a huge answer is never held in memory.
+ * Resolves to { bytes, type } or null.
+ */
+export async function readBounded(res, max = ICON_MAX_BYTES) {
+  const declared = Number(res.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > max) {
+    await res.body?.cancel();
+    return null;
+  }
+  if (!res.body) return null;
+  const reader = res.body.getReader();
+  const chunks = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  if (!size) return null;
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const c of chunks) {
+    bytes.set(c, at);
+    at += c.byteLength;
+  }
+  return { bytes, type: res.headers.get("content-type") ?? "" };
+}
+
+/** `data:` address of an icon's bytes. */
+export function dataUrlOf(bytes, type) {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return `data:${type.split(";")[0]};base64,${btoa(binary)}`;
+}
+
 /**
  * Imported bookmarks arrive without icons. The pages to give one to, per
- * site: web addresses only, grouped by origin so each site is asked once.
+ * site: public web addresses only (see isPublicHost; `allowLocal` is for
+ * tests), grouped by origin so each site is asked once.
  */
-export function iconTargets(urls) {
+export function iconTargets(urls, { allowLocal = false } = {}) {
   const byOrigin = new Map();
   for (const url of urls) {
     let u;
@@ -321,6 +405,7 @@ export function iconTargets(urls) {
       continue;
     }
     if (u.protocol !== "https:" && u.protocol !== "http:") continue;
+    if (!allowLocal && !isPublicHost(u.hostname)) continue;
     if (!byOrigin.has(u.origin)) byOrigin.set(u.origin, []);
     byOrigin.get(u.origin).push(u.href);
   }
@@ -334,7 +419,7 @@ export function iconTargets(urls) {
  *
  * @param {{ urls: string[], fetchOne: Function, signal?: AbortSignal,
  *   onProgress?: Function, concurrency?: number, gapMs?: number,
- *   wait?: Function }} options
+ *   wait?: Function, allowLocal?: boolean }} options
  */
 export async function fetchIcons({
   urls,
@@ -344,8 +429,9 @@ export async function fetchIcons({
   concurrency = ICON_CONCURRENCY,
   gapMs = ICON_GAP_MS,
   wait = (ms) => new Promise((r) => setTimeout(r, ms)),
+  allowLocal = false,
 }) {
-  const targets = iconTargets(urls);
+  const targets = iconTargets(urls, { allowLocal });
   const out = { total: targets.length, found: 0, failed: 0, cancelled: false };
   let next = 0;
   async function worker() {

@@ -17,6 +17,13 @@
 // Not opened under automation (Marionette) or headless, where nothing can
 // close it, unless hune.firstrun.window says "always" (the QA run does).
 
+import {
+  ALLOW_LOCAL_ICONS_PREF,
+  dataUrlOf,
+  isPublicHost,
+  readBounded,
+} from "./HuneImportCore.mjs";
+
 export const DONE_PREF = "hune.onboarding.done";
 export const SHOWN_PREF = "hune.onboarding.shown";
 /** "auto" (default), "always" (tests) or "never". */
@@ -144,8 +151,8 @@ export function spaceSpecs(rows) {
     const name = String(r.name ?? "").trim().slice(0, 40);
     if (!name || out.some((s) => s.name === name)) continue;
     const spec = { name };
-    if (r.color in SPACE_COLORS) spec.color = r.color;
-    if (r.icon in SPACE_ICONS) spec.icon = r.icon;
+    if (Object.hasOwn(SPACE_COLORS, r.color)) spec.color = r.color;
+    if (Object.hasOwn(SPACE_ICONS, r.icon)) spec.icon = r.icon;
     out.push(spec);
   }
   return out.slice(0, MAX_SPACES);
@@ -186,13 +193,24 @@ export function looksFromStore(storeText, specs, looks) {
   return { looks: next, changed, waiting };
 }
 
-/** The sites asked for an engine's icon when the engine has none. */
-export function engineIconCandidates(prePath) {
+/** Tests only (hune.test.allowLocalIcons): this machine's own servers. */
+function localAllowed() {
+  return typeof Services !== "undefined" &&
+    Services.prefs.getBoolPref(ALLOW_LOCAL_ICONS_PREF, false);
+}
+
+/**
+ * The sites asked for an engine's icon when the engine has none: its own
+ * public site only (see isPublicHost; `allowLocal` is for tests).
+ */
+export function engineIconCandidates(prePath, { allowLocal = false } = {}) {
   if (!/^https?:\/\/[^/]+$/i.test(prePath ?? "")) return [];
+  if (!allowLocal && !isPublicHost(new URL(prePath).hostname)) return [];
   return [`${prePath}/favicon.ico`, `${prePath}/apple-touch-icon.png`];
 }
 
 const ICON_MAX_BYTES = 256 * 1024;
+const PAGE_MAX_BYTES = 200_000;
 
 /**
  * The address of the icon a home page names in its head
@@ -200,7 +218,7 @@ const ICON_MAX_BYTES = 256 * 1024;
  * resolved against `base`; "" when it names none. Masks are not icons.
  */
 export function iconLinkFromHtml(html, base) {
-  const head = String(html).slice(0, 200_000);
+  const head = String(html).slice(0, PAGE_MAX_BYTES);
   for (const [tag] of head.matchAll(/<link\b[^>]*>/gi)) {
     const rel = /\brel\s*=\s*["']?([^"'>]+)/i.exec(tag)?.[1] ?? "";
     if (!/\bicon\b|apple-touch-icon/i.test(rel) || /mask-icon/i.test(rel)) {
@@ -218,36 +236,43 @@ export function iconLinkFromHtml(html, base) {
 
 /**
  * An engine's icon as a data: address, asked from the engine's own site
- * (no cookie, no referrer) when the search service has none: its usual
- * icon files, then the icon its home page names; null offline or when the
- * site has none. Nothing is stored in Hune's files.
+ * when the search service has none: its usual icon files, then the icon its
+ * home page names; null offline or when the site has none. Nothing is
+ * stored in Hune's files. Only public hosts are asked; no cookie and no
+ * referrer are sent; a redirect is not followed (it could lead anywhere);
+ * every answer is read through a byte limit.
  */
-export async function fetchEngineIcon(prePath) {
+export async function fetchEngineIcon(prePath, { allowLocal } = {}) {
+  const local = allowLocal ?? localAllowed();
   const get = (url) =>
     fetch(url, {
       credentials: "omit",
       referrerPolicy: "no-referrer",
+      redirect: "manual",
       signal: AbortSignal.timeout(6000),
     });
+  const allowed = (url) => {
+    try {
+      const u = new URL(url);
+      return /^https?:$/.test(u.protocol) &&
+        (local || isPublicHost(u.hostname));
+    } catch (_) {
+      return false;
+    }
+  };
   const asData = async (url) => {
+    if (!allowed(url)) return null;
     try {
       const res = await get(url);
       if (!res.ok) return null;
-      const blob = await res.blob();
-      if (
-        !blob.size || blob.size > ICON_MAX_BYTES || !/^image\//.test(blob.type)
-      ) return null;
-      return await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = () => reject(reader.error);
-        reader.readAsDataURL(blob);
-      });
+      const body = await readBounded(res, ICON_MAX_BYTES);
+      if (!body || !/^image\//.test(body.type)) return null;
+      return dataUrlOf(body.bytes, body.type);
     } catch (_) {
       return null;
     }
   };
-  const candidates = engineIconCandidates(prePath);
+  const candidates = engineIconCandidates(prePath, { allowLocal: local });
   for (const url of candidates) {
     const data = await asData(url);
     if (data) return data;
@@ -256,7 +281,11 @@ export async function fetchEngineIcon(prePath) {
   // Last: the icon the home page names in its head.
   try {
     const page = await get(`${prePath}/`);
-    const named = page.ok ? iconLinkFromHtml(await page.text(), page.url) : "";
+    if (!page.ok) return null;
+    const body = await readBounded(page, PAGE_MAX_BYTES);
+    if (!body) return null;
+    const html = new TextDecoder().decode(body.bytes);
+    const named = iconLinkFromHtml(html, `${prePath}/`);
     if (named) return await asData(named);
   } catch (_) { /* the letter */ }
   return null;
