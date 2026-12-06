@@ -435,8 +435,8 @@ const PICK_SCRIPT = `
   });
   const root = document.documentElement;
   const g1 = () => getComputedStyle(root).getPropertyValue("--g1").trim();
-  window.dispatchEvent(new CustomEvent("hune-space-theme-open"));
-  const panel = document.getElementById("hune-space-theme");
+  const panels = document.querySelectorAll("#hune-space-theme:not(.closing)");
+  const panel = panels[panels.length - 1];
   if (!panel) return { error: "no panel" };
   const out = { nativeColorInputs: panel.querySelectorAll("input[type=color]").length };
   panel.querySelector(".hst-add").click();
@@ -460,13 +460,22 @@ const PICK_SCRIPT = `
   const r = sv.getBoundingClientRect();
   const u = window.windowUtils;
   const at = (fx, fy) => [r.left + r.width * fx, r.top + r.height * fy];
-  u.sendMouseEvent("mousedown", ...at(0.8, 0.2), 0, 1, 0);
-  await frames(2);
-  out.down = read();
-  u.sendMouseEvent("mousemove", ...at(0.3, 0.6), 0, 0, 0);
-  await frames(2);
-  out.moved = read();
-  u.sendMouseEvent("mouseup", ...at(0.3, 0.6), 0, 1, 0);
+  // The arguments EventUtils.synthesizeMouse passes: a widget-level mouse
+  // event, so the pointer events and the capture are the real ones.
+  const mouse = (type, [x, y], buttons) =>
+    u.sendMouseEvent(type, x, y, 0, type === "mousemove" ? 0 : 1, 0, false, 0,
+      MouseEvent.MOZ_SOURCE_MOUSE, false, false, buttons, 0);
+  try {
+    mouse("mousedown", at(0.8, 0.2), 1);
+    await frames(2);
+    out.down = read();
+    mouse("mousemove", at(0.3, 0.6), 1);
+    await frames(2);
+    out.moved = read();
+    mouse("mouseup", at(0.3, 0.6), 0);
+  } catch (e) {
+    return { ...out, error: "mouse events: " + e };
+  }
   hex.focus();
   hex.value = "#2E86C1";
   hex.dispatchEvent(new Event("input", { bubbles: true }));
@@ -493,11 +502,16 @@ export async function checkSpaceColour(
   const s = await start(bin, { prefs: QUIET_PREFS });
   try {
     await s.m.setContext("chrome");
-    const r = await poll(
-      () => s.m.executeScript(PICK_SCRIPT),
-      (v: { error?: string }) => !!v && !v.error,
-      10,
-    ) as {
+    await poll(
+      () =>
+        s.m.executeScript(
+          `window.dispatchEvent(new CustomEvent("hune-space-theme-open"));
+           return !!document.getElementById("hune-space-theme");`,
+        ),
+      Boolean,
+      20,
+    );
+    const r = await s.m.executeScript(PICK_SCRIPT) as {
       error?: string;
       nativeColorInputs: number;
       pickerShown: boolean;
@@ -647,7 +661,8 @@ export async function checkLoadingClean(
 
 const TINT_STATE = `
   return (async () => {
-  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  // Past the cross-fade of the look (--hune-anim, at most 320 ms).
+  await new Promise((r) => setTimeout(r, 900));
   const root = document.documentElement;
   const cs = getComputedStyle(root);
   return {
