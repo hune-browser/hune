@@ -184,17 +184,28 @@ export default class HuneTabs extends NoraComponentBase {
       if (!Services.prefs.getBoolPref(FOLDER_SLEEP_PREF, true)) return;
       const group = e.target as Folder;
       const tabs = tabsToSleep(group.tabs ?? []);
+      const probe =
+        ((doc.defaultView as unknown as { __huneFolderSleep?: unknown[] })
+          .__huneFolderSleep ??= []);
+      probe.push({
+        all: group.tabs?.length ?? -1,
+        sleeping: tabs.length,
+        hasUnload: typeof gb.explicitUnloadTabs,
+        hasDiscard: typeof gb.discardBrowser,
+      });
       if (!tabs.length) return;
       // Firefox's own unload first (it asks the pages); what it left awake
       // is discarded outright, so a folded folder always gives its memory back.
-      Promise.resolve(gb.explicitUnloadTabs?.(tabs)).catch((err) =>
-        console.error("[HuneTabs] folder sleep", err)
-      ).then(() => {
+      Promise.resolve(gb.explicitUnloadTabs?.(tabs)).catch((err) => {
+        probe.push({ err: String(err) });
+        console.error("[HuneTabs] folder sleep", err);
+      }).then(() => {
         for (const tab of tabs) {
           if (tab.selected || tab.hasAttribute("pending")) continue;
           try {
             gb.discardBrowser?.(tab, true);
           } catch (err) {
+            probe.push({ discardErr: String(err) });
             console.error("[HuneTabs] folder discard", err);
           }
         }

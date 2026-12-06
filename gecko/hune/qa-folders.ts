@@ -355,6 +355,10 @@ export async function checkFolders(
       10,
     );
     d.foldSleep = asleep;
+    d.foldProbe = await chrome(
+      m,
+      `return { probe: window.__huneFolderSleep ?? null, tabs: gBrowser.getAllTabGroups().find((x) => x.label === "Recipes").tabs.map((t) => [t.linkedBrowser?.currentURI?.spec, t.selected, t.hidden, t.hasAttribute("busy")]) };`,
+    );
     if (!asleep?.every(Boolean)) {
       fail("a folded folder's tabs do not sleep", asleep);
     }
