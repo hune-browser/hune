@@ -629,7 +629,7 @@ export async function checkImportProgress(
     await m.executeScript(`
       const log = [];
       const root = document.querySelector(".what");
-      new MutationObserver((records) => {
+      new (window.MutationObserver ?? MutationObserver)((records) => {
         for (const r of records) {
           const row = r.target;
           log.push([row.querySelector("input")?.value, row.dataset.state ?? "", row.querySelector(".imp-count")?.textContent ?? ""]);
@@ -893,7 +893,8 @@ async function iconsOf(
   pages: string[],
 ): Promise<boolean[]> {
   // Back to the same tab afterwards: the content context follows the handle.
-  const handle: string = await m.send("WebDriver:GetWindowHandle");
+  const raw = await m.send("WebDriver:GetWindowHandle");
+  const handle: string = typeof raw === "string" ? raw : raw.value;
   await m.setContext("chrome");
   const r = await m.executeScript(
     `const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
@@ -1029,6 +1030,19 @@ export async function checkEnginesLogos(
       tiles = await s.m.executeScript(READ);
       const tile = (n: string) => tiles.find((t) => t.name === n);
       d.tiles = tiles.filter((t) => t.name.startsWith("QA Engine"));
+      d.hits = servers.map((x) => x.hits.length);
+      await s.m.setContext("chrome");
+      d.direct = await s.m.executeScript(
+        `return (async () => {
+          const { fetchEngineIcon } = ChromeUtils.importESModule("resource://hune-modules/HuneFirstRun.sys.mjs");
+          try {
+            const r = await fetchEngineIcon(arguments[0]);
+            return { pref: Services.prefs.getBoolPref("hune.test.allowLocalIcons", null), result: r ? r.slice(0, 40) : r };
+          } catch (e) { return { error: String(e) }; }
+        })();`,
+        [withIcon.origin],
+      );
+      await s.m.setContext("content");
       for (const n of ["QA Engine Icon", "QA Engine Linked"]) {
         if (!tile(n)?.loaded) {
           f.push(finding(
