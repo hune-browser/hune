@@ -791,6 +791,8 @@ async function iconsOf(
   m: Parameters<typeof openTab>[0],
   pages: string[],
 ): Promise<boolean[]> {
+  // Back to the same tab afterwards: the content context follows the handle.
+  const handle: string = await m.send("WebDriver:GetWindowHandle");
   await m.setContext("chrome");
   const r = await m.executeScript(
     `const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
@@ -800,6 +802,7 @@ async function iconsOf(
      }));`,
     [pages],
   );
+  await m.send("WebDriver:SwitchToWindow", { handle });
   await m.setContext("content");
   return r;
 }
@@ -860,17 +863,45 @@ export async function checkEnginesLogos(
   const online = await run({}, 25);
   d.online = online;
   const wanted = online.filter((e) => WANTED.test(e.name));
+  // A site that serves no icon to this runner (a bot wall, no /favicon.ico)
+  // cannot be blamed on the page: the runner asks the site itself, and only
+  // an engine whose icon the runner can get must show it.
+  const SITES: Record<string, string> = {
+    brave: "https://search.brave.com",
+    ecosia: "https://www.ecosia.org",
+    qwant: "https://www.qwant.com",
+    "you.com": "https://you.com",
+  };
+  const served: Record<string, string> = {};
   for (const e of wanted) {
-    if (!e.loaded) {
-      f.push(finding(
-        "engines-logos",
-        `${e.name} shows no logo`,
-        JSON.stringify(e),
-        "visible bug",
-        "hune/chrome/pages/welcome.js",
-      ));
+    if (e.loaded) continue;
+    const site = SITES[
+      Object.keys(SITES).find((k) => e.name.toLowerCase().startsWith(k)) ?? ""
+    ];
+    try {
+      const res = await fetch(`${site}/favicon.ico`, {
+        signal: AbortSignal.timeout(10_000),
+      });
+      const type = res.headers.get("content-type") ?? "";
+      served[e.name] = `${res.status} ${type}`;
+      await res.body?.cancel();
+      if (!res.ok || !/^image\//.test(type)) {
+        e.letter = true;
+        continue;
+      }
+    } catch (error) {
+      served[e.name] = String(error);
+      continue;
     }
+    f.push(finding(
+      "engines-logos",
+      `${e.name} shows no logo`,
+      JSON.stringify(e),
+      "visible bug",
+      "hune/chrome/pages/welcome.js",
+    ));
   }
+  d.served = served;
   // Offline: nothing answers (a proxy that refuses); letters, no broken image.
   const offline = await run({
     "network.proxy.type": 1,
