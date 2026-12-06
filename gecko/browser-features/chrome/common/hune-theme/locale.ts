@@ -128,6 +128,12 @@ const DICTS: Record<string, Dict> = {
     "Passwords": "Mots de passe",
     "Reduced": "Réduite",
     "Right": "Droite",
+    // v0.9 P2: compact choices and the space menu.
+    "Icons only": "Icônes seules",
+    "Delete this space…": "Supprimer cet espace…",
+    "Delete this space?": "Supprimer cet espace ?",
+    "The space {name} and its tabs will be closed.":
+      "L'espace {name} et ses onglets seront fermés.",
   },
   es: {
     "Forget this site…": "Olvidar este sitio…",
@@ -250,6 +256,12 @@ const DICTS: Record<string, Dict> = {
     "Passwords": "Contraseñas",
     "Reduced": "Reducida",
     "Right": "Derecha",
+    // v0.9 P2: compact choices and the space menu.
+    "Icons only": "Solo iconos",
+    "Delete this space…": "Eliminar este espacio…",
+    "Delete this space?": "¿Eliminar este espacio?",
+    "The space {name} and its tabs will be closed.":
+      "El espacio {name} y sus pestañas se cerrarán.",
   },
   de: {
     "Forget this site…": "Diese Website vergessen…",
@@ -369,6 +381,12 @@ const DICTS: Record<string, Dict> = {
     "Passwords": "Passwörter",
     "Reduced": "Reduziert",
     "Right": "Rechts",
+    // v0.9 P2: compact choices and the space menu.
+    "Icons only": "Nur Symbole",
+    "Delete this space…": "Diesen Bereich löschen…",
+    "Delete this space?": "Diesen Bereich löschen?",
+    "The space {name} and its tabs will be closed.":
+      "Der Bereich {name} und seine Tabs werden geschlossen.",
   },
   it: {
     "Forget this site…": "Dimentica questo sito…",
@@ -490,6 +508,12 @@ const DICTS: Record<string, Dict> = {
     "Passwords": "Password",
     "Reduced": "Ridotta",
     "Right": "Destra",
+    // v0.9 P2: compact choices and the space menu.
+    "Icons only": "Solo icone",
+    "Delete this space…": "Elimina questo spazio…",
+    "Delete this space?": "Eliminare questo spazio?",
+    "The space {name} and its tabs will be closed.":
+      "Lo spazio {name} e le sue schede verranno chiusi.",
   },
   pt: {
     "Forget this site…": "Esquecer este site…",
@@ -609,6 +633,12 @@ const DICTS: Record<string, Dict> = {
     "Passwords": "Senhas",
     "Reduced": "Reduzida",
     "Right": "Direita",
+    // v0.9 P2: compact choices and the space menu.
+    "Icons only": "Só ícones",
+    "Delete this space…": "Excluir este espaço…",
+    "Delete this space?": "Excluir este espaço?",
+    "The space {name} and its tabs will be closed.":
+      "O espaço {name} e as suas abas serão fechados.",
   },
   ru: {
     "Forget this site…": "Забыть этот сайт…",
@@ -734,6 +764,12 @@ const DICTS: Record<string, Dict> = {
     "Passwords": "Пароли",
     "Reduced": "Уменьшенная",
     "Right": "Справа",
+    // v0.9 P2: compact choices and the space menu.
+    "Icons only": "Только значки",
+    "Delete this space…": "Удалить это пространство…",
+    "Delete this space?": "Удалить это пространство?",
+    "The space {name} and its tabs will be closed.":
+      "Пространство {name} и его вкладки будут закрыты.",
   },
   zh: {
     "Forget this site…": "忘记此网站…",
@@ -853,6 +889,12 @@ const DICTS: Record<string, Dict> = {
     "Passwords": "密码",
     "Reduced": "精简",
     "Right": "右",
+    // v0.9 P2: compact choices and the space menu.
+    "Icons only": "仅图标",
+    "Delete this space…": "删除此空间…",
+    "Delete this space?": "删除此空间？",
+    "The space {name} and its tabs will be closed.":
+      "空间 {name} 及其标签页将被关闭。",
   },
   ja: {
     "Forget this site…": "このサイトを忘れる…",
@@ -972,6 +1014,12 @@ const DICTS: Record<string, Dict> = {
     "Passwords": "パスワード",
     "Reduced": "縮小",
     "Right": "右",
+    // v0.9 P2: compact choices and the space menu.
+    "Icons only": "アイコンのみ",
+    "Delete this space…": "このスペースを削除…",
+    "Delete this space?": "このスペースを削除しますか？",
+    "The space {name} and its tabs will be closed.":
+      "スペース {name} とそのタブは閉じられます。",
   },
   ko: {
     "Forget this site…": "이 사이트 잊기…",
@@ -1091,6 +1139,12 @@ const DICTS: Record<string, Dict> = {
     "Passwords": "비밀번호",
     "Reduced": "축소",
     "Right": "오른쪽",
+    // v0.9 P2: compact choices and the space menu.
+    "Icons only": "아이콘만",
+    "Delete this space…": "이 공간 삭제…",
+    "Delete this space?": "이 공간을 삭제할까요?",
+    "The space {name} and its tabs will be closed.":
+      "{name} 공간과 그 탭이 닫힙니다.",
   },
   hi: {
     "Forget this site…": "यह साइट भूलें…",
@@ -1210,6 +1264,12 @@ const DICTS: Record<string, Dict> = {
     "Passwords": "पासवर्ड",
     "Reduced": "छोटा",
     "Right": "दाएँ",
+    // v0.9 P2: compact choices and the space menu.
+    "Icons only": "केवल आइकन",
+    "Delete this space…": "यह स्पेस हटाएँ…",
+    "Delete this space?": "यह स्पेस हटाएँ?",
+    "The space {name} and its tabs will be closed.":
+      "स्पेस {name} और उसके टैब बंद हो जाएँगे।",
   },
   ar: {
     "Forget this site…": "انسَ هذا الموقع…",
@@ -1337,6 +1397,12 @@ const DICTS: Record<string, Dict> = {
     "Passwords": "كلمات المرور",
     "Reduced": "مصغّر",
     "Right": "يمين",
+    // v0.9 P2: compact choices and the space menu.
+    "Icons only": "الأيقونات فقط",
+    "Delete this space…": "حذف هذه المساحة…",
+    "Delete this space?": "أتريد حذف هذه المساحة؟",
+    "The space {name} and its tabs will be closed.":
+      "ستُغلق المساحة {name} وألسنتها.",
   },
 };
 
