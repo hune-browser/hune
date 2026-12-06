@@ -11,6 +11,18 @@ globalThis.HuneLocales.hi = {
   "Good morning": "सुप्रभात",
   "Good afternoon": "नमस्कार",
   "Good evening": "शुभ संध्या",
+  "Clock and greeting": "Clock and greeting",
+  "The time and a greeting above the search field.":
+    "The time and a greeting above the search field.",
+  "Recent links": "Recent links",
+  "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.":
+    "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.",
+  "Tasks button": "Tasks button",
+  "The small button at the bottom left that opens your to-do list.":
+    "The small button at the bottom left that opens your to-do list.",
+  "Orange horizon at night": "Orange horizon at night",
+  "The night picture with the orange horizon, instead of the plain starry sky.":
+    "The night picture with the orange horizon, instead of the plain starry sky.",
   "Search or enter address": "खोजें या पता दर्ज करें",
   "Most visited": "सबसे ज़्यादा देखी गई साइटें",
   "Sites you visit often will gather here.":
