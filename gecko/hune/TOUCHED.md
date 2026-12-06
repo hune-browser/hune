@@ -229,7 +229,7 @@ No Floorp file. Hune's files:
 | --- | --- | --- |
 | `hune/chrome/pages/base.css` | No glow or stars behind the pages (#19) | v0.9 P6 |
 | `hune/chrome/pages/settings.js`, `settings-coverage.json`, `settings_coverage_test.ts` | New tab background reachable from General, `#wallpaper` opens it, the picture-in-picture button setting, the list of every old setting and its place (CA-62) | v0.9 P6 |
-| `hune/chrome/theme/error.css` (new), `theme/pages.css` (one `@import`) | Hune design for about:neterror, certerror and httpsonlyerror (#1b, CA-61) | v0.9 P6 |
+| `hune/chrome/theme/pages.css` (error pages block at the end; an `@import` did not load in the user sheet) | Hune design for about:neterror, certerror and httpsonlyerror (#1b, CA-61) | v0.9 P6 |
 | `hune/chrome/pages/bookmarks.js`, `library.css` | Breadcrumb with clickable folders (CA-63) | v0.9 P6 |
 | `hune/chrome/modules/HuneFavicons.sys.mjs`, `HuneFaviconsCore.mjs`, `hune/chrome/pages/favicons.js`, `bookmarks.html`, `history.html`, `favicons_test.ts` | Offer to fetch the icons of imported sites (#26) | v0.9 P6 |
 | `hune/qa-hunepages.ts`, `hune/qa.ts` (registration), `hune/visual.ts` (error and bookmarks screens declare what they must show) | QA `pages-glow`, `neterror` | v0.9 P6 |

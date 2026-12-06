@@ -100,13 +100,17 @@ function freePort(): number {
 
 /** Content script: "" when the error page wears Hune's design, else why not. */
 export const NETERROR_LOOK = `
-  const box = document.getElementById("errorPageContainer");
-  if (!box) return "no #errorPageContainer";
+  const box = document.getElementById("errorPageContainer") ??
+    document.querySelector(".neterror > .container");
+  if (!box) {
+    return "no error container; body: " + document.body.className + " ids: " +
+      [...document.querySelectorAll("[id]")].map((e) => e.id).slice(0, 25).join(",");
+  }
   const cs = getComputedStyle(box);
   if (cs.backgroundImage !== "none") return "the illustration is still drawn: " + cs.backgroundImage;
   const mark = getComputedStyle(box, "::before");
   if (mark.content === "none" || mark.maskImage === "none") return "Hune's mark is missing";
-  const retry = document.getElementById("neterrorTryAgainButton");
+  const retry = document.querySelector("#neterrorTryAgainButton, .try-again");
   if (!retry) return "no retry button";
   const r = retry.getBoundingClientRect();
   if (!r.width || !r.height) return "the retry button has no size";
@@ -166,7 +170,7 @@ export async function checkNetError(
           `${theme}: the error page is not Hune's`,
           look,
           "visible bug",
-          "hune/chrome/theme/error.css",
+          "hune/chrome/theme/pages.css",
         ));
       }
       server = Deno.serve(
@@ -177,7 +181,7 @@ export async function checkNetError(
           }),
       );
       await s.m.executeScript(
-        "document.getElementById('neterrorTryAgainButton').click();",
+        "document.querySelector('#neterrorTryAgainButton, .try-again').click();",
       );
       const after = await poll(
         () => s.m.executeScript("return location.href;"),
