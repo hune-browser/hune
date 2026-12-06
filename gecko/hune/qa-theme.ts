@@ -346,6 +346,8 @@ export async function checkMica(
       }
     } catch (e) {
       d.control = String(e);
+      noBackdrop =
+        `the control window could not be read (${e}): pixels not compared`;
     }
   }
   const runs: MicaRun[] = [
