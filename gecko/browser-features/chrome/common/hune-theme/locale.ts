@@ -134,6 +134,20 @@ const DICTS: Record<string, Dict> = {
     "Delete this space?": "Supprimer cet espace ?",
     "The space {name} and its tabs will be closed.":
       "L'espace {name} et ses onglets seront fermés.",
+    // v0.9 P3: tab folders.
+    "New folder": "Nouveau dossier",
+    "Edit folder": "Modifier le dossier",
+    "Hue": "Teinte",
+    "Colour code": "Code couleur",
+    "Other colour": "Autre couleur",
+    "Add to a new folder": "Ajouter à un nouveau dossier",
+    "Move to folder": "Déplacer vers un dossier",
+    "Remove from folder": "Retirer du dossier",
+    "Edit folder…": "Modifier le dossier…",
+    "New tab in folder": "Nouvel onglet dans le dossier",
+    "Delete folder, keep the tabs": "Supprimer le dossier, garder les onglets",
+    "Delete folder and close its tabs":
+      "Supprimer le dossier et fermer ses onglets",
   },
   es: {
     "Forget this site…": "Olvidar este sitio…",
@@ -262,6 +276,21 @@ const DICTS: Record<string, Dict> = {
     "Delete this space?": "¿Eliminar este espacio?",
     "The space {name} and its tabs will be closed.":
       "El espacio {name} y sus pestañas se cerrarán.",
+    // v0.9 P3: tab folders.
+    "New folder": "Nueva carpeta",
+    "Edit folder": "Editar carpeta",
+    "Hue": "Tono",
+    "Colour code": "Código de color",
+    "Other colour": "Otro color",
+    "Add to a new folder": "Añadir a una carpeta nueva",
+    "Move to folder": "Mover a una carpeta",
+    "Remove from folder": "Quitar de la carpeta",
+    "Edit folder…": "Editar carpeta…",
+    "New tab in folder": "Nueva pestaña en la carpeta",
+    "Delete folder, keep the tabs":
+      "Eliminar la carpeta y conservar las pestañas",
+    "Delete folder and close its tabs":
+      "Eliminar la carpeta y cerrar sus pestañas",
   },
   de: {
     "Forget this site…": "Diese Website vergessen…",
@@ -387,6 +416,20 @@ const DICTS: Record<string, Dict> = {
     "Delete this space?": "Diesen Bereich löschen?",
     "The space {name} and its tabs will be closed.":
       "Der Bereich {name} und seine Tabs werden geschlossen.",
+    // v0.9 P3: tab folders.
+    "New folder": "Neuer Ordner",
+    "Edit folder": "Ordner bearbeiten",
+    "Hue": "Farbton",
+    "Colour code": "Farbcode",
+    "Other colour": "Andere Farbe",
+    "Add to a new folder": "Zu neuem Ordner hinzufügen",
+    "Move to folder": "In Ordner verschieben",
+    "Remove from folder": "Aus dem Ordner entfernen",
+    "Edit folder…": "Ordner bearbeiten…",
+    "New tab in folder": "Neuer Tab im Ordner",
+    "Delete folder, keep the tabs": "Ordner löschen, Tabs behalten",
+    "Delete folder and close its tabs":
+      "Ordner löschen und seine Tabs schließen",
   },
   it: {
     "Forget this site…": "Dimentica questo sito…",
@@ -514,6 +557,20 @@ const DICTS: Record<string, Dict> = {
     "Delete this space?": "Eliminare questo spazio?",
     "The space {name} and its tabs will be closed.":
       "Lo spazio {name} e le sue schede verranno chiusi.",
+    // v0.9 P3: tab folders.
+    "New folder": "Nuova cartella",
+    "Edit folder": "Modifica cartella",
+    "Hue": "Tonalità",
+    "Colour code": "Codice colore",
+    "Other colour": "Altro colore",
+    "Add to a new folder": "Aggiungi a una nuova cartella",
+    "Move to folder": "Sposta in una cartella",
+    "Remove from folder": "Rimuovi dalla cartella",
+    "Edit folder…": "Modifica cartella…",
+    "New tab in folder": "Nuova scheda nella cartella",
+    "Delete folder, keep the tabs": "Elimina la cartella, mantieni le schede",
+    "Delete folder and close its tabs":
+      "Elimina la cartella e chiudi le sue schede",
   },
   pt: {
     "Forget this site…": "Esquecer este site…",
@@ -639,6 +696,19 @@ const DICTS: Record<string, Dict> = {
     "Delete this space?": "Excluir este espaço?",
     "The space {name} and its tabs will be closed.":
       "O espaço {name} e as suas abas serão fechados.",
+    // v0.9 P3: tab folders.
+    "New folder": "Nova pasta",
+    "Edit folder": "Editar pasta",
+    "Hue": "Matiz",
+    "Colour code": "Código da cor",
+    "Other colour": "Outra cor",
+    "Add to a new folder": "Adicionar a uma nova pasta",
+    "Move to folder": "Mover para uma pasta",
+    "Remove from folder": "Remover da pasta",
+    "Edit folder…": "Editar pasta…",
+    "New tab in folder": "Nova aba na pasta",
+    "Delete folder, keep the tabs": "Excluir a pasta e manter as abas",
+    "Delete folder and close its tabs": "Excluir a pasta e fechar suas abas",
   },
   ru: {
     "Forget this site…": "Забыть этот сайт…",
@@ -770,6 +840,19 @@ const DICTS: Record<string, Dict> = {
     "Delete this space?": "Удалить это пространство?",
     "The space {name} and its tabs will be closed.":
       "Пространство {name} и его вкладки будут закрыты.",
+    // v0.9 P3: tab folders.
+    "New folder": "Новая папка",
+    "Edit folder": "Изменить папку",
+    "Hue": "Оттенок",
+    "Colour code": "Код цвета",
+    "Other colour": "Другой цвет",
+    "Add to a new folder": "Добавить в новую папку",
+    "Move to folder": "Переместить в папку",
+    "Remove from folder": "Убрать из папки",
+    "Edit folder…": "Изменить папку…",
+    "New tab in folder": "Новая вкладка в папке",
+    "Delete folder, keep the tabs": "Удалить папку, сохранить вкладки",
+    "Delete folder and close its tabs": "Удалить папку и закрыть её вкладки",
   },
   zh: {
     "Forget this site…": "忘记此网站…",
@@ -895,6 +978,19 @@ const DICTS: Record<string, Dict> = {
     "Delete this space?": "删除此空间？",
     "The space {name} and its tabs will be closed.":
       "空间 {name} 及其标签页将被关闭。",
+    // v0.9 P3: tab folders.
+    "New folder": "新建文件夹",
+    "Edit folder": "编辑文件夹",
+    "Hue": "色调",
+    "Colour code": "颜色代码",
+    "Other colour": "其他颜色",
+    "Add to a new folder": "添加到新文件夹",
+    "Move to folder": "移动到文件夹",
+    "Remove from folder": "从文件夹中移除",
+    "Edit folder…": "编辑文件夹…",
+    "New tab in folder": "在文件夹中新建标签页",
+    "Delete folder, keep the tabs": "删除文件夹，保留标签页",
+    "Delete folder and close its tabs": "删除文件夹并关闭其标签页",
   },
   ja: {
     "Forget this site…": "このサイトを忘れる…",
@@ -1020,6 +1116,19 @@ const DICTS: Record<string, Dict> = {
     "Delete this space?": "このスペースを削除しますか？",
     "The space {name} and its tabs will be closed.":
       "スペース {name} とそのタブは閉じられます。",
+    // v0.9 P3: tab folders.
+    "New folder": "新しいフォルダー",
+    "Edit folder": "フォルダーを編集",
+    "Hue": "色相",
+    "Colour code": "カラーコード",
+    "Other colour": "その他の色",
+    "Add to a new folder": "新しいフォルダーに追加",
+    "Move to folder": "フォルダーに移動",
+    "Remove from folder": "フォルダーから外す",
+    "Edit folder…": "フォルダーを編集…",
+    "New tab in folder": "フォルダーに新しいタブ",
+    "Delete folder, keep the tabs": "フォルダーを削除してタブを残す",
+    "Delete folder and close its tabs": "フォルダーを削除してタブを閉じる",
   },
   ko: {
     "Forget this site…": "이 사이트 잊기…",
@@ -1145,6 +1254,19 @@ const DICTS: Record<string, Dict> = {
     "Delete this space?": "이 공간을 삭제할까요?",
     "The space {name} and its tabs will be closed.":
       "{name} 공간과 그 탭이 닫힙니다.",
+    // v0.9 P3: tab folders.
+    "New folder": "새 폴더",
+    "Edit folder": "폴더 편집",
+    "Hue": "색조",
+    "Colour code": "색상 코드",
+    "Other colour": "다른 색상",
+    "Add to a new folder": "새 폴더에 추가",
+    "Move to folder": "폴더로 이동",
+    "Remove from folder": "폴더에서 빼기",
+    "Edit folder…": "폴더 편집…",
+    "New tab in folder": "폴더에 새 탭",
+    "Delete folder, keep the tabs": "폴더 삭제, 탭 유지",
+    "Delete folder and close its tabs": "폴더 삭제 및 탭 닫기",
   },
   hi: {
     "Forget this site…": "यह साइट भूलें…",
@@ -1270,6 +1392,19 @@ const DICTS: Record<string, Dict> = {
     "Delete this space?": "यह स्पेस हटाएँ?",
     "The space {name} and its tabs will be closed.":
       "स्पेस {name} और उसके टैब बंद हो जाएँगे।",
+    // v0.9 P3: tab folders.
+    "New folder": "नया फ़ोल्डर",
+    "Edit folder": "फ़ोल्डर संपादित करें",
+    "Hue": "रंगत",
+    "Colour code": "रंग कोड",
+    "Other colour": "दूसरा रंग",
+    "Add to a new folder": "नए फ़ोल्डर में जोड़ें",
+    "Move to folder": "फ़ोल्डर में ले जाएँ",
+    "Remove from folder": "फ़ोल्डर से हटाएँ",
+    "Edit folder…": "फ़ोल्डर संपादित करें…",
+    "New tab in folder": "फ़ोल्डर में नया टैब",
+    "Delete folder, keep the tabs": "फ़ोल्डर हटाएँ, टैब रखें",
+    "Delete folder and close its tabs": "फ़ोल्डर हटाएँ और उसके टैब बंद करें",
   },
   ar: {
     "Forget this site…": "انسَ هذا الموقع…",
@@ -1403,6 +1538,19 @@ const DICTS: Record<string, Dict> = {
     "Delete this space?": "أتريد حذف هذه المساحة؟",
     "The space {name} and its tabs will be closed.":
       "ستُغلق المساحة {name} وألسنتها.",
+    // v0.9 P3: tab folders.
+    "New folder": "مجلد جديد",
+    "Edit folder": "تعديل المجلد",
+    "Hue": "درجة اللون",
+    "Colour code": "رمز اللون",
+    "Other colour": "لون آخر",
+    "Add to a new folder": "إضافة إلى مجلد جديد",
+    "Move to folder": "نقل إلى مجلد",
+    "Remove from folder": "إزالة من المجلد",
+    "Edit folder…": "تعديل المجلد…",
+    "New tab in folder": "علامة تبويب جديدة في المجلد",
+    "Delete folder, keep the tabs": "حذف المجلد والإبقاء على علامات التبويب",
+    "Delete folder and close its tabs": "حذف المجلد وإغلاق علامات التبويب فيه",
   },
 };
 

@@ -24,3 +24,9 @@ pref("hune.tabs.foldEarlier", false);
 // No bookmarks bar under the address field (Thomas's notes 7 and V3);
 // bookmarks live in hune://bookmarks and the star.
 pref("browser.toolbars.bookmarks.visibility", "never");
+// v0.9 P3: each tab folder's colour and icon (JSON keyed by the tab group
+// id, hune-tabs/looks.ts); Firefox's groups keep only a name and nine
+// colour names.
+pref("hune.tabs.folders", "{}");
+// A tab dragged onto another and held makes a folder of both (#57, CA-30).
+pref("browser.tabs.dragDrop.createGroup.enabled", true);

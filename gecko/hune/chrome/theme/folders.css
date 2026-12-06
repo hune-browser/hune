@@ -1,0 +1,390 @@
+/* Tab folders (v0.9 P3, design/refonte/09-folders.html): Firefox's tab
+ * groups drawn as Hune's folders, the folder editor and the folder entries
+ * of the menus. hune-tabs sets hune-folder="<icon>" and --hune-folder (the
+ * user's colour) on each group, and hune-folder-away on a folder whose tabs
+ * are all in another space. Loaded last by hune.css: it wins a tie with
+ * sidebar.css's folder block. */
+
+:root[hune-theme] tab-group[hune-folder] {
+  --hune-folder-ink: var(--hune-folder);
+  /* Firefox's own drawing (drag targets, the collapsed sidebar) takes the
+     folder's colour; its colour names are set inline, hence !important. */
+  --tab-group-color: var(--hune-folder-ink) !important;
+  --tab-group-color-invert: var(--hune-panel) !important;
+  --tab-group-color-pale: color-mix(in oklab, var(--hune-folder-ink) 18%, transparent) !important;
+  --tab-group-background-color: var(--hune-folder-ink) !important;
+  --tab-group-line-color: color-mix(in oklab, var(--hune-folder-ink) 45%, transparent) !important;
+}
+
+:root[hune-theme="night"] tab-group[hune-folder] {
+  --hune-folder-ink: color-mix(in oklab, var(--hune-folder) 70%, var(--hune-text));
+}
+
+/* A folder shows only in the space its tabs are in. */
+:root[hune-theme] tab-group[hune-folder-away] > .tab-group-label-container {
+  display: none !important;
+}
+
+/* ------------------------------------------------------------ the row */
+
+/* Its icon in its colour on the favicons' column, its name, the number of
+   its tabs when folded, the chevron at the end. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder] .hune-folder-icon {
+  position: absolute;
+  z-index: 1;
+  inset-inline-start: 10px;
+  top: calc(50% - 9px);
+  width: 16px;
+  height: 16px;
+  color: var(--hune-folder-ink);
+  pointer-events: none;
+}
+
+:root[hune-theme] tab-group[hune-folder] .hune-folder-icon svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder] > .tab-group-label-container::before {
+  inset-inline-start: auto;
+  inset-inline-end: 10px;
+  background-color: var(--hune-muted);
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder] .tab-group-label {
+  padding-inline: 34px 56px !important;
+}
+
+:root[hune-theme] tab-group[hune-folder] .hune-folder-count {
+  display: none;
+  position: absolute;
+  z-index: 1;
+  inset-inline-end: 32px;
+  top: calc(50% - 8px);
+  font: 500 var(--t-xs)/var(--l-xs) var(--font-mono);
+  color: var(--hune-muted);
+  pointer-events: none;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder][collapsed] .hune-folder-count {
+  display: block;
+}
+
+/* Its tabs hang on a thread in its colour. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab {
+  overflow: visible !important;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab .tab-group-line {
+  display: flex !important;
+  width: 2px !important;
+  inset-inline-start: -8px !important;
+  inset-block: 2px !important;
+  border-radius: 1px;
+  background-color: var(--tab-group-line-color) !important;
+}
+
+/* ------------------------------------------------------------ icons only */
+
+/* The folder is its icon on a tile of its colour; no letter of its name. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder] .hune-folder-icon {
+  inset-inline: 0;
+  margin-inline: auto;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder] .tab-group-label {
+  color: transparent !important;
+  background-color: color-mix(in oklab, var(--hune-folder-ink) 16%, transparent) !important;
+  outline: none !important;
+  border-radius: var(--r-sm) !important;
+}
+
+/* ------------------------------------------------------------ menus */
+
+/* Firefox's group entries; Hune's folder entries stand in their place. */
+#tabContextMenu > :is(#context_moveTabToNewGroup, #context_moveSplitViewToNewGroup,
+  #context_moveTabToGroup, #context_ungroupTab, #context_ungroupSplitView,
+  #context_addTabToGroup) {
+  display: none !important;
+}
+
+#hune-folder-menu > .hune-danger {
+  color: var(--danger) !important;
+}
+
+/* ------------------------------------------------------------ editor */
+
+#hune-folder-editor {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  font: 400 var(--t-body)/var(--l-body) var(--hune-font);
+  color: var(--hune-text);
+}
+
+#hune-folder-editor .hfe-card {
+  --hune-folder-ink: var(--hune-folder);
+  position: absolute;
+  box-sizing: border-box;
+  width: 320px;
+  max-height: calc(100vh - var(--s-4));
+  overflow-y: auto;
+  padding: var(--s-4);
+  border-radius: var(--r-card);
+  background: var(--raised);
+  box-shadow: var(--shadow-2);
+  animation: hfe-in var(--dur) var(--hune-ease-wind) both;
+}
+
+:root[hune-theme="night"] #hune-folder-editor .hfe-card {
+  --hune-folder-ink: color-mix(in oklab, var(--hune-folder) 70%, var(--hune-text));
+}
+
+#hune-folder-editor.closing .hfe-card {
+  animation: hfe-out var(--dur-fast) var(--hune-ease-soft) both;
+}
+
+@keyframes hfe-in { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+@keyframes hfe-out { to { opacity: 0; } }
+
+#hune-folder-editor button {
+  appearance: none;
+  font: inherit;
+  color: inherit;
+  cursor: default;
+}
+
+#hune-folder-editor svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#hune-folder-editor .hfe-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: var(--s-3);
+}
+
+#hune-folder-editor .hfe-badge {
+  display: grid;
+  place-items: center;
+  width: var(--h-md);
+  height: var(--h-md);
+  border-radius: var(--r-sm);
+  background: color-mix(in oklab, var(--hune-folder-ink) 18%, transparent);
+  color: var(--hune-folder-ink);
+}
+
+#hune-folder-editor .hfe-badge svg {
+  width: 18px;
+  height: 18px;
+}
+
+#hune-folder-editor .hfe-title {
+  flex: 1;
+  margin: 0;
+  font: 600 var(--t-lg)/var(--l-lg) var(--hune-font);
+}
+
+#hune-folder-editor .hfe-close {
+  display: grid;
+  place-items: center;
+  width: var(--h-xs);
+  height: var(--h-xs);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: none;
+  color: var(--hune-muted);
+}
+
+#hune-folder-editor .hfe-close:hover {
+  background: var(--hune-hover);
+  color: var(--hune-text);
+}
+
+#hune-folder-editor .hfe-close svg {
+  width: 14px;
+  height: 14px;
+}
+
+#hune-folder-editor .hfe-name,
+#hune-folder-editor .hfe-hex {
+  box-sizing: border-box;
+  height: var(--h-md);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--hune-text);
+  font: inherit;
+  outline: none;
+}
+
+#hune-folder-editor .hfe-name {
+  width: 100%;
+}
+
+#hune-folder-editor :is(.hfe-name, .hfe-hex):focus {
+  box-shadow: inset 0 0 0 1px var(--line-strong), 0 0 0 3px color-mix(in oklab, var(--hune-folder-ink) 18%, transparent);
+}
+
+#hune-folder-editor .hfe-label {
+  margin: var(--s-3) 0 var(--s-2);
+  font: 600 var(--t-sm)/var(--l-sm) var(--hune-font);
+  color: var(--hune-muted);
+}
+
+#hune-folder-editor .hfe-colors {
+  display: flex;
+  justify-content: space-between;
+}
+
+#hune-folder-editor .hfe-color {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--swatch);
+  transition: transform var(--dur-fast) var(--hune-ease-soft);
+}
+
+#hune-folder-editor .hfe-color:hover {
+  transform: scale(1.1);
+}
+
+#hune-folder-editor .hfe-color[aria-checked="true"] {
+  box-shadow: 0 0 0 2px var(--raised), 0 0 0 4px var(--swatch);
+}
+
+#hune-folder-editor .hfe-color-custom {
+  --swatch: var(--hune-folder-ink);
+  background: var(--hfe-wheel);
+}
+
+#hune-folder-editor .hfe-custom {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: var(--s-3);
+}
+
+#hune-folder-editor .hfe-custom[hidden] {
+  display: none;
+}
+
+#hune-folder-editor .hfe-hue {
+  flex: 1;
+  height: 12px;
+  margin: 0;
+  border-radius: 6px;
+  appearance: none;
+  background: var(--hfe-hues);
+}
+
+#hune-folder-editor .hfe-hue::-moz-range-track {
+  background: transparent;
+}
+
+#hune-folder-editor .hfe-hue::-moz-range-progress {
+  background: transparent;
+}
+
+#hune-folder-editor .hfe-hue::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--hune-folder);
+  box-shadow: 0 0 0 2px var(--raised), var(--shadow-1);
+}
+
+#hune-folder-editor .hfe-hex {
+  width: 92px;
+  height: var(--h-sm);
+  padding: 0 8px;
+  border-radius: var(--r-sm);
+  font: 500 var(--t-sm)/1 var(--font-mono);
+}
+
+#hune-folder-editor .hfe-hex[invalid] {
+  box-shadow: inset 0 0 0 1px var(--danger);
+}
+
+#hune-folder-editor .hfe-icons {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: var(--s-1);
+}
+
+#hune-folder-editor .hfe-icon {
+  display: grid;
+  place-items: center;
+  height: var(--h-md);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--icon);
+}
+
+#hune-folder-editor .hfe-icon:hover {
+  background: var(--hune-hover);
+}
+
+#hune-folder-editor .hfe-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+#hune-folder-editor .hfe-icon[aria-checked="true"] {
+  background: color-mix(in oklab, var(--hune-folder-ink) 18%, transparent);
+  color: var(--hune-folder-ink);
+  box-shadow: inset 0 0 0 1.5px var(--hune-folder-ink);
+}
+
+#hune-folder-editor :is(.hfe-color, .hfe-icon, .hfe-close, .hfe-ok, .hfe-cancel, .hfe-hue):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+#hune-folder-editor .hfe-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s-2);
+  margin-top: var(--s-4);
+}
+
+#hune-folder-editor :is(.hfe-cancel, .hfe-ok) {
+  height: var(--h-md);
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-control);
+  font-weight: 600;
+}
+
+#hune-folder-editor .hfe-cancel {
+  background: transparent;
+  color: var(--hune-text-2);
+}
+
+#hune-folder-editor .hfe-cancel:hover {
+  background: var(--hune-hover);
+}
+
+#hune-folder-editor .hfe-ok {
+  background: var(--hune-accent);
+  color: var(--hune-on-accent);
+}

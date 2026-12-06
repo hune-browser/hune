@@ -2,8 +2,22 @@
 // @colocated-env browser
 
 import { tabsToSleep } from "../sleep.ts";
-import { folderTarget } from "../folders.ts";
+import { editorPlace, folderAway, folderTarget } from "../folders.ts";
 import {
+  FOLDER_COLORS,
+  FOLDER_ICONS,
+  folderLookOf,
+  hexHue,
+  hueHex,
+  newFolderLook,
+  normalHex,
+  parseFolderLooks,
+  withLook,
+  withoutLook,
+} from "../looks.ts";
+import { moveTargets } from "../menus.ts";
+import {
+  assert,
   assertEquals,
   runTests,
   type TestCase,
@@ -53,6 +67,116 @@ function testFolderTarget(): void {
   assertEquals(folderTarget(after, "f"), 1, "after the other folders");
 }
 
+function testColours(): void {
+  assertEquals(FOLDER_COLORS.length, 9, "nine presets");
+  assertEquals(new Set(FOLDER_COLORS).size, 9, "nine different presets");
+  assertEquals(normalHex("#E0763A"), "#e0763a", "upper case");
+  assertEquals(normalHex("e0763a"), "#e0763a", "no hash");
+  assertEquals(normalHex(" #abc "), "#aabbcc", "short form");
+  assertEquals(normalHex("#12345"), null, "five digits");
+  assertEquals(normalHex("red"), null, "a name");
+  for (const hue of [0, 45, 120, 200, 300]) {
+    const hex = hueHex(hue);
+    assert(normalHex(hex) === hex, `hue ${hue} gives a colour: ${hex}`);
+    assert(Math.abs(hexHue(hex) - hue) <= 2, `hue ${hue} back: ${hexHue(hex)}`);
+  }
+  assertEquals(hueHex(360), hueHex(0), "the strip wraps");
+  assertEquals(hexHue("#808080"), 0, "grey");
+}
+
+function testLooks(): void {
+  const icon = FOLDER_ICONS[1];
+  const looks = parseFolderLooks(JSON.stringify({
+    a: { color: "#4C8CC4", icon },
+    b: { color: "blue", icon },
+    c: { color: "#4c8cc4", icon: "nope" },
+    d: "x",
+  }));
+  assertEquals(Object.keys(looks).join(","), "a", "only well-formed looks");
+  assertEquals(looks.a.color, "#4c8cc4", "colour kept, lower case");
+  assertEquals(Object.keys(parseFolderLooks("{")).length, 0, "broken JSON");
+  assertEquals(Object.keys(parseFolderLooks("[]")).length, 0, "an array");
+  const more = withLook(looks, "b", { color: "#000000", icon });
+  assertEquals(Object.keys(more).join(","), "a,b", "added at the end");
+  const again = withLook(more, "a", { color: "#111111", icon });
+  assertEquals(
+    Object.keys(again).join(","),
+    "b,a",
+    "a changed look moves last",
+  );
+  const capped = withLook(again, "c", { color: "#222222", icon }, 2);
+  assertEquals(
+    Object.keys(capped).join(","),
+    "a,c",
+    "the oldest goes past max",
+  );
+  assertEquals(Object.keys(withoutLook(capped, "a")).join(","), "c", "removed");
+  assertEquals(folderLookOf(capped, "zz").color, FOLDER_COLORS[0], "default");
+  assertEquals(newFolderLook([]).color, FOLDER_COLORS[0], "first preset");
+  assertEquals(
+    newFolderLook([FOLDER_COLORS[0].toUpperCase()]).color,
+    FOLDER_COLORS[1],
+    "the next free preset",
+  );
+  assertEquals(
+    newFolderLook(FOLDER_COLORS).color,
+    FOLDER_COLORS[0],
+    "all taken: the first again",
+  );
+  assert(FOLDER_ICONS.includes(newFolderLook([]).icon), "an icon of the set");
+}
+
+function testAway(): void {
+  assertEquals(folderAway([true, true]), true, "every tab in another space");
+  assertEquals(folderAway([true, false]), false, "one tab here");
+  assertEquals(folderAway([]), false, "no tab yet: being made here");
+}
+
+function testEditorPlace(): void {
+  const view = { width: 1000, height: 700 };
+  const size = { width: 320, height: 400 };
+  const row = { left: 8, right: 240, top: 100, width: 232 };
+  assertEquals(
+    JSON.stringify(editorPlace(row, size, view)),
+    JSON.stringify({ left: 248, top: 100 }),
+    "beside the row",
+  );
+  const low = { ...row, top: 600 };
+  assertEquals(editorPlace(low, size, view).top, 292, "kept in the window");
+  const right = { left: 760, right: 992, top: 100, width: 232 };
+  assertEquals(
+    editorPlace(right, size, view).left,
+    432,
+    "sidebar on the right",
+  );
+  const hidden = { left: 0, right: 0, top: 0, width: 0 };
+  assertEquals(
+    JSON.stringify(editorPlace(hidden, size, view)),
+    JSON.stringify({ left: 340, top: 150 }),
+    "no row on screen: centred",
+  );
+}
+
+function testMoveTargets(): void {
+  const f = (id: string) => ({ id, name: id, color: "#000000", icon: "star" });
+  const all = [f("a"), f("b")];
+  assertEquals(
+    moveTargets(all, ["a", "a"]).map((x) => x.id).join(","),
+    "b",
+    "not the folder holding every tab",
+  );
+  assertEquals(
+    moveTargets(all, ["a", null]).map((x) => x.id).join(","),
+    "a,b",
+    "tabs from two places",
+  );
+  assertEquals(
+    moveTargets(all, [null]).map((x) => x.id).join(","),
+    "a,b",
+    "a loose tab",
+  );
+}
+
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
     { name: "tabs to sleep", fn: testTabsToSleep },
@@ -60,6 +184,11 @@ export async function runAllTests(): Promise<void> {
       name: "CA-01 : a new folder moves above the loose tabs",
       fn: testFolderTarget,
     },
+    { name: "CA-30 : nine presets and any colour", fn: testColours },
+    { name: "CA-30 : folder looks kept by group id", fn: testLooks },
+    { name: "CA-31 : a folder shows in its own space", fn: testAway },
+    { name: "CA-30 : the editor opens beside its row", fn: testEditorPlace },
+    { name: "CA-30 : move to another folder", fn: testMoveTargets },
   ];
   await runTests("huneTabs.test.ts", tests);
 }
