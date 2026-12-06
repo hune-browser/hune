@@ -2,15 +2,16 @@
 //
 // Hune new tab page. Runs with the system principal (it is registered as
 // about:newtab and about:home by NoranekoStartup.sys.mts), so it reads the
-// default search engine, the most visited sites, the recently closed tabs
-// and recent history directly, with no network request of its own. The
+// default search engine and the most visited sites directly, with no
+// network request of its own. The
 // one exception is the weather, off by default: once turned on, the city
 // typed by the user is sent to Open-Meteo (no key, no account), at most
-// every 30 minutes. What shows is chosen in the panel at the bottom right
-// (hune.newtab.* prefs).
+// every 30 minutes. What shows (clock and greeting, recent links, the tasks
+// button) is chosen in the panel at the bottom right and in Settings >
+// Appearance > New tab (hune.newtab.* prefs).
 //
 // The background (Settings > Wallpaper, hune.newtab.background*) is Hune's
-// dunes (hune/art/dunes.py), a colour, a gradient, a photo of the photo pack
+// deserts (day, night, night with the orange horizon), a colour, a gradient, a photo of the photo pack
 // (hune/chrome/modules/HuneWallpaper.sys.mjs), or an image the user picked:
 // that one is copied into the profile and read back from there, never sent
 // anywhere. A change in Settings shows here at once.
@@ -44,8 +45,6 @@
     "hune.newtab.clock": true,
     "hune.newtab.frequent": true,
     "hune.newtab.tasks": true,
-    "hune.newtab.closed": true,
-    "hune.newtab.recent": false,
     "hune.newtab.weather": false,
   };
   const shows = (name) => pref.bool(name, SHOW[name]);
@@ -54,6 +53,10 @@
   const dark = matchMedia("(prefers-color-scheme: dark)");
   // A free colour picked as wallpaper takes the theme whose text reads on it.
   let inkTheme = null;
+  // The night picture with the orange horizon (Settings > New tab).
+  const applyGlow = () =>
+    root.setAttribute("hune-glow", pref.bool("hune.newtab.glow", true) ? "on" : "off");
+  applyGlow();
   function applyTheme() {
     const mode = pref.str("hune.theme.mode", "system");
     const theme = mode === "day" || mode === "night"
@@ -65,9 +68,13 @@
   dark.addEventListener("change", applyTheme);
   if (hasServices) {
     const observer = { observe: applyTheme };
+    const glow = { observe: applyGlow };
     Services.prefs.addObserver("hune.theme.mode", observer);
-    addEventListener("unload", () =>
-      Services.prefs.removeObserver("hune.theme.mode", observer));
+    Services.prefs.addObserver("hune.newtab.glow", glow);
+    addEventListener("unload", () => {
+      Services.prefs.removeObserver("hune.theme.mode", observer);
+      Services.prefs.removeObserver("hune.newtab.glow", glow);
+    });
   }
 
   // The browser window this page is shown in (null outside a tab).
@@ -82,13 +89,13 @@
   // ---------------------------------------------------------- greeting, clock
 
   const hour = new Date().getHours();
-  $("greeting").textContent = t(hour < 5
+  $("greeting").textContent = `${t(hour < 5
     ? "Good night"
     : hour < 12
     ? "Good morning"
     : hour < 18
     ? "Good afternoon"
-    : "Good evening");
+    : "Good evening")},`;
 
   function tick() {
     const now = new Date();
@@ -231,27 +238,29 @@
     return img;
   }
 
-  // Most visited sites, from local history (frecency). Nothing sponsored,
-  // nothing pinned by default.
+  // The links under the search field: at most five, from local history and
+  // bookmarks (frecency), one per site. Nothing sponsored, nothing pinned by
+  // default. With none yet (a fresh install) the row is not drawn at all.
+  const MAX_LINKS = 5;
   async function topSites() {
     if (!hasServices) return [];
     const { NewTabUtils } = ChromeUtils.importESModule(
       "resource://gre/modules/NewTabUtils.sys.mjs",
     );
     const links = await NewTabUtils.activityStreamLinks.getTopSites({
-      numItems: 8,
+      numItems: MAX_LINKS,
       includeFavicon: false,
       onePerDomain: true,
     });
-    return (links || []).filter((l) => /^https?:/.test(l.url)).slice(0, 8);
+    return (links || []).filter((l) => /^https?:/.test(l.url)).slice(0, MAX_LINKS);
   }
   let frequentTurn = 0;
   async function drawFrequent() {
     const myTurn = ++frequentTurn;
     const block = $("frequent-block");
-    block.hidden = !shows("hune.newtab.frequent");
     const list = $("sites");
-    if (block.hidden) {
+    if (!shows("hune.newtab.frequent")) {
+      block.hidden = true;
       list.textContent = "";
       return;
     }
@@ -259,120 +268,19 @@
     // A newer draw started while this one waited: it draws, not this one.
     if (myTurn !== frequentTurn) return;
     list.textContent = "";
-    $("empty").hidden = links.length > 0;
     for (const link of links) {
       const li = document.createElement("li");
       const a = document.createElement("a");
       a.href = link.url;
       a.title = link.url;
-      const badge = document.createElement("span");
-      badge.className = "badge";
-      badge.append(icon(link.url));
       const name = document.createElement("span");
       name.className = "name";
       name.textContent = link.title || host(link.url);
-      a.append(badge, name);
+      a.append(icon(link.url), name);
       li.append(a);
       list.append(li);
     }
-  }
-
-  function row(url, title, onOpen) {
-    const li = document.createElement("li");
-    const a = document.createElement("a");
-    a.href = url;
-    a.title = url;
-    const text = document.createElement("span");
-    text.className = "text";
-    const name = document.createElement("span");
-    name.className = "name";
-    name.textContent = title || host(url);
-    const where = document.createElement("span");
-    where.className = "where";
-    where.textContent = host(url);
-    text.append(name, where);
-    a.append(icon(url), text);
-    if (onOpen) {
-      a.addEventListener("click", (e) => {
-        if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
-        e.preventDefault();
-        onOpen();
-      });
-    }
-    li.append(a);
-    return li;
-  }
-
-  // Tabs closed in this window: a click brings the tab back with its
-  // history (SessionStore), in place of this new tab.
-  function drawClosed() {
-    $("closed").textContent = "";
-    if (!shows("hune.newtab.closed") || !win || !hasServices) return;
-    const { SessionStore } = ChromeUtils.importESModule(
-      "moz-src:///browser/components/sessionstore/SessionStore.sys.mjs",
-    );
-    let closed = [];
-    try {
-      closed = SessionStore.getClosedTabDataForWindow(win) ?? [];
-    } catch (e) {
-      console.error("[HuneNewTab] closed tabs", e);
-    }
-    const list = $("closed");
-    list.textContent = "";
-    closed.slice(0, 5).forEach((tab, index) => {
-      const entry = tab.state?.entries?.[(tab.state.index ?? 1) - 1];
-      if (!entry?.url || !/^https?:/.test(entry.url)) return;
-      list.append(row(entry.url, tab.title || entry.title, () => {
-        const self = win.gBrowser?.getTabForBrowser(
-          window.browsingContext.top.embedderElement,
-        );
-        // Other tabs may have closed since the list was drawn: find this
-        // one again by its id.
-        const now = SessionStore.getClosedTabDataForWindow(win) ?? [];
-        const at = now.findIndex((x) => x.closedId === tab.closedId);
-        if (at < 0) {
-          drawClosed();
-          updateClosedChip();
-          return;
-        }
-        SessionStore.undoCloseTab(win, at);
-        if (self) win.gBrowser.removeTab(self);
-      }));
-    });
-  }
-
-  // The last pages visited, one per address, newest first.
-  async function drawRecent() {
-    $("recent").textContent = "";
-    if (!shows("hune.newtab.recent") || !hasServices) return;
-    const { PlacesUtils } = ChromeUtils.importESModule(
-      "resource://gre/modules/PlacesUtils.sys.mjs",
-    );
-    const db = await PlacesUtils.promiseDBConnection();
-    const rows = await db.executeCached(
-      `SELECT url, title FROM moz_places
-        WHERE hidden = 0 AND last_visit_date NOT NULL
-          AND (url LIKE :https OR url LIKE :http)
-        ORDER BY last_visit_date DESC LIMIT 5`,
-      { https: "https://%", http: "http://%" },
-    );
-    const list = $("recent");
-    list.textContent = "";
-    for (const r of rows) {
-      list.append(row(r.getResultByName("url"), r.getResultByName("title")));
-    }
-  }
-
-  // The "Recently closed" chip shows when its drawer has something.
-  function updateClosedChip() {
-    const closed = $("closed").children.length;
-    const recent = $("recent").children.length;
-    $("closed-title").hidden = closed === 0;
-    $("recent-title").hidden = recent === 0;
-    const chip = $("closed-chip");
-    chip.hidden = closed + recent === 0;
-    chip.querySelector("span").textContent = t(closed ? "Recently closed" : "Recent pages");
-    if (chip.hidden && !$("closed-block").hidden) openDrawer(null);
+    block.hidden = links.length === 0;
   }
 
   // ---------------------------------------------------------- weather
@@ -572,35 +480,27 @@
 
   // ---------------------------------------------------------- drawers
 
-  // One drawer open at a time, from the chips at the bottom left. The
-  // tasks drawer can stay open from one new tab to the next.
-  const DRAWERS = [["tasks-chip", "tasks-block"], ["closed-chip", "closed-block"]];
+  // The tasks drawer opens from the round button at the bottom left, and can
+  // stay open from one new tab to the next.
   function openDrawer(id) {
-    for (const [chip, block] of DRAWERS) {
-      const open = block === id;
-      $(block).hidden = !open;
-      $(chip).setAttribute("aria-expanded", String(open));
-    }
-    if (hasServices) {
-      Services.prefs.setBoolPref("hune.newtab.tasks.open", id === "tasks-block");
-    }
+    const open = id === "tasks-block";
+    $("tasks-block").hidden = !open;
+    $("tasks-chip").setAttribute("aria-expanded", String(open));
+    if (hasServices) Services.prefs.setBoolPref("hune.newtab.tasks.open", open);
   }
-  for (const [chip, block] of DRAWERS) {
-    $(chip).addEventListener("click", () => {
-      const opening = $(block).hidden;
-      openDrawer(opening ? block : null);
-      if (opening && block === "tasks-block") $("task-input").focus();
-    });
-  }
+  $("tasks-chip").addEventListener("click", () => {
+    const opening = $("tasks-block").hidden;
+    openDrawer(opening ? "tasks-block" : null);
+    if (opening) $("task-input").focus();
+  });
   document.addEventListener("mousedown", (e) => {
     const inside = e.target.closest?.(".drawer, .corner");
-    if (!inside && DRAWERS.some(([, b]) => !$(b).hidden)) openDrawer(null);
+    if (!inside && !$("tasks-block").hidden) openDrawer(null);
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && DRAWERS.some(([, b]) => !$(b).hidden)) {
-      const chip = DRAWERS.find(([, b]) => !$(b).hidden)[0];
+    if (e.key === "Escape" && !$("tasks-block").hidden) {
       openDrawer(null);
-      $(chip).focus();
+      $("tasks-chip").focus();
     }
   });
 
@@ -785,16 +685,6 @@
   }
   applyBackground();
 
-  // Back on a new tab left open: the closed tabs have changed.
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && hasServices) {
-      try {
-        drawClosed();
-        updateClosedChip();
-      } catch (_) { /* drawn next time */ }
-    }
-  });
-
   // ---------------------------------------------------------- what shows
 
   function drawAll() {
@@ -802,16 +692,8 @@
     drawTasks();
     drawFrequent().catch((e) => {
       console.error("[HuneNewTab] frequent", e);
-      $("empty").hidden = false;
+      $("frequent-block").hidden = true;
     });
-    try {
-      drawClosed();
-    } catch (e) {
-      console.error("[HuneNewTab] closed tabs", e);
-    }
-    drawRecent()
-      .catch((e) => console.error("[HuneNewTab] recent", e))
-      .finally(updateClosedChip);
     drawWeather();
   }
 
@@ -845,6 +727,22 @@
         if (box.checked) city.focus();
       }
       drawAll();
+    });
+  }
+  // Settings > Appearance > New tab changes the same prefs: an open new tab
+  // follows at once.
+  if (hasServices) {
+    const showObserver = {
+      observe: (_s, _t, name) => {
+        const box = panel.querySelector(`input[data-pref="${name}"]`);
+        if (box) box.checked = shows(name);
+        drawAll();
+      },
+    };
+    const names = Object.keys(SHOW);
+    for (const n of names) Services.prefs.addObserver(n, showObserver);
+    addEventListener("unload", () => {
+      for (const n of names) Services.prefs.removeObserver(n, showObserver);
     });
   }
   cityRow.hidden = !shows("hune.newtab.weather");
