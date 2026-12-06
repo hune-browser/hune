@@ -125,8 +125,14 @@
 
   /* The layers once, on the body: painted again on each part inside it,
      their transparency would add up to an opaque frame (CI spike, v0.9 P4). */
-  :root[hune-theme][hune-space-theme="on"]:not([privatebrowsingmode]) :is(#navigator-toolbox, #browser, #sidebar-container, sidebar-main) {
+  :root[hune-theme][hune-space-theme="on"]:not([privatebrowsingmode]) :is(#navigator-toolbox, #browser, #sidebar-container) {
     background-image: none !important;
+  }
+
+  /* The sidebar keeps the glow only: the marker of the space. */
+  :root[hune-theme][hune-space-theme="on"]:not([privatebrowsingmode]) sidebar-main {
+    background-image: radial-gradient(circle at 0% 100%, color-mix(in oklab, var(--glow) 55%, transparent) 0, transparent 34%) !important;
+    background-attachment: fixed !important;
   }
 }
 
