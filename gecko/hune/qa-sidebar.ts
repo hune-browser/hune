@@ -826,6 +826,76 @@ export async function checkSpaceMenu(
     if (surface.bar === "rgba(0, 0, 0, 0)" || surface.bar === surface.column) {
       fail("the space bar is not a surface of its own", surface, "cosmetic");
     }
+    // Ctrl+Shift+Space (its <key>'s command): the new space card.
+    const card = await chrome<boolean>(
+      m,
+      `document.getElementById("hune-key-space-new")?.doCommand();
+       return new Promise((ok) => setTimeout(() => {
+         const card = document.getElementById("hune-space-card");
+         card?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+         ok(!!card);
+       }, 1500));`,
+    );
+    d.newSpaceKey = card;
+    if (!card) fail("Ctrl+Shift+Space does not open the new space card", card);
+  } finally {
+    await quit(s);
+  }
+}
+
+/**
+ * The extensions panel with no extension shows Hune's words, not
+ * Firefox's (layout.ts extensionsEmptyState); its visible text is kept.
+ */
+export async function checkExtensionsEmpty(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const s = await start(bin, { prefs: QUIET_START });
+  const { m } = s;
+  try {
+    await sleep(3000);
+    const seen = await chrome<{ heading: string; text: string; all: string }>(
+      m,
+      `return (async () => {
+         const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
+         for (const a of await AddonManager.getAddonsByTypes(["extension"])) {
+           if (!a.isBuiltin && !a.isSystem) await a.uninstall();
+         }
+         await gUnifiedExtensions.togglePanel();
+         await new Promise((ok) => setTimeout(ok, 2500));
+         const view = document.getElementById("unified-extensions-view");
+         const box = document.getElementById("unified-extensions-empty-state");
+         const out = { heading: box?.querySelector("h2")?.textContent ?? "",
+           text: box?.querySelector("description")?.textContent ?? "",
+           all: (view?.innerText ?? view?.textContent ?? "").replace(/\\s+/g, " ").trim() };
+         await gUnifiedExtensions.togglePanel();
+         return out;
+       })();`,
+    );
+    d.seen = seen;
+    if (seen.heading !== "No extensions yet") {
+      f.push(
+        finding(
+          "extensions-empty",
+          "the empty extensions panel does not show Hune's heading",
+          JSON.stringify(seen),
+          "visible bug",
+          "browser-features/chrome/common/hune-theme/layout.ts",
+        ),
+      );
+    }
+    if (/Firefox|Mozilla|Some extensions/.test(seen.all)) {
+      f.push(
+        finding(
+          "extensions-empty",
+          "the extensions panel shows Firefox's text",
+          JSON.stringify(seen),
+          "visible bug",
+        ),
+      );
+    }
   } finally {
     await quit(s);
   }

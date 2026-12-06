@@ -304,6 +304,10 @@ export default class HuneTheme extends NoraComponentBase {
         Workspaces.getCtx(win)?.changeWorkspaceToNext(),
       "hune-key-space-prev": () =>
         Workspaces.getCtx(win)?.changeWorkspaceToPrevious(),
+      // The space bar's "+": the new space card (hune-spaces).
+      "hune-key-space-new": () =>
+        document.querySelector<HTMLElement>("#hune-spaces .hune-spaces-add")
+          ?.click(),
       ...Object.fromEntries(
         Object.keys(SPACE_NUMBER_KEYS).map((id) => [id, toSpace(id)]),
       ),

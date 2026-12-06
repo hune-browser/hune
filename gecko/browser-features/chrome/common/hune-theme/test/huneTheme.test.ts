@@ -285,7 +285,13 @@ function testAnimationAndSpaceKeys(): void {
   assertEquals(parseAnimationMs(-5), 0, "never negative");
   assertEquals(parseAnimationMs("fast"), 240, "not a number");
   const ids = SPACE_KEYS.map((k) => k.id).join();
-  assertEquals(ids, "hune-key-space-next,hune-key-space-prev", "space keys");
+  assertEquals(
+    ids,
+    "hune-key-space-next,hune-key-space-prev,hune-key-space-new",
+    "space keys",
+  );
+  assertEquals(SPACE_KEYS[2].keycode, "VK_SPACE", "Ctrl+Shift+Space");
+  assertEquals(SPACE_KEYS[2].modifiers, "accel,shift", "new space");
   assertEquals(SPACE_KEYS[0].modifiers, "accel,alt", "Ctrl+Alt+arrows");
 }
 

@@ -110,6 +110,7 @@ import {
 import { startGuard } from "./qa-sandbox.ts";
 import {
   checkCompactReveal,
+  checkExtensionsEmpty,
   checkIconsOnly,
   checkMenuHover,
   checkNewTabRow,
@@ -215,7 +216,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   const only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty",
   ).split(",");
   const langs = arg("--langs", "en-US,fr,de").split(",");
   const themes = arg("--themes", "day,night").split(",");
@@ -253,6 +254,7 @@ async function main(): Promise<void> {
   await go("newtab-row", (d, f) => checkNewTabRow(bin, d, f));
   await go("space-menu", (d, f) => checkSpaceMenu(bin, d, f));
   await go("menu-hover", (d, f) => checkMenuHover(bin, d, f));
+  await go("extensions-empty", (d, f) => checkExtensionsEmpty(bin, d, f));
   await go(
     "prelaunch",
     (d, f) => checkPrelaunch(bin, Number(arg("--prelaunch-rounds", "4")), d, f),
