@@ -64,25 +64,10 @@ html, body {
 
 body {
   background: var(--bg);
-  background-image:
-    radial-gradient(80% 50% at 50% 115%, var(--glow), transparent 70%);
   color: var(--text);
   font: 15px/1.5 "Red Hat Display", system-ui, sans-serif;
   display: grid;
   place-items: center;
-}
-
-/* Night sky: a few still stars, nothing that repaints. */
-:root[hune-theme="night"] body {
-  background-image:
-    radial-gradient(1px 1px at 12% 18%, rgba(243, 234, 223, .55), transparent),
-    radial-gradient(1px 1px at 27% 8%, rgba(243, 234, 223, .35), transparent),
-    radial-gradient(1.5px 1.5px at 71% 14%, rgba(243, 234, 223, .5), transparent),
-    radial-gradient(1px 1px at 86% 31%, rgba(243, 234, 223, .3), transparent),
-    radial-gradient(1px 1px at 44% 22%, rgba(243, 234, 223, .28), transparent),
-    radial-gradient(1px 1px at 93% 9%, rgba(243, 234, 223, .4), transparent),
-    radial-gradient(1px 1px at 6% 41%, rgba(243, 234, 223, .25), transparent),
-    radial-gradient(80% 50% at 50% 115%, var(--glow), transparent 70%);
 }
 
 main {

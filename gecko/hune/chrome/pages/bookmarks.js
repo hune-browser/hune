@@ -303,12 +303,22 @@
     return row;
   }
 
+  /** parts: [label, guid?]; a part with a guid, before the last, opens that folder. */
   function crumb(parts, n) {
     const c = el("div", "crumb");
-    parts.forEach((p, i) => {
+    parts.forEach(([label, guid], i) => {
       if (i) c.append(icon("chevr", "s14"));
-      if (i === parts.length - 1) c.append(el("b", "", p));
-      else c.append(document.createTextNode(p));
+      if (i === parts.length - 1) c.append(el("b", "", label));
+      else if (guid) {
+        const a = el("button", "up", label);
+        a.type = "button";
+        a.addEventListener("click", () => {
+          selected = guid;
+          editing = null;
+          redraw();
+        });
+        c.append(a);
+      } else c.append(document.createTextNode(label));
     });
     c.append(el("span", "n", String(n)));
     return c;
@@ -326,12 +336,12 @@
         uri: b.url.href,
         type: PlacesUtils.TYPE_X_MOZ_PLACE,
       }));
-      heading = crumb([t("Search results")], shown.length);
+      heading = crumb([[t("Search results")]], shown.length);
     } else if (selected === "all") {
       shown = (tree.children ?? [])
         .filter((r) => ROOTS.has(r.guid))
         .flatMap((r) => core.flattenBookmarks(r));
-      heading = crumb([t("All bookmarks")], shown.length);
+      heading = crumb([[t("All bookmarks")]], shown.length);
     } else {
       const trail = pathTo(tree, selected);
       const node = trail.at(-1);
@@ -343,7 +353,10 @@
         ...children.filter((c) => !isFolder(c)),
       ];
       heading = crumb(
-        [t("All bookmarks"), ...trail.slice(1).map(titleOf)],
+        [
+          [t("All bookmarks"), "all"],
+          ...trail.slice(1).map((n) => [titleOf(n), n.guid]),
+        ],
         core.countBookmarks(node),
       );
     }

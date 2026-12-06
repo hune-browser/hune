@@ -222,3 +222,15 @@ No Floorp file. Hune's files:
 | `browser-features/modules/actors/NR{StartPage,SearchEngine,WelcomePage,Workspaces}Child.sys.mts`, `NR{WelcomePage,Workspaces}Parent.sys.mts` | Dev-port trust checks compiled out of release builds; debug lines no longer print the dev port | v0.9 P0 dev URLs |
 | `browser-features/modules/modules/NoranekoUpdateChecker.sys.mts`, `os-automotor/OSFrontEndManager.sys.mts` | Both always used a dev address (`update.xml` on port 5173, progress window on 5192); release builds have none, the checker returns nothing and no window opens (neither module is imported today) | v0.9 P0 dev URLs |
 | `browser-features/chrome/common/designs/utils/css.ts` (`getDevIconBasePath`) | The raw-CSS branch's icon base is the designs dev server only in a dev build | v0.9 P0 dev URLs |
+
+## v0.9 P6: Hune pages
+
+| File | Why | Phase |
+| --- | --- | --- |
+| `hune/chrome/pages/base.css` | No glow or stars behind the pages (#19) | v0.9 P6 |
+| `hune/chrome/pages/settings.js`, `settings-coverage.json`, `settings_coverage_test.ts` | New tab background reachable from General, `#wallpaper` opens it, the picture-in-picture button setting, the list of every old setting and its place (CA-62) | v0.9 P6 |
+| `hune/chrome/theme/error.css` (new), `theme/pages.css` (one `@import`) | Hune design for about:neterror, certerror and httpsonlyerror (#1b, CA-61) | v0.9 P6 |
+| `hune/chrome/pages/bookmarks.js`, `library.css` | Breadcrumb with clickable folders (CA-63) | v0.9 P6 |
+| `hune/chrome/modules/HuneFavicons.sys.mjs`, `HuneFaviconsCore.mjs`, `hune/chrome/pages/favicons.js`, `bookmarks.html`, `history.html`, `favicons_test.ts` | Offer to fetch the icons of imported sites (#26) | v0.9 P6 |
+| `hune/qa-hunepages.ts`, `hune/qa.ts` (registration), `hune/visual.ts` (error and bookmarks screens declare what they must show) | QA `pages-glow`, `neterror` | v0.9 P6 |
+| `hune/chrome/pages/locales/*.js` | Strings of the above, in the 11 locales (French read, others drafts) | v0.9 P6 |

@@ -1,0 +1,200 @@
+// SPDX-License-Identifier: MPL-2.0
+//
+// QA module of hune/qa.ts, phase P6 of the v0.9 plan: checks `pages-glow`
+// (CA-60) and `neterror` (CA-61).
+
+import {
+  type Finding,
+  finding,
+  openTab,
+  poll,
+  quit,
+  sleep,
+  start,
+} from "./qa-core.ts";
+
+/** Hune's own pages that must carry no glow, as the address bar opens them. */
+const PAGES = [
+  "about:settings",
+  "about:addons",
+  "about:history",
+  "about:bookmarks",
+  "about:downloads",
+  "about:logins",
+  "about:usage",
+];
+
+/**
+ * Content script: "" when no background of the page's frame (root, body,
+ * the top-level blocks and their pseudo-elements) is a radial gradient (a
+ * glow or stars), else the elements that have one.
+ */
+export const GLOW_SCAN = `
+  const bad = [];
+  const els = [document.documentElement, document.body,
+    ...document.querySelectorAll("body > *, main, main > *")].filter(Boolean);
+  for (const el of els) {
+    for (const pseudo of [null, "::before", "::after"]) {
+      const bg = getComputedStyle(el, pseudo).backgroundImage;
+      if (/radial-gradient/.test(bg)) {
+        bad.push(el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + (pseudo ?? ""));
+      }
+    }
+  }
+  return bad.join(", ");
+`;
+
+/** CA-60: no space glow or stars behind Hune's pages, day and night. */
+export async function checkPagesGlow(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  for (const theme of ["day", "night"]) {
+    const s = await start(bin, {
+      prefs: {
+        "hune.theme.mode": theme,
+        "browser.aboutwelcome.enabled": false,
+        "hune.onboarding.done": true,
+      },
+    });
+    const rows: Record<string, string> = {};
+    try {
+      for (const url of PAGES) {
+        await openTab(s.m, url);
+        await poll(
+          () =>
+            s.m.executeScript(
+              "return document.readyState === 'complete' && (document.body ?? document.documentElement).childElementCount > 0;",
+            ),
+          Boolean,
+          20,
+        );
+        await sleep(500);
+        const bad = String(await s.m.executeScript(GLOW_SCAN));
+        rows[url] = bad;
+        if (bad) {
+          f.push(finding(
+            "pages-glow",
+            `${url} (${theme}) paints a gradient behind the page`,
+            bad,
+            "visible bug",
+            "hune/chrome/pages/base.css",
+          ));
+        }
+      }
+    } finally {
+      d[theme] = rows;
+      await quit(s);
+    }
+  }
+}
+
+/** A port nothing listens on. */
+function freePort(): number {
+  const l = Deno.listen({ hostname: "127.0.0.1", port: 0 });
+  const port = (l.addr as Deno.NetAddr).port;
+  l.close();
+  return port;
+}
+
+/** Content script: "" when the error page wears Hune's design, else why not. */
+export const NETERROR_LOOK = `
+  const box = document.getElementById("errorPageContainer");
+  if (!box) return "no #errorPageContainer";
+  const cs = getComputedStyle(box);
+  if (cs.backgroundImage !== "none") return "the illustration is still drawn: " + cs.backgroundImage;
+  const mark = getComputedStyle(box, "::before");
+  if (mark.content === "none" || mark.maskImage === "none") return "Hune's mark is missing";
+  const retry = document.getElementById("neterrorTryAgainButton");
+  if (!retry) return "no retry button";
+  const r = retry.getBoundingClientRect();
+  if (!r.width || !r.height) return "the retry button has no size";
+  return "";
+`;
+
+/**
+ * CA-61: a refused connection shows Hune's error page, and its retry button
+ * reloads the address (the server comes up between the first try and the
+ * click).
+ */
+export async function checkNetError(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const port = freePort();
+  const url = `http://127.0.0.1:${port}/`;
+  for (const theme of ["day", "night"]) {
+    const s = await start(bin, {
+      prefs: {
+        "hune.theme.mode": theme,
+        "browser.aboutwelcome.enabled": false,
+        "hune.onboarding.done": true,
+      },
+    });
+    let server: Deno.HttpServer | undefined;
+    try {
+      await openTab(s.m, url);
+      const shown = await poll(
+        () => s.m.executeScript("return location.href;"),
+        (h) => String(h).startsWith("about:neterror"),
+        20,
+      );
+      d[`${theme}-page`] = shown;
+      if (!String(shown).startsWith("about:neterror")) {
+        f.push(finding(
+          "neterror",
+          `${theme}: a refused port does not show the error page`,
+          String(shown),
+          "visible bug",
+        ));
+        continue;
+      }
+      const look = String(
+        await poll(
+          () => s.m.executeScript(NETERROR_LOOK),
+          (v) => v === "",
+          10,
+        ),
+      );
+      d[`${theme}-look`] = look;
+      if (look) {
+        f.push(finding(
+          "neterror",
+          `${theme}: the error page is not Hune's`,
+          look,
+          "visible bug",
+          "hune/chrome/theme/error.css",
+        ));
+      }
+      server = Deno.serve(
+        { hostname: "127.0.0.1", port, onListen: () => {} },
+        () =>
+          new Response("<title>back</title><p>up</p>", {
+            headers: { "content-type": "text/html" },
+          }),
+      );
+      await s.m.executeScript(
+        "document.getElementById('neterrorTryAgainButton').click();",
+      );
+      const after = await poll(
+        () => s.m.executeScript("return location.href;"),
+        (h) => String(h) === url,
+        20,
+      );
+      d[`${theme}-after-retry`] = after;
+      if (String(after) !== url) {
+        f.push(finding(
+          "neterror",
+          `${theme}: retry does not reload the address`,
+          String(after),
+          "visible bug",
+        ));
+      }
+    } finally {
+      await server?.shutdown();
+      await quit(s);
+    }
+  }
+}

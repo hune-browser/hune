@@ -872,4 +872,17 @@ globalThis.HuneLocales.it = {
   "Go to space 1 to 9": "Vai allo spazio da 1 a 9",
   "1 to 9": "da 1 a 9",
   "Your colour later, in Settings": "Il tuo colore più tardi, nelle impostazioni",
+  // settings, bookmarks and history (v0.9 P6)
+  "Some of your sites have no icon yet": "Alcuni dei tuoi siti non hanno ancora un’icona",
+  "Hune can ask each site once for its icon. No cookies are sent. Nothing is fetched until you press the button.": "Hune può chiedere una volta a ogni sito la sua icona. Non vengono inviati cookie. Non viene scaricato nulla finché non premi il pulsante.",
+  "Fetch icons": "Recupera le icone",
+  "No thanks": "No, grazie",
+  "Fetching icons": "Recupero delle icone",
+  "Stopped": "Interrotto",
+  "Icons fetched": "Icone recuperate",
+  "New tab background": "Sfondo della nuova scheda",
+  "The colour, gradient or photo of the new tab page.": "Il colore, il gradiente o la foto della pagina della nuova scheda.",
+  "Show the picture-in-picture button on videos": "Mostra il pulsante Picture-in-Picture sui video",
+  "A small button on each video. Off: picture-in-picture stays in the right-click menu.": "Un piccolo pulsante su ogni video. Disattivato: il Picture-in-Picture resta nel menu del clic destro.",
+  "Choose": "Scegli",
 };

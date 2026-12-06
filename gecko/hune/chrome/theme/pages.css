@@ -2,6 +2,8 @@
  * pages-modal-child). Registered as a user sheet by the hune-theme feature,
  * so its !important rules win over the page's own. */
 
+@import url("error.css");
+
 @-moz-document url-prefix("chrome://noraneko-modal-child/") {
   @font-face {
     font-family: "Red Hat Display";

@@ -873,4 +873,17 @@ globalThis.HuneLocales.ar = {
   "Go to space 1 to 9": "الانتقال إلى المساحة 1 إلى 9",
   "1 to 9": "1 إلى 9",
   "Your colour later, in Settings": "لونك لاحقًا في الإعدادات",
+  // settings, bookmarks and history (v0.9 P6)
+  "Some of your sites have no icon yet": "بعض مواقعك ليس لها أيقونة بعد",
+  "Hune can ask each site once for its icon. No cookies are sent. Nothing is fetched until you press the button.": "يمكن لـ Hune أن يطلب من كل موقع أيقونته مرة واحدة. لا يتم إرسال أي ملفات تعريف ارتباط. لا يُجلب شيء قبل أن تضغط الزر.",
+  "Fetch icons": "جلب الأيقونات",
+  "No thanks": "لا، شكرًا",
+  "Fetching icons": "جارٍ جلب الأيقونات",
+  "Stopped": "تم الإيقاف",
+  "Icons fetched": "تم جلب الأيقونات",
+  "New tab background": "خلفية علامة التبويب الجديدة",
+  "The colour, gradient or photo of the new tab page.": "لون صفحة علامة التبويب الجديدة أو تدرجها أو صورتها.",
+  "Show the picture-in-picture button on videos": "إظهار زر صورة داخل صورة على الفيديوهات",
+  "A small button on each video. Off: picture-in-picture stays in the right-click menu.": "زر صغير على كل فيديو. عند الإيقاف تبقى صورة داخل صورة في قائمة النقر بزر الماوس الأيمن.",
+  "Choose": "اختيار",
 };

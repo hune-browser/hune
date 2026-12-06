@@ -866,4 +866,17 @@ globalThis.HuneLocales.zh = {
   "Go to space 1 to 9": "切换到空间 1 到 9",
   "1 to 9": "1 到 9",
   "Your colour later, in Settings": "稍后在设置中选择颜色",
+  // settings, bookmarks and history (v0.9 P6)
+  "Some of your sites have no icon yet": "你的一些网站还没有图标",
+  "Hune can ask each site once for its icon. No cookies are sent. Nothing is fetched until you press the button.": "Hune 可以向每个网站请求一次图标。不会发送 Cookie。在你按下按钮之前不会获取任何内容。",
+  "Fetch icons": "获取图标",
+  "No thanks": "不用了",
+  "Fetching icons": "正在获取图标",
+  "Stopped": "已停止",
+  "Icons fetched": "图标已获取",
+  "New tab background": "新标签页背景",
+  "The colour, gradient or photo of the new tab page.": "新标签页的颜色、渐变或照片。",
+  "Show the picture-in-picture button on videos": "在视频上显示画中画按钮",
+  "A small button on each video. Off: picture-in-picture stays in the right-click menu.": "每个视频上的小按钮。关闭后，画中画仍可通过右键菜单使用。",
+  "Choose": "选择",
 };

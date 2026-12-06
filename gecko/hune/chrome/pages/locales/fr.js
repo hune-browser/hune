@@ -872,4 +872,17 @@ globalThis.HuneLocales.fr = {
   "Go to space 1 to 9": "Aller à l’espace 1 à 9",
   "1 to 9": "1 à 9",
   "Your colour later, in Settings": "Votre couleur plus tard, dans les réglages",
+  // settings, bookmarks and history (v0.9 P6)
+  "Some of your sites have no icon yet": "Certains de vos sites n’ont pas encore d’icône",
+  "Hune can ask each site once for its icon. No cookies are sent. Nothing is fetched until you press the button.": "Hune peut demander une fois son icône à chaque site. Aucun cookie n’est envoyé. Rien n’est téléchargé avant que vous appuyiez sur le bouton.",
+  "Fetch icons": "Récupérer les icônes",
+  "No thanks": "Non merci",
+  "Fetching icons": "Récupération des icônes",
+  "Stopped": "Arrêté",
+  "Icons fetched": "Icônes récupérées",
+  "New tab background": "Fond du nouvel onglet",
+  "The colour, gradient or photo of the new tab page.": "La couleur, le dégradé ou la photo de la page du nouvel onglet.",
+  "Show the picture-in-picture button on videos": "Afficher le bouton image dans l’image sur les vidéos",
+  "A small button on each video. Off: picture-in-picture stays in the right-click menu.": "Un petit bouton sur chaque vidéo. Désactivé : l’image dans l’image reste dans le menu du clic droit.",
+  "Choose": "Choisir",
 };

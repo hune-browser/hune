@@ -24,6 +24,10 @@
 //               and the settings (backup of tabs and spaces) work; the
 //               Floorp actors Hune trimmed stay
 //               off web pages and the new tab (docs/light.md).
+//   pages-glow  no radial gradient (glow, stars) behind Hune's pages, day
+//               and night (v0.9 CA-60).
+//   neterror    a refused port shows Hune's error page, day and night, and
+//               its retry button reloads once the server is up (CA-61).
 //   routes      each hune:// address typed in the address bar and each
 //               about: page that leads to Hune's opens its page, and the
 //               bar shows hune://<name> (redesign T0).
@@ -94,6 +98,7 @@ import {
 } from "./qa-onboarding.ts";
 import { checkPacks, checkPacksDownload } from "./qa-packs.ts";
 import { checkPages, checkRoutes } from "./qa-pages.ts";
+import { checkNetError, checkPagesGlow } from "./qa-hunepages.ts";
 import {
   checkNetwork,
   checkOffline,
@@ -200,7 +205,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   const only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,no-dev-urls,adblock-unpinned,sandbox-dirs,pages-glow,neterror,media,prelaunch",
   ).split(",");
   const langs = arg("--langs", "en-US,fr,de").split(",");
   const themes = arg("--themes", "day,night").split(",");
@@ -230,6 +235,8 @@ async function main(): Promise<void> {
   await go("no-dev-urls", (d, f) => checkNoDevUrls(bin, d, f));
   await go("adblock-unpinned", (d, f) => checkAdblockUnpinned(bin, d, f));
   await go("sandbox-dirs", (d, f) => checkSandboxDirs(bin, d, f));
+  await go("pages-glow", (d, f) => checkPagesGlow(bin, d, f));
+  await go("neterror", (d, f) => checkNetError(bin, d, f));
   await go("media", (d, f) => checkMedia(bin, d, f));
   await go(
     "prelaunch",

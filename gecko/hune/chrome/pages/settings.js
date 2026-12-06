@@ -243,6 +243,14 @@
             },
             {
               kind: "action",
+              label: "New tab background",
+              hint: "The colour, gradient or photo of the new tab page.",
+              button: "Choose",
+              run: () => openWallpaper(),
+              keywords: "wallpaper background new tab image",
+            },
+            {
+              kind: "action",
               label: "Profile folder",
               hint: "Where Hune keeps your bookmarks, history and settings on this computer.",
               button: "Open",
@@ -545,6 +553,14 @@
               pref: "media.videocontrols.picture-in-picture.enable-when-switching-tabs.enabled",
               fallback: false,
               keywords: "picture-in-picture pip floating player video tab switch",
+            },
+            {
+              kind: "toggle",
+              label: "Show the picture-in-picture button on videos",
+              hint: "A small button on each video. Off: picture-in-picture stays in the right-click menu.",
+              pref: "media.videocontrols.picture-in-picture.video-toggle.enabled",
+              fallback: false,
+              keywords: "picture-in-picture pip video button toggle overlay",
             },
           ],
         },
@@ -2666,6 +2682,17 @@
 
   // --- one section at a time -----------------------------------------------------
   let current = "";
+  // The new tab page's button and old links say "#wallpaper": that control
+  // now sits in Appearance, "New tab".
+  const sectionOf = (hash) =>
+    hash === "#wallpaper" ? "appearance" : core.sectionFor(hash);
+  function openWallpaper() {
+    if (location.hash !== "#appearance") location.hash = "appearance";
+    show(
+      "appearance",
+      sectionsBox.querySelector('#appearance .row[data-search*="wallpaper"]'),
+    );
+  }
   function show(id, rowEl) {
     const known = SECTIONS.some((s) => s.id === id) ? id : "general";
     const changed = known !== current;
@@ -2685,7 +2712,8 @@
     }
   }
   const fromHash = () => {
-    show(core.sectionFor(location.hash));
+    show(sectionOf(location.hash));
+    if (location.hash === "#wallpaper") openWallpaper();
     clearSearch();
   };
   addEventListener("hashchange", fromHash);
@@ -2745,5 +2773,6 @@
     });
   }
 
-  show(core.sectionFor(location.hash));
+  show(sectionOf(location.hash));
+  if (location.hash === "#wallpaper") openWallpaper();
 })();
