@@ -162,15 +162,30 @@
 }
 
 /* Icons only (the layout menu's compact option, or the top-left button):
-   every row's icon in the middle of its pill, and the pill in the middle
-   of the room between the window's edge and the page card (CA-21). The
-   card sits a splitter's width (6 px) past the sidebar. */
-:root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) sidebar-main {
-  padding-inline: var(--s-2) calc(var(--s-2) - 6px) !important;
+   every row a 32 px pill with its icon in the middle, in a column as wide
+   as a pill and a gap on each side, so the pills sit as far from the
+   window's edge as from the page card (CA-21). Firefox's own collapsed
+   width (40 px) left them 8 px from the edge and against the card (CI run
+   47694124526); nothing is resized in this state, so no splitter. */
+:root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) :is(#sidebar-container, sidebar-main) {
+  width: calc(var(--h-md) + 2 * var(--s-2)) !important;
+  min-width: calc(var(--h-md) + 2 * var(--s-2)) !important;
+  max-width: calc(var(--h-md) + 2 * var(--s-2)) !important;
+  box-sizing: border-box !important;
 }
 
-:root[hune-theme][sidebar-positionend]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) sidebar-main {
-  padding-inline: calc(var(--s-2) - 6px) var(--s-2) !important;
+:root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) sidebar-main {
+  padding-inline: var(--s-2) !important;
+}
+
+:root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #sidebar-launcher-splitter {
+  display: none !important;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) :is(.tabbrowser-tab, #vertical-tabs-newtab-button) {
+  width: var(--h-md) !important;
+  min-width: var(--h-md) !important;
+  max-width: var(--h-md) !important;
 }
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) :is(.tabbrowser-tab .tab-content, #vertical-tabs-newtab-button) {
@@ -629,12 +644,8 @@
    in their column (CA-21); a click opens the space's menu. */
 :root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #hune-spaces {
   justify-content: center;
-  margin-inline: var(--s-2) calc(var(--s-2) - 6px);
+  margin-inline: var(--s-2);
   padding-inline: 0;
-}
-
-:root[hune-theme][sidebar-positionend]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #hune-spaces {
-  margin-inline: calc(var(--s-2) - 6px) var(--s-2);
 }
 
 :root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #hune-spaces .hune-spaces-name {

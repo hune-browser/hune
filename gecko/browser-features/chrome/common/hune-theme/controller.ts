@@ -183,8 +183,10 @@ export interface TabMenuState {
   spaces: number;
   /** Tabs shown in the list (the current space's). */
   tabs: number;
-  /** Items Firefox left disabled for this tab, by id. */
-  disabled: ReadonlySet<string>;
+  /** Closed tabs "Reopen" can bring back. */
+  closedTabs: number;
+  /** Other tabs on the same address as the one the menu is for. */
+  duplicates: number;
 }
 
 /** Tab menu items that need another space to mean anything. */
@@ -198,11 +200,9 @@ export const MULTI_TAB_ITEMS = [
   "context_selectAllTabs",
 ];
 
-/** Tab menu items shown only when Firefox enables them. */
-export const ENABLED_ONLY_ITEMS = [
-  "context_undoCloseTab",
-  "context_closeDuplicateTabs",
-];
+/** "Reopen closed tab" and "Close duplicate tabs". */
+export const REOPEN_ITEM = "context_undoCloseTab";
+export const DUPLICATES_ITEM = "context_closeDuplicateTabs";
 
 /**
  * The tab menu items that do not apply (#57, CA-23): space entries with a
@@ -213,7 +213,8 @@ export function tabMenuHidden(state: TabMenuState): string[] {
   return [
     ...(state.spaces < 2 ? SPACE_ITEMS : []),
     ...(state.tabs < 2 ? MULTI_TAB_ITEMS : []),
-    ...ENABLED_ONLY_ITEMS.filter((id) => state.disabled.has(id)),
+    ...(state.closedTabs < 1 ? [REOPEN_ITEM] : []),
+    ...(state.duplicates < 1 ? [DUPLICATES_ITEM] : []),
   ];
 }
 

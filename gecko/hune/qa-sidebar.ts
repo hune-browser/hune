@@ -236,7 +236,8 @@ export async function checkCompactReveal(
         );
       }
       await chrome(m, WATCH_PEEK, ["hune-edge-top", "hune-topbar-peek"]);
-      await pointAt(m, top.width / 2, 6);
+      // Below Windows' resize border, still in the zone.
+      await pointAt(m, top.width / 2, (top.zone?.height ?? 12) - 2);
       const topSeen = await poll(
         () =>
           chrome<{ enter: number; shown: number }>(
@@ -379,8 +380,8 @@ export async function checkIconsOnly(
        const rows = [];
        const nt = document.getElementById("vertical-tabs-newtab-button");
        if (nt) rows.push({ what: "new tab", pill: r(nt), icon: r(nt.querySelector(".toolbarbutton-icon")) });
-       for (const t of gBrowser.visibleTabs.filter((t) => !t.pinned)) {
-         rows.push({ what: "tab " + t._tPos, pill: r(t.querySelector(".tab-background")),
+       for (const [i, t] of gBrowser.visibleTabs.filter((t) => !t.pinned).entries()) {
+         rows.push({ what: "tab " + (i + 1), pill: r(t.querySelector(".tab-background")),
            icon: r(t.querySelector(".tab-icon-stack")) });
        }
        document.getElementById("hune-layout-menu").dispatchEvent(new Event("popupshowing"));
@@ -932,18 +933,25 @@ const ROW_COLOURS = `
     ctx.fillStyle = colour; ctx.fillRect(0, 0, 1, 1);
     return Array.from(ctx.getImageData(0, 0, 1, 1).data);
   };
-  const row = document.querySelector(rowSel);
+  const row = document.querySelector("[data-hune-qa-row]");
   const surface = document.querySelector(surfaceSel);
   return { active: row?.matches(":hover, [_moz-menuactive]") ?? false,
     row: px(getComputedStyle(row).backgroundColor),
     surface: px(getComputedStyle(surface).getPropertyValue("--hune-panel").trim()) };
 `;
 
-/** Screen point (CSS px) of an element in an open popup. */
+/**
+ * Screen point (CSS px) of the first shown row of an open popup; the row
+ * is marked data-hune-qa-row for ROW_COLOURS.
+ */
 const POPUP_POINT = `
   const [popupSel, rowSel] = arguments;
   const popup = document.querySelector(popupSel);
-  const row = document.querySelector(rowSel);
+  for (const el of document.querySelectorAll("[data-hune-qa-row]")) el.removeAttribute("data-hune-qa-row");
+  const row = [...document.querySelectorAll(rowSel)].find((el) => {
+    const b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0;
+  });
+  row.setAttribute("data-hune-qa-row", "");
   const screen = popup.getOuterScreenRect();
   const pr = popup.getBoundingClientRect(), rr = row.getBoundingClientRect();
   return [screen.left + rr.left - pr.left + rr.width / 2, screen.top + rr.top - pr.top + rr.height / 2, devicePixelRatio];
@@ -974,6 +982,9 @@ export async function checkMenuHover(
       POPUP_POINT,
       [popupSel, rowSel],
     );
+    // From elsewhere: a cursor already on the spot sends no move.
+    await moveCursor(x * dpr + 200, y * dpr + 200);
+    await sleep(300);
     await moveCursor(x * dpr, y * dpr);
     await sleep(500);
     const c = await chrome<

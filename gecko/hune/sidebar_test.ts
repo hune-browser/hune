@@ -15,10 +15,12 @@ import {
   SIDEBAR_ACTIONS_ID,
 } from "../browser-features/chrome/common/hune-spaces/actions.ts";
 import {
+  DUPLICATES_ITEM,
   EDGE_DWELL_MS,
   EDGE_ZONE_PX,
   hiddenBars,
   MULTI_TAB_ITEMS,
+  REOPEN_ITEM,
   SPACE_ITEMS,
   tabMenuHidden,
 } from "../browser-features/chrome/common/hune-theme/controller.ts";
@@ -133,21 +135,25 @@ Deno.test("sidebar head: the label is read again on hover", () => {
 });
 
 Deno.test("tab menu: items that do not apply are hidden (CA-23)", () => {
-  const none = new Set<string>();
-  const one = tabMenuHidden({ spaces: 1, tabs: 1, disabled: none });
+  const busy = { closedTabs: 1, duplicates: 1 };
+  const one = tabMenuHidden({ spaces: 1, tabs: 1, ...busy });
   for (const id of [...SPACE_ITEMS, ...MULTI_TAB_ITEMS]) {
     assertEq(one.includes(id), true, `${id} hidden with one space, one tab`);
   }
-  const two = tabMenuHidden({ spaces: 2, tabs: 2, disabled: none });
+  const two = tabMenuHidden({ spaces: 2, tabs: 2, ...busy });
   assertEq(two, [], "two spaces, two tabs: everything applies");
-  const off = tabMenuHidden({
-    spaces: 2,
-    tabs: 3,
-    disabled: new Set(["context_undoCloseTab", "context_reloadTab"]),
-  });
-  assertEq(off, ["context_undoCloseTab"], "only the enabled-only items");
   assertEq(
-    tabMenuHidden({ spaces: 0, tabs: 2, disabled: none }),
+    tabMenuHidden({ spaces: 2, tabs: 3, closedTabs: 0, duplicates: 2 }),
+    [REOPEN_ITEM],
+    "nothing to reopen",
+  );
+  assertEq(
+    tabMenuHidden({ spaces: 2, tabs: 3, closedTabs: 4, duplicates: 0 }),
+    [DUPLICATES_ITEM],
+    "no duplicate",
+  );
+  assertEq(
+    tabMenuHidden({ spaces: 0, tabs: 2, ...busy }),
     SPACE_ITEMS,
     "spaces off: no space entry",
   );

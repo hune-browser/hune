@@ -5,10 +5,10 @@
 // The tab menu shows only what applies (#57, v0.9 P2, CA-23): no space
 // entries with a single space, nothing that needs two tabs with a single
 // tab, no "reopen" or "close duplicates" with nothing to reopen or close
-// (controller.ts tabMenuHidden). Firefox fills the menu first (its own
-// popupshowing handler is on the element); the items it does not apply to
-// get hune-hide, which sidebar.css hides, so Firefox's own hidden states
-// stay its own.
+// (controller.ts tabMenuHidden). Firefox leaves the last two shown, and
+// enabled, whatever the state (CI run 47694124526), so the counts are read
+// here. The items that do not apply get hune-hide, which sidebar.css
+// hides, so Firefox's own hidden states stay its own.
 
 import { tabMenuHidden } from "./controller.ts";
 
@@ -22,20 +22,22 @@ export function tabMenuByContext(
 ): () => void {
   const menu = doc.getElementById("tabContextMenu");
   if (!menu) return () => {};
-  const gb = (doc.defaultView as unknown as {
-    gBrowser: { visibleTabs: Element[] };
-  }).gBrowser;
+  const win = doc.defaultView as unknown as Window & {
+    gBrowser: {
+      visibleTabs: Element[];
+      getDuplicateTabsToClose(tab: Element): Element[];
+    };
+    TabContextMenu: { contextTab: Element | null };
+    SessionStore: { getClosedTabCountForWindow(w: Window): number };
+  };
   const onShowing = (e: Event) => {
     if (e.target !== menu) return;
-    const disabled = new Set(
-      [...menu.querySelectorAll(":scope > [disabled='true']")].map((el) =>
-        el.id
-      ),
-    );
+    const tab = win.TabContextMenu.contextTab;
     const hide = new Set(tabMenuHidden({
       spaces: spaceCount(),
-      tabs: gb.visibleTabs.length,
-      disabled,
+      tabs: win.gBrowser.visibleTabs.length,
+      closedTabs: win.SessionStore.getClosedTabCountForWindow(win),
+      duplicates: tab ? win.gBrowser.getDuplicateTabsToClose(tab).length : 0,
     }));
     for (const el of menu.querySelectorAll(`:scope > [${HIDE_ATTR}]`)) {
       if (!hide.has(el.id)) el.removeAttribute(HIDE_ATTR);
@@ -44,7 +46,6 @@ export function tabMenuByContext(
       menu.querySelector(`:scope > #${id}`)?.setAttribute(HIDE_ATTR, "true");
     }
     // No separator first, last or next to another once items are gone.
-    const win = doc.defaultView!;
     const shown = (el: Element) =>
       !(el as XULElement).hidden && !el.hasAttribute(HIDE_ATTR) &&
       win.getComputedStyle(el)?.display !== "none";
