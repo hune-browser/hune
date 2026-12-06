@@ -87,7 +87,7 @@ function Time-Setup([string]$name, [string]$setup, [bool]$excluded) {
 function Build-Setup([string]$name, [string]$src, [string[]]$extra) {
   $dir = Join-Path $Work "build-$name"
   $sw = [Diagnostics.Stopwatch]::StartNew()
-  & deno run -A hune/installer.ts --iscc $Iscc --source $src --out $dir @extra
+  & deno run -A hune/installer.ts --iscc $Iscc --source $src --out $dir @extra | Out-Host
   if ($LASTEXITCODE -ne 0) { throw "installer build $name failed" }
   Write-Host ("built {0} in {1:N0} s" -f $name, $sw.Elapsed.TotalSeconds)
   return (Join-Path $dir (Get-Content (Join-Path $dir 'installer-name.txt')))
@@ -116,7 +116,7 @@ foreach ($excluded in $false, $true) {
 }
 
 foreach ($v in $variants) {
-  $setup = Build-Setup ($v.name -replace '[^a-z0-9]+', '-') $v.src $v.extra
+  $setup = Build-Setup (($v.name -replace '[^a-z0-9]+', '-').Trim('-')) $v.src $v.extra
   foreach ($excluded in $false, $true) { Time-Setup $v.name $setup $excluded }
 }
 
