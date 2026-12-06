@@ -296,19 +296,26 @@ function testLayoutMenuChoices(): void {
   assertEquals(compactChoice(true, "top"), "all", "old top-only mode");
   assertEquals(
     JSON.stringify(compactPrefs("sidebar", "full")),
-    '{"enabled":true,"mode":"left"}',
+    '{"enabled":true,"mode":"left","iconsOnly":null}',
     "hide the sidebar",
   );
   assertEquals(
     JSON.stringify(compactPrefs("all", "left")),
-    '{"enabled":true,"mode":"full"}',
+    '{"enabled":true,"mode":"full","iconsOnly":null}',
     "hide the top bar too",
   );
   assertEquals(
     JSON.stringify(compactPrefs("off", "full")),
-    '{"enabled":false,"mode":"full"}',
+    '{"enabled":false,"mode":"full","iconsOnly":false}',
     "off keeps the mode for Ctrl+B",
   );
+  assertEquals(
+    JSON.stringify(compactPrefs("icons", "left")),
+    '{"enabled":false,"mode":"left","iconsOnly":true}',
+    "icons only: the sidebar stays, narrow",
+  );
+  assertEquals(compactChoice(false, "left", true), "icons", "icons only");
+  assertEquals(compactChoice(true, "left", true), "sidebar", "compact wins");
   assertEquals(parseUrlbarPosition("sidebar"), "sidebar", "address side");
   assertEquals(parseUrlbarPosition("bottom"), "top", "unknown: on top");
   assertEquals(parseTopbarMode("hidden"), "hidden", "hidden");

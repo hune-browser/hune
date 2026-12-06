@@ -114,20 +114,82 @@
   order: 1 !important;
 }
 
+/* "New tab" is a tab row (#57, CA-24): the same height (a tab's 1 px above
+   and below its pill), the same pill, the icon in the tab icons' column
+   and the words where a tab's title starts. */
 :root[hune-theme] #vertical-tabs #vertical-tabs-newtab-button {
-  margin: 0 0 2px !important;
-  padding-inline: 10px !important;
+  margin: 1px 0 !important;
+  padding: 0 6px 0 10px !important;
   min-height: var(--h-md) !important;
+  height: var(--h-md) !important;
   width: auto !important;
   border-radius: var(--r-sm) !important;
   color: var(--hune-text-2) !important;
   font-weight: 400 !important;
-  gap: 10px;
+  gap: 0;
+}
+
+:root[hune-theme] #vertical-tabs #vertical-tabs-newtab-button > .toolbarbutton-icon {
+  width: 16px !important;
+  height: 16px !important;
+  padding: 0 !important;
+  margin: 0 var(--hune-row-gap) 0 0 !important;
+  background: none !important;
 }
 
 :root[hune-theme] #vertical-tabs #vertical-tabs-newtab-button > .toolbarbutton-text {
-  padding-inline-start: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  font-size: var(--t-ui) !important;
   color: var(--hune-text-2) !important;
+}
+
+:root[hune-theme] #vertical-tabs #vertical-tabs-newtab-button:hover {
+  background-color: var(--hune-hover) !important;
+}
+
+/* The space between a row's icon and its words, tabs and "New tab" alike. */
+:root[hune-theme] {
+  --hune-row-gap: calc(var(--s-2) + 2px);
+}
+
+:root[hune-theme] #vertical-tabs .tabbrowser-tab:not([pinned]) .tab-icon-stack {
+  margin-inline-end: var(--hune-row-gap) !important;
+}
+
+:root[hune-theme] #vertical-tabs .tabbrowser-tab:not([pinned]) .tab-icon-stack > :is(.tab-throbber, .tab-icon-pending, .tab-icon-image, .tab-sharing-icon-overlay, .tab-icon-overlay) {
+  margin-inline-end: 0 !important;
+}
+
+/* Icons only (the layout menu's compact option, or the top-left button):
+   every row's icon in the middle of its pill, and the pill in the middle
+   of the room between the window's edge and the page card (CA-21). The
+   card sits a splitter's width (6 px) past the sidebar. */
+:root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) sidebar-main {
+  padding-inline: var(--s-2) calc(var(--s-2) - 6px) !important;
+}
+
+:root[hune-theme][sidebar-positionend]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) sidebar-main {
+  padding-inline: calc(var(--s-2) - 6px) var(--s-2) !important;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) :is(.tabbrowser-tab .tab-content, #vertical-tabs-newtab-button) {
+  padding-inline: 0 !important;
+  justify-content: center !important;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tab-icon-stack,
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) #vertical-tabs-newtab-button > .toolbarbutton-icon {
+  margin-inline: 0 !important;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) #vertical-tabs-newtab-button > .toolbarbutton-text {
+  display: none !important;
+}
+
+/* The tab menu's items that do not apply (hune-theme/tab-menu.ts, CA-23). */
+#tabContextMenu > [hune-hide] {
+  display: none !important;
 }
 
 /* Icon buttons other features add at the end of the "New tab" row
@@ -293,15 +355,17 @@
 
 /* One column from the head to the space bar, in one colour with one glow:
    the glow sits on the whole column, not on the tab list, so nothing stops
-   above the spaces (Thomas's note 11, "the invisible bar"). */
+   above the spaces (Thomas's note 11, "the invisible bar"). Its size
+   follows the default width, not the sidebar's own: resizing the sidebar
+   does not stretch it (#57, CA-22). */
 :root[hune-theme] #sidebar-container {
   display: flex !important;
   flex-direction: column !important;
-  background-image: radial-gradient(120% 40% at 0% 100%, var(--hune-glow), transparent 70%) !important;
+  background-image: radial-gradient(calc(var(--sb-w) * 1.2) 40% at 0% 100%, var(--hune-glow), transparent 70%) !important;
 }
 
 :root[hune-theme][sidebar-positionend] #sidebar-container {
-  background-image: radial-gradient(120% 40% at 100% 100%, var(--hune-glow), transparent 70%) !important;
+  background-image: radial-gradient(calc(var(--sb-w) * 1.2) 40% at 100% 100%, var(--hune-glow), transparent 70%) !important;
 }
 
 :root[hune-theme] #sidebar-container > sidebar-main {
@@ -370,7 +434,8 @@
 
 /* The bottom of the sidebar (hune-spaces feature, mock-up 01): the current
    space's name, one dot per space in its colour (the current one long),
-   then "+". Hovering a dot shows its name and Ctrl+1...9. */
+   then "+". Hovering a dot shows its name and Ctrl+1...9. A surface of its
+   own, set apart from the tabs as in the first version (#57, CA-25). */
 :root[hune-theme] #hune-spaces {
   display: flex;
   align-items: center;
@@ -381,6 +446,9 @@
   font: 500 var(--t-ui)/1 var(--hune-font);
   color: var(--hune-text);
   flex: none;
+  border-radius: var(--r-control);
+  background: color-mix(in oklab, var(--hune-panel) 55%, transparent);
+  box-shadow: 0 0 0 1px var(--line);
 }
 
 :root[hune-theme] #hune-spaces[hidden] {
@@ -557,12 +625,21 @@
   color: var(--hune-text);
 }
 
-/* Favicons only (sidebar collapsed): the mark alone, under the favicons;
-   a click still goes to the next space. */
+/* Icons only (sidebar collapsed): the mark alone, under the favicons and
+   in their column (CA-21); a click opens the space's menu. */
 :root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #hune-spaces {
-  justify-content: flex-start;
-  margin-inline: 6px;
-  padding-inline: 12px 0;
+  justify-content: center;
+  margin-inline: var(--s-2) calc(var(--s-2) - 6px);
+  padding-inline: 0;
+}
+
+:root[hune-theme][sidebar-positionend]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #hune-spaces {
+  margin-inline: calc(var(--s-2) - 6px) var(--s-2);
+}
+
+:root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #hune-spaces .hune-spaces-name {
+  flex: none;
+  margin: 0;
 }
 
 :root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #hune-spaces :is(.hune-spaces-label, .hune-spaces-dots, .hune-spaces-add) {

@@ -18,10 +18,26 @@
   border-radius: 8px !important;
 }
 
+/* ---- Menu rows, hover and active (v0.9 P2, CA-26; P5 leaves this block
+   alone). A row under the pointer is filled with the ink over the menu's
+   own surface, so it follows a tinted surface too: 10 % (1.21:1 by day,
+   1.29:1 at night on the plain surface), 14 % while pressed. */
+:root[hune-theme] :is(menupopup, panel) {
+  --hune-menu-hover: color-mix(in srgb, var(--hune-text) 10%, var(--hune-panel));
+  --hune-menu-press: color-mix(in srgb, var(--hune-text) 14%, var(--hune-panel));
+  --panel-item-hover-bgcolor: var(--hune-menu-hover) !important;
+  --panel-item-active-bgcolor: var(--hune-menu-press) !important;
+}
+
 :root[hune-theme] menupopup > :is(menuitem, menu)[_moz-menuactive] {
-  background-color: var(--hune-hover) !important;
+  background-color: var(--hune-menu-hover) !important;
   color: var(--hune-text) !important;
 }
+
+:root[hune-theme] menupopup > :is(menuitem, menu)[_moz-menuactive]:active {
+  background-color: var(--hune-menu-press) !important;
+}
+/* ---- end of P2's block */
 
 :root[hune-theme] .urlbarView {
   border-radius: 0 0 var(--hune-r-tile) var(--hune-r-tile) !important;
@@ -109,12 +125,12 @@
 
 :root[hune-theme] :is(#appMenu-mainView, #hune-appmenu-historyView) .subviewbutton:not([disabled]):hover,
 :root[hune-theme] :is(#appMenu-mainView, #hune-appmenu-historyView) .subviewbutton:not([disabled])[_moz-menuactive] {
-  background-color: var(--hover);
+  background-color: var(--hune-menu-hover);
   color: var(--text);
 }
 
 :root[hune-theme] :is(#appMenu-mainView, #hune-appmenu-historyView) .subviewbutton:not([disabled]):hover:active {
-  background-color: var(--press);
+  background-color: var(--hune-menu-press);
 }
 
 :root[hune-theme] :is(#appMenu-mainView, #hune-appmenu-historyView) .subviewbutton[disabled] {

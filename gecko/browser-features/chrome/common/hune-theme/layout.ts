@@ -350,6 +350,36 @@ export const LAYOUT_PREFS = {
   topbar: "hune.topbar.mode",
 } as const;
 
+interface SidebarUIState {
+  launcherExpanded: boolean;
+  launcherVisible: boolean;
+}
+
+interface SidebarControllerLike {
+  getUIState(): SidebarUIState;
+  updateUIState(state: SidebarUIState): Promise<void>;
+}
+
+/** Whether the tab list shows icons only (Firefox's collapsed launcher). */
+export function isIconsOnly(doc: Document): boolean {
+  const tabs = doc.getElementById("tabbrowser-tabs");
+  return tabs?.getAttribute("orient") === "vertical" &&
+    !tabs.hasAttribute("expanded");
+}
+
+/**
+ * Icons only, or the full sidebar: the same state the top-left sidebar
+ * button toggles (Firefox keeps it with the window's session).
+ */
+export async function setIconsOnly(win: Window, on: boolean): Promise<void> {
+  const sidebar = (win as unknown as {
+    SidebarController: SidebarControllerLike;
+  }).SidebarController;
+  const state = sidebar.getUIState();
+  if (state.launcherExpanded !== on) return;
+  await sidebar.updateUIState({ ...state, launcherExpanded: !on });
+}
+
 /** The menu's id: T1 opens it from the top bar by this id. */
 export const LAYOUT_MENU_ID = "hune-layout-menu";
 
@@ -372,9 +402,10 @@ type Popup = XULElement & {
 };
 
 /**
- * The layout menu (#hune-layout-menu): compact mode off / hide the sidebar
- * / hide the top bar too, sidebar left or right, address on top or in the
- * sidebar and, only with the address in the sidebar, the top bar normal,
+ * The layout menu (#hune-layout-menu): compact mode off / icons only /
+ * hide the sidebar / hide the top bar too, sidebar left or right, address
+ * on top or in the sidebar and, only with the address in the sidebar, the
+ * top bar normal,
  * reduced or hidden; then the way to the Appearance settings. Nothing else
  * (no tab commands, no shortcut hints). It opens on a right click anywhere
  * in the sidebar but on what has its own menu (OWN_MENU_SELECTOR); the top
@@ -404,6 +435,7 @@ export function layoutMenu(
   const compactItems = (
     [
       ["off", "Off"],
+      ["icons", "Icons only"],
       ["sidebar", "Hide the sidebar"],
       ["all", "Hide the top bar too"],
     ] as [CompactChoice, string][]
@@ -419,6 +451,11 @@ export function layoutMenu(
       );
       prefs.setStringPref(LAYOUT_PREFS.compactMode, next.mode);
       prefs.setBoolPref(LAYOUT_PREFS.compact, next.enabled);
+      if (next.iconsOnly !== null) {
+        setIconsOnly(doc.defaultView!, next.iconsOnly).catch((e) =>
+          console.error("[HuneTheme] icons only", e)
+        );
+      }
     })
   );
 
@@ -486,8 +523,9 @@ export function layoutMenu(
     const choice = compactChoice(
       prefs.getBoolPref(LAYOUT_PREFS.compact, false),
       prefs.getStringPref(LAYOUT_PREFS.compactMode, "left"),
+      isIconsOnly(doc),
     );
-    for (const c of ["off", "sidebar", "all"]) {
+    for (const c of ["off", "icons", "sidebar", "all"]) {
       check(`hune-layout-compact-${c}`, c === choice);
     }
     const left = prefs.getBoolPref(LAYOUT_PREFS.sideStart, true);

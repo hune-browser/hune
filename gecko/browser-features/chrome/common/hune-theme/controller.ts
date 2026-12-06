@@ -114,25 +114,107 @@ export function parseAnimationMs(value: unknown): number {
   );
 }
 
-/** The three compact choices of the layout menu. */
-export type CompactChoice = "off" | "sidebar" | "all";
+/**
+ * The compact choices of the layout menu: the full sidebar, the sidebar
+ * with icons only (Firefox's collapsed launcher, also the top-left
+ * button), the sidebar hidden, the sidebar and the top bar hidden.
+ */
+export type CompactChoice = "off" | "icons" | "sidebar" | "all";
 
-/** The layout menu's choice for the compact prefs. */
-export function compactChoice(enabled: boolean, mode: unknown): CompactChoice {
-  if (!enabled) return "off";
+/** The layout menu's choice for the compact prefs and the sidebar's width. */
+export function compactChoice(
+  enabled: boolean,
+  mode: unknown,
+  iconsOnly = false,
+): CompactChoice {
+  if (!enabled) return iconsOnly ? "icons" : "off";
   return parseCompactMode(mode) === "left" ? "sidebar" : "all";
 }
 
 /**
- * The compact prefs for a layout menu choice. "off" keeps the mode, so
- * Ctrl+B brings back the last one.
+ * The compact prefs for a layout menu choice, and whether the sidebar
+ * shows icons only (null: left as it is). "off" and "icons" keep the
+ * mode, so Ctrl+B brings back the last one.
  */
 export function compactPrefs(
   choice: CompactChoice,
   mode: unknown,
-): { enabled: boolean; mode: "full" | "top" | "left" } {
-  if (choice === "off") return { enabled: false, mode: parseCompactMode(mode) };
-  return { enabled: true, mode: choice === "sidebar" ? "left" : "full" };
+): {
+  enabled: boolean;
+  mode: "full" | "top" | "left";
+  iconsOnly: boolean | null;
+} {
+  if (choice === "off" || choice === "icons") {
+    return {
+      enabled: false,
+      mode: parseCompactMode(mode),
+      iconsOnly: choice === "icons",
+    };
+  }
+  return {
+    enabled: true,
+    mode: choice === "sidebar" ? "left" : "full",
+    iconsOnly: null,
+  };
+}
+
+/** Width in px of the zone at the window's edge that reveals a hidden bar. */
+export const EDGE_ZONE_PX = 12;
+
+/** How long the pointer rests in that zone before the bar comes, in ms. */
+export const EDGE_DWELL_MS = 60;
+
+/** How long a revealed bar stays after the pointer leaves it, in ms. */
+export const PEEK_LINGER_MS = 300;
+
+/** Which bars compact mode hides: the sidebar, the top bar, or both. */
+export function hiddenBars(
+  enabled: boolean,
+  mode: unknown,
+): { sidebar: boolean; topbar: boolean } {
+  if (!enabled) return { sidebar: false, topbar: false };
+  const m = parseCompactMode(mode);
+  return { sidebar: m !== "top", topbar: m !== "left" };
+}
+
+/** What the tab menu knows when it opens (tab-menu.ts reads it). */
+export interface TabMenuState {
+  /** Spaces of the window (0 when spaces are off). */
+  spaces: number;
+  /** Tabs shown in the list (the current space's). */
+  tabs: number;
+  /** Items Firefox left disabled for this tab, by id. */
+  disabled: ReadonlySet<string>;
+}
+
+/** Tab menu items that need another space to mean anything. */
+export const SPACE_ITEMS = ["context_MoveTabToOtherWorkspace"];
+
+/** Tab menu items that need a second tab in the list. */
+export const MULTI_TAB_ITEMS = [
+  "context_closeTabOptions",
+  "context_moveTabOptions",
+  "context_moveTabToSplitView",
+  "context_selectAllTabs",
+];
+
+/** Tab menu items shown only when Firefox enables them. */
+export const ENABLED_ONLY_ITEMS = [
+  "context_undoCloseTab",
+  "context_closeDuplicateTabs",
+];
+
+/**
+ * The tab menu items that do not apply (#57, CA-23): space entries with a
+ * single space, what needs two tabs with a single tab, and "reopen" or
+ * "close duplicates" when there is nothing to reopen or close.
+ */
+export function tabMenuHidden(state: TabMenuState): string[] {
+  return [
+    ...(state.spaces < 2 ? SPACE_ITEMS : []),
+    ...(state.tabs < 2 ? MULTI_TAB_ITEMS : []),
+    ...ENABLED_ONLY_ITEMS.filter((id) => state.disabled.has(id)),
+  ];
 }
 
 /** Where the address field sits: on top (default) or at the sidebar's head. */

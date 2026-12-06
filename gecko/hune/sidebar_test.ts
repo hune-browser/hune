@@ -14,6 +14,15 @@ import {
   addSidebarAction,
   SIDEBAR_ACTIONS_ID,
 } from "../browser-features/chrome/common/hune-spaces/actions.ts";
+import {
+  EDGE_DWELL_MS,
+  EDGE_ZONE_PX,
+  hiddenBars,
+  MULTI_TAB_ITEMS,
+  SPACE_ITEMS,
+  tabMenuHidden,
+} from "../browser-features/chrome/common/hune-theme/controller.ts";
+import { contrast, over } from "./qa-sidebar.ts";
 
 function assertEq<T>(a: T, b: T, what: string) {
   if (JSON.stringify(a) !== JSON.stringify(b)) {
@@ -121,4 +130,54 @@ Deno.test("sidebar head: the label is read again on hover", () => {
   words = "Nouveau dossier";
   doc.getElementById("a")!.dispatchEvent(ev(doc, "mouseenter"));
   assertEq(doc.getElementById("a")?.getAttribute("title"), words, "relabelled");
+});
+
+Deno.test("tab menu: items that do not apply are hidden (CA-23)", () => {
+  const none = new Set<string>();
+  const one = tabMenuHidden({ spaces: 1, tabs: 1, disabled: none });
+  for (const id of [...SPACE_ITEMS, ...MULTI_TAB_ITEMS]) {
+    assertEq(one.includes(id), true, `${id} hidden with one space, one tab`);
+  }
+  const two = tabMenuHidden({ spaces: 2, tabs: 2, disabled: none });
+  assertEq(two, [], "two spaces, two tabs: everything applies");
+  const off = tabMenuHidden({
+    spaces: 2,
+    tabs: 3,
+    disabled: new Set(["context_undoCloseTab", "context_reloadTab"]),
+  });
+  assertEq(off, ["context_undoCloseTab"], "only the enabled-only items");
+  assertEq(
+    tabMenuHidden({ spaces: 0, tabs: 2, disabled: none }),
+    SPACE_ITEMS,
+    "spaces off: no space entry",
+  );
+});
+
+Deno.test("compact mode: which bars hide, and the edge zone (CA-20)", () => {
+  assertEq(hiddenBars(false, "full"), { sidebar: false, topbar: false }, "off");
+  assertEq(hiddenBars(true, "left"), { sidebar: true, topbar: false }, "left");
+  assertEq(hiddenBars(true, "full"), { sidebar: true, topbar: true }, "full");
+  assertEq(hiddenBars(true, "top"), { sidebar: false, topbar: true }, "top");
+  assertEq(EDGE_ZONE_PX, 12, "a 12 px zone");
+  assertEq(EDGE_DWELL_MS <= 80, true, "the bar comes within 80 ms");
+});
+
+Deno.test("menu hover: contrast helpers (CA-26)", () => {
+  assertEq(
+    contrast([0, 0, 0], [255, 255, 255]).toFixed(1),
+    "21.0",
+    "black on white",
+  );
+  assertEq(
+    over([0, 0, 0, 0], [10, 20, 30]).map(Math.round),
+    [10, 20, 30],
+    "transparent shows the surface",
+  );
+  // The fill menus.css draws: 10 % of the ink over the menu's surface.
+  const mix = (ink: number[], surface: number[], p: number) =>
+    surface.map((c, i) => ink[i] * p + c * (1 - p));
+  const day = [0xFF, 0xFA, 0xF3], dayInk = [0x2B, 0x21, 0x18];
+  const night = [0x1A, 0x17, 0x20], nightInk = [0xF3, 0xEA, 0xDF];
+  assertEq(contrast(mix(dayInk, day, 0.1), day) >= 1.15, true, "day");
+  assertEq(contrast(mix(nightInk, night, 0.1), night) >= 1.15, true, "night");
 });

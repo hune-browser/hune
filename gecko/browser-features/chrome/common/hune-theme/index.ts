@@ -35,9 +35,12 @@ import { takeKeyCommands } from "./keys.ts";
 import { applyShortcuts } from "./shortcuts.ts";
 import { alignTopBar } from "./topbar.ts";
 import { huneAppMenu } from "./appmenu.ts";
+import { compactPeek, SIDEBAR_PEEK, TOPBAR_PEEK } from "./peek.ts";
+import { tabMenuByContext } from "./tab-menu.ts";
 import {
   ANIMATION_DEFAULT_MS,
   ANIMATION_MS_PREF,
+  hiddenBars,
   parseAnimationMs,
   parseCompactMode,
   parseMode,
@@ -189,7 +192,10 @@ export default class HuneTheme extends NoraComponentBase {
         ?.matches;
       const first = compactNow === null;
       compactNow = key;
-      if (!after) root.removeAttribute("hune-sidebar-peek");
+      if (!after) root.removeAttribute(SIDEBAR_PEEK);
+      if (!hiddenBars(enabled === "true", mode).topbar) {
+        root.removeAttribute(TOPBAR_PEEK);
+      }
       if (first || before === after || animMs === 0 || reduce) {
         settle(change);
         return;
@@ -235,38 +241,36 @@ export default class HuneTheme extends NoraComponentBase {
     Services.prefs.addObserver(ANIMATION_MS_PREF, animationObserver);
     dark?.addEventListener("change", applyTheme);
 
-    // Peek: in compact mode, the pointer at the window's edge (the hidden
-    // sidebar's last few pixels) slides the sidebar over the page card; it
-    // goes away a moment after the pointer leaves it.
-    const PEEK = "hune-sidebar-peek";
+    // Peek: in compact mode, the pointer resting at the window's edge
+    // brings the sidebar (or, at the top, the top bar) back over the page
+    // card (peek.ts).
+    const peekBack = compactPeek(document, () => ({
+      enabled: root.getAttribute(COMPACT_ATTR) === "true",
+      mode: root.getAttribute(COMPACT_MODE_ATTR) ?? "left",
+    }));
+
+    // The sidebar's width as it is (resized or icons only), for the
+    // sidebar peeking in compact mode and the layout motion: compact mode
+    // takes the sidebar out of the layout, so it is read while it is in.
     const sidebarBox = document.getElementById("sidebar-container");
-    let peekTimer = 0;
-    const onPeekEnter = () => {
-      win.clearTimeout(peekTimer);
+    const widthObserver = new ResizeObserver(() => {
       if (
+        !sidebarBox ||
         hidesSidebar(
           root.getAttribute(COMPACT_ATTR),
           root.getAttribute(COMPACT_MODE_ATTR),
-        )
-      ) {
-        root.setAttribute(PEEK, "");
-      }
-    };
-    // A menu opened from the sidebar keeps it out until it closes.
-    const menuOpen = () =>
-      [...document.querySelectorAll("menupopup, panel")].some((p) =>
-        (p as Element & { state?: string }).state === "open"
-      );
-    const onPeekLeave = () => {
-      win.clearTimeout(peekTimer);
-      const hide = () => {
-        if (menuOpen()) peekTimer = win.setTimeout(hide, 300);
-        else root.removeAttribute(PEEK);
-      };
-      peekTimer = win.setTimeout(hide, 300);
-    };
-    sidebarBox?.addEventListener("mouseenter", onPeekEnter);
-    sidebarBox?.addEventListener("mouseleave", onPeekLeave);
+        ) || root.hasAttribute(MOTION)
+      ) return;
+      const width = Math.round(sidebarBox.getBoundingClientRect().width);
+      if (width > 0) root.style.setProperty("--hune-sb-w", `${width}px`);
+    });
+    if (sidebarBox) widthObserver.observe(sidebarBox);
+
+    // The tab menu shows only what applies.
+    const tabMenuBack = tabMenuByContext(
+      document,
+      () => spacesEnabled() ? workspacesDataStore.order.length : 0,
+    );
 
     // Ctrl+K: Floorp's command palette (also on F2), in place of
     // Firefox's "web search" (the address bar, which the palette covers).
@@ -452,12 +456,11 @@ export default class HuneTheme extends NoraComponentBase {
       menuBack();
       layoutMenuBack();
       headBack();
-      sidebarBox?.removeEventListener("mouseenter", onPeekEnter);
-      sidebarBox?.removeEventListener("mouseleave", onPeekLeave);
-      win.clearTimeout(peekTimer);
+      peekBack();
+      widthObserver.disconnect();
+      tabMenuBack();
       win.clearTimeout(motionTimer);
       win.cancelAnimationFrame(motionFrame);
-      root.removeAttribute("hune-sidebar-peek");
       root.removeAttribute(MOTION);
       root.removeAttribute(SETTLING);
       root.style.removeProperty("--hune-sb-w");
