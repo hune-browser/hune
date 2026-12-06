@@ -249,6 +249,38 @@ function hslToHex(h: number, s: number, l: number): string {
   return rgbToHex([f(h + 1 / 3) * 255, f(h) * 255, f(h - 1 / 3) * 255]);
 }
 
+/** Hue 0 to 360, saturation and value 0 to 1: the in-panel picker's space. */
+export type HSV = [number, number, number];
+
+export function hexToHsv(hex: string): HSV {
+  const [r, g, b] = hexToRgb(hex).map((c) => c / 255);
+  const max = Math.max(r, g, b);
+  const d = max - Math.min(r, g, b);
+  let h = 0;
+  if (d) {
+    h = max === r
+      ? ((g - b) / d + 6) % 6
+      : max === g
+      ? (b - r) / d + 2
+      : (r - g) / d + 4;
+  }
+  return [h * 60, max ? d / max : 0, max];
+}
+
+export function hsvToHex([h, s, v]: HSV): string {
+  const f = (n: number) => {
+    const k = (n + h / 60) % 6;
+    return (v - v * s * Math.max(0, Math.min(k, 4 - k, 1))) * 255;
+  };
+  return rgbToHex([f(5), f(3), f(1)]);
+}
+
+/** "#RRGGBB" from what a user types ("e0763a", "#E0763A"); null if it is not one. */
+export function parseHex(text: string): string | null {
+  const t = text.trim().replace(/^#?/, "#");
+  return HEX.test(t) ? t.toUpperCase() : null;
+}
+
 /**
  * A frame colour text can be read on: moved towards the theme's base
  * (light by day, dark by night) until the text reaches 4.5:1.
@@ -358,3 +390,26 @@ export function cssVars(r: ResolvedTheme): Record<string, string> {
 
 /** The names cssVars sets, to clear them. */
 export const CSS_VARS = Object.keys(cssVars(resolve(defaultTheme(), "day")));
+
+/**
+ * The global tint (Settings > Appearance): one colour for every space,
+ * faded along its angle, under each space's own colour. "" is no tint.
+ */
+export const TINT_PREF = "hune.theme.tint";
+export const TINT_ANGLE_PREF = "hune.theme.tint.angle";
+
+/** The tint's variables, or null when there is none or it is unreadable. */
+export function tintVars(
+  color: string,
+  angle: number,
+  mode: Mode,
+): Record<string, string> | null {
+  const hex = parseHex(color);
+  if (!hex) return null;
+  return {
+    "--tint": readableFrame(hex, mode),
+    "--tint-angle": `${normalizeAngle(angle)}deg`,
+  };
+}
+
+export const TINT_VARS = ["--tint", "--tint-angle"];
