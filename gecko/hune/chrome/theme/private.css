@@ -88,7 +88,10 @@
   }
 
   html.private .wordmark {
-    display: none;
+    display: none !important;
+    background: none !important;
+    width: 0 !important;
+    margin: 0 !important;
   }
 
   html.private .logo-and-wordmark::after {
