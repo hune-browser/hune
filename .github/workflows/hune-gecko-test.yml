@@ -196,10 +196,10 @@ jobs:
             .github
           persist-credentials: false
 
-      - name: Audit writes to the real browser folders (diagnostic)
+      - name: Keep the runner's own Firefox out of the real browser folders
         continue-on-error: true
         shell: pwsh
-        run: ./hune/ci/folder-audit.ps1 -Start
+        run: ./hune/ci/runner-folders.ps1 -Prepare
 
       - uses: denoland/setup-deno@v2
         with:
@@ -303,7 +303,7 @@ jobs:
         if: ${{ always() }}
         continue-on-error: true
         shell: pwsh
-        run: ./hune/ci/folder-audit.ps1 -Report
+        run: ./hune/ci/runner-folders.ps1 -Report
 
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
@@ -347,10 +347,10 @@ jobs:
           sparse-checkout: gecko
           persist-credentials: false
 
-      - name: Audit writes to the real browser folders (diagnostic)
+      - name: Keep the runner's own Firefox out of the real browser folders
         continue-on-error: true
         shell: pwsh
-        run: ./hune/ci/folder-audit.ps1 -Start
+        run: ./hune/ci/runner-folders.ps1 -Prepare
 
       - uses: denoland/setup-deno@v2
         with:
@@ -384,7 +384,7 @@ jobs:
         if: ${{ always() }}
         continue-on-error: true
         shell: pwsh
-        run: ./hune/ci/folder-audit.ps1 -Report
+        run: ./hune/ci/runner-folders.ps1 -Report
 
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}

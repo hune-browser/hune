@@ -2728,3 +2728,19 @@ passwords Fluent messages; those pages are redirected, but that no other
 surface reads the same files is not proven (question for Thomas). The
 dialogs the settings page opens (certificates, primary password) are
 Firefox's own chrome dialogs and were never styled by `pages.css`.
+
+## 2026-12-06 - CI: the `real-folders` flake (`ci/real-folders-flake`)
+
+`real-folders` (hune/qa-sandbox.ts) failed at random: `Mozilla\Firefox\profiles.ini`
+appeared under `%APPDATA%` while a guarded script ran. Run 47705139645 audited
+file writes on the runner (event 4663) and process starts (4688): the only
+writer was the runner image's own Firefox, started by its scheduled task
+`\Mozilla\Firefox Default Browser Agent` (`firefox.exe --backgroundtask
+defaultagent`), a few minutes after boot. No Hune process wrote there.
+
+Fix: `hune/ci/runner-folders.ps1 -Prepare`, the first step of every job that
+runs the guarded scripts (test, windows, release), disables the runner's
+Mozilla scheduled tasks and stops any of its processes; `-Report` keeps the
+audit log. The same branch makes the visual bench (night-2x shard) start a
+new session once when Marionette stops answering and end with failed lines
+instead of dying.
