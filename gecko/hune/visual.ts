@@ -1489,7 +1489,68 @@ const SCREENS: Screen[] = [
       await sleep(1500);
     },
   },
+  {
+    id: "panel-site",
+    title: "Site panel (the shield)",
+    group: "popups",
+    async prep(c) {
+      await c.open(c.base);
+      await c.chrome(`gTrustPanelHandler.showPopup({});`);
+      await sleep(1800);
+    },
+  },
+  {
+    id: "panel-extensions",
+    title: "Extensions panel",
+    group: "popups",
+    async prep(c) {
+      await c.chrome(`gUnifiedExtensions.togglePanel();`);
+      await sleep(1500);
+    },
+  },
+  // Menus in a space with a colour: set last, the colour stays on the window.
+  {
+    id: "menu-main-space-warm",
+    title: "Main menu in a warm space",
+    group: "popups",
+    async prep(c) {
+      await spaceColour(c, "#d94f3a");
+      await c.chrome(`PanelUI.show();`);
+      await sleep(1500);
+    },
+  },
+  {
+    id: "menu-main-space-cool",
+    title: "Main menu in a cool space",
+    group: "popups",
+    async prep(c) {
+      await spaceColour(c, "#3a6fd9");
+      await c.chrome(`PanelUI.show();`);
+      await sleep(1500);
+    },
+  },
+  {
+    id: "panel-site-space-cool",
+    title: "Site panel in a cool space",
+    group: "popups",
+    async prep(c) {
+      await spaceColour(c, "#3a6fd9");
+      await c.open(c.base);
+      await c.chrome(`gTrustPanelHandler.showPopup({});`);
+      await sleep(1800);
+    },
+  },
 ];
+
+/** The window as if the current space had this colour (the space theme feature sets the same tokens). */
+async function spaceColour(c: Ctx, colour: string): Promise<void> {
+  await c.chrome(
+    `document.documentElement.setAttribute("hune-space-theme", "on");
+     document.documentElement.style.setProperty("--g1", arguments[0]);`,
+    [colour],
+  );
+  await sleep(400);
+}
 
 /** Screens that cannot be captured by this bench, whatever the machine. */
 export const NOT_COVERED: Uncovered[] = [
@@ -1502,6 +1563,16 @@ export const NOT_COVERED: Uncovered[] = [
     screen: "Link context menu",
     why:
       "a trusted right click on a link needs the OS pointer; the page and tab menus are captured instead",
+  },
+  {
+    screen: "Private window and its start page",
+    why:
+      "a private window is a second OS window: the bench captures the first. QA `private` opens one, reads its tokens and writes the start page's pixels to shots/private-newtab.png",
+  },
+  {
+    screen: "Zoom level pill",
+    why:
+      "it lives 1.5 s after a zoom change: QA `zoom-pill` reads it while it shows",
   },
   {
     screen: "Ctrl+Tab held down",
