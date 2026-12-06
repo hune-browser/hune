@@ -337,3 +337,15 @@ Deno.test("CA-04 : a light setup installs for all users and fetches the packs th
   );
   assert(ISS.includes("(Copy(Result, 1, 8) = 'https://')"));
 });
+
+Deno.test("P8: the bench's packing variants override the defaults only when asked", () => {
+  const def = isccArgs(VERSION, "C:\\src\\Hune", "C:\\out");
+  assert(!def.some((a) => /^\/DHune(Compression|Solid)=/.test(a)));
+  assert(/^#define HuneCompression "lzma2\/ultra64"$/m.test(ISS));
+  const zip = isccArgs(VERSION, "C:\\src\\Hune", "C:\\out", {
+    compression: "zip",
+    solid: "no",
+  });
+  assert(zip.includes("/DHuneCompression=zip"));
+  assert(zip.includes("/DHuneSolid=no"));
+});

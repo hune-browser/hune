@@ -12,8 +12,10 @@
 //   7. apply Hune's layer (hune/apply.ts): branding, prefs, policies, theme,
 //      install folder cleaned; no file name says Firefox or Floorp
 //   8. store Firefox's .js/.mjs without comments and indentation
-//      (hune/minify.ts; --no-minify skips it), and with --omni, pack
-//      chrome and resources into omni.ja (hune/omni.ts)
+//      (hune/minify.ts; --no-minify skips it), then pack chrome and
+//      resources into omni.ja (hune/omni.ts; --no-omni keeps them loose),
+//      after the checks that read loose files (file names, dev addresses,
+//      visible Firefox text of the built-in languages)
 //   8b. with --packs, take the optional packs out (hune/packs.ts): the
 //      WebGPU compiler and the local AI libraries go to
 //      _dist/hune-package/packs/<sha256>.dll, their SHA-256 into the build
@@ -25,7 +27,7 @@
 // The target can differ from the host: the Windows zip can be assembled on
 // Linux (only the launcher icon needs rcedit, run when --rcedit is given).
 //
-//   deno run -A hune/package.ts --target windows [--skip-ui-build] [--rcedit path] [--omni]
+//   deno run -A hune/package.ts --target windows [--skip-ui-build] [--rcedit path] [--no-omni]
 //       [--skip-langpacks]  (development only: no built-in languages)
 //       [--no-minify]       (Firefox's scripts as Mozilla wrote them)
 //       [--packs | --full]  (optional packs out of the package, or in it)
@@ -441,6 +443,16 @@ async function main(): Promise<void> {
       "LegalCopyright",
       "Flukx Studio. MPL 2.0.",
     ]);
+    // The "New private window" shortcut and the private window's taskbar
+    // button show private_browsing.exe's icon: Hune's private mark.
+    const privateLauncher = path.join(binDir, "private_browsing.exe");
+    if (existsSync(privateLauncher)) {
+      run(rcedit, [
+        privateLauncher,
+        "--set-icon",
+        path.join(ROOT, "hune", "branding", "icons", "private", "private.ico"),
+      ]);
+    }
   }
 
   const version = huneVersion();
@@ -457,7 +469,17 @@ async function main(): Promise<void> {
       "",
     ].join("\n"),
   );
-  if (Deno.args.includes("--omni")) {
+  if (!Deno.args.includes("--no-omni")) {
+    // strings.ts --runtime reads loose Fluent files: it must see them
+    // before they go into the archives.
+    run("deno", [
+      "run",
+      "-A",
+      "hune/strings.ts",
+      "--check",
+      "--runtime",
+      finalDir,
+    ]);
     for (const f of packOmni(finalDir)) log(`omni: ${f}`);
   }
   const zipName = `Hune-${version}-${target}-x86_64-portable.zip`;

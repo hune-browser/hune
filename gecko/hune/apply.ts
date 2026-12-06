@@ -342,11 +342,11 @@ function applyBranding(binDir: string, options: ApplyOptions): void {
   // Private windows (G10): the start page drew Floorp's logo and wordmark
   // from these two files; the page is dark, so the sand wordmark.
   copyFile(
-    path.join(icons, "icon128.png"),
+    path.join(icons, "private", "icon128.png"),
     path.join(brandingDir, "about-logo-private.png"),
   );
   copyFile(
-    path.join(icons, "icon256.png"),
+    path.join(icons, "private", "icon256.png"),
     path.join(brandingDir, "about-logo-private@2x.png"),
   );
   copyFile(
@@ -354,7 +354,7 @@ function applyBranding(binDir: string, options: ApplyOptions): void {
     path.join(brandingDir, "firefox-wordmark.svg"),
   );
   copyFile(
-    path.join(icons, "hune.ico"),
+    path.join(icons, "private", "private.ico"),
     path.join(brandingDir, "floorp-pb-toolbar-icon.ico"),
   );
   // About dialog backdrop: Floorp's photo replaced by an original night
