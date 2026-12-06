@@ -366,7 +366,12 @@ export async function checkPrivate(
     if (/^#1b1530$/i.test(r.frame)) {
       bad("the frame is still Firefox's violet", r.frame);
     }
-    if (r.bodyImage !== "none") bad("the window has a gradient", r.bodyImage);
+    // With the Windows 11 backdrop on, Gecko serialises its own clear image
+    // as image(rgba(0, 0, 0, 0)): nothing is painted, no gradient.
+    if (
+      r.bodyImage !== "none" &&
+      r.bodyImage.replace(/\s/g, "") !== "image(rgba(0,0,0,0))"
+    ) bad("the window has a gradient", r.bodyImage);
     if (r.sidebarImage !== "none") {
       bad("the sidebar has a gradient", r.sidebarImage);
     }
