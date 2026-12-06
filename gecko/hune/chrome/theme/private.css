@@ -1,0 +1,131 @@
+/* Hune's private window (v0.9 plan, P5, finding 22): the night theme in a
+ * warm graphite instead of violet, no gradient, a small pill with Hune's
+ * private mark (the mark's second stroke fading out: nothing is kept), and
+ * Hune's own about:privatebrowsing. Loaded by hune.css (the window) and by
+ * pages.css (the page, as a user sheet).
+ */
+
+/* ------------------------------------------------------------ the window */
+
+:root[privatebrowsingmode="temporary"] {
+  --hune-frame: #110F0E;
+  --hune-bg: #0B0A09;
+  --hune-surface: #1B1816;
+  --hune-panel: #1D1917;
+  --hune-border: #2F2925;
+  --hune-tint-sand: #261F18;
+  --hune-dusk: #D9B27E;
+  --hune-glow: transparent;
+  --frame: #110F0E;
+  --page: #151211;
+  --raised: #1D1917;
+  --surface: #1B1816;
+  --bg: #0B0A09;
+  --border: #2F2925;
+  --selected: #221E1B;
+  --dusk: #D9B27E;
+  --focus: #D9B27E;
+}
+
+:root[privatebrowsingmode="temporary"] sidebar-main,
+:root[privatebrowsingmode="temporary"] #sidebar-container {
+  background-image: none !important;
+}
+
+:root[privatebrowsingmode="temporary"] #tabbrowser-tabbox {
+  box-shadow: 0 0 0 1px var(--hune-border), 0 8px 28px rgba(0, 0, 0, .5) !important;
+}
+
+/* The pill in the top bar: Firefox hides its label with vertical tabs. */
+:root[privatebrowsingmode="temporary"] .private-browsing-indicator-with-label {
+  gap: 6px;
+  height: var(--h-sm);
+  padding-inline: 8px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--hune-dusk) 14%, transparent);
+  color: var(--hune-dusk) !important;
+  font: 600 var(--t-sm)/1 var(--hune-font);
+}
+
+:root[privatebrowsingmode="temporary"] #navigator-toolbox[tabs-hidden] #nav-bar > .private-browsing-indicator-with-label > .private-browsing-indicator-label {
+  display: block !important;
+}
+
+:root[privatebrowsingmode="temporary"] .private-browsing-indicator-icon {
+  list-style-image: url("chrome://hune/content/private-mark.svg");
+  -moz-context-properties: fill, fill-opacity;
+  fill: currentColor;
+  width: 16px;
+  height: 16px;
+}
+
+/* ------------------------------------------------------------ about:privatebrowsing */
+
+@-moz-document url-prefix("about:privatebrowsing") {
+  html.private {
+    --background-color-canvas: #0B0A09 !important;
+    --link-color: #D9B27E !important;
+    --link-color-hover: #F3EADF !important;
+    --link-color-active: #F3EADF !important;
+    color-scheme: dark;
+  }
+
+  html.private content-search-handoff-ui {
+    --content-search-handoff-ui-background-color: #1B1816 !important;
+    --content-search-handoff-ui-color: #F3EADF !important;
+    --content-search-handoff-ui-fill: #F3EADF !important;
+    --content-search-handoff-ui-caret-color: #F3EADF !important;
+    --content-search-handoff-ui-border-width: 1px !important;
+    --content-search-handoff-ui-unfocused-border-color: #2F2925 !important;
+    --content-search-handoff-ui-fakefocus-border-color: #D9B27E !important;
+    --content-search-handoff-ui-fakefocus-box-shadow-inner: #D9B27E !important;
+    --content-search-handoff-ui-fakefocus-box-shadow-outer: transparent !important;
+  }
+
+  html.private body {
+    background: #0B0A09 !important;
+    color: #F3EADF !important;
+  }
+
+  html.private .wordmark {
+    display: none !important;
+    background: none !important;
+    width: 0 !important;
+    margin: 0 !important;
+  }
+
+  html.private .logo-and-wordmark::after {
+    content: "Hune";
+    margin-inline-start: 16px;
+    color: #F3EADF;
+    font: 600 44px/1 "Red Hat Display", system-ui, sans-serif;
+    letter-spacing: -.01em;
+  }
+
+  html.private .logo {
+    background-image: url("chrome://hune/content/private-logo.svg") !important;
+    background-size: 72px !important;
+    width: 72px;
+    height: 72px;
+  }
+
+  html.private .info-border {
+    margin-top: 48px;
+    padding: 0;
+    background: none !important;
+    box-shadow: none !important;
+  }
+
+  html.private .info {
+    padding: 20px 24px;
+    border: 1px solid #2F2925;
+    border-radius: 16px;
+    background-color: #1B1816 !important;
+    box-shadow: none !important;
+    letter-spacing: 0;
+  }
+
+  html.private .info h1 {
+    color: #D9B27E;
+  }
+}
