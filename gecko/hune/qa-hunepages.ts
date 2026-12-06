@@ -98,9 +98,13 @@ function freePort(): number {
   return port;
 }
 
+/** The retry button of the error page (the newer page keeps it in a card's shadow root). */
+const RETRY_BUTTON =
+  "#neterrorTryAgainButton, #tryAgainButton, .try-again, button.primary, moz-button[type=primary]";
+
 /** Content script: "" when the error page wears Hune's design, else why not. */
 export const NETERROR_LOOK = `
-  const BUTTON = "#neterrorTryAgainButton, .try-again, button.primary";
+  const BUTTON = ${JSON.stringify(RETRY_BUTTON)};
   const card = document.querySelector("net-error-card");
   const deep = (sel) => document.querySelector(sel) ?? card?.shadowRoot?.querySelector(sel);
   const shape = () => "body." + document.body.className + " display " +
@@ -108,16 +112,16 @@ export const NETERROR_LOOK = `
     [...document.querySelectorAll("[id]")].map((e) => e.id).slice(0, 20).join(",") +
     "; card " + (card ? (card.shadowRoot ? card.shadowRoot.innerHTML.slice(0, 300) : "light") : "none");
   const box = document.getElementById("errorPageContainer") ??
-    document.querySelector(".felt-privacy-container, .neterror > .container");
+    deep(".felt-privacy-container, .neterror > .container");
   if (!box) return "no error container; " + shape();
   const cs = getComputedStyle(box);
   if (cs.backgroundImage !== "none") return "the illustration is still drawn: " + cs.backgroundImage;
-  const art = document.querySelector(".img-container");
+  const art = deep(".img-container");
   if (art && getComputedStyle(art).display !== "none") return "the illustration is still shown; " + shape();
   const mark = getComputedStyle(box, "::before");
   if (mark.content === "none" || mark.maskImage === "none") return "Hune's mark is missing; " + shape();
   const retry = deep(BUTTON);
-  if (!retry) return "no retry button; " + shape();
+  if (!retry) return "no retry button; buttons " + [...(card?.shadowRoot ?? document).querySelectorAll("button, moz-button, a")].map((b) => b.localName + "#" + b.id + "." + b.className + "[" + (b.getAttribute("type") ?? "") + "]").join(" ") + "; " + shape();
   const r = retry.getBoundingClientRect();
   if (!r.width || !r.height) return "the retry button has no size";
   return "";
@@ -187,7 +191,7 @@ export async function checkNetError(
           }),
       );
       await s.m.executeScript(
-        `const sel = "#neterrorTryAgainButton, .try-again, button.primary";
+        `const sel = ${JSON.stringify(RETRY_BUTTON)};
          (document.querySelector(sel) ??
            document.querySelector("net-error-card")?.shadowRoot?.querySelector(sel)).click();`,
       );
