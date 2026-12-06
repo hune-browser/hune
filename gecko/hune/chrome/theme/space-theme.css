@@ -122,45 +122,6 @@
   stroke: var(--sp-ink) !important;
 }
 
-/* ------------------------------------------------------ loading (#56) */
-
-/* While the selected tab loads and its page has painted nothing yet, the
-   card shows the space's background with the gust line, not a blank or
-   black card. It sits under the page, so the first paint covers it at
-   once: nothing waits for it. The line starts after a moment, so a quick
-   load shows no motion. */
-:root[hune-theme]:has(#tabbrowser-tabs .tabbrowser-tab[selected][busy]) #tabbrowser-tabpanels .browserStack {
-  background-color: var(--hune-frame) !important;
-  background-image:
-    linear-gradient(90deg, transparent, color-mix(in oklab, var(--sp-ink, var(--hune-dusk)) 70%, transparent), transparent),
-    var(--hst-layers, none) !important;
-  background-size: 28% 2px, auto !important;
-  background-repeat: no-repeat !important;
-  background-attachment: scroll, fixed !important;
-  background-position: -40% 50%, 0 0;
-  animation: hst-gust 1.6s 400ms var(--hune-ease-wind) infinite backwards;
-}
-
-:root[hune-theme]:has(#tabbrowser-tabs .tabbrowser-tab[selected][busy]) #tabbrowser-tabpanels .browserStack {
-  --hst-layers:
-    radial-gradient(circle at 0% 100%, color-mix(in oklab, var(--glow, transparent) 55%, transparent) 0, transparent 34%),
-    linear-gradient(var(--angle, 180deg),
-      color-mix(in oklab, var(--g1, var(--hune-frame)) var(--frost-opacity, 100%), var(--frame)) calc(50% - var(--frost-spread, 50%)),
-      color-mix(in oklab, var(--g2, var(--hune-frame)) var(--frost-opacity, 100%), var(--frame)) calc(50% + var(--frost-spread, 50%)));
-}
-
-@keyframes hst-gust {
-  from { background-position: -40% 50%, 0 0; }
-  to { background-position: 140% 50%, 0 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :root[hune-theme] #tabbrowser-tabpanels .browserStack {
-    animation: none !important;
-    background-position: 50% 50%, 0 0 !important;
-  }
-}
-
 /* ------------------------------------------------------------ the panel */
 
 #hune-space-theme {

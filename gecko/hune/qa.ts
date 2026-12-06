@@ -118,6 +118,8 @@ export * from "./qa-features.ts";
 export * from "./qa-system.ts";
 export * from "./qa-packs.ts";
 export * from "./qa-newtab.ts";
+import { checkMica } from "./qa-theme.ts";
+export * from "./qa-theme.ts";
 
 /** Runs a command and writes step-<name>.json (CI steps in the report). */
 async function runStep(
@@ -200,7 +202,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   const only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,mica",
   ).split(",");
   const langs = arg("--langs", "en-US,fr,de").split(",");
   const themes = arg("--themes", "day,night").split(",");
@@ -239,6 +241,7 @@ async function main(): Promise<void> {
     "network",
     (d, f) => checkNetwork(bin, Number(arg("--network-seconds", "120")), d, f),
   );
+  await go("mica", (d, f) => checkMica(bin, d, f));
   await go("packs", (d, f) => checkPacks(bin, d, f));
   await go(
     "packs-download",

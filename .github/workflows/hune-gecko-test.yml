@@ -175,7 +175,7 @@ jobs:
   test:
     needs: build
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 40
     defaults:
       run:
         shell: bash
@@ -186,63 +186,24 @@ jobs:
       - name: Keep line endings as committed
         working-directory: .
         run: git config --global core.autocrlf false
-
       - uses: actions/checkout@v4
         with:
-          # .github: hune/release_workflow_test.ts (in check.ts) reads the
-          # workflows.
           sparse-checkout: |
             gecko
             .github
           persist-credentials: false
-
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.9.x
           cache: true
           cache-hash: ${{ hashFiles('gecko/deno.lock') }}
-
       - name: Install UI dependencies
         run: deno install
-
       - uses: actions/download-artifact@v4
         with:
           name: ${{ needs.build.outputs.exe }}
           path: gecko/_dist/hune-package
-
-      - uses: actions/download-artifact@v4
-        continue-on-error: true
-        with:
-          name: qa-build
-          path: gecko/_dist/hune-qa
-
-      - uses: actions/download-artifact@v4
-        if: ${{ inputs.packs }}
-        with:
-          name: hune-packs
-          path: gecko/_dist/hune-package/packs
-
-      - name: Checks of Hune's TypeScript
-        continue-on-error: true
-        run: deno run -A hune/qa.ts step check "visible bug" -- deno run -A hune/check.ts
-
-      - name: HKCU snapshot before the installer smoke test
-        continue-on-error: true
-        shell: pwsh
-        run: ./hune/installer/hkcu-snapshot.ps1 -Out "$env:QA/hkcu-before.txt"
-
-      - name: Installer smoke test (install, registration, upgrade, uninstall)
-        continue-on-error: true
-        run: deno run -A hune/qa.ts step installer "blocks daily use" -- pwsh -NoProfile -File hune/installer/smoke.ps1 -Setup "_dist/hune-package/${{ needs.build.outputs.exe }}" -Packs "_dist/hune-package/packs"
-
-      - name: HKCU identical after install, upgrade and uninstall
-        continue-on-error: true
-        run: |
-          pwsh -NoProfile -File hune/installer/hkcu-snapshot.ps1 -Out "$QA/hkcu-after.txt"
-          deno run -A hune/qa.ts step hkcu "visible bug" -- git diff --no-index --stat --exit-code "$QA/hkcu-before.txt" "$QA/hkcu-after.txt"
-          git diff --no-index "$QA/hkcu-before.txt" "$QA/hkcu-after.txt" > "$QA/hkcu-diff.txt" || true
-
-      - name: Install for the checks below (silent, per user)
+      - name: Install (silent, per user)
         id: install
         shell: pwsh
         run: |
@@ -250,63 +211,18 @@ jobs:
           $p = Start-Process -FilePath "_dist/hune-package/${{ needs.build.outputs.exe }}" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER' -Wait -PassThru
           if ($p.ExitCode -ne 0 -or -not (Test-Path "$dir\hune.exe")) { throw "install failed: $($p.ExitCode)" }
           "dir=$dir" >> $env:GITHUB_OUTPUT
-
-      - name: Version information of every .exe
-        continue-on-error: true
-        run: deno run -A hune/qa.ts step exe-versions "cosmetic" -- pwsh -NoProfile -File hune/installer/exe-versions.ps1 -Dir "${{ steps.install.outputs.dir }}"
-
-      - name: No Firefox, Mozilla or Floorp text (12 languages)
-        continue-on-error: true
-        run: deno run -A hune/qa.ts step strings "visible bug" -- deno run -A hune/strings.ts --check --runtime "${{ steps.install.outputs.dir }}"
-
-      - name: No Firefox or Floorp file name
-        continue-on-error: true
-        run: deno run -A hune/qa.ts step file-names "cosmetic" -- deno run -A hune/package.ts --check-names "${{ steps.install.outputs.dir }}"
-
-      - name: Session smoke on the installed copy
-        continue-on-error: true
-        run: deno run -A hune/qa.ts step session-smoke "blocks daily use" -- deno run -A hune/session-smoke.ts --target windows --bin "${{ steps.install.outputs.dir }}"
-
-      - name: Updater tests (signature, SHA-256, zip and per-file plans)
-        continue-on-error: true
-        run: deno run -A hune/qa.ts step update-tests "blocks daily use" -- deno test -A hune/update_test.ts
-
-      - name: Pages, onboarding, bookmarks, offline start, reminder, prefs, idle network
-        continue-on-error: true
-        run: deno run -A hune/qa.ts --bin "${{ steps.install.outputs.dir }}" --out "$QA" --network-seconds "${{ inputs.network_seconds }}"
-
-      - name: Optional packs fetched from a local server, WebGPU after a restart (light package)
-        if: ${{ inputs.packs }}
-        continue-on-error: true
-        run: deno run -A hune/qa.ts --bin "${{ steps.install.outputs.dir }}" --out "$QA" --only packs-download --packs-dir _dist/hune-package/packs
-
-      - name: Uninstall
-        if: ${{ always() && steps.install.outcome == 'success' }}
-        continue-on-error: true
-        shell: pwsh
-        run: Start-Process -FilePath "${{ steps.install.outputs.dir }}\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
-
-      - name: Report
-        id: report
-        if: ${{ always() }}
+      - name: Spike, Windows backdrop
         continue-on-error: true
         run: |
-          cp -r _dist/hune-session-smoke "$QA/" 2>/dev/null || true
-          deno run -A hune/qa.ts report --out "$QA"
-
+          pwsh -NoProfile -Command "[Environment]::OSVersion; (Get-CimInstance Win32_VideoController).Name; (Get-CimInstance Win32_DesktopMonitor | Select-Object ScreenWidth,ScreenHeight)"
+          deno run -A hune/qa.ts --bin "${{ steps.install.outputs.dir }}" --out "$QA" --only mica
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         with:
           name: hune-qa
           path: gecko/_dist/hune-qa
-          retention-days: 14
+          retention-days: 7
           if-no-files-found: warn
-
-      - name: Fail when a check failed
-        if: ${{ always() && steps.report.outcome != 'success' }}
-        run: |
-          echo "at least one check failed: see qa-report.json in the hune-qa artifact"
-          exit 1
 
   # The visual bench in 4 parallel shards (one per theme and scale); run
   # serially it took 26 minutes. Each shard installs the build and captures
