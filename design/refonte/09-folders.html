@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hune redesign: tab folders</title>
+<link rel="stylesheet" href="../../.da/tokens.css">
+<link rel="stylesheet" href="refonte.css">
+<style>
+  /* A folder's colour is the user's: --fc, lightened at night as the space card does. */
+  .fd { --fc-ink: var(--fc); }
+  :root[data-theme="night"] .fd, :root[data-theme="night"] .fe, :root[data-theme="night"] .mi.fd-item { --fc-ink: color-mix(in oklab, var(--fc) 72%, white); }
+  svg.f { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+  .sb-row.fd { font-weight: 500; color: var(--text-2); }
+  .sb-row.fd .fi { color: var(--fc-ink); display: grid; place-items: center; width: 16px; }
+  .sb-row.fd .n { font: 500 var(--t-xs)/1 var(--font-mono); color: var(--muted); }
+  .sb-row.fd .chev { color: var(--muted); display: grid; place-items: center; transition: transform var(--dur-fast); }
+  .sb-row.fd.closed .chev { transform: rotate(-90deg); }
+  .fd-tabs { position: relative; display: flex; flex-direction: column; gap: 2px; padding-left: 14px; }
+  .fd-tabs::before { content: ""; position: absolute; left: 7px; top: 4px; bottom: 4px; width: 2px; border-radius: 1px; background: color-mix(in oklab, var(--fc-ink) 45%, transparent); }
+
+  .sb-row.new .ib.xs { margin-left: auto; }
+  .sb-row.new .ttw .tt { top: calc(100% + 6px); }
+
+  /* Icons only: every row is a 32 px tile, centred. */
+  .win.icons { grid-template-columns: 56px minmax(0, 1fr); }
+  .win.icons .sidebar { padding-inline: 8px; align-items: center; }
+  .win.icons .sb-row { width: 40px; padding: 0; justify-content: center; }
+  .win.icons .sb-row > :not(.fav, .fi, svg.i:first-child) { display: none; }
+  .win.icons .sb-row.fd { background: color-mix(in oklab, var(--fc-ink) 16%, transparent); }
+  .win.icons .fd-tabs { padding-left: 0; align-items: center; }
+  .win.icons .fd-tabs::before { left: -6px; }
+  .win.icons .pins { grid-template-columns: 1fr; width: 40px; }
+  .win.icons .spacebar .name, .win.icons .spacebar .dots { display: none; }
+  .win.icons .spacebar { padding: 0; justify-content: center; }
+
+  /* The folder editor: a popover beside the row it edits. */
+  .fe {
+    --fc-ink: var(--fc);
+    position: absolute; z-index: 10; width: 320px; padding: var(--s-4);
+    border-radius: var(--r-card); background: var(--raised); box-shadow: var(--shadow-2); color: var(--text);
+  }
+  .fe-head { display: flex; align-items: center; gap: 10px; margin-bottom: var(--s-3); }
+  .fe-badge { width: 32px; height: 32px; border-radius: var(--r-sm); display: grid; place-items: center; background: color-mix(in oklab, var(--fc-ink) 18%, transparent); color: var(--fc-ink); }
+  .fe-head h3 { flex: 1; margin: 0; font: 600 var(--t-lg)/var(--l-lg) var(--font-sans); }
+  .fe-name { display: flex; align-items: center; height: var(--h-md); padding: 0 12px; border-radius: var(--r-control); background: var(--field); box-shadow: inset 0 0 0 1px var(--line-strong), 0 0 0 3px color-mix(in oklab, var(--fc-ink) 18%, transparent); font-size: var(--t-body); }
+  .fe-name i { width: 1px; height: 16px; margin-left: 1px; background: var(--text); }
+  .fe-label { margin: var(--s-3) 0 var(--s-2); font: 600 var(--t-sm)/var(--l-sm) var(--font-sans); color: var(--muted); }
+  .fe-colors { display: flex; justify-content: space-between; }
+  .fe-colors i { width: 22px; height: 22px; border-radius: 50%; background: var(--sw); }
+  .fe-colors i.on { box-shadow: 0 0 0 2px var(--raised), 0 0 0 4px var(--sw); }
+  .fe-colors i.custom { background: conic-gradient(from 90deg, #E0763A, #C8962C, #6F9A6B, #2F9A92, #4C8CC4, #8C7BD6, #D2697D, #E0763A); }
+  .fe-colors i.custom.on { box-shadow: 0 0 0 2px var(--raised), 0 0 0 4px var(--fc); }
+  .fe-hue { display: flex; align-items: center; gap: 10px; margin-top: var(--s-3); }
+  .fe-strip { position: relative; flex: 1; height: 12px; border-radius: 6px; background: linear-gradient(90deg, hsl(0 60% 55%), hsl(60 60% 55%), hsl(120 60% 55%), hsl(180 60% 55%), hsl(240 60% 55%), hsl(300 60% 55%), hsl(360 60% 55%)); }
+  .fe-strip b { position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: var(--fc); box-shadow: 0 0 0 2px var(--raised), 0 1px 4px rgba(0, 0, 0, .3); }
+  .fe-hex { width: 84px; height: var(--h-sm); display: flex; align-items: center; padding: 0 8px; border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px var(--line-strong); font: 500 var(--t-sm)/1 var(--font-mono); }
+  .fe-icons { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+  .fe-icons span { height: 32px; border-radius: var(--r-sm); display: grid; place-items: center; color: var(--icon); }
+  .fe-icons svg.f, .fe-badge svg.f { width: 18px; height: 18px; }
+  .fe-icons span.on { background: color-mix(in oklab, var(--fc-ink) 18%, transparent); color: var(--fc-ink); box-shadow: inset 0 0 0 1.5px var(--fc-ink); }
+  .fe-foot { display: flex; gap: 8px; justify-content: flex-end; margin-top: var(--s-4); }
+
+  .mi.fd-item .fi { color: var(--fc-ink); display: grid; place-items: center; }
+  .mi.danger { color: var(--danger); }
+  .mi.danger svg.i { color: var(--danger); }
+  .mi .chevr { color: var(--muted); }
+</style>
+</head>
+<body>
+<div id="win" class="win"></div>
+
+<section class="notes">
+  <h2>9. Tab folders</h2>
+  <p class="states">States: <a href="?">sidebar</a><a href="?state=editor">new folder</a><a href="?state=custom">custom colour</a><a href="?state=tab-menu">tab menu</a><a href="?state=folder-menu">folder menu</a><a href="?state=icons">icons only</a> · add <code>&amp;theme=night</code> for night.</p>
+
+  <h3>Why</h3>
+  <p>Issue 57: Thomas could not create a folder at all (only Firefox's "Add tab to new group", one of nine colours, no icon). He wants folders with a colour he chooses and an icon. A folder is a row like a tab: its icon in its colour, its name, the number of tabs when folded, a chevron. Its tabs sit under it, on a thin thread in its colour, so you see at once which tabs belong to it.</p>
+
+  <h3>Make a folder</h3>
+  <ul>
+    <li>The folder button at the end of the "Nouvel onglet" row (icon button, tooltip "Nouveau dossier"). The editor opens; "Créer" makes the folder with a new tab in it.</li>
+    <li>Right-click on a tab › "Ajouter à un nouveau dossier": the selected tabs go into it.</li>
+    <li>Drag a tab onto the middle of another tab and hold: both go into a new folder, then the editor opens. "Annuler" undoes it.</li>
+  </ul>
+
+  <h3>The editor</h3>
+  <ul>
+    <li>Name, colour, icon in one popover next to the folder. Enter creates or saves, Escape cancels.</li>
+    <li>Colour: nine presets (the space colours and slate), then a free colour: a hue strip and a hex field, inside the popover (no system dialog).</li>
+    <li>Icon: the space icon set, so a folder and a space speak the same language.</li>
+  </ul>
+
+  <h3>Use it</h3>
+  <ul>
+    <li>A click on the folder folds or unfolds it; folded, its tabs go to sleep (setting, on by default).</li>
+    <li>Drag tabs in and out. A folder belongs to the space it was made in and shows only there.</li>
+    <li>Right-click on the folder: edit, new tab in the folder, delete and keep the tabs, delete and close the tabs.</li>
+    <li>Icons only: the folder is its icon on a tile tinted with its colour; its tabs follow under it when it is open.</li>
+    <li>The word "groupe" never appears: Firefox's group entries and its group panel are replaced.</li>
+  </ul>
+
+  <h3>Replaces (Firefox / Floorp UI)</h3>
+  <ul><li>Firefox's tab group panel ("Créer un groupe d'onglets", nine colours, save and close), its group entries in the tab menu, the coloured group pill and line.</li></ul>
+  <p>Site icons are placeholders (tinted squares). Mock data only.</p>
+</section>
+
+<script src="shell.js"></script>
+<script>
+  const s = STATE;
+  const N = THEME === "night";
+  // Hune's space icon set (hune-spaces/looks.ts), 24 px grid.
+  const FI = {
+    gust: "M3 15c4-5 8-5 12-2s5 2 6 1M3 19c4-3 8-3 12-1M7 9c3-3 6-3 9-1",
+    briefcase: "M4 8h16v11H4zM9 8V5.5h6V8M4 13h16",
+    home: "M4.5 11 12 5l7.5 6v8.5h-15zM10 19.5v-5h4v5",
+    book: "M5 5.5A2.5 2.5 0 0 1 7.5 3H18v15H7.5A2.5 2.5 0 0 0 5 20.5zM5 20.5A2.5 2.5 0 0 1 7.5 18H18",
+    code: "m9 8-4 4 4 4M15 8l4 4-4 4M13 6l-2 12",
+    leaf: "M5 19C5 11 11 5 19 5c0 8-6 14-14 14zM5 19l8-8",
+    star: "m12 4 2.3 4.9 5.4.6-4 3.7 1.1 5.3L12 15.8l-4.8 2.7 1.1-5.3-4-3.7 5.4-.6z",
+    heart: "M12 19s-7-4.3-7-9.4A3.7 3.7 0 0 1 12 7.4a3.7 3.7 0 0 1 7 2.2c0 5.1-7 9.4-7 9.4z",
+    music: "M9 17.5V6l10-2v11.5M9 17.5a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM19 15.5a2 2 0 1 1-4 0 2 2 0 0 1 4 0z",
+    cart: "M3.5 4.5h2.2l2 10.5h10l2-7.5H6.6M9.5 19a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM17.5 19a1 1 0 1 1-2 0 1 1 0 0 1 2 0z",
+    plane: "M3.5 12.5 20.5 5l-7.5 17-2.6-7.4z",
+    camera: "M4 8.5h3.5l2-2.5h5l2 2.5H20v10H4zM15.5 13a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0z",
+    chat: "M5 5.5h14v10h-8l-4.5 3.5v-3.5H5z",
+    game: "M8 9h8a4 4 0 0 1 0 8c-1.8 0-2.4-1.8-4-1.8S9.8 17 8 17a4 4 0 0 1 0-8zM8 11.3v3M6.5 12.8h3M15.5 12h.01M17 13.6h.01",
+    coffee: "M5 9.5h11v4a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 11h1.3a2.2 2.2 0 0 1 0 4.4H16M8.5 4.5v2M11.5 4.5v2",
+    sun: "M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4",
+  };
+  const fi = (k) => `<svg class="f" viewBox="0 0 24 24"><path d="${FI[k]}"/></svg>`;
+  const PRESETS = ["#E0763A", "#D2697D", "#C8962C", "#6F9A6B", "#2F9A92", "#4C8CC4", "#8C7BD6", "#7A6A58", "#5E7387"];
+
+  const FOLDERS = [
+    { name: "Projet Hune", fc: "#2F9A92", icon: "code", open: true, tabs: [
+      { id: "roadmap", t: "Feuille de route v1", fav: ["sage", "note"] },
+      { id: "retours", t: "Retours de test du 5 décembre", fav: ["rose", "note"] },
+    ] },
+    { name: "Lecture du soir", fc: "#8C7BD6", icon: "book", open: false, n: 4 },
+    { name: "Voyage Bretagne", fc: "#E0763A", icon: "plane", open: s === "icons", tabs: [
+      { id: "meteo", t: "Météo marine, Bretagne nord", fav: ["sage", "globe"], asleep: true },
+      { id: "carte", t: "Sentier des douaniers, carte", fav: ["dusk", "globe"], asleep: true },
+    ], n: 2 },
+  ];
+  const LOOSE = [
+    { id: "dunes", t: "Pourquoi les dunes chantent", fav: ["sand", "gust"] },
+    { id: "pain", t: "Pain au levain, la méthode lente", fav: ["rose", "globe"] },
+  ];
+  const row = (t, active) => `<div class="sb-row${t.id === active ? " active" : ""}${t.asleep ? " asleep" : ""}">${fav(...t.fav)}<span class="t">${t.t}</span><span class="x">${icon("x", "s14")}</span></div>`;
+  const folderRow = (f, extra = "") => `<div class="sb-row fd${f.open ? "" : " closed"}${extra}" style="--fc: ${f.fc}"><span class="fi">${fi(f.icon)}</span><span class="t">${f.name}</span>${f.open ? "" : `<span class="n">${f.n}</span>`}<span class="chev">${icon("chevd", "s14")}</span></div>`;
+
+  const active = s === "tab-menu" ? "pain" : "roadmap";
+  const draft = s === "editor" || s === "custom"
+    ? { name: s === "custom" ? "Recettes" : "Nouveau dossier", fc: s === "custom" ? "#B45AA0" : "#4C8CC4", icon: s === "custom" ? "coffee" : "star", open: true, tabs: [{ id: "new", t: "Nouvel onglet", fav: ["hune"] }] }
+    : null;
+  let list = "";
+  for (const f of [...(draft ? [draft] : []), ...FOLDERS]) {
+    list += folderRow(f, s === "folder-menu" && f.name === "Lecture du soir" ? " hovered" : "");
+    if (f.open) list += `<div class="fd-tabs fd" style="--fc: ${f.fc}">${f.tabs.map((t) => row(t, draft ? "new" : active)).join("")}</div>`;
+  }
+  list += LOOSE.map((t) => row(t, active)).join("");
+
+  const editor = (top) => {
+    const custom = s === "custom";
+    const fc = draft.fc;
+    return `<div class="fe" style="--fc: ${fc}; left: calc(var(--sb-w) + 6px); top: ${top}px">
+      <div class="fe-head"><span class="fe-badge">${fi(draft.icon)}</span><h3>Nouveau dossier</h3>${ibtn("x", "Fermer", { cls: "xs" })}</div>
+      <div class="fe-name">${draft.name}<i></i></div>
+      <div class="fe-label">Couleur</div>
+      <div class="fe-colors">${PRESETS.map((p) => `<i class="${!custom && p === fc ? "on" : ""}" style="--sw: ${p}" title="${p}"></i>`).join("")}<i class="custom${custom ? " on" : ""}" title="Autre couleur"></i></div>
+      ${custom ? `<div class="fe-hue"><span class="fe-strip"><b style="left: 87%"></b></span><span class="fe-hex">#B45AA0</span></div>` : ""}
+      <div class="fe-label">Icône</div>
+      <div class="fe-icons">${Object.keys(FI).map((k) => `<span class="${k === draft.icon ? "on" : ""}" title="${k}">${fi(k)}</span>`).join("")}</div>
+      <div class="fe-foot"><span class="btn quiet">Annuler</span><span class="btn primary">Créer</span></div>
+    </div>`;
+  };
+
+  const tabMenu = `
+    <div class="menu" style="left: 210px; top: 236px; width: 300px">
+      <div class="mi">${icon("plus")}<span class="t">Nouvel onglet à droite</span></div>
+      <div class="mi">${icon("reload")}<span class="t">Actualiser l'onglet</span><kbd>Ctrl+R</kbd></div>
+      <div class="mi">${icon("copy")}<span class="t">Dupliquer l'onglet</span></div>
+      <div class="msep"></div>
+      <div class="mi">${icon("folderplus")}<span class="t">Ajouter à un nouveau dossier</span></div>
+      <div class="mi hover">${icon("folder")}<span class="t">Déplacer vers un dossier</span>${icon("chevr", "s14 chevr")}</div>
+      <div class="msep"></div>
+      <div class="mi">${icon("pin")}<span class="t">Épingler l'onglet</span></div>
+      <div class="mi">${icon("x")}<span class="t">Fermer l'onglet</span><kbd>Ctrl+W</kbd></div>
+    </div>
+    <div class="menu" style="left: 506px; top: 362px; width: 240px">
+      ${FOLDERS.map((f) => `<div class="mi fd-item" style="--fc: ${f.fc}"><span class="fi">${fi(f.icon)}</span><span class="t">${f.name}</span></div>`).join("")}
+    </div>`;
+
+  const folderMenu = `
+    <div class="menu" style="left: 170px; top: 218px; width: 300px">
+      <div class="mi hover">${icon("pencil")}<span class="t">Modifier le dossier…</span></div>
+      <div class="mi">${icon("plus")}<span class="t">Nouvel onglet dans le dossier</span></div>
+      <div class="msep"></div>
+      <div class="mi">${icon("folder")}<span class="t">Supprimer le dossier, garder les onglets</span></div>
+      <div class="mi danger">${icon("trash")}<span class="t">Supprimer le dossier et ses 4 onglets</span></div>
+    </div>`;
+
+  huneWindow({
+    url: `<b>carnetsdudesert.fr</b>/phenomenes/dunes-chantantes`,
+    content: demoArticle(),
+    tabs: [],
+    mode: "normal",
+    active,
+    overlay: draft ? editor(96) : s === "tab-menu" ? tabMenu : s === "folder-menu" ? folderMenu : "",
+  });
+  const win = document.getElementById("win");
+  if (s === "icons") win.classList.add("icons");
+  // Folder rows and their tabs, then the folder button at the end of "Nouvel onglet".
+  win.querySelector(".sidebar .tabs").innerHTML = list;
+  win.querySelector(".sb-row.new kbd").outerHTML = ibtn("folderplus", "Nouveau dossier", { cls: "xs", show: s === null, size: "s14" });
+</script>
+</body>
+</html>
