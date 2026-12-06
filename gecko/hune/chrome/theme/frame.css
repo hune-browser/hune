@@ -1,4 +1,4 @@
-/* Hune browser chrome theme, the window frame: fonts, tokens mapped to Firefox's variables, type, frame, the page card, private windows.
+/* Hune browser chrome theme, the window frame: fonts, tokens mapped to Firefox's variables, type, frame, the page card.
  * Part of hune.css (see its header), split by area in the redesign's T0
  * (design/refonte/PLAN.md, "Files each task owns"). Moved as it was. */
 
@@ -87,6 +87,20 @@
   color-scheme: dark;
 }
 
+/* The surface of menus, panels and the address bar's results: the panel
+   colour, washed with the current space's colour when the space has a theme
+   (the hune-space-theme feature sets --g1). Opaque on purpose: a popup is a
+   window of its own. */
+:root[hune-theme] {
+  --hune-popup: var(--hune-panel);
+  --hune-popup-line: var(--hune-border);
+}
+
+:root[hune-theme][hune-space-theme="on"]:not([privatebrowsingmode]) {
+  --hune-popup: color-mix(in oklab, var(--g1) 24%, var(--hune-panel));
+  --hune-popup-line: color-mix(in oklab, var(--g1) 45%, var(--hune-border));
+}
+
 /* Firefox's own chrome variables, mapped to Hune's. */
 :root[hune-theme] {
   --toolbox-bgcolor: var(--hune-frame) !important;
@@ -120,13 +134,13 @@
   --sidebar-background-color: transparent !important;
   --sidebar-text-color: var(--hune-text) !important;
   --sidebar-border-color: transparent !important;
-  --arrowpanel-background: var(--hune-panel) !important;
+  --arrowpanel-background: var(--hune-popup) !important;
   --arrowpanel-color: var(--hune-text) !important;
-  --arrowpanel-border-color: var(--hune-border) !important;
+  --arrowpanel-border-color: var(--hune-popup-line) !important;
   --arrowpanel-border-radius: var(--hune-r-tile) !important;
   --arrowpanel-dimmed: var(--hune-hover) !important;
   --arrowpanel-dimmed-further: var(--hune-press) !important;
-  --panel-separator-color: var(--hune-border) !important;
+  --panel-separator-color: var(--hune-popup-line) !important;
   --urlbarView-highlight-background: var(--hune-press) !important;
   --urlbarView-highlight-color: var(--hune-text) !important;
   --urlbarView-hover-background: var(--hune-hover) !important;
@@ -190,7 +204,12 @@
 
 :root[hune-theme] #nav-bar {
   min-height: var(--hune-bar) !important;
-  padding-inline: 6px !important;
+  /* No padding at the end: the Windows buttons reach the window's corner. */
+  padding-inline: var(--s-2) 0 !important;
+}
+
+:root[hune-theme] .titlebar-buttonbox-container {
+  align-self: stretch;
 }
 
 /* ------------------------------------------------------------ the page card */
@@ -255,27 +274,4 @@
 
 :root[hune-theme] :is(#vertical-pinned-tabs-splitter, #panel-sidebar-splitter, sidebar-main splitter, #sidebar-container splitter):hover {
   background: color-mix(in srgb, var(--hune-muted) 30%, transparent) !important;
-}
-
-/* ---------------------------------------------------------------------
- * Private windows: always night (hune-theme feature), the frame tinted
- * violet and a small label in the top bar, so they cannot be mistaken
- * for a normal window.
- * ------------------------------------------------------------------- */
-:root[privatebrowsingmode="temporary"] {
-  --hune-frame: #1B1530;
-  --hune-bg: #120E1F;
-  --hune-surface: #221B38;
-  --hune-panel: #221B38;
-  --hune-border: #352B52;
-  --hune-tint-sand: #2A2140;
-}
-
-:root[privatebrowsingmode="temporary"] .private-browsing-indicator-with-label {
-  color: #C9BEF2 !important;
-  font-weight: 600;
-}
-
-:root[privatebrowsingmode="temporary"] #tabbrowser-tabbox {
-  box-shadow: 0 0 0 1px #4A3D73, 0 8px 28px rgba(0, 0, 0, .55) !important;
 }

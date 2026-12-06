@@ -49,16 +49,50 @@
   background-image: none !important;
 }
 
-/* Focused: a lifted card with a hairline, no coloured ring. */
+/* The field never grows when it takes focus or opens its results (Firefox
+   widens it by the container's inline margin and block padding): the
+   background stays on the field's own box. */
+:root[hune-theme] #urlbar {
+  --urlbar-input-growth-open-inline: 0px;
+  --urlbar-input-growth-open-block: 0px;
+  --urlbar-background-overhang-open: 0px;
+}
+
+/* Focused: a 2 px ring in the detail colour, drawn inside the box so the
+   field keeps its size. Open: the results share the panel surface, tinted
+   by the space. */
 :root[hune-theme] #urlbar:is([focused], [open]) > :is(#urlbar-background, .urlbar-background) {
   background-color: var(--hune-field-focus) !important;
-  border-color: var(--hune-border) !important;
-  box-shadow: 0 10px 32px var(--hune-card-shadow) !important;
-  outline: none !important;
+  border-color: transparent !important;
+  outline: 2px solid var(--focus) !important;
+  outline-offset: -2px !important;
+  box-shadow: none !important;
+}
+
+:root[hune-theme] #urlbar[open] {
+  --urlbar-background-color-focus: var(--hune-popup);
 }
 
 :root[hune-theme] #urlbar[open] > :is(#urlbar-background, .urlbar-background) {
+  background-color: var(--hune-popup) !important;
+  box-shadow: 0 12px 32px -12px var(--hune-card-shadow) !important;
   border-radius: var(--hune-r-tile) !important;
+}
+
+/* In the sidebar the field fills the sidebar's width and no more (the
+   centred width above is for the top bar and pushed the field past the
+   sidebar's edge). */
+:root[hune-theme][hune-urlbar-position="sidebar"] #hune-sidebar-urlbar > #urlbar-container {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  width: 100% !important;
+  padding-inline: 0 !important;
+  margin: 0 !important;
+}
+
+:root[hune-theme][hune-urlbar-position="sidebar"] #hune-sidebar-urlbar #urlbar {
+  min-width: 0 !important;
+  max-width: 100% !important;
 }
 
 :root[hune-theme] #urlbar-input,
@@ -168,14 +202,179 @@
 
 /* ------------------------------------------------------------ site panel */
 
-/* Hune's section of the site panel (hune-site): the permissions the site
-   holds. The panel is about safety only. */
+/* The shield's panel (Firefox's trust panel, with Hune's permissions
+   section from hune-site): the site and its connection, one card that says
+   in a word what protects the page (sage when blocking works, rose on a
+   warning, plain when it is off), the permissions the site holds, the
+   protection switch and clearing the site's data. Hune's colours and
+   shapes, no Firefox illustration. */
+:root[hune-theme] #trustpanel-popup {
+  min-width: 340px;
+  font: 400 var(--t-ui)/var(--l-ui) var(--font-sans);
+  color: var(--text);
+}
+
+:root[hune-theme] #trustpanel-header-section {
+  padding: 6px 6px 8px;
+}
+
+:root[hune-theme] #trustpanel-header-row {
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 10px;
+}
+
+:root[hune-theme] #trustpanel-popup-host-wrapper {
+  align-items: center;
+  gap: 8px;
+}
+
+:root[hune-theme] #trustpanel-popup-host {
+  font: 600 var(--t-body)/var(--l-body) var(--font-sans);
+  color: var(--text);
+}
+
+:root[hune-theme] #trustpanel-popup-connection {
+  min-height: var(--h-sm);
+  margin: 0;
+  padding: 0 10px;
+  border-radius: var(--r-sm);
+  background: var(--hover);
+  color: var(--text-2);
+  font-size: var(--t-sm);
+}
+
+:root[hune-theme] #trustpanel-popup-connection:hover {
+  background: var(--press);
+}
+
+:root[hune-theme] #trustpanel-graphic-section {
+  --hune-site-bg: var(--tint-sage);
+  --hune-site-ink: var(--tint-sage-ink);
+  --hune-site-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l7 3v5.5c0 4.4-3 7.6-7 9.5-4-1.9-7-5.1-7-9.5V6z'/%3E%3Cpath d='M9 12l2.2 2.2L15.5 10'/%3E%3C/svg%3E");
+  margin: 0 4px;
+  padding: 14px;
+  border: 0 !important;
+  border-radius: var(--r-tile);
+  background: var(--hune-site-bg) !important;
+  color: var(--hune-site-ink);
+}
+
+:root[hune-theme] #trustpanel-popup[tracking-protection="disabled"] #trustpanel-graphic-section {
+  --hune-site-bg: var(--surface);
+  --hune-site-ink: var(--text-2);
+  --hune-site-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l7 3v5.5c0 4.4-3 7.6-7 9.5-4-1.9-7-5.1-7-9.5V6z'/%3E%3Cpath d='M9.5 9.5l5 5M14.5 9.5l-5 5'/%3E%3C/svg%3E");
+}
+
+:root[hune-theme] #trustpanel-popup:is([tracking-protection="warning"], [connection="not-secure"], [connection="cert-error-page"]) #trustpanel-graphic-section {
+  --hune-site-bg: var(--tint-rose);
+  --hune-site-ink: var(--tint-rose-ink);
+  --hune-site-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l7 3v5.5c0 4.4-3 7.6-7 9.5-4-1.9-7-5.1-7-9.5V6z'/%3E%3Cpath d='M12 8.5v4M12 15.5h.01'/%3E%3C/svg%3E");
+}
+
+:root[hune-theme] #trustpanel-graphic-section .trustpanel-card-main {
+  align-items: center;
+  gap: 12px;
+}
+
+:root[hune-theme] #trustpanel-graphic-image {
+  display: none !important;
+}
+
+:root[hune-theme] #trustpanel-graphic-image-legacy {
+  display: block !important;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  background: var(--hune-site-ink) !important;
+  mask: var(--hune-site-icon) center / 28px no-repeat;
+}
+
+:root[hune-theme] #trustpanel-graphic-section-text {
+  margin: 0;
+  gap: 2px;
+}
+
+:root[hune-theme] #trustpanel-graphic-section .trustpanel-header {
+  margin: 0;
+  color: var(--hune-site-ink) !important;
+  font: 600 var(--t-body)/var(--l-body) var(--font-sans);
+}
+
+:root[hune-theme] #trustpanel-graphic-section :is(#trustpanel-description, #trustpanel-blocker-section label:not(.trustpanel-header)) {
+  margin: 0;
+  color: var(--hune-site-ink) !important;
+  opacity: .82;
+  font-size: var(--t-sm);
+  line-height: var(--l-sm);
+}
+
+:root[hune-theme] #trustpanel-graphic-section .trustpanel-card-divided {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--hune-site-ink) 18%, transparent);
+}
+
+:root[hune-theme] #trustpanel-blocker-see-all {
+  margin-top: 8px;
+}
+
+:root[hune-theme] #trustpanel-toggle-section {
+  padding: 12px 14px 6px;
+}
+
+:root[hune-theme] #trustpanel-toggle-checkbox-container {
+  align-items: center;
+}
+
+:root[hune-theme] #trustpanel-etp-label {
+  margin: 0;
+  font: 600 var(--t-ui)/var(--l-ui) var(--font-sans);
+}
+
+:root[hune-theme] #trustpanel-etp-description {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: var(--t-sm);
+  line-height: var(--l-sm);
+}
+
+:root[hune-theme] #trustpanel-popup toolbarseparator {
+  margin: 6px 10px;
+  padding: 0;
+  border: 0;
+  height: 1px;
+  background: var(--hune-popup-line);
+}
+
+:root[hune-theme] #trustpanel-popup .subviewbutton {
+  min-height: var(--h-item);
+  margin: 0 4px;
+  padding: 0 10px;
+  border-radius: var(--r-sm);
+  color: var(--text);
+  font-size: var(--t-ui);
+}
+
+:root[hune-theme] #trustpanel-popup .subviewbutton:not([disabled]):is(:hover, [_moz-menuactive]) {
+  background: var(--hover);
+}
+
+:root[hune-theme] #trustpanel-popup .subviewbutton:not([disabled]):hover:active {
+  background: var(--press);
+}
+
+/* Hune's section (hune-site/index.ts): the permissions the site holds. */
 #hune-site-section {
   display: grid;
-  gap: 4px;
-  margin: 4px 8px 8px;
-  font: 400 13px/1.3 var(--hune-font);
-  color: var(--hune-text);
+  gap: 2px;
+  margin: 8px 4px 0;
+  padding: 8px 6px;
+  border-radius: var(--r-tile);
+  background: var(--surface);
+  font: 400 var(--t-ui)/var(--l-ui) var(--font-sans);
+  color: var(--text);
 }
 
 #hune-site-section[hidden],
@@ -190,12 +389,11 @@
 }
 
 #hune-site-section .hune-site-title {
-  margin: 6px 4px 0;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: .08em;
+  margin: 2px 6px 4px;
+  font: 500 var(--t-xs)/var(--l-xs) var(--font-mono);
+  letter-spacing: .06em;
   text-transform: uppercase;
-  color: var(--hune-muted);
+  color: var(--muted);
 }
 
 #hune-site-section .hune-site-perms {
@@ -208,20 +406,20 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 32px;
-  padding: 0 4px;
-  border-radius: 10px;
+  min-height: var(--h-sm);
+  padding: 0 6px;
+  border-radius: var(--r-sm);
 }
 
-#hune-site-section .hune-site-perms li:hover { background: var(--hune-hover); }
+#hune-site-section .hune-site-perms li:hover { background: var(--hover); }
 
 #hune-site-section .hune-site-perm { flex: 1; font-weight: 500; }
-#hune-site-section .hune-site-state { color: var(--hune-muted); }
+#hune-site-section .hune-site-state { color: var(--muted); font-size: var(--t-sm); }
 
 #hune-site-section .hune-site-remove {
-  width: 24px;
-  height: 24px;
-  border-radius: 8px;
+  width: var(--h-xs);
+  height: var(--h-xs);
+  border-radius: var(--r-sm);
   background-color: transparent;
   position: relative;
 }
@@ -230,15 +428,15 @@
   content: "";
   position: absolute;
   inset: 4px;
-  background-color: var(--hune-muted);
+  background-color: var(--muted);
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M4.5 4.5l7 7M11.5 4.5l-7 7'/%3E%3C/svg%3E") center / 16px no-repeat;
 }
 
-#hune-site-section .hune-site-remove:hover { background-color: var(--hune-press); }
-#hune-site-section .hune-site-remove:hover::before { background-color: var(--hune-text); }
+#hune-site-section .hune-site-remove:hover { background-color: var(--press); }
+#hune-site-section .hune-site-remove:hover::before { background-color: var(--text); }
 
 #hune-site-section button:focus-visible {
-  outline: 2px solid var(--hune-dusk);
+  outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
 
@@ -342,25 +540,6 @@
    it repeats what the window already says. */
 :root[hune-theme] #identity-box.chromeUI #identity-icon-label {
   display: none !important;
-}
-
-/* ------------------------------------------------------------ site panel */
-
-/* Firefox 161's site panel (the shield) shows Firefox's own illustration on
-   a violet card: Hune drops the illustration and tints the card with its
-   own colours. */
-:root[hune-theme] :is(#trustpanel-graphic-image, #trustpanel-graphic-image-legacy) {
-  display: none !important;
-}
-
-:root[hune-theme] #trustpanel-graphic-section {
-  background: var(--hune-tile) !important;
-  color: var(--hune-text) !important;
-  border-radius: var(--hune-r-card, 16px) !important;
-}
-
-:root[hune-theme] #trustpanel-graphic-section :is(.trustpanel-header, #trustpanel-description) {
-  color: inherit !important;
 }
 
 /* ------------------------------------------------------------ extensions panel */

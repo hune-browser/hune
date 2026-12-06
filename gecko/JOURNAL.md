@@ -2744,3 +2744,30 @@ Mozilla scheduled tasks and stops any of its processes; `-Report` keeps the
 audit log. The same branch makes the visual bench (night-2x shard) start a
 new session once when Marionette stops answering and end with failed lines
 instead of dying.
+
+## 2026-12-06, v0.9 P5: browser chrome and popups
+
+- Read Firefox 161's own sheets from the runtime (`urlbar.css`,
+  `controlcenter/panel.css`, `browser.xhtml`) before styling. The address
+  field grows on focus through `--urlbar-input-growth-open-inline/-block`
+  (Proton mode), not a `breakout` attribute (gone in 161): they are set to
+  0 on `#urlbar`. In the sidebar the field was wider than the sidebar
+  because the top bar's `min-width: min(720px, 60vw)` also applied there
+  (`hune-urlbar-placed` is never set in side mode).
+- Popups: one token, `--hune-popup`, the panel colour mixed 24 % with
+  `--g1` when the space has a theme; menus, arrow panels, Ctrl+Tab, the
+  address results and the confirmation hint read it. It stays opaque.
+- Site panel: Firefox 161's trust panel (`#trustpanel-*`), restyled as a
+  tinted card (sage on, plain off, rose on a warning) with Hune's
+  permissions section under the header.
+- Private window: graphite and sand (no violet, no gradient), a pill with
+  Hune's private mark (the second stroke at 38 %: nothing is kept).
+  `about:privatebrowsing` is restyled by a user sheet (`private.css`
+  imported from `pages.css`). The window and shortcut icons of private
+  mode (`private_browsing.exe`, taskbar) are branding: left to P8.
+- Zoom: `FullZoomChange` on the window; changes within 1.2 s of a
+  navigation or tab switch are Firefox applying the site's level and are
+  not shown.
+- Shortcuts: `hune-theme/shortcut-list.ts` is the list; `hune/shortcuts.ts`
+  writes the doc, a test keeps them equal, QA `shortcuts` fails on any
+  `<key>` of the window that is neither listed nor in `UNLISTED`.
