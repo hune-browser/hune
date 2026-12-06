@@ -275,7 +275,28 @@ const PLANT_PROFILES = `
       try { Services.dirsvc.undefine(key); } catch (_) { /* not cached yet */ }
       Services.dirsvc.set(key, f);
     }
-    const { Sqlite } = ChromeUtils.importESModule("resource://gre/modules/Sqlite.sys.mjs");
+    // Sqlite.sys.mjs reads its caller from a stack the script sandbox does not
+    // have: the storage service, with the same few calls.
+    const Sqlite = { openConnection: async ({ path }) => {
+      const file = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+      file.initWithPath(path);
+      const conn = Services.storage.openUnsharedDatabase(file);
+      return {
+        async execute(sql, params) {
+          const st = conn.createStatement(sql);
+          try {
+            for (const [k, v] of Object.entries(params ?? {})) st.params[k] = v;
+            st.execute();
+          } finally { st.finalize(); }
+        },
+        async executeTransaction(fn) {
+          conn.beginTransaction();
+          try { await fn(); conn.commitTransaction(); }
+          catch (e) { conn.rollbackTransaction(); throw e; }
+        },
+        async close() { conn.close(); },
+      };
+    } };
     const NL = String.fromCharCode(10);
     const now = Date.now();
     for (const b of spec.browsers) {

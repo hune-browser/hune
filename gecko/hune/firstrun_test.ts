@@ -17,6 +17,7 @@ import {
   engineIconCandidates,
   FEATURES,
   HEIGHT,
+  iconLinkFromHtml,
   looksFromStore,
   MAX_SPACES,
   MAX_TABS,
@@ -452,6 +453,26 @@ Deno.test("CA-14 : the browser window gets the names; the looks follow once the 
     JSON.parse(prefs.get("hune.spaces.looks") ?? "{}"),
     { w1: { icon: "leaf", color: "teal", purpose: "other" } },
   );
+});
+
+Deno.test("CA-13 : the icon a home page names is found, masks and scripts are not", () => {
+  const base = "https://you.com/";
+  assertEquals(
+    iconLinkFromHtml(
+      '<head><link rel="mask-icon" href="/m.svg"><link rel="stylesheet" href="/a.css"><link rel="shortcut icon" href="/static/f.png"></head>',
+      base,
+    ),
+    "https://you.com/static/f.png",
+  );
+  assertEquals(
+    iconLinkFromHtml('<link href="//cdn.example/i.ico" rel="icon">', base),
+    "https://cdn.example/i.ico",
+  );
+  assertEquals(
+    iconLinkFromHtml('<link rel="icon" href="javascript:1">', base),
+    "",
+  );
+  assertEquals(iconLinkFromHtml("<p>no head</p>", base), "");
 });
 
 Deno.test("CA-13 : an engine without an icon is asked at its own site, web addresses only", () => {

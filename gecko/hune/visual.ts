@@ -847,6 +847,7 @@ const SCREENS: Screen[] = [
         "about:welcome?step=import",
         "return !!document.querySelector('.what .history-days > .select');",
       );
+      await c.m.setContext("content");
       await c.m.executeScript(
         "document.querySelector('.what .history-days > .select').click();",
       );
@@ -869,6 +870,7 @@ const SCREENS: Screen[] = [
       );
       // The rows as the importer leaves them at that moment (the real run,
       // with its states in order, is the QA check import-progress).
+      await c.m.setContext("content");
       await c.m.executeScript(
         `const [state] = arguments;
          const rows = [...document.querySelectorAll(".what .srow")];
@@ -902,6 +904,7 @@ const SCREENS: Screen[] = [
         "about:welcome?step=spaces",
         "return document.querySelectorAll('#spaces .sprow').length >= 2;",
       );
+      await c.m.setContext("content");
       await c.m.executeScript(
         "document.querySelector('#spaces .spbadge').click();",
       );

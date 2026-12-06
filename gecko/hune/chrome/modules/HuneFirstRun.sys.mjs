@@ -195,31 +195,70 @@ export function engineIconCandidates(prePath) {
 const ICON_MAX_BYTES = 256 * 1024;
 
 /**
+ * The address of the icon a home page names in its head
+ * (`<link rel="icon" href>`, also "shortcut icon" and "apple-touch-icon"),
+ * resolved against `base`; "" when it names none. Masks are not icons.
+ */
+export function iconLinkFromHtml(html, base) {
+  const head = String(html).slice(0, 200_000);
+  for (const [tag] of head.matchAll(/<link\b[^>]*>/gi)) {
+    const rel = /\brel\s*=\s*["']?([^"'>]+)/i.exec(tag)?.[1] ?? "";
+    if (!/\bicon\b|apple-touch-icon/i.test(rel) || /mask-icon/i.test(rel)) {
+      continue;
+    }
+    const href = /\bhref\s*=\s*["']([^"']+)["']/i.exec(tag)?.[1];
+    if (!href) continue;
+    try {
+      const url = new URL(href, base);
+      if (/^https?:$/.test(url.protocol)) return url.href;
+    } catch (_) { /* the next link */ }
+  }
+  return "";
+}
+
+/**
  * An engine's icon as a data: address, asked from the engine's own site
- * (no cookie, no referrer) when the search service has none; null offline
- * or when the site has no icon. Nothing is stored in Hune's files.
+ * (no cookie, no referrer) when the search service has none: its usual
+ * icon files, then the icon its home page names; null offline or when the
+ * site has none. Nothing is stored in Hune's files.
  */
 export async function fetchEngineIcon(prePath) {
-  for (const url of engineIconCandidates(prePath)) {
+  const get = (url) =>
+    fetch(url, {
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
+      signal: AbortSignal.timeout(6000),
+    });
+  const asData = async (url) => {
     try {
-      const res = await fetch(url, {
-        credentials: "omit",
-        referrerPolicy: "no-referrer",
-        signal: AbortSignal.timeout(6000),
-      });
-      if (!res.ok) continue;
+      const res = await get(url);
+      if (!res.ok) return null;
       const blob = await res.blob();
       if (
         !blob.size || blob.size > ICON_MAX_BYTES || !/^image\//.test(blob.type)
-      ) continue;
+      ) return null;
       return await new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(reader.result);
         reader.onerror = () => reject(reader.error);
         reader.readAsDataURL(blob);
       });
-    } catch (_) { /* the next candidate, then the letter */ }
+    } catch (_) {
+      return null;
+    }
+  };
+  const candidates = engineIconCandidates(prePath);
+  for (const url of candidates) {
+    const data = await asData(url);
+    if (data) return data;
   }
+  if (!candidates.length) return null;
+  // Last: the icon the home page names in its head.
+  try {
+    const page = await get(`${prePath}/`);
+    const named = page.ok ? iconLinkFromHtml(await page.text(), page.url) : "";
+    if (named) return await asData(named);
+  } catch (_) { /* the letter */ }
   return null;
 }
 
