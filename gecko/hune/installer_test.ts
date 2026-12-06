@@ -349,3 +349,13 @@ Deno.test("P8: the bench's packing variants override the defaults only when aske
   assert(zip.includes("/DHuneCompression=zip"));
   assert(zip.includes("/DHuneSolid=no"));
 });
+
+Deno.test("hune.iss holds no control character and cleans the browser folder", () => {
+  // deno-lint-ignore no-control-regex
+  assertEquals(ISS.match(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g), null);
+  const names = section("InstallDelete").map((l) => entry(l).Name);
+  for (const dir of ["actors", "chrome", "components", "defaults", "modules"]) {
+    const expected = ["{app}", "browser", dir].join("\\");
+    assert(names.includes(expected), `InstallDelete misses ${expected}`);
+  }
+});
