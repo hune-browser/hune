@@ -222,6 +222,10 @@ No Floorp file. Hune's files:
 | `browser-features/modules/actors/NR{StartPage,SearchEngine,WelcomePage,Workspaces}Child.sys.mts`, `NR{WelcomePage,Workspaces}Parent.sys.mts` | Dev-port trust checks compiled out of release builds; debug lines no longer print the dev port | v0.9 P0 dev URLs |
 | `browser-features/modules/modules/NoranekoUpdateChecker.sys.mts`, `os-automotor/OSFrontEndManager.sys.mts` | Both always used a dev address (`update.xml` on port 5173, progress window on 5192); release builds have none, the checker returns nothing and no window opens (neither module is imported today) | v0.9 P0 dev URLs |
 | `browser-features/chrome/common/designs/utils/css.ts` (`getDevIconBasePath`) | The raw-CSS branch's icon base is the designs dev server only in a dev build | v0.9 P0 dev URLs |
+| `hune/chrome/theme/{frame,menus,misc,topbar}.css`, `hune.css`, `pages.css` (one `@import` line each), new `private.css`, `private-mark.svg`, `private-logo.svg` | Chrome and popups: `--hune-popup` (panel colour washed with the space colour) for menus, panels and the address results; address field keeps its size on focus, 2 px ring, side field ends inside the sidebar; site panel redone; zoom pill; window buttons reach the corner; private window and about:privatebrowsing in Hune's graphite, not violet | v0.9 P5 |
+| `browser-features/chrome/common/hune-zoom/{index,types}.ts` | Page zoom level pill (Ctrl+wheel, Ctrl +/-, menu) with a reset, 1.5 s | v0.9 P5 |
+| `browser-features/chrome/common/hune-theme/shortcut-list.ts` (new), `hune/shortcuts.ts` (new), `docs/shortcuts.md` | One list of every shortcut of the window; the doc's tables are generated from it | v0.9 P5 |
+| `hune/qa-chrome.ts` (new), `hune/qa.ts` (import, `go` lines, default list), `hune/visual.ts` (popup screens appended), `hune/check.ts`, `hune/{chrome_popups,shortcuts}_test.ts` | QA checks urlbar-focus, popup-tint, caption-corner, private, zoom-pill, shortcuts, edge-distance | v0.9 P5 |
 
 ## v0.9 P6: Hune pages
 
@@ -234,3 +238,4 @@ No Floorp file. Hune's files:
 | `hune/chrome/modules/HuneFavicons.sys.mjs`, `HuneFaviconsCore.mjs`, `hune/chrome/pages/favicons.js`, `bookmarks.html`, `history.html`, `favicons_test.ts` | Offer to fetch the icons of imported sites (#26) | v0.9 P6 |
 | `hune/qa-hunepages.ts`, `hune/qa.ts` (registration), `hune/visual.ts` (error and bookmarks screens declare what they must show) | QA `pages-glow`, `neterror` | v0.9 P6 |
 | `hune/chrome/pages/locales/*.js` | Strings of the above, in the 11 locales (French read, others drafts) | v0.9 P6 |
+| `hune/shortcut-page-data.ts`, `hune/chrome/pages/shortcut-data.js` (generated), `shortcut_page_data_test.ts`, `settings.html`, `settings.js`, `settings.css` | Settings > Keyboard shortcuts lists P5's SHORTCUT_LIST by section, with a search field | v0.9 P6 |

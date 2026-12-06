@@ -886,4 +886,10 @@ globalThis.HuneLocales.ar = {
   "Show the picture-in-picture button on videos": "إظهار زر صورة داخل صورة على الفيديوهات",
   "A small button on each video. Off: picture-in-picture stays in the right-click menu.": "زر صغير على كل فيديو. عند الإيقاف تبقى صورة داخل صورة في قائمة النقر بزر الماوس الأيمن.",
   "Choose": "اختيار",
+  "Find a shortcut": "البحث عن اختصار",
+  "No shortcut matches.": "لا يوجد اختصار مطابق.",
+  "Tabs and windows": "علامات التبويب والنوافذ",
+  "Navigation": "التنقل",
+  "Page": "الصفحة",
+  "Spaces and layout": "المساحات والتخطيط",
 };

@@ -879,4 +879,10 @@ globalThis.HuneLocales.zh = {
   "Show the picture-in-picture button on videos": "在视频上显示画中画按钮",
   "A small button on each video. Off: picture-in-picture stays in the right-click menu.": "每个视频上的小按钮。关闭后，画中画仍可通过右键菜单使用。",
   "Choose": "选择",
+  "Find a shortcut": "查找快捷键",
+  "No shortcut matches.": "没有匹配的快捷键。",
+  "Tabs and windows": "标签页和窗口",
+  "Navigation": "导航",
+  "Page": "页面",
+  "Spaces and layout": "空间和布局",
 };

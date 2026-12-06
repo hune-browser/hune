@@ -881,4 +881,10 @@ globalThis.HuneLocales.ja = {
   "Show the picture-in-picture button on videos": "動画にピクチャーインピクチャーのボタンを表示",
   "A small button on each video. Off: picture-in-picture stays in the right-click menu.": "各動画の小さなボタンです。オフにすると、ピクチャーインピクチャーは右クリックメニューに残ります。",
   "Choose": "選択",
+  "Find a shortcut": "ショートカットを検索",
+  "No shortcut matches.": "一致するショートカットはありません。",
+  "Tabs and windows": "タブとウィンドウ",
+  "Navigation": "ナビゲーション",
+  "Page": "ページ",
+  "Spaces and layout": "スペースとレイアウト",
 };

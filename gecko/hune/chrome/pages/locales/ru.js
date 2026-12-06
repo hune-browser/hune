@@ -887,4 +887,10 @@ globalThis.HuneLocales.ru = {
   "Show the picture-in-picture button on videos": "Показывать кнопку «Картинка в картинке» на видео",
   "A small button on each video. Off: picture-in-picture stays in the right-click menu.": "Небольшая кнопка на каждом видео. Выключено: «Картинка в картинке» остаётся в меню правой кнопки.",
   "Choose": "Выбрать",
+  "Find a shortcut": "Найти сочетание клавиш",
+  "No shortcut matches.": "Нет подходящих сочетаний.",
+  "Tabs and windows": "Вкладки и окна",
+  "Navigation": "Навигация",
+  "Page": "Страница",
+  "Spaces and layout": "Пространства и вид",
 };

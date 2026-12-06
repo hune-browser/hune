@@ -881,4 +881,10 @@ globalThis.HuneLocales.ko = {
   "Show the picture-in-picture button on videos": "동영상에 화면 속 화면 버튼 표시",
   "A small button on each video. Off: picture-in-picture stays in the right-click menu.": "각 동영상의 작은 버튼입니다. 끄면 화면 속 화면은 오른쪽 클릭 메뉴에 남습니다.",
   "Choose": "선택",
+  "Find a shortcut": "단축키 찾기",
+  "No shortcut matches.": "일치하는 단축키가 없습니다.",
+  "Tabs and windows": "탭과 창",
+  "Navigation": "탐색",
+  "Page": "페이지",
+  "Spaces and layout": "스페이스와 레이아웃",
 };

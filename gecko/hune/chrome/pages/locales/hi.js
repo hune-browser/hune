@@ -886,4 +886,10 @@ globalThis.HuneLocales.hi = {
   "Show the picture-in-picture button on videos": "वीडियो पर पिक्चर-इन-पिक्चर बटन दिखाएँ",
   "A small button on each video. Off: picture-in-picture stays in the right-click menu.": "हर वीडियो पर एक छोटा बटन। बंद होने पर पिक्चर-इन-पिक्चर राइट-क्लिक मेन्यू में रहता है।",
   "Choose": "चुनें",
+  "Find a shortcut": "शॉर्टकट खोजें",
+  "No shortcut matches.": "कोई शॉर्टकट मेल नहीं खाता।",
+  "Tabs and windows": "टैब और विंडो",
+  "Navigation": "नेविगेशन",
+  "Page": "पेज",
+  "Spaces and layout": "स्पेस और लेआउट",
 };

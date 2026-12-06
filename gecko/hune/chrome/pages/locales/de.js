@@ -887,4 +887,10 @@ globalThis.HuneLocales.de = {
   "Show the picture-in-picture button on videos": "Bild-im-Bild-Schaltfläche auf Videos anzeigen",
   "A small button on each video. Off: picture-in-picture stays in the right-click menu.": "Eine kleine Schaltfläche auf jedem Video. Aus: Bild-im-Bild bleibt im Rechtsklick-Menü.",
   "Choose": "Auswählen",
+  "Find a shortcut": "Tastenkürzel suchen",
+  "No shortcut matches.": "Kein Tastenkürzel passt.",
+  "Tabs and windows": "Tabs und Fenster",
+  "Navigation": "Navigation",
+  "Page": "Seite",
+  "Spaces and layout": "Bereiche und Layout",
 };

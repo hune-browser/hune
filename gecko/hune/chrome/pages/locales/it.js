@@ -885,4 +885,10 @@ globalThis.HuneLocales.it = {
   "Show the picture-in-picture button on videos": "Mostra il pulsante Picture-in-Picture sui video",
   "A small button on each video. Off: picture-in-picture stays in the right-click menu.": "Un piccolo pulsante su ogni video. Disattivato: il Picture-in-Picture resta nel menu del clic destro.",
   "Choose": "Scegli",
+  "Find a shortcut": "Cerca una scorciatoia",
+  "No shortcut matches.": "Nessuna scorciatoia corrisponde.",
+  "Tabs and windows": "Schede e finestre",
+  "Navigation": "Navigazione",
+  "Page": "Pagina",
+  "Spaces and layout": "Spazi e layout",
 };

@@ -1218,23 +1218,13 @@
     },
   ];
 
+  /** Every shortcut of the window, by section (shortcut-data.js, generated
+   * from hune-theme/shortcut-list.ts). */
+  function shortcutSections() {
+    return globalThis.HuneShortcutList ?? [];
+  }
   function SHORTCUTS() {
-    return [
-      ["Ctrl+T", "Quick search in a new tab"],
-      ["Alt+click", "Glance at a link"],
-      ["Ctrl+Alt+wheel", "Zoom on a spot (Escape: back to 100 %)"],
-      ["Ctrl+W", "Close tab"],
-      ["Ctrl+Shift+T", "Reopen closed tab"],
-      ["Ctrl+Tab", "Recent tabs"],
-      ["Ctrl+1 to 9", "Go to space 1 to 9"],
-      ["Ctrl+Alt+Right", "Next space"],
-      ["Ctrl+Alt+Left", "Previous space"],
-      ["Ctrl+L", "Address bar"],
-      ["Ctrl+F", "Find in page"],
-      ["Ctrl+Shift+O", "Bookmarks"],
-      ["Ctrl+Shift+Y", "Downloads"],
-      ["Ctrl+Shift+P", "Private window"],
-    ];
+    return shortcutSections().flatMap((s) => s.keys);
   }
 
   // --- custom rows ------------------------------------------------------------
@@ -1836,16 +1826,44 @@
     prefs.addObserver(SHORTCUTS_PREF, observer);
     addEventListener("unload", () => prefs.removeObserver(SHORTCUTS_PREF, observer));
 
-    const dl = document.createElement("dl");
-    dl.className = "keys";
-    for (const [keys, action] of SHORTCUTS()) {
-      const dt = document.createElement("dt");
-      dt.textContent = t(action);
-      const dd = document.createElement("dd");
-      kbdLine(dd, keys.split("+"));
-      dl.append(dt, dd);
-    }
-    box.append(own, status, dl);
+    const find = make("label", "field keys-find");
+    const findInput = document.createElement("input");
+    findInput.type = "search";
+    findInput.placeholder = t("Find a shortcut");
+    findInput.autocomplete = "off";
+    find.append(svg("search", "s14"), findInput);
+    const groups = shortcutSections().map(({ section, keys }) => {
+      const title = make("div", "group-title", t(section));
+      const list = document.createElement("dl");
+      list.className = "keys";
+      const lines = keys.map(([combo, action]) => {
+        const dt = document.createElement("dt");
+        dt.textContent = t(action);
+        const dd = document.createElement("dd");
+        kbdLine(dd, combo.split("+"));
+        list.append(dt, dd);
+        return { dt, dd, text: `${combo} ${action} ${t(action)}`.toLowerCase() };
+      });
+      return { title, list, lines };
+    });
+    const empty = make("p", "hint", t("No shortcut matches."));
+    empty.hidden = true;
+    findInput.addEventListener("input", () => {
+      const words = findInput.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      let any = false;
+      for (const g of groups) {
+        let shown = 0;
+        for (const l of g.lines) {
+          const hit = words.every((w) => l.text.includes(w));
+          l.dt.hidden = l.dd.hidden = !hit;
+          if (hit) shown++;
+        }
+        g.title.hidden = g.list.hidden = shown === 0;
+        any ||= shown > 0;
+      }
+      empty.hidden = any;
+    });
+    box.append(own, status, find, ...groups.flatMap((g) => [g.title, g.list]), empty);
   }
 
   // --- helpers of the redesigned rows -------------------------------------------

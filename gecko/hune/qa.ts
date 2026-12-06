@@ -90,6 +90,15 @@ import {
   checkMedia,
   checkSleepingTitles,
 } from "./qa-features.ts";
+import {
+  checkCaptionCorner,
+  checkEdgeDistance,
+  checkPopupTint,
+  checkPrivate,
+  checkShortcuts,
+  checkUrlbarFocus,
+  checkZoomPill,
+} from "./qa-chrome.ts";
 import { checkNewTab } from "./qa-newtab.ts";
 import {
   checkBookmarks,
@@ -123,6 +132,7 @@ export * from "./qa-features.ts";
 export * from "./qa-system.ts";
 export * from "./qa-packs.ts";
 export * from "./qa-newtab.ts";
+export * from "./qa-chrome.ts";
 
 /** Runs a command and writes step-<name>.json (CI steps in the report). */
 async function runStep(
@@ -205,7 +215,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   const only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,no-dev-urls,adblock-unpinned,sandbox-dirs,pages-glow,neterror,media,prelaunch",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,no-dev-urls,adblock-unpinned,sandbox-dirs,pages-glow,neterror,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance",
   ).split(",");
   const langs = arg("--langs", "en-US,fr,de").split(",");
   const themes = arg("--themes", "day,night").split(",");
@@ -237,6 +247,13 @@ async function main(): Promise<void> {
   await go("sandbox-dirs", (d, f) => checkSandboxDirs(bin, d, f));
   await go("pages-glow", (d, f) => checkPagesGlow(bin, d, f));
   await go("neterror", (d, f) => checkNetError(bin, d, f));
+  await go("urlbar-focus", (d, f) => checkUrlbarFocus(bin, d, f));
+  await go("popup-tint", (d, f) => checkPopupTint(bin, d, f));
+  await go("caption-corner", (d, f) => checkCaptionCorner(bin, d, f));
+  await go("private", (d, f) => checkPrivate(bin, d, f));
+  await go("zoom-pill", (d, f) => checkZoomPill(bin, d, f));
+  await go("shortcuts", (d, f) => checkShortcuts(bin, d, f));
+  await go("edge-distance", (d, f) => checkEdgeDistance(bin, d, f));
   await go("media", (d, f) => checkMedia(bin, d, f));
   await go(
     "prelaunch",
