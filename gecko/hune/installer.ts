@@ -11,6 +11,10 @@
 // (Inno Setup's compiler is a Windows program).
 //
 //   deno run -A hune/installer.ts [--iscc <ISCC.exe>] [--source <Hune folder>]
+//       [--out <folder>] [--compression <Inno spec>] [--solid yes|no]
+//
+// --out, --compression and --solid are for the run-time bench
+// (hune/installer/bench.ps1); the default packing is the one in hune.iss.
 //
 // ISCC.exe: --iscc, else HUNE_ISCC, else Inno Setup 6's usual folders.
 
@@ -104,6 +108,7 @@ export function isccArgs(
   version: string,
   source: string,
   outDir: string,
+  packing: { compression?: string; solid?: string } = {},
 ): string[] {
   const icons = path.join(ROOT, "hune", "branding", "icons");
   const art = path.join(ROOT, "hune", "installer", "art");
@@ -121,6 +126,8 @@ export function isccArgs(
     HunePacks: packsDefine(source),
     HunePacksUrl: packsBaseUrl(),
   };
+  if (packing.compression) defines.HuneCompression = packing.compression;
+  if (packing.solid) defines.HuneSolid = packing.solid;
   return [
     "/Qp",
     ...Object.entries(defines).map(([k, v]) => `/D${k}=${v}`),
@@ -174,13 +181,17 @@ async function main(): Promise<void> {
     throw new Error(`${source}: ${problems.join("; ")}`);
   }
   const iscc = findIscc();
-  Deno.mkdirSync(OUT, { recursive: true });
-  const exe = path.join(OUT, `${setupName(version)}.exe`);
+  const outDir = path.resolve(arg("--out") ?? OUT);
+  Deno.mkdirSync(outDir, { recursive: true });
+  const exe = path.join(outDir, `${setupName(version)}.exe`);
   if (existsSync(exe)) Deno.removeSync(exe);
   const started = Date.now();
   console.log(`[installer] ${iscc} (Hune ${version}, from ${source})`);
   const out = await new Deno.Command(iscc, {
-    args: isccArgs(version, source, OUT),
+    args: isccArgs(version, source, outDir, {
+      compression: arg("--compression"),
+      solid: arg("--solid"),
+    }),
     stdout: "inherit",
     stderr: "inherit",
   }).output();
@@ -194,7 +205,7 @@ async function main(): Promise<void> {
     } s`,
   );
   Deno.writeTextFileSync(
-    path.join(OUT, "installer-name.txt"),
+    path.join(outDir, "installer-name.txt"),
     path.basename(exe),
   );
 }

@@ -26,6 +26,15 @@
 ; shortcut, the window and its notifications are one app for Windows.
 #define HuneAumid "FlukxStudio.Hune"
 
+; Default packing; hune/installer.ts --compression/--solid override them for
+; the run-time bench (hune/installer/bench.ps1, docs/light.md).
+#ifndef HuneCompression
+#define HuneCompression "lzma2/ultra64"
+#endif
+#ifndef HuneSolid
+#define HuneSolid "yes"
+#endif
+
 [Setup]
 AppId={{{#HuneAppId}}
 AppName=Hune
@@ -59,8 +68,8 @@ WizardImageFile={#HuneWizardImage}
 WizardSmallImageFile={#HuneWizardSmallImage}
 UninstallDisplayIcon={app}\hune.exe
 UninstallDisplayName=Hune
-Compression=lzma2/ultra64
-SolidCompression=yes
+Compression={#HuneCompression}
+SolidCompression={#HuneSolid}
 ; 2026-12-04 (docs/light.md, "Package size"): a 256 MB dictionary (the
 ; package is about 400 MB, ultra64 has 64 MB) and the longest match length,
 ; with files sorted by extension below, measured -2.2 MB with xz on the
