@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hune redesign: new tab</title>
+<link rel="stylesheet" href="../../.da/tokens.css">
+<link rel="stylesheet" href="refonte.css">
+<style>
+  /* The new tab page. Everything sits on the picture; every surface over it is frosted glass. */
+  .nt {
+    --g-bg: rgba(255, 253, 249, .6);
+    --g-bg-strong: rgba(255, 253, 249, .78);
+    --g-line: rgba(255, 255, 255, .7);
+    --g-shadow: 0 18px 48px rgba(120, 70, 30, .16), 0 2px 8px rgba(120, 70, 30, .08);
+    --scrim: radial-gradient(ellipse 60% 46% at 50% 34%, rgba(255, 246, 236, .5), transparent 100%);
+    --edge: linear-gradient(0deg, rgba(255, 246, 236, .35), transparent 22%);
+    --nt-text: var(--text);
+    --nt-sub: #5A4A3A;
+    container-type: size;
+    position: absolute; inset: 0; overflow: hidden; color: var(--nt-text);
+    background: var(--wall) center 62% / cover no-repeat;
+  }
+  :root[data-theme="night"] .nt {
+    --g-bg: rgba(30, 26, 38, .6);
+    --g-bg-strong: rgba(26, 23, 32, .72);
+    --g-line: rgba(243, 234, 223, .2);
+    --g-shadow: 0 18px 48px rgba(0, 0, 0, .5), 0 2px 8px rgba(0, 0, 0, .3);
+    --scrim: radial-gradient(ellipse 60% 46% at 50% 34%, rgba(10, 8, 16, .5), transparent 100%);
+    --edge: linear-gradient(0deg, rgba(10, 8, 16, .45), transparent 24%);
+    --nt-sub: #D5C9BB;
+  }
+  .nt::before { content: ""; position: absolute; inset: 0; background: var(--edge), var(--scrim); pointer-events: none; }
+  .nt > * { position: relative; }
+  .glass {
+    background: var(--g-bg); border: 1px solid var(--g-line); box-shadow: var(--g-shadow);
+    -webkit-backdrop-filter: blur(26px) saturate(1.5); backdrop-filter: blur(26px) saturate(1.5);
+  }
+  @media (prefers-reduced-transparency: reduce) { .glass { background: var(--page); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+
+  .hello { position: absolute; left: 0; right: 0; text-align: center; }
+  .hello time { display: block; font: 300 clamp(64px, 17cqh, 168px)/1 var(--font-sans); letter-spacing: -.045em; font-variant-numeric: tabular-nums; margin-left: -.045em; }
+  .hello p { margin: 0; font: 500 clamp(14px, 2.2cqh, 17px)/1.4 var(--font-sans); color: var(--nt-sub); letter-spacing: .01em; }
+  .hello.sm time { font-size: clamp(52px, 11.5cqh, 112px); }
+
+  .search {
+    position: absolute; left: 50%; transform: translateX(-50%); width: min(660px, 64cqw); height: 56px;
+    border-radius: var(--r-panel); display: flex; align-items: center; gap: 12px; padding: 0 8px 0 20px;
+    font: 400 16px/1 var(--font-sans); color: var(--nt-sub);
+  }
+  .search svg.i { width: 18px; height: 18px; color: var(--nt-sub); }
+  .search .ph { flex: 1; color: var(--nt-sub); }
+  .search kbd { color: var(--nt-sub); padding: 5px 7px; border-radius: var(--r-xs); background: var(--hover); }
+  .search .eng { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 8px; border-radius: 20px; background: var(--hover); color: var(--nt-text); font: 500 var(--t-ui)/1 var(--font-sans); }
+  .search .eng .fav { width: 24px; height: 24px; border-radius: 12px; }
+  .search .eng .fav svg { width: 12px; height: 12px; }
+  .search.wide { width: min(720px, 70cqw); }
+
+  .sites { position: absolute; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: repeat(8, 96px); gap: 8px 8px; }
+  .site-tile { display: flex; flex-direction: column; align-items: center; gap: 9px; padding-top: 4px; font: 500 var(--t-ui)/var(--l-ui) var(--font-sans); color: var(--nt-text); text-align: center; }
+  .site-tile .ic { width: 60px; height: 60px; border-radius: var(--r-tile); display: grid; place-items: center; }
+  .site-tile .ic .fav { width: 32px; height: 32px; border-radius: 10px; }
+  .site-tile .ic .fav svg { width: 16px; height: 16px; }
+  .site-tile span.n { max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 8px var(--g-line); }
+  .site-tile.add .ic { background: transparent; box-shadow: inset 0 0 0 1.5px var(--g-line); border-radius: var(--r-tile); border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--nt-sub); }
+  .site-tile.hover .ic { background: var(--g-bg-strong); transform: translateY(-2px); }
+
+  .corner { position: absolute; bottom: 20px; display: flex; gap: 8px; }
+  .corner.l { left: 20px; }
+  .corner.r { right: 20px; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px 0 12px; border-radius: 18px; font: 500 var(--t-ui)/1 var(--font-sans); color: var(--nt-text); }
+  .chip svg.i { color: var(--nt-sub); }
+  .chip .n { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--hover); font: 500 var(--t-xs)/18px var(--font-mono); text-align: center; color: var(--nt-sub); }
+  .round { width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; color: var(--nt-text); }
+
+  /* Variant C: the bottom shelf */
+  .shelf { position: absolute; left: 50%; transform: translateX(-50%); width: min(1000px, 88cqw); bottom: 24px; border-radius: var(--r-card); padding: 14px 14px 14px; background: var(--g-bg-strong); }
+  .shelf h4 { margin: 0 0 10px 6px; font: 600 var(--t-ui)/var(--l-ui) var(--font-sans); color: var(--nt-sub); display: flex; justify-content: space-between; align-items: center; }
+  .shelf h4 a { font-weight: 500; color: var(--nt-sub); }
+  .pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .pcard { border-radius: var(--r-tile); background: var(--hover); padding: 8px 8px 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .pcard .th { height: 58px; border-radius: 10px; display: grid; place-items: center; }
+  .pcard .th .fav { width: 30px; height: 30px; border-radius: 10px; background: rgba(255,255,255,.55); }
+  :root[data-theme="night"] .pcard .th .fav { background: rgba(255,255,255,.1); }
+  .pcard .th .fav svg { width: 15px; height: 15px; }
+  .pcard b { display: block; font: 600 var(--t-ui)/var(--l-ui) var(--font-sans); color: var(--nt-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pcard small { display: block; font: 400 var(--t-sm)/var(--l-sm) var(--font-sans); color: var(--nt-sub); }
+  .pcard.on { box-shadow: inset 0 0 0 1.5px var(--dusk); }
+  .th.t1 { background: linear-gradient(135deg, var(--sp-sand), color-mix(in oklab, var(--sp-sand) 55%, var(--sp-rose))); }
+  .th.t2 { background: linear-gradient(135deg, var(--sp-sage), color-mix(in oklab, var(--sp-sage) 60%, var(--sp-sand))); }
+  .th.t3 { background: linear-gradient(135deg, var(--sp-rose), color-mix(in oklab, var(--sp-rose) 60%, var(--sp-dusk))); }
+  .th.t4 { background: linear-gradient(135deg, var(--sp-dusk), color-mix(in oklab, var(--sp-dusk) 55%, var(--sp-sage))); }
+  :root[data-theme="night"] .th.t1 { background: linear-gradient(135deg, color-mix(in oklab, var(--sp-sand-ink) 32%, #1E1A24), color-mix(in oklab, var(--sp-rose-ink) 24%, #1E1A24)); }
+  :root[data-theme="night"] .th.t2 { background: linear-gradient(135deg, color-mix(in oklab, var(--sp-sage-ink) 30%, #1E1A24), color-mix(in oklab, var(--sp-sand-ink) 20%, #1E1A24)); }
+  :root[data-theme="night"] .th.t3 { background: linear-gradient(135deg, color-mix(in oklab, var(--sp-rose-ink) 32%, #1E1A24), color-mix(in oklab, var(--sp-dusk-ink) 24%, #1E1A24)); }
+  :root[data-theme="night"] .th.t4 { background: linear-gradient(135deg, color-mix(in oklab, var(--sp-dusk-ink) 34%, #1E1A24), color-mix(in oklab, var(--sp-sage-ink) 20%, #1E1A24)); }
+  :root[data-theme="night"] .th .fav { color: var(--text); }
+  .th.t1 .fav, .th.t2 .fav, .th.t3 .fav, .th.t4 .fav { color: var(--text); }
+
+  /* Frame notes for the wallpaper states */
+  .cap { position: absolute; z-index: 3; right: 20px; top: 16px; font: 500 var(--t-xs)/1 var(--font-mono); padding: 6px 9px; border-radius: 8px; background: var(--g-bg-strong); color: var(--nt-text); }
+</style>
+</head>
+<body>
+<div id="win" class="win"></div>
+
+<section class="notes">
+  <h2>8. New tab</h2>
+  <p class="states">Variants: <a href="?state=a">A, calm</a><a href="?state=b">B, search and shortcuts</a><a href="?state=c">C, search and pick up where you left off</a> · wallpaper swapped: <a href="?state=b-gradient">B on a gradient</a><a href="?state=c-colour">C on a plain colour</a><a href="?state=a-glow&amp;theme=night">A, night with the orange horizon</a> · add <code>&amp;theme=night</code> for night.</p>
+
+  <h3>Why</h3>
+  <p>Thomas finds the current new tab a bit ugly (#57). Three problems: the picture is a generic generated dune, the content floats in several unrelated blocks (mark, clock, search, tiles, chips, panel), and the glass surfaces differ from the rest of the interface. The redraw keeps one idea: Hune's own desert fills the page, the time and one search field sit in its sky, and everything else is quiet frosted glass in the same radii and type as the window.</p>
+
+  <h3>What the three variants share</h3>
+  <ul>
+    <li><b>Picture:</b> Hune's own desert, one per theme (<code>.da/hero-day</code>, <code>hero-night</code>; <code>hero-night-glow</code> is a night option with an orange horizon). The sky is the empty half of the picture, so the content lives there and never covers the dune ridge. Anchored at 62 % so the ridge stays visible at every window size.</li>
+    <li><b>Time and greeting:</b> a thin 300-weight clock in Red Hat Display, the greeting and date in one muted line. No Hune mark on the page: the sidebar tab and the address bar already carry it.</li>
+    <li><b>Search:</b> a 56 px pill (28 px radius, the largest in the scale), the search engine chip on its right, <kbd>Ctrl+L</kbd> as the hint. It types in place; Enter opens the result in this tab.</li>
+    <li><b>Legibility:</b> a soft radial scrim behind the clock and search (light by day, dark by night) and an edge gradient at the bottom. Glass is 52 to 78 % opaque with a 26 px blur, so text stays above 4.5:1 on any picture, gradient or colour (checked on the three states below). With "reduce transparency" the glass turns into the plain page colour.</li>
+    <li><b>Wallpaper settings keep working:</b> the picture is only <code>--wall</code>. Desert, plain colour, gradient, photo collection or the user's own image all swap it; the scrim and glass do the legibility work, text colour follows the theme, not the picture. The gradient and colour shots show it without a photo.</li>
+  </ul>
+
+  <h3>A, calm</h3>
+  <ul>
+    <li>The clock, the greeting, the search. One gesture, nothing to read. The only other control is the customise button at the bottom right.</li>
+    <li>Best if the page should feel like a pause; frequent sites stay one click away in the sidebar (pinned sites) and in the address bar's suggestions.</li>
+  </ul>
+  <h3>B, search and shortcuts</h3>
+  <ul>
+    <li>Smaller clock, the search, then one row of eight frequent sites as 60 px glass tiles (the page's settings choose how many, 0 to 8) with a dashed "add" tile at the end.</li>
+    <li>Bottom left, two chips open drawers: Tasks (count) and Recently closed. They are the same as today's, restyled.</li>
+    <li>The closest to today's page and to what other browsers do; the busiest of the three.</li>
+  </ul>
+  <h3>C, search and pick up where you left off</h3>
+  <ul>
+    <li>A single frosted shelf at the bottom, over the dune: the last pages and closed tabs as four cards with a tinted preview, a title and when. The search sits higher, the sky stays open.</li>
+    <li>Tasks and frequent sites move into the settings panel; the shelf answers "where was I" instead of "where do I usually go".</li>
+    <li>The richest; reads less well on small windows, where the shelf shows three cards.</li>
+  </ul>
+
+  <h3>Page settings (bottom right, unchanged in role)</h3>
+  <p>The customise button opens the same small panel as today: wallpaper (a link to Settings › Appearance › Wallpaper), and what to show (clock, frequent sites, tasks, recently closed, recent pages, weather). Weather stays off by default and sends only the typed city to Open-Meteo, at most every 30 minutes.</p>
+
+  <h3>Replaces</h3>
+  <ul><li>The current page's generated dune pictures (<code>backgrounds/dunes-day.webp</code>, <code>dunes-night.webp</code>), its mark above the clock, and its separate glass styles.</li></ul>
+  <p>Site icons and thumbnails are placeholders. Mock data only. Pictures here are 1920 px copies; the build will ship 2560 px versions, one per theme.</p>
+</section>
+
+<script src="shell.js"></script>
+<script>
+  const N = THEME === "night";
+  const [V, W] = (STATE ?? "a").split("-");
+
+  // English labels for this page (the shared mock-up shell is in French).
+  SPACES[0].name = "Personal"; SPACES[1].name = "Work"; SPACES[2].name = "Reading";
+  TABS.length = 0;
+  TABS.push(
+    { folder: "Hune project", open: true, tabs: [
+      { id: "roadmap", t: "v1 roadmap", fav: ["sage", "note"] },
+      { id: "feedback", t: "Test feedback, 5 December", fav: ["rose", "note"] },
+    ] },
+    { folder: "Evening reading", open: false, n: 4 },
+    { id: "dunes", t: "Why dunes sing", fav: ["sand", "gust"] },
+    { id: "bread", t: "Sourdough, the slow method", fav: ["rose", "globe"] },
+    { id: "marine", t: "Marine forecast, north Brittany", fav: ["sage", "globe"], asleep: true },
+  );
+
+  const wallImg = { a: "hero", b: "hero", c: "hero" };
+  const file = N ? (W === "glow" ? "hero-night-glow" : "hero-night") : "hero-day";
+  let wall = `url(assets/newtab-${file}.webp)`;
+  if (W === "gradient") wall = N
+    ? "linear-gradient(160deg, #3B2418 0%, #231B33 55%, #150F1A 100%)"
+    : "linear-gradient(160deg, #F8DCC0 0%, #F4D3D0 55%, #D6CBF2 100%)";
+  if (W === "colour") wall = N ? "#1E241C" : "#DCE2C8";
+
+  const t = N
+    ? { time: "9:47", greet: "Good evening", date: "Sunday 6 December" }
+    : { time: "9:41", greet: "Good morning", date: "Sunday 6 December" };
+
+  const hello = (cls, top) => `<header class="hello ${cls}" style="top:${top}"><time>${t.time}</time><p>${t.greet}, ${t.date}</p></header>`;
+  const search = (top, cls = "") => `<form class="search glass ${cls}" style="top:${top}">
+      ${icon("search")}<span class="ph">Search or enter address</span><kbd>Ctrl+L</kbd>
+      <span class="eng"><span class="fav sand">${`<svg viewBox="0 0 16 16">${ICONS.search}</svg>`}</span>DuckDuckGo</span>
+    </form>`;
+  const tile = (n, tint, g, extra = "") => `<div class="site-tile${extra}"><span class="ic glass">${fav(tint, g)}</span><span class="n">${n}</span></div>`;
+  const sites = [
+    ["Desert Notes", "sand", "gust"], ["Mail", "rose", "mail"], ["Calendar", "sage", "calendar"], ["Maps", "dusk", "globe"],
+    ["Library", "sand", "book"], ["Sailing", "sage", "globe"], ["Playlists", "rose", "music"], ["Source", "dusk", "code2"],
+  ];
+  const tiles = (top) => `<div class="sites" style="top:${top}">${sites.map(([n, c, g], i) => tile(n, c, g, i === 2 ? " hover" : "")).join("")}</div>`;
+  const chips = `<div class="corner l">
+      <span class="chip glass">${icon("check")}Tasks<span class="n">2</span></span>
+      <span class="chip glass">${icon("undo")}Recently closed</span>
+    </div>`;
+  const tune = `<div class="corner r"><span class="round glass" title="Customise this page">${icon("sliders")}</span></div>`;
+  const shelf = `<section class="shelf glass">
+      <h4>Pick up where you left off<a>Recently closed</a></h4>
+      <div class="pick">
+        ${[
+          ["t1", ["sand", "gust"], "Why dunes sing", "desertnotes.example · 12 min ago", true],
+          ["t2", ["sage", "note"], "v1 roadmap", "Hune project · 1 h ago", false],
+          ["t3", ["rose", "globe"], "Sourdough, the slow method", "bread.example · yesterday", false],
+          ["t4", ["dusk", "globe"], "Coastal path, map", "maps.example · Friday", false],
+        ].map(([th, f, title, sub, on], i) => `<div class="pcard${on ? " on" : ""}${i === 3 ? " last" : ""}"><span class="th ${th}">${fav(...f)}</span><div><b>${title}</b><small>${sub}</small></div></div>`).join("")}
+      </div>
+    </section>`;
+
+  let body = "";
+  if (V === "a") body = hello("", "15%") + search("42%") + tune;
+  if (V === "b") body = hello("sm", "9%") + search("31%") + tiles("42%") + chips + tune;
+  if (V === "c") body = hello("sm", "8%") + search("30%", "wide") + shelf + tune;
+
+  const content = `<div class="nt" style="--wall: ${wall}">${body}</div>`;
+  huneWindow({
+    hunePage: { id: "newtab", t: "New tab" },
+    active: "newtab",
+    url: `<span style="color:var(--muted)">Search or enter address</span>`,
+    content,
+  });
+  // The shell's sidebar button is French.
+  document.querySelectorAll(".sb-row.new .t").forEach((e) => { e.textContent = "New tab"; });
+  // The three-card shelf on small windows
+  const st = document.createElement("style");
+  st.textContent = "@container (max-width: 1200px) { .pcard.last { display: none; } .pick { grid-template-columns: repeat(3, 1fr); } .sites { grid-template-columns: repeat(8, 82px); } }";
+  document.head.appendChild(st);
+</script>
+</body>
+</html>
