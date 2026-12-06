@@ -92,6 +92,7 @@ previews (`browser.ctrlTab.sortByRecentlyUsed`). A page that uses Ctrl+H
 | Ctrl+I | Page info |
 | Ctrl+Shift+S | Screenshot |
 | Ctrl+Shift+] | Picture in picture |
+| F12 | Developer tools (also Ctrl+Shift+I) |
 | Shift+Esc | Memory and processes |
 
 ### Library

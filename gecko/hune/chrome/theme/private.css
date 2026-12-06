@@ -67,21 +67,36 @@
     --link-color: #D9B27E !important;
     --link-color-hover: #F3EADF !important;
     --link-color-active: #F3EADF !important;
-    --content-search-handoff-ui-background-color: #1B1816;
-    --content-search-handoff-ui-color: #F3EADF;
-    --content-search-handoff-ui-fill: #F3EADF;
-    --content-search-handoff-ui-caret-color: #F3EADF;
-    --content-search-handoff-ui-border-width: 1px;
-    --content-search-handoff-ui-unfocused-border-color: #2F2925;
-    --content-search-handoff-ui-fakefocus-border-color: #D9B27E;
-    --content-search-handoff-ui-fakefocus-box-shadow-inner: #D9B27E;
-    --content-search-handoff-ui-fakefocus-box-shadow-outer: transparent;
     color-scheme: dark;
+  }
+
+  html.private content-search-handoff-ui {
+    --content-search-handoff-ui-background-color: #1B1816 !important;
+    --content-search-handoff-ui-color: #F3EADF !important;
+    --content-search-handoff-ui-fill: #F3EADF !important;
+    --content-search-handoff-ui-caret-color: #F3EADF !important;
+    --content-search-handoff-ui-border-width: 1px !important;
+    --content-search-handoff-ui-unfocused-border-color: #2F2925 !important;
+    --content-search-handoff-ui-fakefocus-border-color: #D9B27E !important;
+    --content-search-handoff-ui-fakefocus-box-shadow-inner: #D9B27E !important;
+    --content-search-handoff-ui-fakefocus-box-shadow-outer: transparent !important;
   }
 
   html.private body {
     background: #0B0A09 !important;
     color: #F3EADF !important;
+  }
+
+  html.private .wordmark {
+    display: none;
+  }
+
+  html.private .logo-and-wordmark::after {
+    content: "Hune";
+    margin-inline-start: 16px;
+    color: #F3EADF;
+    font: 600 44px/1 "Red Hat Display", system-ui, sans-serif;
+    letter-spacing: -.01em;
   }
 
   html.private .logo {

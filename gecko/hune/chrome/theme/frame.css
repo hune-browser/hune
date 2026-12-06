@@ -97,7 +97,7 @@
 }
 
 :root[hune-theme][hune-space-theme="on"]:not([privatebrowsingmode]) {
-  --hune-popup: color-mix(in oklab, var(--g1) 30%, var(--hune-panel));
+  --hune-popup: color-mix(in oklab, var(--g1) 24%, var(--hune-panel));
   --hune-popup-line: color-mix(in oklab, var(--g1) 45%, var(--hune-border));
 }
 

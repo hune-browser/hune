@@ -542,7 +542,8 @@ const EDGES = `
   const bar = document.getElementById("nav-bar");
   for (const el of bar.querySelectorAll("toolbarbutton, #urlbar-container")) {
     if (el.closest(".titlebar-buttonbox-container")) continue;
-    const r = el.getBoundingClientRect();
+    const icon = el.querySelector(".toolbarbutton-icon");
+    const r = (icon ?? el).getBoundingClientRect();
     if (!r.width || !r.height) continue;
     out.push({ what: el.id || el.className, left: r.left, top: r.top, bottom: win.h - r.bottom });
   }

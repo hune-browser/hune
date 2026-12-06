@@ -2738,7 +2738,7 @@ Firefox's own chrome dialogs and were never styled by `pages.css`.
   0 on `#urlbar`. In the sidebar the field was wider than the sidebar
   because the top bar's `min-width: min(720px, 60vw)` also applied there
   (`hune-urlbar-placed` is never set in side mode).
-- Popups: one token, `--hune-popup`, the panel colour mixed 30 % with
+- Popups: one token, `--hune-popup`, the panel colour mixed 24 % with
   `--g1` when the space has a theme; menus, arrow panels, Ctrl+Tab, the
   address results and the confirmation hint read it. It stays opaque.
 - Site panel: Firefox 161's trust panel (`#trustpanel-*`), restyled as a

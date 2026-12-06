@@ -269,6 +269,12 @@ export const SHORTCUT_LIST: ShortcutEntry[] = [
   },
   {
     section: "Page",
+    keys: "F12",
+    action: "Developer tools (also Ctrl+Shift+I)",
+    ids: [],
+  },
+  {
+    section: "Page",
     keys: "Shift+Esc",
     action: "Memory and processes",
     ids: ["key_aboutProcesses"],
@@ -385,6 +391,25 @@ export const SHORTCUT_LIST: ShortcutEntry[] = [
  * window turns off, and sidebars Hune does not have.
  */
 export const UNLISTED: Record<string, string> = {
+  ...Object.fromEntries(
+    [
+      "key_toggleToolbox",
+      "key_toggleToolboxF12",
+      "key_browserToolbox",
+      "key_browserConsole",
+      "key_responsiveDesignMode",
+      "key_inspector",
+      "key_webconsole",
+      "key_jsdebugger",
+      "key_netmonitor",
+      "key_styleeditor",
+      "key_performance",
+      "key_storage",
+      "key_dom",
+      "key_accessibility",
+      "key_quickRestart",
+    ].map((id) => [id, "developer tools (F12 and Ctrl+Shift+I open them)"]),
+  ),
   key_undo: "text editing",
   key_redo: "text editing",
   key_cut: "text editing",
