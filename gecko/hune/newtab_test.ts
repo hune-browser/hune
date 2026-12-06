@@ -45,7 +45,7 @@ Deno.test("the page's own panel and the Settings rows drive the same prefs", () 
     .sort();
   assertEquals(
     inPanel,
-    SWITCHES.filter((n) => n !== "hune.newtab.glow").sort(),
+    [...SWITCHES].sort(),
   );
 });
 

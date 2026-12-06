@@ -407,6 +407,7 @@
     count.hidden = open === 0;
     count.textContent = String(open);
     chip.title = open ? `${t("Tasks")}: ${open}` : t("Tasks");
+    chip.setAttribute("aria-label", chip.title);
     const list = $("tasks");
     // Keep the keyboard where it was across the redraw.
     const focused = list.contains(document.activeElement)
