@@ -730,7 +730,11 @@ chrome and resources into `omni.ja` **by default** (`--no-omni` keeps the
 loose files). The packing of `hune.iss` stays (lzma2/ultra64, solid, 256 MB
 dictionary: a smaller one only makes the setup bigger). Before and after, the
 same runner and package: silent install **17.9 s to 9.9 s** (12,507 files to
-60), setup 96.5 MB to 96.3 MB, Firefox's installer 13.0 s.
+60), setup 96.5 MB to 96.3 MB, Firefox's installer 13.0 s. Measured again
+on the final omni.ja package (run 47704640644, bench artifact): 15.8 s
+loose against **8.9 s** omni.ja, Firefox 11.9 s (the runner varies by a
+few seconds from one run to the next; the ratio holds). The two archives
+weigh 61.0 MB (`omni.ja`) and 54.8 MB (`browser/omni.ja`).
 
 What the default changes, and how each risk is covered:
 
@@ -747,8 +751,8 @@ What the default changes, and how each risk is covered:
   only the archive that changed (`update_test.ts`, "P8: an omni.ja layout
   updates a loose one by the zip, and itself by files"). Cost: a release
   that changes Hune's interface re-downloads the archive holding it
-  (sizes: bench run artifact `installer-bench`, step "Installer run-time
-  bench"), where loose files used to update a few kilobytes of CSS; the zip
+  (61.0 and 54.8 MB before compression), where loose files used to update
+  a few kilobytes of CSS; the zip
   mode applies when the changed archives weigh more than half of the zip.
 - **The first update of a pre-omni copy** is therefore a full zip once.
 - The installer's upgrade path (`smoke.ps1`: install, install over it,
