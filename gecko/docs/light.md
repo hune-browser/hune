@@ -684,3 +684,57 @@ Sources: Floorp's Windows build docs
 Mozilla bug 984306 (https://bugzilla.mozilla.org/show_bug.cgi?id=984306).
 The "several hours" and disk figures are general knowledge of Firefox
 builds, not measured here.
+
+## Installer run time (v0.9 P8, 2026-12-06)
+
+Thomas: the installer is slow to run (extracting), not to download. Measured
+on the CI Windows runner (`windows-latest`, workflow `hune-gecko-windows.yml`
+with `installer_bench=true`, script `hune/installer/bench.ps1`, runs
+47685282862 failed on a script bug, 47694126440 and 47696683601 are the two
+good ones). Silent per-user install into a scratch folder, in seconds, wall
+clock, the package of 0.1.0-gecko.1 (372 MB unpacked). "Defender excluded"
+adds the target folder to Defender's exclusions; on this runner it changed
+nothing (the runner's own state is unknown), so the antivirus share is not
+measured here: it has to be timed on a real PC.
+
+| Case | Setup | Files | Defender on | Excluded |
+| --- | --- | --- | --- | --- |
+| Plain copy of the same files (robocopy), the floor | | 12,505 | 5.6 s | 5.7 s |
+| **Hune today** (lzma2/ultra64, solid, 256 MB dictionary) | 96.5 MB | 12,507 | **17.9 s** | 19.5 s |
+| Same, dictionary 64 / 16 / 4 MB | 97.5 / 99.7 / 101.7 MB | 12,507 | 17.8 / 17.8 / 17.9 s | 19.0 / 19.1 / 19.1 s |
+| lzma2/fast, solid | 106.6 MB | 12,507 | 20.0 s | 18.8 s |
+| zip (deflate) | 136.9 MB | 12,507 | 15.4 s | 13.8 s |
+| **omni.ja, same packing** | 96.3 MB | 60 | **9.9 s** | 9.8 s |
+| omni.ja, dictionary 16 MB | 99.6 MB | 60 | 9.9 s | 10.0 s |
+| omni.ja + zip | 137.2 MB | 60 | 6.0 s | 5.9 s |
+| Firefox's full installer (latest, same runner) | 96.5 MB | 80 | 13.0 s | 11.7 s |
+
+Where the time goes (Hune today, 17.9 s):
+
+- **About 10 s is LZMA decoding** of 372 MB on one thread (the omni.ja build,
+  60 files, still takes 9.9 s). It does not depend on the dictionary size
+  (4 MB to 256 MB: same time, a bigger setup), nor on "fast" against
+  "ultra" (decoding speed follows the amount of data, and fast is 10 MB
+  bigger and not quicker). Only a cheaper codec helps: zip decodes about
+  twice as fast but the setup is 40 MB bigger (137 MB against 96.5 MB), a
+  worse deal for the download.
+- **About 8 s is the 12,500 small files** (create, write, close each; the
+  plain copy shows the filesystem alone costs 5.6 s). Packing chrome and
+  resources into `omni.ja` (`package.ts --omni`, 60 files) removes it:
+  17.9 s to 9.9 s, setup size unchanged (96.3 MB), faster than Firefox's
+  installer (13.0 s) on the same runner. On a PC where Defender scans each
+  new file this should gain more; to measure there: time
+  `Hune-...-setup.exe /VERYSILENT /CURRENTUSER /DIR=<scratch>` with and
+  without `Add-MpPreference -ExclusionPath <scratch>` (administrator).
+- A stub installer stays out (decision 4): it would not shorten the
+  extraction.
+
+Decision: keep the packing of `hune.iss` (lzma2/ultra64, solid, 256 MB; the
+dictionary stays as is, a smaller one only makes the setup bigger). The gain
+is `--omni` as the default of `package.ts`, which P8 does not own and which
+changes what ships (docs/light.md "omni.ja": the earlier note found no gain
+on the installer's size; it did not time the run). It needs the session smoke
+test on an omni package and the per-file updater checked, so it is left to the
+coordinator: one flag in the "Build UI and package" step of the workflows and
+in `release.yml`. `hune/installer.ts` now takes `--compression`, `--solid`,
+`--dict` and `--out` for such measurements; the defaults are unchanged.
