@@ -195,7 +195,7 @@
 
     body {
       display: grid !important;
-      place-items: center;
+      place-items: center !important;
       font-size: 14px;
       line-height: 20px;
     }
@@ -212,23 +212,31 @@
     }
 
     #errorPageContainer,
-    .neterror > .container {
-      width: min(520px, calc(100vw - 48px));
+    .neterror > .container,
+    .felt-privacy-container {
+      width: min(520px, calc(100vw - 48px)) !important;
       max-width: none !important;
+      min-width: 0 !important;
       margin: 0 !important;
       padding: 0 !important;
       border: 0 !important;
       background: none !important;
       box-shadow: none !important;
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: flex-start !important;
+      text-align: start !important;
     }
 
-    #text-container { margin: 0 !important; width: 100%; }
+    .felt-privacy-body { justify-content: center !important; }
+
+    /* The illustration of the newer page is an image of its own. */
+    .img-container, .img-container > img { display: none !important; }
+
+    #text-container { margin: 0 !important; width: 100% !important; }
 
     /* Hune's mark, in the text colour. */
-    #errorPageContainer::before {
+    #errorPageContainer::before, .felt-privacy-container::before {
       content: "";
       display: block;
       width: 44px;

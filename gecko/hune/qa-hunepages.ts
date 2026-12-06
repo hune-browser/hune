@@ -100,18 +100,24 @@ function freePort(): number {
 
 /** Content script: "" when the error page wears Hune's design, else why not. */
 export const NETERROR_LOOK = `
+  const BUTTON = "#neterrorTryAgainButton, .try-again, button.primary";
+  const card = document.querySelector("net-error-card");
+  const deep = (sel) => document.querySelector(sel) ?? card?.shadowRoot?.querySelector(sel);
+  const shape = () => "body." + document.body.className + " display " +
+    getComputedStyle(document.body).display + "; ids " +
+    [...document.querySelectorAll("[id]")].map((e) => e.id).slice(0, 20).join(",") +
+    "; card " + (card ? (card.shadowRoot ? card.shadowRoot.innerHTML.slice(0, 300) : "light") : "none");
   const box = document.getElementById("errorPageContainer") ??
-    document.querySelector(".neterror > .container");
-  if (!box) {
-    return "no error container; body: " + document.body.className + " ids: " +
-      [...document.querySelectorAll("[id]")].map((e) => e.id).slice(0, 25).join(",");
-  }
+    document.querySelector(".felt-privacy-container, .neterror > .container");
+  if (!box) return "no error container; " + shape();
   const cs = getComputedStyle(box);
   if (cs.backgroundImage !== "none") return "the illustration is still drawn: " + cs.backgroundImage;
+  const art = document.querySelector(".img-container");
+  if (art && getComputedStyle(art).display !== "none") return "the illustration is still shown; " + shape();
   const mark = getComputedStyle(box, "::before");
-  if (mark.content === "none" || mark.maskImage === "none") return "Hune's mark is missing";
-  const retry = document.querySelector("#neterrorTryAgainButton, .try-again");
-  if (!retry) return "no retry button";
+  if (mark.content === "none" || mark.maskImage === "none") return "Hune's mark is missing; " + shape();
+  const retry = deep(BUTTON);
+  if (!retry) return "no retry button; " + shape();
   const r = retry.getBoundingClientRect();
   if (!r.width || !r.height) return "the retry button has no size";
   return "";
@@ -144,7 +150,7 @@ export async function checkNetError(
         // On an error page location.href is still the failed address.
         () => s.m.executeScript("return document.documentURI;"),
         (h) => String(h).startsWith("about:neterror"),
-        20,
+        45,
       );
       d[`${theme}-page`] = shown;
       if (!String(shown).startsWith("about:neterror")) {
@@ -181,7 +187,9 @@ export async function checkNetError(
           }),
       );
       await s.m.executeScript(
-        "document.querySelector('#neterrorTryAgainButton, .try-again').click();",
+        `const sel = "#neterrorTryAgainButton, .try-again, button.primary";
+         (document.querySelector(sel) ??
+           document.querySelector("net-error-card")?.shadowRoot?.querySelector(sel)).click();`,
       );
       const after = await poll(
         () => s.m.executeScript("return location.href;"),
