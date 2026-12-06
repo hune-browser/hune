@@ -15,13 +15,17 @@ import {
   amoPackageUrl,
   chromiumExtensionName,
   createPasswordStep,
+  fetchIcons,
   firefoxExtensions,
   HISTORY_DAYS_DEFAULT,
   HISTORY_PAGE_ROWS,
+  iconTargets,
   importHistory,
   installOne,
   isAmoUrl,
   MAX_VISITS_PER_PAGE,
+  rowState,
+  summarize,
   uniqueNames,
 } from "./chrome/modules/HuneImportCore.mjs";
 
@@ -654,4 +658,132 @@ Deno.test("CA-03 : installOne reports a refusal in the permissions panel", async
   );
   assertEquals(r, "cancelled");
   assertEquals(a.log.installed, false);
+});
+
+Deno.test("CA-12 : a step's report is a row state; the summary counts what came in", () => {
+  assertEquals(rowState(null), "running");
+  assertEquals(rowState("skipped"), "skipped");
+  assertEquals(rowState(true), "done");
+  assertEquals(rowState(false), "failed");
+  assertEquals(
+    summarize([
+      { state: "done", count: 12 },
+      { state: "done", count: NaN },
+      { state: "done", count: 3000 },
+      { state: "failed", count: NaN },
+      { state: "running", count: NaN },
+      { state: "waiting", count: NaN },
+      { state: "skipped", count: NaN },
+    ]),
+    { items: 3012, failed: 1, done: 3, open: 2 },
+  );
+});
+
+Deno.test("CA-12 : the welcome rows wait, run and end in the order the QA run reads", () => {
+  const js = Deno.readTextFileSync(
+    path.join(
+      path.dirname(path.fromFileUrl(import.meta.url)),
+      "chrome",
+      "pages",
+      "import.js",
+    ),
+  );
+  const welcome = js.slice(js.indexOf("async function mountWelcome"));
+  assert(/setRow\(row, "waiting"\)/.test(welcome), "ticked rows start waiting");
+  assert(/core\.rowState\(ok\)/.test(welcome), "reports go through rowState");
+  assert(/core\.summarize\(/.test(welcome), "a summary at the end");
+  assert(
+    /class="imp-bar"|el\("span", "imp-bar"\)/.test(welcome),
+    "a bar per row",
+  );
+});
+
+Deno.test("CA-16 : icons are asked once per site, web addresses only", () => {
+  const targets = iconTargets([
+    "https://a.example/one",
+    "https://a.example/two",
+    "http://b.example:8080/x",
+    "ftp://c.example/file",
+    "javascript:alert(1)",
+    "not a url",
+    "file:///C:/x.html",
+  ]);
+  assertEquals(targets, [
+    {
+      origin: "https://a.example",
+      pages: ["https://a.example/one", "https://a.example/two"],
+    },
+    { origin: "http://b.example:8080", pages: ["http://b.example:8080/x"] },
+  ]);
+});
+
+Deno.test("CA-16 : the icon fetch counts found and failed, a few sites at a time", async () => {
+  const urls = Array.from({ length: 10 }, (_, i) => `https://s${i}.example/`);
+  let running = 0;
+  let peak = 0;
+  const progress: number[] = [];
+  const r = await fetchIcons({
+    urls,
+    gapMs: 0,
+    fetchOne: async ({ origin }: { origin: string }) => {
+      running++;
+      peak = Math.max(peak, running);
+      await Promise.resolve();
+      running--;
+      if (origin.includes("s3")) throw new Error("refused");
+      return !origin.includes("s7");
+    },
+    onProgress: ({ done }: { done: number }) => progress.push(done),
+  });
+  assertEquals(r, { total: 10, found: 8, failed: 2, cancelled: false });
+  assert(peak <= 4, `at most 4 at a time, saw ${peak}`);
+  assertEquals(progress.at(-1), 10);
+});
+
+Deno.test("CA-16 : cancelling stops the fetch before the next site", async () => {
+  const urls = Array.from({ length: 20 }, (_, i) => `https://s${i}.example/`);
+  const abort = new AbortController();
+  let asked = 0;
+  const r = await fetchIcons({
+    urls,
+    signal: abort.signal,
+    gapMs: 0,
+    concurrency: 2,
+    fetchOne: () => {
+      asked++;
+      if (asked === 3) abort.abort();
+      return Promise.resolve(true);
+    },
+  });
+  assert(r.cancelled);
+  assert(asked < 20, `stopped early (asked ${asked})`);
+  assertEquals(r.found, asked);
+});
+
+Deno.test("CA-16 : the icon module sends no cookie and no referrer, and asks nothing on its own", () => {
+  const js = Deno.readTextFileSync(
+    path.join(
+      path.dirname(path.fromFileUrl(import.meta.url)),
+      "chrome",
+      "modules",
+      "HuneImportIcons.sys.mjs",
+    ),
+  );
+  assert(js.includes('credentials: "omit"'));
+  assert(js.includes('referrerPolicy: "no-referrer"'));
+  assert(js.includes("AbortSignal.timeout"));
+  const page = Deno.readTextFileSync(
+    path.join(
+      path.dirname(path.fromFileUrl(import.meta.url)),
+      "chrome",
+      "pages",
+      "import.js",
+    ),
+  );
+  const click = page.slice(page.indexOf("async function offerIcons"));
+  assert(
+    click.indexOf("go.addEventListener") <
+      click.indexOf("HuneImportIcons.fetch"),
+    "the fetch runs from the button's click only",
+  );
 });

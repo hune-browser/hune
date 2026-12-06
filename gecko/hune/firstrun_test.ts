@@ -14,19 +14,29 @@ import {
   addTabs,
   closePlan,
   DONE_PREF,
+  engineIconCandidates,
   FEATURES,
   HEIGHT,
+  looksFromStore,
+  MAX_SPACES,
   MAX_TABS,
   openModal,
   setupSpaces,
   shouldOpen,
   SHOWN_PREF,
+  SPACE_COLORS,
+  SPACE_ICONS,
   spaceNames,
   SPACES_EVENT,
+  spaceSpecs,
   tabsFromSession,
   WIDTH,
   WINDOW_URL,
 } from "./chrome/modules/HuneFirstRun.sys.mjs";
+import {
+  COLORS,
+  ICONS,
+} from "../browser-features/chrome/common/hune-spaces/looks.ts";
 
 const HERE = path.dirname(path.fromFileUrl(import.meta.url));
 const read = (rel: string) =>
@@ -246,7 +256,11 @@ Deno.test("guard, source text: import: history 90 days by default, passwords onl
   const js = read("chrome/pages/import.js");
   const welcome = js.slice(js.indexOf("async function mountWelcome"));
   assert(/input\.checked = kind !== "passwords";/.test(welcome));
-  assert(/\[\["90", "Last 90 days"\], \["all", "Everything"\]\]/.test(welcome));
+  assert(
+    /HISTORY_RANGES = \[\["90", "Last 90 days"\], \["all", "Everything"\]\]/
+      .test(js),
+  );
+  assert(/HISTORY_RANGES\.map/.test(welcome));
   assert(/days === "all" \? null : core\.HISTORY_DAYS_DEFAULT/.test(welcome));
   // The file picker opens from the button only (createPasswordStep).
   assert(/core\.createPasswordStep\(/.test(welcome));
@@ -356,4 +370,168 @@ Deno.test("CA-01 : a window that cannot open leaves the welcome to the first tab
   assertEquals(prefs.get(SHOWN_PREF), false);
   assertEquals(prefs.has(DONE_PREF), false);
   assertEquals(calls, ["register", "enter", "unregister", "exit"]);
+});
+
+Deno.test("CA-14 : the step's icons and colours are the ones hune-spaces keeps", () => {
+  assertEquals(SPACE_ICONS, ICONS);
+  assertEquals(SPACE_COLORS, COLORS);
+});
+
+Deno.test("CA-14 : first spaces from rows: names, looks, unknown looks dropped, five at most", () => {
+  assertEquals(
+    spaceSpecs([
+      { name: " Home ", color: "teal", icon: "leaf" },
+      { name: "Work", color: "no-such", icon: "no-such" },
+      { name: "", color: "sky", icon: "code" },
+      { name: "Home", color: "rose", icon: "star" },
+      { name: "A", color: "ink", icon: "gust" },
+      { name: "B", color: "ink", icon: "gust" },
+      { name: "C", color: "ink", icon: "gust" },
+      { name: "D", color: "ink", icon: "gust" },
+    ]),
+    [
+      { name: "Home", color: "teal", icon: "leaf" },
+      { name: "Work" },
+      { name: "A", color: "ink", icon: "gust" },
+      { name: "B", color: "ink", icon: "gust" },
+      { name: "C", color: "ink", icon: "gust" },
+    ],
+  );
+  assertEquals(MAX_SPACES, 5);
+});
+
+Deno.test("CA-14 : looks are written for the spaces that exist, and wait for the others", () => {
+  const store = JSON.stringify({
+    order: ["a", "b"],
+    data: [["a", { name: "Home" }], ["b", { name: "Work" }]],
+  });
+  const specs = [
+    { name: "Home", color: "teal", icon: "leaf" },
+    { name: "Work" },
+    { name: "Reading", icon: "book" },
+  ];
+  const r = looksFromStore(store, specs, {
+    b: { icon: "briefcase", color: "sky", purpose: "work" },
+  });
+  assertEquals(r.changed, 1);
+  assertEquals(r.waiting, 1, "Reading is not in the store yet");
+  assertEquals(r.looks, {
+    a: { icon: "leaf", color: "teal", purpose: "other" },
+    b: { icon: "briefcase", color: "sky", purpose: "work" },
+  });
+  // A partial choice keeps the rest of the look.
+  const partial = looksFromStore(store, [{ name: "Work", icon: "code" }], {
+    b: { icon: "briefcase", color: "sky", purpose: "work" },
+  });
+  assertEquals(partial.looks.b, {
+    icon: "code",
+    color: "sky",
+    purpose: "work",
+  });
+  assertEquals(looksFromStore("not json", specs, {}).waiting, 2);
+});
+
+Deno.test("CA-14 : the browser window gets the names; the looks follow once the spaces exist", () => {
+  const f = fakeGecko(true);
+  const prefs = new Map<string, string>([
+    [
+      "hune.workspaces.v4.store",
+      JSON.stringify({ data: [["w1", { name: "Home" }]], order: ["w1"] }),
+    ],
+  ]);
+  const g = globalThis as unknown as {
+    Services: { prefs: unknown };
+  };
+  g.Services.prefs = {
+    getStringPref: (n: string, d: string) => prefs.get(n) ?? d,
+    setStringPref: (n: string, v: string) => prefs.set(n, v),
+  };
+  setupSpaces([{ name: "Home", color: "teal", icon: "leaf" }]);
+  assertEquals(f.events, [`${SPACES_EVENT} ["Home"]`]);
+  assertEquals(
+    JSON.parse(prefs.get("hune.spaces.looks") ?? "{}"),
+    { w1: { icon: "leaf", color: "teal", purpose: "other" } },
+  );
+});
+
+Deno.test("CA-13 : an engine without an icon is asked at its own site, web addresses only", () => {
+  assertEquals(engineIconCandidates("https://search.brave.com"), [
+    "https://search.brave.com/favicon.ico",
+    "https://search.brave.com/apple-touch-icon.png",
+  ]);
+  assertEquals(engineIconCandidates("http://localhost:8080").length, 2);
+  assertEquals(engineIconCandidates(""), []);
+  assertEquals(engineIconCandidates(undefined), []);
+  assertEquals(engineIconCandidates("chrome://browser/skin"), []);
+  assertEquals(engineIconCandidates("https://x.example/path"), []);
+});
+
+const PAGES = path.join(HERE, "chrome", "pages");
+
+Deno.test("CA-10 : no native <select> in Hune's pages (the pages of phase P6 wait for it)", () => {
+  // P6 owns these pages and converts their selects to HuneSelect: empty this
+  // list then (the test below keeps it honest).
+  const PENDING = ["settings.js", "extensions.js", "library.js"];
+  const native: string[] = [];
+  for (const e of Deno.readDirSync(PAGES)) {
+    if (
+      !/\.(js|html)$/.test(e.name) || e.name === "ui-select.js" ||
+      e.name.startsWith("hune-test")
+    ) continue;
+    const text = Deno.readTextFileSync(path.join(PAGES, e.name));
+    if (
+      /<select\b|["']select["']\s*[,)]/.test(
+        text.replace(/kind:\s*"select"/g, ""),
+      )
+    ) {
+      native.push(e.name);
+    }
+  }
+  assertEquals(native.filter((n) => !PENDING.includes(n)), []);
+  for (const n of PENDING) {
+    assert(native.includes(n), `${n} has no native select left: empty PENDING`);
+  }
+});
+
+Deno.test("CA-10 : the themed select is a combobox with a listbox, used by the welcome and the importer", () => {
+  const select = Deno.readTextFileSync(path.join(PAGES, "ui-select.js"));
+  for (
+    const part of [
+      'role", "combobox"',
+      'role", "listbox"',
+      'role", "option"',
+      "aria-activedescendant",
+      "ArrowDown",
+      "Escape",
+    ]
+  ) assert(select.includes(part), `ui-select.js lacks ${part}`);
+  for (const page of ["welcome", "settings"]) {
+    assert(
+      /content\/ui-select\.js/.test(
+        Deno.readTextFileSync(path.join(PAGES, `${page}.html`)),
+      ),
+      `${page}.html loads ui-select.js before import.js`,
+    );
+  }
+  assert(/HuneSelect\.create/.test(read("chrome/pages/import.js")));
+  assert(/\.hui-list/.test(read("chrome/pages/ui.css")));
+});
+
+Deno.test("CA-15 : changing the language does not reload the welcome page", () => {
+  const js = read("chrome/pages/welcome.js");
+  assert(/HuneI18n\.setLanguage\(code\)/.test(js));
+  assert(!/location\.(search|reload|href)\s*=\s*[^;]*step=language/.test(js));
+  assert(!/location\.reload/.test(js));
+  assert(/setLanguage/.test(read("chrome/pages/i18n.js")));
+});
+
+Deno.test("N2, N4 : the system language is read from the OS, and the import rows are translated", () => {
+  const js = read("chrome/pages/welcome.js");
+  assert(js.includes("mozIOSPreferences"));
+  assert(!js.includes("Services.locale.systemLocales"));
+  assert(
+    /"Cookies, to stay signed in":\s*"Cookies, pour rester connecté"/.test(
+      read("chrome/pages/locales/fr.js"),
+    ),
+  );
 });

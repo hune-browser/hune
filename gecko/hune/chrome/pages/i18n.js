@@ -39,32 +39,44 @@
     return CODES.has(base) ? base : "en";
   }
 
-  const current = lang();
+  let current = lang();
   globalThis.HuneLocales ??= {};
-  let dict = {};
-  if (current !== "en") {
-    try {
-      Services.scriptloader.loadSubScript(
-        `chrome://hune-pages/content/locales/${current}.js`,
-        globalThis,
-      );
-      dict = globalThis.HuneLocales[current] ?? {};
-    } catch (e) {
-      console.error("[HuneI18n]", current, e);
+
+  /** The strings of a language, loading its file once (English: none). */
+  function dictionary(code) {
+    if (code === "en") return {};
+    if (!globalThis.HuneLocales[code]) {
+      try {
+        Services.scriptloader.loadSubScript(
+          `chrome://hune-pages/content/locales/${code}.js`,
+          globalThis,
+        );
+      } catch (e) {
+        console.error("[HuneI18n]", code, e);
+      }
     }
+    return globalThis.HuneLocales[code] ?? {};
   }
+
+  let dict = dictionary(current);
   const has = (en) => Object.hasOwn(dict, en);
   const t = (en) => (has(en) ? dict[en] : en);
 
+  // What translate() replaced, so setLanguage() can start again from the
+  // English text.
+  const textOriginals = new WeakMap();
+  const attrOriginals = new WeakMap();
+  const ATTRS = ["placeholder", "aria-label", "title"];
+
   function translate(rootNode) {
-    if (current === "en") return;
     const walker = document.createTreeWalker(rootNode, NodeFilter.SHOW_TEXT);
     const nodes = [];
     while (walker.nextNode()) nodes.push(walker.currentNode);
     for (const node of nodes) {
-      const raw = node.nodeValue;
+      const raw = textOriginals.get(node) ?? node.nodeValue;
       const key = raw.replace(/\s+/g, " ").trim();
       if (!key || !has(key)) continue;
+      if (!textOriginals.has(node)) textOriginals.set(node, raw);
       // Keep the surrounding spaces of inline text (e.g. after <strong>).
       const lead = /^\s/.test(raw) && !/^[,.:;，。：、]/.test(dict[key])
         ? " "
@@ -72,10 +84,13 @@
       const trail = /\s$/.test(raw) ? " " : "";
       node.nodeValue = lead + dict[key] + trail;
     }
-    for (const attr of ["placeholder", "aria-label", "title"]) {
+    for (const attr of ATTRS) {
       for (const el of rootNode.querySelectorAll(`[${attr}]`)) {
-        const v = el.getAttribute(attr);
-        if (has(v)) el.setAttribute(attr, dict[v]);
+        const saved = attrOriginals.get(el) ?? {};
+        const v = saved[attr] ?? el.getAttribute(attr);
+        if (!has(v)) continue;
+        attrOriginals.set(el, { ...saved, [attr]: v });
+        el.setAttribute(attr, dict[v]);
       }
     }
     // The default text of a field (the attribute, not what was typed).
@@ -85,10 +100,49 @@
     }
   }
 
+  /**
+   * Switches the page to another language in place (the welcome tour's
+   * language step): the same document, no reload. Text the page built
+   * itself with t() keeps the old language until the page draws it again.
+   */
+  function setLanguage(code) {
+    current = CODES.has(code) ? code : "en";
+    dict = dictionary(current);
+    document.documentElement.lang = current;
+    document.documentElement.dir = RTL.has(current) ? "rtl" : "ltr";
+    translate(document.body);
+    // A string with no entry in the new language goes back to English.
+    const walker = document.createTreeWalker(
+      document.body,
+      NodeFilter.SHOW_TEXT,
+    );
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const raw = textOriginals.get(node);
+      if (raw !== undefined && !has(raw.replace(/\s+/g, " ").trim())) {
+        node.nodeValue = raw;
+      }
+    }
+    for (const attr of ATTRS) {
+      for (const el of document.body.querySelectorAll(`[${attr}]`)) {
+        const v = attrOriginals.get(el)?.[attr];
+        if (v !== undefined && !has(v)) el.setAttribute(attr, v);
+      }
+    }
+  }
+
   document.documentElement.lang = current;
   if (RTL.has(current)) document.documentElement.dir = "rtl";
   if (has(document.title)) document.title = dict[document.title];
   translate(document.body);
 
-  globalThis.HuneI18n = { t, lang: current, translate, LANGS };
+  globalThis.HuneI18n = {
+    t,
+    get lang() {
+      return current;
+    },
+    translate,
+    setLanguage,
+    LANGS,
+  };
 })();

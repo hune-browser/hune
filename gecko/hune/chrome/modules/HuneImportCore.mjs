@@ -235,6 +235,38 @@ export function uniqueNames(names) {
   return [...new Set(names.filter(Boolean))].sort((a, b) => a.localeCompare(b));
 }
 
+// ---------------------------------------------------------- progress
+
+/**
+ * The state a row of the import shows for a step's report: `ok` is null
+ * while it runs, "skipped", true or false.
+ */
+export function rowState(ok) {
+  if (ok === null) return "running";
+  if (ok === "skipped") return "skipped";
+  return ok ? "done" : "failed";
+}
+
+/**
+ * The last line of an import, from its rows ({ state, count }): the items
+ * that came in (the counted ones), the steps that failed, the steps done,
+ * and whether any row is still waiting or running.
+ */
+export function summarize(rows) {
+  let items = 0;
+  let failed = 0;
+  let done = 0;
+  let open = 0;
+  for (const r of rows) {
+    if (r.state === "done") {
+      done++;
+      if (Number.isFinite(r.count)) items += r.count;
+    } else if (r.state === "failed") failed++;
+    else if (r.state === "waiting" || r.state === "running") open++;
+  }
+  return { items, failed, done, open };
+}
+
 // ---------------------------------------------------------- passwords
 
 /**
@@ -267,4 +299,78 @@ export function createPasswordStep({ pick, importCsv, report, text }) {
       }
     },
   };
+}
+
+// ---------------------------------------------------------- favicons
+
+export const ICON_MAX_BYTES = 256 * 1024;
+export const ICON_CONCURRENCY = 4;
+export const ICON_GAP_MS = 60;
+
+/**
+ * Imported bookmarks arrive without icons. The pages to give one to, per
+ * site: web addresses only, grouped by origin so each site is asked once.
+ */
+export function iconTargets(urls) {
+  const byOrigin = new Map();
+  for (const url of urls) {
+    let u;
+    try {
+      u = new URL(url);
+    } catch (_) {
+      continue;
+    }
+    if (u.protocol !== "https:" && u.protocol !== "http:") continue;
+    if (!byOrigin.has(u.origin)) byOrigin.set(u.origin, []);
+    byOrigin.get(u.origin).push(u.href);
+  }
+  return [...byOrigin].map(([origin, pages]) => ({ origin, pages }));
+}
+
+/**
+ * Asks each site once for its icon (`fetchOne(target)`, true when an icon
+ * was stored), a few at a time with a short gap, and stops at once when the
+ * signal aborts. Resolves to { total, found, failed, cancelled }.
+ *
+ * @param {{ urls: string[], fetchOne: Function, signal?: AbortSignal,
+ *   onProgress?: Function, concurrency?: number, gapMs?: number,
+ *   wait?: Function }} options
+ */
+export async function fetchIcons({
+  urls,
+  fetchOne,
+  signal,
+  onProgress,
+  concurrency = ICON_CONCURRENCY,
+  gapMs = ICON_GAP_MS,
+  wait = (ms) => new Promise((r) => setTimeout(r, ms)),
+}) {
+  const targets = iconTargets(urls);
+  const out = { total: targets.length, found: 0, failed: 0, cancelled: false };
+  let next = 0;
+  async function worker() {
+    while (next < targets.length) {
+      if (signal?.aborted) {
+        out.cancelled = true;
+        return;
+      }
+      const target = targets[next++];
+      try {
+        if (await fetchOne(target)) out.found++;
+        else out.failed++;
+      } catch (_) {
+        if (signal?.aborted) {
+          out.cancelled = true;
+          return;
+        }
+        out.failed++;
+      }
+      onProgress?.({ done: out.found + out.failed, total: out.total });
+      if (gapMs) await wait(gapMs);
+    }
+  }
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, targets.length) }, worker),
+  );
+  return out;
 }

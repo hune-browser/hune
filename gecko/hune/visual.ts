@@ -828,8 +828,85 @@ const SCREENS: Screen[] = [
       `Welcome, step "${s}"`,
       `about:welcome?step=${s}`,
       s === "import" ? IMPORT_DRAWN : DRAWN,
+      undefined,
+      {
+        selector: s === "spaces"
+          ? "#spaces .sprow"
+          : `.step[data-step="${s}"]:not([hidden]) h1`,
+        absent: "select",
+      },
     )
   ),
+  {
+    id: "welcome-import-menu",
+    title: "Welcome, import step, the themed history menu open",
+    group: "pages",
+    expect: { selector: ".hui-list .hui-option", absent: "select" },
+    async prep(c) {
+      await c.open(
+        "about:welcome?step=import",
+        "return !!document.querySelector('.what .history-days > .select');",
+      );
+      await c.m.executeScript(
+        "document.querySelector('.what .history-days > .select').click();",
+      );
+    },
+  },
+  ...(["running", "done"] as const).map((state): Screen => ({
+    id: `welcome-import-${state}`,
+    title: `Welcome, import step, ${state}`,
+    group: "pages",
+    expect: {
+      selector: state === "running"
+        ? '.what .srow[data-state="running"] .imp-bar'
+        : ".imp-summary",
+      text: state === "running" ? undefined : "\\d",
+    },
+    async prep(c) {
+      await c.open(
+        "about:welcome?step=import",
+        "return !!document.querySelector('.what .srow');",
+      );
+      // The rows as the importer leaves them at that moment (the real run,
+      // with its states in order, is the QA check import-progress).
+      await c.m.executeScript(
+        `const [state] = arguments;
+         const rows = [...document.querySelectorAll(".what .srow")];
+         const set = (row, s, text) => {
+           row.dataset.state = s;
+           row.querySelector(".imp-count").textContent = text;
+         };
+         document.querySelector(".what").classList.add("running");
+         if (state === "running") {
+           set(rows[0], "done", "155");
+           set(rows[1], "running", "12,480");
+           if (rows[2]) set(rows[2], "waiting", "Waiting");
+         } else {
+           rows.forEach((row, i) => set(row, "done", ["155", "20,310", "883"][i] ?? ""));
+           document.querySelector(".what").classList.remove("running");
+           const summary = document.querySelector(".imp-summary");
+           summary.dataset.state = "done";
+           summary.textContent = "21,348 items brought in.";
+         }`,
+        [state],
+      );
+    },
+  })),
+  {
+    id: "welcome-spaces-picker",
+    title: "Welcome, spaces step, the colour and icon picker open",
+    group: "pages",
+    expect: { selector: ".splook .swatch" },
+    async prep(c) {
+      await c.open(
+        "about:welcome?step=spaces",
+        "return document.querySelectorAll('#spaces .sprow').length >= 2;",
+      );
+      await c.m.executeScript(
+        "document.querySelector('#spaces .spbadge').click();",
+      );
+    },
+  },
   pageScreen("history", "History", "about:history", LISTED, seedLibrary, {
     selector: ".hp-head h1",
   }),

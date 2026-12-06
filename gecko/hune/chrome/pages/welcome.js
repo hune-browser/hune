@@ -57,36 +57,64 @@
 
   // --- language ---------------------------------------------------------
   // The menus' language and Hune's pages' (HuneLanguages.sys.mjs), applied
-  // at once. From the first launch window nothing of the browser is built
-  // yet: it opens in that language. As a page, what is not Fluent switches
-  // at a restart, offered by the last button.
+  // at once and in place: the page is not reloaded (HuneI18n.setLanguage),
+  // so nothing flashes. From the first launch window nothing of the browser
+  // is built yet: it opens in that language. As a page, what is not Fluent
+  // switches at a restart, offered by the last button.
   const languageBox = document.getElementById("language");
-  const systemBase = String(Services.locale.systemLocales?.[0] ?? "")
+  const osPrefs = Cc["@mozilla.org/intl/ospreferences;1"].getService(
+    Ci.mozIOSPreferences,
+  );
+  const systemBase = String(osPrefs.systemLocales?.[0] ?? "")
     .toLowerCase().split("-")[0];
-  for (const [code, name] of globalThis.HuneI18n?.LANGS ?? []) {
-    if (!languages.localeOf(code)) continue;
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "lang";
-    b.setAttribute("role", "radio");
-    b.dataset.lang = code;
-    b.setAttribute("aria-checked", String(code === globalThis.HuneI18n?.lang));
-    b.append(name);
-    if (code === systemBase) {
-      const s = document.createElement("span");
-      s.className = "s";
-      s.textContent = t("Detected");
-      b.append(s);
+  function listLanguages() {
+    languageBox.replaceChildren();
+    for (const [code, name] of globalThis.HuneI18n?.LANGS ?? []) {
+      if (!languages.localeOf(code)) continue;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "lang";
+      b.setAttribute("role", "radio");
+      b.dataset.lang = code;
+      b.setAttribute("aria-checked", String(code === globalThis.HuneI18n?.lang));
+      b.append(name);
+      if (code === systemBase) {
+        const s = document.createElement("span");
+        s.className = "s";
+        s.textContent = t("Detected");
+        b.append(s);
+      }
+      const radio = document.createElement("span");
+      radio.className = "radio";
+      b.append(radio);
+      b.addEventListener("click", () => {
+        if (b.getAttribute("aria-checked") === "true") return;
+        languages.requestLanguage(code);
+        globalThis.HuneI18n.setLanguage(code);
+        listLanguages();
+        languageBox.querySelector(`[data-lang="${code}"]`)?.focus();
+        redrawChoices();
+        updateButtons();
+      });
+      languageBox.append(b);
     }
-    const radio = document.createElement("span");
-    radio.className = "radio";
-    b.append(radio);
-    b.addEventListener("click", () => {
-      if (b.getAttribute("aria-checked") === "true") return;
-      languages.requestLanguage(code);
-      location.search = "?step=language";
-    });
-    languageBox.append(b);
+  }
+  listLanguages();
+
+  // What the page drew with t() (not translated in place) is drawn again in
+  // the new language, unless it holds something the user did.
+  function redrawChoices() {
+    if (enginesListed) {
+      enginesListed = false;
+      document.getElementById("engines").replaceChildren();
+      if (steps[index].dataset.step === "search") listEngines();
+    }
+    if (importer && !importing) {
+      importer = null;
+      document.getElementById("browsers").replaceChildren();
+      if (steps[index].dataset.step === "import") listBrowsers();
+    }
+    retranslateSpaces();
   }
 
   // --- import -----------------------------------------------------------
@@ -100,7 +128,8 @@
 
   // --- search engine ----------------------------------------------------
   // Hune's default (policies.json), the one shown as recommended. Each
-  // engine's own icon, from the search service (nothing in the package).
+  // engine's own icon, from the search service, else from the engine's own
+  // site (nothing in the package).
   const RECOMMENDED_ENGINE = "DuckDuckGo";
   const ENGINE_NOTES = {
     "DuckDuckGo": "Does not follow you",
@@ -111,6 +140,22 @@
     "Startpage": "Google results, privately",
     "Wikipedia (en)": "To search the encyclopedia",
   };
+  function imageLoads(url) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img.naturalWidth > 0);
+      img.onerror = () => resolve(false);
+      img.src = url;
+      setTimeout(() => resolve(false), 4000);
+    });
+  }
+  async function engineIcon(engine) {
+    try {
+      const url = await engine.getIconURL?.(32);
+      if (url && await imageLoads(url)) return url;
+    } catch (_) { /* the engine's own site, then the letter */ }
+    return firstRun.fetchEngineIcon(engine.searchURLWithNoTerms?.prePath);
+  }
   let enginesListed = false;
   async function listEngines() {
     if (enginesListed) return;
@@ -151,7 +196,7 @@
         logo.className = "logo blank";
         logo.textContent = engine.name.slice(0, 1);
         b.append(name, logo);
-        Promise.resolve(engine.getIconURL?.(32)).then((url) => {
+        engineIcon(engine).then((url) => {
           if (!url) return;
           const img = document.createElement("img");
           img.alt = "";
@@ -232,67 +277,228 @@
     Services.prefs.setBoolPref(BANNERS_PREF, bannerBox.checked));
 
   // --- spaces -----------------------------------------------------------
-  // Names that match a purpose get its look in the browser (hune-spaces,
-  // looks.ts): Personal dusk, Work sky, Studies violet.
+  // One row per space: a badge (its colour and icon, opening a small
+  // picker), its name, a remove button. Rows are edited in place; a name
+  // that matches a purpose gets its look in the browser (hune-spaces,
+  // looks.ts) unless a colour or icon was chosen here. The result is made
+  // by hune-spaces when Hune opens (HuneFirstRun.setupSpaces).
   const SPACE_IDEAS = [
-    ["Personal", "#E0763A", "Dusk colour", true],
-    ["Work", "#4C8CC4", "Sky colour", true],
-    ["Studies", "#8C7BD6", "Violet colour", false],
+    ["Personal", "dusk", "home"],
+    ["Work", "sky", "briefcase"],
+    ["Studies", "violet", "book"],
   ];
+  const COLOR_KEYS = Object.keys(firstRun.SPACE_COLORS);
+  const ICON_KEYS = Object.keys(firstRun.SPACE_ICONS);
   const spacesBox = document.getElementById("spaces");
-  function spaceCard(name, colour, note, on) {
-    const card = document.createElement("label");
-    card.className = "space";
-    card.style.setProperty("--sp", colour);
-    const top = document.createElement("span");
-    top.className = "top";
+  const spaceAdd = document.getElementById("space-add");
+  const NS = "http://www.w3.org/2000/svg";
+  const svgIcon = (d, cls = "i") => {
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("class", cls);
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(NS, "path");
+    path.setAttribute("d", d);
+    svg.append(path);
+    return svg;
+  };
+  const smallIcon = (d) => {
+    const svg = svgIcon(d, "i s14");
+    svg.setAttribute("viewBox", "0 0 16 16");
+    return svg;
+  };
+  const PENCIL = "M11 2.5l2.5 2.5L6 12.5 3 13l.5-3z";
+  const CROSS = "M4 4l8 8M12 4l-8 8";
+
+  let spacesTouched = false;
+  let lookPopup = null;
+
+  function closeLook(refocus) {
+    if (!lookPopup) return;
+    const { el, badge } = lookPopup;
+    lookPopup = null;
+    el.remove();
+    badge.setAttribute("aria-expanded", "false");
+    if (refocus) badge.focus();
+  }
+  addEventListener("pointerdown", (e) => {
+    if (lookPopup && !lookPopup.el.contains(e.target) && !lookPopup.badge.contains(e.target)) {
+      closeLook(false);
+    }
+  }, true);
+  addEventListener("resize", () => closeLook(false));
+
+  function paintBadge(row) {
+    row.el.style.setProperty("--sp", firstRun.SPACE_COLORS[row.color]);
+    row.badge.replaceChildren(svgIcon(firstRun.SPACE_ICONS[row.icon]));
+  }
+
+  function openLook(row) {
+    if (lookPopup?.row === row) {
+      closeLook(true);
+      return;
+    }
+    closeLook(false);
+    const el = document.createElement("div");
+    el.className = "splook";
+    el.setAttribute("role", "dialog");
+    el.setAttribute("aria-label", t("Colour and icon"));
+    const colors = document.createElement("div");
+    colors.className = "splook-colors";
+    colors.setAttribute("role", "radiogroup");
+    colors.setAttribute("aria-label", t("Colour"));
+    for (const key of COLOR_KEYS) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "swatch";
+      b.dataset.color = key;
+      b.style.setProperty("--sw", firstRun.SPACE_COLORS[key]);
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-label", t(key[0].toUpperCase() + key.slice(1)));
+      b.setAttribute("aria-checked", String(key === row.color));
+      b.addEventListener("click", () => {
+        row.color = key;
+        spacesTouched = true;
+        paintBadge(row);
+        for (const o of colors.children) {
+          o.setAttribute("aria-checked", String(o === b));
+        }
+      });
+      colors.append(b);
+    }
+    const icons = document.createElement("div");
+    icons.className = "splook-icons";
+    icons.setAttribute("role", "radiogroup");
+    icons.setAttribute("aria-label", t("Icon"));
+    for (const key of ICON_KEYS) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "pick";
+      b.dataset.icon = key;
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-label", key);
+      b.setAttribute("aria-checked", String(key === row.icon));
+      b.append(svgIcon(firstRun.SPACE_ICONS[key]));
+      b.addEventListener("click", () => {
+        row.icon = key;
+        spacesTouched = true;
+        paintBadge(row);
+        for (const o of icons.children) {
+          o.setAttribute("aria-checked", String(o === b));
+        }
+      });
+      icons.append(b);
+    }
+    el.append(colors, icons);
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" || e.key === "Enter") {
+        e.preventDefault();
+        e.stopPropagation();
+        closeLook(true);
+      }
+    });
+    document.body.append(el);
+    const r = row.badge.getBoundingClientRect();
+    const width = el.offsetWidth;
+    const left = root.dir === "rtl" ? r.right - width : r.left;
+    el.style.left = `${Math.max(8, Math.min(innerWidth - width - 8, left))}px`;
+    const below = r.bottom + 6;
+    el.style.top = `${below + el.offsetHeight > innerHeight - 8
+      ? Math.max(8, r.top - el.offsetHeight - 6)
+      : below}px`;
+    row.badge.setAttribute("aria-expanded", "true");
+    lookPopup = { el, badge: row.badge, row };
+    (colors.querySelector('[aria-checked="true"]') ?? colors.firstChild).focus();
+  }
+
+  const spaceRows = [];
+
+  function addSpace(name, color, icon, nameKey = null) {
+    const li = document.createElement("li");
+    li.className = "sprow";
+    const badge = document.createElement("button");
+    badge.type = "button";
+    badge.className = "spbadge";
+    badge.setAttribute("aria-haspopup", "dialog");
+    badge.setAttribute("aria-expanded", "false");
+    badge.setAttribute("aria-label", t("Change colour and icon"));
+    const field = document.createElement("label");
+    field.className = "spname";
     const input = document.createElement("input");
-    input.className = "name";
     input.maxLength = 40;
     input.value = name;
     input.placeholder = t("Name");
     input.setAttribute("aria-label", t("Space name"));
-    const box = document.createElement("input");
-    box.type = "checkbox";
-    box.className = "check";
-    box.checked = on;
-    box.setAttribute("aria-label", t("Create this space"));
-    top.append(input, box);
-    const small = document.createElement("small");
-    small.textContent = t(note);
-    card.append(top, small);
-    // Typing a name means wanting the space.
+    field.append(input, smallIcon(PENCIL));
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "spdel";
+    del.setAttribute("aria-label", t("Remove this space"));
+    del.append(smallIcon(CROSS));
+    li.append(badge, field, del);
+    const row = { el: li, badge, input, color, icon, nameKey, shown: name };
+    paintBadge(row);
+    badge.addEventListener("click", () => openLook(row));
     input.addEventListener("input", () => {
-      if (input.value.trim()) box.checked = true;
+      spacesTouched = true;
+      row.nameKey = null;
     });
-    return card;
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (!spaceAdd.hidden) spaceAdd.click();
+      }
+    });
+    del.addEventListener("click", () => {
+      spacesTouched = true;
+      closeLook(false);
+      spaceRows.splice(spaceRows.indexOf(row), 1);
+      li.remove();
+      spaceAdd.hidden = false;
+      (spaceRows.at(-1)?.input ?? spaceAdd).focus();
+    });
+    spaceRows.push(row);
+    spacesBox.append(li);
+    if (spaceRows.length >= firstRun.MAX_SPACES) spaceAdd.hidden = true;
+    return row;
   }
-  for (const [name, colour, note, on] of SPACE_IDEAS) {
-    spacesBox.append(spaceCard(t(name), colour, note, on));
+
+  for (const [name, color, icon] of SPACE_IDEAS.slice(0, 2)) {
+    addSpace(t(name), color, icon, name);
   }
-  const add = document.createElement("button");
-  add.type = "button";
-  add.className = "space add";
-  add.innerHTML =
-    '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>';
-  add.append(t("Other"));
-  add.addEventListener("click", () => {
-    const card = spaceCard("", "#7A6A58", "Your colour later, in Settings", false);
-    spacesBox.insertBefore(card, add);
-    card.querySelector(".name").focus();
-    if (spacesBox.querySelectorAll(".space:not(.add)").length >= 5) add.remove();
+  spaceAdd.addEventListener("click", () => {
+    spacesTouched = true;
+    const n = spaceRows.length;
+    const idea = SPACE_IDEAS.find(([name]) =>
+      !spaceRows.some((r) => r.nameKey === name || r.input.value === t(name))
+    );
+    const row = idea
+      ? addSpace(t(idea[0]), idea[1], idea[2], idea[0])
+      : addSpace("", COLOR_KEYS[n % COLOR_KEYS.length], ICON_KEYS[(n * 3) % ICON_KEYS.length]);
+    row.input.focus();
+    row.input.select();
   });
-  spacesBox.append(add);
+
+  // Rows still showing their suggested name follow a language change.
+  function retranslateSpaces() {
+    for (const row of spaceRows) {
+      if (!row.nameKey || row.input.value !== row.shown) continue;
+      row.shown = t(row.nameKey);
+      row.input.value = row.shown;
+    }
+    for (const row of spaceRows) {
+      row.input.placeholder = t("Name");
+    }
+  }
 
   function applySpaces() {
-    const names = firstRun.spaceNames(
-      [...spacesBox.querySelectorAll(".space:not(.add)")].map((card) => ({
-        name: card.querySelector(".name").value,
-        on: card.querySelector(".check").checked,
-      })),
-    );
+    const specs = firstRun.spaceSpecs(spaceRows.map((r) => ({
+      name: r.input.value,
+      color: r.color,
+      icon: r.icon,
+    })));
     // In the browser window now, or once it has opened.
-    firstRun.setupSpaces(names);
+    firstRun.setupSpaces(specs);
   }
 
   // --- navigation -------------------------------------------------------
@@ -324,6 +530,7 @@
   }
 
   function show(i) {
+    closeLook(false);
     index = Math.max(0, Math.min(steps.length - 1, i));
     steps.forEach((s, n) => {
       s.hidden = n !== index;
@@ -451,7 +658,7 @@
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) {
       return;
     }
-    if (e.target.closest?.("input, select, textarea, [contenteditable], [role=radiogroup], [role=listbox]")) {
+    if (e.target.closest?.("input, select, textarea, [contenteditable], [role=radiogroup], [role=listbox], [aria-haspopup], .splook")) {
       return;
     }
     const rtl = root.dir === "rtl";
@@ -461,7 +668,7 @@
     if (e.key === backwardKey && index > 0) back.click();
   });
 
-  // ?step=<name> opens a given step (tests, the language reload, links).
+  // ?step=<name> opens a given step (tests, links).
   const wanted = new URLSearchParams(location.search).get("step");
   show(Math.max(0, STEP_ORDER.indexOf(wanted ?? "")));
 })();

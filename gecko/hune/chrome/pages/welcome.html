@@ -107,7 +107,8 @@
       <h1 id="t-spaces" tabindex="-1">Sort your tabs into spaces</h1>
       <p class="lead">One space for each part of your life: its own tabs, its colour, and its own sign-ins if you want.</p>
       <div class="content">
-        <div id="spaces" class="spaces"></div>
+        <ul id="spaces" class="spaces" aria-label="Spaces"></ul>
+        <button type="button" id="space-add" class="btn ghost"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg><span>Add a space</span></button>
         <div class="hint">
           <span class="dots" aria-hidden="true"><span class="dot on"><i></i></span><span class="dot"><i></i></span></span>
           <span>To change space, click a dot at the bottom of the sidebar, or press <kbd>Ctrl+1</kbd>, <kbd>Ctrl+2</kbd>…</span>
@@ -124,6 +125,7 @@
   </div>
 </main>
 <script src="chrome://hune-pages/content/i18n.js"></script>
+<script src="chrome://hune-pages/content/ui-select.js"></script>
 <script src="chrome://hune-pages/content/import.js"></script>
 <script src="chrome://hune-pages/content/welcome.js"></script>
 </body>

@@ -222,3 +222,17 @@ No Floorp file. Hune's files:
 | `browser-features/modules/actors/NR{StartPage,SearchEngine,WelcomePage,Workspaces}Child.sys.mts`, `NR{WelcomePage,Workspaces}Parent.sys.mts` | Dev-port trust checks compiled out of release builds; debug lines no longer print the dev port | v0.9 P0 dev URLs |
 | `browser-features/modules/modules/NoranekoUpdateChecker.sys.mts`, `os-automotor/OSFrontEndManager.sys.mts` | Both always used a dev address (`update.xml` on port 5173, progress window on 5192); release builds have none, the checker returns nothing and no window opens (neither module is imported today) | v0.9 P0 dev URLs |
 | `browser-features/chrome/common/designs/utils/css.ts` (`getDevIconBasePath`) | The raw-CSS branch's icon base is the designs dev server only in a dev build | v0.9 P0 dev URLs |
+
+
+## v0.9 P1: onboarding and import
+
+No Floorp file. Hune's files (and the few shared pages the select needs):
+
+| File | Why | Phase |
+| --- | --- | --- |
+| `hune/chrome/pages/ui-select.js` (new), `hune/chrome/pages/ui.css` ("Select" block at the end, P1's), `welcome.html`, `settings.html` (one script tag) | The one themed select of Hune's pages: a button and a listbox in the page, with the keyboard and screen reader behaviour of a select-only combobox. `settings.js`, `extensions.js` and `library.js` still hold native selects (P6's pages): `firstrun_test.ts` lists them as pending | v0.9 P1 |
+| `hune/chrome/pages/import.js`, `import.css`, `hune/chrome/modules/HuneImportCore.mjs`, `HuneImportIcons.sys.mjs` (new) | Rows wait, run and end with a bar and their count, one summary line, a compact step that fits; the "Fetch icons" offer after an import (a module asks each site once for `/favicon.ico`, no cookie, no referrer, cancellable) | v0.9 P1 |
+| `hune/chrome/pages/welcome.js`, `welcome.css`, `welcome.html`, `hune/chrome/modules/HuneFirstRun.sys.mjs` | Spaces step with a row per space (name, colour and icon picker, remove, add up to five), kept by `HuneFirstRun` in `hune.spaces.looks` once the spaces exist; engine logos from the search service, then from the engine's own site; the language changes in place; the system language read from the OS | v0.9 P1 |
+| `hune/chrome/pages/i18n.js` | `HuneI18n.setLanguage(code)` translates the page again in place (it remembers the English text it replaced); `lang` is now a getter | v0.9 P1 |
+| `hune/chrome/pages/locales/*.js` | The new strings of the tour and the importer (French by hand; the ten other files carry the English text until P9) | v0.9 P1 |
+| `hune/qa-onboarding.ts`, `hune/qa.ts` (registration), `hune/visual.ts` (screens `welcome-import-menu`, `-running`, `-done`, `welcome-spaces-picker`, `expect` on the six steps), `hune/firstrun_test.ts`, `hune/import_test.ts` | QA checks `onboarding-fit`, `import-progress`, `import-favicons`, `engines-logos`, `onboarding-spaces`, `onboarding-language`; the three failing `onboarding` checks fixed; host tests | v0.9 P1 |

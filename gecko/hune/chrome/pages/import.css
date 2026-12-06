@@ -108,18 +108,7 @@
   font-size: 14px;
 }
 
-.imp-profile select {
-  min-width: 0;
-  max-width: 100%;
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--field);
-  color: var(--text);
-  font: inherit;
-  font-size: 14px;
-}
+.imp-profile .hui-select { max-width: 100%; }
 
 .imp-kinds {
   display: flex;
@@ -246,18 +235,6 @@
 
 .imp-history[hidden] { display: none; }
 
-.imp-history select {
-  min-width: 0;
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--field);
-  color: var(--text);
-  font: inherit;
-  font-size: 14px;
-}
-
 .imp-ext {
   display: grid;
   gap: 10px;
@@ -346,6 +323,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .imp-step[data-state="running"] .imp-dot { animation: none; }
+  .what .srow[data-state="running"] .imp-bar i { animation: none; }
 }
 
 /* ------------------------------------------------------------------------
@@ -359,16 +337,16 @@
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 10px;
-  margin-bottom: 20px;
+  margin-bottom: 12px;
 }
 
 .ob-import .browser {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
-  padding: 14px 8px 12px;
+  padding: 10px 8px 8px;
   border: 0;
   border-radius: var(--r-tile);
   background: transparent;
@@ -381,13 +359,13 @@
 .ob-import .browser[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
 .ob-import .browser:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .ob-import .browser .name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ob-import .browser .s { margin-top: -4px; color: var(--muted); font-size: var(--t-sm); font-weight: 400; }
+.ob-import .browser .s { margin-top: -2px; color: var(--muted); font-size: var(--t-sm); font-weight: 400; }
 
-.ob-import .logo.lg { width: 40px; height: 40px; border-radius: var(--r-control); }
+.ob-import .logo.lg { width: 36px; height: 36px; border-radius: var(--r-control); }
 .ob-import .logo.lg img { width: 32px; height: 32px; object-fit: contain; }
 .ob-import .logo.lg svg { width: 28px; height: 28px; color: var(--muted); }
 
-.ob-import .imp-profile { margin: -8px 0 12px; color: var(--muted); }
+.ob-import .imp-profile { margin: 0 0 8px; color: var(--muted); }
 .ob-import .imp-profile[hidden] { display: none; }
 
 .ob-import .what {
@@ -399,8 +377,8 @@
 .ob-import .what .srow {
   display: flex;
   height: auto;
-  min-height: 46px;
-  padding: 6px 16px;
+  min-height: 38px;
+  padding: 4px 16px;
   gap: 12px;
   border: 0;
   border-radius: 0;
@@ -410,21 +388,44 @@
 
 .ob-import .what .srow + .srow { box-shadow: inset 0 1px 0 var(--line); }
 .ob-import .what .srow .main .t { font-weight: 400; }
-.ob-import .what .select { min-width: 0; height: 28px; }
+.ob-import .what .hui-select { min-width: 0; }
+.ob-import .what .hui-select > .select { min-width: 0; height: 26px; }
 .ob-import .what .meta:empty { display: none; }
 
-.ob-import .what .srow[data-state="running"] .imp-count::before {
-  content: "";
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  margin-inline-end: 6px;
-  vertical-align: -2px;
-  border-radius: 50%;
-  border: 1.6px solid var(--dusk);
-  border-right-color: transparent;
-  animation: imp-spin .8s linear infinite;
+/* Progress: a thin bar under each row. Waiting is empty, running slides,
+   done fills in the "ok" colour, failed in the "danger" one. */
+.ob-import .what .srow { position: relative; }
+
+.imp-bar {
+  position: absolute;
+  inset-inline: 16px;
+  bottom: 3px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-soft);
 }
+
+.imp-bar i { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--accent); }
+
+.what .srow:is([data-state="waiting"], [data-state="running"], [data-state="done"], [data-state="failed"]) .imp-bar { opacity: 1; }
+.what .srow[data-state="running"] .imp-bar i { width: 38%; animation: imp-slide 1.1s var(--ease-soft) infinite alternate; }
+.what .srow[data-state="done"] .imp-bar i { width: 100%; background: var(--ok); transition: width var(--dur) var(--ease-wind); }
+.what .srow[data-state="failed"] .imp-bar i { width: 100%; background: var(--danger); }
+.what.running .srow.off { opacity: .45; }
+
+@keyframes imp-slide { from { margin-inline-start: 0; } to { margin-inline-start: 62%; } }
+
+.imp-summary { margin: 10px 0 0; font-size: var(--t-body); color: var(--text-2); }
+.imp-summary:empty { display: none; }
+.imp-summary[data-state="failed"] { color: var(--danger); }
+
+.imp-icons:empty { display: none; }
+.imp-icons { display: grid; gap: 8px; justify-items: start; margin-top: 10px; }
+.imp-icons-actions { display: flex; align-items: center; gap: 8px; }
+.imp-icons-status { color: var(--muted); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
 
 .ob-import .what .srow[data-state="done"] .imp-count { color: var(--ok); }
 .ob-import .what .srow[data-state="failed"] .imp-count { color: var(--danger); }

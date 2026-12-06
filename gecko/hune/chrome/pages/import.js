@@ -822,6 +822,79 @@
     return e;
   }
 
+  // After an import: imported bookmarks have no icon yet. One click asks
+  // each site once for it (HuneImportIcons.sys.mjs); nothing before.
+  async function offerIcons(box) {
+    const { HuneImportIcons } = load("resource://hune-modules/HuneImportIcons.sys.mjs");
+    let urls;
+    try {
+      urls = await HuneImportIcons.missing();
+    } catch (e) {
+      console.error("[HuneImport] icons", e?.name ?? "error");
+      return;
+    }
+    box.replaceChildren();
+    if (!urls.length) return;
+    const note = el("p", "imp-note", t("Imported bookmarks have no icon yet. Hune can ask each site once for its icon, without cookies."));
+    const go = el("button", "btn sm", t("Fetch icons"));
+    go.type = "button";
+    const stop = el("button", "btn sm ghost", t("Cancel"));
+    stop.type = "button";
+    stop.hidden = true;
+    const status = el("span", "imp-icons-status");
+    status.setAttribute("role", "status");
+    const actions = el("div", "imp-icons-actions");
+    actions.append(go, stop, status);
+    box.append(note, actions);
+    go.addEventListener("click", async () => {
+      const abort = new AbortController();
+      go.disabled = true;
+      stop.hidden = false;
+      stop.onclick = () => abort.abort();
+      status.textContent = t("Importing…");
+      let r;
+      try {
+        r = await HuneImportIcons.fetch(urls, {
+          signal: abort.signal,
+          onProgress: ({ done, total }) => {
+            status.textContent = fmt("{done} of {total} sites", { done, total });
+          },
+        });
+      } catch (e) {
+        console.error("[HuneImport] icons", e?.name ?? "error");
+        r = { found: 0, cancelled: false };
+      }
+      stop.hidden = true;
+      go.hidden = true;
+      status.textContent = fmt(r.cancelled ? "Stopped. {n} icons added." : "{n} icons added.", { n: r.found });
+      box.dataset.found = String(r.found);
+      box.dataset.cancelled = String(r.cancelled);
+    });
+  }
+
+  // The themed select of Hune's pages (ui-select.js); nothing native.
+  function choice(options, value, label, className) {
+    return globalThis.HuneSelect.create({
+      options: options.map(([v, text]) => ({ value: v, label: text })),
+      value,
+      label,
+      className,
+    });
+  }
+
+  function profileChoice(source, onPick) {
+    const select = choice(
+      source.profiles.map((p, i) => [String(i), [p.name, ago(p.used)].filter(Boolean).join(" · ")]),
+      "0",
+      t("Profile"),
+      "profile-choice",
+    );
+    select.addEventListener("change", () => onPick(source.profiles[Number(select.value)]));
+    return select;
+  }
+
+  const HISTORY_RANGES = [["90", "Last 90 days"], ["all", "Everything"]];
+
   function chromeWindow() {
     try {
       return window.browsingContext?.topChromeWindow ??
@@ -938,30 +1011,22 @@
       detail.replaceChildren();
       let profile = source.profiles[0];
       if (source.profiles.length > 1) {
-        const row = el("label", "imp-profile");
+        const row = el("div", "imp-profile");
         row.append(el("span", "", t("Profile")));
-        const select = el("select");
-        source.profiles.forEach((p, i) => {
-          const o = el("option", "", [p.name, ago(p.used)].filter(Boolean).join(" · "));
-          o.value = String(i);
-          select.append(o);
-        });
-        select.addEventListener("change", () => {
-          profile = source.profiles[Number(select.value)];
+        row.append(profileChoice(source, (p) => {
+          profile = p;
           drawKinds();
-        });
-        row.append(select);
+        }));
         detail.append(row);
       }
       const kindsBox = el("div", "imp-kinds");
-      const historyRow = el("label", "imp-history");
+      const historyRow = el("div", "imp-history");
       historyRow.append(el("span", "", t("History to bring")));
-      const historySelect = el("select");
-      for (const [value, label] of [["90", "Last 90 days"], ["all", "Everything"]]) {
-        const o = el("option", "", t(label));
-        o.value = value;
-        historySelect.append(o);
-      }
+      const historySelect = choice(
+        HISTORY_RANGES.map(([v, label]) => [v, t(label)]),
+        "90",
+        t("History to bring"),
+      );
       historyRow.append(historySelect);
       const note = el("p", "imp-note");
       const go = el("button", "imp-go", fmt("Import from {name}", { name: source.name }));
@@ -969,7 +1034,8 @@
       const progress = el("ul", "imp-progress");
       const extBox = el("div", "imp-ext");
       const passwordBox = el("div", "imp-password");
-      detail.append(kindsBox, historyRow, extBox, note, go, progress, passwordBox);
+      const iconsBox = el("div", "imp-icons");
+      detail.append(kindsBox, historyRow, extBox, note, go, progress, passwordBox, iconsBox);
 
       function selected() {
         return [...kindsBox.querySelectorAll("input:checked")].map((i) => i.value);
@@ -1151,6 +1217,7 @@
             passwordBox.append(choose);
           }
           if (anyDone) Services.prefs.setBoolPref("hune.import.done", true);
+          if (rows.get("bookmarks")?.dataset.state === "done") offerIcons(iconsBox);
         } finally {
           go.disabled = false;
           kindsBox.inert = false;
@@ -1199,7 +1266,7 @@
     const list = el("div", "browsers");
     list.setAttribute("role", "radiogroup");
     list.setAttribute("aria-label", t("Import from"));
-    const profileRow = el("label", "imp-profile");
+    const profileRow = el("div", "imp-profile");
     profileRow.hidden = true;
     const what = el("div", "what imp-kinds");
     const passwordBox = el("div", "imp-password");
@@ -1222,13 +1289,38 @@
     }
 
     const rows = new Map();
+    // Waiting, running, done or failed, with the count when there is one;
+    // the bar under the row follows the state (import.css).
+    function setRow(row, rowStateName, detailText) {
+      row.dataset.state = rowStateName;
+      const count = row.querySelector(".imp-count");
+      const n = typeof detailText === "number" ? detailText : NaN;
+      row.dataset.count = Number.isFinite(n) ? String(n) : "";
+      if (rowStateName === "waiting") count.textContent = t("Waiting");
+      else if (Number.isFinite(n)) count.textContent = n.toLocaleString();
+      else if (rowStateName === "running" && detailText === undefined) {
+        count.textContent = t("Importing…");
+      } else count.textContent = detailText ?? "";
+    }
     function report(kind, ok, detailText) {
       const row = rows.get(kind);
-      if (!row) return;
-      row.dataset.state = ok === null ? "running" : ok === "skipped" ? "skipped" : ok ? "done" : "failed";
-      const count = row.querySelector(".imp-count");
-      if (typeof detailText === "number") count.textContent = detailText.toLocaleString();
-      else if (ok !== null || detailText !== undefined) count.textContent = detailText ?? "";
+      if (row) setRow(row, core.rowState(ok), detailText);
+    }
+    const summary = el("p", "imp-summary");
+    summary.setAttribute("role", "status");
+    const iconsBox = el("div", "imp-icons");
+    box.append(summary, iconsBox);
+    function showSummary() {
+      const s = core.summarize([...rows.values()].map((r) => ({
+        state: r.dataset.state,
+        count: r.dataset.count === "" ? NaN : Number(r.dataset.count),
+      })));
+      summary.textContent = s.failed
+        ? fmt("{n} items brought in, {failed} steps failed.", { n: s.items.toLocaleString(), failed: s.failed })
+        : s.items
+        ? fmt("{n} items brought in.", { n: s.items.toLocaleString() })
+        : t("Import finished.");
+      summary.dataset.state = s.failed ? "failed" : "done";
     }
 
     function drawWhat() {
@@ -1250,16 +1342,18 @@
         }
         row.append(input, main);
         if (kind === "history" && source.family === "gecko") {
-          const select = el("select", "select history-days");
-          for (const [value, label] of [["90", "Last 90 days"], ["all", "Everything"]]) {
-            const o = el("option", "", t(label));
-            o.value = value;
-            select.append(o);
-          }
-          row.append(select);
+          row.append(choice(
+            HISTORY_RANGES.map(([v, label]) => [v, t(label)]),
+            "90",
+            t("History to bring"),
+            "history-days",
+          ));
         }
         const count = el("span", "meta imp-count");
         row.append(count);
+        const bar = el("span", "imp-bar");
+        bar.append(el("i"));
+        row.append(bar);
         if (kind === "tabs") {
           const mine = profile;
           sessionTabs(profile.session).then((tabs) => {
@@ -1282,17 +1376,10 @@
       profileRow.hidden = source.profiles.length < 2;
       if (source.profiles.length > 1) {
         profileRow.append(el("span", "", t("Profile")));
-        const select = el("select", "select");
-        source.profiles.forEach((p, i) => {
-          const o = el("option", "", [p.name, ago(p.used)].filter(Boolean).join(" · "));
-          o.value = String(i);
-          select.append(o);
-        });
-        select.addEventListener("change", () => {
-          state.profile = source.profiles[Number(select.value)];
+        profileRow.append(profileChoice(source, (p) => {
+          state.profile = p;
           drawWhat();
-        });
-        profileRow.append(select);
+        }));
       }
       drawWhat();
     }
@@ -1335,7 +1422,15 @@
       state.running = true;
       list.inert = true;
       what.inert = true;
-      for (const row of rows.values()) delete row.dataset.state;
+      summary.textContent = "";
+      delete summary.dataset.state;
+      iconsBox.replaceChildren();
+      what.classList.add("running");
+      for (const [kind, row] of rows) {
+        row.classList.toggle("off", !kinds.includes(kind));
+        if (kinds.includes(kind)) setRow(row, "waiting");
+        else delete row.dataset.state;
+      }
       const win = window.browsingContext?.isContent ? chromeWindow() : null;
       try {
         if (source.family === "gecko") {
@@ -1350,11 +1445,16 @@
         console.error("[HuneImport] run", e?.name ?? "error");
       }
       for (const [kind, row] of rows) {
-        if (row.dataset.state === "running") report(kind, false, t("Something went wrong."));
+        if (row.dataset.state === "running" || (row.dataset.state === "waiting" && kind !== "passwords")) {
+          report(kind, false, t("Something went wrong."));
+        }
       }
+      what.classList.remove("running");
       if ([...rows.values()].some((r) => r.dataset.state === "done")) {
         Services.prefs.setBoolPref("hune.import.done", true);
       }
+      showSummary();
+      if (rows.get("bookmarks")?.dataset.state === "done") offerIcons(iconsBox);
       state.running = false;
       list.inert = false;
       what.inert = false;
@@ -1383,6 +1483,7 @@
         if (r) {
           choose.remove();
           showCsvResult(passwordBox, r);
+          showSummary();
           Services.prefs.setBoolPref("hune.import.done", true);
         }
       });
@@ -1417,5 +1518,5 @@
     box.append(p);
   }
 
-  globalThis.HuneImport = { mount, mountWelcome, geckoSources, chromiumSources, parseIni };
+  globalThis.HuneImport = { mount, mountWelcome, geckoSources, chromiumSources, parseIni, offerIcons };
 })();
