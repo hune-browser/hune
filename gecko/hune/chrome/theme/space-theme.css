@@ -122,6 +122,12 @@
   :root[hune-theme][hune-space-theme="on"]:not([privatebrowsingmode]) :is(body, #navigator-toolbox, #browser, sidebar-main) {
     background-color: transparent !important;
   }
+
+  /* The layers once, on the body: painted again on each part inside it,
+     their transparency would add up to an opaque frame (CI spike, v0.9 P4). */
+  :root[hune-theme][hune-space-theme="on"]:not([privatebrowsingmode]) :is(#navigator-toolbox, #browser, #sidebar-container, sidebar-main) {
+    background-image: none !important;
+  }
 }
 
 /* ------------------------------------------- controls follow the colour */

@@ -321,23 +321,36 @@ export async function checkMica(
   if (build < MICA_MIN_BUILD) {
     return `Windows build ${build}: the backdrop needs ${MICA_MIN_BUILD} or later`;
   }
-  if (!Deno.env.get("GITHUB_ACTIONS")) {
-    return "a real window over the desktop: run on the CI runner, never on a user's screen";
+  const ci = Boolean(Deno.env.get("GITHUB_ACTIONS"));
+  // On a person's PC only when asked: the window takes the foreground for
+  // half a minute (Windows draws no backdrop behind an inactive window).
+  const here = Deno.env.get("HUNE_QA_MICA_HERE") === "1";
+  if (!ci && !here) {
+    return "a real window over the desktop: CI runner, or HUNE_QA_MICA_HERE=1 on a Windows 11 PC";
   }
-  await prepareCiDesktop();
+  if (ci) await prepareCiDesktop();
   Deno.mkdirSync(path.join(OUT, "shots"), { recursive: true });
   let noBackdrop = "";
-  try {
-    const control = await controlBackdrop();
-    d.control = control;
-    if (distance(control.frame, [0, 0, 0]) < 24) {
-      noBackdrop =
-        `this machine draws no window backdrop: a plain Win32 window with acrylic stays black (${
-          JSON.stringify(control)
-        })`;
+  if (ci) {
+    try {
+      const control = await controlBackdrop();
+      d.control = control;
+      // Over the green desktop, a see-through backdrop has a hue; the
+      // solid fallback Windows draws without a GPU is grey.
+      const [r, g, b] = control.frame;
+      if (Math.max(r, g, b) - Math.min(r, g, b) < 12) {
+        noBackdrop =
+          `this machine draws no see-through backdrop (no GPU: a plain Win32 window with acrylic is a solid grey ${
+            JSON.stringify(control.frame)
+          }); prove it on a Windows 11 PC with HUNE_QA_MICA_HERE=1`;
+      }
+    } catch (e) {
+      d.control = String(e);
     }
-  } catch (e) {
-    d.control = String(e);
+  }
+  if (noBackdrop) {
+    d.runs = [];
+    return noBackdrop;
   }
   const runs: MicaRun[] = [
     { name: "off", prefs: { "widget.windows.mica": false } },
@@ -358,7 +371,6 @@ export async function checkMica(
   ];
   for (const r of runs) await micaRun(bin, r);
   d.runs = runs;
-  if (noBackdrop) return noBackdrop;
   const off = runs[0].read;
   if (!off) {
     f.push(finding(

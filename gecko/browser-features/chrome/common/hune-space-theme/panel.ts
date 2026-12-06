@@ -388,6 +388,7 @@ export function openPanel(doc: Document, o: PanelOptions): Panel {
     () => theme.transparency,
     (v) => ({ transparency: v }),
   );
+  const frostLabel = label(tr("Frost"));
   // Only Windows 11's backdrop puts the desktop behind the frame: without
   // it there is nothing to see through, so no control (CA-41).
   transparency.row.hidden = !doc.defaultView?.matchMedia("(-moz-windows-mica)")
@@ -433,7 +434,7 @@ export function openPanel(doc: Document, o: PanelOptions): Panel {
     pick,
     orientLabel,
     orient,
-    label(tr("Frost")),
+    frostLabel,
     blur.row,
     transparency.row,
     label(tr("Markers")),
@@ -495,6 +496,9 @@ export function openPanel(doc: Document, o: PanelOptions): Panel {
     if (hsvToHex(hsv) !== shown) hsv = hexToHsv(shown);
     paintPick();
     for (const el of [orientLabel, orient]) el.hidden = !isGradient;
+    // Blur softens the line between the two colours: a plain fill has none.
+    blur.row.hidden = !isGradient;
+    frostLabel.hidden = blur.row.hidden && transparency.row.hidden;
     degrees.textContent = `${r.angle}°`;
     dial.setAttribute("aria-valuenow", String(r.angle));
     for (const b of quick.children as HTMLCollectionOf<HTMLElement>) {
