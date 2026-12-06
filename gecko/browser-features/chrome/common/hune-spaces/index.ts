@@ -7,10 +7,10 @@
 // long. Spaces are Floorp's workspaces; this only draws a Hune control on
 // top of them.
 //   click a dot: switch to that space (hover: its name and Ctrl+1...9)
-//   click the name: the next space, at once
-//   right click the name: edit the space (rename, icon, container), save a
-//   snapshot of its tabs, open a saved snapshot again (tabs come back
-//   asleep), and the entries other features add (api.ts)
+//   click or right click the name: the space's menu (#57, v0.9 P2):
+//   rename, icon, the entries other features add (api.ts: the theme),
+//   save a snapshot of its tabs, open a saved snapshot again (tabs come
+//   back asleep), delete the space
 //   "+": new space, from the space card (dialog.ts): what it is for, a
 //   name, an icon, a colour, its own cookies or not
 //   mouse wheel over the switcher: previous / next space
@@ -259,12 +259,18 @@ interface TabBrowser {
 }
 
 /**
- * The menu of the space's name: edit, save a snapshot, open one again.
- * Snapshots keep addresses and titles only, in the profile.
+ * The menu of the space's name: rename, icon, theme, save a snapshot, open
+ * one again, delete. Snapshots keep addresses and titles only, in the
+ * profile.
  */
-function spaceMenu(edit: () => void) {
+function spaceMenu(
+  edit: (focus: "name" | "icon") => void,
+  remove: () => void,
+  count: () => number,
+) {
   const popup = document.createXULElement("menupopup") as XULElement & {
     openPopupAtScreen(x: number, y: number, isContext: boolean): void;
+    openPopup(anchor: Element, position: string): void;
   };
   popup.id = "hune-spaces-menu";
   document.getElementById("mainPopupSet")?.append(popup);
@@ -340,7 +346,8 @@ function spaceMenu(edit: () => void) {
     // Renaming lives here (no double click on the name any more): the
     // space card edits the name with the icon and the colour.
     popup.replaceChildren(
-      item(tr("Rename and edit…"), edit, false, "hune-spaces-edit"),
+      item(tr("Rename and edit…"), () => edit("name"), !id, "hune-spaces-edit"),
+      item(tr("Icon"), () => edit("icon"), !id, "hune-spaces-icon"),
     );
     for (const extra of spaceMenuItems()) {
       popup.append(item(
@@ -368,6 +375,13 @@ function spaceMenu(edit: () => void) {
           () => restore(snap),
         ));
       }
+    }
+    // The last space cannot go: the window always has one.
+    if (count() > 1) {
+      popup.append(
+        document.createXULElement("menuseparator"),
+        item(tr("Delete this space…"), remove, !id, "hune-spaces-delete"),
+      );
     }
   };
 
@@ -423,10 +437,7 @@ export default class HuneSpaces extends NoraComponentBase {
     container.append(slot, root);
 
     const ctx = () => Workspaces.getCtx(window);
-    // A click on the name: the next space, at once (no wait for a double
-    // click: renaming is in the menu).
-    name.addEventListener("click", () => ctx()?.changeWorkspaceToNext());
-    const editCurrent = async () => {
+    const editCurrent = async (focus: "name" | "icon") => {
       const id = selectedWorkspaceID();
       const current = spaces().find((s) => s.id === id);
       if (!id || !current) return;
@@ -434,13 +445,39 @@ export default class HuneSpaces extends NoraComponentBase {
         mode: "edit",
         name: current.name,
         look: lookOf(readLooks(), id),
+        focus,
         onMore: () => void ctx()?.manageWorkspaceFromDialog(id),
       });
       if (!result) return;
       renameSpace(id, result.name);
       saveLook(id, result.look);
     };
-    const menu = spaceMenu(() => void editCurrent());
+    // Deleting a space closes its tabs: asked first.
+    const deleteCurrent = () => {
+      const id = selectedWorkspaceID();
+      const service = ctx();
+      const current = spaces().find((s) => s.id === id);
+      if (!id || !service || !current || spaces().length < 2) return;
+      const ok = Services.prompt.confirm(
+        window as unknown as mozIDOMWindowProxy,
+        tr("Delete this space?"),
+        tr("The space {name} and its tabs will be closed.").replace(
+          "{name}",
+          current.name,
+        ),
+      );
+      if (ok) service.deleteWorkspace(id);
+    };
+    const menu = spaceMenu(
+      (focus) => void editCurrent(focus),
+      deleteCurrent,
+      () => spaces().length,
+    );
+    // A click on the name: the space's menu, above the name (#57).
+    name.setAttribute("aria-haspopup", "menu");
+    name.addEventListener("click", () => {
+      menu.popup.openPopup(name, "before_start");
+    });
 
     // Looks and the icons switch live in prefs; signals redraw the bar.
     const [looks, setLooks] = createSignal(readLooks());
@@ -525,9 +562,7 @@ export default class HuneSpaces extends NoraComponentBase {
         );
         mark.classList.add("hune-spaces-mark");
         name.replaceChildren(mark, label);
-        name.title = list.length > 1
-          ? `${current?.name ?? ""}: ${tr("click for the next space")}`
-          : current?.name ?? "";
+        name.title = current?.name ?? "";
         const mac = Services.appinfo.OS === "Darwin";
         dots.replaceChildren(
           ...list.map((s, i) => {

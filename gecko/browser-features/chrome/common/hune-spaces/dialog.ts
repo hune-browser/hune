@@ -42,6 +42,8 @@ export interface SpaceCardOptions {
   look: SpaceLook;
   /** Edit only: opens Floorp's own dialog (container, more). */
   onMore?: () => void;
+  /** What has the focus when the card opens: the name (default) or the icons. */
+  focus?: "name" | "icon";
 }
 
 /** An SVG of one of Hune's icons. */
@@ -300,7 +302,13 @@ export function openSpaceCard(
 
     paint();
     (doc.body ?? doc.documentElement)?.append(overlay);
-    nameInput.focus();
-    nameInput.select();
+    const chosenIcon = icons.querySelector<HTMLElement>(
+      "[aria-checked='true']",
+    );
+    if (options.focus === "icon" && chosenIcon) chosenIcon.focus();
+    else {
+      nameInput.focus();
+      nameInput.select();
+    }
   });
 }

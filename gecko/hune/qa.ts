@@ -51,6 +51,11 @@
 //               GITHUB_ACTIONS is set; not in the CI pass any more: add
 //               `qa.ts --bin <installed> --only packs` as a step of
 //               hune-gecko-test.yml to run it again.
+//   compact-reveal, icons-only-geometry, sidebar-resize, tab-menu-context,
+//   newtab-row, space-menu, menu-hover  the sidebar, compact mode, the tab
+//               and space menus and the menu rows' hover (v0.9 P2, CA-20 to
+//               CA-26, hune/qa-sidebar.ts). compact-reveal and menu-hover
+//               move the real cursor: CI runner only.
 //   packs-download  only with --only packs-download, on a light build
 //               (package.ts --packs): a local server stands in for
 //               hune.packs.baseUrl (--packs-dir, default
@@ -113,6 +118,16 @@ import {
 
 import { startGuard } from "./qa-sandbox.ts";
 import {
+  checkCompactReveal,
+  checkExtensionsEmpty,
+  checkIconsOnly,
+  checkMenuHover,
+  checkNewTabRow,
+  checkSidebarResize,
+  checkSpaceMenu,
+  checkTabMenuContext,
+} from "./qa-sidebar.ts";
+import {
   checkAdblockUnpinned,
   checkNewTabUrl,
   checkNoDevUrls,
@@ -134,6 +149,7 @@ import {
   checkSpaceColour,
 } from "./qa-theme.ts";
 export * from "./qa-theme.ts";
+export * from "./qa-sidebar.ts";
 export * from "./qa-chrome.ts";
 
 /** Runs a command and writes step-<name>.json (CI steps in the report). */
@@ -217,7 +233,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   const only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,space-colour,mica,loading-clean,global-tint",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint",
   ).split(",");
   const langs = arg("--langs", "en-US,fr,de").split(",");
   const themes = arg("--themes", "day,night").split(",");
@@ -255,6 +271,14 @@ async function main(): Promise<void> {
   await go("shortcuts", (d, f) => checkShortcuts(bin, d, f));
   await go("edge-distance", (d, f) => checkEdgeDistance(bin, d, f));
   await go("media", (d, f) => checkMedia(bin, d, f));
+  await go("compact-reveal", (d, f) => checkCompactReveal(bin, d, f));
+  await go("icons-only-geometry", (d, f) => checkIconsOnly(bin, d, f));
+  await go("sidebar-resize", (d, f) => checkSidebarResize(bin, d, f));
+  await go("tab-menu-context", (d, f) => checkTabMenuContext(bin, d, f));
+  await go("newtab-row", (d, f) => checkNewTabRow(bin, d, f));
+  await go("space-menu", (d, f) => checkSpaceMenu(bin, d, f));
+  await go("menu-hover", (d, f) => checkMenuHover(bin, d, f));
+  await go("extensions-empty", (d, f) => checkExtensionsEmpty(bin, d, f));
   await go(
     "prelaunch",
     (d, f) => checkPrelaunch(bin, Number(arg("--prelaunch-rounds", "4")), d, f),
