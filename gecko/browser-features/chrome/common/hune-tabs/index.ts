@@ -80,6 +80,7 @@ interface Browser {
   removeTabGroup(group: Folder): Promise<void>;
   ungroupTab(tab: StripTab): void;
   explicitUnloadTabs?(tabs: TabLike[]): void | Promise<void>;
+  discardBrowser?(tab: TabLike, force: boolean): void;
   moveTabTo?(element: Element, options: { tabIndex: number }): void;
 }
 
@@ -184,9 +185,20 @@ export default class HuneTabs extends NoraComponentBase {
       const group = e.target as Folder;
       const tabs = tabsToSleep(group.tabs ?? []);
       if (!tabs.length) return;
+      // Firefox's own unload first (it asks the pages); what it left awake
+      // is discarded outright, so a folded folder always gives its memory back.
       Promise.resolve(gb.explicitUnloadTabs?.(tabs)).catch((err) =>
         console.error("[HuneTabs] folder sleep", err)
-      );
+      ).then(() => {
+        for (const tab of tabs) {
+          if (tab.selected || tab.hasAttribute("pending")) continue;
+          try {
+            gb.discardBrowser?.(tab, true);
+          } catch (err) {
+            console.error("[HuneTabs] folder discard", err);
+          }
+        }
+      });
     };
     strip.addEventListener("TabGroupCollapse", onCollapse);
 
