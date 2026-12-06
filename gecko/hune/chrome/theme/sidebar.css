@@ -130,6 +130,65 @@
   color: var(--hune-text-2) !important;
 }
 
+/* Icon buttons other features add at the end of the "New tab" row
+   (hune-spaces/api.ts addSidebarAction; P3's new folder). Out of the
+   strip's flow, at its start: on the "New tab" row, which comes first. */
+:root[hune-theme] #tabbrowser-tabs {
+  position: relative;
+}
+
+:root[hune-theme] #hune-sidebar-actions {
+  position: absolute;
+  z-index: 1;
+  inset-inline-end: 4px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--h-md);
+}
+
+:root[hune-theme] #hune-sidebar-actions .hune-sidebar-action {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: var(--h-xs);
+  height: var(--h-xs);
+  padding: 0;
+  border: none;
+  border-radius: var(--r-xs);
+  background: none;
+  color: var(--hune-muted);
+}
+
+:root[hune-theme] #hune-sidebar-actions .hune-sidebar-action:hover {
+  background: var(--hune-hover);
+  color: var(--hune-text);
+}
+
+:root[hune-theme] #hune-sidebar-actions .hune-sidebar-action:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+:root[hune-theme] #hune-sidebar-actions svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The words of "New tab" stop before the buttons. */
+:root[hune-theme] #tabbrowser-tabs:has(> #hune-sidebar-actions) > #vertical-tabs-newtab-button {
+  padding-inline-end: calc(var(--h-xs) * 2 + 8px) !important;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) > #hune-sidebar-actions {
+  display: none;
+}
+
 /* No line to resize the pinned sites' area: they take the room they need. */
 :root[hune-theme] #vertical-pinned-tabs-splitter {
   display: none !important;

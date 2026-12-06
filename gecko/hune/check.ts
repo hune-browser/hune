@@ -74,6 +74,7 @@ const STEPS: [string, string[]][] = [
   ["import tests", ["test", "-A", "hune/import_test.ts"]],
   ["first launch tests", ["test", "-A", "hune/firstrun_test.ts"]],
   ["rename check", ["run", "-A", "hune/rename.ts", "--check"]],
+  ["sidebar tests", ["test", "-A", SLOPPY, "hune/sidebar_test.ts"]],
 ];
 
 let failed = 0;
