@@ -102,6 +102,31 @@ fr.DeleteData=Supprimer aussi vos données Hune sur cet ordinateur (favoris, his
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
+[InstallDelete]
+; An older setup laid the chrome and modules out as loose files; omni.ja holds them now.
+; Same list as GRE_ITEMS and APP_ITEMS of hune/omni.ts.
+Type: filesandordirs; Name: "{app}\chrome"
+Type: filesandordirs; Name: "{app}\components"
+Type: filesandordirs; Name: "{app}\modules"
+Type: filesandordirs; Name: "{app}\moz-src"
+Type: filesandordirs; Name: "{app}\res"
+Type: filesandordirs; Name: "{app}\localization"
+Type: filesandordirs; Name: "{app}\hyphenation"
+Type: filesandordirs; Name: "{app}\actors"
+Type: filesandordirs; Name: "{app}\contentaccessible"
+Type: filesandordirs; Name: "{app}\defaults"
+Type: filesandordirs; Name: "{app}\noraneko"
+Type: filesandordirs; Name: "{app}\hune"
+Type: files; Name: "{app}\greprefs.js"
+Type: filesandordirs; Name: "{app}rowser\actors"
+Type: filesandordirs; Name: "{app}rowser\chrome"
+Type: filesandordirs; Name: "{app}rowser\components"
+Type: filesandordirs; Name: "{app}rowser\defaults"
+Type: filesandordirs; Name: "{app}rowser\localization"
+Type: filesandordirs; Name: "{app}rowser\modules"
+Type: files; Name: "{app}\chrome.manifest"
+Type: files; Name: "{app}rowser\chrome.manifest"
+
 [Files]
 Source: "{#HuneSource}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs sortfilesbyextension
 

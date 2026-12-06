@@ -302,7 +302,7 @@ seconds. Before this work: installer 126.3 MB, zip 175.4 MB, unpacked
 | 1. Floorp new tab wallpapers (`pages-newtab/assets/*.avif`, 97 files) removed | 115.8 MB | | 411.3 MB | 12,861 |
 | 2. Rest of Floorp's new tab and welcome pages removed (`pages-newtab`, `pages-welcome`, second copy of the 131 woff2 fonts) | 111.0 MB | 158.7 MB | 403.1 MB | 12,692 |
 | 3. `Compression=lzma2/ultra64` (was `lzma2/max`) | 108.0 MB | 158.7 MB | 403.1 MB | 12,692 |
-| 4. `--omni` (opt-in, not the default) | 108.8 MB | 151.1 MB | 405.6 MB | 59 |
+| 4. `omni.ja` (now the default; `--no-omni` opts out) | 108.8 MB | 151.1 MB | 405.6 MB | 59 |
 
 Steps 1 to 3 are in the default package. Checks on the default (non-omni)
 build: `session-smoke.ts --bin` OK (0 console errors), `prefcheck.ts` 0 differ
@@ -716,7 +716,7 @@ Where the time goes (Hune today, 17.9 s):
   worse deal for the download.
 - **About 8 s is the 12,500 small files** (create, write, close each; the
   plain copy shows the filesystem alone costs 5.6 s). Packing chrome and
-  resources into `omni.ja` (`package.ts --omni`, 60 files) removes it:
+  resources into `omni.ja` (`package.ts`, which packs by default; `--no-omni` keeps loose files; 60 files) removes it:
   17.9 s to 9.9 s, setup size unchanged (96.3 MB), faster than Firefox's
   installer (13.0 s) on the same runner. On a PC where Defender scans each
   new file this should gain more; to measure there: time
