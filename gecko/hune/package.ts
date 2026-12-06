@@ -441,6 +441,16 @@ async function main(): Promise<void> {
       "LegalCopyright",
       "Flukx Studio. MPL 2.0.",
     ]);
+    // The "New private window" shortcut and the private window's taskbar
+    // button show private_browsing.exe's icon: Hune's private mark.
+    const privateLauncher = path.join(binDir, "private_browsing.exe");
+    if (existsSync(privateLauncher)) {
+      run(rcedit, [
+        privateLauncher,
+        "--set-icon",
+        path.join(ROOT, "hune", "branding", "icons", "private", "private.ico"),
+      ]);
+    }
   }
 
   const version = huneVersion();
