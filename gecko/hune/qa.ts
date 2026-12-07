@@ -110,6 +110,15 @@
 //               one clear translated layout menu; one background behind the
 //               window; the window's scheme follows the theme from the first
 //               frame; the bookmarks bar clear of the card and the sidebar.
+//   ctrlb-cycle, icons-only-return, compact-topbar, sidebar-urlbar,
+//   window-default, resize-gaps, rdm-close, newtab-icon-plate,
+//   favicons-auto, popup-hover, sites-theme  layout and system after the
+//               RC5 test (RC6, agent L, hune/qa-rc6layout.ts): the Ctrl+B
+//               cycle, icons only back after a resize, the compact top bar
+//               card, the address in the sidebar as a tab row, the first
+//               window's width, the gaps at any width, responsive mode
+//               leaving nothing, icon plates at night, icons fetched in the
+//               background, no hover under a menu, pages following the theme.
 //   packs-download  only with --only packs-download, on a light build
 //               (package.ts --packs): a local server stands in for
 //               hune.packs.baseUrl (--packs-dir, default
@@ -194,6 +203,19 @@ import {
   checkReminder,
 } from "./qa-system.ts";
 
+import {
+  checkCompactTopbar,
+  checkCtrlBCycle,
+  checkFaviconsAuto,
+  checkIconsOnlyReturn,
+  checkNewtabIconPlate,
+  checkPopupHover,
+  checkRdmClose,
+  checkResizeGaps,
+  checkSidebarUrlbar,
+  checkSitesTheme,
+  checkWindowDefault,
+} from "./qa-rc6layout.ts";
 import { startGuard } from "./qa-sandbox.ts";
 import {
   checkCompactReveal,
@@ -334,7 +356,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   const only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme",
   ).split(",");
   const langs = arg("--langs", "en-US,fr,de").split(",");
   const themes = arg("--themes", "day,night").split(",");
@@ -417,6 +439,17 @@ async function main(): Promise<void> {
   await go("startup-theme", (d, f) => checkStartupTheme(bin, d, f));
   await go("bookmarks-layout", (d, f) => checkBookmarksLayout(bin, d, f));
   await go("overlays", (d, f) => checkOverlays(bin, d, f));
+  await go("ctrlb-cycle", (d, f) => checkCtrlBCycle(bin, d, f));
+  await go("icons-only-return", (d, f) => checkIconsOnlyReturn(bin, d, f));
+  await go("compact-topbar", (d, f) => checkCompactTopbar(bin, d, f));
+  await go("sidebar-urlbar", (d, f) => checkSidebarUrlbar(bin, d, f));
+  await go("window-default", (d, f) => checkWindowDefault(bin, d, f));
+  await go("resize-gaps", (d, f) => checkResizeGaps(bin, d, f));
+  await go("rdm-close", (d, f) => checkRdmClose(bin, d, f));
+  await go("newtab-icon-plate", (d, f) => checkNewtabIconPlate(bin, d, f));
+  await go("favicons-auto", (d, f) => checkFaviconsAuto(bin, d, f));
+  await go("popup-hover", (d, f) => checkPopupHover(bin, d, f));
+  await go("sites-theme", (d, f) => checkSitesTheme(bin, d, f));
   await go("site-panel-http", (d, f) => checkSitePanelHttp(bin, d, f));
   await go(
     "prelaunch",
