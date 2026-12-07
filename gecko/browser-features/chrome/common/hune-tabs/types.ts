@@ -5,6 +5,9 @@
 /** Off: folding a tab folder leaves its tabs loaded, as in Firefox. */
 export const FOLDER_SLEEP_PREF = "hune.tabs.folderSleep";
 
+/** Each folder's colour and icon, JSON keyed by the tab group id (looks.ts). */
+export const FOLDERS_PREF = "hune.tabs.folders";
+
 /** The parts of a tab the folder rule looks at. */
 export type TabLike = {
   selected?: boolean;

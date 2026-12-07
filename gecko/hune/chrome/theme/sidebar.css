@@ -258,7 +258,7 @@
 }
 
 /* The words of "New tab" stop before the buttons. */
-:root[hune-theme] #tabbrowser-tabs:has(> #hune-sidebar-actions) > #vertical-tabs-newtab-button {
+:root[hune-theme] #tabbrowser-tabs[expanded]:has(> #hune-sidebar-actions) > #vertical-tabs-newtab-button {
   padding-inline-end: calc(var(--h-xs) * 2 + 8px) !important;
 }
 

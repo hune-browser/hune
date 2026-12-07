@@ -2836,3 +2836,47 @@ instead of dying.
 - Limit: the private window's own icon group inside `hune.exe` is not
   replaced (rcedit sets the first icon group only); `private_browsing.exe`
   is.
+
+## 2026-12-06 - v0.9 P3: tab folders with a colour and an icon (`features/v09-p3`)
+
+Issue #57: folders could not be made at all (only Firefox's "Add tab to
+new group", one of nine colour names, no icon). Thomas wants a colour he
+chooses and an icon. Mock-up first: `design/refonte/09-folders.html`.
+
+Choice: a folder stays a Firefox tab group, with Hune's look kept beside
+it. Firefox 161's `tab-group` (`tabgroup.mjs`) keeps a name, `collapsed`
+and a colour that must be one of nine names: its `color` setter writes
+`var(--tab-group-<name>)` into the group's style, and the session store,
+the saved groups and the extension API all carry that name. A free colour
+does not fit there, and an icon has no field at all. So the group gives
+the tabs, their order, folding, drag and drop and the session (id, name,
+folded state survive a restart), and Hune keeps `{ color: "#rrggbb", icon }`
+by group id in `hune.tabs.folders` (`hune-tabs/looks.ts`, at most 200, the
+oldest dropped). `folders.css` maps Firefox's `--tab-group-*` colours to the
+folder's colour with `!important`, so what Firefox still draws (drag
+targets, the icons-only sidebar) follows it.
+
+Firefox's group UI is replaced, not restyled:
+- `TabGroupCreateByUser` (a tab dropped onto another, any user-made group)
+  is stopped on the tab strip, before `Tabbrowser.on_TabGroupCreateByUser`
+  opens `tabGroupMenu.openCreateModal`; Hune's editor opens instead and
+  Cancel ungroups, as Firefox's panel does.
+- The right click on a group label (`tabgroup.mjs` calls `openEditModal`
+  from the label's own listener) is caught in the capture phase on the strip
+  and opens Hune's folder menu.
+- Any other way to Firefox's panel: its `popupshowing` is cancelled and
+  Hune's editor opens on `tabGroupMenu.activeGroup`.
+- Firefox's tab menu entries (`context_moveTabToNewGroup`, ...) are hidden by
+  CSS (Firefox toggles their `hidden` on each opening); Hune's three entries
+  are added on the first opening, after `_ensureMenuArranged`, whose layout
+  throws on items it does not know.
+
+A folder belongs to the space its tabs are in: `hune-folder-away` when the
+space switcher hid all its tabs (`gBrowser.hideTab`), so its row is not
+drawn in the other spaces.
+
+Proof: `huneTabs.test.ts` (looks, colours, placement, targets),
+`hune/folders_test.ts` (CA-32: no "group" in the folder strings of the 11
+languages, Firefox's group entries hidden), QA `folders` (CA-30, CA-31,
+CA-32, `hune/qa-folders.ts`), bench `folders`, `folder-editor`,
+`folders-icons-only`, `menu-folder`, `menu-tab-folders`.
