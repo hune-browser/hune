@@ -218,6 +218,8 @@ export function openPanel(doc: Document, o: PanelOptions): Panel {
   }
   hue.setAttribute("aria-valuemin", "0");
   hue.setAttribute("aria-valuemax", "359");
+  sv.setAttribute("aria-valuemin", "0");
+  sv.setAttribute("aria-valuemax", "100");
   const hexField = h(doc, "label", "field hst-hex");
   const preview = h(doc, "span", "hst-preview");
   const hexInput = h(doc, "input");
@@ -521,6 +523,7 @@ export function openPanel(doc: Document, o: PanelOptions): Panel {
       "aria-valuetext",
       `${Math.round(hsv[1] * 100)} %, ${Math.round(hsv[2] * 100)} %`,
     );
+    sv.setAttribute("aria-valuenow", String(Math.round(hsv[1] * 100)));
     hue.setAttribute("aria-valuenow", String(Math.round(hsv[0])));
     if (doc.activeElement !== hexInput) hexInput.value = hex;
   }
@@ -536,6 +539,8 @@ export function openPanel(doc: Document, o: PanelOptions): Panel {
   function finish(): void {
     if (closed) return;
     closed = true;
+    if (frame) doc.defaultView?.cancelAnimationFrame(frame);
+    frame = 0;
     doc.removeEventListener("keydown", onKey, true);
     panel.classList.add("closing");
     doc.defaultView?.setTimeout(() => panel.remove(), 160);

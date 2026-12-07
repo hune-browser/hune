@@ -202,7 +202,7 @@ No Floorp file. Hune's files:
 | File | Why | Milestone |
 | --- | --- | --- |
 | `browser-features/chrome/common/hune-space-theme/` (new feature, its test in `hune/features_test.ts` and `hune/check.ts` `FEATURES`) | The space theme panel and the variables it sets on the window and on Hune's pages; spaces read and written only through `hune-spaces/api.ts`, in its `spaces.ts`; the theme is kept in the space's look (`theme`) | Redesign T12 |
-| `hune/chrome/theme/space-theme.css`, `hune/prefs/space-theme.js` (no pref yet) | The look of each space, the panel, the loading card (#56) | Redesign T12 |
+| `hune/chrome/theme/space-theme.css`, `hune/prefs/space-theme.js` (global tint and Windows 11 backdrop prefs since v0.9 P4) | The look of each space, the panel, the loading card (#56) | Redesign T12 |
 | `hune/visual.ts` (screens `space-theme-gradient`, `space-theme-plain`, `space-theme-rose`, `loading`; the local page `/slow`; `closeOverlays` closes the panel) | The panel and the loading card in the visual bench | Redesign T12 |
 
 ## v0.9 P0: blockers
