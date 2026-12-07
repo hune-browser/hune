@@ -162,6 +162,12 @@ function commands(): Array<{ file: string; arg: string }> {
  * a browser is not on the list: it goes through `launchHune`.
  */
 const NOT_A_BROWSER: Record<string, Record<string, string>> = {
+  "autotest.ts": {
+    "Deno.execPath()":
+      "runs the phase scripts, which start browsers through launchHune",
+    "cmd":
+      "exec(): powershell, reg, tar, taskkill, tasklist, shutdown, the setup and its uninstaller; refuses a browser",
+  },
   "check.ts": { "Deno.execPath()": "runs deno tests" },
   "compare.ts": { '"powershell"': "reads a file version" },
   "installer.ts": { "iscc": "Inno Setup compiler" },

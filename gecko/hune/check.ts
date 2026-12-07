@@ -73,6 +73,7 @@ const STEPS: [string, string[]][] = [
     "hune/qa_sandbox_test.ts",
     "hune/devurls_test.ts",
   ]],
+  ["autotest tests", ["test", "-A", "hune/autotest_test.ts"]],
   ["visual tests", [
     "test",
     "-A",
