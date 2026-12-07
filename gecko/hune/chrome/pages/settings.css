@@ -240,6 +240,8 @@ button.row.srow:hover { background: var(--hover); }
 .keys { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; margin: 0; font-size: var(--t-ui); }
 .keys dt { color: var(--text-2); }
 .keys dd { margin: 0; }
+.keys-find { margin: var(--s-4) 0 var(--s-2); max-width: 320px; }
+.keys + .group-title, .keys-find + .group-title { margin-top: var(--s-4); }
 .keys .combo, .keys:not(.own-keys) dd { direction: ltr; unicode-bidi: isolate; }
 .own-keys { align-items: center; }
 .own-keys dd { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }

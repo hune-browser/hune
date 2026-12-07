@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: MPL-2.0
+//
+// The logic of "Fetch icons" (hune/chrome/modules/HuneFavicons.sys.mjs) that
+// needs no browser: which sites to ask, and the polite loop that asks them
+// (a few at a time, one answer per site, stop on cancel). Plain functions,
+// so the host tests (hune/favicons_test.ts) run the same file.
+
+/** A site's icon above this many bytes is not kept. */
+export const MAX_ICON_BYTES = 256 * 1024;
+/** Sites asked in one run, most visited first. */
+export const MAX_ORIGINS = 3000;
+/** Sites asked at the same time. */
+export const CONCURRENCY = 3;
+
+/**
+ * The web sites of `urls`, once each and in the order they first appear,
+ * as { origin, url } (url: the first page seen on that site). Anything that
+ * is not http or https is left out.
+ *
+ * @param {Iterable<string>} urls
+ * @param {number} [max]
+ * @returns {{ origin: string, url: string }[]}
+ */
+export function sitesOf(urls, max = MAX_ORIGINS) {
+  const seen = new Map();
+  for (const raw of urls) {
+    let u;
+    try {
+      u = new URL(raw);
+    } catch (_) {
+      continue;
+    }
+    if (u.protocol !== "https:" && u.protocol !== "http:") continue;
+    if (!seen.has(u.origin)) seen.set(u.origin, { origin: u.origin, url: raw });
+    if (seen.size >= max) break;
+  }
+  return [...seen.values()];
+}
+
+/**
+ * Asks each site for its icon. `load(site)` returns what to keep or null,
+ * `save(site, icon)` keeps it. At most `concurrency` sites at a time;
+ * `onProgress({ done, total, saved })` after each answer; `signal.aborted`
+ * stops before the next site. Returns { done, saved, cancelled }.
+ *
+ * @typedef {{ origin: string, url: string }} Site
+ * @param {Site[]} sites
+ * @param {{
+ *   load: (site: Site) => Promise<unknown>,
+ *   save: (site: Site, icon: unknown) => Promise<void>,
+ *   onProgress?: (p: { done: number, total: number, saved: number }) => void,
+ *   signal?: AbortSignal,
+ *   concurrency?: number,
+ * }} options
+ * @returns {Promise<{ done: number, saved: number, cancelled: boolean }>}
+ */
+export async function fetchIcons(
+  sites,
+  { load, save, onProgress = () => {}, signal, concurrency = CONCURRENCY },
+) {
+  let next = 0;
+  let done = 0;
+  let saved = 0;
+  const worker = async () => {
+    while (!signal?.aborted && next < sites.length) {
+      const site = sites[next++];
+      try {
+        const icon = await load(site);
+        if (icon && !signal?.aborted) {
+          await save(site, icon);
+          saved++;
+        }
+      } catch (_) {
+        // A site that does not answer keeps its letter or globe.
+      }
+      done++;
+      onProgress({ done, total: sites.length, saved });
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, sites.length) }, worker),
+  );
+  return { done, saved, cancelled: Boolean(signal?.aborted) };
+}

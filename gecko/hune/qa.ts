@@ -24,6 +24,10 @@
 //               and the settings (backup of tabs and spaces) work; the
 //               Floorp actors Hune trimmed stay
 //               off web pages and the new tab (docs/light.md).
+//   pages-glow  no radial gradient (glow, stars) behind Hune's pages, day
+//               and night (v0.9 CA-60).
+//   neterror    a refused port shows Hune's error page, day and night, and
+//               its retry button reloads once the server is up (CA-61).
 //   routes      each hune:// address typed in the address bar and each
 //               about: page that leads to Hune's opens its page, and the
 //               bar shows hune://<name> (redesign T0).
@@ -110,6 +114,7 @@ import {
 } from "./qa-onboarding.ts";
 import { checkPacks, checkPacksDownload } from "./qa-packs.ts";
 import { checkPages, checkRoutes } from "./qa-pages.ts";
+import { checkNetError, checkPagesGlow } from "./qa-hunepages.ts";
 import {
   checkNetwork,
   checkOffline,
@@ -235,7 +240,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   const only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror",
   ).split(",");
   const langs = arg("--langs", "en-US,fr,de").split(",");
   const themes = arg("--themes", "day,night").split(",");
@@ -266,6 +271,8 @@ async function main(): Promise<void> {
   await go("no-dev-urls", (d, f) => checkNoDevUrls(bin, d, f));
   await go("adblock-unpinned", (d, f) => checkAdblockUnpinned(bin, d, f));
   await go("sandbox-dirs", (d, f) => checkSandboxDirs(bin, d, f));
+  await go("pages-glow", (d, f) => checkPagesGlow(bin, d, f));
+  await go("neterror", (d, f) => checkNetError(bin, d, f));
   await go("urlbar-focus", (d, f) => checkUrlbarFocus(bin, d, f));
   await go("popup-tint", (d, f) => checkPopupTint(bin, d, f));
   await go("caption-corner", (d, f) => checkCaptionCorner(bin, d, f));

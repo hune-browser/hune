@@ -834,7 +834,7 @@ const SCREENS: Screen[] = [
     selector: ".hp-head h1",
   }),
   pageScreen("bookmarks", "Bookmarks", "about:bookmarks", LISTED, seedLibrary, {
-    selector: ".hp-head h1",
+    selector: ".crumb",
   }),
   pageScreen("memory", "Memory (hune://memory)", "about:usage"),
   pageScreen("config", "hune://config", "about:config"),
@@ -844,7 +844,10 @@ const SCREENS: Screen[] = [
     "about:certerror?e=nssBadCert&u=https%3A//expired.example.org/&c=UTF-8&d=%20",
     DRAWN,
     undefined,
-    { errorPage: true },
+    {
+      errorPage: true,
+      selector: "#errorPageContainer, net-error-card, .felt-privacy-container",
+    },
   ),
   pageScreen(
     "error-network",
@@ -852,7 +855,10 @@ const SCREENS: Screen[] = [
     "about:neterror?e=dnsNotFound&u=https%3A//no-such-host.invalid/&c=UTF-8&d=%20",
     DRAWN,
     undefined,
-    { errorPage: true },
+    {
+      errorPage: true,
+      selector: "#errorPageContainer, net-error-card, .felt-privacy-container",
+    },
   ),
   pageScreen(
     "passwords",
