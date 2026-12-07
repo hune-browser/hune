@@ -10,12 +10,14 @@ import {
   hexHue,
   hueHex,
   newFolderLook,
+  NO_ICON,
   normalHex,
   parseFolderLooks,
   withLook,
   withoutLook,
 } from "../looks.ts";
 import { moveTargets } from "../menus.ts";
+import { closedKept, keepableUrl, parseKept, withoutKept } from "../kept.ts";
 import {
   assert,
   assertEquals,
@@ -177,6 +179,45 @@ function testMoveTargets(): void {
   );
 }
 
+function testKept() {
+  assertEquals(keepableUrl("about:newtab"), false, "a blank page");
+  assertEquals(keepableUrl("https://example.com/"), true, "a site");
+  const kept = parseKept(JSON.stringify({
+    a: {
+      name: "Docs",
+      color: "#5E7387",
+      icon: "none",
+      space: null,
+      tabs: [{ url: "https://example.com/", title: "x" }, {
+        url: "about:blank",
+      }],
+    },
+    b: { name: "Bad", color: "red", icon: "star", tabs: [] },
+  }));
+  assertEquals(
+    Object.keys(kept).join(","),
+    "a",
+    "a malformed folder is dropped",
+  );
+  assertEquals(kept.a.tabs.length, 1, "a blank tab is not kept");
+  assertEquals(kept.a.color, "#5e7387", "colour");
+  assertEquals(closedKept(kept, new Set(["a"]), null).length, 0, "open");
+  assertEquals(closedKept(kept, new Set(), null).length, 1, "closed");
+  assertEquals(closedKept(kept, new Set(), "s").length, 1, "any space");
+  assertEquals(Object.keys(withoutKept(kept, "a")).length, 0, "forgotten");
+}
+
+function testNoIcon() {
+  assertEquals(newFolderLook([], false).icon, NO_ICON, "no icon");
+  assertEquals(newFolderLook([]).icon, "star", "star");
+  assertEquals(
+    parseFolderLooks(JSON.stringify({ a: { color: "#fff", icon: NO_ICON } })).a
+      .icon,
+    NO_ICON,
+    "kept",
+  );
+}
+
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
     { name: "tabs to sleep", fn: testTabsToSleep },
@@ -189,6 +230,8 @@ export async function runAllTests(): Promise<void> {
     { name: "CA-31 : a folder shows in its own space", fn: testAway },
     { name: "CA-30 : the editor opens beside its row", fn: testEditorPlace },
     { name: "CA-30 : move to another folder", fn: testMoveTargets },
+    { name: "RC5 : kept folders", fn: testKept },
+    { name: "RC5 : a folder with no icon", fn: testNoIcon },
   ];
   await runTests("huneTabs.test.ts", tests);
 }

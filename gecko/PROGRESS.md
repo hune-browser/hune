@@ -92,3 +92,4 @@ marked **Decision** and explained in `JOURNAL.md`.
 | --------------------------------------------------------------------- | ----- | --------------------------------------------------------------------------- |
 | Engine marks in the welcome tour, new tab, settings, address bar (#64) | done  | QA `engines-brands` (fails on RC3, green on CI 47842893573); `engine_icons_test.ts` |
 | Installer key under `Software\Hune\Hune-Web`, none named floorp (#65)  | done  | `registry-names` (CI 47842893573); local start of a patched RC3 copy         |
+| Tabs and folders after the RC4 test (row click, sleep delay, kept folders, no icon, Ctrl+T quick search, sleep marks, icons-only tiles, one Hune icon) | written | host checks pass; QA `folders-rc5`, `folder-kept`, `sleep-icon`, `tab-favicons`, `launcher-search` to be validated by the final CI |

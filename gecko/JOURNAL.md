@@ -2914,3 +2914,18 @@ State of the base (origin/gecko at `1542465`, P2 to P8 merged, P1 not yet):
   (`engines-brands`, `registry-names`). The first run, 47834497901, failed only on
   the known flake `pages` "pdf (fr-night)" (#49, Gecko). Its installer is the
   fourth candidate.
+
+## 2026-12-07, RC4 test: tabs, folders and sleep (fix/v09-rc5-tabs)
+
+- Folders: a click on the whole row folds; sleep after a delay (600 s, a
+  setting); "Keep this folder" keeps a copy in `hune.tabs.kept` and draws the
+  closed ones as rows (Firefox's groups die with their last tab, so a copy was
+  the simplest way); no-icon folders; two sidebar buttons can be hidden.
+- Ctrl+T no longer makes a tab: the quick search floats over the page and the
+  urlbar controller opens what is validated in a new tab.
+- Sleeping tabs keep a quiet favicon and a moon; icons-only: the close button
+  replaces the favicon on hover; folder tile 40 x 40 and a rail on its tabs.
+- about:home, new tab and welcome take `favicon.svg` like Hune's own pages
+  (`FAVICON_DEFAULTS`, a `RUNTIME_FIXES` entry).
+- Not run: no Hune started and no CI on this branch (the PC froze earlier);
+  the five QA checks of `qa-rc5tabs.ts` are for the final CI.

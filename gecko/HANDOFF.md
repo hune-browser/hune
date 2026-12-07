@@ -213,6 +213,15 @@ milestone: `PROGRESS.md`. Windows checks for Thomas: `TESTER.md`.
 - `hune/migrate-profile.ts` (Zen or Firefox session into Hune, TESTER.md 3m)
   tested on hand-made profiles only, not yet on a real Zen profile.
 
+## Branch fix/v09-rc5-tabs (2026-12-07), to be merged with the other RC5 branches
+
+Tabs, folders and sleep after Thomas's RC4 test: details in
+`docs/verification-v09.md`, "RC4 test, tabs and folders". Host checks pass;
+nothing was started and no CI ran: the five QA checks in `hune/qa-rc5tabs.ts`
+(`folders-rc5`, `folder-kept`, `sleep-icon`, `tab-favicons`, `launcher-search`)
+are for the final CI. When merging, `hune/qa.ts`'s `--only` list is the union of
+names; the pages locale files keep both sides.
+
 ## Current state (2026-12-07, v0.9 fourth candidate)
 
 **Where we are.** `fix/v09-rc4` closes the two points the RC3 left open: engine
