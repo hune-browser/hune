@@ -13,7 +13,10 @@ import {
   shouldShowReleaseNotesChoice,
 } from "../common/release-notes.ts";
 import { huneAboutPages } from "../../chrome/common/hune-pages/url.ts";
-import { syncChromeScheme } from "../../chrome/common/hune-theme/early.ts";
+import {
+  registerFirstPaint,
+  syncChromeScheme,
+} from "../../chrome/common/hune-theme/early.ts";
 
 // Floorp's mode-aware startup opens the versioned release notes. Firefox's
 // separate milestone-update page ignores that choice and can open a second tab.

@@ -114,7 +114,6 @@ export async function checkLayoutMenu(
 const FRAME_READ = `
   const bg = (e) => { const c = getComputedStyle(e); return { color: c.backgroundColor, image: c.backgroundImage }; };
   const q = (s) => document.querySelector(s);
-  const probe = document.createElement("div");
   probe.style.cssText = "position:fixed;width:1px;height:1px;background:var(--hune-popup)";
   document.body.append(probe);
   const popup = getComputedStyle(probe).backgroundColor;
@@ -235,13 +234,53 @@ export async function checkStartupTheme(
     try {
       await s.m.setContext("chrome");
       const got = await run<
-        { toolbar: number; content: number; theme: string | null }
+        {
+          toolbar: number;
+          content: number;
+          skeleton: boolean;
+          firstFrame: string;
+          theme: string | null;
+        }
       >(
         s.m,
-        `return { toolbar: Services.prefs.getIntPref("browser.theme.toolbar-theme", 2),
+        `const root = document.documentElement;
+         const had = root.getAttribute("hune-theme");
+         root.removeAttribute("hune-theme");
+         const firstFrame = getComputedStyle(root).backgroundColor;
+         if (had) root.setAttribute("hune-theme", had);
+         return { toolbar: Services.prefs.getIntPref("browser.theme.toolbar-theme", 2),
           content: Services.prefs.getIntPref("browser.theme.content-theme", 2),
-          theme: document.documentElement.getAttribute("hune-theme") };`,
+          skeleton: Services.prefs.getBoolPref("browser.startup.preXulSkeletonUI", true),
+          firstFrame,
+          theme: root.getAttribute("hune-theme") };`,
       );
+      const wantFrame = mode === "day"
+        ? "rgb(241, 228, 209)"
+        : mode === "night"
+        ? "rgb(18, 16, 22)"
+        : null;
+      if (got.skeleton) {
+        f.push(
+          finding(
+            "startup-theme",
+            "the Windows start-up skeleton is still on",
+            JSON.stringify(got),
+            "visible bug",
+            "hune/prefs/hune.js",
+          ),
+        );
+      }
+      if (wantFrame && got.firstFrame !== wantFrame) {
+        f.push(
+          finding(
+            "startup-theme",
+            `hune.theme.mode=${mode}: the frame before the theme is ${got.firstFrame}, not ${wantFrame}`,
+            JSON.stringify(got),
+            "visible bug",
+            "browser-features/chrome/common/hune-theme/early.ts",
+          ),
+        );
+      }
       d[mode] = got;
       if (got.toolbar !== want || got.content !== want) {
         f.push(

@@ -326,6 +326,11 @@ pref("browser.compactmode.show", true);
 pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 pref("svg.context-properties.content.enabled", true);
 pref("layout.css.prefers-color-scheme.content-override", 2);
+// No Windows start-up skeleton: it draws a window from the colours Firefox
+// saved at the last exit (a dark frame on a dark system) before Hune's theme
+// exists, then the real theme replaces it (Thomas, RC4 test). The first frame
+// is Hune's own frame colour instead (hune-theme/early.ts, firstPaintCss).
+pref("browser.startup.preXulSkeletonUI", false);
 pref("browser.theme.toolbar-theme", 2);
 pref("browser.theme.content-theme", 2);
 // Empty: Firefox uses the system's language when it is built in
