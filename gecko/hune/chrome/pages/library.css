@@ -216,6 +216,7 @@ html.ui body.hp-page {
 .hp-page .sheet h2 { margin: 0 0 var(--s-2); font: 600 var(--t-lg)/var(--l-lg) var(--font-sans); }
 .hp-page .sheet p { margin: 0 0 var(--s-4); color: var(--muted); }
 .hp-page .sheet .select { width: 100%; }
+.hp-page .sheet .hui-select { display: flex; }
 .hp-page .sheet-foot { display: flex; justify-content: flex-end; gap: var(--s-2); margin-top: var(--s-5); }
 .hp-page .toast {
   position: fixed;

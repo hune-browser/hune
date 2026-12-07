@@ -54,3 +54,13 @@ are marked **Decision** and explained in `JOURNAL.md`.
 | Verification of v0.9 against the plan and #57 | done; 4 CA not met, 5 partial, listed | `docs/verification-v09.md` |
 | Final candidate CI | green, first attempt | run 47756392679 |
 | Bench (start, memory) | measured headless on Thomas's desktop | `docs/verification-v09.md`, "Measured" |
+
+## 2026-12-07 (v0.9 remaining, `fix/v09-remaining`)
+
+| Item | State | Proof |
+| --- | --- | --- |
+| Global tint control in Settings > Appearance (CA-43, #60), kept after a restart | done | QA `global-tint`, run 47785732390 |
+| Themed selects in Settings, Extensions and Library (CA-10, #59) | done | QA `selects`, run 47785732390 |
+| Spaces step takes six spaces (CA-14) | done | QA `onboarding-spaces`, run 47785732390 |
+| New tab background kept after a restart (CA-73) | done | QA `newtab-background`, run 47785732390 |
+| Mica as the default Windows 11 backdrop | done (pixels not provable on the runner) | `hune/prefs/space-theme.js`; QA `mica` reads backdrop 1 |

@@ -22,6 +22,9 @@ runs, not against the phase agents' own summaries.
     (`Hune-0.1.0-gecko.1-windows-x86_64-setup.exe`, 96,413,283 bytes,
     SHA-256 `2d7a1f91f96f08ea4f75473409779ed463a7bc2e18709183e3c1ad19ec43ca06`).
     Commits after it touch documentation only.
+  - Run of `fix/v09-remaining` (CA-10, CA-14, CA-43, CA-73): **47785732390**
+    (`bb7f24a`, `gecko` merged in): green at the first attempt, 64 checks,
+    64 ok, 0 finding, the same single skip (`mica`).
 - **Host**: `deno run -A hune/check.ts` (format, lint, types, unit tests)
   and `deno task test:host` (2312 passed, 0 failed, 11 ignored) in `gecko/`,
   on Windows, on this branch.
@@ -40,11 +43,11 @@ test only), **partial** (proven in part; what is missing is said),
 | CA-03 | No dev-port fallback outside `import.meta.env.DEV` | `devurls_test.ts`, CA-01 | CI |
 | CA-04 | uBlock Origin unpinned | QA `adblock-unpinned`: area `unified-extensions-area`, nothing in `nav-bar` | CI |
 | CA-05 | No picture-in-picture toggle on videos by default | `hune/prefs/hune.js:445` sets the toggle pref false; QA `prefs` runs `prefcheck` (295 Hune prefs, 295 applied, 0 differ); the switch is in Settings (`settings.js:593`) | CI |
-| CA-10 | No native `<select>` in Hune's pages | Welcome and import: QA `onboarding` scan, `firstrun_test.ts`. **Settings, extensions and the library page still build native selects** (`firstrun_test.ts` lists them as `PENDING`: `settings.js` 6 places, `extensions.js:187`, `library.js:181`) | partial |
+| CA-10 | No native `<select>` in Hune's pages | Welcome and import: QA `onboarding` scan. Settings, extensions and the library pages (history, bookmarks, downloads, passwords) now draw `HuneSelect` too (#59): `firstrun_test.ts` scans every page with no pending list; QA `selects` opens a Settings and a History select, checks no native `<select>`, the menu inside the window and a keyboard pick. Green in run 47785732390 | CI |
 | CA-11 | Import step fits with no scroll | QA `onboarding-fit`: every step at 1440x900, import and spaces at 1024x768, `scrollHeight == clientHeight` | CI |
 | CA-12 | Per-row import progress and summary | QA `import-progress`: waiting, running with counts, done, summary "2,800 items brought in." (slow fake importer) | CI |
 | CA-13 | Brave, Ecosia, Qwant, You.com logos | QA `engines-logos`: local icon server fixture, letter tile when no icon, real engines with `image: true, loaded: true` | CI |
-| CA-14 | Spaces step: create, edit, remove | QA `onboarding-spaces`: name, colour, icon, remove, add back, kept after "Open Hune". **Up to five spaces, not six** (`hune-spaces` takes the first five, JOURNAL P1) | CI (5, not 6) |
+| CA-14 | Spaces step: create, edit, remove | QA `onboarding-spaces`: name, colour, icon, remove, add back, kept after "Open Hune". Up to six spaces as the plan says (`MAX_SPACES` 6, `hune-spaces` takes six; the step's grid is two columns, three rows); QA adds up to six, removes one, adds back, and checks the five named spaces made. Green in run 47785732390 | CI |
 | CA-15 | Language change without reload | QA `onboarding-language`: same `document`, 12 samples shown at full opacity, title translated in place | CI |
 | CA-16 | "Fetch icons" after an import, cancellable | QA `import-favicons`: offer shown, 2 icons found, limits (redirect, big, loopback) refused, no leak | CI |
 | CA-20 | Compact edge reveal | QA `compact-reveal`: 12 px zone full height, dwell 60 ms, sidebar and top bar shown | CI |
@@ -58,9 +61,9 @@ test only), **partial** (proven in part; what is missing is said),
 | CA-31 | Fold, hold tabs, per space, sleep | QA `folders` (fold, space); sleep on fold reads Hune's request even when Firefox refuses the unload (commit `241e585`). Real memory given back by a folded folder on a real PC: **manual** | partial |
 | CA-32 | No "group" in the interface | `folders_test.ts` (11 languages) | host |
 | CA-40 | In-panel colour picker | QA `space-colour`: no native colour input, real mouse events move the dot and `--g1`, hex typed | CI |
-| CA-41 | Real see-through (Mica) on Windows 11 | QA `mica` checks the transparency chain (prefs, `-moz-windows-mica`, transparent root) but **skips the pixel test**: the runner has no GPU and draws no backdrop. `widget.windows.mica` is on (`hune/prefs/space-theme.js`) | manual |
+| CA-41 | Real see-through (Mica) on Windows 11 | QA `mica` checks the transparency chain (prefs, `-moz-windows-mica`, transparent root) but **skips the pixel test**: the runner has no GPU and draws no backdrop. `widget.windows.mica` is on (`hune/prefs/space-theme.js`), with the Mica material (`widget.windows.mica.toplevel-backdrop` 1, decision of 2026-12-07; acrylic is 2) | manual |
 | CA-42 | No space layer behind a loading page | QA `loading-clean`: `background-image: none`, no animation, at start and after 800 ms | CI |
-| CA-43 | Global tint in Settings > Appearance | QA `global-tint` proves the render from the prefs `hune.theme.tint` and `hune.theme.tint.angle`. **There is no control in Settings**: only `about:config` sets it | not met |
+| CA-43 | Global tint in Settings > Appearance | Control in Settings > Appearance > Global tint (`settings-tint.js`, #60): swatches, a picker (saturation and brightness, hue, hex) and the angle (dial and eight directions), no system control. QA `global-tint` renders from the prefs, then drives the control (swatch, direction, typed hex, dial key, None), and after a restart reads the same tint in the window and in Settings, then again once the restored Settings tab has loaded (a restored tab used to write its stale hex back, fixed in `bb7f24a`). Green in run 47785732390 | CI |
 | CA-50 | Address bar focus does not grow; 2 px ring; side width | QA `urlbar-focus` | CI |
 | CA-51 | Popups take the space tint | QA `popup-tint`: six surfaces differ between two spaces | CI |
 | CA-52 | Close button in the corner | QA `caption-corner`: right edge = window width, top 0 | CI |
@@ -76,7 +79,7 @@ test only), **partial** (proven in part; what is missing is said),
 | CA-70 | New tab mock-up approved first | `design/refonte/08-newtab.html` and shots posted on #57; Thomas chose a mix of A and B (decision 2026-12-07, not written on #57) | done |
 | CA-71 | Built page matches, one of the three pictures | QA `newtab-page`: picture follows the theme and the glow switch; bench `newtab-*` | CI |
 | CA-72 | Three pictures ship, under 400 KB at 2560 px | `newtab_test.ts` | host |
-| CA-73 | Background control live and kept after restart | QA `newtab-page` (switches live); kept after a restart: **not checked** (prefs, expected to hold) | partial |
+| CA-73 | Background control live and kept after restart | QA `newtab-background`: clicks Plain colour and Honey in Settings, the new tab page follows, then a restart on the same profile shows the same background on the page and in Settings. Green in run 47785732390 | CI |
 | CA-80 | Icon mark 56 to 62 % of the tile | `icon_test.ts` (16, 24, 32, 48; app and private icons) | host |
 | CA-81 | Icon sheet beside Windows' icons | `hune/branding/icon-sheet.py` makes it; the PNG is not committed. Thomas looks at the taskbar | manual |
 | CA-90 | No English left in French | `locales_pages_test.ts` (pages and window, ten languages, placeholders kept); QA `strings` | CI |
@@ -98,7 +101,7 @@ test only), **partial** (proven in part; what is missing is said),
 | 4a | Colour dot does not move, no colour can be picked | CA-40 | CI |
 | 4b | Blur does nothing | Blur and transparency act on the Windows 11 backdrop only where it is drawn (P4); on the runner nothing is behind the window | manual |
 | 4c | See-through mode (Mica, #56) | CA-41 | manual |
-| 4d | Any theme colour plus orientation | CA-43: render works from prefs, **no settings control** | not met |
+| 4d | Any theme colour plus orientation | CA-43: Settings > Appearance > Global tint | CI |
 | 5 | New tab background; wallpaper setting lost | CA-71, CA-72, CA-62 | CI |
 | 6 | Compact: hover zone, top bar, icons only, resize | CA-20, CA-21, CA-22 | CI (feel: manual) |
 | 7 | Loading backdrop | CA-42 | CI |
@@ -107,7 +110,7 @@ test only), **partial** (proven in part; what is missing is said),
 | 10 | Tab folders with colour and icon | CA-30, CA-31, CA-32 | CI (drag: manual) |
 | 11 | PiP toggle on videos | CA-05 | CI |
 | 12 | Engine logos are letters | CA-13 | CI |
-| 13 | Spaces step: several spaces, colour, icon | CA-14 (five at most) | CI |
+| 13 | Spaces step: several spaces, colour, icon | CA-14 (six at most) | CI |
 | 14 | Language flash | CA-15 | CI |
 | 15 | Space name menu; separate space area | CA-25 | CI |
 | 16 | Address bar focus, side width, extensions button | CA-50, CA-04 | CI |
@@ -141,18 +144,18 @@ test only), **partial** (proven in part; what is missing is said),
 
 ## Left out on purpose (too big or uncertain for P10)
 
-- Native selects of Settings, Extensions and Library (CA-10).
-- A Settings control for the global tint and its angle (CA-43, #57 4d).
 - The import fixtures for Chrome, Edge and Firefox in the real browser
   (CA-92), the menu sweep (CA-93), the shortcut sweep that sends every key
   (CA-56), the CI budget check (CA-94), the full edge-distance audit
   (CA-57).
-- Folder looks are capped at 200 (`hune-tabs/looks.ts`, `MAX_LOOKS`): past
-  200 folders, the oldest-edited folder falls back to the default look,
-  even if it is still open. Pruning by live folders needs the closed
-  windows of the session; not changed.
+- Folder looks are capped (`hune-tabs/looks.ts`, `MAX_LOOKS`, raised from
+  200 to 1000 in the follow-up): a look is dropped when its folder closes,
+  so the cap only bounds the looks left by windows that closed unseen.
+  Pruning by live folders still needs the closed windows of the session.
 - The private icon group inside `hune.exe` (rcedit sets the first group
-  only).
+  only; replacing another group needs a resource tool the repo does not
+  use, and its effect on the taskbar cannot be seen on the runner). Kept
+  open on #62.
 - The origin of the three desert pictures (`.da/hero-*.jpg`): generated
   images whose tool and prompt are not recorded (`THIRD-PARTY-NOTICES.md`).
   Thomas confirms the source before a public release.
@@ -181,8 +184,8 @@ an install over v0.8:
 6. **Import from his real Zen, Firefox and Chrome** (CA-92 is not covered
    by CI): select menu, progress, no scroll, the icon offer; counts.
 7. **App icon** on the taskbar, Start and Alt+Tab beside other apps (CA-81).
-8. **Settings selects** (CA-10 partial): the dropdowns in Settings,
-   Extensions and Library are still native.
+8. **Settings selects** (CA-10): open a dropdown in Settings, Extensions
+   and History; day and night.
 9. A day of normal use: memory with YouTube against his earlier 1,033 MB.
 
 ## Measured

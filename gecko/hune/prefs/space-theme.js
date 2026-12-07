@@ -15,7 +15,8 @@ pref("hune.theme.tint.angle", 180);
 // Windows 11's backdrop behind the window (decision 2 of the v0.9 plan: a
 // real see-through frame). The runtime then answers @media
 // (-moz-windows-mica) and space-theme.css lets the desktop through a
-// themed space's frame; Windows 10 ignores it. 2 = acrylic: the desktop
-// and the windows behind, blurred (1 would be Mica: the wallpaper only).
+// themed space's frame; Windows 10 ignores it. 1 = Mica: the wallpaper
+// only, light on the GPU and calm (Thomas, 2026-12-07; 2 would be acrylic:
+// the desktop and the windows behind, blurred).
 pref("widget.windows.mica", true);
-pref("widget.windows.mica.toplevel-backdrop", 2);
+pref("widget.windows.mica.toplevel-backdrop", 1);

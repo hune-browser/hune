@@ -133,15 +133,15 @@ button { color: inherit; }
 .srow.bare > .main { display: none; }
 .srow .hint, .hint { color: var(--muted); font-size: var(--t-sm); line-height: var(--l-sm); }
 
-.srow > :is(.btn, .select, .seg, .toggle, .range, .state) { flex: none; }
+.srow > :is(.btn, .select, .hui-select, .seg, .toggle, .range, .state) { flex: none; }
 .srow .mono, .mono { font-family: var(--font-mono); font-size: 13px; }
 .state { color: var(--muted); font-size: var(--t-sm); }
 
 button.toggle { border: 0; padding: 0; cursor: default; }
 .seg > button { cursor: default; }
 button.btn, select.select { cursor: default; }
-select.select { max-width: 260px; }
-select.select.compact { min-width: 0; height: 28px; border-radius: var(--r-sm); }
+select.select, .hui-select { max-width: 260px; }
+select.select.compact, .hui-select.compact > .select { min-width: 0; height: 28px; border-radius: var(--r-sm); }
 .btn.danger:disabled { opacity: .45; }
 
 input.range { width: 180px; accent-color: var(--accent); }

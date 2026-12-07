@@ -12,7 +12,9 @@
 //   loading-clean  while a page loads, the card under it shows no space
 //                  layer and no motion (CA-42, #56).
 //   global-tint    hune.theme.tint and its angle reach the window, under
-//                  the space's colour (CA-43).
+//                  the space's colour (CA-43); the Settings > Appearance
+//                  control sets them (swatch, picker, angle) and they
+//                  survive a restart.
 
 import * as path from "@std/path";
 import { MarionetteClient } from "../tools/src/browser_connector.ts";
@@ -20,6 +22,7 @@ import {
   type Finding,
   finding,
   IS_WINDOWS,
+  openTab,
   OUT,
   poll,
   quit,
@@ -782,7 +785,8 @@ export async function checkGlobalTint(
   d: Record<string, unknown>,
   f: Finding[],
 ): Promise<void> {
-  const s = await start(bin, { prefs: QUIET_PREFS });
+  const profile = Deno.makeTempDirSync({ prefix: "hune-qa-profile-" });
+  const s = await start(bin, { profile, prefs: QUIET_PREFS });
   try {
     await s.m.setContext("chrome");
     const set = async (color: string, angle: number) => {
@@ -840,7 +844,189 @@ export async function checkGlobalTint(
     if (themed.body === themedPlain.body) {
       bad("the tint is not under the space theme", themed);
     }
+    await set("", 180);
+    d.control = await driveTintControl(s.m, bad);
   } finally {
     await quit(s);
   }
+  // Kept after a restart: same profile, nothing set by the check.
+  const again = await start(bin, { profile, prefs: QUIET_PREFS });
+  try {
+    await again.m.setContext("chrome");
+    const kept = await tintNow(again.m);
+    d.afterRestart = kept;
+    if (
+      kept.color !== "#8FA37E" || kept.angle !== 270 || !kept.attr ||
+      !kept.cssAngle.startsWith("270")
+    ) {
+      f.push(finding(
+        "global-tint",
+        "the tint set from Settings is not kept after a restart",
+        JSON.stringify(kept),
+        "visible bug",
+        "hune/chrome/pages/settings-tint.js",
+      ));
+    }
+    await openTab(again.m, "about:settings#appearance");
+    const shown = await poll(
+      () => again.m.executeScript(TINT_CONTROL_STATE),
+      (v: { ready: boolean; checked: string; angle: string }) => v?.ready,
+      15,
+    ) as { checked: string; angle: string };
+    d.controlAfterRestart = shown;
+    if (shown.checked !== "Sage" || shown.angle !== "270") {
+      f.push(finding(
+        "global-tint",
+        "Settings does not show the tint that was kept",
+        JSON.stringify(shown),
+        "visible bug",
+        "hune/chrome/pages/settings-tint.js",
+      ));
+    }
+    // The restored Settings tab gets its form text back (the last hex typed,
+    // stale since None and Sage): that must not write the tint again.
+    await sleep(1500);
+    const settled = await tintNow(again.m);
+    d.afterRestore = settled;
+    if (settled.color !== "#8FA37E" || settled.angle !== 270) {
+      f.push(finding(
+        "global-tint",
+        "the restored Settings tab writes a stale tint back",
+        JSON.stringify(settled),
+        "visible bug",
+        "hune/chrome/pages/settings-tint.js",
+      ));
+    }
+  } finally {
+    await quit(again);
+  }
+}
+
+const TINT_CONTROL_STATE = `
+  const box = document.querySelector("#appearance .tn");
+  const on = box?.querySelector('.wp-tile[aria-checked="true"]');
+  return {
+    ready: !!box && box.getClientRects().length > 0,
+    checked: on?.textContent ?? "",
+    angle: (box?.querySelector(".tn-dial")?.getAttribute("aria-valuenow")) ?? "",
+  };
+`;
+
+async function tintNow(m: MarionetteClient) {
+  await m.setContext("chrome");
+  return await m.executeScript(`
+    const root = document.documentElement;
+    return {
+      color: Services.prefs.getStringPref("hune.theme.tint", ""),
+      angle: Services.prefs.getIntPref("hune.theme.tint.angle", 180),
+      attr: root.hasAttribute("hune-tint"),
+      cssAngle: getComputedStyle(root).getPropertyValue("--tint-angle").trim(),
+    };
+  `) as { color: string; angle: number; attr: boolean; cssAngle: string };
+}
+
+/** What the control does, clicked and typed in the real Settings page. */
+async function driveTintControl(
+  m: MarionetteClient,
+  bad: (what: string, v: unknown) => void,
+): Promise<Record<string, unknown>> {
+  const out: Record<string, unknown> = {};
+  await openTab(m, "about:settings#appearance");
+  const layout = await poll(
+    () =>
+      m.executeScript(`
+        const box = document.querySelector("#appearance .tn");
+        if (!box || !box.getClientRects().length) return null;
+        return {
+          tiles: box.querySelectorAll(".wp-tiles .wp-tile").length,
+          nativeColour: !!box.querySelector('input[type="color"]'),
+          nativeSelect: !!box.querySelector("select"),
+          orientHidden: box.querySelector(".tn-orient").hidden,
+          pickHidden: box.querySelector(".tn-pick").hidden,
+        };
+      `),
+    (v: unknown) => !!v,
+    20,
+  ) as {
+    tiles: number;
+    nativeColour: boolean;
+    nativeSelect: boolean;
+    orientHidden: boolean;
+    pickHidden: boolean;
+  } | null;
+  out.layout = layout;
+  if (!layout) {
+    bad("Settings > Appearance has no global tint control", layout);
+    return out;
+  }
+  if (layout.tiles !== 7) bad("the tint control lacks swatches", layout);
+  if (layout.nativeColour || layout.nativeSelect) {
+    bad("the tint control uses a system control", layout);
+  }
+  if (!layout.orientHidden || !layout.pickHidden) {
+    bad("the tint control shows its angle or picker with no tint", layout);
+  }
+
+  const act = async (script: string) => {
+    await m.setContext("content");
+    await m.executeScript(script);
+    await sleep(500);
+    return await tintNow(m);
+  };
+  const click = (sel: string) =>
+    `document.querySelector(${
+      JSON.stringify("#appearance .tn " + sel)
+    }).click(); return true;`;
+
+  const sky = await act(click('.wp-tile[data-hex="#6E9FBF"]'));
+  out.sky = sky;
+  if (sky.color !== "#6E9FBF" || !sky.attr) {
+    bad("a swatch of the control does not set the tint", sky);
+  }
+  const quarter = await act(click('.tn-quick button[data-deg="90"]'));
+  out.quarter = quarter;
+  if (quarter.angle !== 90 || !quarter.cssAngle.startsWith("90")) {
+    bad("a direction button does not set the angle", quarter);
+  }
+  await m.setContext("content");
+  const orient = await m.executeScript(`
+    const o = document.querySelector("#appearance .tn .tn-orient");
+    return { shown: !o.hidden && o.getClientRects().length > 0,
+      label: o.querySelector(".mono").textContent };
+  `) as { shown: boolean; label: string };
+  out.orient = orient;
+  if (!orient.shown || orient.label !== "90°") {
+    bad("the angle is not shown once a tint is set", orient);
+  }
+  const typed = await act(`
+    document.querySelector("#appearance .tn .tn-other").click();
+    const input = document.querySelector("#appearance .tn .tn-hex input");
+    input.focus();
+    input.value = "#E0763A";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    return true;
+  `);
+  out.typed = typed;
+  if (typed.color !== "#E0763A") {
+    bad("a typed hex colour does not set the tint", typed);
+  }
+  const turned = await act(`
+    document.querySelector("#appearance .tn .tn-dial").dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    return true;
+  `);
+  out.turned = turned;
+  if (turned.angle !== 95) bad("the angle dial ignores the keyboard", turned);
+  const cleared = await act(click(".tn-none"));
+  out.cleared = cleared;
+  if (cleared.color !== "" || cleared.attr) {
+    bad("the None swatch does not clear the tint", cleared);
+  }
+  await act(click('.wp-tile[data-hex="#8FA37E"]'));
+  const kept = await act(click('.tn-quick button[data-deg="270"]'));
+  out.kept = kept;
+  if (kept.color !== "#8FA37E" || kept.angle !== 270) {
+    bad("the control did not leave the tint it was asked for", kept);
+  }
+  return out;
 }

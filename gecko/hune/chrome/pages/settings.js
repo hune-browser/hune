@@ -398,6 +398,20 @@
           ],
         },
         {
+          title: "Global tint",
+          rows: [
+            {
+              kind: "custom",
+              stack: true,
+              label: "Tint",
+              hint: "One colour for every space, laid under each space's own colour.",
+              render: (box) => globalThis.HuneTintSettings?.mount(box),
+              watch: ["hune.theme.tint", "hune.theme.tint.angle"],
+              keywords: "tint colour color angle orientation direction theme frame global",
+            },
+          ],
+        },
+        {
           title: "Animations",
           rows: [
             {
@@ -1921,6 +1935,20 @@
     b.type = "button";
     return b;
   };
+  /** Hune's themed select (ui-select.js) from [value, label] pairs. */
+  const themedSelect = (options, value, label, className = "") =>
+    HuneSelect.create({
+      options: options.map(([v, l]) => ({ value: String(v), label: String(l) })),
+      value: String(value),
+      label,
+      className,
+    });
+  /** Shows a value, keeping one that is not listed (set in about:config). */
+  const showValue = (select, value) => {
+    const v = String(value);
+    if (select.options.some((o) => o.value === v)) select.value = v;
+    else select.setOptions([...select.options, { value: v, label: v }], v);
+  };
   /** The grey line under a row's title, made when the row has none. */
   function hintOf(rowEl) {
     let d = rowEl.querySelector(".d");
@@ -2092,14 +2120,11 @@
 
   function renderDefaultZoom(box) {
     const NAME = "browser.content.full-zoom";
-    const select = make("select", "select");
-    select.setAttribute("aria-label", t("Default zoom"));
-    for (const p of [80, 90, 100, 110, 120, 133, 150, 170, 200, 240, 300]) {
-      const o = make("option", "", `${p} %`);
-      o.value = String(p);
-      select.append(o);
-    }
-    select.value = "100";
+    const select = themedSelect(
+      [80, 90, 100, 110, 120, 133, 150, 170, 200, 240, 300].map((p) => [p, `${p} %`]),
+      100,
+      t("Default zoom"),
+    );
     let cps = null;
     try {
       cps = Cc["@mozilla.org/content-pref/service;1"].getService(
@@ -2108,10 +2133,11 @@
       cps.getGlobal(NAME, null, {
         handleResult(pref) {
           const percent = String(Math.round(Number(pref.value) * 100));
-          if (![...select.options].some((o) => o.value === percent)) {
-            const o = make("option", "", `${percent} %`);
-            o.value = percent;
-            select.append(o);
+          if (!select.options.some((o) => o.value === percent)) {
+            select.setOptions(
+              [...select.options, { value: percent, label: `${percent} %` }],
+              percent,
+            );
           }
           select.value = percent;
         },
@@ -2181,16 +2207,12 @@
         const line = make("div", "space-line");
         const name = make("span", "space-name", space.name);
         const key = make("kbd", "", i < 9 ? `Ctrl+${i + 1}` : "");
-        const icon = make("select", "select compact");
-        icon.setAttribute("aria-label", `${t("Icon of the space")} ${space.name}`);
-        for (const [value, label] of SPACE_ICONS) {
-          const o = make("option", "", t(label));
-          o.value = value;
-          icon.append(o);
-        }
-        icon.value = SPACE_ICONS.some(([v]) => v === all[id]?.icon)
-          ? all[id].icon
-          : "gust";
+        const icon = themedSelect(
+          SPACE_ICONS.map(([value, label]) => [value, t(label)]),
+          SPACE_ICONS.some(([v]) => v === all[id]?.icon) ? all[id].icon : "gust",
+          `${t("Icon of the space")} ${space.name}`,
+          "compact",
+        );
         icon.addEventListener("change", () => {
           const now = looks();
           now[id] = { ...(now[id] ?? { color: "dusk", purpose: "" }), icon: icon.value };
@@ -2308,19 +2330,15 @@
   }
 
   function renderProxy(box) {
-    const select = make("select", "select");
-    select.setAttribute("aria-label", t("Proxy"));
-    for (
-      const [v, label] of [
-        ["system", "Use Windows' settings"],
-        ["none", "No proxy"],
-        ["manual", "Manual"],
-      ]
-    ) {
-      const o = make("option", "", t(label));
-      o.value = v;
-      select.append(o);
-    }
+    const select = themedSelect(
+      [
+        ["system", t("Use Windows' settings")],
+        ["none", t("No proxy")],
+        ["manual", t("Manual")],
+      ],
+      "system",
+      t("Proxy"),
+    );
     const form = make("form", "inline-form");
     const host = make("input", "field mono");
     host.placeholder = "proxy.example.com";
@@ -2399,20 +2417,14 @@
     const languages = ChromeUtils.importESModule(
       "resource://hune-modules/HuneLanguages.sys.mjs",
     );
-    const select = make("select", "select");
-    select.setAttribute("aria-label", t("Language"));
-    const langs = [
-      ["", t("Automatic")],
-      ...globalThis.HuneI18n.LANGS.filter(([code]) => languages.localeOf(code)),
-    ];
-    for (const [code, name] of langs) {
-      const option = make("option", "", name);
-      option.value = code;
-      select.append(option);
-    }
-    select.value = prefs.getStringPref("intl.locale.requested", "")
-      ? globalThis.HuneI18n.lang
-      : "";
+    const select = themedSelect(
+      [
+        ["", t("Automatic")],
+        ...globalThis.HuneI18n.LANGS.filter(([code]) => languages.localeOf(code)),
+      ],
+      prefs.getStringPref("intl.locale.requested", "") ? globalThis.HuneI18n.lang : "",
+      t("Language"),
+    );
     select.addEventListener("change", () => {
       languages.requestLanguage(select.value);
       location.reload();
@@ -2631,26 +2643,16 @@
       refreshers.push([watch(), refresh]);
       el.append(seg);
     } else if (row.kind === "select") {
-      const select = make("select", "select");
-      select.setAttribute("aria-labelledby", id);
-      for (const [value, name] of row.options) {
-        const o = make("option", "", t(name));
-        o.value = String(value);
-        select.append(o);
-      }
+      const select = themedSelect(
+        row.options.map(([value, name]) => [value, t(name)]),
+        valueOf(row),
+        t(row.label),
+      );
       select.addEventListener("change", () => {
         setValue(row, row.type === "int" ? Number(select.value) : select.value);
       });
-      const refresh = () => {
-        const current = String(valueOf(row));
-        // A value set elsewhere (about:config) is kept, not hidden.
-        if (![...select.options].some((o) => o.value === current)) {
-          const o = make("option", "", current);
-          o.value = current;
-          select.append(o);
-        }
-        select.value = current;
-      };
+      // A value set elsewhere (about:config) is kept, not hidden.
+      const refresh = () => showValue(select, valueOf(row));
       refresh();
       refreshers.push([watch(), refresh]);
       el.append(select);

@@ -149,7 +149,7 @@ Deno.test("CA-01 : open tabs of a Firefox-family session, at most 300", () => {
   assertEquals(tabsFromSession(null), []);
 });
 
-Deno.test("CA-01 : first spaces: ticked names, trimmed, no repeats, five at most", () => {
+Deno.test("CA-01 : first spaces: ticked names, trimmed, no repeats, six at most", () => {
   assertEquals(
     spaceNames([
       { name: " Personal ", on: true },
@@ -161,8 +161,9 @@ Deno.test("CA-01 : first spaces: ticked names, trimmed, no repeats, five at most
       { name: "A", on: true },
       { name: "B", on: true },
       { name: "C", on: true },
+      { name: "D", on: true },
     ]),
-    ["Personal", "Work", "x".repeat(40), "A", "B"],
+    ["Personal", "Work", "x".repeat(40), "A", "B", "C"],
   );
   assertEquals(spaceNames([{ name: "Personal", on: false }]), []);
 });
@@ -379,7 +380,7 @@ Deno.test("CA-14 : the step's icons and colours are the ones hune-spaces keeps",
   assertEquals(SPACE_COLORS, COLORS);
 });
 
-Deno.test("CA-14 : first spaces from rows: names, looks, unknown looks dropped, five at most", () => {
+Deno.test("CA-14 : first spaces from rows: names, looks, unknown looks dropped, six at most", () => {
   assertEquals(
     spaceSpecs([
       { name: " Home ", color: "teal", icon: "leaf" },
@@ -390,6 +391,7 @@ Deno.test("CA-14 : first spaces from rows: names, looks, unknown looks dropped, 
       { name: "B", color: "ink", icon: "gust" },
       { name: "C", color: "ink", icon: "gust" },
       { name: "D", color: "ink", icon: "gust" },
+      { name: "E", color: "ink", icon: "gust" },
     ]),
     [
       { name: "Home", color: "teal", icon: "leaf" },
@@ -397,9 +399,10 @@ Deno.test("CA-14 : first spaces from rows: names, looks, unknown looks dropped, 
       { name: "A", color: "ink", icon: "gust" },
       { name: "B", color: "ink", icon: "gust" },
       { name: "C", color: "ink", icon: "gust" },
+      { name: "D", color: "ink", icon: "gust" },
     ],
   );
-  assertEquals(MAX_SPACES, 5);
+  assertEquals(MAX_SPACES, 6);
 });
 
 Deno.test("CA-14 : a colour or icon that is only an Object.prototype key is not a look", () => {
@@ -605,10 +608,7 @@ Deno.test("CA-13 : an engine icon: the site's own files, then its page's link; n
 
 const PAGES = path.join(HERE, "chrome", "pages");
 
-Deno.test("CA-10 : no native <select> in Hune's pages (the pages of phase P6 wait for it)", () => {
-  // P6 owns these pages and converts their selects to HuneSelect: empty this
-  // list then (the test below keeps it honest).
-  const PENDING = ["settings.js", "extensions.js", "library.js"];
+Deno.test("CA-10 : no native <select> in Hune's pages", () => {
   const native: string[] = [];
   for (const e of Deno.readDirSync(PAGES)) {
     if (
@@ -616,18 +616,14 @@ Deno.test("CA-10 : no native <select> in Hune's pages (the pages of phase P6 wai
       e.name.startsWith("hune-test")
     ) continue;
     const text = Deno.readTextFileSync(path.join(PAGES, e.name));
-    if (
-      /<select\b|["']select["']\s*[,)]/.test(
-        text.replace(/kind:\s*"select"/g, ""),
-      )
-    ) {
-      native.push(e.name);
-    }
+    // A settings row says `kind: "select"`: it draws the themed select.
+    const code = text.replace(/kind:\s*"select"/g, "").replace(
+      /kind\s*===\s*"select"/g,
+      "",
+    );
+    if (/<select|["']select["']\s*[,)]/.test(code)) native.push(e.name);
   }
-  assertEquals(native.filter((n) => !PENDING.includes(n)), []);
-  for (const n of PENDING) {
-    assert(native.includes(n), `${n} has no native select left: empty PENDING`);
-  }
+  assertEquals(native, []);
 });
 
 // The themed select and the language change are proven in the browser, not

@@ -418,3 +418,92 @@ export async function checkRoutes(
   }
   await quit(s);
 }
+
+/**
+ * CA-10, #59: Settings and History draw Hune's themed select, no
+ * system one. On each page: no native <select>, at least one themed select,
+ * its menu opens inside the window, and the keyboard alone picks an option.
+ */
+export async function checkSelects(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const s = await start(bin, {
+    prefs: {
+      "hune.onboarding.done": true,
+      "hune.theme.mode": "day",
+      "browser.shell.checkDefaultBrowser": false,
+    },
+  });
+  const m = s.m;
+  const pages: Array<[string, string]> = [
+    ["settings", "about:settings#appearance"],
+    ["history", "about:history"],
+  ];
+  const out: Record<string, unknown> = {};
+  try {
+    for (const [name, url] of pages) {
+      await closeOtherTabs(m);
+      await openTab(m, url);
+      const seen = await poll(
+        () =>
+          m.executeScript(`
+            const first = document.querySelector(".hui-select > .select");
+            if (!first) return null;
+            const native = document.querySelectorAll("select").length;
+            const all = document.querySelectorAll(".hui-select").length;
+            first.scrollIntoView({ block: "center" });
+            first.click();
+            const list = document.querySelector(".hui-list");
+            const r = list?.getBoundingClientRect();
+            const menu = { open: !!list && !list.hidden,
+              options: list ? list.querySelectorAll("[role=option]").length : 0,
+              inside: !!r && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight };
+            first.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+            const select = first.closest(".hui-select");
+            const before = select.value;
+            let changed = 0;
+            select.addEventListener("change", () => changed++);
+            const key = (k) => first.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+            key("ArrowDown"); key("ArrowDown"); key("Enter");
+            return { native, all, menu, keyboard: { before, after: select.value, changed } };
+          `),
+        (v: unknown) => !!v,
+        20,
+      ) as {
+        native: number;
+        all: number;
+        menu: { open: boolean; options: number; inside: boolean };
+        keyboard?: { before: string; after: string; changed: number };
+      } | null;
+      out[name] = seen;
+      const bad = (what: string) =>
+        f.push(finding(
+          "selects",
+          `${name}: ${what}`,
+          JSON.stringify(seen),
+          "visible bug",
+          "hune/chrome/pages/ui-select.js",
+        ));
+      if (!seen) {
+        bad("no themed select drawn");
+        continue;
+      }
+      if (seen.native) bad("a native <select> is left");
+      if (!seen.all) bad("no themed select");
+      if (!seen.menu.open || seen.menu.options < 2 || !seen.menu.inside) {
+        bad("the menu does not open inside the window");
+      }
+      if (
+        seen.keyboard &&
+        (!seen.keyboard.changed || seen.keyboard.before === seen.keyboard.after)
+      ) {
+        bad("the keyboard does not pick an option");
+      }
+    }
+    d.selects = out;
+  } finally {
+    await quit(s);
+  }
+}

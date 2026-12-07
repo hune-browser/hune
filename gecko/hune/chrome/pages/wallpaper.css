@@ -150,3 +150,103 @@
   gap: 12px;
   flex-wrap: wrap;
 }
+
+/* Settings > Appearance > Global tint (settings-tint.js) */
+
+.tn-none {
+  background:
+    linear-gradient(to top right, transparent calc(50% - 1px), var(--muted) 50%, transparent calc(50% + 1px)),
+    var(--field);
+}
+.tn-other {
+  background: conic-gradient(from 200deg, #E0763A, #D98F85, #8FA37E, #6E9FBF, #8B7BD0, #E0763A);
+}
+
+.tn-pick { display: grid; gap: 10px; max-width: 320px; }
+.tn-pick[hidden], .tn-orient[hidden] { display: none; }
+
+.tn-sv, .tn-hue {
+  position: relative;
+  touch-action: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.tn-sv {
+  height: 112px;
+  border-radius: var(--r-control);
+  background-color: var(--hue);
+  background-image:
+    linear-gradient(to top, #000, transparent),
+    linear-gradient(to right, #fff, transparent);
+}
+.tn-hue {
+  height: 12px;
+  border-radius: 999px;
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+}
+.tn-dot {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 50%;
+  background: var(--pick);
+  box-shadow: 0 0 0 2px #fff, 0 1px 4px rgba(0, 0, 0, .35);
+  pointer-events: none;
+}
+.tn-hue-dot { top: 50%; background: var(--hue); }
+.tn-sv:focus-visible, .tn-hue:focus-visible, .tn-dial:focus-visible, .tn-quick > button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.tn-hex input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--text); font: 13px var(--font-mono); text-transform: uppercase; }
+.tn-preview { flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--pick); box-shadow: inset 0 0 0 1px var(--line); }
+
+.tn-orient { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.tn-label { color: var(--text-2); font-size: 13px; font-weight: 500; }
+.tn-dial {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
+  touch-action: none;
+}
+.tn-dial::before {
+  content: "";
+  position: absolute;
+  left: calc(50% - 3px);
+  top: calc(50% - 3px);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text);
+}
+.tn-dial::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 16px;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 1px;
+  background: var(--text);
+  transform-origin: 0 50%;
+  transform: rotate(calc(var(--angle) - 90deg));
+}
+.tn-quick { display: flex; flex-wrap: wrap; gap: 2px; }
+.tn-quick > button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.tn-quick > button:hover { background: var(--hover); }
+.tn-quick > button[aria-pressed="true"] { background: var(--selected, var(--hover)); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }

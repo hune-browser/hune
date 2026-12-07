@@ -36,6 +36,8 @@
 //               and night (v0.9 CA-60).
 //   neterror    a refused port shows Hune's error page, day and night, and
 //               its retry button reloads once the server is up (CA-61).
+//   selects     Settings and History draw the themed select, no native one:
+//               its menu opens inside the window, the keyboard picks (CA-10).
 //   routes      each hune:// address typed in the address bar and each
 //               about: page that leads to Hune's opens its page, and the
 //               bar shows hune://<name> (redesign T0).
@@ -47,6 +49,8 @@
 //   prefs       hune/prefcheck.ts against the running build (0 differ) and
 //               strict tracking protection on a new profile.
 //   newtab-page the new tab page: its three switches, at most five links, the desert picture
+//   newtab-background  the background picked in Settings reaches the new tab page
+//               and is the same after a restart (CA-73).
 //   newtab      first start in French opens one tab, the welcome tour; the
 //               tour with an import from a hand-made Zen profile; then
 //               Ctrl+T and the New tab button each open a tab, again after
@@ -137,7 +141,7 @@ import {
   checkZoomPill,
 } from "./qa-chrome.ts";
 import { checkNewTab } from "./qa-newtab.ts";
-import { checkNewTabPage } from "./qa-newtab-page.ts";
+import { checkNewTabBackground, checkNewTabPage } from "./qa-newtab-page.ts";
 import {
   checkBookmarks,
   checkEnginesLogos,
@@ -150,7 +154,7 @@ import {
   checkOnboardingSpaces,
 } from "./qa-onboarding.ts";
 import { checkPacks, checkPacksDownload } from "./qa-packs.ts";
-import { checkPages, checkRoutes } from "./qa-pages.ts";
+import { checkPages, checkRoutes, checkSelects } from "./qa-pages.ts";
 import { checkNetError, checkPagesGlow } from "./qa-hunepages.ts";
 import {
   checkNetwork,
@@ -285,7 +289,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   const only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,onboarding-spaces,onboarding-language,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align",
   ).split(",");
   const langs = arg("--langs", "en-US,fr,de").split(",");
   const themes = arg("--themes", "day,night").split(",");
@@ -312,6 +316,7 @@ async function main(): Promise<void> {
   await go("features", (d, f) => checkFeatures(bin, d, f));
   await go("sleeping-titles", (d, f) => checkSleepingTitles(bin, d, f));
   await go("routes", (d, f) => checkRoutes(bin, d, f));
+  await go("selects", (d, f) => checkSelects(bin, d, f));
   await go("offline", (d, f) => checkOffline(bin, d, f));
   await go("reminder", (d, f) => checkReminder(bin, d, f));
   await go("prefs", (d, f) => checkPrefs(bin, d, f));
@@ -319,6 +324,10 @@ async function main(): Promise<void> {
   await go("newtab", (d, f) => checkNewTab(bin, d, f));
   await go("newtab-url", (d, f) => checkNewTabUrl(bin, d, f));
   await go("newtab-page", (d, f) => checkNewTabPage(bin, d, f));
+  await go(
+    "newtab-background",
+    (d, f) => checkNewTabBackground(bin, d, f),
+  );
   await go("no-dev-urls", (d, f) => checkNoDevUrls(bin, d, f));
   await go("adblock-unpinned", (d, f) => checkAdblockUnpinned(bin, d, f));
   await go("sandbox-dirs", (d, f) => checkSandboxDirs(bin, d, f));

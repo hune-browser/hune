@@ -80,7 +80,7 @@ export function tabsFromSession(state, max = MAX_TABS) {
 
 /**
  * The names of the first spaces from the welcome's cards, in order, trimmed,
- * without blanks or repeats, at most five (hune-spaces takes five).
+ * without blanks or repeats, at most MAX_SPACES.
  */
 export function spaceNames(cards) {
   const out = [];
@@ -89,11 +89,11 @@ export function spaceNames(cards) {
     if (!c.on || !name || out.includes(name)) continue;
     out.push(name);
   }
-  return out.slice(0, 5);
+  return out.slice(0, MAX_SPACES);
 }
 
-/** hune-spaces takes the first space and four more. */
-export const MAX_SPACES = 5;
+/** The first space and five more (CA-14: up to six). */
+export const MAX_SPACES = 6;
 export const WORKSPACES_PREF = "hune.workspaces.v4.store";
 export const LOOKS_PREF = "hune.spaces.looks";
 
