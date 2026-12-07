@@ -248,7 +248,7 @@ export async function checkFoldersRc5(
            await wait(600);
            const box = g.querySelector(".tab-group-label-container").getBoundingClientRect();
            const tab = g.tabs[0];
-           const cs = getComputedStyle(tab);
+           const cs = getComputedStyle(tab.querySelector(".tab-background"));
            const tabs = document.getElementById("tabbrowser-tabs");
            return { expanded: tabs.hasAttribute("expanded"), w: Math.round(box.width), h: Math.round(box.height),
              shadow: cs.boxShadow, ink: getComputedStyle(g).getPropertyValue("--hune-folder").trim(),

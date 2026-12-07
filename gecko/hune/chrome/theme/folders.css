@@ -506,9 +506,23 @@
 
 /* Which tab belongs to which folder: the tabs of a folder carry a thin rail
    in its colour on their edge, in the full sidebar (with the step in and the
-   wash above) and in icons only. */
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder] > .tabbrowser-tab {
+   wash above) and in icons only.
+   The rail is the row's own background layer (a host shadow would sit under
+   it and vanish on the selected tab). */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder] > .tabbrowser-tab .tab-background {
   box-shadow: inset 2px 0 0 var(--hune-folder-ink) !important;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder] > .tabbrowser-tab:is([selected], [multiselected]) .tab-background {
+  box-shadow: inset 2px 0 0 var(--hune-folder-ink), var(--shadow-1) !important;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder] > .tabbrowser-tab:dir(rtl) .tab-background {
+  box-shadow: inset -2px 0 0 var(--hune-folder-ink) !important;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder] > .tabbrowser-tab:dir(rtl):is([selected], [multiselected]) .tab-background {
+  box-shadow: inset -2px 0 0 var(--hune-folder-ink), var(--shadow-1) !important;
 }
 
 /* Kept folders that are closed: rows under the pinned sites, like tabs. */
