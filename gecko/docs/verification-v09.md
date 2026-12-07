@@ -22,6 +22,9 @@ runs, not against the phase agents' own summaries.
     (`Hune-0.1.0-gecko.1-windows-x86_64-setup.exe`, 96,413,283 bytes,
     SHA-256 `2d7a1f91f96f08ea4f75473409779ed463a7bc2e18709183e3c1ad19ec43ca06`).
     Commits after it touch documentation only.
+  - Run of `fix/v09-remaining` (CA-10, CA-14, CA-43, CA-73): **47785732390**
+    (`bb7f24a`, `gecko` merged in): green at the first attempt, 64 checks,
+    64 ok, 0 finding, the same single skip (`mica`).
 - **Host**: `deno run -A hune/check.ts` (format, lint, types, unit tests)
   and `deno task test:host` (2312 passed, 0 failed, 11 ignored) in `gecko/`,
   on Windows, on this branch.
@@ -40,11 +43,11 @@ test only), **partial** (proven in part; what is missing is said),
 | CA-03 | No dev-port fallback outside `import.meta.env.DEV` | `devurls_test.ts`, CA-01 | CI |
 | CA-04 | uBlock Origin unpinned | QA `adblock-unpinned`: area `unified-extensions-area`, nothing in `nav-bar` | CI |
 | CA-05 | No picture-in-picture toggle on videos by default | `hune/prefs/hune.js:445` sets the toggle pref false; QA `prefs` runs `prefcheck` (295 Hune prefs, 295 applied, 0 differ); the switch is in Settings (`settings.js:593`) | CI |
-| CA-10 | No native `<select>` in Hune's pages | Welcome and import: QA `onboarding` scan. Settings, extensions and the library pages (history, bookmarks, downloads, passwords) now draw `HuneSelect` too (#59): `firstrun_test.ts` scans every page with no pending list; QA `selects` opens a Settings and a History select, checks no native `<select>`, the menu inside the window and a keyboard pick | CI |
+| CA-10 | No native `<select>` in Hune's pages | Welcome and import: QA `onboarding` scan. Settings, extensions and the library pages (history, bookmarks, downloads, passwords) now draw `HuneSelect` too (#59): `firstrun_test.ts` scans every page with no pending list; QA `selects` opens a Settings and a History select, checks no native `<select>`, the menu inside the window and a keyboard pick. Green in run 47785732390 | CI |
 | CA-11 | Import step fits with no scroll | QA `onboarding-fit`: every step at 1440x900, import and spaces at 1024x768, `scrollHeight == clientHeight` | CI |
 | CA-12 | Per-row import progress and summary | QA `import-progress`: waiting, running with counts, done, summary "2,800 items brought in." (slow fake importer) | CI |
 | CA-13 | Brave, Ecosia, Qwant, You.com logos | QA `engines-logos`: local icon server fixture, letter tile when no icon, real engines with `image: true, loaded: true` | CI |
-| CA-14 | Spaces step: create, edit, remove | QA `onboarding-spaces`: name, colour, icon, remove, add back, kept after "Open Hune". Up to six spaces as the plan says (`MAX_SPACES` 6, `hune-spaces` takes six; the step's grid is two columns, three rows); QA adds up to six, removes one, adds back, and checks the five named spaces made | CI |
+| CA-14 | Spaces step: create, edit, remove | QA `onboarding-spaces`: name, colour, icon, remove, add back, kept after "Open Hune". Up to six spaces as the plan says (`MAX_SPACES` 6, `hune-spaces` takes six; the step's grid is two columns, three rows); QA adds up to six, removes one, adds back, and checks the five named spaces made. Green in run 47785732390 | CI |
 | CA-15 | Language change without reload | QA `onboarding-language`: same `document`, 12 samples shown at full opacity, title translated in place | CI |
 | CA-16 | "Fetch icons" after an import, cancellable | QA `import-favicons`: offer shown, 2 icons found, limits (redirect, big, loopback) refused, no leak | CI |
 | CA-20 | Compact edge reveal | QA `compact-reveal`: 12 px zone full height, dwell 60 ms, sidebar and top bar shown | CI |
@@ -60,7 +63,7 @@ test only), **partial** (proven in part; what is missing is said),
 | CA-40 | In-panel colour picker | QA `space-colour`: no native colour input, real mouse events move the dot and `--g1`, hex typed | CI |
 | CA-41 | Real see-through (Mica) on Windows 11 | QA `mica` checks the transparency chain (prefs, `-moz-windows-mica`, transparent root) but **skips the pixel test**: the runner has no GPU and draws no backdrop. `widget.windows.mica` is on (`hune/prefs/space-theme.js`), with the Mica material (`widget.windows.mica.toplevel-backdrop` 1, decision of 2026-12-07; acrylic is 2) | manual |
 | CA-42 | No space layer behind a loading page | QA `loading-clean`: `background-image: none`, no animation, at start and after 800 ms | CI |
-| CA-43 | Global tint in Settings > Appearance | Control in Settings > Appearance > Global tint (`settings-tint.js`, #60): swatches, a picker (saturation and brightness, hue, hex) and the angle (dial and eight directions), no system control. QA `global-tint` renders from the prefs, then drives the control (swatch, direction, typed hex, dial key, None), and after a restart reads the same tint in the window and in Settings | CI |
+| CA-43 | Global tint in Settings > Appearance | Control in Settings > Appearance > Global tint (`settings-tint.js`, #60): swatches, a picker (saturation and brightness, hue, hex) and the angle (dial and eight directions), no system control. QA `global-tint` renders from the prefs, then drives the control (swatch, direction, typed hex, dial key, None), and after a restart reads the same tint in the window and in Settings, then again once the restored Settings tab has loaded (a restored tab used to write its stale hex back, fixed in `bb7f24a`). Green in run 47785732390 | CI |
 | CA-50 | Address bar focus does not grow; 2 px ring; side width | QA `urlbar-focus` | CI |
 | CA-51 | Popups take the space tint | QA `popup-tint`: six surfaces differ between two spaces | CI |
 | CA-52 | Close button in the corner | QA `caption-corner`: right edge = window width, top 0 | CI |
@@ -76,7 +79,7 @@ test only), **partial** (proven in part; what is missing is said),
 | CA-70 | New tab mock-up approved first | `design/refonte/08-newtab.html` and shots posted on #57; Thomas chose a mix of A and B (decision 2026-12-07, not written on #57) | done |
 | CA-71 | Built page matches, one of the three pictures | QA `newtab-page`: picture follows the theme and the glow switch; bench `newtab-*` | CI |
 | CA-72 | Three pictures ship, under 400 KB at 2560 px | `newtab_test.ts` | host |
-| CA-73 | Background control live and kept after restart | QA `newtab-background`: clicks Plain colour and Honey in Settings, the new tab page follows, then a restart on the same profile shows the same background on the page and in Settings | CI |
+| CA-73 | Background control live and kept after restart | QA `newtab-background`: clicks Plain colour and Honey in Settings, the new tab page follows, then a restart on the same profile shows the same background on the page and in Settings. Green in run 47785732390 | CI |
 | CA-80 | Icon mark 56 to 62 % of the tile | `icon_test.ts` (16, 24, 32, 48; app and private icons) | host |
 | CA-81 | Icon sheet beside Windows' icons | `hune/branding/icon-sheet.py` makes it; the PNG is not committed. Thomas looks at the taskbar | manual |
 | CA-90 | No English left in French | `locales_pages_test.ts` (pages and window, ten languages, placeholders kept); QA `strings` | CI |

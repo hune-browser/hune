@@ -2939,3 +2939,25 @@ State of the base (origin/gecko at `1542465`, P2 to P8 merged, P1 not yet):
   figures of 2026-12-04; not for publishing.
 - Final CI 47756392679 green at the first attempt (56 checks, one skip:
   `mica`). Its installer is the candidate.
+
+## 2026-12-07 - v0.9 remaining: tint control, selects, spaces, background (`fix/v09-remaining`)
+
+- Settings > Appearance > Global tint (`settings-tint.js`, CA-43, #60),
+  themed selects in Settings, Extensions and Library (CA-10, #59), six
+  spaces in the welcome step (CA-14), the new tab background kept after a
+  restart (CA-73), folder looks kept up to 1000, Mica (backdrop 1) as the
+  default Windows 11 material. QA `mica` tests both materials explicitly;
+  nothing assumed acrylic (2) as the default.
+- **Bug found by QA `global-tint`** (run 47779480821): after a restart the
+  tint was the last hex typed in Settings, not the swatch picked after
+  None. Cause: `browser.startup.page` 3 restores the Settings tab, and
+  session restore puts the hex field's text back and fires `input` on it
+  without focus; the field's handler wrote that stale hex to
+  `hune.theme.tint`. The angle was right because the dial has no form
+  value. Fix: the field writes only while it has focus, and has
+  `autocomplete="off"`. The check now also re-reads the tint once the
+  restored tab has loaded.
+- Same pattern, not changed here: the free colour input of the new tab
+  background (`settings-wallpaper.js`) writes on `input` too; a restored
+  Settings tab could put an old free colour back. No check covers it yet.
+- CI 47785732390 green at the first attempt (64 checks, one skip: `mica`).

@@ -226,11 +226,12 @@ the first attempt, 56 QA checks, one skip: `mica`, no GPU on the runner).
 Thomas tests it; if he confirms it, it becomes v1 (issue #54).
 
 **What is proven and what is not.** `docs/verification-v09.md`, one line per
-criterion and per point of #57. Not met: the global tint has no settings
-control (CA-43), no Chromium/Firefox import run in the real browser
-(CA-92), no menu sweep (CA-93), no budget check (CA-94). Partial: native
-selects left in Settings, Extensions and Library (CA-10), shortcut and
-edge-distance sweeps, background kept after restart. By hand: Mica and
+criterion and per point of #57. Not met: no Chromium/Firefox import run in
+the real browser (CA-92), no menu sweep (CA-93), no budget check (CA-94).
+Partial: shortcut and edge-distance sweeps. Proven since by
+`fix/v09-remaining` (CI 47785732390): global tint control (CA-43), themed
+selects everywhere (CA-10), six spaces (CA-14), background kept after a
+restart (CA-73); Mica is the default backdrop. By hand: Mica and
 blur on Windows 11 with a GPU, folded-folder sleep, tab drag and drop,
 install over v0.8 (the interface is now in `omni.ja`).
 
