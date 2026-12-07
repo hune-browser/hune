@@ -277,7 +277,9 @@ export default class HuneTabs extends NoraComponentBase {
     const onLastTabClose = (e: Event) => {
       const tab = e.target as StripTab;
       const group = tab.group;
-      if (!group || win.closing || deleting.has(group.id)) return;
+      // A tab moved to another window is not closed by the user.
+      const adopted = (e as CustomEvent).detail?.adoptedBy;
+      if (!group || win.closing || adopted || deleting.has(group.id)) return;
       const left = group.tabs.filter((t) =>
         t !== tab && !t.hasAttribute("closing")
       );
