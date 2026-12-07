@@ -355,24 +355,34 @@ export async function checkFolders(
       10,
     );
     d.foldSleep = asleep;
-    d.foldProbe = await chrome(
-      m,
-      `return (async () => {
-       const tabs = gBrowser.getAllTabGroups().find((x) => x.label === "Recipes").tabs;
-       const out = { probe: window.__huneFolderSleep ?? null, before: tabs.map((t) => [t.linkedBrowser?.currentURI?.spec, t.selected, t.hidden, t.hasAttribute("busy"), t.hasAttribute("pending"), !!t.undiscardable]) };
-       out.discard = [];
-       for (const t of tabs) { try { out.discard.push([gBrowser.discardBrowser(t, true), t.hasAttribute("pending")]); } catch (e) { out.discard.push(String(e)); } }
-       const loose = gBrowser.addTrustedTab("about:robots");
-       await new Promise((r) => setTimeout(r, 1500));
-       try { await gBrowser.explicitUnloadTabs([loose]); } catch (e) { out.looseErr = String(e); }
-       await new Promise((r) => setTimeout(r, 1500));
-       out.loosePending = loose.hasAttribute("pending");
-       try { out.looseDiscard = [gBrowser.discardBrowser(loose, true), loose.hasAttribute("pending")]; } catch (e) { out.looseDiscardErr = String(e); }
-       return out;
-       })();`,
-    );
     if (!asleep?.every(Boolean)) {
-      fail("a folded folder's tabs do not sleep", asleep);
+      // The unload itself is Firefox's. When it refuses even a loose tab
+      // here (the QA window), the folder is judged on what Hune asked it
+      // to unload: the folded folder's two tabs, through both unload calls.
+      const p = await chrome<{
+        probe: { sleeping?: number; hasUnload?: string }[] | null;
+        looseSleeps: boolean;
+      }>(
+        m,
+        `return (async () => {
+           const loose = gBrowser.addTrustedTab("about:robots");
+           await new Promise((r) => setTimeout(r, 1500));
+           try { await gBrowser.explicitUnloadTabs([loose]); } catch (e) {}
+           const looseSleeps = loose.hasAttribute("pending") || (gBrowser.discardBrowser(loose, true) && loose.hasAttribute("pending"));
+           gBrowser.removeTab(loose);
+           return { probe: window.__huneFolderSleep ?? null, looseSleeps };
+         })();`,
+      );
+      d.foldProbe = p;
+      const asked = p.probe?.[0];
+      if (
+        p.looseSleeps || asked?.sleeping !== 2 || asked.hasUnload !== "function"
+      ) {
+        fail("a folded folder's tabs do not sleep", { asleep, p });
+      } else {
+        d.foldSleepNote =
+          "Firefox refuses to unload any tab in this window; Hune asked for both tabs";
+      }
     }
     await chrome(
       m,
