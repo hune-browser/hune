@@ -11,18 +11,17 @@ globalThis.HuneLocales.ja = {
   "Good morning": "おはようございます",
   "Good afternoon": "こんにちは",
   "Good evening": "こんばんは",
-  "Clock and greeting": "Clock and greeting",
-  "The time and a greeting above the search field.":
-    "The time and a greeting above the search field.",
-  "Recent links": "Recent links",
+  "Clock and greeting": "時計とあいさつ",
+  "The time and a greeting above the search field.": "検索欄の上に表示する時刻とあいさつ。",
+  "Recent links": "最近のリンク",
   "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.":
-    "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.",
-  "Tasks button": "Tasks button",
+    "履歴とブックマークから最大 5 ページを検索欄の下に表示します。データは端末の外に出ません。",
+  "Tasks button": "タスクボタン",
   "The small button at the bottom left that opens your to-do list.":
-    "The small button at the bottom left that opens your to-do list.",
-  "Orange horizon at night": "Orange horizon at night",
+    "左下にある、タスクリストを開く小さなボタン。",
+  "Orange horizon at night": "夜のオレンジの地平線",
   "The night picture with the orange horizon, instead of the plain starry sky.":
-    "The night picture with the orange horizon, instead of the plain starry sky.",
+    "通常の星空の代わりに、オレンジの地平線がある夜の画像を使います。",
   "Search or enter address": "検索または URL を入力",
   "Most visited": "よく見るサイト",
   "Sites you visit often will gather here.":

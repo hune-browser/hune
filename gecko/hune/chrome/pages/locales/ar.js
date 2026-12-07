@@ -11,18 +11,18 @@ globalThis.HuneLocales.ar = {
   "Good morning": "صباح الخير",
   "Good afternoon": "طاب يومك",
   "Good evening": "مساء الخير",
-  "Clock and greeting": "Clock and greeting",
+  "Clock and greeting": "الساعة والتحية",
   "The time and a greeting above the search field.":
-    "The time and a greeting above the search field.",
-  "Recent links": "Recent links",
+    "الوقت وتحية فوق حقل البحث.",
+  "Recent links": "الروابط الأخيرة",
   "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.":
-    "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.",
-  "Tasks button": "Tasks button",
+    "حتى خمس صفحات من سجلك وعلاماتك، تحت حقل البحث. لا شيء يغادر جهازك.",
+  "Tasks button": "زر المهام",
   "The small button at the bottom left that opens your to-do list.":
-    "The small button at the bottom left that opens your to-do list.",
-  "Orange horizon at night": "Orange horizon at night",
+    "الزر الصغير أسفل اليسار الذي يفتح قائمة مهامك.",
+  "Orange horizon at night": "أفق برتقالي ليلًا",
   "The night picture with the orange horizon, instead of the plain starry sky.":
-    "The night picture with the orange horizon, instead of the plain starry sky.",
+    "صورة الليل ذات الأفق البرتقالي بدل السماء المرصّعة بالنجوم العادية.",
   "Search or enter address": "ابحث أو أدخل عنوانًا",
   "Most visited": "الأكثر زيارة",
   "Sites you visit often will gather here.":

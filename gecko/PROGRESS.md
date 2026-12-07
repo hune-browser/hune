@@ -39,3 +39,9 @@ are marked **Decision** and explained in `JOURNAL.md`.
 | Fixes: about:logins font, PDF bar, Ctrl+Tab border, space dialog, access keys (#27 partly), notices (#43) | done | `QA-REPORT.md`, `check.ts` |
 | #4 runtime daily-1189, #33, #32, #31 (sleeping tab titles done, #27) | not started | JOURNAL.md 2026-12-04 |
 
+
+## 2026-12-07 (v0.9 P9)
+
+| Item | State | Proof |
+| --- | --- | --- |
+| Translations of the v0.9 strings in the ten other languages (pages and window dictionary), test against English placeholders | done on the base without P1; P1's 21 strings to translate after its merge | `hune/locales_pages_test.ts`; JOURNAL.md 2026-12-07 |
