@@ -218,7 +218,26 @@ milestone: `PROGRESS.md`. Windows checks for Thomas: `TESTER.md`.
 - `hune/migrate-profile.ts` (Zen or Firefox session into Hune, TESTER.md
   3m) tested on hand-made profiles only, not yet on a real Zen profile.
 
-## Current state (2026-12-05, evening)
+## Current state (2026-12-07, v0.9 candidate)
+
+**Where we are.** v0.9 (P0 to P10 of `docs/plans/v0.9.md`) is merged into
+`gecko`. The candidate installer is the one of CI run 47756392679 (green at
+the first attempt, 56 QA checks, one skip: `mica`, no GPU on the runner).
+Thomas tests it; if he confirms it, it becomes v1 (issue #54).
+
+**What is proven and what is not.** `docs/verification-v09.md`, one line per
+criterion and per point of #57. Not met: the global tint has no settings
+control (CA-43), no Chromium/Firefox import run in the real browser
+(CA-92), no menu sweep (CA-93), no budget check (CA-94). Partial: native
+selects left in Settings, Extensions and Library (CA-10), shortcut and
+edge-distance sweeps, background kept after restart. By hand: Mica and
+blur on Windows 11 with a GPU, folded-folder sleep, tab drag and drop,
+install over v0.8 (the interface is now in `omni.ja`).
+
+**Next.** Thomas's test and his comments on #57; then the open items
+above, each with its issue; then the v1 release (#54).
+
+## Earlier state (2026-12-05, evening)
 
 **Where we are.** The v1 candidate (CI run 47551529996) was tried for real
 by Thomas: "not a stable v1". The interface is too busy and inconsistent,
