@@ -213,7 +213,19 @@ milestone: `PROGRESS.md`. Windows checks for Thomas: `TESTER.md`.
 - `hune/migrate-profile.ts` (Zen or Firefox session into Hune, TESTER.md 3m)
   tested on hand-made profiles only, not yet on a real Zen profile.
 
-## Current state (2026-12-07, v0.9 second candidate)
+## Current state (2026-12-07, v0.9 third candidate)
+
+**Where we are.** The RC2 installed-build test (defects A to K) is fixed in
+`fix/v09-rc3`, merged into `gecko`. The third candidate installer is the one of
+CI run 47819272382 (green at the first full attempt, 69 QA checks, one skip:
+`mica`), SHA-256 `e20475104d74c8036af8e006ee5e81da94be3b820cd618995a5c1e059814f50c`. Table of defects and proofs:
+`docs/verification-v09.md`, "Second installed-build test". Open from it: engine
+logos in the welcome tour (#64), the `floorp` Installer subkeys in the registry
+(#65). Thomas tests the third one; if he confirms it, it becomes v1 (#54).
+Everything said below about the second candidate stays true for what the third
+did not touch.
+
+## Previous state (2026-12-07, v0.9 second candidate)
 
 **Where we are.** v0.9 (P0 to P10 of `docs/plans/v0.9.md`) and the fixes from
 the installed-build test are merged into `gecko`. The second candidate installer
