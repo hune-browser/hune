@@ -54,6 +54,16 @@ Deno.test("first paint: registered once as a user sheet", () => {
   assert(seen[0].startsWith("data:text/css,"));
 });
 
+Deno.test("first paint: the startup module registers the sheet", () => {
+  const startup = Deno.readTextFileSync(
+    new URL(
+      "../browser-features/modules/modules/NoranekoStartup.sys.mts",
+      import.meta.url,
+    ),
+  );
+  assert(/registerFirstPaint\(\s*Cc\[/.test(startup));
+});
+
 Deno.test("first paint: the start-up skeleton is off", () => {
   assert(
     /pref\("browser\.startup\.preXulSkeletonUI", false\);/.test(huneprefs()),

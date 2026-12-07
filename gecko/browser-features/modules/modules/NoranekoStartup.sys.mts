@@ -45,6 +45,17 @@ try {
 } catch (error) {
   console.error("[Hune] chrome colour scheme not set:", error);
 }
+// Hune: the frame's colour on the first frame, until the theme runs.
+try {
+  registerFirstPaint(
+    Cc["@mozilla.org/content/style-sheet-service;1"].getService(
+      Ci.nsIStyleSheetService,
+    ) as unknown as Parameters<typeof registerFirstPaint>[0],
+    (spec: string) => Services.io.newURI(spec),
+  );
+} catch (error) {
+  console.error("[Hune] first-paint sheet not registered:", error);
+}
 
 // Hune: the built-in languages, before the first window is translated.
 try {
