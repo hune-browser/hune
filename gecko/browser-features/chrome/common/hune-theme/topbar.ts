@@ -225,10 +225,15 @@ export function alignTopBar(doc: Document): () => void {
       root.removeAttribute(PLACED_ATTR);
       root.style.setProperty("--hune-bookmarks-h", "0px");
       if (card) {
-        root.style.setProperty(
-          "--hune-url-left",
-          `${Math.round(card.getBoundingClientRect().left)}px`,
-        );
+        // From the side the bar starts on (padding-inline-start).
+        const rtl =
+          win.getComputedStyle(root)?.getPropertyValue("direction") === "rtl";
+        const start = inlineSpan(
+          card.getBoundingClientRect(),
+          rtl,
+          root.getBoundingClientRect().width,
+        ).left;
+        root.style.setProperty("--hune-url-left", `${Math.round(start)}px`);
       }
       return;
     }

@@ -234,7 +234,12 @@ export default class HuneTheme extends NoraComponentBase {
     applyAnimation();
     applyTheme();
     applyCompact();
-    const transparencyBack = reduceTransparency(win);
+    let transparencyBack = () => {};
+    try {
+      transparencyBack = reduceTransparency(win);
+    } catch (e) {
+      console.error("[HuneTheme] transparency", e);
+    }
 
     const themeObserver = { observe: applyTheme };
     const compactObserver = { observe: applyCompact };
