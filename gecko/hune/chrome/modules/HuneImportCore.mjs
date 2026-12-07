@@ -381,15 +381,20 @@ export async function readBounded(res, max = ICON_MAX_BYTES) {
   return { bytes, type: res.headers.get("content-type") ?? "" };
 }
 
+/** setTimeout and clearTimeout: the modules' global has neither. */
+function timers() {
+  return typeof ChromeUtils === "undefined"
+    ? globalThis
+    : ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
+}
+
 /**
  * An abort signal that fires after `ms`, or when `parent` aborts. Not
  * AbortSignal.timeout: it needs a window, and the modules have none.
  * Call done() when the request is over.
  */
 export function withTimeout(ms, parent) {
-  const { setTimeout, clearTimeout } = typeof ChromeUtils === "undefined"
-    ? globalThis
-    : ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
+  const { setTimeout, clearTimeout } = timers();
   const control = new AbortController();
   const timer = setTimeout(() => control.abort(), ms);
   if (parent?.aborted) control.abort();
@@ -444,7 +449,7 @@ export async function fetchIcons({
   onProgress,
   concurrency = ICON_CONCURRENCY,
   gapMs = ICON_GAP_MS,
-  wait = (ms) => new Promise((r) => setTimeout(r, ms)),
+  wait = (ms) => new Promise((r) => timers().setTimeout(r, ms)),
   allowLocal = false,
 }) {
   const targets = iconTargets(urls, { allowLocal });

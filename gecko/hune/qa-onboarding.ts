@@ -762,42 +762,68 @@ export async function checkImportFavicons(
     // Only the bookmarks.
     await m.executeScript(`
       for (const i of document.querySelectorAll(".what input.check")) if (i.value !== "bookmarks" && i.checked) i.click();
-      const tl = [];
-      const cls = (x) => x.nodeType === 1 ? x.localName + "." + x.className : "#";
-      new window.MutationObserver((records) => {
-        for (const r of records) tl.push(Math.round(performance.now()) + " " + cls(r.target) + " +" + [...r.addedNodes].map(cls).join("/") + " -" + [...r.removedNodes].map(cls).join("/"));
-        document.documentElement.dataset.qaTl = JSON.stringify(tl.slice(-40));
-      }).observe(document.getElementById("browsers"), { subtree: true, childList: true });
       document.getElementById("next").click();
     `);
-    await poll(
+    // The offer, or the tour moving on without it (then no need to wait).
+    const page = await poll<{ offer: boolean; step: string } | null>(
       () =>
-        m.executeScript("return !!document.querySelector('.imp-icons .btn');"),
-      Boolean,
+        m.executeScript(
+          `return { offer: !!document.querySelector('.imp-icons .btn'), step: document.querySelector(".step:not([hidden])")?.dataset.step ?? "" };`,
+        ),
+      (v) => Boolean(v && (v.offer || v.step !== "import")),
       60,
     );
-    // The offer is there and nothing was fetched before the click.
-    const offered = await m.executeScript(
-      "window.__qaMark = 1; return document.querySelector('.imp-icons .imp-note')?.textContent ?? '';",
-    );
-    // Asked of the sites: none has been reached (leaving the page for the
-    // profile's icons would reload the importer).
-    const before = sites.map((x) => x.hits.length);
-    const there = await m.executeScript(
-      `const b = document.querySelector('.imp-icons .btn:not(.ghost)');
-       if (b) { b.click(); return ""; }
-       return document.documentElement.dataset.qaTl + " ## mark " + window.__qaMark + " up " + Math.round(performance.now()) + " step " + document.querySelector(".step:not([hidden])")?.dataset.step + " browsers " + document.getElementById("browsers")?.innerHTML.length + " | " + location.href + " | " + document.title + " | " + [...document.querySelectorAll("button")].map((x) => x.className).join(",");`,
-    );
-    if (there) {
+    if (!page?.offer) {
+      // Why: the importer's rows, then what the module says from the chrome.
+      const shown = await m.executeScript(
+        `return { step: document.querySelector(".step:not([hidden])")?.dataset.step, summary: document.querySelector("#browsers .imp-summary")?.textContent, rows: [...document.querySelectorAll("#browsers .imp-kind")].map((r) => [r.querySelector("input")?.value, r.dataset.state ?? "", r.dataset.count ?? ""]) };`,
+      );
+      await m.setContext("chrome");
+      const chrome = await m.executeScript(
+        `return (async () => {
+          const out = {};
+          try {
+            const { HuneImportIcons } = ChromeUtils.importESModule("resource://hune-modules/HuneImportIcons.sys.mjs");
+            const urls = await HuneImportIcons.missing();
+            out.missing = { size: urls.length, first: urls.slice(0, 3) };
+          } catch (e) {
+            out.missing = { error: String(e?.name) + ": " + String(e?.message), stack: String(e?.stack ?? "").split("\\n").slice(0, 4) };
+          }
+          try {
+            const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
+            const db = await PlacesUtils.promiseDBConnection();
+            const rows = await db.execute(
+              "SELECT p.url, (SELECT count(*) FROM moz_pages_w_icons w WHERE w.page_url_hash = hash(p.url) AND w.page_url = p.url) AS icons FROM moz_bookmarks b JOIN moz_places p ON p.id = b.fk WHERE b.type = 1",
+            );
+            out.bookmarks = rows.length;
+            out.withIcons = rows.filter((r) => r.getResultByName("icons") > 0).length;
+          } catch (e) {
+            out.places = String(e?.name) + ": " + String(e?.message);
+          }
+          out.console = Services.console.getMessageArray()
+            .map((x) => x.message ?? x.errorMessage ?? "")
+            .filter((x) => x.includes("[HuneImport]")).slice(-5);
+          return out;
+        })();`,
+      );
+      d.offer = { page, shown, chrome };
       f.push(finding(
         "import-favicons",
-        "the page is not the importer after reading the icons",
-        String(there),
+        "no 'Fetch icons' offer after an import",
+        JSON.stringify(d.offer),
         "visible bug",
-        "hune/qa-onboarding.ts",
+        "hune/chrome/modules/HuneImportIcons.sys.mjs",
       ));
       return;
     }
+    // The offer is there and nothing was fetched before the click.
+    const offered = await m.executeScript(
+      "return document.querySelector('.imp-icons .imp-note')?.textContent ?? '';",
+    );
+    const before = sites.map((x) => x.hits.length);
+    await m.executeScript(
+      "document.querySelector('.imp-icons .btn:not(.ghost)').click();",
+    );
     const result = await poll<{ found: string; cancelled: string } | null>(
       () =>
         m.executeScript(
@@ -849,10 +875,12 @@ export async function checkImportFavicons(
       `const { HuneImportIcons } = ChromeUtils.importESModule("resource://hune-modules/HuneImportIcons.sys.mjs");
        const [redirecting, big, plain] = arguments[0];
        const run = (u) => HuneImportIcons.fetch([u], { signal: new AbortController().signal });
-       const out = { redirect: await run(redirecting + "/p"), big: await run(big + "/p") };
-       Services.prefs.setBoolPref("hune.test.allowLocalIcons", false);
-       out.loopback = await run(plain + "/p");
-       return out;`,
+       return (async () => {
+         const out = { redirect: await run(redirecting + "/p"), big: await run(big + "/p") };
+         Services.prefs.setBoolPref("hune.test.allowLocalIcons", false);
+         out.loopback = await run(plain + "/p");
+         return out;
+       })();`,
       [[redirecting.origin, big.origin, sites[0].origin]],
     );
     const plainHits = sites[0].hits.length;

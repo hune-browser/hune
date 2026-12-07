@@ -35,8 +35,9 @@ export async function missing() {
   const db = await PlacesUtils.promiseDBConnection();
   const rows = await db.executeCached(
     `SELECT url FROM moz_places
-     WHERE url LIKE 'http%' AND (foreign_count > 0 OR visit_count > 0)
+     WHERE url LIKE :web AND (foreign_count > 0 OR visit_count > 0)
      ORDER BY frecency DESC LIMIT 20000`,
+    { web: "http%" },
   );
   const sites = sitesOf(rows.map((r) => r.getResultByName("url")));
   const out = [];

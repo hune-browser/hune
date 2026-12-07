@@ -65,11 +65,13 @@ export const HuneImportIcons = {
       "resource://gre/modules/PlacesUtils.sys.mjs",
     );
     const db = await PlacesUtils.promiseDBConnection();
+    // Sqlite.sys.mjs refuses a LIKE without a bound value.
     const rows = await db.execute(
       `SELECT DISTINCT p.url FROM moz_bookmarks b JOIN moz_places p ON p.id = b.fk
-        WHERE b.type = 1 AND p.url LIKE 'http%'
+        WHERE b.type = 1 AND p.url LIKE :web
           AND NOT EXISTS (SELECT 1 FROM moz_pages_w_icons w
                            WHERE w.page_url_hash = hash(p.url) AND w.page_url = p.url)`,
+      { web: "http%" },
     );
     return rows.map((r) => r.getResultByName("url"));
   },
