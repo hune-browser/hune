@@ -3,13 +3,16 @@
 
 import {
   COLORS,
+  colorValue,
   ICONS,
+  isLookColor,
   lookForPurpose,
   lookOf,
   mergeLook,
   parseLooks,
   PURPOSES,
 } from "../looks.ts";
+import { freeColor, themeKind, withTheme } from "../card.ts";
 import {
   assert,
   assertEquals,
@@ -79,6 +82,36 @@ function testMergeLook(): void {
   assertEquals(themed.purpose, "studies", "the purpose is not the caller's");
 }
 
+function testFreeColour(): void {
+  assert(isLookColor("sky") && isLookColor("#2e86c1"), "a key or a hex");
+  assert(!isLookColor("#2e86c") && !isLookColor("blue"), "nothing else");
+  assertEquals(colorValue("sky"), COLORS.sky, "a key's value");
+  assertEquals(colorValue("#2e86c1"), "#2E86C1", "a free colour");
+  assertEquals(colorValue("nope"), COLORS.dusk, "unknown: dusk");
+  const looks = parseLooks(JSON.stringify({
+    a: { icon: "book", color: "#2e86c1" },
+  }));
+  assertEquals(looks.a.color, "#2E86C1", "a free colour is kept");
+  const base = { icon: "book", color: "violet", purpose: "studies" };
+  assertEquals(mergeLook(base, { color: "#123ABC" }).color, "#123ABC", "set");
+  assertEquals(freeColor("2e86c1"), "#2E86C1", "typed without #");
+  assertEquals(freeColor("#2E86"), null, "too short");
+}
+
+function testCardTheme(): void {
+  const base = { icon: "book", color: "sky", purpose: "work" };
+  assertEquals(themeKind(base), "none", "no theme");
+  const plain = withTheme(base, "plain", true);
+  assertEquals(themeKind(plain), "plain", "plain");
+  assertEquals(plain.theme?.c1, "sky", "in the space's colour");
+  const grad = withTheme({ ...plain, color: "#2E86C1" }, "gradient", false);
+  assertEquals(themeKind(grad), "gradient", "gradient");
+  assertEquals(grad.theme?.glow, false, "the glow switch");
+  assert(String(grad.theme?.c1).startsWith("#2E86C1/"), "a free colour stop");
+  assertEquals(grad.theme?.c2, "sand", "a second colour");
+  assertEquals(withTheme(grad, "none", true).theme, undefined, "tint only");
+}
+
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
     { name: "purposes point to existing icons and colours", fn: testPurposes },
@@ -91,6 +124,8 @@ export async function runAllTests(): Promise<void> {
       name: "CA-01 : the space theme panel writes a look through mergeLook",
       fn: testMergeLook,
     },
+    { name: "RC6 B4 : a free colour for a space", fn: testFreeColour },
+    { name: "RC6 B4 : the card sets the theme", fn: testCardTheme },
   ];
   await runTests("huneSpacesLooks.test.ts", tests);
 }

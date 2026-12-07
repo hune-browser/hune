@@ -3,18 +3,31 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 // The space card: a floating card over a blurred window, to create a space
-// or edit one. It asks what the space is for (which suggests an icon and a
-// colour), a name, an icon and a colour, and for a new space whether it
-// keeps its own cookies and sign-ins.
+// or edit one. It is the only editor of a space (RC6, B4): what the space is
+// for (new space only; it suggests an icon and a colour), a name, an icon, a
+// colour (a preset or a free "#RRGGBB"), the theme (a tint only, plain or
+// gradient, with or without the glow), and for a new space whether it keeps
+// its own cookies and sign-ins.
 
 import { tr } from "../hune-theme/locale.ts";
 import {
   COLORS,
+  colorValue,
   ICONS,
   lookForPurpose,
   PURPOSES,
   type SpaceLook,
 } from "./looks.ts";
+import { fromFlat } from "../hune-space-theme/model.ts";
+import {
+  freeColor,
+  THEME_KINDS,
+  type ThemeKind,
+  themeKind,
+  withTheme,
+} from "./card.ts";
+
+export { freeColor, THEME_KINDS, type ThemeKind, themeKind, withTheme };
 
 const XHTML = "http://www.w3.org/1999/xhtml";
 const SVG = "http://www.w3.org/2000/svg";
@@ -40,8 +53,6 @@ export interface SpaceCardOptions {
   mode: "create" | "edit";
   name: string;
   look: SpaceLook;
-  /** Edit only: opens Floorp's own dialog (container, more). */
-  onMore?: () => void;
   /** What has the focus when the card opens: the name (default) or the icons. */
   focus?: "name" | "icon";
 }
@@ -82,6 +93,8 @@ export function openSpaceCard(
     // Until the user picks an icon or a colour, the purpose chooses them.
     let iconTouched = options.mode === "edit";
     let colorTouched = options.mode === "edit";
+    let glowOn = fromFlat(look.theme)?.glow ?? true;
+    let hexOpen = false;
 
     const overlay = h(doc, "div");
     overlay.id = DIALOG_ID;
@@ -124,6 +137,54 @@ export function openSpaceCard(
     colors.setAttribute("role", "radiogroup");
     colors.setAttribute("aria-label", tr("Colour"));
 
+    // A free colour: the last swatch opens a field for "#RRGGBB".
+    const custom = h(doc, "button", "hsc-color hsc-color-custom");
+    custom.type = "button";
+    custom.setAttribute("role", "radio");
+    custom.setAttribute("aria-label", tr("Custom colour"));
+    custom.title = tr("Custom colour");
+    const hexRow = h(doc, "label", "hsc-hex-row");
+    const hexDot = h(doc, "span", "hsc-hex-dot");
+    const hexInput = h(doc, "input", "hsc-hex");
+    hexInput.type = "text";
+    hexInput.maxLength = 7;
+    hexInput.spellcheck = false;
+    hexInput.placeholder = "#E0763A";
+    hexInput.setAttribute("aria-label", tr("Hex colour"));
+    hexRow.append(hexDot, hexInput);
+
+    const themeLabel = h(doc, "p", "hsc-label", tr("Theme"));
+    const themeRow = h(doc, "div", "hsc-theme");
+    const kinds = h(doc, "div", "hsc-seg");
+    kinds.setAttribute("role", "radiogroup");
+    kinds.setAttribute("aria-label", tr("Theme"));
+    const kindLabel: Record<ThemeKind, string> = {
+      none: "Tint",
+      plain: "Plain",
+      gradient: "Gradient",
+    };
+    for (const kind of THEME_KINDS) {
+      const b = h(doc, "button", "", tr(kindLabel[kind]));
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.dataset.key = kind;
+      b.addEventListener("click", () => {
+        look = withTheme(look, kind, glowOn);
+        paint();
+      });
+      kinds.append(b);
+    }
+    const glow = h(doc, "button", "hsc-switch");
+    glow.type = "button";
+    glow.setAttribute("role", "switch");
+    glow.append(h(doc, "span", "", tr("Glow")), h(doc, "i"));
+    glow.addEventListener("click", () => {
+      glowOn = !glowOn;
+      look = withTheme(look, themeKind(look), glowOn);
+      paint();
+    });
+    themeRow.append(kinds, glow);
+
     const own = h(doc, "label", "hsc-own");
     const ownBox = h(doc, "input");
     ownBox.type = "checkbox";
@@ -144,8 +205,6 @@ export function openSpaceCard(
     own.append(ownBox, ownText);
 
     const actions = h(doc, "div", "hsc-actions");
-    const more = h(doc, "button", "hsc-more", tr("More options…"));
-    more.type = "button";
     const cancel = h(doc, "button", "hsc-cancel", tr("Cancel"));
     cancel.type = "button";
     const ok = h(
@@ -155,58 +214,82 @@ export function openSpaceCard(
       options.mode === "create" ? tr("Create") : tr("Save"),
     );
     ok.type = "submit";
-    if (options.onMore) actions.append(more);
     actions.append(cancel, ok);
 
+    card.append(head, nameInput);
+    // What a space is for only helps to start one.
+    if (options.mode === "create") card.append(purposeLabel, purposes);
     card.append(
-      head,
-      nameInput,
-      purposeLabel,
-      purposes,
       iconLabel,
       icons,
       colorLabel,
       colors,
+      hexRow,
+      themeLabel,
+      themeRow,
     );
     if (options.mode === "create") card.append(own);
     card.append(actions);
     overlay.append(card);
 
-    const radio = (b: HTMLElement, on: boolean) =>
+    const radio = (b: Element, on: boolean) =>
       b.setAttribute("aria-checked", String(on));
 
-    const paint = () => {
-      const color = COLORS[look.color] ?? COLORS.dusk;
+    function paint(): void {
+      const color = colorValue(look.color);
       card.style.setProperty("--hsc-color", color);
       badge.replaceChildren(iconSvg(doc, look.icon));
       for (const b of purposes.children) {
-        radio(
-          b as HTMLElement,
-          (b as HTMLElement).dataset.key === look.purpose,
-        );
+        radio(b, (b as HTMLElement).dataset.key === look.purpose);
       }
       for (const b of icons.children) {
-        radio(b as HTMLElement, (b as HTMLElement).dataset.key === look.icon);
+        radio(b, (b as HTMLElement).dataset.key === look.icon);
       }
+      const free = !(look.color in COLORS);
       for (const b of colors.children) {
-        radio(b as HTMLElement, (b as HTMLElement).dataset.key === look.color);
+        const key = (b as HTMLElement).dataset.key;
+        radio(b, key ? key === look.color : free);
       }
-    };
+      if (free) custom.style.setProperty("--swatch", color);
+      else custom.style.removeProperty("--swatch");
+      hexRow.hidden = !free && !hexOpen;
+      hexRow.style.setProperty("--swatch", color);
+      if (doc.activeElement !== hexInput) {
+        hexInput.value = color;
+        hexInput.removeAttribute("invalid");
+      }
+      const kind = themeKind(look);
+      for (const b of kinds.children) {
+        radio(b, (b as HTMLElement).dataset.key === kind);
+      }
+      glow.setAttribute("aria-checked", String(glowOn));
+      glow.hidden = kind === "none";
+    }
 
-    for (const [key, label] of PURPOSES) {
-      const b = h(doc, "button", "hsc-chip", tr(label));
+    function setColor(color: string): void {
+      colorTouched = true;
+      look = { ...look, color };
+      // A theme follows the colour.
+      const kind = themeKind(look);
+      if (kind !== "none") look = withTheme(look, kind, glowOn);
+      paint();
+    }
+
+    for (const [key, text] of PURPOSES) {
+      const b = h(doc, "button", "hsc-chip", tr(text));
       b.type = "button";
       b.setAttribute("role", "radio");
       b.dataset.key = key;
       b.addEventListener("click", () => {
         const suggested = lookForPurpose(key);
         look = {
+          ...look,
           purpose: key,
           icon: iconTouched ? look.icon : suggested.icon,
           color: colorTouched ? look.color : suggested.color,
         };
         if (!nameInput.value.trim() || nameInput.dataset.suggested === "true") {
-          nameInput.value = key === "other" ? "" : tr(label);
+          nameInput.value = key === "other" ? "" : tr(text);
           nameInput.dataset.suggested = "true";
         }
         paint();
@@ -237,12 +320,23 @@ export function openSpaceCard(
       b.dataset.key = key;
       b.style.setProperty("--swatch", value);
       b.addEventListener("click", () => {
-        colorTouched = true;
-        look = { ...look, color: key };
-        paint();
+        hexOpen = false;
+        setColor(key);
       });
       colors.append(b);
     }
+    colors.append(custom);
+    custom.addEventListener("click", () => {
+      hexOpen = true;
+      paint();
+      hexInput.focus();
+      hexInput.select();
+    });
+    hexInput.addEventListener("input", () => {
+      const hex = freeColor(hexInput.value);
+      hexInput.toggleAttribute("invalid", !hex);
+      if (hex) setColor(hex);
+    });
     nameInput.addEventListener("input", () => {
       nameInput.dataset.suggested = "false";
     });
@@ -286,10 +380,6 @@ export function openSpaceCard(
     };
     doc.addEventListener("keydown", onKey, true);
     cancel.addEventListener("click", () => close(null));
-    more.addEventListener("click", () => {
-      close(null);
-      options.onMore?.();
-    });
     overlay.addEventListener("mousedown", (e) => {
       if (e.target === overlay) close(null);
     });

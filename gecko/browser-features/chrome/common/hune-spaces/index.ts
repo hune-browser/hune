@@ -44,7 +44,7 @@ import {
   SNAPSHOTS_PREF,
 } from "./snapshots.ts";
 import {
-  COLORS,
+  colorValue,
   lookForPurpose,
   lookOf,
   LOOKS_PREF,
@@ -199,6 +199,8 @@ function ownContainer(id: string, wanted?: boolean, color?: string): void {
 }
 
 const SPACES_SETUP_EVENT = "hune-spaces-setup";
+/** Settings' request to edit a space's look (the name it had for T12). */
+const EDIT_EVENT = "hune-space-theme-open";
 
 type SpacesService = NonNullable<ReturnType<typeof Workspaces.getCtx>>;
 
@@ -344,7 +346,7 @@ function spaceMenu(
         !t.pinned && isRestorable(t.linkedBrowser.currentURI.spec)
       );
     // One menu for a space, from the switcher or a right click: the space
-    // card edits name, icon and colour; theme and background, snapshots and
+    // card edits name, icon, colour and theme (RC6, B4); snapshots and
     // deleting follow.
     popup.replaceChildren(
       item(tr("Edit space…"), () => edit("name"), !id, "hune-spaces-edit"),
@@ -446,7 +448,6 @@ export default class HuneSpaces extends NoraComponentBase {
         name: current.name,
         look: lookOf(readLooks(), id),
         focus,
-        onMore: () => void ctx()?.manageWorkspaceFromDialog(id),
       });
       if (!result) return;
       renameSpace(id, result.name);
@@ -468,6 +469,20 @@ export default class HuneSpaces extends NoraComponentBase {
       );
       if (ok) service.deleteWorkspace(id);
     };
+    // Settings asks for a space's look through the window (detail: a space
+    // id, or nothing for the current one): the same card (RC6, B4).
+    const onEditRequest = (e: Event) => {
+      const wanted = (e as CustomEvent).detail;
+      const service = ctx();
+      if (
+        typeof wanted === "string" && wanted &&
+        wanted !== selectedWorkspaceID() && service?.isWorkspaceID(wanted)
+      ) {
+        service.changeWorkspace(wanted);
+      }
+      void editCurrent("name");
+    };
+    globalThis.addEventListener(EDIT_EVENT, onEditRequest);
     const menu = spaceMenu(
       (focus) => void editCurrent(focus),
       deleteCurrent,
@@ -544,7 +559,7 @@ export default class HuneSpaces extends NoraComponentBase {
         // The window's colour: only spaces that were given a look.
         const chosen = current ? all[current.id] : undefined;
         if (chosen) {
-          html.style.setProperty("--hune-space", COLORS[chosen.color]);
+          html.style.setProperty("--hune-space", colorValue(chosen.color));
           html.setAttribute("hune-space-tinted", chosen.color);
         } else {
           html.style.removeProperty("--hune-space");
@@ -572,7 +587,7 @@ export default class HuneSpaces extends NoraComponentBase {
             const dot = document.createElement("button");
             dot.className = "hune-spaces-dot";
             const look = all[s.id];
-            if (look) dot.style.setProperty("--dot", COLORS[look.color]);
+            if (look) dot.style.setProperty("--dot", colorValue(look.color));
             dot.setAttribute("aria-label", s.name);
             if (s.selected) dot.setAttribute("aria-current", "true");
             if (showIcons) {
@@ -617,6 +632,7 @@ export default class HuneSpaces extends NoraComponentBase {
 
     onCleanup(() => {
       globalThis.removeEventListener(SPACES_SETUP_EVENT, onSetup);
+      globalThis.removeEventListener(EDIT_EVENT, onEditRequest);
       Services.prefs.removeObserver(LOOKS_PREF, looksObserver);
       Services.prefs.removeObserver(SPACE_ICONS_PREF, iconsObserver);
       document.documentElement.removeAttribute("hune-space-tinted");
