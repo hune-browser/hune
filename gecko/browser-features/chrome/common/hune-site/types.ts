@@ -7,6 +7,35 @@ export const READER_SHEET = "chrome://hune/content/reader.css";
 /** Firefox's site panel (the shield in the address field). */
 export const TRUST_PANEL_ID = "trustpanel-popup";
 
+/** The panel's connection label, set by Firefox (a Fluent id). */
+export const CONNECTION_LABEL_ID = "trustpanel-connection-label";
+const LABEL_SECURE = "trustpanel-connection-label-secure";
+const LABEL_INSECURE = "trustpanel-connection-label-insecure";
+
+/**
+ * Firefox calls any "potentially trustworthy" page secure, and so
+ * http://127.0.0.1 or http://localhost reads "Connection secure" with a
+ * lock. Only https is encrypted: a page loaded over http, local or not,
+ * says "Connection not secure". Anything else (https, file, about, errors)
+ * keeps Firefox's own label.
+ */
+export function connectionLabelId(scheme: string, firefoxId: string): string {
+  return scheme === "http" && firefoxId === LABEL_SECURE
+    ? LABEL_INSECURE
+    : firefoxId;
+}
+
+/**
+ * The panel's `connection` attribute (it picks the lock icon): Firefox says
+ * "file" for a local http page, which draws a lock; over http it is
+ * "not-secure".
+ */
+export function connectionState(scheme: string, firefoxState: string): string {
+  return scheme === "http" && firefoxState === "file"
+    ? "not-secure"
+    : firefoxState;
+}
+
 export interface Permission {
   id: string;
   state: number;

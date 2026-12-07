@@ -1192,3 +1192,30 @@ Deno.test({
     }
   },
 });
+
+Deno.test("an unreachable manifest (404, offline) is one quiet warning at launch, never a retry", () => {
+  const src = Deno.readTextFileSync(
+    new URL("./chrome/modules/HuneUpdate.sys.mjs", import.meta.url),
+  );
+  assert(
+    !/set(Timeout|Interval)\(/.test(src),
+    "the updater schedules nothing: one check per launch",
+  );
+  assert(
+    /startup\(\) \{\s*if \(started\) return;\s*started = true;/.test(src),
+    "the check is guarded to run once per launch",
+  );
+  const unreachable = /function unreachable\(message\) \{([\s\S]*?)\n\}/.exec(
+    src,
+  );
+  assert(unreachable, "unreachable() exists");
+  assert(
+    /console\.warn/.test(unreachable![1]) &&
+      !/console\.error/.test(unreachable![1]),
+    "an unreachable manifest is a warning, not an error",
+  );
+  assert(
+    /fetchManifest\(url\);\s*\} catch \(e\) \{\s*unreachable\(/.test(src),
+    "a failed manifest download goes through unreachable()",
+  );
+});

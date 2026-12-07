@@ -106,6 +106,10 @@ without the browser in `HuneUpdateCore.mjs`, tested by
    `https://github.com/hune-browser/hune/releases/latest/download/hune-release.json`),
    without cookies. Only a build that carries a release key checks: with
    `NONE-YET` the updater stays off and makes no request.
+   One try per launch, never a retry or a timer. When the manifest cannot be
+   read (offline, or a 404 while no release is published yet) the updater
+   writes one warning in the browser console, shows nothing and looks again
+   at the next launch (`hune/update_test.ts` keeps it so).
 2. **Signature.** The manifest must have the shape `release.ts` writes
    (product `hune`, version, files with name, size and SHA-256) and an
    Ed25519 signature by the key the build carries. The key comes from

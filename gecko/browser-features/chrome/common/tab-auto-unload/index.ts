@@ -14,6 +14,7 @@ import {
   MIN_CHECK_INTERVAL_MS,
   MIN_INACTIVE_MINUTES,
   MIN_MEMORY_THRESHOLD_MB,
+  PRESSURE_MIN_INACTIVE_MS,
   TAB_AUTO_UNLOAD_PREF,
   TAB_AUTO_UNLOAD_STATS_PREF,
   type TabAutoUnloadSettings,
@@ -146,26 +147,69 @@ export function sanitizeStats(raw: unknown): TabAutoUnloadStats {
 }
 
 /**
- * Whether the memory check should run now.
+ * Whether a sleep pass should run now: the feature is on and no other
+ * window ran one in the last interval.
  *
- * Pure so the throttle and threshold can be tested without a browser window.
+ * Pure so the throttle can be tested without a browser window.
  */
-export function shouldCheckMemory(
+export function shouldRunCheck(
   settings: TabAutoUnloadSettings,
-  residentBytes: number,
   stats: TabAutoUnloadStats,
   now: number,
 ): boolean {
   if (!settings.enabled) {
     return false;
   }
-
   const elapsed = now - stats.lastRunAt;
-  if (elapsed >= 0 && elapsed < MIN_CHECK_INTERVAL_MS) {
-    return false;
-  }
+  return !(elapsed >= 0 && elapsed < MIN_CHECK_INTERVAL_MS);
+}
 
-  return residentBytes >= settings.memoryThresholdMB * BYTES_PER_MB;
+/**
+ * Whether the browser's memory is over the threshold. An unreadable memory
+ * figure (negative) is never pressure: the delay rule still applies.
+ */
+export function isUnderPressure(
+  settings: TabAutoUnloadSettings,
+  residentBytes: number,
+): boolean {
+  return residentBytes >= 0 &&
+    residentBytes >= settings.memoryThresholdMB * BYTES_PER_MB;
+}
+
+/** The delay after which an unused tab sleeps, in milliseconds. */
+export function sleepDelayMs(settings: TabAutoUnloadSettings): number {
+  return Math.round(settings.minInactiveMinutes * 60_000);
+}
+
+/**
+ * How long a tab must have been unused to be a candidate. The delay alone
+ * decides; under memory pressure the floor drops to a minute, never lower, so
+ * a tab just left is not put to sleep.
+ */
+export function inactivityFloorMs(
+  settings: TabAutoUnloadSettings,
+  underPressure: boolean,
+): number {
+  const delay = sleepDelayMs(settings);
+  return underPressure ? Math.min(delay, PRESSURE_MIN_INACTIVE_MS) : delay;
+}
+
+/**
+ * Whether one unused tab should go to sleep in this pass: always once its
+ * delay has passed; under memory pressure also one tab per pass that has
+ * been unused for the pressure floor (`pressureSlotFree`).
+ */
+export function shouldSleepTab(
+  settings: TabAutoUnloadSettings,
+  inactiveMs: number,
+  underPressure: boolean,
+  pressureSlotFree: boolean,
+): boolean {
+  if (inactiveMs >= sleepDelayMs(settings)) {
+    return true;
+  }
+  return underPressure && pressureSlotFree &&
+    inactiveMs >= inactivityFloorMs(settings, true);
 }
 
 /** Returns the lowercased hostname of a URL, or null for non-URLs. */
@@ -673,11 +717,12 @@ export default class TabAutoUnload extends NoraComponentBase {
   }
 
   /**
-   * Checks memory and unloads at most one tab.
-   *
-   * One tab per interval is deliberate: process memory does not drop
-   * immediately, so unloading several tabs from one reading could discard far
-   * more than the threshold calls for.
+   * One sleep pass. The delay rule: every tab unused for the delay goes to
+   * sleep. The memory rule, on top: while the browser is over the threshold,
+   * one more tab per pass sleeps as soon as it has been unused for a minute.
+   * One memory-driven tab per interval is deliberate: process memory does not
+   * drop immediately, so several from one reading would discard far more
+   * than the threshold calls for.
    */
   private async checkMemory(): Promise<void> {
     if (this.checking || this.disposed || !this.settings.enabled) {
@@ -688,7 +733,7 @@ export default class TabAutoUnload extends NoraComponentBase {
     try {
       const now = Date.now();
       const stats = this.loadStats();
-      if (now - stats.lastRunAt < MIN_CHECK_INTERVAL_MS) {
+      if (!shouldRunCheck(this.settings, stats, now)) {
         return;
       }
 
@@ -696,26 +741,25 @@ export default class TabAutoUnload extends NoraComponentBase {
       this.saveStats({ ...stats, lastRunAt: now });
 
       const residentBytes = await this.readTotalResident();
-      if (
-        this.disposed || !shouldCheckMemory(this.settings, residentBytes, {
-          ...stats,
-          lastRunAt: 0,
-        }, now)
-      ) {
+      if (this.disposed) {
         return;
       }
 
-      await this.unloadOneTab(stats, now, residentBytes);
+      await this.sleepTabs(
+        stats,
+        now,
+        isUnderPressure(this.settings, residentBytes),
+      );
     } finally {
       this.checking = false;
     }
   }
 
-  /** Discards the least recently used tab that is safe to unload. */
-  private async unloadOneTab(
+  /** Puts to sleep the unused tabs that Firefox allows to be discarded. */
+  private async sleepTabs(
     stats: TabAutoUnloadStats,
     now: number,
-    residentBytes: number,
+    underPressure: boolean,
   ): Promise<void> {
     const tabUnloader = loadTabUnloader();
     if (!tabUnloader) {
@@ -723,41 +767,55 @@ export default class TabAutoUnload extends NoraComponentBase {
       return;
     }
 
-    const minInactiveMs = Math.round(
-      this.settings.minInactiveMinutes * 60_000,
-    );
-
+    const floorMs = inactivityFloorMs(this.settings, underPressure);
     let tabs: TabUnloaderInfo[];
     try {
-      tabs = await tabUnloader.getSortedTabs(minInactiveMs);
+      tabs = await tabUnloader.getSortedTabs(floorMs);
     } catch (error) {
       console.error("[TabAutoUnload] getSortedTabs failed:", error);
       return;
     }
 
     const eligibilityHelpers = loadEligibilityHelpers();
+    let pressureSlotFree = underPressure;
+    let unloaded = 0;
 
     for (const tabInfo of tabs) {
-      if (this.disposed) {
-        return;
+      if (this.disposed || !this.settings.enabled) {
+        break;
       }
       if (!tabUnloader.isDiscardable(tabInfo)) {
         continue;
       }
+      const tab = tabInfo.tab;
+      const inactiveMs = typeof tab.lastAccessed === "number"
+        ? Date.now() - tab.lastAccessed
+        : 0;
+      if (
+        !shouldSleepTab(
+          this.settings,
+          inactiveMs,
+          underPressure,
+          pressureSlotFree,
+        )
+      ) {
+        continue;
+      }
 
-      const url = this.getTabUrl(tabInfo.tab);
+      const url = this.getTabUrl(tab);
       if (url && shouldExcludeUrl(url, this.settings.excludePatterns)) {
         continue;
       }
 
+      const delayExpired = inactiveMs >= sleepDelayMs(this.settings);
       try {
-        await tabInfo.gBrowser.prepareDiscardBrowser(tabInfo.tab);
+        await tabInfo.gBrowser.prepareDiscardBrowser(tab);
         // prepareDiscardBrowser yields; the feature may have been disabled or
         // torn down and the tab's eligibility may have changed meanwhile.
         if (this.disposed || !this.settings.enabled) {
-          return;
+          break;
         }
-        const currentUrl = this.getTabUrl(tabInfo.tab);
+        const currentUrl = this.getTabUrl(tab);
         if (
           currentUrl &&
           shouldExcludeUrl(currentUrl, this.settings.excludePatterns)
@@ -765,28 +823,11 @@ export default class TabAutoUnload extends NoraComponentBase {
           continue;
         }
         // The weight TabUnloader captured at sort time is stale by now, so
-        // re-check the discardability conditions live, and re-validate the
-        // memory threshold: either could have changed during the await.
-        if (
-          !shouldCheckMemory(
-            this.settings,
-            residentBytes,
-            { ...stats, lastRunAt: 0 },
-            now,
-          )
-        ) {
-          return;
-        }
-        if (
-          !isTabStillDiscardable(
-            tabInfo.tab,
-            Math.round(this.settings.minInactiveMinutes * 60_000),
-            eligibilityHelpers,
-          )
-        ) {
+        // re-check the discardability conditions live.
+        if (!isTabStillDiscardable(tab, floorMs, eligibilityHelpers)) {
           continue;
         }
-        if (!tabInfo.gBrowser.discardBrowser(tabInfo.tab)) {
+        if (!tabInfo.gBrowser.discardBrowser(tab)) {
           continue;
         }
       } catch (error) {
@@ -794,13 +835,19 @@ export default class TabAutoUnload extends NoraComponentBase {
         continue;
       }
 
+      unloaded++;
+      if (!delayExpired) {
+        pressureSlotFree = false;
+      }
+    }
+
+    if (unloaded > 0) {
       this.saveStats({
         lastRunAt: now,
         lastUnloadAt: now,
-        unloadCount: stats.unloadCount + 1,
+        unloadCount: stats.unloadCount + unloaded,
       });
-      console.log("[TabAutoUnload] Unloaded an inactive tab");
-      return;
+      console.log(`[TabAutoUnload] Unloaded ${unloaded} inactive tab(s)`);
     }
   }
 

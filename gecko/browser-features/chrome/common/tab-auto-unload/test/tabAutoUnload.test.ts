@@ -7,6 +7,7 @@ import {
   LEGACY_TAB_SLEEP_EXCLUSION_PREF,
   MIN_CHECK_INTERVAL_MS,
   MIN_INACTIVE_MINUTES,
+  PRESSURE_MIN_INACTIVE_MS,
   TAB_AUTO_UNLOAD_PREF,
   TAB_AUTO_UNLOAD_STATS_PREF,
   type TabAutoUnloadSettings,
@@ -19,8 +20,12 @@ import {
   normalizeExcludePatterns,
   sanitizeSettings,
   sanitizeStats,
-  shouldCheckMemory,
+  inactivityFloorMs,
+  isUnderPressure,
   shouldExcludeUrl,
+  shouldRunCheck,
+  shouldSleepTab,
+  sleepDelayMs,
 } from "../index.ts";
 import {
   assert,
@@ -350,45 +355,96 @@ function testLegacySettingsPreserveEnabled(): void {
   assert(missing.enabled, "missing enabled should keep the old default");
 }
 
-/** The memory threshold and cross-window throttle gate checks. */
-function testShouldCheckMemory(): void {
-  const settings = makeSettings({
-    enabled: true,
-    memoryThresholdMB: 1024,
-  });
+/** The cross-window throttle and the on switch gate a pass. */
+function testShouldRunCheck(): void {
+  const settings = makeSettings({ enabled: true });
   const stats = { ...DEFAULT_STATS, lastRunAt: 0 };
   const now = 10_000_000;
 
   assert(
-    !shouldCheckMemory(
-      { ...settings, enabled: false },
-      2048 * 1024 * 1024,
-      stats,
-      now,
-    ),
+    !shouldRunCheck({ ...settings, enabled: false }, stats, now),
     "disabled settings must not run",
   );
+  assert(shouldRunCheck(settings, stats, now), "an enabled pass should run");
   assert(
-    !shouldCheckMemory(settings, 1023 * 1024 * 1024, stats, now),
-    "memory below the threshold must not unload",
-  );
-  assert(
-    shouldCheckMemory(settings, 1024 * 1024 * 1024, stats, now),
-    "memory at the threshold should unload",
-  );
-  assert(
-    !shouldCheckMemory(settings, 4096 * 1024 * 1024, {
-      ...stats,
-      lastRunAt: now - 1000,
-    }, now),
+    !shouldRunCheck(settings, { ...stats, lastRunAt: now - 1000 }, now),
     "the cross-window throttle must suppress a second check",
   );
   assert(
-    shouldCheckMemory(settings, 4096 * 1024 * 1024, {
-      ...stats,
-      lastRunAt: now - MIN_CHECK_INTERVAL_MS,
-    }, now),
+    shouldRunCheck(
+      settings,
+      { ...stats, lastRunAt: now - MIN_CHECK_INTERVAL_MS },
+      now,
+    ),
     "a check after the interval should run",
+  );
+}
+
+/** The memory threshold is an extra trigger, never a condition. */
+function testDelayRuleStandsAlone(): void {
+  const settings = makeSettings({
+    enabled: true,
+    memoryThresholdMB: 1_000_000,
+    minInactiveMinutes: 1,
+  });
+  const MB = 1024 * 1024;
+  assert(
+    !isUnderPressure(settings, 1380 * MB),
+    "1.4 GB is far below this threshold",
+  );
+  assert(
+    !isUnderPressure(settings, -1),
+    "an unreadable memory figure is not pressure",
+  );
+  assert(
+    shouldSleepTab(settings, sleepDelayMs(settings), false, false),
+    "a tab unused for the delay sleeps with no memory pressure",
+  );
+  assert(
+    !shouldSleepTab(settings, sleepDelayMs(settings) - 1, false, true),
+    "a tab inside the delay stays awake",
+  );
+  assertEquals(
+    inactivityFloorMs(settings, false),
+    60_000,
+    "without pressure the floor is the delay",
+  );
+}
+
+/** Under pressure one more tab sleeps sooner, from a floor of a minute. */
+function testPressureRuleIsAggressive(): void {
+  const settings = makeSettings({
+    enabled: true,
+    memoryThresholdMB: 1024,
+    minInactiveMinutes: 30,
+  });
+  const MB = 1024 * 1024;
+  assert(isUnderPressure(settings, 1024 * MB), "at the threshold is pressure");
+  assert(!isUnderPressure(settings, 1023 * MB), "below it is not");
+  assertEquals(
+    inactivityFloorMs(settings, true),
+    PRESSURE_MIN_INACTIVE_MS,
+    "the pressure floor is a minute",
+  );
+  assert(
+    shouldSleepTab(settings, PRESSURE_MIN_INACTIVE_MS, true, true),
+    "under pressure a tab unused for a minute can sleep",
+  );
+  assert(
+    !shouldSleepTab(settings, PRESSURE_MIN_INACTIVE_MS - 1, true, true),
+    "a tab just left stays awake even under pressure",
+  );
+  assert(
+    !shouldSleepTab(settings, PRESSURE_MIN_INACTIVE_MS, true, false),
+    "only one memory-driven tab per pass",
+  );
+  assert(
+    shouldSleepTab(settings, sleepDelayMs(settings), true, false),
+    "delay-expired tabs still sleep after the pressure slot is used",
+  );
+  assert(
+    !shouldSleepTab(settings, PRESSURE_MIN_INACTIVE_MS, false, true),
+    "without pressure the short floor does not apply",
   );
 }
 
@@ -451,9 +507,14 @@ export async function runAllTests(): Promise<void> {
       name: "legacy settings preserve the enabled flag",
       fn: testLegacySettingsPreserveEnabled,
     },
+    { name: "sleep pass honors the throttle", fn: testShouldRunCheck },
     {
-      name: "memory checks honor threshold and throttle",
-      fn: testShouldCheckMemory,
+      name: "the delay sleeps tabs without memory pressure",
+      fn: testDelayRuleStandsAlone,
+    },
+    {
+      name: "memory pressure sleeps one more tab sooner",
+      fn: testPressureRuleIsAggressive,
     },
   ];
 
