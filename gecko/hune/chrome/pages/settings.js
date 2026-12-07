@@ -2496,7 +2496,7 @@
           if (url) {
             const img = make("img");
             img.alt = "";
-            img.width = img.height = 20;
+            img.width = img.height = 24;
             img.src = url;
             icon.append(img);
           }

@@ -2,23 +2,26 @@
 //
 // "Fetch icons" on Hune's bookmarks and history pages: after an import the
 // sites carry no icon until they are visited. This asks each site once for
-// its /favicon.ico, with no cookies, no referrer and a few requests at a
-// time, only when the user presses the button, and stores the answer in
+// its icon (HuneIconFinder.sys.mjs: the icon its page declares, then
+// /favicon.ico, then an Apple touch icon, then the https and www forms of the
+// host), with no cookies, no referrer and a few requests at a time, only when the user presses the button, and stores the answer in
 // Places. The page offers it (hune/chrome/pages/favicons.js); nothing runs
 // by itself.
 
 import {
   CONCURRENCY,
   fetchIcons,
-  MAX_ICON_BYTES,
   sitesOf,
 } from "resource://hune-modules/HuneFaviconsCore.mjs";
+import {
+  ALLOW_LOCAL_ICONS_PREF,
+  dataUrlOf,
+} from "resource://hune-modules/HuneImportCore.mjs";
+import { findIcon } from "resource://hune-modules/HuneIconFinder.sys.mjs";
 
 const { PlacesUtils } = ChromeUtils.importESModule(
   "resource://gre/modules/PlacesUtils.sys.mjs",
 );
-
-const TIMEOUT_MS = 6000;
 
 async function hasIcon(url) {
   try {
@@ -48,34 +51,14 @@ export async function missing() {
   return out;
 }
 
-function toDataUrl(bytes, mime) {
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += 8192) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
-  }
-  return `data:${mime};base64,${btoa(binary)}`;
-}
-
-async function load(site, outer) {
-  const iconUrl = site.origin + "/favicon.ico";
-  const stop = new AbortController();
-  const timer = setTimeout(() => stop.abort(), TIMEOUT_MS);
-  outer?.addEventListener("abort", () => stop.abort(), { once: true });
-  try {
-    const res = await fetch(iconUrl, {
-      credentials: "omit",
-      referrerPolicy: "no-referrer",
-      cache: "no-store",
-      signal: stop.signal,
-    });
-    const mime = (res.headers.get("content-type") ?? "").split(";")[0].trim();
-    if (!res.ok || !mime.startsWith("image/")) return null;
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    if (!bytes.length || bytes.length > MAX_ICON_BYTES) return null;
-    return { iconUrl, dataUrl: toDataUrl(bytes, mime) };
-  } finally {
-    clearTimeout(timer);
-  }
+async function load(site, signal) {
+  const found = await findIcon(site.origin, {
+    signal,
+    allowLocal: Services.prefs.getBoolPref(ALLOW_LOCAL_ICONS_PREF, false),
+  });
+  return found
+    ? { iconUrl: found.iconUrl, dataUrl: dataUrlOf(found.bytes, found.type) }
+    : null;
 }
 
 async function save(site, icon) {

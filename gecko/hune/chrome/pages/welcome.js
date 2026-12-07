@@ -203,6 +203,8 @@
           const img = document.createElement("img");
           img.alt = "";
           img.src = url;
+          // A site's own favicon is small: kept at its size, not stretched to a tile.
+          if (!url.startsWith("chrome://hune-pages/")) img.style.width = img.style.height = "20px";
           logo.className = "logo";
           logo.replaceChildren(img);
         }).catch(() => { /* the letter stays */ });
@@ -279,8 +281,10 @@
     Services.prefs.setBoolPref(BANNERS_PREF, bannerBox.checked));
 
   // --- spaces -----------------------------------------------------------
-  // One row per space: a badge (its colour and icon, opening a small
-  // picker), its name, a remove button. Rows are edited in place; a name
+  // One card per space: a badge (its colour and icon, opening a small
+  // picker), its name as plain text, a pencil that opens the name for
+  // editing (Enter, Escape or leaving the field closes it), a remove button.
+  // A card is never a field until the pencil or the name is pressed; a name
   // that matches a purpose gets its look in the browser (hune-spaces,
   // looks.ts) unless a colour or icon was chosen here. The result is made
   // by hune-spaces when Hune opens (HuneFirstRun.setupSpaces).
@@ -424,21 +428,45 @@
     badge.setAttribute("aria-haspopup", "dialog");
     badge.setAttribute("aria-expanded", "false");
     badge.setAttribute("aria-label", t("Change colour and icon"));
-    const field = document.createElement("label");
+    const field = document.createElement("div");
     field.className = "spname";
     const input = document.createElement("input");
     input.maxLength = 40;
     input.value = name;
+    input.readOnly = true;
     input.placeholder = t("Name");
     input.setAttribute("aria-label", t("Space name"));
-    field.append(input, smallIcon(PENCIL));
+    field.append(input);
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "spedit";
+    edit.setAttribute("aria-label", t("Rename this space"));
+    edit.append(smallIcon(PENCIL));
     const del = document.createElement("button");
     del.type = "button";
     del.className = "spdel";
     del.setAttribute("aria-label", t("Remove this space"));
     del.append(smallIcon(CROSS));
-    li.append(badge, field, del);
+    li.append(badge, field, edit, del);
     const row = { el: li, badge, input, color, icon, nameKey, shown: name };
+    const setEditing = (on) => {
+      input.readOnly = !on;
+      li.classList.toggle("editing", on);
+      edit.hidden = on;
+      if (on) {
+        input.focus();
+        input.select();
+      }
+    };
+    row.edit = setEditing;
+    row.pencil = edit;
+    input.addEventListener("click", () => {
+      if (input.readOnly) setEditing(true);
+    });
+    edit.addEventListener("click", () => setEditing(true));
+    input.addEventListener("blur", () => {
+      if (!input.readOnly) setEditing(false);
+    });
     paintBadge(row);
     badge.addEventListener("click", () => openLook(row));
     input.addEventListener("input", () => {
@@ -446,9 +474,11 @@
       row.nameKey = null;
     });
     input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
+      if (e.key === "Enter" || e.key === "Escape") {
         e.preventDefault();
-        if (!spaceAdd.hidden) spaceAdd.click();
+        e.stopPropagation();
+        setEditing(false);
+        edit.focus();
       }
     });
     del.addEventListener("click", () => {
@@ -457,7 +487,7 @@
       spaceRows.splice(spaceRows.indexOf(row), 1);
       li.remove();
       spaceAdd.hidden = false;
-      (spaceRows.at(-1)?.input ?? spaceAdd).focus();
+      (spaceRows.at(-1)?.pencil ?? spaceAdd).focus();
     });
     spaceRows.push(row);
     spacesBox.append(li);
@@ -477,8 +507,8 @@
     const row = idea
       ? addSpace(t(idea[0]), idea[1], idea[2], idea[0])
       : addSpace("", COLOR_KEYS[n % COLOR_KEYS.length], ICON_KEYS[(n * 3) % ICON_KEYS.length]);
-    row.input.focus();
-    row.input.select();
+    // A new card opens on its name.
+    row.edit(true);
   });
 
   // Rows still showing their suggested name follow a language change.
