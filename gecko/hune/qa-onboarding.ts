@@ -762,6 +762,12 @@ export async function checkImportFavicons(
     // Only the bookmarks.
     await m.executeScript(`
       for (const i of document.querySelectorAll(".what input.check")) if (i.value !== "bookmarks" && i.checked) i.click();
+      const tl = [];
+      const cls = (x) => x.nodeType === 1 ? x.localName + "." + x.className : "#";
+      new window.MutationObserver((records) => {
+        for (const r of records) tl.push(Math.round(performance.now()) + " " + cls(r.target) + " +" + [...r.addedNodes].map(cls).join("/") + " -" + [...r.removedNodes].map(cls).join("/"));
+        document.documentElement.dataset.qaTl = JSON.stringify(tl.slice(-40));
+      }).observe(document.getElementById("browsers"), { subtree: true, childList: true });
       document.getElementById("next").click();
     `);
     await poll(
@@ -780,7 +786,7 @@ export async function checkImportFavicons(
     const there = await m.executeScript(
       `const b = document.querySelector('.imp-icons .btn:not(.ghost)');
        if (b) { b.click(); return ""; }
-       return "mark " + window.__qaMark + " up " + Math.round(performance.now()) + " step " + document.querySelector(".step:not([hidden])")?.dataset.step + " browsers " + document.getElementById("browsers")?.innerHTML.length + " | " + location.href + " | " + document.title + " | " + [...document.querySelectorAll("button")].map((x) => x.className).join(",");`,
+       return document.documentElement.dataset.qaTl + " ## mark " + window.__qaMark + " up " + Math.round(performance.now()) + " step " + document.querySelector(".step:not([hidden])")?.dataset.step + " browsers " + document.getElementById("browsers")?.innerHTML.length + " | " + location.href + " | " + document.title + " | " + [...document.querySelectorAll("button")].map((x) => x.className).join(",");`,
     );
     if (there) {
       f.push(finding(
