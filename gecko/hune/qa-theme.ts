@@ -883,6 +883,20 @@ export async function checkGlobalTint(
         "hune/chrome/pages/settings-tint.js",
       ));
     }
+    // The restored Settings tab gets its form text back (the last hex typed,
+    // stale since None and Sage): that must not write the tint again.
+    await sleep(1500);
+    const settled = await tintNow(again.m);
+    d.afterRestore = settled;
+    if (settled.color !== "#8FA37E" || settled.angle !== 270) {
+      f.push(finding(
+        "global-tint",
+        "the restored Settings tab writes a stale tint back",
+        JSON.stringify(settled),
+        "visible bug",
+        "hune/chrome/pages/settings-tint.js",
+      ));
+    }
   } finally {
     await quit(again);
   }

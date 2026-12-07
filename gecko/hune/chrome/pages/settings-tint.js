@@ -143,6 +143,7 @@
     hexInput.type = "text";
     hexInput.maxLength = 7;
     hexInput.spellcheck = false;
+    hexInput.autocomplete = "off";
     hexInput.setAttribute("aria-label", t("Hex colour"));
     hexField.append(preview, hexInput);
     pick.append(sv, hue, hexField);
@@ -212,7 +213,11 @@
         hsv[2],
       ]);
     });
+    // Only what is typed here sets the tint. A restored session puts the
+    // field's last text back and fires "input" without focusing it: that
+    // stale text must not overwrite the tint chosen since (#60).
     hexInput.addEventListener("input", () => {
+      if (document.activeElement !== hexInput) return;
       const hex = parseHex(hexInput.value);
       if (hex) pickSoon(hexToHsv(hex));
     });
