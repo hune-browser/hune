@@ -746,13 +746,17 @@ export async function checkPopupHover(
       `gBrowser.addTrustedTab("about:blank"); gBrowser.addTrustedTab("about:blank"); return true;`,
     );
     await sleep(1000);
+    // The hover colour is a transition (150 ms): read it once it has run.
     const HOVER = `
-      const tab = [...gBrowser.tabs].find((t) => !t.selected && !t.hidden);
-      const bg = tab.querySelector(".tab-background");
-      InspectorUtils.addPseudoClassLock(tab, ":hover", false);
-      const c = getComputedStyle(bg).backgroundColor;
-      InspectorUtils.removePseudoClassLock(tab, ":hover");
-      return { bg: c, open: document.documentElement.hasAttribute("hune-popup-open") };`;
+      return (async () => {
+        const tab = [...gBrowser.tabs].find((t) => !t.selected && !t.hidden);
+        const bg = tab.querySelector(".tab-background");
+        InspectorUtils.addPseudoClassLock(tab, ":hover", false);
+        await new Promise((r) => setTimeout(r, 600));
+        const c = getComputedStyle(bg).backgroundColor;
+        InspectorUtils.removePseudoClassLock(tab, ":hover");
+        return { bg: c, open: document.documentElement.hasAttribute("hune-popup-open") };
+      })();`;
     const closed = await run<{ bg: string; open: boolean }>(m, HOVER);
     await run(
       m,

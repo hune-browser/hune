@@ -408,7 +408,9 @@ export const LAYOUT_SETTINGS_URL = "about:settings#appearance";
  * What keeps its own menu on a right click in the sidebar: tabs, folder
  * names, the space bar, the address field and buttons with a menu of their
  * own (back and forward: their history). "New tab" and the other buttons
- * get the layout menu, not Firefox's toolbar menu.
+ * get the layout menu, not Firefox's toolbar menu. The New tab row is the
+ * panel's menu too (New tab, New folder, compact options): there is no
+ * separate New folder button.
  */
 export const OWN_MENU_SELECTOR =
   ".tabbrowser-tab, .tab-group-label-container, #hune-spaces, " +
@@ -570,7 +572,10 @@ export function layoutMenu(
   const onContext = (e: Event) => {
     const me = e as MouseEvent;
     const target = me.target as Element | null;
-    if (me.defaultPrevented || target?.closest?.(OWN_MENU_SELECTOR)) return;
+    if (me.defaultPrevented) return;
+    const onNewTabRow = !!target?.closest?.("#vertical-tabs-newtab-button") &&
+      !target.closest("menupopup");
+    if (!onNewTabRow && target?.closest?.(OWN_MENU_SELECTOR)) return;
     me.preventDefault();
     me.stopPropagation();
     popup.openPopupAtScreen(me.screenX, me.screenY, true);

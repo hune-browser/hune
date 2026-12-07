@@ -2557,6 +2557,13 @@
         // The engine's own icon, from its definition (the runtime's search
         // config), loaded at run time; nothing of it is stored in the repo.
         const icon = make("span", "engine-icon");
+        // The plate never stays empty: the engine's first letter, when it
+        // has no icon or its icon does not load.
+        const letter = () => {
+          icon.replaceChildren();
+          icon.classList.add("blank");
+          icon.textContent = Array.from(engine.name.trim())[0]?.toUpperCase() ?? "?";
+        };
         try {
           const url = globalThis.HuneEngineIcons?.urlFor(engine) ??
             await engine.getIconURL?.(32);
@@ -2564,10 +2571,13 @@
             const img = make("img");
             img.alt = "";
             img.classList.toggle("packaged", url.startsWith("chrome://hune-pages/"));
+            img.addEventListener("error", letter, { once: true });
             img.src = url;
             icon.append(img);
+          } else {
+            letter();
           }
-        } catch (_) { /* no icon: the name alone */ }
+        } catch (_) { letter(); }
         const main = make("div", "main");
         const name = make("div", "t", engine.name);
         // Hune's default (policies.json), shown as recommended.

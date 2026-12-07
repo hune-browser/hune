@@ -1718,7 +1718,8 @@ export async function checkEnginesBrands(
         b.svg ||
         (has && (!b.loaded ||
           !(b.src.startsWith(PACKAGED_BROWSERS) ||
-            (/^Firefox/.test(b.name) && /^moz-icon:.*firefox\.exe/i.test(b.src))))) ||
+            (/^Firefox/.test(b.name) &&
+              /^moz-icon:.*firefox\.exe/i.test(b.src))))) ||
         (!b.loaded && !b.letter)
       ) {
         f.push(finding(

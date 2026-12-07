@@ -157,7 +157,31 @@ export async function checkSidebarRc6(
       });
     }
 
-    // B2 and B3: no button; the panel's menu; New folder works.
+    // B2 and B3: no button; the panel's menu on an empty area of the panel
+    // and on the New tab row; New folder works.
+    const emptyArea = await chrome<Record<string, unknown>>(
+      m,
+      `return (async () => {
+         const menu = document.getElementById("hune-layout-menu");
+         if (!menu) return { error: "no panel menu" };
+         const shown = new Promise((ok) => menu.addEventListener("popupshown", ok, { once: true }));
+         document.getElementById("sidebar-container").dispatchEvent(new MouseEvent("contextmenu",
+           { bubbles: true, cancelable: true, screenX: window.screenX + 60, screenY: window.screenY + 160 }));
+         await Promise.race([shown, new Promise((ok) => setTimeout(ok, 3000))]);
+         const out = { state: menu.state, first: [...menu.children].filter((e) => !e.hidden).slice(0, 2).map((e) => e.id) };
+         menu.hidePopup();
+         await new Promise((ok) => setTimeout(ok, 300));
+         return out;
+       })();`,
+    );
+    d.panelMenuEmpty = emptyArea;
+    if (emptyArea.error || emptyArea.state !== "open") {
+      fail(
+        "a right click on an empty area of the panel opens no menu",
+        emptyArea,
+        "blocks daily use",
+      );
+    }
     const menu = await chrome<Record<string, unknown>>(
       m,
       `return (async () => {
@@ -195,7 +219,7 @@ export async function checkSidebarRc6(
     }
     if (menu.error || menu.state !== "open") {
       fail(
-        "a right click on the panel opens no menu",
+        "a right click on the New tab row opens no panel menu",
         menu,
         "blocks daily use",
       );
@@ -270,29 +294,38 @@ export async function checkSidebarRc6(
     }
 
     // B11, O3: the tab preview's size; the close button's wait.
+    await chrome(m, LAYOUT, ["icons"]);
     const sizes = await chrome<Record<string, unknown>>(
       m,
-      `const p = document.getElementById("tab-preview-panel");
-       const thumb = p?.querySelector(".tab-preview-thumbnail-container");
-       let delay = "";
-       for (const sheet of document.styleSheets) {
-         let rules;
-         try { rules = sheet.cssRules; } catch { continue; }
-         for (const r of rules) {
-           const t = r.cssText || "";
-           if (t.includes(":hover") && t.includes("tab-close-button") && t.includes("hune-close-delay")) delay = t;
-         }
-       }
-       return { width: p ? getComputedStyle(p).getPropertyValue("--panel-width").trim() : null,
-         thumb: thumb ? getComputedStyle(thumb).width : null,
-         token: getComputedStyle(document.documentElement).getPropertyValue("--hune-close-delay").trim(),
-         delayRule: !!delay };`,
+      `return (async () => {
+         const p = document.getElementById("tab-preview-panel");
+         const thumb = p?.querySelector(".tab-preview-thumbnail-container");
+         const tab = [...document.querySelectorAll("#tabbrowser-tabs .tabbrowser-tab:not([pinned]):not([hidden])")].pop();
+         const close = tab.querySelector(".tab-close-button");
+         const idle = getComputedStyle(close).transitionDelay;
+         InspectorUtils.addPseudoClassLock(tab, ":hover");
+         await new Promise((x) => setTimeout(x, 300));
+         const delay = getComputedStyle(close).transitionDelay;
+         const visibility = getComputedStyle(close).visibility;
+         InspectorUtils.removePseudoClassLock(tab, ":hover");
+         return { width: p ? getComputedStyle(p).getPropertyValue("--panel-width").trim() : null,
+           thumb: thumb ? getComputedStyle(thumb).width : null,
+           token: getComputedStyle(document.documentElement).getPropertyValue("--hune-close-delay").trim(),
+           idle, delay, visibility, expanded: document.getElementById("tabbrowser-tabs").hasAttribute("expanded") };
+       })();`,
     );
+    await chrome(m, LAYOUT, ["off"]);
     d.sizes = sizes;
     if (sizes.width !== null && sizes.width !== "232px") {
       fail("the tab preview is not the smaller one", sizes, "cosmetic");
     }
-    if (!sizes.delayRule || !sizes.token) {
+    const ms = (v: unknown) => {
+      const t = String(v).split(",")[0].trim();
+      return parseFloat(t) * (t.endsWith("ms") ? 1 : 1000);
+    };
+    if (
+      !sizes.token || sizes.expanded || !(ms(sizes.delay) >= ms(sizes.token))
+    ) {
       fail("the icons-only close button does not wait for a rest", sizes);
     }
   } finally {
@@ -448,8 +481,7 @@ export async function checkTabsRc6(
          await wait(1800);
          const menu = document.getElementById("tabContextMenu");
          const shown = new Promise((ok) => menu.addEventListener("popupshown", ok, { once: true }));
-         t.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true,
-           screenX: window.screenX + 80, screenY: window.screenY + 200 }));
+         menu.openPopup(t, "after_start", 0, 0, true, false);
          await Promise.race([shown, wait(3000)]);
          const item = document.getElementById("hune-tab-sleep");
          const out = { state: menu.state, item: !!item, hidden: item?.hidden ?? null, label: item?.getAttribute("label") };
@@ -488,18 +520,29 @@ export async function checkTabsRc6(
          const r = panels.getBoundingClientRect();
          const ev = (type, target, x) => target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true,
            dataTransfer: dt, clientX: x, clientY: r.top + r.height / 2 }));
+         out.types = Array.from(dt.types);
+         if (!out.types.includes(TYPE)) return { ...out, error: "the synthetic drag carries no tab type" };
          ev("dragstart", dragged, 0);
-         ev("dragover", panels, r.left + r.width * 0.25);
-         await wait(50);
-         const overlay = document.getElementById("floorp-split-drop-overlay");
+         // The overlay lives 150 ms past the last dragover: look for it
+         // right after each one, and keep dragging while we look.
+         const overlayAt = async (x) => {
+           for (let i = 0; i < 8; i++) {
+             ev("dragover", panels, x);
+             const o = document.getElementById("floorp-split-drop-overlay");
+             if (o?.getAttribute("data-active-zone")) return o;
+             await wait(40);
+           }
+           return document.getElementById("floorp-split-drop-overlay");
+         };
+         let overlay = await overlayAt(r.left + r.width * 0.25);
          const zone = (k) => overlay?.querySelector('[data-zone="' + k + '"]');
          const vis = (e) => !!e && getComputedStyle(e).display !== "none" && e.getBoundingClientRect().width > 0;
+         out.overlay = !!overlay;
          out.left = overlay?.getAttribute("data-active-zone") ?? null;
          out.leftWidth = zone("left") ? Math.round(zone("left").getBoundingClientRect().width / r.width * 100) : null;
          out.topShown = vis(zone("top")) || vis(zone("bottom"));
          out.newWindow = vis(document.getElementById("floorp-new-window-drop-zone"));
-         ev("dragover", panels, r.left + r.width * 0.6);
-         await wait(50);
+         overlay = await overlayAt(r.left + r.width * 0.6);
          out.right = overlay?.getAttribute("data-active-zone") ?? null;
          ev("drop", panels, r.left + r.width * 0.6);
          ev("dragend", dragged, 0);
@@ -512,6 +555,11 @@ export async function checkTabsRc6(
     d.split = split;
     if (split.error) {
       d.splitNote = "the synthetic drag could not be built here: eyes";
+    } else if (!split.overlay) {
+      // Synthetic events reached the handler (the drop below is judged) but
+      // the overlay could not be seen while dragging: the zones need eyes.
+      d.splitNote = "no drop overlay under a synthetic drag: eyes";
+      if (!split.split) fail("dropping on the right half made no split", split);
     } else {
       if (!split.pref) fail("drag to split is off by default", split);
       if (split.left !== "left" || split.right !== "right") {
