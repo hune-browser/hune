@@ -506,6 +506,13 @@ const CARD_COLOUR = `
   })();
 `;
 
+/** True when `s` holds the colour 2E86C1, written as hex or as rgb(). */
+function isTypedColour(s: string): boolean {
+  if (/#2E86C1/i.test(s)) return true;
+  const m = s.match(/rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/i);
+  return !!m && +m[1] === 0x2e && +m[2] === 0x86 && +m[3] === 0xc1;
+}
+
 export async function checkSpaceColour(
   bin: string,
   d: Record<string, unknown>,
@@ -540,13 +547,13 @@ export async function checkSpaceColour(
     if (r.popups) bad("a second editor (the old theme panel) is still there");
     if (r.nativeColorInputs) bad("the card has a system colour input");
     if (!r.fieldShown) bad("the custom colour shows no hex field");
-    if (!/#2E86C1/i.test(r.cardColour) || r.customChecked !== "true") {
+    if (!isTypedColour(r.cardColour) || r.customChecked !== "true") {
       bad("a typed hex does not colour the card or check the custom swatch");
     }
-    if (!/#2E86C1/i.test(r.looks)) {
+    if (!isTypedColour(r.looks)) {
       bad("the typed colour is not kept in the space's look");
     }
-    if (!/#2E86C1/i.test(r.space)) {
+    if (!isTypedColour(r.space)) {
       bad("the window does not take the typed colour (--hune-space)");
     }
   } finally {

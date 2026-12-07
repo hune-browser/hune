@@ -1489,18 +1489,28 @@ const SCREENS: Screen[] = [
     },
   })),
   {
-    id: "space-theme-picker",
-    title: "Space theme, a colour picked in the panel (v0.9 P4)",
+    id: "space-card-colour",
+    title: "Space card, a free colour typed in the custom swatch (RC6 B4)",
     group: "window",
     async prep(c: Ctx) {
-      await openSpaceTheme(c, "leaf", {
-        ...SPACE_THEMES[0][3],
-        c2: "#7FB3D5/#10202A",
-      });
       await c.chrome(
-        `const p = document.getElementById("hune-space-theme");
-         p.querySelectorAll(".hst-stop")[1]?.click();
-         p.querySelector(".hst-add")?.click();`,
+        `window.dispatchEvent(new CustomEvent("hune-space-theme-open"));`,
+      );
+      await poll(
+        () =>
+          c.chrome(
+            `return !!document.querySelector("#hune-space-card:not(.closing) .hsc-card");`,
+          ),
+        Boolean,
+        8,
+      );
+      await c.chrome(
+        `const card = document.querySelector("#hune-space-card .hsc-card");
+         card.querySelector(".hsc-color-custom")?.click();
+         const hex = card.querySelector(".hsc-hex");
+         hex.focus();
+         hex.value = "#7FB3D5";
+         hex.dispatchEvent(new Event("input", { bubbles: true }));`,
       );
       await sleep(400);
     },

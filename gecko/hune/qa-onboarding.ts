@@ -1030,7 +1030,7 @@ export async function checkImportIconsBudget(
         const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
         const db = await PlacesUtils.promiseDBConnection();
         const rows = await db.execute(
-          "SELECT (SELECT count(*) FROM moz_pages_w_icons w WHERE w.page_url_hash = hash(p.url) AND w.page_url = p.url) AS icons FROM moz_bookmarks b JOIN moz_places p ON p.id = b.fk WHERE b.type = 1 AND p.url LIKE 'http%'");
+          "SELECT (SELECT count(*) FROM moz_pages_w_icons w WHERE w.page_url_hash = hash(p.url) AND w.page_url = p.url) AS icons FROM moz_bookmarks b JOIN moz_places p ON p.id = b.fk WHERE b.type = 1 AND substr(p.url, 1, 4) = 'http'");
         const without = rows.filter((r) => r.getResultByName("icons") === 0).length;
         return { bookmarks: rows.length, without };
       })();
@@ -1715,7 +1715,10 @@ export async function checkEnginesBrands(
     for (const b of browsers) {
       const has = WITH_LOGO.test(b.name);
       if (
-        b.svg || (has && (!b.loaded || !b.src.startsWith(PACKAGED_BROWSERS))) ||
+        b.svg ||
+        (has && (!b.loaded ||
+          !(b.src.startsWith(PACKAGED_BROWSERS) ||
+            (/^Firefox/.test(b.name) && /^moz-icon:.*firefox\.exe/i.test(b.src))))) ||
         (!b.loaded && !b.letter)
       ) {
         f.push(finding(

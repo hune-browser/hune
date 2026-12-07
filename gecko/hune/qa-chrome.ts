@@ -131,9 +131,9 @@ export async function checkUrlbarFocus(
       () =>
         m.executeScript(`
           const u = document.querySelector("#hune-sidebar-urlbar #urlbar");
-          const head = document.getElementById("hune-sidebar-head");
-          if (!u || !head) return null;
-          const a = u.getBoundingClientRect(), h = head.getBoundingClientRect();
+          const row = document.querySelector(".tabbrowser-tab:not([hidden])");
+          if (!u || !row) return null;
+          const a = u.getBoundingClientRect(), h = row.getBoundingClientRect();
           return { urlRight: a.right, urlLeft: a.left, headRight: h.right, headLeft: h.left };`),
       (v) => !!v,
       15,
@@ -155,11 +155,12 @@ export async function checkUrlbarFocus(
         ),
       );
     } else if (
-      side.urlRight > side.headRight - 4 || side.urlLeft < side.headLeft
+      Math.abs(side.urlRight - side.headRight) > 1 ||
+      Math.abs(side.urlLeft - side.headLeft) > 1
     ) {
       f.push(finding(
         "urlbar-focus",
-        "in the sidebar the field's background runs past the sidebar's content",
+        "in the sidebar the field's edges do not line up with the tab rows",
         JSON.stringify(side),
         "visible bug",
         FILE,

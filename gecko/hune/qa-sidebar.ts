@@ -264,14 +264,18 @@ export async function checkCompactReveal(
         );
       }
       await sleep(600);
-      const bar = await chrome<{ toolbox: Box; card: Box; opacity: string }>(
+      const bar = await chrome<
+        { toolbox: Box; card: Box; opacity: string; inset: number }
+      >(
         m,
         `${RECT} const tb = document.getElementById("navigator-toolbox");
+         const inset = parseFloat(getComputedStyle(document.documentElement)
+           .getPropertyValue("--hune-peek-inset")) || 0;
          return { toolbox: r(tb), card: r(document.getElementById("tabbrowser-tabbox")),
-           opacity: getComputedStyle(tb).opacity };`,
+           opacity: getComputedStyle(tb).opacity, inset };`,
       );
       result.bar = bar;
-      if (bar.opacity !== "1" || Math.abs(bar.toolbox.top) > 1) {
+      if (bar.opacity !== "1" || Math.abs(bar.toolbox.top - bar.inset) > 1) {
         fail(
           "full: the top bar is not shown at the top of the window",
           bar,
