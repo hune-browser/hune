@@ -77,7 +77,7 @@ globalThis.HuneShortcutList = [
       ],
       [
         "Ctrl+E",
-        "Command palette (Firefox's search key)"
+        "Command palette (the search key)"
       ],
       [
         "F2",

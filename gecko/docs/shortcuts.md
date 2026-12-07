@@ -61,7 +61,7 @@ previews (`browser.ctrlTab.sortByRecentlyUsed`). A page that uses Ctrl+H
 | Ctrl+L | Address bar |
 | Alt+D | Address bar |
 | Ctrl+K | Command palette: tabs, history, bookmarks, commands, search (Hune) |
-| Ctrl+E | Command palette (Firefox's search key) |
+| Ctrl+E | Command palette (the search key) |
 | F2 | Command palette (Hune) |
 | Alt+Left | Back |
 | Alt+Right | Forward |

@@ -13,6 +13,9 @@ import { noraComponent, NoraComponentBase } from "#features-chrome/utils/base";
 import { onCleanup } from "solid-js";
 import { tr } from "../hune-theme/locale.ts";
 import {
+  CONNECTION_LABEL_ID,
+  connectionLabelId,
+  connectionState,
   type Permission,
   permissionRows,
   READER_SHEET,
@@ -25,6 +28,7 @@ const SHEET_SERVICE = "@mozilla.org/content/style-sheet-service;1";
 
 interface SiteWindow {
   gBrowser: {
+    currentURI?: { scheme: string };
     selectedBrowser: XULElement;
     contentPrincipal: unknown;
   };
@@ -127,10 +131,48 @@ export default class HuneSite extends NoraComponentBase {
       section.hidden = rows.length === 0;
     };
 
+    // Over http the panel never says "secure", even for a local address
+    // (types.ts, connectionLabelId). Firefox sets the label and the state
+    // before the panel opens and again when the security state changes: fix
+    // them at both moments.
+    const fixConnection = () => {
+      const scheme = win.gBrowser.currentURI?.scheme ?? "";
+      if (scheme !== "http") return;
+      const label = doc.getElementById(CONNECTION_LABEL_ID);
+      const id = label?.getAttribute("data-l10n-id") ?? "";
+      const next = connectionLabelId(scheme, id);
+      if (label && next !== id) {
+        (doc as unknown as {
+          l10n: { setAttributes(el: Element, id: string): void };
+        }).l10n.setAttributes(label, next);
+      }
+      const popup = doc.getElementById(TRUST_PANEL_ID);
+      const state = popup?.getAttribute("connection") ?? "";
+      const nextState = connectionState(scheme, state);
+      if (popup && nextState !== state) popup.setAttribute("connection", nextState);
+    };
+    let watched: MutationObserver | null = null;
+    const watchConnection = () => {
+      const label = doc.getElementById(CONNECTION_LABEL_ID);
+      const popup = doc.getElementById(TRUST_PANEL_ID);
+      if (watched || !label || !popup) return;
+      watched = new MutationObserver(fixConnection);
+      watched.observe(label, {
+        attributes: true,
+        attributeFilter: ["data-l10n-id"],
+      });
+      watched.observe(popup, {
+        attributes: true,
+        attributeFilter: ["connection"],
+      });
+    };
+
     // The panel's body is built the first time it opens: place the section
     // under the row with the site's name then, and redraw it each time.
     const onShowing = (e: Event) => {
       if ((e.target as Element | null)?.id !== TRUST_PANEL_ID) return;
+      fixConnection();
+      watchConnection();
       const row = doc.getElementById("trustpanel-header-row");
       if (row && section.previousElementSibling !== row) row.after(section);
       try {
@@ -139,10 +181,18 @@ export default class HuneSite extends NoraComponentBase {
         console.error("[HuneSite] draw", err);
       }
     };
+    const onShown = (e: Event) => {
+      if ((e.target as Element | null)?.id !== TRUST_PANEL_ID) return;
+      fixConnection();
+      watchConnection();
+    };
     doc.addEventListener("popupshowing", onShowing, true);
+    doc.addEventListener("popupshown", onShown, true);
 
     onCleanup(() => {
       doc.removeEventListener("popupshowing", onShowing, true);
+      doc.removeEventListener("popupshown", onShown, true);
+      watched?.disconnect();
       section.remove();
       // The reader sheet is shared by every window: it stays registered.
     });

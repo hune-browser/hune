@@ -168,6 +168,16 @@ function fail(message) {
 }
 
 /**
+ * The manifest cannot be reached (offline, or no release published yet: a
+ * 404). Nothing to show and nothing to retry: one line in the console, as a
+ * warning, and the next check is the next launch.
+ */
+function unreachable(message) {
+  state.status = "idle";
+  console.warn(`${TAG} ${message}`);
+}
+
+/**
  * Offers the release page (download the installer) for `version` instead
  * of an automatic update; false when no https page is set.
  */
@@ -579,7 +589,9 @@ export const HuneUpdate = {
     try {
       text = await fetchManifest(url);
     } catch (e) {
-      fail(`could not read the release manifest ${url}: ${e.message ?? e}`);
+      unreachable(
+        `no release manifest at ${url} (${e.message ?? e}); will look again at the next launch`,
+      );
       return;
     }
     let manifest;

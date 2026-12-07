@@ -74,6 +74,15 @@
 //               folding, moving, deleting; only in their space; no "group"
 //               in English or French (v0.9 P3, CA-30 to CA-32,
 //               hune/qa-folders.ts).
+//   tab-sleep   a tab unused for the sleep delay goes to sleep with the memory
+//               far below the threshold; the tab in front and a tab used a
+//               moment ago stay awake (v0.9 behaviour test, defect 3,
+//               hune/qa-sleep.ts).
+//   spaces-locale  hot language changes in two spaces keep every tab in its
+//               own space (v0.9 behaviour test, defect 4, hune/qa-spaces.ts).
+//   site-panel-http  the site panel of a local http page says "not secure",
+//               not "secure" with a lock (v0.9 behaviour test, defect 8,
+//               hune/qa-site.ts).
 //   packs-download  only with --only packs-download, on a light build
 //               (package.ts --packs): a local server stands in for
 //               hune.packs.baseUrl (--packs-dir, default
@@ -161,6 +170,9 @@ import {
   checkSandboxDirs,
 } from "./qa-startup.ts";
 import { checkFolders } from "./qa-folders.ts";
+import { checkTabSleep } from "./qa-sleep.ts";
+import { checkSpacesLocale } from "./qa-spaces.ts";
+import { checkSitePanelHttp } from "./qa-site.ts";
 export * from "./qa-core.ts";
 export * from "./qa-startup.ts";
 export * from "./qa-pages.ts";
@@ -179,6 +191,9 @@ export * from "./qa-theme.ts";
 export * from "./qa-sidebar.ts";
 export * from "./qa-chrome.ts";
 export * from "./qa-folders.ts";
+export * from "./qa-sleep.ts";
+export * from "./qa-spaces.ts";
+export * from "./qa-site.ts";
 
 /** Runs a command and writes step-<name>.json (CI steps in the report). */
 async function runStep(
@@ -261,7 +276,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   const only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,onboarding-spaces,onboarding-language",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,onboarding-spaces,onboarding-language,tab-sleep,spaces-locale,site-panel-http",
   ).split(",");
   const langs = arg("--langs", "en-US,fr,de").split(",");
   const themes = arg("--themes", "day,night").split(",");
@@ -317,6 +332,9 @@ async function main(): Promise<void> {
   await go("menu-hover", (d, f) => checkMenuHover(bin, d, f));
   await go("extensions-empty", (d, f) => checkExtensionsEmpty(bin, d, f));
   await go("folders", (d, f) => checkFolders(bin, d, f));
+  await go("tab-sleep", (d, f) => checkTabSleep(bin, d, f));
+  await go("spaces-locale", (d, f) => checkSpacesLocale(bin, d, f));
+  await go("site-panel-http", (d, f) => checkSitePanelHttp(bin, d, f));
   await go(
     "prelaunch",
     (d, f) => checkPrelaunch(bin, Number(arg("--prelaunch-rounds", "4")), d, f),
