@@ -219,8 +219,7 @@ milestone: `PROGRESS.md`. Windows checks for Thomas: `TESTER.md`.
 marks (#64, `hune/chrome/pages/engines/`, `engine-icons.js`, QA
 `engines-brands`) and the `floorp` Installer key (#65, `RUNTIME_FIXES` in
 `apply.ts`, `registry-names.ps1`). Details and proofs: `docs/verification-v09.md`,
-"Third installed-build test". CI 47834497901: all green except the known
-Gecko flake of #49 (`pages`, pdf in French, night). Thomas tests the fourth
+"Third installed-build test". CI 47842893573: green (71 checks, one skip: `mica`). Thomas tests the fourth
 installer; if he confirms it, it becomes v1 (#54). What is said below about the
 third candidate stays true for what the fourth did not touch.
 

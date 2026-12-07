@@ -2910,5 +2910,7 @@ State of the base (origin/gecko at `1542465`, P2 to P8 merged, P1 not yet):
   `floorp` key; the keys written by the test copies were deleted afterwards
   (no other key or value touched). `registry-names.ps1` fails on any key or
   value named floorp or ablaze under `Software\Hune`.
-- CI 47834497901: both fixes proven (`engines-brands`, `registry-names`); one
-  unrelated flake, `pages` "pdf (fr-night)" (#49, Gecko).
+- CI 47842893573 green (71 checks, one skip: `mica`); both fixes proven
+  (`engines-brands`, `registry-names`). The first run, 47834497901, failed only on
+  the known flake `pages` "pdf (fr-night)" (#49, Gecko). Its installer is the
+  fourth candidate.

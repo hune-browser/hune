@@ -308,12 +308,12 @@ tile; trademarks of their owners, shown to name the engine
 (Google, Bing, DuckDuckGo, Wikipedia) keeps the icons of the runtime's search
 configuration (they were present offline in the RC3 build: `blob:` images).
 
-CI run 47834497901 (`fix/v09-rc4`): `engines-brands` ok (all eight tiles on a
+CI run 47842893573 (`fix/v09-rc4`): green, 71 checks, one skip (`mica`). `engines-brands` ok (all eight tiles on a
 packaged mark except You.com, which has its own favicon), `registry-names` ok
-(24 values under `Software\Hune\Hune-Web`, no key named floorp). One check
-failed: `pages`, "pdf (fr-night) did not load", the known Gecko flake of #49
-(no content process started in that session; French and German only), unrelated
-to the change.
+(24 values under `Software\Hune\Hune-Web`, no key named floorp). An earlier run of the
+same code (47834497901) failed only on `pages`, "pdf (fr-night) did not load", the
+known Gecko flake of #49 (no content process started in that session; French
+and German only), unrelated to the change.
 
 ## Measured
 

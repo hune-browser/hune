@@ -90,5 +90,5 @@ marked **Decision** and explained in `JOURNAL.md`.
 
 | Item                                                                  | State | Proof                                                                       |
 | --------------------------------------------------------------------- | ----- | --------------------------------------------------------------------------- |
-| Engine marks in the welcome tour, new tab, settings, address bar (#64) | done  | QA `engines-brands` (fails on RC3, green on CI 47834497901); `engine_icons_test.ts` |
-| Installer key under `Software\Hune\Hune-Web`, none named floorp (#65)  | done  | `registry-names` (CI 47834497901); local start of a patched RC3 copy         |
+| Engine marks in the welcome tour, new tab, settings, address bar (#64) | done  | QA `engines-brands` (fails on RC3, green on CI 47842893573); `engine_icons_test.ts` |
+| Installer key under `Software\Hune\Hune-Web`, none named floorp (#65)  | done  | `registry-names` (CI 47842893573); local start of a patched RC3 copy         |
