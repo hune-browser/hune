@@ -149,7 +149,7 @@ Deno.test("CA-01 : open tabs of a Firefox-family session, at most 300", () => {
   assertEquals(tabsFromSession(null), []);
 });
 
-Deno.test("CA-01 : first spaces: ticked names, trimmed, no repeats, five at most", () => {
+Deno.test("CA-01 : first spaces: ticked names, trimmed, no repeats, six at most", () => {
   assertEquals(
     spaceNames([
       { name: " Personal ", on: true },
@@ -161,8 +161,9 @@ Deno.test("CA-01 : first spaces: ticked names, trimmed, no repeats, five at most
       { name: "A", on: true },
       { name: "B", on: true },
       { name: "C", on: true },
+      { name: "D", on: true },
     ]),
-    ["Personal", "Work", "x".repeat(40), "A", "B"],
+    ["Personal", "Work", "x".repeat(40), "A", "B", "C"],
   );
   assertEquals(spaceNames([{ name: "Personal", on: false }]), []);
 });
@@ -379,7 +380,7 @@ Deno.test("CA-14 : the step's icons and colours are the ones hune-spaces keeps",
   assertEquals(SPACE_COLORS, COLORS);
 });
 
-Deno.test("CA-14 : first spaces from rows: names, looks, unknown looks dropped, five at most", () => {
+Deno.test("CA-14 : first spaces from rows: names, looks, unknown looks dropped, six at most", () => {
   assertEquals(
     spaceSpecs([
       { name: " Home ", color: "teal", icon: "leaf" },
@@ -390,6 +391,7 @@ Deno.test("CA-14 : first spaces from rows: names, looks, unknown looks dropped, 
       { name: "B", color: "ink", icon: "gust" },
       { name: "C", color: "ink", icon: "gust" },
       { name: "D", color: "ink", icon: "gust" },
+      { name: "E", color: "ink", icon: "gust" },
     ]),
     [
       { name: "Home", color: "teal", icon: "leaf" },
@@ -397,9 +399,10 @@ Deno.test("CA-14 : first spaces from rows: names, looks, unknown looks dropped, 
       { name: "A", color: "ink", icon: "gust" },
       { name: "B", color: "ink", icon: "gust" },
       { name: "C", color: "ink", icon: "gust" },
+      { name: "D", color: "ink", icon: "gust" },
     ],
   );
-  assertEquals(MAX_SPACES, 5);
+  assertEquals(MAX_SPACES, 6);
 });
 
 Deno.test("CA-14 : a colour or icon that is only an Object.prototype key is not a look", () => {

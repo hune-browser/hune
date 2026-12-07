@@ -605,7 +605,7 @@ export default class HuneSpaces extends NoraComponentBase {
       try {
         const names = JSON.parse(String((e as CustomEvent).detail ?? "[]"));
         if (!Array.isArray(names)) return;
-        setupSpaces(names.map(String).filter(Boolean).slice(0, 5), ctx());
+        setupSpaces(names.map(String).filter(Boolean).slice(0, 6), ctx());
       } catch (err) {
         console.error("[HuneSpaces] setup", err);
       }

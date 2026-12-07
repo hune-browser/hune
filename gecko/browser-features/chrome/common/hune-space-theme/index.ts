@@ -56,7 +56,7 @@ const ATTR = "hune-space-theme";
 const FOLLOW_ATTR = "hune-space-follow";
 /** Set while the panel is open: changes show without the cross-fade. */
 const EDITING_ATTR = "hune-space-theme-editing";
-/** Set when the global tint (pref `hune.theme.tint`, no settings control yet) is on. */
+/** Set when the global tint (pref `hune.theme.tint`, set in Settings > Appearance) is on. */
 const TINT_ATTR = "hune-tint";
 
 function isPrivate(): boolean {

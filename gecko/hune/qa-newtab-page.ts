@@ -277,3 +277,122 @@ export async function checkNewTabPage(
     await quit(s);
   }
 }
+
+const BACKGROUND_STATE = `
+  const root = document.documentElement;
+  return {
+    kind: root.getAttribute("hune-background") ?? "",
+    colour: root.style.getPropertyValue("--wallpaper-colour").trim(),
+    gradient: root.getAttribute("hune-gradient") ?? "",
+  };
+`;
+
+interface Background {
+  kind: string;
+  colour: string;
+  gradient: string;
+}
+
+async function newTabBackground(
+  m: MarionetteClient,
+  want: (v: Background) => boolean,
+): Promise<Background> {
+  await openTab(m, "about:newtab");
+  return await poll(
+    () => m.executeScript(BACKGROUND_STATE),
+    (v: Background) => !!v && want(v),
+    15,
+  );
+}
+
+/**
+ * CA-73: the background chosen in Settings > Appearance > New tab changes
+ * the new tab page at once and is the same after a restart.
+ */
+export async function checkNewTabBackground(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const profile = Deno.makeTempDirSync({ prefix: "hune-qa-profile-" });
+  const prefs = {
+    "hune.onboarding.done": true,
+    "hune.theme.mode": "day",
+    "browser.shell.checkDefaultBrowser": false,
+  };
+  const bad = (what: string, got: unknown) =>
+    f.push(finding(
+      "newtab-background",
+      what,
+      JSON.stringify(got),
+      "visible bug",
+      "hune/chrome/pages/settings-wallpaper.js",
+    ));
+  const first = await start(bin, { profile, prefs });
+  try {
+    const m = first.m;
+    await openTab(m, "about:settings#appearance");
+    await poll(
+      () =>
+        m.executeScript(
+          `return !!document.querySelector("#appearance .wp .wp-modes .wp-tile");`,
+        ),
+      Boolean,
+      20,
+    );
+    // The controls, clicked as a person would: a mode, then one colour.
+    await m.executeScript(`
+      const tile = (text) => [...document.querySelectorAll("#appearance .wp:not(.tn) .wp-tile")]
+        .find((t) => t.textContent.trim() === text);
+      tile("Plain colour").click();
+      return true;
+    `);
+    await sleep(400);
+    await m.executeScript(`
+      [...document.querySelectorAll("#appearance .wp:not(.tn) .wp-tile")]
+        .find((t) => t.textContent.trim() === "Honey").click();
+      return true;
+    `);
+    await sleep(400);
+    const live = await newTabBackground(
+      m,
+      (v) => v.kind === "colour" && v.colour.includes("honey"),
+    );
+    d.live = live;
+    if (live.kind !== "colour" || !live.colour.includes("honey")) {
+      bad("the new tab page does not follow the Settings control", live);
+    }
+  } finally {
+    await quit(first);
+  }
+  const again = await start(bin, { profile, prefs });
+  try {
+    const m = again.m;
+    const kept = await newTabBackground(
+      m,
+      (v) => v.kind === "colour" && v.colour.includes("honey"),
+    );
+    d.afterRestart = kept;
+    if (kept.kind !== "colour" || !kept.colour.includes("honey")) {
+      bad("the new tab background is not kept after a restart", kept);
+    }
+    await openTab(m, "about:settings#appearance");
+    const shown = await poll(
+      () =>
+        m.executeScript(`
+          const on = [...document.querySelectorAll("#appearance .wp:not(.tn) .wp-tile")]
+            .filter((t) => t.getAttribute("aria-checked") === "true")
+            .map((t) => t.textContent.trim());
+          return on.length ? on : null;
+        `),
+      (v: string[] | null) => !!v,
+      15,
+    );
+    d.controlAfterRestart = shown;
+    if (!shown?.includes("Plain colour") || !shown.includes("Honey")) {
+      bad("Settings does not show the background that was kept", shown);
+    }
+  } finally {
+    await quit(again);
+  }
+}

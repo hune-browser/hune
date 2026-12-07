@@ -49,6 +49,8 @@
 //   prefs       hune/prefcheck.ts against the running build (0 differ) and
 //               strict tracking protection on a new profile.
 //   newtab-page the new tab page: its three switches, at most five links, the desert picture
+//   newtab-background  the background picked in Settings reaches the new tab page
+//               and is the same after a restart (CA-73).
 //   newtab      first start in French opens one tab, the welcome tour; the
 //               tour with an import from a hand-made Zen profile; then
 //               Ctrl+T and the New tab button each open a tab, again after
@@ -121,7 +123,7 @@ import {
   checkZoomPill,
 } from "./qa-chrome.ts";
 import { checkNewTab } from "./qa-newtab.ts";
-import { checkNewTabPage } from "./qa-newtab-page.ts";
+import { checkNewTabBackground, checkNewTabPage } from "./qa-newtab-page.ts";
 import {
   checkBookmarks,
   checkEnginesLogos,
@@ -263,7 +265,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   const only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,onboarding-spaces,onboarding-language,selects",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,onboarding-spaces,onboarding-language,selects,newtab-background",
   ).split(",");
   const langs = arg("--langs", "en-US,fr,de").split(",");
   const themes = arg("--themes", "day,night").split(",");
@@ -298,6 +300,10 @@ async function main(): Promise<void> {
   await go("newtab", (d, f) => checkNewTab(bin, d, f));
   await go("newtab-url", (d, f) => checkNewTabUrl(bin, d, f));
   await go("newtab-page", (d, f) => checkNewTabPage(bin, d, f));
+  await go(
+    "newtab-background",
+    (d, f) => checkNewTabBackground(bin, d, f),
+  );
   await go("no-dev-urls", (d, f) => checkNoDevUrls(bin, d, f));
   await go("adblock-unpinned", (d, f) => checkAdblockUnpinned(bin, d, f));
   await go("sandbox-dirs", (d, f) => checkSandboxDirs(bin, d, f));

@@ -1289,7 +1289,7 @@ export async function checkOnboardingSpaces(
   const { m } = s;
   try {
     await openWelcome(m, "spaces");
-    // Two rows to begin with; add three (the five of hune-spaces), the add
+    // Two rows to begin with; add four (the six of the plan), the add
     // button goes away, remove one with the mouse, add it back.
     const built = await m.executeScript(`
       const rows = () => [...document.querySelectorAll("#spaces .sprow")];
@@ -1316,6 +1316,7 @@ export async function checkOnboardingSpaces(
       set(rows[1], "Deep work");
       set(rows[2], "Reading");
       set(rows[3], "Travel plans");
+      set(rows[4], "Games");
     `);
     // Colour and icon of the second row, through the picker, by the keyboard
     // for the opening (Enter on the badge) and the mouse for the choice.
@@ -1337,12 +1338,12 @@ export async function checkOnboardingSpaces(
     d.built = built;
     d.picked = picked;
     if (
-      built.start !== 2 || built.max !== 5 || !built.addHidden ||
-      built.afterRemove !== 4 || !built.addBack
+      built.start !== 2 || built.max !== 6 || !built.addHidden ||
+      built.afterRemove !== 5 || !built.addBack
     ) {
       f.push(finding(
         "onboarding-spaces",
-        "the Spaces step does not add up to five rows, hide the add button at five, remove and add again",
+        "the Spaces step does not add up to six rows, hide the add button at six, remove and add again",
         JSON.stringify(built),
         "visible bug",
         "hune/chrome/pages/welcome.js",
@@ -1376,14 +1377,20 @@ export async function checkOnboardingSpaces(
           { name: string; look: { icon: string; color: string } | null }
         >,
       ) =>
-        v.length === 4 && v.every((x) => x.name) && v[1].look?.icon === "leaf",
+        v.length === 5 && v.every((x) => x.name) && v[1].look?.icon === "leaf",
       40,
     );
     d.made = made;
     const names = made.map((x: { name: string }) => x.name);
     if (
       JSON.stringify(names) !==
-        JSON.stringify(["Home base", "Deep work", "Reading", "Travel plans"])
+        JSON.stringify([
+          "Home base",
+          "Deep work",
+          "Reading",
+          "Travel plans",
+          "Games",
+        ])
     ) {
       f.push(finding(
         "onboarding-spaces",

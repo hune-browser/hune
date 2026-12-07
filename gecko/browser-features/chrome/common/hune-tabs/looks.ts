@@ -25,8 +25,12 @@ export const FOLDER_COLORS: string[] = [
 
 export const FOLDER_ICONS: string[] = Object.keys(ICONS);
 
-/** How many folder looks the pref keeps: the most recent ones. */
-export const MAX_LOOKS = 200;
+/**
+ * How many folder looks the pref keeps: the most recent ones. A look is
+ * dropped when its folder is closed; the cap only bounds the ones left by
+ * windows that closed unseen (about 55 bytes each, 55 KB at the cap).
+ */
+export const MAX_LOOKS = 1000;
 
 /** "#rrggbb" in lower case, from "#RGB", "rrggbb" or "#RRGGBB"; else null. */
 export function normalHex(text: string): string | null {
