@@ -621,7 +621,6 @@
 
 :root[hune-theme] #hune-spaces .hune-spaces-dot:is(:hover, [data-tip-shown])::before {
   opacity: 1;
-  transform: scale(1.25);
 }
 
 :root[hune-theme] #hune-spaces .hune-spaces-dot[aria-current="true"] {
@@ -945,7 +944,7 @@
   transition: transform .15s var(--hune-ease-soft), box-shadow .15s var(--hune-ease-soft);
 }
 
-#hune-space-card .hsc-color:hover { transform: scale(1.1); }
+#hune-space-card .hsc-color:hover { box-shadow: 0 0 0 2px var(--hune-hover), 0 0 0 3px var(--swatch); }
 
 #hune-space-card .hsc-color[aria-checked="true"] {
   box-shadow: 0 0 0 3px var(--hune-panel), 0 0 0 5px var(--swatch);
@@ -1220,9 +1219,6 @@
   text-align: start !important;
 }
 
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group .tab-group-label:hover {
-  background: var(--hune-hover) !important;
-}
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group > .tabbrowser-tab {
   margin-inline-start: 14px !important;

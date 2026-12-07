@@ -359,7 +359,7 @@
 }
 
 #hune-folder-editor .hfe-color:hover {
-  transform: scale(1.1);
+  box-shadow: 0 0 0 2px var(--hune-hover), 0 0 0 3px var(--swatch, currentColor);
 }
 
 #hune-folder-editor .hfe-color[aria-checked="true"] {
