@@ -2914,3 +2914,15 @@ State of the base (origin/gecko at `1542465`, P2 to P8 merged, P1 not yet):
   (`engines-brands`, `registry-names`). The first run, 47834497901, failed only on
   the known flake `pages` "pdf (fr-night)" (#49, Gecko). Its installer is the
   fourth candidate.
+
+## 2026-12-07, RC5 pages (`fix/v09-rc5-pages`)
+
+- Marks: Simple Icons 16.38.0 is in the `leashr` site's node_modules; Edge
+  comes from 3.0.1 (removed since). Rendered a sheet with Edge headless to read
+  them. The old engine tiles drew a whole 32 px tile at 20 px.
+- Favicons: `redirect: "manual"` returns an opaque redirect (no Location), so
+  same-site redirects cannot be followed; variants of the host are tried
+  instead. A shell-quoted node script lost the backslashes of two regexes
+  (one became a backspace character): caught by the host tests.
+- PC froze: no QA run, no CI, no Hune launched; `update tests` failed once
+  under load in `check.ts` and passes alone.

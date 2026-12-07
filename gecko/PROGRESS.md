@@ -92,3 +92,10 @@ marked **Decision** and explained in `JOURNAL.md`.
 | --------------------------------------------------------------------- | ----- | --------------------------------------------------------------------------- |
 | Engine marks in the welcome tour, new tab, settings, address bar (#64) | done  | QA `engines-brands` (fails on RC3, green on CI 47842893573); `engine_icons_test.ts` |
 | Installer key under `Software\Hune\Hune-Web`, none named floorp (#65)  | done  | `registry-names` (CI 47842893573); local start of a patched RC3 copy         |
+
+## 2026-12-07 (v0.9 fifth candidate, pages, `fix/v09-rc5-pages`)
+
+Browser marks in the import step, engine marks at tile size, a finder for
+imported bookmark icons (declared icon, https and www forms, sniffed bytes,
+X of Y and retry), import rows with a round state mark, spaces cards with a
+pencil. Host tests green; to be validated by the final CI.

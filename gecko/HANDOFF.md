@@ -453,3 +453,9 @@ DISPLAY=:99 import -window root shot.png
 
 `dev-tool eval` wraps the code in `return (...)`: write statements as an array
 expression. `navigate` needs `-c content`.
+
+**RC5 pages (`fix/v09-rc5-pages`, not merged).** Five points of the RC4 test
+(`docs/verification-v09.md`, "Fourth installed-build test"). Host tests,
+`check.ts` and strings pass; nothing was run in a browser: to validate by the
+final CI (`engines-brands`, `import-favicons`, `import-progress`,
+`onboarding-spaces`) and by Thomas's eyes on the import and spaces steps.
