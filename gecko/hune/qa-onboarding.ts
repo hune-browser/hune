@@ -892,10 +892,13 @@ async function iconsOf(
   m: Parameters<typeof openTab>[0],
   pages: string[],
 ): Promise<boolean[]> {
-  // Back to the same tab afterwards: the content context follows the handle.
-  const raw = await m.send("WebDriver:GetWindowHandle");
-  const handle: string = typeof raw === "string" ? raw : raw.value;
+  // Back to the same tab afterwards, found as openTab does.
   await m.setContext("chrome");
+  const id = String(
+    await m.executeScript(
+      "return gBrowser.selectedBrowser.browsingContext?.id ?? '';",
+    ),
+  );
   const r = await m.executeScript(
     `const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
      return Promise.all(arguments[0].map(async (u) => {
@@ -904,7 +907,10 @@ async function iconsOf(
      }));`,
     [pages],
   );
-  await m.send("WebDriver:SwitchToWindow", { handle });
+  const handles: string[] = await m.send("WebDriver:GetWindowHandles");
+  await m.send("WebDriver:SwitchToWindow", {
+    handle: handles.includes(id) ? id : handles[handles.length - 1],
+  });
   await m.setContext("content");
   return r;
 }
@@ -1034,10 +1040,11 @@ export async function checkEnginesLogos(
       await s.m.setContext("chrome");
       d.direct = await s.m.executeScript(
         `return (async () => {
-          const { fetchEngineIcon } = ChromeUtils.importESModule("resource://hune-modules/HuneFirstRun.sys.mjs");
+          const { fetchEngineIcon, probeIcon } = ChromeUtils.importESModule("resource://hune-modules/HuneFirstRun.sys.mjs");
           try {
+            const probe = await probeIcon(arguments[0]);
             const r = await fetchEngineIcon(arguments[0]);
-            return { pref: Services.prefs.getBoolPref("hune.test.allowLocalIcons", null), result: r ? r.slice(0, 40) : r };
+            return { probe, pref: Services.prefs.getBoolPref("hune.test.allowLocalIcons", null), result: r ? r.slice(0, 40) : r };
           } catch (e) { return { error: String(e) }; }
         })();`,
         [withIcon.origin],
