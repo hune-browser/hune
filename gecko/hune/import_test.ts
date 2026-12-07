@@ -20,14 +20,18 @@ import {
   firefoxExtensions,
   HISTORY_DAYS_DEFAULT,
   HISTORY_PAGE_ROWS,
+  iconCandidates,
   iconTargets,
   importHistory,
   installOne,
   isAmoUrl,
   isPublicHost,
   MAX_VISITS_PER_PAGE,
+  parseIconLinks,
   readBounded,
   rowState,
+  sameSiteRedirect,
+  sniffImage,
   summarize,
   uniqueNames,
 } from "./chrome/modules/HuneImportCore.mjs";
@@ -837,4 +841,82 @@ Deno.test("CA-16 : cancelling stops the fetch before the next site", async () =>
   assert(r.cancelled);
   assert(asked < 20, `stopped early (asked ${asked})`);
   assertEquals(r.found, asked);
+});
+
+Deno.test("parseIconLinks reads the declared icons, best first, as absolute addresses", () => {
+  const html = `<html><head>
+    <link rel="stylesheet" href="/a.css">
+    <link rel="apple-touch-icon" sizes="180x180" href="/touch.png">
+    <link rel="shortcut icon" href="/old.ico">
+    <link rel=icon sizes="32x32" type="image/png" href=//cdn.example/32.png>
+    <link rel="icon" type="image/svg+xml" href="logo.svg?v=2&amp;x=1">
+    <link rel="icon" href="data:image/png;base64,AAAA">
+    <link rel="icon" href="javascript:alert(1)">
+  </head></html>`;
+  assertEquals(parseIconLinks(html, "https://site.example/dir/"), [
+    "https://site.example/dir/logo.svg?v=2&x=1",
+    "https://cdn.example/32.png",
+    "https://site.example/old.ico",
+    "https://site.example/touch.png",
+  ]);
+  assertEquals(parseIconLinks("<p>no tags</p>", "https://a.example/"), []);
+});
+
+Deno.test("sniffImage trusts the bytes, not the declared type", () => {
+  const enc = (x: string) => new TextEncoder().encode(x);
+  assertEquals(sniffImage(Uint8Array.of(0, 0, 1, 0, 1, 0)), "image/x-icon");
+  assertEquals(
+    sniffImage(Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 13, 10)),
+    "image/png",
+  );
+  assertEquals(
+    sniffImage(enc('<?xml version="1.0"?><svg xmlns="x"></svg>')),
+    "image/svg+xml",
+  );
+  assertEquals(sniffImage(enc("<!doctype html><html><body><svg></svg>")), null);
+  assertEquals(sniffImage(enc("Not found")), null);
+  assertEquals(sniffImage(new Uint8Array(2)), null);
+});
+
+Deno.test("sameSiteRedirect allows only the same host, with or without www, and the default port", () => {
+  assertEquals(
+    sameSiteRedirect("http://a.example/f.ico", "https://a.example/f.ico"),
+    true,
+  );
+  assertEquals(
+    sameSiteRedirect("https://a.example/", "https://www.a.example/"),
+    true,
+  );
+  assertEquals(
+    sameSiteRedirect("https://www.a.example/", "https://a.example/"),
+    true,
+  );
+  assertEquals(
+    sameSiteRedirect("https://a.example/", "https://cdn.other.example/"),
+    false,
+  );
+  assertEquals(
+    sameSiteRedirect("http://127.0.0.1:5000/", "http://127.0.0.1:6000/"),
+    false,
+  );
+  assertEquals(
+    sameSiteRedirect("https://a.example/", "ftp://a.example/"),
+    false,
+  );
+});
+
+Deno.test("iconCandidates puts what the page declares first, then the usual files, at most five", () => {
+  assertEquals(
+    iconCandidates("https://a.example", ["https://cdn.example/i.png"]),
+    [
+      "https://cdn.example/i.png",
+      "https://a.example/favicon.ico",
+      "https://a.example/apple-touch-icon.png",
+    ],
+  );
+  const many = Array.from(
+    { length: 9 },
+    (_, i) => `https://a.example/${i}.png`,
+  );
+  assertEquals(iconCandidates("https://a.example", many).length, 5);
 });

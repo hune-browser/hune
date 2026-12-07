@@ -1210,15 +1210,23 @@ export async function checkEnginesBrands(
       return { name: e.querySelector(".name").firstChild.textContent,
         src: img ? img.currentSrc || img.src : "",
         loaded: !!img && img.complete && img.naturalWidth > 0,
+        w: img ? Math.round(img.getBoundingClientRect().width) : 0,
         letter: !!e.querySelector(".logo.blank") };
     });
   `;
-  type Tile = { name: string; src: string; loaded: boolean; letter: boolean };
+  type Tile = {
+    name: string;
+    src: string;
+    loaded: boolean;
+    letter: boolean;
+    w: number;
+  };
   const PACKAGED = "chrome://hune-pages/content/engines/";
   const NEEDED = ["Brave Search", "Qwant", "Ecosia"];
   const s = await start(bin, {
     prefs: { "browser.aboutwelcome.enabled": false },
   });
+  let base: string | undefined;
   try {
     await openWelcome(s.m, "search");
     let tiles: Tile[] = [];
@@ -1248,6 +1256,15 @@ export async function checkEnginesBrands(
       const known =
         /^(Brave|Qwant|Ecosia|Startpage|DuckDuckGo|Google|Bing|Wikip)/
           .test(t.name);
+      if (known && t.w < 24) {
+        f.push(finding(
+          "engines-brands",
+          `${t.name}'s mark is drawn at ${t.w}px, too small to read`,
+          JSON.stringify(t),
+          "visible bug",
+          "hune/chrome/pages/welcome.css",
+        ));
+      }
       if (t.letter || !t.loaded || (known && !t.src.startsWith(PACKAGED))) {
         f.push(finding(
           "engines-brands",
@@ -1289,7 +1306,73 @@ export async function checkEnginesBrands(
         ));
       }
     }
+    // The import step: a browser that has a packaged logo never shows the
+    // generic globe or a letter (Waterfox has none: a letter is its tile).
+    base = await plant(s, {
+      browsers: FOUR_BROWSERS,
+      origins: ["http://127.0.0.1:9"],
+      bookmarks: 3,
+      history: 3,
+      cookies: 1,
+    });
+    await openWelcome(s.m, "import");
+    await poll(
+      () =>
+        s.m.executeScript(
+          "return document.querySelectorAll('.browsers .browser').length;",
+        ),
+      (n: number) => n > 0,
+      30,
+    );
+    await sleep(1500);
+    const browsers: Array<
+      {
+        name: string;
+        src: string;
+        loaded: boolean;
+        letter: boolean;
+        svg: boolean;
+      }
+    > = await s.m.executeScript(`
+      return [...document.querySelectorAll(".browsers .browser")].map((b) => {
+        const img = b.querySelector(".logo img");
+        return { name: b.querySelector(".name").textContent,
+          src: img ? img.src : "",
+          loaded: !!img && img.complete && img.naturalWidth > 0,
+          letter: !!b.querySelector(".logo .letter"),
+          svg: !!b.querySelector(".logo svg") };
+      });
+    `);
+    d.browsers = browsers;
+    const PACKAGED_BROWSERS = "chrome://hune-pages/content/browsers/";
+    const WITH_LOGO =
+      /^(Firefox|Chrome|Edge|Zen|Brave|Opera|Vivaldi|LibreWolf)/;
+    for (const b of browsers) {
+      const has = WITH_LOGO.test(b.name);
+      if (
+        b.svg || (has && (!b.loaded || !b.src.startsWith(PACKAGED_BROWSERS))) ||
+        (!b.loaded && !b.letter)
+      ) {
+        f.push(finding(
+          "engines-brands",
+          `${b.name} shows a globe or no logo in the import step`,
+          JSON.stringify(b),
+          "visible bug",
+          "hune/chrome/pages/import.js",
+        ));
+      }
+    }
+    if (!browsers.some((b) => /^Firefox/.test(b.name))) {
+      f.push(finding(
+        "engines-brands",
+        "no browser tile to check in the import step",
+        JSON.stringify(browsers),
+        "visible bug",
+        "hune/chrome/pages/import.js",
+      ));
+    }
   } finally {
+    await unplant(s, base);
     await quit(s);
   }
 }

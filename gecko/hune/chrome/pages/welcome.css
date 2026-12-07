@@ -307,7 +307,8 @@ html.in-window .ob {
   border-radius: var(--r-sm);
 }
 
-.logo img { width: 20px; height: 20px; object-fit: contain; }
+/* A packaged mark is a tile of its own (engines/*.svg): drawn at the box size. */
+.logo img { width: 28px; height: 28px; object-fit: contain; border-radius: var(--r-sm); }
 .logo.blank { background: var(--hover); color: var(--muted); font: 600 12px/1 var(--font-sans); }
 
 /* --------------------------------------------------------------- adblock */
@@ -357,8 +358,8 @@ html.in-window .ob {
   max-width: 640px;
 }
 
-/* One space: its badge (colour and icon, a button), its name (a field you
-   can see is a field), a remove button. */
+/* One space: its badge (colour and icon, a button), its name (text), a pencil
+   to rename it, a remove button. */
 .sprow {
   display: flex;
   align-items: center;
@@ -388,22 +389,27 @@ html.in-window .ob {
 .spbadge:is(:hover, [aria-expanded="true"]) { filter: brightness(.94); }
 .spbadge:focus-visible, .spdel:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
+/* The name reads as text. It becomes a field (visible border, focus ring) only
+   while it is being edited, opened by the pencil or by pressing the name. */
 .spname {
   flex: 1;
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 6px;
   height: var(--h-md);
   padding: 0 10px;
+  margin-inline-start: -10px;
   border-radius: var(--r-sm);
-  background: var(--field);
-  box-shadow: inset 0 0 0 1px var(--line);
-  color: var(--muted);
-  cursor: text;
+  background: transparent;
+  box-shadow: none;
 }
 
-.spname:focus-within { box-shadow: inset 0 0 0 2px var(--focus); }
+.sprow.editing .spname {
+  margin-inline-start: 0;
+  background: var(--field);
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+
 .spname input {
   flex: 1;
   min-width: 0;
@@ -412,9 +418,29 @@ html.in-window .ob {
   background: transparent;
   color: var(--text);
   font: 500 var(--t-body)/var(--l-body) var(--font-sans);
+  text-overflow: ellipsis;
   outline: none;
+  cursor: pointer;
 }
+.sprow.editing .spname input { cursor: text; }
 .spname input::placeholder { color: var(--muted); font-weight: 400; }
+
+.spedit {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--h-sm);
+  height: var(--h-sm);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.spedit[hidden] { display: none; }
+.spedit:hover { background: var(--hover); color: var(--text); }
+.spedit:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 .spdel {
   flex: none;

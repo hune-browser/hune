@@ -771,7 +771,31 @@
     opera: ["%LAD%\\Programs\\Opera\\opera.exe"],
     "opera-gx": ["%LAD%\\Programs\\Opera GX\\opera.exe"],
   };
+  // The marks packaged in pages/browsers/ come first: they need no installed
+  // program and look the same everywhere. A browser with no mark (Chromium,
+  // Waterfox, 360) gets its program's icon, then its first letter.
+  const LOGO = {
+    chrome: "chrome",
+    "chrome-beta": "chrome",
+    "chrome-dev": "chrome",
+    canary: "chrome",
+    "chromium-edge": "edge",
+    "chromium-edge-beta": "edge",
+    firefox: "firefox",
+    librewolf: "librewolf",
+    zen: "zen",
+    brave: "brave",
+    vivaldi: "vivaldi",
+    opera: "opera",
+    "opera-gx": "opera",
+    safari: "safari",
+    arc: "arc",
+  };
+  const packagedLogo = (key) =>
+    LOGO[key] ? `chrome://hune-pages/content/browsers/${LOGO[key]}.svg` : null;
   async function browserIcon(key) {
+    const packaged = packagedLogo(key);
+    if (packaged) return packaged;
     if (OS !== "WINNT") return null;
     const vars = {
       "%PF%": Services.env.get("ProgramFiles"),
@@ -791,28 +815,11 @@
     }
     return null;
   }
-  /** A plain globe in the ink colour, for a browser whose icon is not found. */
-  function neutralMark() {
-    const ns = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(ns, "svg");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("width", "22");
-    svg.setAttribute("height", "22");
-    svg.setAttribute("aria-hidden", "true");
-    svg.setAttribute("fill", "none");
-    svg.setAttribute("stroke", "currentColor");
-    svg.setAttribute("stroke-width", "1.6");
-    svg.setAttribute("stroke-linecap", "round");
-    for (const [tag, attrs] of [
-      ["circle", { cx: 12, cy: 12, r: 9 }],
-      ["path", { d: "M3 12h18" }],
-      ["path", { d: "M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z" }],
-    ]) {
-      const n = document.createElementNS(ns, tag);
-      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
-      svg.append(n);
-    }
-    return svg;
+  /** The browser's first letter, for a browser with no mark and no program icon. */
+  function neutralMark(name) {
+    const s = el("span", "letter", String(name ?? "?").slice(0, 1).toUpperCase());
+    s.setAttribute("aria-hidden", "true");
+    return s;
   }
 
   function el(tag, cls, text) {
@@ -841,34 +848,68 @@
     const stop = el("button", "btn sm ghost", t("Cancel"));
     stop.type = "button";
     stop.hidden = true;
+    const again = el("button", "btn sm ghost", t("Try the others again"));
+    again.type = "button";
+    again.hidden = true;
     const status = el("span", "imp-icons-status");
     status.setAttribute("role", "status");
     const actions = el("div", "imp-icons-actions");
-    actions.append(go, stop, status);
+    actions.append(go, stop, again, status);
     box.append(note, actions);
-    go.addEventListener("click", async () => {
+    // The run reports sites (one ask per site, not per bookmark): "X of Y
+    // sites now have an icon", and the others can be asked again.
+    let total = 0;
+    let found = 0;
+    async function run(list, button) {
       const abort = new AbortController();
-      go.disabled = true;
+      button.disabled = true;
+      again.hidden = true;
       stop.hidden = false;
       stop.onclick = () => abort.abort();
       status.textContent = t("Importing…");
       let r;
       try {
-        r = await HuneImportIcons.fetch(urls, {
+        r = await HuneImportIcons.fetch(list, {
           signal: abort.signal,
-          onProgress: ({ done, total }) => {
-            status.textContent = fmt("{done} of {total} sites", { done, total });
+          onProgress: ({ done, total: n }) => {
+            status.textContent = fmt("{done} of {total} sites", { done, total: n });
           },
         });
       } catch (e) {
         console.error("[HuneImport] icons", e?.name ?? "error");
-        r = { found: 0, cancelled: false };
+        r = { total: 0, found: 0, failed: 0, cancelled: false };
       }
       stop.hidden = true;
       go.hidden = true;
-      status.textContent = fmt(r.cancelled ? "Stopped. {n} icons added." : "{n} icons added.", { n: r.found });
-      box.dataset.found = String(r.found);
+      button.disabled = false;
+      total = total || r.total;
+      found += r.found;
+      status.textContent = fmt(
+        r.cancelled
+          ? "Stopped. {found} of {total} sites now have an icon."
+          : "{found} of {total} sites now have an icon.",
+        { found, total },
+      );
+      box.dataset.found = String(found);
+      box.dataset.total = String(total);
       box.dataset.cancelled = String(r.cancelled);
+      // What did not answer may answer a second time (a slow site, a busy
+      // moment): the ones still without an icon are asked again on request.
+      again.hidden = !(r.failed > 0 || r.cancelled);
+    }
+    go.addEventListener("click", () => run(urls, go));
+    again.addEventListener("click", async () => {
+      let rest = [];
+      try {
+        rest = await HuneImportIcons.missing();
+      } catch (e) {
+        console.error("[HuneImport] icons", e?.name ?? "error");
+      }
+      if (!rest.length) {
+        again.hidden = true;
+        return;
+      }
+      await run(rest, again);
     });
   }
 
@@ -952,7 +993,7 @@
       b.dataset.family = source.family;
       const avatar = el("span", "imp-avatar");
       avatar.dataset.tone = String(i % 3);
-      avatar.append(neutralMark());
+      avatar.append(neutralMark(source.name));
       browserIcon(source.key).then((url) => {
         if (!url) return;
         const img = document.createElement("img");
@@ -1390,7 +1431,7 @@
       b.setAttribute("role", "radio");
       b.dataset.family = source.family;
       const logo = el("span", "logo lg");
-      logo.append(neutralMark());
+      logo.append(neutralMark(source.name));
       browserIcon(source.key).then((url) => {
         if (!url) return;
         const img = document.createElement("img");

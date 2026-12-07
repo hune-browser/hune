@@ -46,3 +46,41 @@ Deno.test("the policy engines' icons are the packaged marks", () => {
     );
   }
 });
+
+Deno.test("every browser mark named by import.js is a packaged SVG, and the fallback is a letter, not a globe", () => {
+  const script = Deno.readTextFileSync(
+    path.join(HERE, "chrome", "pages", "import.js"),
+  );
+  const table = script.match(/const LOGO = \{([^}]*)\}/)![1];
+  const ids = new Set([...table.matchAll(/:\s*"([a-z]+)"/g)].map((m) => m[1]));
+  for (
+    const id of [
+      "chrome",
+      "edge",
+      "firefox",
+      "zen",
+      "brave",
+      "opera",
+      "vivaldi",
+      "arc",
+      "safari",
+      "librewolf",
+    ]
+  ) assert(ids.has(id), `${id} is in the table`);
+  for (const id of ids) {
+    const svg = Deno.readTextFileSync(
+      path.join(HERE, "chrome", "pages", "browsers", `${id}.svg`),
+    );
+    assert(svg.startsWith("<svg") && svg.includes(' d="'), id);
+    assert(!svg.includes("<text"), `${id} is a letter tile`);
+  }
+  assert(
+    !script.includes("<circle") &&
+      !/createElementNS\(ns, "circle"/.test(script),
+    "no globe left",
+  );
+  // A table entry also needs a source key the importer can produce.
+  for (const key of ["chrome", "chromium-edge", "firefox", "zen", "brave"]) {
+    assert(new RegExp(`["']?${key}["']?:`).test(table), key);
+  }
+});

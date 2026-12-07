@@ -412,6 +412,105 @@ export function dataUrlOf(bytes, type) {
 }
 
 /**
+ * The icons a page declares: its <link rel="icon">, "shortcut icon" and
+ * "apple-touch-icon" tags, as absolute addresses, the best first (an SVG, then
+ * the size nearest 32 pixels, an Apple touch icon last). Only http and https.
+ * Reads tags with a pattern, not a parser: the answer is untrusted text and
+ * nothing of it is run.
+ *
+ * @param {string} html
+ * @param {string} base the page's address
+ * @returns {string[]}
+ */
+export function parseIconLinks(html, base) {
+  const found = [];
+  for (const tag of String(html).matchAll(/<link\b[^>]*>/gi)) {
+    const attr = (name) =>
+      tag[0].match(new RegExp(String.raw`\b${name}\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))`, "i"))
+        ?.slice(1).find((v) => v !== undefined);
+    const rel = (attr("rel") ?? "").toLowerCase().split(/\s+/);
+    const touch = rel.includes("apple-touch-icon") ||
+      rel.includes("apple-touch-icon-precomposed");
+    if (!touch && !rel.includes("icon")) continue;
+    const href = attr("href");
+    if (!href || /^data:/i.test(href)) continue;
+    let url;
+    try {
+      url = new URL(href.replace(/&amp;/g, "&"), base);
+    } catch (_) {
+      continue;
+    }
+    if (url.protocol !== "https:" && url.protocol !== "http:") continue;
+    const size = Number((attr("sizes") ?? "").match(/(\d+)x\d+/i)?.[1]) || 0;
+    const svg = /\.svg($|\?)/i.test(url.pathname) ||
+      /svg/i.test(attr("type") ?? "");
+    // Lower is better.
+    const rank = touch ? 3000 + Math.abs(size - 180) : svg ? 0 : size
+      ? 1000 + Math.abs(size - 32)
+      : 2000;
+    found.push([rank, url.href]);
+  }
+  found.sort((a, b) => a[0] - b[0]);
+  return [...new Set(found.map((x) => x[1]))];
+}
+
+/**
+ * The kind of image in these bytes, or null when they are not one an icon
+ * may be (an HTML error page served with a 200 is the usual case). Servers
+ * send icons as application/octet-stream or text/plain often enough that the
+ * declared type is not trusted.
+ */
+export function sniffImage(bytes) {
+  const b = bytes;
+  const at = (i, ...v) => v.every((x, k) => b[i + k] === x);
+  if (b.length < 4) return null;
+  if (at(0, 0, 0, 1, 0) || at(0, 0, 0, 2, 0)) return "image/x-icon";
+  if (at(0, 0x89, 0x50, 0x4e, 0x47)) return "image/png";
+  if (at(0, 0x47, 0x49, 0x46, 0x38)) return "image/gif";
+  if (at(0, 0xff, 0xd8, 0xff)) return "image/jpeg";
+  if (at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50)) return "image/webp";
+  if (at(0, 0x42, 0x4d)) return "image/bmp";
+  const head = new TextDecoder().decode(b.subarray(0, 512)).toLowerCase();
+  if (/<svg[\s>]/.test(head) && !/<html[\s>]/.test(head)) return "image/svg+xml";
+  return null;
+}
+
+/**
+ * Whether a redirect from one icon address to another stays on the same
+ * site: the same host (with or without "www."), the same port or the
+ * scheme's default one (http to https). Any other target could lead anywhere
+ * (a tracker, this machine's network), so it is not followed.
+ */
+export function sameSiteRedirect(from, to) {
+  let a, b;
+  try {
+    a = new URL(from);
+    b = new URL(to);
+  } catch (_) {
+    return false;
+  }
+  if (b.protocol !== "https:" && b.protocol !== "http:") return false;
+  const host = (u) => u.hostname.toLowerCase().replace(/^www\./, "");
+  if (host(a) !== host(b)) return false;
+  return a.port === b.port ||
+    b.port === "" || b.port === (b.protocol === "https:" ? "443" : "80");
+}
+
+/**
+ * The addresses to try for a site, in order: what the site's own page
+ * declares, then the conventional files. At most `max`.
+ */
+export function iconCandidates(origin, declared = [], max = 5) {
+  return [
+    ...new Set([
+      ...declared,
+      `${origin}/favicon.ico`,
+      `${origin}/apple-touch-icon.png`,
+    ]),
+  ].slice(0, max);
+}
+
+/**
  * Imported bookmarks arrive without icons. The pages to give one to, per
  * site: public web addresses only (see isPublicHost; `allowLocal` is for
  * tests), grouped by origin so each site is asked once.
