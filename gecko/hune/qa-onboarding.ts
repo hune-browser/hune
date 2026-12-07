@@ -774,8 +774,9 @@ export async function checkImportFavicons(
     const offered = await m.executeScript(
       "return document.querySelector('.imp-icons .imp-note')?.textContent ?? '';",
     );
-    const before = await iconsOf(m, sites.map((x) => `${x.origin}/page0`));
-    await m.setContext("content");
+    // Asked of the sites: none has been reached (leaving the page for the
+    // profile's icons would reload the importer).
+    const before = sites.map((x) => x.hits.length);
     const there = await m.executeScript(
       `const b = document.querySelector('.imp-icons .btn:not(.ghost)');
        if (b) { b.click(); return ""; }
@@ -813,10 +814,10 @@ export async function checkImportFavicons(
         "hune/chrome/pages/import.js",
       ));
     }
-    if (before.some(Boolean)) {
+    if (before.some((n) => n > 0)) {
       f.push(finding(
         "import-favicons",
-        "icons were fetched before the click",
+        "a site was asked for its icon before the click",
         JSON.stringify(before),
         "visible bug",
         "hune/chrome/modules/HuneImportIcons.sys.mjs",
