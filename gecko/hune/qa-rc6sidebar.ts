@@ -22,7 +22,8 @@
 //                 the selected one; O1 folders drawn in icons only and
 //                 compact modes and back; folders stay where they are put,
 //                 among loose tabs, after a move (the drag's own gesture is
-//                 Firefox's: eyes).
+//                 Firefox's: eyes); a black favicon on a light plate at
+//                 night.
 //   undo-toast    off by default: no toast; on: a closed tab gives "Tab
 //                 closed" and Undo brings it back; a deleted folder gives
 //                 "Folder X closed" and Undo brings it back with its name,
@@ -600,6 +601,27 @@ export async function checkTabsRc6(
       [id],
     );
     d.order = order;
+
+    // A black favicon gets the light plate at night (agent L's plate).
+    const plate = await chrome<Record<string, unknown>>(
+      m,
+      `return (async () => {
+         const wait = (t) => new Promise((r) => setTimeout(r, t));
+         Services.prefs.setStringPref("hune.theme.mode", "night");
+         const t = gBrowser.addTrustedTab(arguments[0] + "/black", { inBackground: true });
+         await wait(1500);
+         gBrowser.setIcon(t, "data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16'><rect width='16' height='16' fill='black'/></svg>"));
+         await wait(1200);
+         const img = t.querySelector(".tab-icon-image");
+         return { marked: t.hasAttribute("hune-dark-icon"),
+           plate: img ? getComputedStyle(img).backgroundColor : null };
+       })();`,
+      [base],
+    );
+    d.plate = plate;
+    if (!plate.marked || plate.plate === "rgba(0, 0, 0, 0)") {
+      fail("a black favicon has no light plate at night", plate);
+    }
     if (order.error) d.orderNote = order.error;
     else if (order.before !== order.after || !(order.looseBefore as number)) {
       fail("a folder moved among loose tabs jumps back", order);

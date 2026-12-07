@@ -632,6 +632,22 @@
   --panel-width: 232px !important;
 }
 
+/* While a menu or a panel is open (root hune-popup-open, overlays), the
+   hover previews stay quiet. */
+:root[hune-popup-open] :is(#tab-preview-panel, #tabgroup-preview-panel) {
+  visibility: hidden !important;
+}
+
+/* A favicon too dark for the night sidebar (hune-tabs/icons.ts) sits on
+   the light plate of the new tab's shortcuts. */
+:root[hune-theme="night"] #vertical-tabs .tabbrowser-tab[hune-dark-icon] .tab-icon-image {
+  box-sizing: content-box;
+  padding: var(--icon-plate-pad, 2px);
+  margin: calc(-1 * var(--icon-plate-pad, 2px));
+  border-radius: var(--icon-plate-r, 5px);
+  background-color: var(--icon-plate, #F3EADF);
+}
+
 :root[hune-theme] #tab-preview-panel .tab-preview-thumbnail-container {
   width: 216px !important;
 }
@@ -650,7 +666,7 @@
    of the page card, in the popups' surface, day and night. */
 #hune-undo-toast {
   position: fixed;
-  z-index: 2147482000;
+  z-index: var(--z-toast, 40);
   inset-block-end: calc(var(--hune-gap, 8px) + var(--s-4));
   inset-inline-end: calc(var(--hune-gap, 8px) + var(--s-4));
   display: flex;

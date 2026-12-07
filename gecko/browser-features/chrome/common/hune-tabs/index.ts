@@ -54,6 +54,7 @@ import {
   sleepTabMenu,
 } from "./menus.ts";
 import { undoCloseToast } from "./undo.ts";
+import { darkIcons } from "./icons.ts";
 import {
   type FolderLook,
   folderLookOf,
@@ -625,6 +626,9 @@ export default class HuneTabs extends NoraComponentBase {
 
     const undo = undoCloseToast(doc);
 
+    // Dark favicons get a light plate at night (folders.css).
+    const stopDarkIcons = darkIcons(doc, strip);
+
     // "New tab" hidden by its setting (CSS reads this).
     const root = doc.documentElement;
     const showButtons = () => {
@@ -643,6 +647,7 @@ export default class HuneTabs extends NoraComponentBase {
       removePanelEntries();
       removeSleepItem();
       undo.stop();
+      stopDarkIcons();
       removeTabMenu();
       menu.remove();
       shapeObserver.disconnect();

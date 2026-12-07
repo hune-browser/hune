@@ -18,6 +18,7 @@ import {
 } from "../looks.ts";
 import { moveTargets, sleepable } from "../menus.ts";
 import { undoLabel } from "../undo.ts";
+import { DARK_ICON, iconLightness } from "../icons.ts";
 import { closedKept, keepableUrl, parseKept, withoutKept } from "../kept.ts";
 import {
   assert,
@@ -230,6 +231,15 @@ function testUndoLabel() {
   );
 }
 
+function testDarkIcon() {
+  const black = [0, 0, 0, 255, 10, 10, 10, 255];
+  const white = [255, 255, 255, 255];
+  const clear = [255, 255, 255, 0];
+  assert((iconLightness(black) ?? 1) < DARK_ICON, "a black icon is dark");
+  assert((iconLightness(white) ?? 0) > DARK_ICON, "a white icon is not");
+  assertEquals(iconLightness(clear), null, "nothing visible");
+}
+
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
     { name: "tabs to sleep", fn: testTabsToSleep },
@@ -242,6 +252,7 @@ export async function runAllTests(): Promise<void> {
     { name: "RC5 : a folder with no icon", fn: testNoIcon },
     { name: "RC6 B5 : the tabs that can sleep", fn: testSleepable },
     { name: "RC6 : the undo toast's words", fn: testUndoLabel },
+    { name: "RC6 : dark favicons at night", fn: testDarkIcon },
   ];
   await runTests("huneTabs.test.ts", tests);
 }
