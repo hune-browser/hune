@@ -117,11 +117,20 @@
 
 /* The tile is a tab's square, on the tabs' column: Firefox centres a 24 px
    label in a 50 px row, wider than the 48 px sidebar (v0.9 test, shot 31). */
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder] > .tab-group-label-container {
-  width: var(--h-md) !important;
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder]:not([hune-folder-away]) > .tab-group-label-container {
+  /* RC5 (Thomas, RC4 test): a folder in the icons-only sidebar was too
+     small. Its tile is wider and taller than a tab's square, and always
+     drawn: 40 x 40, the column's padding taken back on each side. */
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: calc(var(--h-md) + 2 * var(--s-1)) !important;
   min-width: 0 !important;
-  margin-inline: 0 !important;
-  padding-inline: 0 !important;
+  height: calc(var(--h-md) + var(--s-2)) !important;
+  min-height: 0 !important;
+  margin: 2px calc(-1 * var(--s-1)) !important;
+  padding: 0 !important;
 }
 
 /* No line down the side here either: the tile says it is a folder. */
@@ -131,19 +140,64 @@
 }
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder] .tab-group-label-hover-highlight {
-  width: var(--h-md) !important;
-  margin-inline: 0 !important;
+  display: none !important;
 }
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder] .tab-group-label {
-  width: var(--h-md) !important;
+  position: absolute;
+  inset: 0;
+  width: auto !important;
+  height: auto !important;
   min-width: 0 !important;
   max-width: none !important;
-  margin-inline: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
   color: transparent !important;
-  background-color: color-mix(in oklab, var(--hune-folder-ink) 16%, transparent) !important;
+  background-color: color-mix(in oklab, var(--hune-folder-ink) 20%, transparent) !important;
   outline: none !important;
   border-radius: var(--r-sm) !important;
+}
+
+/* The icon is in the flow, centred, and bigger than the tabs' 16 px. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder] .hune-folder-icon {
+  position: relative;
+  inset: auto;
+  top: auto;
+  margin: 0;
+  width: 22px;
+  height: 22px;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder] .hune-folder-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* A folder with no icon is its tile and the first letter of its name. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder="none"] > .tab-group-label-container::before {
+  content: attr(data-initial);
+  display: block !important;
+  position: relative;
+  z-index: 1;
+  color: var(--hune-folder-ink);
+  font: 600 var(--t-body)/1 var(--hune-font);
+  text-transform: uppercase;
+  background: none;
+  mask: none;
+  inset: auto;
+  width: auto;
+  height: auto;
+  transform: none;
+}
+
+/* The count of a folded folder, on the tile's corner. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder][collapsed] .hune-folder-count {
+  display: block;
+  inset-inline-end: 3px;
+  top: auto;
+  bottom: 2px;
+  font-size: 10px;
+  line-height: 1;
 }
 
 /* ------------------------------------------------------------ menus */
@@ -368,7 +422,7 @@
 
 #hune-folder-editor .hfe-icons {
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
+  grid-template-columns: repeat(9, 1fr);
   gap: var(--s-1);
 }
 
@@ -430,4 +484,237 @@
 #hune-folder-editor .hfe-ok {
   background: var(--hune-accent);
   color: var(--hune-on-accent);
+}
+
+/* ------------------------------------------------------------ RC5: tabs */
+
+/* One quiet hover for rows (Thomas, RC4 test: too many shadows and hovers).
+   A tab, a folder row and a kept folder get the same light wash; the
+   selected tab is a flat pill, no drop shadow. */
+:root[hune-theme] #vertical-tabs .tabbrowser-tab:not([pinned]):is([selected], [multiselected]) .tab-background {
+  box-shadow: none !important;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group .tab-group-label:hover {
+  background: none !important;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group > .tab-group-label-container:hover {
+  background-color: var(--hune-hover);
+  border-radius: var(--r-sm);
+}
+
+/* Which tab belongs to which folder: the tabs of a folder carry a thin rail
+   in its colour on their edge, in the full sidebar (with the step in and the
+   wash above) and in icons only. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder] > .tabbrowser-tab {
+  box-shadow: inset 2px 0 0 var(--hune-folder-ink) !important;
+}
+
+/* Kept folders that are closed: rows under the pinned sites, like tabs. */
+:root[hune-theme] #tabbrowser-tabs > #hune-kept {
+  order: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-block: 0 var(--s-1);
+}
+
+:root[hune-theme] #hune-kept:empty {
+  display: none;
+}
+
+:root[hune-theme] #hune-kept .hune-kept-row {
+  --hune-folder-ink: var(--hune-folder);
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--s-2) + 2px);
+  box-sizing: border-box;
+  height: var(--h-md);
+  padding-inline: 8px 6px;
+  border-radius: var(--r-sm);
+  color: var(--hune-text-2);
+  font: 400 var(--t-ui)/var(--h-md) var(--hune-font);
+  cursor: default;
+  outline: none;
+}
+
+:root[hune-theme="night"] #hune-kept .hune-kept-row {
+  --hune-folder-ink: color-mix(in oklab, var(--hune-folder) 70%, var(--hune-text));
+}
+
+:root[hune-theme] #hune-kept .hune-kept-row:hover,
+:root[hune-theme] #hune-kept .hune-kept-row:focus-visible {
+  background-color: var(--hune-hover);
+}
+
+:root[hune-theme] #hune-kept .hune-kept-row:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+:root[hune-theme] #hune-kept .hune-kept-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  color: var(--hune-folder-ink);
+}
+
+:root[hune-theme] #hune-kept svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+:root[hune-theme] #hune-kept .hune-kept-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: .75;
+}
+
+:root[hune-theme] #hune-kept .hune-kept-x {
+  appearance: none;
+  display: none;
+  place-items: center;
+  flex: none;
+  width: var(--h-xs);
+  height: var(--h-xs);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: none;
+  color: var(--hune-muted);
+}
+
+:root[hune-theme] #hune-kept .hune-kept-row:hover .hune-kept-x {
+  display: grid;
+}
+
+:root[hune-theme] #hune-kept .hune-kept-x:hover {
+  background: var(--hune-hover);
+  color: var(--hune-text);
+}
+
+:root[hune-theme] #hune-kept .hune-kept-x svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* Icons only: a tile like an open folder's, with no name. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) #hune-kept .hune-kept-row {
+  justify-content: center;
+  width: calc(var(--h-md) + 2 * var(--s-1));
+  height: calc(var(--h-md) + var(--s-2));
+  margin-inline: calc(-1 * var(--s-1));
+  padding: 0;
+  background-color: color-mix(in oklab, var(--hune-folder-ink) 14%, transparent);
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) #hune-kept :is(.hune-kept-name, .hune-kept-x) {
+  display: none;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) #hune-kept .hune-kept-icon,
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) #hune-kept svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* The sidebar's two buttons, when the user hides them (Settings > Tabs and
+   spaces). A hidden "New tab" keeps its row while the folder button needs it. */
+:root[hune-theme][hune-hide-newfolder] #hune-folder-new {
+  display: none;
+}
+
+:root[hune-theme][hune-hide-newtab] #vertical-tabs #tabbrowser-tabs > #vertical-tabs-newtab-button {
+  pointer-events: none;
+}
+
+:root[hune-theme][hune-hide-newtab] #vertical-tabs #tabbrowser-tabs > #vertical-tabs-newtab-button > * {
+  visibility: hidden;
+}
+
+:root[hune-theme][hune-hide-newtab][hune-hide-newfolder] #vertical-tabs #tabbrowser-tabs > #vertical-tabs-newtab-button,
+:root[hune-theme][hune-hide-newtab] #vertical-tabs #tabbrowser-tabs[orient="vertical"]:not([expanded]) > #vertical-tabs-newtab-button {
+  display: none !important;
+}
+
+/* A sleeping tab keeps its icon, quieter, and says it sleeps with a small
+   moon: at the end of its row in the full list (where the close button
+   comes on hover), at the top right of the icon in icons only. */
+:root[hune-theme] #vertical-tabs .tabbrowser-tab[pending]:not([pinned]) .tab-icon-image {
+  display: block !important;
+  visibility: visible !important;
+  filter: grayscale(.85) !important;
+  opacity: .55 !important;
+  transition: none !important;
+}
+
+:root[hune-theme] #vertical-tabs .tabbrowser-tab[pending]:not([pinned]) .tab-icon-pending {
+  display: none !important;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] .tabbrowser-tab[pending]:not([pinned]) .tab-content::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: 10px;
+  top: calc(50% - 7px);
+  width: 14px;
+  height: 14px;
+  background-color: var(--hune-muted);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'/%3E%3C/svg%3E") center / 14px no-repeat;
+  pointer-events: none;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] .tabbrowser-tab[pending]:not([pinned]):hover .tab-content::after {
+  display: none;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab[pending]:not([pinned]) .tab-icon-stack {
+  position: relative;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab[pending]:not([pinned]) .tab-icon-stack::after {
+  content: "";
+  position: absolute;
+  top: -5px;
+  inset-inline-end: -5px;
+  width: 10px;
+  height: 10px;
+  background-color: var(--hune-text-2);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'/%3E%3C/svg%3E") center / 10px no-repeat;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Icons only: the close button takes the favicon's place on hover instead
+   of sitting over it, and is not there otherwise. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]) .tab-close-button {
+  display: none !important;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]):hover .tab-close-button {
+  display: flex !important;
+  visibility: visible !important;
+  position: absolute;
+  inset: 0;
+  margin: auto !important;
+  width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]):hover .tab-icon-stack {
+  visibility: hidden;
 }

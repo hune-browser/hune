@@ -173,6 +173,7 @@ export default class HuneTabs extends NoraComponentBase {
       group.toggleAttribute("hune-folder-kept", !!readKept()[group.id]);
       const box = group.querySelector(".tab-group-label-container");
       if (!box) return;
+      box.setAttribute("data-initial", Array.from(group.label || "")[0] ?? "");
       let icon = box.querySelector(":scope > .hune-folder-icon");
       if (look.icon === NO_ICON) icon?.remove();
       else {
