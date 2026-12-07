@@ -29,6 +29,7 @@ import {
   sidebarHeadLayout,
 } from "./layout.ts";
 import { tr } from "./locale.ts";
+import { syncChromeScheme } from "./early.ts";
 import { isUntouched } from "../hune-launcher/keys.ts";
 import { sleepingTitles } from "./sleeping-titles.ts";
 import { takeKeyCommands } from "./keys.ts";
@@ -110,6 +111,7 @@ export default class HuneTheme extends NoraComponentBase {
       const next = isPrivate
         ? "night"
         : resolveTheme(mode, dark?.matches ?? false);
+      if (!isPrivate) syncChromeScheme(Services.prefs);
       const prev = root.getAttribute(THEME_ATTR);
       // Day and night cross-fade when one turns into the other; the first
       // paint is not animated.

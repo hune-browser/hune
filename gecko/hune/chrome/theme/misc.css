@@ -158,12 +158,16 @@
 }
 
 :root[hune-theme][hune-launcher] #urlbar {
-  /* The address field's own height, at most 60 % of the window wide,
-     centred, its middle a third of the way down (Thomas, v0.9 test). */
+  /* A large field, 46 % of the window wide (480 px at least), centred, its
+     middle a third of the way down (RC4 test: it was too small). */
+  --urlbar-height: 52px;
   position: fixed !important;
-  top: calc(100vh / 3 - var(--urlbar-height, 32px) / 2) !important;
-  left: calc(50vw - min(360px, 30vw)) !important;
-  width: min(720px, 60vw) !important;
+  top: calc(100vh / 3 - var(--urlbar-height) / 2) !important;
+  left: calc(50vw - max(240px, 23vw)) !important;
+  width: max(480px, 46vw) !important;
+  height: var(--urlbar-height) !important;
+  min-height: var(--urlbar-height) !important;
+  font-size: 18px !important;
   animation: hune-launcher-in .18s var(--hune-ease-soft);
 }
 
@@ -177,6 +181,11 @@
 
 :root[hune-theme][hune-launcher] #urlbar-input {
   text-align: start !important;
+  font-size: 18px !important;
+}
+
+:root[hune-theme][hune-launcher] #urlbar .urlbar-input-container {
+  height: var(--urlbar-height) !important;
 }
 
 :root[hune-theme][hune-launcher] #urlbar :is(#unified-extensions-button, #page-action-buttons, #identity-box, #tracking-protection-icon-container, #trust-icon-container) {
@@ -188,7 +197,8 @@
 }
 
 :root[hune-theme][hune-launcher] .urlbarView-row {
-  font-size: 15px !important;
+  font-size: 16px !important;
+  min-height: 40px !important;
 }
 
 @keyframes hune-launcher-in {

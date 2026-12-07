@@ -494,9 +494,16 @@
   padding: 0 12px 4px !important;
 }
 
-:root[hune-theme][hune-urlbar-placed] #PersonalToolbar {
+/* The bookmarks start where the field does (over the page), or, with the
+   address in the sidebar, where the page card does: never over the sidebar,
+   never under the page's title. */
+:root[hune-theme] #PersonalToolbar {
   /* -1px: the first button's 1px margin, so its edge meets the field's. */
-  padding-inline-start: calc(var(--hune-url-left) - 1px) !important;
+  padding-inline-start: calc(var(--hune-url-left, 12px) - 1px) !important;
+  padding-inline-end: 12px !important;
+}
+
+:root[hune-theme][hune-urlbar-placed] #PersonalToolbar {
   padding-inline-end: 0 !important;
 }
 

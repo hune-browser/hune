@@ -343,11 +343,11 @@ function spaceMenu(
       gb().visibleTabs.some((t) =>
         !t.pinned && isRestorable(t.linkedBrowser.currentURI.spec)
       );
-    // Renaming lives here (no double click on the name any more): the
-    // space card edits the name with the icon and the colour.
+    // One menu for a space, from the switcher or a right click: the space
+    // card edits name, icon and colour; theme and background, snapshots and
+    // deleting follow.
     popup.replaceChildren(
-      item(tr("Rename and edit…"), () => edit("name"), !id, "hune-spaces-edit"),
-      item(tr("Icon"), () => edit("icon"), !id, "hune-spaces-icon"),
+      item(tr("Edit space…"), () => edit("name"), !id, "hune-spaces-edit"),
     );
     for (const extra of spaceMenuItems()) {
       popup.append(item(

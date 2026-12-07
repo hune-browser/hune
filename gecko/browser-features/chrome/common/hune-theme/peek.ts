@@ -12,6 +12,7 @@
 
 import {
   EDGE_DWELL_MS,
+  EDGE_TOP_PX,
   EDGE_ZONE_PX,
   hiddenBars,
   PEEK_LINGER_MS,
@@ -32,6 +33,7 @@ export function compactPeek(
   const browser = doc.getElementById("browser");
   if (!browser) return () => {};
   root.style.setProperty("--hune-edge", `${EDGE_ZONE_PX}px`);
+  root.style.setProperty("--hune-edge-top", `${EDGE_TOP_PX}px`);
 
   // A menu opened from a bar keeps it out until the menu closes.
   const menuOpen = () =>
@@ -110,5 +112,6 @@ export function compactPeek(
   return () => {
     for (const stop of stops) stop();
     root.style.removeProperty("--hune-edge");
+    root.style.removeProperty("--hune-edge-top");
   };
 }

@@ -13,6 +13,7 @@ import {
   shouldShowReleaseNotesChoice,
 } from "../common/release-notes.ts";
 import { huneAboutPages } from "../../chrome/common/hune-pages/url.ts";
+import { syncChromeScheme } from "../../chrome/common/hune-theme/early.ts";
 
 // Floorp's mode-aware startup opens the versioned release notes. Firefox's
 // separate milestone-update page ignores that choice and can open a second tab.
@@ -32,6 +33,14 @@ for (
 ) {
   Services.prefs.getDefaultBranch("").setBoolPref(pref, false);
   Services.prefs.lockPref(pref);
+}
+
+// Hune: the window's colour scheme from hune.theme.mode, before the first
+// window is drawn (no night frame before a day theme).
+try {
+  syncChromeScheme(Services.prefs);
+} catch (error) {
+  console.error("[Hune] chrome colour scheme not set:", error);
 }
 
 // Hune: the built-in languages, before the first window is translated.

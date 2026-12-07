@@ -482,8 +482,9 @@
   color: var(--hune-text);
   flex: none;
   border-radius: var(--r-control);
-  background: color-mix(in oklab, var(--hune-panel) 55%, transparent);
-  box-shadow: 0 0 0 1px var(--line);
+  /* Discreet (RC4 test): no surface, no ring; hover alone shows a control. */
+  background: transparent;
+  box-shadow: none;
 }
 
 :root[hune-theme] #hune-spaces[hidden] {
@@ -1229,11 +1230,10 @@
 
 /* ------------------------------------------------------------ layout menu */
 
-/* Right click on the sidebar or the top bar (hune-theme/layout.ts): the
-   compact choices as radios, then rows whose choices sit side by side as a
-   segmented control (mock-up 01, "right-click menu"). */
+/* Right click on the sidebar or the top bar (hune-theme/layout.ts): one
+   list of radio items, a quiet heading over each group. */
 #hune-layout-menu {
-  min-width: 320px;
+  min-width: 240px;
 }
 
 #hune-layout-menu .hune-layout-head {
@@ -1243,6 +1243,7 @@
   font-size: var(--t-sm) !important;
   font-weight: 500 !important;
   background: none !important;
+  opacity: 1 !important;
 }
 
 #hune-layout-menu .hune-layout-head > :is(.menu-icon, .menu-accel) {
@@ -1253,73 +1254,7 @@
   min-height: var(--h-item) !important;
 }
 
-#hune-layout-menu .hune-layout-row {
-  display: flex;
-  align-items: center;
-  min-height: 36px;
-  padding-block: 2px;
-  padding-inline: 10px 4px;
-}
-
-#hune-layout-menu .hune-layout-row[hidden] {
-  display: none;
-}
-
-#hune-layout-menu .hune-layout-label {
-  flex: 1 1 auto;
-  padding: 0 !important;
-  background: none !important;
-  color: var(--hune-text) !important;
-  opacity: 1 !important;
-}
-
-#hune-layout-menu .hune-layout-row > menuitem > :is(.menu-icon, .menu-accel) {
+#hune-layout-menu > [hidden] {
   display: none !important;
-}
-
-#hune-layout-menu .hune-layout-row > menuitem > .menu-text {
-  margin: 0 !important;
-}
-
-/* The track: each choice on the same tinted band, rounded at its ends. */
-#hune-layout-menu .hune-layout-seg {
-  flex: none;
-  min-height: 30px !important;
-  padding: 0 9px !important;
-  border-radius: 0 !important;
-  background-color: var(--hune-hover) !important;
-  color: var(--hune-text-2) !important;
-  font-size: var(--t-sm) !important;
-  font-weight: 500 !important;
-}
-
-#hune-layout-menu .hune-layout-label + .hune-layout-seg {
-  border-start-start-radius: var(--hune-r-control) !important;
-  border-end-start-radius: var(--hune-r-control) !important;
-  padding-inline-start: 12px !important;
-}
-
-#hune-layout-menu .hune-layout-seg:last-child {
-  border-start-end-radius: var(--hune-r-control) !important;
-  border-end-end-radius: var(--hune-r-control) !important;
-  padding-inline-end: 12px !important;
-}
-
-/* The chosen one: a lifted pill inside the band. */
-#hune-layout-menu .hune-layout-seg[checked="true"] {
-  color: var(--hune-text) !important;
-  background-color: var(--page) !important;
-  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--hune-panel), var(--hune-text) 6%), var(--shadow-1) !important;
-  border-radius: 9px !important;
-}
-
-:root[hune-theme="night"] #hune-layout-menu .hune-layout-seg[checked="true"] {
-  background-color: color-mix(in srgb, var(--hune-panel), var(--hune-text) 16%) !important;
-  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--hune-panel), var(--hune-text) 6%) !important;
-}
-
-#hune-layout-menu .hune-layout-seg[_moz-menuactive]:not([checked="true"]) {
-  color: var(--hune-text) !important;
-  background-color: var(--hune-press) !important;
 }
 

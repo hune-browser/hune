@@ -143,11 +143,11 @@ export async function checkCompactReveal(
       const result: Record<string, unknown> = { geo };
       d[mode] = result;
       if (
-        !geo.zone || Math.abs(geo.zone.width - 12) > 0.5 ||
+        !geo.zone || geo.zone.width < 24 ||
         Math.abs(geo.zone.height - geo.browser.height) > 0.5
       ) {
         fail(
-          `${mode}: the sidebar's edge zone is not 12 px wide and full height`,
+          `${mode}: the sidebar's edge zone is under 24 px wide or not full height`,
           geo.zone,
           "visible bug",
         );
@@ -228,9 +228,9 @@ export async function checkCompactReveal(
            card: r(document.getElementById("tabbrowser-tabbox")), width: innerWidth };`,
       );
       result.top = top;
-      if (!top.zone || Math.abs(top.zone.height - 12) > 0.5) {
+      if (!top.zone || top.zone.height < 16) {
         fail(
-          "full: the top edge zone is not 12 px high",
+          "full: the top edge zone is under 16 px high",
           top.zone,
           "visible bug",
         );
@@ -796,7 +796,7 @@ export async function checkSpaceMenu(
         "blocks daily use",
       );
     }
-    for (const id of ["hune-spaces-edit", "hune-spaces-icon"]) {
+    for (const id of ["hune-spaces-edit"]) {
       if (!one.items.includes(id)) {
         fail(`the space menu has no ${id}`, one.items);
       }
@@ -818,14 +818,21 @@ export async function checkSpaceMenu(
         two.items,
       );
     }
-    const surface = await chrome<{ bar: string; column: string }>(
+    const surface = await chrome<{ bar: string; column: string; ring: string }>(
       m,
-      `return { bar: getComputedStyle(document.getElementById("hune-spaces")).backgroundColor,
+      `return { bar: getComputedStyle(document.getElementById("hune-spaces")).backgroundColor, ring: getComputedStyle(document.getElementById("hune-spaces")).boxShadow,
          column: getComputedStyle(document.getElementById("sidebar-container")).backgroundColor };`,
     );
     d.surface = surface;
-    if (surface.bar === "rgba(0, 0, 0, 0)" || surface.bar === surface.column) {
-      fail("the space bar is not a surface of its own", surface, "cosmetic");
+    if (surface.bar !== "rgba(0, 0, 0, 0)" || surface.ring !== "none") {
+      fail(
+        "the space bar is not discreet: it has a background or a ring",
+        surface,
+        "cosmetic",
+      );
+    }
+    if (one.items.includes("hune-spaces-icon")) {
+      fail("the space menu still has a separate Icon entry", one.items);
     }
     // Ctrl+Shift+Space (its <key>'s command): the new space card.
     const card = await chrome<boolean>(

@@ -164,7 +164,7 @@ Deno.test("compact mode: which bars hide, and the edge zone (CA-20)", () => {
   assertEq(hiddenBars(true, "left"), { sidebar: true, topbar: false }, "left");
   assertEq(hiddenBars(true, "full"), { sidebar: true, topbar: true }, "full");
   assertEq(hiddenBars(true, "top"), { sidebar: false, topbar: true }, "top");
-  assertEq(EDGE_ZONE_PX, 12, "a 12 px zone");
+  assertEq(EDGE_ZONE_PX >= 24, true, "a zone of 24 px or more");
   assertEq(EDGE_DWELL_MS <= 80, true, "the bar comes within 80 ms");
 });
 

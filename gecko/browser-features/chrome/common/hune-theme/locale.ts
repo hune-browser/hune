@@ -11,6 +11,12 @@ type Dict = Record<string, string>;
 
 const DICTS: Record<string, Dict> = {
   fr: {
+    "Sidebar position": "Position de la barre latérale",
+    "Sidebar on the left": "Barre latérale à gauche",
+    "Sidebar on the right": "Barre latérale à droite",
+    "Address bar": "Barre d'adresse",
+    "In the top bar": "Dans la barre du haut",
+    "Top bar": "Barre du haut",
     "Forget this site…": "Oublier ce site…",
     "Forget this site?": "Oublier ce site ?",
     "Hune removes the history, cookies, sign-ins, storage and permissions of {site}. This cannot be undone.":
@@ -177,6 +183,12 @@ const DICTS: Record<string, Dict> = {
     "Ink": "Encre",
   },
   es: {
+    "Sidebar position": "Posición de la barra lateral",
+    "Sidebar on the left": "Barra lateral a la izquierda",
+    "Sidebar on the right": "Barra lateral a la derecha",
+    "Address bar": "Barra de direcciones",
+    "In the top bar": "En la barra superior",
+    "Top bar": "Barra superior",
     "Forget this site…": "Olvidar este sitio…",
     "Forget this site?": "¿Olvidar este sitio?",
     "Hune removes the history, cookies, sign-ins, storage and permissions of {site}. This cannot be undone.":
@@ -347,6 +359,12 @@ const DICTS: Record<string, Dict> = {
     "Ink": "Tinta",
   },
   de: {
+    "Sidebar position": "Position der Seitenleiste",
+    "Sidebar on the left": "Seitenleiste links",
+    "Sidebar on the right": "Seitenleiste rechts",
+    "Address bar": "Adressleiste",
+    "In the top bar": "In der oberen Leiste",
+    "Top bar": "Obere Leiste",
     "Forget this site…": "Diese Website vergessen…",
     "Forget this site?": "Diese Website vergessen?",
     "Hune removes the history, cookies, sign-ins, storage and permissions of {site}. This cannot be undone.":
@@ -513,6 +531,12 @@ const DICTS: Record<string, Dict> = {
     "Ink": "Tinte",
   },
   it: {
+    "Sidebar position": "Posizione della barra laterale",
+    "Sidebar on the left": "Barra laterale a sinistra",
+    "Sidebar on the right": "Barra laterale a destra",
+    "Address bar": "Barra degli indirizzi",
+    "In the top bar": "Nella barra superiore",
+    "Top bar": "Barra superiore",
     "Forget this site…": "Dimentica questo sito…",
     "Forget this site?": "Dimenticare questo sito?",
     "Hune removes the history, cookies, sign-ins, storage and permissions of {site}. This cannot be undone.":
@@ -681,6 +705,12 @@ const DICTS: Record<string, Dict> = {
     "Ink": "Inchiostro",
   },
   pt: {
+    "Sidebar position": "Posição da barra lateral",
+    "Sidebar on the left": "Barra lateral à esquerda",
+    "Sidebar on the right": "Barra lateral à direita",
+    "Address bar": "Barra de endereço",
+    "In the top bar": "Na barra superior",
+    "Top bar": "Barra superior",
     "Forget this site…": "Esquecer este site…",
     "Forget this site?": "Esquecer este site?",
     "Hune removes the history, cookies, sign-ins, storage and permissions of {site}. This cannot be undone.":
@@ -846,6 +876,12 @@ const DICTS: Record<string, Dict> = {
     "Ink": "Tinta",
   },
   ru: {
+    "Sidebar position": "Положение боковой панели",
+    "Sidebar on the left": "Боковая панель слева",
+    "Sidebar on the right": "Боковая панель справа",
+    "Address bar": "Адресная строка",
+    "In the top bar": "В верхней панели",
+    "Top bar": "Верхняя панель",
     "Forget this site…": "Забыть этот сайт…",
     "Forget this site?": "Забыть этот сайт?",
     "Hune removes the history, cookies, sign-ins, storage and permissions of {site}. This cannot be undone.":
@@ -1017,6 +1053,12 @@ const DICTS: Record<string, Dict> = {
     "Ink": "Чернила",
   },
   zh: {
+    "Sidebar position": "侧边栏位置",
+    "Sidebar on the left": "侧边栏在左侧",
+    "Sidebar on the right": "侧边栏在右侧",
+    "Address bar": "地址栏",
+    "In the top bar": "在顶部栏",
+    "Top bar": "顶部栏",
     "Forget this site…": "忘记此网站…",
     "Forget this site?": "忘记此网站？",
     "Hune removes the history, cookies, sign-ins, storage and permissions of {site}. This cannot be undone.":
@@ -1182,6 +1224,12 @@ const DICTS: Record<string, Dict> = {
     "Ink": "墨色",
   },
   ja: {
+    "Sidebar position": "サイドバーの位置",
+    "Sidebar on the left": "サイドバーを左に",
+    "Sidebar on the right": "サイドバーを右に",
+    "Address bar": "アドレスバー",
+    "In the top bar": "上部バーに",
+    "Top bar": "上部バー",
     "Forget this site…": "このサイトを忘れる…",
     "Forget this site?": "このサイトを忘れますか？",
     "Hune removes the history, cookies, sign-ins, storage and permissions of {site}. This cannot be undone.":
@@ -1347,6 +1395,12 @@ const DICTS: Record<string, Dict> = {
     "Ink": "インク",
   },
   ko: {
+    "Sidebar position": "사이드바 위치",
+    "Sidebar on the left": "사이드바 왼쪽",
+    "Sidebar on the right": "사이드바 오른쪽",
+    "Address bar": "주소 표시줄",
+    "In the top bar": "상단 표시줄에",
+    "Top bar": "상단 표시줄",
     "Forget this site…": "이 사이트 잊기…",
     "Forget this site?": "이 사이트를 잊을까요?",
     "Hune removes the history, cookies, sign-ins, storage and permissions of {site}. This cannot be undone.":
@@ -1512,6 +1566,12 @@ const DICTS: Record<string, Dict> = {
     "Ink": "잉크",
   },
   hi: {
+    "Sidebar position": "साइडबार की स्थिति",
+    "Sidebar on the left": "साइडबार बाईं ओर",
+    "Sidebar on the right": "साइडबार दाईं ओर",
+    "Address bar": "एड्रेस बार",
+    "In the top bar": "ऊपरी बार में",
+    "Top bar": "ऊपरी बार",
     "Forget this site…": "यह साइट भूलें…",
     "Forget this site?": "यह साइट भूलें?",
     "Hune removes the history, cookies, sign-ins, storage and permissions of {site}. This cannot be undone.":
@@ -1677,6 +1737,12 @@ const DICTS: Record<string, Dict> = {
     "Ink": "स्याही",
   },
   ar: {
+    "Sidebar position": "موضع الشريط الجانبي",
+    "Sidebar on the left": "الشريط الجانبي على اليسار",
+    "Sidebar on the right": "الشريط الجانبي على اليمين",
+    "Address bar": "شريط العنوان",
+    "In the top bar": "في الشريط العلوي",
+    "Top bar": "الشريط العلوي",
     "Forget this site…": "انسَ هذا الموقع…",
     "Forget this site?": "أتريد نسيان هذا الموقع؟",
     "Hune removes the history, cookies, sign-ins, storage and permissions of {site}. This cannot be undone.":

@@ -895,12 +895,13 @@ export async function checkChromeAlign(
       const width = launcher.r - launcher.l;
       const middle = launcher.t + launcher.h / 2;
       if (
-        width > 0.6 * launcher.w + 1 ||
+        width > 0.5 * launcher.w + 1 || width < 0.4 * launcher.w - 1 ||
         Math.abs((launcher.l + launcher.r) / 2 - launcher.w / 2) > 2 ||
-        Math.abs(middle - launcher.H / 3) > 6 || launcher.h > 44
+        Math.abs(middle - launcher.H / 3) > 6 || launcher.h < 48 ||
+        launcher.h > 64
       ) {
         fail(
-          "Ctrl+T's field is not centred, 60 % wide at most, a third down",
+          "Ctrl+T's field is not centred, 40 to 50 % wide, 48 to 64 px high, a third down",
           launcher,
           "hune/chrome/theme/misc.css",
         );

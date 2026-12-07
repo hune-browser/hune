@@ -39,7 +39,7 @@
   display: block;
   inset-block-start: 0;
   inset-inline: 0;
-  height: var(--hune-edge);
+  height: var(--hune-edge-top, var(--hune-edge));
 }
 
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"]) #sidebar-launcher-splitter {
@@ -117,15 +117,18 @@
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"]) #navigator-toolbox {
   position: relative;
   z-index: 11;
-  margin-top: calc(-1 * (var(--hune-bar) + var(--hune-bookmarks-h, 0px))) !important;
+  margin-top: calc(-1 * var(--hune-toolbox-h, calc(var(--hune-bar) + var(--hune-bookmarks-h, 0px)))) !important;
   opacity: 0;
   transition: transform var(--hune-anim) var(--hune-ease-soft), opacity var(--hune-anim) var(--hune-ease-soft);
 }
 
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"])[hune-topbar-peek] #navigator-toolbox,
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"]) #navigator-toolbox:focus-within {
-  transform: translateY(calc(var(--hune-bar) + var(--hune-bookmarks-h, 0px)));
+  transform: translateY(var(--hune-toolbox-h, calc(var(--hune-bar) + var(--hune-bookmarks-h, 0px))));
   opacity: 1;
+  /* Solid while it floats over the page: the frame behind may be see-through. */
+  background-color: var(--hune-peek-bg) !important;
+  background-image: none !important;
   box-shadow: var(--shadow-2);
   transition: transform var(--hune-anim) var(--hune-ease-wind), opacity calc(var(--hune-anim) / 2) var(--hune-ease-soft);
 }

@@ -420,11 +420,11 @@ type Popup = XULElement & {
 };
 
 /**
- * The layout menu (#hune-layout-menu): compact mode off / icons only /
- * hide the sidebar / hide the top bar too, sidebar left or right, address
- * on top or in the sidebar and, only with the address in the sidebar, the
- * top bar normal,
- * reduced or hidden; then the way to the Appearance settings. Nothing else
+ * The layout menu (#hune-layout-menu), one list of radio items under four
+ * headings: compact mode (off / icons only / hide the sidebar / hide the top
+ * bar too), sidebar position (left or right), address bar (in the top bar
+ * or in the sidebar) and, only with the address in the sidebar, the top bar
+ * (normal, reduced or hidden); then the way to the Appearance settings. Nothing else
  * (no tab commands, no shortcut hints). It opens on a right click anywhere
  * in the sidebar but on what has its own menu (OWN_MENU_SELECTOR); the top
  * bar (T1) opens it by its id. Its state is read each time it opens.
@@ -477,53 +477,52 @@ export function layoutMenu(
     })
   );
 
-  /** A row: its name, then its choices side by side (a segmented control). */
-  const row = (
-    id: string,
-    label: string,
+  /** A section: a heading, then its choices one under the other. */
+  const section = (
+    head: string,
+    name: string,
     choices: [string, string][],
     pick: (value: string) => void,
   ) => {
-    const group = doc.createXULElement("menugroup");
-    group.id = id;
-    group.className = "hune-layout-row";
-    group.append(item(tr(label), {
-      disabled: "true",
-      class: "hune-layout-label",
-    }));
-    for (const [value, text] of choices) {
-      group.append(item(tr(text), {
-        type: "radio",
-        name: id,
-        class: "hune-layout-seg",
-        id: `${id}-${value}`,
-      }, () => pick(value)));
-    }
-    return group;
+    const items = [
+      item(tr(head), { disabled: "true", class: "hune-layout-head" }),
+      ...choices.map(([value, text]) =>
+        item(tr(text), {
+          type: "radio",
+          name,
+          id: `${name}-${value}`,
+        }, () => pick(value))
+      ),
+    ];
+    return items;
   };
 
-  const sideRow = row("hune-layout-side", "Sidebar", [
-    ["left", "Left"],
-    ["right", "Right"],
+  const sideItems = section("Sidebar position", "hune-layout-side", [
+    ["left", "Sidebar on the left"],
+    ["right", "Sidebar on the right"],
   ], (v) => prefs.setBoolPref(LAYOUT_PREFS.sideStart, v === "left"));
-  const urlbarRow = row("hune-layout-urlbar", "Address", [
-    ["top", "On top"],
+  const urlbarItems = section("Address bar", "hune-layout-urlbar", [
+    ["top", "In the top bar"],
     ["sidebar", "In the sidebar"],
   ], (v) => prefs.setStringPref(LAYOUT_PREFS.urlbar, v));
-  const topbarRow = row("hune-layout-topbar", "Top bar", [
+  const topbarItems = section("Top bar", "hune-layout-topbar", [
     ["normal", "Normal"],
     ["reduced", "Reduced"],
     ["hidden", "Hidden"],
   ], (v) => prefs.setStringPref(LAYOUT_PREFS.topbar, v));
+  const sep = () => doc.createXULElement("menuseparator");
+  const topbarSep = sep();
 
   popup.append(
     item(tr("Compact mode"), { disabled: "true", class: "hune-layout-head" }),
     ...compactItems,
-    doc.createXULElement("menuseparator"),
-    sideRow,
-    urlbarRow,
-    topbarRow,
-    doc.createXULElement("menuseparator"),
+    sep(),
+    ...sideItems,
+    sep(),
+    ...urlbarItems,
+    topbarSep,
+    ...topbarItems,
+    sep(),
     item(
       tr("More layout options"),
       { id: "hune-layout-more" },
@@ -560,7 +559,9 @@ export function layoutMenu(
     for (const m of ["normal", "reduced", "hidden"]) {
       check(`hune-layout-topbar-${m}`, m === topbar);
     }
-    topbarRow.toggleAttribute("hidden", position !== "sidebar");
+    for (const el of [topbarSep, ...topbarItems]) {
+      el.toggleAttribute("hidden", position !== "sidebar");
+    }
   };
   popup.addEventListener("popupshowing", refresh);
   doc.getElementById("mainPopupSet")?.append(popup);

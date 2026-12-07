@@ -97,18 +97,11 @@
     linear-gradient(var(--tint-angle), var(--tint), var(--frame));
 }
 
-/* sidebar-main is styled apart: an id in this list would outweigh its rule. */
-:root[hune-theme][hune-space-theme]:not([privatebrowsingmode]) :is(body, #navigator-toolbox, #browser, #sidebar-container) {
+/* Painted once, on the body: the parts above it are transparent (frame.css),
+   so the colour runs on from the top bar to the sidebar with no seam. */
+:root[hune-theme][hune-space-theme]:not([privatebrowsingmode]) body {
   background-image: var(--hst-layers) !important;
   background-attachment: fixed !important;
-}
-
-/* The sidebar keeps its own soft glow (frame.css) under the window's. */
-:root[hune-theme][hune-space-theme]:not([privatebrowsingmode]) sidebar-main {
-  background-image:
-    radial-gradient(120% 40% at 0% 100%, var(--hune-glow), transparent 70%),
-    var(--hst-layers) !important;
-  background-attachment: scroll, fixed, fixed, fixed !important;
 }
 
 /* Without Windows 11's backdrop there is nothing behind the frame: it stays
@@ -127,20 +120,8 @@
     background-color: transparent !important;
   }
 
-  :root[hune-theme][hune-space-theme="on"]:not([privatebrowsingmode]) :is(body, #navigator-toolbox, #browser, sidebar-main) {
+  :root[hune-theme][hune-space-theme="on"]:not([privatebrowsingmode]) body {
     background-color: transparent !important;
-  }
-
-  /* The layers once, on the body: painted again on each part inside it,
-     their transparency would add up to an opaque frame (CI spike, v0.9 P4). */
-  :root[hune-theme][hune-space-theme="on"]:not([privatebrowsingmode]) :is(#navigator-toolbox, #browser, #sidebar-container) {
-    background-image: none !important;
-  }
-
-  /* The sidebar keeps the glow only: the marker of the space. */
-  :root[hune-theme][hune-space-theme="on"]:not([privatebrowsingmode]) sidebar-main {
-    background-image: radial-gradient(circle at 0% 100%, color-mix(in oklab, var(--glow) 55%, transparent) 0, transparent 34%) !important;
-    background-attachment: fixed !important;
   }
 }
 
@@ -520,4 +501,15 @@
   justify-content: flex-end;
   gap: 8px;
   margin-top: 16px;
+}
+
+/* Popups follow the frame's colour in every case: a space's own colour (the
+   looks pref) and the global tint wash them like a space theme does. */
+:root[hune-theme][hune-space-tinted]:not([hune-space-theme="on"], [privatebrowsingmode]) {
+  --hune-popup: color-mix(in oklab, var(--hune-space) 14%, var(--hune-panel));
+  --hune-popup-line: color-mix(in oklab, var(--hune-space) 30%, var(--hune-border));
+}
+
+:root[hune-theme][hune-tint]:not([hune-space-theme="on"], [hune-space-tinted], [privatebrowsingmode]) {
+  --hune-popup: color-mix(in oklab, var(--hune-frame) 55%, var(--hune-panel));
 }

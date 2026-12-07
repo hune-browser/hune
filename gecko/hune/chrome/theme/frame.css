@@ -40,7 +40,7 @@
   --hune-bg: #FBF6EE;
   --hune-surface: #F3E7D6;
   --hune-glow: rgba(224, 118, 58, .16);
-  --hune-hover: rgba(43, 33, 24, .06);
+  --hune-hover: rgba(43, 33, 24, .045);
   --hune-press: rgba(43, 33, 24, .11);
   --hune-tab-active: rgba(255, 252, 247, .82);
   --hune-tab-active-ring: rgba(43, 33, 24, .07);
@@ -71,7 +71,7 @@
   --hune-bg: #0E0C11;
   --hune-surface: #1A1720;
   --hune-glow: rgba(169, 155, 230, .14);
-  --hune-hover: rgba(243, 234, 223, .06);
+  --hune-hover: rgba(243, 234, 223, .045);
   --hune-press: rgba(243, 234, 223, .11);
   --hune-tab-active: rgba(243, 234, 223, .09);
   --hune-tab-active-ring: rgba(243, 234, 223, .06);
@@ -177,15 +177,24 @@
 :root[hune-theme] #sidebar-container,
 :root[hune-theme] #main-window,
 :root[hune-theme] body {
-  background-color: var(--hune-frame) !important;
   color: var(--hune-text) !important;
   border: none !important;
 }
 
-/* A soft dusk glow in the bottom left corner of the sidebar, as in the
-   removed Servo prototype (git history). */
-:root[hune-theme] sidebar-main {
-  background-image: radial-gradient(120% 40% at 0% 100%, var(--hune-glow), transparent 70%) !important;
+/* One background behind everything: the window's body paints the frame
+   (and, with a space theme or a tint, its layers, space-theme.css). The bars,
+   the sidebar and the browser area paint nothing, so no part can show
+   another colour or end in a seam; the page is the only card on top. */
+:root[hune-theme] #main-window,
+:root[hune-theme] body {
+  background-color: var(--hune-frame) !important;
+}
+
+:root[hune-theme] #navigator-toolbox,
+:root[hune-theme] #browser,
+:root[hune-theme] sidebar-main,
+:root[hune-theme] #sidebar-container {
+  background-color: transparent !important;
 }
 
 :root[hune-theme] #navigator-toolbox {

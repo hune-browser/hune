@@ -211,8 +211,25 @@ export function alignTopBar(doc: Document): () => void {
       | (Element & { style: CSSStyleDeclaration })
       | null;
     const card = doc.getElementById("tabbrowser-tabbox");
+    const toolbox = doc.getElementById("navigator-toolbox");
+    if (toolbox) {
+      root.style.setProperty(
+        "--hune-toolbox-h",
+        `${Math.round(toolbox.getBoundingClientRect().height)}px`,
+      );
+    }
     if (!container || !card || !container.closest("#nav-bar")) {
+      // The address field is in the sidebar: the bookmarks bar stays under
+      // the top bar, starts where the page card starts, and the tab list
+      // does not rise beside it.
       root.removeAttribute(PLACED_ATTR);
+      root.style.setProperty("--hune-bookmarks-h", "0px");
+      if (card) {
+        root.style.setProperty(
+          "--hune-url-left",
+          `${Math.round(card.getBoundingClientRect().left)}px`,
+        );
+      }
       return;
     }
     const navBar = doc.getElementById("nav-bar") as Element;
@@ -300,6 +317,7 @@ export function alignTopBar(doc: Document): () => void {
     const id of [
       "tabbrowser-tabbox",
       "nav-bar",
+      "navigator-toolbox",
       "sidebar-main",
       "PersonalToolbar",
     ]

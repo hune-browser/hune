@@ -159,13 +159,16 @@ export function compactPrefs(
 }
 
 /** Width in px of the zone at the window's edge that reveals a hidden bar. */
-export const EDGE_ZONE_PX = 12;
+export const EDGE_ZONE_PX = 24;
+
+/** Height in px of the zone along the top edge that reveals the top bar. */
+export const EDGE_TOP_PX = 16;
 
 /** How long the pointer rests in that zone before the bar comes, in ms. */
-export const EDGE_DWELL_MS = 60;
+export const EDGE_DWELL_MS = 30;
 
 /** How long a revealed bar stays after the pointer leaves it, in ms. */
-export const PEEK_LINGER_MS = 300;
+export const PEEK_LINGER_MS = 450;
 
 /** Which bars compact mode hides: the sidebar, the top bar, or both. */
 export function hiddenBars(
