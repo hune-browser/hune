@@ -34,7 +34,7 @@
 //   deno run -A hune/package.ts --check-names <unpacked Hune folder>
 
 import * as path from "@std/path";
-import { copySync, existsSync } from "@std/fs";
+import { existsSync } from "@std/fs";
 import { encodeHex } from "@std/encoding/hex";
 import { applyHune, findEngineNames, type Target } from "./apply.ts";
 import { installLangpacks } from "./langpacks.ts";

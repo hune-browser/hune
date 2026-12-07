@@ -879,7 +879,13 @@ export const RUNTIME_FIXES = [
     ["--with-app-basename=Floorp", "--with-app-basename=Hune"],
     ["browser/branding/floorp-official", "browser/branding/hune-official"],
   ].map(([from, to]) => ({
-    file: path.join("chrome", "toolkit", "content", "global", "buildconfig.html"),
+    file: path.join(
+      "chrome",
+      "toolkit",
+      "content",
+      "global",
+      "buildconfig.html",
+    ),
     from,
     to,
   })),
