@@ -213,7 +213,19 @@ milestone: `PROGRESS.md`. Windows checks for Thomas: `TESTER.md`.
 - `hune/migrate-profile.ts` (Zen or Firefox session into Hune, TESTER.md 3m)
   tested on hand-made profiles only, not yet on a real Zen profile.
 
-## Current state (2026-12-07, v0.9 third candidate)
+## Current state (2026-12-07, v0.9 fourth candidate)
+
+**Where we are.** `fix/v09-rc4` closes the two points the RC3 left open: engine
+marks (#64, `hune/chrome/pages/engines/`, `engine-icons.js`, QA
+`engines-brands`) and the `floorp` Installer key (#65, `RUNTIME_FIXES` in
+`apply.ts`, `registry-names.ps1`). Details and proofs: `docs/verification-v09.md`,
+"Third installed-build test". CI 47834497901: all green except the known
+Gecko flake of #49 (`pages`, pdf in French, night). Thomas tests the fourth
+installer; if he confirms it, it becomes v1 (#54). What is said below about the
+third candidate stays true for what the fourth did not touch.
+
+## Previous state (2026-12-07, v0.9 third candidate)
+
 
 **Where we are.** The RC2 installed-build test (defects A to K) is fixed in
 `fix/v09-rc3`, merged into `gecko`. The third candidate installer is the one of
