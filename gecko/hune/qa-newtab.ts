@@ -105,7 +105,10 @@ export async function newTabBothWays(
   const sent = await m.executeScript(CTRL_T);
   // RC5: Ctrl+T opens the quick search over the page and no tab.
   const launcher = await poll(
-    () => m.executeScript(`return document.documentElement.hasAttribute("hune-launcher");`),
+    () =>
+      m.executeScript(
+        `return document.documentElement.hasAttribute("hune-launcher");`,
+      ),
     Boolean,
     5,
   );
@@ -353,7 +356,10 @@ export async function checkNewTab(
       f.push(finding(
         "newtab",
         `${when}: ${
-          [!x.key && "Ctrl+T (no quick search, or it opened a tab)", !x.button && "the New tab button (opened no tab)"].filter(
+          [
+            !x.key && "Ctrl+T (no quick search, or it opened a tab)",
+            !x.button && "the New tab button (opened no tab)",
+          ].filter(
             Boolean,
           ).join(" and ")
         }`,

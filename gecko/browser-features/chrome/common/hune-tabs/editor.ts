@@ -17,8 +17,8 @@ import {
   type FolderLook,
   hexHue,
   hueHex,
-  normalHex,
   NO_ICON,
+  normalHex,
 } from "./looks.ts";
 
 const XHTML = "http://www.w3.org/1999/xhtml";
@@ -31,7 +31,8 @@ export const FOLDER_PATH =
 export const FOLDER_PLUS_PATH = `${FOLDER_PATH}M12 10.2v5.6M9.2 13h5.6`;
 export const CLOSE_PATH = "M7 7l10 10M17 7 7 17";
 /** "No icon": a circle crossed out. */
-export const NO_ICON_PATH = "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM6.3 17.7 17.7 6.3";
+export const NO_ICON_PATH =
+  "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM6.3 17.7 17.7 6.3";
 
 /** An SVG of one path, drawn with the stroke of the space icons. */
 export function pathSvg(doc: Document, d: string): SVGSVGElement {

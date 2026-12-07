@@ -85,9 +85,6 @@ const MAKE_FOLDER = `
     return g.id;
   })();`;
 
-/** The tabs sleeping, as Hune asked for them (the unload itself is Firefox's). */
-const PROBE = `return (window.__huneFolderSleep ?? []).length;`;
-
 export async function checkFoldersRc5(
   bin: string,
   d: Record<string, unknown>,
@@ -128,7 +125,10 @@ export async function checkFoldersRc5(
     const fold = await click("row");
     d.rowFold = fold;
     if (fold.before || !fold.after) {
-      fail("a click on the folder's row (outside its name) does not fold it", fold);
+      fail(
+        "a click on the folder's row (outside its name) does not fold it",
+        fold,
+      );
     }
     if (fold.row <= fold.label + 4) {
       d.rowNote = "the row is no wider than the name here: nothing to prove";
@@ -138,7 +138,10 @@ export async function checkFoldersRc5(
     const early = await state();
     d.afterFold1s = early;
     if (early.probe !== 0) {
-      fail("a folded folder's tabs go to sleep at once, not after the delay", early);
+      fail(
+        "a folded folder's tabs go to sleep at once, not after the delay",
+        early,
+      );
     }
     // Opened again before the delay: they never sleep.
     const open = await click("row");
@@ -150,7 +153,10 @@ export async function checkFoldersRc5(
     const cancelled = await state();
     d.afterUnfold = cancelled;
     if (cancelled.probe !== 0) {
-      fail("a folder opened again before the delay still put its tabs to sleep", cancelled);
+      fail(
+        "a folder opened again before the delay still put its tabs to sleep",
+        cancelled,
+      );
     }
     // Folded and left alone: they sleep once the delay has passed.
     await click("row");
@@ -161,7 +167,10 @@ export async function checkFoldersRc5(
     }
 
     // 3. No icon by default (a setting), and the editor's "no icon".
-    await chrome(m, `Services.prefs.setBoolPref("hune.tabs.folderIcon", false);`);
+    await chrome(
+      m,
+      `Services.prefs.setBoolPref("hune.tabs.folderIcon", false);`,
+    );
     const bare = await chrome<{ icon: string | null; drawn: boolean }>(
       m,
       `return (async () => {
@@ -177,7 +186,10 @@ export async function checkFoldersRc5(
     if (bare.icon !== "none" || bare.drawn) {
       fail("with the icon setting off, a new folder still gets an icon", bare);
     }
-    await chrome(m, `Services.prefs.setBoolPref("hune.tabs.folderIcon", true);`);
+    await chrome(
+      m,
+      `Services.prefs.setBoolPref("hune.tabs.folderIcon", true);`,
+    );
 
     // 4. The sidebar's two buttons, hidden by their settings.
     const buttons = await chrome<Record<string, unknown>>(
@@ -209,10 +221,18 @@ export async function checkFoldersRc5(
     if (!b.on.folder || !b.on.tab) {
       d.buttonsNote = "a button is not drawn by default: nothing to hide";
     } else {
-      if (b.noFolder.folder) fail("the New folder button stays after its setting is off", buttons);
-      if (!b.noFolder.tab) fail("the New tab button went with the folder one", buttons);
-      if (b.none.tab) fail("the New tab button stays after its setting is off", buttons);
-      if (!b.back.folder || !b.back.tab) fail("the buttons do not come back", buttons);
+      if (b.noFolder.folder) {
+        fail("the New folder button stays after its setting is off", buttons);
+      }
+      if (!b.noFolder.tab) {
+        fail("the New tab button went with the folder one", buttons);
+      }
+      if (b.none.tab) {
+        fail("the New tab button stays after its setting is off", buttons);
+      }
+      if (!b.back.folder || !b.back.tab) {
+        fail("the buttons do not come back", buttons);
+      }
     }
 
     // 5. The folder's tab rail in the full sidebar, then in icons only.
@@ -238,7 +258,12 @@ export async function checkFoldersRc5(
       );
     const off = await rail("off");
     d.railFull = off;
-    if (!off.hasRail) fail("the tabs of an open folder carry no rail of its colour (full sidebar)", off);
+    if (!off.hasRail) {
+      fail(
+        "the tabs of an open folder carry no rail of its colour (full sidebar)",
+        off,
+      );
+    }
     const icons = await rail("icons");
     d.railIcons = icons;
     if (icons.expanded) {
@@ -247,7 +272,12 @@ export async function checkFoldersRc5(
       if ((icons.w as number) < 36 || (icons.h as number) < 36) {
         fail("a folder's tile in icons only is smaller than 36 px", icons);
       }
-      if (!icons.hasRail) fail("the tabs of an open folder carry no rail of its colour (icons only)", icons);
+      if (!icons.hasRail) {
+        fail(
+          "the tabs of an open folder carry no rail of its colour (icons only)",
+          icons,
+        );
+      }
     }
   } finally {
     await quit(s);
@@ -297,7 +327,11 @@ export async function checkFolderKept(
     );
     d.menu = menu;
     if (!menu.ok) {
-      fail("the folder's menu has no \"Keep this folder\"", menu, "blocks daily use");
+      fail(
+        'the folder\'s menu has no "Keep this folder"',
+        menu,
+        "blocks daily use",
+      );
       return;
     }
     await sleep(1500);
@@ -325,18 +359,28 @@ export async function checkFolderKept(
     const closed = await rows();
     d.closedRows = closed;
     if (closed.length !== 1 || closed[0].id !== keptId) {
-      fail("closing a kept folder's tabs leaves no row for it (or a row for another folder)", closed);
+      fail(
+        "closing a kept folder's tabs leaves no row for it (or a row for another folder)",
+        closed,
+      );
     }
     const open = await chrome<string[]>(
       m,
       `return gBrowser.getAllTabGroups().map((g) => g.label);`,
     );
-    if (open.includes("Lost")) fail("a folder not kept stays after its tabs close", open);
+    if (open.includes("Lost")) {
+      fail("a folder not kept stays after its tabs close", open);
+    }
 
     // Click the row: the folder opens again with its two tabs.
-    await chrome(m, `document.querySelector("#hune-kept .hune-kept-row").click();`);
+    await chrome(
+      m,
+      `document.querySelector("#hune-kept .hune-kept-row").click();`,
+    );
     await sleep(2000);
-    const back = await chrome<{ label: string; tabs: number; urls: string[] } | null>(
+    const back = await chrome<
+      { label: string; tabs: number; urls: string[] } | null
+    >(
       m,
       `const g = gBrowser.getAllTabGroups().find((x) => x.id === arguments[0]);
        return g ? { label: g.label, tabs: g.tabs.length,
@@ -345,10 +389,17 @@ export async function checkFolderKept(
     );
     d.reopened = back;
     if (!back || back.tabs !== 2 || back.label !== "Kept") {
-      fail("a click on a kept folder's row does not open it again with its tabs", back, "blocks daily use");
+      fail(
+        "a click on a kept folder's row does not open it again with its tabs",
+        back,
+        "blocks daily use",
+      );
     }
     if ((await rows()).length !== 0) {
-      fail("the row of a kept folder stays once the folder is open", await rows());
+      fail(
+        "the row of a kept folder stays once the folder is open",
+        await rows(),
+      );
     }
 
     // Closed again, then a restart: the row is still there.
@@ -425,7 +476,8 @@ export async function checkSleepIcon(
     const full = await measure();
     d.full = full;
     if (!full.pending) {
-      d.note = "Firefox refused to unload any tab here: the sleeping look cannot be judged";
+      d.note =
+        "Firefox refused to unload any tab here: the sleeping look cannot be judged";
       return;
     }
     if (
@@ -440,7 +492,10 @@ export async function checkSleepIcon(
     if (full.rowMark === "none" || full.rowMark === "normal") {
       fail("a sleeping tab has no sleep mark at the end of its row", full);
     }
-    await chrome(m, `document.getElementById("hune-layout-compact-icons")?.doCommand();`);
+    await chrome(
+      m,
+      `document.getElementById("hune-layout-compact-icons")?.doCommand();`,
+    );
     await sleep(1500);
     const compact = await measure();
     d.compact = compact;
@@ -452,11 +507,17 @@ export async function checkSleepIcon(
       d.compactNote = "the sidebar stayed expanded: icons-only not reached";
       return;
     }
-    if (!compact.src || compact.display === "none" || compact.visibility === "hidden" || (compact.w as number) < 10) {
+    if (
+      !compact.src || compact.display === "none" ||
+      compact.visibility === "hidden" || (compact.w as number) < 10
+    ) {
       fail("a sleeping tab shows no icon in icons only", compact);
     }
     if (compact.cornerMark === "none" || compact.cornerMark === "normal") {
-      fail("a sleeping tab has no sleep mark on its icon in icons only", compact);
+      fail(
+        "a sleeping tab has no sleep mark on its icon in icons only",
+        compact,
+      );
     }
     // Hovered: the close button takes the icon's place (when the headless
     // window takes a pointer at all).
@@ -475,9 +536,17 @@ export async function checkSleepIcon(
     );
     d.hover = hover;
     if (hover.hovered) {
-      if (hover.close === "none") fail("hovered in icons only, a tab shows no close button", hover);
-      if (hover.stack !== "hidden") fail("hovered in icons only, the close button sits over the icon", hover);
-    } else d.hoverNote = "the headless window took no pointer: hover not judged";
+      if (hover.close === "none") {
+        fail("hovered in icons only, a tab shows no close button", hover);
+      }
+      if (hover.stack !== "hidden") {
+        fail(
+          "hovered in icons only, the close button sits over the icon",
+          hover,
+        );
+      }
+    } else {d.hoverNote =
+        "the headless window took no pointer: hover not judged";}
   } finally {
     await quit(s);
     await server.shutdown();
@@ -550,7 +619,11 @@ export async function checkLauncherSearch(
         `return { tabs: gBrowser.tabs.length, url: gBrowser.selectedBrowser.currentURI.spec,
            on: document.documentElement.hasAttribute("hune-launcher") };`,
       );
-    await chrome(m, `gBrowser.selectedBrowser.loadURI(Services.io.newURI(arguments[0] + "/first"), { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });`, [base]);
+    await chrome(
+      m,
+      `gBrowser.selectedBrowser.loadURI(Services.io.newURI(arguments[0] + "/first"), { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });`,
+      [base],
+    );
     await sleep(2500);
     const before = await info();
     await chrome(m, `gBrowser.selectedBrowser.focus();`);
@@ -568,18 +641,30 @@ export async function checkLauncherSearch(
     await sleep(800);
     const escaped = await info();
     d.escaped = escaped;
-    if (escaped.on || escaped.tabs !== before.tabs || escaped.url !== before.url) {
-      fail("Escape does not put the window back as it was", { before, escaped });
+    if (
+      escaped.on || escaped.tabs !== before.tabs || escaped.url !== before.url
+    ) {
+      fail("Escape does not put the window back as it was", {
+        before,
+        escaped,
+      });
     }
     // A destination validated in the quick search opens a new tab.
     await key("t", "KeyT", true);
     await poll(info, (v) => v.on, 8);
-    await chrome(m, `gURLBar.value = arguments[0] + "/second"; gURLBar.focus();`, [base]);
+    await chrome(
+      m,
+      `gURLBar.value = arguments[0] + "/second"; gURLBar.focus();`,
+      [base],
+    );
     await key("Enter", "Enter", false);
     const went = await poll(info, (v) => v.tabs > before.tabs, 12);
     d.went = went;
     if (!went || went.tabs !== before.tabs + 1) {
-      fail("a destination validated in the quick search opens no new tab", { before, went });
+      fail("a destination validated in the quick search opens no new tab", {
+        before,
+        went,
+      });
     }
     const first = await chrome<string>(
       m,
@@ -589,7 +674,9 @@ export async function checkLauncherSearch(
       fail("the first tab was navigated by the quick search", first);
     }
     await sleep(1000);
-    if ((await info()).on) fail("the quick search stays up after a destination", await info());
+    if ((await info()).on) {
+      fail("the quick search stays up after a destination", await info());
+    }
   } finally {
     await quit(s);
     await server.shutdown();

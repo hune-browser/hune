@@ -178,7 +178,9 @@ export function folderMenu(
     newTab.setAttribute("label", tr("New tab in folder"));
     keep.setAttribute(
       "label",
-      hooks().isKept() ? tr("Stop keeping this folder") : tr("Keep this folder"),
+      hooks().isKept()
+        ? tr("Stop keeping this folder")
+        : tr("Keep this folder"),
     );
     ungroup.setAttribute("label", tr("Delete folder, keep the tabs"));
     remove.setAttribute("label", tr("Delete folder and close its tabs"));

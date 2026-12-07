@@ -10,7 +10,7 @@
 // draws the ones that are not open as rows. No browser global here: tested
 // under Deno.
 
-import { FOLDER_ICONS, normalHex, NO_ICON } from "./looks.ts";
+import { FOLDER_ICONS, NO_ICON, normalHex } from "./looks.ts";
 
 export interface KeptTab {
   url: string;

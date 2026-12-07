@@ -722,11 +722,11 @@ export const RUNTIME_FIXES = [
     from: "const app = AppConstants.MOZ_APP_NAME;",
     to: 'const app = "Hune-Web";',
   },
-  {
+  ...["about:newtab", "about:home", "about:welcome"].map((page) => ({
     // The tab of about:home, about:newtab and about:welcome showed the
     // application's icon (icon32.png) while Hune's own pages show the page
     // icon (favicon.svg): two drawings of Hune in the tab strip (RC4 test).
-    // All of them get the page icon.
+    // The three take the page icon.
     file: path.join(
       "moz-src",
       "browser",
@@ -734,26 +734,9 @@ export const RUNTIME_FIXES = [
       "tabbrowser",
       "Tabbrowser.sys.mjs",
     ),
-    from:
-      '"about:newtab":"chrome://branding/content/icon32.png","about:home":"chrome://branding/content/icon32.png","about:welcome":"chrome://branding/content/icon32.png"',
-    to:
-      '"about:newtab":"chrome://hune-pages/content/favicon.svg","about:home":"chrome://hune-pages/content/favicon.svg","about:welcome":"chrome://hune-pages/content/favicon.svg"',
-  },
-  {
-    // Same, in the window's own table (gPageIcons).
-    file: path.join(
-      "browser",
-      "chrome",
-      "browser",
-      "content",
-      "browser",
-      "browser.js",
-    ),
-    from:
-      'var gPageIcons={"about:home":"chrome://branding/content/icon32.png","about:newtab":"chrome://branding/content/icon32.png","about:opentabs":"chrome://branding/content/icon32.png","about:welcome":"chrome://branding/content/icon32.png"',
-    to:
-      'var gPageIcons={"about:home":"chrome://hune-pages/content/favicon.svg","about:newtab":"chrome://hune-pages/content/favicon.svg","about:opentabs":"chrome://hune-pages/content/favicon.svg","about:welcome":"chrome://hune-pages/content/favicon.svg"',
-  },
+    from: `"${page}": "chrome://branding/content/icon32.png"`,
+    to: `"${page}": "chrome://hune-pages/content/favicon.svg"`,
+  })),
 ];
 
 function applyRuntimeFixes(binDir: string, options: ApplyOptions): void {

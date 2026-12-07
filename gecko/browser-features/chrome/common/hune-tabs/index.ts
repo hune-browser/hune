@@ -47,8 +47,8 @@ import {
 } from "./kept.ts";
 import { folderAway, folderTarget } from "./folders.ts";
 import {
-  closeFolderEditor,
   CLOSE_PATH,
+  closeFolderEditor,
   EDITOR_ID,
   FOLDER_PATH,
   FOLDER_PLUS_PATH,
@@ -220,8 +220,9 @@ export default class HuneTabs extends NoraComponentBase {
         // A tab Session Store cannot describe: its address, below.
       }
       if (!url) {
-        url = (tab.linkedBrowser as { currentURI?: { spec: string } } | undefined)
-          ?.currentURI?.spec ?? "";
+        url =
+          (tab.linkedBrowser as { currentURI?: { spec: string } } | undefined)
+            ?.currentURI?.spec ?? "";
       }
       return keepableUrl(url) ? { url, title } : null;
     };
