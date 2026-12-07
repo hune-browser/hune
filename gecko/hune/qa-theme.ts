@@ -1081,6 +1081,15 @@ export async function checkReduceTransparency(
     ));
   try {
     await s.m.setContext("chrome");
+    // The theme feature loads after session restore.
+    await poll(
+      () =>
+        s.m.executeScript(
+          `return document.documentElement.hasAttribute("hune-reduce-transparency");`,
+        ),
+      Boolean,
+      20,
+    );
     const on = await s.m.executeScript(READ) as State;
     d.on = on;
     if (!on.attr) bad("on: the root is not marked", on);
@@ -1092,7 +1101,14 @@ export async function checkReduceTransparency(
     await s.m.executeScript(
       `Services.prefs.setStringPref("hune.ui.reduceTransparency", "off");`,
     );
-    await sleep(300);
+    await poll(
+      () =>
+        s.m.executeScript(
+          `return document.documentElement.hasAttribute("hune-reduce-transparency");`,
+        ),
+      (v) => !v,
+      5,
+    );
     const off = await s.m.executeScript(READ) as State;
     d.off = off;
     if (off.attr) bad("off: the root is still marked", off);

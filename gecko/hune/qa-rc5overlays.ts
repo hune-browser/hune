@@ -174,7 +174,9 @@ export async function checkOverlays(
     // Not peeking: the hidden sidebar takes no pointer.
     await run(
       s.m,
-      `document.documentElement.removeAttribute("hune-sidebar-peek"); return true;`,
+      `document.documentElement.removeAttribute("hune-sidebar-peek");
+       gBrowser.selectedBrowser.focus();
+       return true;`,
     );
     await sleep(1200);
     const pe = await run<string>(

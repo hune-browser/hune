@@ -101,6 +101,16 @@ export async function newTabBothWays(
   await m.setContext("chrome");
   const since = await chromeNow(m);
   const count = () => m.executeScript("return gBrowser.tabs.length;");
+  // The launcher feature loads after session restore: until then Ctrl+T is
+  // Firefox's own and opens a tab.
+  await poll(
+    () =>
+      m.executeScript(
+        `return !!document.getElementById("hune-launcher-backdrop");`,
+      ),
+    Boolean,
+    20,
+  );
   const before = await count();
   const sent = await m.executeScript(CTRL_T);
   // RC5: Ctrl+T opens the quick search over the page and no tab.

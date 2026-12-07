@@ -16,7 +16,7 @@
 
 /// <reference path="../libs/@types/gecko/index.d.ts" />
 
-import { type Finding, finding, quit, sleep, start } from "./qa-core.ts";
+import { type Finding, finding, poll, quit, sleep, start } from "./qa-core.ts";
 
 const QUIET = {
   "browser.aboutwelcome.enabled": false,
@@ -114,6 +114,7 @@ export async function checkLayoutMenu(
 const FRAME_READ = `
   const bg = (e) => { const c = getComputedStyle(e); return { color: c.backgroundColor, image: c.backgroundImage }; };
   const q = (s) => document.querySelector(s);
+  const probe = document.createElementNS("http://www.w3.org/1999/xhtml", "div");
   probe.style.cssText = "position:fixed;width:1px;height:1px;background:var(--hune-popup)";
   document.body.append(probe);
   const popup = getComputedStyle(probe).backgroundColor;
@@ -233,6 +234,16 @@ export async function checkStartupTheme(
     });
     try {
       await s.m.setContext("chrome");
+      // The theme feature loads after session restore.
+      await poll(
+        () =>
+          run<boolean>(
+            s.m,
+            `return document.documentElement.hasAttribute("hune-theme");`,
+          ),
+        Boolean,
+        20,
+      );
       const got = await run<
         {
           toolbar: number;
@@ -344,9 +355,11 @@ export async function checkBookmarksLayout(
     await sleep(3000);
     await run(
       s.m,
-      `await PlacesUtils.bookmarks.insert({ parentGuid: PlacesUtils.bookmarks.toolbarGuid, url: "https://example.com/", title: "Example" });
-       await PlacesUtils.bookmarks.insert({ parentGuid: PlacesUtils.bookmarks.toolbarGuid, url: "https://example.org/", title: "Other" });
-       return true;`,
+      `return (async () => {
+         await PlacesUtils.bookmarks.insert({ parentGuid: PlacesUtils.bookmarks.toolbarGuid, url: "https://example.com/", title: "Example" });
+         await PlacesUtils.bookmarks.insert({ parentGuid: PlacesUtils.bookmarks.toolbarGuid, url: "https://example.org/", title: "Other" });
+         return true;
+       })();`,
     );
     const combos: [boolean, string, string][] = [];
     for (const side of [true, false]) {
