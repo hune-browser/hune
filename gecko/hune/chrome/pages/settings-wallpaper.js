@@ -122,7 +122,12 @@
     const freeInput = el("input", "wp-colour-input");
     freeInput.type = "color";
     freeInput.value = "#f0c060";
+    freeInput.autocomplete = "off";
+    // Only a colour picked here sets the background. A restored session puts
+    // the input's last value back and fires "input" without focusing it:
+    // that stale colour must not overwrite the one chosen since.
     freeInput.addEventListener("input", () => {
+      if (document.activeElement !== freeInput) return;
       prefs.setStringPref(wp.PREFS.colour, freeInput.value);
     });
     free.append(freeInput, el("span", "", t("Other colour")));

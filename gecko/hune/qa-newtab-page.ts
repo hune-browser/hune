@@ -287,6 +287,46 @@ const BACKGROUND_STATE = `
   };
 `;
 
+const FREE_COLOUR = "#2a9d8f";
+
+/**
+ * Selects the first tab whose address starts with `prefix` and drives it:
+ * the tab is selected in the window, then Marionette is switched to the
+ * handle whose page has that address.
+ */
+async function selectTab(m: MarionetteClient, prefix: string): Promise<void> {
+  await m.setContext("chrome");
+  const found = await poll(
+    () =>
+      m.executeScript(
+        `const t = gBrowser.tabs.find((t) => t.linkedBrowser.currentURI?.spec.startsWith(arguments[0]));
+         if (!t) return false;
+         gBrowser.selectedTab = t;
+         return true;`,
+        [prefix],
+      ),
+    Boolean,
+    20,
+  );
+  if (!found) throw new Error(`no tab at ${prefix}`);
+  await m.setContext("content");
+  const handles: string[] = await m.send("WebDriver:GetWindowHandles");
+  const seen: string[] = [];
+  for (const handle of handles) {
+    await m.send("WebDriver:SwitchToWindow", { handle });
+    const url = String(
+      await poll(
+        () => m.executeScript("return document.location.href;"),
+        (v: string) => !!v && v !== "about:blank",
+        10,
+      ),
+    );
+    if (url.startsWith(prefix)) return;
+    seen.push(url);
+  }
+  throw new Error(`no window handle at ${prefix} (saw ${seen.join(", ")})`);
+}
+
 interface Background {
   kind: string;
   colour: string;
@@ -319,6 +359,8 @@ export async function checkNewTabBackground(
     "hune.onboarding.done": true,
     "hune.theme.mode": "day",
     "browser.shell.checkDefaultBrowser": false,
+    // The controls are found by their English names, whatever the system's.
+    "intl.locale.requested": "en-US",
   };
   const bad = (what: string, got: unknown) =>
     f.push(finding(
@@ -348,6 +390,28 @@ export async function checkNewTabBackground(
       return true;
     `);
     await sleep(400);
+    // Any colour, picked in the colour input (focused, as the system picker
+    // leaves it).
+    await m.executeScript(`
+      const input = document.querySelector("#appearance .wp:not(.tn) .wp-colour-input");
+      input.focus();
+      input.value = ${JSON.stringify(FREE_COLOUR)};
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.blur();
+      return true;
+    `);
+    await sleep(400);
+    const free = await newTabBackground(
+      m,
+      (v) => v.kind === "colour" && v.colour.toLowerCase() === FREE_COLOUR,
+    );
+    d.liveFree = free;
+    if (free.kind !== "colour" || free.colour.toLowerCase() !== FREE_COLOUR) {
+      bad("the new tab page does not follow the free colour", free);
+    }
+    // Then a named colour, in the same Settings tab: its colour input keeps
+    // the free colour as form text.
+    await selectTab(m, "about:settings");
     await m.executeScript(`
       [...document.querySelectorAll("#appearance .wp:not(.tn) .wp-tile")]
         .find((t) => t.textContent.trim() === "Honey").click();
@@ -362,12 +426,40 @@ export async function checkNewTabBackground(
     if (live.kind !== "colour" || !live.colour.includes("honey")) {
       bad("the new tab page does not follow the Settings control", live);
     }
+    // Quit on the Settings tab, so the restart restores it with its form.
+    await selectTab(m, "about:settings");
+    await sleep(1500);
   } finally {
     await quit(first);
   }
   const again = await start(bin, { profile, prefs });
   try {
     const m = again.m;
+    // The restored Settings tab loads first and gets its form text back (the
+    // stale free colour): that must not write the background again.
+    await selectTab(m, "about:settings");
+    const restored = await poll(
+      () =>
+        m.executeScript(`
+          const input = document.querySelector("#appearance .wp:not(.tn) .wp-colour-input");
+          return input ? { value: input.value } : null;
+        `),
+      (v: { value: string } | null) => !!v,
+      20,
+    );
+    await sleep(1500);
+    await m.setContext("chrome");
+    const settled = await m.executeScript(
+      `return Services.prefs.getStringPref("hune.newtab.background.colour", "");`,
+    );
+    await m.setContext("content");
+    d.restoredSettings = { form: restored, colourPref: settled };
+    if (settled !== "honey") {
+      bad("the restored Settings tab writes a stale colour back", {
+        form: restored,
+        colourPref: settled,
+      });
+    }
     const kept = await newTabBackground(
       m,
       (v) => v.kind === "colour" && v.colour.includes("honey"),
