@@ -409,11 +409,14 @@ html.in-window .ob {
   box-shadow: none;
 }
 
+/* Editing changes no size and no place (RC6, A6): the field keeps its
+   margin, the pencil keeps its room, and the ring is the space's colour. */
 .sprow.editing .spname {
-  margin-inline-start: 0;
   background: var(--field);
-  box-shadow: inset 0 0 0 2px var(--focus);
+  box-shadow: inset 0 0 0 2px var(--sp);
 }
+.sprow.editing { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--sp) 60%, var(--line)); }
+.sprow.editing .spedit { visibility: hidden; }
 
 .spname input {
   flex: 1;
@@ -476,7 +479,16 @@ html.in-window .ob {
   box-shadow: var(--shadow-2);
 }
 
-.splook-colors { display: grid; grid-template-columns: repeat(8, 24px); gap: 8px; }
+.splook-colors { display: grid; grid-template-columns: repeat(9, 24px); gap: 8px; }
+/* The free colour: a rainbow ring until one is chosen, then that colour. */
+.swatch.free {
+  position: relative;
+  overflow: hidden;
+  background: conic-gradient(#E0763A, #C8962C, #6F9A6B, #2F9A92, #4C8CC4, #8C7BD6, #D2697D, #E0763A);
+}
+.swatch.free[style*="--sw"] { background: var(--sw); }
+.swatch.free[aria-checked="true"] { box-shadow: 0 0 0 2px var(--raised), 0 0 0 4px var(--text); }
+.swatch.free input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; cursor: pointer; }
 .splook-icons { display: grid; grid-template-columns: repeat(8, 32px); gap: 4px; }
 
 .swatch {
@@ -541,3 +553,11 @@ html.in-window .ob {
 @keyframes ob-in {
   from { opacity: 0; transform: translateY(6px); }
 }
+
+/* RC6, A4: the import step and its Extensions mini step keep their title
+   block short, so their content fits a 1135 x 776 window. */
+.step:is([data-step="import"], [data-step="extensions"]) h1 { margin-block: 6px 4px; }
+.step:is([data-step="import"], [data-step="extensions"]) .lead { margin-bottom: 12px; }
+.step[data-step="extensions"] .content { overflow: hidden; display: flex; flex-direction: column; }
+.step[data-step="extensions"] .ext-pick { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.step[data-step="extensions"] .ext-pick .imp-ext-list { flex: 1; min-height: 0; max-height: none; }

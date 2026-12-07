@@ -481,7 +481,11 @@ export async function checkOnboardingFit(
       history: 100,
       cookies: 10,
     });
-    const sizes: Array<[number, number]> = [[1440, 900], [1024, 768]];
+    // 1135 x 776: the default window Thomas tested (RC6, A4).
+    const sizes: Array<[number, number]> = [[1440, 900], [1135, 776], [
+      1024,
+      768,
+    ]];
     const report: Record<string, unknown[]> = {};
     for (const [w, h] of sizes) {
       await m.setContext("chrome");
@@ -1896,13 +1900,64 @@ export async function checkOnboardingSpaces(
       ));
     }
     if (
-      !picked.open || picked.colours !== 8 || picked.icons !== 16 ||
+      !picked.open || picked.colours !== 9 || picked.icons !== 16 ||
       !picked.closed || !picked.focusBack
     ) {
       f.push(finding(
         "onboarding-spaces",
-        "the colour and icon picker does not open with 8 colours and 16 icons, then close with Escape giving the focus back",
+        "the colour and icon picker does not open with 8 colours, a free one and 16 icons, then close with Escape giving the focus back",
         JSON.stringify(picked),
+        "visible bug",
+        "hune/chrome/pages/welcome.js",
+      ));
+    }
+    // RC6 A6: entering the edit of a name moves no card, and the field's
+    // ring is the space's colour. A7: a free colour on the third row.
+    const edit = await m.executeScript(`
+      const boxes = () => [...document.querySelectorAll("#spaces .sprow")].map((r) => {
+        const b = r.getBoundingClientRect();
+        return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)].join(",");
+      });
+      const row = document.querySelectorAll("#spaces .sprow")[0];
+      const nameBox = () => { const b = row.querySelector(".spname").getBoundingClientRect(); return Math.round(b.left) + "," + Math.round(b.width); };
+      const before = boxes();
+      const nameBefore = nameBox();
+      row.querySelector(".spedit").click();
+      const after = boxes();
+      const nameAfter = nameBox();
+      const ring = getComputedStyle(row.querySelector(".spname")).boxShadow;
+      const sp = getComputedStyle(row.querySelector(".spbadge")).backgroundColor;
+      row.querySelector(".spname input").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      const third = document.querySelectorAll("#spaces .sprow")[2];
+      third.querySelector(".spbadge").click();
+      const free = document.querySelector(".splook .swatch.free input");
+      const out = { before, after, nameBefore, nameAfter, ring, sp, free: !!free };
+      if (free) {
+        free.value = "#12ab9c";
+        free.dispatchEvent(new Event("input", { bubbles: true }));
+        out.freeBadge = getComputedStyle(third.querySelector(".spbadge")).backgroundColor;
+      }
+      document.querySelector(".splook")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      return out;
+    `);
+    d.edit = edit;
+    if (
+      JSON.stringify(edit.before) !== JSON.stringify(edit.after) ||
+      edit.nameBefore !== edit.nameAfter || !String(edit.ring).includes(edit.sp)
+    ) {
+      f.push(finding(
+        "onboarding-spaces",
+        "A6: editing a space's name moves a card, resizes the name, or rings it in another colour than the space's",
+        JSON.stringify(edit),
+        "visible bug",
+        "hune/chrome/pages/welcome.css",
+      ));
+    }
+    if (!edit.free || edit.freeBadge !== "rgb(18, 171, 156)") {
+      f.push(finding(
+        "onboarding-spaces",
+        "A7: no free colour in the picker, or the badge does not take it",
+        JSON.stringify(edit),
         "visible bug",
         "hune/chrome/pages/welcome.js",
       ));
@@ -1946,7 +2001,8 @@ export async function checkOnboardingSpaces(
         "hune/chrome/modules/HuneFirstRun.sys.mjs",
       ));
     } else if (
-      made[1].look?.color !== "teal" || made[1].look?.icon !== "leaf"
+      made[1].look?.color !== "teal" || made[1].look?.icon !== "leaf" ||
+      made[2].look?.color !== "#12ab9c"
     ) {
       f.push(finding(
         "onboarding-spaces",

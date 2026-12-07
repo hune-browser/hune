@@ -28,6 +28,7 @@ import {
   SHOWN_PREF,
   SPACE_COLORS,
   SPACE_ICONS,
+  spaceColorValue,
   spaceNames,
   SPACES_EVENT,
   spaceSpecs,
@@ -38,6 +39,8 @@ import {
 import {
   COLORS,
   ICONS,
+  mergeLook,
+  parseLooks,
 } from "../browser-features/chrome/common/hune-spaces/looks.ts";
 
 const HERE = path.dirname(path.fromFileUrl(import.meta.url));
@@ -241,12 +244,22 @@ Deno.test("guard, source text: six steps in the mock-up's order, each can be ski
     "spaces",
   ]);
   const js = read("chrome/pages/welcome.js");
+  // The Extensions mini step (RC6, A10) sits after Import, shown only when
+  // the import found extensions.
+  assert(/class="step mini" data-step="extensions"/.test(html));
+  const order = [...steps];
+  order.splice(order.indexOf("import") + 1, 0, "extensions");
   assert(
-    js.includes(`["${steps.join('", "')}"]`),
+    js.includes(`["${order.join('", "')}"]`),
     "STEP_ORDER follows the page",
   );
   assert(
-    /skip\.addEventListener\("click", \(\) => show\(index \+ 1\)\)/.test(js),
+    /skip\.addEventListener\("click", \(\) => show\(nextIndex\(index, 1\)\)\)/
+      .test(js),
+  );
+  assert(
+    /steps\[i\]\?\.dataset\.step !== "extensions" \|\| extensionRows\.length > 0/
+      .test(js),
   );
   // uBlock Origin ticked by default, can be unticked.
   assert(/id="adblock" checked/.test(html));
@@ -640,4 +653,40 @@ Deno.test("N2, N4 : the system language is read from the OS, and the import rows
       read("chrome/pages/locales/fr.js"),
     ),
   );
+});
+
+Deno.test("A7 : a free colour goes from the welcome tour to the space", () => {
+  const [spec] = spaceSpecs([
+    { name: "Mine", color: "#12AB9C", icon: "home" },
+  ]) as Array<{ name: string; color?: string }>;
+  assertEquals(spec.color, "#12ab9c");
+  assertEquals(spaceColorValue("#12ab9c"), "#12ab9c");
+  assertEquals(spaceColorValue("sky"), SPACE_COLORS.sky);
+  assertEquals(spaceColorValue("nope"), SPACE_COLORS.dusk);
+  assertEquals(
+    (spaceSpecs([{ name: "X", color: "red" }])[0] as { color?: string }).color,
+    undefined,
+  );
+  // The browser side keeps it as the space's colour.
+  const { looks } = looksFromStore(
+    JSON.stringify({ data: [["id1", { name: "Mine" }]] }),
+    [spec],
+    {},
+  );
+  const read = parseLooks(JSON.stringify(looks));
+  assertEquals(read.id1.color, "#12ab9c");
+  assertEquals(COLORS["#12ab9c"], "#12ab9c");
+  assertEquals(mergeLook(read.id1, { color: "#ABCDEF" }).color, "#abcdef");
+});
+
+Deno.test("A6, A7 : editing a space keeps its card still and outlined in its colour; a free colour swatch", () => {
+  const css = read("chrome/pages/welcome.css");
+  const rule = css.slice(css.indexOf(".sprow.editing .spname {"));
+  const body = rule.slice(0, rule.indexOf("}"));
+  assert(body.includes("var(--sp)"), "the ring is the space's colour");
+  assert(!body.includes("margin"), "no margin change while editing");
+  assert(css.includes(".sprow.editing .spedit { visibility: hidden; }"));
+  const js = read("chrome/pages/welcome.js");
+  assert(!js.includes("edit.hidden = on"), "the pencil is not removed");
+  assert(js.includes('freeInput.type = "color"'), "a free colour input");
 });

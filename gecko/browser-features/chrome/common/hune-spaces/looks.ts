@@ -83,6 +83,19 @@ export const COLORS: Record<string, string> = {
   ink: "#7A6A58",
 };
 
+/**
+ * A free colour (RC6, A7): an exact "#rrggbb" chosen in the welcome tour or
+ * an editor, beside the eight named ones. It is its own key in COLORS once
+ * read, so every `COLORS[look.color]` and `in COLORS` reads it as it reads
+ * a named one.
+ */
+export function freeColour(value: unknown): string | null {
+  if (typeof value !== "string" || !/^#[0-9a-f]{6}$/i.test(value)) return null;
+  const hex = value.toLowerCase();
+  COLORS[hex] ??= hex;
+  return hex;
+}
+
 /** What a space can be for, with the look it suggests. */
 export const PURPOSES: [string, string, string, string][] = [
   // key, label, icon, colour
@@ -124,7 +137,7 @@ export function parseLooks(text: string): Record<string, SpaceLook> {
     const icon = typeof v.icon === "string" && v.icon in ICONS ? v.icon : null;
     const color = typeof v.color === "string" && v.color in COLORS
       ? v.color
-      : null;
+      : freeColour(v.color);
     if (!icon || !color) continue;
     const purpose = typeof v.purpose === "string" &&
         PURPOSES.some(([key]) => key === v.purpose)
@@ -152,7 +165,9 @@ export interface LookPatch {
 export function mergeLook(look: SpaceLook, patch: LookPatch): SpaceLook {
   const next: SpaceLook = {
     icon: patch.icon && patch.icon in ICONS ? patch.icon : look.icon,
-    color: patch.color && patch.color in COLORS ? patch.color : look.color,
+    color: patch.color && patch.color in COLORS
+      ? patch.color
+      : freeColour(patch.color) ?? look.color,
     purpose: look.purpose,
   };
   const theme = patch.theme === null

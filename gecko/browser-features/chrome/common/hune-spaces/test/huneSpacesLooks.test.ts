@@ -79,6 +79,18 @@ function testMergeLook(): void {
   assertEquals(themed.purpose, "studies", "the purpose is not the caller's");
 }
 
+function testFreeColour(): void {
+  const looks = parseLooks(
+    JSON.stringify({ a: { icon: "gust", color: "#12AB9C", purpose: "other" } }),
+  );
+  assertEquals(looks.a?.color, "#12ab9c", "a free colour is kept");
+  assertEquals(COLORS["#12ab9c"], "#12ab9c", "and usable as a key");
+  const base = { icon: "gust", color: "#12ab9c", purpose: "other" };
+  assertEquals(mergeLook(base, { color: "#00FF00" }).color, "#00ff00", "set");
+  assertEquals(mergeLook(base, { color: "red" }).color, "#12ab9c", "refused");
+  assertEquals(mergeLook(base, { color: "#12345" }).color, "#12ab9c", "short");
+}
+
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
     { name: "purposes point to existing icons and colours", fn: testPurposes },
@@ -91,6 +103,7 @@ export async function runAllTests(): Promise<void> {
       name: "CA-01 : the space theme panel writes a look through mergeLook",
       fn: testMergeLook,
     },
+    { name: "A7 : a free colour is kept and read back", fn: testFreeColour },
   ];
   await runTests("huneSpacesLooks.test.ts", tests);
 }

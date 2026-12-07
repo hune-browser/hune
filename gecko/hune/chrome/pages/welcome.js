@@ -367,7 +367,7 @@
   addEventListener("resize", () => closeLook(false));
 
   function paintBadge(row) {
-    row.el.style.setProperty("--sp", firstRun.SPACE_COLORS[row.color]);
+    row.el.style.setProperty("--sp", firstRun.spaceColorValue(row.color));
     row.badge.replaceChildren(svgIcon(firstRun.SPACE_ICONS[row.icon]));
   }
 
@@ -404,6 +404,28 @@
       });
       colors.append(b);
     }
+    // A free colour (RC6, A7): any exact colour, beside the eight.
+    const free = document.createElement("label");
+    free.className = "swatch free";
+    free.title = t("Another colour");
+    const freeInput = document.createElement("input");
+    freeInput.type = "color";
+    freeInput.setAttribute("aria-label", t("Another colour"));
+    const custom = /^#[0-9a-f]{6}$/i.test(row.color);
+    freeInput.value = custom ? row.color : firstRun.spaceColorValue(row.color);
+    free.setAttribute("aria-checked", String(custom));
+    if (custom) free.style.setProperty("--sw", row.color);
+    freeInput.addEventListener("input", () => {
+      row.color = freeInput.value.toLowerCase();
+      spacesTouched = true;
+      paintBadge(row);
+      free.style.setProperty("--sw", row.color);
+      for (const o of colors.children) {
+        o.setAttribute("aria-checked", String(o === free));
+      }
+    });
+    free.append(freeInput);
+    colors.append(free);
     const icons = document.createElement("div");
     icons.className = "splook-icons";
     icons.setAttribute("role", "radiogroup");
@@ -484,9 +506,11 @@
     const setEditing = (on) => {
       input.readOnly = !on;
       li.classList.toggle("editing", on);
-      edit.hidden = on;
+      // The pencil keeps its place (hidden by CSS, not removed): the card
+      // and the grid do not move while a name is edited (RC6, A6).
+      edit.tabIndex = on ? -1 : 0;
       if (on) {
-        input.focus();
+        input.focus({ preventScroll: true });
         input.select();
       }
     };
