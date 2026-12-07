@@ -776,9 +776,21 @@ export async function checkImportFavicons(
     );
     const before = await iconsOf(m, sites.map((x) => `${x.origin}/page0`));
     await m.setContext("content");
-    await m.executeScript(
-      "document.querySelector('.imp-icons .btn:not(.ghost)').click();",
+    const there = await m.executeScript(
+      `const b = document.querySelector('.imp-icons .btn:not(.ghost)');
+       if (b) { b.click(); return ""; }
+       return location.href + " | " + document.title + " | " + [...document.querySelectorAll("button")].map((x) => x.className).join(",");`,
     );
+    if (there) {
+      f.push(finding(
+        "import-favicons",
+        "the page is not the importer after reading the icons",
+        String(there),
+        "visible bug",
+        "hune/qa-onboarding.ts",
+      ));
+      return;
+    }
     const result = await poll<{ found: string; cancelled: string } | null>(
       () =>
         m.executeScript(
@@ -1040,11 +1052,10 @@ export async function checkEnginesLogos(
       await s.m.setContext("chrome");
       d.direct = await s.m.executeScript(
         `return (async () => {
-          const { fetchEngineIcon, probeIcon } = ChromeUtils.importESModule("resource://hune-modules/HuneFirstRun.sys.mjs");
+          const { fetchEngineIcon } = ChromeUtils.importESModule("resource://hune-modules/HuneFirstRun.sys.mjs");
           try {
-            const probe = await probeIcon(arguments[0]);
             const r = await fetchEngineIcon(arguments[0]);
-            return { probe, pref: Services.prefs.getBoolPref("hune.test.allowLocalIcons", null), result: r ? r.slice(0, 40) : r };
+            return { pref: Services.prefs.getBoolPref("hune.test.allowLocalIcons", null), result: r ? r.slice(0, 40) : r };
           } catch (e) { return { error: String(e) }; }
         })();`,
         [withIcon.origin],

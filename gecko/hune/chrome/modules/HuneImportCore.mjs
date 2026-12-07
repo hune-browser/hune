@@ -381,6 +381,22 @@ export async function readBounded(res, max = ICON_MAX_BYTES) {
   return { bytes, type: res.headers.get("content-type") ?? "" };
 }
 
+/**
+ * An abort signal that fires after `ms`, or when `parent` aborts. Not
+ * AbortSignal.timeout: it needs a window, and the modules have none.
+ * Call done() when the request is over.
+ */
+export function withTimeout(ms, parent) {
+  const { setTimeout, clearTimeout } = typeof ChromeUtils === "undefined"
+    ? globalThis
+    : ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
+  const control = new AbortController();
+  const timer = setTimeout(() => control.abort(), ms);
+  if (parent?.aborted) control.abort();
+  else parent?.addEventListener("abort", () => control.abort(), { once: true });
+  return { signal: control.signal, done: () => clearTimeout(timer) };
+}
+
 /** `data:` address of an icon's bytes. */
 export function dataUrlOf(bytes, type) {
   let binary = "";

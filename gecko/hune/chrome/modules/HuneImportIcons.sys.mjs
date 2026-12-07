@@ -17,6 +17,7 @@ import {
   dataUrlOf,
   fetchIcons,
   readBounded,
+  withTimeout,
 } from "resource://hune-modules/HuneImportCore.mjs";
 
 const TIMEOUT_MS = 8000;
@@ -29,15 +30,21 @@ async function storeIcon({ origin, pages }, signal) {
     "resource://gre/modules/PlacesUtils.sys.mjs",
   );
   const iconUrl = `${origin}/favicon.ico`;
-  const res = await fetch(iconUrl, {
-    credentials: "omit",
-    referrerPolicy: "no-referrer",
-    cache: "force-cache",
-    redirect: "manual",
-    signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]),
-  });
-  if (!res.ok) return false;
-  const body = await readBounded(res);
+  const limit = withTimeout(TIMEOUT_MS, signal);
+  let body;
+  try {
+    const res = await fetch(iconUrl, {
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
+      cache: "force-cache",
+      redirect: "manual",
+      signal: limit.signal,
+    });
+    if (!res.ok) return false;
+    body = await readBounded(res);
+  } finally {
+    limit.done();
+  }
   if (!body || !/^image\//.test(body.type)) return false;
   const data = Services.io.newURI(dataUrlOf(body.bytes, body.type));
   const icon = Services.io.newURI(iconUrl);

@@ -22,6 +22,7 @@ import {
   dataUrlOf,
   isPublicHost,
   readBounded,
+  withTimeout,
 } from "./HuneImportCore.mjs";
 
 export const DONE_PREF = "hune.onboarding.done";
@@ -244,12 +245,21 @@ export function iconLinkFromHtml(html, base) {
  */
 export async function fetchEngineIcon(prePath, { allowLocal } = {}) {
   const local = allowLocal ?? localAllowed();
+  const limit = withTimeout(12_000);
+  try {
+    return await fetchIcon(prePath, local, limit.signal);
+  } finally {
+    limit.done();
+  }
+}
+
+async function fetchIcon(prePath, local, signal) {
   const get = (url) =>
     fetch(url, {
       credentials: "omit",
       referrerPolicy: "no-referrer",
       redirect: "manual",
-      signal: AbortSignal.timeout(6000),
+      signal,
     });
   const allowed = (url) => {
     try {
@@ -581,28 +591,3 @@ export const HuneFirstRun = {
   setupSpaces,
   lastRun,
 };
-
-// TEMP-PROBE
-export async function probeIcon(origin) {
-  const out = {
-    fetch: typeof fetch, btoa: typeof btoa, td: typeof TextDecoder,
-    as: typeof AbortSignal, svc: typeof Services,
-  };
-  try {
-    const r = await fetch(`${origin}/favicon.ico`, {
-      credentials: "omit",
-      referrerPolicy: "no-referrer",
-      redirect: "manual",
-      signal: AbortSignal.timeout(6000),
-    });
-    out.status = r.status;
-    out.ok = r.ok;
-    out.type = r.headers.get("content-type");
-    const b = await readBounded(r, 256 * 1024);
-    out.bytes = b?.bytes?.length ?? null;
-    out.durl = b ? dataUrlOf(b.bytes, b.type).slice(0, 30) : null;
-  } catch (e) {
-    out.error = String(e);
-  }
-  return out;
-}
