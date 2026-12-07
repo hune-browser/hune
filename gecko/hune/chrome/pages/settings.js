@@ -1716,12 +1716,20 @@
     const c = choice ?? (el ? comboOfKey(el) : null);
     return c ? comboParts(c) : null;
   }
-  /** Key caps for a combo. Modifier names are words (Maj, Strg); a letter is a letter, never a translated string ("B" is also bytes). */
+  /** One key's name in the page's language, from the one table (hune-theme/key-names.ts); a letter is its own name. */
+  function keyName(k) {
+    return globalThis.HuneKeyNames?.[globalThis.HuneI18n?.lang ?? "en"]?.[k] ?? k;
+  }
+  /** "Ctrl+Maj+P", as the menus print it. */
+  function comboText(parts) {
+    return parts.map(keyName).join("+");
+  }
+  /** Key caps for a combo: names from keyName, never t() ("B" is also bytes). */
   function kbdInto(box, parts) {
     parts.forEach((k, i) => {
       if (i) box.append("+");
       const kbd = document.createElement("kbd");
-      kbd.textContent = k.length === 1 ? k : t(k);
+      kbd.textContent = keyName(k);
       box.append(kbd);
     });
   }
@@ -1842,7 +1850,7 @@
         const taken = conflictOf(combo, [ffId, ownId]);
         if (taken) {
           status.textContent = t("{keys} is already used: {what}.")
-            .replace("{keys}", comboParts(combo).join("+")).replace("{what}", taken);
+            .replace("{keys}", comboText(comboParts(combo))).replace("{what}", taken);
           return;
         }
         status.textContent = "";
@@ -1872,7 +1880,7 @@
         const taken = c && conflictOf(c, [ffId, ownId]);
         status.textContent = taken
           ? t("{keys} is already used: {what}.")
-            .replace("{keys}", comboParts(c).join("+")).replace("{what}", taken)
+            .replace("{keys}", comboText(comboParts(c))).replace("{what}", taken)
           : "";
       });
       refreshers.push(draw);
@@ -1899,7 +1907,7 @@
         const dd = document.createElement("dd");
         kbdLine(dd, combo.split("+"));
         list.append(dt, dd);
-        return { dt, dd, text: `${combo} ${action} ${t(action)}`.toLowerCase() };
+        return { dt, dd, text: `${combo} ${comboText(combo.split("+"))} ${action} ${t(action)}`.toLowerCase() };
       });
       return { title, list, lines };
     });

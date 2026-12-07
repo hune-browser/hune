@@ -248,8 +248,13 @@ export function alignTopBar(doc: Document): () => void {
     ].filter(follows);
     for (const el of after) {
       if (!visible(el) || el.localName === "toolbarspring") continue;
+      // With the sidebar on the right its button comes after the field and
+      // is pushed to the end of the row by an auto margin (topbar.css): the
+      // margin is the free space, not part of what the button takes.
+      const pushed = el.id === "sidebar-button";
       used += el.getBoundingClientRect().width +
-        px(win, el, "margin-inline-start") + px(win, el, "margin-inline-end");
+        (pushed ? 0 : px(win, el, "margin-inline-start")) +
+        px(win, el, "margin-inline-end");
     }
     const rightStart = bar.right - used;
     // The margin is measured from where the container starts without it.
@@ -320,6 +325,13 @@ export function alignTopBar(doc: Document): () => void {
   for (const p of [URLBAR_ALIGN_PREF, URLBAR_WIDTH_PREF]) {
     Services.prefs.addObserver(p, prefObserver);
   }
+  // The sidebar changing sides moves the page card and the sidebar button
+  // without resizing anything the observer watches: place again.
+  const sideObserver = new win.MutationObserver(schedule);
+  sideObserver.observe(root, {
+    attributes: true,
+    attributeFilter: ["sidebar-positionend"],
+  });
   const events = ["resize", "aftercustomization", "sizemodechange"];
   for (const e of events) win.addEventListener(e, schedule);
   schedule();
@@ -332,6 +344,7 @@ export function alignTopBar(doc: Document): () => void {
     }
     observer.disconnect();
     added.disconnect();
+    sideObserver.disconnect();
     for (const e of events) win.removeEventListener(e, schedule);
     if (frame) win.cancelAnimationFrame(frame);
     const container = doc.getElementById("urlbar-container") as

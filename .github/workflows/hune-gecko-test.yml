@@ -285,6 +285,13 @@ jobs:
         continue-on-error: true
         run: deno run -A hune/qa.ts --bin "${{ steps.install.outputs.dir }}" --out "$QA" --only packs-download --packs-dir _dist/hune-package/packs
 
+      # v0.9 RC2 test, defect D: the engine's state goes under
+      # Software\Hune\Hune-Web (apply.ts, rebrandRegistryNames); this runner
+      # is fresh, so any Software\Ablaze came from a start of this run.
+      - name: No key under Software\Ablaze or named Floorp after every start of the run
+        continue-on-error: true
+        run: deno run -A hune/qa.ts step registry-names "visible bug" -- pwsh -NoProfile -File hune/installer/registry-names.ps1
+
       - name: Uninstall
         if: ${{ always() && steps.install.outcome == 'success' }}
         continue-on-error: true

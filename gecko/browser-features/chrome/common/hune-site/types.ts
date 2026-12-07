@@ -36,6 +36,27 @@ export function connectionState(scheme: string, firefoxState: string): string {
     : firefoxState;
 }
 
+/** Firefox's header and description of the panel's "not secure" card (browser.xhtml). */
+export const INSECURE_HEADER_ID = "trustpanel-header-enabled-insecure";
+export const INSECURE_DESCRIPTION_ID =
+  "trustpanel-description-enabled-insecure";
+
+/**
+ * Plain http is not a warning (RC2 test, defect E): Firefox's card for it
+ * reads "Be careful on this site. Hune noticed something suspicious.", which
+ * is for a certificate problem. Over http (the state is "not-secure" once
+ * connectionState ran) the card's header says what is true, "Connection not
+ * secure" (Firefox's own, translated string), and its description goes.
+ * Certificate errors keep the alert.
+ */
+export function plainHttp(scheme: string, state: string): boolean {
+  return scheme === "http" && state === "not-secure";
+}
+
+export function insecureHeaderId(calm: boolean): string {
+  return calm ? LABEL_INSECURE : INSECURE_HEADER_ID;
+}
+
 export interface Permission {
   id: string;
   state: number;

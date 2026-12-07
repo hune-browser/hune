@@ -16,8 +16,12 @@ import {
   CONNECTION_LABEL_ID,
   connectionLabelId,
   connectionState,
+  INSECURE_DESCRIPTION_ID,
+  INSECURE_HEADER_ID,
+  insecureHeaderId,
   type Permission,
   permissionRows,
+  plainHttp,
   READER_SHEET,
   SECTION_ID,
   TRUST_PANEL_ID,
@@ -137,19 +141,43 @@ export default class HuneSite extends NoraComponentBase {
     // them at both moments.
     const fixConnection = () => {
       const scheme = win.gBrowser.currentURI?.scheme ?? "";
-      if (scheme !== "http") return;
-      const label = doc.getElementById(CONNECTION_LABEL_ID);
-      const id = label?.getAttribute("data-l10n-id") ?? "";
-      const next = connectionLabelId(scheme, id);
-      if (label && next !== id) {
-        (doc as unknown as {
-          l10n: { setAttributes(el: Element, id: string): void };
-        }).l10n.setAttributes(label, next);
-      }
+      const l10n = (doc as unknown as {
+        l10n: { setAttributes(el: Element, id: string): void };
+      }).l10n;
       const popup = doc.getElementById(TRUST_PANEL_ID);
       const state = popup?.getAttribute("connection") ?? "";
-      const nextState = connectionState(scheme, state);
-      if (popup && nextState !== state) popup.setAttribute("connection", nextState);
+      let nextState = state;
+      if (scheme === "http") {
+        const label = doc.getElementById(CONNECTION_LABEL_ID);
+        const id = label?.getAttribute("data-l10n-id") ?? "";
+        const next = connectionLabelId(scheme, id);
+        if (label && next !== id) l10n.setAttributes(label, next);
+        nextState = connectionState(scheme, state);
+        if (popup && nextState !== state) {
+          popup.setAttribute("connection", nextState);
+        }
+      }
+      // The "not secure" card: calm over plain http, Firefox's alert for a
+      // certificate error (types.ts, plainHttp).
+      const calm = plainHttp(scheme, nextState);
+      const header = doc.querySelector(
+        `.trustpanel-header[data-l10n-id="${INSECURE_HEADER_ID}"],` +
+          `.trustpanel-header[data-hune-insecure="header"]`,
+      );
+      const description = doc.querySelector(
+        `[data-l10n-id="${INSECURE_DESCRIPTION_ID}"],` +
+          `[data-hune-insecure="description"]`,
+      );
+      if (header) {
+        header.setAttribute("data-hune-insecure", "header");
+        if (header.getAttribute("data-l10n-id") !== insecureHeaderId(calm)) {
+          l10n.setAttributes(header, insecureHeaderId(calm));
+        }
+      }
+      if (description) {
+        description.setAttribute("data-hune-insecure", "description");
+        (description as HTMLElement).hidden = calm;
+      }
     };
     let watched: MutationObserver | null = null;
     const watchConnection = () => {

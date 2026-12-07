@@ -32,6 +32,9 @@ foreach ($root in $roots) {
     # A Firefox installed on the machine (GitHub's runner image has one)
     # writes here on its own, from its default browser agent task.
     if ($path -match '\\Software\\Mozilla\\Firefox(\\|$)') { continue }
+    # The engine's own state, written by every start (apply.ts,
+    # rebrandRegistryNames); smoke.ps1 checks it is gone after an uninstall.
+    if ($path -match '\\Software\\Hune\\Hune-Web(\\|$)') { continue }
     $names = $k.GetValueNames()
     if ($names.Count -eq 0) { $lines.Add("$path |") }
     foreach ($n in $names) {

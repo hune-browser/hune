@@ -100,6 +100,26 @@ Check ($null -eq (Value 'HKCU:\Software\Classes\http\shell\open\command' '(defau
   -not ((Value 'HKCU:\Software\Classes\http\shell\open\command' '(default)') -like '*hune.exe*')) 'http default not touched'
 Check (Test-Path $Shortcut) 'Start menu shortcut'
 Check ((Defaults) -eq $defaultsBefore) 'no default value or UserChoice written'
+
+# The engine's own registry state (v0.9 RC2 test, defect D): a start writes
+# it under Software\Hune\Hune-Web (hune/apply.ts, rebrandRegistryNames),
+# never under Software\Ablaze\Floorp, and the uninstaller removes it.
+function CountValues([string]$key) {
+  if (-not (Test-Path $key)) { return 0 }
+  $n = 0
+  foreach ($k in @(Get-Item $key) + @(Get-ChildItem $key -Recurse -ErrorAction SilentlyContinue)) { $n += $k.GetValueNames().Count }
+  return $n
+}
+$ablazeBefore = CountValues 'HKCU:\Software\Ablaze\Floorp'
+$engineProfile = Join-Path $env:TEMP 'hune-smoke-engine-profile'
+Remove-Item $engineProfile -Recurse -Force -ErrorAction SilentlyContinue
+$engine = Start-Process -FilePath "$Dir\hune.exe" -ArgumentList @('-headless', '-no-remote', '-profile', "`"$engineProfile`"") -PassThru -WindowStyle Hidden
+Start-Sleep -Seconds 15
+Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($Dir, [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force -ErrorAction SilentlyContinue
+for ($i = 0; $i -lt 20 -and (Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($Dir, [StringComparison]::OrdinalIgnoreCase) }); $i++) { Start-Sleep -Milliseconds 500 }
+Remove-Item $engineProfile -Recurse -Force -ErrorAction SilentlyContinue
+Check ((CountValues 'HKCU:\Software\Ablaze\Floorp') -eq $ablazeBefore) 'a start writes nothing under Software\Ablaze\Floorp'
+Write-Host ("     engine state under Software\Hune\Hune-Web: " + (CountValues 'HKCU:\Software\Hune\Hune-Web') + ' value(s)')
 $version = Value $Uninstall 'DisplayVersion'
 Write-Host "     version $version"
 
@@ -142,6 +162,7 @@ function Uninstall([string]$when) {
   foreach ($k in $created) {
     Check (-not (Test-Path $k)) "$k removed ($when)"
   }
+  Check (-not (Test-Path 'HKCU:\Software\Hune')) "Software\Hune (the engine's state) removed ($when)"
   Check (-not (Test-Path $Shortcut)) "Start menu shortcut removed ($when)"
   Check (-not (Test-Path $ownLink)) "private browsing shortcut removed ($when)"
   Check (-not (Test-Path $staleLink)) "older Hune private browsing shortcut removed ($when)"

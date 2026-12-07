@@ -4,7 +4,10 @@
 import {
   connectionLabelId,
   connectionState,
+  INSECURE_HEADER_ID,
+  insecureHeaderId,
   permissionRows,
+  plainHttp,
 } from "../types.ts";
 import {
   assertEquals,
@@ -61,10 +64,25 @@ function testConnectionOverHttp(): void {
   assertEquals(connectionState("file", "file"), "file", "file pages stay");
 }
 
+/** Plain http gets a calm card; a certificate error keeps Firefox's alert. */
+function testCalmInsecureCard(): void {
+  assertEquals(plainHttp("http", "not-secure"), true, "http is calm");
+  assertEquals(plainHttp("https", "cert-error-page"), false, "cert error");
+  assertEquals(
+    plainHttp("https", "not-secure"),
+    false,
+    "https keeps the alert",
+  );
+  assertEquals(plainHttp("file", "file"), false, "file pages are untouched");
+  assertEquals(insecureHeaderId(true), INSECURE, "neutral header");
+  assertEquals(insecureHeaderId(false), INSECURE_HEADER_ID, "alert header");
+}
+
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
     { name: "permission rows", fn: testPermissionRows },
     { name: "connection over http", fn: testConnectionOverHttp },
+    { name: "calm card over http", fn: testCalmInsecureCard },
   ];
   await runTests("huneSite.test.ts", tests);
 }

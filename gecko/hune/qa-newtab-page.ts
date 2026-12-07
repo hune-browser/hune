@@ -488,3 +488,85 @@ export async function checkNewTabBackground(
     await quit(again);
   }
 }
+
+// Five pages, each visited once as an ordinary link click, with a title and
+// no bookmark: what a new profile holds after a first afternoon.
+const SITES = [
+  ["https://news.example/today", "News of the day"],
+  ["https://shop.example/cart", "My cart"],
+  ["https://wiki.example/dune", "Dune, the book"],
+  ["https://maps.example/route", "Route to work"],
+  ["http://127.0.0.1:8080/", "Local test page"],
+];
+
+const SEED_VISITED = `return (async () => {
+  const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
+  const now = Date.now();
+  await PlacesUtils.history.insertMany(arguments[0].map(([url, title], i) => ({
+    url, title,
+    visits: [{ date: new Date(now - (i + 1) * 20 * 60000), transition: PlacesUtils.history.TRANSITIONS.LINK }],
+  })));
+  return true;
+})();`;
+
+const LINKS_SHOWN = `
+  return { shown: !document.getElementById("frequent-block").hidden,
+    names: [...document.querySelectorAll("#sites a .name")].map((e) => e.textContent) };
+`;
+
+/**
+ * v0.9 RC2 test, defect G: "Recent links" was on and five pages were in the
+ * history, yet no link showed. Firefox's cut-off for a top site is a page
+ * visited seven times in thirty days, and a page visited a minute ago has no
+ * frecency yet. Five hand-made pages, one real visit each, must all show.
+ */
+export async function checkNewTabLinks(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const s = await start(bin, {
+    prefs: {
+      "hune.onboarding.done": true,
+      "hune.theme.mode": "day",
+      "browser.shell.checkDefaultBrowser": false,
+    },
+  });
+  const m = s.m;
+  try {
+    await m.setContext("chrome");
+    await m.executeScript(SEED_VISITED, [SITES]);
+    await closeOtherTabs(m);
+    await openTab(m, "about:newtab");
+    await m.setContext("content");
+    const shown = await poll(
+      async () => {
+        await reload(m);
+        return await m.executeScript(LINKS_SHOWN) as {
+          shown: boolean;
+          names: string[];
+        };
+      },
+      (v: { shown: boolean; names: string[] }) => v?.shown,
+      20,
+    ).catch(() => null);
+    const last = shown ??
+      await m.executeScript(LINKS_SHOWN) as { shown: boolean; names: string[] };
+    d.links = last;
+    const want = SITES.map(([, title]) => title).sort();
+    if (
+      !last.shown ||
+      JSON.stringify([...last.names].sort()) !== JSON.stringify(want)
+    ) {
+      f.push(finding(
+        "newtab-links",
+        "five pages visited once each do not all show under the search field",
+        JSON.stringify({ want, got: last }),
+        "visible bug",
+        "hune/chrome/pages/newtab.js",
+      ));
+    }
+  } finally {
+    await quit(s);
+  }
+}

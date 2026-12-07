@@ -166,7 +166,13 @@ Deno.test("registered as a browser the user can choose, never the default", () =
     "Software\\Clients\\StartMenuInternet\\Hune\\Capabilities",
   );
   for (const r of REGISTRY) {
-    assertEquals(r.Root, "HKA", r.Subkey);
+    // The engine's own state (apply.ts, rebrandRegistryNames) is always the
+    // current user's, whatever the install is for.
+    assertEquals(
+      r.Root,
+      r.Subkey === "Software\\Hune" ? "HKCU" : "HKA",
+      r.Subkey,
+    );
     // A default for a type or a link would be: a value on .htm, http…
     // itself, or anything under Windows' UserChoice keys.
     assert(
@@ -193,7 +199,7 @@ Deno.test("the uninstaller removes every registry entry", () => {
     // Shared keys (.htm, RegisteredApplications…) are never deleted whole.
     if (/uninsdeletekey\b/.test(flags)) {
       assert(
-        /^Software\\(Classes\\(Hune\w+|Applications\\hune\.exe)|Clients\\StartMenuInternet\\Hune)$/
+        /^Software\\(Classes\\(Hune\w+|Applications\\hune\.exe)|Clients\\StartMenuInternet\\Hune|Hune)$/
           .test(r.Subkey),
         `${r.Subkey} is not Hune's own key`,
       );

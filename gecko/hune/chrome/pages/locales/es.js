@@ -187,7 +187,7 @@ globalThis.HuneLocales.es = {
     "¿Eliminar esta carpeta y todo su contenido?",
 
   // memory page, menus, tabs and spaces, glance (2026-12-03)
-  "A link clicked with this key opens in a card over the page. Shift+click still opens a new window.": "Un enlace pulsado con esta tecla se abre en una tarjeta sobre la página. Shift+clic sigue abriendo una ventana nueva.",
+  "A link clicked with this key opens in a card over the page. Shift+click still opens a new window.": "Un enlace pulsado con esta tecla se abre en una tarjeta sobre la página. Mayús+clic sigue abriendo una ventana nueva.",
   "Add Note": "Añadir nota",
   "Add to Split View": "Añadir a la vista dividida",
   "Asleep": "En reposo",
@@ -943,7 +943,7 @@ globalThis.HuneLocales.es = {
   "Command palette (the search key)": "Paleta de comandos (tecla de búsqueda)",
   "Command palette: tabs, history, bookmarks, commands, search": "Paleta de comandos: pestañas, historial, marcadores, comandos, búsqueda",
   "Compact mode: hide the sidebar and, as set, the top bar": "Modo compacto: ocultar la barra lateral y, según el ajuste, la barra superior",
-  "Developer tools (also Ctrl+Shift+I)": "Herramientas de desarrollo (también Ctrl+Shift+I)",
+  "Developer tools (also Ctrl+Shift+I)": "Herramientas de desarrollo (también Ctrl+Mayús+I)",
   "Find next": "Siguiente resultado",
   "Find previous": "Resultado anterior",
   "Forward": "Adelante",

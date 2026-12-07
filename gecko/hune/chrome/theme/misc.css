@@ -169,6 +169,9 @@
 
 :root[hune-theme][hune-launcher] #urlbar > :is(#urlbar-background, .urlbar-background) {
   border-radius: var(--hune-r-tile) !important;
+  /* Opaque: the blurred page and greeting must not read through the field
+     at night (v0.9 RC2 test, shot 31; QA chrome-align). */
+  background: var(--hune-panel) !important;
   box-shadow: 0 24px 64px var(--hune-card-shadow), 0 2px 8px var(--hune-card-shadow) !important;
 }
 

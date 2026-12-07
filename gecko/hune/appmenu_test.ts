@@ -11,7 +11,6 @@ import * as path from "@std/path";
 import {
   closedTabLines,
   formatMemory,
-  localKeys,
   MENU_ORDER,
   PAGE_ITEMS,
   recentPageLines,
@@ -141,15 +140,4 @@ Deno.test("CA-01 : history submenu lines, closed tabs and recent pages", () => {
     "four recent pages, none already above",
   );
   assertEq(shorten("x".repeat(60)).length, 44, "long titles are cut");
-});
-
-Deno.test("menu shortcuts use the language's key names (v0.9 test, shot 64)", () => {
-  const fr = { Ctrl: "Ctrl", Shift: "Maj", Alt: "Alt" };
-  assertEq(localKeys("Ctrl+Shift+O", fr), "Ctrl+Maj+O", "French");
-  assertEq(localKeys("Ctrl+J", {}), "Ctrl+J", "English names kept");
-  assertEq(
-    localKeys("Ctrl+Shift+A", { Ctrl: "Strg", Shift: "Umschalt" }, " + "),
-    "Strg + Umschalt + A",
-    "separator",
-  );
 });

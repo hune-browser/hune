@@ -7,7 +7,14 @@
 
 import * as path from "@std/path";
 import { assert, assertEquals } from "@std/assert";
-import { applyPrefs, huneprefs, PREF_FILES } from "./apply.ts";
+import {
+  applyPrefs,
+  ENGINE_REGISTRY_FROM,
+  ENGINE_REGISTRY_TO,
+  huneprefs,
+  patchWideSubstring,
+  PREF_FILES,
+} from "./apply.ts";
 
 const HUNE_DIR = path.dirname(path.fromFileUrl(import.meta.url));
 
@@ -77,4 +84,39 @@ Deno.test("CA-01 : a later pref file wins, and applying twice changes nothing", 
   } finally {
     Deno.removeSync(tmp, { recursive: true });
   }
+});
+
+const wide = (text: string) => {
+  const b = new Uint8Array(text.length * 2);
+  for (let i = 0; i < text.length; i++) b[i * 2] = text.charCodeAt(i);
+  return b;
+};
+
+Deno.test("RC2 defect D : the engine's registry paths go under Hune, same length", () => {
+  const FROM = ENGINE_REGISTRY_FROM;
+  const TO = ENGINE_REGISTRY_TO;
+  const bs = "\\";
+  assertEquals(FROM.length, TO.length);
+  assert(!/floorp|ablaze/i.test(TO));
+  const key = `SOFTWARE${bs}${FROM}${bs}PreXULSkeletonUISettings`;
+  const file = new Uint8Array([
+    1,
+    2,
+    ...wide(key),
+    0,
+    0,
+    ...wide(`${bs}${FROM}${bs}profiles.ini`),
+    // Narrow text and a name not followed by a path are left alone.
+    ...new TextEncoder().encode(FROM),
+    ...wide("AblazeFloorpMutex"),
+  ]);
+  const before = file.length;
+  assertEquals(patchWideSubstring(file, FROM, TO), 2);
+  assertEquals(file.length, before);
+  const text = new TextDecoder("utf-16le").decode(
+    file.slice(2, 2 + key.length * 2),
+  );
+  assertEquals(text, `SOFTWARE${bs}${TO}${bs}PreXULSkeletonUISettings`);
+  assertEquals(patchWideSubstring(file, FROM, TO), 0, "twice changes nothing");
+  assert(new TextDecoder().decode(file).includes(FROM), "narrow text kept");
 });

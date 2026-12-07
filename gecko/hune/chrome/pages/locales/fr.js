@@ -186,7 +186,7 @@ globalThis.HuneLocales.fr = {
     "Supprimer ce dossier et tout son contenu ?",
 
   // memory page, menus, tabs and spaces, glance (2026-12-03)
-  "A link clicked with this key opens in a card over the page. Shift+click still opens a new window.": "Un lien cliqué avec cette touche s'ouvre dans une carte au-dessus de la page. Shift+clic ouvre toujours une nouvelle fenêtre.",
+  "A link clicked with this key opens in a card over the page. Shift+click still opens a new window.": "Un lien cliqué avec cette touche s'ouvre dans une carte au-dessus de la page. Maj+clic ouvre toujours une nouvelle fenêtre.",
   "Add Note": "Ajouter une note",
   "Add to Split View": "Ajouter à la vue partagée",
   "Asleep": "En veille",
@@ -941,7 +941,7 @@ globalThis.HuneLocales.fr = {
   "Command palette (the search key)": "Palette de commandes (touche de recherche)",
   "Command palette: tabs, history, bookmarks, commands, search": "Palette de commandes : onglets, historique, marque-pages, commandes, recherche",
   "Compact mode: hide the sidebar and, as set, the top bar": "Mode compact : masquer la barre latérale et, selon le réglage, la barre du haut",
-  "Developer tools (also Ctrl+Shift+I)": "Outils de développement (aussi Ctrl+Shift+I)",
+  "Developer tools (also Ctrl+Shift+I)": "Outils de développement (aussi Ctrl+Maj+I)",
   "Find next": "Résultat suivant",
   "Find previous": "Résultat précédent",
   "Forward": "Avancer",
