@@ -2729,6 +2729,71 @@ surface reads the same files is not proven (question for Thomas). The
 dialogs the settings page opens (certificates, primary password) are
 Firefox's own chrome dialogs and were never styled by `pages.css`.
 
+
+## 2026-12-06 - v0.9 P1: onboarding and import (`features/v09-p1`)
+
+Points of #57: 2, 2b, 12, 13, 14, 26, N2, N4. Criteria CA-10 to CA-16.
+
+- **Select.** `ui-select.js` is a button and a listbox drawn in the page
+  (the OS popup of a native select cannot be themed). It is a select-only
+  combobox: arrows, Home, End, type-ahead, Escape, `aria-activedescendant`.
+  The list is appended to `body` and placed with `position: fixed`, so the
+  step's own scroll area never clips it. `settings.js`, `extensions.js` and
+  `library.js` are P6's: they still hold native selects, and a test lists
+  them as pending so the list has to be emptied there.
+- **No scroll.** The cause was spacing, not a bug: 56 px of padding above
+  the step, 28 px under the lead, rows 46 px high. Padding, lead margin,
+  tile and row heights shrink; the QA check `onboarding-fit` measures every
+  step at 1440 x 900 and the import and spaces steps at 1024 x 768.
+- **Import progress.** The rows had a `data-state` and a spinner. They now
+  start `waiting` (the unticked ones are dimmed), go `running` (a sliding
+  bar, the live count for the history), end `done` or `failed` (a full bar
+  in the ok or danger colour), then one summary line. Chromium's
+  migrator gives no count: its rows end with the bar only.
+- **Engine logos.** The search service gives no icon for Brave, Ecosia,
+  Qwant and You.com when its remote settings are not fetched. The page now
+  tries the service, then `HuneFirstRun.fetchEngineIcon` (the engine's own
+  `/favicon.ico` and `/apple-touch-icon.png`, no cookie, no referrer, from
+  the parent process so the page's policy stays closed), then the letter.
+  Nothing is stored in Hune's files.
+- **Spaces.** One row per space: badge (colour and icon, a picker), name
+  field with a pencil, remove button; add up to five. hune-spaces takes the
+  first space and four more (`slice(0, 5)` in its setup handler), so the
+  step stops at five, not six. hune-spaces is P2's file and only takes
+  names, so the colour and icon are written by `HuneFirstRun.keepLooks`
+  into `hune.spaces.looks` once the names appear in
+  `hune.workspaces.v4.store`. The two lists of icons and colours are copied
+  from `looks.ts` (a page cannot import TypeScript); a test keeps them equal.
+- **Language.** The flash was the page reload. `i18n.js` now remembers the
+  English text it replaces, so `HuneI18n.setLanguage` can translate again
+  in place; the page redraws what it built with `t()` (languages, engines,
+  the importer, untouched space names).
+- **The three failing `onboarding` checks.** Language: a stale check *and*
+  a bug. `Services.locale.systemLocales` does not exist (the OS list is
+  `mozIOSPreferences.systemLocales`), so the check read `undefined` and the
+  page never showed its "Detected" badge. Both read the OS list now. Ad
+  blocker box and DuckDuckGo: the check polled until the engine tiles
+  existed and found none in 20 s (`privacy` null in the v0.8 report). The
+  cause is not known from the report: the check now opens the step in a tab
+  of its own, waits 45 s, and on failure records the console lines of the
+  page. To read in the next CI run.
+- **Strings.** "Cookies, to stay signed in" had no entry (the key was
+  "Cookies (stay signed in)"). The new strings are in French; the ten other
+  files carry the English text until P9.
+- **The `import-favicons` check (2026-12-07).** It never passed: the
+  "Fetch icons" offer was never drawn. Cause, reproduced on the runtime
+  headless: `Sqlite.sys.mjs` throws "Please enter a LIKE clause with
+  bindings" for any `LIKE '...'` without a bound value, so
+  `HuneImportIcons.missing()` always threw and the page caught it. The
+  pattern is bound now (`HuneFavicons.missing()` had the same query and is
+  fixed too). Behind it, the fetch stored the icons but reported none: the
+  gap between requests called a global `setTimeout`, which the modules do
+  not have; it comes from `Timer.sys.mjs` now, like `withTimeout`.
+  `HuneWallpaper`'s `AbortSignal.timeout` (it needs a window) is replaced
+  the same way. The check fails at once with `missing()`'s result or
+  exception when the offer does not show, and its limits script lost a
+  top-level `await` Marionette refuses. P1's 21 strings are translated in
+  the ten other languages (P9's test).
 ## 2026-12-06 - CI: the `real-folders` flake (`ci/real-folders-flake`)
 
 `real-folders` (hune/qa-sandbox.ts) failed at random: `Mozilla\Firefox\profiles.ini`

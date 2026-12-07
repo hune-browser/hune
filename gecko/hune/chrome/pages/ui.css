@@ -419,6 +419,57 @@
 :where(.ui) .drow:is(.hovered, :hover) { background: var(--hover); }
 :where(.ui) .drow:is(.sel, [aria-selected="true"]) { background: var(--hover); font-weight: 500; }
 
+/* ------------------------------------------------ Select (v0.9 P1, CA-10)
+ * The themed select (ui-select.js): a button that looks like .select and a
+ * listbox drawn in the page. No native <select> in Hune's pages. This block
+ * belongs to phase P1. */
+
+:where(.ui) .hui-select { display: inline-flex; min-width: 0; }
+:where(.ui) .hui-select > .select {
+  width: 100%;
+  cursor: default;
+  transition: background-color var(--dur-fast) var(--ease-soft);
+}
+:where(.ui) .hui-select > .select:is(:hover, [aria-expanded="true"]) { background: var(--press); }
+:where(.ui) .hui-select > .select:disabled { opacity: .5; }
+:where(.ui) .hui-select .hui-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:where(.ui) .hui-select .chev { color: var(--icon); transition: transform var(--dur-fast) var(--ease-soft); }
+:where(.ui) .hui-select.open .chev { transform: rotate(180deg); }
+
+:where(.ui) .hui-list {
+  position: fixed;
+  z-index: 2147483000;
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding: var(--s-1);
+  border-radius: var(--r-control);
+  background: var(--raised);
+  box-shadow: var(--shadow-2);
+  color: var(--text);
+  font: 400 var(--t-ui)/var(--l-ui) var(--font-sans);
+}
+:where(.ui) .hui-list[hidden] { display: none; }
+:where(.ui) .hui-option {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--h-item);
+  padding: 0 var(--s-3);
+  border-radius: var(--r-sm);
+  white-space: nowrap;
+  cursor: default;
+}
+:where(.ui) .hui-option.active { background: var(--press); }
+:where(.ui) .hui-option[aria-selected="true"] { font-weight: 600; }
+:where(.ui) .hui-option[aria-selected="true"]::after {
+  content: "";
+  width: 14px;
+  height: 14px;
+  margin-inline-start: auto;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :where(.ui) * { transition: none !important; }
 }

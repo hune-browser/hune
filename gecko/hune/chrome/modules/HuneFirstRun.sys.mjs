@@ -17,6 +17,14 @@
 // Not opened under automation (Marionette) or headless, where nothing can
 // close it, unless hune.firstrun.window says "always" (the QA run does).
 
+import {
+  ALLOW_LOCAL_ICONS_PREF,
+  dataUrlOf,
+  isPublicHost,
+  readBounded,
+  withTimeout,
+} from "./HuneImportCore.mjs";
+
 export const DONE_PREF = "hune.onboarding.done";
 export const SHOWN_PREF = "hune.onboarding.shown";
 /** "auto" (default), "always" (tests) or "never". */
@@ -82,6 +90,215 @@ export function spaceNames(cards) {
     out.push(name);
   }
   return out.slice(0, 5);
+}
+
+/** hune-spaces takes the first space and four more. */
+export const MAX_SPACES = 5;
+export const WORKSPACES_PREF = "hune.workspaces.v4.store";
+export const LOOKS_PREF = "hune.spaces.looks";
+
+/**
+ * Icons (24 px grid, stroke only) and colours a space can have: the same as
+ * hune-spaces/looks.ts, which keeps them for the browser window (a test
+ * keeps the two lists equal; this page cannot import TypeScript).
+ */
+export const SPACE_ICONS = {
+  gust: "M3 15c4-5 8-5 12-2s5 2 6 1M3 19c4-3 8-3 12-1M7 9c3-3 6-3 9-1",
+  briefcase: "M4 8h16v11H4zM9 8V5.5h6V8M4 13h16",
+  home: "M4.5 11 12 5l7.5 6v8.5h-15zM10 19.5v-5h4v5",
+  book:
+    "M5 5.5A2.5 2.5 0 0 1 7.5 3H18v15H7.5A2.5 2.5 0 0 0 5 20.5zM5 20.5A2.5 2.5 0 0 1 7.5 18H18",
+  code: "m9 8-4 4 4 4M15 8l4 4-4 4M13 6l-2 12",
+  leaf: "M5 19C5 11 11 5 19 5c0 8-6 14-14 14zM5 19l8-8",
+  star:
+    "m12 4 2.3 4.9 5.4.6-4 3.7 1.1 5.3L12 15.8l-4.8 2.7 1.1-5.3-4-3.7 5.4-.6z",
+  heart:
+    "M12 19s-7-4.3-7-9.4A3.7 3.7 0 0 1 12 7.4a3.7 3.7 0 0 1 7 2.2c0 5.1-7 9.4-7 9.4z",
+  music:
+    "M9 17.5V6l10-2v11.5M9 17.5a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM19 15.5a2 2 0 1 1-4 0 2 2 0 0 1 4 0z",
+  cart:
+    "M3.5 4.5h2.2l2 10.5h10l2-7.5H6.6M9.5 19a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM17.5 19a1 1 0 1 1-2 0 1 1 0 0 1 2 0z",
+  plane: "M3.5 12.5 20.5 5l-7.5 17-2.6-7.4z",
+  camera:
+    "M4 8.5h3.5l2-2.5h5l2 2.5H20v10H4zM15.5 13a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0z",
+  chat: "M5 5.5h14v10h-8l-4.5 3.5v-3.5H5z",
+  game:
+    "M8 9h8a4 4 0 0 1 0 8c-1.8 0-2.4-1.8-4-1.8S9.8 17 8 17a4 4 0 0 1 0-8zM8 11.3v3M6.5 12.8h3M15.5 12h.01M17 13.6h.01",
+  coffee:
+    "M5 9.5h11v4a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 11h1.3a2.2 2.2 0 0 1 0 4.4H16M8.5 4.5v2M11.5 4.5v2",
+  sun:
+    "M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4",
+};
+
+export const SPACE_COLORS = {
+  dusk: "#E0763A",
+  rose: "#D2697D",
+  ochre: "#C8962C",
+  sage: "#6F9A6B",
+  teal: "#2F9A92",
+  sky: "#4C8CC4",
+  violet: "#8C7BD6",
+  ink: "#7A6A58",
+};
+
+/**
+ * The first spaces from the welcome's rows ({ name, color, icon }), in
+ * order: names trimmed, blanks and repeats dropped, at most MAX_SPACES. An
+ * unknown colour or icon is left out (the browser then picks its own).
+ */
+export function spaceSpecs(rows) {
+  const out = [];
+  for (const r of rows) {
+    const name = String(r.name ?? "").trim().slice(0, 40);
+    if (!name || out.some((s) => s.name === name)) continue;
+    const spec = { name };
+    if (Object.hasOwn(SPACE_COLORS, r.color)) spec.color = r.color;
+    if (Object.hasOwn(SPACE_ICONS, r.icon)) spec.icon = r.icon;
+    out.push(spec);
+  }
+  return out.slice(0, MAX_SPACES);
+}
+
+/**
+ * The looks to keep once the spaces exist: `storeText` is the workspaces
+ * pref (JSON, `data` a list of [id, workspace] pairs), `looks` the looks
+ * already kept. Only specs that name a colour or an icon change anything.
+ * Returns { looks, changed, waiting }: `waiting` counts the specs whose
+ * space is not in the store yet.
+ */
+export function looksFromStore(storeText, specs, looks) {
+  let store = {};
+  try {
+    store = JSON.parse(storeText || "{}");
+  } catch (_) { /* nothing in the store yet */ }
+  const byName = new Map();
+  for (const [id, ws] of store.data ?? []) byName.set(ws?.name, id);
+  const next = { ...looks };
+  let changed = 0;
+  let waiting = 0;
+  for (const spec of specs) {
+    if (!spec.color && !spec.icon) continue;
+    const id = byName.get(spec.name);
+    if (!id) {
+      waiting++;
+      continue;
+    }
+    const old = next[id] ?? { icon: "gust", color: "dusk", purpose: "other" };
+    next[id] = {
+      ...old,
+      ...(spec.color ? { color: spec.color } : {}),
+      ...(spec.icon ? { icon: spec.icon } : {}),
+    };
+    changed++;
+  }
+  return { looks: next, changed, waiting };
+}
+
+/** Tests only (hune.test.allowLocalIcons): this machine's own servers. */
+function localAllowed() {
+  return typeof Services !== "undefined" &&
+    Services.prefs.getBoolPref(ALLOW_LOCAL_ICONS_PREF, false);
+}
+
+/**
+ * The sites asked for an engine's icon when the engine has none: its own
+ * public site only (see isPublicHost; `allowLocal` is for tests).
+ */
+export function engineIconCandidates(prePath, { allowLocal = false } = {}) {
+  if (!/^https?:\/\/[^/]+$/i.test(prePath ?? "")) return [];
+  if (!allowLocal && !isPublicHost(new URL(prePath).hostname)) return [];
+  return [`${prePath}/favicon.ico`, `${prePath}/apple-touch-icon.png`];
+}
+
+const ICON_MAX_BYTES = 256 * 1024;
+const PAGE_MAX_BYTES = 200_000;
+
+/**
+ * The address of the icon a home page names in its head
+ * (`<link rel="icon" href>`, also "shortcut icon" and "apple-touch-icon"),
+ * resolved against `base`; "" when it names none. Masks are not icons.
+ */
+export function iconLinkFromHtml(html, base) {
+  const head = String(html).slice(0, PAGE_MAX_BYTES);
+  for (const [tag] of head.matchAll(/<link\b[^>]*>/gi)) {
+    const rel = /\brel\s*=\s*["']?([^"'>]+)/i.exec(tag)?.[1] ?? "";
+    if (!/\bicon\b|apple-touch-icon/i.test(rel) || /mask-icon/i.test(rel)) {
+      continue;
+    }
+    const href = /\bhref\s*=\s*["']([^"']+)["']/i.exec(tag)?.[1];
+    if (!href) continue;
+    try {
+      const url = new URL(href, base);
+      if (/^https?:$/.test(url.protocol)) return url.href;
+    } catch (_) { /* the next link */ }
+  }
+  return "";
+}
+
+/**
+ * An engine's icon as a data: address, asked from the engine's own site
+ * when the search service has none: its usual icon files, then the icon its
+ * home page names; null offline or when the site has none. Nothing is
+ * stored in Hune's files. Only public hosts are asked; no cookie and no
+ * referrer are sent; a redirect is not followed (it could lead anywhere);
+ * every answer is read through a byte limit.
+ */
+export async function fetchEngineIcon(prePath, { allowLocal } = {}) {
+  const local = allowLocal ?? localAllowed();
+  const limit = withTimeout(12_000);
+  try {
+    return await fetchIcon(prePath, local, limit.signal);
+  } finally {
+    limit.done();
+  }
+}
+
+async function fetchIcon(prePath, local, signal) {
+  const get = (url) =>
+    fetch(url, {
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
+      redirect: "manual",
+      signal,
+    });
+  const allowed = (url) => {
+    try {
+      const u = new URL(url);
+      return /^https?:$/.test(u.protocol) &&
+        (local || isPublicHost(u.hostname));
+    } catch (_) {
+      return false;
+    }
+  };
+  const asData = async (url) => {
+    if (!allowed(url)) return null;
+    try {
+      const res = await get(url);
+      if (!res.ok) return null;
+      const body = await readBounded(res, ICON_MAX_BYTES);
+      if (!body || !/^image\//.test(body.type)) return null;
+      return dataUrlOf(body.bytes, body.type);
+    } catch (_) {
+      return null;
+    }
+  };
+  const candidates = engineIconCandidates(prePath, { allowLocal: local });
+  for (const url of candidates) {
+    const data = await asData(url);
+    if (data) return data;
+  }
+  if (!candidates.length) return null;
+  // Last: the icon the home page names in its head.
+  try {
+    const page = await get(`${prePath}/`);
+    if (!page.ok) return null;
+    const body = await readBounded(page, PAGE_MAX_BYTES);
+    if (!body) return null;
+    const html = new TextDecoder().decode(body.bytes);
+    const named = iconLinkFromHtml(html, `${prePath}/`);
+    if (named) return await asData(named);
+  } catch (_) { /* the letter */ }
+  return null;
 }
 
 /**
@@ -283,23 +500,57 @@ export function openTabs(win, tabs) {
 }
 
 /** Sends the first spaces once the spaces bar is drawn (up to 10 s). */
-function sendSpaces(win, names, tries = 0) {
+function sendSpaces(win, specs, tries = 0) {
   if (win.closed) return;
   if (!win.document.getElementById("hune-spaces") && tries < 40) {
-    win.setTimeout(() => sendSpaces(win, names, tries + 1), 250);
+    win.setTimeout(() => sendSpaces(win, specs, tries + 1), 250);
     return;
   }
   win.dispatchEvent(
-    new win.CustomEvent(SPACES_EVENT, { detail: JSON.stringify(names) }),
+    new win.CustomEvent(SPACES_EVENT, {
+      detail: JSON.stringify(specs.map((s) => s.name)),
+    }),
   );
+  if (specs.some((s) => s.color || s.icon)) keepLooks(win, specs);
+}
+
+/**
+ * hune-spaces makes the spaces from their names; the colour and icon the
+ * user chose are written into the looks once the spaces are in the
+ * workspaces store (up to 10 s).
+ */
+function keepLooks(win, specs, tries = 0) {
+  const r = looksFromStore(
+    Services.prefs.getStringPref(WORKSPACES_PREF, "{}"),
+    specs,
+    parseLooks(Services.prefs.getStringPref(LOOKS_PREF, "{}")),
+  );
+  if (r.waiting && tries < 40 && !win.closed) {
+    win.setTimeout(() => keepLooks(win, specs, tries + 1), 250);
+    return;
+  }
+  if (r.changed) {
+    Services.prefs.setStringPref(LOOKS_PREF, JSON.stringify(r.looks));
+  }
+}
+
+function parseLooks(text) {
+  try {
+    const looks = JSON.parse(text || "{}");
+    return looks && typeof looks === "object" && !Array.isArray(looks)
+      ? looks
+      : {};
+  } catch (_) {
+    return {};
+  }
 }
 
 function applyPending(win) {
   const tabs = pending.tabs.splice(0);
   if (tabs.length) openTabs(win, tabs);
-  const names = pending.spaces;
+  const specs = pending.spaces;
   pending.spaces = null;
-  if (names?.length) sendSpaces(win, names);
+  if (specs?.length) sendSpaces(win, specs);
 }
 
 function watch() {
@@ -327,9 +578,9 @@ export function addTabs(tabs) {
 }
 
 /** The first spaces: now, or in the browser window once it opens. */
-export function setupSpaces(names) {
-  if (!names.length) return;
-  pending.spaces = names;
+export function setupSpaces(spaces) {
+  if (!spaces.length) return;
+  pending.spaces = spaces.map((s) => (typeof s === "string" ? { name: s } : s));
   deliver();
 }
 

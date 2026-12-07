@@ -15,13 +15,20 @@ import {
   amoPackageUrl,
   chromiumExtensionName,
   createPasswordStep,
+  dataUrlOf,
+  fetchIcons,
   firefoxExtensions,
   HISTORY_DAYS_DEFAULT,
   HISTORY_PAGE_ROWS,
+  iconTargets,
   importHistory,
   installOne,
   isAmoUrl,
+  isPublicHost,
   MAX_VISITS_PER_PAGE,
+  readBounded,
+  rowState,
+  summarize,
   uniqueNames,
 } from "./chrome/modules/HuneImportCore.mjs";
 
@@ -654,4 +661,180 @@ Deno.test("CA-03 : installOne reports a refusal in the permissions panel", async
   );
   assertEquals(r, "cancelled");
   assertEquals(a.log.installed, false);
+});
+
+Deno.test("CA-12 : a step's report is a row state; the summary counts what came in", () => {
+  assertEquals(rowState(null), "running");
+  assertEquals(rowState("skipped"), "skipped");
+  assertEquals(rowState(true), "done");
+  assertEquals(rowState(false), "failed");
+  assertEquals(
+    summarize([
+      { state: "done", count: 12 },
+      { state: "done", count: NaN },
+      { state: "done", count: 3000 },
+      { state: "failed", count: NaN },
+      { state: "running", count: NaN },
+      { state: "waiting", count: NaN },
+      { state: "skipped", count: NaN },
+    ]),
+    { items: 3012, failed: 1, done: 3, open: 2 },
+  );
+});
+
+Deno.test("CA-16 : icons are asked once per site, web addresses only", () => {
+  const targets = iconTargets([
+    "https://a.example/one",
+    "https://a.example/two",
+    "http://b.example:8080/x",
+    "ftp://c.example/file",
+    "javascript:alert(1)",
+    "not a url",
+    "file:///C:/x.html",
+  ]);
+  assertEquals(targets, [
+    {
+      origin: "https://a.example",
+      pages: ["https://a.example/one", "https://a.example/two"],
+    },
+    { origin: "http://b.example:8080", pages: ["http://b.example:8080/x"] },
+  ]);
+});
+
+Deno.test("CA-16 : a bookmark cannot send the browser into the user's own network", () => {
+  for (
+    const host of [
+      "localhost",
+      "app.localhost",
+      "127.0.0.1",
+      "10.0.0.5",
+      "172.16.0.1",
+      "172.31.255.255",
+      "192.168.1.10",
+      "169.254.169.254",
+      "100.64.0.1",
+      "0.0.0.0",
+      "224.0.0.1",
+      "printer.local",
+      "nas.internal",
+      "router.lan",
+      "gateway.home.arpa",
+      "intranet",
+      "wiki",
+      "[::1]",
+      "::1",
+      "fe80::1",
+      "",
+    ]
+  ) assertEquals(isPublicHost(host), false, host);
+  for (
+    const host of [
+      "example.com",
+      "www.example.co.uk",
+      "8.8.8.8",
+      "172.32.0.1",
+      "172.15.0.1",
+      "100.63.0.1",
+      "localhost.example.com",
+      "EXAMPLE.org.",
+    ]
+  ) assertEquals(isPublicHost(host), true, host);
+  assertEquals(
+    iconTargets([
+      "http://localhost:3000/x",
+      "http://192.168.0.1/",
+      "https://printer.local/",
+      "http://[::1]:8080/",
+      "https://example.com/a",
+    ]).map((t: { origin: string }) => t.origin),
+    ["https://example.com"],
+  );
+  assertEquals(
+    iconTargets(["http://localhost:3000/x"], { allowLocal: true }).length,
+    1,
+    "tests may reach their own server",
+  );
+});
+
+Deno.test("CA-16 : an answer is read through a byte limit, from its length or from the stream", async () => {
+  const png = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
+  const ok = await readBounded(
+    new Response(png, { headers: { "content-type": "image/png" } }),
+    100,
+  );
+  assertEquals([...(ok?.bytes ?? [])], [...png]);
+  assertEquals(ok?.type, "image/png");
+  // Declared too big: refused without reading.
+  let read = 0;
+  const declared = new Response(
+    new ReadableStream({
+      pull(c) {
+        read++;
+        c.enqueue(new Uint8Array(10));
+      },
+    }),
+    { headers: { "content-length": "5000" } },
+  );
+  assertEquals(await readBounded(declared, 100), null);
+  assertEquals(read <= 1, true, "the stream was not read");
+  // No length: cut as soon as it goes past the limit.
+  let chunks = 0;
+  const streamed = new Response(
+    new ReadableStream({
+      pull(c) {
+        chunks++;
+        c.enqueue(new Uint8Array(40));
+      },
+    }),
+  );
+  assertEquals(await readBounded(streamed, 100), null);
+  assert(chunks < 10, `stopped at the limit (${chunks} chunks)`);
+  assertEquals(await readBounded(new Response(""), 100), null);
+  assertEquals(
+    dataUrlOf(new Uint8Array([104, 105]), "image/png; charset=x"),
+    "data:image/png;base64,aGk=",
+  );
+});
+
+Deno.test("CA-16 : the icon fetch counts found and failed, a few sites at a time", async () => {
+  const urls = Array.from({ length: 10 }, (_, i) => `https://s${i}.example/`);
+  let running = 0;
+  let peak = 0;
+  const progress: number[] = [];
+  const r = await fetchIcons({
+    urls,
+    gapMs: 0,
+    fetchOne: async ({ origin }: { origin: string }) => {
+      running++;
+      peak = Math.max(peak, running);
+      await Promise.resolve();
+      running--;
+      if (origin.includes("s3")) throw new Error("refused");
+      return !origin.includes("s7");
+    },
+    onProgress: ({ done }: { done: number }) => progress.push(done),
+  });
+  assertEquals(r, { total: 10, found: 8, failed: 2, cancelled: false });
+  assert(peak <= 4, `at most 4 at a time, saw ${peak}`);
+  assertEquals(progress.at(-1), 10);
+});
+
+Deno.test("CA-16 : cancelling stops the fetch before the next site", async () => {
+  const urls = Array.from({ length: 20 }, (_, i) => `https://s${i}.example/`);
+  const abort = new AbortController();
+  let asked = 0;
+  const r = await fetchIcons({
+    urls,
+    signal: abort.signal,
+    gapMs: 0,
+    concurrency: 2,
+    fetchOne: () => {
+      asked++;
+      if (asked === 3) abort.abort();
+      return Promise.resolve(true);
+    },
+  });
+  assert(r.cancelled);
+  assert(asked < 20, `stopped early (asked ${asked})`);
+  assertEquals(r.found, asked);
 });

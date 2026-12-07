@@ -291,7 +291,9 @@ export async function checkNewTab(
       m.executeScript(
         "return [...document.querySelectorAll('.ob-import .what .srow')].filter((r) => r.querySelector('input').checked).map((r) => r.dataset.state ?? '');",
       ),
-    (v: string[]) => v.length > 0 && !v.includes("running") && !v.includes(""),
+    (v: string[]) =>
+      v.length > 0 && !v.includes("running") && !v.includes("waiting") &&
+      !v.includes(""),
     60,
   );
   d.import = { appData, steps: imported };

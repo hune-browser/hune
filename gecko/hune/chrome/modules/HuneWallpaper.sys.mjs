@@ -390,13 +390,20 @@ export function maybeRefreshPack() {
         url: p.getStringPref(PREFS.packUrl, ""),
         now: Date.now(),
         lastChecked: Number(p.getStringPref(PREFS.packChecked, "0")),
-        fetchFn: (u) =>
-          fetch(u, {
+        fetchFn: (u) => {
+          // Not AbortSignal.timeout: it needs a window, and modules have none.
+          const { setTimeout } = ChromeUtils.importESModule(
+            "resource://gre/modules/Timer.sys.mjs",
+          );
+          const control = new AbortController();
+          setTimeout(() => control.abort(), 30000);
+          return fetch(u, {
             credentials: "omit",
             cache: "no-store",
             referrerPolicy: "no-referrer",
-            signal: AbortSignal.timeout(30000),
-          }),
+            signal: control.signal,
+          });
+        },
         listLocal,
         writeFile: async (name, bytes) => {
           await IOUtils.makeDirectory(packDir(), { ignoreExisting: true });
