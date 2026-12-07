@@ -166,7 +166,14 @@ export default class HuneTabs extends NoraComponentBase {
       } else draw(group, looks[group.id]);
     };
     // After the event: a closing tab is still in its folder when it fires.
-    const onTabsMoved = () => setTimeout(drawAll, 0);
+    let redraw = 0;
+    const onTabsMoved = () => {
+      if (redraw) return;
+      redraw = setTimeout(() => {
+        redraw = 0;
+        drawAll();
+      }, 0);
+    };
     const redrawOn = [
       "TabGrouped",
       "TabUngrouped",
@@ -429,6 +436,7 @@ export default class HuneTabs extends NoraComponentBase {
       strip.removeEventListener("TabGroupCollapse", onCollapse);
       strip.removeEventListener("TabGroupCreate", onCreate);
       for (const type of redrawOn) strip.removeEventListener(type, onTabsMoved);
+      clearTimeout(redraw);
       Services.prefs.removeObserver(FOLDERS_PREF, prefObserver);
     });
   }

@@ -167,6 +167,31 @@ async function live(): Promise<void> {
   const html = Deno.readTextFileSync(here("./perfmon.html"))
     .replace("/*TOKENS*/", tokens);
 
+  // Every sample taken while a browser runs is appended to a daily JSONL
+  // file as it arrives, so a day of normal use is kept without pressing
+  // anything and survives a crash or a restart of this tool.
+  const autosaveDir = arg(
+    "--autosave-dir",
+    path.join(Deno.env.get("USERPROFILE") ?? ".", "hune-perf-live"),
+  );
+  Deno.mkdirSync(autosaveDir, { recursive: true });
+  const autosaveFile = (t: number) =>
+    path.join(
+      autosaveDir,
+      `perfmon-${new Date(t).toISOString().slice(0, 10)}.jsonl`,
+    );
+  const appendAutosave = (sample: Sample) => {
+    try {
+      Deno.writeTextFileSync(
+        autosaveFile(sample.t),
+        JSON.stringify(sample) + "\n",
+        { append: true },
+      );
+    } catch (e) {
+      console.error("perfmon autosave:", e);
+    }
+  };
+
   const history: Sample[] = [];
   const KEEP = 3600e3;
   let session:
@@ -184,6 +209,7 @@ async function live(): Promise<void> {
     history.push(sample);
     while (history.length && history[0].t < tick.t - KEEP) history.shift();
     if (sessionActive && session) session.samples.push(sample);
+    if (Object.keys(sample.browsers).length) appendAutosave(sample);
   });
 
   const json = (body: unknown) =>
@@ -241,6 +267,27 @@ async function live(): Promise<void> {
           sessionActive = false;
           if (session) session.stoppedAt = Date.now();
           return json({ ok: true });
+        case "/api/autosave.csv": {
+          const day = url.searchParams.get("day") ??
+            new Date().toISOString().slice(0, 10);
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) break;
+          let text: string;
+          try {
+            text = Deno.readTextFileSync(
+              path.join(autosaveDir, `perfmon-${day}.jsonl`),
+            );
+          } catch {
+            break;
+          }
+          const samples = text.split("\n").filter(Boolean).map((l) =>
+            JSON.parse(l) as Sample
+          );
+          return download(
+            samplesToCsv(samples),
+            `hune-perfmon-${day}.csv`,
+            "text/csv",
+          );
+        }
         case "/api/session.csv":
           if (!session) break;
           return download(
@@ -276,6 +323,7 @@ async function live(): Promise<void> {
     },
   );
   console.log(`perfmon live: http://localhost:${port}  (Ctrl+C to stop)`);
+  console.log(`perfmon autosave: ${autosaveDir}`);
   Deno.addSignalListener("SIGINT", () => {
     sampler.stop();
     server.shutdown().then(() => Deno.exit(0));

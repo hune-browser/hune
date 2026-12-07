@@ -2918,3 +2918,24 @@ State of the base (origin/gecko at `1542465`, P2 to P8 merged, P1 not yet):
 - Drafts to have a native speaker read: all ten languages are
   machine-drafted. Least sure: ar (the dual and plural wording), hi, ja,
   ko, ru (register of the greeting and hints), zh.
+
+## 2026-12-07 - v0.9 P10: verification, bench, candidate (`features/v09-p10`)
+
+- Audit of every CA of `docs/plans/v0.9.md` and every point of #57 against
+  the merged code and the QA reports of real CI runs:
+  `docs/verification-v09.md`. Met in CI or host tests: most of them. Not
+  met: CA-43 (the global tint has prefs but no settings control), CA-92
+  (Chromium and Firefox import fixtures in the real browser), CA-93 (menu
+  sweep), CA-94 (budget check). Partial: CA-10 (Settings, Extensions and
+  Library keep native selects), CA-31, CA-56, CA-57, CA-73. Manual: Mica
+  (the runner has no GPU), folder sleep, drag and drop, install over v0.8.
+- Small fixes: the space theme picker's saturation area is a complete
+  slider for screen readers and its pending frame is cancelled on close;
+  the folders' redraw timer is coalesced and cleared on cleanup; perfmon
+  keeps every live sample in a daily JSONL file.
+- Bench (`hune/measure.ts`, headless, Thomas's desktop, build `ed7d165`):
+  first start 1.06 s, next start 0.67 s, 10 pages 1839 MB awake and
+  742 MB with background tabs asleep. Not comparable with the laptop
+  figures of 2026-12-04; not for publishing.
+- Final CI 47756392679 green at the first attempt (56 checks, one skip:
+  `mica`). Its installer is the candidate.
