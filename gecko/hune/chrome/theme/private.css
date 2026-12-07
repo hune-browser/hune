@@ -60,8 +60,10 @@
 
 /* The private new tab's icon in the tab strip (RC6, D3): Hune's private
    mark on its violet tile (hune/branding/icon-private-small.svg), not the
-   runtime's purple mask, readable on the dark tab strip. */
-:root[privatebrowsingmode="temporary"] .tabbrowser-tab[image*="privatebrowsing/favicon"] .tab-icon-image {
+   runtime's purple mask, readable on the dark tab strip. Not tied to the
+   root's privatebrowsingmode: the first tab gets its icon before the window
+   sets that attribute, and only a private tab carries this image. */
+.tabbrowser-tab[image*="privatebrowsing/favicon"] .tab-icon-image {
   content: url("chrome://hune-pages/content/favicon-private.svg");
 }
 

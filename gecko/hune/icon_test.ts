@@ -125,4 +125,11 @@ Deno.test("D3 : the private tab shows Hune's private mark, the same drawing as t
       css.includes('url("chrome://hune-pages/content/favicon-private.svg")'),
     "the private tab's icon is replaced",
   );
+  // The first private tab gets its icon before the window sets
+  // privatebrowsingmode: the rule must not wait for that attribute.
+  assert(
+    /\n\.tabbrowser-tab\[image\*="privatebrowsing\/favicon"\] \.tab-icon-image \{/
+      .test(css.replaceAll("\r\n", "\n")),
+    "the private tab's icon rule does not depend on the root attribute",
+  );
 });
