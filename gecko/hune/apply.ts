@@ -648,8 +648,9 @@ function rebrandPrivateBrowsing(
  * Names the engine's binaries carry as text, none of them read back by
  * Hune's own code: toast ids, a shortcut name, an error text, a launcher
  * name, the debug file name (docs/branding-residue.md lists what stays and
- * why). Same length as the original: a shorter name is padded with NULs,
- * which ends a C string early and leaves every offset where it was.
+ * why). Same length as the original: a shorter name is padded with spaces
+ * (a NUL would sit inside strings whose length is compiled in), so every
+ * offset stays where it was.
  */
 export interface EngineNameFix {
   file: string;
