@@ -19,6 +19,8 @@ import {
 const GLIDE_FRAMES = 8;
 /** A pixel step this big is a mouse notch, not a touchpad. */
 const NOTCH_PX = 50;
+/** How long a zoom has to hold before the page is trusted to keep it. */
+const HOLD_MS = 300;
 
 export class HuneZoomChild extends JSWindowActorChild {
   handleEvent(e) {
@@ -92,15 +94,81 @@ export class HuneZoomChild extends JSWindowActorChild {
     const pageY = win.scrollY + y;
     const screenX = (pageX - vv.pageLeft) * before;
     const screenY = (pageY - vv.pageTop) * before;
-    utils.setResolutionAndScaleTo(scale);
-    const to = anchoredOffset(pageX, pageY, screenX, screenY, scale);
-    utils.scrollToVisual(
-      to.x,
-      to.y,
-      utils.UPDATE_MAIN_THREAD ?? utils.UPDATE_TYPE_MAIN_THREAD ?? 1,
-      utils.SCROLL_MODE_INSTANT ?? 0,
-    );
+    try {
+      utils.setResolutionAndScaleTo(scale);
+      const to = anchoredOffset(pageX, pageY, screenX, screenY, scale);
+      utils.scrollToVisual(
+        to.x,
+        to.y,
+        utils.UPDATE_TYPE_MAIN_THREAD ?? 1,
+        utils.SCROLL_MODE_INSTANT ?? 0,
+      );
+    } catch (_) {
+      // No layout yet, or not a top document: watchHold sees the scale did
+      // not move and the stepped zoom takes over.
+    }
     this.report();
+  }
+
+  /**
+   * Whether this page can be enlarged through its visual viewport. The
+   * compositor's async zoom (APZ) keeps the scale; without it nothing
+   * holds a resolution, and Ctrl+wheel falls back to the stepped zoom.
+   */
+  canPinch() {
+    if (this.stepped) return false;
+    try {
+      return this.contentWindow?.windowUtils?.asyncPanZoomEnabled !== false;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /**
+   * After a zoom settles on `target`, checks that the page kept it. If the
+   * scale went back (no compositor zoom in this window), the page switches
+   * to the stepped zoom for good and replays the gesture as one step in.
+   */
+  watchHold(target, at) {
+    const win = this.contentWindow;
+    if (!win) return;
+    if (this.holdTimer) win.clearTimeout(this.holdTimer);
+    this.holdTimer = 0;
+    if (target <= MIN_SCALE + 0.01) return;
+    this.holdTimer = win.setTimeout(() => {
+      this.holdTimer = 0;
+      const scale = this.contentWindow?.visualViewport?.scale ?? 1;
+      if (scale >= target - 0.05) return;
+      this.stepped = true;
+      this.stopGlide();
+      this.zoomTo(MIN_SCALE);
+      this.step(-1, at);
+    }, HOLD_MS);
+  }
+
+  /**
+   * The fallback: one step of the window's zoom (Ctrl +/-), with the page
+   * point under the pointer kept under it once the page is laid out again.
+   * deltaY < 0 enlarges.
+   */
+  step(deltaY, at) {
+    const win = this.contentWindow;
+    if (!win) return;
+    const ratio = win.devicePixelRatio;
+    const pageX = win.scrollX + at.x;
+    const pageY = win.scrollY + at.y;
+    const onResize = () => {
+      win.removeEventListener("resize", onResize);
+      const k = ratio / win.devicePixelRatio;
+      win.scrollTo(pageX - at.x * k, pageY - at.y * k);
+    };
+    win.addEventListener("resize", onResize);
+    win.setTimeout(() => win.removeEventListener("resize", onResize), 2000);
+    try {
+      this.sendAsyncMessage("HuneZoom:Step", { enlarge: deltaY < 0 });
+    } catch (_) {
+      // The page is going away.
+    }
   }
 
   onWheel(e) {
@@ -109,8 +177,18 @@ export class HuneZoomChild extends JSWindowActorChild {
     e.preventDefault();
     e.stopPropagation();
     const vv = this.contentWindow?.visualViewport;
-    if (!vv) return;
     const at = { x: e.clientX, y: e.clientY };
+    if (!vv || !this.canPinch()) {
+      // A touchpad sends many small steps: one window step per notch-sized
+      // amount, not one per event.
+      if (e.deltaMode === 0 && Math.abs(e.deltaY) < NOTCH_PX) {
+        this.stepSum = (this.stepSum ?? 0) + e.deltaY;
+        if (Math.abs(this.stepSum) < NOTCH_PX) return;
+        this.stepSum = 0;
+      }
+      this.step(e.deltaY, at);
+      return;
+    }
     // Notches add up while a glide runs: each one starts from where the
     // last one is going.
     const from = this.glide?.to ?? vv.scale;
@@ -120,6 +198,7 @@ export class HuneZoomChild extends JSWindowActorChild {
     if (e.deltaMode === 0 && Math.abs(e.deltaY) < NOTCH_PX) {
       this.stopGlide();
       this.zoomTo(to, at);
+      this.watchHold(to, at);
       return;
     }
     this.glideTo(to, at);
@@ -144,7 +223,10 @@ export class HuneZoomChild extends JSWindowActorChild {
       );
       this.zoomTo(t >= 1 ? glide.to : scale, at);
       if (t < 1) glide.id = win.requestAnimationFrame(step);
-      else this.glide = null;
+      else {
+        this.glide = null;
+        this.watchHold(glide.to, at);
+      }
     };
     glide.id = win.requestAnimationFrame(step);
   }

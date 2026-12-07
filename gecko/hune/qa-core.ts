@@ -376,6 +376,40 @@ export async function tabState(m: MarionetteClient): Promise<string> {
   }
 }
 
+/**
+ * More evidence for a page that never came (#49), read from the window:
+ * the content processes (a launch that never ends leaves none at all), the
+ * selected browser's size and remoteness (a paint problem would leave a
+ * remote browser on a loaded page), what the page area paints, whether the
+ * first-paint sheet still applies, and the errors logged since `since`
+ * (the browser's Date.now(), see chromeNow).
+ */
+export async function blankEvidence(
+  m: MarionetteClient,
+  since: number,
+): Promise<Record<string, unknown>> {
+  try {
+    await m.setContext("chrome");
+    const win = await m.executeScript(`
+      const b = gBrowser.selectedBrowser, r = b.getBoundingClientRect();
+      const panels = document.getElementById("tabbrowser-tabpanels");
+      return {
+        processes: ChromeUtils.getAllDOMProcesses().map((p) => p.remoteType || "parent"),
+        children: Services.ppmm.childCount,
+        browser: { w: Math.round(r.width), h: Math.round(r.height),
+          remote: b.isRemoteBrowser, remoteType: b.remoteType ?? null,
+          uri: b.currentURI?.spec, busy: gBrowser.selectedTab.hasAttribute("busy") },
+        panelsBackground: panels ? getComputedStyle(panels).backgroundColor : null,
+        firstPaintSheet: !document.documentElement.hasAttribute("hune-theme"),
+        uptimeMs: Math.round(performance.now()),
+      };`);
+    const errors = await consoleErrors(m, since);
+    return { ...win as Record<string, unknown>, errors: errors.slice(-15) };
+  } catch (e) {
+    return { unreadable: String(e) };
+  }
+}
+
 export function finding(
   check: string,
   what: string,

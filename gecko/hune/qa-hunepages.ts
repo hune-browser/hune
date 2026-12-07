@@ -4,6 +4,7 @@
 // (CA-60) and `neterror` (CA-61).
 
 import {
+  blankEvidence,
   type Finding,
   finding,
   openTab,
@@ -140,24 +141,37 @@ export async function checkNetError(
   const port = freePort();
   const url = `http://127.0.0.1:${port}/`;
   for (const theme of ["day", "night"]) {
-    const s = await start(bin, {
-      prefs: {
-        "hune.theme.mode": theme,
-        "browser.aboutwelcome.enabled": false,
-        "hune.onboarding.done": true,
-      },
-    });
+    const prefs = {
+      "hune.theme.mode": theme,
+      "browser.aboutwelcome.enabled": false,
+      "hune.onboarding.done": true,
+    };
+    let s = await start(bin, { prefs });
     let server: Deno.HttpServer | undefined;
     try {
-      await openTab(s.m, url);
-      const shown = await poll(
-        // On an error page location.href is still the failed address.
-        () => s.m.executeScript("return document.documentURI;"),
-        (h) => String(h).startsWith("about:neterror"),
-        45,
-      );
+      const errorPage = async () => {
+        await openTab(s.m, url);
+        return await poll(
+          // On an error page location.href is still the failed address.
+          () => s.m.executeScript("return document.documentURI;"),
+          (h) => String(h).startsWith("about:neterror"),
+          45,
+        );
+      };
+      let shown = await errorPage();
+      if (!String(shown).startsWith("about:neterror")) {
+        // Issue #49: a session whose first web page never gets a content
+        // process stays on about:blank, day or night. The evidence is kept
+        // and a new session tries again, as the pages check does; a page
+        // that stays blank there too is a finding.
+        d[`${theme}-restart`] = await blankEvidence(s.m, 0);
+        await quit(s);
+        s = await start(bin, { prefs });
+        shown = await errorPage();
+      }
       d[`${theme}-page`] = shown;
       if (!String(shown).startsWith("about:neterror")) {
+        d[`${theme}-blank`] = await blankEvidence(s.m, 0);
         f.push(finding(
           "neterror",
           `${theme}: a refused port does not show the error page`,

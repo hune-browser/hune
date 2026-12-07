@@ -397,7 +397,9 @@ export async function checkPrivate(
  * the point under the pointer (the page's visual viewport grows, the point
  * stays put, the text zoom stays at 100 %); the address field shows the
  * level only while zoomed and a click on it goes back to 100 %; the main
- * menu has no zoom row.
+ * menu has no zoom row. Where the page cannot hold a visual zoom (no
+ * compositor zoom), the stepped zoom into the pointer is accepted;
+ * `details.mode` says which one ran.
  */
 export async function checkZoomPill(
   bin: string,
@@ -410,9 +412,13 @@ export async function checkZoomPill(
       finding("zoom-pill", what, JSON.stringify(got), "visible bug", where),
     );
   await withHune(bin, {}, async ({ m }) => {
-    await m.executeScript(
-      `gBrowser.selectedTab = gBrowser.addTrustedTab("data:text/html,<body style='margin:0;height:3000px;width:3000px'><p>zoom</p>"); return true;`,
+    // Marionette's content context must follow the new tab: without the
+    // switch, visualViewport was read in the first tab (always 1).
+    await openTab(
+      m,
+      "data:text/html,<body style='margin:0;height:3000px;width:3000px'><p>zoom</p>",
     );
+    await m.setContext("chrome");
     await sleep(3500);
     const state = `
       const p = document.getElementById("hune-zoom-indicator");
@@ -440,24 +446,38 @@ export async function checkZoomPill(
           WheelEvent.DOM_DELTA_LINE, Ci.nsIDOMWindowUtils.MODIFIER_CONTROL, 0, -1, 0);
       }
       return true;`;
+    d.apz = await m.executeScript(
+      `return gBrowser.selectedBrowser.ownerGlobal.windowUtils.asyncPanZoomEnabled;`,
+    );
     await m.executeScript(wheel);
-    await sleep(1200);
+    // A glide (8 frames), the hold check (300 ms) and, in the fallback, one
+    // stepped zoom and its reflow.
+    await sleep(2500);
     const vv = await viewport();
     const after = await state_(m, state);
     d.viewport = vv;
     d.afterWheel = after;
-    if (!(vv.scale > 1.2)) {
-      bad("Ctrl+wheel does not zoom the page like a pinch", vv);
+    // The pinch route: the visual viewport grows, the text zoom stays 1.
+    // The fallback (no compositor zoom in this session): the window's
+    // stepped zoom, still into the point under the pointer.
+    const mode = vv.scale > 1.2 && after.zoom === 1
+      ? "pinch"
+      : vv.scale < 1.01 && after.zoom > 1.05
+      ? "stepped"
+      : "none";
+    d.mode = mode;
+    if (mode === "none") {
+      bad("Ctrl+wheel does not zoom the page", { vv, zoom: after.zoom });
     } else {
       // The page point under the pointer before (300, 200) is under it after.
-      const px = vv.left + 300 / vv.scale;
-      const py = vv.top + 200 / vv.scale;
+      const z = vv.scale * after.zoom;
+      const px = vv.left + 300 / z;
+      const py = vv.top + 200 / z;
       d.pointKept = { px, py };
       if (Math.abs(px - 300) > 6 || Math.abs(py - 200) > 6) {
         bad("the zoom does not keep the point under the pointer", d.pointKept);
       }
     }
-    if (after.zoom !== 1) bad("Ctrl+wheel still changes the text zoom", after);
     if (after.hidden || !after.inField || !/^\d+ %$/.test(after.text)) {
       bad("no level in the address field while zoomed", after);
     }
@@ -468,8 +488,8 @@ export async function checkZoomPill(
     const back = await viewport();
     const reset = await state_(m, state);
     d.afterReset = { back, reset };
-    if (Math.abs(back.scale - 1) > 0.01) {
-      bad("the indicator does not return to 100 %", back);
+    if (Math.abs(back.scale - 1) > 0.01 || reset.zoom !== 1) {
+      bad("the indicator does not return to 100 %", { back, zoom: reset.zoom });
     }
     if (!reset.hidden) bad("the indicator stays at 100 %", reset);
     const zoomRow = await m.executeScript(
