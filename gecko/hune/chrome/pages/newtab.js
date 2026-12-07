@@ -148,6 +148,7 @@
     extensions: "about:hune-extensions",
     memory: "about:usage",
     config: "about:config",
+    translations: "about:translations",
     test: "about:hune-test",
     newtab: "about:newtab",
     welcome: "about:welcome",

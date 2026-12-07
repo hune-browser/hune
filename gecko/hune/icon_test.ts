@@ -22,7 +22,9 @@ for (
   const [set, dir, min] of [["app", ICONS, 90], [
     "private",
     path.join(ICONS, "private"),
-    55,
+    // The private tile is a lighter violet (RC6, D3): only the sand mark
+    // and its blend are brighter.
+    118,
   ]] as const
 ) {
   for (const size of [16, 24, 32, 48]) {
@@ -72,3 +74,55 @@ for (const ico of ["hune.ico", "private/private.ico"]) {
     for (const s of [16, 24, 32, 48, 256]) assert(sizes.has(s), `no ${s}px`);
   });
 }
+
+/** Mean colour of a 2 px ring just inside the tile's rounded edge, at 48 px. */
+async function tileColour(dir: string): Promise<[number, number, number]> {
+  const img = await decodePng(
+    await Deno.readFile(path.join(dir, "icon48.png")),
+  );
+  const sum = [0, 0, 0];
+  let n = 0;
+  for (
+    const [x, y] of [[24, 3], [24, 4], [3, 24], [4, 24], [44, 24], [24, 44]]
+  ) {
+    const i = (y * 48 + x) * 4;
+    if (img.data[i + 3] < 200) continue;
+    for (let c = 0; c < 3; c++) sum[c] += img.data[i + c];
+    n++;
+  }
+  return sum.map((v) => v / Math.max(1, n)) as [number, number, number];
+}
+
+Deno.test("D3 : the private icon is not the app icon, and reads on a dark taskbar", async () => {
+  const app = await tileColour(ICONS);
+  const priv = await tileColour(path.join(ICONS, "private"));
+  const dist = Math.hypot(app[0] - priv[0], app[1] - priv[1], app[2] - priv[2]);
+  assert(dist > 60, `tiles too alike: ${app} vs ${priv}`);
+  // Windows' dark taskbar is about #202020: the tile must stand out of it.
+  const lum = (c: number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  assert(
+    lum(priv) - 32 > 25,
+    `private tile too dark on a dark taskbar: ${priv}`,
+  );
+  // Violet, the night's detail colour: blue above red above green.
+  assert(priv[2] > priv[0] && priv[0] > priv[1], `not violet: ${priv}`);
+});
+
+Deno.test("D3 : the private tab shows Hune's private mark, the same drawing as the private icon", () => {
+  const here = path.dirname(path.fromFileUrl(import.meta.url));
+  const fav = Deno.readTextFileSync(
+    path.join(here, "chrome", "pages", "favicon-private.svg"),
+  ).replaceAll("\r\n", "\n");
+  const small = Deno.readTextFileSync(
+    path.join(here, "branding", "icon-private-small.svg"),
+  ).replaceAll("\r\n", "\n");
+  assert(fav === small, "favicon-private.svg is icon-private-small.svg");
+  const css = Deno.readTextFileSync(
+    path.join(here, "chrome", "theme", "private.css"),
+  );
+  assert(
+    css.includes('[image*="privatebrowsing/favicon"] .tab-icon-image') &&
+      css.includes('url("chrome://hune-pages/content/favicon-private.svg")'),
+    "the private tab's icon is replaced",
+  );
+});

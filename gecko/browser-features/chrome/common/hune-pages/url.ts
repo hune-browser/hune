@@ -57,6 +57,9 @@ export const HUNE_ROUTES: Record<string, HuneRoute> = {
   },
   memory: { about: "about:usage", file: "memory.html" },
   config: { about: "about:config" },
+  // The page translator (RC6, E2): Firefox's own page, shown as
+  // hune://translations, never as about:translations.
+  translations: { about: "about:translations" },
   test: { about: "about:hune-test", file: "hune-test.html" },
   newtab: { about: "about:newtab", hidden: true },
   welcome: { about: "about:welcome", hidden: true },

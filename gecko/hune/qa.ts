@@ -27,6 +27,13 @@
 //               be cancelled; the engines show their logos; the Spaces
 //               step makes the spaces it shows; a language change keeps
 //               the same page.
+//   import-icons-budget, import-extensions, logo-plates, urlbar-loader,
+//   translations-name, private-favicon   RC6 agent P (docs/prd-rc6.md):
+//               the icon pass of an import leaves under 5 % of bookmarks
+//               without an icon; the Extensions step lists, searches and
+//               scrolls 40 extensions; every logo on one plate; the loading
+//               line spans the address field; hune://translations; the
+//               private tab's mark.
 //   bookmarks   no Mozilla default bookmark in a new profile.
 //   features    spaces, Ctrl+K palette, Glance, split view, mods, importer
 //               and the settings (backup of tabs and spaces) work; the
@@ -175,8 +182,11 @@ import {
   checkBookmarks,
   checkEnginesBrands,
   checkEnginesLogos,
+  checkImportExtensions,
   checkImportFavicons,
+  checkImportIconsBudget,
   checkImportProgress,
+  checkLogoPlates,
   checkMigration,
   checkOnboarding,
   checkOnboardingFit,
@@ -184,6 +194,11 @@ import {
   checkOnboardingSpaces,
 } from "./qa-onboarding.ts";
 import { checkPacks, checkPacksDownload } from "./qa-packs.ts";
+import {
+  checkPrivateFavicon,
+  checkTranslationsName,
+  checkUrlbarLoader,
+} from "./qa-rc6pages.ts";
 import { checkPages, checkRoutes, checkSelects } from "./qa-pages.ts";
 import { checkNetError, checkPagesGlow } from "./qa-hunepages.ts";
 import {
@@ -252,6 +267,7 @@ export * from "./qa-rc5tabs.ts";
 export * from "./qa-spaces.ts";
 export * from "./qa-site.ts";
 export * from "./qa-budget.ts";
+export * from "./qa-rc6pages.ts";
 
 /** Runs a command and writes step-<name>.json (CI steps in the report). */
 async function runStep(
@@ -334,7 +350,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   const only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,import-icons-budget,import-extensions,logo-plates,urlbar-loader,translations-name,private-favicon",
   ).split(",");
   const langs = arg("--langs", "en-US,fr,de").split(",");
   const themes = arg("--themes", "day,night").split(",");
@@ -354,6 +370,15 @@ async function main(): Promise<void> {
   await go("onboarding-fit", (d, f) => checkOnboardingFit(bin, d, f));
   await go("import-progress", (d, f) => checkImportProgress(bin, d, f));
   await go("import-favicons", (d, f) => checkImportFavicons(bin, d, f));
+  await go(
+    "import-icons-budget",
+    (d, f) => checkImportIconsBudget(bin, d, f),
+  );
+  await go("import-extensions", (d, f) => checkImportExtensions(bin, d, f));
+  await go("logo-plates", (d, f) => checkLogoPlates(bin, d, f));
+  await go("urlbar-loader", (d, f) => checkUrlbarLoader(bin, d, f));
+  await go("translations-name", (d, f) => checkTranslationsName(bin, d, f));
+  await go("private-favicon", (d, f) => checkPrivateFavicon(bin, d, f));
   await go("engines-logos", (d, f) => checkEnginesLogos(bin, d, f));
   await go("engines-brands", (d, f) => checkEnginesBrands(bin, d, f));
   await go("onboarding-spaces", (d, f) => checkOnboardingSpaces(bin, d, f));

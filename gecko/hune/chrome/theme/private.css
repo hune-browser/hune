@@ -58,6 +58,13 @@
   display: block !important;
 }
 
+/* The private new tab's icon in the tab strip (RC6, D3): Hune's private
+   mark on its violet tile (hune/branding/icon-private-small.svg), not the
+   runtime's purple mask, readable on the dark tab strip. */
+:root[privatebrowsingmode="temporary"] .tabbrowser-tab[image*="privatebrowsing/favicon"] .tab-icon-image {
+  content: url("chrome://hune-pages/content/favicon-private.svg");
+}
+
 :root[privatebrowsingmode="temporary"] .private-browsing-indicator-icon {
   list-style-image: url("chrome://hune/content/private-mark.svg");
   -moz-context-properties: fill, fill-opacity;

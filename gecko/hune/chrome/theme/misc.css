@@ -519,13 +519,16 @@
 }
 
 :root[hune-theme] #urlbar-container::after {
+  /* The loading gust (RC6, A9): drawn over the whole field, in its bottom
+     2 px, clipped by the field's own rounding, so it runs from the bar's
+     first pixel to its last and stops exactly at its end. */
   content: "";
   position: absolute;
-  inset: auto 18px 2px;
-  height: 2px;
-  border-radius: 2px;
+  inset: 0;
+  border-radius: var(--hune-r-control);
   background: linear-gradient(90deg, transparent, var(--hune-dusk), transparent) no-repeat;
-  background-size: 35% 100%;
+  background-size: 35% 2px;
+  background-position: -40% 100%;
   opacity: 0;
   pointer-events: none;
   transition: opacity .3s var(--hune-ease-soft);
@@ -538,8 +541,8 @@
 }
 
 @keyframes hune-gust-run {
-  from { background-position: -40% 0; }
-  to { background-position: 140% 0; }
+  from { background-position: -40% 100%; }
+  to { background-position: 140% 100%; }
 }
 
 /* Downloads: Hune's arrow, a dusk progress ring, the arrow dips when a
