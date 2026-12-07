@@ -2553,7 +2553,7 @@
           if (url) {
             const img = make("img");
             img.alt = "";
-            img.width = img.height = 24;
+            img.classList.toggle("packaged", url.startsWith("chrome://hune-pages/"));
             img.src = url;
             icon.append(img);
           }

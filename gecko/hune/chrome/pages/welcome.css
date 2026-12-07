@@ -298,18 +298,23 @@ html.in-window .ob {
 .engine[aria-checked="true"] .radio { box-shadow: inset 0 0 0 5px var(--accent); }
 .engine:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
+/* Every engine and browser logo sits on the same plate (tokens.css,
+   "agent P"): a packaged mark (engines/*.svg, browsers/*.svg) fills it, a
+   program's or a site's icon sits inside it, a letter when there is none. */
 .logo {
   display: inline-grid;
   place-items: center;
   flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--r-sm);
+  width: var(--brand-plate-size);
+  height: var(--brand-plate-size);
+  overflow: hidden;
+  border-radius: var(--brand-plate-radius);
+  background: var(--brand-plate);
+  box-shadow: inset 0 0 0 1px var(--brand-plate-line);
 }
-
-/* A packaged mark is a tile of its own (engines/*.svg): drawn at the box size. */
-.logo img { width: 28px; height: 28px; object-fit: contain; border-radius: var(--r-sm); }
-.logo.blank { background: var(--hover); color: var(--muted); font: 600 12px/1 var(--font-sans); }
+.logo img { width: var(--brand-plate-glyph); height: var(--brand-plate-glyph); object-fit: contain; }
+.logo img.packaged { width: 100%; height: 100%; }
+.logo.blank { color: var(--brand-plate-letter); font: 600 13px/1 var(--font-sans); }
 
 /* --------------------------------------------------------------- adblock */
 

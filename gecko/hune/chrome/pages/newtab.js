@@ -202,6 +202,7 @@
           img.hidden = false;
           $("engine-glass").setAttribute("hidden", "");
         };
+        img.classList.toggle("packaged", url.startsWith("chrome://hune-pages/"));
         img.src = url;
       }
     } catch (e) {

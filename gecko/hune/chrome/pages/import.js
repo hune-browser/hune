@@ -784,10 +784,12 @@
     vivaldi: ["%LAD%\\Vivaldi\\Application\\vivaldi.exe", "%PF%\\Vivaldi\\Application\\vivaldi.exe"],
     opera: ["%LAD%\\Programs\\Opera\\opera.exe"],
     "opera-gx": ["%LAD%\\Programs\\Opera GX\\opera.exe"],
+    "chromium-360se": ["%AD%\\360se6\\Application\\360se.exe", "%PF86%\\360se6\\Application\\360se.exe", "%LAD%\\360se6\\Application\\360se.exe"],
   };
-  // The marks packaged in pages/browsers/ come first: they need no installed
-  // program and look the same everywhere. A browser with no mark gets its
-  // program's icon, then its first letter.
+  // The browser's own program icon comes first: the real logo, read from
+  // the program installed on this computer (it was found there). Then the
+  // marks packaged in pages/browsers/, then its first letter. All of them
+  // sit on the same plate (tokens.css, "agent P").
   const LOGO = {
     chrome: "chrome",
     "chrome-beta": "chrome",
@@ -811,13 +813,15 @@
   const packagedLogo = (key) =>
     LOGO[key] ? `chrome://hune-pages/content/browsers/${LOGO[key]}.svg` : null;
   async function browserIcon(key) {
-    const packaged = packagedLogo(key);
-    if (packaged) return packaged;
+    return (await programIcon(key)) ?? packagedLogo(key);
+  }
+  async function programIcon(key) {
     if (OS !== "WINNT") return null;
     const vars = {
       "%PF%": Services.env.get("ProgramFiles"),
       "%PF86%": Services.env.get("ProgramFiles(x86)"),
       "%LAD%": Services.env.get("LOCALAPPDATA"),
+      "%AD%": Services.env.get("APPDATA"),
     };
     for (const template of EXE[key] ?? []) {
       const base = vars[template.match(/^%\w+%/)[0]];
@@ -1163,7 +1167,7 @@
         if (!url) return;
         const img = document.createElement("img");
         img.alt = "";
-        img.width = img.height = 24;
+        img.classList.toggle("packaged", url.startsWith("chrome://hune-pages/"));
         img.src = url;
         avatar.replaceChildren(img);
       });
@@ -1585,6 +1589,7 @@
         if (!url) return;
         const img = document.createElement("img");
         img.alt = "";
+        img.classList.toggle("packaged", url.startsWith("chrome://hune-pages/"));
         img.src = url;
         logo.replaceChildren(img);
       });

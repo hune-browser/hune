@@ -235,8 +235,8 @@
           const img = document.createElement("img");
           img.alt = "";
           img.src = url;
-          // A site's own favicon is small: kept at its size, not stretched to a tile.
-          if (!url.startsWith("chrome://hune-pages/")) img.style.width = img.style.height = "20px";
+          // A packaged mark fills the plate; a site's own icon sits inside it.
+          img.classList.toggle("packaged", url.startsWith("chrome://hune-pages/"));
           logo.className = "logo";
           logo.replaceChildren(img);
         }).catch(() => { /* the letter stays */ });

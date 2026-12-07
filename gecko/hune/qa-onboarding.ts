@@ -1182,6 +1182,120 @@ export async function checkImportExtensions(
   }
 }
 
+/** The plate of every logo matched by `selector`, as the page draws it. */
+const READ_PLATES = `
+  return [...document.querySelectorAll(arguments[0])].map((p) => {
+    const cs = getComputedStyle(p);
+    const r = p.getBoundingClientRect();
+    const img = p.querySelector("img");
+    return { w: Math.round(r.width), h: Math.round(r.height),
+      radius: cs.borderTopLeftRadius, bg: cs.backgroundColor,
+      src: img ? img.currentSrc || img.src : "",
+      shown: img ? img.complete && img.naturalWidth > 0 : !!p.textContent.trim() };
+  });
+`;
+
+/**
+ * RC6, Thomas: one plate under every engine and browser logo, on every
+ * page, day and night: the same size, rounding and white, each logo drawn
+ * (or its letter), and Google's mark the real G.
+ */
+export async function checkLogoPlates(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  type Plate = {
+    w: number;
+    h: number;
+    radius: string;
+    bg: string;
+    src: string;
+    shown: boolean;
+  };
+  const s = await start(bin, {
+    prefs: { "browser.aboutwelcome.enabled": false },
+  });
+  const { m } = s;
+  let base: string | undefined;
+  const seen: Record<string, Plate[]> = {};
+  try {
+    base = await plant(s, {
+      browsers: FOUR_BROWSERS,
+      origins: ["http://127.0.0.1:9"],
+      bookmarks: 3,
+      history: 0,
+      cookies: 0,
+    });
+    for (const theme of ["day", "night"]) {
+      await m.setContext("chrome");
+      await m.executeScript(
+        `Services.prefs.setStringPref("hune.theme.mode", arguments[0]);`,
+        [theme],
+      );
+      await openWelcome(m, "search");
+      seen[`welcome-engines-${theme}`] = await poll<Plate[]>(
+        () => m.executeScript(READ_PLATES, ["#engines .engine .logo"]),
+        (v) => v.length > 0 && v.every((p) => p.shown),
+        30,
+      ) ?? [];
+      await openWelcome(m, "import");
+      seen[`welcome-browsers-${theme}`] = await poll<Plate[]>(
+        () => m.executeScript(READ_PLATES, [".browsers .browser .logo"]),
+        (v) => v.length > 0 && v.every((p) => p.shown),
+        30,
+      ) ?? [];
+      await openTab(m, "about:settings#search");
+      seen[`settings-engines-${theme}`] = await poll<Plate[]>(
+        () => m.executeScript(READ_PLATES, [".engine .engine-icon"]),
+        (v) => v.length > 0 && v.every((p) => p.shown),
+        30,
+      ) ?? [];
+    }
+    d.plates = seen;
+    const all = Object.entries(seen).flatMap(([k, v]) =>
+      v.map((p) => ({ k, ...p }))
+    );
+    const odd = all.filter((p) =>
+      p.w !== 32 || p.h !== 32 || p.radius !== "8px" ||
+      p.bg !== "rgb(255, 255, 255)" || !p.shown
+    );
+    if (!all.length || odd.length) {
+      f.push(finding(
+        "logo-plates",
+        "a logo is not on the shared 32 px white plate rounded 8 px, or does not show",
+        JSON.stringify(odd.slice(0, 10)),
+        "visible bug",
+        "hune/chrome/theme/tokens.css",
+      ));
+    }
+    for (const k of Object.keys(seen)) {
+      if (!seen[k].length) {
+        f.push(finding(
+          "logo-plates",
+          `no logo found in ${k}`,
+          "",
+          "visible bug",
+          "hune/chrome/pages",
+        ));
+      }
+    }
+    const google = all.filter((p) => /google/i.test(p.src));
+    if (google.some((p) => !p.src.endsWith("/engines/google.svg"))) {
+      f.push(finding(
+        "logo-plates",
+        "Google's tile does not use the packaged four-colour G",
+        JSON.stringify(google),
+        "visible bug",
+        "hune/chrome/pages/engines/google.svg",
+      ));
+    }
+  } finally {
+    await unplant(s, base);
+    await quit(s);
+  }
+}
+
 async function iconsOf(
   m: Parameters<typeof openTab>[0],
   pages: string[],

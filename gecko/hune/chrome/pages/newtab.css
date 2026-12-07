@@ -241,13 +241,19 @@ main {
   color: var(--muted);
 }
 
-/* The packaged engine marks carry their own white tile: drawn at the box size. */
+/* The engine's logo on the same plate as everywhere (tokens.css, "agent
+   P"), at the field's size: white, rounded a quarter of its side. */
 .engine img,
 .engine svg {
   width: 22px;
   height: 22px;
   border-radius: 6px;
 }
+.engine img {
+  box-sizing: border-box;
+  background: var(--brand-plate, #FFFFFF);
+}
+.engine img:not(.packaged) { padding: 3px; }
 
 .search input {
   flex: 1;
