@@ -115,7 +115,7 @@
   inset-inline: auto var(--hune-peek-inset) !important;
 }
 
-:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"]) #sidebar-container sidebar-main {
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"]) #sidebar-container :is(sidebar-main, #hune-sidebar-head) {
   padding-inline: var(--hune-peek-inset) !important;
 }
 

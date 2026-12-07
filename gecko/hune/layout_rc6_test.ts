@@ -58,7 +58,7 @@ Deno.test("B14: the peeking sidebar keeps the rows where they are", () => {
   const compact = css("compact.css");
   assert(compact.includes("--hune-peek-inset"), "peek inset used");
   assert(
-    /#sidebar-container sidebar-main \{\n {2}padding-inline: var\(--hune-peek-inset\) !important;/
+    /#sidebar-container :is\(sidebar-main, #hune-sidebar-head\) \{\n {2}padding-inline: var\(--hune-peek-inset\) !important;/
       .test(compact),
     "the peek card pads half a gap each side",
   );
