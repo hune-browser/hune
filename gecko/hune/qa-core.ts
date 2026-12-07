@@ -147,7 +147,8 @@ export interface Session {
   sandbox: Record<string, string>;
 }
 
-export let nextPort = 2900;
+// --port-base: several runs side by side (hune/autotest.ts --multi).
+export let nextPort = Number(arg("--port-base", "2900"));
 
 export function exeOf(bin: string): string {
   return path.join(bin, IS_WINDOWS ? "hune.exe" : "hune-bin");
@@ -186,6 +187,8 @@ export async function start(
     headed?: boolean;
     /** After the profile, as from a link: `hune.exe <url>`. */
     args?: string[];
+    /** Another Gecko browser than bin's Hune (hune/autotest-bench.ts). */
+    exe?: string;
   } = {},
 ): Promise<Session> {
   const port = nextPort++;
@@ -214,7 +217,7 @@ export async function start(
     ...(opts.env ?? {}),
   };
   const started = Date.now();
-  const { child, sandbox } = launchHune(exeOf(bin), {
+  const { child, sandbox } = launchHune(opts.exe ?? exeOf(bin), {
     args: [
       ...(opts.headed ? [] : ["--headless"]),
       "--marionette",

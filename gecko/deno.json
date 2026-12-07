@@ -86,6 +86,8 @@
     "firefox-tests:prepare-browser": "deno run --allow-read --allow-write=browser-features/chrome/test/firefox-downloaded/generated tools/firefox-tests/prepare_firefox_browser_tests.ts",
     "test": "deno run -A tools/src/colocated_test_runner.ts",
     "test:firefox-tests": "deno test --allow-read --allow-write --allow-run=git tools/firefox-tests/",
+    "autotest": "deno run -A hune/autotest.ts run",
+    "autotest:quick": "deno run -A hune/autotest.ts run --quick",
     "test:host": "deno test --allow-read --allow-write tools/src/ tools/design-matrix/",
     "test:docs-pipeline": "deno test --allow-read --allow-write --allow-net=127.0.0.1 tools/docs-pipeline/",
     "test:smoke": "deno run -A tools/src/smoke_runner.ts",
