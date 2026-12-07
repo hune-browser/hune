@@ -34,6 +34,13 @@
   max-width: none !important;
 }
 
+/* The sidebar on the right: its button comes after the field in the bar and
+   goes to the end of the row, beside the main menu and above the sidebar,
+   not next to the field (v0.9 RC2 test, shot 37; QA sidebar-right). */
+:root[hune-theme][sidebar-positionend] #sidebar-button {
+  margin-inline-start: auto !important;
+}
+
 /* Firefox's "remote control" stripes (Marionette, automated tests only)
    are dropped; the robot icon in the field stays as the cue. */
 :root[hune-theme][remotecontrol] #urlbar > .urlbar-background {

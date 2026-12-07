@@ -523,16 +523,47 @@
   text-overflow: ellipsis;
 }
 
-/* A narrow sidebar leaves the name two letters ("Pe", v0.9 test): the
-   mark alone then, the dots still say which space is on. */
+/* The name keeps at least 8 letters or goes (RC2 test: "Pe..." with six
+   spaces). From five spaces the idle dots narrow to 14 px; a count whose
+   dots would leave the name under ~64 px at the sidebar's width hides it,
+   and the mark stays (the name is its tooltip and the dots' labels). The
+   thresholds, on the container's content box, are 116 px (mark, add button,
+   8 letters) plus the dots: (count - 1) x idle dot + 30 px for the open one. QA spaces-switcher
+   measures it for one to six spaces. */
 :root[hune-theme] #hune-spaces {
   container-type: inline-size;
 }
 
-@container (max-width: 204px) {
-  :root[hune-theme] #hune-spaces .hune-spaces-label {
-    display: none;
-  }
+:root[hune-theme] #hune-spaces:is([data-count="5"], [data-count="6"], [data-count="7"], [data-count="8"], [data-count="9"]) .hune-spaces-dot:not([aria-current="true"]):not(.hune-spaces-icon) {
+  width: 14px;
+}
+
+@container (max-width: 146px) {
+  :root[hune-theme] #hune-spaces[data-count="1"] .hune-spaces-label { display: none; }
+}
+@container (max-width: 168px) {
+  :root[hune-theme] #hune-spaces[data-count="2"] .hune-spaces-label { display: none; }
+}
+@container (max-width: 190px) {
+  :root[hune-theme] #hune-spaces[data-count="3"] .hune-spaces-label { display: none; }
+}
+@container (max-width: 212px) {
+  :root[hune-theme] #hune-spaces[data-count="4"] .hune-spaces-label { display: none; }
+}
+@container (max-width: 202px) {
+  :root[hune-theme] #hune-spaces[data-count="5"] .hune-spaces-label { display: none; }
+}
+@container (max-width: 216px) {
+  :root[hune-theme] #hune-spaces[data-count="6"] .hune-spaces-label { display: none; }
+}
+@container (max-width: 230px) {
+  :root[hune-theme] #hune-spaces[data-count="7"] .hune-spaces-label { display: none; }
+}
+@container (max-width: 244px) {
+  :root[hune-theme] #hune-spaces[data-count="8"] .hune-spaces-label { display: none; }
+}
+:root[hune-theme] #hune-spaces[data-count="9"] .hune-spaces-label {
+  display: none;
 }
 
 :root[hune-theme] #hune-spaces svg {
@@ -694,7 +725,10 @@
    sidebar's glow and a mark on the selected tab. Spaces without a chosen
    look keep the sand (day) or the night. */
 :root[hune-theme="day"][hune-space-tinted]:not([privatebrowsingmode]) {
-  --hune-frame: color-mix(in srgb, var(--hune-space) 12%, #F1E4D1);
+  /* Over white, not over the sand: a cool colour mixed into the warm sand
+     cancels out to grey (Work was nearly grey, v0.9 RC2 test, shot 42; QA
+     space-tint). */
+  --hune-frame: color-mix(in srgb, var(--hune-space) 24%, #FFFFFF);
   --hune-glow: color-mix(in srgb, var(--hune-space) 26%, transparent);
 }
 

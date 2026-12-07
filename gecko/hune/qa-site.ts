@@ -96,6 +96,26 @@ export async function checkSitePanelHttp(
     if (after.connection === "file" || after.connection === "secure") {
       fail("the site panel keeps a lock over http", after);
     }
+    // RC2 test, defect E: the card under the lock is calm over plain http:
+    // no "suspicious", no "be careful" (Firefox's text for a certificate
+    // problem). What the card shows is read from the cards shown for the
+    // panel's state (the popup itself is not drawn without a window).
+    const card = await run<{ shown: string[]; state: string | null }>(
+      `const p = document.getElementById("trustpanel-popup");
+       const state = p?.getAttribute("connection") ?? null;
+       const shown = [...p.querySelectorAll("[when-connection]")]
+         .filter((e) => e.getAttribute("when-connection").split(" ").includes(state) && !e.hidden
+           && e.closest("#trustpanel-graphic-section-text"))
+         .map((e) => e.textContent.trim());
+       return { shown, state };`,
+    );
+    d.card = card;
+    const said = card.shown.join(" | ");
+    if (
+      !card.shown.length || /suspicious|careful|suspect|attention/i.test(said)
+    ) {
+      fail("the site panel of a local http page alarms or says nothing", card);
+    }
   } finally {
     await quit(s);
     await server.shutdown();

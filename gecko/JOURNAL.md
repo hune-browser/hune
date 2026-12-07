@@ -2860,3 +2860,33 @@ State of the base (origin/gecko at `1542465`, P2 to P8 merged, P1 not yet):
   folder indentation and thread, softer space colours.
 - CI 47798955640 green at the first attempt (64 checks, one skip: `mica`). Its
   installer is the second candidate.
+
+## 2026-12-07 - v0.9 third candidate (`fix/v09-rc3`)
+
+- Second installed-build test of the RC2 (`RAPPORT-TEST-rc2.md`, defects A to K):
+  fixed A to H, J, the grey Work space and the English editor labels (#62);
+  I (engine logos) is issue #64, K is the reminder's design. Table and proofs
+  in `docs/verification-v09.md`, "Second installed-build test".
+- The causes that were not the obvious ones: `chrome-align` measured the
+  private pill of the empty tab strip (a hidden element, translated by a rule
+  that moved only that one) while the visible pill is the top bar's own;
+  "Recent links" used Firefox's top-sites cut-off, a page visited seven times
+  in thirty days, and a page has no frecency (-1) until Places recalculates it;
+  the grey Work space was a cool colour mixed into the warm sand; the right
+  sidebar moved the card and the sidebar button without resizing anything the
+  address field's placement watched.
+- Registry (D): the engine builds `Software\Ablaze\Floorp\...` from strings
+  compiled into `hune.exe`, `mozglue.dll` and `xul.dll` (two UTF-16 forms and
+  one narrow Rust string of the default browser agent, with `floorp` in lower
+  case), whatever the app data says. `apply.ts` rewrites them in place to
+  `Hune\Hune-Web`, the same 13 characters, so no offset moves. Run locally on
+  a copy of the RC2 build: Hune starts, the 443 Ablaze values were left as
+  they were and four keys appeared under Hune-Web. Only the registry paths
+  change: profiles, their folder and their files are not touched. The
+  uninstaller deletes `Software\Hune`. Left: the `floorp` Installer subkeys
+  the engine also writes there (#65).
+- Key names (B): one table per language, `hune-theme/key-names.ts`, written
+  into `shortcut-data.js` by `shortcut-page-data.ts`.
+- CI 47819272382 green at the first attempt (69 checks, one skip: `mica`). Its
+  installer is the third candidate.
+

@@ -748,7 +748,11 @@ const PRIVATE_PILL = `
     await w.delayedStartupPromise;
     await new Promise((r) => setTimeout(r, 1500));
     const box = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return b.height ? { t: b.top, b: b.bottom } : null; };
-    const pill = box(w.document.querySelector(".private-browsing-indicator-with-label"));
+    const pills = [...w.document.querySelectorAll(".private-browsing-indicator-with-label")]
+      .map((el) => { const b = el.getBoundingClientRect(); return { el, w: b.width, h: b.height }; })
+      .filter((p) => p.w > 40 && p.h > 0)
+      .sort((a, b) => b.w - a.w);
+    const pill = pills.length ? box(pills[0].el) : null;
     const reload = box(w.document.querySelector("#reload-button .toolbarbutton-icon"));
     w.close();
     return { pill, reload };
@@ -835,22 +839,57 @@ export async function checkChromeAlign(
       `document.getElementById("hune-layout-compact-icons")?.doCommand(); return true;`,
     );
     await sleep(800);
-    await m.executeScript(KEY, ["t", "KeyT", "T", ["ctrl"]]);
-    await sleep(1500);
-    const launcher = await m.executeScript(
-      `const b = document.getElementById("urlbar").getBoundingClientRect();
-       const out = { on: document.documentElement.hasAttribute("hune-launcher"),
-         l: b.left, r: b.right, t: b.top, h: b.height, w: innerWidth, H: innerHeight };
-       gURLBar.view?.close?.(); document.activeElement?.blur?.(); return out;`,
-    ) as {
-      on: boolean;
-      l: number;
-      r: number;
-      t: number;
-      h: number;
-      w: number;
-      H: number;
+    const openLauncher = async (theme: string) => {
+      await m.executeScript(
+        `Services.prefs.setStringPref("hune.theme.mode", arguments[0]); return true;`,
+        [theme],
+      );
+      await sleep(1000);
+      await m.executeScript(KEY, ["t", "KeyT", "T", ["ctrl"]]);
+      await sleep(1500);
+      return await m.executeScript(
+        `const b = document.getElementById("urlbar").getBoundingClientRect();
+         const bg = getComputedStyle(document.querySelector("#urlbar .urlbar-background")).backgroundColor;
+         const out = { on: document.documentElement.hasAttribute("hune-launcher"),
+           l: b.left, r: b.right, t: b.top, h: b.height, w: innerWidth, H: innerHeight, bg };
+         gURLBar.view?.close?.(); document.activeElement?.blur?.();
+         gBrowser.selectedBrowser.focus(); return out;`,
+      ) as {
+        on: boolean;
+        l: number;
+        r: number;
+        t: number;
+        h: number;
+        w: number;
+        H: number;
+        bg: string;
+      };
     };
+    // RC2 test, defect F: at night the field was see-through and the blurred
+    // greeting read through it. The field's fill must be (nearly) opaque.
+    const alphaOf = (c: string) => {
+      const m = c.match(/\/\s*([\d.]+)\s*\)|rgba\([^)]*,\s*([\d.]+)\)/);
+      return m ? Number(m[1] ?? m[2]) : 1;
+    };
+    const nightLauncher = await openLauncher("night");
+    d.launcherNight = nightLauncher;
+    if (!nightLauncher.on || alphaOf(nightLauncher.bg) < 0.95) {
+      fail(
+        "at night, Ctrl+T's field is see-through",
+        nightLauncher,
+        "hune/chrome/theme/misc.css",
+      );
+    }
+    const dayLauncher = await openLauncher("day");
+    d.launcherDay = dayLauncher;
+    if (!dayLauncher.on || alphaOf(dayLauncher.bg) < 0.95) {
+      fail(
+        "by day, Ctrl+T's field is see-through",
+        dayLauncher,
+        "hune/chrome/theme/misc.css",
+      );
+    }
+    const launcher = dayLauncher;
     d.launcher = launcher;
     if (launcher.on) {
       const width = launcher.r - launcher.l;
@@ -962,4 +1001,69 @@ export async function checkCompactKey(
       }
     },
   );
+}
+
+/**
+ * v0.9 RC2 test, defect J: with the sidebar on the right the address field
+ * stayed 259 px from the left (where the left sidebar was placed) and the
+ * sidebar button sat in the middle of the top bar. The field must follow the
+ * reload button, and the button must sit at the right end, over the sidebar's
+ * side.
+ */
+export async function checkSidebarRight(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const fail = (what: string, got: unknown) =>
+    f.push(
+      finding(
+        "sidebar-right",
+        what,
+        JSON.stringify(got),
+        "visible bug",
+        "hune/chrome/theme/topbar.css",
+      ),
+    );
+  for (const theme of ["night", "day"]) {
+    await withHune(bin, { "hune.theme.mode": theme }, async ({ m }) => {
+      await m.executeScript(
+        `Services.prefs.setBoolPref("sidebar.position_start", false); return true;`,
+      );
+      await sleep(2500);
+      const g = await m.executeScript(
+        `const b = (s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return r.width ? { l: Math.round(r.left), r: Math.round(r.right), cx: (r.left + r.right) / 2 } : null; };
+         return { w: innerWidth, reload: b("#stop-reload-button"), field: b("#urlbar-container"),
+           button: b("#sidebar-button"), card: b("#tabbrowser-tabbox"), sidebar: b("#sidebar-container"),
+           end: document.documentElement.hasAttribute("sidebar-positionend") };`,
+      ) as {
+        w: number;
+        reload: { r: number } | null;
+        field: { l: number; r: number } | null;
+        button: { l: number; r: number; cx: number } | null;
+        card: { l: number; r: number } | null;
+        sidebar: { l: number } | null;
+        end: boolean;
+      };
+      d[`right-${theme}`] = g;
+      if (
+        !g.end || !g.reload || !g.field || !g.button || !g.card || !g.sidebar
+      ) {
+        fail(`${theme}: the right sidebar layout is not measurable`, g);
+        return;
+      }
+      if (g.field.l - g.reload.r > 16) {
+        fail(`${theme}: the address field is not next to the reload button`, g);
+      }
+      if (g.field.r > g.card.r + 1) {
+        fail(`${theme}: the address field runs over the sidebar`, g);
+      }
+      if (g.button.cx < g.sidebar.l - 80 || g.button.l < g.field.r) {
+        fail(
+          `${theme}: the sidebar button is not at the right end, by the sidebar`,
+          g,
+        );
+      }
+    });
+  }
 }

@@ -90,6 +90,16 @@
 //               hune/qa-sleep.ts).
 //   spaces-locale  hot language changes in two spaces keep every tab in its
 //               own space (v0.9 behaviour test, defect 4, hune/qa-spaces.ts).
+//   newtab-links five pages visited once each, with no bookmark, all show as
+//               recent links (RC2 test, defect G, hune/qa-newtab-page.ts).
+//   space-tint  by day each space colour tints the frame visibly and in its
+//               own hue, Work (blue) no longer grey (RC2 test, hune/qa-spaces.ts).
+//   sidebar-right  with the sidebar on the right the field follows the reload
+//               button and the sidebar button sits at the end (RC2 test,
+//               defect J, hune/qa-chrome.ts).
+//   spaces-switcher  one, four and six spaces keep the open space's name whole
+//               to 8 letters or hide it with a tooltip (RC2 test, defect C,
+//               hune/qa-spaces.ts).
 //   site-panel-http  the site panel of a local http page says "not secure",
 //               not "secure" with a lock (v0.9 behaviour test, defect 8,
 //               hune/qa-site.ts).
@@ -137,11 +147,16 @@ import {
   checkPrivate,
   checkRtlChrome,
   checkShortcuts,
+  checkSidebarRight,
   checkUrlbarFocus,
   checkZoomPill,
 } from "./qa-chrome.ts";
 import { checkNewTab } from "./qa-newtab.ts";
-import { checkNewTabBackground, checkNewTabPage } from "./qa-newtab-page.ts";
+import {
+  checkNewTabBackground,
+  checkNewTabLinks,
+  checkNewTabPage,
+} from "./qa-newtab-page.ts";
 import {
   checkBookmarks,
   checkEnginesLogos,
@@ -184,7 +199,11 @@ import {
 } from "./qa-startup.ts";
 import { checkFolders } from "./qa-folders.ts";
 import { checkTabSleep } from "./qa-sleep.ts";
-import { checkSpacesLocale } from "./qa-spaces.ts";
+import {
+  checkSpacesLocale,
+  checkSpacesSwitcher,
+  checkSpaceTint,
+} from "./qa-spaces.ts";
 import { checkSitePanelHttp } from "./qa-site.ts";
 export * from "./qa-core.ts";
 export * from "./qa-startup.ts";
@@ -289,7 +308,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   const only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links",
   ).split(",");
   const langs = arg("--langs", "en-US,fr,de").split(",");
   const themes = arg("--themes", "day,night").split(",");
@@ -323,6 +342,7 @@ async function main(): Promise<void> {
   await go("migration", (d, f) => checkMigration(bin, d, f));
   await go("newtab", (d, f) => checkNewTab(bin, d, f));
   await go("newtab-url", (d, f) => checkNewTabUrl(bin, d, f));
+  await go("newtab-links", (d, f) => checkNewTabLinks(bin, d, f));
   await go("newtab-page", (d, f) => checkNewTabPage(bin, d, f));
   await go(
     "newtab-background",
@@ -342,6 +362,7 @@ async function main(): Promise<void> {
   await go("compact-key", (d, f) => checkCompactKey(bin, d, f));
   await go("rtl-chrome", (d, f) => checkRtlChrome(bin, d, f));
   await go("chrome-align", (d, f) => checkChromeAlign(bin, d, f));
+  await go("sidebar-right", (d, f) => checkSidebarRight(bin, d, f));
   await go("edge-distance", (d, f) => checkEdgeDistance(bin, d, f));
   await go("media", (d, f) => checkMedia(bin, d, f));
   await go("compact-reveal", (d, f) => checkCompactReveal(bin, d, f));
@@ -355,6 +376,8 @@ async function main(): Promise<void> {
   await go("folders", (d, f) => checkFolders(bin, d, f));
   await go("tab-sleep", (d, f) => checkTabSleep(bin, d, f));
   await go("spaces-locale", (d, f) => checkSpacesLocale(bin, d, f));
+  await go("spaces-switcher", (d, f) => checkSpacesSwitcher(bin, d, f));
+  await go("space-tint", (d, f) => checkSpaceTint(bin, d, f));
   await go("site-panel-http", (d, f) => checkSitePanelHttp(bin, d, f));
   await go(
     "prelaunch",

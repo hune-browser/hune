@@ -682,6 +682,12 @@ main {
   accent-color: var(--dusk);
 }
 
+/* A dark free colour gives the page the night ink, whose --dusk is violet:
+   in the day theme the boxes keep the day's sunset orange (RC2 test, shot 18). */
+:root[hune-ui="day"] .check input {
+  accent-color: #E0763A;
+}
+
 .city { padding-block: 4px 2px; padding-inline: 30px 4px; }
 
 .city input {

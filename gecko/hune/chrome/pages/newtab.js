@@ -63,6 +63,8 @@
       ? mode
       : (dark.matches ? "night" : "day");
     root.setAttribute("hune-theme", inkTheme ?? theme);
+    // The theme the window is in, apart from the one the ink needs (accents).
+    root.setAttribute("hune-ui", theme);
   }
   applyTheme();
   dark.addEventListener("change", applyTheme);
@@ -247,10 +249,21 @@
     const { NewTabUtils } = ChromeUtils.importESModule(
       "resource://gre/modules/NewTabUtils.sys.mjs",
     );
+    const { PlacesUtils } = ChromeUtils.importESModule(
+      "resource://gre/modules/PlacesUtils.sys.mjs",
+    );
+    // A page visited a minute ago has no frecency until Places recalculates
+    // it (-1): do a chunk now, or the row stays empty for a while. Firefox's
+    // own cut-off is a page visited 7 times in 30 days; a browser that was
+    // just installed, or opened a few sites today, shows them from the first
+    // visit (v0.9 RC2 test, defect G: five pages visited, no link).
+    Cc["@mozilla.org/places/frecency-recalculator;1"].getService(Ci.nsIObserver)
+      .wrappedJSObject.recalculateSomeFrecencies();
     const links = await NewTabUtils.activityStreamLinks.getTopSites({
       numItems: MAX_LINKS,
       includeFavicon: false,
       onePerDomain: true,
+      topsiteFrecency: PlacesUtils.history.pageFrecencyThreshold(30, 1, false),
     });
     return (links || []).filter((l) => /^https?:/.test(l.url)).slice(0, MAX_LINKS);
   }

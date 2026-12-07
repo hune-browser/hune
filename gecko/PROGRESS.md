@@ -71,3 +71,17 @@ marked **Decision** and explained in `JOURNAL.md`.
 | New tab free colour not written back by a restored Settings tab | done                         | QA `newtab-background`, run 47798955640; red locally on the build of 47785732390 |
 | Installed-build test: each defect with its proof                | done; 2 open, 7 not measured | `docs/verification-v09.md`, "Installed-build test"                               |
 | Second candidate CI                                             | green, first attempt         | run 47798955640                                                                  |
+
+## 2026-12-07 (v0.9 third candidate, `fix/v09-rc3`)
+
+| Item                                                                           | State                         | Proof                                                              |
+| ------------------------------------------------------------------------------ | ----------------------------- | ------------------------------------------------------------------ |
+| Private pill on the buttons' line (A), Ctrl+T field opaque at night (F)         | done                          | QA `chrome-align`, run 47819272382; red on the RC2 build            |
+| One table of key names per language (B)                                         | done                          | `key_names_test.ts`                                                |
+| Space name kept to 8 letters or hidden (C)                                      | done                          | QA `spaces-switcher`                                               |
+| Engine registry state under Software\Hune\Hune-Web, removed on uninstall (D)   | done                          | installer smoke, `registry-names`; 443 Ablaze values untouched locally |
+| Site panel calm over http (E)                                                   | done                          | QA `site-panel-http`                                               |
+| Recent links with pages visited once (G), day accent of the panel boxes (H)     | done (H by reading)           | QA `newtab-links`                                                  |
+| Sidebar on the right (J), Work space colour, editor labels (#62)                 | done                          | QA `sidebar-right`, `space-tint`; `key_names_test.ts`              |
+| Engine logos in the welcome tour (I)                                            | not done                      | #64                                                                |
+| Third candidate CI                                                              | green, first full attempt     | run 47819272382                                                     |

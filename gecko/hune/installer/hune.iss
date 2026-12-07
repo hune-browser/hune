@@ -141,6 +141,11 @@ Name: "{autodesktop}\Hune"; Filename: "{app}\hune.exe"; AppUserModelID: "{#HuneA
 ; would choose a default for the user: no ".html" or "http" default value,
 ; no UserChoice. Every key or value is removed by the uninstaller.
 
+; The engine's own state (launcher, window skeleton and default browser
+; agent values), written by every start under Software\Hune\Hune-Web
+; (hune/apply.ts, rebrandRegistryNames). Always the current user's.
+Root: HKCU; Subkey: "Software\Hune"; Flags: dontcreatekey uninsdeletekey
+
 ; File and link types Hune can open.
 Root: HKA; Subkey: "Software\Classes\HuneHTML"; ValueType: string; ValueName: ""; ValueData: "{cm:HtmlDocument}"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\HuneHTML"; ValueType: string; ValueName: "FriendlyTypeName"; ValueData: "{cm:HtmlDocument}"

@@ -13,7 +13,8 @@
 // done then.
 
 import { parseMode } from "./controller.ts";
-import { tr } from "./locale.ts";
+import { huneLang, tr } from "./locale.ts";
+import { localKeys } from "./key-names.ts";
 import { MODE_LABEL, THEME_MODE_PREF } from "./types.ts";
 import { pageFor } from "../hune-pages/url.ts";
 
@@ -174,43 +175,6 @@ type MenuWindow = Window & {
 
 type Commandable = XULElement & { doCommand(): void };
 
-/**
- * "Ctrl+Shift+O" in the words Firefox prints beside its own menu items
- * ("Ctrl+Maj+O" in French): Hune's rows and Firefox's in one menu agree
- * (v0.9 test, shot 64). `names` maps Ctrl, Shift and Alt to those words.
- */
-export function localKeys(
-  shortcut: string,
-  names: Partial<Record<"Ctrl" | "Shift" | "Alt", string>>,
-  separator = "+",
-): string {
-  return shortcut.split("+").map((k) =>
-    names[k as "Ctrl" | "Shift" | "Alt"] || k
-  ).join(separator);
-}
-
-/** The words of the running language (read each time: it can change). */
-function platformKeys(): {
-  names: Partial<Record<"Ctrl" | "Shift" | "Alt", string>>;
-  sep: string;
-} {
-  try {
-    const b = Services.strings.createBundle(
-      "chrome://global-platform/locale/platformKeys.properties",
-    );
-    return {
-      names: {
-        Ctrl: b.GetStringFromName("VK_CONTROL"),
-        Shift: b.GetStringFromName("VK_SHIFT"),
-        Alt: b.GetStringFromName("VK_ALT"),
-      },
-      sep: b.GetStringFromName("MODIFIER_SEPARATOR"),
-    };
-  } catch {
-    return { names: {}, sep: "+" };
-  }
-}
-
 function button(
   doc: Document,
   id: string,
@@ -222,8 +186,7 @@ function button(
   b.className = "subviewbutton";
   b.setAttribute("label", label);
   if (shortcut) {
-    const { names, sep } = platformKeys();
-    b.setAttribute("shortcut", localKeys(shortcut, names, sep));
+    b.setAttribute("shortcut", localKeys(shortcut, huneLang()));
   }
   return b;
 }

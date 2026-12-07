@@ -47,11 +47,11 @@
   font: 600 var(--t-sm)/1 var(--hune-font);
 }
 
-/* With vertical tabs it stays in the empty tab strip, a 0 px row at the
-   window's top: brought down onto the top bar's centre line, where the
-   buttons are (v0.9 test, shot 39; QA chrome-align). */
-:root[privatebrowsingmode="temporary"] #TabsToolbar .private-browsing-indicator-with-label {
-  translate: 0 calc((var(--hune-bar) - var(--h-sm)) / 2);
+/* With vertical tabs the visible pill is the top bar's own, which Firefox
+   leaves at the bar's top edge: centred on the buttons' line (v0.9 RC2 test,
+   shot 35; QA chrome-align measures this very pill). */
+:root[privatebrowsingmode="temporary"] #nav-bar > .private-browsing-indicator-with-label {
+  align-self: center;
 }
 
 :root[privatebrowsingmode="temporary"] #navigator-toolbox[tabs-hidden] #nav-bar > .private-browsing-indicator-with-label > .private-browsing-indicator-label {

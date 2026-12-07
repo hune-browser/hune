@@ -329,7 +329,7 @@ const SAME_AS_ENGLISH: Record<string, string[]> = {
   ],
   es: ["Personal", "General", "Chat", "Manual", "Normal", "Zoom"],
   it: ["In {folder}", "{n} password", "Chat", "Password", "Zoom"],
-  pt: ["Layout", "Downloads", "Manual", "Normal", "Zoom"],
+  pt: ["Layout", "Downloads", "Manual", "Normal", "Zoom", "Chat"],
 };
 
 function featureLocales(): Record<string, Record<string, string>> {

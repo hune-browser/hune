@@ -114,6 +114,53 @@ export function patchWideString(
   return count;
 }
 
+/**
+ * Replaces a text anywhere in a binary by another of the same length: UTF-16
+ * (unit 2, the default) or single-byte (unit 1). The registry paths the
+ * runtime builds from "Software\Ablaze\Floorp". Returns how many it changed.
+ */
+export function patchWideSubstring(
+  bytes: Uint8Array,
+  old: string,
+  replacement: string,
+  unit: 1 | 2 = 2,
+): number {
+  if (replacement.length !== old.length) {
+    throw new Error(`"${replacement}" is not as long as "${old}"`);
+  }
+  const needle = new Uint8Array(old.length * unit);
+  for (let i = 0; i < old.length; i++) needle[i * unit] = old.charCodeAt(i);
+  let count = 0;
+  const first = needle[0];
+  let at = bytes.indexOf(first);
+  while (at >= 0 && at <= bytes.length - needle.length) {
+    if (at % unit === 0) {
+      let same = true;
+      for (let j = 1; j < needle.length; j++) {
+        if (bytes[at + j] !== needle[j]) {
+          same = false;
+          break;
+        }
+      }
+      if (same) {
+        for (let j = 0; j < replacement.length; j++) {
+          bytes[at + j * unit] = replacement.charCodeAt(j);
+        }
+        count++;
+      }
+    }
+    at = bytes.indexOf(first, at + 1);
+  }
+  return count;
+}
+
+/** The registry key the engine uses, built into it (Launcher, PreXULSkeletonUISettings, Default Browser Agent, DllPrefetchExperiment). */
+export const ENGINE_REGISTRY_FROM = String.raw`Ablaze\Floorp`;
+/** Hune's: 13 characters like the engine's, so every path keeps its offsets. */
+export const ENGINE_REGISTRY_TO = String.raw`Hune\Hune-Web`;
+/** The same path in the one narrow (Rust) string of the default browser agent, with the app name in lower case. */
+export const ENGINE_REGISTRY_FROM_NARROW = String.raw`Ablaze\floorp`;
+
 /** A node of a Windows VERSIONINFO resource (VS_VERSIONINFO, String...). */
 interface VersionNode {
   key: string;
@@ -426,6 +473,7 @@ function applyBranding(binDir: string, options: ApplyOptions): void {
 
   if (options.rebrandLauncher) {
     rebrandLauncher(binDir, options);
+    if (options.target === "windows") rebrandRegistryNames(binDir, log);
     if (options.target === "windows") rebrandPrivateBrowsing(binDir, log);
   }
   if (options.target === "windows") brandExecutables(binDir, log);
@@ -463,6 +511,21 @@ function rebrandLauncher(binDir: string, options: ApplyOptions): void {
       );
     }
   }
+  if (options.target === "windows") {
+    const n = patchWideSubstring(
+      bytes,
+      ENGINE_REGISTRY_FROM,
+      ENGINE_REGISTRY_TO,
+    );
+    if (n < 1) {
+      throw new Error(
+        `launcher ${from}: no "${ENGINE_REGISTRY_FROM}" registry path`,
+      );
+    }
+    log(
+      `[hune] launcher: ${n} registry path(s) under Software\\${ENGINE_REGISTRY_TO}`,
+    );
+  }
   Deno.writeFileSync(dst, bytes, { mode: 0o755 });
   Deno.removeSync(src);
   if (options.target === "linux" && existsSync(path.join(binDir, "floorp"))) {
@@ -472,6 +535,57 @@ function rebrandLauncher(binDir: string, options: ApplyOptions): void {
     Deno.chmodSync(path.join(binDir, "hune"), 0o755);
   }
   log(`[hune] launcher: ${from} → ${to}, app data Hune/Hune/hune`);
+}
+
+/**
+ * The engine writes its state under HKCU\Software\Ablaze\Floorp (the
+ * launcher's, the skeleton window's, the default browser agent's) from paths
+ * compiled into mozglue.dll and xul.dll, whatever the app data says. They
+ * would stay after an uninstall and name Floorp in the registry (v0.9 RC2
+ * test, defect D): they go under Software\Hune\Hune-Web, which the
+ * uninstaller deletes. Profiles and their files are not touched.
+ */
+function rebrandRegistryNames(
+  binDir: string,
+  log: (message: string) => void,
+): void {
+  for (const name of ["mozglue.dll", "xul.dll"]) {
+    const file = path.join(binDir, name);
+    if (!existsSync(file)) {
+      throw new Error(`${name} not found for the registry paths`);
+    }
+    const bytes = Deno.readFileSync(file);
+    // xul.dll also holds the default browser agent's key as one narrow
+    // string (Rust), with the app name in lower case.
+    const narrow = name === "xul.dll"
+      ? patchWideSubstring(
+        bytes,
+        ENGINE_REGISTRY_FROM_NARROW,
+        ENGINE_REGISTRY_TO,
+        1,
+      )
+      : 0;
+    const n =
+      patchWideSubstring(bytes, ENGINE_REGISTRY_FROM, ENGINE_REGISTRY_TO) +
+      narrow;
+    if (n < 1) {
+      // Already patched by an earlier run.
+      if (
+        patchWideSubstring(
+          bytes.slice(),
+          ENGINE_REGISTRY_TO,
+          ENGINE_REGISTRY_TO,
+        ) < 1
+      ) {
+        throw new Error(`${name}: no "${ENGINE_REGISTRY_FROM}" registry path`);
+      }
+      continue;
+    }
+    Deno.writeFileSync(file, bytes);
+    log(
+      `[hune] ${name}: ${n} registry path(s) under Software\\${ENGINE_REGISTRY_TO}`,
+    );
+  }
 }
 
 /**

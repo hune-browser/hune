@@ -563,6 +563,9 @@ export default class HuneSpaces extends NoraComponentBase {
         mark.classList.add("hune-spaces-mark");
         name.replaceChildren(mark, label);
         name.title = current?.name ?? "";
+        // The dots and the name share one row: sidebar.css hides the name
+        // (kept in the tooltip) when this many dots leave it under 8 letters.
+        root.dataset.count = String(Math.min(list.length, 9));
         const mac = Services.appinfo.OS === "Darwin";
         dots.replaceChildren(
           ...list.map((s, i) => {

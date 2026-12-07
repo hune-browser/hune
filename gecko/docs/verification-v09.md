@@ -212,7 +212,7 @@ only" means the change is in `gecko` but nothing measures it.
 | 13        | Welcome: DuckDuckGo title against the card top                                                   | yes (cards grow)                                                                                                                      | none                                                                                                                              | **not measured**                                 |
 | 14        | New tab date: double space, capital                                                              | yes (keeps the language's case)                                                                                                       | none                                                                                                                              | **not measured**                                 |
 | 15        | Menu key names mixed; "Theme: Light" for night; settings search cut                              | yes                                                                                                                                   | host `appmenu_test.ts` (key names); "Day or night" label in `settings.js`                                                         | the search field's width                         |
-| 16        | English accessibility labels in the space and theme editors ("Briefcase", "Dusk", "Lavender")    | **no**: `hune-space-theme/panel.ts` passes them through `tr()`, but `hune-theme/locale.ts` has no entry for the icon and colour names | none                                                                                                                              | **open** (#62)                                   |
+| 16        | English accessibility labels in the space and theme editors ("Briefcase", "Dusk", "Lavender")    | yes in RC3 (24 icon and colour names in 11 languages, `hune-theme/locale.ts`; host test `key_names_test.ts`)                          | none                                                                                                                              | **open** (#62)                                   |
 | 17        | Update check 404 at start                                                                        | quieted, not fixed: one console warning per launch, no retry; `dl.hunebrowser.app` serves nothing yet                                 | host `update_test.ts`                                                                                                             | the server side                                  |
 | (install) | Windows App SDK DLLs (`Microsoft.WindowsAppRuntime.dll`, `Microsoft.UI.*`) in the install folder | **no**: they come with Floorp's runtime and are still packed (`sizes.txt` of the run)                                                 |                                                                                                                                   | **open** (#63)                                   |
 
@@ -237,6 +237,51 @@ on that tab and reads the background once the restored tab has loaded (branch
 runs: on 47785732390 (before the fix) it fails, the restored tab gets `#2a9d8f`
 back and writes it over Honey; on 47792702191 (with the fix) it passes, the
 input is left out of the saved form and the background stays Honey.
+
+## Second installed-build test (RC2), 2026-12-07
+
+The same agent tested the second candidate (`b56abd0c…e3217cc`, run
+47798955640) and kept its report beside the third one as `RAPPORT-TEST-rc2.md`.
+It confirmed 28 RC1 fixes with captures and listed defects A to K. Fixed in
+`fix/v09-rc3`; the proof is the QA report of run **47819272382** (see
+"RC3 result" below) and the host tests. "DOM" means measured in the page code
+of the headless build, not on a screen.
+
+| #   | Defect (RC2)                                                                       | Fix in RC3                                                                                                        | Proof                                                                                                                                       |
+| --- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| A   | Private pill 8 px above the buttons' line; `chrome-align` measured a hidden pill    | `private.css`: the top bar's own pill is centred (`align-self`); the check measures the widest visible pill       | QA `chrome-align`; run locally on the RC2 build: fails there (pill 0 to 28 px against the reload icon's centre line 22), green by design after |
+| B   | Key names half English; "Alt+Maison"; menu and page disagree                       | one table per language (`hune-theme/key-names.ts`), written into `shortcut-data.js`, read by both pages and the menu | host test `key_names_test.ts` (table complete, French names, sentences that quote a key, one function); `shortcut_page_data_test.ts`        |
+| C   | Space name cut to two letters with six spaces                                       | name kept to 8 letters or hidden (tooltip); idle dots 14 px from five spaces; `data-count` on the switcher        | QA `spaces-switcher` (1, 4 and 6 spaces, day and night); on the RC2 build the label measured 50 px of 58 with 6 spaces hidden by the old rule |
+| D   | `HKCU\Software\Ablaze\Floorp` written at every start, left after an uninstall      | the engine's paths (hune.exe, mozglue.dll, xul.dll) patched to `Software\Hune\Hune-Web`; the uninstaller deletes `Software\Hune` | smoke test (a start writes nothing under Ablaze, the key is gone after uninstall), workflow step `registry-names`; locally: a patched copy of the RC2 build left 443 Ablaze values untouched and wrote 4 keys under Hune-Web |
+| E   | Site panel on http: "Be careful on this site. Hune noticed something suspicious."   | `hune-site`: over plain http the card says "Connection not secure" (Firefox's translated string) and drops its description; certificate errors keep the alert | QA `site-panel-http` (reads the cards shown for the panel's state); host test `huneSite.test.ts`                                  |
+| F   | Ctrl+T field see-through at night                                                  | `misc.css`: the launcher field's fill is the panel colour                                                          | QA `chrome-align` (field fill alpha at least 0.95, night and day)                                                                           |
+| G   | "Recent links" empty with five pages in the history                                | `newtab.js`: Firefox's cut-off (seven visits in thirty days) lowered to one visit, and a recalculation chunk before the query (a page has no frecency for a while after its visit) | QA `newtab-links`: five hand-made pages, one link visit each, titles, no bookmark; shows nothing on the RC2 build                          |
+| H   | Purple check boxes in the new tab panel by day                                     | `newtab.css`: `hune-ui` keeps the day's orange when a dark free colour gives the page the night ink               | by reading (no check: needs a free dark colour and the panel open)                                                                          |
+| I   | Letters for Brave, Ecosia, Qwant in the welcome tour                               | **not fixed**: Hune embeds no engine logo; icons come from the search service or the engine's own favicon, which a headless sandbox may not get | issue #64                                                                                                                                   |
+| J   | Sidebar on the right: field 259 px from the left, sidebar button in the middle     | `topbar.ts` places the field again when the sidebar changes side; `topbar.css` pushes the button to the row's end  | QA `sidebar-right`; fails on the RC2 build (field 255 px, button 980 to 1016 px)                                                           |
+| K   | "Make Hune your default browser?" at the third launch                              | none: it is the reminder's design                                                                                  | `default_reminder_test.ts`                                                                                                                  |
+| -   | Work space almost grey                                                             | `sidebar.css`: the frame tint is mixed over white, not over the warm sand                                         | QA `space-tint`: eight colours, chroma and hue; fails on the RC2 build for sage, teal, sky and violet                                       |
+| -   | English accessibility labels of the editors (#62)                                  | 24 icon and colour names in the 11 languages                                                                       | host test `key_names_test.ts`                                                                                                               |
+
+Not measured on a screen (a window is needed): the panel's look over http (the
+test reads the cards the panel shows), the private pill on Windows 11, the
+launcher field's blur. Still open: engine logos (#64), the `floorp` Installer
+subkeys (#65), the Windows App SDK DLLs (#63), the leftovers of #61 and #62.
+
+RC3 result: CI run 47819272382 (`fix/v09-rc3` at `4be423f`), green at the first
+attempt of the full pass (an earlier run of the same branch was cancelled by
+hand 7 minutes in, to add a fix to the HKCU snapshot before it could fail): 69
+checks, 69 ok, one skip (`mica`, no GPU). New checks measured: `spaces-switcher`
+(the name "Personnel" whole, 58 px, with 1, 4 and 6 spaces in a 224 px
+content box), `sidebar-right` (field 52 to 772 px next to the reload button at
+44, button 1208 to 1244 px over the sidebar that starts at 1173), `space-tint`
+(sky `#D4E3F1`, teal `#CDE7E5`, sage `#DDE7DB`), `newtab-links` (the five
+pages), `chrome-align` (launcher field fill `rgb(26, 23, 32)` by night,
+`rgb(255, 250, 243)` by day; private pill 8 to 36 px, reload icon 6 to 38 px),
+`site-panel-http` (card: "Connection not secure" only), `registry-names` (24
+values under `Software\Hune\Hune-Web`, none under Ablaze), the installer smoke
+test (including a start of the installed Hune) and `hkcu`. The third candidate
+installer is that run's, SHA-256 `e20475104d74c8036af8e006ee5e81da94be3b820cd618995a5c1e059814f50c`.
 
 ## Measured
 
