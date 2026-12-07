@@ -74,7 +74,11 @@ Deno.test("every browser mark named by import.js is a packaged SVG, and the fall
     assert(svg.startsWith("<svg") && svg.includes(' d="'), id);
     assert(!svg.includes("<text"), `${id} is a letter tile`);
   }
-  assert(!script.includes("<circle") && !/createElementNS\(ns, "circle"/.test(script), "no globe left");
+  assert(
+    !script.includes("<circle") &&
+      !/createElementNS\(ns, "circle"/.test(script),
+    "no globe left",
+  );
   // A table entry also needs a source key the importer can produce.
   for (const key of ["chrome", "chromium-edge", "firefox", "zen", "brave"]) {
     assert(new RegExp(`["']?${key}["']?:`).test(table), key);

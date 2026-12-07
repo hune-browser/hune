@@ -1326,7 +1326,13 @@ export async function checkEnginesBrands(
     );
     await sleep(1500);
     const browsers: Array<
-      { name: string; src: string; loaded: boolean; letter: boolean; svg: boolean }
+      {
+        name: string;
+        src: string;
+        loaded: boolean;
+        letter: boolean;
+        svg: boolean;
+      }
     > = await s.m.executeScript(`
       return [...document.querySelectorAll(".browsers .browser")].map((b) => {
         const img = b.querySelector(".logo img");
@@ -1339,10 +1345,14 @@ export async function checkEnginesBrands(
     `);
     d.browsers = browsers;
     const PACKAGED_BROWSERS = "chrome://hune-pages/content/browsers/";
-    const WITH_LOGO = /^(Firefox|Chrome|Edge|Zen|Brave|Opera|Vivaldi|LibreWolf)/;
+    const WITH_LOGO =
+      /^(Firefox|Chrome|Edge|Zen|Brave|Opera|Vivaldi|LibreWolf)/;
     for (const b of browsers) {
       const has = WITH_LOGO.test(b.name);
-      if (b.svg || (has && (!b.loaded || !b.src.startsWith(PACKAGED_BROWSERS))) || (!b.loaded && !b.letter)) {
+      if (
+        b.svg || (has && (!b.loaded || !b.src.startsWith(PACKAGED_BROWSERS))) ||
+        (!b.loaded && !b.letter)
+      ) {
         f.push(finding(
           "engines-brands",
           `${b.name} shows a globe or no logo in the import step`,
