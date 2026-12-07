@@ -1,0 +1,506 @@
+// SPDX-License-Identifier: MPL-2.0
+//
+// Phase "import" of hune/autotest.ts (docs/autotest.md): a COPY of a real
+// browser profile (Zen, Firefox, or a Chromium browser), made with an allow
+// list (autotest-core.ts copyAllowed: no passwords, no form data, no caches,
+// no lock files), is imported into a fresh Hune profile through the welcome
+// tour's import step, the user's path. Then bookmarks, history, cookies,
+// open tabs, extensions offered and favicon coverage are counted on both
+// sides. Only counts go into the result: never a URL, a title, a cookie
+// value or a password. The copy is deleted at the end.
+//
+//   deno run -A hune/autotest-import.ts --bin <Hune folder> --out <dir>
+//       --work <temporary folder> [--source <profile dir> --family gecko|chromium
+//       --browser zen|firefox|chrome|edge|brave] [--quick] [--quiet]
+//
+// Without --source, every Zen, Firefox, Chrome, Edge and Brave profile of
+// this user is found (the default profile of each) and imported in turn.
+
+import * as path from "@std/path";
+import { arg, type Session } from "./qa-core.ts";
+import {
+  chrome,
+  close,
+  now,
+  open,
+  type PhaseOptions,
+  Recorder,
+  runPhase,
+  shot,
+  sleep,
+  writePhase,
+} from "./autotest-browser.ts";
+import {
+  compareCounts,
+  copyAllowed,
+  countChromiumBookmarks,
+  type CountRow,
+  type Counts,
+  parseProfilesIni,
+  pickProfile,
+  type ProfileFamily,
+  redact,
+} from "./autotest-core.ts";
+
+export interface Source {
+  browser: string;
+  /** Name of its tile in the import step. */
+  tile: string;
+  family: ProfileFamily;
+  profile: string;
+  /** Where the browser keeps its profiles, under AppData (Gecko) or LocalAppData. */
+  layout: string;
+}
+
+const GECKO_BROWSERS = [
+  { browser: "zen", tile: "Zen", layout: "zen" },
+  { browser: "firefox", tile: "Firefox", layout: "Mozilla/Firefox" },
+];
+const CHROMIUM_BROWSERS = [
+  { browser: "chrome", tile: "Chrome", layout: "Google/Chrome/User Data" },
+  { browser: "edge", tile: "Edge", layout: "Microsoft/Edge/User Data" },
+  {
+    browser: "brave",
+    tile: "Brave",
+    layout: "BraveSoftware/Brave-Browser/User Data",
+  },
+];
+
+function exists(p: string): boolean {
+  try {
+    Deno.statSync(p);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** This user's browser profiles, read only (profiles.ini, folder names). */
+export function detectSources(
+  env: (k: string) => string | undefined = (k) => Deno.env.get(k),
+): Source[] {
+  const out: Source[] = [];
+  const roaming = env("APPDATA");
+  const local = env("LOCALAPPDATA");
+  for (const b of GECKO_BROWSERS) {
+    if (!roaming) break;
+    const root = path.join(roaming, ...b.layout.split("/"));
+    const ini = path.join(root, "profiles.ini");
+    if (!exists(ini)) continue;
+    const p = pickProfile(parseProfilesIni(Deno.readTextFileSync(ini), root));
+    if (p && exists(p.path)) {
+      out.push({ ...b, family: "gecko", profile: p.path });
+    }
+  }
+  for (const b of CHROMIUM_BROWSERS) {
+    if (!local) break;
+    const p = path.join(local, ...b.layout.split("/"), "Default");
+    if (exists(path.join(p, "History")) || exists(path.join(p, "Bookmarks"))) {
+      out.push({ ...b, family: "chromium", profile: p });
+    }
+  }
+  return out;
+}
+
+/** Copies the allowed files of a profile; counts of copied and skipped files. */
+export function copyProfile(
+  from: string,
+  to: string,
+  family: ProfileFamily,
+): { copied: number; skipped: number; failed: number } {
+  let copied = 0, skipped = 0, failed = 0;
+  const walk = (rel: string, depth: number) => {
+    let entries: Deno.DirEntry[];
+    try {
+      entries = [...Deno.readDirSync(path.join(from, rel))];
+    } catch {
+      failed++;
+      return;
+    }
+    for (const e of entries) {
+      const r = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isSymlink) {
+        skipped++;
+      } else if (e.isDirectory) {
+        if (depth < 5) walk(r, depth + 1);
+      } else if (copyAllowed(r, family)) {
+        try {
+          Deno.mkdirSync(path.join(to, path.dirname(r)), { recursive: true });
+          Deno.copyFileSync(path.join(from, r), path.join(to, r));
+          copied++;
+        } catch {
+          failed++;
+        }
+      } else skipped++;
+    }
+  };
+  walk("", 0);
+  return { copied, skipped, failed };
+}
+
+/**
+ * Lays the copy out the way the browser does, under a fake AppData: a
+ * profiles.ini of one profile (Gecko), or a minimal `Local State` without
+ * any key (Chromium).
+ */
+export function layOut(src: Source, copyRoot: string): string {
+  if (src.family === "gecko") {
+    const root = path.join(copyRoot, "Roaming", ...src.layout.split("/"));
+    const dir = path.join(root, "Profiles", "autotest.copy");
+    Deno.mkdirSync(dir, { recursive: true });
+    Deno.writeTextFileSync(
+      path.join(root, "profiles.ini"),
+      "[Profile0]\nName=Autotest\nIsRelative=1\nPath=Profiles/autotest.copy\nDefault=1\n",
+    );
+    return dir;
+  }
+  const root = path.join(copyRoot, "Local", ...src.layout.split("/"));
+  const dir = path.join(root, "Default");
+  Deno.mkdirSync(dir, { recursive: true });
+  Deno.writeTextFileSync(
+    path.join(root, "Local State"),
+    JSON.stringify({
+      profile: { info_cache: { Default: { name: "Autotest" } } },
+    }),
+  );
+  return dir;
+}
+
+/** Points the session's AppData and LocalAppData at the copy. */
+const REDIRECT = `
+  const [base] = arguments;
+  for (const [key, sub] of [["AppData", "Roaming"], ["LocalAppData", "Local"]]) {
+    const dir = PathUtils.join(base, sub);
+    await IOUtils.makeDirectory(dir, { createAncestors: true });
+    const f = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+    f.initWithPath(dir);
+    try { Services.dirsvc.undefine(key); } catch (_) {}
+    Services.dirsvc.set(key, f);
+  }
+  return true;
+`;
+
+/** Counts of the copied profile, read with the storage service (no content returned). */
+const SOURCE_COUNTS = `
+  const [dir, family] = arguments;
+  const open = (name) => {
+    const f = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+    f.initWithPath(PathUtils.join(dir, ...name.split("/")));
+    if (!f.exists()) return null;
+    return Services.storage.openUnsharedDatabase(f);
+  };
+  const one = (conn, sql) => {
+    if (!conn) return null;
+    try { const st = conn.createStatement(sql); try { return st.executeStep() ? st.getInt64(0) : null; } finally { st.finalize(); } }
+    catch (_) { return null; }
+  };
+  const since = (Date.now() - 90 * 86400000) * 1000;
+  const out = {};
+  if (family === "gecko") {
+    const places = open("places.sqlite");
+    if (places) {
+      try { places.executeSimpleSQL("ATTACH DATABASE '" + PathUtils.join(dir, "favicons.sqlite").replaceAll("'", "''") + "' AS fav"); } catch (_) {}
+      const BM = "FROM moz_bookmarks b JOIN moz_places h ON h.id = b.fk WHERE b.type = 1 AND h.url NOT LIKE 'place:%' AND b.parent NOT IN (SELECT id FROM moz_bookmarks WHERE parent = (SELECT id FROM moz_bookmarks WHERE guid = 'tags________'))";
+      out.bookmarks = one(places, "SELECT count(*) " + BM);
+      out.favicons = one(places, "SELECT count(*) " + BM + " AND EXISTS (SELECT 1 FROM fav.moz_pages_w_icons pw WHERE pw.page_url = h.url)");
+      out.history = one(places, "SELECT count(DISTINCT place_id) FROM moz_historyvisits");
+      out.history90 = one(places, "SELECT count(DISTINCT place_id) FROM moz_historyvisits WHERE visit_date > " + since);
+      places.close();
+    }
+    const cookies = open("cookies.sqlite");
+    out.cookies = one(cookies, "SELECT count(*) FROM moz_cookies WHERE expiry > " + Math.floor(Date.now() / 1000));
+    cookies?.close();
+    out.tabs = null;
+    for (const name of ["sessionstore-backups/recovery.jsonlz4", "sessionstore.jsonlz4"]) {
+      try {
+        const s = await IOUtils.readJSON(PathUtils.join(dir, ...name.split("/")), { decompress: true });
+        out.tabs = (s.windows ?? []).filter((w) => !w.isPrivate).reduce((n, w) => n + (w.tabs?.length ?? 0), 0);
+        break;
+      } catch (_) {}
+    }
+    try {
+      const core = ChromeUtils.importESModule("resource://hune-modules/HuneImportCore.mjs");
+      out.extensions = core.firefoxExtensions(await IOUtils.readUTF8(PathUtils.join(dir, "extensions.json"))).length;
+    } catch (_) { out.extensions = null; }
+  } else {
+    const history = open("History");
+    out.history = one(history, "SELECT count(*) FROM urls WHERE visit_count > 0");
+    // Chromium's times: microseconds since 1601.
+    const chromeSince = (Date.now() + 11644473600000 - 90 * 86400000) * 1000;
+    out.history90 = one(history, "SELECT count(*) FROM urls WHERE last_visit_time > " + chromeSince);
+    history?.close();
+    const cookies = open("Network/Cookies") ?? open("Cookies");
+    out.cookies = one(cookies, "SELECT count(*) FROM cookies");
+    cookies?.close();
+    out.tabs = null;
+    try { out.extensions = (await IOUtils.getChildren(PathUtils.join(dir, "Extensions"))).length; }
+    catch (_) { out.extensions = 0; }
+  }
+  return out;
+`;
+
+/** Counts of Hune's own profile after the import. */
+const HUNE_COUNTS = `
+  const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
+  const db = await PlacesUtils.promiseDBConnection();
+  const one = async (sql) => { try { const r = await db.execute(sql); return r[0].getResultByIndex(0); } catch (_) { return null; } };
+  const BM = "FROM moz_bookmarks b JOIN moz_places h ON h.id = b.fk WHERE b.type = 1 AND h.url NOT LIKE 'place:%' AND b.parent NOT IN (SELECT id FROM moz_bookmarks WHERE parent = (SELECT id FROM moz_bookmarks WHERE guid = 'tags________'))";
+  const since = (Date.now() - 90 * 86400000) * 1000;
+  let tabs = 0;
+  for (const w of Services.wm.getEnumerator("navigator:browser")) tabs += w.gBrowser.tabs.length;
+  return {
+    bookmarks: await one("SELECT count(*) " + BM),
+    favicons: await one("SELECT count(*) " + BM + " AND EXISTS (SELECT 1 FROM moz_pages_w_icons pw WHERE pw.page_url_hash = h.url_hash AND pw.page_url = h.url)"),
+    history: await one("SELECT count(DISTINCT place_id) FROM moz_historyvisits"),
+    history90: await one("SELECT count(DISTINCT place_id) FROM moz_historyvisits WHERE visit_date > " + since),
+    cookies: Services.cookies.cookies.length,
+    tabs,
+  };
+`;
+
+/** Starts the import from the welcome tour's step: the user's path. */
+const RUN_IMPORT = `
+  const [tile, allHistory] = arguments;
+  const wait = (t) => new Promise((r) => setTimeout(r, t));
+  const tiles = [...document.querySelectorAll(".browsers .browser")];
+  const b = tiles.find((x) => (x.querySelector(".name")?.textContent ?? "").trim() === tile);
+  if (!b) return { error: "no tile", tiles: tiles.length };
+  b.click();
+  await wait(800);
+  for (const input of document.querySelectorAll(".what input.check")) {
+    const want = ["bookmarks", "history", "tabs", "cookies"].includes(input.value);
+    if (input.checked !== want) input.click();
+  }
+  let range = document.querySelector(".history-days")?.value ?? null;
+  if (allHistory && range && range !== "all") {
+    const button = document.querySelector(".history-days > .select");
+    const key = (k) => button?.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+    key("ArrowDown"); await wait(150); key("End"); await wait(150); key("Enter"); await wait(300);
+    range = document.querySelector(".history-days")?.value ?? range;
+  }
+  const kinds = [...document.querySelectorAll(".what input.check:checked")].map((i) => i.value);
+  document.getElementById("next").click();
+  return { kinds, range };
+`;
+
+const IMPORT_STATE = `
+  return { summary: document.querySelector(".imp-summary")?.textContent ?? "",
+    rows: [...document.querySelectorAll(".what .srow")].map((r) => ({ kind: r.querySelector("input")?.value, state: r.dataset.state ?? "" })),
+    extensionsOffered: document.querySelectorAll(".imp-ext-list li").length,
+    extensionsTickable: document.querySelectorAll(".imp-ext-list input[type=checkbox]").length };
+`;
+
+async function importOne(
+  o: PhaseOptions,
+  src: Source,
+  work: string,
+  rec: Recorder,
+): Promise<Record<string, unknown>> {
+  const copyRoot = path.join(work, `import-${src.browser}`);
+  const result: Record<string, unknown> = {
+    browser: src.browser,
+    family: src.family,
+  };
+  try {
+    const dir = layOut(src, copyRoot);
+    result.copy = copyProfile(src.profile, dir, src.family);
+    let s: Session | null = null;
+    try {
+      s = await open(o);
+      const { m } = s;
+      await chrome(m, REDIRECT, [copyRoot]);
+      const source: Counts = await chrome(m, SOURCE_COUNTS, [dir, src.family]);
+      if (src.family === "chromium") {
+        try {
+          source.bookmarks = countChromiumBookmarks(
+            JSON.parse(Deno.readTextFileSync(path.join(dir, "Bookmarks"))),
+          );
+        } catch {
+          source.bookmarks = null;
+        }
+        source.favicons = null;
+      }
+      const before = await chrome<{ tabs: number }>(m, HUNE_COUNTS);
+      await m.setContext("chrome");
+      const since = await now(m);
+      await chrome(
+        m,
+        "gBrowser.selectedTab = gBrowser.addTrustedTab('about:welcome?step=import'); return true;",
+      );
+      const handles: string[] = await m.send("WebDriver:GetWindowHandles");
+      await m.send("WebDriver:SwitchToWindow", {
+        handle: handles[handles.length - 1],
+      });
+      await m.setContext("content");
+      let tiles = 0;
+      for (let i = 0; i < 120 && !tiles; i++) {
+        await sleep(500);
+        try {
+          tiles = await m.executeScript(
+            "return document.querySelectorAll('.browsers .browser').length;",
+          );
+        } catch { /* loading */ }
+      }
+      if (!tiles) {
+        rec.add(
+          "import",
+          `the import step finds no browser in the ${src.browser} copy`,
+          "blocks daily use",
+        );
+        return result;
+      }
+      const started = Date.now();
+      const run = await m.executeScript(RUN_IMPORT, [src.tile, !o.quick]);
+      result.run = run;
+      if (run?.error) {
+        rec.add(
+          "import",
+          `the import step has no ${src.tile} tile`,
+          "visible bug",
+          { error: JSON.stringify(run) },
+        );
+        return result;
+      }
+      let state: {
+        summary: string;
+        rows: { kind: string; state: string }[];
+        extensionsOffered: number;
+        extensionsTickable: number;
+      } | null = null;
+      for (let i = 0; i < 1800; i++) {
+        await sleep(1000);
+        try {
+          await m.setContext("content");
+          state = await m.executeScript(IMPORT_STATE);
+        } catch { /* the step may redraw */ }
+        if (state?.summary) break;
+      }
+      result.importSeconds = Math.round((Date.now() - started) / 1000);
+      result.rowStates = state?.rows ?? [];
+      await shot(m, path.join(o.out, "shots"), `import-${src.browser}`);
+      if (!state?.summary) {
+        rec.add(
+          "import",
+          `the ${src.browser} import never finishes (30 min)`,
+          "blocks daily use",
+        );
+      }
+      for (const r of state?.rows ?? []) {
+        if (r.state === "failed") {
+          rec.add(
+            "import",
+            `the ${src.browser} import fails for ${r.kind}`,
+            "visible bug",
+          );
+        }
+      }
+      // Icons are fetched as part of the import (RC6 A3): give them time.
+      await sleep(o.quick ? 20_000 : 90_000);
+      const after: Counts & { tabs: number } = await chrome(m, HUNE_COUNTS);
+      const hune: Counts = {
+        ...after,
+        tabs: Math.max(0, after.tabs - before.tabs - 1),
+        extensions: state?.extensionsOffered ?? null,
+      };
+      const allHistory = run?.range === "all";
+      const rows: CountRow[] = compareCounts(
+        { ...source, history90: allHistory ? null : source.history90 },
+        hune,
+      );
+      result.rows = rows;
+      result.historyRange = run?.range ?? null;
+      for (
+        const r of rows.filter((r) => r.verdict !== "ok" && r.verdict !== "n/a")
+      ) {
+        rec.add(
+          "import",
+          `${src.browser} import: ${r.kind} ${
+            r.verdict === "low" ? "below" : "above"
+          } the source (${r.hune} of ${r.source})`,
+          r.kind === "favicons" ? "cosmetic" : "visible bug",
+        );
+      }
+      await rec.after(m, `import ${src.browser}`, since, { layout: false });
+      for (const f of rec.findings) {
+        f.what = redact(f.what);
+        if (f.error) f.error = redact(f.error);
+      }
+    } finally {
+      if (s) await close(s);
+    }
+  } catch (e) {
+    rec.add(
+      "import",
+      `the ${src.browser} import could not run`,
+      "visible bug",
+      {
+        error: redact(e instanceof Error ? e.message : String(e)),
+      },
+    );
+  } finally {
+    try {
+      Deno.removeSync(copyRoot, { recursive: true });
+      result.copyDeleted = true;
+    } catch {
+      result.copyDeleted = false;
+    }
+  }
+  return result;
+}
+
+export async function runImport(o: PhaseOptions): Promise<void> {
+  const t0 = Date.now();
+  const work = path.resolve(arg("--work", path.join(o.out, "work")));
+  const rec = new Recorder("import");
+  const given = arg("--source", "");
+  const sources: Source[] = given
+    ? [{
+      browser: arg("--browser", "zen"),
+      tile: arg("--browser", "zen").replace(/^./, (c) => c.toUpperCase()),
+      family: arg("--family", "gecko") as ProfileFamily,
+      profile: path.resolve(given),
+      layout: arg("--family", "gecko") === "gecko"
+        ? (arg("--browser", "zen") === "firefox" ? "Mozilla/Firefox" : "zen")
+        : (CHROMIUM_BROWSERS.find((b) =>
+          b.browser === arg("--browser", "chrome")
+        )?.layout ??
+          "Google/Chrome/User Data"),
+    }]
+    : detectSources();
+  const picked = o.quick ? sources.slice(0, 1) : sources;
+  const results: Record<string, unknown>[] = [];
+  const save = (skipped?: string) =>
+    writePhase(o.out, {
+      phase: "import",
+      ok: !rec.findings.some((f) => f.severity !== "cosmetic"),
+      ...(skipped ? { skipped } : {}),
+      seconds: (Date.now() - t0) / 1000,
+      findings: rec.findings,
+      metrics: {
+        sources: picked.map((s) => s.browser),
+        results,
+        rows: results.flatMap((r) =>
+          ((r.rows as CountRow[]) ?? []).map((x) => ({
+            browser: r.browser,
+            kind: x.kind,
+            source: x.source,
+            hune: x.hune,
+            ratio: x.ratio,
+            verdict: x.verdict,
+          }))
+        ),
+      },
+      notes: rec.notes(),
+    });
+  if (!picked.length) {
+    save("no Zen, Firefox or Chromium profile found for this user");
+    return;
+  }
+  for (const src of picked) {
+    results.push(await importOne(o, src, work, rec));
+    save();
+  }
+  save();
+}
+
+if (import.meta.main) await runPhase("import", runImport);
