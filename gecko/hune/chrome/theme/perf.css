@@ -12,17 +12,13 @@
 
 /* ---- no blur: a denser veil of the frame's own colour instead */
 
-:root[hune-reduce-transparency] :is(#hune-space-card, #hune-zoom-pill),
+:root[hune-reduce-transparency] #hune-space-card,
 :root[hune-reduce-transparency] .pointerlockfswarning {
   backdrop-filter: none !important;
 }
 
 :root[hune-reduce-transparency] #hune-space-card {
   background: color-mix(in srgb, var(--hune-frame) 78%, transparent);
-}
-
-:root[hune-reduce-transparency] #hune-zoom-pill {
-  background: color-mix(in srgb, #1F1A17 94%, transparent);
 }
 
 :root[hune-reduce-transparency] .pointerlockfswarning {

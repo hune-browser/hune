@@ -101,7 +101,7 @@
 /* ---- Main menu (design/refonte/04-main-menu.html, T3). hune-theme/appmenu.ts
    puts the entries it keeps in order; everything else in the menu is hidden,
    Firefox's Help submenu included. ---- */
-#appMenu-mainView > .panel-subview-body[hune-ordered] > :not(#hune-appmenu-update, #appMenu-new-tab-button2, #appMenu-new-window-button2, #appMenu-new-private-window-button2, #hune-appmenu-history, #hune-appmenu-bookmarks, #hune-appmenu-downloads, #hune-appmenu-passwords, #hune-appmenu-extensions, #appMenu-zoom-controls, #appMenu-find-button2, #appMenu-print-button2, #appMenu-more-button2, #hune-appmenu-theme, #hune-appmenu-memory, #hune-appmenu-settings, #hune-appmenu-help, #appMenu-quit-button2, [id^="hune-appmenu-sep-"]) {
+#appMenu-mainView > .panel-subview-body[hune-ordered] > :not(#hune-appmenu-update, #appMenu-new-tab-button2, #appMenu-new-window-button2, #appMenu-new-private-window-button2, #hune-appmenu-history, #hune-appmenu-bookmarks, #hune-appmenu-downloads, #hune-appmenu-passwords, #hune-appmenu-extensions, #appMenu-find-button2, #appMenu-print-button2, #appMenu-more-button2, #hune-appmenu-theme, #hune-appmenu-memory, #hune-appmenu-settings, #hune-appmenu-help, #appMenu-quit-button2, [id^="hune-appmenu-sep-"]) {
   display: none !important;
 }
 

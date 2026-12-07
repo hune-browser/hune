@@ -51,7 +51,6 @@ Deno.test("CA-01 : the menu follows the mock-up's order", () => {
     "hune-appmenu-extensions",
   ], "your things");
   assertEq(groups[2], [
-    "appMenu-zoom-controls",
     "appMenu-find-button2",
     "appMenu-print-button2",
     "appMenu-more-button2",

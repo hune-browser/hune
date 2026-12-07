@@ -402,84 +402,54 @@
 
 /* ------------------------------------------------------------ zoom on a spot */
 
-/* The level while a page is zoomed on a spot (hune-zoom); a click goes
-   back to 100 %. */
-#hune-zoom-pill {
-  position: fixed;
-  z-index: 2147482000;
-  transform: translateX(-50%);
-  padding: 6px 14px;
-  border: 0;
-  border-radius: 999px;
-  background: color-mix(in srgb, #1F1A17 78%, transparent);
-  color: #F3EADF;
-  font: 600 13px/1.4 var(--hune-font, sans-serif);
-  box-shadow: 0 10px 30px rgba(20, 12, 6, .3);
-  backdrop-filter: blur(12px);
-  cursor: pointer;
-  animation: hune-launcher-in .16s var(--hune-ease-soft);
-}
-
-#hune-zoom-pill[hidden] {
-  display: none;
-}
-
-#hune-zoom-pill:hover {
-  background: color-mix(in srgb, #1F1A17 90%, transparent);
-}
-
-/* The page's zoom level while it changes (Ctrl+wheel, Ctrl +/-, the menu):
-   a pill under the address field with a reset button, gone 1.5 s after the
-   last change (hune-zoom). */
-#hune-zoom-level {
-  position: fixed;
-  z-index: 2147482000;
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  height: var(--h-md);
-  padding-block: 0;
-  padding-inline: var(--s-3) var(--s-1);
-  border: 1px solid var(--hune-popup-line);
-  border-radius: 999px;
-  background: var(--hune-popup);
-  color: var(--hune-text);
-  box-shadow: var(--shadow-2);
-  font: 500 var(--t-ui)/1 var(--font-sans);
-  animation: hune-launcher-in .16s var(--hune-ease-soft);
-}
-
-#hune-zoom-level[hidden] {
-  display: none;
-}
-
-#hune-zoom-level > span {
-  min-width: 40px;
-  font: 500 var(--t-sm)/1 var(--font-mono);
-  text-align: center;
-}
-
-#hune-zoom-level > button {
+/* agent L (RC6, E1): the level in the address field, only while the page
+   is zoomed (Ctrl+wheel pinch, a touchpad pinch, Ctrl +/-). One pill like
+   the field's other icons: the level in mono, then a small "back" mark; a
+   click anywhere on it goes back to 100 % (hune-zoom). */
+#hune-zoom-indicator {
   appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
   height: var(--h-xs);
-  margin: 0;
-  padding: 0 var(--s-3);
+  margin-block: auto;
+  margin-inline: 2px;
+  padding-block: 0;
+  padding-inline: var(--s-2) 6px;
   border: 0;
   border-radius: 999px;
-  background: var(--hune-hover);
+  background: color-mix(in srgb, var(--hune-text) 8%, transparent);
   color: var(--hune-text);
-  font: inherit;
-  font-size: var(--t-sm);
+  font: 500 var(--t-sm)/1 var(--font-mono);
   cursor: default;
+  z-index: var(--z-overlay, 30);
+  animation: hune-launcher-in .16s var(--hune-ease-soft);
 }
 
-#hune-zoom-level > button:hover {
-  background: var(--hune-press);
+#hune-zoom-indicator[hidden] {
+  display: none;
 }
 
-#hune-zoom-level > button:focus-visible {
+#hune-zoom-indicator:hover {
+  background: color-mix(in srgb, var(--hune-text) 14%, transparent);
+}
+
+#hune-zoom-indicator:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 1px;
+}
+
+/* The "back to 100 %" mark: a small curved arrow, drawn in the text colour. */
+#hune-zoom-indicator > .hune-zoom-reset {
+  width: 12px;
+  height: 12px;
+  background-color: currentColor;
+  opacity: .7;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6a3.5 3.5 0 1 0 1-2.5'/%3E%3Cpath d='M2.5 1.8v2.2h2.2'/%3E%3C/svg%3E") center / 12px no-repeat;
+}
+
+#hune-zoom-indicator:hover > .hune-zoom-reset {
+  opacity: 1;
 }
 
 /* ------------------------------------------------------------ motion */

@@ -2,12 +2,14 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-// Zoom on a spot of any page, like a phone or a touchpad: Ctrl+Alt+wheel
-// where the pointer is (a touchpad pinch does the same, Gecko handles it),
-// or "Zoom here" in the page's context menu. The page is enlarged in
-// place, not laid out again; the wheel then moves around it. Escape or
-// Ctrl+0 goes back to 100 %, as does a click on the level shown at the
-// bottom of the page. The work is done in the page by HuneZoomChild.
+// Zoom like a touchpad pinch (RC6, E1): Ctrl+wheel enlarges the page into
+// the point under the pointer, smoothly, without laying it out again (a
+// touchpad pinch does the same, Gecko handles it); "Zoom here" in the
+// page's context menu doubles it where the menu was opened. The work is
+// done in the page by HuneZoomChild. While a page is zoomed (pinch or
+// Ctrl +/-), the address field shows the level; a click on it, Escape or
+// Ctrl+0 goes back to 100 %. Nothing shows at 100 %, and the main menu has
+// no zoom row any more.
 
 import { noraComponent, NoraComponentBase } from "#features-chrome/utils/base";
 import { onCleanup } from "solid-js";
@@ -15,13 +17,10 @@ import {
   ACTOR_CHILD,
   ACTOR_NAME,
   ACTOR_PARENT,
-  LEVEL_ID,
-  LEVEL_MS,
+  INDICATOR_ID,
+  indicatorLabel,
   MENU_ITEM_ID,
-  NAV_QUIET_MS,
-  PILL_ID,
   SCALE_EVENT,
-  zoomLabel,
 } from "./types.ts";
 import { tr } from "../hune-theme/locale.ts";
 
@@ -97,24 +96,37 @@ export default class HuneZoom extends NoraComponentBase {
     registerActor();
 
     const scales = new WeakMap<Element, number>();
-    const pill = doc.createElementNS(XHTML, "button") as HTMLButtonElement;
-    pill.id = PILL_ID;
-    pill.hidden = true;
-    doc.body?.append(pill);
+
+    // The level, at the end of the address field, beside its other icons.
+    const indicator = doc.createElementNS(XHTML, "button") as HTMLButtonElement;
+    indicator.id = INDICATOR_ID;
+    indicator.hidden = true;
+    indicator.setAttribute("type", "button");
+    const label = doc.createElementNS(XHTML, "span");
+    const resetMark = doc.createElementNS(XHTML, "span");
+    resetMark.className = "hune-zoom-reset";
+    indicator.append(label, resetMark);
+    const place = () => {
+      const box = doc.getElementById("page-action-buttons") ??
+        doc.getElementById("urlbar-input-container");
+      if (box && indicator.parentNode !== box) box.prepend(indicator);
+    };
+    place();
 
     const show = () => {
+      place();
       const browser = win.gBrowser?.selectedBrowser;
-      const scale = browser ? scales.get(browser) ?? 1 : 1;
-      if (!browser || scale <= 1.005) {
-        pill.hidden = true;
+      const visual = browser ? scales.get(browser) ?? 1 : 1;
+      const text = indicatorLabel(visual, win.ZoomManager?.zoom ?? 1);
+      if (!text) {
+        indicator.hidden = true;
         return;
       }
-      const r = browser.getBoundingClientRect();
-      pill.textContent = `${Math.round(scale * 100)} %`;
-      pill.title = tr("Back to 100 % (Escape)");
-      pill.style.left = `${r.left + r.width / 2}px`;
-      pill.style.top = `${r.bottom - 52}px`;
-      pill.hidden = false;
+      label.textContent = text;
+      const hint = tr("Back to 100 % (Escape)");
+      indicator.title = hint;
+      indicator.setAttribute("aria-label", `${text}. ${hint}`);
+      indicator.hidden = false;
     };
 
     const onScale = (e: Event) => {
@@ -123,61 +135,33 @@ export default class HuneZoom extends NoraComponentBase {
       scales.set(browser, scale);
       show();
     };
-    win.addEventListener(SCALE_EVENT, onScale);
-    win.gBrowser?.tabContainer.addEventListener("TabSelect", show);
-    win.addEventListener("resize", show);
-    pill.addEventListener("click", () => {
+    const reset = () => {
       actorOf(win.gBrowser?.selectedBrowser)?.reset();
-    });
-
-    // The page's own zoom level (Ctrl+wheel, Ctrl +/-, the menu's buttons):
-    // a pill under the address field with a reset button, for LEVEL_MS
-    // after the last change. Firefox also applies a site's saved level when
-    // a page or tab comes up: that is not shown.
-    const level = doc.createElementNS(XHTML, "div") as HTMLDivElement;
-    level.id = LEVEL_ID;
-    level.hidden = true;
-    level.setAttribute("role", "status");
-    const levelText = doc.createElementNS(XHTML, "span");
-    const reset = doc.createElementNS(XHTML, "button") as HTMLButtonElement;
-    reset.textContent = tr("Reset");
-    level.append(levelText, reset);
-    doc.body?.append(level);
-    let hideTimer = 0;
-    let quietUntil = 0;
-    const armHide = () => {
-      win.clearTimeout(hideTimer);
-      hideTimer = win.setTimeout(() => {
-        level.hidden = true;
-      }, LEVEL_MS);
+      if ((win.ZoomManager?.zoom ?? 1) !== 1) win.FullZoom?.reset();
     };
-    const showLevel = () => {
-      if (Date.now() < quietUntil) return;
-      levelText.textContent = zoomLabel(win.ZoomManager?.zoom ?? 1);
-      level.hidden = false;
-      const field = doc.getElementById("urlbar")?.getBoundingClientRect();
-      const w = level.getBoundingClientRect().width;
-      const left = field ? field.right - w : win.innerWidth - w - 8;
-      level.style.left = `${
-        Math.max(8, Math.min(left, win.innerWidth - w - 8))
-      }px`;
-      level.style.top = `${(field?.bottom ?? 44) + 6}px`;
-      armHide();
+    const onClick = (e: MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      reset();
     };
-    const quiet = () => {
-      quietUntil = Date.now() + NAV_QUIET_MS;
+    // The field takes the pointer before its buttons: no edit starts
+    // under the click.
+    const onDown = (e: MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
     };
     const progress: TabsProgressListener = {
       onLocationChange: (_browser, p) => {
-        if (p.isTopLevel) quiet();
+        if (p.isTopLevel) show();
       },
     };
-    win.addEventListener("FullZoomChange", showLevel);
-    win.addEventListener("TabSelect", quiet);
+    win.addEventListener(SCALE_EVENT, onScale);
+    win.addEventListener("FullZoomChange", show);
+    win.gBrowser?.tabContainer.addEventListener("TabSelect", show);
     win.gBrowser?.addTabsProgressListener(progress);
-    level.addEventListener("mouseenter", () => win.clearTimeout(hideTimer));
-    level.addEventListener("mouseleave", armHide);
-    reset.addEventListener("click", () => win.FullZoom?.reset());
+    indicator.addEventListener("click", onClick);
+    indicator.addEventListener("mousedown", onDown);
+    win.addEventListener("aftercustomization", show);
 
     // "Zoom here" in the page's context menu: twice the level, centred on
     // where the menu was opened.
@@ -212,16 +196,13 @@ export default class HuneZoom extends NoraComponentBase {
 
     onCleanup(() => {
       win.removeEventListener(SCALE_EVENT, onScale);
+      win.removeEventListener("FullZoomChange", show);
       win.gBrowser?.tabContainer.removeEventListener("TabSelect", show);
-      win.removeEventListener("resize", show);
+      win.gBrowser?.removeTabsProgressListener(progress);
+      win.removeEventListener("aftercustomization", show);
       menu?.removeEventListener("popupshowing", onShowing);
       item.remove();
-      pill.remove();
-      win.removeEventListener("FullZoomChange", showLevel);
-      win.removeEventListener("TabSelect", quiet);
-      win.gBrowser?.removeTabsProgressListener(progress);
-      win.clearTimeout(hideTimer);
-      level.remove();
+      indicator.remove();
     });
   }
 }
