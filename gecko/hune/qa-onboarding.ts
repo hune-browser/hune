@@ -251,6 +251,8 @@ interface FixtureBrowser {
   profile: string;
   /** Without content: the tile only. */
   empty?: boolean;
+  /** Hand-made extensions.json with this many extensions (RC6, A10). */
+  extensions?: number;
 }
 
 interface Fixture {
@@ -342,6 +344,15 @@ const PLANT_PROFILES = `
         }
       });
       await cookies.close();
+      if (b.extensions) {
+        const addons = [];
+        for (let i = 0; i < b.extensions; i++) {
+          addons.push({ id: "qa-ext-" + i + "@hune.test", type: "extension", location: "app-profile",
+            userDisabled: i === 3, defaultLocale: { name: "Extension " + String(i).padStart(2, "0") },
+            icons: { "48": "icon.png" }, rootURI: "jar:file:///nowhere/qa-ext-" + i + ".xpi!/" });
+        }
+        await IOUtils.writeUTF8(PathUtils.join(dir, "extensions.json"), JSON.stringify({ schemaVersion: 36, addons }));
+      }
     }
     return base;
   })();
@@ -1050,6 +1061,124 @@ export async function checkImportIconsBudget(
     await unplant(s, base);
     await quit(s);
     for (const x of sites) await x.close();
+  }
+}
+
+/**
+ * RC6 A10: after an import from a Firefox-family browser, the Extensions
+ * mini step lists every extension of a hand-made profile (40), ticked
+ * except the disabled one, in a list that scrolls on its own while the step
+ * fits its window, with a search and all / none; going on with none ticked
+ * installs nothing. No real profile is read.
+ */
+export async function checkImportExtensions(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const s = await start(bin, {
+    prefs: { "browser.aboutwelcome.enabled": false },
+  });
+  const { m } = s;
+  let base: string | undefined;
+  try {
+    base = await plant(s, {
+      browsers: [{ dir: "zen", profile: "Fixture", extensions: 40 }],
+      origins: ["http://127.0.0.1:9"],
+      bookmarks: 5,
+      history: 0,
+      cookies: 0,
+    });
+    await m.setContext("chrome");
+    await m.send("WebDriver:SetWindowRect", { width: 1135, height: 776 });
+    await openWelcome(m, "import");
+    await poll(
+      () =>
+        m.executeScript(
+          "return document.querySelectorAll('.what .srow').length;",
+        ),
+      (n: number) => n > 0,
+      30,
+    );
+    await m.executeScript(`
+      for (const i of document.querySelectorAll(".what input.check")) if (i.value !== "bookmarks" && i.checked) i.click();
+      document.getElementById("next").click();
+    `);
+    const step = await poll(
+      () =>
+        m.executeScript(
+          `return document.querySelector(".step:not([hidden])")?.dataset.step === "extensions" && document.querySelectorAll("#extensions .imp-ext-item").length ? "extensions" : "";`,
+        ),
+      (v: string) => v === "extensions",
+      60,
+    );
+    if (step !== "extensions") {
+      f.push(finding(
+        "import-extensions",
+        "no Extensions step after an import from a profile with extensions",
+        String(step),
+        "visible bug",
+        "hune/chrome/pages/welcome.js",
+      ));
+      return;
+    }
+    const seen = await m.executeScript(`
+      const items = [...document.querySelectorAll("#extensions .imp-ext-item")];
+      const list = document.querySelector("#extensions .imp-ext-list");
+      const content = document.querySelector(".step:not([hidden]) .content");
+      const out = {
+        rows: items.length,
+        ticked: items.filter((li) => li.querySelector("input").checked).length,
+        disabledRowUnticked: !items.find((li) => li.dataset.key === "qa-ext-3@hune.test")?.querySelector("input").checked,
+        listScrolls: list.scrollHeight > list.clientHeight,
+        stepFits: content.scrollHeight <= content.clientHeight + 1,
+        count: document.querySelector("#extensions .ext-count").textContent,
+        next: document.getElementById("next").textContent,
+      };
+      const search = document.querySelector("#extensions .ext-search");
+      search.value = "extension 1";
+      search.dispatchEvent(new Event("input"));
+      out.searched = items.filter((li) => !li.hidden).length;
+      search.value = "";
+      search.dispatchEvent(new Event("input"));
+      document.querySelector("#extensions .ext-none").click();
+      out.afterNone = items.filter((li) => li.querySelector("input").checked).length;
+      out.nextAfterNone = document.getElementById("next").textContent;
+      document.querySelector("#extensions .ext-all").click();
+      out.afterAll = items.filter((li) => li.querySelector("input").checked).length;
+      document.querySelector("#extensions .ext-none").click();
+      document.getElementById("next").click();
+      return out;
+    `);
+    const after = await poll(
+      () =>
+        m.executeScript(
+          'return document.querySelector(".step:not([hidden])")?.dataset.step ?? "";',
+        ),
+      (v: string) => v === "search",
+      10,
+    );
+    await m.setContext("chrome");
+    const queued = await m.executeScript(
+      'return Object.keys(ChromeUtils.importESModule("resource://hune-modules/HuneImportExtensions.sys.mjs").HuneImportExtensions.queued()).length;',
+    );
+    d.extensions = { ...seen, after, queued };
+    const ok = seen.rows === 40 && seen.ticked === 39 &&
+      seen.disabledRowUnticked && seen.listScrolls && seen.stepFits &&
+      seen.searched === 10 && seen.afterNone === 0 && seen.afterAll === 40 &&
+      seen.nextAfterNone !== seen.next && after === "search" && queued === 0;
+    if (!ok) {
+      f.push(finding(
+        "import-extensions",
+        "the Extensions step does not list, tick, search, scroll or go on as expected",
+        JSON.stringify(d.extensions),
+        "visible bug",
+        "hune/chrome/pages/import.js",
+      ));
+    }
+  } finally {
+    await unplant(s, base);
+    await quit(s);
   }
 }
 

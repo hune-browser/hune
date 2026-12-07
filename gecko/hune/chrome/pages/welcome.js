@@ -11,7 +11,7 @@
 
 (() => {
   const DONE_PREF = "hune.onboarding.done";
-  const STEP_ORDER = ["theme", "language", "import", "search", "adblock", "spaces"];
+  const STEP_ORDER = ["theme", "language", "import", "extensions", "search", "adblock", "spaces"];
 
   const root = document.documentElement;
   const t = globalThis.HuneI18n?.t ?? ((s) => s);
@@ -124,6 +124,38 @@
       document.getElementById("browsers"),
     ) ?? Promise.resolve(null);
     importer.then(updateButtons);
+  }
+
+  // --- extensions (RC6, A10) --------------------------------------------
+  // A mini step after an import that ran: every extension of the chosen
+  // browser, the ones Hune can bring ticked (import.js, extensionList).
+  // Shown only when the import found some. The ticked ones install when
+  // the user goes on, in the background (HuneImportExtensions.queue).
+  let extensionRows = [];
+  let extensionPick = null;
+  async function prepareExtensions() {
+    extensionRows = [];
+    extensionPick = null;
+    try {
+      const c = await importer;
+      extensionRows = (await c?.extensions?.()) ?? [];
+    } catch (e) {
+      console.error("[HuneWelcome] extensions", e);
+    }
+    if (!extensionRows.length) return;
+    const c = await importer;
+    extensionPick = c.drawExtensions(
+      document.getElementById("extensions"),
+      extensionRows,
+      () => updateButtons(),
+    );
+  }
+  const stepAvailable = (i) =>
+    steps[i]?.dataset.step !== "extensions" || extensionRows.length > 0;
+  function nextIndex(from, dir) {
+    let i = from + dir;
+    while (i > 0 && i < steps.length - 1 && !stepAvailable(i)) i += dir;
+    return i;
   }
 
   // --- search engine ----------------------------------------------------
@@ -553,6 +585,9 @@
         ? (!inWindow && languages.restartNeeded() ? "Restart Hune" : "Open Hune")
         : "Continue",
     );
+    if (name === "extensions") {
+      next.textContent = t(extensionPick?.toInstall().length ? "Install and continue" : "Continue");
+    }
     if (name === "import" && !waitingPasswords) {
       importer?.then((c) => {
         if (steps[index].dataset.step !== "import" || waitingPasswords) return;
@@ -567,12 +602,15 @@
     steps.forEach((s, n) => {
       s.hidden = n !== index;
     });
+    // The Extensions step is a part of Import: its marker stays Import's.
+    const shownStep = steps[index].dataset.step === "extensions" ? "import" : steps[index].dataset.step;
+    const at = markers.findIndex((li) => li.dataset.for === shownStep);
     markers.forEach((li, n) => {
-      li.classList.toggle("done", n < index);
+      li.classList.toggle("done", n < at);
       const mark = li.querySelector(".n");
-      if (n < index) mark.innerHTML = CHECK;
+      if (n < at) mark.innerHTML = CHECK;
       else mark.textContent = String(n + 1);
-      if (n === index) li.setAttribute("aria-current", "step");
+      if (n === at) li.setAttribute("aria-current", "step");
       else li.removeAttribute("aria-current");
     });
     waitingPasswords = false;
@@ -650,6 +688,14 @@
 
   async function forward() {
     const name = steps[index].dataset.step;
+    if (name === "extensions") {
+      const ids = extensionPick?.toInstall() ?? [];
+      if (ids.length) {
+        load("resource://hune-modules/HuneImportExtensions.sys.mjs")
+          .HuneImportExtensions.queue(ids)
+          .catch((e) => console.error("[HuneWelcome] extensions", e));
+      }
+    }
     if (name === "import" && importer && !waitingPasswords) {
       const c = await importer;
       if (c?.sources && c.selected().length) {
@@ -658,6 +704,7 @@
         try {
           const r = await c.run();
           importing = false;
+          await prepareExtensions();
           if (closeAfterImport) {
             closeWith(planClose(false));
             return;
@@ -678,12 +725,12 @@
       }
     }
     if (index === steps.length - 1) finish();
-    else show(index + 1);
+    else show(nextIndex(index, 1));
   }
 
   next.addEventListener("click", forward);
-  back.addEventListener("click", () => show(index - 1));
-  skip.addEventListener("click", () => show(index + 1));
+  back.addEventListener("click", () => show(nextIndex(index, -1)));
+  skip.addEventListener("click", () => show(nextIndex(index, 1)));
   // Arrows move between steps, outside fields and lists, without
   // modifiers (Alt+Left is Back), in the reading direction (Arabic: right
   // to left), and never past the last step (its button opens Hune).

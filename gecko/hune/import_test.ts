@@ -12,12 +12,19 @@ import { assert, assertEquals, assertNotEquals } from "@std/assert";
 import * as path from "@std/path";
 import {
   amoApiUrl,
+  amoEquivalent,
   amoPackageUrl,
+  bestIcon,
+  chromiumExtension,
   chromiumExtensionName,
   createIconTally,
   createPasswordStep,
   dataUrlOf,
+  extensionOffer,
+  extensionsToInstall,
   fetchIcons,
+  filterExtensions,
+  firefoxExtensionList,
   firefoxExtensions,
   HISTORY_DAYS_DEFAULT,
   HISTORY_PAGE_ROWS,
@@ -26,6 +33,7 @@ import {
   iconTargets,
   importHistory,
   installOne,
+  installQuietly,
   isAmoUrl,
   isPublicHost,
   MAX_VISITS_PER_PAGE,
@@ -1038,4 +1046,151 @@ Deno.test("A3 : the import's icon pass is fast: many sites at once, no pause, sh
     /\.hune-import \[hidden\] \{ display: none !important; \}/.test(css),
     "hidden buttons stay hidden",
   );
+});
+
+/** A hand-made extensions.json with `n` extensions (never a real profile). */
+function fixtureExtensions(n: number) {
+  return JSON.stringify({
+    schemaVersion: 36,
+    addons: Array.from({ length: n }, (_, i) => ({
+      id: `qa-ext-${i}@hune.test`,
+      type: "extension",
+      location: "app-profile",
+      userDisabled: i === 3,
+      defaultLocale: { name: `Extension ${String(i).padStart(2, "0")}` },
+      icons: { "16": "i16.png", "48": "icons/i48.png", "96": "i96.png" },
+      rootURI: `jar:file:///C:/fixture/extensions/qa-ext-${i}.xpi!/`,
+      sourceURI: i % 2
+        ? "https://addons.mozilla.org/firefox/downloads/file/1/x.xpi"
+        : "file:///C:/x.xpi",
+    })),
+  });
+}
+
+Deno.test("A10 : a Firefox-family profile lists all its extensions, the disabled ones unticked", () => {
+  const list = firefoxExtensionList(fixtureExtensions(40));
+  assertEquals(list.length, 40);
+  assertEquals(list[0].icon, "icons/i48.png");
+  assert(list[0].root.startsWith("jar:file:"));
+  assertEquals(list.filter((e) => e.disabled).length, 1);
+  assertEquals(list.filter((e) => e.fromAmo).length, 20);
+  // The old reader still gives the enabled ones as { id, name }.
+  assertEquals(firefoxExtensions(fixtureExtensions(40)).length, 39);
+  const rows = extensionOffer({ gecko: list }, ["qa-ext-5@hune.test"]);
+  assertEquals(rows.length, 40);
+  assertEquals(rows.filter((r) => r.kind === "direct").length, 39);
+  assertEquals(rows.filter((r) => r.kind === "installed").length, 1);
+  assertEquals(rows.filter((r) => r.checked).length, 38);
+  // Tickable rows first.
+  assertEquals(rows.at(-1)?.kind, "installed");
+  assertEquals(
+    extensionsToInstall(rows, rows.map((r) => r.key)).length,
+    39,
+  );
+  assertEquals(filterExtensions(rows, "extension 1").length, 10);
+  assertEquals(filterExtensions(rows, "  ").length, 40);
+});
+
+Deno.test("A10 : Chromium extensions come through their addons.mozilla.org version, the rest greyed", () => {
+  const chromium = [
+    chromiumExtension("cjpalhdlnbpafiamejdnhcphjbkeiagm", {
+      name: "uBlock Origin",
+      icons: { "128": "/img/128.png" },
+    }, null),
+    // Another store id, matched by its name.
+    chromiumExtension("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", {
+      name: "Dark Reader",
+    }, null),
+    chromiumExtension("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", {
+      name: "__MSG_n__",
+      default_locale: "en",
+    }, { n: { message: "Bitwarden Password Manager" } }),
+    chromiumExtension("cccccccccccccccccccccccccccccccc", {
+      name: "Some Chrome-only helper",
+    }, null),
+    chromiumExtension("dddddddddddddddddddddddddddddddd", {
+      name: "A theme",
+      theme: {},
+    }, null),
+    chromiumExtension("eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", {
+      name: "An app",
+      app: {},
+    }, null),
+    // The same extension twice gives one row to install.
+    chromiumExtension("ffffffffffffffffffffffffffffffff", {
+      name: "uBlock Origin",
+    }, null),
+  ].filter(Boolean) as Array<{ storeId: string; name: string; icon: string }>;
+  assertEquals(chromium.length, 5);
+  assertEquals(chromium[0].icon, "img/128.png");
+  assertEquals(amoEquivalent(chromium[0])?.amoId, "uBlock0@raymondhill.net");
+  assertEquals(
+    amoEquivalent({ storeId: "", name: "dark  READER" })?.amoId,
+    "addon@darkreader.org",
+  );
+  const rows = extensionOffer({ chromium }, ["addon@darkreader.org"]);
+  const by = (n: string) => rows.find((r) => r.name === n);
+  assertEquals(by("uBlock Origin")?.kind, "equivalent");
+  assertEquals(
+    by("Bitwarden Password Manager")?.amoId,
+    "{446900e4-71c2-419f-a6a7-df9c091e268b}",
+  );
+  assertEquals(by("Dark Reader")?.kind, "installed");
+  assertEquals(by("Some Chrome-only helper")?.kind, "none");
+  assertEquals(by("Some Chrome-only helper")?.checked, false);
+  assertEquals(rows.length, 4);
+  // A greyed row is never installed, even when its key is passed.
+  assertEquals(
+    extensionsToInstall(rows, rows.map((r) => r.key)).sort(),
+    ["uBlock0@raymondhill.net", "{446900e4-71c2-419f-a6a7-df9c091e268b}"]
+      .sort(),
+  );
+  assertEquals(bestIcon({ "16": "a.png", "64": "b.png" }), "b.png");
+  assertEquals(bestIcon(null), "");
+});
+
+Deno.test("A10 : the quiet install keeps the id check and never opens a panel", async () => {
+  let panel = 0;
+  let installed = 0;
+  const deps = {
+    AddonManager: {
+      getAddonByID: () => Promise.resolve(null),
+      getInstallForURL: () =>
+        Promise.resolve({
+          listener: null as null | Record<string, (i: unknown) => void>,
+          addon: { id: "other@x" },
+          addListener(l: Record<string, (i: unknown) => void>) {
+            this.listener = l;
+          },
+          cancel() {
+            this.listener?.onDownloadCancelled?.(this);
+          },
+          install() {
+            this.listener?.onDownloadEnded?.(this);
+            if (this.addon.id === "a@x") {
+              installed++;
+              this.listener?.onInstallEnded?.(this);
+            }
+            return Promise.resolve();
+          },
+        }),
+      installAddonFromWebpage: () => panel++,
+    },
+    fetch: (url: string, init?: { method?: string }) =>
+      Promise.resolve({
+        ok: true,
+        url: init?.method === "HEAD"
+          ? "https://addons.cdn.mozilla.net/x.xpi"
+          : url,
+        json: () =>
+          Promise.resolve({
+            current_version: {
+              file: { url: "https://addons.mozilla.org/x.xpi" },
+            },
+          }),
+      }),
+  };
+  assertEquals(await installQuietly("a@x", deps), "mismatch");
+  assertEquals(installed, 0);
+  assertEquals(panel, 0);
 });

@@ -517,3 +517,82 @@
 
 .ob-import .imp-password { margin-top: 12px; justify-items: start; }
 .ob-import .imp-note { max-width: 640px; }
+
+/* ------------------------------------------------------------ extensions
+   The Extensions list (RC6, A10): the welcome tour's mini step and
+   Settings, Import. A search, a count, all / none, then one row per
+   extension in a list that scrolls on its own (forty and more stay usable);
+   rows Hune cannot bring are greyed with their reason. */
+.ext-pick { gap: 8px; min-height: 0; }
+.ext-tools { display: flex; align-items: center; gap: 6px; }
+.ext-search {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: var(--h-sm, 30px);
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-control, 12px);
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--t-sm, 13px);
+}
+.ext-search:focus-visible { outline: 2px solid var(--focus); outline-offset: -1px; }
+.ext-count {
+  margin-inline: 4px;
+  color: var(--muted);
+  font-size: var(--t-sm, 13px);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ext-pick .imp-ext-list {
+  gap: 2px;
+  max-height: min(46vh, 400px);
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--r-tile, 16px);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.ext-pick .imp-ext-item { display: block; }
+.ext-row {
+  display: grid;
+  grid-template-columns: auto 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: var(--r-control, 12px);
+}
+.ext-row:hover { background: var(--hover, var(--field)); }
+.ext-pick .imp-ext-item:is([data-kind="none"], [data-kind="installed"]) .ext-row { opacity: .55; }
+.ext-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--engine-plate, #fff);
+}
+.ext-icon img { width: 20px; height: 20px; object-fit: contain; }
+.ext-icon .letter { font-weight: 600; color: var(--muted); }
+.ext-main { display: grid; min-width: 0; line-height: 1.25; }
+.ext-pick .imp-ext-name {
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--t-ui, 14px);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ext-sub {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--t-xs, 12px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ext-tag.direct { background: var(--tint-sage); color: var(--tint-sage-ink); }
+.ext-tag.equivalent { background: var(--tint-sand); color: var(--tint-sand-ink); }
