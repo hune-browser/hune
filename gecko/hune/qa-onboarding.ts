@@ -1025,14 +1025,20 @@ export async function checkImportIconsBudget(
       90,
     );
     const took = Date.now() - t0;
+    // Asked the way the tabs and about:bookmarks ask: an icon found at the
+    // site's /favicon.ico is stored as the site's root icon, with no row in
+    // moz_pages_w_icons, so counting that table reads every bookmark as bare.
     const ratio = await m.executeScript(`
       return (async () => {
         const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
         const db = await PlacesUtils.promiseDBConnection();
         const rows = await db.execute(
-          "SELECT (SELECT count(*) FROM moz_pages_w_icons w WHERE w.page_url_hash = hash(p.url) AND w.page_url = p.url) AS icons FROM moz_bookmarks b JOIN moz_places p ON p.id = b.fk WHERE b.type = 1 AND substr(p.url, 1, 4) = 'http'");
-        const without = rows.filter((r) => r.getResultByName("icons") === 0).length;
-        return { bookmarks: rows.length, without };
+          "SELECT p.url FROM moz_bookmarks b JOIN moz_places p ON p.id = b.fk WHERE b.type = 1 AND substr(p.url, 1, 4) = 'http'");
+        const has = await Promise.all(rows.map(async (r) => {
+          try { return !!(await PlacesUtils.favicons.getFaviconForPage(Services.io.newURI(r.getResultByName("url")))); }
+          catch (_) { return false; }
+        }));
+        return { bookmarks: rows.length, without: has.filter((x) => !x).length };
       })();
     `);
     await m.setContext("content");

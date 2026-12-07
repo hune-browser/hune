@@ -130,7 +130,19 @@ export const HuneImportIcons = {
                            WHERE w.page_url_hash = hash(p.url) AND w.page_url = p.url)`,
       { web: "http%" },
     );
-    return rows.map((r) => r.getResultByName("url"));
+    // A site's /favicon.ico is stored as its root icon, with no row in
+    // moz_pages_w_icons: ask Places, as the tabs do.
+    const urls = rows.map((r) => r.getResultByName("url"));
+    const bare = await Promise.all(urls.map(async (url) => {
+      try {
+        return !(await places().favicons.getFaviconForPage(
+          Services.io.newURI(url),
+        ));
+      } catch (_) {
+        return true;
+      }
+    }));
+    return urls.filter((_, i) => bare[i]);
   },
 
   /** { total, found, failed, done, pending, running, cancelled, canRetry }. */
