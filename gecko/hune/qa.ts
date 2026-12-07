@@ -73,8 +73,11 @@
 //               and space menus and the menu rows' hover (v0.9 P2, CA-20 to
 //               CA-26, hune/qa-sidebar.ts). compact-reveal and menu-hover
 //               move the real cursor: CI runner only.
-//   folders-rc5, folder-kept, sleep-icon, tab-favicons, launcher-search
+//   folders-rc5, sleep-icon, tab-favicons, launcher-search
 //               RC5 tabs and folders (hune/qa-rc5tabs.ts).
+//   folder-kept, sidebar-rc6, space-editor, tabs-rc6, undo-toast  the
+//               sidebar panel after the RC5 test (RC6, docs/prd-rc6.md B1
+//               to B13, O1 to O4; hune/qa-rc6sidebar.ts).
 //   compact-key Ctrl+B pressed on a page toggles compact mode, and both
 //               Settings pages name it (v0.9 test, defect 2).
 //   rtl-chrome  in Arabic, day and night: the address field is 40 % of
@@ -237,7 +240,6 @@ import {
 import { checkFolders } from "./qa-folders.ts";
 import { checkTabSleep } from "./qa-sleep.ts";
 import {
-  checkFolderKept,
   checkFoldersRc5,
   checkLauncherSearch,
   checkSleepIcon,
@@ -249,6 +251,13 @@ import {
   checkSpaceTint,
 } from "./qa-spaces.ts";
 import { checkSitePanelHttp } from "./qa-site.ts";
+import {
+  checkFolderStays,
+  checkSidebarRc6,
+  checkSpaceEditor,
+  checkTabsRc6,
+  checkUndoToast,
+} from "./qa-rc6sidebar.ts";
 import { checkBudget } from "./qa-budget.ts";
 export * from "./qa-core.ts";
 export * from "./qa-startup.ts";
@@ -271,6 +280,7 @@ export * from "./qa-chrome.ts";
 export * from "./qa-folders.ts";
 export * from "./qa-sleep.ts";
 export * from "./qa-rc5tabs.ts";
+export * from "./qa-rc6sidebar.ts";
 export * from "./qa-spaces.ts";
 export * from "./qa-site.ts";
 export * from "./qa-budget.ts";
@@ -356,7 +366,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   const only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme,sidebar-rc6,space-editor,tabs-rc6,undo-toast",
   ).split(",");
   const langs = arg("--langs", "en-US,fr,de").split(",");
   const themes = arg("--themes", "day,night").split(",");
@@ -427,7 +437,11 @@ async function main(): Promise<void> {
   await go("folders", (d, f) => checkFolders(bin, d, f));
   await go("tab-sleep", (d, f) => checkTabSleep(bin, d, f));
   await go("folders-rc5", (d, f) => checkFoldersRc5(bin, d, f));
-  await go("folder-kept", (d, f) => checkFolderKept(bin, d, f));
+  await go("folder-kept", (d, f) => checkFolderStays(bin, d, f));
+  await go("sidebar-rc6", (d, f) => checkSidebarRc6(bin, d, f));
+  await go("space-editor", (d, f) => checkSpaceEditor(bin, d, f));
+  await go("tabs-rc6", (d, f) => checkTabsRc6(bin, d, f));
+  await go("undo-toast", (d, f) => checkUndoToast(bin, d, f));
   await go("sleep-icon", (d, f) => checkSleepIcon(bin, d, f));
   await go("tab-favicons", (d, f) => checkTabFavicons(bin, d, f));
   await go("launcher-search", (d, f) => checkLauncherSearch(bin, d, f));

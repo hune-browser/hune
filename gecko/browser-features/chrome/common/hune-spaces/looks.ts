@@ -83,6 +83,20 @@ export const COLORS: Record<string, string> = {
   ink: "#7A6A58",
 };
 
+/** A colour of the user's own: "#RRGGBB" (RC6, B4: the space card's free colour). */
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** A look colour: a key of COLORS or a free "#RRGGBB". */
+export function isLookColor(value: unknown): value is string {
+  return typeof value === "string" && (value in COLORS || HEX.test(value));
+}
+
+/** The value of a look colour (a key or a free colour); dusk when unknown. */
+export function colorValue(key: string): string {
+  if (key in COLORS) return COLORS[key];
+  return HEX.test(key) ? key.toUpperCase() : COLORS.dusk;
+}
+
 /** What a space can be for, with the look it suggests. */
 export const PURPOSES: [string, string, string, string][] = [
   // key, label, icon, colour
@@ -122,8 +136,8 @@ export function parseLooks(text: string): Record<string, SpaceLook> {
     if (!value || typeof value !== "object") continue;
     const v = value as Record<string, unknown>;
     const icon = typeof v.icon === "string" && v.icon in ICONS ? v.icon : null;
-    const color = typeof v.color === "string" && v.color in COLORS
-      ? v.color
+    const color = isLookColor(v.color)
+      ? (v.color in COLORS ? v.color : v.color.toUpperCase())
       : null;
     if (!icon || !color) continue;
     const purpose = typeof v.purpose === "string" &&
@@ -152,7 +166,7 @@ export interface LookPatch {
 export function mergeLook(look: SpaceLook, patch: LookPatch): SpaceLook {
   const next: SpaceLook = {
     icon: patch.icon && patch.icon in ICONS ? patch.icon : look.icon,
-    color: patch.color && patch.color in COLORS ? patch.color : look.color,
+    color: isLookColor(patch.color) ? patch.color : look.color,
     purpose: look.purpose,
   };
   const theme = patch.theme === null

@@ -992,6 +992,7 @@ globalThis.HuneLocales.ar = {
   "30 minutes": "30 دقيقة",
   "Give new folders an icon": "منح المجلدات الجديدة أيقونة",
   "Off: a new folder has no icon until you pick one.": "متوقف: لا تحمل المجلدات الجديدة أيقونة حتى تختار واحدة.",
-  "Show the New folder button": "إظهار زر مجلد جديد",
+  "Undo after closing": "التراجع بعد الإغلاق",
+  "A closed tab or folder can be brought back for a few seconds.": "يمكن استعادة علامة تبويب أو مجلد مغلق لبضع ثوانٍ.",
   "Show the New tab button": "إظهار زر علامة تبويب جديدة",
 };

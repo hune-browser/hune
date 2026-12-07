@@ -993,6 +993,7 @@ globalThis.HuneLocales.es = {
   "30 minutes": "30 minutos",
   "Give new folders an icon": "Dar un icono a las carpetas nuevas",
   "Off: a new folder has no icon until you pick one.": "Desactivado: una carpeta nueva no tiene icono hasta que elijas uno.",
-  "Show the New folder button": "Mostrar el botón Nueva carpeta",
+  "Undo after closing": "Deshacer tras cerrar",
+  "A closed tab or folder can be brought back for a few seconds.": "Una pestaña o carpeta cerrada puede volver durante unos segundos.",
   "Show the New tab button": "Mostrar el botón Nueva pestaña",
 };

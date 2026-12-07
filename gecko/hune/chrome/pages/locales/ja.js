@@ -986,6 +986,7 @@ globalThis.HuneLocales.ja = {
   "30 minutes": "30 分",
   "Give new folders an icon": "新しいフォルダーにアイコンを付ける",
   "Off: a new folder has no icon until you pick one.": "オフ：選ぶまで新しいフォルダーにアイコンはありません。",
-  "Show the New folder button": "「新しいフォルダー」ボタンを表示",
+  "Undo after closing": "閉じた後に元に戻す",
+  "A closed tab or folder can be brought back for a few seconds.": "閉じたタブやフォルダーを数秒間は元に戻せます。",
   "Show the New tab button": "「新しいタブ」ボタンを表示",
 };

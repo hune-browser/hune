@@ -991,6 +991,7 @@ globalThis.HuneLocales.fr = {
   "30 minutes": "30 minutes",
   "Give new folders an icon": "Donner une icône aux nouveaux dossiers",
   "Off: a new folder has no icon until you pick one.": "Désactivé : un nouveau dossier n'a pas d'icône tant que vous n'en choisissez pas une.",
-  "Show the New folder button": "Afficher le bouton Nouveau dossier",
+  "Undo after closing": "Annuler après une fermeture",
+  "A closed tab or folder can be brought back for a few seconds.": "Un onglet ou un dossier fermé peut revenir pendant quelques secondes.",
   "Show the New tab button": "Afficher le bouton Nouvel onglet",
 };

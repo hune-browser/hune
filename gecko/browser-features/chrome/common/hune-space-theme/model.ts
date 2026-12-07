@@ -102,10 +102,13 @@ export function presetOf(key: string): Preset | undefined {
 
 /** The theme a space starts from when the panel opens on it. */
 export function defaultTheme(lookColor?: string): SpaceTheme {
-  const key = (lookColor && PRESET_OF_LOOK[lookColor]) || "sand";
+  // A free colour of the space card (RC6, B4) is its own stop.
+  const stop: Stop = lookColor && HEX.test(lookColor)
+    ? customColor(lookColor, "day")
+    : (lookColor && PRESET_OF_LOOK[lookColor]) || "sand";
   return {
     fill: "plain",
-    stops: [key, key],
+    stops: [stop, stop],
     angle: 135,
     blur: 24,
     transparency: 16,

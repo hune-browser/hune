@@ -238,17 +238,25 @@ const WINDOW_STATE = `
   };
 `;
 
-/** Opens the space theme panel, sets transparency to its maximum, closes it. */
+/**
+ * Gives the current space a plain theme from its card (RC6, B4: the card is
+ * the only editor), then its transparency at the maximum in the look.
+ */
 const MAX_TRANSPARENCY = `
-  window.dispatchEvent(new CustomEvent("hune-space-theme-open"));
-  const panel = document.getElementById("hune-space-theme");
-  if (!panel) return "no panel";
-  const ranges = panel.querySelectorAll("input.hst-range");
-  const t = ranges[ranges.length - 1];
-  t.value = t.max;
-  t.dispatchEvent(new Event("input", { bubbles: true }));
-  panel.querySelector(".hst-foot .btn.primary")?.click();
-  return document.documentElement.getAttribute("hune-space-theme");
+  return (async () => {
+    window.dispatchEvent(new CustomEvent("hune-space-theme-open"));
+    await new Promise((r) => setTimeout(r, 200));
+    const card = document.querySelector("#hune-space-card:not(.closing) .hsc-card");
+    if (!card) return "no card";
+    card.querySelector('.hsc-seg [data-key="plain"]')?.click();
+    card.requestSubmit();
+    await new Promise((r) => setTimeout(r, 200));
+    const looks = JSON.parse(Services.prefs.getStringPref("hune.spaces.looks", "{}"));
+    for (const look of Object.values(looks)) if (look.theme) look.theme.transparency = 50;
+    Services.prefs.setStringPref("hune.spaces.looks", JSON.stringify(looks));
+    await new Promise((r) => setTimeout(r, 100));
+    return document.documentElement.getAttribute("hune-space-theme");
+  })();
 `;
 
 interface MicaRun {
@@ -463,119 +471,40 @@ const QUIET_PREFS = {
   "browser.shell.checkDefaultBrowser": false,
 };
 
-const PANEL_SOURCE = "browser-features/chrome/common/hune-space-theme/panel.ts";
+const CARD_SOURCE = "browser-features/chrome/common/hune-spaces/dialog.ts";
 
 /**
- * The picker, read from the window: the panel (the last one that is not
- * closing), its area and dot, the hex field and the window's --g1.
+ * The space card's free colour (RC6, B4 and A7): the custom swatch opens a
+ * hex field, a typed "#RRGGBB" colours the card at once and, saved, is the
+ * space's look colour and the window's --hune-space.
  */
-const PICK_PRELUDE = `
-  const frames = (n) => new Promise((r) => {
-    const step = () => (n-- > 0 ? requestAnimationFrame(step) : r());
-    step();
-  });
-  const root = document.documentElement;
-  const panels = document.querySelectorAll("#hune-space-theme:not(.closing)");
-  const panel = panels[panels.length - 1];
-  const sv = panel && panel.querySelector(".hst-sv");
-  const read = () => {
-    const a = sv.getBoundingClientRect();
-    const b = panel.querySelector(".hst-sv-dot").getBoundingClientRect();
-    return {
-      x: (b.left + b.width / 2 - a.left) / a.width,
-      y: (b.top + b.height / 2 - a.top) / a.height,
-      hex: panel.querySelector(".hst-hex input").value,
-      g1: getComputedStyle(root).getPropertyValue("--g1").trim(),
-    };
-  };
-`;
-
-/** Opens the custom colour picker; its area's rectangle and the first read. */
-const PICK_OPEN = `${PICK_PRELUDE}
+const CARD_COLOUR = `
   return (async () => {
-    if (!panel) return { error: "no panel" };
-    const out = { nativeColorInputs: panel.querySelectorAll("input[type=color]").length };
-    panel.querySelector(".hst-add").click();
-    await frames(2);
-    const area = panel.querySelector(".hst-sv");
-    out.pickerShown = !!area && area.getBoundingClientRect().height > 0;
-    if (!out.pickerShown) return out;
-    const r = area.getBoundingClientRect();
-    out.rect = { left: r.left, top: r.top, width: r.width, height: r.height };
-    out.before = read();
-    return out;
-  })();
-`;
-
-/** Two frames later: the picker's read. */
-const PICK_READ = `${PICK_PRELUDE}
-  return (async () => { await frames(2); return read(); })();
-`;
-
-/** Types a hex, reads, applies the colour. */
-const PICK_TYPE = `${PICK_PRELUDE}
-  return (async () => {
-    const hex = panel.querySelector(".hst-hex input");
+    const wait = (t) => new Promise((r) => setTimeout(r, t));
+    window.dispatchEvent(new CustomEvent("hune-space-theme-open"));
+    await wait(300);
+    const card = document.querySelector("#hune-space-card:not(.closing) .hsc-card");
+    if (!card) return { error: "no space card" };
+    const out = { nativeColorInputs: card.querySelectorAll("input[type=color]").length,
+      popups: document.querySelectorAll("#hune-space-theme").length };
+    card.querySelector(".hsc-color-custom").click();
+    await wait(100);
+    const row = card.querySelector(".hsc-hex-row");
+    out.fieldShown = !!row && !row.hidden && row.getBoundingClientRect().height > 0;
+    const hex = card.querySelector(".hsc-hex");
     hex.focus();
     hex.value = "#2E86C1";
     hex.dispatchEvent(new Event("input", { bubbles: true }));
-    await frames(2);
-    const typed = read();
-    const looks = Services.prefs.getStringPref("hune.spaces.looks", "{}");
-    panel.querySelector(".hst-foot .btn.primary")?.click();
-    return { typed, looks };
+    await wait(100);
+    out.cardColour = card.style.getPropertyValue("--hsc-color");
+    out.customChecked = card.querySelector(".hsc-color-custom").getAttribute("aria-checked");
+    card.requestSubmit();
+    await wait(600);
+    out.looks = Services.prefs.getStringPref("hune.spaces.looks", "{}");
+    out.space = getComputedStyle(document.documentElement).getPropertyValue("--hune-space").trim();
+    return out;
   })();
 `;
-
-/**
- * One mouse event on the window: the widget-level one of windowUtils where
- * it has it, else the pointer actions of Marionette (both give the page
- * the real pointer events, so setPointerCapture finds its pointer).
- */
-async function mouse(
-  m: MarionetteClient,
-  type: "mousedown" | "mousemove" | "mouseup",
-  x: number,
-  y: number,
-): Promise<void> {
-  const viaUtils = await m.executeScript(
-    `const u = window.windowUtils;
-     if (typeof u.sendMouseEvent !== "function") return false;
-     u.sendMouseEvent(${JSON.stringify(type)}, ${x}, ${y}, 0,
-       ${
-      type === "mousemove" ? 0 : 1
-    }, 0, false, 0, MouseEvent.MOZ_SOURCE_MOUSE,
-       false, false, ${type === "mouseup" ? 0 : 1}, 0);
-     return true;`,
-  );
-  if (viaUtils) return;
-  const step = type === "mousedown"
-    ? [
-      { type: "pointerMove", duration: 0, x: Math.round(x), y: Math.round(y) },
-      {
-        type: "pointerDown",
-        button: 0,
-      },
-    ]
-    : type === "mousemove"
-    ? [{ type: "pointerMove", duration: 0, x: Math.round(x), y: Math.round(y) }]
-    : [{ type: "pointerUp", button: 0 }];
-  await m.send("WebDriver:PerformActions", {
-    actions: [{
-      type: "pointer",
-      id: "mouse",
-      parameters: { pointerType: "mouse" },
-      actions: step,
-    }],
-  });
-}
-
-interface PickRead {
-  x: number;
-  y: number;
-  hex: string;
-  g1: string;
-}
 
 export async function checkSpaceColour(
   bin: string,
@@ -585,49 +514,17 @@ export async function checkSpaceColour(
   const s = await start(bin, { prefs: QUIET_PREFS });
   try {
     await s.m.setContext("chrome");
-    await poll(
-      () =>
-        s.m.executeScript(
-          `window.dispatchEvent(new CustomEvent("hune-space-theme-open"));
-           return !!document.getElementById("hune-space-theme");`,
-        ),
-      Boolean,
-      20,
-    );
-    const open = await s.m.executeScript(PICK_OPEN) as {
+    await sleep(3000);
+    const r = await s.m.executeScript(CARD_COLOUR) as {
       error?: string;
       nativeColorInputs: number;
-      pickerShown: boolean;
-      rect: { left: number; top: number; width: number; height: number };
-      before: PickRead;
-    };
-    const r: {
-      error?: string;
-      nativeColorInputs: number;
-      pickerShown: boolean;
-      before: PickRead;
-      down: PickRead;
-      moved: PickRead;
-      typed: PickRead;
+      popups: number;
+      fieldShown: boolean;
+      cardColour: string;
+      customChecked: string;
       looks: string;
-    } = { ...open } as never;
-    if (open.pickerShown && !open.error) {
-      const { left, top, width, height } = open.rect;
-      const at = (fx: number, fy: number): [number, number] => [
-        left + width * fx,
-        top + height * fy,
-      ];
-      try {
-        await mouse(s.m, "mousedown", ...at(0.8, 0.2));
-        r.down = await s.m.executeScript(PICK_READ);
-        await mouse(s.m, "mousemove", ...at(0.3, 0.6));
-        r.moved = await s.m.executeScript(PICK_READ);
-        await mouse(s.m, "mouseup", ...at(0.3, 0.6));
-      } catch (e) {
-        r.error = "mouse events: " + (e instanceof Error ? e.message : e);
-      }
-      if (!r.error) Object.assign(r, await s.m.executeScript(PICK_TYPE));
-    }
+      space: string;
+    };
     d.result = r;
     const bad = (what: string) =>
       f.push(
@@ -636,31 +533,21 @@ export async function checkSpaceColour(
           what,
           JSON.stringify(r),
           "blocks daily use",
-          PANEL_SOURCE,
+          CARD_SOURCE,
         ),
       );
     if (r.error) return void bad(r.error);
-    if (r.nativeColorInputs) bad("the panel still has a system colour input");
-    if (!r.pickerShown) return void bad("the custom colour shows no picker");
-    const near = (a: number, b: number) => Math.abs(a - b) < 0.04;
-    if (!near(r.down.x, 0.8) || !near(r.down.y, 0.2)) {
-      bad("the dot did not move to where the area was pressed");
-    }
-    if (!near(r.moved.x, 0.3) || !near(r.moved.y, 0.6)) {
-      bad("the dot did not follow the drag");
-    }
-    if (r.down.g1 === r.before.g1 || r.moved.g1 === r.down.g1) {
-      bad("the window's colour did not follow within two frames");
-    }
-    if (r.typed.hex.toUpperCase() !== "#2E86C1") {
-      bad("the hex field did not keep the typed colour");
-    }
-    // #2E86C1: saturation 0.76, value 0.76.
-    if (!near(r.typed.x, 0.76) || !near(r.typed.y, 0.24)) {
-      bad("a typed hex did not move the dot");
+    if (r.popups) bad("a second editor (the old theme panel) is still there");
+    if (r.nativeColorInputs) bad("the card has a system colour input");
+    if (!r.fieldShown) bad("the custom colour shows no hex field");
+    if (!/#2E86C1/i.test(r.cardColour) || r.customChecked !== "true") {
+      bad("a typed hex does not colour the card or check the custom swatch");
     }
     if (!/#2E86C1/i.test(r.looks)) {
       bad("the typed colour is not kept in the space's look");
+    }
+    if (!/#2E86C1/i.test(r.space)) {
+      bad("the window does not take the typed colour (--hune-space)");
     }
   } finally {
     await quit(s);

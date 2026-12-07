@@ -2,13 +2,12 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-// Kept folders (RC5, Thomas's test of the RC4): a folder the user chose to
-// keep stays in the sidebar when its tabs or its window are closed, and
-// opens again with the tabs it had. Firefox's tab groups vanish with their
-// last tab, so Hune keeps a copy of each kept folder (name, look, the
-// address and title of each tab) in a pref, keyed by the group id, and
-// draws the ones that are not open as rows. No browser global here: tested
-// under Deno.
+// Kept folders of RC5 ("Keep this folder"): a copy of each folder (name,
+// look, the address and title of each tab) in the pref hune.tabs.kept,
+// keyed by the group id. RC6 has no kept folders any more (a folder stays
+// until it is deleted, like a tab: index.ts); this reads the copies left
+// by RC5 so index.ts opens them once as plain folders. No browser global
+// here: tested under Deno.
 
 import { FOLDER_ICONS, NO_ICON, normalHex } from "./looks.ts";
 

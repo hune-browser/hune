@@ -993,6 +993,7 @@ globalThis.HuneLocales.ru = {
   "30 minutes": "30 минут",
   "Give new folders an icon": "Давать новым папкам значок",
   "Off: a new folder has no icon until you pick one.": "Выключено: у новой папки нет значка, пока вы его не выберете.",
-  "Show the New folder button": "Показывать кнопку «Новая папка»",
+  "Undo after closing": "Отмена после закрытия",
+  "A closed tab or folder can be brought back for a few seconds.": "Закрытую вкладку или папку можно вернуть в течение нескольких секунд.",
   "Show the New tab button": "Показывать кнопку «Новая вкладка»",
 };

@@ -11,7 +11,6 @@ import {
 } from "../data/types.js";
 import { splitViewConfig } from "../data/config.js";
 import {
-  computeDropZone,
   computeLayoutForExistingSplit,
   type DropZone,
   zoneToLayout,
@@ -391,7 +390,9 @@ function onDragOver(event: DragEvent): void {
   const rect = tabpanels.getBoundingClientRect();
   const relX = (event.clientX - rect.left) / rect.width;
   const relY = (event.clientY - rect.top) / rect.height;
-  activeZone = computeDropZone(relX, relY);
+  // Hune (RC6, B6): two zones, the left and the right half of the page.
+  activeZone = relX < 0.5 ? "left" : "right";
+  void relY;
   showDropOverlay(activeZone);
 }
 

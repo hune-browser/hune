@@ -993,6 +993,7 @@ globalThis.HuneLocales.de = {
   "30 minutes": "30 Minuten",
   "Give new folders an icon": "Neuen Ordnern ein Symbol geben",
   "Off: a new folder has no icon until you pick one.": "Aus: Ein neuer Ordner hat kein Symbol, bis Sie eines wählen.",
-  "Show the New folder button": "Schaltfläche „Neuer Ordner“ anzeigen",
+  "Undo after closing": "Schließen rückgängig machen",
+  "A closed tab or folder can be brought back for a few seconds.": "Ein geschlossener Tab oder Ordner lässt sich einige Sekunden lang zurückholen.",
   "Show the New tab button": "Schaltfläche „Neuer Tab“ anzeigen",
 };

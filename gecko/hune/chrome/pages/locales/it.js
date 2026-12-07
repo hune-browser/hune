@@ -991,6 +991,7 @@ globalThis.HuneLocales.it = {
   "30 minutes": "30 minuti",
   "Give new folders an icon": "Dai un'icona alle nuove cartelle",
   "Off: a new folder has no icon until you pick one.": "Disattivato: una nuova cartella non ha icona finché non ne scegli una.",
-  "Show the New folder button": "Mostra il pulsante Nuova cartella",
+  "Undo after closing": "Annulla dopo la chiusura",
+  "A closed tab or folder can be brought back for a few seconds.": "Una scheda o cartella chiusa può tornare per qualche secondo.",
   "Show the New tab button": "Mostra il pulsante Nuova scheda",
 };

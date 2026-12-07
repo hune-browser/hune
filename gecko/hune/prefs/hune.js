@@ -467,12 +467,18 @@ pref("hune.tabs.folderSleepDelay", 600);
 // A new folder starts with the star icon; off: with no icon (the editor
 // also has a "no icon" choice).
 pref("hune.tabs.folderIcon", true);
-// Folders the user chose to keep after their tabs close (JSON by folder id,
-// written by Hune).
+// RC5's kept folders (JSON by folder id): RC6 opens them once as plain
+// folders, then empties it (a folder stays until deleted, like a tab).
 pref("hune.tabs.kept", "{}");
-// The two buttons at the head of the sidebar, each hidden by a setting.
-pref("hune.sidebar.showNewFolder", true);
+// "New tab" at the head of the sidebar, hidden by a setting ("New folder"
+// is in the panel's right-click menu since RC6).
 pref("hune.sidebar.showNewTab", true);
+// RC6 (B6): a tab dragged onto the page shows the split's two drop zones,
+// left and right, and splits there (split-view-tab-drop.ts).
+pref("hune.splitView.dragToSplitCreate.enabled", true);
+// RC6: "Closed - Undo" after a tab or a folder closes (hune-tabs/undo.ts),
+// off until the user turns it on (Settings > Tabs and spaces).
+pref("hune.tabs.undoClose", false);
 // Cookie banners hidden on web pages (hune/chrome/theme/cookies.css): Firefox
 // 161 has no cookie banner service left (Thomas, 2026-12-03).
 pref("hune.cookies.hideBanners", true);

@@ -145,17 +145,13 @@ export function folderTabMenu(doc: Document, hooks: TabMenuHooks): () => void {
 export interface FolderMenuHooks {
   edit: () => void;
   newTab: () => void;
-  /** Keeps the folder after its tabs close, or stops keeping it. */
-  keep: () => void;
-  /** The folder is kept now (the entry says what it will do). */
-  isKept: () => boolean;
   ungroup: () => void;
   remove: () => void;
 }
 
 /**
  * The folder's own menu (right click on a folder): edit, a new tab in it,
- * keep it after its tabs close, delete it and keep its tabs, delete it and close its tabs. Returns the
+ * delete it and keep its tabs, delete it and close its tabs. Returns the
  * menu; `hooks` is read when an entry is chosen.
  */
 export function folderMenu(
@@ -166,25 +162,109 @@ export function folderMenu(
   menu.id = FOLDER_MENU_ID;
   const edit = item(doc, "hune-folder-edit", () => hooks().edit());
   const newTab = item(doc, "hune-folder-new-tab", () => hooks().newTab());
-  const keep = item(doc, "hune-folder-keep", () => hooks().keep());
   const sep = doc.createXULElement("menuseparator");
   const ungroup = item(doc, "hune-folder-ungroup", () => hooks().ungroup());
   const remove = item(doc, "hune-folder-delete", () => hooks().remove());
   remove.classList.add("hune-danger");
-  menu.append(edit, newTab, keep, sep, ungroup, remove);
+  menu.append(edit, newTab, sep, ungroup, remove);
   menu.addEventListener("popupshowing", (e) => {
     if (e.target !== menu) return;
     edit.setAttribute("label", tr("Edit folder…"));
     newTab.setAttribute("label", tr("New tab in folder"));
-    keep.setAttribute(
-      "label",
-      hooks().isKept()
-        ? tr("Stop keeping this folder")
-        : tr("Keep this folder"),
-    );
     ungroup.setAttribute("label", tr("Delete folder, keep the tabs"));
     remove.setAttribute("label", tr("Delete folder and close its tabs"));
   });
   (doc.getElementById("mainPopupSet") ?? doc.documentElement)?.append(menu);
   return menu;
+}
+
+/** The tab menu's sleep entry (RC6, B5). */
+export const TAB_ITEM_SLEEP = "hune-tab-sleep";
+
+/** Tabs the sleep entry can put to sleep: loaded, not pinned, not busy. */
+export function sleepable<
+  T extends { pinned?: boolean; hasAttribute(name: string): boolean },
+>(tabs: readonly T[]): T[] {
+  return tabs.filter((t) =>
+    !t.pinned && !t.hasAttribute("pending") &&
+    !t.hasAttribute("soundplaying") && !t.hasAttribute("sharing")
+  );
+}
+
+export interface SleepMenuHooks<T> {
+  tabs: () => T[];
+  sleep: (tabs: T[]) => void;
+}
+
+/**
+ * "Put to sleep" in the tab menu, after Reload (Firefox's own unload entry
+ * stays hidden: folders.css). Shown when one of the tabs can sleep.
+ * Returns the function that removes it.
+ */
+export function sleepTabMenu<
+  T extends { pinned?: boolean; hasAttribute(name: string): boolean },
+>(doc: Document, hooks: SleepMenuHooks<T>): () => void {
+  const menu = doc.getElementById("tabContextMenu");
+  if (!menu) return () => {};
+  const entry = item(doc, TAB_ITEM_SLEEP, () => {
+    const tabs = sleepable(hooks.tabs());
+    if (tabs.length) hooks.sleep(tabs);
+  });
+  const onShowing = (e: Event) => {
+    if (e.target !== menu) return;
+    if (!entry.isConnected) {
+      const tcm = (doc.defaultView as unknown as {
+        TabContextMenu?: { _ensureMenuArranged?(m: Element): void };
+      }).TabContextMenu;
+      tcm?._ensureMenuArranged?.(menu);
+      const after = doc.getElementById("context_reloadSelectedTabs") ??
+        doc.getElementById("context_reloadTab");
+      if (after?.parentElement === menu) after.after(entry);
+      else menu.append(entry);
+    }
+    const count = sleepable(hooks.tabs()).length;
+    entry.setAttribute("label", tr("Put to sleep"));
+    entry.hidden = count === 0;
+  };
+  menu.addEventListener("popupshowing", onShowing);
+  return () => {
+    menu.removeEventListener("popupshowing", onShowing);
+    entry.remove();
+  };
+}
+
+/** The panel menu's own entries (RC6, B2), first in #hune-layout-menu. */
+export const PANEL_NEW_TAB = "hune-panel-new-tab";
+export const PANEL_NEW_FOLDER = "hune-panel-new-folder";
+const LAYOUT_MENU_ID = "hune-layout-menu";
+
+/**
+ * "New tab" and "New folder" at the head of the panel's right-click menu
+ * (the layout menu of hune-theme/layout.ts, found by its id when it
+ * opens), then a line, then its compact and layout choices. Returns the
+ * function that removes them.
+ */
+export function panelMenuEntries(
+  doc: Document,
+  hooks: { newTab: () => void; newFolder: () => void },
+): () => void {
+  const newTab = item(doc, PANEL_NEW_TAB, hooks.newTab);
+  const newFolder = item(doc, PANEL_NEW_FOLDER, hooks.newFolder);
+  const sep = doc.createXULElement("menuseparator") as XULElement;
+  sep.id = "hune-panel-sep";
+  for (const el of [newTab, newFolder]) el.classList.add("menuitem-iconic");
+  const onShowing = (e: Event) => {
+    const popup = e.target as Element;
+    if (popup.id !== LAYOUT_MENU_ID) return;
+    if (newTab.parentElement !== popup) {
+      popup.prepend(newTab, newFolder, sep);
+    }
+    newTab.setAttribute("label", tr("New tab"));
+    newFolder.setAttribute("label", tr("New folder"));
+  };
+  doc.addEventListener("popupshowing", onShowing, true);
+  return () => {
+    doc.removeEventListener("popupshowing", onShowing, true);
+    for (const el of [newTab, newFolder, sep]) el.remove();
+  };
 }

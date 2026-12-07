@@ -179,3 +179,10 @@
   --icon-plate-pad: 2px;
   --icon-plate-r: 5px;
 }
+
+/* agent S (RC6): the sidebar's menus and rows. */
+:root {
+  --hune-menu-row: 28px;       /* a row of the sidebar's menus (panel, folder, space, tab) */
+  --hune-menu-head: 22px;      /* a heading inside those menus */
+  --hune-close-delay: 450ms;   /* icons only: rest before a tab's close button shows */
+}

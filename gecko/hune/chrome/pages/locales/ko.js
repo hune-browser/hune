@@ -986,6 +986,7 @@ globalThis.HuneLocales.ko = {
   "30 minutes": "30분",
   "Give new folders an icon": "새 폴더에 아이콘 지정",
   "Off: a new folder has no icon until you pick one.": "끔: 새 폴더는 직접 고르기 전까지 아이콘이 없습니다.",
-  "Show the New folder button": "'새 폴더' 버튼 표시",
+  "Undo after closing": "닫은 후 실행 취소",
+  "A closed tab or folder can be brought back for a few seconds.": "닫은 탭이나 폴더를 몇 초 동안 되돌릴 수 있습니다.",
   "Show the New tab button": "'새 탭' 버튼 표시",
 };

@@ -992,6 +992,7 @@ globalThis.HuneLocales.hi = {
   "30 minutes": "30 मिनट",
   "Give new folders an icon": "नए फ़ोल्डर को आइकन दें",
   "Off: a new folder has no icon until you pick one.": "बंद: नए फ़ोल्डर में आइकन तब तक नहीं होता जब तक आप कोई चुन न लें।",
-  "Show the New folder button": "“नया फ़ोल्डर” बटन दिखाएँ",
+  "Undo after closing": "बंद करने के बाद पूर्ववत करें",
+  "A closed tab or folder can be brought back for a few seconds.": "बंद किया गया टैब या फ़ोल्डर कुछ सेकंड तक वापस लाया जा सकता है।",
   "Show the New tab button": "“नया टैब” बटन दिखाएँ",
 };
