@@ -297,6 +297,15 @@
               options: [["system", "Like Windows"], ["day", "Day"], ["night", "Night"]],
               keywords: "dark light night day theme",
             },
+            {
+              // RC6 (agent L's G1): sites get Hune's day or night.
+              kind: "toggle",
+              label: "Sites follow Hune's theme",
+              hint: "Sites that have a dark look show it at night in Hune. Off: they follow Windows' mode.",
+              pref: "hune.theme.sitesFollow",
+              fallback: true,
+              keywords: "dark light night day theme sites pages prefers color scheme",
+            },
           ],
         },
         {

@@ -1014,4 +1014,6 @@ globalThis.HuneLocales.ru = {
   "Another colour": "Другой цвет",
   "Your extensions": "Ваши расширения",
   "Tick the ones to bring. Each one comes from addons.mozilla.org, checked and signed.": "Отметьте, какие перенести. Каждое берётся с addons.mozilla.org, проверенное и подписанное.",
+  "Sites follow Hune's theme": "Сайты следуют теме Hune",
+  "Sites that have a dark look show it at night in Hune. Off: they follow Windows' mode.": "Сайты с тёмным видом показывают его ночью в Hune. Выключено: они следуют режиму Windows.",
 };

@@ -1014,4 +1014,6 @@ globalThis.HuneLocales.de = {
   "Another colour": "Andere Farbe",
   "Your extensions": "Ihre Erweiterungen",
   "Tick the ones to bring. Each one comes from addons.mozilla.org, checked and signed.": "Wählen Sie die zu übernehmenden aus. Jede kommt von addons.mozilla.org, geprüft und signiert.",
+  "Sites follow Hune's theme": "Websites folgen Hunes Design",
+  "Sites that have a dark look show it at night in Hune. Off: they follow Windows' mode.": "Websites mit dunklem Aussehen zeigen es nachts in Hune. Aus: Sie folgen dem Modus von Windows.",
 };

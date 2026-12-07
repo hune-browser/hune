@@ -538,3 +538,14 @@ Deno.test("CA-01 : each section's text is looked up, not hard-coded in the page"
       settingsJs.includes('section.querySelectorAll(".row[data-search]")'),
   );
 });
+
+Deno.test("RC6 : Appearance has the 'sites follow Hune's theme' switch, on by default", () => {
+  const js = Deno.readTextFileSync(
+    new URL("./chrome/pages/settings.js", import.meta.url),
+  );
+  const at = js.indexOf('pref: "hune.theme.sitesFollow"');
+  assert(at > js.indexOf('id: "appearance"'), "in Appearance");
+  assert(at < js.indexOf('id: "tabs"'), "before Tabs");
+  const row = js.slice(js.lastIndexOf("{", at), js.indexOf("}", at));
+  assert(row.includes('kind: "toggle"') && row.includes("fallback: true"));
+});

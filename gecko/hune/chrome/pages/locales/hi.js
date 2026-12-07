@@ -1013,4 +1013,6 @@ globalThis.HuneLocales.hi = {
   "Another colour": "दूसरा रंग",
   "Your extensions": "आपके एक्सटेंशन",
   "Tick the ones to bring. Each one comes from addons.mozilla.org, checked and signed.": "जिन्हें लाना है उन्हें चुनें। हर एक addons.mozilla.org से आता है, जाँचा और हस्ताक्षरित।",
+  "Sites follow Hune's theme": "साइटें Hune की थीम मानें",
+  "Sites that have a dark look show it at night in Hune. Off: they follow Windows' mode.": "जिन साइटों का गहरा रूप है वे Hune की रात में उसे दिखाती हैं। बंद: वे Windows का मोड मानती हैं।",
 };
