@@ -751,7 +751,9 @@ export async function checkPopupHover(
       return (async () => {
         const tab = [...gBrowser.tabs].find((t) => !t.selected && !t.hidden);
         const bg = tab.querySelector(".tab-background");
-        InspectorUtils.addPseudoClassLock(tab, ":hover", false);
+        // The third argument is the locked state: false locked the tab out
+        // of :hover and the check read no hover at all.
+        InspectorUtils.addPseudoClassLock(tab, ":hover", true);
         await new Promise((r) => setTimeout(r, 600));
         const c = getComputedStyle(bg).backgroundColor;
         InspectorUtils.removePseudoClassLock(tab, ":hover");
