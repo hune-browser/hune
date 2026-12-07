@@ -315,6 +315,23 @@ same code (47834497901) failed only on `pages`, "pdf (fr-night) did not load", t
 known Gecko flake of #49 (no content process started in that session; French
 and German only), unrelated to the change.
 
+## Fourth installed-build test (RC4 to RC5), chrome, 2026-12-07
+
+Branch `fix/v09-rc5-chrome`. To be validated by the final CI: nothing here was run in a window.
+
+| #   | Defect (RC4)                                                              | Change                                                                                                                              | QA check (new or changed)                                  |
+| --- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| 1   | right-click layout menu odd, segmented rows, "Sidebar"/"Address" English  | one list of radio items under four headings (compact, sidebar position, address bar, top bar), 6 new strings in 11 languages       | `layout-menu`                                              |
+| 2   | theme change leaves the panel in another colour, seams                    | only the body paints the frame; bars, sidebar and browser area transparent; popups follow a space colour and the tint               | `frame-seamless`                                           |
+| 3   | start in night then day                                                   | `browser.theme.toolbar-theme` and `content-theme` set from `hune.theme.mode` before the first window (NoranekoStartup) and on change | `startup-theme`                                            |
+| 4   | compact: transparent top, side panel hard to open                         | edge zone 24 px (top 16 px), dwell 30 ms, linger 450 ms; peeking top bar solid                                                      | `compact-reveal` (zone sizes), host test `sidebar_test.ts` |
+| 5   | bookmarks bar overlaps the page title with the address in the sidebar     | bookmarks height and toolbox height measured also when the field is in the sidebar; bar starts at the card                          | `bookmarks-layout` (8 combinations)                        |
+| 6   | too much hover                                                            | hover tint 6 % to 4.5 %                                                                                                             | `frame-seamless` (hover alpha at most 5 %)                 |
+| 7   | space switcher too visible, many space menus                              | no surface or ring; one menu: Edit space (name, icon, colour), theme, snapshots, delete                                             | `space-menu` (changed)                                     |
+| 8   | Ctrl+T field too small                                                    | 46 % of the window (480 px at least), 52 px high, 18 px text                                                                        | `chrome-align` (changed: 40 to 50 %, 48 to 64 px)          |
+
+Local proof: `check.ts` green except `update tests` (temp folder removal denied by Windows, unrelated), `test:host` 2312 passed, `strings --check` 0 left.
+
 ## Measured
 
 `hune/measure.ts` (the method of `docs/light.md`, "Measured on Windows"):

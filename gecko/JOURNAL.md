@@ -2914,3 +2914,7 @@ State of the base (origin/gecko at `1542465`, P2 to P8 merged, P1 not yet):
   (`engines-brands`, `registry-names`). The first run, 47834497901, failed only on
   the known flake `pages` "pdf (fr-night)" (#49, Gecko). Its installer is the
   fourth candidate.
+
+## 2026-12-07, RC5 chrome (fix/v09-rc5-chrome)
+
+Eight points of the RC4 test on the chrome, see docs/verification-v09.md. Not run in a window; the final CI validates them.
