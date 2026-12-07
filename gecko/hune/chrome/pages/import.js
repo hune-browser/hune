@@ -1454,7 +1454,7 @@
         Services.prefs.setBoolPref("hune.import.done", true);
       }
       showSummary();
-      if (rows.get("bookmarks")?.dataset.state === "done") offerIcons(iconsBox);
+      if (rows.get("bookmarks")?.dataset.state === "done") await offerIcons(iconsBox);
       state.running = false;
       list.inert = false;
       what.inert = false;
