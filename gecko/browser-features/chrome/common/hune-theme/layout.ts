@@ -588,6 +588,7 @@ export function layoutMenu(
 
 /** The sidebar's head: the top bar's buttons, then the address field. */
 export const SIDEBAR_HEAD_ID = "hune-sidebar-head";
+const SIDEBAR_SIDE = "sidebar.position_start";
 
 /**
  * Moves the address field (hune.urlbar.position = "sidebar") and, with the
@@ -628,6 +629,23 @@ export function sidebarHeadLayout(doc: Document): () => void {
     into.append(el);
   };
 
+  // The sidebar button sits before the field with the sidebar on the left
+  // and after it with the sidebar on the right (topbar.css pushes it to the
+  // row's end). Put back from the sidebar's head it returns to the place it
+  // left, which is the wrong side when the sidebar moved meanwhile: the
+  // auto margin then packs the whole bar against the window's right edge.
+  const sideButtonHome = () => {
+    const button = doc.getElementById("sidebar-button");
+    const field = doc.getElementById("urlbar-container");
+    const parent = button?.parentNode;
+    if (!button || !field || !parent || field.parentNode !== parent) return;
+    const after = (field.compareDocumentPosition(button) &
+      Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    const atStart = Services.prefs.getBoolPref("sidebar.position_start", true);
+    if (atStart && after) parent.insertBefore(button, parent.firstChild);
+    else if (!atStart && !after) parent.insertBefore(button, field.nextSibling);
+  };
+
   const apply = () => {
     const position = Services.prefs.getStringPref(LAYOUT_PREFS.urlbar, "top");
     const topbar = Services.prefs.getStringPref(LAYOUT_PREFS.topbar, "normal");
@@ -657,10 +675,11 @@ export function sidebarHeadLayout(doc: Document): () => void {
         head.querySelector("#hune-sidebar-urlbar")!,
       );
     }
+    sideButtonHome();
   };
 
   const observer = { observe: apply };
-  for (const p of [LAYOUT_PREFS.urlbar, LAYOUT_PREFS.topbar]) {
+  for (const p of [LAYOUT_PREFS.urlbar, LAYOUT_PREFS.topbar, SIDEBAR_SIDE]) {
     Services.prefs.addObserver(p, observer);
   }
   const before = () => {
@@ -682,7 +701,7 @@ export function sidebarHeadLayout(doc: Document): () => void {
 
   return () => {
     stopped = true;
-    for (const p of [LAYOUT_PREFS.urlbar, LAYOUT_PREFS.topbar]) {
+    for (const p of [LAYOUT_PREFS.urlbar, LAYOUT_PREFS.topbar, SIDEBAR_SIDE]) {
       Services.prefs.removeObserver(p, observer);
     }
     win.removeEventListener("beforecustomization", before);

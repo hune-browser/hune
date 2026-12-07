@@ -519,19 +519,20 @@ export async function checkSleepIcon(
         compact,
       );
     }
-    // Hovered: the close button takes the icon's place (when the headless
-    // window takes a pointer at all).
+    // Hovered (pseudo-class locked: no pointer needed): the close button
+    // takes the icon's place.
     const hover = await chrome<Record<string, unknown>>(
       m,
       `return (async () => {
          const t = window.__rc5Sleeper;
-         const r = t.getBoundingClientRect();
-         window.windowUtils.sendMouseEvent("mousemove", r.left + r.width / 2, r.top + r.height / 2, 0, 0, 0);
+         InspectorUtils.addPseudoClassLock(t, ":hover");
          await new Promise((x) => setTimeout(x, 500));
          const close = t.querySelector(".tab-close-button");
          const stack = t.querySelector(".tab-icon-stack");
-         return { hovered: t.matches(":hover"),
+         const out = { hovered: t.matches(":hover"),
            close: getComputedStyle(close).display, stack: getComputedStyle(stack).visibility };
+         InspectorUtils.removePseudoClassLock(t, ":hover");
+         return out;
        })();`,
     );
     d.hover = hover;

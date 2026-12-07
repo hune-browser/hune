@@ -412,6 +412,10 @@ export async function checkBookmarksLayout(
           fail("a bookmark is outside the window");
           break;
         }
+        if (item.l < g.card.l - 1 || item.r > g.card.r + 1) {
+          fail("a bookmark is outside the page card's span");
+          break;
+        }
       }
     }
   } finally {

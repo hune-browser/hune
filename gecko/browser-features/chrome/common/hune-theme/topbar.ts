@@ -46,6 +46,9 @@ export function domainOf(spec: string): string {
   }
 }
 
+/** Least room (px) the bookmarks bar needs after the field's start. */
+export const BOOKMARKS_MIN_ROOM = 240;
+
 export const DOMAIN_ID = "hune-urlbar-domain";
 
 /**
@@ -61,7 +64,8 @@ export function placeUrlbar(
   gap = 8,
   align: UrlbarAlign = "left",
 ): UrlbarPlace {
-  const min = Math.max(card.left, leftEnd + gap);
+  // Never outside the card, whatever the bounds say.
+  const min = Math.min(Math.max(card.left, leftEnd + gap), card.right);
   const end = Math.min(card.right, rightStart - gap);
   const room = Math.max(0, end - min);
   const width = Math.min(max, room);
@@ -247,9 +251,13 @@ export function alignTopBar(doc: Document): () => void {
       inlineSpan(el.getBoundingClientRect(), rtl, winWidth);
     const cardRect = span(card);
     if (cardRect.width === 0) return;
+    // The last item before the field as the eye sees it: an item the DOM
+    // lists first but that is drawn after the field does not count.
+    const fieldLeft = span(container).left;
     let before: Element | null = container.previousElementSibling;
     while (
-      before && (!visible(before) || before.localName === "toolbarspring")
+      before && (!visible(before) || before.localName === "toolbarspring" ||
+        span(before).left >= fieldLeft)
     ) {
       before = before.previousElementSibling;
     }
@@ -303,7 +311,13 @@ export function alignTopBar(doc: Document): () => void {
         `${left - start - drift}px`,
       );
     }
-    root.style.setProperty("--hune-url-left", `${left}px`);
+    // The bookmarks bar starts at the field, and falls back to the card's
+    // start when the field is squeezed against the card's end: it never
+    // starts where its items would run over the sidebar.
+    const bookmarksStart = left > cardRect.right - BOOKMARKS_MIN_ROOM
+      ? cardRect.left
+      : left;
+    root.style.setProperty("--hune-url-left", `${bookmarksStart}px`);
     root.style.setProperty("--hune-url-width", `${width}px`);
     // The bookmarks bar's height, for the tab list to rise beside it.
     const bookmarks = doc.getElementById("PersonalToolbar");

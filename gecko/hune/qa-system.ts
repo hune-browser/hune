@@ -392,6 +392,14 @@ export async function checkPrelaunch(
           const ms = Date.now() - t0;
           await sleep(3000);
           const memory = await m.executeScript(MEMORY);
+          // A blank page: what the tab was, to tell a crashed or never
+          // started content process from a page that only was not drawn.
+          const state = drawn ? null : await m.executeScript(
+            `const t = gBrowser.selectedTab, b = gBrowser.selectedBrowser;
+             return { spec: b.currentURI?.spec, title: b.contentTitle, busy: t.hasAttribute("busy"),
+               crashed: t.hasAttribute("crashed"), remote: b.isRemoteBrowser, remoteType: b.remoteType,
+               pid: b.frameLoader?.remoteTab?.osPid ?? null, tabs: gBrowser.tabs.length };`,
+          );
           let youtube: number | null = null;
           if (i === 0) {
             const y0 = Date.now();
@@ -412,6 +420,7 @@ export async function checkPrelaunch(
             drawn: Boolean(drawn),
             ms: drawn ? ms : null,
             ...memory,
+            state,
             youtubeMs: youtube,
           });
         } finally {

@@ -117,9 +117,9 @@ export async function checkOverlays(
     const CLOSE = "#vertical-tabs .tabbrowser-tab[selected] .tab-close-button";
     const TIP = "#hune-spaces .hune-spaces-dot .hune-spaces-tip";
     const showTip =
-      `const t = document.querySelector("${TIP}"); if (t) t.style.display = "flex"; return !!t;`;
+      `const t = document.querySelector("${TIP}"); if (t) { t.style.display = "flex"; t.style.pointerEvents = "auto"; } return !!t;`;
     const hideTip =
-      `const t = document.querySelector("${TIP}"); if (t) t.style.display = ""; return true;`;
+      `const t = document.querySelector("${TIP}"); if (t) { t.style.display = ""; t.style.pointerEvents = ""; } return true;`;
 
     for (const [name, urlbar] of [["top", "top"], ["sidebar", "sidebar"]]) {
       await run(

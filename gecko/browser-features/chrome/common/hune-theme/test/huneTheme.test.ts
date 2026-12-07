@@ -110,6 +110,15 @@ function testLocale(): void {
   assertEquals(tr("Unknown words", "fr"), "Unknown words", "falls back");
 }
 
+function testUrlbarStaysInCard(): void {
+  // Sidebar on the right: card 8-1181 in a 1440 bar, the bar's items packed
+  // against the right edge (the last one ends at 1308).
+  const squeezed = placeUrlbar({ left: 8, right: 1181 }, 1308, 1440);
+  assertEquals(squeezed.left <= 1181, true, "the field starts in the card");
+  assertEquals(squeezed.left, 1181, "clamped to the card's end");
+  assertEquals(squeezed.width, 0, "no room, no width");
+}
+
 function testUrlbarAlignAndWidth(): void {
   const card = { left: 260, right: 1600 };
   const left = placeUrlbar(card, 100, 1500, 720, 8, "left");
@@ -441,6 +450,7 @@ export async function runAllTests(): Promise<void> {
         "CA-01 : the address aligns left, centre or right, and shows its domain",
       fn: testUrlbarAlignAndWidth,
     },
+    { name: "placeUrlbar stays in the card", fn: testUrlbarStaysInCard },
     { name: "CA-01 : layout menu target", fn: testLayoutMenuTarget },
     { name: "sleepingTitle", fn: testSleepingTitle },
     { name: "parseShortcuts", fn: testParseShortcuts },
