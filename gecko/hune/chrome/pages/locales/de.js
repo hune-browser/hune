@@ -11,18 +11,18 @@ globalThis.HuneLocales.de = {
   "Good morning": "Guten Morgen",
   "Good afternoon": "Guten Tag",
   "Good evening": "Guten Abend",
-  "Clock and greeting": "Clock and greeting",
+  "Clock and greeting": "Uhr und Begrüßung",
   "The time and a greeting above the search field.":
-    "The time and a greeting above the search field.",
-  "Recent links": "Recent links",
+    "Die Uhrzeit und eine Begrüßung über dem Suchfeld.",
+  "Recent links": "Letzte Links",
   "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.":
-    "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.",
-  "Tasks button": "Tasks button",
+    "Bis zu fünf Seiten aus deinem Verlauf und deinen Lesezeichen, unter dem Suchfeld. Nichts verlässt dein Gerät.",
+  "Tasks button": "Aufgaben-Button",
   "The small button at the bottom left that opens your to-do list.":
-    "The small button at the bottom left that opens your to-do list.",
-  "Orange horizon at night": "Orange horizon at night",
+    "Der kleine Button unten links, der deine Aufgabenliste öffnet.",
+  "Orange horizon at night": "Oranger Horizont bei Nacht",
   "The night picture with the orange horizon, instead of the plain starry sky.":
-    "The night picture with the orange horizon, instead of the plain starry sky.",
+    "Das Nachtbild mit dem orangen Horizont statt des schlichten Sternenhimmels.",
   "Search or enter address": "Suche oder Adresse eingeben",
   "Most visited": "Meistbesucht",
   "Sites you visit often will gather here.":

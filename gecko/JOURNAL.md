@@ -2829,3 +2829,27 @@ Proof: `huneTabs.test.ts` (looks, colours, placement, targets),
 languages, Firefox's group entries hidden), QA `folders` (CA-30, CA-31,
 CA-32, `hune/qa-folders.ts`), bench `folders`, `folder-editor`,
 `folders-icons-only`, `menu-folder`, `menu-tab-folders`.
+
+## 2026-12-07 — v0.9 P9: translations
+
+State of the base (origin/gecko at `1542465`, P2 to P8 merged, P1 not yet):
+
+- Pages (`hune/chrome/pages/locales/*.js`, 734 French keys): the only real
+  English placeholders were the four new-tab settings (clock and greeting,
+  recent links, Tasks button, orange horizon at night: 8 keys) in all ten
+  languages. They are now translated. The other keys equal to English are
+  cognates or units (Layout, Normal, Chat, GB, ...), listed by hand.
+- Window strings (`hune-theme/locale.ts`, 131 keys per language): no
+  placeholder; the equal ones are cognates ("Zoom", "Normal", "Downloads").
+- New tests in `hune/locales_pages_test.ts`: a key missing or still English
+  in the ten languages, in the pages and in the window dictionary, fails
+  (explicit `SAME_AS_ENGLISH` list, and a test that the list holds no
+  stale word); a translation must keep the `{placeholders}` of the English
+  text (Arabic may write "one tab" and "two tabs" without the number).
+- Not in this branch: the 21 French keys of P1 (import progress, favicon
+  fetch, space colour and icon: `features/v09-p1`) have English
+  placeholders in the ten languages; the new test fails on them once P1 is
+  merged into `gecko`, and they get translated then.
+- Drafts to have a native speaker read: all ten languages are
+  machine-drafted. Least sure: ar (the dual and plural wording), hi, ja,
+  ko, ru (register of the greeting and hints), zh.

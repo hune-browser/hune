@@ -11,18 +11,17 @@ globalThis.HuneLocales.zh = {
   "Good morning": "早上好",
   "Good afternoon": "下午好",
   "Good evening": "晚上好",
-  "Clock and greeting": "Clock and greeting",
-  "The time and a greeting above the search field.":
-    "The time and a greeting above the search field.",
-  "Recent links": "Recent links",
+  "Clock and greeting": "时钟与问候",
+  "The time and a greeting above the search field.": "搜索框上方显示时间和问候语。",
+  "Recent links": "最近链接",
   "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.":
-    "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.",
-  "Tasks button": "Tasks button",
+    "在搜索框下方显示来自历史记录和书签的最多五个页面。数据不会离开您的设备。",
+  "Tasks button": "任务按钮",
   "The small button at the bottom left that opens your to-do list.":
-    "The small button at the bottom left that opens your to-do list.",
-  "Orange horizon at night": "Orange horizon at night",
+    "左下角用于打开任务列表的小按钮。",
+  "Orange horizon at night": "夜间橙色地平线",
   "The night picture with the orange horizon, instead of the plain starry sky.":
-    "The night picture with the orange horizon, instead of the plain starry sky.",
+    "使用带橙色地平线的夜景图，代替普通的星空。",
   "Search or enter address": "搜索或输入网址",
   "Most visited": "常用网站",
   "Sites you visit often will gather here.":

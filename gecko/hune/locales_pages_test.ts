@@ -303,3 +303,125 @@ Deno.test("CA-01 : every string a Hune page or feature shows has a translation i
   }
   assertEquals(missing, []);
 });
+
+const UNIT = /^(\{n\} )?(B|KB|MB|GB)$/;
+
+/**
+ * English words a language spells the same (a loan word or a true cognate),
+ * checked by hand. Anything else that equals its English key is a
+ * placeholder nobody translated.
+ */
+const SAME_AS_ENGLISH: Record<string, string[]> = {
+  de: [
+    "Layout",
+    "System",
+    "Downloads",
+    "Name",
+    "Tabs",
+    "Sand",
+    "In {folder}",
+    "Text",
+    "Updates",
+    "Chat",
+    "Normal",
+    "Details",
+    "Zoom",
+  ],
+  es: ["Personal", "General", "Chat", "Manual", "Normal", "Zoom"],
+  it: ["In {folder}", "{n} password", "Chat", "Password", "Zoom"],
+  pt: ["Layout", "Downloads", "Manual", "Normal", "Zoom"],
+};
+
+function featureLocales(): Record<string, Record<string, string>> {
+  const source = Deno.readTextFileSync(
+    path.fromFileUrl(
+      new URL(
+        "../browser-features/chrome/common/hune-theme/locale.ts",
+        import.meta.url,
+      ),
+    ),
+  );
+  const dicts: Record<string, Record<string, string>> = {};
+  for (const block of source.matchAll(/^ {2}(\w+): \{([\s\S]*?)^ {2}\},?$/gm)) {
+    dicts[block[1]] = new Function(`return {${block[2]}}`)();
+  }
+  return dicts;
+}
+
+/** Keys of `lang` that still hold the English text or nothing. */
+function untranslated(
+  lang: string,
+  source: Record<string, string>,
+  strings: Record<string, string>,
+): { missing: string[]; placeholders: string[] } {
+  const same = new Set(SAME_AS_ENGLISH[lang] ?? []);
+  const missing: string[] = [];
+  const placeholders: string[] = [];
+  for (const key of Object.keys(source)) {
+    if (!(key in strings)) missing.push(key);
+    else if (
+      strings[key] === key && source[key] !== key && !UNIT.test(key) &&
+      !same.has(key)
+    ) placeholders.push(key);
+  }
+  return { missing, placeholders };
+}
+
+Deno.test("P9 : no page string of the ten other languages is still English", () => {
+  const locales = loadLocales();
+  for (const [lang, strings] of Object.entries(locales)) {
+    if (lang === "fr" || lang === "en") continue;
+    const { missing, placeholders } = untranslated(
+      lang,
+      locales.fr,
+      strings,
+    );
+    assertEquals([missing, placeholders], [[], []], `${lang}.js`);
+  }
+});
+
+Deno.test("P9 : no window string of the ten other languages is still English", () => {
+  const dicts = featureLocales();
+  assertGreater(Object.keys(dicts.fr).length, 100);
+  for (const [lang, strings] of Object.entries(dicts)) {
+    if (lang === "fr") continue;
+    const { missing, placeholders } = untranslated(lang, dicts.fr, strings);
+    assertEquals([missing, placeholders], [[], []], `locale.ts ${lang}`);
+  }
+});
+
+Deno.test("P9 : the list of words spelled like English only holds words that really are spelled like English", () => {
+  const locales = loadLocales();
+  const dicts = featureLocales();
+  for (const [lang, words] of Object.entries(SAME_AS_ENGLISH)) {
+    for (const word of words) {
+      const used = locales[lang][word] === word || dicts[lang]?.[word] === word;
+      assertEquals(used, true, `${lang}: "${word}" is translated, drop it`);
+    }
+  }
+});
+
+Deno.test("P9 : a translation keeps the {placeholders} of the English text", () => {
+  const dicts = featureLocales();
+  const sets = {
+    pages: loadLocales(),
+    window: dicts,
+  };
+  const names = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join();
+  const wrong: string[] = [];
+  for (const [where, locales] of Object.entries(sets)) {
+    for (const [lang, strings] of Object.entries(locales)) {
+      for (const [english, translated] of Object.entries(strings)) {
+        const want = names(english.split("|")[0]);
+        // Arabic writes "one tab" and "two tabs" in words, without the number.
+        const ok = lang === "ar"
+          ? names(translated).split(",").every((n) => !n || want.includes(n))
+          : want === names(translated);
+        if (!ok) {
+          wrong.push(`${where} ${lang}: ${english} -> ${translated}`);
+        }
+      }
+    }
+  }
+  assertEquals(wrong, []);
+});
