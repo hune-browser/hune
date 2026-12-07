@@ -92,6 +92,7 @@ const STEPS: [string, string[]][] = [
     "hune/engine_icons_test.ts",
   ]],
   ["first paint tests", ["test", "-A", SLOPPY, "hune/first_paint_test.ts"]],
+  ["layout rc6 tests", ["test", "-A", SLOPPY, "hune/layout_rc6_test.ts"]],
   ["first launch tests", ["test", "-A", "hune/firstrun_test.ts"]],
   ["rename check", ["run", "-A", "hune/rename.ts", "--check"]],
   ["sidebar tests", ["test", "-A", SLOPPY, "hune/sidebar_test.ts"]],

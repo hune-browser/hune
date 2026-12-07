@@ -28,6 +28,14 @@ if one is left in a build.
 | `chrome/toolkit/content/global/buildconfig.html` (about:buildconfig) | "options used to build Floorp", "code in Floorp", `--with-app-basename=Floorp`, `branding/floorp-official` | visible | `RUNTIME_FIXES` text replacement |
 | `noraneko/` in `omni.ja` | 88 source maps (they name Floorp's source tree) and 38 unit tests of Floorp's modules: 139 files, 7.74 MB of the 61.5 MB `omni.ja`, never loaded | detectable | `package.ts` `isUiShipped`: no `*.map`, no `*.test.m?js`, no `test/` folder |
 
+RC6 (F1): `noraneko/` and `hune/` in `omni.ja` are now stored like Firefox's
+own scripts (`hune/minify.ts`: no comments, no indentation, nothing renamed).
+On the RC5 package that drops 121 of the 3,150 Floorp, Noraneko and Ablaze
+words of `noraneko/` (the ones in comments) and 1.5 MB of its 7.8 MB; the
+rest are code names (shortcut ids kept in users' prefs, CSS attributes,
+module paths) listed below. Measured with the method at the end of this
+page on an unpacked `omni.ja`, nothing launched.
+
 Earlier rounds (RC3, RC4), unchanged: `Software\Ablaze\Floorp` registry paths
 (`Software\Hune\Hune-Web`), `floorp.exe` launcher and its app data,
 `private_browsing.exe` target, `.exe` version info, `Installer\<hash>` key.

@@ -391,89 +391,120 @@ export async function checkPrivate(
   });
 }
 
-/** CA-54: Ctrl+wheel and the zoom commands show a pill with the level and a reset, gone after 1.5 s. */
+/**
+ * CA-54, replaced in RC6 (E1): Ctrl+wheel zooms like a touchpad pinch, into
+ * the point under the pointer (the page's visual viewport grows, the point
+ * stays put, the text zoom stays at 100 %); the address field shows the
+ * level only while zoomed and a click on it goes back to 100 %; the main
+ * menu has no zoom row.
+ */
 export async function checkZoomPill(
   bin: string,
   d: Record<string, unknown>,
   f: Finding[],
 ): Promise<void> {
+  const FILE_ZOOM = "browser-features/chrome/common/hune-zoom/index.ts";
+  const bad = (what: string, got: unknown, where = FILE_ZOOM) =>
+    f.push(
+      finding("zoom-pill", what, JSON.stringify(got), "visible bug", where),
+    );
   await withHune(bin, {}, async ({ m }) => {
     await m.executeScript(
-      `gBrowser.selectedTab = gBrowser.addTrustedTab("data:text/html,<body style='height:3000px'><p>zoom</p>"); return true;`,
+      `gBrowser.selectedTab = gBrowser.addTrustedTab("data:text/html,<body style='margin:0;height:3000px;width:3000px'><p>zoom</p>"); return true;`,
     );
     await sleep(3500);
     const state = `
-      const p = document.getElementById("hune-zoom-level");
-      return p ? { hidden: p.hidden, text: p.querySelector("span")?.textContent ?? "", zoom: ZoomManager.zoom } : null;`;
+      const p = document.getElementById("hune-zoom-indicator");
+      return { present: !!p, hidden: p ? p.hidden : true, inField: !!p?.closest("#urlbar"),
+        text: p?.querySelector("span")?.textContent ?? "", zoom: ZoomManager.zoom };`;
+    const viewport = async () => {
+      await m.setContext("content");
+      try {
+        return await m.executeScript(
+          `const v = window.visualViewport; return { scale: v.scale, left: v.pageLeft, top: v.pageTop };`,
+        ) as { scale: number; left: number; top: number };
+      } finally {
+        await m.setContext("chrome");
+      }
+    };
+    const before = await state_(m, state);
+    d.before = before;
+    if (!before.present) bad("no zoom indicator in the address field", before);
+    if (!before.hidden) bad("the zoom indicator shows at 100 %", before);
+    // Three notches up at (300, 200) in the page.
     const wheel = `
       const b = gBrowser.selectedBrowser.getBoundingClientRect();
-      window.windowUtils.sendWheelEvent(b.left + 200, b.top + 200, 0, -100, 0,
-        WheelEvent.DOM_DELTA_PIXEL, Ci.nsIDOMWindowUtils.MODIFIER_CONTROL, 0, -1, 0);
+      for (let i = 0; i < 3; i++) {
+        window.windowUtils.sendWheelEvent(b.left + 300, b.top + 200, 0, -3, 0,
+          WheelEvent.DOM_DELTA_LINE, Ci.nsIDOMWindowUtils.MODIFIER_CONTROL, 0, -1, 0);
+      }
       return true;`;
     await m.executeScript(wheel);
-    let seen = await poll(
-      () => m.executeScript(state),
-      (v) => !!v && !v.hidden,
-      5,
-    );
-    d.afterWheel = seen;
-    if (!seen || seen.hidden || !/^\d+ %$/.test(seen.text)) {
-      // The wheel may not reach the page on a machine with no real pointer:
-      // the command path (Ctrl +) must still show the pill.
-      await m.executeScript("FullZoom.enlarge(); return true;");
-      seen = await poll(
-        () => m.executeScript(state),
-        (v) => !!v && !v.hidden,
-        5,
-      );
-      d.afterCommand = seen;
+    await sleep(1200);
+    const vv = await viewport();
+    const after = await state_(m, state);
+    d.viewport = vv;
+    d.afterWheel = after;
+    if (!(vv.scale > 1.2)) {
+      bad("Ctrl+wheel does not zoom the page like a pinch", vv);
+    } else {
+      // The page point under the pointer before (300, 200) is under it after.
+      const px = vv.left + 300 / vv.scale;
+      const py = vv.top + 200 / vv.scale;
+      d.pointKept = { px, py };
+      if (Math.abs(px - 300) > 6 || Math.abs(py - 200) > 6) {
+        bad("the zoom does not keep the point under the pointer", d.pointKept);
+      }
     }
-    if (!seen || seen.hidden || !/^\d+ %$/.test(seen.text)) {
-      f.push(
-        finding(
-          "zoom-pill",
-          "no zoom level shown after a zoom change",
-          JSON.stringify(seen),
-          "visible bug",
-          "browser-features/chrome/common/hune-zoom/index.ts",
-        ),
-      );
-      return;
+    if (after.zoom !== 1) bad("Ctrl+wheel still changes the text zoom", after);
+    if (after.hidden || !after.inField || !/^\d+ %$/.test(after.text)) {
+      bad("no level in the address field while zoomed", after);
     }
-    await sleep(2400);
-    const gone = await m.executeScript(state) as { hidden: boolean } | null;
-    d.afterWait = gone;
-    if (!gone?.hidden) {
-      f.push(
-        finding(
-          "zoom-pill",
-          "the zoom level stays after 1.5 s",
-          JSON.stringify(gone),
-          "visible bug",
-          "browser-features/chrome/common/hune-zoom/index.ts",
-        ),
-      );
-    }
-    await m.executeScript("FullZoom.enlarge(); return true;");
-    await poll(() => m.executeScript(state), (v) => !!v && !v.hidden, 5);
     await m.executeScript(
-      `document.querySelector("#hune-zoom-level button").click(); return true;`,
+      `document.getElementById("hune-zoom-indicator").click(); return true;`,
     );
     await sleep(800);
-    const reset = await m.executeScript(state) as { zoom: number } | null;
-    d.afterReset = reset;
-    if (reset?.zoom !== 1) {
-      f.push(
-        finding(
-          "zoom-pill",
-          "the reset button does not return to 100 %",
-          JSON.stringify(reset),
-          "visible bug",
-          "browser-features/chrome/common/hune-zoom/index.ts",
-        ),
+    const back = await viewport();
+    const reset = await state_(m, state);
+    d.afterReset = { back, reset };
+    if (Math.abs(back.scale - 1) > 0.01) {
+      bad("the indicator does not return to 100 %", back);
+    }
+    if (!reset.hidden) bad("the indicator stays at 100 %", reset);
+    const zoomRow = await m.executeScript(
+      `const r = document.getElementById("appMenu-zoom-controls");
+       return !!r && !!r.closest("#appMenu-mainView") && getComputedStyle(r).display !== "none" && !r.hidden;`,
+    );
+    d.menuZoomRow = zoomRow;
+    if (zoomRow) {
+      bad(
+        "the main menu still shows the zoom row",
+        zoomRow,
+        "browser-features/chrome/common/hune-theme/appmenu.ts",
       );
     }
   });
+}
+
+async function state_(
+  m: { executeScript(s: string, a?: unknown[]): Promise<unknown> },
+  script: string,
+): Promise<
+  {
+    present: boolean;
+    hidden: boolean;
+    inField: boolean;
+    text: string;
+    zoom: number;
+  }
+> {
+  return await m.executeScript(script) as {
+    present: boolean;
+    hidden: boolean;
+    inField: boolean;
+    text: string;
+    zoom: number;
+  };
 }
 
 const KEY = `
@@ -977,12 +1008,17 @@ export async function checkCompactKey(
       const before = await compact();
       await m.executeScript(KEY, ["b", "KeyB", "B", ["ctrl"]]);
       const on = await poll(compact, (v) => v !== before, 5);
+      // The cycle (RC6, B14): sidebar hidden, both hidden, then shown.
+      await m.executeScript(KEY, ["b", "KeyB", "B", ["ctrl"]]);
+      await sleep(600);
+      const both = await compact();
       await m.executeScript(KEY, ["b", "KeyB", "B", ["ctrl"]]);
       const off = await poll(compact, (v) => v === before, 5);
-      d.key = { before, on, off };
+      d.key = { before, on, both, off };
       if (on === before) fail("Ctrl+B does not turn compact mode on", d.key);
+      else if (!both) fail("a second Ctrl+B leaves compact mode", d.key);
       else if (off !== before) {
-        fail("Ctrl+B again does not turn compact mode off", d.key);
+        fail("a third Ctrl+B does not turn compact mode off", d.key);
       }
       await openTab(m, "about:settings#appearance");
       const shown = await poll(

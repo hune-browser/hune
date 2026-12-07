@@ -4,8 +4,8 @@
 
 // The main menu (design/refonte/04-main-menu.html, T3), one menu in the
 // order of how often each thing is used: make something new, your things
-// (history, bookmarks, downloads, passwords, extensions), this page (zoom,
-// find, print, more tools), then Hune (theme, memory, settings, help) and
+// (history, bookmarks, downloads, passwords, extensions), this page (find,
+// print, more tools), then Hune (theme, memory, settings, help) and
 // quit. Firefox's app menu is reused so its code keeps working: its
 // entries are put in that order and the others are hidden (menus.css, "main
 // menu"). Its Help submenu is never shown. History is a submenu of its own.
@@ -67,7 +67,8 @@ export const MENU_ORDER = [
   HISTORY_ITEM,
   ...PAGE_ITEMS.map((p) => p.id),
   "-",
-  "appMenu-zoom-controls",
+  // No zoom row (RC6, E1): Ctrl+wheel zooms like a pinch and the address
+  // field shows the level while a page is zoomed.
   "appMenu-find-button2",
   "appMenu-print-button2",
   "appMenu-more-button2",

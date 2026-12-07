@@ -8,7 +8,7 @@
 // saves the Windows start-up skeleton, from browser.theme.toolbar-theme: left
 // on "system" it showed night on a dark system while Hune's own theme was day.
 
-import { parseMode } from "./controller.ts";
+import { parseMode, SITES_FOLLOW_PREF, sitesScheme } from "./controller.ts";
 
 export const TOOLBAR_THEME_PREF = "browser.theme.toolbar-theme";
 export const CONTENT_THEME_PREF = "browser.theme.content-theme";
@@ -19,14 +19,24 @@ export function schemeValue(mode: unknown): 0 | 1 | 2 {
   return m === "night" ? 0 : m === "day" ? 1 : 2;
 }
 
-/** Writes the two prefs when they differ from the mode. */
+/**
+ * Writes the two prefs when they differ from the mode: the window's scheme
+ * is the mode's; the pages' is too unless "sites follow the browser's
+ * theme" is off (sitesScheme).
+ */
 export function syncChromeScheme(prefs: {
   getStringPref(name: string, fallback: string): string;
   getIntPref(name: string, fallback: number): number;
   setIntPref(name: string, value: number): void;
+  getBoolPref?(name: string, fallback: boolean): boolean;
 }): void {
-  const want = schemeValue(prefs.getStringPref("hune.theme.mode", "system"));
-  for (const name of [TOOLBAR_THEME_PREF, CONTENT_THEME_PREF]) {
+  const mode = prefs.getStringPref("hune.theme.mode", "system");
+  const follow = prefs.getBoolPref?.(SITES_FOLLOW_PREF, true) ?? true;
+  const wants: [string, number][] = [
+    [TOOLBAR_THEME_PREF, schemeValue(mode)],
+    [CONTENT_THEME_PREF, sitesScheme(mode, follow)],
+  ];
+  for (const [name, want] of wants) {
     if (prefs.getIntPref(name, 2) !== want) prefs.setIntPref(name, want);
   }
 }
@@ -37,16 +47,25 @@ export const FIRST_PAINT_NIGHT = "#121016";
 
 /**
  * The only paint a browser window gets before the theme feature runs: the
- * frame's colour on the root until `hune-theme` is set. Without it the first
- * frame is Firefox's own (a dark system showed a dark window, then the day
- * theme). Day and night are fixed by the colour scheme prefs, which
- * `syncChromeScheme` has already set; on "system" the media query follows the
- * system.
+ * frame's colour on the root and on the page area until `hune-theme` is
+ * set. Without it the first frame is Firefox's own (a dark system showed a
+ * dark window, then the day theme; the page area showed Firefox's dark
+ * panel colour, RC6 O6). A fixed day or night mode paints that colour
+ * whatever the system says; "system" follows the media query, which the
+ * colour scheme prefs (`syncChromeScheme`, already set) drive. Private
+ * windows are always night.
  */
-export function firstPaintCss(): string {
+export function firstPaintCss(mode: unknown = "system"): string {
   const root = `:root[windowtype="navigator:browser"]:not([hune-theme])`;
-  return `${root}{background-color:${FIRST_PAINT_DAY}!important}` +
-    `@media (prefers-color-scheme:dark){${root}{background-color:${FIRST_PAINT_NIGHT}!important}}`;
+  const paint = (colour: string, sel = root) =>
+    `${sel},${sel} #tabbrowser-tabpanels{background-color:${colour}!important}`;
+  const m = parseMode(mode);
+  const priv = `${root}[privatebrowsingmode]`;
+  const night = paint(FIRST_PAINT_NIGHT, priv);
+  if (m === "day") return paint(FIRST_PAINT_DAY) + night;
+  if (m === "night") return paint(FIRST_PAINT_NIGHT);
+  return paint(FIRST_PAINT_DAY) +
+    `@media (prefers-color-scheme:dark){${paint(FIRST_PAINT_NIGHT)}}` + night;
 }
 
 /** Registers that sheet for every browser window, once, before the first one opens. */
@@ -57,9 +76,80 @@ export function registerFirstPaint(
     loadAndRegisterSheet(uri: unknown, type: number): void;
   },
   newURI: (spec: string) => unknown,
+  mode: unknown = "system",
 ): void {
-  const uri = newURI(`data:text/css,${encodeURIComponent(firstPaintCss())}`);
+  const uri = newURI(
+    `data:text/css,${encodeURIComponent(firstPaintCss(mode))}`,
+  );
   if (!sss.sheetRegistered(uri, sss.USER_SHEET)) {
     sss.loadAndRegisterSheet(uri, sss.USER_SHEET);
   }
+}
+
+/** Narrowest default window (RC6, C4): the sidebar, a page and its gaps. */
+export const MIN_DEFAULT_WIDTH = 1080;
+
+/**
+ * The first window's size and place on a screen whose usable area is
+ * `avail` (CSS px), for a profile that has none saved yet. Firefox's own
+ * default is 90 % of the screen up to 1280 x 1040, which left Hune at
+ * about 1000 px on a small laptop screen: at least MIN_DEFAULT_WIDTH, never
+ * wider than the screen, centred. A screen narrower than that gets the
+ * window maximised.
+ */
+export function defaultWindowSize(avail: {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}): {
+  width: number;
+  height: number;
+  screenX: number;
+  screenY: number;
+  maximized: boolean;
+} {
+  const width = Math.round(
+    Math.min(
+      avail.width,
+      Math.max(MIN_DEFAULT_WIDTH, Math.min(avail.width * 0.9, 1280)),
+    ),
+  );
+  const height = Math.round(Math.min(avail.height * 0.9, 1040));
+  return {
+    width,
+    height,
+    screenX: Math.round(avail.x + (avail.width - width) / 2),
+    screenY: Math.round(avail.y + (avail.height - height) / 2),
+    maximized: avail.width < MIN_DEFAULT_WIDTH,
+  };
+}
+
+/** What the first window is opened at, for the QA (`window-default`). */
+export const FIRST_SIZE_PREF = "hune.window.firstSize";
+
+/**
+ * Saves that size as the main window's own (xulStore), before the first
+ * window opens, when the profile has no saved size: Firefox then opens the
+ * window at it. Returns what was saved, or null.
+ */
+export function seedWindowSize(
+  store: {
+    hasValue(doc: string, id: string, attr: string): boolean;
+    setValue(doc: string, id: string, attr: string, value: string): void;
+  },
+  avail: { x: number; y: number; width: number; height: number } | null,
+  chromeUrl = "chrome://browser/content/browser.xhtml",
+): ReturnType<typeof defaultWindowSize> | null {
+  if (!avail || avail.width <= 0 || avail.height <= 0) return null;
+  if (store.hasValue(chromeUrl, "main-window", "width")) return null;
+  const size = defaultWindowSize(avail);
+  const set = (attr: string, value: string) =>
+    store.setValue(chromeUrl, "main-window", attr, value);
+  set("width", String(size.width));
+  set("height", String(size.height));
+  set("screenX", String(size.screenX));
+  set("screenY", String(size.screenY));
+  set("sizemode", size.maximized ? "maximized" : "normal");
+  return size;
 }

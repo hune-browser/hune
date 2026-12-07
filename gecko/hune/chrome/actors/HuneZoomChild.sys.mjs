@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 //
-// Zoom on a spot of the page, in the page: Ctrl+Alt+wheel (or a touchpad
-// pinch, which Gecko does by itself) enlarges the page where the pointer
-// is, like a phone: the page is not laid out again, the text stays sharp,
-// the wheel then moves around the enlarged page. Escape or Ctrl+0 goes
-// back to 100 %. The window shows the level (hune-zoom feature).
+// Zoom like a touchpad pinch, in the page (RC6, E1): Ctrl+wheel (Alt or
+// not) enlarges the page into the point under the pointer, like a phone:
+// the page is not laid out again, the text stays sharp, the wheel then
+// moves around the enlarged page. A mouse notch glides to its level over a
+// few frames; a touchpad's small steps follow the fingers. Escape or
+// Ctrl+0 goes back to 100 %. The window shows the level in the address
+// field (hune-zoom feature).
 
 import {
   anchoredOffset,
@@ -12,6 +14,11 @@ import {
   MIN_SCALE,
   wheelScale,
 } from "resource://hune-actors/HuneZoomMath.sys.mjs";
+
+/** Frames a mouse notch glides over (about 130 ms at 60 Hz). */
+const GLIDE_FRAMES = 8;
+/** A pixel step this big is a mouse notch, not a touchpad. */
+const NOTCH_PX = 50;
 
 export class HuneZoomChild extends JSWindowActorChild {
   handleEvent(e) {
@@ -31,7 +38,10 @@ export class HuneZoomChild extends JSWindowActorChild {
   }
 
   receiveMessage(message) {
-    if (message.name === "HuneZoom:Reset") this.zoomTo(MIN_SCALE);
+    if (message.name === "HuneZoom:Reset") {
+      this.stopGlide();
+      this.zoomTo(MIN_SCALE);
+    }
     if (message.name === "HuneZoom:Here") {
       const win = this.contentWindow;
       const at = this.menuAt ?? {
@@ -94,16 +104,59 @@ export class HuneZoomChild extends JSWindowActorChild {
   }
 
   onWheel(e) {
-    if (!e.ctrlKey || !e.altKey || e.shiftKey || e.metaKey) return;
+    if (!e.ctrlKey || e.shiftKey || e.metaKey) return;
     if (!e.deltaY) return;
     e.preventDefault();
     e.stopPropagation();
     const vv = this.contentWindow?.visualViewport;
     if (!vv) return;
-    this.zoomTo(wheelScale(vv.scale, e.deltaY, e.deltaMode), {
-      x: e.clientX,
-      y: e.clientY,
-    });
+    const at = { x: e.clientX, y: e.clientY };
+    // Notches add up while a glide runs: each one starts from where the
+    // last one is going.
+    const from = this.glide?.to ?? vv.scale;
+    const to = wheelScale(from, e.deltaY, e.deltaMode);
+    // A touchpad's small pixel steps follow the fingers; a notch (lines,
+    // or a big pixel step from a smooth wheel) glides.
+    if (e.deltaMode === 0 && Math.abs(e.deltaY) < NOTCH_PX) {
+      this.stopGlide();
+      this.zoomTo(to, at);
+      return;
+    }
+    this.glideTo(to, at);
+  }
+
+  /** A mouse notch: from the scale now to `to` over GLIDE_FRAMES frames. */
+  glideTo(to, at) {
+    const win = this.contentWindow;
+    const vv = win?.visualViewport;
+    if (!win || !vv) return;
+    this.stopGlide();
+    const glide = { to, from: vv.scale, frame: 0, id: 0 };
+    this.glide = glide;
+    const step = () => {
+      if (this.glide !== glide) return;
+      glide.frame++;
+      const t = Math.min(1, glide.frame / GLIDE_FRAMES);
+      // Ease out: quick at first, settling on the level.
+      const k = 1 - Math.pow(1 - t, 3);
+      const scale = Math.exp(
+        Math.log(glide.from) + (Math.log(glide.to) - Math.log(glide.from)) * k,
+      );
+      this.zoomTo(t >= 1 ? glide.to : scale, at);
+      if (t < 1) glide.id = win.requestAnimationFrame(step);
+      else this.glide = null;
+    };
+    glide.id = win.requestAnimationFrame(step);
+  }
+
+  stopGlide() {
+    if (!this.glide) return;
+    try {
+      this.contentWindow?.cancelAnimationFrame(this.glide.id);
+    } catch (_) {
+      // The page is going away.
+    }
+    this.glide = null;
   }
 
   onKey(e) {
@@ -116,6 +169,7 @@ export class HuneZoomChild extends JSWindowActorChild {
       e.preventDefault();
       e.stopPropagation();
     }
+    this.stopGlide();
     this.zoomTo(MIN_SCALE);
   }
 }

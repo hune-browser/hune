@@ -82,3 +82,22 @@ export async function fetchIcons(
   );
   return { done, saved, cancelled: Boolean(signal?.aborted) };
 }
+
+/** The background pass (RC6, D2): at most this many sites per run. */
+export const AUTO_BATCH = 200;
+/** And at most once in this long (a site that did not answer tries again). */
+export const AUTO_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Whether the background pass runs now: on, and the last run is older than
+ * AUTO_INTERVAL_MS (or in the future: a clock put back).
+ * @param {boolean} enabled
+ * @param {number} last  ms since the epoch, 0 for never
+ * @param {number} now
+ * @returns {boolean}
+ */
+export function autoRunDue(enabled, last, now) {
+  if (!enabled) return false;
+  if (!last || last > now) return true;
+  return now - last >= AUTO_INTERVAL_MS;
+}

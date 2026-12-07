@@ -36,3 +36,29 @@
 :root[hune-theme] #hune-spaces .hune-spaces-tip {
   z-index: 20;
 }
+
+/* agent L (RC6, O5): while a menu or a panel is open (hune-popup-open, set
+   by hune-theme/popups.ts) the chrome under it shows no hover: the rows
+   and buttons the pointer crosses on its way to the menu do not light up.
+   What opened the menu keeps its own [open] look. Toasts (--z-toast) and
+   the zoom indicator are above every overlay here and none of these rules
+   take the pointer from them. */
+:root[hune-theme][hune-popup-open] #vertical-tabs .tabbrowser-tab:not([selected], [multiselected]):hover .tab-background {
+  background-color: transparent !important;
+}
+
+:root[hune-theme][hune-popup-open] #vertical-tabs .tabbrowser-tab:not([selected]):hover .tab-close-button {
+  visibility: hidden !important;
+}
+
+:root[hune-theme][hune-popup-open] :is(#nav-bar, #hune-sidebar-head, #TabsToolbar, #vertical-tabs) toolbarbutton:not([open], [checked]):hover > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack, .toolbarbutton-text) {
+  background-color: transparent !important;
+}
+
+:root[hune-theme][hune-popup-open] #vertical-tabs #vertical-tabs-newtab-button:not([open]):hover {
+  background-color: transparent !important;
+}
+
+:root[hune-theme][hune-popup-open] #PersonalToolbar toolbarbutton.bookmark-item:not([open]):hover {
+  background: transparent !important;
+}
