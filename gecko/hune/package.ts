@@ -462,7 +462,9 @@ async function main(): Promise<void> {
   Deno.writeTextFileSync(
     path.join(finalDir, "HUNE-BUILD.txt"),
     [
-      `Hune ${version} (portable, ${target} x86_64)`,
+      // The same folder goes into the zip and the installer: the line does
+      // not say which (Settings > About showed "portable" when installed).
+      `Hune ${version} (${target} x86_64)`,
       `Runtime: Firefox ${artifact.version}, build ${artifact.buildId}, ${lock.source.repository}@${lock.source.ref}`,
       `Built: ${new Date().toISOString()}`,
       "Licences: MPL-2.0. Hune is built on Floorp (Ablaze) and Mozilla Firefox.",

@@ -24,6 +24,7 @@ import {
 import { pickLang, tr, trCount } from "../locale.ts";
 import {
   domainOf,
+  inlineSpan,
   opensLayoutMenu,
   parseUrlbarAlign,
   parseUrlbarWidth,
@@ -393,8 +394,30 @@ function testLayoutMenuTarget(): void {
   assertEquals(opensLayoutMenu(el([])), false, "CA-01 : outside the bar");
 }
 
+function testInlineSpan(): void {
+  const box = { left: 100, right: 300 };
+  assertEquals(
+    JSON.stringify(inlineSpan(box, false, 1000)),
+    JSON.stringify({ left: 100, right: 300, width: 200 }),
+    "left to right: as measured",
+  );
+  assertEquals(
+    JSON.stringify(inlineSpan(box, true, 1000)),
+    JSON.stringify({ left: 700, right: 900, width: 200 }),
+    "right to left: from the window's right edge",
+  );
+  // Arabic: the sidebar on the right (card 0-960 of 1280), reload and
+  // forward at 1200-1280, menu and window controls at 0-180. Measured from
+  // the right, the field gets room, not 0 px (v0.9 test, defect 1).
+  const card = inlineSpan({ left: 0, right: 960 }, true, 1280);
+  const before = inlineSpan({ left: 1200, right: 1280 }, true, 1280);
+  const place = placeUrlbar(card, before.right, 1280 - 180);
+  assertEquals(place.width, 720, "right to left: the field keeps its width");
+}
+
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
+    { name: "inlineSpan (right to left)", fn: testInlineSpan },
     { name: "parseMode", fn: testParseMode },
     { name: "resolveTheme", fn: testResolveTheme },
     { name: "nextMode", fn: testNextMode },

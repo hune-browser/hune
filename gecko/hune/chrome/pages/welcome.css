@@ -274,8 +274,10 @@ html.in-window .ob {
   display: flex;
   align-items: center;
   gap: 12px;
-  height: 56px;
-  padding: 0 14px 0 12px;
+  /* Grows when a name, its badge and its line take three lines (French:
+     "DuckDuckGo Recommandé" touched the card's top, v0.9 test). */
+  min-height: 56px;
+  padding: 8px 14px 8px 12px;
   border: 0;
   border-radius: var(--r-tile);
   background: transparent;
