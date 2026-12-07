@@ -145,13 +145,17 @@ export function folderTabMenu(doc: Document, hooks: TabMenuHooks): () => void {
 export interface FolderMenuHooks {
   edit: () => void;
   newTab: () => void;
+  /** Keeps the folder after its tabs close, or stops keeping it. */
+  keep: () => void;
+  /** The folder is kept now (the entry says what it will do). */
+  isKept: () => boolean;
   ungroup: () => void;
   remove: () => void;
 }
 
 /**
  * The folder's own menu (right click on a folder): edit, a new tab in it,
- * delete it and keep its tabs, delete it and close its tabs. Returns the
+ * keep it after its tabs close, delete it and keep its tabs, delete it and close its tabs. Returns the
  * menu; `hooks` is read when an entry is chosen.
  */
 export function folderMenu(
@@ -162,15 +166,20 @@ export function folderMenu(
   menu.id = FOLDER_MENU_ID;
   const edit = item(doc, "hune-folder-edit", () => hooks().edit());
   const newTab = item(doc, "hune-folder-new-tab", () => hooks().newTab());
+  const keep = item(doc, "hune-folder-keep", () => hooks().keep());
   const sep = doc.createXULElement("menuseparator");
   const ungroup = item(doc, "hune-folder-ungroup", () => hooks().ungroup());
   const remove = item(doc, "hune-folder-delete", () => hooks().remove());
   remove.classList.add("hune-danger");
-  menu.append(edit, newTab, sep, ungroup, remove);
+  menu.append(edit, newTab, keep, sep, ungroup, remove);
   menu.addEventListener("popupshowing", (e) => {
     if (e.target !== menu) return;
     edit.setAttribute("label", tr("Edit folder…"));
     newTab.setAttribute("label", tr("New tab in folder"));
+    keep.setAttribute(
+      "label",
+      hooks().isKept() ? tr("Stop keeping this folder") : tr("Keep this folder"),
+    );
     ungroup.setAttribute("label", tr("Delete folder, keep the tabs"));
     remove.setAttribute("label", tr("Delete folder and close its tabs"));
   });

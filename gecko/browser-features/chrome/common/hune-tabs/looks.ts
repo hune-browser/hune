@@ -25,6 +25,9 @@ export const FOLDER_COLORS: string[] = [
 
 export const FOLDER_ICONS: string[] = Object.keys(ICONS);
 
+/** A folder with no icon: its name and its colour say what it is. */
+export const NO_ICON = "none";
+
 /**
  * How many folder looks the pref keeps: the most recent ones. A look is
  * dropped when its folder is closed; the cap only bounds the ones left by
@@ -81,7 +84,8 @@ export function parseFolderLooks(text: string): Record<string, FolderLook> {
     if (!value || typeof value !== "object") continue;
     const v = value as Record<string, unknown>;
     const color = typeof v.color === "string" ? normalHex(v.color) : null;
-    const icon = typeof v.icon === "string" && FOLDER_ICONS.includes(v.icon)
+    const icon = typeof v.icon === "string" &&
+        (v.icon === NO_ICON || FOLDER_ICONS.includes(v.icon))
       ? v.icon
       : null;
     if (color && icon) out[id] = { color, icon };
@@ -112,12 +116,15 @@ export function withoutLook(
 /**
  * The look a new folder starts with: the first preset colour no folder of
  * the window has yet (the first one when all are taken), and the folder
- * icon's stand-in, the star.
+ * icon's stand-in, the star (no icon when `withIcon` is off).
  */
-export function newFolderLook(used: readonly string[]): FolderLook {
+export function newFolderLook(
+  used: readonly string[],
+  withIcon = true,
+): FolderLook {
   const taken = new Set(used.map((c) => normalHex(c)));
   const color = FOLDER_COLORS.find((c) => !taken.has(c)) ?? FOLDER_COLORS[0];
-  return { color, icon: "star" };
+  return { color, icon: withIcon ? "star" : NO_ICON };
 }
 
 /** A folder's look: the kept one, or the default one. */

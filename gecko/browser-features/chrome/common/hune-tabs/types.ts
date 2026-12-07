@@ -5,6 +5,15 @@
 /** Off: folding a tab folder leaves its tabs loaded, as in Firefox. */
 export const FOLDER_SLEEP_PREF = "hune.tabs.folderSleep";
 
+/** Seconds a folded folder waits before its tabs go to sleep (0: at once). */
+export const FOLDER_SLEEP_DELAY_PREF = "hune.tabs.folderSleepDelay";
+
+/** Off: a new folder starts with no icon. */
+export const FOLDER_ICON_PREF = "hune.tabs.folderIcon";
+
+/** Folders kept after their tabs close (kept.ts), JSON keyed by group id. */
+export const KEPT_PREF = "hune.tabs.kept";
+
 /** Each folder's colour and icon, JSON keyed by the tab group id (looks.ts). */
 export const FOLDERS_PREF = "hune.tabs.folders";
 

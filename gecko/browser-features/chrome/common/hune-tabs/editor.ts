@@ -18,6 +18,7 @@ import {
   hexHue,
   hueHex,
   normalHex,
+  NO_ICON,
 } from "./looks.ts";
 
 const XHTML = "http://www.w3.org/1999/xhtml";
@@ -29,6 +30,8 @@ export const FOLDER_PATH =
   "M3.5 7A2 2 0 0 1 5.5 5h3.9l2.1 2.2h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z";
 export const FOLDER_PLUS_PATH = `${FOLDER_PATH}M12 10.2v5.6M9.2 13h5.6`;
 export const CLOSE_PATH = "M7 7l10 10M17 7 7 17";
+/** "No icon": a circle crossed out. */
+export const NO_ICON_PATH = "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM6.3 17.7 17.7 6.3";
 
 /** An SVG of one path, drawn with the stroke of the space icons. */
 export function pathSvg(doc: Document, d: string): SVGSVGElement {
@@ -181,7 +184,11 @@ export function openFolderEditor(
 
     const paint = (fromHex = false) => {
       card.style.setProperty("--hune-folder", look.color);
-      badge.replaceChildren(iconSvg(doc, look.icon));
+      badge.replaceChildren(
+        look.icon === NO_ICON
+          ? pathSvg(doc, FOLDER_PATH)
+          : iconSvg(doc, look.icon),
+      );
       for (const b of colors.children) {
         const key = (b as HTMLElement).dataset.color;
         radio(b, key === "custom" ? custom : !custom && key === look.color);
@@ -233,13 +240,17 @@ export function openFolderEditor(
       paint(true);
     });
 
-    for (const key of FOLDER_ICONS) {
+    for (const key of [NO_ICON, ...FOLDER_ICONS]) {
       const b = button(doc, "hfe-icon");
       b.setAttribute("role", "radio");
       b.dataset.icon = key;
-      b.title = tr(key.charAt(0).toUpperCase() + key.slice(1));
+      b.title = key === NO_ICON
+        ? tr("No icon")
+        : tr(key.charAt(0).toUpperCase() + key.slice(1));
       b.setAttribute("aria-label", b.title);
-      b.append(iconSvg(doc, key));
+      b.append(
+        key === NO_ICON ? pathSvg(doc, NO_ICON_PATH) : iconSvg(doc, key),
+      );
       b.addEventListener("click", () => {
         look = { ...look, icon: key };
         paint();
