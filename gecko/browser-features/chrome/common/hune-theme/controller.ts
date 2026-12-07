@@ -18,6 +18,20 @@ export function resolveTheme(
   return mode;
 }
 
+/** Web pages follow Hune's day and night (Settings > Appearance, RC6 G1). */
+export const SITES_FOLLOW_PREF = "hune.theme.sitesFollow";
+
+/**
+ * The colour scheme web pages get (browser.theme.content-theme: 0 dark,
+ * 1 light, 2 the system's): Hune's manual day or night when sites follow
+ * it, the system's otherwise and on "system" (which is the same thing).
+ */
+export function sitesScheme(mode: unknown, follow: boolean): 0 | 1 | 2 {
+  if (!follow) return 2;
+  const m = parseMode(mode);
+  return m === "night" ? 0 : m === "day" ? 1 : 2;
+}
+
 /** Next mode for the manual switch: system → day → night → system. */
 export function nextMode(mode: HuneThemeMode): HuneThemeMode {
   return mode === "system" ? "day" : mode === "day" ? "night" : "system";
@@ -134,7 +148,7 @@ export function compactChoice(
 /**
  * The compact prefs for a layout menu choice, and whether the sidebar
  * shows icons only (null: left as it is). "off" and "icons" keep the
- * mode, so Ctrl+B brings back the last one.
+ * mode; Ctrl+B walks its own cycle (nextCompactStep).
  */
 export function compactPrefs(
   choice: CompactChoice,
@@ -156,6 +170,22 @@ export function compactPrefs(
     mode: choice === "sidebar" ? "left" : "full",
     iconsOnly: null,
   };
+}
+
+/**
+ * Ctrl+B walks one cycle (RC6, B14): everything shown, then the sidebar
+ * hidden, then the sidebar and the top bar hidden, then everything shown
+ * again. A compact mode set from the menu that hides only the top bar goes
+ * back to everything shown. Off keeps the full mode, so the menu reads
+ * "off" and the next press starts the cycle again.
+ */
+export function nextCompactStep(
+  enabled: boolean,
+  mode: unknown,
+): { enabled: boolean; mode: "full" | "top" | "left" } {
+  if (!enabled) return { enabled: true, mode: "left" };
+  if (parseCompactMode(mode) === "left") return { enabled: true, mode: "full" };
+  return { enabled: false, mode: "full" };
 }
 
 /** Width in px of the zone at the window's edge that reveals a hidden bar. */
@@ -310,4 +340,27 @@ export function reducesTransparency(
 /** The shortcut shown for the space at `index` (Ctrl+1 to Ctrl+9). */
 export function spaceShortcut(index: number, mac = false): string {
   return index >= 0 && index < 9 ? `${mac ? "⌘" : "Ctrl+"}${index + 1}` : "";
+}
+
+// Icons only that a window resize caused (narrow.ts, RC6 B15).
+
+/** A collapse this long after the last resize event is the resize's doing. */
+export const RESIZE_WINDOW_MS = 800;
+/** How much wider than at the collapse the window must be to expand again. */
+export const EXPAND_MARGIN_PX = 40;
+
+/**
+ * Whether an automatic collapse is undone at `width`: only one that came
+ * from a resize, and once the window is clearly wider than it was then.
+ */
+export function shouldExpandAgain(
+  collapsedAt: number | null,
+  width: number,
+): boolean {
+  return collapsedAt !== null && width >= collapsedAt + EXPAND_MARGIN_PX;
+}
+
+/** Whether a collapse at `now` follows a resize that ended at `lastResize`. */
+export function collapseFromResize(lastResize: number, now: number): boolean {
+  return lastResize > 0 && now - lastResize <= RESIZE_WINDOW_MS;
 }

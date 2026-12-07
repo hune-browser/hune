@@ -303,3 +303,16 @@
     #errorLongContent { border: 0 !important; background: none !important; padding: 0 !important; }
   }
 }
+
+/* agent L (RC6, D1): at night the new tab's site icons sit on a light
+   plate, so a dark logo (GitHub, X, Notion) stays readable on the dark
+   glass. By day the pill's sand already carries them. */
+@-moz-document url-prefix("chrome://hune-pages/content/newtab.html"),
+  url-prefix("about:newtab"), url-prefix("about:home") {
+  :root[hune-theme="night"] .sites img {
+    box-sizing: content-box !important;
+    padding: var(--icon-plate-pad, 2px) !important;
+    border-radius: var(--icon-plate-r, 5px) !important;
+    background: var(--icon-plate, #F5ECDF) !important;
+  }
+}

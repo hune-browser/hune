@@ -9,10 +9,13 @@
 // are kept. Firefox's `.mjs` and `.js` go from about 69 to 39 MB unpacked
 // and the installer about 4.4 MB smaller (xz measure, JOURNAL.md).
 //
+// Floorp's and Hune's own folders (`noraneko/`, `hune/`) are stored the
+// same way since RC6 (F1): their comments named Floorp in the package, and
+// the source maps are no longer shipped (package.ts, isUiShipped).
+//
 // Left as they are: preference files (`defaults/`, `greprefs.js`, they are
-// not JavaScript), Hune's and Floorp's own folders (`hune/`, `noraneko/`:
-// small, and `noraneko/` has source maps), `distribution/`, and the files
-// hune/apply.ts edits by text (RUNTIME_FIXES), so it can apply again.
+// not JavaScript), `distribution/`, and the files hune/apply.ts edits by
+// text (RUNTIME_FIXES), so it can apply again.
 //
 //   deno run -A hune/minify.ts <unpacked folder>      (package.ts runs it;
 //                                                     --no-minify skips it)
@@ -21,7 +24,7 @@ import * as path from "@std/path";
 import * as esbuild from "esbuild";
 import { RUNTIME_FIXES } from "./apply.ts";
 
-const SKIP_DIRS = ["noraneko/", "hune/", "distribution/"];
+const SKIP_DIRS = ["distribution/"];
 
 /** Whether a package file (path with '/') is stored minified. */
 export function shouldMinify(rel: string): boolean {

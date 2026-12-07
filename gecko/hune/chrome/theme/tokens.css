@@ -153,3 +153,29 @@
   --sp-rose: #2C1E21; --sp-rose-ink: #E5A497;
   --sp-dusk: #231E33; --sp-dusk-ink: #A99BE6;
 }
+
+/* agent L (RC6): layers, layout and system tokens.
+ *
+ * Layers: one scale for everything drawn over something else in the
+ * window, so a new overlay picks its place instead of a number. Toasts are
+ * the top layer: no overlay of the chrome covers or catches the pointer
+ * over the bottom-right corner where they show (undo close tab, copy).
+ */
+:root {
+  --z-row: 3;          /* a row's own controls (close button, badges) */
+  --z-sidebar-float: 10; /* the compact sidebar over the page */
+  --z-topbar-float: 11;  /* the compact top bar over the page */
+  --z-tip: 20;         /* tips of the space bar, popovers in the chrome */
+  --z-overlay: 30;     /* zoom indicator, page pills */
+  --z-toast: 40;       /* toasts, always on top */
+
+  /* Compact peek: the floating sidebar stands half a gap from the window's
+     edge and pads half a gap, so its rows sit where the full sidebar's do. */
+  --hune-peek-inset: 4px;
+
+  /* Favicons on a dark surface: a light plate behind each one so dark
+     logos (GitHub, X, Notion) stay readable at night. */
+  --icon-plate: #F5ECDF;
+  --icon-plate-pad: 2px;
+  --icon-plate-r: 5px;
+}

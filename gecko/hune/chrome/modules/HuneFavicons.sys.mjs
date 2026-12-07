@@ -4,11 +4,15 @@
 // sites carry no icon until they are visited. This asks each site once for
 // its icon (HuneIconFinder.sys.mjs: the icon its page declares, then
 // /favicon.ico, then an Apple touch icon, then the https and www forms of the
-// host), with no cookies, no referrer and a few requests at a time, only when the user presses the button, and stores the answer in
-// Places. The page offers it (hune/chrome/pages/favicons.js); nothing runs
-// by itself.
+// host), with no cookies, no referrer and a few requests at a time, and
+// stores the answer in Places. The page offers it (hune/chrome/pages/
+// favicons.js); since RC6 (D2) the same pass also runs by itself in the
+// background, once a day at most, a batch at a time (autoFetch), unless
+// hune.favicons.auto is off.
 
 import {
+  AUTO_BATCH,
+  autoRunDue,
   CONCURRENCY,
   fetchIcons,
   sitesOf,
@@ -81,4 +85,35 @@ export function fetchAll(sites, onProgress, signal) {
     signal,
     concurrency: CONCURRENCY,
   });
+}
+
+export const AUTO_PREF = "hune.favicons.auto";
+export const AUTO_LAST_PREF = "hune.favicons.autoLast";
+let autoRunning = null;
+
+/**
+ * The background pass: the sites with no icon, AUTO_BATCH at most, fetched
+ * as "Fetch icons" does. Once a day at most unless `force` (the QA). Runs
+ * one at a time; returns its result, or null when it did not run.
+ */
+export function autoFetch({ force = false } = {}) {
+  if (autoRunning) return autoRunning;
+  const prefs = Services.prefs;
+  const now = Date.now();
+  // Seconds in the pref: an int pref holds them for the next 68 years.
+  const last = prefs.getIntPref(AUTO_LAST_PREF, 0) * 1000;
+  if (!force && !autoRunDue(prefs.getBoolPref(AUTO_PREF, true), last, now)) {
+    return Promise.resolve(null);
+  }
+  prefs.setIntPref(AUTO_LAST_PREF, Math.floor(now / 1000));
+  autoRunning = (async () => {
+    try {
+      const sites = (await missing()).slice(0, AUTO_BATCH);
+      if (!sites.length) return { done: 0, saved: 0, cancelled: false };
+      return await fetchAll(sites, () => {});
+    } finally {
+      autoRunning = null;
+    }
+  })();
+  return autoRunning;
 }

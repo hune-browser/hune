@@ -14,9 +14,40 @@ import {
 } from "../common/release-notes.ts";
 import { huneAboutPages } from "../../chrome/common/hune-pages/url.ts";
 import {
+  FIRST_SIZE_PREF,
   registerFirstPaint,
+  seedWindowSize,
   syncChromeScheme,
 } from "../../chrome/common/hune-theme/early.ts";
+
+interface ScreenLike {
+  defaultCSSScaleFactor: number;
+  GetAvailRect(
+    x: { value?: number },
+    y: { value?: number },
+    w: { value?: number },
+    h: { value?: number },
+  ): void;
+}
+
+/** The screen's usable area in CSS pixels (the unit of the window's size). */
+function availCss(
+  screen: ScreenLike | null,
+): { x: number; y: number; width: number; height: number } | null {
+  if (!screen) return null;
+  const x: { value?: number } = {};
+  const y: { value?: number } = {};
+  const w: { value?: number } = {};
+  const h: { value?: number } = {};
+  screen.GetAvailRect(x, y, w, h);
+  const scale = screen.defaultCSSScaleFactor || 1;
+  return {
+    x: (x.value ?? 0) / scale,
+    y: (y.value ?? 0) / scale,
+    width: (w.value ?? 0) / scale,
+    height: (h.value ?? 0) / scale,
+  };
+}
 
 // Floorp's mode-aware startup opens the versioned release notes. Firefox's
 // separate milestone-update page ignores that choice and can open a second tab.
@@ -52,9 +83,24 @@ try {
       Ci.nsIStyleSheetService,
     ) as unknown as Parameters<typeof registerFirstPaint>[0],
     (spec: string) => Services.io.newURI(spec),
+    Services.prefs.getStringPref("hune.theme.mode", "system"),
   );
 } catch (error) {
   console.error("[Hune] first-paint sheet not registered:", error);
+}
+
+// Hune: the first window of a new profile is at least 1080 px wide (RC6, C4).
+try {
+  const screen = (Cc["@mozilla.org/gfx/screenmanager;1"].getService(
+    Ci.nsIScreenManager,
+  ) as unknown as { primaryScreen: ScreenLike | null }).primaryScreen;
+  const size = seedWindowSize(
+    Services.xulStore as unknown as Parameters<typeof seedWindowSize>[0],
+    availCss(screen),
+  );
+  if (size) Services.prefs.setStringPref(FIRST_SIZE_PREF, JSON.stringify(size));
+} catch (error) {
+  console.error("[Hune] first window size not set:", error);
 }
 
 // Hune: the built-in languages, before the first window is translated.

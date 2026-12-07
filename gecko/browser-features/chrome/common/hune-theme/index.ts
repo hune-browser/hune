@@ -35,6 +35,9 @@ import { sleepingTitles } from "./sleeping-titles.ts";
 import { takeKeyCommands } from "./keys.ts";
 import { applyShortcuts } from "./shortcuts.ts";
 import { alignTopBar } from "./topbar.ts";
+import { iconsOnlyAfterResize } from "./narrow.ts";
+import { responsiveModeCleanup } from "./devtools.ts";
+import { popupOpenMark } from "./popups.ts";
 import { huneAppMenu } from "./appmenu.ts";
 import { compactPeek, SIDEBAR_PEEK, TOPBAR_PEEK } from "./peek.ts";
 import { tabMenuByContext } from "./tab-menu.ts";
@@ -43,10 +46,13 @@ import {
   ANIMATION_DEFAULT_MS,
   ANIMATION_MS_PREF,
   hiddenBars,
+  nextCompactStep,
   parseAnimationMs,
   parseCompactMode,
   parseMode,
   resolveTheme,
+  SITES_FOLLOW_PREF,
+  sitesScheme,
   SPACE_NUMBER_KEYS,
   spaceIndexForKey,
 } from "./controller.ts";
@@ -131,8 +137,12 @@ export default class HuneTheme extends NoraComponentBase {
         root.setAttribute(THEME_ATTR, next);
       }
       if (isPrivate) return; // the content colour scheme pref is global
-      // Web pages follow the manual choice too (0 dark, 1 light, 2 system).
-      const content = mode === "night" ? 0 : mode === "day" ? 1 : 2;
+      // Web pages follow Hune's day and night (0 dark, 1 light, 2 system)
+      // unless Settings turns it off (RC6, G1): then they follow Windows.
+      const content = sitesScheme(
+        mode,
+        Services.prefs.getBoolPref(SITES_FOLLOW_PREF, true),
+      );
       if (Services.prefs.getIntPref(CONTENT_SCHEME_PREF, 2) !== content) {
         Services.prefs.setIntPref(CONTENT_SCHEME_PREF, content);
       }
@@ -242,6 +252,7 @@ export default class HuneTheme extends NoraComponentBase {
     }
 
     const themeObserver = { observe: applyTheme };
+    Services.prefs.addObserver(SITES_FOLLOW_PREF, themeObserver);
     const compactObserver = { observe: applyCompact };
     Services.prefs.addObserver(THEME_MODE_PREF, themeObserver);
     Services.prefs.addObserver(COMPACT_PREF, compactObserver);
@@ -288,11 +299,22 @@ export default class HuneTheme extends NoraComponentBase {
     // Both can be changed or turned off in Settings (shortcuts.ts).
     const togglePalette = () =>
       win.dispatchEvent(new Event(PALETTE_TOGGLE_EVENT));
-    const toggleCompact = () =>
-      Services.prefs.setBoolPref(
-        COMPACT_PREF,
-        !Services.prefs.getBoolPref(COMPACT_PREF, false),
+    // Ctrl+B: shown -> sidebar hidden -> sidebar and top bar hidden ->
+    // shown (RC6, B14). The mode changes while compact mode is off, or
+    // compact mode goes off before the mode is read: one layout change.
+    const toggleCompact = () => {
+      const next = nextCompactStep(
+        Services.prefs.getBoolPref(COMPACT_PREF, false),
+        Services.prefs.getStringPref(COMPACT_MODE_PREF, "left"),
       );
+      if (next.enabled) {
+        Services.prefs.setStringPref(COMPACT_MODE_PREF, next.mode);
+        Services.prefs.setBoolPref(COMPACT_PREF, true);
+      } else {
+        Services.prefs.setBoolPref(COMPACT_PREF, false);
+        Services.prefs.setStringPref(COMPACT_MODE_PREF, next.mode);
+      }
+    };
     // Ctrl+1 to Ctrl+9: the space of that number (hover a dot of the space
     // bar to see it). With one space, or no space of that number, the key
     // keeps Firefox's meaning (that tab).
@@ -345,6 +367,9 @@ export default class HuneTheme extends NoraComponentBase {
     const layoutMenuBack = layoutMenu(document, openPage);
     const headBack = sidebarHeadLayout(document);
     const topBarBack = alignTopBar(document);
+    const narrowBack = iconsOnlyAfterResize(win);
+    const responsiveBack = responsiveModeCleanup(win);
+    const popupsBack = popupOpenMark(document);
     const gb = (globalThis as unknown as {
       gBrowser?: { tabs: Element[]; tabContainer: EventTarget };
     }).gBrowser;
@@ -407,6 +432,20 @@ export default class HuneTheme extends NoraComponentBase {
     tabMenu?.addEventListener("popupshowing", onTabMenu);
     // A day can end while the window stays open.
     const dayTimer = win.setInterval(relabel, 10 * 60 * 1000);
+
+    // Sites with no icon get it in the background (RC6, D2), a minute after
+    // the window opens; the module runs it once a day at most.
+    const iconTimer = isPrivate ? 0 : win.setTimeout(() => {
+      try {
+        (ChromeUtils.importESModule(
+          "resource://hune-modules/HuneFavicons.sys.mjs",
+        ) as { autoFetch(): Promise<unknown> }).autoFetch().catch((e) =>
+          console.error("[HuneTheme] icons", e)
+        );
+      } catch (e) {
+        console.error("[HuneTheme] icons", e);
+      }
+    }, 60_000);
 
     // First run: the onboarding, once per profile, in the first window.
     if (
@@ -480,6 +519,9 @@ export default class HuneTheme extends NoraComponentBase {
       root.style.removeProperty("--hune-sb-w");
       emptyExtensionsBack();
       topBarBack();
+      narrowBack();
+      responsiveBack();
+      popupsBack();
       for (const ev of tabEvents) {
         gb?.tabContainer.removeEventListener(ev, relabel);
       }
@@ -490,7 +532,9 @@ export default class HuneTheme extends NoraComponentBase {
       Services.obs.removeObserver(localeObserver, "intl:app-locales-changed");
       titlesBack();
       win.clearInterval(dayTimer);
+      win.clearTimeout(iconTimer);
       Services.prefs.removeObserver(THEME_MODE_PREF, themeObserver);
+      Services.prefs.removeObserver(SITES_FOLLOW_PREF, themeObserver);
       Services.prefs.removeObserver(COMPACT_PREF, compactObserver);
       Services.prefs.removeObserver(COMPACT_MODE_PREF, compactObserver);
       Services.prefs.removeObserver(ANIMATION_MS_PREF, animationObserver);

@@ -9,8 +9,9 @@ Deno.test("minify: which files", () => {
   assertEquals(shouldMinify("browser/defaults/preferences/hune.js"), false);
   assertEquals(shouldMinify("defaults/pref/channel-prefs.js"), false);
   assertEquals(shouldMinify("greprefs.js"), false);
-  assertEquals(shouldMinify("noraneko/content/core.js"), false);
-  assertEquals(shouldMinify("hune/pages/newtab.js"), false);
+  // RC6 (F1): Floorp's folder too, so its comments stop naming it.
+  assert(shouldMinify("noraneko/content/core.js"));
+  assert(shouldMinify("hune/pages/newtab.js"));
   assertEquals(shouldMinify("modules/ServiceRequest.sys.mjs"), false);
   assertEquals(shouldMinify("chrome/foo.css"), false);
 });

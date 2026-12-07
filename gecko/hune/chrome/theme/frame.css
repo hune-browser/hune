@@ -294,3 +294,24 @@
 :root[hune-theme] :is(#vertical-pinned-tabs-splitter, #panel-sidebar-splitter, sidebar-main splitter, #sidebar-container splitter):hover {
   background: color-mix(in srgb, var(--hune-muted) 30%, transparent) !important;
 }
+
+/* agent L (RC6, C5): a narrower window takes its room from the page card,
+   never from the sidebar or the gaps: the sidebar keeps its width, the
+   card may shrink to nothing, so the tab rows never run into the card and
+   the 4 / 8 px gaps stay at every width. */
+:root[hune-theme] #sidebar-container {
+  flex-shrink: 0 !important;
+}
+
+:root[hune-theme] #tabbrowser-tabbox {
+  min-width: 0 !important;
+}
+
+/* agent L (RC6, E3): the notices above a page (a tab's notification box)
+   take the height they need and never the page's: a notice left over by
+   responsive design mode filled the whole page area. */
+:root[hune-theme] .browserContainer > .notificationbox-stack {
+  flex: none !important;
+  max-height: 40% !important;
+  overflow: auto;
+}

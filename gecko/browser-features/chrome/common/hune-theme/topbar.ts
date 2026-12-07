@@ -12,6 +12,8 @@
 import type { Span, UrlbarPlace } from "./types.ts";
 
 export const PLACED_ATTR = "hune-urlbar-placed";
+/** The address is in the sidebar and the sidebar rises beside the bookmarks bar. */
+export const RISES_ATTR = "hune-sidebar-rises";
 
 /** Widest the address field gets, in CSS pixels (hune.urlbar.width). */
 export const URLBAR_MAX = 720;
@@ -224,10 +226,16 @@ export function alignTopBar(doc: Document): () => void {
     }
     if (!container || !card || !container.closest("#nav-bar")) {
       // The address field is in the sidebar: the bookmarks bar stays under
-      // the top bar, starts where the page card starts, and the tab list
-      // does not rise beside it.
+      // the top bar and starts where the page card starts. The sidebar
+      // rises into the free part of its row, left of the bookmarks, so no
+      // empty band sits above the address field (RC6, C2).
       root.removeAttribute(PLACED_ATTR);
-      root.style.setProperty("--hune-bookmarks-h", "0px");
+      const marks = doc.getElementById("PersonalToolbar");
+      const marksH = marks && visible(marks)
+        ? Math.round(marks.getBoundingClientRect().height)
+        : 0;
+      root.style.setProperty("--hune-bookmarks-h", `${marksH}px`);
+      root.toggleAttribute(RISES_ATTR, marksH > 0);
       if (card) {
         // From the side the bar starts on (padding-inline-start).
         const rtl =
@@ -241,6 +249,7 @@ export function alignTopBar(doc: Document): () => void {
       }
       return;
     }
+    root.removeAttribute(RISES_ATTR);
     const navBar = doc.getElementById("nav-bar") as Element;
     // Every measure below is taken from the side the bar starts on: the
     // window's left edge, or its right edge in a right-to-left language.
@@ -390,5 +399,6 @@ export function alignTopBar(doc: Document): () => void {
     container?.style.removeProperty("margin-inline-start");
     container?.style.removeProperty("width");
     root.removeAttribute(PLACED_ATTR);
+    root.removeAttribute(RISES_ATTR);
   };
 }

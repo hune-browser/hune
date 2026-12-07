@@ -102,6 +102,40 @@
   max-width: 100% !important;
 }
 
+/* agent L (RC6, C2, C3): in the sidebar the address field is one more row
+   of the tab list: the rows' inline edges (8 px from the window's edge, no
+   gutter on the page's side), a tab row's height and its 1 px above and
+   below. With the bookmarks bar shown the sidebar rises into the free part
+   of that bar's row (topbar.ts sets hune-sidebar-rises): no empty band
+   above the field. */
+:root[hune-theme][hune-urlbar-position="sidebar"] #hune-sidebar-head {
+  padding-block: 0 !important;
+  padding-inline: 8px 0 !important;
+  gap: 0 !important;
+}
+
+:root[hune-theme][hune-urlbar-position="sidebar"][sidebar-positionend] #hune-sidebar-head {
+  padding-inline: 0 8px !important;
+}
+
+:root[hune-theme][hune-urlbar-position="sidebar"] #hune-sidebar-urlbar {
+  --urlbar-height: var(--h-md);
+  --urlbar-container-height: var(--h-md);
+  min-height: calc(var(--h-md) + 2px) !important;
+  padding-block: 1px !important;
+}
+
+:root[hune-theme][hune-urlbar-position="sidebar"] #hune-sidebar-urlbar #urlbar:not([breakout-extend]) {
+  height: var(--h-md) !important;
+  min-height: var(--h-md) !important;
+}
+
+:root[hune-theme][hune-sidebar-rises]:not([hune-compact="true"]) #sidebar-container {
+  margin-top: calc(-1 * var(--hune-bookmarks-h, 0px)) !important;
+  position: relative;
+  z-index: 1;
+}
+
 :root[hune-theme] #urlbar-input,
 :root[hune-theme] #urlbar-scheme {
   text-align: start;

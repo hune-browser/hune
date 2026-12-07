@@ -103,6 +103,22 @@
   transform: translateX(calc(var(--hune-inline-sign) * (100% + var(--hune-gap))));
 }
 
+/* agent L (RC6, B14): the peeking sidebar's rows sit where they sit in the
+   full layout (8 px from the window's edge, as wide), so Ctrl+B and the
+   peek move no tab sideways: the card stands half a gap from the edge and
+   pads half a gap on each side, the same room the full sidebar takes. */
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"]) #sidebar-container {
+  inset-inline: var(--hune-peek-inset) auto !important;
+}
+
+:root[hune-theme][sidebar-positionend][hune-compact="true"]:not([hune-compact-mode="top"]) #sidebar-container {
+  inset-inline: auto var(--hune-peek-inset) !important;
+}
+
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"]) #sidebar-container sidebar-main {
+  padding-inline: var(--hune-peek-inset) !important;
+}
+
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"])[hune-sidebar-peek] #sidebar-container,
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"]) #sidebar-container:focus-within {
   transform: none;
@@ -122,9 +138,19 @@
   transition: transform var(--hune-anim) var(--hune-ease-soft), opacity var(--hune-anim) var(--hune-ease-soft);
 }
 
+/* agent L (RC6, C1): hidden or peeking, the top bar is a card of its own,
+   half a gap in from the window's sides with the page card's rounding, as
+   the peeking sidebar is. Its sides are set while it is hidden too, so
+   coming back changes nothing but its place: the page card never moves. */
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"]) #navigator-toolbox {
+  margin-inline: var(--hune-peek-inset) !important;
+  border-radius: var(--hune-r-tile) !important;
+  z-index: var(--z-topbar-float, 11);
+}
+
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"])[hune-topbar-peek] #navigator-toolbox,
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"]) #navigator-toolbox:focus-within {
-  transform: translateY(var(--hune-toolbox-h, calc(var(--hune-bar) + var(--hune-bookmarks-h, 0px))));
+  transform: translateY(calc(var(--hune-toolbox-h, calc(var(--hune-bar) + var(--hune-bookmarks-h, 0px))) + var(--hune-peek-inset)));
   opacity: 1;
   /* Solid while it floats over the page: the frame behind may be see-through. */
   background-color: var(--hune-peek-bg) !important;
@@ -195,7 +221,7 @@
 
   /* Toasts and cards that slide or fade in (copy, zoom, space card). The
      space card's close waits on a timer, not on the animation. */
-  :is(#hune-copy-toast, #hune-zoom-pill, #hune-space-card,
+  :is(#hune-copy-toast, #hune-zoom-indicator, #hune-space-card,
     #hune-space-card .hsc-card) {
     animation: none !important;
   }

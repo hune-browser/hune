@@ -333,6 +333,16 @@ pref("layout.css.prefers-color-scheme.content-override", 2);
 pref("browser.startup.preXulSkeletonUI", false);
 pref("browser.theme.toolbar-theme", 2);
 pref("browser.theme.content-theme", 2);
+// Web pages follow Hune's day and night (prefers-color-scheme), Settings >
+// Appearance can turn it off; then they follow Windows (RC6, G1). Already
+// what Hune did: the pref only makes it a choice.
+pref("hune.theme.sitesFollow", true);
+// Responsive design mode: no "reload needed" notice over the page; the
+// mode's notices are removed when it closes (hune-theme/devtools.ts, E3).
+pref("devtools.responsive.reloadNotification.enabled", false);
+// Sites with no icon get it in the background, once a day, a few at a
+// time, no cookies (hune/chrome/modules/HuneFavicons.sys.mjs, RC6 D2).
+pref("hune.favicons.auto", true);
 // Empty: Firefox uses the system's language when it is built in
 // (hune/langpacks.ts), English otherwise. Also the language of Hune's own
 // pages; chosen in the onboarding or in Settings > Language.
