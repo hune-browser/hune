@@ -438,3 +438,31 @@ To validate by the final CI (no run on this branch).
 | Window drag and hover stutter | not measured: needs a window and the GPU (the PC froze) | leads in `docs/light.md` ("Speed pass of v0.9 RC5") |
 | Floorp not visible (binaries, version values, about:buildconfig) | fixed where safe, rest listed | `branding_residue_test.ts`, `package.ts` `assertEngineNames`, `docs/branding-residue.md` |
 | Package without source maps and unit tests | 139 files, 7.7 MB less in `omni.ja` | `isUiShipped` test |
+
+## RC5 second pass (`fix/v09-rc5-bugs2`), 2026-12-07
+
+Thomas's rule: a point he named that is not fixed is a bug still there. This pass
+re-read the RC5 code for every RC4 point, nothing was run in a window (the PC
+froze; no Hune started, no GPU). "Proof" is what the host tests, `check.ts` and
+`strings.ts --check` show; "not proven" says why. Every QA check named is new or
+changed and has not run yet: the final CI is the judge.
+
+| # | Point | Cause found | Fix | Proof |
+| - | ----- | ----------- | --- | ----- |
+| A | Overlays cut or covered (close button under the panel) | compact sidebar `overflow: hidden` (compact.css) clipped every child that reaches out (close button, space tip, folder tile); rows kept Firefox's own `overflow`; a hidden compact sidebar still took hover | `overlays.css` (last): compact sidebar `overflow: visible`, rows and tab groups `overflow: visible`, close button `z-index: 3`, space tip `z-index: 20`, hidden compact sidebar `pointer-events: none` until it peeks | QA `overlays` (clip chain by `getBoundingClientRect`, `elementFromPoint`): not run. Firefox's tab preview is a native panel (a window of its own): cannot be clipped, not touched |
+| B | Dark start, then the real theme | Hune's sheet loads with the theme feature, after the first frame; the first frame was Firefox's own, and the Windows start-up skeleton (`PreXULSkeletonUISettings`, colours saved at the last exit) drew a dark window on a dark system | `browser.startup.preXulSkeletonUI` off; a user sheet registered in `NoranekoStartup` before the first window paints the frame colour on `:root:not([hune-theme])` (sand, night under a dark scheme; the scheme prefs were already synced) | `first_paint_test.ts` (colours equal `--hune-frame`, rules, pref); QA `startup-theme` now reads the pref and the computed colour with `hune-theme` removed: not run |
+| C | Chromium, Waterfox, 360 without a logo | not in Simple Icons | `browsers/chromium.svg` (browser-logos, MIT), `waterfox.svg` (theSVG via Iconify), `360.svg` (a green ring: no free vector of the mark exists); `import.js` `LOGO`; notices | `engine_icons_test.ts`; QA `engines-brands` expects them: not run |
+| D | Too much hover, hover through | scale on space dots and colour swatches on top of the tint; two rules for the folder label hover | scales removed (a thin ring instead), duplicate label hover removed; hover tint already 4.5 % | `frame-seamless` (hover at most 5 %): not run |
+| 1-3, 5 | Import marks, engine marks, favicons | RC5 pages work, re-read | none needed beyond C | see the pages table above |
+| 4, 6 | Onboarding space name, right-click menu | RC5 work re-read | none | `onboarding-spaces`, `layout-menu`: not run |
+| 7 | Theme does not follow, seams | RC5 `frame-seamless`, re-read | none | not run |
+| 8 | Ctrl+T | RC5 `hune-launcher`; the launcher backdrop and the toolbox stay above | none | `launcher-search`: not run |
+| 11 | Compact top transparent, side hard to open | RC5 zones 24 px, dwell 30 ms; the hidden sidebar no longer sits in the pointer's way | `pointer-events` (A) | `compact-reveal`: not run |
+| 12, 13, 19 | Favicon in two drawings, compact folders, sleep icon, close button in compact | RC5 CSS re-read: sound | none | not run |
+| 17 | Tabs of a folder identifiable | the rail was an inset shadow on the tab host, under the row's background (invisible on the selected tab, left side only in RTL) | the rail is the `.tab-background` layer, selected tab keeps its lift, RTL mirrored | `folders-rc5` reads the layer: not run |
+| 9, 10, 14-16, 18, 20, 21 | Hover, bookmarks, start theme, spaces menu, folders, switcher, jank, English labels | RC5 re-read; 20 belongs to another agent (not touched); the English labels are all in the translation table in 12 languages | none | `layout-menu`, `bookmarks-layout`, `space-menu`: not run |
+
+To look at by eye: the close button of a tab in the compact sidebar and in the
+full one; the dot tooltip of spaces; the first frame at start (day and night,
+and a dark Windows); the three new import marks; a folder's rail on the
+selected tab.

@@ -24,8 +24,12 @@ Deno.test("first paint: the frame colours are the theme's own", () => {
 
 Deno.test("first paint: day first, night only under a dark scheme, browser windows only", () => {
   const css = firstPaintCss();
-  assert(css.indexOf(FIRST_PAINT_DAY) < css.indexOf("prefers-color-scheme:dark"));
-  assert(css.indexOf("prefers-color-scheme:dark") < css.indexOf(FIRST_PAINT_NIGHT));
+  assert(
+    css.indexOf(FIRST_PAINT_DAY) < css.indexOf("prefers-color-scheme:dark"),
+  );
+  assert(
+    css.indexOf("prefers-color-scheme:dark") < css.indexOf(FIRST_PAINT_NIGHT),
+  );
   for (const rule of css.match(/:root[^{]*/g) ?? []) {
     assert(rule.includes('[windowtype="navigator:browser"]'), rule);
     assert(rule.includes(":not([hune-theme])"), rule);

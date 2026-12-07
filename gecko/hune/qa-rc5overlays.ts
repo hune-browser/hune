@@ -88,7 +88,9 @@ export async function checkOverlays(
         f.push(
           finding(
             "overlays",
-            `${scene}: ${r.sel} is cut by ${r.cuts.map((c) => c.by).join(", ")}`,
+            `${scene}: ${r.sel} is cut by ${
+              r.cuts.map((c) => c.by).join(", ")
+            }`,
             JSON.stringify(r),
             "visible bug",
             "hune/chrome/theme/overlays.css",
@@ -114,8 +116,10 @@ export async function checkOverlays(
     await sleep(1500);
     const CLOSE = "#vertical-tabs .tabbrowser-tab[selected] .tab-close-button";
     const TIP = "#hune-spaces .hune-spaces-dot .hune-spaces-tip";
-    const showTip = `const t = document.querySelector("${TIP}"); if (t) t.style.display = "flex"; return !!t;`;
-    const hideTip = `const t = document.querySelector("${TIP}"); if (t) t.style.display = ""; return true;`;
+    const showTip =
+      `const t = document.querySelector("${TIP}"); if (t) t.style.display = "flex"; return !!t;`;
+    const hideTip =
+      `const t = document.querySelector("${TIP}"); if (t) t.style.display = ""; return true;`;
 
     for (const [name, urlbar] of [["top", "top"], ["sidebar", "sidebar"]]) {
       await run(
