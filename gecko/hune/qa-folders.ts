@@ -2,7 +2,7 @@
 //
 // QA module of hune/qa.ts for v0.9 P3 (docs/plans/v0.9.md, CA-30 to
 // CA-32, design/refonte/09-folders.html): tab folders made from the
-// sidebar's folder button, from the tab menu and as a drop of a tab onto
+// panel menu's New folder (RC6), from the tab menu and as a drop of a tab onto
 // another makes them; a name, a free colour and an icon chosen in Hune's
 // editor; folding (and the tabs' sleep), moving tabs, deleting; the folder
 // kept after a restart; shown only in its space; no "group" in the menus,
@@ -162,26 +162,37 @@ export async function checkFolders(
     const folders = () => chrome<FolderState[]>(m, FOLDERS);
     const editorOpen = () => chrome<boolean>(m, EDITOR_OPEN);
 
-    // 1. The sidebar's folder button: the editor, then a folder with a new
-    // tab in it, its name, a free colour and an icon.
-    const button = await chrome<{ inHead: boolean; label: string }>(
+    // 1. "New folder" of the panel's right-click menu (RC6, B2: no button
+    // any more): the editor, then a folder with a new tab in it, its name,
+    // a free colour and an icon.
+    const entry = await chrome<{ label: string; ok: boolean }>(
       m,
-      `const b = document.getElementById("hune-folder-new");
-       return { inHead: b?.parentElement?.id === "hune-sidebar-actions", label: b?.title ?? "" };`,
+      `return (async () => {
+         const menu = document.getElementById("hune-layout-menu");
+         if (!menu) return { ok: false, label: "" };
+         const shown = new Promise((ok) => menu.addEventListener("popupshown", ok, { once: true }));
+         document.getElementById("vertical-tabs-newtab-button").dispatchEvent(new MouseEvent("contextmenu",
+           { bubbles: true, cancelable: true, screenX: window.screenX + 60, screenY: window.screenY + 160 }));
+         await Promise.race([shown, new Promise((ok) => setTimeout(ok, 3000))]);
+         const item = document.getElementById("hune-panel-new-folder");
+         const label = item?.getAttribute("label") ?? "";
+         item?.doCommand();
+         menu.hidePopup();
+         return { ok: !!item, label };
+       })();`,
     );
-    d.button = button;
-    if (!button.inHead) {
+    d.button = entry;
+    if (!entry.ok) {
       fail(
-        "no folder button at the head of the sidebar",
-        button,
+        "no New folder in the panel's menu",
+        entry,
         "blocks daily use",
       );
       return;
     }
-    noGroup("the folder button", [button.label]);
-    await chrome(m, `document.getElementById("hune-folder-new").click();`);
+    noGroup("the panel menu's New folder", [entry.label]);
     if (!await poll(editorOpen, Boolean, 5)) {
-      fail("the folder button opens no editor", false, "blocks daily use");
+      fail("New folder opens no editor", false, "blocks daily use");
       return;
     }
     noGroup(
@@ -201,7 +212,7 @@ export async function checkFolders(
     const recipes = list.find((x) => x.label === "Recipes");
     d.fromButton = recipes ?? list;
     if (!recipes) {
-      fail("the folder button made no folder", list, "blocks daily use");
+      fail("New folder made no folder", list, "blocks daily use");
     } else {
       if (recipes.tabs !== 1) {
         fail("a new folder does not hold one new tab", recipes);

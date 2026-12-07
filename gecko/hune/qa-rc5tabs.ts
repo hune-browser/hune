@@ -10,10 +10,8 @@
 //                   it was opened again; no icon by default when asked; the
 //                   sidebar's two buttons hidden by their settings; the
 //                   folder's tile in icons only is big enough and drawn, and
-//                   its tabs carry the folder's rail.
-//   folder-kept     "Keep this folder": its tabs closed, the folder stays as
-//                   a row and opens again with them, also after a restart;
-//                   a folder not kept is gone with its tabs.
+//                   its tabs carry the folder's guide (RC6). folder-kept
+//                   moved to qa-rc6sidebar.ts (no kept folders since RC6).
 //   sleep-icon      a sleeping tab keeps its favicon (quieter) and shows the
 //                   sleep mark: at the end of its row, or on the icon's
 //                   corner in icons only; hovered in icons only, the close
@@ -191,48 +189,32 @@ export async function checkFoldersRc5(
       `Services.prefs.setBoolPref("hune.tabs.folderIcon", true);`,
     );
 
-    // 4. The sidebar's two buttons, hidden by their settings.
-    const buttons = await chrome<Record<string, unknown>>(
+    // 4. "New tab" hidden by its setting (RC6: New folder is in the
+    // panel's menu, not a button).
+    const buttons = await chrome<Record<string, boolean>>(
       m,
       `return (async () => {
          const wait = (t) => new Promise((r) => setTimeout(r, t));
-         const shown = () => {
-           const nf = document.getElementById("hune-folder-new");
-           const nt = document.getElementById("vertical-tabs-newtab-button");
-           const vis = (e) => !!e && getComputedStyle(e).display !== "none" && getComputedStyle(e).visibility !== "hidden";
-           return { folder: vis(nf), tab: vis(nt) };
+         const nt = () => {
+           const e = document.getElementById("vertical-tabs-newtab-button");
+           return !!e && getComputedStyle(e).display !== "none";
          };
-         const out = { on: shown() };
-         Services.prefs.setBoolPref("hune.sidebar.showNewFolder", false);
-         await wait(400);
-         out.noFolder = shown();
+         const out = { folderButton: !!document.getElementById("hune-folder-new"), on: nt() };
          Services.prefs.setBoolPref("hune.sidebar.showNewTab", false);
          await wait(400);
-         out.none = shown();
-         Services.prefs.setBoolPref("hune.sidebar.showNewFolder", true);
+         out.off = nt();
          Services.prefs.setBoolPref("hune.sidebar.showNewTab", true);
          await wait(400);
-         out.back = shown();
+         out.back = nt();
          return out;
        })();`,
     );
     d.buttons = buttons;
-    const b = buttons as Record<string, { folder: boolean; tab: boolean }>;
-    if (!b.on.folder || !b.on.tab) {
-      d.buttonsNote = "a button is not drawn by default: nothing to hide";
-    } else {
-      if (b.noFolder.folder) {
-        fail("the New folder button stays after its setting is off", buttons);
-      }
-      if (!b.noFolder.tab) {
-        fail("the New tab button went with the folder one", buttons);
-      }
-      if (b.none.tab) {
-        fail("the New tab button stays after its setting is off", buttons);
-      }
-      if (!b.back.folder || !b.back.tab) {
-        fail("the buttons do not come back", buttons);
-      }
+    if (buttons.folderButton) {
+      fail("the New folder button is still drawn", buttons);
+    }
+    if (!buttons.on || buttons.off || !buttons.back) {
+      fail("the New tab setting does not hide and show it", buttons);
     }
 
     // 5. The folder's tab rail in the full sidebar, then in icons only.
@@ -248,11 +230,11 @@ export async function checkFoldersRc5(
            await wait(600);
            const box = g.querySelector(".tab-group-label-container").getBoundingClientRect();
            const tab = g.tabs[0];
-           const cs = getComputedStyle(tab.querySelector(".tab-background"));
+           const guide = getComputedStyle(tab.querySelector(".tab-stack"), "::after");
            const tabs = document.getElementById("tabbrowser-tabs");
            return { expanded: tabs.hasAttribute("expanded"), w: Math.round(box.width), h: Math.round(box.height),
-             shadow: cs.boxShadow, ink: getComputedStyle(g).getPropertyValue("--hune-folder").trim(),
-             hasRail: cs.boxShadow !== "none" && cs.boxShadow.includes("inset") };
+             guide: guide.backgroundColor, ink: getComputedStyle(g).getPropertyValue("--hune-folder").trim(),
+             hasRail: guide.content !== "none" && guide.backgroundColor !== "rgba(0, 0, 0, 0)" };
          })();`,
         [mode, id],
       );
@@ -278,151 +260,6 @@ export async function checkFoldersRc5(
           icons,
         );
       }
-    }
-  } finally {
-    await quit(s);
-    await server.shutdown();
-  }
-}
-
-export async function checkFolderKept(
-  bin: string,
-  d: Record<string, unknown>,
-  f: Finding[],
-): Promise<void> {
-  const fail = (what: string, got: unknown, sev: Severity = "visible bug") =>
-    f.push(finding("folder-kept", what, JSON.stringify(got), sev));
-  const { server, base } = pageServer();
-  let s: Session = await start(bin, { prefs: PREFS });
-  let m = s.m;
-  const profile = s.profile;
-  const rows = () =>
-    chrome<{ id: string; name: string }[]>(
-      m,
-      `return [...document.querySelectorAll("#hune-kept .hune-kept-row")].map((r) => ({ id: r.dataset.id, name: r.title }));`,
-    );
-  try {
-    await sleep(3000);
-    const keptId = await chrome<string>(m, MAKE_FOLDER, [base, "Kept", 2]);
-    const lostId = await chrome<string>(m, MAKE_FOLDER, [base, "Lost", 2]);
-    d.ids = { keptId, lostId };
-
-    // "Keep this folder" in the folder's menu.
-    const menu = await chrome<{ label: string; ok: boolean }>(
-      m,
-      `return (async () => {
-         const g = gBrowser.getAllTabGroups().find((x) => x.id === arguments[0]);
-         const menu = document.getElementById("hune-folder-menu");
-         const shown = new Promise((ok) => menu.addEventListener("popupshown", ok, { once: true }));
-         g.labelElement.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true,
-           screenX: window.screenX + 100, screenY: window.screenY + 200 }));
-         await Promise.race([shown, new Promise((ok) => setTimeout(ok, 3000))]);
-         const item = document.getElementById("hune-folder-keep");
-         const label = item?.getAttribute("label") ?? "";
-         item?.doCommand();
-         menu.hidePopup();
-         return { label, ok: !!item };
-       })();`,
-      [keptId],
-    );
-    d.menu = menu;
-    if (!menu.ok) {
-      fail(
-        'the folder\'s menu has no "Keep this folder"',
-        menu,
-        "blocks daily use",
-      );
-      return;
-    }
-    await sleep(1500);
-    const pref = await chrome<string>(
-      m,
-      `return Services.prefs.getStringPref("hune.tabs.kept", "{}");`,
-    );
-    const kept = JSON.parse(pref)[keptId];
-    d.kept = kept;
-    if (!kept || kept.tabs?.length !== 2 || kept.name !== "Kept") {
-      fail("a kept folder is not copied with its name and its two tabs", kept);
-    }
-
-    // Close the tabs of both folders: only the kept one stays, as a row.
-    await chrome(
-      m,
-      `const keep = gBrowser.tabs[0];
-       gBrowser.selectedTab = keep;
-       for (const g of [...gBrowser.getAllTabGroups()]) {
-         if (!["Kept", "Lost"].includes(g.label)) continue;
-         for (const t of [...g.tabs]) gBrowser.removeTab(t, { animate: false });
-       }`,
-    );
-    await sleep(2000);
-    const closed = await rows();
-    d.closedRows = closed;
-    if (closed.length !== 1 || closed[0].id !== keptId) {
-      fail(
-        "closing a kept folder's tabs leaves no row for it (or a row for another folder)",
-        closed,
-      );
-    }
-    const open = await chrome<string[]>(
-      m,
-      `return gBrowser.getAllTabGroups().map((g) => g.label);`,
-    );
-    if (open.includes("Lost")) {
-      fail("a folder not kept stays after its tabs close", open);
-    }
-
-    // Click the row: the folder opens again with its two tabs.
-    await chrome(
-      m,
-      `document.querySelector("#hune-kept .hune-kept-row").click();`,
-    );
-    await sleep(2000);
-    const back = await chrome<
-      { label: string; tabs: number; urls: string[] } | null
-    >(
-      m,
-      `const g = gBrowser.getAllTabGroups().find((x) => x.id === arguments[0]);
-       return g ? { label: g.label, tabs: g.tabs.length,
-         urls: g.tabs.map((t) => t.linkedBrowser.currentURI?.spec ?? "") } : null;`,
-      [keptId],
-    );
-    d.reopened = back;
-    if (!back || back.tabs !== 2 || back.label !== "Kept") {
-      fail(
-        "a click on a kept folder's row does not open it again with its tabs",
-        back,
-        "blocks daily use",
-      );
-    }
-    if ((await rows()).length !== 0) {
-      fail(
-        "the row of a kept folder stays once the folder is open",
-        await rows(),
-      );
-    }
-
-    // Closed again, then a restart: the row is still there.
-    await chrome(
-      m,
-      `gBrowser.selectedTab = gBrowser.tabs[0];
-       const g = gBrowser.getAllTabGroups().find((x) => x.id === arguments[0]);
-       for (const t of [...g.tabs]) gBrowser.removeTab(t, { animate: false });`,
-      [keptId],
-    );
-    await sleep(2000);
-  } finally {
-    await quit(s);
-  }
-
-  s = await start(bin, { profile, prefs: PREFS });
-  m = s.m;
-  try {
-    await sleep(4000);
-    const after = await poll(rows, (v) => v.length > 0, 15);
-    d.afterRestart = after;
-    if (!after?.some((r) => r.name === "Kept")) {
-      fail("a kept folder is gone after a restart", after, "blocks daily use");
     }
   } finally {
     await quit(s);
