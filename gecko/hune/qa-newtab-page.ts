@@ -289,23 +289,42 @@ const BACKGROUND_STATE = `
 
 const FREE_COLOUR = "#2a9d8f";
 
-/** Selects the first tab whose address starts with `prefix` and drives it. */
+/**
+ * Selects the first tab whose address starts with `prefix` and drives it:
+ * the tab is selected in the window, then Marionette is switched to the
+ * handle whose page has that address.
+ */
 async function selectTab(m: MarionetteClient, prefix: string): Promise<void> {
   await m.setContext("chrome");
-  const id = String(
-    await poll(
-      () =>
-        m.executeScript(
-          "const t = gBrowser.tabs.find((t) => t.linkedBrowser.currentURI?.spec.startsWith(arguments[0])); if (!t) return ''; gBrowser.selectedTab = t; return String(t.linkedBrowser.browsingContext?.id ?? '');",
-          [prefix],
-        ),
-      (v: string) => !!v,
-      20,
-    ),
+  const found = await poll(
+    () =>
+      m.executeScript(
+        `const t = gBrowser.tabs.find((t) => t.linkedBrowser.currentURI?.spec.startsWith(arguments[0]));
+         if (!t) return false;
+         gBrowser.selectedTab = t;
+         return true;`,
+        [prefix],
+      ),
+    Boolean,
+    20,
   );
-  if (!id) throw new Error(`no tab at ${prefix}`);
-  await m.send("WebDriver:SwitchToWindow", { handle: id });
+  if (!found) throw new Error(`no tab at ${prefix}`);
   await m.setContext("content");
+  const handles: string[] = await m.send("WebDriver:GetWindowHandles");
+  const seen: string[] = [];
+  for (const handle of handles) {
+    await m.send("WebDriver:SwitchToWindow", { handle });
+    const url = String(
+      await poll(
+        () => m.executeScript("return document.location.href;"),
+        (v: string) => !!v && v !== "about:blank",
+        10,
+      ),
+    );
+    if (url.startsWith(prefix)) return;
+    seen.push(url);
+  }
+  throw new Error(`no window handle at ${prefix} (saw ${seen.join(", ")})`);
 }
 
 interface Background {
@@ -340,6 +359,8 @@ export async function checkNewTabBackground(
     "hune.onboarding.done": true,
     "hune.theme.mode": "day",
     "browser.shell.checkDefaultBrowser": false,
+    // The controls are found by their English names, whatever the system's.
+    "intl.locale.requested": "en-US",
   };
   const bad = (what: string, got: unknown) =>
     f.push(finding(
