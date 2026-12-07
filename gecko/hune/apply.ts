@@ -310,7 +310,28 @@ export function huneVersionValue(key: string, value: string): string {
   return value;
 }
 
-/** Every executable of a Windows runtime gets Hune's names. */
+/**
+ * The runtime's own libraries (nss3.dll, xul.dll...) say "Floorp" as their
+ * product. Only those words change: the Mozilla and Microsoft libraries keep
+ * their own company, copyright and file names.
+ */
+export function huneLibraryValue(key: string, value: string): string {
+  if (
+    key !== "ProductName" && key !== "FileDescription" && key !== "InternalName"
+  ) return value;
+  return value.replace(/Mozilla Firefox|Firefox|Floorp/g, "Hune");
+}
+
+function dllFiles(dir: string, out: string[] = []): string[] {
+  for (const e of Deno.readDirSync(dir)) {
+    const full = path.join(dir, e.name);
+    if (e.isDirectory) dllFiles(full, out);
+    else if (e.isFile && e.name.endsWith(".dll")) out.push(full);
+  }
+  return out;
+}
+
+/** Every executable and library of a Windows runtime gets Hune's names. */
 function brandExecutables(binDir: string, log: (m: string) => void): void {
   let count = 0;
   for (const e of Deno.readDirSync(binDir)) {
@@ -321,7 +342,16 @@ function brandExecutables(binDir: string, log: (m: string) => void): void {
     if (n) Deno.writeFileSync(file, bytes);
     count += n;
   }
-  log(`[hune] executables: ${count} version value(s) set to Hune's`);
+  let libs = 0;
+  for (const file of dllFiles(binDir)) {
+    const bytes = Deno.readFileSync(file);
+    const n = editVersionInfo(bytes, huneLibraryValue);
+    if (n) Deno.writeFileSync(file, bytes);
+    libs += n;
+  }
+  log(
+    `[hune] executables: ${count} version value(s) set to Hune's, libraries: ${libs}`,
+  );
 }
 
 function applyBranding(binDir: string, options: ApplyOptions): void {
@@ -475,6 +505,7 @@ function applyBranding(binDir: string, options: ApplyOptions): void {
     rebrandLauncher(binDir, options);
     if (options.target === "windows") rebrandRegistryNames(binDir, log);
     if (options.target === "windows") rebrandPrivateBrowsing(binDir, log);
+    if (options.target === "windows") rebrandEngineNames(binDir, log);
   }
   if (options.target === "windows") brandExecutables(binDir, log);
 }
@@ -614,6 +645,118 @@ function rebrandPrivateBrowsing(
 }
 
 /**
+ * Names the engine's binaries carry as text, none of them read back by
+ * Hune's own code: toast ids, a shortcut name, an error text, a launcher
+ * name, the debug file name (docs/branding-residue.md lists what stays and
+ * why). Same length as the original: a shorter name is padded with NULs,
+ * which ends a C string early and leaves every offset where it was.
+ */
+export interface EngineNameFix {
+  file: string;
+  from: string;
+  to: string;
+  /** UTF-16 (wide) or single-byte (narrow) text. */
+  kind: "wide" | "narrow";
+}
+
+const pad = (to: string, from: string) =>
+  to + " ".repeat(from.length - to.length);
+
+function fix(
+  file: string,
+  kind: "wide" | "narrow",
+  from: string,
+  to: string,
+): EngineNameFix {
+  return { file, kind, from, to: pad(to, from) };
+}
+
+export const ENGINE_NAME_FIXES: EngineNameFix[] = [
+  fix("xul.dll", "wide", "FloorpPortableToast-", "HuneWbPortableToast-"),
+  fix("xul.dll", "wide", "FloorpToast-", "HuneWbToast-"),
+  fix(
+    "xul.dll",
+    "wide",
+    "Floorp toast registration",
+    "Hune toast registration",
+  ),
+  fix(
+    "xul.dll",
+    "wide",
+    "Floorp Default Browser Agent",
+    "Hune Default Browser Agent",
+  ),
+  fix("xul.dll", "wide", "Noraneko-1de4eec8", "Hune-Web-1de4eec8"),
+  fix("xul.dll", "narrow", "Floorp.lnk", "Hune.lnk"),
+  fix(
+    "xul.dll",
+    "narrow",
+    "Maybe try to reinstall Floorp?",
+    "Maybe try to reinstall Hune?",
+  ),
+  fix(
+    "notificationserver.dll",
+    "wide",
+    "Floorp Notification Server",
+    "Hune Notification Server",
+  ),
+  fix("hune.exe", "wide", "Floorp Launcher", "Hune Launcher"),
+  fix("hune.exe", "narrow", "floorp.pdb", "hune.pdb"),
+];
+
+/** Applies one fix to a binary; returns how many places changed. */
+export function applyEngineNameFix(
+  bytes: Uint8Array,
+  fix: EngineNameFix,
+): number {
+  return patchWideSubstring(
+    bytes,
+    fix.from,
+    fix.to,
+    fix.kind === "wide" ? 2 : 1,
+  );
+}
+
+function rebrandEngineNames(binDir: string, log: (m: string) => void): void {
+  const files = new Set(ENGINE_NAME_FIXES.map((f) => f.file));
+  for (const name of files) {
+    const file = path.join(binDir, name);
+    if (!existsSync(file)) {
+      throw new Error(`${name} not found for the engine names`);
+    }
+    const bytes = Deno.readFileSync(file);
+    let n = 0;
+    for (const fix of ENGINE_NAME_FIXES.filter((f) => f.file === name)) {
+      n += applyEngineNameFix(bytes, fix);
+    }
+    if (n) Deno.writeFileSync(file, bytes);
+    log(`[hune] ${name}: ${n} engine name(s) rewritten`);
+  }
+}
+
+/** Remaining occurrences of what the runtime fixes and the engine name fixes replace: the package check. */
+export function findEngineNames(binDir: string): string[] {
+  const found: string[] = [];
+  for (const name of new Set(ENGINE_NAME_FIXES.map((f) => f.file))) {
+    const file = path.join(binDir, name);
+    if (!existsSync(file)) continue;
+    for (const fix of ENGINE_NAME_FIXES.filter((f) => f.file === name)) {
+      // A trial run on a copy: the same function that fixes counts what is left.
+      if (applyEngineNameFix(Deno.readFileSync(file), fix) > 0) {
+        found.push(`${name}: ${fix.from}`);
+      }
+    }
+  }
+  for (const fix of RUNTIME_FIXES) {
+    const file = path.join(binDir, fix.file);
+    if (existsSync(file) && Deno.readTextFileSync(file).includes(fix.from)) {
+      found.push(`${fix.file}: ${fix.from}`);
+    }
+  }
+  return found;
+}
+
+/**
  * The runtime's browser defaults (Firefox's firefox.js with Floorp's
  * overrides) under Hune's name. Gecko reads every *.js file of
  * browser/defaults/preferences whatever its name, in reverse alphabetical
@@ -722,6 +865,24 @@ export const RUNTIME_FIXES = [
     from: "const app = AppConstants.MOZ_APP_NAME;",
     to: 'const app = "Hune-Web";',
   },
+  // about:buildconfig, a page of the runtime that names its product three
+  // times in text (branding-residue.md).
+  ...[
+    [
+      "doesn't reflect all the options used to build Floorp.",
+      "doesn't reflect all the options used to build Hune.",
+    ],
+    [
+      "The licenses of the code in Floorp are listed",
+      "The licenses of the code in Hune are listed",
+    ],
+    ["--with-app-basename=Floorp", "--with-app-basename=Hune"],
+    ["browser/branding/floorp-official", "browser/branding/hune-official"],
+  ].map(([from, to]) => ({
+    file: path.join("chrome", "toolkit", "content", "global", "buildconfig.html"),
+    from,
+    to,
+  })),
 ];
 
 function applyRuntimeFixes(binDir: string, options: ApplyOptions): void {

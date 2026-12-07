@@ -36,7 +36,7 @@
 import * as path from "@std/path";
 import { copySync, existsSync } from "@std/fs";
 import { encodeHex } from "@std/encoding/hex";
-import { applyHune, type Target } from "./apply.ts";
+import { applyHune, findEngineNames, type Target } from "./apply.ts";
 import { installLangpacks } from "./langpacks.ts";
 import { packOmni } from "./omni.ts";
 import { findDevUrls } from "./devurls.ts";
@@ -194,6 +194,25 @@ function applyFloorpPrefs(binDir: string): void {
   ]);
 }
 
+/** Whether a file of the built UI is packaged: no source maps (devtools only; they name Floorp's source tree), no unit tests of Floorp's modules. */
+export function isUiShipped(name: string, isDir: boolean): boolean {
+  if (isDir) return name !== "test";
+  return !name.endsWith(".map") && !/\.test\.m?js$/.test(name);
+}
+
+function copyUi(from: string, to: string): void {
+  if (!Deno.statSync(from).isDirectory) {
+    Deno.mkdirSync(path.dirname(to), { recursive: true });
+    Deno.copyFileSync(from, to);
+    return;
+  }
+  Deno.mkdirSync(to, { recursive: true });
+  for (const e of Deno.readDirSync(from)) {
+    if (!isUiShipped(e.name, e.isDirectory)) continue;
+    copyUi(path.join(from, e.name), path.join(to, e.name));
+  }
+}
+
 function injectUi(binDir: string): void {
   const dir = path.join(binDir, "noraneko");
   if (existsSync(dir)) Deno.removeSync(dir, { recursive: true });
@@ -230,9 +249,7 @@ function injectUi(binDir: string): void {
     Deno.mkdirSync(dst, { recursive: true });
     for (const e of Deno.readDirSync(src)) {
       if (skip.has(e.name) || e.name.endsWith(".map")) continue;
-      copySync(path.join(src, e.name), path.join(dst, e.name), {
-        overwrite: true,
-      });
+      copyUi(path.join(src, e.name), path.join(dst, e.name));
     }
   }
   Deno.writeTextFileSync(
@@ -309,6 +326,14 @@ function assertFileNames(binDir: string): void {
   );
 }
 
+function assertEngineNames(binDir: string): void {
+  const found = findEngineNames(binDir);
+  if (found.length) {
+    throw new Error(`engine names left in the package: ${found.join("; ")}`);
+  }
+  log("engine names: none of the fixed names is left in the binaries");
+}
+
 function assertNoDevUrls(binDir: string): void {
   const found = findDevUrls(binDir);
   if (found.length) {
@@ -341,6 +366,7 @@ async function main(): Promise<void> {
   const checkOnly = arg("--check-names");
   if (checkOnly) {
     assertFileNames(path.resolve(checkOnly));
+    assertEngineNames(path.resolve(checkOnly));
     assertNoDevUrls(path.resolve(checkOnly));
     return;
   }
@@ -414,6 +440,7 @@ async function main(): Promise<void> {
     log(`packs to upload to hune.packs.baseUrl: ${packsDir}`);
   }
   assertFileNames(binDir);
+  assertEngineNames(binDir);
   assertNoDevUrls(binDir);
 
   // rcedit runs after hune/apply.ts: the same values as huneVersionValue,
