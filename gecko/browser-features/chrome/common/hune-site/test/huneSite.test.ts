@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 // @colocated-env browser
 
-import { permissionRows } from "../types.ts";
+import {
+  connectionLabelId,
+  connectionState,
+  permissionRows,
+} from "../types.ts";
 import {
   assertEquals,
   runTests,
@@ -31,9 +35,36 @@ function testPermissionRows(): void {
   assertEquals(rows[1].removable, true, "others can be removed");
 }
 
+const SECURE = "trustpanel-connection-label-secure";
+const INSECURE = "trustpanel-connection-label-insecure";
+
+/** Only https may read "secure": http says "not secure", local or not. */
+function testConnectionOverHttp(): void {
+  assertEquals(
+    connectionLabelId("http", SECURE),
+    INSECURE,
+    "http://127.0.0.1 is not encrypted",
+  );
+  assertEquals(connectionLabelId("https", SECURE), SECURE, "https is secure");
+  assertEquals(
+    connectionLabelId("http", INSECURE),
+    INSECURE,
+    "an insecure label stays",
+  );
+  assertEquals(
+    connectionLabelId("file", SECURE),
+    SECURE,
+    "other schemes keep Firefox's label",
+  );
+  assertEquals(connectionState("http", "file"), "not-secure", "no lock");
+  assertEquals(connectionState("https", "secure"), "secure", "https keeps it");
+  assertEquals(connectionState("file", "file"), "file", "file pages stay");
+}
+
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
     { name: "permission rows", fn: testPermissionRows },
+    { name: "connection over http", fn: testConnectionOverHttp },
   ];
   await runTests("huneSite.test.ts", tests);
 }

@@ -67,20 +67,40 @@
   overflow: hidden;
   /* A raised card of its own, lighter than the frame it floats over, with
      the shadow of mock-up 01 (peek); the frame's flat colour would melt it
-     into the window. */
-  background-color: color-mix(in oklab, var(--hune-panel) 55%, var(--hune-frame)) !important;
+     into the window. Opaque: it floats over the page, whose text must not
+     read through the tab list (v0.9 test, defect 7). */
+  background-color: var(--hune-peek-bg) !important;
   border-radius: var(--hune-r-tile);
   box-shadow: var(--shadow-2);
   /* Hidden wholly past the edge: the edge zone catches the pointer. It
-     slides out with the wind's ease and fades on the way. */
-  transform: translateX(calc(-100% - var(--hune-gap)));
+     slides out with the wind's ease and fades on the way, towards the
+     sidebar's edge (the right one in a right-to-left language). */
+  transform: translateX(calc(var(--hune-inline-sign) * (-100% - var(--hune-gap))));
   opacity: 0;
   transition: transform var(--hune-anim) var(--hune-ease-soft), opacity var(--hune-anim) var(--hune-ease-soft);
 }
 
+:root[hune-theme] {
+  --hune-inline-sign: 1;
+  --hune-peek-bg: color-mix(in oklab, var(--hune-panel) 55%, var(--hune-frame));
+}
+
+:root[hune-theme]:is(:-moz-locale-dir(rtl), :dir(rtl)) {
+  --hune-inline-sign: -1;
+}
+
+/* With the Windows 11 backdrop a themed space's frame is see-through
+   (space-theme.css): the peeking sidebar takes the space's colour over the
+   solid panel instead, day and night. */
+@media (-moz-windows-mica) {
+  :root[hune-theme][hune-space-theme="on"]:not([privatebrowsingmode]) {
+    --hune-peek-bg: color-mix(in oklab, var(--hune-panel) 72%, var(--g1));
+  }
+}
+
 :root[hune-theme][sidebar-positionend][hune-compact="true"]:not([hune-compact-mode="top"]) #sidebar-container {
   inset-inline: auto var(--hune-gap) !important;
-  transform: translateX(calc(100% + var(--hune-gap)));
+  transform: translateX(calc(var(--hune-inline-sign) * (100% + var(--hune-gap))));
 }
 
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"])[hune-sidebar-peek] #sidebar-container,

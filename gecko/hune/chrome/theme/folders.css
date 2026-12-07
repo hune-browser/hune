@@ -32,7 +32,8 @@
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder] .hune-folder-icon {
   position: absolute;
   z-index: 1;
-  inset-inline-start: 10px;
+  /* On the favicons' column (8 px row inset + 8 px). */
+  inset-inline-start: 8px;
   top: calc(50% - 9px);
   width: 16px;
   height: 16px;
@@ -76,18 +77,34 @@
   display: block;
 }
 
-/* Its tabs hang on a thread in its colour. */
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab {
-  overflow: visible !important;
+/* Open, it is a box in a light wash of its colour, its tabs inside it one
+   step in, like files in a folder: no thread down the side (Thomas, v0.9
+   test). The group itself has no box (display: contents), so the row and
+   each tab paint their part of the wash. */
+:root[hune-theme] tab-group[hune-folder] {
+  --hune-folder-wash: color-mix(in oklab, var(--hune-folder-ink) 9%, transparent);
+  --hune-folder-step: var(--s-3);
 }
 
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab .tab-group-line {
-  display: flex !important;
-  width: 2px !important;
-  inset-inline-start: -8px !important;
-  inset-block: 2px !important;
-  border-radius: 1px;
-  background-color: var(--tab-group-line-color) !important;
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([collapsed]) > .tab-group-label-container {
+  background-color: var(--hune-folder-wash);
+  border-start-start-radius: var(--r-sm);
+  border-start-end-radius: var(--r-sm);
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab {
+  margin-inline-start: 0 !important;
+  padding-inline-start: var(--hune-folder-step) !important;
+  background-color: var(--hune-folder-wash);
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab:nth-last-child(1 of .tabbrowser-tab:not([hidden])) {
+  border-end-start-radius: var(--r-sm);
+  border-end-end-radius: var(--r-sm);
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder] .tab-group-line {
+  display: none !important;
 }
 
 /* ------------------------------------------------------------ icons only */
@@ -98,7 +115,31 @@
   margin-inline: auto;
 }
 
+/* The tile is a tab's square, on the tabs' column: Firefox centres a 24 px
+   label in a 50 px row, wider than the 48 px sidebar (v0.9 test, shot 31). */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder] > .tab-group-label-container {
+  width: var(--h-md) !important;
+  min-width: 0 !important;
+  margin-inline: 0 !important;
+  padding-inline: 0 !important;
+}
+
+/* No line down the side here either: the tile says it is a folder. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder] > .tab-group-label-container::before,
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder] > .tab-group-label-container::after {
+  display: none !important;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder] .tab-group-label-hover-highlight {
+  width: var(--h-md) !important;
+  margin-inline: 0 !important;
+}
+
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder] .tab-group-label {
+  width: var(--h-md) !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  margin-inline: 0 !important;
   color: transparent !important;
   background-color: color-mix(in oklab, var(--hune-folder-ink) 16%, transparent) !important;
   outline: none !important;
@@ -137,7 +178,9 @@
   overflow-y: auto;
   padding: var(--s-4);
   border-radius: var(--r-card);
-  background: var(--raised);
+  /* The surface of every other popup (menus, the space theme panel), so
+     the editor sits on the window like them (Thomas, v0.9 test). */
+  background: var(--hune-popup, var(--raised));
   box-shadow: var(--shadow-2);
   animation: hfe-in var(--dur) var(--hune-ease-wind) both;
 }

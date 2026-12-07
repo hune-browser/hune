@@ -13,15 +13,19 @@
  *
  * Firefox already knows which tabs are safe to discard (pinned tabs, tabs
  * playing audio, tabs in a call, private tabs, and so on). This feature only
- * decides *when* to ask Firefox to discard one, based on the browser's total
- * memory use and how long a tab has been inactive.
+ * decides *when* to ask Firefox to discard one. Two rules: a tab unused for
+ * `minInactiveMinutes` goes to sleep on its own; and when the browser's total
+ * memory passes `memoryThresholdMB`, one more tab per check sleeps sooner.
  */
 export interface TabAutoUnloadSettings {
   /** Whether automatic unloading is enabled. */
   enabled: boolean;
-  /** Unload a tab when total browser memory reaches this many megabytes. */
+  /**
+   * Above this many megabytes of total browser memory, tabs sleep sooner
+   * (an extra rule, not a condition of the delay).
+   */
   memoryThresholdMB: number;
-  /** Only consider tabs that have been inactive for this many minutes. */
+  /** A tab unused for this many minutes goes to sleep. */
   minInactiveMinutes: number;
   /**
    * URL patterns whose tabs must never be unloaded. Matching tabs are marked
@@ -70,6 +74,12 @@ export const DEFAULT_STATS: TabAutoUnloadStats = {
 /** Floors shared with the settings page. */
 export const MIN_MEMORY_THRESHOLD_MB = 0;
 export const MIN_INACTIVE_MINUTES = 1;
+
+/**
+ * Under memory pressure a tab only has to have been unused this long to be a
+ * candidate for the memory rule (the delay still sleeps tabs on its own).
+ */
+export const PRESSURE_MIN_INACTIVE_MS = 60_000;
 
 /** How often each window checks memory. */
 export const CHECK_INTERVAL_MS = 30_000;

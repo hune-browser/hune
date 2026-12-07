@@ -165,7 +165,8 @@ main {
   align-items: center;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 4px 6px;
+  /* One space wide between "Good morning," and the date. */
+  gap: 4px .28em;
   margin: 10px 0 0;
   font-size: 16px;
   font-weight: 500;
@@ -174,7 +175,6 @@ main {
   animation: rise .9s .4s var(--ease-soft) both;
 }
 
-#date::first-letter { text-transform: uppercase; }
 
 .dot {
   width: 3px;

@@ -290,7 +290,7 @@
           rows: [
             {
               kind: "choice",
-              label: "Light",
+              label: "Day or night",
               pref: "hune.theme.mode",
               type: "string",
               fallback: "system",
@@ -367,7 +367,9 @@
             {
               kind: "select",
               label: "Compact mode",
-              hint: "Also in the menu of a right click on the sidebar. Ctrl+Shift+B.",
+              hint: "Also in the menu of a right click on the sidebar.",
+              // Followed by its keys, read where Settings > Shortcuts reads them.
+              shortcut: "compact",
               type: "custom",
               options: [
                 ["off", "Off"],
@@ -1702,6 +1704,27 @@
     parts.push(c.key ? c.key.toUpperCase() : (c.keycode ?? "").replace(/^VK_/, ""));
     return parts;
   }
+  /**
+   * The keys an own shortcut runs on now: the user's choice, else the
+   * window's <key>. Every place that names one reads it here. Null when off.
+   */
+  function ownComboParts(action) {
+    const choice = readChoices()[action];
+    if (choice === "off") return null;
+    const [, , ffId] = OWN_SHORTCUTS.find(([a]) => a === action);
+    const el = browserDoc()?.getElementById(ffId);
+    const c = choice ?? (el ? comboOfKey(el) : null);
+    return c ? comboParts(c) : null;
+  }
+  /** Key caps for a combo. Modifier names are words (Maj, Strg); a letter is a letter, never a translated string ("B" is also bytes). */
+  function kbdInto(box, parts) {
+    parts.forEach((k, i) => {
+      if (i) box.append("+");
+      const kbd = document.createElement("kbd");
+      kbd.textContent = k.length === 1 ? k : t(k);
+      box.append(kbd);
+    });
+  }
   /** The combo a key press asks for, or null when it cannot be one. */
   function comboOfEvent(e) {
     let key = "";
@@ -1761,16 +1784,7 @@
     const status = document.createElement("p");
     status.className = "hint keys-status";
     status.setAttribute("role", "status");
-    const kbdLine = (dd, parts) => {
-      parts.forEach((k, i) => {
-        if (i) dd.append("+");
-        const kbd = document.createElement("kbd");
-        // Key names stay as printed on the keyboard; "click" and "wheel"
-        // are words (locales/*.js).
-        kbd.textContent = t(k);
-        dd.append(kbd);
-      });
-    };
+    const kbdLine = kbdInto;
     const refreshers = [];
     for (const [action, label, ffId, ownId] of OWN_SHORTCUTS) {
       const dt = document.createElement("dt");
@@ -1799,11 +1813,8 @@
         if (choice === "off") {
           keys.textContent = t("Off");
         } else {
-          const c = choice ?? (() => {
-            const el = browserDoc()?.getElementById(ffId);
-            return el ? comboOfKey(el) : null;
-          })();
-          if (c) kbdLine(keys, comboParts(c));
+          const parts = ownComboParts(action);
+          if (parts) kbdLine(keys, parts);
         }
         change.textContent = recording ? t("Press the keys…") : t("Change");
         change.setAttribute("aria-label", `${t(recording ? "Press the keys…" : "Change")}: ${t(label)}`);
@@ -2564,7 +2575,23 @@
     const main = make("div", "main");
     const label = make("div", "t" + (row.mono ? " mono" : ""), t(row.label));
     main.append(label);
-    if (row.hint && row.kind !== "range") main.append(make("div", "d", t(row.hint)));
+    if (row.hint && row.kind !== "range") {
+      const hint = make("div", "d", t(row.hint));
+      if (row.shortcut) {
+        const keys = make("span", "combo");
+        const drawKeys = () => {
+          keys.textContent = "";
+          const parts = ownComboParts(row.shortcut);
+          if (!parts) return;
+          keys.append(" ");
+          kbdInto(keys, parts);
+        };
+        drawKeys();
+        refreshers.push([[SHORTCUTS_PREF], () => setTimeout(drawKeys, 0)]);
+        hint.append(keys);
+      }
+      main.append(hint);
+    }
     el.append(main);
     const id = "s-" + Math.random().toString(36).slice(2, 8);
     label.id = id;

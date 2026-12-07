@@ -221,7 +221,8 @@
 :root[hune-theme] #trustpanel-header-row {
   align-items: center;
   gap: 8px;
-  padding: 4px 4px 4px 10px;
+  padding-block: 4px;
+  padding-inline: 10px 4px;
 }
 
 :root[hune-theme] #trustpanel-popup-host-wrapper {
@@ -445,7 +446,8 @@
 /* The extensions button sits at the right end of the field (moved there by
    hune-theme/layout.ts), the size of the field's own icons. */
 :root[hune-theme] #urlbar #unified-extensions-button {
-  margin: 0 2px 0 0 !important;
+  margin: 0 !important;
+  margin-inline-end: 2px !important;
   padding: 0 !important;
   align-self: center;
   -moz-context-properties: fill, fill-opacity;

@@ -425,3 +425,45 @@ Deno.test("P9 : a translation keeps the {placeholders} of the English text", () 
   }
   assertEquals(wrong, []);
 });
+
+Deno.test("v0.9 behaviour test : every word of the shortcuts page (sections, actions, buttons) is translated in the 11 locales", async () => {
+  const { SHORTCUT_LIST, SHORTCUT_SECTIONS } = await import(
+    "../browser-features/chrome/common/hune-theme/shortcut-list.ts"
+  );
+  const locales = loadLocales();
+  const visible = new Set<string>([
+    ...SHORTCUT_SECTIONS,
+    ...SHORTCUT_LIST.map((e: { action: string }) => e.action),
+    "Find a shortcut",
+    "No shortcut matches.",
+    "Clear…",
+    "Click again to confirm",
+  ]);
+  const missing: string[] = [];
+  for (const [lang, strings] of Object.entries(locales)) {
+    for (const text of visible) {
+      if (!(text in strings)) missing.push(`${lang}: ${text}`);
+    }
+  }
+  assertEquals(missing, []);
+});
+
+Deno.test("v0.9 behaviour test : a button made by confirmButton() has its label and its question in the locales", () => {
+  const settings = Deno.readTextFileSync(
+    path.fromFileUrl(new URL("./chrome/pages/settings.js", import.meta.url)),
+  );
+  const locales = loadLocales();
+  const missing: string[] = [];
+  for (
+    const m of settings.matchAll(
+      /confirmButton\(\s*"((?:[^"\\\n]|\\.)*)"\s*,\s*"((?:[^"\\\n]|\\.)*)"/g,
+    )
+  ) {
+    for (const text of [unesc(m[1]), unesc(m[2])]) {
+      for (const [lang, strings] of Object.entries(locales)) {
+        if (!(text in strings)) missing.push(`${lang}: ${text}`);
+      }
+    }
+  }
+  assertEquals(missing, []);
+});

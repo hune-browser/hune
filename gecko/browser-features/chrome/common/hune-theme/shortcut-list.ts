@@ -125,7 +125,7 @@ export const SHORTCUT_LIST: ShortcutEntry[] = [
   {
     section: "Navigation",
     keys: "Ctrl+E",
-    action: "Command palette (Firefox's search key)",
+    action: "Command palette (the search key)",
     ids: ["key_search2"],
   },
   {

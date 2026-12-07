@@ -199,7 +199,8 @@
 /* Zoom row: the label, then minus, value, plus and full screen. */
 :root[hune-theme] #appMenu-zoom-controls {
   min-height: 36px;
-  padding: 2px 4px 2px 10px;
+  padding-block: 2px;
+  padding-inline: 10px 4px;
   gap: 4px;
   align-items: center;
 }
@@ -225,7 +226,8 @@
   align-items: center;
   gap: 6px;
   height: 36px;
-  padding: 2px 4px 2px 10px;
+  padding-block: 2px;
+  padding-inline: 10px 4px;
 }
 
 :root[hune-theme] .hune-appmenu-row-label {
