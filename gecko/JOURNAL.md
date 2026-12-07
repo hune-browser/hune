@@ -2890,3 +2890,27 @@ State of the base (origin/gecko at `1542465`, P2 to P8 merged, P1 not yet):
 - CI 47819272382 green at the first attempt (69 checks, one skip: `mica`). Its
   installer is the third candidate.
 
+## 2026-12-07 - v0.9 fourth candidate (`fix/v09-rc4`)
+
+- Engine logos (#64): the welcome tiles showed a letter because Hune's own
+  policy icons for Brave, Qwant and Ecosia were letter tiles (`IconURL` in
+  `policies.json`). Thomas decided to embed the engines' marks (nominative
+  use). `pages/engines/*.svg` (Simple Icons, CC0 paths, brand colour on a white
+  tile), `engine-icons.js` picks one by the engine's host or name before asking
+  the search service or the engine's site; the policy `IconURL` data URIs are
+  the same drawings (a host test compares them). QA `engines-brands` (new): no
+  letter tile, known engines on a packaged mark, address-bar icons not letter
+  tiles; on the RC3 build it fails with 7 findings. The config engines
+  (Google, Bing, DuckDuckGo) already had their icons offline.
+- Registry (#65): the word in `Software\Hune\floorp\Installer\<hash>` is in no
+  binary; `InstallerPrefs.sys.mjs` (in `omni.ja`) builds the path from
+  `AppConstants.MOZ_APP_NAME`. A one-line `RUNTIME_FIXES` replacement gives
+  `Hune-Web`. Tried on a copy of the RC3 build (`omni.ja` rewritten with the
+  same replacement): the start wrote `Hune-Web\Installer\<hash>` and no new
+  `floorp` key; the keys written by the test copies were deleted afterwards
+  (no other key or value touched). `registry-names.ps1` fails on any key or
+  value named floorp or ablaze under `Software\Hune`.
+- CI 47842893573 green (71 checks, one skip: `mica`); both fixes proven
+  (`engines-brands`, `registry-names`). The first run, 47834497901, failed only on
+  the known flake `pages` "pdf (fr-night)" (#49, Gecko). Its installer is the
+  fourth candidate.

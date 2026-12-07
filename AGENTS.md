@@ -114,6 +114,8 @@ in use.
 - **Day and night are equal:** every screen is designed in both.
 - **Original work only:** never reuse another product's assets, icons or
   wallpapers.
+  The one exception is the marks of the search engines in the pickers, shown
+  to name the engine (`THIRD-PARTY-NOTICES.md`).
 
 ## Working rules
 

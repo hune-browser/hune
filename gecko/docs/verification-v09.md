@@ -283,6 +283,38 @@ values under `Software\Hune\Hune-Web`, none under Ablaze), the installer smoke
 test (including a start of the installed Hune) and `hkcu`. The third candidate
 installer is that run's, SHA-256 `e20475104d74c8036af8e006ee5e81da94be3b820cd618995a5c1e059814f50c`.
 
+## Third installed-build test (RC3 to RC4), 2026-12-07
+
+Two points were left open by the RC3 and are closed in `fix/v09-rc4`.
+
+| #   | Defect (RC3)                                                         | Fix in RC4                                                                                                                                                  | Proof                                                                                                                                                                                      |
+| --- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| I   | Letters for Brave, Ecosia, Qwant in the welcome tour (#64)           | marks packaged in `hune/chrome/pages/engines/*.svg` and chosen by `engine-icons.js` (welcome, new tab, settings); the policy engines' `IconURL` (address bar) is the same drawing, no letter tile left | QA `engines-brands`: fails on the RC3 build (7 findings: three letter tiles, four known engines not on a packaged mark), green on the RC4 build and on CI; host test `engine_icons_test.ts` |
+| D   | `HKCU\Software\Hune\floorp\Installer\<hash>` (#65)                 | `RUNTIME_FIXES` in `apply.ts`: `InstallerPrefs.sys.mjs` builds `Software\Hune\Hune-Web\Installer\<hash>` instead of using `MOZ_APP_NAME` ("floorp")           | `registry-names.ps1` now fails on any key or value named floorp or ablaze under `Software\Hune`; locally, a start of the RC3 build wrote `floorp\Installer\<hash>`, the same build with the fix wrote `Hune-Web\Installer\<hash>` and no `floorp` key; CI step `registry-names` |
+
+Why the registry key could not be patched in the binaries like the others: no
+binary holds the words `Installer` and `floorp` together (`hune.exe`,
+`mozglue.dll`, `xul.dll` searched in UTF-16 and narrow). The path is built in
+JavaScript, in `InstallerPrefs.sys.mjs` of `omni.ja`, from the compiled
+`MOZ_APP_NAME`. Changing that constant would also change what other modules
+read (`AppConstants.MOZ_APP_NAME`), so only this one line is replaced, as text,
+at packaging, like the other runtime fixes. The Hune installer does not read
+this key (it holds `installer.taskbarpin.win10.enabled`, for Firefox's own
+NSIS installer); the uninstaller deletes `Software\Hune`.
+
+Marks: Simple Icons 13.21.0 (Bing 3.0.1), CC0, brand colour on a white rounded
+tile; trademarks of their owners, shown to name the engine
+(`THIRD-PARTY-NOTICES.md`). The address bar's own list of config engines
+(Google, Bing, DuckDuckGo, Wikipedia) keeps the icons of the runtime's search
+configuration (they were present offline in the RC3 build: `blob:` images).
+
+CI run 47842893573 (`fix/v09-rc4`): green, 71 checks, one skip (`mica`). `engines-brands` ok (all eight tiles on a
+packaged mark except You.com, which has its own favicon), `registry-names` ok
+(24 values under `Software\Hune\Hune-Web`, no key named floorp). An earlier run of the
+same code (47834497901) failed only on `pages`, "pdf (fr-night) did not load", the
+known Gecko flake of #49 (no content process started in that session; French
+and German only), unrelated to the change.
+
 ## Measured
 
 `hune/measure.ts` (the method of `docs/light.md`, "Measured on Windows"):

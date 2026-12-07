@@ -150,6 +150,8 @@
     });
   }
   async function engineIcon(engine) {
+    const packaged = globalThis.HuneEngineIcons?.urlFor(engine);
+    if (packaged) return packaged;
     try {
       const url = await engine.getIconURL?.(32);
       if (url && await imageLoads(url)) return url;

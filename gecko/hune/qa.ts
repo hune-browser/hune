@@ -19,7 +19,7 @@
 //               theme: loaded, 0 console errors from Hune, a screenshot.
 //   onboarding  welcome's language follows the system; "nl" falls back to
 //               English pages; the first space is named in the language.
-//   onboarding-fit, import-progress, import-favicons, engines-logos,
+//   onboarding-fit, import-progress, import-favicons, engines-logos, engines-brands,
 //   onboarding-spaces, onboarding-language   the first launch tour and the
 //               importer (v0.9 P1): every step fits with no scroll, no
 //               native select; an import goes waiting, running, done with
@@ -159,6 +159,7 @@ import {
 } from "./qa-newtab-page.ts";
 import {
   checkBookmarks,
+  checkEnginesBrands,
   checkEnginesLogos,
   checkImportFavicons,
   checkImportProgress,
@@ -308,7 +309,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   const only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links",
   ).split(",");
   const langs = arg("--langs", "en-US,fr,de").split(",");
   const themes = arg("--themes", "day,night").split(",");
@@ -329,6 +330,7 @@ async function main(): Promise<void> {
   await go("import-progress", (d, f) => checkImportProgress(bin, d, f));
   await go("import-favicons", (d, f) => checkImportFavicons(bin, d, f));
   await go("engines-logos", (d, f) => checkEnginesLogos(bin, d, f));
+  await go("engines-brands", (d, f) => checkEnginesBrands(bin, d, f));
   await go("onboarding-spaces", (d, f) => checkOnboardingSpaces(bin, d, f));
   await go("onboarding-language", (d, f) => checkOnboardingLanguage(bin, d, f));
   await go("bookmarks", (d, f) => checkBookmarks(bin, d, f));

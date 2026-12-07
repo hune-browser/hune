@@ -707,6 +707,21 @@ export const RUNTIME_FIXES = [
     from: "Services.policies.getActivePolicies()?.filter(p => p.Proxy)",
     to: "[Services.policies.getActivePolicies()?.Proxy].filter(Boolean)",
   },
+  {
+    // The installer preferences key is Software\<vendor>\<MOZ_APP_NAME> plus
+    // Installer\<hash>, and MOZ_APP_NAME is compiled in as "floorp": the word
+    // showed in the registry (issue #65). It goes next to the engine's other
+    // registry state (Software\Hune\Hune-Web).
+    file: path.join(
+      "moz-src",
+      "browser",
+      "components",
+      "installerprefs",
+      "InstallerPrefs.sys.mjs",
+    ),
+    from: "const app = AppConstants.MOZ_APP_NAME;",
+    to: 'const app = "Hune-Web";',
+  },
 ];
 
 function applyRuntimeFixes(binDir: string, options: ApplyOptions): void {

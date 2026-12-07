@@ -85,3 +85,10 @@ marked **Decision** and explained in `JOURNAL.md`.
 | Sidebar on the right (J), Work space colour, editor labels (#62)                 | done                          | QA `sidebar-right`, `space-tint`; `key_names_test.ts`              |
 | Engine logos in the welcome tour (I)                                            | not done                      | #64                                                                |
 | Third candidate CI                                                              | green, first full attempt     | run 47819272382                                                     |
+
+## 2026-12-07 (v0.9 fourth candidate, `fix/v09-rc4`)
+
+| Item                                                                  | State | Proof                                                                       |
+| --------------------------------------------------------------------- | ----- | --------------------------------------------------------------------------- |
+| Engine marks in the welcome tour, new tab, settings, address bar (#64) | done  | QA `engines-brands` (fails on RC3, green on CI 47842893573); `engine_icons_test.ts` |
+| Installer key under `Software\Hune\Hune-Web`, none named floorp (#65)  | done  | `registry-names` (CI 47842893573); local start of a patched RC3 copy         |
