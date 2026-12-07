@@ -56,22 +56,30 @@ export default class HuneLauncher extends NoraComponentBase {
     doc.body?.append(backdrop);
 
     const isOpen = () => root.hasAttribute(LAUNCHER_ATTR);
+    /** Enter was pressed in the launcher; the address bar may defer it until its first result is ready. */
+    let going = false;
+    let goingTimer = 0;
 
-    // What the field validates opens in a new tab while the launcher is up:
-    // the address bar asks its controller where to open.
+    /** Ends the launcher; what was chosen in it is already going its way. */
+    const finish = () => {
+      going = false;
+      win.clearTimeout(goingTimer);
+      root.removeAttribute(LAUNCHER_ATTR);
+    };
+
+    // What the field validates opens in a new tab while the launcher is up
+    // (or Enter was pressed in it): the address bar asks its controller
+    // where to open, then the launcher ends.
     const controller = win.gURLBar?.controller;
     const askedWhere = controller?.whereToOpen?.bind(controller);
     if (controller && askedWhere) {
       controller.whereToOpen = (event?: Event) => {
         const where = askedWhere(event);
-        return isOpen() && where === "current" ? "tab" : where;
+        if (!isOpen() && !going) return where;
+        win.setTimeout(finish, 0);
+        return where === "current" ? "tab" : where;
       };
     }
-
-    /** Ends the launcher; what was chosen in it is already going its way. */
-    const finish = () => {
-      root.removeAttribute(LAUNCHER_ATTR);
-    };
 
     /** Ends the launcher and puts the field and the page back. */
     const cancel = () => {
@@ -107,8 +115,11 @@ export default class HuneLauncher extends NoraComponentBase {
       // Enter that confirms a word being composed (Japanese, Chinese,
       // Korean input) is not a go.
       if (isOpen() && e.key === "Enter" && !e.isComposing) {
-        // Going somewhere: the window comes back once the tab is opened.
-        win.setTimeout(finish, 0);
+        // Going somewhere: the launcher ends when the address bar asks
+        // where to open (above), or after a while if it never does.
+        going = true;
+        win.clearTimeout(goingTimer);
+        goingTimer = win.setTimeout(finish, 1500);
         return;
       }
       if (!isNewTabKey(e, mac)) return;
