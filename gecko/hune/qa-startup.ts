@@ -6,7 +6,7 @@
 import { MarionetteClient } from "../tools/src/browser_connector.ts";
 import { findDevUrls } from "./devurls.ts";
 import { type Finding, finding, poll, quit, sleep, start } from "./qa-core.ts";
-import { CTRL_T, NEW_TAB_BUTTON } from "./qa-newtab.ts";
+import { NEW_TAB_BUTTON } from "./qa-newtab.ts";
 import { type GuardResult } from "./qa-sandbox.ts";
 
 /** Hune's new tab, by the address Firefox opens it with. */
@@ -59,7 +59,6 @@ async function entryPoints(m: MarionetteClient): Promise<Opened[]> {
   await m.setContext("chrome");
   const out: Opened[] = [];
   const actions: [string, string, boolean][] = [
-    ["Ctrl+T", CTRL_T, false],
     ["the New tab button", NEW_TAB_BUTTON, false],
     ["the menu's New tab", MENU_NEW_TAB, false],
     ["Ctrl+Shift+T on an empty history", CTRL_SHIFT_T, true],

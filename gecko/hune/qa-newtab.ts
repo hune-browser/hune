@@ -103,9 +103,21 @@ export async function newTabBothWays(
   const count = () => m.executeScript("return gBrowser.tabs.length;");
   const before = await count();
   const sent = await m.executeScript(CTRL_T);
-  const afterKey = await poll(count, (n: number) => n > before, 5);
-  // Back to the first tab: the launcher steps aside (and closes its tab).
-  await m.executeScript("gBrowser.selectedTab = gBrowser.tabs[0];");
+  // RC5: Ctrl+T opens the quick search over the page and no tab.
+  const launcher = await poll(
+    () =>
+      m.executeScript(
+        `return document.documentElement.hasAttribute("hune-launcher");`,
+      ),
+    Boolean,
+    5,
+  );
+  await sleep(500);
+  const afterKey = Number(await count());
+  await m.executeScript(
+    `document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));`,
+  );
   await sleep(800);
   const beforeButton = await count();
   const button = await m.executeScript(NEW_TAB_BUTTON);
@@ -117,7 +129,7 @@ export async function newTabBothWays(
   );
   return {
     keySent: sent,
-    key: afterKey > before,
+    key: Boolean(launcher) && afterKey === before,
     button: Boolean(button) && afterButton > beforeButton,
     buttonId: button,
     tabs: [before, afterKey, beforeButton, afterButton],
@@ -344,10 +356,13 @@ export async function checkNewTab(
       f.push(finding(
         "newtab",
         `${when}: ${
-          [!x.key && "Ctrl+T", !x.button && "the New tab button"].filter(
+          [
+            !x.key && "Ctrl+T (no quick search, or it opened a tab)",
+            !x.button && "the New tab button (opened no tab)",
+          ].filter(
             Boolean,
           ).join(" and ")
-        } opened no tab`,
+        }`,
         JSON.stringify(r),
         "blocks daily use",
         "hune/prefs/hune.js (hune.browser.tabs.openNewTabPosition)",

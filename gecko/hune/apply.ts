@@ -889,6 +889,21 @@ export const RUNTIME_FIXES = [
     from,
     to,
   })),
+  ...["about:newtab", "about:home", "about:welcome"].map((page) => ({
+    // The tab of about:home, about:newtab and about:welcome showed the
+    // application's icon (icon32.png) while Hune's own pages show the page
+    // icon (favicon.svg): two drawings of Hune in the tab strip (RC4 test).
+    // The three take the page icon.
+    file: path.join(
+      "moz-src",
+      "browser",
+      "components",
+      "tabbrowser",
+      "Tabbrowser.sys.mjs",
+    ),
+    from: `"${page}": "chrome://branding/content/icon32.png"`,
+    to: `"${page}": "chrome://hune-pages/content/favicon.svg"`,
+  })),
 ];
 
 function applyRuntimeFixes(binDir: string, options: ApplyOptions): void {

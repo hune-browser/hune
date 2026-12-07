@@ -978,4 +978,16 @@ globalThis.HuneLocales.de = {
   "Zoom on a spot (Esc: back to 100 %)": "Auf eine Stelle zoomen (Esc: zurück auf 100 %)",
   "Zoom out": "Verkleinern",
   "Reset…": "Zurücksetzen…",
+  // folders and sidebar buttons (RC5)
+  "Sleep a folded folder after": "Eingeklappten Ordner in den Schlaf schicken nach",
+  "How long a folded folder stays awake before its tabs go to sleep.": "Wie lange ein eingeklappter Ordner wach bleibt, bevor seine Tabs schlafen gehen.",
+  "Right away": "Sofort",
+  "1 minute": "1 Minute",
+  "5 minutes": "5 Minuten",
+  "10 minutes": "10 Minuten",
+  "30 minutes": "30 Minuten",
+  "Give new folders an icon": "Neuen Ordnern ein Symbol geben",
+  "Off: a new folder has no icon until you pick one.": "Aus: Ein neuer Ordner hat kein Symbol, bis Sie eines wählen.",
+  "Show the New folder button": "Schaltfläche „Neuer Ordner“ anzeigen",
+  "Show the New tab button": "Schaltfläche „Neuer Tab“ anzeigen",
 };

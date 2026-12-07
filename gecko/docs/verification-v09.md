@@ -359,6 +359,32 @@ Branch `fix/v09-rc5-chrome`. To be validated by the final CI: nothing here was r
 
 Local proof: `check.ts` green except `update tests` (temp folder removal denied by Windows, unrelated), `test:host` 2312 passed, `strings --check` 0 left.
 
+## RC4 test, tabs and folders (branch fix/v09-rc5-tabs), 2026-12-07
+
+Thomas's list for tabs, folders and sleep after the fourth installer. Status of
+every point: written and checked on the host (`check.ts`, `test:host`,
+`strings.ts --check`); **to be validated by the final CI** (no CI run on this
+branch, no Hune started: the QA checks below are new and have not run yet).
+
+| #  | Point                                                    | Change                                                                                                                                                                                      | QA check (hune/qa-rc5tabs.ts)                                  |
+| -- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| 1  | Only the folder's name opened or closed it               | `hune-tabs/index.ts` `onRowClick`: a click on the row outside the name toggles `collapsed` (Firefox keeps the name). Measured on the RC4 build: name 98 px wide, row 243 px                  | `folders-rc5` (click on the row container)                     |
+| 2  | Folding put tabs to sleep at once                        | pref `hune.tabs.folderSleepDelay` (seconds, 600), timer per folder, cancelled by unfolding; Settings > Tabs "Sleep a folded folder after" (right away to 1 hour)                              | `folders-rc5`: nothing at 1 s, nothing after an unfold, asked after the delay |
+| 3  | Permanent folders                                        | "Keep this folder" in the folder's menu. Firefox's tab groups vanish with their last tab, so Hune copies a kept folder (name, look, address and title of each tab, space) into `hune.tabs.kept`, and draws the closed ones as rows under the pinned sites (`#hune-kept`); a click reopens it with the same id. Not kept: unchanged. Pure code: `hune-tabs/kept.ts` | `folder-kept`, also after a restart                            |
+| 4  | No imposed icon; hide the two buttons                    | editor: "No icon" first in the icon grid; `hune.tabs.folderIcon` off: new folders have none; `hune.sidebar.showNewFolder` / `showNewTab` (root attributes `hune-hide-newfolder` / `hune-hide-newtab`), three Settings rows | `folders-rc5`                                                  |
+| 5  | Ctrl+T opened a tab                                      | `hune-launcher`: opens the quick search over the current page, no tab; Enter or a picked result opens a new tab (the urlbar controller's `whereToOpen` answers "tab" while it is up); Escape reverts. Ctrl+L is unchanged (selects the bar, loads in the current tab). The "+" button still opens the new tab page | `launcher-search`; `newtab` (Ctrl+T now judged as "no tab, launcher on"), `qa-startup` no longer lists Ctrl+T |
+| 6  | Compact folder too small; which tab is in which folder   | icons-only tile 40 x 40 (always drawn, icon 22 px, count on the corner); tabs of a folder carry a 2 px rail in its colour (full sidebar, with the existing step in and wash, and icons only)  | `folders-rc5` (tile size, rail)                                |
+| 7  | Sleeping tab had no icon                                 | favicon kept (grey, 55 %), forced visible; mark: a small moon at the end of the row in the full list (the close button replaces it on hover), top right of the icon in icons only            | `sleep-icon`                                                   |
+| 8  | Two Hune icons (about:home / new tab vs Settings)        | `RUNTIME_FIXES` in `apply.ts`: `FAVICON_DEFAULTS` of Tabbrowser maps about:newtab, about:home, about:welcome to `favicon.svg`. Measured on RC4: `icon32.png` for the three, `favicon.svg` for Settings | `tab-favicons`                                                 |
+| 9  | Too many hovers and shadows                              | one wash for tab rows, folder rows and kept rows; no drop shadow on the selected pill; the folder name has no hover of its own                                                               | (visual)                                                       |
+| 10 | Compact: close replaces the favicon on hover             | icons only: close button hidden, shown on hover in the icon's place (icon hidden)                                                                                                            | `sleep-icon` (when the headless window takes a pointer)        |
+
+Not proven here: the compact folders that "disappeared" were not reproduced
+(no Hune could be started on this PC in this session); the tile is now always
+drawn (`display: flex !important`, fixed size). Kept folders hold at most 50
+folders and 100 tabs each. New words: 11 languages in
+`hune/chrome/pages/locales/*.js` and `hune-theme/locale.ts`.
+
 ## Measured
 
 `hune/measure.ts` (the method of `docs/light.md`, "Measured on Windows"):

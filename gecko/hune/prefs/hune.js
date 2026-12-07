@@ -384,8 +384,9 @@ pref("pdfjs.featuresNotificationDismissed", true);
 // (chrome/pdfjs/content/PdfJsFeaturesNotification.sys.mjs): 0 means never.
 pref("pdfjs.featuresNotificationImpressionLimit", 0);
 
-// Ctrl+T opens the launcher (blurred window, floating address field); the
-// "+" button keeps opening the plain new tab page (Thomas, 2026-12-03).
+// Ctrl+T opens the launcher (blurred window, floating address field) over the
+// current page and opens no tab until a destination is validated there
+// (Thomas, RC4 test); the "+" button opens the plain new tab page.
 pref("hune.launcher.enabled", true);
 // Where a new tab opens: -1 Firefox's place, 0 at the end, 1 next to the
 // current tab. Floorp's "tab" feature wrote it at every start; that feature
@@ -445,6 +446,18 @@ pref("media.videocontrols.picture-in-picture.enable-when-switching-tabs.enabled"
 pref("media.videocontrols.picture-in-picture.video-toggle.enabled", false);
 // Folding a tab folder puts its tabs to sleep (Thomas, 2026-12-03).
 pref("hune.tabs.folderSleep", true);
+// ...but only after this many seconds folded, so a folder opened again soon
+// keeps its tabs awake (Thomas, RC4 test: they slept at once). 0: at once.
+pref("hune.tabs.folderSleepDelay", 600);
+// A new folder starts with the star icon; off: with no icon (the editor
+// also has a "no icon" choice).
+pref("hune.tabs.folderIcon", true);
+// Folders the user chose to keep after their tabs close (JSON by folder id,
+// written by Hune).
+pref("hune.tabs.kept", "{}");
+// The two buttons at the head of the sidebar, each hidden by a setting.
+pref("hune.sidebar.showNewFolder", true);
+pref("hune.sidebar.showNewTab", true);
 // Cookie banners hidden on web pages (hune/chrome/theme/cookies.css): Firefox
 // 161 has no cookie banner service left (Thomas, 2026-12-03).
 pref("hune.cookies.hideBanners", true);

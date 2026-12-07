@@ -976,4 +976,16 @@ globalThis.HuneLocales.fr = {
   "Zoom on a spot (Esc: back to 100 %)": "Zoomer sur un point (Échap : retour à 100 %)",
   "Zoom out": "Réduire",
   "Reset…": "Réinitialiser…",
+  // folders and sidebar buttons (RC5)
+  "Sleep a folded folder after": "Mettre un dossier replié en veille après",
+  "How long a folded folder stays awake before its tabs go to sleep.": "Le temps qu'un dossier replié reste éveillé avant que ses onglets se mettent en veille.",
+  "Right away": "Tout de suite",
+  "1 minute": "1 minute",
+  "5 minutes": "5 minutes",
+  "10 minutes": "10 minutes",
+  "30 minutes": "30 minutes",
+  "Give new folders an icon": "Donner une icône aux nouveaux dossiers",
+  "Off: a new folder has no icon until you pick one.": "Désactivé : un nouveau dossier n'a pas d'icône tant que vous n'en choisissez pas une.",
+  "Show the New folder button": "Afficher le bouton Nouveau dossier",
+  "Show the New tab button": "Afficher le bouton Nouvel onglet",
 };

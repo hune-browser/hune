@@ -971,4 +971,16 @@ globalThis.HuneLocales.ko = {
   "Zoom on a spot (Esc: back to 100 %)": "한 곳 확대 (Esc: 100 %로 되돌리기)",
   "Zoom out": "축소",
   "Reset…": "초기화…",
+  // folders and sidebar buttons (RC5)
+  "Sleep a folded folder after": "접은 폴더를 절전 상태로 전환하기까지",
+  "How long a folded folder stays awake before its tabs go to sleep.": "접은 폴더가 깨어 있다가 탭이 절전 상태가 되기까지의 시간입니다.",
+  "Right away": "즉시",
+  "1 minute": "1분",
+  "5 minutes": "5분",
+  "10 minutes": "10분",
+  "30 minutes": "30분",
+  "Give new folders an icon": "새 폴더에 아이콘 지정",
+  "Off: a new folder has no icon until you pick one.": "끔: 새 폴더는 직접 고르기 전까지 아이콘이 없습니다.",
+  "Show the New folder button": "'새 폴더' 버튼 표시",
+  "Show the New tab button": "'새 탭' 버튼 표시",
 };

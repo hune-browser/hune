@@ -2945,3 +2945,17 @@ Eight points of the RC4 test on the chrome, see docs/verification-v09.md. Not ru
   Floorp's modules (139 files, 7.7 MB of `omni.ja`). The rest is internal and
   listed with its reason. To validate by the final CI (`registry-names`,
   session smoke, `check.ts`).
+## 2026-12-07, RC4 test: tabs, folders and sleep (fix/v09-rc5-tabs)
+
+- Folders: a click on the whole row folds; sleep after a delay (600 s, a
+  setting); "Keep this folder" keeps a copy in `hune.tabs.kept` and draws the
+  closed ones as rows (Firefox's groups die with their last tab, so a copy was
+  the simplest way); no-icon folders; two sidebar buttons can be hidden.
+- Ctrl+T no longer makes a tab: the quick search floats over the page and the
+  urlbar controller opens what is validated in a new tab.
+- Sleeping tabs keep a quiet favicon and a moon; icons-only: the close button
+  replaces the favicon on hover; folder tile 40 x 40 and a rail on its tabs.
+- about:home, new tab and welcome take `favicon.svg` like Hune's own pages
+  (`FAVICON_DEFAULTS`, a `RUNTIME_FIXES` entry).
+- Not run: no Hune started and no CI on this branch (the PC froze earlier);
+  the five QA checks of `qa-rc5tabs.ts` are for the final CI.

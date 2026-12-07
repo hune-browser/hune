@@ -978,4 +978,16 @@ globalThis.HuneLocales.es = {
   "Zoom on a spot (Esc: back to 100 %)": "Ampliar un punto (Esc: volver al 100 %)",
   "Zoom out": "Alejar",
   "Reset…": "Restablecer…",
+  // folders and sidebar buttons (RC5)
+  "Sleep a folded folder after": "Poner en reposo una carpeta plegada tras",
+  "How long a folded folder stays awake before its tabs go to sleep.": "Cuánto tiempo permanece activa una carpeta plegada antes de que sus pestañas pasen a reposo.",
+  "Right away": "De inmediato",
+  "1 minute": "1 minuto",
+  "5 minutes": "5 minutos",
+  "10 minutes": "10 minutos",
+  "30 minutes": "30 minutos",
+  "Give new folders an icon": "Dar un icono a las carpetas nuevas",
+  "Off: a new folder has no icon until you pick one.": "Desactivado: una carpeta nueva no tiene icono hasta que elijas uno.",
+  "Show the New folder button": "Mostrar el botón Nueva carpeta",
+  "Show the New tab button": "Mostrar el botón Nueva pestaña",
 };

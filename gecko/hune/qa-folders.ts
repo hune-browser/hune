@@ -27,6 +27,8 @@ const PREFS = {
   "hune.onboarding.shown": true,
   "browser.startup.page": 3,
   "hune.theme.mode": "day",
+  // The fold check below wants the sleep at once (RC5 added a delay).
+  "hune.tabs.folderSleepDelay": 0,
 };
 
 /** "Group" in the languages of the run (CA-32). */
