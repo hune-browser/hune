@@ -73,6 +73,8 @@
 //               and space menus and the menu rows' hover (v0.9 P2, CA-20 to
 //               CA-26, hune/qa-sidebar.ts). compact-reveal and menu-hover
 //               move the real cursor: CI runner only.
+//   folders-rc5, folder-kept, sleep-icon, tab-favicons, launcher-search
+//               RC5 tabs and folders (hune/qa-rc5tabs.ts).
 //   compact-key Ctrl+B pressed on a page toggles compact mode, and both
 //               Settings pages name it (v0.9 test, defect 2).
 //   rtl-chrome  in Arabic, day and night: the address field is 40 % of
@@ -201,6 +203,13 @@ import {
 import { checkFolders } from "./qa-folders.ts";
 import { checkTabSleep } from "./qa-sleep.ts";
 import {
+  checkFolderKept,
+  checkFoldersRc5,
+  checkLauncherSearch,
+  checkSleepIcon,
+  checkTabFavicons,
+} from "./qa-rc5tabs.ts";
+import {
   checkSpacesLocale,
   checkSpacesSwitcher,
   checkSpaceTint,
@@ -225,6 +234,7 @@ export * from "./qa-sidebar.ts";
 export * from "./qa-chrome.ts";
 export * from "./qa-folders.ts";
 export * from "./qa-sleep.ts";
+export * from "./qa-rc5tabs.ts";
 export * from "./qa-spaces.ts";
 export * from "./qa-site.ts";
 
@@ -309,7 +319,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   const only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search",
   ).split(",");
   const langs = arg("--langs", "en-US,fr,de").split(",");
   const themes = arg("--themes", "day,night").split(",");
@@ -377,6 +387,11 @@ async function main(): Promise<void> {
   await go("extensions-empty", (d, f) => checkExtensionsEmpty(bin, d, f));
   await go("folders", (d, f) => checkFolders(bin, d, f));
   await go("tab-sleep", (d, f) => checkTabSleep(bin, d, f));
+  await go("folders-rc5", (d, f) => checkFoldersRc5(bin, d, f));
+  await go("folder-kept", (d, f) => checkFolderKept(bin, d, f));
+  await go("sleep-icon", (d, f) => checkSleepIcon(bin, d, f));
+  await go("tab-favicons", (d, f) => checkTabFavicons(bin, d, f));
+  await go("launcher-search", (d, f) => checkLauncherSearch(bin, d, f));
   await go("spaces-locale", (d, f) => checkSpacesLocale(bin, d, f));
   await go("spaces-switcher", (d, f) => checkSpacesSwitcher(bin, d, f));
   await go("space-tint", (d, f) => checkSpaceTint(bin, d, f));
