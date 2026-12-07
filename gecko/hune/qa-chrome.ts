@@ -447,7 +447,7 @@ export async function checkZoomPill(
       }
       return true;`;
     d.apz = await m.executeScript(
-      `return gBrowser.selectedBrowser.ownerGlobal.windowUtils.asyncPanZoomEnabled;`,
+      `return window.windowUtils.asyncPanZoomEnabled;`,
     );
     await m.executeScript(wheel);
     // A glide (8 frames), the hold check (300 ms) and, in the fallback, one
