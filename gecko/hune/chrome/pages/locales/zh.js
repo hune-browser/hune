@@ -548,6 +548,11 @@ globalThis.HuneLocales.zh = {
   "An icon for each space, and its colour and look.": "每个空间的图标、颜色和外观。",
   "Animation length": "动画时长",
   "Animations": "动画",
+  "Performance": "性能",
+  "Reduce transparency effects": "减少透明效果",
+  "Blur, the see-through window frame and wide shadows. On is lighter for the graphics card and smoother when you move the window. Automatic follows Windows' transparency effects.":
+    "模糊、透明窗口边框和大面积阴影。开启后显卡负担更轻，移动窗口更流畅。自动则跟随 Windows 的透明效果设置。",
+  "On": "开启",
   "Ask what to do with new file types": "对新文件类型询问如何处理",
   "Asks for a password before showing or filling the others.": "显示或填充其他内容前需要密码。",
   "Autofill": "自动填充",

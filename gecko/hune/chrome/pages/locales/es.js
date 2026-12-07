@@ -557,6 +557,11 @@ globalThis.HuneLocales.es = {
   "An icon for each space, and its colour and look.": "Un icono para cada espacio, con su color y aspecto.",
   "Animation length": "Duración de la animación",
   "Animations": "Animaciones",
+  "Performance": "Rendimiento",
+  "Reduce transparency effects": "Reducir los efectos de transparencia",
+  "Blur, the see-through window frame and wide shadows. On is lighter for the graphics card and smoother when you move the window. Automatic follows Windows' transparency effects.":
+    "Desenfoque, marco de ventana translúcido y sombras amplias. Activado es más ligero para la tarjeta gráfica y más fluido al mover la ventana. Automático sigue los efectos de transparencia de Windows.",
+  "On": "Activado",
   "Ask what to do with new file types": "Preguntar qué hacer con los nuevos tipos de archivo",
   "Asks for a password before showing or filling the others.": "Pide una contraseña antes de mostrar o rellenar los demás.",
   "Autofill": "Autocompletar",

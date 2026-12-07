@@ -828,7 +828,7 @@ If 1 or 2 is the cause, the proposal is a "Performance" section in the settings
 (a switch "Reduce transparency effects" that sets both prefs and takes the
 blur out of the three rules through a root attribute). It touches the settings
 page and the theme CSS, which other branches were editing, so it is not in
-this branch; only the diagnosis is.
+this branch; only the diagnosis is. Done in the second pass, below.
 
 ### Budgets in CI (QA `budget`)
 
@@ -848,3 +848,138 @@ It catches a regression of an order of magnitude (a new module starting a
 process, caches dropped at each start), not a few percent. The plan's narrower
 numbers (start 5 s, 10 tabs 1100 MB) are for a quiet PC: `measure.ts`, above.
 It says nothing about drawing (no GPU process headless).
+
+## RC5 speed pass 2 (2026-12-07, branch `fix/v09-rc5-perf2`)
+
+Thomas, on his PC (Windows 11, NVIDIA, Mica on): the window stutters while he
+drags it, and some hovers are jerky. Nothing was drawn here: after the freeze
+of the morning no window and no GPU rendering were started, only headless
+runs of the RC4 build (CI run 47842893573), one at a time, below normal
+priority. So the drawing changes below are **estimated from what each effect
+costs, not measured**; Thomas checks them by hand (end of this section).
+
+### What a frame of the window costs, and what changed
+
+Moving a window does not make Gecko paint by itself; what costs is what the
+window asks Windows and the graphics card to compose at every frame it shows.
+
+| Cost | Where | Before | Now |
+| --- | --- | --- | --- |
+| Mica backdrop under the window | `widget.windows.mica` (space-theme.js) | on; the frame is see-through only with a themed space whose transparency is below 100 % | unchanged by default; off with "Reduce transparency effects", and the frame then stays opaque (space-theme.css, compact.css) |
+| Mica backdrop under every menu and panel | `widget.windows.mica.popups`, runtime default 2 (follows the window; read headless on RC4) | on: each popup was its own see-through window with a backdrop Windows composes, under Hune's opaque popup surface | `0`: no backdrop under popups (`space-theme.js`). Hune paints popups opaque on purpose, and the CI runner never drew Mica, so this is also the look the visual shots check |
+| `filter: blur()` on the whole page area | Ctrl+T (`#browser`), Glance (`#tabbrowser-tabpanels`), misc.css | `blur(…) saturate(1.05)`: two filter passes over the page area at each frame the page paints (video, animation, scroll); the Ctrl+T blur animated in over 180 ms on the main thread | one pass (`saturate(1.05)` is not visible) and no blur-in (the veil still fades in); with the setting, no blur at all, a denser veil of the frame's colour |
+| `backdrop-filter: blur()` | the space card (whole window), the zoom pill, the full-screen notice | on | unchanged by default (only while shown); off with the setting |
+| Wide soft shadows | page card 24 px, palette 60 px, Glance 80 px, space card 80 px, popups 40 px | on | unchanged by default (WebRender caches a box shadow once drawn: it costs on resize, not on a move); short ones with the setting (`perf.css`) |
+| Transitions on layout properties | compact mode in and out (`margin`, compact.css), the space dots (`width`) | kept | kept: one motion per Ctrl+B, the page card changes size anyway; listed below |
+| Endless animations | tab spinner (`transform`, on the compositor), the gust under the address field (`background-position`, a 2 px strip) | only while the selected tab loads | kept |
+
+The setting: Settings > Appearance > Performance > "Reduce transparency
+effects", `hune.ui.reduceTransparency` (`sidebar.js`): "auto" (default), "on"
+or "off". `hune-theme/transparency.ts` puts `hune-reduce-transparency` on the
+window's root (`perf.css` reacts to it, loaded last) and turns
+`widget.windows.mica` off while it applies; it turns Mica back on only if it
+was the one that turned it off (`hune.ui.reduceTransparency.micaOff`), so a
+hand-made `about:config` change stays. "auto" reduces when Windows'
+"Transparency effects" switch is off: Gecko's `prefers-reduced-transparency`
+media query (it is evaluated in this runtime's chrome although
+`layout.css.prefers-reduced-transparency.enabled` is false, checked headless)
+or, read when each window opens, the registry value
+`HKCU\…\Themes\Personalize\EnableTransparency` = 0. Not used for "auto": the
+battery (no chrome API without a pref that also exposes it to pages) and the
+kind of GPU (hybrid laptops report either one; Windows 11's own apps use Mica
+on integrated GPUs). Whether Windows drops Mica at once or at the next start
+depends on the runtime; the CSS side is immediate. QA `reduce-transparency`
+checks the root mark, Mica off and back, the shorter page card shadow and
+`widget.windows.mica.popups` 0 (headless); the visual shots and the QA `mica`
+check pin the setting to "off" so the runner's own transparency switch cannot
+change them. `perf.css` checked headless on RC4: with the mark, the page card's
+shadow is `0 2px 6px -3px` instead of `0 6px 24px -8px` and the Ctrl+T filter
+is `none`.
+
+### Pages: the cookie banner sheet
+
+`cookies.css` is a user sheet on every http(s) page (on by default). It
+unlocked scrolling with `html:has(…)` over ten selectors, one an attribute
+test (`[id^="sp_message_container_"]`). Gecko re-checks an `html:has()` when an
+element that could match is added, and an attribute test on `id` can match any
+element with an id. The attribute test is gone (Sourcepoint is caught by the
+`sp-message-open` class it sets, on `html` or `body`); the nine id and class
+tests stay.
+
+Measured headless on RC4, same session, the three sheets alternated four
+times (scratch script, not committed): a page inserting 4000 elements in 40
+batches with a style flush after each, median of 5 rounds per load.
+
+| Sheet | 4000 elements with ids | 4000 elements without ids |
+| --- | --- | --- |
+| RC4's `cookies.css` | 38 ms (31 to 40) | 29 ms |
+| this branch's | 35 ms (31 to 39) | 32 ms |
+| no sheet | 30 ms (28 to 35) | 28 ms |
+
+The sheet's cost is small and the change sits inside the noise of this test:
+kept because it cannot be slower, not claimed as a gain.
+
+### Polling and listeners (bug review)
+
+- Floorp's space toolbar button (`workspaces/toolbar/toolbar-element.tsx`)
+  polled the window every 500 ms for its own node, forever. Hune takes that
+  button out of the top bar, so the poll never found it: two wake-ups a second
+  per window for nothing (they keep the CPU from its deepest idle states,
+  which costs on battery). Now it looks for 10 s, then only when
+  CustomizableUI puts the button in the window. Not measured (headless gives
+  no power figures).
+- Checked and fine: every `setInterval` of Hune's and Floorp's kept features
+  is cleared when its window closes or is bounded (`hune-theme` day relabel
+  every 10 min, the main menu's memory figure only while the menu is open,
+  Glance's title only while a Glance is open, tab sleeping every 30 s, idle
+  memory reclaim); the observers of `context-menu/runtime.ts` and
+  `split-view/patches/session-restore.ts` are removed in a loop; the
+  workspaces sync listener on `TabAttrModified` only works while sync is on,
+  debounced (750 ms).
+
+### Start and network: nothing changed, why
+
+- Start: Hune's start work was profiled on 2026-12-04 and 2026-12-05 (above);
+  what is left is kept for a feature. The two additions here (one registry
+  read, one media query per window) are well under a millisecond.
+- Network: DNS prefetch, `<link rel=preconnect>` and speculative connections
+  stay off (`network.http.speculative-parallel-limit` 0 also stops a page's
+  own preconnect hints). A page's own hints back on would save one round trip
+  per new host on many sites, but `hune.js` keeps them off for privacy, and
+  that choice is Thomas's, not a speed pass's.
+- `dom.ipc.processCount`, Fission, WebRender, `layout.frame_rate`, vsync: left
+  to Gecko (first pass); nothing experimental turned on.
+
+### Left to do (found, not changed)
+
+- The gust under the address field animates `background-position` (painted
+  on the main thread at each frame while the selected tab loads) and is
+  switched by `:root:has(#tabbrowser-tabs .tabbrowser-tab[selected][busy])`,
+  which Gecko re-checks from the root at each `busy` or `selected` change of
+  any tab. A root attribute set by a feature, and a `transform` on a clipped
+  strip, would make both cheap.
+- Compact mode in and out animates `margin` (a layout and a page resize at
+  each frame for 240 ms): a `transform` slide would resize the page card once,
+  at the end.
+- Ten `:root:has(#tabbrowser-tabs[orient="vertical"]:not([expanded]))` rules
+  in sidebar.css: an attribute on the root, set with the sidebar's state,
+  would avoid the root `:has()`.
+- To measure on Thomas's PC, as the first pass said: with the setting on and
+  off, drag the window and hover the tab list with "Paint flashing" in the
+  browser toolbox; and `about:support` > Graphics > "Compositing" (WebRender,
+  or "Software").
+
+### What Thomas tests by hand
+
+1. Settings > Appearance > Performance: "Reduce transparency effects" on.
+   Drag the window and hover the tab list: smoother than before? Restart once
+   and compare again (in case Mica only goes at the next start).
+2. "Off", then "Automatic": with Windows' "Transparency effects" switched off
+   (Settings > Personalization > Colors), "Automatic" looks like "On" after a
+   restart.
+3. A themed space with transparency: "On" shows a solid frame in the space's
+   colour; "Off" gives the see-through frame back.
+4. Menus and panels (main menu, right click, address bar results): the same
+   look as before (they are opaque), opened without delay.
+5. Ctrl+T and Alt+click (Glance): the page behind is blurred at once (no
+   180 ms blur-in); with the setting on, a veil instead of a blur.

@@ -38,6 +38,7 @@ import { alignTopBar } from "./topbar.ts";
 import { huneAppMenu } from "./appmenu.ts";
 import { compactPeek, SIDEBAR_PEEK, TOPBAR_PEEK } from "./peek.ts";
 import { tabMenuByContext } from "./tab-menu.ts";
+import { reduceTransparency } from "./transparency.ts";
 import {
   ANIMATION_DEFAULT_MS,
   ANIMATION_MS_PREF,
@@ -233,6 +234,7 @@ export default class HuneTheme extends NoraComponentBase {
     applyAnimation();
     applyTheme();
     applyCompact();
+    const transparencyBack = reduceTransparency(win);
 
     const themeObserver = { observe: applyTheme };
     const compactObserver = { observe: applyCompact };
@@ -457,6 +459,7 @@ export default class HuneTheme extends NoraComponentBase {
     }
 
     onCleanup(() => {
+      transparencyBack();
       extensionsBack();
       placeholderBack();
       menuBack();

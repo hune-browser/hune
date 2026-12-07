@@ -70,14 +70,20 @@
     display: none !important;
   }
 
-  /* Tools that lock the page's scrolling while their banner is up. */
-  html:has(#onetrust-consent-sdk, #CybotCookiebotDialog, #didomi-host, #usercentrics-root, .qc-cmp2-container, [id^="sp_message_container_"], .fc-consent-root, #cmpbox, #axeptio_overlay, #tarteaucitronRoot),
-  html:has(#onetrust-consent-sdk, #CybotCookiebotDialog, #didomi-host, #usercentrics-root, .qc-cmp2-container, [id^="sp_message_container_"], .fc-consent-root, #cmpbox, #axeptio_overlay, #tarteaucitronRoot) body {
+  /* Tools that lock the page's scrolling while their banner is up. Only ids
+     and classes inside :has(): Gecko re-checks an html:has() whenever an
+     element that could match is added, and an attribute test such as
+     [id^="..."] matches any element with an id, so every insertion on a
+     page re-ran it (docs/light.md, "RC5 speed pass 2"). Sourcepoint is
+     caught by the class it sets instead. */
+  html:has(#onetrust-consent-sdk, #CybotCookiebotDialog, #didomi-host, #usercentrics-root, .qc-cmp2-container, .fc-consent-root, #cmpbox, #axeptio_overlay, #tarteaucitronRoot),
+  html:has(#onetrust-consent-sdk, #CybotCookiebotDialog, #didomi-host, #usercentrics-root, .qc-cmp2-container, .fc-consent-root, #cmpbox, #axeptio_overlay, #tarteaucitronRoot) body {
     overflow: auto !important;
     position: static !important;
   }
 
   body.didomi-popup-open,
+  html.sp-message-open,
   body.sp-message-open,
   body.qc-cmp-ui-showing {
     overflow: auto !important;

@@ -550,6 +550,11 @@ globalThis.HuneLocales.ja = {
   "An icon for each space, and its colour and look.": "各スペースのアイコン、色、外観。",
   "Animation length": "アニメーションの長さ",
   "Animations": "アニメーション",
+  "Performance": "パフォーマンス",
+  "Reduce transparency effects": "透明効果を減らす",
+  "Blur, the see-through window frame and wide shadows. On is lighter for the graphics card and smoother when you move the window. Automatic follows Windows' transparency effects.":
+    "ぼかし、透けるウィンドウ枠、大きな影。オンにするとグラフィックカードの負荷が軽くなり、ウィンドウの移動が滑らかになります。自動は Windows の透明効果の設定に従います。",
+  "On": "オン",
   "Ask what to do with new file types": "新しいファイルの種類ごとに処理を確認する",
   "Asks for a password before showing or filling the others.": "他の内容を表示または入力する前にパスワードを求めます。",
   "Autofill": "自動入力",

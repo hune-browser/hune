@@ -274,6 +274,9 @@ async function micaRun(bin: string, run: MicaRun): Promise<void> {
       "hune.onboarding.shown": true,
       "browser.aboutwelcome.enabled": false,
       "browser.shell.checkDefaultBrowser": false,
+      // The see-through frame whatever the machine's transparency switch
+      // says ("auto" turns Mica off where Windows has it off).
+      "hune.ui.reduceTransparency": "off",
       ...run.prefs,
     },
   });
@@ -1029,4 +1032,73 @@ async function driveTintControl(
     bad("the control did not leave the tint it was asked for", kept);
   }
   return out;
+}
+
+/**
+ * reduce-transparency: Settings > Appearance > Performance (RC5 speed pass
+ * 2). "on" marks the root, turns Mica off and shortens the page card's
+ * shadow; "off" gives Mica back (only because Hune turned it off) and the
+ * full look. Headless: the CSS and the prefs, not the drawing.
+ */
+export async function checkReduceTransparency(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const s = await start(bin, {
+    prefs: {
+      "hune.onboarding.shown": true,
+      "hune.onboarding.done": true,
+      "browser.aboutwelcome.enabled": false,
+      "hune.ui.reduceTransparency": "on",
+    },
+  });
+  const READ = `
+    const root = document.documentElement;
+    return {
+      attr: root.hasAttribute("hune-reduce-transparency"),
+      mica: Services.prefs.getBoolPref("widget.windows.mica", false),
+      micaUser: Services.prefs.prefHasUserValue("widget.windows.mica"),
+      marker: Services.prefs.getBoolPref("hune.ui.reduceTransparency.micaOff", false),
+      card: getComputedStyle(document.getElementById("tabbrowser-tabbox")).boxShadow,
+      popups: Services.prefs.getIntPref("widget.windows.mica.popups", -1),
+    };`;
+  type State = {
+    attr: boolean;
+    mica: boolean;
+    micaUser: boolean;
+    marker: boolean;
+    card: string;
+    popups: number;
+  };
+  const bad = (what: string, st: unknown) =>
+    f.push(finding(
+      "reduce-transparency",
+      what,
+      JSON.stringify(st),
+      "visible bug",
+      "browser-features/chrome/common/hune-theme/transparency.ts",
+    ));
+  try {
+    await s.m.setContext("chrome");
+    const on = await s.m.executeScript(READ) as State;
+    d.on = on;
+    if (!on.attr) bad("on: the root is not marked", on);
+    if (on.mica || !on.marker) bad("on: Mica is not turned off", on);
+    if (/24px/.test(on.card)) {
+      bad("on: the page card keeps its wide shadow", on);
+    }
+    if (on.popups !== 0) bad("Mica under popups is not off", on);
+    await s.m.executeScript(
+      `Services.prefs.setStringPref("hune.ui.reduceTransparency", "off");`,
+    );
+    await sleep(300);
+    const off = await s.m.executeScript(READ) as State;
+    d.off = off;
+    if (off.attr) bad("off: the root is still marked", off);
+    if (off.micaUser || off.marker) bad("off: Mica is not given back", off);
+    if (!/24px/.test(off.card)) bad("off: the page card lost its shadow", off);
+  } finally {
+    await quit(s);
+  }
 }

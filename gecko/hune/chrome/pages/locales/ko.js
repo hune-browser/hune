@@ -550,6 +550,11 @@ globalThis.HuneLocales.ko = {
   "An icon for each space, and its colour and look.": "공간마다 아이콘, 색, 모양.",
   "Animation length": "애니메이션 길이",
   "Animations": "애니메이션",
+  "Performance": "성능",
+  "Reduce transparency effects": "투명 효과 줄이기",
+  "Blur, the see-through window frame and wide shadows. On is lighter for the graphics card and smoother when you move the window. Automatic follows Windows' transparency effects.":
+    "흐림, 비치는 창 테두리, 넓은 그림자. 켜면 그래픽 카드 부담이 줄고 창을 옮길 때 더 부드럽습니다. 자동은 Windows의 투명 효과 설정을 따릅니다.",
+  "On": "켜기",
   "Ask what to do with new file types": "새 파일 형식을 어떻게 할지 묻기",
   "Asks for a password before showing or filling the others.": "다른 항목을 보여주거나 채우기 전에 비밀번호를 요구합니다.",
   "Autofill": "자동 완성",

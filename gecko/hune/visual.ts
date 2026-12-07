@@ -2157,6 +2157,8 @@ async function runSession(
         "browser.shell.checkDefaultBrowser": false,
         // The clock and the date change at every run: off, so two passes compare.
         "hune.newtab.clock": false,
+        // The full look whatever the runner's transparency switch says.
+        "hune.ui.reduceTransparency": "off",
       },
       env: {
         MOZ_HEADLESS_WIDTH: String(size[0]),
@@ -2412,6 +2414,7 @@ async function reminderShot(
         // (its own screens open about:welcome by address).
         "hune.onboarding.shown": true,
         "hune.defaultReminder.launches": 2,
+        "hune.ui.reduceTransparency": "off",
       },
     });
     try {

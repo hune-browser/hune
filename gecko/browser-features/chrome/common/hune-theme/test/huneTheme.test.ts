@@ -15,6 +15,7 @@ import {
   parseMode,
   parseTopbarMode,
   parseUrlbarPosition,
+  reducesTransparency,
   resolveTheme,
   sidebarHead,
   SPACE_NUMBER_KEYS,
@@ -296,6 +297,14 @@ function testAnimationAndSpaceKeys(): void {
   assertEquals(SPACE_KEYS[0].modifiers, "accel,alt", "Ctrl+Alt+arrows");
 }
 
+function testReduceTransparency(): void {
+  assertEquals(reducesTransparency("on", false), true, "on");
+  assertEquals(reducesTransparency("off", true), false, "off wins");
+  assertEquals(reducesTransparency("auto", true), true, "auto: system");
+  assertEquals(reducesTransparency("auto", false), false, "auto: full");
+  assertEquals(reducesTransparency("x", true), true, "unknown is auto");
+}
+
 function testLayoutMenuChoices(): void {
   assertEquals(compactChoice(false, "full"), "off", "off whatever the mode");
   assertEquals(compactChoice(true, "left"), "sidebar", "sidebar only");
@@ -438,6 +447,10 @@ export async function runAllTests(): Promise<void> {
     {
       name: "CA-01 : the layout motion's length is 0, 160, 240 or 320 ms",
       fn: testAnimationAndSpaceKeys,
+    },
+    {
+      name: "the transparency setting: on, off, or the system's choice",
+      fn: testReduceTransparency,
     },
     {
       name: "CA-01 : the layout menu's compact choices set the compact prefs",

@@ -10,6 +10,16 @@
 // and V9: one motion at a time, its length a setting). Replaces
 // hune.ui.animation.duration.
 pref("hune.ui.animationMs", 240);
+// Reduce transparency effects (Settings > Appearance): "on" drops the blur,
+// the see-through frame over Mica (and Mica itself) and the widest shadows,
+// which the graphics card redraws at each frame the window moves (Thomas,
+// RC5: stutter dragging the window); "off" keeps them; "auto" follows
+// Windows' "Transparency effects" switch (hune-theme/transparency.ts,
+// docs/light.md "RC5 speed pass 2").
+pref("hune.ui.reduceTransparency", "auto");
+// Written by Hune only: it turned widget.windows.mica off for the setting
+// above, so it may turn it back on (a hand-made about:config change stays).
+pref("hune.ui.reduceTransparency.micaOff", false);
 // Compact mode hides the sidebar only by default ("left"); "full" hides the
 // top bar too. Ctrl+B and the layout menu (right click on the sidebar).
 pref("hune.compact.mode", "left");

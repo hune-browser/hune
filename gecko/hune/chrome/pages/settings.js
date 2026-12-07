@@ -427,6 +427,21 @@
           ],
         },
         {
+          title: "Performance",
+          rows: [
+            {
+              kind: "choice",
+              label: "Reduce transparency effects",
+              hint: "Blur, the see-through window frame and wide shadows. On is lighter for the graphics card and smoother when you move the window. Automatic follows Windows' transparency effects.",
+              pref: "hune.ui.reduceTransparency",
+              type: "string",
+              fallback: "auto",
+              options: [["auto", "Automatic"], ["on", "On"], ["off", "Off"]],
+              keywords: "performance transparency blur mica glass gpu graphics smooth stutter lag effects",
+            },
+          ],
+        },
+        {
           title: "New tab",
           rows: [
             {

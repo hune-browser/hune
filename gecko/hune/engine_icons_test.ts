@@ -59,7 +59,7 @@ Deno.test("every browser mark named by import.js is a packaged SVG, and the fall
     const id of [
       "chrome",
       "edge",
-      "firefox",
+      "fox",
       "zen",
       "brave",
       "opera",

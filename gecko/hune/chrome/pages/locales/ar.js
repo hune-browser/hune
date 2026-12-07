@@ -556,6 +556,11 @@ globalThis.HuneLocales.ar = {
   "An icon for each space, and its colour and look.": "أيقونة لكل مساحة، ولونها ومظهرها.",
   "Animation length": "مدة الحركة",
   "Animations": "الحركات",
+  "Performance": "الأداء",
+  "Reduce transparency effects": "تقليل تأثيرات الشفافية",
+  "Blur, the see-through window frame and wide shadows. On is lighter for the graphics card and smoother when you move the window. Automatic follows Windows' transparency effects.":
+    "الضبابية وإطار النافذة الشفاف والظلال العريضة. عند التشغيل يخف العبء على بطاقة الرسومات ويصبح تحريك النافذة أكثر سلاسة. الوضع التلقائي يتبع تأثيرات الشفافية في Windows.",
+  "On": "تشغيل",
   "Ask what to do with new file types": "اسأل ماذا تفعل بأنواع الملفات الجديدة",
   "Asks for a password before showing or filling the others.": "يطلب كلمة مرور قبل عرض الباقي أو ملئه.",
   "Autofill": "الملء التلقائي",

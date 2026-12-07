@@ -93,7 +93,7 @@
    (space-theme.css): the peeking sidebar takes the space's colour over the
    solid panel instead, day and night. */
 @media (-moz-windows-mica) {
-  :root[hune-theme][hune-space-theme="on"]:not([privatebrowsingmode]) {
+  :root[hune-theme][hune-space-theme="on"]:not([privatebrowsingmode], [hune-reduce-transparency]) {
     --hune-peek-bg: color-mix(in oklab, var(--hune-panel) 72%, var(--g1));
   }
 }

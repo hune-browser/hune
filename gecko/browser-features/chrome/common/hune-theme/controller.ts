@@ -288,6 +288,25 @@ export function spaceIndexForKey(keyId: string, count: number): number {
 /** Length of the layout motion in ms: 0, 160, 240 (default) or 320. */
 export const ANIMATION_MS_PREF = "hune.ui.animationMs";
 
+/** "auto" (follow Windows), "on" or "off": Settings > Appearance. */
+export const REDUCE_TRANSPARENCY_PREF = "hune.ui.reduceTransparency";
+/** Set on the root while blur, the see-through frame and wide shadows are off. */
+export const REDUCE_TRANSPARENCY_ATTR = "hune-reduce-transparency";
+
+/**
+ * Whether the window drops its costly see-through effects: "on" and "off"
+ * are the user's choice; "auto" (and anything unknown) follows the system,
+ * which says so when Windows' "Transparency effects" is off.
+ */
+export function reducesTransparency(
+  setting: unknown,
+  systemReduces: boolean,
+): boolean {
+  if (setting === "on") return true;
+  if (setting === "off") return false;
+  return systemReduces;
+}
+
 /** The shortcut shown for the space at `index` (Ctrl+1 to Ctrl+9). */
 export function spaceShortcut(index: number, mac = false): string {
   return index >= 0 && index < 9 ? `${mac ? "⌘" : "Ctrl+"}${index + 1}` : "";

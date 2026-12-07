@@ -105,22 +105,28 @@
 }
 
 /* Without Windows 11's backdrop there is nothing behind the frame: it stays
-   plain, whatever the space's transparency (the panel hides it, CA-41). */
+   plain, whatever the space's transparency (the panel hides it, CA-41). The
+   same with "Reduce transparency effects" (perf.css), which also turns
+   Mica off. */
 @media not (-moz-windows-mica) {
   :root[hune-theme][hune-space-theme="on"]:not([privatebrowsingmode]) {
     --frost-opacity: 100% !important;
   }
 }
 
+:root[hune-theme][hune-reduce-transparency][hune-space-theme="on"]:not([privatebrowsingmode]) {
+  --frost-opacity: 100% !important;
+}
+
 /* Windows 11 backdrop: the frame lets the desktop through, the page card
    stays opaque. */
 @media (-moz-windows-mica) {
-  :root[hune-theme][hune-space-theme="on"]:not([privatebrowsingmode]) {
+  :root[hune-theme][hune-space-theme="on"]:not([privatebrowsingmode], [hune-reduce-transparency]) {
     --frame: transparent;
     background-color: transparent !important;
   }
 
-  :root[hune-theme][hune-space-theme="on"]:not([privatebrowsingmode]) body {
+  :root[hune-theme][hune-space-theme="on"]:not([privatebrowsingmode], [hune-reduce-transparency]) body {
     background-color: transparent !important;
   }
 }

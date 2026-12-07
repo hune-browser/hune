@@ -781,7 +781,7 @@
     canary: "chrome",
     "chromium-edge": "edge",
     "chromium-edge-beta": "edge",
-    firefox: "firefox",
+    firefox: "fox",
     librewolf: "librewolf",
     zen: "zen",
     brave: "brave",
