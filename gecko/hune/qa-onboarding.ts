@@ -772,7 +772,7 @@ export async function checkImportFavicons(
     );
     // The offer is there and nothing was fetched before the click.
     const offered = await m.executeScript(
-      "return document.querySelector('.imp-icons .imp-note')?.textContent ?? '';",
+      "window.__qaMark = 1; return document.querySelector('.imp-icons .imp-note')?.textContent ?? '';",
     );
     // Asked of the sites: none has been reached (leaving the page for the
     // profile's icons would reload the importer).
@@ -780,7 +780,7 @@ export async function checkImportFavicons(
     const there = await m.executeScript(
       `const b = document.querySelector('.imp-icons .btn:not(.ghost)');
        if (b) { b.click(); return ""; }
-       return location.href + " | " + document.title + " | " + [...document.querySelectorAll("button")].map((x) => x.className).join(",");`,
+       return "mark " + window.__qaMark + " up " + Math.round(performance.now()) + " step " + document.querySelector(".step:not([hidden])")?.dataset.step + " browsers " + document.getElementById("browsers")?.innerHTML.length + " | " + location.href + " | " + document.title + " | " + [...document.querySelectorAll("button")].map((x) => x.className).join(",");`,
     );
     if (there) {
       f.push(finding(
