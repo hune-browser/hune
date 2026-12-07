@@ -2977,3 +2977,11 @@ Eight points of the RC4 test on the chrome, see docs/verification-v09.md. Not ru
 - `settings_coverage_test.ts` (not in `check.ts`) failed since e2fdfee: the
   theme row is "Day or night", the coverage list said "Light". Fixed.
 - Local: `check.ts`, `test:host`, `strings.ts --check` green. Nothing started.
+
+## 2026-12-08 - RC6 round 2 integration
+
+- `rc6-int2` from origin/gecko (770b518): merged fix-f1, fix-f2, night-test.
+  No conflicts (the auto merge kept `blankEvidence` and `--port-base` in
+  `qa-core.ts`).
+- Local: `check.ts`, `deno task test:host`, `strings.ts --check` green.
+  Nothing started.

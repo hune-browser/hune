@@ -213,6 +213,15 @@ milestone: `PROGRESS.md`. Windows checks for Thomas: `TESTER.md`.
 - `hune/migrate-profile.ts` (Zen or Firefox session into Hune, TESTER.md 3m)
   tested on hand-made profiles only, not yet on a real Zen profile.
 
+## RC6 round 2 (2026-12-08, `rc6-int2`)
+
+fix-f1 (check fixes, New tab right click menu, settings logo fallback, visual
+screens), fix-f2 (zoom pill reads the zoomed tab with a stepped fallback,
+blank-page evidence) and night-test merged into `gecko`. Details in
+`docs/verification-v09.md`, "RC6 round 2". The autotest tool (`hune/autotest.ts`,
+`qa-explore.ts`, `qa-monkey.ts`) is described in `docs/autotest.md`. Next: read
+the CI run and fix what it flags.
+
 ## RC6 (2026-12-07, v0.9 sixth candidate, `rc6-int` merged into `gecko`)
 
 Everything Thomas reported after testing RC5: `docs/prd-rc6.md`, one line per

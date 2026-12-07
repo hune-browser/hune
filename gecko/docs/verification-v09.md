@@ -531,3 +531,19 @@ Known not proven: Opera's profile paths are unverified; reading an extension's
 icon from an `.xpi` never ran on a real file; Arc has no extension import.
 `settings_coverage_test.ts` (not in `check.ts`) failed since e2fdfee on the theme
 row's label: fixed in the merge ("Day or night").
+
+### RC6 round 2 (fixes after CI run 47928226269, 12 failing checks)
+
+All coded, next CI decides. No Hune was started locally.
+
+| Item | Status | Change |
+| ---- | ------ | ------ |
+| `space-colour`, `compact-reveal`, `urlbar-focus` | coded, next CI decides | the checks read rgb, use the peek inset, align with tab rows |
+| `engines-brands`, `logo-plates` | coded, next CI decides | the Firefox program icon is read; settings engine plate gets a letter fallback |
+| `import-icons-budget` | coded, next CI decides | import query without a bound |
+| New tab right click | coded, next CI decides | right click on the New tab row opens the panel menu |
+| `sidebar-rc6`, `tabs-rc6`, `popup-hover` | coded, next CI decides | measure instead of fake-clicking |
+| Visual screens | coded, next CI decides | theme and loading screens, colour screen on the space card (the removed panel is gone) |
+| E1 `zoom-pill` | coded, next CI decides | pinch route with stepped fallback, CI details.mode tells which ran (details.apz tells if APZ was on) |
+| `prelaunch`, `neterror` | coded, next CI decides | `blankEvidence` records the evidence when a first page is blank (#49) |
+| Autotest tool | new | `hune/autotest*.ts`, `qa-explore.ts`, `qa-monkey.ts`, `--port-base` and `start({exe})` in `qa-core.ts`; `docs/autotest.md` |
