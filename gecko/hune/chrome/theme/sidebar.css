@@ -102,6 +102,11 @@
   flex-direction: column !important;
 }
 
+:root[hune-theme] #vertical-tabs #tabbrowser-tabs[orient="vertical"] {
+  gap: 0 !important;
+  row-gap: 0 !important;
+}
+
 :root[hune-theme] #vertical-tabs #tabbrowser-arrowscrollbox-periphery > #tabs-newtab-button {
   display: none !important;
 }
@@ -123,7 +128,10 @@
    and below its pill), the same pill, the icon in the tab icons' column
    and the words where a tab's title starts. */
 :root[hune-theme] #vertical-tabs #vertical-tabs-newtab-button {
-  margin: 1px 0 !important;
+  /* RC6 (B1): one small step under "New tab" before the pinned sites or
+     the list, the same in every mode; the strip's own gap is 0 so no other
+     (empty) child adds to it. */
+  margin: 1px 0 calc(var(--s-1) + 1px) !important;
   padding-block: 0 !important;
   padding-inline: 8px 6px !important;
   min-height: var(--h-md) !important;
@@ -214,9 +222,10 @@
   display: none !important;
 }
 
-/* Icon buttons other features add at the end of the "New tab" row
-   (hune-spaces/api.ts addSidebarAction; P3's new folder). Out of the
-   strip's flow, at its start: on the "New tab" row, which comes first. */
+/* Icon buttons other features may add at the end of the "New tab" row
+   (hune-spaces/api.ts addSidebarAction). Out of the strip's flow, at its
+   start: on the "New tab" row, which comes first. None since RC6 (B2: New
+   folder is in the panel's right-click menu). */
 :root[hune-theme] #tabbrowser-tabs {
   position: relative;
 }
@@ -229,6 +238,10 @@
   align-items: center;
   gap: 2px;
   height: var(--h-md);
+}
+
+:root[hune-theme] #hune-sidebar-actions:empty {
+  display: none;
 }
 
 :root[hune-theme] #hune-sidebar-actions .hune-sidebar-action {
@@ -262,11 +275,6 @@
   stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-/* The words of "New tab" stop before the buttons. */
-:root[hune-theme] #tabbrowser-tabs[expanded]:has(> #hune-sidebar-actions) > #vertical-tabs-newtab-button {
-  padding-inline-end: calc(var(--h-xs) * 2 + 8px) !important;
 }
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) > #hune-sidebar-actions {
@@ -950,9 +958,129 @@
   box-shadow: 0 0 0 3px var(--hune-panel), 0 0 0 5px var(--swatch);
 }
 
-#hune-space-card :is(.hsc-chip, .hsc-icon, .hsc-color, .hsc-ok, .hsc-cancel, .hsc-more):focus-visible {
+#hune-space-card :is(.hsc-chip, .hsc-icon, .hsc-color, .hsc-ok, .hsc-cancel, .hsc-seg > button, .hsc-switch, .hsc-hex):focus-visible {
   outline: 2px solid var(--hsc-color);
   outline-offset: 2px;
+}
+
+/* RC6, B4: the card is the only editor of a space. A free colour (the last
+   swatch, a colour wheel until one is typed) and the theme. */
+#hune-space-card .hsc-color-custom {
+  background: var(--swatch, conic-gradient(from 90deg, #E0763A, #C8962C, #6F9A6B, #2F9A92, #4C8CC4, #8C7BD6, #D2697D, #E0763A));
+}
+
+#hune-space-card .hsc-hex-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-top: var(--s-3);
+}
+
+#hune-space-card .hsc-hex-row[hidden] {
+  display: none;
+}
+
+#hune-space-card .hsc-hex-dot {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hune-text) 12%, transparent);
+}
+
+#hune-space-card .hsc-hex {
+  box-sizing: border-box;
+  width: 112px;
+  height: var(--h-sm, 28px);
+  padding: 0 var(--s-2);
+  border: 1px solid var(--hune-border);
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--hune-text);
+  font: 500 var(--t-sm)/1 var(--font-mono);
+  outline: none;
+}
+
+#hune-space-card .hsc-hex[invalid] {
+  border-color: var(--danger);
+}
+
+#hune-space-card .hsc-theme {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+#hune-space-card .hsc-seg {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: var(--r-sm);
+  background: var(--hune-hover);
+}
+
+#hune-space-card .hsc-seg > button {
+  height: 28px;
+  padding: 0 var(--s-3);
+  border: 0;
+  border-radius: calc(var(--r-sm) - 2px);
+  background: transparent;
+  color: var(--hune-text-2);
+  font-size: var(--t-sm);
+  font-weight: 500;
+}
+
+#hune-space-card .hsc-seg > button[aria-checked="true"] {
+  background: var(--hune-panel);
+  color: var(--hune-text);
+  box-shadow: var(--shadow-1);
+}
+
+#hune-space-card .hsc-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 28px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--hune-text-2);
+  font-size: var(--t-sm);
+}
+
+#hune-space-card .hsc-switch[hidden] {
+  display: none;
+}
+
+#hune-space-card .hsc-switch > i {
+  position: relative;
+  width: 28px;
+  height: 16px;
+  border-radius: 8px;
+  background: var(--hune-press, var(--hune-hover));
+  transition: background-color var(--dur-fast) var(--hune-ease-soft);
+}
+
+#hune-space-card .hsc-switch > i::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  inset-inline-start: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--hune-panel);
+  box-shadow: var(--shadow-1);
+  transition: transform var(--dur-fast) var(--hune-ease-soft);
+}
+
+#hune-space-card .hsc-switch[aria-checked="true"] > i {
+  background: var(--hsc-color);
+}
+
+#hune-space-card .hsc-switch[aria-checked="true"] > i::after {
+  transform: translateX(calc(12px * var(--hune-inline-sign, 1)));
 }
 
 #hune-space-card .hsc-own {
@@ -990,16 +1118,6 @@
   margin-top: 20px;
 }
 
-#hune-space-card .hsc-more {
-  margin-inline-end: auto;
-  padding: 0 4px;
-  border: 0;
-  background: none;
-  color: var(--hune-muted);
-  font-size: 13px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 
 #hune-space-card .hsc-cancel,
 #hune-space-card .hsc-ok {
@@ -1035,7 +1153,7 @@
 }
 
 :root[hune-theme] #vertical-tabs #pinned-tabs-container:has(.tabbrowser-tab) {
-  margin-block: var(--s-2) var(--s-3) !important;
+  margin-block: 0 var(--s-3) !important;
 }
 
 :root[hune-theme] #vertical-tabs .tabbrowser-tab[pinned] {
@@ -1224,20 +1342,41 @@
   margin-inline-start: 14px !important;
 }
 
-/* ------------------------------------------------------------ layout menu */
+/* ------------------------------------------------------------ sidebar menus */
 
-/* Right click on the sidebar or the top bar (hune-theme/layout.ts): one
-   list of radio items, a quiet heading over each group. */
+/* The panel's right-click menu (layout.ts, with hune-tabs' New tab and New
+   folder first), the folder's, the space's and the tab's menus: one compact
+   rhythm (RC6, B3). Rows of --hune-menu-row, an icon column only where a
+   row has an icon, a quiet heading over each group, thin lines between
+   groups, no row wider than it needs. */
+:is(#hune-layout-menu, #hune-folder-menu, #hune-spaces-menu, #tabContextMenu) {
+  min-width: 0 !important;
+}
+
+:is(#hune-layout-menu, #hune-folder-menu, #hune-spaces-menu, #tabContextMenu) > :is(menuitem, menu) {
+  min-height: var(--hune-menu-row) !important;
+  padding-block: 0 !important;
+  padding-inline: var(--s-2) var(--s-3) !important;
+  font-size: var(--t-ui) !important;
+}
+
+:is(#hune-layout-menu, #hune-folder-menu, #hune-spaces-menu, #tabContextMenu) > menuseparator {
+  margin: var(--s-1) var(--s-2) !important;
+  padding: 0 !important;
+}
+
 #hune-layout-menu {
-  min-width: 240px;
+  max-width: 280px;
 }
 
 #hune-layout-menu .hune-layout-head {
-  min-height: 0 !important;
-  padding: 8px 10px 4px !important;
+  min-height: var(--hune-menu-head) !important;
+  padding-block: var(--s-1) 0 !important;
+  padding-inline: var(--s-2) !important;
   color: var(--hune-muted) !important;
-  font-size: var(--t-sm) !important;
-  font-weight: 500 !important;
+  font-size: var(--t-xs, 11px) !important;
+  font-weight: 600 !important;
+  letter-spacing: .04em;
   background: none !important;
   opacity: 1 !important;
 }
@@ -1247,10 +1386,80 @@
 }
 
 #hune-layout-menu > menuitem[type="radio"] {
-  min-height: var(--h-item) !important;
+  min-height: var(--hune-menu-row) !important;
 }
 
 #hune-layout-menu > [hidden] {
   display: none !important;
 }
 
+/* New tab and New folder: Hune's icons in the icon column. */
+:is(#hune-panel-new-tab, #hune-panel-new-folder) > .menu-icon {
+  display: block !important;
+  width: 16px;
+  height: 16px;
+  margin-inline-end: var(--s-2);
+  background-color: var(--icon);
+  -moz-context-properties: none;
+}
+
+#hune-panel-new-tab > .menu-icon {
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M12 6v12M6 12h12'/%3E%3C/svg%3E") center / 16px no-repeat;
+}
+
+#hune-panel-new-folder > .menu-icon {
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 7A2 2 0 0 1 5.5 5h3.9l2.1 2.2h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM12 10.2v5.6M9.2 13h5.6'/%3E%3C/svg%3E") center / 16px no-repeat;
+}
+
+/* Firefox's own "Unload tab" stays hidden: Hune's "Put to sleep" stands
+   for it (hune-tabs/menus.ts). */
+#tabContextMenu > #context_unloadTab {
+  display: none !important;
+}
+
+/* ------------------------------------------------------------ split drop */
+
+/* RC6 (B6): a tab dragged onto the page shows two drop zones, the left and
+   the right half, the one under the pointer washed in the accent with the
+   line where the split will fall (split-view-tab-drop.ts picks the half).
+   No top or bottom zone and no "new window" target in the middle. */
+#floorp-split-drop-overlay .floorp-drop-zone:is([data-zone="top"], [data-zone="bottom"]),
+#floorp-new-window-drop-zone {
+  display: none !important;
+}
+
+#floorp-split-drop-overlay {
+  border-radius: var(--hune-r-tile, 16px);
+  overflow: hidden;
+}
+
+#floorp-split-drop-overlay .floorp-drop-zone:is([data-zone="left"], [data-zone="right"]) {
+  top: var(--s-2);
+  bottom: var(--s-2);
+  width: calc(50% - var(--s-2) * 1.5);
+  height: auto;
+  box-sizing: border-box;
+  border: 1.5px dashed color-mix(in oklab, var(--hune-accent) 35%, transparent);
+  border-radius: var(--r-control);
+  background: color-mix(in oklab, var(--hune-panel) 30%, transparent);
+  transition: background-color var(--dur-fast) var(--hune-ease-soft), border-color var(--dur-fast) var(--hune-ease-soft);
+}
+
+#floorp-split-drop-overlay .floorp-drop-zone[data-zone="left"] {
+  left: var(--s-2);
+}
+
+#floorp-split-drop-overlay .floorp-drop-zone[data-zone="right"] {
+  right: var(--s-2);
+}
+
+#floorp-split-drop-overlay .floorp-drop-zone[data-active] {
+  border-style: solid;
+  border-color: var(--hune-accent);
+  background: color-mix(in oklab, var(--hune-accent) 16%, transparent);
+}
+
+#floorp-split-drop-overlay[data-active-zone]::after {
+  left: calc(50% - 1px) !important;
+  background: var(--hune-accent) !important;
+}

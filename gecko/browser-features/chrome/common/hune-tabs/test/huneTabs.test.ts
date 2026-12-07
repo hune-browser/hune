@@ -2,7 +2,7 @@
 // @colocated-env browser
 
 import { tabsToSleep } from "../sleep.ts";
-import { editorPlace, folderAway, folderTarget } from "../folders.ts";
+import { editorPlace, folderAway } from "../folders.ts";
 import {
   FOLDER_COLORS,
   FOLDER_ICONS,
@@ -16,7 +16,8 @@ import {
   withLook,
   withoutLook,
 } from "../looks.ts";
-import { moveTargets } from "../menus.ts";
+import { moveTargets, sleepable } from "../menus.ts";
+import { undoLabel } from "../undo.ts";
 import { closedKept, keepableUrl, parseKept, withoutKept } from "../kept.ts";
 import {
   assert,
@@ -49,24 +50,6 @@ function testTabsToSleep(): void {
     "only loaded, idle, unpinned tabs",
   );
   assertEquals(tabsToSleep([]).length, 0, "empty folder");
-}
-
-function testFolderTarget(): void {
-  const t = (group: string | null, pinned = false, hidden = false) => ({
-    group,
-    pinned,
-    hidden,
-  });
-  // pinned, loose, loose, new folder (2 tabs)
-  const tabs = [t(null, true), t(null), t(null), t("f"), t("f")];
-  assertEquals(folderTarget(tabs, "f"), 1, "before the first loose tab");
-  const above = [t("g"), t("f"), t(null)];
-  assertEquals(folderTarget(above, "f"), -1, "already above the tabs");
-  const hidden = [t(null, false, true), t("f"), t(null)];
-  assertEquals(folderTarget(hidden, "f"), -1, "another space's tab is not");
-  assertEquals(folderTarget([t("f")], "f"), -1, "no loose tab");
-  const after = [t("g"), t(null), t("f")];
-  assertEquals(folderTarget(after, "f"), 1, "after the other folders");
 }
 
 function testColours(): void {
@@ -218,13 +201,38 @@ function testNoIcon() {
   );
 }
 
+function testSleepable() {
+  const tab = (attrs: string[], pinned = false) => ({
+    pinned,
+    hasAttribute: (a: string) => attrs.includes(a),
+  });
+  const tabs = [
+    tab([]),
+    tab(["pending"]),
+    tab([], true),
+    tab(["soundplaying"]),
+  ];
+  assertEquals(sleepable(tabs).length, 1, "only the awake, quiet tab");
+}
+
+function testUndoLabel() {
+  assertEquals(undoLabel({ tabs: 1 }, "en"), "Tab closed", "one tab");
+  assertEquals(undoLabel({ tabs: 3 }, "en"), "3 tabs closed", "several");
+  assertEquals(
+    undoLabel({ tabs: 0, folder: "Client" }, "en"),
+    "Folder Client closed",
+    "a folder by name",
+  );
+  assertEquals(
+    undoLabel({ tabs: 1 }, "fr"),
+    "Onglet fermé",
+    "in the user's language",
+  );
+}
+
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
     { name: "tabs to sleep", fn: testTabsToSleep },
-    {
-      name: "CA-01 : a new folder moves above the loose tabs",
-      fn: testFolderTarget,
-    },
     { name: "CA-30 : nine presets and any colour", fn: testColours },
     { name: "CA-30 : folder looks kept by group id", fn: testLooks },
     { name: "CA-31 : a folder shows in its own space", fn: testAway },
@@ -232,6 +240,8 @@ export async function runAllTests(): Promise<void> {
     { name: "CA-30 : move to another folder", fn: testMoveTargets },
     { name: "RC5 : kept folders", fn: testKept },
     { name: "RC5 : a folder with no icon", fn: testNoIcon },
+    { name: "RC6 B5 : the tabs that can sleep", fn: testSleepable },
+    { name: "RC6 : the undo toast's words", fn: testUndoLabel },
   ];
   await runTests("huneTabs.test.ts", tests);
 }

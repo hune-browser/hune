@@ -984,6 +984,7 @@ globalThis.HuneLocales.zh = {
   "30 minutes": "30 分钟",
   "Give new folders an icon": "为新文件夹设置图标",
   "Off: a new folder has no icon until you pick one.": "关闭：新文件夹在你选择之前没有图标。",
-  "Show the New folder button": "显示“新建文件夹”按钮",
+  "Undo after closing": "关闭后可撤销",
+  "A closed tab or folder can be brought back for a few seconds.": "关闭的标签页或文件夹可在几秒内恢复。",
   "Show the New tab button": "显示“新建标签页”按钮",
 };

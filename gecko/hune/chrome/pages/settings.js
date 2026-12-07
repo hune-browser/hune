@@ -610,10 +610,11 @@
             },
             {
               kind: "toggle",
-              label: "Show the New folder button",
-              pref: "hune.sidebar.showNewFolder",
-              fallback: true,
-              keywords: "sidebar button folder hide",
+              label: "Undo after closing",
+              hint: "A closed tab or folder can be brought back for a few seconds.",
+              pref: "hune.tabs.undoClose",
+              fallback: false,
+              keywords: "undo close closed tab folder toast restore",
             },
             {
               kind: "toggle",

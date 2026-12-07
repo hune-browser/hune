@@ -991,6 +991,7 @@ globalThis.HuneLocales.pt = {
   "30 minutes": "30 minutos",
   "Give new folders an icon": "Dar um ícone às novas pastas",
   "Off: a new folder has no icon until you pick one.": "Desativado: uma nova pasta não tem ícone até você escolher um.",
-  "Show the New folder button": "Mostrar o botão Nova pasta",
+  "Undo after closing": "Desfazer após fechar",
+  "A closed tab or folder can be brought back for a few seconds.": "Um separador ou pasta fechada pode voltar durante alguns segundos.",
   "Show the New tab button": "Mostrar o botão Nova aba",
 };

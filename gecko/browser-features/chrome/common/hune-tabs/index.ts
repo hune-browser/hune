@@ -4,11 +4,19 @@
 
 // Tabs in Hune:
 // - Folders are Firefox's tab groups with Hune's look and words (v0.9 P3,
-//   design/refonte/09-folders.html): made from the sidebar's folder button,
-//   from "Add to a new folder" in the tab menu, or by dragging a tab onto
-//   another; each has a colour of the user's choice and an icon of the
-//   space set, kept by the group id in hune.tabs.folders (looks.ts). Hune's
-//   editor and menus replace Firefox's group panel and group entries.
+//   design/refonte/09-folders.html): made from "New folder" in the panel's
+//   right-click menu, from "Add to a new folder" in the tab menu, or by
+//   dragging a tab onto another; each has a colour of the user's choice and
+//   an icon of the space set, kept by the group id in hune.tabs.folders
+//   (looks.ts). Hune's editor and menus replace Firefox's group panel and
+//   group entries.
+// - The rule (RC6, Thomas): a folder behaves like a tab. It stays where the
+//   user put it (made in place, moved by dragging among tabs and folders),
+//   keeps its tabs, and stays until the user deletes it: closing its last
+//   tab leaves it in place with a new tab, so it never goes on its own, and
+//   Firefox's session brings it back, tabs and history, when Hune starts
+//   again. No pin and no kept copy: folders kept by RC5 ("Keep this
+//   folder", hune.tabs.kept) are opened once as plain folders (kept.ts).
 // - A folder shows only in the space its tabs are in (hune-folder-away).
 // - Folding a folder puts its tabs to sleep after a delay (pref
 //   hune.tabs.folderSleepDelay, seconds, 10 minutes by default; 0 at once);
@@ -16,52 +24,36 @@
 //   hune.tabs.folderSleep = false turns it off.
 // - A click anywhere on a folder's row (not only on its name) folds or
 //   unfolds it.
-// - A folder can be kept (its menu): when its tabs or its window close it
-//   stays in the sidebar as a row and opens again with its tabs (kept.ts).
 // - A folder may have no icon; hune.tabs.folderIcon = false starts new
-//   folders without one. hune.sidebar.showNewFolder / showNewTab hide the
-//   sidebar's two buttons.
+//   folders without one. hune.sidebar.showNewTab hides "New tab".
+// - The tab menu puts tabs to sleep (RC6, B5); with hune.tabs.undoClose a
+//   closed tab comes back from a short toast (undo.ts).
 // - Pinned tabs are the Essentials: shown in every space, as tiles at the
 //   top of the sidebar under "New tab", with no heading (redesign T2).
-// - A new folder moves above the loose tabs: the sidebar lists folders,
-//   then tabs (redesign T2).
 // - Sleeping tabs are greyed (CSS in hune/chrome/theme/sidebar.css).
 
 import { noraComponent, NoraComponentBase } from "#features-chrome/utils/base";
 import { onCleanup } from "solid-js";
 import { tr } from "../hune-theme/locale.ts";
-import {
-  addSidebarAction,
-  currentSpaceId,
-  onSpacesChanged,
-} from "../hune-spaces/api.ts";
 import { iconSvg } from "../hune-spaces/dialog.ts";
 import { tabsToSleep } from "./sleep.ts";
+import { closedKept, parseKept } from "./kept.ts";
+import { folderAway } from "./folders.ts";
 import {
-  closedKept,
-  keepableUrl,
-  type KeptFolder,
-  type KeptTab,
-  parseKept,
-  withoutKept,
-} from "./kept.ts";
-import { folderAway, folderTarget } from "./folders.ts";
-import {
-  CLOSE_PATH,
   closeFolderEditor,
   EDITOR_ID,
-  FOLDER_PATH,
-  FOLDER_PLUS_PATH,
   type FolderDraft,
   openFolderEditor,
-  pathSvg,
 } from "./editor.ts";
 import {
   type FolderEntry,
   folderMenu,
   folderTabMenu,
   moveTargets,
+  panelMenuEntries,
+  sleepTabMenu,
 } from "./menus.ts";
+import { undoCloseToast } from "./undo.ts";
 import {
   type FolderLook,
   folderLookOf,
@@ -80,8 +72,7 @@ import {
   type TabLike,
 } from "./types.ts";
 
-/** Sidebar buttons the user may hide (Settings > Tabs and spaces). */
-const SHOW_FOLDER_PREF = "hune.sidebar.showNewFolder";
+/** "New tab" may be hidden (Settings > Tabs and spaces). */
 const SHOW_TAB_PREF = "hune.sidebar.showNewTab";
 
 type StripTab = TabLike & XULElement & {
@@ -115,18 +106,17 @@ interface Browser {
   ungroupTab(tab: StripTab): void;
   explicitUnloadTabs?(tabs: TabLike[]): void | Promise<void>;
   discardBrowser?(tab: TabLike, force: boolean): void;
-  moveTabTo?(element: Element, options: { tabIndex: number }): void;
-}
-
-interface SessionStoreLike {
-  getTabState(tab: object): string;
 }
 
 interface BrowserWindow {
   gBrowser?: Browser;
   BROWSER_NEW_TAB_URL?: string;
   TabContextMenu?: { contextTab: StripTab | null; contextTabs?: StripTab[] };
-  SessionStore?: SessionStoreLike;
+  closing?: boolean;
+  SessionStore?: {
+    getTabState(tab: object): string;
+    setTabState(tab: object, state: string): void;
+  };
 }
 
 /** Marks a group drawn as a Hune folder (folders.css). */
@@ -156,21 +146,13 @@ export default class HuneTabs extends NoraComponentBase {
       );
     const folders = () => gb.getAllTabGroups();
     const withIcon = () => Services.prefs.getBoolPref(FOLDER_ICON_PREF, true);
-    const readKept = () =>
-      parseKept(Services.prefs.getStringPref(KEPT_PREF, "{}"));
-    const saveKept = (kept: Record<string, KeptFolder>) => {
-      const text = JSON.stringify(kept);
-      if (text !== Services.prefs.getStringPref(KEPT_PREF, "{}")) {
-        Services.prefs.setStringPref(KEPT_PREF, text);
-      }
-    };
+    const newTabUrl = () => win.BROWSER_NEW_TAB_URL ?? "about:newtab";
 
     // ---- how a folder is drawn: its colour, its icon, its count
 
     const draw = (group: Folder, look: FolderLook) => {
       group.setAttribute(FOLDER_ATTR, look.icon);
       group.style.setProperty("--hune-folder", look.color);
-      group.toggleAttribute("hune-folder-kept", !!readKept()[group.id]);
       const box = group.querySelector(".tab-group-label-container");
       if (!box) return;
       box.setAttribute("data-initial", Array.from(group.label || "")[0] ?? "");
@@ -202,65 +184,10 @@ export default class HuneTabs extends NoraComponentBase {
     const drawAll = () => {
       const looks = readLooks();
       for (const group of folders()) draw(group, folderLookOf(looks, group.id));
-      snapshotKept();
-      renderKept();
-    };
-    // ---- kept folders: copied while open, drawn as rows when closed
-
-    const tabEntry = (tab: StripTab): KeptTab | null => {
-      let url = "";
-      let title = (tab as unknown as { label?: string }).label ?? "";
-      try {
-        const state = JSON.parse(win.SessionStore!.getTabState(tab));
-        const entry = state.entries?.[(state.index ?? 1) - 1] ??
-          state.entries?.at(-1);
-        url = entry?.url ?? "";
-        title = entry?.title || title;
-      } catch {
-        // A tab Session Store cannot describe: its address, below.
-      }
-      if (!url) {
-        url =
-          (tab.linkedBrowser as { currentURI?: { spec: string } } | undefined)
-            ?.currentURI?.spec ?? "";
-      }
-      return keepableUrl(url) ? { url, title } : null;
-    };
-    /** Copies each open kept folder (name, look, tabs) into the pref. */
-    const snapshotKept = () => {
-      const kept = readKept();
-      const looks = readLooks();
-      let next = kept;
-      for (const group of folders()) {
-        const old = kept[group.id];
-        if (!old) continue;
-        const tabs = group.tabs.filter((t) => !t.hasAttribute("closing"))
-          .map(tabEntry).filter((t): t is KeptTab => !!t);
-        // No tab left (the last one is closing): the copy stays as it was.
-        if (!tabs.length) continue;
-        const look = folderLookOf(looks, group.id);
-        next = {
-          ...next,
-          [group.id]: {
-            name: group.label || tr("New folder"),
-            color: look.color,
-            icon: look.icon,
-            space: old.space,
-            tabs,
-          },
-        };
-      }
-      saveKept(next);
     };
 
-    const keptBox = doc.createElementNS("http://www.w3.org/1999/xhtml", "div");
-    keptBox.id = "hune-kept";
-    for (const type of ["mousedown", "dblclick"]) {
-      keptBox.addEventListener(type, (e) => e.stopPropagation());
-    }
-    strip.append(keptBox);
+    // ---- RC5's kept folders, once: opened as plain folders, then forgotten
 
-    /** The ids of the folders open in any window. */
     const openIds = () => {
       const ids = new Set<string>();
       for (const w of Services.wm.getEnumerator("navigator:browser")) {
@@ -269,101 +196,39 @@ export default class HuneTabs extends NoraComponentBase {
       }
       return ids;
     };
-
-    const openKept = (id: string) => {
-      const entry = readKept()[id];
-      if (!entry || folders().some((g) => g.id === id)) return;
-      const urls = entry.tabs.length
-        ? entry.tabs
-        : [{ url: win.BROWSER_NEW_TAB_URL ?? "about:newtab", title: "" }];
-      const tabs = urls.map((t) =>
-        gb.addTrustedTab(t.url, {
-          inBackground: true,
-          createLazyBrowser: true,
-          title: t.title,
-        })
-      );
-      saveLook(id, { color: entry.color, icon: entry.icon });
-      const group = gb.addTabGroup(tabs, {
-        id,
-        label: entry.name,
-        insertBefore: tabs[0],
-      });
-      if (!group) return;
-      draw(group, { color: entry.color, icon: entry.icon });
-      moveAbove(group);
-      gb.selectedTab = tabs[0];
-    };
-
-    const forgetKept = (id: string) => saveKept(withoutKept(readKept(), id));
-
-    const renderKept = () => {
-      const rows = closedKept(readKept(), openIds(), currentSpaceId());
-      keptBox.replaceChildren(...rows.map(({ id, folder }) => {
-        const row = doc.createElementNS(
-          "http://www.w3.org/1999/xhtml",
-          "div",
-        ) as HTMLElement;
-        row.className = "hune-kept-row";
-        row.dataset.id = id;
-        row.title = folder.name;
-        row.style.setProperty("--hune-folder", folder.color);
-        row.setAttribute("role", "button");
-        row.tabIndex = 0;
-        const icon = doc.createElementNS(
-          "http://www.w3.org/1999/xhtml",
-          "span",
+    const migrateKept = () => {
+      const text = Services.prefs.getStringPref(KEPT_PREF, "{}");
+      if (text === "{}" || !text) return;
+      Services.prefs.setStringPref(KEPT_PREF, "{}");
+      for (
+        const { id, folder } of closedKept(parseKept(text), openIds(), null)
+      ) {
+        if (!folder.tabs.length) continue;
+        const tabs = folder.tabs.map((t) =>
+          gb.addTrustedTab(t.url, {
+            inBackground: true,
+            createLazyBrowser: true,
+            title: t.title,
+          })
         );
-        icon.className = "hune-kept-icon";
-        icon.append(
-          folder.icon === NO_ICON
-            ? pathSvg(doc, FOLDER_PATH)
-            : iconSvg(doc, folder.icon),
-        );
-        const name = doc.createElementNS(
-          "http://www.w3.org/1999/xhtml",
-          "span",
-        );
-        name.className = "hune-kept-name";
-        name.textContent = folder.name;
-        const x = doc.createElementNS(
-          "http://www.w3.org/1999/xhtml",
-          "button",
-        ) as HTMLButtonElement;
-        x.className = "hune-kept-x";
-        x.type = "button";
-        x.title = tr("Stop keeping this folder");
-        x.setAttribute("aria-label", x.title);
-        x.append(pathSvg(doc, CLOSE_PATH));
-        x.addEventListener("click", (e) => {
-          e.stopPropagation();
-          forgetKept(id);
+        saveLook(id, { color: folder.color, icon: folder.icon });
+        const group = gb.addTabGroup(tabs, {
+          id,
+          label: folder.name,
+          insertBefore: tabs[0],
         });
-        row.append(icon, name, x);
-        row.addEventListener("click", () => openKept(id));
-        row.addEventListener("keydown", (e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            openKept(id);
-          }
-        });
-        return row;
-      }));
+        if (group) group.collapsed = true;
+      }
     };
+    try {
+      migrateKept();
+    } catch (err) {
+      console.error("[HuneTabs] kept folders", err);
+    }
 
     drawAll();
     const prefObserver = { observe: drawAll };
     Services.prefs.addObserver(FOLDERS_PREF, prefObserver);
-    const keptObserver = {
-      observe: () => {
-        for (const g of folders()) {
-          g.toggleAttribute("hune-folder-kept", !!readKept()[g.id]);
-        }
-        renderKept();
-      },
-    };
-    Services.prefs.addObserver(KEPT_PREF, keptObserver);
-    const stopSpaces = onSpacesChanged(renderKept);
 
     // A folder Hune or Firefox makes, or one the session restores.
     const onCreate = (e: Event) => {
@@ -392,11 +257,64 @@ export default class HuneTabs extends NoraComponentBase {
       "TabHide",
       "TabOpen",
       "TabClose",
+      "TabMove",
     ];
     strip.addEventListener("TabGroupCreate", onCreate);
     for (const type of redrawOn) strip.addEventListener(type, onTabsMoved);
 
+    // O1: folders are drawn again whenever the sidebar changes shape (icons
+    // only, compact), so none is left hidden by a stale mark.
+    const shapeObserver = new MutationObserver(onTabsMoved);
+    shapeObserver.observe(strip, { attributeFilter: ["expanded", "orient"] });
+    shapeObserver.observe(doc.documentElement, {
+      attributeFilter: ["hune-compact", "hune-compact-mode"],
+    });
+
+    // ---- a folder stays until it is deleted: its last tab closing leaves
+    // a new tab in it (not when the folder or the window is being closed)
+
+    const deleting = new Set<string>();
+    const onLastTabClose = (e: Event) => {
+      const tab = e.target as StripTab;
+      const group = tab.group;
+      if (!group || win.closing || deleting.has(group.id)) return;
+      const left = group.tabs.filter((t) =>
+        t !== tab && !t.hasAttribute("closing")
+      );
+      if (left.length) return;
+      // Firefox removes the group after this event: the new tab joins it
+      // first, so the group is never empty.
+      const fresh = gb.addTrustedTab(newTabUrl(), {
+        inBackground: true,
+        createLazyBrowser: true,
+      });
+      try {
+        group.addTabs([fresh]);
+      } catch (err) {
+        console.error("[HuneTabs] folder kept with a new tab", err);
+      }
+    };
+    strip.addEventListener("TabClose", onLastTabClose, true);
+
     // ---- folding puts the folder's tabs to sleep, after a delay
+
+    const putToSleep = (tabs: StripTab[]) => {
+      if (!tabs.length) return;
+      // Firefox's own unload first (it asks the pages); what it left awake
+      // is discarded outright, so the memory always comes back.
+      return Promise.resolve(gb.explicitUnloadTabs?.(tabs)).catch((err) => {
+        console.error("[HuneTabs] sleep", err);
+      }).then(() => {
+        for (const tab of tabs) {
+          if (tab.selected || tab.hasAttribute("pending")) continue;
+          try {
+            gb.discardBrowser?.(tab, true);
+          } catch (err) {
+            console.error("[HuneTabs] discard", err);
+          }
+        }
+      });
+    };
 
     const sleepTimers = new Map<Folder, number>();
     const sleepTabs = (group: Folder) => {
@@ -410,23 +328,7 @@ export default class HuneTabs extends NoraComponentBase {
         hasUnload: typeof gb.explicitUnloadTabs,
         hasDiscard: typeof gb.discardBrowser,
       });
-      if (!tabs.length) return;
-      // Firefox's own unload first (it asks the pages); what it left awake
-      // is discarded outright, so a folded folder always gives its memory back.
-      Promise.resolve(gb.explicitUnloadTabs?.(tabs)).catch((err) => {
-        probe.push({ err: String(err) });
-        console.error("[HuneTabs] folder sleep", err);
-      }).then(() => {
-        for (const tab of tabs) {
-          if (tab.selected || tab.hasAttribute("pending")) continue;
-          try {
-            gb.discardBrowser?.(tab, true);
-          } catch (err) {
-            probe.push({ discardErr: String(err) });
-            console.error("[HuneTabs] folder discard", err);
-          }
-        }
-      });
+      void putToSleep(tabs);
     };
     const onCollapse = (e: Event) => {
       if (!Services.prefs.getBoolPref(FOLDER_SLEEP_PREF, true)) return;
@@ -470,35 +372,13 @@ export default class HuneTabs extends NoraComponentBase {
 
     // ---- making, editing and deleting folders
 
-    // A new folder moves above the loose tabs (not one restored with the
-    // session: its place was chosen before).
-    const moveAbove = (group: Folder) => {
-      setTimeout(() => {
-        try {
-          const index = folderTarget(
-            gb.tabs.map((t) => ({
-              pinned: t.pinned,
-              hidden: t.hidden,
-              group: t.group?.id ?? null,
-            })),
-            group.id,
-          );
-          if (index >= 0 && group.isConnected) {
-            gb.moveTabTo?.(group, { tabIndex: index });
-          }
-        } catch (err) {
-          console.error("[HuneTabs] folder order", err);
-        }
-      }, 0);
-    };
-
     const show = (group: Folder, draft: FolderDraft) => {
       group.label = draft.name;
       draw(group, draft.look);
     };
 
     const newTab = () =>
-      gb.addTrustedTab(win.BROWSER_NEW_TAB_URL ?? "about:newtab", {
+      gb.addTrustedTab(newTabUrl(), {
         inBackground: false,
       });
 
@@ -507,7 +387,10 @@ export default class HuneTabs extends NoraComponentBase {
       return folders().map((g) => folderLookOf(looks, g.id).color);
     };
 
-    /** Makes a folder of `tabs` (a new tab when none) after the editor. */
+    /**
+     * Makes a folder of `tabs` (a new tab when none) after the editor, where
+     * its first tab is: a folder stays where the user makes or puts it.
+     */
     const create = async (tabs: StripTab[], anchor: Element | null) => {
       const draft = await openFolderEditor(doc, {
         mode: "create",
@@ -528,7 +411,6 @@ export default class HuneTabs extends NoraComponentBase {
       if (!group) return;
       saveLook(group.id, draft.look);
       draw(group, draft.look);
-      moveAbove(group);
       if (fresh) gb.selectedTab = first;
     };
 
@@ -557,7 +439,6 @@ export default class HuneTabs extends NoraComponentBase {
     const onCreateByUser = (e: Event) => {
       e.stopPropagation();
       const group = e.target as Folder;
-      moveAbove(group);
       const look = folderLookOf(readLooks(), group.id);
       const before = { name: group.label || tr("New folder"), look };
       show(group, before);
@@ -589,6 +470,49 @@ export default class HuneTabs extends NoraComponentBase {
     };
     doc.addEventListener("popupshowing", onFirefoxPanel, true);
 
+    /**
+     * How to bring a folder back after it is deleted: its name, look, place
+     * and each tab with its whole history (the session's state of the tab).
+     */
+    const folderRestorer = (group: Folder) => {
+      const name = group.label;
+      const look = folderLookOf(readLooks(), group.id);
+      const collapsed = group.collapsed;
+      const states = group.tabs.map((t) => {
+        try {
+          return win.SessionStore?.getTabState(t) ?? null;
+        } catch {
+          return null;
+        }
+      });
+      const first = gb.tabs.indexOf(group.tabs[0]);
+      const after = gb.tabs.slice(first).find((t) => t.group !== group) ?? null;
+      return () => {
+        const tabs = states.map((state) => {
+          const tab = gb.addTrustedTab("about:blank", {
+            inBackground: true,
+            createLazyBrowser: true,
+          });
+          try {
+            if (state) win.SessionStore?.setTabState(tab, state);
+          } catch (err) {
+            console.error("[HuneTabs] undo folder tab", err);
+          }
+          return tab;
+        });
+        if (!tabs.length) return;
+        const anchor = after?.isConnected ? (after.group ?? after) : tabs[0];
+        const back = gb.addTabGroup(tabs, {
+          label: name,
+          insertBefore: anchor,
+        });
+        if (!back) return;
+        saveLook(back.id, look);
+        draw(back, look);
+        back.collapsed = collapsed;
+      };
+    };
+
     // ---- the folder's menu (right click on a folder)
 
     let menuGroup: Folder | null = null;
@@ -602,36 +526,19 @@ export default class HuneTabs extends NoraComponentBase {
           group.collapsed = false;
           gb.selectedTab = tab;
         },
-        keep: () => {
-          const kept = readKept();
-          if (kept[group.id]) {
-            forgetKept(group.id);
-            return;
-          }
-          const look = folderLookOf(readLooks(), group.id);
-          saveKept({
-            ...kept,
-            [group.id]: {
-              name: group.label || tr("New folder"),
-              color: look.color,
-              icon: look.icon,
-              space: currentSpaceId(),
-              tabs: [],
-            },
-          });
-          snapshotKept();
-        },
-        isKept: () => !!readKept()[group.id],
         ungroup: () => {
           group.ungroupTabs();
           forgetLook(group.id);
-          forgetKept(group.id);
         },
         remove: () => {
           const id = group.id;
-          forgetKept(id);
+          deleting.add(id);
+          const done = undo.folderClosed(group.label, folderRestorer(group));
           void gb.removeTabGroup(group).then(() => {
             if (!group.isConnected) forgetLook(id);
+          }).finally(() => {
+            deleting.delete(id);
+            done();
           });
         },
       };
@@ -655,13 +562,11 @@ export default class HuneTabs extends NoraComponentBase {
 
     const contextTabs = () => {
       const tcm = win.TabContextMenu;
-      const tabs = tcm?.contextTabs ??
-        (tcm?.contextTab ? [tcm.contextTab] : []);
-      return tabs.filter((t) => !t.pinned);
+      return tcm?.contextTabs ?? (tcm?.contextTab ? [tcm.contextTab] : []);
     };
     const removeTabMenu = folderTabMenu(doc, {
       state: () => {
-        const tabs = contextTabs();
+        const tabs = contextTabs().filter((t) => !t.pinned);
         const looks = readLooks();
         const entries: FolderEntry[] = folders()
           .filter((g) => !g.hasAttribute(AWAY_ATTR))
@@ -677,33 +582,50 @@ export default class HuneTabs extends NoraComponentBase {
         };
       },
       addToNew: () => {
-        const tabs = contextTabs();
+        const tabs = contextTabs().filter((t) => !t.pinned);
         void create(tabs, tabs[0] ?? null);
       },
       moveTo: (id) => {
-        folders().find((g) => g.id === id)?.addTabs(contextTabs());
+        folders().find((g) => g.id === id)?.addTabs(
+          contextTabs().filter((t) => !t.pinned),
+        );
       },
       takeOut: () => {
         for (const tab of contextTabs()) if (tab.group) gb.ungroupTab(tab);
       },
     });
 
-    // ---- the folder button at the head of the sidebar
+    // ---- the tab menu's "Put to sleep" (B5)
 
-    const removeButton = addSidebarAction(doc, {
-      id: "hune-folder-new",
-      label: () => tr("New folder"),
-      icon: pathSvg(doc, FOLDER_PLUS_PATH),
-      run: (e) => void create([], e.currentTarget as Element),
+    const removeSleepItem = sleepTabMenu(doc, {
+      tabs: contextTabs,
+      sleep: (tabs) => {
+        // The tab in front cannot sleep: another one comes forward first.
+        if (tabs.some((t) => t.selected)) {
+          const awake = gb.tabs.find((t) =>
+            !tabs.includes(t) && !t.hidden && !t.pinned
+          ) ?? gb.tabs.find((t) => !tabs.includes(t) && !t.hidden);
+          if (awake) gb.selectedTab = awake;
+          else newTab();
+        }
+        void putToSleep(tabsToSleep(tabs));
+      },
     });
 
-    // The sidebar's two buttons, each hidden by a setting (CSS reads these).
+    // ---- the panel's right-click menu: New tab and New folder first (B2)
+
+    const removePanelEntries = panelMenuEntries(doc, {
+      newTab: () => void newTab(),
+      newFolder: () => void create([], null),
+    });
+
+    // ---- a closed tab, back from a toast (hune.tabs.undoClose, off by default)
+
+    const undo = undoCloseToast(doc);
+
+    // "New tab" hidden by its setting (CSS reads this).
     const root = doc.documentElement;
     const showButtons = () => {
-      root.toggleAttribute(
-        "hune-hide-newfolder",
-        !Services.prefs.getBoolPref(SHOW_FOLDER_PREF, true),
-      );
       root.toggleAttribute(
         "hune-hide-newtab",
         !Services.prefs.getBoolPref(SHOW_TAB_PREF, true),
@@ -711,15 +633,18 @@ export default class HuneTabs extends NoraComponentBase {
     };
     showButtons();
     const buttonsObserver = { observe: showButtons };
-    Services.prefs.addObserver(SHOW_FOLDER_PREF, buttonsObserver);
     Services.prefs.addObserver(SHOW_TAB_PREF, buttonsObserver);
 
     onCleanup(() => {
       closeFolderEditor();
       doc.getElementById(EDITOR_ID)?.remove();
-      removeButton();
+      removePanelEntries();
+      removeSleepItem();
+      undo.stop();
       removeTabMenu();
       menu.remove();
+      shapeObserver.disconnect();
+      strip.removeEventListener("TabClose", onLastTabClose, true);
       strip.removeEventListener("contextmenu", onLabelMenu, true);
       doc.removeEventListener("popupshowing", onFirefoxPanel, true);
       strip.removeEventListener("TabGroupCreateByUser", onCreateByUser);
@@ -727,12 +652,7 @@ export default class HuneTabs extends NoraComponentBase {
       strip.removeEventListener("TabGroupExpand", onExpand);
       strip.removeEventListener("click", onRowClick);
       for (const t of sleepTimers.values()) clearTimeout(t);
-      keptBox.remove();
-      stopSpaces();
-      Services.prefs.removeObserver(KEPT_PREF, keptObserver);
-      Services.prefs.removeObserver(SHOW_FOLDER_PREF, buttonsObserver);
       Services.prefs.removeObserver(SHOW_TAB_PREF, buttonsObserver);
-      root.removeAttribute("hune-hide-newfolder");
       root.removeAttribute("hune-hide-newtab");
       strip.removeEventListener("TabGroupCreate", onCreate);
       for (const type of redrawOn) strip.removeEventListener(type, onTabsMoved);
