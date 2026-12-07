@@ -312,8 +312,10 @@ export function createPasswordStep({ pick, importCsv, report, text }) {
 // ---------------------------------------------------------- favicons
 
 export const ICON_MAX_BYTES = 256 * 1024;
-export const ICON_CONCURRENCY = 4;
-export const ICON_GAP_MS = 60;
+// Part of the import itself (RC6, A3): many sites at once, no pause between
+// them; each site has short timeouts (HuneIconFinder.sys.mjs).
+export const ICON_CONCURRENCY = 12;
+export const ICON_GAP_MS = 0;
 
 /** Tests only: lets the icon requests reach this machine's own servers. */
 export const ALLOW_LOCAL_ICONS_PREF = "hune.test.allowLocalIcons";
@@ -534,24 +536,29 @@ export function iconTargets(urls, { allowLocal = false } = {}) {
 
 /**
  * Asks each site once for its icon (`fetchOne(target)`, true when an icon
- * was stored), a few at a time with a short gap, and stops at once when the
- * signal aborts. Resolves to { total, found, failed, cancelled }.
+ * was stored), many at a time, and stops at once when the signal aborts.
+ * `targets` (from iconTargets) replaces `urls` for a retry of given sites;
+ * `onResult(target, ok)` reports each site. Resolves to
+ * { total, found, failed, cancelled }.
  *
- * @param {{ urls: string[], fetchOne: Function, signal?: AbortSignal,
- *   onProgress?: Function, concurrency?: number, gapMs?: number,
+ * @param {{ urls?: string[], targets?: { origin: string, pages: string[] }[],
+ *   fetchOne: Function, signal?: AbortSignal, onProgress?: Function,
+ *   onResult?: Function, concurrency?: number, gapMs?: number,
  *   wait?: Function, allowLocal?: boolean }} options
  */
 export async function fetchIcons({
-  urls,
+  urls = [],
+  targets: given,
   fetchOne,
   signal,
   onProgress,
+  onResult,
   concurrency = ICON_CONCURRENCY,
   gapMs = ICON_GAP_MS,
   wait = (ms) => new Promise((r) => timers().setTimeout(r, ms)),
   allowLocal = false,
 }) {
-  const targets = iconTargets(urls, { allowLocal });
+  const targets = given ?? iconTargets(urls, { allowLocal });
   const out = { total: targets.length, found: 0, failed: 0, cancelled: false };
   let next = 0;
   async function worker() {
@@ -561,16 +568,18 @@ export async function fetchIcons({
         return;
       }
       const target = targets[next++];
+      let ok = false;
       try {
-        if (await fetchOne(target)) out.found++;
-        else out.failed++;
+        ok = Boolean(await fetchOne(target));
       } catch (_) {
         if (signal?.aborted) {
           out.cancelled = true;
           return;
         }
-        out.failed++;
       }
+      if (ok) out.found++;
+      else out.failed++;
+      onResult?.(target, ok);
       onProgress?.({ done: out.found + out.failed, total: out.total });
       if (gapMs) await wait(gapMs);
     }
@@ -578,5 +587,48 @@ export async function fetchIcons({
   await Promise.all(
     Array.from({ length: Math.min(concurrency, targets.length) }, worker),
   );
+  if (signal?.aborted && out.found + out.failed < out.total) {
+    out.cancelled = true;
+  }
   return out;
+}
+
+/**
+ * The count of an import's icon pass, per site (RC6, A2): one total (the
+ * sites of the import, fixed when the pass starts), a site found or failed
+ * once, so "done" never goes above the total. A retry asks every site that
+ * is not found (failed, or never reached when the pass was stopped) and
+ * puts them back to pending first.
+ */
+export function createIconTally() {
+  /** origin -> "pending" | "found" | "failed" */
+  const state = new Map();
+  return {
+    add(origins) {
+      for (const o of origins) if (!state.has(o)) state.set(o, "pending");
+    },
+    set(origin, ok) {
+      if (state.has(origin)) state.set(origin, ok ? "found" : "failed");
+    },
+    /** The sites to ask again, set back to pending. */
+    retry() {
+      const out = [];
+      for (const [o, s] of state) {
+        if (s === "found") continue;
+        state.set(o, "pending");
+        out.push(o);
+      }
+      return out;
+    },
+    counts() {
+      let found = 0;
+      let failed = 0;
+      for (const s of state.values()) {
+        if (s === "found") found++;
+        else if (s === "failed") failed++;
+      }
+      const total = state.size;
+      return { total, found, failed, done: found + failed, pending: total - found - failed };
+    },
+  };
 }

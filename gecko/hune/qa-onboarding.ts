@@ -759,107 +759,121 @@ export async function checkImportFavicons(
       (n: number) => n > 0,
       30,
     );
-    // Only the bookmarks.
+    // Only the bookmarks. No site is asked before the import's click.
+    const before = sites.map((x) => x.hits.length);
     await m.executeScript(`
       for (const i of document.querySelectorAll(".what input.check")) if (i.value !== "bookmarks" && i.checked) i.click();
+      const box = document.querySelector("#browsers .imp-icons");
+      const seen = [];
+      // A1: while the pass runs, "Try the others again" is never shown.
+      new MutationObserver(() => {
+        const again = box.querySelector(".imp-icons-again");
+        if (box.dataset.running === "true" && again && !again.hidden) seen.push("shown while running");
+        document.documentElement.dataset.qaAgain = JSON.stringify(seen);
+      }).observe(box, { subtree: true, childList: true, attributes: true });
       document.getElementById("next").click();
     `);
-    // The offer, or the tour moving on without it (then no need to wait).
-    const page = await poll<{ offer: boolean; step: string } | null>(
+    // A3: the pass starts with the import, no second click.
+    const result = await poll<
+      | {
+        runs: string;
+        running: string;
+        found: string;
+        total: string;
+        done: string;
+        again: boolean;
+        status: string;
+      }
+      | null
+    >(
       () =>
         m.executeScript(
-          `return { offer: !!document.querySelector('.imp-icons .btn'), step: document.querySelector(".step:not([hidden])")?.dataset.step ?? "" };`,
-        ),
-      (v) => Boolean(v && (v.offer || v.step !== "import")),
-      60,
-    );
-    if (!page?.offer) {
-      // Why: the importer's rows, then what the module says from the chrome.
-      const shown = await m.executeScript(
-        `return { step: document.querySelector(".step:not([hidden])")?.dataset.step, summary: document.querySelector("#browsers .imp-summary")?.textContent, rows: [...document.querySelectorAll("#browsers .imp-kind")].map((r) => [r.querySelector("input")?.value, r.dataset.state ?? "", r.dataset.count ?? ""]) };`,
-      );
-      await m.setContext("chrome");
-      const chrome = await m.executeScript(
-        `return (async () => {
-          const out = {};
-          try {
-            const { HuneImportIcons } = ChromeUtils.importESModule("resource://hune-modules/HuneImportIcons.sys.mjs");
-            const urls = await HuneImportIcons.missing();
-            out.missing = { size: urls.length, first: urls.slice(0, 3) };
-          } catch (e) {
-            out.missing = { error: String(e?.name) + ": " + String(e?.message), stack: String(e?.stack ?? "").split("\\n").slice(0, 4) };
-          }
-          try {
-            const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
-            const db = await PlacesUtils.promiseDBConnection();
-            const rows = await db.execute(
-              "SELECT p.url, (SELECT count(*) FROM moz_pages_w_icons w WHERE w.page_url_hash = hash(p.url) AND w.page_url = p.url) AS icons FROM moz_bookmarks b JOIN moz_places p ON p.id = b.fk WHERE b.type = 1",
-            );
-            out.bookmarks = rows.length;
-            out.withIcons = rows.filter((r) => r.getResultByName("icons") > 0).length;
-          } catch (e) {
-            out.places = String(e?.name) + ": " + String(e?.message);
-          }
-          out.console = Services.console.getMessageArray()
-            .map((x) => x.message ?? x.errorMessage ?? "")
-            .filter((x) => x.includes("[HuneImport]")).slice(-5);
-          return out;
-        })();`,
-      );
-      d.offer = { page, shown, chrome };
-      f.push(finding(
-        "import-favicons",
-        "no 'Fetch icons' offer after an import",
-        JSON.stringify(d.offer),
-        "visible bug",
-        "hune/chrome/modules/HuneImportIcons.sys.mjs",
-      ));
-      return;
-    }
-    // The offer is there and nothing was fetched before the click.
-    const offered = await m.executeScript(
-      "return document.querySelector('.imp-icons .imp-note')?.textContent ?? '';",
-    );
-    const before = sites.map((x) => x.hits.length);
-    await m.executeScript(
-      "document.querySelector('.imp-icons .btn:not(.ghost)').click();",
-    );
-    const result = await poll<{ found: string; cancelled: string } | null>(
-      () =>
-        m.executeScript(
-          "const b = document.querySelector('.imp-icons'); return b.dataset.found ? { found: b.dataset.found, cancelled: b.dataset.cancelled, status: b.querySelector('.imp-icons-status').textContent } : null;",
+          `const b = document.querySelector('#browsers .imp-icons'); if (!b || b.dataset.runs !== "1" || b.dataset.running !== "false") return null;
+           const again = b.querySelector('.imp-icons-again');
+           return { runs: b.dataset.runs, running: b.dataset.running, found: b.dataset.found, total: b.dataset.total, done: b.dataset.done,
+             again: !!again && !again.hidden, status: b.querySelector('.imp-icons-status').textContent };`,
         ),
       Boolean,
-      40,
+      60,
     );
+    const shownWhileRunning = JSON.parse(
+      await m.executeScript(
+        "return document.documentElement.dataset.qaAgain ?? '[]';",
+      ),
+    );
+    // A2: the retry asks the one site that failed, and the count stays on
+    // the same total.
+    let retry: unknown = null;
+    if (result?.again) {
+      await m.executeScript(
+        "document.querySelector('#browsers .imp-icons .imp-icons-again').click();",
+      );
+      retry = await poll(
+        () =>
+          m.executeScript(
+            `const b = document.querySelector('#browsers .imp-icons'); return b.dataset.runs === "2" && b.dataset.running === "false"
+               ? { asked: b.dataset.asked, total: b.dataset.total, found: b.dataset.found, done: b.dataset.done } : null;`,
+          ),
+        Boolean,
+        30,
+      );
+    }
     const after = await iconsOf(
       m,
       sites.map((x) => `${x.origin}/page${sites.indexOf(x)}`),
     );
-    d.icons = { offered, before, result, after };
-    if (!offered) {
-      f.push(finding(
-        "import-favicons",
-        "no 'Fetch icons' offer after an import",
-        "empty",
-        "visible bug",
-        "hune/chrome/pages/import.js",
-      ));
-    }
+    d.icons = { before, result, shownWhileRunning, retry, after };
     if (before.some((n) => n > 0)) {
       f.push(finding(
         "import-favicons",
-        "a site was asked for its icon before the click",
+        "a site was asked for its icon before the import's click",
         JSON.stringify(before),
         "visible bug",
         "hune/chrome/modules/HuneImportIcons.sys.mjs",
       ));
     }
-    if (!result || result.found !== "2" || !after[0] || !after[1] || after[2]) {
+    if (!result) {
       f.push(finding(
         "import-favicons",
-        "the icons were not stored as expected (two sites with an icon, one without)",
+        "the icon pass did not start and end with the import",
+        "no finished pass",
+        "visible bug",
+        "hune/chrome/pages/import.js",
+      ));
+      return;
+    }
+    if (shownWhileRunning.length) {
+      f.push(finding(
+        "import-favicons",
+        "A1: 'Try the others again' shows while the icon pass is running",
+        JSON.stringify(shownWhileRunning),
+        "visible bug",
+        "hune/chrome/pages/import.css",
+      ));
+    }
+    if (
+      result.found !== "2" || result.total !== "3" || result.done !== "3" ||
+      !result.again || !after[0] || !after[1] || after[2]
+    ) {
+      f.push(finding(
+        "import-favicons",
+        "the icons were not stored as expected (two sites with an icon, one without, a retry offered after the pass)",
         JSON.stringify({ result, after }),
+        "visible bug",
+        "hune/chrome/modules/HuneImportIcons.sys.mjs",
+      ));
+    }
+    const r2 = retry as
+      | { asked: string; total: string; found: string; done: string }
+      | null;
+    if (
+      !r2 || r2.asked !== "1" || r2.total !== "3" ||
+      Number(r2.done) > Number(r2.total) || Number(r2.found) > Number(r2.total)
+    ) {
+      f.push(finding(
+        "import-favicons",
+        "A2: the retry does not ask exactly the failed sites, or the count leaves its total",
+        JSON.stringify(retry),
         "visible bug",
         "hune/chrome/modules/HuneImportIcons.sys.mjs",
       ));
@@ -932,6 +946,110 @@ export async function checkImportFavicons(
     for (const x of [...sites, ...slow, elsewhere, redirecting, big]) {
       await x.close();
     }
+  }
+}
+
+/**
+ * RC6 A3: the icon pass is part of the import and fast. 60 local sites with
+ * an icon (two of them slow, answering in 2 s) and two without,
+ * 300 bookmarks: once the import is done, under 5 % of the bookmarks are
+ * left without an icon within a time budget, and about:bookmarks does not
+ * offer to fetch missing icons.
+ */
+export async function checkImportIconsBudget(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const sites = [
+    ...Array.from({ length: 58 }, () => iconSite()),
+    iconSite(2000),
+    iconSite(2000),
+    iconSite(0, false),
+    iconSite(0, false),
+  ];
+  const s = await start(bin, {
+    prefs: {
+      "browser.aboutwelcome.enabled": false,
+      "hune.test.allowLocalIcons": true,
+    },
+  });
+  const { m } = s;
+  let base: string | undefined;
+  try {
+    base = await plant(s, {
+      browsers: [FIREFOX],
+      origins: sites.map((x) => x.origin),
+      bookmarks: 300,
+      history: 0,
+      cookies: 0,
+    });
+    await openWelcome(m, "import");
+    await poll(
+      () =>
+        m.executeScript(
+          "return document.querySelectorAll('.what .srow').length;",
+        ),
+      (n: number) => n > 0,
+      30,
+    );
+    await m.executeScript(`
+      for (const i of document.querySelectorAll(".what input.check")) if (i.value !== "bookmarks" && i.checked) i.click();
+      document.getElementById("next").click();
+    `);
+    const t0 = Date.now();
+    await m.setContext("chrome");
+    const state = await poll<Record<string, unknown> | null>(
+      () =>
+        m.executeScript(
+          `const { HuneImportIcons } = ChromeUtils.importESModule("resource://hune-modules/HuneImportIcons.sys.mjs");
+           const st = HuneImportIcons.state();
+           return st.runs >= 1 && !st.running ? st : null;`,
+        ),
+      Boolean,
+      90,
+    );
+    const took = Date.now() - t0;
+    const ratio = await m.executeScript(`
+      return (async () => {
+        const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
+        const db = await PlacesUtils.promiseDBConnection();
+        const rows = await db.execute(
+          "SELECT (SELECT count(*) FROM moz_pages_w_icons w WHERE w.page_url_hash = hash(p.url) AND w.page_url = p.url) AS icons FROM moz_bookmarks b JOIN moz_places p ON p.id = b.fk WHERE b.type = 1 AND p.url LIKE 'http%'");
+        const without = rows.filter((r) => r.getResultByName("icons") === 0).length;
+        return { bookmarks: rows.length, without };
+      })();
+    `);
+    await m.setContext("content");
+    await openTab(m, "about:bookmarks");
+    await sleep(3000);
+    const offer = await m.executeScript(
+      "return !!document.querySelector('.fav-offer');",
+    );
+    d.budget = { state, took, ratio, offer };
+    const share = ratio.bookmarks ? ratio.without / ratio.bookmarks : 1;
+    if (!state || share >= 0.05 || took > 30_000) {
+      f.push(finding(
+        "import-icons-budget",
+        "after an import more than 5 % of the bookmarks have no icon, or the pass took over 30 s",
+        JSON.stringify(d.budget),
+        "visible bug",
+        "hune/chrome/modules/HuneImportIcons.sys.mjs",
+      ));
+    }
+    if (offer) {
+      f.push(finding(
+        "import-icons-budget",
+        "about:bookmarks still offers to fetch missing icons after the import",
+        JSON.stringify(d.budget),
+        "visible bug",
+        "hune/chrome/pages/favicons.js",
+      ));
+    }
+  } finally {
+    await unplant(s, base);
+    await quit(s);
+    for (const x of sites) await x.close();
   }
 }
 

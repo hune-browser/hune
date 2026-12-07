@@ -13,8 +13,8 @@
 // may make the browser do stays limited, as before: only public web hosts
 // (never this machine, a private or link-local address or a `.local` name),
 // no cookie and no referrer, no redirect followed (only the variants above
-// are tried, so a redirect cannot lead anywhere), a few seconds per request
-// and about twenty per site, every answer read through a byte limit and
+// are tried, so a redirect cannot lead anywhere), three seconds per request
+// and seven per site, every answer read through a byte limit and
 // accepted only when its bytes are an image.
 
 import {
@@ -26,8 +26,10 @@ import {
   withTimeout,
 } from "resource://hune-modules/HuneImportCore.mjs";
 
-const TIMEOUT_MS = 8000;
-const SITE_BUDGET_MS = 20000;
+// Short (RC6, A3): a site that has not answered in a few seconds is counted
+// as failed and can be asked again; the import never waits on it.
+const TIMEOUT_MS = 3000;
+const SITE_BUDGET_MS = 7000;
 const PAGE_MAX_BYTES = 128 * 1024;
 const MAX_CANDIDATES = 5;
 

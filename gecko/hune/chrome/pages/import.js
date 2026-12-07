@@ -832,88 +832,73 @@
     return e;
   }
 
-  // After an import: imported bookmarks have no icon yet. One click asks
-  // each site once for it (HuneImportIcons.sys.mjs); nothing before.
-  async function offerIcons(box) {
+  // After an import: imported bookmarks have no icon yet. The import's
+  // click starts the icon pass at once (HuneImportIcons.sys.mjs, which keeps
+  // it going if this page closes). One count per site, one total; "Try the
+  // others again" shows only once a pass has ended with sites left, and
+  // asks every one of them again (RC6, A1 to A3).
+  async function offerIcons(box, { start = true } = {}) {
     const { HuneImportIcons } = load("resource://hune-modules/HuneImportIcons.sys.mjs");
-    let urls;
-    try {
-      urls = await HuneImportIcons.missing();
-    } catch (e) {
-      console.error("[HuneImport] icons", e?.name ?? "error");
-      return;
-    }
     box.replaceChildren();
-    if (!urls.length) return;
-    const note = el("p", "imp-note", t("Imported bookmarks have no icon yet. Hune can ask each site once for its icon, without cookies."));
-    const go = el("button", "btn sm", t("Fetch icons"));
-    go.type = "button";
+    const note = el("p", "imp-note", t("Hune asks each site once for its icon, without cookies."));
+    const bar = el("span", "imp-icons-bar");
+    const fill = el("i");
+    bar.append(fill);
     const stop = el("button", "btn sm ghost", t("Cancel"));
     stop.type = "button";
     stop.hidden = true;
-    const again = el("button", "btn sm ghost", t("Try the others again"));
+    const again = el("button", "btn sm ghost imp-icons-again", t("Try the others again"));
     again.type = "button";
     again.hidden = true;
     const status = el("span", "imp-icons-status");
     status.setAttribute("role", "status");
     const actions = el("div", "imp-icons-actions");
-    actions.append(go, stop, again, status);
-    box.append(note, actions);
-    // The run reports sites (one ask per site, not per bookmark): "X of Y
-    // sites now have an icon", and the others can be asked again.
-    let total = 0;
-    let found = 0;
-    async function run(list, button) {
-      const abort = new AbortController();
-      button.disabled = true;
+    actions.append(status, stop, again);
+    box.append(note, bar, actions);
+    const draw = (st) => {
+      box.dataset.running = String(st.running);
+      box.dataset.total = String(st.total);
+      box.dataset.found = String(st.found);
+      box.dataset.done = String(st.done);
+      box.dataset.cancelled = String(st.cancelled);
+      box.dataset.runs = String(st.runs);
+      box.dataset.asked = String(st.lastAsked);
+      fill.style.width = st.total ? `${Math.round((st.done / st.total) * 100)}%` : "0";
+      bar.hidden = !st.running;
+      stop.hidden = !st.running;
+      again.hidden = !st.canRetry;
+      if (st.running) {
+        status.textContent = fmt("{done} of {total} sites", { done: st.done, total: st.total });
+      } else if (st.runs) {
+        status.textContent = fmt(
+          st.cancelled
+            ? "Stopped. {found} of {total} sites now have an icon."
+            : "{found} of {total} sites now have an icon.",
+          { found: st.found, total: st.total },
+        );
+      }
+    };
+    const off = HuneImportIcons.subscribe(draw);
+    addEventListener("unload", off, { once: true });
+    stop.addEventListener("click", () => HuneImportIcons.cancel());
+    again.addEventListener("click", () => {
       again.hidden = true;
-      stop.hidden = false;
-      stop.onclick = () => abort.abort();
-      status.textContent = t("Importing…");
-      let r;
-      try {
-        r = await HuneImportIcons.fetch(list, {
-          signal: abort.signal,
-          onProgress: ({ done, total: n }) => {
-            status.textContent = fmt("{done} of {total} sites", { done, total: n });
-          },
-        });
-      } catch (e) {
-        console.error("[HuneImport] icons", e?.name ?? "error");
-        r = { total: 0, found: 0, failed: 0, cancelled: false };
-      }
-      stop.hidden = true;
-      go.hidden = true;
-      button.disabled = false;
-      total = total || r.total;
-      found += r.found;
-      status.textContent = fmt(
-        r.cancelled
-          ? "Stopped. {found} of {total} sites now have an icon."
-          : "{found} of {total} sites now have an icon.",
-        { found, total },
-      );
-      box.dataset.found = String(found);
-      box.dataset.total = String(total);
-      box.dataset.cancelled = String(r.cancelled);
-      // What did not answer may answer a second time (a slow site, a busy
-      // moment): the ones still without an icon are asked again on request.
-      again.hidden = !(r.failed > 0 || r.cancelled);
-    }
-    go.addEventListener("click", () => run(urls, go));
-    again.addEventListener("click", async () => {
-      let rest = [];
-      try {
-        rest = await HuneImportIcons.missing();
-      } catch (e) {
-        console.error("[HuneImport] icons", e?.name ?? "error");
-      }
-      if (!rest.length) {
-        again.hidden = true;
-        return;
-      }
-      await run(rest, again);
+      HuneImportIcons.retry().catch((e) => console.error("[HuneImport] icons", e?.name ?? "error"));
     });
+    draw(HuneImportIcons.state());
+    if (!start) return;
+    let urls = [];
+    try {
+      urls = await HuneImportIcons.missing();
+    } catch (e) {
+      console.error("[HuneImport] icons", e?.name ?? "error");
+    }
+    if (!urls.length) {
+      off();
+      box.replaceChildren();
+      return;
+    }
+    HuneImportIcons.start(urls).catch((e) => console.error("[HuneImport] icons", e?.name ?? "error"));
   }
 
   // The themed select of Hune's pages (ui-select.js); nothing native.
@@ -1498,7 +1483,7 @@
         Services.prefs.setBoolPref("hune.import.done", true);
       }
       showSummary();
-      if (rows.get("bookmarks")?.dataset.state === "done") await offerIcons(iconsBox);
+      if (rows.get("bookmarks")?.dataset.state === "done") offerIcons(iconsBox);
       state.running = false;
       list.inert = false;
       what.inert = false;

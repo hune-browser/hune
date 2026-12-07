@@ -662,8 +662,9 @@
             closeWith(planClose(false));
             return;
           }
-          if (r.passwords || document.querySelector("#browsers .imp-icons .btn")) {
-            // The file is chosen, or the icons fetched, with the button the importer drew.
+          if (r.passwords) {
+            // The file is chosen with the button the importer drew. The
+            // icons need no wait: their pass goes on by itself.
             waitingPasswords = true;
             next.textContent = t("Continue");
             return;

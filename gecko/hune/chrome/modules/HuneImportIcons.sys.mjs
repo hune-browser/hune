@@ -1,50 +1,127 @@
 // SPDX-License-Identifier: MPL-2.0
 // @ts-nocheck
 //
-// The "Fetch icons" offer after an import: imported bookmarks come without
-// their icons, and each site is asked once for it (HuneIconFinder.sys.mjs:
-// the icon its page declares, /favicon.ico, an Apple touch icon, the https
-// and www forms of the host). Runs here, not in the page (the pages' policy
-// allows no network). Nothing runs before the user's click, and the cancel
-// button stops it at once. The limits on what a bookmark may make the
-// browser do (public hosts only, no cookie, no referrer, no redirect, a byte
-// limit) are the finder's.
+// The icons of an import's bookmarks (RC6, A1 to A3). Imported bookmarks
+// come without their icons; the import asks each site once for it right
+// after the bookmarks are in (HuneIconFinder.sys.mjs: the icon its page
+// declares, /favicon.ico, an Apple touch icon, the https and www forms of
+// the host). The import's own click is the user's go; the cancel button
+// stops it at once. Runs here, not in the page (the pages' policy allows no
+// network), so a pass started from the welcome window goes on when the
+// window closes, and a page that opens later can show it. The limits on
+// what a bookmark may make the browser do (public hosts only, no cookie, no
+// referrer, no redirect, a byte limit, short timeouts) are the finder's.
+//
+// The count is per site (createIconTally): one total, fixed when the pass
+// starts, and "done" never above it. "Try the others again" asks every site
+// that is not found, failed or never reached.
 
 import {
   ALLOW_LOCAL_ICONS_PREF,
+  createIconTally,
   dataUrlOf,
   fetchIcons,
+  iconTargets,
 } from "resource://hune-modules/HuneImportCore.mjs";
 import { findIcon } from "resource://hune-modules/HuneIconFinder.sys.mjs";
 
 const allowLocal = () =>
   Services.prefs.getBoolPref(ALLOW_LOCAL_ICONS_PREF, false);
 
-async function storeIcon({ origin, pages }, signal) {
-  const { PlacesUtils } = ChromeUtils.importESModule(
+function places() {
+  return ChromeUtils.importESModule(
     "resource://gre/modules/PlacesUtils.sys.mjs",
-  );
+  ).PlacesUtils;
+}
+
+async function storeIcon({ origin, pages }, signal) {
+  const PlacesUtils = places();
   const found = await findIcon(origin, { signal, allowLocal: allowLocal() });
   if (!found) return false;
   const data = Services.io.newURI(dataUrlOf(found.bytes, found.type));
   const icon = Services.io.newURI(found.iconUrl);
-  for (const page of pages.slice(0, 200)) {
-    await PlacesUtils.favicons.setFaviconForPage(
-      Services.io.newURI(page),
-      icon,
-      data,
-    );
+  // Every bookmark of the site (a cap here left hundreds of a big site's
+  // bookmarks without an icon).
+  for (const page of pages) {
+    try {
+      await PlacesUtils.favicons.setFaviconForPage(
+        Services.io.newURI(page),
+        icon,
+        data,
+      );
+    } catch (_) { /* a page Places refuses keeps no icon; the rest go on */ }
   }
   return true;
+}
+
+/** The pass of the last import: kept here so it outlives the page. */
+const pass = {
+  tally: null,
+  targets: new Map(),
+  abort: null,
+  running: false,
+  cancelled: false,
+  runs: 0,
+  lastAsked: 0,
+  listeners: new Set(),
+};
+
+function snapshot() {
+  const c = pass.tally?.counts() ??
+    { total: 0, found: 0, failed: 0, done: 0, pending: 0 };
+  return {
+    ...c,
+    running: pass.running,
+    cancelled: pass.cancelled,
+    runs: pass.runs,
+    lastAsked: pass.lastAsked,
+    // The retry is offered only once a pass has ended with sites left.
+    canRetry: !pass.running && pass.runs > 0 && c.total > c.found,
+  };
+}
+
+function notify() {
+  const s = snapshot();
+  for (const fn of pass.listeners) {
+    try {
+      fn(s);
+    } catch (_) { /* a closed page's listener */ }
+  }
+}
+
+async function run(list) {
+  pass.abort = new AbortController();
+  pass.running = true;
+  pass.cancelled = false;
+  pass.lastAsked = list.length;
+  notify();
+  const signal = pass.abort.signal;
+  try {
+    const r = await fetchIcons({
+      targets: list,
+      signal,
+      allowLocal: allowLocal(),
+      fetchOne: (target) => storeIcon(target, signal),
+      onResult: (target, ok) => {
+        pass.tally.set(target.origin, ok);
+        notify();
+      },
+    });
+    pass.cancelled = r.cancelled;
+  } catch (e) {
+    console.error("[HuneImport] icons", e?.name ?? "error");
+  } finally {
+    pass.running = false;
+    pass.runs++;
+    notify();
+  }
+  return snapshot();
 }
 
 export const HuneImportIcons = {
   /** Web bookmarks that have no icon yet. */
   async missing() {
-    const { PlacesUtils } = ChromeUtils.importESModule(
-      "resource://gre/modules/PlacesUtils.sys.mjs",
-    );
-    const db = await PlacesUtils.promiseDBConnection();
+    const db = await places().promiseDBConnection();
     // Sqlite.sys.mjs refuses a LIKE without a bound value.
     const rows = await db.execute(
       `SELECT DISTINCT p.url FROM moz_bookmarks b JOIN moz_places p ON p.id = b.fk
@@ -56,7 +133,43 @@ export const HuneImportIcons = {
     return rows.map((r) => r.getResultByName("url"));
   },
 
-  /** { total, found, failed, cancelled }; `signal` cancels. */
+  /** { total, found, failed, done, pending, running, cancelled, canRetry }. */
+  state: snapshot,
+
+  /** Calls `fn(state)` on every change; returns the function that stops it. */
+  subscribe(fn) {
+    pass.listeners.add(fn);
+    return () => pass.listeners.delete(fn);
+  },
+
+  /**
+   * Starts the pass over the bookmarks without an icon (or `urls`), unless
+   * one is running. Resolves when it ends.
+   */
+  async start(urls) {
+    if (pass.running) return snapshot();
+    const list = urls ?? await this.missing();
+    const targets = iconTargets(list, { allowLocal: allowLocal() });
+    pass.tally = createIconTally();
+    pass.targets = new Map(targets.map((t) => [t.origin, t]));
+    pass.tally.add(targets.map((t) => t.origin));
+    pass.runs = 0;
+    return await run(targets);
+  },
+
+  /** Asks again every site of the pass that has no icon. */
+  async retry() {
+    if (pass.running || !pass.tally) return snapshot();
+    const list = pass.tally.retry().map((o) => pass.targets.get(o))
+      .filter(Boolean);
+    return await run(list);
+  },
+
+  cancel() {
+    pass.abort?.abort();
+  },
+
+  /** One run outside the pass (tests): { total, found, failed, cancelled }. */
   fetch(urls, { signal, onProgress }) {
     return fetchIcons({
       urls,

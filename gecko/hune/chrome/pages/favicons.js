@@ -19,7 +19,9 @@
   );
   let sites;
   try {
-    sites = await mod.missing();
+    sites = await mod.missing({
+      bookmarksOnly: location.href.includes("bookmarks"),
+    });
   } catch (e) {
     console.error("[HuneFavicons]", e);
     return;

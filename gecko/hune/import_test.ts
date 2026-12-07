@@ -14,12 +14,14 @@ import {
   amoApiUrl,
   amoPackageUrl,
   chromiumExtensionName,
+  createIconTally,
   createPasswordStep,
   dataUrlOf,
   fetchIcons,
   firefoxExtensions,
   HISTORY_DAYS_DEFAULT,
   HISTORY_PAGE_ROWS,
+  ICON_CONCURRENCY,
   iconCandidates,
   iconTargets,
   importHistory,
@@ -819,7 +821,10 @@ Deno.test("CA-16 : the icon fetch counts found and failed, a few sites at a time
     onProgress: ({ done }: { done: number }) => progress.push(done),
   });
   assertEquals(r, { total: 10, found: 8, failed: 2, cancelled: false });
-  assert(peak <= 4, `at most 4 at a time, saw ${peak}`);
+  assert(
+    peak <= ICON_CONCURRENCY,
+    `at most ${ICON_CONCURRENCY} at a time, saw ${peak}`,
+  );
   assertEquals(progress.at(-1), 10);
 });
 
@@ -919,4 +924,118 @@ Deno.test("iconCandidates puts what the page declares first, then the usual file
     (_, i) => `https://a.example/${i}.png`,
   );
   assertEquals(iconCandidates("https://a.example", many).length, 5);
+});
+
+Deno.test("A2 : the icon count has one total and done never goes above it", () => {
+  const tally = createIconTally();
+  const origins = Array.from(
+    { length: 128 },
+    (_, i) => `https://s${i}.example`,
+  );
+  tally.add(origins);
+  tally.add(origins.slice(0, 13)); // the same sites again: no new total
+  for (const [i, o] of origins.entries()) tally.set(o, i < 114);
+  assertEquals(tally.counts(), {
+    total: 128,
+    found: 114,
+    failed: 14,
+    done: 128,
+    pending: 0,
+  });
+  // A site that is not in the pass changes nothing.
+  tally.set("https://other.example", true);
+  assertEquals(tally.counts().total, 128);
+  // The retry asks every site that failed, not more, and puts them back.
+  const again = tally.retry();
+  assertEquals(again.length, 14);
+  assertEquals(tally.counts(), {
+    total: 128,
+    found: 114,
+    failed: 0,
+    done: 114,
+    pending: 14,
+  });
+  for (const [i, o] of again.entries()) tally.set(o, i < 10);
+  const c = tally.counts();
+  assertEquals(c, { total: 128, found: 124, failed: 4, done: 128, pending: 0 });
+  assert(c.done <= c.total && c.found <= c.total);
+  // Found sites are never asked again; a second retry asks the four left.
+  assertEquals(tally.retry().length, 4);
+});
+
+Deno.test("A2 : a stopped pass leaves the unreached sites to retry, with the failed ones", async () => {
+  const tally = createIconTally();
+  const urls = Array.from({ length: 30 }, (_, i) => `https://s${i}.example/p`);
+  const targets = iconTargets(urls);
+  tally.add(targets.map((t) => t.origin));
+  const abort = new AbortController();
+  let asked = 0;
+  const r = await fetchIcons({
+    targets,
+    signal: abort.signal,
+    concurrency: 2,
+    gapMs: 0,
+    onResult: (t: { origin: string }, ok: boolean) => tally.set(t.origin, ok),
+    fetchOne: ({ origin }: { origin: string }) => {
+      asked++;
+      if (asked === 10) abort.abort();
+      return Promise.resolve(!origin.includes("s3"));
+    },
+  });
+  assert(r.cancelled);
+  const c = tally.counts();
+  assertEquals(c.total, 30);
+  assert(c.done <= c.total);
+  assertEquals(tally.retry().length, c.total - c.found);
+});
+
+Deno.test("A3 : the import's icon pass is fast: many sites at once, no pause, short timeouts", () => {
+  assert(ICON_CONCURRENCY >= 8, `concurrency ${ICON_CONCURRENCY}`);
+  const finder = Deno.readTextFileSync(
+    path.join(
+      path.dirname(path.fromFileUrl(import.meta.url)),
+      "chrome",
+      "modules",
+      "HuneIconFinder.sys.mjs",
+    ),
+  );
+  const timeout = Number(/const TIMEOUT_MS = (\d+)/.exec(finder)?.[1]);
+  const budget = Number(/const SITE_BUDGET_MS = (\d+)/.exec(finder)?.[1]);
+  assert(timeout > 0 && timeout <= 3000, `request timeout ${timeout}`);
+  assert(budget > 0 && budget <= 8000, `site budget ${budget}`);
+  const icons = Deno.readTextFileSync(
+    path.join(
+      path.dirname(path.fromFileUrl(import.meta.url)),
+      "chrome",
+      "modules",
+      "HuneImportIcons.sys.mjs",
+    ),
+  );
+  assert(
+    !/pages\.slice\(/.test(icons),
+    "every bookmark of a site gets its icon",
+  );
+  const page = Deno.readTextFileSync(
+    path.join(
+      path.dirname(path.fromFileUrl(import.meta.url)),
+      "chrome",
+      "pages",
+      "import.js",
+    ),
+  );
+  // The pass starts with the import, not on a second click.
+  assert(/HuneImportIcons\.start\(/.test(page), "the import starts the pass");
+  assert(!page.includes('t("Fetch icons")'), "no second click to fetch icons");
+  const css = Deno.readTextFileSync(
+    path.join(
+      path.dirname(path.fromFileUrl(import.meta.url)),
+      "chrome",
+      "pages",
+      "import.css",
+    ),
+  );
+  assert(
+    /\.hune-import \[hidden\] \{ display: none !important; \}/.test(css),
+    "hidden buttons stay hidden",
+  );
 });
