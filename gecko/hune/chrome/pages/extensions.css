@@ -9,7 +9,10 @@ html.ui main.hp-inner {
   margin: 0 auto;
   align-items: stretch;
 }
-html.ui .hp-head .tools { display: flex; align-items: center; gap: var(--s-3); }
+/* The tabs and the button sit on the title's line, the lead wraps under it. */
+html.ui .hp-head { align-items: flex-start; gap: var(--s-5); }
+html.ui .hp-head p { max-width: 52ch; }
+html.ui .hp-head .tools { display: flex; align-items: center; gap: var(--s-3); flex: none; }
 html.ui .seg > button { cursor: default; }
 html.ui [hidden] { display: none !important; }
 

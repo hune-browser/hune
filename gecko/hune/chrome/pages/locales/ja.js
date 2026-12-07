@@ -11,6 +11,18 @@ globalThis.HuneLocales.ja = {
   "Good morning": "おはようございます",
   "Good afternoon": "こんにちは",
   "Good evening": "こんばんは",
+  "Clock and greeting": "Clock and greeting",
+  "The time and a greeting above the search field.":
+    "The time and a greeting above the search field.",
+  "Recent links": "Recent links",
+  "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.":
+    "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.",
+  "Tasks button": "Tasks button",
+  "The small button at the bottom left that opens your to-do list.":
+    "The small button at the bottom left that opens your to-do list.",
+  "Orange horizon at night": "Orange horizon at night",
+  "The night picture with the orange horizon, instead of the plain starry sky.":
+    "The night picture with the orange horizon, instead of the plain starry sky.",
   "Search or enter address": "検索または URL を入力",
   "Most visited": "よく見るサイト",
   "Sites you visit often will gather here.":
@@ -868,4 +880,23 @@ globalThis.HuneLocales.ja = {
   "Go to space 1 to 9": "スペース 1～9 に移動",
   "1 to 9": "1～9",
   "Your colour later, in Settings": "色は後で設定から",
+  // settings, bookmarks and history (v0.9 P6)
+  "Some of your sites have no icon yet": "アイコンのないサイトがあります",
+  "Hune can ask each site once for its icon. No cookies are sent. Nothing is fetched until you press the button.": "Hune は各サイトにアイコンを一度だけ問い合わせられます。Cookie は送信されません。ボタンを押すまで何も取得しません。",
+  "Fetch icons": "アイコンを取得",
+  "No thanks": "いいえ",
+  "Fetching icons": "アイコンを取得中",
+  "Stopped": "停止しました",
+  "Icons fetched": "アイコンを取得しました",
+  "New tab background": "新しいタブの背景",
+  "The colour, gradient or photo of the new tab page.": "新しいタブページの色、グラデーション、写真。",
+  "Show the picture-in-picture button on videos": "動画にピクチャーインピクチャーのボタンを表示",
+  "A small button on each video. Off: picture-in-picture stays in the right-click menu.": "各動画の小さなボタンです。オフにすると、ピクチャーインピクチャーは右クリックメニューに残ります。",
+  "Choose": "選択",
+  "Find a shortcut": "ショートカットを検索",
+  "No shortcut matches.": "一致するショートカットはありません。",
+  "Tabs and windows": "タブとウィンドウ",
+  "Navigation": "ナビゲーション",
+  "Page": "ページ",
+  "Spaces and layout": "スペースとレイアウト",
 };

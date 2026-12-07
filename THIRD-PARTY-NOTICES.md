@@ -99,7 +99,7 @@ languages they are machine drafts waiting for a native review.
 | Red Hat Display (variable), `gecko/hune/chrome/fonts/` | SIL Open Font License 1.1 (`OFL-RedHatDisplay.txt` next to the font) |
 | Instrument Serif Italic, same folder | SIL Open Font License 1.1 (`OFL-InstrumentSerif.txt`) |
 | JetBrains Mono 2.304, Regular and Medium web fonts (<https://github.com/JetBrains/JetBrainsMono>), same folder | SIL Open Font License 1.1, copyright 2020 The JetBrains Mono Project Authors (`OFL-JetBrainsMono.txt`) |
-| New tab dunes (`gecko/hune/chrome/pages/backgrounds/`), logo and icons | Original work for Hune, MPL-2.0. The dunes are computed by `gecko/hune/art/dunes.py`; no photograph |
+| New tab desert pictures (`gecko/hune/chrome/pages/backgrounds/desert-*.webp`), logo and icons | Original work for Hune, MPL-2.0. The pictures are re-encoded copies of `.da/hero-day.jpg`, `hero-night.jpg` and `hero-night-glow.jpg`, which `.da/README.md` describes as generated, original dune images; the generation tool and prompt are not recorded in the repository |
 
 The package ships the fonts and their licence texts together, in the
 install folder's `hune/fonts/` (`chrome://hune-fonts/`).

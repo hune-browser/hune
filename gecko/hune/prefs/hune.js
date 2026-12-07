@@ -394,16 +394,18 @@ pref("hune.launcher.enabled", true);
 // with no default, so on a new profile Ctrl+T and the "+" button did
 // nothing (JOURNAL.md 2026-12-05, "Ctrl+T does nothing").
 pref("hune.browser.tabs.openNewTabPosition", -1);
-// New tab page sections, chosen in its own panel. Weather is off: when on,
+// New tab page sections (clock and greeting, the links under the search
+// field, the tasks button), chosen in its own panel and in Settings >
+// Appearance > New tab. Weather is off: when on,
 // the typed city goes to Open-Meteo (docs/connections.md).
 pref("hune.newtab.clock", true);
 pref("hune.newtab.frequent", true);
 pref("hune.newtab.tasks", true);
 // The tasks themselves (JSON list), kept on this device only.
 pref("hune.newtab.tasks.items", "[]");
-pref("hune.newtab.closed", true);
-pref("hune.newtab.recent", false);
-// New tab wallpaper (Settings > Wallpaper): "dunes" (Hune's pictures, day
+// The night picture with the orange horizon (off: the plain starry night).
+pref("hune.newtab.glow", true);
+// New tab wallpaper (Settings > Wallpaper): "dunes" (Hune's deserts, day
 // and night), "colour", "gradient", "photos" (the photo pack, one photo per
 // launch) or "custom" (an image the user picked, copied into the profile as
 // hune-newtab-background; it never leaves the device).

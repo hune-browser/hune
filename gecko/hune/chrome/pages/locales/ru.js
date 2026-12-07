@@ -11,6 +11,18 @@ globalThis.HuneLocales.ru = {
   "Good morning": "Доброе утро",
   "Good afternoon": "Добрый день",
   "Good evening": "Добрый вечер",
+  "Clock and greeting": "Clock and greeting",
+  "The time and a greeting above the search field.":
+    "The time and a greeting above the search field.",
+  "Recent links": "Recent links",
+  "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.":
+    "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.",
+  "Tasks button": "Tasks button",
+  "The small button at the bottom left that opens your to-do list.":
+    "The small button at the bottom left that opens your to-do list.",
+  "Orange horizon at night": "Orange horizon at night",
+  "The night picture with the orange horizon, instead of the plain starry sky.":
+    "The night picture with the orange horizon, instead of the plain starry sky.",
   "Search or enter address": "Введите запрос или адрес",
   "Most visited": "Часто посещаемые",
   "Sites you visit often will gather here.":
@@ -874,4 +886,23 @@ globalThis.HuneLocales.ru = {
   "Go to space 1 to 9": "Перейти в пространство 1–9",
   "1 to 9": "1–9",
   "Your colour later, in Settings": "Ваш цвет — позже, в настройках",
+  // settings, bookmarks and history (v0.9 P6)
+  "Some of your sites have no icon yet": "У некоторых ваших сайтов ещё нет значка",
+  "Hune can ask each site once for its icon. No cookies are sent. Nothing is fetched until you press the button.": "Hune может один раз запросить значок у каждого сайта. Файлы cookie не отправляются. Ничего не загружается, пока вы не нажмёте кнопку.",
+  "Fetch icons": "Получить значки",
+  "No thanks": "Нет, спасибо",
+  "Fetching icons": "Получение значков",
+  "Stopped": "Остановлено",
+  "Icons fetched": "Значки получены",
+  "New tab background": "Фон новой вкладки",
+  "The colour, gradient or photo of the new tab page.": "Цвет, градиент или фото страницы новой вкладки.",
+  "Show the picture-in-picture button on videos": "Показывать кнопку «Картинка в картинке» на видео",
+  "A small button on each video. Off: picture-in-picture stays in the right-click menu.": "Небольшая кнопка на каждом видео. Выключено: «Картинка в картинке» остаётся в меню правой кнопки.",
+  "Choose": "Выбрать",
+  "Find a shortcut": "Найти сочетание клавиш",
+  "No shortcut matches.": "Нет подходящих сочетаний.",
+  "Tabs and windows": "Вкладки и окна",
+  "Navigation": "Навигация",
+  "Page": "Страница",
+  "Spaces and layout": "Пространства и вид",
 };

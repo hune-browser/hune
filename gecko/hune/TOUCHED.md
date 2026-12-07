@@ -66,7 +66,7 @@ Added by Hune (new files, no merge conflict possible):
 | `hune/locales.ts` (`NAMED`, `HIDDEN_FILES`), `hune/strings.ts`                                                                        | Each Firefox/Mozilla left in Mozilla's language files renamed, emptied, kept (short whitelist with reasons) or marked hidden; `--check` fails on any other visible Firefox, Mozilla, Floorp or Ablaze | Names                   |
 | `hune/apply.ts` `editVersionInfo`                                                                                                     | Windows properties of every `.exe`: company Flukx Studio, product Hune, no trademark line (resource rewritten in place, never grown)                                                                  | Names                   |
 | `browser-features/chrome/common/hune-{zoom,copy,site}/`, `hune-spaces/{looks,dialog}.ts`, `hune-theme/layout.ts` (Earlier fold)       | Zoom at the pointer, copy button, site panel section, space looks and card, Earlier fold                                                                                                              | Big pass                |
-| `hune/chrome/pages/{import.js,import.css,base.css}`, `newtab.*` rewritten, `backgrounds/dunes-{day,night}.webp`, `hune/art/dunes.py`  | Importer, shared page styles, new tab with Hune's own dune pictures (rendered by a dev script)                                                                                                        | Big pass                |
+| `hune/chrome/pages/{import.js,import.css,base.css}`, `newtab.*` rewritten, `backgrounds/desert-*.webp`  | Importer, shared page styles, new tab on Hune's desert pictures (`.da/hero-*.jpg`)                                                                                                        | Big pass                |
 | `hune/chrome/theme/reader.css`                                                                                                        | Reader view in Hune's colours                                                                                                                                                                         | Big pass                |
 | `browser-features/chrome/common/hune-media/`, `hune/chrome/actors/HuneMedia{Parent,Child}.sys.mjs`, `HuneMediaCore.mjs` | Switching space pauses the videos of the space left, music keeps playing (`hune.media.pauseVideosOnSpaceSwitch`); Settings switches for it and for Firefox's picture-in-picture on tab switch (off) | Core bugs (B7) |
 | `hune/chrome/modules/HuneDefaultBrowser.sys.mjs` (`startup`, one `category` line in `hune/chrome/hune.manifest`), `hune/default_browser_test.ts` | "Make default" opens ms-settings: through the system handler, not explorer.exe; Firefox's own buttons (about:preferences) call the same | Core bugs (B2) |
@@ -222,10 +222,6 @@ No Floorp file. Hune's files:
 | `browser-features/modules/actors/NR{StartPage,SearchEngine,WelcomePage,Workspaces}Child.sys.mts`, `NR{WelcomePage,Workspaces}Parent.sys.mts` | Dev-port trust checks compiled out of release builds; debug lines no longer print the dev port | v0.9 P0 dev URLs |
 | `browser-features/modules/modules/NoranekoUpdateChecker.sys.mts`, `os-automotor/OSFrontEndManager.sys.mts` | Both always used a dev address (`update.xml` on port 5173, progress window on 5192); release builds have none, the checker returns nothing and no window opens (neither module is imported today) | v0.9 P0 dev URLs |
 | `browser-features/chrome/common/designs/utils/css.ts` (`getDevIconBasePath`) | The raw-CSS branch's icon base is the designs dev server only in a dev build | v0.9 P0 dev URLs |
-| `hune/chrome/theme/{frame,menus,misc,topbar}.css`, `hune.css`, `pages.css` (one `@import` line each), new `private.css`, `private-mark.svg`, `private-logo.svg` | Chrome and popups: `--hune-popup` (panel colour washed with the space colour) for menus, panels and the address results; address field keeps its size on focus, 2 px ring, side field ends inside the sidebar; site panel redone; zoom pill; window buttons reach the corner; private window and about:privatebrowsing in Hune's graphite, not violet | v0.9 P5 |
-| `browser-features/chrome/common/hune-zoom/{index,types}.ts` | Page zoom level pill (Ctrl+wheel, Ctrl +/-, menu) with a reset, 1.5 s | v0.9 P5 |
-| `browser-features/chrome/common/hune-theme/shortcut-list.ts` (new), `hune/shortcuts.ts` (new), `docs/shortcuts.md` | One list of every shortcut of the window; the doc's tables are generated from it | v0.9 P5 |
-| `hune/qa-chrome.ts` (new), `hune/qa.ts` (import, `go` lines, default list), `hune/visual.ts` (popup screens appended), `hune/check.ts`, `hune/{chrome_popups,shortcuts}_test.ts` | QA checks urlbar-focus, popup-tint, caption-corner, private, zoom-pill, shortcuts, edge-distance | v0.9 P5 |
 
 ## v0.9 P2: sidebar, spaces and compact mode
 
@@ -245,3 +241,37 @@ No Floorp file unless listed. Hune's files:
 | `browser-features/chrome/common/hune-tabs/{index,looks,editor,menus,folders,types}.ts`, `hune/chrome/theme/folders.css` (new, imported last by `hune.css`) | Tab folders: Hune's folder button, editor (name, free colour, space icon) and menus over Firefox's tab groups; the look kept by group id in `hune.tabs.folders` (JOURNAL, "v0.9 P3") | v0.9 P3 |
 | `hune/prefs/sidebar.js` (two prefs appended), `hune-theme/locale.ts` (twelve lines appended at the end of each language, P9's file) | `hune.tabs.folders`, drag a tab onto another to make a folder; the folder strings, translated so `locales_pages_test.ts` passes, for P9 to review | v0.9 P3 |
 | `hune/qa-folders.ts` (new), `hune/folders_test.ts` (new), `hune/qa.ts` (import, doc and `go` lines), `hune/check.ts` ("folder tests"), `hune/visual.ts` (`folderMockup`, screens `folders`, `folder-editor`, `folders-icons-only`, `menu-folder`, `menu-tab-folders`; `closeOverlays` removes the editor) | QA check `folders` and the folder bench screens (CA-30 to CA-32) | v0.9 P3 |
+| `hune/chrome/theme/{frame,menus,misc,topbar}.css`, `hune.css`, `pages.css` (one `@import` line each), new `private.css`, `private-mark.svg`, `private-logo.svg` | Chrome and popups: `--hune-popup` (panel colour washed with the space colour) for menus, panels and the address results; address field keeps its size on focus, 2 px ring, side field ends inside the sidebar; site panel redone; zoom pill; window buttons reach the corner; private window and about:privatebrowsing in Hune's graphite, not violet | v0.9 P5 |
+| `browser-features/chrome/common/hune-zoom/{index,types}.ts` | Page zoom level pill (Ctrl+wheel, Ctrl +/-, menu) with a reset, 1.5 s | v0.9 P5 |
+| `browser-features/chrome/common/hune-theme/shortcut-list.ts` (new), `hune/shortcuts.ts` (new), `docs/shortcuts.md` | One list of every shortcut of the window; the doc's tables are generated from it | v0.9 P5 |
+| `hune/qa-chrome.ts` (new), `hune/qa.ts` (import, `go` lines, default list), `hune/visual.ts` (popup screens appended), `hune/check.ts`, `hune/{chrome_popups,shortcuts}_test.ts` | QA checks urlbar-focus, popup-tint, caption-corner, private, zoom-pill, shortcuts, edge-distance | v0.9 P5 |
+
+## v0.9 P6: Hune pages
+
+| File | Why | Phase |
+| --- | --- | --- |
+| `hune/chrome/pages/base.css` | No glow or stars behind the pages (#19) | v0.9 P6 |
+| `hune/chrome/pages/settings.js`, `settings-coverage.json`, `settings_coverage_test.ts` | New tab background reachable from General, `#wallpaper` opens it, the picture-in-picture button setting, the list of every old setting and its place (CA-62) | v0.9 P6 |
+| `hune/chrome/theme/pages.css` (error pages block at the end; an `@import` did not load in the user sheet) | Hune design for about:neterror, certerror and httpsonlyerror (#1b, CA-61) | v0.9 P6 |
+| `hune/chrome/pages/bookmarks.js`, `library.css` | Breadcrumb with clickable folders (CA-63) | v0.9 P6 |
+| `hune/chrome/modules/HuneFavicons.sys.mjs`, `HuneFaviconsCore.mjs`, `hune/chrome/pages/favicons.js`, `bookmarks.html`, `history.html`, `favicons_test.ts` | Offer to fetch the icons of imported sites (#26) | v0.9 P6 |
+| `hune/qa-hunepages.ts`, `hune/qa.ts` (registration), `hune/visual.ts` (error and bookmarks screens declare what they must show) | QA `pages-glow`, `neterror` | v0.9 P6 |
+| `hune/chrome/pages/locales/*.js` | Strings of the above, in the 11 locales (French read, others drafts) | v0.9 P6 |
+| `hune/shortcut-page-data.ts`, `hune/chrome/pages/shortcut-data.js` (generated), `shortcut_page_data_test.ts`, `settings.html`, `settings.js`, `settings.css` | Settings > Keyboard shortcuts lists P5's SHORTCUT_LIST by section, with a search field | v0.9 P6 |
+## v0.9 P4: space theme and transparency
+
+No Floorp file. Hune's files:
+
+| File | Why | Phase |
+| --- | --- | --- |
+| `browser-features/chrome/common/hune-space-theme/{index,model,panel}.ts`, its test | In-panel colour picker (saturation and brightness area, hue strip, hex field) instead of a hidden `<input type=color>`; the global tint (`hune.theme.tint`, `hune.theme.tint.angle`) under every space; the transparency control only where Windows 11 draws a backdrop | v0.9 P4 |
+| `hune/chrome/theme/space-theme.css`, `hune/prefs/space-theme.js` | The loading backdrop (#56) removed; the tint layer; the frame stays plain without a backdrop; the picker's look; the tint prefs | v0.9 P4 |
+| `hune/qa-theme.ts` (new), `hune/qa.ts` (registration lines), `hune/qa_sandbox_test.ts` (one `NOT_A_BROWSER` line) | QA `space-colour`, `mica`, `loading-clean`, `global-tint` (CA-40 to CA-43) | v0.9 P4 |
+| `hune/visual.ts` (screen `space-theme-picker`, `loading` title) | The picker and the plain loading card in the bench | v0.9 P4 |
+| `browser-features/chrome/common/hune-theme/locale.ts` (three strings in each dictionary) | "Hue", "Saturation and brightness", "Hex colour": the page locale test needs them in the 11 languages (P9's file, lines added only) | v0.9 P4 |
+| `.github/workflows/hune-gecko-windows.yml` (input `installer_bench`, last steps) | Times the installer on the runner (packing variants, Defender on and off, omni.ja, Firefox's installer) and uploads `installer-bench` | v0.9 P8 |
+| `hune/installer/hune.iss`, `hune/installer.ts` (`HuneCompression`, `HuneSolid`, `--out`, `--compression`, `--solid`) | Packing overridable for the bench; defaults unchanged | v0.9 P8 |
+| `hune/branding/icon.svg`, `icon-small.svg`, `icons/*`, `icon-sheet.py` | App icon with air around the mark (56 to 62 % of the tile); a local script draws a comparison sheet beside Windows icons into `_dist` (not committed: third-party pixels) | v0.9 P8 |
+| `hune/branding/icon-private*.svg`, `icons/private/*`, `render-icons.py`; `hune/apply.ts` (private logo and toolbar icon), `hune/package.ts` (rcedit icon on `private_browsing.exe`; `omni.ja` packing by default, `--no-omni`, strings check before packing), `hune/strings.ts` (a packed folder is reported, not passed) | Hune's private icon (graphite tile, sand mark from P5's private mark) for the private window, its shortcut and the private start page | v0.9 P8 |
+| `.github/workflows/hune-gecko-windows.yml` (bench step) | The bench times the loose files against the omni.ja package that ships | v0.9 P8 |
+| Limit: the private window's own icon group in `hune.exe` | rcedit replaces the first icon group only; `private_browsing.exe` has Hune's private icon, the window icon stays Hune's standard one (`docs/light.md`) | v0.9 P8 |

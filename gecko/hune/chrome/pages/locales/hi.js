@@ -11,6 +11,18 @@ globalThis.HuneLocales.hi = {
   "Good morning": "सुप्रभात",
   "Good afternoon": "नमस्कार",
   "Good evening": "शुभ संध्या",
+  "Clock and greeting": "Clock and greeting",
+  "The time and a greeting above the search field.":
+    "The time and a greeting above the search field.",
+  "Recent links": "Recent links",
+  "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.":
+    "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.",
+  "Tasks button": "Tasks button",
+  "The small button at the bottom left that opens your to-do list.":
+    "The small button at the bottom left that opens your to-do list.",
+  "Orange horizon at night": "Orange horizon at night",
+  "The night picture with the orange horizon, instead of the plain starry sky.":
+    "The night picture with the orange horizon, instead of the plain starry sky.",
   "Search or enter address": "खोजें या पता दर्ज करें",
   "Most visited": "सबसे ज़्यादा देखी गई साइटें",
   "Sites you visit often will gather here.":
@@ -873,4 +885,23 @@ globalThis.HuneLocales.hi = {
   "Go to space 1 to 9": "स्पेस 1 से 9 पर जाएँ",
   "1 to 9": "1 से 9",
   "Your colour later, in Settings": "आपका रंग बाद में, सेटिंग में",
+  // settings, bookmarks and history (v0.9 P6)
+  "Some of your sites have no icon yet": "आपकी कुछ साइटों का अभी आइकन नहीं है",
+  "Hune can ask each site once for its icon. No cookies are sent. Nothing is fetched until you press the button.": "Hune हर साइट से एक बार उसका आइकन माँग सकता है। कोई कुकी नहीं भेजी जाती। बटन दबाने तक कुछ भी नहीं लाया जाता।",
+  "Fetch icons": "आइकन लाएँ",
+  "No thanks": "नहीं, धन्यवाद",
+  "Fetching icons": "आइकन लाए जा रहे हैं",
+  "Stopped": "रोका गया",
+  "Icons fetched": "आइकन आ गए",
+  "New tab background": "नए टैब की पृष्ठभूमि",
+  "The colour, gradient or photo of the new tab page.": "नए टैब पेज का रंग, ग्रेडिएंट या फ़ोटो।",
+  "Show the picture-in-picture button on videos": "वीडियो पर पिक्चर-इन-पिक्चर बटन दिखाएँ",
+  "A small button on each video. Off: picture-in-picture stays in the right-click menu.": "हर वीडियो पर एक छोटा बटन। बंद होने पर पिक्चर-इन-पिक्चर राइट-क्लिक मेन्यू में रहता है।",
+  "Choose": "चुनें",
+  "Find a shortcut": "शॉर्टकट खोजें",
+  "No shortcut matches.": "कोई शॉर्टकट मेल नहीं खाता।",
+  "Tabs and windows": "टैब और विंडो",
+  "Navigation": "नेविगेशन",
+  "Page": "पेज",
+  "Spaces and layout": "स्पेस और लेआउट",
 };

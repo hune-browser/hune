@@ -337,3 +337,25 @@ Deno.test("CA-04 : a light setup installs for all users and fetches the packs th
   );
   assert(ISS.includes("(Copy(Result, 1, 8) = 'https://')"));
 });
+
+Deno.test("P8: the bench's packing variants override the defaults only when asked", () => {
+  const def = isccArgs(VERSION, "C:\\src\\Hune", "C:\\out");
+  assert(!def.some((a) => /^\/DHune(Compression|Solid)=/.test(a)));
+  assert(/^#define HuneCompression "lzma2\/ultra64"$/m.test(ISS));
+  const zip = isccArgs(VERSION, "C:\\src\\Hune", "C:\\out", {
+    compression: "zip",
+    solid: "no",
+  });
+  assert(zip.includes("/DHuneCompression=zip"));
+  assert(zip.includes("/DHuneSolid=no"));
+});
+
+Deno.test("hune.iss holds no control character and cleans the browser folder", () => {
+  // deno-lint-ignore no-control-regex
+  assertEquals(ISS.match(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g), null);
+  const names = section("InstallDelete").map((l) => entry(l).Name);
+  for (const dir of ["actors", "chrome", "components", "defaults", "modules"]) {
+    const expected = ["{app}", "browser", dir].join("\\");
+    assert(names.includes(expected), `InstallDelete misses ${expected}`);
+  }
+});

@@ -11,6 +11,18 @@ globalThis.HuneLocales.zh = {
   "Good morning": "早上好",
   "Good afternoon": "下午好",
   "Good evening": "晚上好",
+  "Clock and greeting": "Clock and greeting",
+  "The time and a greeting above the search field.":
+    "The time and a greeting above the search field.",
+  "Recent links": "Recent links",
+  "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.":
+    "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.",
+  "Tasks button": "Tasks button",
+  "The small button at the bottom left that opens your to-do list.":
+    "The small button at the bottom left that opens your to-do list.",
+  "Orange horizon at night": "Orange horizon at night",
+  "The night picture with the orange horizon, instead of the plain starry sky.":
+    "The night picture with the orange horizon, instead of the plain starry sky.",
   "Search or enter address": "搜索或输入网址",
   "Most visited": "常用网站",
   "Sites you visit often will gather here.":
@@ -866,4 +878,23 @@ globalThis.HuneLocales.zh = {
   "Go to space 1 to 9": "切换到空间 1 到 9",
   "1 to 9": "1 到 9",
   "Your colour later, in Settings": "稍后在设置中选择颜色",
+  // settings, bookmarks and history (v0.9 P6)
+  "Some of your sites have no icon yet": "你的一些网站还没有图标",
+  "Hune can ask each site once for its icon. No cookies are sent. Nothing is fetched until you press the button.": "Hune 可以向每个网站请求一次图标。不会发送 Cookie。在你按下按钮之前不会获取任何内容。",
+  "Fetch icons": "获取图标",
+  "No thanks": "不用了",
+  "Fetching icons": "正在获取图标",
+  "Stopped": "已停止",
+  "Icons fetched": "图标已获取",
+  "New tab background": "新标签页背景",
+  "The colour, gradient or photo of the new tab page.": "新标签页的颜色、渐变或照片。",
+  "Show the picture-in-picture button on videos": "在视频上显示画中画按钮",
+  "A small button on each video. Off: picture-in-picture stays in the right-click menu.": "每个视频上的小按钮。关闭后，画中画仍可通过右键菜单使用。",
+  "Choose": "选择",
+  "Find a shortcut": "查找快捷键",
+  "No shortcut matches.": "没有匹配的快捷键。",
+  "Tabs and windows": "标签页和窗口",
+  "Navigation": "导航",
+  "Page": "页面",
+  "Spaces and layout": "空间和布局",
 };

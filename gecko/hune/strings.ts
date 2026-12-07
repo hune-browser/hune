@@ -274,6 +274,12 @@ function visibleText(text: string): string {
  * those as "Floorp" and "Ablaze", see hune/locales.ts).
  */
 function checkRuntime(binDir: string): number {
+  if (existsSync(path.join(binDir, "omni.ja"))) {
+    console.log(
+      `${binDir} is packed in omni.ja: the built-in languages were checked by hune/package.ts before packing`,
+    );
+    return 0;
+  }
   let bad = 0;
   const reasons = new Map<string, number>();
   const allow = (id: string, word: string, rel: string, text: string) => {

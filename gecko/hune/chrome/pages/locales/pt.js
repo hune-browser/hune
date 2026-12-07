@@ -11,6 +11,18 @@ globalThis.HuneLocales.pt = {
   "Good morning": "Bom dia",
   "Good afternoon": "Boa tarde",
   "Good evening": "Boa noite",
+  "Clock and greeting": "Clock and greeting",
+  "The time and a greeting above the search field.":
+    "The time and a greeting above the search field.",
+  "Recent links": "Recent links",
+  "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.":
+    "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.",
+  "Tasks button": "Tasks button",
+  "The small button at the bottom left that opens your to-do list.":
+    "The small button at the bottom left that opens your to-do list.",
+  "Orange horizon at night": "Orange horizon at night",
+  "The night picture with the orange horizon, instead of the plain starry sky.":
+    "The night picture with the orange horizon, instead of the plain starry sky.",
   "Search or enter address": "Pesquise ou digite um endereço",
   "Most visited": "Mais visitados",
   "Sites you visit often will gather here.":
@@ -872,4 +884,23 @@ globalThis.HuneLocales.pt = {
   "Go to space 1 to 9": "Ir para o espaço 1 a 9",
   "1 to 9": "1 a 9",
   "Your colour later, in Settings": "Sua cor depois, nas configurações",
+  // settings, bookmarks and history (v0.9 P6)
+  "Some of your sites have no icon yet": "Alguns dos seus sites ainda não têm ícone",
+  "Hune can ask each site once for its icon. No cookies are sent. Nothing is fetched until you press the button.": "O Hune pode pedir uma vez o ícone a cada site. Nenhum cookie é enviado. Nada é descarregado até carregar no botão.",
+  "Fetch icons": "Obter ícones",
+  "No thanks": "Não, obrigado",
+  "Fetching icons": "A obter ícones",
+  "Stopped": "Parado",
+  "Icons fetched": "Ícones obtidos",
+  "New tab background": "Fundo do novo separador",
+  "The colour, gradient or photo of the new tab page.": "A cor, o gradiente ou a foto da página do novo separador.",
+  "Show the picture-in-picture button on videos": "Mostrar o botão de imagem em imagem nos vídeos",
+  "A small button on each video. Off: picture-in-picture stays in the right-click menu.": "Um botão pequeno em cada vídeo. Desativado: a imagem em imagem fica no menu do clique direito.",
+  "Choose": "Escolher",
+  "Find a shortcut": "Procurar um atalho",
+  "No shortcut matches.": "Nenhum atalho corresponde.",
+  "Tabs and windows": "Separadores e janelas",
+  "Navigation": "Navegação",
+  "Page": "Página",
+  "Spaces and layout": "Espaços e disposição",
 };

@@ -24,6 +24,10 @@
 //               and the settings (backup of tabs and spaces) work; the
 //               Floorp actors Hune trimmed stay
 //               off web pages and the new tab (docs/light.md).
+//   pages-glow  no radial gradient (glow, stars) behind Hune's pages, day
+//               and night (v0.9 CA-60).
+//   neterror    a refused port shows Hune's error page, day and night, and
+//               its retry button reloads once the server is up (CA-61).
 //   routes      each hune:// address typed in the address bar and each
 //               about: page that leads to Hune's opens its page, and the
 //               bar shows hune://<name> (redesign T0).
@@ -34,6 +38,7 @@
 //   network     hosts contacted in N idle seconds against docs/connections.md.
 //   prefs       hune/prefcheck.ts against the running build (0 differ) and
 //               strict tracking protection on a new profile.
+//   newtab-page the new tab page: its three switches, at most five links, the desert picture
 //   newtab      first start in French opens one tab, the welcome tour; the
 //               tour with an import from a hand-made Zen profile; then
 //               Ctrl+T and the New tab button each open a tab, again after
@@ -106,6 +111,7 @@ import {
   checkZoomPill,
 } from "./qa-chrome.ts";
 import { checkNewTab } from "./qa-newtab.ts";
+import { checkNewTabPage } from "./qa-newtab-page.ts";
 import {
   checkBookmarks,
   checkMigration,
@@ -113,6 +119,7 @@ import {
 } from "./qa-onboarding.ts";
 import { checkPacks, checkPacksDownload } from "./qa-packs.ts";
 import { checkPages, checkRoutes } from "./qa-pages.ts";
+import { checkNetError, checkPagesGlow } from "./qa-hunepages.ts";
 import {
   checkNetwork,
   checkOffline,
@@ -148,6 +155,13 @@ export * from "./qa-features.ts";
 export * from "./qa-system.ts";
 export * from "./qa-packs.ts";
 export * from "./qa-newtab.ts";
+import {
+  checkGlobalTint,
+  checkLoadingClean,
+  checkMica,
+  checkSpaceColour,
+} from "./qa-theme.ts";
+export * from "./qa-theme.ts";
 export * from "./qa-sidebar.ts";
 export * from "./qa-chrome.ts";
 export * from "./qa-folders.ts";
@@ -233,7 +247,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   const only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,folders",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders",
   ).split(",");
   const langs = arg("--langs", "en-US,fr,de").split(",");
   const themes = arg("--themes", "day,night").split(",");
@@ -260,9 +274,12 @@ async function main(): Promise<void> {
   await go("migration", (d, f) => checkMigration(bin, d, f));
   await go("newtab", (d, f) => checkNewTab(bin, d, f));
   await go("newtab-url", (d, f) => checkNewTabUrl(bin, d, f));
+  await go("newtab-page", (d, f) => checkNewTabPage(bin, d, f));
   await go("no-dev-urls", (d, f) => checkNoDevUrls(bin, d, f));
   await go("adblock-unpinned", (d, f) => checkAdblockUnpinned(bin, d, f));
   await go("sandbox-dirs", (d, f) => checkSandboxDirs(bin, d, f));
+  await go("pages-glow", (d, f) => checkPagesGlow(bin, d, f));
+  await go("neterror", (d, f) => checkNetError(bin, d, f));
   await go("urlbar-focus", (d, f) => checkUrlbarFocus(bin, d, f));
   await go("popup-tint", (d, f) => checkPopupTint(bin, d, f));
   await go("caption-corner", (d, f) => checkCaptionCorner(bin, d, f));
@@ -288,6 +305,10 @@ async function main(): Promise<void> {
     "network",
     (d, f) => checkNetwork(bin, Number(arg("--network-seconds", "120")), d, f),
   );
+  await go("space-colour", (d, f) => checkSpaceColour(bin, d, f));
+  await go("mica", (d, f) => checkMica(bin, d, f));
+  await go("loading-clean", (d, f) => checkLoadingClean(bin, d, f));
+  await go("global-tint", (d, f) => checkGlobalTint(bin, d, f));
   await go("packs", (d, f) => checkPacks(bin, d, f));
   await go(
     "packs-download",

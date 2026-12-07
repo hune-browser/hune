@@ -243,6 +243,14 @@
             },
             {
               kind: "action",
+              label: "New tab background",
+              hint: "The colour, gradient or photo of the new tab page.",
+              button: "Choose",
+              run: () => openWallpaper(),
+              keywords: "wallpaper background new tab image",
+            },
+            {
+              kind: "action",
               label: "Profile folder",
               hint: "Where Hune keeps your bookmarks, history and settings on this computer.",
               button: "Open",
@@ -414,6 +422,38 @@
               keywords:
                 "wallpaper background colour color gradient photo photos image desert dunes new tab",
             },
+            {
+              kind: "toggle",
+              label: "Orange horizon at night",
+              hint: "The night picture with the orange horizon, instead of the plain starry sky.",
+              pref: "hune.newtab.glow",
+              fallback: true,
+              keywords: "new tab night glow horizon orange desert picture",
+            },
+            {
+              kind: "toggle",
+              label: "Clock and greeting",
+              hint: "The time and a greeting above the search field.",
+              pref: "hune.newtab.clock",
+              fallback: true,
+              keywords: "new tab clock time date greeting hello",
+            },
+            {
+              kind: "toggle",
+              label: "Recent links",
+              hint: "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.",
+              pref: "hune.newtab.frequent",
+              fallback: true,
+              keywords: "new tab shortcuts links sites frequent recent favourites bookmarks",
+            },
+            {
+              kind: "toggle",
+              label: "Tasks button",
+              hint: "The small button at the bottom left that opens your to-do list.",
+              pref: "hune.newtab.tasks",
+              fallback: true,
+              keywords: "new tab tasks todo to-do list button",
+            },
           ],
         },
         {
@@ -545,6 +585,14 @@
               pref: "media.videocontrols.picture-in-picture.enable-when-switching-tabs.enabled",
               fallback: false,
               keywords: "picture-in-picture pip floating player video tab switch",
+            },
+            {
+              kind: "toggle",
+              label: "Show the picture-in-picture button on videos",
+              hint: "A small button on each video. Off: picture-in-picture stays in the right-click menu.",
+              pref: "media.videocontrols.picture-in-picture.video-toggle.enabled",
+              fallback: false,
+              keywords: "picture-in-picture pip video button toggle overlay",
             },
           ],
         },
@@ -1202,23 +1250,13 @@
     },
   ];
 
+  /** Every shortcut of the window, by section (shortcut-data.js, generated
+   * from hune-theme/shortcut-list.ts). */
+  function shortcutSections() {
+    return globalThis.HuneShortcutList ?? [];
+  }
   function SHORTCUTS() {
-    return [
-      ["Ctrl+T", "Quick search in a new tab"],
-      ["Alt+click", "Glance at a link"],
-      ["Ctrl+Alt+wheel", "Zoom on a spot (Escape: back to 100 %)"],
-      ["Ctrl+W", "Close tab"],
-      ["Ctrl+Shift+T", "Reopen closed tab"],
-      ["Ctrl+Tab", "Recent tabs"],
-      ["Ctrl+1 to 9", "Go to space 1 to 9"],
-      ["Ctrl+Alt+Right", "Next space"],
-      ["Ctrl+Alt+Left", "Previous space"],
-      ["Ctrl+L", "Address bar"],
-      ["Ctrl+F", "Find in page"],
-      ["Ctrl+Shift+O", "Bookmarks"],
-      ["Ctrl+Shift+Y", "Downloads"],
-      ["Ctrl+Shift+P", "Private window"],
-    ];
+    return shortcutSections().flatMap((s) => s.keys);
   }
 
   // --- custom rows ------------------------------------------------------------
@@ -1820,16 +1858,44 @@
     prefs.addObserver(SHORTCUTS_PREF, observer);
     addEventListener("unload", () => prefs.removeObserver(SHORTCUTS_PREF, observer));
 
-    const dl = document.createElement("dl");
-    dl.className = "keys";
-    for (const [keys, action] of SHORTCUTS()) {
-      const dt = document.createElement("dt");
-      dt.textContent = t(action);
-      const dd = document.createElement("dd");
-      kbdLine(dd, keys.split("+"));
-      dl.append(dt, dd);
-    }
-    box.append(own, status, dl);
+    const find = make("label", "field keys-find");
+    const findInput = document.createElement("input");
+    findInput.type = "search";
+    findInput.placeholder = t("Find a shortcut");
+    findInput.autocomplete = "off";
+    find.append(svg("search", "s14"), findInput);
+    const groups = shortcutSections().map(({ section, keys }) => {
+      const title = make("div", "group-title", t(section));
+      const list = document.createElement("dl");
+      list.className = "keys";
+      const lines = keys.map(([combo, action]) => {
+        const dt = document.createElement("dt");
+        dt.textContent = t(action);
+        const dd = document.createElement("dd");
+        kbdLine(dd, combo.split("+"));
+        list.append(dt, dd);
+        return { dt, dd, text: `${combo} ${action} ${t(action)}`.toLowerCase() };
+      });
+      return { title, list, lines };
+    });
+    const empty = make("p", "hint", t("No shortcut matches."));
+    empty.hidden = true;
+    findInput.addEventListener("input", () => {
+      const words = findInput.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      let any = false;
+      for (const g of groups) {
+        let shown = 0;
+        for (const l of g.lines) {
+          const hit = words.every((w) => l.text.includes(w));
+          l.dt.hidden = l.dd.hidden = !hit;
+          if (hit) shown++;
+        }
+        g.title.hidden = g.list.hidden = shown === 0;
+        any ||= shown > 0;
+      }
+      empty.hidden = any;
+    });
+    box.append(own, status, find, ...groups.flatMap((g) => [g.title, g.list]), empty);
   }
 
   // --- helpers of the redesigned rows -------------------------------------------
@@ -2666,6 +2732,17 @@
 
   // --- one section at a time -----------------------------------------------------
   let current = "";
+  // The new tab page's button and old links say "#wallpaper": that control
+  // now sits in Appearance, "New tab".
+  const sectionOf = (hash) =>
+    hash === "#wallpaper" ? "appearance" : core.sectionFor(hash);
+  function openWallpaper() {
+    if (location.hash !== "#appearance") location.hash = "appearance";
+    show(
+      "appearance",
+      sectionsBox.querySelector('#appearance .row[data-search*="wallpaper"]'),
+    );
+  }
   function show(id, rowEl) {
     const known = SECTIONS.some((s) => s.id === id) ? id : "general";
     const changed = known !== current;
@@ -2685,7 +2762,8 @@
     }
   }
   const fromHash = () => {
-    show(core.sectionFor(location.hash));
+    show(sectionOf(location.hash));
+    if (location.hash === "#wallpaper") openWallpaper();
     clearSearch();
   };
   addEventListener("hashchange", fromHash);
@@ -2745,5 +2823,6 @@
     });
   }
 
-  show(core.sectionFor(location.hash));
+  show(sectionOf(location.hash));
+  if (location.hash === "#wallpaper") openWallpaper();
 })();

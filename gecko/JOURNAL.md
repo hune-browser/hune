@@ -2729,6 +2729,22 @@ surface reads the same files is not proven (question for Thomas). The
 dialogs the settings page opens (certificates, primary password) are
 Firefox's own chrome dialogs and were never styled by `pages.css`.
 
+## 2026-12-06 - CI: the `real-folders` flake (`ci/real-folders-flake`)
+
+`real-folders` (hune/qa-sandbox.ts) failed at random: `Mozilla\Firefox\profiles.ini`
+appeared under `%APPDATA%` while a guarded script ran. Run 47705139645 audited
+file writes on the runner (event 4663) and process starts (4688): the only
+writer was the runner image's own Firefox, started by its scheduled task
+`\Mozilla\Firefox Default Browser Agent` (`firefox.exe --backgroundtask
+defaultagent`), a few minutes after boot. No Hune process wrote there.
+
+Fix: `hune/ci/runner-folders.ps1 -Prepare`, the first step of every job that
+runs the guarded scripts (test, windows, release), disables the runner's
+Mozilla scheduled tasks and stops any of its processes; `-Report` keeps the
+audit log. The same branch makes the visual bench (night-2x shard) start a
+new session once when Marionette stops answering and end with failed lines
+instead of dying.
+
 ## 2026-12-06, v0.9 P5: browser chrome and popups
 
 - Read Firefox 161's own sheets from the runtime (`urlbar.css`,
@@ -2755,6 +2771,20 @@ Firefox's own chrome dialogs and were never styled by `pages.css`.
 - Shortcuts: `hune-theme/shortcut-list.ts` is the list; `hune/shortcuts.ts`
   writes the doc, a test keeps them equal, QA `shortcuts` fails on any
   `<key>` of the window that is neither listed nor in `UNLISTED`.
+
+## 2026-12-06 — v0.9 P8: icon, installer run time
+
+- App icon: the mark takes 56 to 62 % of the tile (was 80 % in the 16 to 32
+  px variant), measured by `hune/icon_test.ts` on the rendered PNGs; the
+  private icon (graphite tile, P5's private mark) follows the same rule.
+- Installer run time, measured on the CI runner (`installer_bench`):
+  decoding 372 MB of LZMA costs about 10 s whatever the dictionary; the
+  12,500 small files cost the other 8 s. `omni.ja` is now the default of
+  `package.ts` (17.9 s to 9.9 s, Firefox 13.0 s). Details and the update
+  consequences: `docs/light.md`, "Installer run time".
+- Limit: the private window's own icon group inside `hune.exe` is not
+  replaced (rcedit sets the first icon group only); `private_browsing.exe`
+  is.
 
 ## 2026-12-06 - v0.9 P3: tab folders with a colour and an icon (`features/v09-p3`)
 

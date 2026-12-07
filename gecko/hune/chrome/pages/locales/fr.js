@@ -10,6 +10,18 @@ globalThis.HuneLocales.fr = {
   "Good morning": "Bonjour",
   "Good afternoon": "Bon après-midi",
   "Good evening": "Bonsoir",
+  "Clock and greeting": "Heure et salutation",
+  "The time and a greeting above the search field.":
+    "L’heure et une salutation au-dessus de la barre de recherche.",
+  "Recent links": "Liens récents",
+  "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.":
+    "Jusqu’à cinq pages de votre historique et de vos marque-pages, sous la barre de recherche. Rien ne quitte votre appareil.",
+  "Tasks button": "Bouton Tâches",
+  "The small button at the bottom left that opens your to-do list.":
+    "Le petit bouton en bas à gauche qui ouvre votre liste de tâches.",
+  "Orange horizon at night": "Horizon orangé la nuit",
+  "The night picture with the orange horizon, instead of the plain starry sky.":
+    "L’image de nuit avec l’horizon orangé, au lieu du ciel étoilé simple.",
   "Search or enter address": "Rechercher ou saisir une adresse",
   "Most visited": "Les plus visités",
   "Sites you visit often will gather here.":
@@ -872,4 +884,23 @@ globalThis.HuneLocales.fr = {
   "Go to space 1 to 9": "Aller à l’espace 1 à 9",
   "1 to 9": "1 à 9",
   "Your colour later, in Settings": "Votre couleur plus tard, dans les réglages",
+  // settings, bookmarks and history (v0.9 P6)
+  "Some of your sites have no icon yet": "Certains de vos sites n’ont pas encore d’icône",
+  "Hune can ask each site once for its icon. No cookies are sent. Nothing is fetched until you press the button.": "Hune peut demander une fois son icône à chaque site. Aucun cookie n’est envoyé. Rien n’est téléchargé avant que vous appuyiez sur le bouton.",
+  "Fetch icons": "Récupérer les icônes",
+  "No thanks": "Non merci",
+  "Fetching icons": "Récupération des icônes",
+  "Stopped": "Arrêté",
+  "Icons fetched": "Icônes récupérées",
+  "New tab background": "Fond du nouvel onglet",
+  "The colour, gradient or photo of the new tab page.": "La couleur, le dégradé ou la photo de la page du nouvel onglet.",
+  "Show the picture-in-picture button on videos": "Afficher le bouton image dans l’image sur les vidéos",
+  "A small button on each video. Off: picture-in-picture stays in the right-click menu.": "Un petit bouton sur chaque vidéo. Désactivé : l’image dans l’image reste dans le menu du clic droit.",
+  "Choose": "Choisir",
+  "Find a shortcut": "Chercher un raccourci",
+  "No shortcut matches.": "Aucun raccourci ne correspond.",
+  "Tabs and windows": "Onglets et fenêtres",
+  "Navigation": "Navigation",
+  "Page": "Page",
+  "Spaces and layout": "Espaces et disposition",
 };

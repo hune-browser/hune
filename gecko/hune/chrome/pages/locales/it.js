@@ -11,6 +11,18 @@ globalThis.HuneLocales.it = {
   "Good morning": "Buongiorno",
   "Good afternoon": "Buon pomeriggio",
   "Good evening": "Buonasera",
+  "Clock and greeting": "Clock and greeting",
+  "The time and a greeting above the search field.":
+    "The time and a greeting above the search field.",
+  "Recent links": "Recent links",
+  "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.":
+    "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.",
+  "Tasks button": "Tasks button",
+  "The small button at the bottom left that opens your to-do list.":
+    "The small button at the bottom left that opens your to-do list.",
+  "Orange horizon at night": "Orange horizon at night",
+  "The night picture with the orange horizon, instead of the plain starry sky.":
+    "The night picture with the orange horizon, instead of the plain starry sky.",
   "Search or enter address": "Cerca o inserisci un indirizzo",
   "Most visited": "I più visitati",
   "Sites you visit often will gather here.":
@@ -872,4 +884,23 @@ globalThis.HuneLocales.it = {
   "Go to space 1 to 9": "Vai allo spazio da 1 a 9",
   "1 to 9": "da 1 a 9",
   "Your colour later, in Settings": "Il tuo colore più tardi, nelle impostazioni",
+  // settings, bookmarks and history (v0.9 P6)
+  "Some of your sites have no icon yet": "Alcuni dei tuoi siti non hanno ancora un’icona",
+  "Hune can ask each site once for its icon. No cookies are sent. Nothing is fetched until you press the button.": "Hune può chiedere una volta a ogni sito la sua icona. Non vengono inviati cookie. Non viene scaricato nulla finché non premi il pulsante.",
+  "Fetch icons": "Recupera le icone",
+  "No thanks": "No, grazie",
+  "Fetching icons": "Recupero delle icone",
+  "Stopped": "Interrotto",
+  "Icons fetched": "Icone recuperate",
+  "New tab background": "Sfondo della nuova scheda",
+  "The colour, gradient or photo of the new tab page.": "Il colore, il gradiente o la foto della pagina della nuova scheda.",
+  "Show the picture-in-picture button on videos": "Mostra il pulsante Picture-in-Picture sui video",
+  "A small button on each video. Off: picture-in-picture stays in the right-click menu.": "Un piccolo pulsante su ogni video. Disattivato: il Picture-in-Picture resta nel menu del clic destro.",
+  "Choose": "Scegli",
+  "Find a shortcut": "Cerca una scorciatoia",
+  "No shortcut matches.": "Nessuna scorciatoia corrisponde.",
+  "Tabs and windows": "Schede e finestre",
+  "Navigation": "Navigazione",
+  "Page": "Pagina",
+  "Spaces and layout": "Spazi e layout",
 };
