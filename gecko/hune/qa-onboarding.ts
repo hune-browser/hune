@@ -1307,7 +1307,7 @@ export async function checkEnginesBrands(
       }
     }
     // The import step: a browser that has a packaged logo never shows the
-    // generic globe or a letter (Waterfox has none: a letter is its tile).
+    // generic globe or a letter (every browser Hune names has one; the letter is only for an unknown browser).
     base = await plant(s, {
       browsers: FOUR_BROWSERS,
       origins: ["http://127.0.0.1:9"],
@@ -1346,7 +1346,7 @@ export async function checkEnginesBrands(
     d.browsers = browsers;
     const PACKAGED_BROWSERS = "chrome://hune-pages/content/browsers/";
     const WITH_LOGO =
-      /^(Firefox|Chrome|Edge|Zen|Brave|Opera|Vivaldi|LibreWolf)/;
+      /^(Firefox|Chrome|Chromium|Edge|Zen|Brave|Opera|Vivaldi|LibreWolf|Waterfox|360)/;
     for (const b of browsers) {
       const has = WITH_LOGO.test(b.name);
       if (

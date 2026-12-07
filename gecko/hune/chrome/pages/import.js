@@ -772,8 +772,8 @@
     "opera-gx": ["%LAD%\\Programs\\Opera GX\\opera.exe"],
   };
   // The marks packaged in pages/browsers/ come first: they need no installed
-  // program and look the same everywhere. A browser with no mark (Chromium,
-  // Waterfox, 360) gets its program's icon, then its first letter.
+  // program and look the same everywhere. A browser with no mark gets its
+  // program's icon, then its first letter.
   const LOGO = {
     chrome: "chrome",
     "chrome-beta": "chrome",
@@ -790,6 +790,9 @@
     "opera-gx": "opera",
     safari: "safari",
     arc: "arc",
+    chromium: "chromium",
+    waterfox: "waterfox",
+    "chromium-360se": "360",
   };
   const packagedLogo = (key) =>
     LOGO[key] ? `chrome://hune-pages/content/browsers/${LOGO[key]}.svg` : null;

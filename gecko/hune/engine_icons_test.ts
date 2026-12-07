@@ -52,7 +52,7 @@ Deno.test("every browser mark named by import.js is a packaged SVG, and the fall
     path.join(HERE, "chrome", "pages", "import.js"),
   );
   const table = script.match(/const LOGO = \{([^}]*)\}/)![1];
-  const ids = new Set([...table.matchAll(/:\s*"([a-z]+)"/g)].map((m) => m[1]));
+  const ids = new Set([...table.matchAll(/:\s*"([a-z0-9]+)"/g)].map((m) => m[1]));
   for (
     const id of [
       "chrome",
@@ -65,6 +65,9 @@ Deno.test("every browser mark named by import.js is a packaged SVG, and the fall
       "arc",
       "safari",
       "librewolf",
+      "chromium",
+      "waterfox",
+      "360",
     ]
   ) assert(ids.has(id), `${id} is in the table`);
   for (const id of ids) {
