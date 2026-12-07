@@ -2780,6 +2780,20 @@ Points of #57: 2, 2b, 12, 13, 14, 26, N2, N4. Criteria CA-10 to CA-16.
 - **Strings.** "Cookies, to stay signed in" had no entry (the key was
   "Cookies (stay signed in)"). The new strings are in French; the ten other
   files carry the English text until P9.
+- **The `import-favicons` check (2026-12-07).** It never passed: the
+  "Fetch icons" offer was never drawn. Cause, reproduced on the runtime
+  headless: `Sqlite.sys.mjs` throws "Please enter a LIKE clause with
+  bindings" for any `LIKE '...'` without a bound value, so
+  `HuneImportIcons.missing()` always threw and the page caught it. The
+  pattern is bound now (`HuneFavicons.missing()` had the same query and is
+  fixed too). Behind it, the fetch stored the icons but reported none: the
+  gap between requests called a global `setTimeout`, which the modules do
+  not have; it comes from `Timer.sys.mjs` now, like `withTimeout`.
+  `HuneWallpaper`'s `AbortSignal.timeout` (it needs a window) is replaced
+  the same way. The check fails at once with `missing()`'s result or
+  exception when the offer does not show, and its limits script lost a
+  top-level `await` Marionette refuses. P1's 21 strings are translated in
+  the ten other languages (P9's test).
 ## 2026-12-06 - CI: the `real-folders` flake (`ci/real-folders-flake`)
 
 `real-folders` (hune/qa-sandbox.ts) failed at random: `Mozilla\Firefox\profiles.ini`
