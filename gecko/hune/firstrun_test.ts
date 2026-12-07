@@ -37,8 +37,8 @@ import {
   WINDOW_URL,
 } from "./chrome/modules/HuneFirstRun.sys.mjs";
 import {
-  colorValue,
   COLORS,
+  colorValue,
   ICONS,
   mergeLook,
   parseLooks,

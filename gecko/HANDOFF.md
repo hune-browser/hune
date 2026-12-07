@@ -213,6 +213,19 @@ milestone: `PROGRESS.md`. Windows checks for Thomas: `TESTER.md`.
 - `hune/migrate-profile.ts` (Zen or Firefox session into Hune, TESTER.md 3m)
   tested on hand-made profiles only, not yet on a real Zen profile.
 
+## RC6 (2026-12-07, v0.9 sixth candidate, `rc6-int` merged into `gecko`)
+
+Everything Thomas reported after testing RC5: `docs/prd-rc6.md`, one line per
+id with its proof and its state (done, eyes, not done) in
+`docs/verification-v09.md`, "RC6". Three agents (P pages, S sidebar, L layout)
+merged; host checks green; the RC6 QA checks run in the CI. Still for eyes or
+open: B6 split overlay (synthetic drag only), B7 folder indent look, B11
+preview delay (500 ms, unchanged), B3 sections not in a submenu, B15 original
+cause not reproduced, O6 native window background (needs a Gecko compile),
+Ctrl+wheel inside iframes keeps the stepped zoom, AMO equivalents ids not
+checked online, Opera paths unverified, `.xpi` icon reading never ran, Arc has
+no extension import, G2 not done.
+
 ## Branch fix/v09-rc5-tabs (2026-12-07), to be merged with the other RC5 branches
 
 Tabs, folders and sleep after Thomas's RC4 test: details in

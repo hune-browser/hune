@@ -102,3 +102,15 @@ pencil. Host tests green; to be validated by the final CI.
 | RC5: branding residue in binaries, DLL version values, about:buildconfig, no source maps or tests in the package | done, to validate by the final CI | `branding_residue_test.ts`; `docs/branding-residue.md`; a patched RC4 copy started headless |
 | RC5: QA `budget` (#61, CA-94), speed pass notes | done, to validate by the final CI | green locally on a patched RC4 copy; `docs/light.md` |
 | Tabs and folders after the RC4 test (row click, sleep delay, kept folders, no icon, Ctrl+T quick search, sleep marks, icons-only tiles, one Hune icon) | written | host checks pass; QA `folders-rc5`, `folder-kept`, `sleep-icon`, `tab-favicons`, `launcher-search` to be validated by the final CI |
+
+## 2026-12-07 (v0.9 sixth candidate, RC6, `rc6-int`)
+
+Everything Thomas reported on RC5 (`docs/prd-rc6.md`), by three agents merged
+together. Host checks green; the RC6 QA checks are for the CI.
+
+| Item | State | Proof |
+| ---- | ----- | ----- |
+| Pages, tour and import: A1-A10, D3, E2, O7 | written | QA `import-progress`, `import-icons-budget`, `import-extensions`, `onboarding-fit`, `onboarding-spaces`, `engines-brands`, `logo-plates`, `urlbar-loader`, `translations-name`, `private-favicon`, to be validated by the CI |
+| Sidebar, folders, spaces: B1-B11, B13, O1-O4, undo toast | written | QA `sidebar-rc6`, `space-editor`, `tabs-rc6`, `undo-toast`, `folder-kept`, `space-colour`, to be validated by the CI |
+| Layout and system: B14, B15, C1-C5, D1, D2, E1, E3, F1, O5, O6, G1 | written | QA `ctrlb-cycle`, `icons-only-return`, `compact-topbar`, `sidebar-urlbar`, `window-default`, `resize-gaps`, `rdm-close`, `newtab-icon-plate`, `favicons-auto`, `popup-hover`, `sites-theme`, `zoom-pill`, `compact-key`, to be validated by the CI; `layout_rc6_test.ts` |
+| G2 page speed | not done | |

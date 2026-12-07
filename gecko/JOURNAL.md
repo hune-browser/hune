@@ -2959,3 +2959,21 @@ Eight points of the RC4 test on the chrome, see docs/verification-v09.md. Not ru
   (`FAVICON_DEFAULTS`, a `RUNTIME_FIXES` entry).
 - Not run: no Hune started and no CI on this branch (the PC froze earlier);
   the five QA checks of `qa-rc5tabs.ts` are for the final CI.
+
+## 2026-12-07, RC6 integration (`rc6-int`)
+
+- Three agents from e2fdfee on disjoint files, merged in the order L (layout
+  and system), S (sidebar, folders, spaces, undo toast), P (pages, welcome
+  tour, import). PRD: `docs/prd-rc6.md`; one line per id with its proof:
+  `docs/verification-v09.md`, "RC6".
+- Conflicts: `tokens.css` (three sections kept, L, S, P), `qa.ts`'s `--only`
+  list (union), and the space colour. S and P each added a free `#rrggbb`
+  colour to `hune-spaces/looks.ts`: P registered it as a key of `COLORS`
+  (lower case), S kept `COLORS` to the eight named colours and added
+  `isLookColor`/`colorValue` (upper case). S's editor tells a free colour by
+  `!(color in COLORS)`, so P's registration would have hidden it: S's version
+  kept, P's test in `firstrun_test.ts` follows it (the tour's lower-case hex
+  reads back upper case).
+- `settings_coverage_test.ts` (not in `check.ts`) failed since e2fdfee: the
+  theme row is "Day or night", the coverage list said "Light". Fixed.
+- Local: `check.ts`, `test:host`, `strings.ts --check` green. Nothing started.

@@ -7,7 +7,7 @@
     { "old": { "section": "general", "label": "Profile folder" }, "status": "control", "new": { "section": "general", "label": "Profile folder" } },
     { "old": { "section": "general", "label": "Welcome tour" }, "status": "control", "new": { "section": "general", "label": "Welcome window" } },
     { "old": { "section": "import", "label": "Bring your things from another browser" }, "status": "control", "new": { "section": "general", "label": "Import from another browser" } },
-    { "old": { "section": "appearance", "label": "Theme", "pref": "hune.theme.mode" }, "status": "control", "new": { "section": "appearance", "label": "Light", "pref": "hune.theme.mode" } },
+    { "old": { "section": "appearance", "label": "Theme", "pref": "hune.theme.mode" }, "status": "control", "new": { "section": "appearance", "label": "Day or night", "pref": "hune.theme.mode" } },
     { "old": { "section": "appearance", "label": "Compact mode", "pref": "hune.compact.enabled" }, "status": "control", "new": { "section": "appearance", "label": "Compact mode", "pref": "hune.compact.enabled" } },
     { "old": { "section": "appearance", "label": "Compact mode hides", "pref": "hune.compact.mode" }, "status": "control", "new": { "section": "appearance", "label": "Compact mode", "pref": "hune.compact.mode" } },
     { "old": { "section": "appearance", "label": "Tabs in a sidebar", "pref": "sidebar.verticalTabs" }, "status": "removed", "reason": "Hune has no horizontal tab strip any more (redesign, layout): tabs always sit in the sidebar, which the Layout group puts on the left or the right." },

@@ -466,3 +466,68 @@ To look at by eye: the close button of a tab in the compact sidebar and in the
 full one; the dot tooltip of spaces; the first frame at start (day and night,
 and a dark Windows); the three new import marks; a folder's rail on the
 selected tab.
+
+## RC6: what is proven and what is only coded, 2026-12-07
+
+PRD: `docs/prd-rc6.md`. Three agents (P pages, S sidebar, L layout and system)
+from e2fdfee, merged on `rc6-int` in the order L, S, P. Local proof: `check.ts`,
+`deno task test:host` and `strings.ts --check` green after the merge; no Hune
+was started locally. Every QA check named below is new or changed in RC6 and
+is proven only once the final Windows CI runs it green. "eyes" = coded, only
+Thomas can judge it; "not done" says why.
+
+| Id | Status | Proof (QA check unless said) |
+| -- | ------ | ---------------------------- |
+| A1 | done | `import-progress` (no retry button during the pass) |
+| A2 | done | `import-progress` (one total, retry asks every failed site); host tests |
+| A3 | done | `import-icons-budget` (60 local sites, under 5 % without icon) |
+| A4 | done | `onboarding-fit` (step fits at 1135 x 776) |
+| A5 | done | `engines-brands`, `logo-plates`; provenance in THIRD-PARTY-NOTICES.md |
+| A6 | done | `onboarding-spaces` (card boxes before and after edit, ring colour) |
+| A7 | done | `onboarding-spaces` (tour), `space-editor` (card); one helper (`hune-spaces/looks.ts`, agent S's `isLookColor`/`colorValue`, the tour's lowercase hex read back upper case) |
+| A8 | done (as A10) | `import-extensions`; reader host tests on hand-built fixtures |
+| A9 | done | `urlbar-loader` |
+| A10 | done | `import-extensions` (40 hand-built extensions); AMO equivalents table: ids not checked online |
+| B1 | done | `sidebar-rc6` |
+| B2 | done | `sidebar-rc6` |
+| B3 | done, partly | `sidebar-rc6` (row height, total height); moving sections into a submenu not done |
+| B4 | done | `space-editor` (one popup) |
+| B5 | done | `tabs-rc6` |
+| B6 | eyes | `tabs-rc6` uses a synthetic drag: the overlay with a real mouse needs eyes |
+| B7 | eyes | `tabs-rc6` (indent geometry, no shadow); the look needs eyes |
+| B8 | done, changed | folders now stay until deleted, no "kept" state or icon; `folder-kept` rewritten |
+| B9 | done | `sidebar-rc6` (30 tabs, list capped) |
+| B10 | done | `sidebar-rc6` |
+| B11 | eyes | `sidebar-rc6` (size); hover delay unchanged (500 ms) |
+| B12 | done | `budget` (unchanged) |
+| B13 | done | `space-editor` (glow geometry for two colours and after reset) |
+| B14 | done | `ctrlb-cycle`, `compact-key` |
+| B15 | done, cause not reproduced | `icons-only-return`; the original cause was not reproduced |
+| C1 | done | `compact-topbar` |
+| C2, C3 | done | `sidebar-urlbar` |
+| C4 | done | `window-default` |
+| C5 | done | `resize-gaps` |
+| D1 | done | `newtab-icon-plate`; sidebar plate in `tabs-rc6` |
+| D2 | done | `favicons-auto` |
+| D3 | done, eyes | `private-favicon`; the icon on a dark taskbar needs eyes |
+| E1 | done, partly | `zoom-pill` (visual viewport scale, point kept, level in the address field, reset, no menu row); Ctrl+wheel inside iframes keeps the stepped zoom |
+| E2 | done | `translations-name`; `strings.ts --check` |
+| E3 | done | `rdm-close` |
+| F1, O8 | done, partly | stored scripts stripped of comments; `docs/branding-residue.md` |
+| G1 | done | `sites-theme`; settings switch "Sites follow Hune's theme" in 11 languages |
+| G2 | not done | not attempted in RC6 |
+| O1 | done | `tabs-rc6` (folders drawn through the layouts) |
+| O2 | done | `folder-kept` (navigation inside the folder kept) |
+| O3 | done | `sidebar-rc6` (450 ms rest before the close button) |
+| O4 | done | `tabs-rc6` |
+| O5 | done | `popup-hover`; undo toast on `--z-toast` |
+| O6 | done, partly | `startup-theme`, first paint host tests; the native window background is unchanged (needs a Gecko compile) |
+| O7 | done | `engines-brands` (generic window mark, 360se.exe's icon when installed) |
+
+Also new: the optional undo toast after closing a tab or a folder
+(`hune.tabs.undoClose`, off, `undo-toast`).
+
+Known not proven: Opera's profile paths are unverified; reading an extension's
+icon from an `.xpi` never ran on a real file; Arc has no extension import.
+`settings_coverage_test.ts` (not in `check.ts`) failed since e2fdfee on the theme
+row's label: fixed in the merge ("Day or night").
