@@ -178,14 +178,10 @@
 
   /** A select of [value, label] options. */
   function select(options, value, fn) {
-    const s = el("select", "select");
-    for (const [v, label] of options) {
-      const o = document.createElement("option");
-      o.value = v;
-      o.textContent = t(label);
-      s.append(o);
-    }
-    s.value = value;
+    const s = HuneSelect.create({
+      options: options.map(([v, label]) => ({ value: v, label: t(label) })),
+      value,
+    });
     s.addEventListener("change", () => fn(s.value));
     return s;
   }

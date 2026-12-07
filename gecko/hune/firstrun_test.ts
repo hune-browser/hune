@@ -605,10 +605,7 @@ Deno.test("CA-13 : an engine icon: the site's own files, then its page's link; n
 
 const PAGES = path.join(HERE, "chrome", "pages");
 
-Deno.test("CA-10 : no native <select> in Hune's pages (the pages of phase P6 wait for it)", () => {
-  // P6 owns these pages and converts their selects to HuneSelect: empty this
-  // list then (the test below keeps it honest).
-  const PENDING = ["settings.js", "extensions.js", "library.js"];
+Deno.test("CA-10 : no native <select> in Hune's pages", () => {
   const native: string[] = [];
   for (const e of Deno.readDirSync(PAGES)) {
     if (
@@ -616,18 +613,14 @@ Deno.test("CA-10 : no native <select> in Hune's pages (the pages of phase P6 wai
       e.name.startsWith("hune-test")
     ) continue;
     const text = Deno.readTextFileSync(path.join(PAGES, e.name));
-    if (
-      /<select\b|["']select["']\s*[,)]/.test(
-        text.replace(/kind:\s*"select"/g, ""),
-      )
-    ) {
-      native.push(e.name);
-    }
+    // A settings row says `kind: "select"`: it draws the themed select.
+    const code = text.replace(/kind:\s*"select"/g, "").replace(
+      /kind\s*===\s*"select"/g,
+      "",
+    );
+    if (/<select|["']select["']\s*[,)]/.test(code)) native.push(e.name);
   }
-  assertEquals(native.filter((n) => !PENDING.includes(n)), []);
-  for (const n of PENDING) {
-    assert(native.includes(n), `${n} has no native select left: empty PENDING`);
-  }
+  assertEquals(native, []);
 });
 
 // The themed select and the language change are proven in the browser, not

@@ -184,19 +184,18 @@
 
     const asked = addon.userPermissions?.origins ?? [];
     if (M.asksAllSites(asked)) {
-      const sel = el("select", "select");
       const mv3 = (policyOf(addon)?.extension?.manifestVersion ?? 2) >= 3;
-      const options = [["all", t("All sites")], ["click", t("Only when I click")]];
-      for (const [value, label] of options) {
-        const o = el("option", "", label);
-        o.value = value;
-        sel.append(o);
-      }
       // A Manifest V2 extension holds its site access from install and
       // Firefox cannot take it back: shown, not editable.
-      sel.value = mv3 ? M.siteAccess(granted.origins) : "all";
+      const sel = HuneSelect.create({
+        options: [
+          { value: "all", label: t("All sites") },
+          { value: "click", label: t("Only when I click") },
+        ],
+        value: mv3 ? M.siteAccess(granted.origins) : "all",
+        label: t("Site access"),
+      });
       sel.disabled = !mv3;
-      sel.setAttribute("aria-label", t("Site access"));
       sel.addEventListener("change", async () => {
         const c = M.siteAccessChange(asked, sel.value);
         const change = { permissions: c.permissions, origins: c.origins };
