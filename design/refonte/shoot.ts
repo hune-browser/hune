@@ -21,6 +21,7 @@ const SCREENS: [string, (string | null)[]][] = [
   ["05-memory", [null]],
   ["06-design-system", [null]],
   ["07-space-theme", ["1", "2", "3"]],
+  ["09-folders", [null, "editor", "custom", "tab-menu", "folder-menu", "icons"]],
 ];
 const SIZES: [number, number][] = [[1920, 1080], [1366, 768]];
 const THEMES = ["day", "night"];

@@ -622,6 +622,33 @@ async function sidebarMockup(c: Ctx, pinned = true): Promise<void> {
   await sleep(2500);
 }
 
+/**
+ * Folders of mock-up 09 with the bench's pages: an open one with two tabs,
+ * a folded one, then loose tabs. Their looks are written as hune-tabs
+ * keeps them, by group id.
+ */
+async function folderMockup(c: Ctx): Promise<void> {
+  await c.chrome(
+    `const base = arguments[0];
+     const add = (p) => gBrowser.addTrustedTab(base + p);
+     const looks = JSON.parse(Services.prefs.getStringPref("hune.tabs.folders", "{}"));
+     const folder = (tabs, label, color, icon) => {
+       const g = gBrowser.addTabGroup(tabs, { label });
+       looks[g.id] = { color, icon };
+       return g;
+     };
+     const page = add("docs");
+     folder([page, add("notes")], "Projet Hune", "#2f9a92", "code");
+     folder([add("reading"), add("recipes")], "Lecture du soir", "#8c7bd6", "book").collapsed = true;
+     folder([add("inbox")], "Voyage", "#e0763a", "plane");
+     add("recipes");
+     Services.prefs.setStringPref("hune.tabs.folders", JSON.stringify(looks));
+     gBrowser.selectedTab = page;`,
+    [c.base],
+  );
+  await sleep(2500);
+}
+
 /** Opens the layout menu as a right click on the sidebar would. */
 async function openLayoutMenu(c: Ctx): Promise<void> {
   await c.chrome(
@@ -1264,6 +1291,45 @@ const SCREENS: Screen[] = [
       await sleep(1500);
     },
   },
+  // v0.9 P3 (CA-30, CA-31): folders with their colour and icon, one folded,
+  // the folder editor, and folders in the sidebar with icons only
+  // (design/refonte/09-folders.html).
+  {
+    id: "folders",
+    title: "Folders with their colour and icon, one folded",
+    group: "window",
+    async prep(c) {
+      await folderMockup(c);
+    },
+  },
+  {
+    id: "folder-editor",
+    title: "Folder editor (the sidebar's folder button)",
+    group: "window",
+    async prep(c) {
+      await folderMockup(c);
+      await c.chrome(`document.getElementById("hune-folder-new")?.click();`);
+      await sleep(800);
+      await c.chrome(
+        `const card = document.querySelector("#hune-folder-editor .hfe-card");
+         card?.querySelector(".hfe-color-custom")?.click();
+         card?.querySelector('.hfe-icon[data-icon="coffee"]')?.click();`,
+      );
+      await sleep(500);
+    },
+  },
+  {
+    id: "folders-icons-only",
+    title: "Folders in the sidebar with icons only",
+    group: "window",
+    async prep(c) {
+      await folderMockup(c);
+      await c.chrome(
+        `document.getElementById("hune-layout-compact-icons")?.doCommand();`,
+      );
+      await sleep(1500);
+    },
+  },
 
   // Last of the window: spaces change the switcher for the screens after.
   {
@@ -1513,6 +1579,45 @@ const SCREENS: Screen[] = [
     async prep(c) {
       await c.chrome(`document.querySelector(".hune-spaces-name")?.click();`);
       await sleep(1200);
+    },
+  },
+  // v0.9 P3 (CA-30, CA-32): the folder's menu, and the tab menu's folder
+  // entries with "Move to folder" open.
+  {
+    id: "menu-folder",
+    title: "Folder menu (right click on a folder)",
+    group: "popups",
+    async prep(c) {
+      await folderMockup(c);
+      await c.chrome(
+        `const g = gBrowser.getAllTabGroups().find((x) => x.label === "Lecture du soir");
+         const b = g?.labelElement?.getBoundingClientRect();
+         g?.labelElement?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true,
+           screenX: window.screenX + (b?.x ?? 0) + 60, screenY: window.screenY + (b?.y ?? 0) + 16 }));`,
+      );
+      await sleep(1200);
+    },
+  },
+  {
+    id: "menu-tab-folders",
+    title: "Tab context menu, Move to folder",
+    group: "popups",
+    async prep(c) {
+      await folderMockup(c);
+      await c.chrome(
+        `gBrowser.selectedTab = gBrowser.tabs[gBrowser.tabs.length - 1];
+         gBrowser.translateTabContextMenu();`,
+      );
+      await sleep(500);
+      await c.chrome(
+        `document.getElementById("tabContextMenu")
+           .openPopup(gBrowser.selectedTab, "after_start", 0, 0, true);`,
+      );
+      await sleep(1000);
+      await c.chrome(
+        `const m = document.getElementById("hune-folder-tab-move"); if (m) m.open = true;`,
+      );
+      await sleep(1000);
     },
   },
   {
@@ -1808,7 +1913,8 @@ async function closeOverlays(c: Ctx): Promise<void> {
        document.getElementById("hune-layout-compact-off")?.doCommand();
      }
      try { CustomizableUI.setToolbarVisibility("PersonalToolbar", false); } catch {}
-     for (const d of document.querySelectorAll("[data-tip-shown]")) d.removeAttribute("data-tip-shown");`,
+     for (const d of document.querySelectorAll("[data-tip-shown]")) d.removeAttribute("data-tip-shown");
+     document.getElementById("hune-folder-editor")?.remove();`,
   ).catch(() => {});
   await setPref(c, "hune.compact.enabled", false).catch(() => {});
   await clearPref(c, "hune.compact.mode").catch(() => {});
