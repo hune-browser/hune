@@ -960,7 +960,9 @@ async function driveTintControl(
     return await tintNow(m);
   };
   const click = (sel: string) =>
-    `document.querySelector("#appearance .tn ${sel}").click(); return true;`;
+    `document.querySelector(${
+      JSON.stringify("#appearance .tn " + sel)
+    }).click(); return true;`;
 
   const sky = await act(click('.wp-tile[data-hex="#6E9FBF"]'));
   out.sky = sky;
