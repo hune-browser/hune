@@ -5,6 +5,7 @@
 import * as path from "@std/path";
 import { launchHune } from "./qa-sandbox.ts";
 import {
+  blankEvidence,
   exeOf,
   explainHost,
   type Finding,
@@ -394,12 +395,17 @@ export async function checkPrelaunch(
           const memory = await m.executeScript(MEMORY);
           // A blank page: what the tab was, to tell a crashed or never
           // started content process from a page that only was not drawn.
-          const state = drawn ? null : await m.executeScript(
-            `const t = gBrowser.selectedTab, b = gBrowser.selectedBrowser;
+          const state = drawn ? null : {
+            ...await m.executeScript(
+              `const t = gBrowser.selectedTab, b = gBrowser.selectedBrowser;
              return { spec: b.currentURI?.spec, title: b.contentTitle, busy: t.hasAttribute("busy"),
                crashed: t.hasAttribute("crashed"), remote: b.isRemoteBrowser, remoteType: b.remoteType,
                pid: b.frameLoader?.remoteTab?.osPid ?? null, tabs: gBrowser.tabs.length };`,
-          );
+            ) as Record<string, unknown>,
+            // #49 or a page not painted: see blankEvidence. The session's
+            // errors from its start.
+            evidence: await blankEvidence(m, 0),
+          };
           let youtube: number | null = null;
           if (i === 0) {
             const y0 = Date.now();
