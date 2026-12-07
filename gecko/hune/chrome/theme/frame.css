@@ -208,6 +208,12 @@
   padding-inline: var(--s-2) 0 !important;
 }
 
+/* The sidebar button's icon on the sidebar's icon column (centre 24 px,
+   sidebar.css): its box starts at the bar's 8 px, with no outer padding. */
+:root[hune-theme] #nav-bar #sidebar-button:first-child {
+  padding-inline-start: 0 !important;
+}
+
 :root[hune-theme] .titlebar-buttonbox-container {
   align-self: stretch;
 }
@@ -216,7 +222,11 @@
 
 /* The page is an inset card with rounded corners over the frame. */
 :root[hune-theme] #tabbrowser-tabbox {
-  margin: 4px var(--hune-gap) var(--hune-gap) 0 !important;
+  /* Logical sides: in a right-to-left language the gap is on the left. */
+  margin-block: 4px var(--hune-gap) !important;
+  /* 4 px on the sidebar's side: with the tab rows' own 4 px, 8 px of frame
+     between the selected tab and the page (Thomas, v0.9 test). */
+  margin-inline: var(--s-1) var(--hune-gap) !important;
   border-radius: var(--hune-r-control) !important;
   overflow: clip !important;
   box-shadow: 0 0 0 1px var(--hune-card-ring), 0 6px 24px -8px var(--hune-card-shadow) !important;

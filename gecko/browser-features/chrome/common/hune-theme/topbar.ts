@@ -72,6 +72,25 @@ export function placeUrlbar(
 
 type Rect = { left: number; right: number; width: number };
 
+/**
+ * A box in the bar's reading direction: unchanged left to right; right to
+ * left (Arabic), measured from the window's right edge, so "left" is the
+ * side the bar starts on and margin-inline-start applies to it.
+ */
+export function inlineSpan(
+  r: { left: number; right: number },
+  rtl: boolean,
+  windowWidth: number,
+): Rect {
+  return rtl
+    ? {
+      left: windowWidth - r.right,
+      right: windowWidth - r.left,
+      width: r.right - r.left,
+    }
+    : { left: r.left, right: r.right, width: r.right - r.left };
+}
+
 /** A computed length in CSS pixels (0 when unset). */
 function px(win: Window, el: Element, prop: string): number {
   return parseFloat(win.getComputedStyle(el)?.getPropertyValue(prop) ?? "") ||
@@ -196,7 +215,15 @@ export function alignTopBar(doc: Document): () => void {
       root.removeAttribute(PLACED_ATTR);
       return;
     }
-    const cardRect: Rect = card.getBoundingClientRect();
+    const navBar = doc.getElementById("nav-bar") as Element;
+    // Every measure below is taken from the side the bar starts on: the
+    // window's left edge, or its right edge in a right-to-left language.
+    const rtl =
+      win.getComputedStyle(navBar)?.getPropertyValue("direction") === "rtl";
+    const winWidth = root.getBoundingClientRect().width;
+    const span = (el: Element) =>
+      inlineSpan(el.getBoundingClientRect(), rtl, winWidth);
+    const cardRect = span(card);
     if (cardRect.width === 0) return;
     let before: Element | null = container.previousElementSibling;
     while (
@@ -204,9 +231,8 @@ export function alignTopBar(doc: Document): () => void {
     ) {
       before = before.previousElementSibling;
     }
-    const navBar = doc.getElementById("nav-bar") as Element;
-    const bar = navBar.getBoundingClientRect();
-    const leftEnd = before ? before.getBoundingClientRect().right : bar.left;
+    const bar = span(navBar);
+    const leftEnd = before ? span(before).right : bar.left;
     // The buttons after the field are pushed right by a spring, so where
     // they are now depends on the field: add up their widths instead.
     let used = px(win, navBar, "padding-inline-end");
@@ -227,7 +253,7 @@ export function alignTopBar(doc: Document): () => void {
     }
     const rightStart = bar.right - used;
     // The margin is measured from where the container starts without it.
-    const start = container.getBoundingClientRect().left -
+    const start = span(container).left -
       px(win, container, "margin-inline-start");
     const { left, width } = placeUrlbar(
       { left: cardRect.left, right: cardRect.right },
@@ -243,7 +269,7 @@ export function alignTopBar(doc: Document): () => void {
     container.style.setProperty("width", `${width}px`);
     // Items before the field can change width once the margin is set (a
     // flexible spacer): measure again and correct the difference.
-    const drift = container.getBoundingClientRect().left - left;
+    const drift = span(container).left - left;
     if (Math.abs(drift) >= 1) {
       container.style.setProperty(
         "margin-inline-start",

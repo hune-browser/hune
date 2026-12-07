@@ -128,6 +128,9 @@ button { color: inherit; }
 .srow > .panel { flex: 1 0 100%; display: grid; gap: var(--s-3); padding-bottom: var(--s-2); }
 .srow.stack > .main { flex: 1 0 100%; }
 .srow.bare > .panel { padding: 0; }
+/* A bare row draws its own title (About: the logo and "Hune"); the row's
+   label stays for search only, not pressed against the card's top. */
+.srow.bare > .main { display: none; }
 .srow .hint, .hint { color: var(--muted); font-size: var(--t-sm); line-height: var(--l-sm); }
 
 .srow > :is(.btn, .select, .seg, .toggle, .range, .state) { flex: none; }

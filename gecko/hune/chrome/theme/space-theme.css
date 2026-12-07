@@ -39,9 +39,17 @@
   --frost-opacity: 100%;
 }
 
+/* The space's colours, softened towards the panel (paler by day, deeper by
+   night): the window keeps the space's colour without shouting it
+   (Thomas, v0.9 test: "bien mais trop présent"). */
+:root[hune-theme][hune-space-theme]:not([privatebrowsingmode]) {
+  --g1-soft: color-mix(in oklab, var(--g1) 58%, var(--hune-panel));
+  --g2-soft: color-mix(in oklab, var(--g2) 58%, var(--hune-panel));
+}
+
 :root[hune-theme][hune-space-theme="on"]:not([privatebrowsingmode]) {
   /* What other parts read as "the frame" (badges, the compact strip). */
-  --hune-frame: color-mix(in oklab, var(--g1) var(--frost-opacity), var(--frame));
+  --hune-frame: color-mix(in oklab, var(--g1-soft) var(--frost-opacity), var(--frame));
   --hune-glow: transparent;
 }
 
@@ -84,8 +92,8 @@
   --hst-layers:
     radial-gradient(circle at 0% 100%, color-mix(in oklab, var(--glow) 55%, transparent) 0, transparent 34%),
     linear-gradient(var(--angle),
-      color-mix(in oklab, var(--g1) var(--frost-opacity), transparent) calc(50% - var(--frost-spread)),
-      color-mix(in oklab, var(--g2) var(--frost-opacity), transparent) calc(50% + var(--frost-spread))),
+      color-mix(in oklab, var(--g1-soft) var(--frost-opacity), transparent) calc(50% - var(--frost-spread)),
+      color-mix(in oklab, var(--g2-soft) var(--frost-opacity), transparent) calc(50% + var(--frost-spread))),
     linear-gradient(var(--tint-angle), var(--tint), var(--frame));
 }
 
@@ -163,7 +171,7 @@
   --on-accent: var(--sp-on-ink);
   position: fixed;
   z-index: 2147482500;
-  left: calc(var(--sb-w) + 4px);
+  inset-inline-start: calc(var(--sb-w) + 4px);
   bottom: 16px;
   box-sizing: border-box;
   width: 360px;

@@ -12,6 +12,7 @@ import * as path from "@std/path";
 import {
   type Finding,
   finding,
+  openTab,
   OUT,
   poll,
   quit,
@@ -594,4 +595,371 @@ export async function checkEdgeDistance(
       }
     }
   });
+}
+
+const RTL_GEOMETRY = `
+  const W = document.documentElement.getBoundingClientRect().width;
+  const box = (el) => { const b = el.getBoundingClientRect();
+    return { what: el.id || el.localName, left: Math.round(b.left), right: Math.round(b.right), width: Math.round(b.width) }; };
+  const parts = [...document.querySelectorAll(
+    "#nav-bar toolbarbutton, #nav-bar toolbaritem, #urlbar-container, #urlbar, #sidebar-main, #sidebar-container, #tabbrowser-tabbox, #hune-spaces",
+  )].map(box).filter((b) => b.width > 0);
+  const urlbar = document.getElementById("urlbar");
+  return {
+    width: W,
+    dir: getComputedStyle(document.documentElement).direction,
+    navDir: getComputedStyle(document.getElementById("nav-bar")).direction,
+    locale: Services.locale.appLocaleAsBCP47,
+    urlbar: urlbar ? box(urlbar) : null,
+    scroll: document.documentElement.scrollWidth,
+    out: parts.filter((b) => b.left < -1 || b.right > W + 1),
+  };
+`;
+
+interface RtlGeometry {
+  width: number;
+  dir: string;
+  navDir: string;
+  locale: string;
+  urlbar: { left: number; right: number; width: number } | null;
+  scroll: number;
+  out: { what: string; left: number; right: number }[];
+}
+
+/**
+ * v0.9 test, defect 1: in Arabic (right to left), day and night, the
+ * address field is at least 40 % of the window wide and no part of the
+ * chrome goes past the window's edges. It used to be 0 px wide, millions
+ * of pixels off screen (hune-theme/topbar.ts measured from the left).
+ */
+export async function checkRtlChrome(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const where = "browser-features/chrome/common/hune-theme/topbar.ts";
+  await withHune(bin, { "intl.locale.requested": "ar" }, async ({ m }) => {
+    for (const theme of ["day", "night"]) {
+      await m.executeScript(
+        `Services.prefs.setStringPref("hune.theme.mode", arguments[0]); return true;`,
+        [theme],
+      );
+      await sleep(1500);
+      const g = await m.executeScript(RTL_GEOMETRY) as RtlGeometry;
+      d[theme] = g;
+      try {
+        Deno.mkdirSync(path.join(OUT, "shots"), { recursive: true });
+        Deno.writeFileSync(
+          path.join(OUT, "shots", `rtl-ar-${theme}.png`),
+          await m.takeScreenshot({ full: false }),
+        );
+      } catch { /* the geometry is the proof; a shot is a help */ }
+      if (g.navDir !== "rtl") {
+        f.push(
+          finding(
+            "rtl-chrome",
+            `${theme}: the top bar is not right to left in Arabic`,
+            JSON.stringify({ locale: g.locale, dir: g.dir, navDir: g.navDir }),
+            "visible bug",
+            FILE,
+          ),
+        );
+        continue;
+      }
+      if (!g.urlbar || g.urlbar.width < 0.4 * g.width) {
+        f.push(
+          finding(
+            "rtl-chrome",
+            `${theme}: the address field is narrower than 40 % of the window in Arabic`,
+            JSON.stringify({ urlbar: g.urlbar, window: g.width }),
+            "blocks daily use",
+            where,
+          ),
+        );
+      }
+      if (g.out.length || g.scroll > g.width + 1) {
+        f.push(
+          finding(
+            "rtl-chrome",
+            `${theme}: the chrome goes past the window's edges in Arabic`,
+            JSON.stringify({ out: g.out, scroll: g.scroll, window: g.width }),
+            "visible bug",
+            where,
+          ),
+        );
+      }
+    }
+    // Compact mode: the hidden sidebar leaves by its own (right) edge, not
+    // over the page where it would take the clicks.
+    await m.executeScript(
+      `Services.prefs.setStringPref("hune.compact.mode", "left");
+       Services.prefs.setBoolPref("hune.compact.enabled", true); return true;`,
+    );
+    await sleep(1500);
+    const hidden = await m.executeScript(
+      `const b = document.getElementById("sidebar-container").getBoundingClientRect();
+       return { left: Math.round(b.left), right: Math.round(b.right),
+         window: document.documentElement.getBoundingClientRect().width };`,
+    ) as { left: number; right: number; window: number };
+    d.compactHidden = hidden;
+    if (hidden.left < hidden.window - 1 && hidden.right > 1) {
+      f.push(
+        finding(
+          "rtl-chrome",
+          "compact mode: the hidden sidebar stays over the page in Arabic",
+          JSON.stringify(hidden),
+          "visible bug",
+          "hune/chrome/theme/compact.css",
+        ),
+      );
+    }
+    await m.executeScript(
+      `Services.prefs.setBoolPref("hune.compact.enabled", false); return true;`,
+    );
+  });
+}
+
+const ALIGN_GEOMETRY = `
+  const r = (el) => { if (!el) return null; const b = el.getBoundingClientRect();
+    return b.width ? { l: Math.round(b.left), r: Math.round(b.right), t: Math.round(b.top), b: Math.round(b.bottom), cx: (b.left + b.right) / 2 } : null; };
+  const g = document.querySelector("tab-group");
+  return {
+    sidebar: r(document.querySelector("sidebar-main")),
+    card: r(document.getElementById("tabbrowser-tabbox")),
+    favicon: r(document.querySelector(".tabbrowser-tab:not([hidden]):not([pinned]) .tab-icon-stack")),
+    icons: {
+      sidebarButton: r(document.querySelector("#sidebar-button .toolbarbutton-icon")),
+      newTab: r(document.querySelector("#vertical-tabs-newtab-button .toolbarbutton-icon")),
+      folder: r(g?.querySelector(".hune-folder-icon")),
+      space: r(document.querySelector("#hune-spaces .hune-spaces-name svg")),
+    },
+    folderTile: r(g?.querySelector(".tab-group-label")),
+    selected: r(gBrowser.selectedTab.querySelector(".tab-background")),
+  };
+`;
+
+const PRIVATE_PILL = `
+  return (async () => {
+    const w = OpenBrowserWindow({ private: true });
+    for (let i = 0; i < 100; i++) {
+      if (w.gBrowser && w.document.readyState === "complete" && w.delayedStartupPromise) break;
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    await w.delayedStartupPromise;
+    await new Promise((r) => setTimeout(r, 1500));
+    const box = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return b.height ? { t: b.top, b: b.bottom } : null; };
+    const pill = box(w.document.querySelector(".private-browsing-indicator-with-label"));
+    const reload = box(w.document.querySelector("#reload-button .toolbarbutton-icon"));
+    w.close();
+    return { pill, reload };
+  })();
+`;
+
+/**
+ * Thomas's look at the v0.9 build: one icon column for the whole chrome
+ * (the top bar's sidebar button, New tab, tabs, folders, the space mark)
+ * in the full sidebar and icons only; a folder's tile inside the 48 px
+ * sidebar; 6 px or more of frame between the selected tab and the page;
+ * Ctrl+T's field centred, at most 60 % wide, a bar's height, a third of the
+ * way down; the private pill on the buttons' centre line.
+ */
+export async function checkChromeAlign(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const fail = (
+    what: string,
+    got: unknown,
+    where = "hune/chrome/theme/sidebar.css",
+  ) =>
+    f.push(
+      finding("chrome-align", what, JSON.stringify(got), "cosmetic", where),
+    );
+  type Box = { l: number; r: number; t: number; b: number; cx: number } | null;
+  await withHune(bin, {}, async ({ m }) => {
+    await m.executeScript(
+      `for (let i = 0; i < 2; i++) gBrowser.addTrustedTab("about:blank");
+       const a = gBrowser.addTrustedTab("about:blank"), b = gBrowser.addTrustedTab("about:blank");
+       gBrowser.addTabGroup([a, b], { label: "QA", color: "blue" });
+       gBrowser.selectedTab = gBrowser.tabs[1]; return true;`,
+    );
+    for (const mode of ["full", "icons"]) {
+      if (mode === "icons") {
+        await m.executeScript(
+          `document.getElementById("hune-layout-compact-icons")?.doCommand(); return true;`,
+        );
+      }
+      await sleep(1500);
+      const g = await m.executeScript(ALIGN_GEOMETRY) as {
+        sidebar: Box;
+        card: Box;
+        favicon: Box;
+        icons: Record<string, Box>;
+        folderTile: Box;
+        selected: Box;
+      };
+      d[mode] = g;
+      for (const [name, box] of Object.entries(g.icons)) {
+        if (!box || !g.favicon || Math.abs(box.cx - g.favicon.cx) > 1) {
+          fail(`${mode}: the ${name} icon is off the favicons' column`, {
+            [name]: box,
+            favicon: g.favicon,
+          });
+        }
+      }
+      if (
+        mode === "full" && g.selected && g.card && g.card.l - g.selected.r < 6
+      ) {
+        fail("the selected tab runs up to the page card", {
+          selected: g.selected,
+          card: g.card,
+        }, "hune/chrome/theme/frame.css");
+      }
+      if (
+        mode === "icons" && g.folderTile && g.sidebar &&
+        (g.folderTile.r > g.sidebar.r ||
+          Math.abs(g.folderTile.cx - (g.favicon?.cx ?? 0)) > 1)
+      ) {
+        fail(
+          "icons only: the folder's tile is off the column or past the sidebar",
+          {
+            tile: g.folderTile,
+            sidebar: g.sidebar,
+          },
+          "hune/chrome/theme/folders.css",
+        );
+      }
+    }
+    await m.executeScript(
+      `document.getElementById("hune-layout-compact-icons")?.doCommand(); return true;`,
+    );
+    await sleep(800);
+    await m.executeScript(KEY, ["t", "KeyT", "T", ["ctrl"]]);
+    await sleep(1500);
+    const launcher = await m.executeScript(
+      `const b = document.getElementById("urlbar").getBoundingClientRect();
+       const out = { on: document.documentElement.hasAttribute("hune-launcher"),
+         l: b.left, r: b.right, t: b.top, h: b.height, w: innerWidth, H: innerHeight };
+       gURLBar.view?.close?.(); document.activeElement?.blur?.(); return out;`,
+    ) as {
+      on: boolean;
+      l: number;
+      r: number;
+      t: number;
+      h: number;
+      w: number;
+      H: number;
+    };
+    d.launcher = launcher;
+    if (launcher.on) {
+      const width = launcher.r - launcher.l;
+      const middle = launcher.t + launcher.h / 2;
+      if (
+        width > 0.6 * launcher.w + 1 ||
+        Math.abs((launcher.l + launcher.r) / 2 - launcher.w / 2) > 2 ||
+        Math.abs(middle - launcher.H / 3) > 6 || launcher.h > 44
+      ) {
+        fail(
+          "Ctrl+T's field is not centred, 60 % wide at most, a third down",
+          launcher,
+          "hune/chrome/theme/misc.css",
+        );
+      }
+    } else {
+      fail(
+        "Ctrl+T did not open the quick search field",
+        launcher,
+        "hune/chrome/theme/misc.css",
+      );
+    }
+    const pill = await m.executeScript(PRIVATE_PILL) as {
+      pill: { t: number; b: number } | null;
+      reload: { t: number; b: number } | null;
+    };
+    d.privatePill = pill;
+    if (
+      !pill.pill || !pill.reload ||
+      Math.abs(
+          (pill.pill.t + pill.pill.b) / 2 - (pill.reload.t + pill.reload.b) / 2,
+        ) > 1.5
+    ) {
+      fail(
+        "the private pill is off the buttons' centre line",
+        pill,
+        "hune/chrome/theme/private.css",
+      );
+    }
+  });
+}
+
+/** What the two Settings pages show for compact mode's keys. */
+const COMPACT_KEYS_SHOWN = `
+  const text = (el) => (el?.textContent ?? "").replace(/\\s+/g, "");
+  const rows = [...document.querySelectorAll(".srow")];
+  const appearance = rows.find((r) => r.querySelector(".t")?.textContent === "Compact mode");
+  const own = [...document.querySelectorAll("dl.own-keys dt")]
+    .find((dt) => dt.textContent === "Compact mode");
+  return {
+    appearance: text(appearance?.querySelector(".d .combo")),
+    shortcuts: text(own?.nextElementSibling?.querySelector(".combo")),
+  };
+`;
+
+/**
+ * v0.9 test, defect 2: the compact mode key is pressed for real (a key
+ * event through the window, as a keyboard sends it) on a page and toggles
+ * compact mode on and off; Settings > Appearance and Settings > Shortcuts
+ * name the same keys, the ones that work (Ctrl+B).
+ */
+export async function checkCompactKey(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const fail = (what: string, got: unknown, where = FILE) =>
+    f.push(
+      finding("compact-key", what, JSON.stringify(got), "visible bug", where),
+    );
+  await withHune(
+    bin,
+    { "intl.locale.requested": "en-US", "hune.compact.mode": "left" },
+    async (s) => {
+      const { m } = s;
+      const compact = () =>
+        m.executeScript(
+          `return Services.prefs.getBoolPref("hune.compact.enabled", false);`,
+        ) as Promise<boolean>;
+      await m.executeScript(
+        `gBrowser.selectedTab = gBrowser.addTrustedTab("about:blank"); return true;`,
+      );
+      await sleep(1000);
+      const before = await compact();
+      await m.executeScript(KEY, ["b", "KeyB", "B", ["ctrl"]]);
+      const on = await poll(compact, (v) => v !== before, 5);
+      await m.executeScript(KEY, ["b", "KeyB", "B", ["ctrl"]]);
+      const off = await poll(compact, (v) => v === before, 5);
+      d.key = { before, on, off };
+      if (on === before) fail("Ctrl+B does not turn compact mode on", d.key);
+      else if (off !== before) {
+        fail("Ctrl+B again does not turn compact mode off", d.key);
+      }
+      await openTab(m, "about:settings#appearance");
+      const shown = await poll(
+        () => m.executeScript(COMPACT_KEYS_SHOWN),
+        (v: { appearance: string; shortcuts: string }) =>
+          !!v?.appearance && !!v?.shortcuts,
+        10,
+      ) as { appearance: string; shortcuts: string };
+      d.shown = shown;
+      await m.setContext("chrome");
+      if (shown?.appearance !== "Ctrl+B" || shown?.shortcuts !== "Ctrl+B") {
+        fail(
+          "Settings do not name Ctrl+B for compact mode in both places",
+          shown,
+          "hune/chrome/pages/settings.js",
+        );
+      }
+    },
+  );
 }

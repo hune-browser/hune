@@ -69,6 +69,12 @@
 //               and space menus and the menu rows' hover (v0.9 P2, CA-20 to
 //               CA-26, hune/qa-sidebar.ts). compact-reveal and menu-hover
 //               move the real cursor: CI runner only.
+//   compact-key Ctrl+B pressed on a page toggles compact mode, and both
+//               Settings pages name it (v0.9 test, defect 2).
+//   rtl-chrome  in Arabic, day and night: the address field is 40 % of
+//               the window or more, nothing past its edges (defect 1).
+//   chrome-align one icon column for the chrome, full and icons only; the
+//               gutter before the page; Ctrl+T's field; the private pill.
 //   folders     tab folders made from the folder button, the tab menu and a
 //               dropped tab; name, colour and icon kept after a restart;
 //               folding, moving, deleting; only in their space; no "group"
@@ -111,9 +117,12 @@ import {
 } from "./qa-features.ts";
 import {
   checkCaptionCorner,
+  checkChromeAlign,
+  checkCompactKey,
   checkEdgeDistance,
   checkPopupTint,
   checkPrivate,
+  checkRtlChrome,
   checkShortcuts,
   checkUrlbarFocus,
   checkZoomPill,
@@ -261,7 +270,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   const only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,onboarding-spaces,onboarding-language",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,compact-key,rtl-chrome,chrome-align,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,onboarding-spaces,onboarding-language",
   ).split(",");
   const langs = arg("--langs", "en-US,fr,de").split(",");
   const themes = arg("--themes", "day,night").split(",");
@@ -306,6 +315,9 @@ async function main(): Promise<void> {
   await go("private", (d, f) => checkPrivate(bin, d, f));
   await go("zoom-pill", (d, f) => checkZoomPill(bin, d, f));
   await go("shortcuts", (d, f) => checkShortcuts(bin, d, f));
+  await go("compact-key", (d, f) => checkCompactKey(bin, d, f));
+  await go("rtl-chrome", (d, f) => checkRtlChrome(bin, d, f));
+  await go("chrome-align", (d, f) => checkChromeAlign(bin, d, f));
   await go("edge-distance", (d, f) => checkEdgeDistance(bin, d, f));
   await go("media", (d, f) => checkMedia(bin, d, f));
   await go("compact-reveal", (d, f) => checkCompactReveal(bin, d, f));

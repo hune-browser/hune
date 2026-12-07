@@ -47,6 +47,13 @@
   font: 600 var(--t-sm)/1 var(--hune-font);
 }
 
+/* With vertical tabs it stays in the empty tab strip, a 0 px row at the
+   window's top: brought down onto the top bar's centre line, where the
+   buttons are (v0.9 test, shot 39; QA chrome-align). */
+:root[privatebrowsingmode="temporary"] #TabsToolbar .private-browsing-indicator-with-label {
+  translate: 0 calc((var(--hune-bar) - var(--h-sm)) / 2);
+}
+
 :root[privatebrowsingmode="temporary"] #navigator-toolbox[tabs-hidden] #nav-bar > .private-browsing-indicator-with-label > .private-browsing-indicator-label {
   display: block !important;
 }
