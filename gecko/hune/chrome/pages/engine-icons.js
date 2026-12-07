@@ -19,6 +19,7 @@ globalThis.HuneEngineIcons = (() => {
     [/(^|\.)google\.[a-z.]+$/, "google"],
     [/(^|\.)bing\.com$/, "bing"],
     [/(^|\.)wikipedia\.org$/, "wikipedia"],
+    [/(^|\.)you\.com$/, "you"],
   ];
   const BY_NAME = [
     [/^brave/i, "brave"],
@@ -29,6 +30,7 @@ globalThis.HuneEngineIcons = (() => {
     [/^google/i, "google"],
     [/^bing/i, "bing"],
     [/^wikip/i, "wikipedia"],
+    [/^you\.com$/i, "you"],
   ];
   function urlFor(engine) {
     let host = "";

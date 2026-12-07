@@ -1619,7 +1619,7 @@ export async function checkEnginesBrands(
     }
     for (const t of tiles) {
       const known =
-        /^(Brave|Qwant|Ecosia|Startpage|DuckDuckGo|Google|Bing|Wikip)/
+        /^(Brave|Qwant|Ecosia|Startpage|DuckDuckGo|Google|Bing|Wikip|You\.com)/
           .test(t.name);
       if (known && t.w < 24) {
         f.push(finding(

@@ -16,6 +16,7 @@ Deno.test("every mark named by engine-icons.js is a packaged SVG with no letter"
   );
   const ids = new Set([...script.matchAll(/, "([a-z]+)"\]/g)].map((m) => m[1]));
   assert(ids.size >= 8, "the table names the common engines");
+  assert(ids.has("you"), "You.com has a packaged mark");
   for (const id of ids) {
     const svg = Deno.readTextFileSync(path.join(ENGINES, `${id}.svg`));
     assert(svg.startsWith("<svg"), id);
