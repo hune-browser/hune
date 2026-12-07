@@ -1193,6 +1193,108 @@ export async function checkEnginesLogos(
 }
 
 /**
+ * The engines the pickers name show a mark, never a letter: every tile of the
+ * welcome tour's search step has an image (no bare-letter tile), the common
+ * engines use the packaged marks (no network, no remote settings), and the
+ * address bar's own engine icons (the policy engines' IconURL) are not
+ * letter tiles. Nothing is asked of the network here.
+ */
+export async function checkEnginesBrands(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const READ = `
+    return [...document.querySelectorAll("#engines .engine")].map((e) => {
+      const img = e.querySelector(".logo img");
+      return { name: e.querySelector(".name").firstChild.textContent,
+        src: img ? img.currentSrc || img.src : "",
+        loaded: !!img && img.complete && img.naturalWidth > 0,
+        letter: !!e.querySelector(".logo.blank") };
+    });
+  `;
+  type Tile = { name: string; src: string; loaded: boolean; letter: boolean };
+  const PACKAGED = "chrome://hune-pages/content/engines/";
+  const NEEDED = ["Brave Search", "Qwant", "Ecosia"];
+  const s = await start(bin, {
+    prefs: { "browser.aboutwelcome.enabled": false },
+  });
+  try {
+    await openWelcome(s.m, "search");
+    let tiles: Tile[] = [];
+    for (let i = 0; i < 40; i++) {
+      tiles = await s.m.executeScript(READ);
+      if (
+        NEEDED.every((n) => tiles.some((t) => t.name === n)) &&
+        tiles.every((t) => t.loaded || t.letter)
+      ) break;
+      await sleep(500);
+    }
+    await sleep(1500);
+    tiles = await s.m.executeScript(READ);
+    d.tiles = tiles;
+    for (const n of NEEDED) {
+      if (!tiles.some((t) => t.name === n)) {
+        f.push(finding(
+          "engines-brands",
+          `${n} is missing from the search step`,
+          JSON.stringify(tiles.map((t) => t.name)),
+          "visible bug",
+          "hune/policies/policies.json",
+        ));
+      }
+    }
+    for (const t of tiles) {
+      const known =
+        /^(Brave|Qwant|Ecosia|Startpage|DuckDuckGo|Google|Bing|Wikip)/
+          .test(t.name);
+      if (t.letter || !t.loaded || (known && !t.src.startsWith(PACKAGED))) {
+        f.push(finding(
+          "engines-brands",
+          `${t.name} shows a letter or no packaged mark`,
+          JSON.stringify(t),
+          "visible bug",
+          "hune/chrome/pages/engine-icons.js",
+        ));
+      }
+    }
+    await s.m.setContext("chrome");
+    const icons: Record<string, string | null> = await s.m.executeScript(
+      `return (async () => {
+        const { SearchService } = ChromeUtils.importESModule("moz-src:///toolkit/components/search/SearchService.sys.mjs");
+        await SearchService.init();
+        const out = {};
+        for (const e of await SearchService.getVisibleEngines()) {
+          if (arguments[0].includes(e.name)) out[e.name] = (await e.getIconURL?.(32)) ?? null;
+        }
+        return out;
+      })();`,
+      [NEEDED],
+    );
+    d.icons = Object.fromEntries(
+      Object.entries(icons).map(([k, v]) => [k, v?.slice(0, 60) ?? null]),
+    );
+    for (const n of NEEDED) {
+      const url = icons[n];
+      const body = url?.startsWith("data:image/svg+xml,")
+        ? decodeURIComponent(url.slice("data:image/svg+xml,".length))
+        : "";
+      if (!url || /<text[\s>]/.test(body)) {
+        f.push(finding(
+          "engines-brands",
+          `${n}'s address-bar icon is missing or a letter tile`,
+          String(url).slice(0, 200),
+          "visible bug",
+          "hune/policies/policies.json",
+        ));
+      }
+    }
+  } finally {
+    await quit(s);
+  }
+}
+
+/**
  * CA-15: choosing another language changes the page's words and its
  * direction in place: the same document (marked before), never not drawn.
  */

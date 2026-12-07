@@ -2491,7 +2491,8 @@
         // config), loaded at run time; nothing of it is stored in the repo.
         const icon = make("span", "engine-icon");
         try {
-          const url = await engine.getIconURL?.(32);
+          const url = globalThis.HuneEngineIcons?.urlFor(engine) ??
+            await engine.getIconURL?.(32);
           if (url) {
             const img = make("img");
             img.alt = "";

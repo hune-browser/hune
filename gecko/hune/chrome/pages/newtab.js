@@ -194,7 +194,8 @@
         .replace("{engine}", engine.name);
       input.placeholder = label;
       input.setAttribute("aria-label", label);
-      const url = await engine.getIconURL?.(32);
+      const url = globalThis.HuneEngineIcons?.urlFor(engine) ??
+        await engine.getIconURL?.(32);
       if (url) {
         const img = $("engine-icon");
         img.onload = () => {
