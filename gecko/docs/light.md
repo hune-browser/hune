@@ -768,3 +768,83 @@ second icon group inside `hune.exe`; rcedit's `--set-icon` replaces only the
 first group and has no option for another, so it stays Hune's standard icon.
 Writing that group needs a resource editor that targets a group id (not in
 the pipeline); left as is.
+
+## Speed pass of v0.9 RC5 (2026-12-07, issue #61)
+
+Asked by Thomas: faster page loads and start, and a stutter when he drags the
+window or hovers some items. Measured on his PC (Core i7-10700K, Windows 11
+26200), headless, below normal priority while he used it, CI build of RC4
+(run 47842893573). After the PC froze (probably the graphics driver) nothing
+with a window or GPU rendering was run again: **window drag and hover cannot be
+measured headless and were not**.
+
+| Measure (headless) | RC4 | RC4 with the RC5 binary changes | Note |
+| --- | --- | --- | --- |
+| First start, median of 5 and 3 runs | 1643 ms | 1363 ms | PC busy; ranges overlap, no claim |
+| Next start | 1329 ms (848 to 1539) | 867 ms (3 runs) | same |
+| 3 pages awake / asleep | 1131 / 1009 MB | not run | |
+| 10 pages awake / asleep | 1848 / 750 MB | not run | |
+| QA `budget`, idle: processes, MB | not run | 6, 624 MB | 1 tab, 8 s after start |
+| QA `budget`, 10 local tabs: processes, MB | not run | 10, 685 MB | |
+| Local http page load | not run | 346 ms | |
+| `omni.ja` | 61.5 MB, 6151 files | about 53.8 MB, 6012 files | source maps and tests left out, measured by listing the archive; loading it is unchanged |
+
+Reading: the start and memory figures sit inside the noise of the earlier
+sessions (next start 0.67 s on 2026-12-07 morning, 0.85 to 1.5 s now with the PC in use).
+Nothing in start or memory was found that a pref changes without a trade-off:
+the remaining start work is the list above (spaces, i18next, policies, session
+restore), each kept for a feature. No pref was changed for speed, so no
+pref gained a "speed" reason.
+
+What was not changed, and why:
+
+- Network and preload prefs (`network.prefetch-next`, DNS prefetch, predictor,
+  speculative connections): already off for privacy (`hune.js`). Turning
+  speculative connections back on would speed navigation by tens of ms and
+  contact hosts the user did not choose: not done.
+- `dom.ipc.processCount`: Fission is on (security); with it the count of web
+  processes follows the sites, and `dom.ipc.processCount` limits only the
+  shared pool. 10 local tabs of one site ran in 10 processes, 685 MB; no
+  change.
+- WebRender and layers: Gecko's defaults for the driver. Changing `gfx.*` on a
+  machine that just froze is not a thing to ship without Thomas testing it.
+
+### The stutter when dragging the window: where to look (to measure on his PC)
+
+The likely costs are all in drawing, which headless runs never do:
+
+1. **Mica** (`widget.windows.mica = true`, `toplevel-backdrop = 1`,
+   `prefs/space-theme.js`). Windows composes the backdrop and the app redraws
+   the see-through frame at each move. Test: in `about:config` set
+   `widget.windows.mica` to false, restart, drag the window; compare.
+2. **`backdrop-filter: blur()`** on the sidebar (`sidebar.css:783`), the page
+   frame (`frame.css:259`) and an overlay (`misc.css:409`). Each blurs what is
+   behind it at every frame. Test: `layout.css.backdrop-filter.enabled` to
+   false in `about:config`.
+3. Hover items that animate `box-shadow` or `filter` (to find with the devtools
+   performance panel on the browser toolbox, "Paint flashing", while hovering).
+
+If 1 or 2 is the cause, the proposal is a "Performance" section in the settings
+(a switch "Reduce transparency effects" that sets both prefs and takes the
+blur out of the three rules through a root attribute). It touches the settings
+page and the theme CSS, which other branches were editing, so it is not in
+this branch; only the diagnosis is.
+
+### Budgets in CI (QA `budget`)
+
+`hune/qa-budget.ts`: starts Hune headless, reads start time from
+`Services.startup.getStartupInfo()`, loads a local http page, counts processes
+and their memory (`ChromeUtils.requestProcInfo`) at idle and with 10 tabs.
+Limits are wide on purpose (the runner took 12 s for a first start):
+
+| Figure | Limit | Local figure |
+| --- | --- | --- |
+| start (sessionRestored minus process) | 12 s | 1.4 s |
+| local page load | 5 s | 0.35 s |
+| idle processes / memory | 8 / 900 MB | 6 / 624 MB |
+| 10 tabs processes / memory | 14 / 1300 MB | 10 / 685 MB |
+
+It catches a regression of an order of magnitude (a new module starting a
+process, caches dropped at each start), not a few percent. The plan's narrower
+numbers (start 5 s, 10 tabs 1100 MB) are for a quiet PC: `measure.ts`, above.
+It says nothing about drawing (no GPU process headless).

@@ -206,6 +206,7 @@ import {
   checkSpaceTint,
 } from "./qa-spaces.ts";
 import { checkSitePanelHttp } from "./qa-site.ts";
+import { checkBudget } from "./qa-budget.ts";
 export * from "./qa-core.ts";
 export * from "./qa-startup.ts";
 export * from "./qa-pages.ts";
@@ -227,6 +228,7 @@ export * from "./qa-folders.ts";
 export * from "./qa-sleep.ts";
 export * from "./qa-spaces.ts";
 export * from "./qa-site.ts";
+export * from "./qa-budget.ts";
 
 /** Runs a command and writes step-<name>.json (CI steps in the report). */
 async function runStep(
@@ -309,7 +311,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   const only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,budget",
   ).split(",");
   const langs = arg("--langs", "en-US,fr,de").split(",");
   const themes = arg("--themes", "day,night").split(",");
@@ -335,6 +337,7 @@ async function main(): Promise<void> {
   await go("onboarding-language", (d, f) => checkOnboardingLanguage(bin, d, f));
   await go("bookmarks", (d, f) => checkBookmarks(bin, d, f));
   await go("features", (d, f) => checkFeatures(bin, d, f));
+  await go("budget", (d, f) => checkBudget(bin, d, f));
   await go("sleeping-titles", (d, f) => checkSleepingTitles(bin, d, f));
   await go("routes", (d, f) => checkRoutes(bin, d, f));
   await go("selects", (d, f) => checkSelects(bin, d, f));

@@ -36,7 +36,12 @@ const STEPS: [string, string[]][] = [
     "hune/chrome_popups_test.ts",
     "hune/shortcuts_test.ts",
   ]],
-  ["apply tests", ["test", "-A", "hune/apply_test.ts"]],
+  ["apply tests", [
+    "test",
+    "-A",
+    "hune/apply_test.ts",
+    "hune/branding_residue_test.ts",
+  ]],
   ["route tests", ["test", "-A", "hune/routes_test.ts"]],
   ["release tests", ["test", "-A", "hune/release_test.ts"]],
   ["update tests", ["test", "-A", "hune/update_test.ts"]],
