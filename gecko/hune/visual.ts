@@ -729,34 +729,45 @@ const SPACE_THEMES: Array<[string, string, string, Record<string, unknown>]> = [
   }],
 ];
 
-/**
- * Gives the current space a theme and an icon, then opens the theme panel
- * on it (window event of hune-space-theme; the panel names its space).
- */
+/** Gives the current (first) space an icon and a theme, as kept in its look. */
+async function setSpaceTheme(
+  c: Ctx,
+  icon: string,
+  theme: Record<string, unknown>,
+): Promise<void> {
+  await c.chrome(
+    `const [icon, theme] = arguments;
+     const p = Services.prefs;
+     const store = JSON.parse(p.getStringPref("hune.workspaces.v4.store", "{}"));
+     const id = (store.order ?? [])[0];
+     if (!id) return false;
+     const looks = JSON.parse(p.getStringPref("hune.spaces.looks", "{}"));
+     looks[id] = { icon, color: looks[id]?.color ?? "dusk", purpose: "other", theme };
+     p.setStringPref("hune.spaces.looks", JSON.stringify(looks));
+     return true;`,
+    [icon, theme],
+  );
+  await sleep(600);
+}
+
+/** setSpaceTheme, then the space's card (the one editor since RC6, B4). */
 async function openSpaceTheme(
   c: Ctx,
   icon: string,
   theme: Record<string, unknown>,
 ): Promise<void> {
-  const panelSpace = () =>
-    c.chrome(
-      `return document.getElementById("hune-space-theme")?.dataset.space ?? "";`,
-    ) as Promise<string>;
+  await setSpaceTheme(c, icon, theme);
   await c.chrome(
     `window.dispatchEvent(new CustomEvent("hune-space-theme-open"));`,
   );
-  const id = await poll(panelSpace, Boolean, 8);
-  await c.chrome(
-    `const [id, icon, theme] = arguments;
-     document.querySelector("#hune-space-theme .hst-head button")?.click();
-     const p = Services.prefs;
-     const looks = JSON.parse(p.getStringPref("hune.spaces.looks", "{}"));
-     looks[id] = { icon, color: looks[id]?.color ?? "dusk", purpose: "other", theme };
-     p.setStringPref("hune.spaces.looks", JSON.stringify(looks));
-     window.dispatchEvent(new CustomEvent("hune-space-theme-open"));`,
-    [id, icon, theme],
+  await poll(
+    () =>
+      c.chrome(
+        `return !!document.querySelector("#hune-space-card:not(.closing) .hsc-card");`,
+      ),
+    Boolean,
+    8,
   );
-  await poll(panelSpace, Boolean, 8);
   await sleep(600);
 }
 
@@ -1478,8 +1489,8 @@ const SCREENS: Screen[] = [
       );
     },
   },
-  // The space theme panel, in the three states of design/refonte/
-  // 07-space-theme.html (redesign T12), then the loading card (#56).
+  // The space card with a theme (design/refonte/07-space-theme.html, now the
+  // card since RC6 B4), then the loading card (#56).
   ...SPACE_THEMES.map(([id, title, icon, theme]) => ({
     id,
     title,
@@ -1521,10 +1532,9 @@ const SCREENS: Screen[] = [
       "A page still loading: the card stays plain, the line in the address bar (v0.9 P4)",
     group: "window",
     async prep(c) {
-      await openSpaceTheme(c, "home", SPACE_THEMES[0][3]);
+      await setSpaceTheme(c, "home", SPACE_THEMES[0][3]);
       await c.chrome(
-        `document.querySelector("#hune-space-theme .hst-head button")?.click();
-         gBrowser.selectedTab = gBrowser.addTrustedTab(arguments[0] + "slow");`,
+        `gBrowser.selectedTab = gBrowser.addTrustedTab(arguments[0] + "slow");`,
         [c.base],
       );
       await sleep(2500);
@@ -1986,7 +1996,6 @@ async function closeOverlays(c: Ctx): Promise<void> {
      const card = document.getElementById("hune-space-card");
      card?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
      card?.remove();
-     document.querySelector("#hune-space-theme .hst-head button")?.click();
      document.getElementById("hune-glance-layer")?.dispatchEvent(new MouseEvent("mousedown"));
      if (document.getElementById("command-palette-overlay")) {
        window.dispatchEvent(new Event("floorp-command-palette-toggle"));
