@@ -576,14 +576,20 @@ export function layoutMenu(
     const onNewTabRow = !!target?.closest?.("#vertical-tabs-newtab-button") &&
       !target.closest("menupopup");
     if (!onNewTabRow && target?.closest?.(OWN_MENU_SELECTOR)) return;
+    // The launcher's own tool buttons keep the runtime's menu.
+    const inner = me.composedPath()[0] as Node | undefined;
+    const host = (inner?.getRootNode?.() as ShadowRoot | undefined)?.host;
+    if (host?.localName === "moz-button") return;
     me.preventDefault();
     me.stopPropagation();
     popup.openPopupAtScreen(me.screenX, me.screenY, true);
   };
-  sidebar?.addEventListener("contextmenu", onContext);
+  // Capture: the runtime's sidebar-main listens on this same container and
+  // cancels a right click on an empty area before a bubbling listener runs.
+  sidebar?.addEventListener("contextmenu", onContext, true);
 
   return () => {
-    sidebar?.removeEventListener("contextmenu", onContext);
+    sidebar?.removeEventListener("contextmenu", onContext, true);
     popup.removeEventListener("popupshowing", refresh);
     popup.remove();
   };

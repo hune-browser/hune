@@ -165,10 +165,24 @@ export async function checkSidebarRc6(
          const menu = document.getElementById("hune-layout-menu");
          if (!menu) return { error: "no panel menu" };
          const shown = new Promise((ok) => menu.addEventListener("popupshown", ok, { once: true }));
-         document.getElementById("sidebar-container").dispatchEvent(new MouseEvent("contextmenu",
-           { bubbles: true, cancelable: true, screenX: window.screenX + 60, screenY: window.screenY + 160 }));
+         // A point of the panel under its last row: what a user right-clicks
+         // when nothing is there. The runtime's sidebar-main listens on
+         // #sidebar-container too, so the event goes through its handler.
+         const box = document.getElementById("sidebar-container");
+         const b = box.getBoundingClientRect();
+         const rows = [...box.querySelectorAll(".tabbrowser-tab:not([hidden]), .tab-group-label-container, #vertical-tabs-newtab-button")]
+           .map((e) => e.getBoundingClientRect()).filter((r) => r.height > 0);
+         const below = Math.max(b.top, ...rows.map((r) => r.bottom)) + 24;
+         const x = b.left + b.width / 2;
+         const y = Math.min(below, b.bottom - 60);
+         let target = document.elementFromPoint(x, y);
+         if (!target || !box.contains(target) || target.closest(".tabbrowser-tab, .tab-group-label-container, #hune-spaces, toolbarbutton, input")) target = box;
+         target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, composed: true,
+           button: 2, buttons: 2, clientX: x, clientY: y,
+           screenX: window.mozInnerScreenX + x, screenY: window.mozInnerScreenY + y, view: window }));
          await Promise.race([shown, new Promise((ok) => setTimeout(ok, 3000))]);
-         const out = { state: menu.state, first: [...menu.children].filter((e) => !e.hidden).slice(0, 2).map((e) => e.id) };
+         const out = { target: target.id || target.localName, state: menu.state,
+           first: [...menu.children].filter((e) => !e.hidden).slice(0, 2).map((e) => e.id) };
          menu.hidePopup();
          await new Promise((ok) => setTimeout(ok, 300));
          return out;
