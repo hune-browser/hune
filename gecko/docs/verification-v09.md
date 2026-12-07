@@ -357,3 +357,14 @@ Also seen: the push-triggered packaging run 47755378057 on `gecko` failed its
 session smoke test ("Browsing context has been discarded" while navigating the
 first tab, 0 console errors); the same step passed in the test workflow of
 run 47748135692. A race at first start, not reproduced.
+
+## RC5 speed pass and branding residue, 2026-12-07 (`fix/v09-rc5-perf`)
+
+To validate by the final CI (no run on this branch).
+
+| Point | State | Proof |
+| --- | --- | --- |
+| CA-94 budgets in CI (#61) | new QA `budget`, wide limits | green locally on a patched RC4 copy: start 1.4 s, page 0.35 s, idle 6 processes 624 MB, 10 tabs 685 MB |
+| Window drag and hover stutter | not measured: needs a window and the GPU (the PC froze) | leads in `docs/light.md` ("Speed pass of v0.9 RC5") |
+| Floorp not visible (binaries, version values, about:buildconfig) | fixed where safe, rest listed | `branding_residue_test.ts`, `package.ts` `assertEngineNames`, `docs/branding-residue.md` |
+| Package without source maps and unit tests | 139 files, 7.7 MB less in `omni.ja` | `isUiShipped` test |

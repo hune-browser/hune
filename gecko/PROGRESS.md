@@ -92,3 +92,5 @@ marked **Decision** and explained in `JOURNAL.md`.
 | --------------------------------------------------------------------- | ----- | --------------------------------------------------------------------------- |
 | Engine marks in the welcome tour, new tab, settings, address bar (#64) | done  | QA `engines-brands` (fails on RC3, green on CI 47842893573); `engine_icons_test.ts` |
 | Installer key under `Software\Hune\Hune-Web`, none named floorp (#65)  | done  | `registry-names` (CI 47842893573); local start of a patched RC3 copy         |
+| RC5: branding residue in binaries, DLL version values, about:buildconfig, no source maps or tests in the package | done, to validate by the final CI | `branding_residue_test.ts`; `docs/branding-residue.md`; a patched RC4 copy started headless |
+| RC5: QA `budget` (#61, CA-94), speed pass notes | done, to validate by the final CI | green locally on a patched RC4 copy; `docs/light.md` |
