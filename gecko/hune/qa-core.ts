@@ -192,7 +192,10 @@ export async function start(
   const profile = opts.profile ??
     Deno.makeTempDirSync({ prefix: "hune-qa-profile-" });
   const lines = [prefLine("marionette.port", port)];
-  for (const [k, v] of Object.entries(opts.prefs ?? {})) {
+  // "auto" follows the runner's Windows transparency switch, unknown there:
+  // every check sees the full look unless it asks for the reduced one.
+  const prefs = { "hune.ui.reduceTransparency": "off", ...opts.prefs };
+  for (const [k, v] of Object.entries(prefs)) {
     lines.push(prefLine(k, v));
   }
   // user.js is read at every start: rewrite it with this run's port.
