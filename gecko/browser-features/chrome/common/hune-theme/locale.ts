@@ -140,7 +140,6 @@ const DICTS: Record<string, Dict> = {
     // v0.9 P3: tab folders.
     "New folder": "Nouveau dossier",
     "Edit folder": "Modifier le dossier",
-    "Hue": "Teinte",
     "Colour code": "Code couleur",
     "Other colour": "Autre couleur",
     "Add to a new folder": "Ajouter à un nouveau dossier",
@@ -285,7 +284,6 @@ const DICTS: Record<string, Dict> = {
     // v0.9 P3: tab folders.
     "New folder": "Nueva carpeta",
     "Edit folder": "Editar carpeta",
-    "Hue": "Tono",
     "Colour code": "Código de color",
     "Other colour": "Otro color",
     "Add to a new folder": "Añadir a una carpeta nueva",
@@ -428,7 +426,6 @@ const DICTS: Record<string, Dict> = {
     // v0.9 P3: tab folders.
     "New folder": "Neuer Ordner",
     "Edit folder": "Ordner bearbeiten",
-    "Hue": "Farbton",
     "Colour code": "Farbcode",
     "Other colour": "Andere Farbe",
     "Add to a new folder": "Zu neuem Ordner hinzufügen",
@@ -572,7 +569,6 @@ const DICTS: Record<string, Dict> = {
     // v0.9 P3: tab folders.
     "New folder": "Nuova cartella",
     "Edit folder": "Modifica cartella",
-    "Hue": "Tonalità",
     "Colour code": "Codice colore",
     "Other colour": "Altro colore",
     "Add to a new folder": "Aggiungi a una nuova cartella",
@@ -714,7 +710,6 @@ const DICTS: Record<string, Dict> = {
     // v0.9 P3: tab folders.
     "New folder": "Nova pasta",
     "Edit folder": "Editar pasta",
-    "Hue": "Matiz",
     "Colour code": "Código da cor",
     "Other colour": "Outra cor",
     "Add to a new folder": "Adicionar a uma nova pasta",
@@ -861,7 +856,6 @@ const DICTS: Record<string, Dict> = {
     // v0.9 P3: tab folders.
     "New folder": "Новая папка",
     "Edit folder": "Изменить папку",
-    "Hue": "Оттенок",
     "Colour code": "Код цвета",
     "Other colour": "Другой цвет",
     "Add to a new folder": "Добавить в новую папку",
@@ -1002,7 +996,6 @@ const DICTS: Record<string, Dict> = {
     // v0.9 P3: tab folders.
     "New folder": "新建文件夹",
     "Edit folder": "编辑文件夹",
-    "Hue": "色调",
     "Colour code": "颜色代码",
     "Other colour": "其他颜色",
     "Add to a new folder": "添加到新文件夹",
@@ -1143,7 +1136,6 @@ const DICTS: Record<string, Dict> = {
     // v0.9 P3: tab folders.
     "New folder": "新しいフォルダー",
     "Edit folder": "フォルダーを編集",
-    "Hue": "色相",
     "Colour code": "カラーコード",
     "Other colour": "その他の色",
     "Add to a new folder": "新しいフォルダーに追加",
@@ -1284,7 +1276,6 @@ const DICTS: Record<string, Dict> = {
     // v0.9 P3: tab folders.
     "New folder": "새 폴더",
     "Edit folder": "폴더 편집",
-    "Hue": "색조",
     "Colour code": "색상 코드",
     "Other colour": "다른 색상",
     "Add to a new folder": "새 폴더에 추가",
@@ -1425,7 +1416,6 @@ const DICTS: Record<string, Dict> = {
     // v0.9 P3: tab folders.
     "New folder": "नया फ़ोल्डर",
     "Edit folder": "फ़ोल्डर संपादित करें",
-    "Hue": "रंगत",
     "Colour code": "रंग कोड",
     "Other colour": "दूसरा रंग",
     "Add to a new folder": "नए फ़ोल्डर में जोड़ें",
@@ -1574,7 +1564,6 @@ const DICTS: Record<string, Dict> = {
     // v0.9 P3: tab folders.
     "New folder": "مجلد جديد",
     "Edit folder": "تعديل المجلد",
-    "Hue": "درجة اللون",
     "Colour code": "رمز اللون",
     "Other colour": "لون آخر",
     "Add to a new folder": "إضافة إلى مجلد جديد",
