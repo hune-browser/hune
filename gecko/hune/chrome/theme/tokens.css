@@ -186,3 +186,23 @@
   --hune-menu-head: 22px;      /* a heading inside those menus */
   --hune-close-delay: 450ms;   /* icons only: rest before a tab's close button shows */
 }
+
+/* agent P */
+/* RC6: one plate under every search engine and browser logo, on every page
+   (welcome tour, new tab, settings, import, extensions): the same size,
+   the same rounding (a quarter of its side, as the packaged marks' own
+   tile) and the same white, day and night, so a mark in its brand colours
+   always reads. A packaged mark fills it; a program's or a site's icon sits
+   at --brand-plate-glyph inside it. */
+:root {
+  --brand-plate: #FFFFFF;
+  --brand-plate-size: 32px;
+  --brand-plate-radius: 8px;
+  --brand-plate-glyph: 22px;
+  --brand-plate-line: rgba(43, 33, 24, .10);
+  --brand-plate-letter: #7A6A58;
+}
+
+:root[hune-theme="night"] {
+  --brand-plate-line: rgba(0, 0, 0, 0);
+}

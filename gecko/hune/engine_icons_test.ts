@@ -89,3 +89,83 @@ Deno.test("every browser mark named by import.js is a packaged SVG, and the fall
     assert(new RegExp(`["']?${key}["']?:`).test(table), key);
   }
 });
+
+Deno.test("A5 : the Google mark is Google's four-colour G, not the one-colour placeholder", () => {
+  const svg = Deno.readTextFileSync(path.join(ENGINES, "google.svg"));
+  for (const colour of ["#EA4335", "#4285F4", "#FBBC05", "#34A853"]) {
+    assert(svg.includes(colour), `${colour} in the G`);
+  }
+  // The placeholder's single path, by its start.
+  assert(!svg.includes("M12.48 10.92v3.28h7.84"), "placeholder left");
+});
+
+Deno.test("O7 : 360 Secure Browser shows its program's icon, else an honest generic mark", () => {
+  const svg = Deno.readTextFileSync(
+    path.join(HERE, "chrome", "pages", "browsers", "360.svg"),
+  );
+  assert(!svg.includes("#19B34A"), "the drawn green ring is gone");
+  const script = Deno.readTextFileSync(
+    path.join(HERE, "chrome", "pages", "import.js"),
+  );
+  assert(
+    /"chromium-360se": \["%AD%\\\\360se6/.test(script),
+    "360se.exe is looked up",
+  );
+  // The program's own icon comes before any packaged mark.
+  assert(
+    /return \(await programIcon\(key\)\) \?\? packagedLogo\(key\);/.test(
+      script,
+    ),
+  );
+  const notices = Deno.readTextFileSync(
+    path.join(HERE, "..", "..", "THIRD-PARTY-NOTICES.md"),
+  );
+  assert(/360 Secure Browser \(`360\.svg`\): a generic/.test(notices));
+  assert(/Google \(`google\.svg`\)/.test(notices));
+});
+
+Deno.test("every engine and browser mark sits on the same plate", () => {
+  const marks = [
+    ...[...Deno.readDirSync(ENGINES)].map((e) => path.join(ENGINES, e.name)),
+    ...[...Deno.readDirSync(path.join(HERE, "chrome", "pages", "browsers"))]
+      .map((e) => path.join(HERE, "chrome", "pages", "browsers", e.name)),
+  ].filter((f) => f.endsWith(".svg"));
+  for (const f of marks) {
+    const svg = Deno.readTextFileSync(f);
+    assert(
+      svg.includes('viewBox="0 0 32 32"') &&
+        svg.includes('<rect width="32" height="32" rx="8" fill="#fff"/>'),
+      `${path.basename(f)} has the 32 px white plate, rounded 8`,
+    );
+  }
+  const tokens = Deno.readTextFileSync(
+    path.join(HERE, "chrome", "theme", "tokens.css"),
+  );
+  for (
+    const t of [
+      "--brand-plate:",
+      "--brand-plate-size:",
+      "--brand-plate-radius:",
+    ]
+  ) assert(tokens.includes(t), t);
+  // Every page that shows a logo draws it on the plate.
+  const pages = path.join(HERE, "chrome", "pages");
+  for (
+    const [file, selector] of [
+      ["welcome.css", "\n.logo {"],
+      ["import.css", ".imp-avatar {"],
+      ["import.css", ".ext-icon {"],
+      ["settings.css", ".engine .engine-icon {"],
+    ]
+  ) {
+    const css = Deno.readTextFileSync(path.join(pages, file));
+    const at = css.indexOf(selector);
+    assert(at >= 0, `${file} ${selector}`);
+    const rule = css.slice(at, css.indexOf("}", at));
+    assert(rule.includes("var(--brand-plate)"), `${file} ${selector} plate`);
+    assert(
+      rule.includes("var(--brand-plate-radius)"),
+      `${file} ${selector} radius`,
+    );
+  }
+});

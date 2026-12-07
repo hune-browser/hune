@@ -52,28 +52,24 @@
   outline-offset: 2px;
 }
 
+/* The same plate as every logo (tokens.css, "agent P"). */
 .imp-avatar {
   flex: none;
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
-  background: var(--tile);
-  font-size: 17px;
-  font-weight: 700;
+  width: var(--brand-plate-size);
+  height: var(--brand-plate-size);
+  overflow: hidden;
+  border-radius: var(--brand-plate-radius);
+  background: var(--brand-plate);
+  box-shadow: inset 0 0 0 1px var(--brand-plate-line);
 }
-
-/* The packaged marks are tiles of their own. */
 .imp-avatar img {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
+  width: var(--brand-plate-glyph);
+  height: var(--brand-plate-glyph);
   object-fit: contain;
 }
-
-.imp-avatar[data-tone="1"] { background: var(--tile-2); }
-.imp-avatar[data-tone="2"] { background: var(--tile-3); }
+.imp-avatar img.packaged { width: 100%; height: 100%; }
 
 .imp-text {
   display: grid;
@@ -335,49 +331,58 @@
 
 .ob-import { display: block; }
 
+/* Compact (RC6, A4): the browsers as low cards, logo beside the name, so
+   the step fits a 1135 x 776 window with no scroll. */
 .ob-import .browsers {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
-  margin-bottom: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
 }
 
 .ob-import .browser {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: var(--brand-plate-size) minmax(0, 1fr);
+  grid-template-rows: auto auto;
   align-items: center;
-  gap: 6px;
+  justify-items: start;
+  column-gap: 10px;
   min-width: 0;
-  padding: 10px 8px 8px;
+  padding: 8px 12px;
   border: 0;
   border-radius: var(--r-tile);
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--line);
   color: var(--text);
-  font: 500 var(--t-body)/var(--l-body) var(--font-sans);
+  font: 500 var(--t-ui, 14px)/1.25 var(--font-sans);
+  text-align: start;
   cursor: pointer;
 }
+.ob-import .browser .logo { grid-row: 1 / span 2; }
 
 .ob-import .browser[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
 .ob-import .browser:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .ob-import .browser .name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ob-import .browser .s { margin-top: -2px; color: var(--muted); font-size: var(--t-sm); font-weight: 400; }
+.ob-import .browser .s { max-width: 100%; overflow: hidden; color: var(--muted); font-size: var(--t-xs, 12px); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 
-.ob-import .logo.lg { width: 36px; height: 36px; border-radius: var(--r-control); }
-.ob-import .logo.lg img { width: 32px; height: 32px; object-fit: contain; }
+/* The same plate as every logo (tokens.css, "agent P"). */
+.ob-import .logo.lg { width: var(--brand-plate-size); height: var(--brand-plate-size); border-radius: var(--brand-plate-radius); }
+.ob-import .logo.lg img { width: var(--brand-plate-glyph); height: var(--brand-plate-glyph); object-fit: contain; }
+.ob-import .logo.lg img.packaged { width: 100%; height: 100%; }
 .ob-import .logo.lg .letter,
-.imp-avatar .letter {
+.imp-avatar .letter,
+.ext-icon .letter {
   display: grid;
   place-items: center;
   width: 100%;
   height: 100%;
   border-radius: inherit;
-  background: var(--hover);
-  color: var(--muted);
-  font: 600 15px/1 var(--font-sans);
+  background: var(--brand-plate);
+  color: var(--brand-plate-letter);
+  font: 600 14px/1 var(--font-sans);
 }
 
-.ob-import .imp-profile { margin: 0 0 8px; color: var(--muted); }
+.ob-import .imp-profile { margin: 0 0 6px; color: var(--muted); }
 .ob-import .imp-profile[hidden] { display: none; }
 
 .ob-import .what {
@@ -389,8 +394,8 @@
 .ob-import .what .srow {
   display: flex;
   height: auto;
-  min-height: 38px;
-  padding: 4px 16px;
+  min-height: 34px;
+  padding: 2px 14px;
   gap: 12px;
   border: 0;
   border-radius: 0;
@@ -479,22 +484,120 @@
 }
 .imp-summary[data-state="failed"]::before { background: var(--danger); }
 
+/* A hidden button stays hidden: .btn sets a display that beat [hidden],
+   which showed "Try the others again" during the pass (RC6, A1). */
+.hune-import [hidden] { display: none !important; }
+
 .imp-icons:empty { display: none; }
 .imp-icons {
   display: grid;
-  gap: 8px;
-  justify-items: start;
+  gap: 6px;
   margin-top: 8px;
-  padding: 12px 16px;
+  padding: 10px 14px;
   border-radius: var(--r-tile);
   box-shadow: inset 0 0 0 1px var(--line);
 }
 .imp-icons .imp-note { margin: 0; }
-.imp-icons-actions { display: flex; align-items: center; gap: 8px; }
+.imp-icons-actions { display: flex; align-items: center; gap: 8px; min-height: var(--h-sm); }
+.imp-icons-status { margin-inline-end: auto; }
+.imp-icons-bar {
+  display: block;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+.imp-icons-bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width var(--dur-fast, .15s) linear;
+}
 .imp-icons-status { color: var(--muted); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
 
 .ob-import .what .srow[data-state="done"] .imp-count { color: var(--ok); }
 .ob-import .what .srow[data-state="failed"] .imp-count { color: var(--danger); }
 
-.ob-import .imp-password { margin-top: 12px; justify-items: start; }
+.ob-import .imp-password { margin-top: 8px; justify-items: start; }
 .ob-import .imp-note { max-width: 640px; }
+
+/* ------------------------------------------------------------ extensions
+   The Extensions list (RC6, A10): the welcome tour's mini step and
+   Settings, Import. A search, a count, all / none, then one row per
+   extension in a list that scrolls on its own (forty and more stay usable);
+   rows Hune cannot bring are greyed with their reason. */
+.ext-pick { gap: 8px; min-height: 0; }
+.ext-tools { display: flex; align-items: center; gap: 6px; }
+.ext-search {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: var(--h-sm, 30px);
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-control, 12px);
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--t-sm, 13px);
+}
+.ext-search:focus-visible { outline: 2px solid var(--focus); outline-offset: -1px; }
+.ext-count {
+  margin-inline: 4px;
+  color: var(--muted);
+  font-size: var(--t-sm, 13px);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ext-pick .imp-ext-list {
+  gap: 2px;
+  max-height: min(46vh, 400px);
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--r-tile, 16px);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.ext-pick .imp-ext-item { display: block; }
+.ext-row {
+  display: grid;
+  grid-template-columns: auto var(--brand-plate-size) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: var(--r-control, 12px);
+}
+.ext-row:hover { background: var(--hover, var(--field)); }
+.ext-pick .imp-ext-item:is([data-kind="none"], [data-kind="installed"]) .ext-row { opacity: .55; }
+.ext-icon {
+  display: grid;
+  place-items: center;
+  width: var(--brand-plate-size);
+  height: var(--brand-plate-size);
+  overflow: hidden;
+  border-radius: var(--brand-plate-radius);
+  background: var(--brand-plate);
+  box-shadow: inset 0 0 0 1px var(--brand-plate-line);
+}
+.ext-icon img { width: var(--brand-plate-glyph); height: var(--brand-plate-glyph); object-fit: contain; }
+.ext-main { display: grid; min-width: 0; line-height: 1.25; }
+.ext-pick .imp-ext-name {
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--t-ui, 14px);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ext-sub {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--t-xs, 12px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ext-tag.direct { background: var(--tint-sage); color: var(--tint-sage-ink); }
+.ext-tag.equivalent { background: var(--tint-sand); color: var(--tint-sand-ink); }

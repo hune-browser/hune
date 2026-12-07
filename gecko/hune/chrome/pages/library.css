@@ -90,6 +90,7 @@ html.ui body.hp-page {
   cursor: default;
 }
 /* The offer to fetch the icons of imported sites (favicons.js). */
+.hp-page .fav-offer [hidden] { display: none !important; }
 .hp-page .fav-offer {
   display: flex;
   align-items: center;

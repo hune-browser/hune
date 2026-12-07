@@ -251,6 +251,8 @@ interface FixtureBrowser {
   profile: string;
   /** Without content: the tile only. */
   empty?: boolean;
+  /** Hand-made extensions.json with this many extensions (RC6, A10). */
+  extensions?: number;
 }
 
 interface Fixture {
@@ -342,6 +344,15 @@ const PLANT_PROFILES = `
         }
       });
       await cookies.close();
+      if (b.extensions) {
+        const addons = [];
+        for (let i = 0; i < b.extensions; i++) {
+          addons.push({ id: "qa-ext-" + i + "@hune.test", type: "extension", location: "app-profile",
+            userDisabled: i === 3, defaultLocale: { name: "Extension " + String(i).padStart(2, "0") },
+            icons: { "48": "icon.png" }, rootURI: "jar:file:///nowhere/qa-ext-" + i + ".xpi!/" });
+        }
+        await IOUtils.writeUTF8(PathUtils.join(dir, "extensions.json"), JSON.stringify({ schemaVersion: 36, addons }));
+      }
     }
     return base;
   })();
@@ -470,7 +481,11 @@ export async function checkOnboardingFit(
       history: 100,
       cookies: 10,
     });
-    const sizes: Array<[number, number]> = [[1440, 900], [1024, 768]];
+    // 1135 x 776: the default window Thomas tested (RC6, A4).
+    const sizes: Array<[number, number]> = [[1440, 900], [1135, 776], [
+      1024,
+      768,
+    ]];
     const report: Record<string, unknown[]> = {};
     for (const [w, h] of sizes) {
       await m.setContext("chrome");
@@ -759,107 +774,121 @@ export async function checkImportFavicons(
       (n: number) => n > 0,
       30,
     );
-    // Only the bookmarks.
+    // Only the bookmarks. No site is asked before the import's click.
+    const before = sites.map((x) => x.hits.length);
     await m.executeScript(`
       for (const i of document.querySelectorAll(".what input.check")) if (i.value !== "bookmarks" && i.checked) i.click();
+      const box = document.querySelector("#browsers .imp-icons");
+      const seen = [];
+      // A1: while the pass runs, "Try the others again" is never shown.
+      new MutationObserver(() => {
+        const again = box.querySelector(".imp-icons-again");
+        if (box.dataset.running === "true" && again && !again.hidden) seen.push("shown while running");
+        document.documentElement.dataset.qaAgain = JSON.stringify(seen);
+      }).observe(box, { subtree: true, childList: true, attributes: true });
       document.getElementById("next").click();
     `);
-    // The offer, or the tour moving on without it (then no need to wait).
-    const page = await poll<{ offer: boolean; step: string } | null>(
+    // A3: the pass starts with the import, no second click.
+    const result = await poll<
+      | {
+        runs: string;
+        running: string;
+        found: string;
+        total: string;
+        done: string;
+        again: boolean;
+        status: string;
+      }
+      | null
+    >(
       () =>
         m.executeScript(
-          `return { offer: !!document.querySelector('.imp-icons .btn'), step: document.querySelector(".step:not([hidden])")?.dataset.step ?? "" };`,
-        ),
-      (v) => Boolean(v && (v.offer || v.step !== "import")),
-      60,
-    );
-    if (!page?.offer) {
-      // Why: the importer's rows, then what the module says from the chrome.
-      const shown = await m.executeScript(
-        `return { step: document.querySelector(".step:not([hidden])")?.dataset.step, summary: document.querySelector("#browsers .imp-summary")?.textContent, rows: [...document.querySelectorAll("#browsers .imp-kind")].map((r) => [r.querySelector("input")?.value, r.dataset.state ?? "", r.dataset.count ?? ""]) };`,
-      );
-      await m.setContext("chrome");
-      const chrome = await m.executeScript(
-        `return (async () => {
-          const out = {};
-          try {
-            const { HuneImportIcons } = ChromeUtils.importESModule("resource://hune-modules/HuneImportIcons.sys.mjs");
-            const urls = await HuneImportIcons.missing();
-            out.missing = { size: urls.length, first: urls.slice(0, 3) };
-          } catch (e) {
-            out.missing = { error: String(e?.name) + ": " + String(e?.message), stack: String(e?.stack ?? "").split("\\n").slice(0, 4) };
-          }
-          try {
-            const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
-            const db = await PlacesUtils.promiseDBConnection();
-            const rows = await db.execute(
-              "SELECT p.url, (SELECT count(*) FROM moz_pages_w_icons w WHERE w.page_url_hash = hash(p.url) AND w.page_url = p.url) AS icons FROM moz_bookmarks b JOIN moz_places p ON p.id = b.fk WHERE b.type = 1",
-            );
-            out.bookmarks = rows.length;
-            out.withIcons = rows.filter((r) => r.getResultByName("icons") > 0).length;
-          } catch (e) {
-            out.places = String(e?.name) + ": " + String(e?.message);
-          }
-          out.console = Services.console.getMessageArray()
-            .map((x) => x.message ?? x.errorMessage ?? "")
-            .filter((x) => x.includes("[HuneImport]")).slice(-5);
-          return out;
-        })();`,
-      );
-      d.offer = { page, shown, chrome };
-      f.push(finding(
-        "import-favicons",
-        "no 'Fetch icons' offer after an import",
-        JSON.stringify(d.offer),
-        "visible bug",
-        "hune/chrome/modules/HuneImportIcons.sys.mjs",
-      ));
-      return;
-    }
-    // The offer is there and nothing was fetched before the click.
-    const offered = await m.executeScript(
-      "return document.querySelector('.imp-icons .imp-note')?.textContent ?? '';",
-    );
-    const before = sites.map((x) => x.hits.length);
-    await m.executeScript(
-      "document.querySelector('.imp-icons .btn:not(.ghost)').click();",
-    );
-    const result = await poll<{ found: string; cancelled: string } | null>(
-      () =>
-        m.executeScript(
-          "const b = document.querySelector('.imp-icons'); return b.dataset.found ? { found: b.dataset.found, cancelled: b.dataset.cancelled, status: b.querySelector('.imp-icons-status').textContent } : null;",
+          `const b = document.querySelector('#browsers .imp-icons'); if (!b || b.dataset.runs !== "1" || b.dataset.running !== "false") return null;
+           const again = b.querySelector('.imp-icons-again');
+           return { runs: b.dataset.runs, running: b.dataset.running, found: b.dataset.found, total: b.dataset.total, done: b.dataset.done,
+             again: !!again && !again.hidden, status: b.querySelector('.imp-icons-status').textContent };`,
         ),
       Boolean,
-      40,
+      60,
     );
+    const shownWhileRunning = JSON.parse(
+      await m.executeScript(
+        "return document.documentElement.dataset.qaAgain ?? '[]';",
+      ),
+    );
+    // A2: the retry asks the one site that failed, and the count stays on
+    // the same total.
+    let retry: unknown = null;
+    if (result?.again) {
+      await m.executeScript(
+        "document.querySelector('#browsers .imp-icons .imp-icons-again').click();",
+      );
+      retry = await poll(
+        () =>
+          m.executeScript(
+            `const b = document.querySelector('#browsers .imp-icons'); return b.dataset.runs === "2" && b.dataset.running === "false"
+               ? { asked: b.dataset.asked, total: b.dataset.total, found: b.dataset.found, done: b.dataset.done } : null;`,
+          ),
+        Boolean,
+        30,
+      );
+    }
     const after = await iconsOf(
       m,
       sites.map((x) => `${x.origin}/page${sites.indexOf(x)}`),
     );
-    d.icons = { offered, before, result, after };
-    if (!offered) {
-      f.push(finding(
-        "import-favicons",
-        "no 'Fetch icons' offer after an import",
-        "empty",
-        "visible bug",
-        "hune/chrome/pages/import.js",
-      ));
-    }
+    d.icons = { before, result, shownWhileRunning, retry, after };
     if (before.some((n) => n > 0)) {
       f.push(finding(
         "import-favicons",
-        "a site was asked for its icon before the click",
+        "a site was asked for its icon before the import's click",
         JSON.stringify(before),
         "visible bug",
         "hune/chrome/modules/HuneImportIcons.sys.mjs",
       ));
     }
-    if (!result || result.found !== "2" || !after[0] || !after[1] || after[2]) {
+    if (!result) {
       f.push(finding(
         "import-favicons",
-        "the icons were not stored as expected (two sites with an icon, one without)",
+        "the icon pass did not start and end with the import",
+        "no finished pass",
+        "visible bug",
+        "hune/chrome/pages/import.js",
+      ));
+      return;
+    }
+    if (shownWhileRunning.length) {
+      f.push(finding(
+        "import-favicons",
+        "A1: 'Try the others again' shows while the icon pass is running",
+        JSON.stringify(shownWhileRunning),
+        "visible bug",
+        "hune/chrome/pages/import.css",
+      ));
+    }
+    if (
+      result.found !== "2" || result.total !== "3" || result.done !== "3" ||
+      !result.again || !after[0] || !after[1] || after[2]
+    ) {
+      f.push(finding(
+        "import-favicons",
+        "the icons were not stored as expected (two sites with an icon, one without, a retry offered after the pass)",
         JSON.stringify({ result, after }),
+        "visible bug",
+        "hune/chrome/modules/HuneImportIcons.sys.mjs",
+      ));
+    }
+    const r2 = retry as
+      | { asked: string; total: string; found: string; done: string }
+      | null;
+    if (
+      !r2 || r2.asked !== "1" || r2.total !== "3" ||
+      Number(r2.done) > Number(r2.total) || Number(r2.found) > Number(r2.total)
+    ) {
+      f.push(finding(
+        "import-favicons",
+        "A2: the retry does not ask exactly the failed sites, or the count leaves its total",
+        JSON.stringify(retry),
         "visible bug",
         "hune/chrome/modules/HuneImportIcons.sys.mjs",
       ));
@@ -932,6 +961,342 @@ export async function checkImportFavicons(
     for (const x of [...sites, ...slow, elsewhere, redirecting, big]) {
       await x.close();
     }
+  }
+}
+
+/**
+ * RC6 A3: the icon pass is part of the import and fast. 60 local sites with
+ * an icon (two of them slow, answering in 2 s) and two without,
+ * 300 bookmarks: once the import is done, under 5 % of the bookmarks are
+ * left without an icon within a time budget, and about:bookmarks does not
+ * offer to fetch missing icons.
+ */
+export async function checkImportIconsBudget(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const sites = [
+    ...Array.from({ length: 58 }, () => iconSite()),
+    iconSite(2000),
+    iconSite(2000),
+    iconSite(0, false),
+    iconSite(0, false),
+  ];
+  const s = await start(bin, {
+    prefs: {
+      "browser.aboutwelcome.enabled": false,
+      "hune.test.allowLocalIcons": true,
+    },
+  });
+  const { m } = s;
+  let base: string | undefined;
+  try {
+    base = await plant(s, {
+      browsers: [FIREFOX],
+      origins: sites.map((x) => x.origin),
+      bookmarks: 300,
+      history: 0,
+      cookies: 0,
+    });
+    await openWelcome(m, "import");
+    await poll(
+      () =>
+        m.executeScript(
+          "return document.querySelectorAll('.what .srow').length;",
+        ),
+      (n: number) => n > 0,
+      30,
+    );
+    await m.executeScript(`
+      for (const i of document.querySelectorAll(".what input.check")) if (i.value !== "bookmarks" && i.checked) i.click();
+      document.getElementById("next").click();
+    `);
+    const t0 = Date.now();
+    await m.setContext("chrome");
+    const state = await poll<Record<string, unknown> | null>(
+      () =>
+        m.executeScript(
+          `const { HuneImportIcons } = ChromeUtils.importESModule("resource://hune-modules/HuneImportIcons.sys.mjs");
+           const st = HuneImportIcons.state();
+           return st.runs >= 1 && !st.running ? st : null;`,
+        ),
+      Boolean,
+      90,
+    );
+    const took = Date.now() - t0;
+    const ratio = await m.executeScript(`
+      return (async () => {
+        const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
+        const db = await PlacesUtils.promiseDBConnection();
+        const rows = await db.execute(
+          "SELECT (SELECT count(*) FROM moz_pages_w_icons w WHERE w.page_url_hash = hash(p.url) AND w.page_url = p.url) AS icons FROM moz_bookmarks b JOIN moz_places p ON p.id = b.fk WHERE b.type = 1 AND p.url LIKE 'http%'");
+        const without = rows.filter((r) => r.getResultByName("icons") === 0).length;
+        return { bookmarks: rows.length, without };
+      })();
+    `);
+    await m.setContext("content");
+    await openTab(m, "about:bookmarks");
+    await sleep(3000);
+    const offer = await m.executeScript(
+      "return !!document.querySelector('.fav-offer');",
+    );
+    d.budget = { state, took, ratio, offer };
+    const share = ratio.bookmarks ? ratio.without / ratio.bookmarks : 1;
+    if (!state || share >= 0.05 || took > 30_000) {
+      f.push(finding(
+        "import-icons-budget",
+        "after an import more than 5 % of the bookmarks have no icon, or the pass took over 30 s",
+        JSON.stringify(d.budget),
+        "visible bug",
+        "hune/chrome/modules/HuneImportIcons.sys.mjs",
+      ));
+    }
+    if (offer) {
+      f.push(finding(
+        "import-icons-budget",
+        "about:bookmarks still offers to fetch missing icons after the import",
+        JSON.stringify(d.budget),
+        "visible bug",
+        "hune/chrome/pages/favicons.js",
+      ));
+    }
+  } finally {
+    await unplant(s, base);
+    await quit(s);
+    for (const x of sites) await x.close();
+  }
+}
+
+/**
+ * RC6 A10: after an import from a Firefox-family browser, the Extensions
+ * mini step lists every extension of a hand-made profile (40), ticked
+ * except the disabled one, in a list that scrolls on its own while the step
+ * fits its window, with a search and all / none; going on with none ticked
+ * installs nothing. No real profile is read.
+ */
+export async function checkImportExtensions(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const s = await start(bin, {
+    prefs: { "browser.aboutwelcome.enabled": false },
+  });
+  const { m } = s;
+  let base: string | undefined;
+  try {
+    base = await plant(s, {
+      browsers: [{ dir: "zen", profile: "Fixture", extensions: 40 }],
+      origins: ["http://127.0.0.1:9"],
+      bookmarks: 5,
+      history: 0,
+      cookies: 0,
+    });
+    await m.setContext("chrome");
+    await m.send("WebDriver:SetWindowRect", { width: 1135, height: 776 });
+    await openWelcome(m, "import");
+    await poll(
+      () =>
+        m.executeScript(
+          "return document.querySelectorAll('.what .srow').length;",
+        ),
+      (n: number) => n > 0,
+      30,
+    );
+    await m.executeScript(`
+      for (const i of document.querySelectorAll(".what input.check")) if (i.value !== "bookmarks" && i.checked) i.click();
+      document.getElementById("next").click();
+    `);
+    const step = await poll(
+      () =>
+        m.executeScript(
+          `return document.querySelector(".step:not([hidden])")?.dataset.step === "extensions" && document.querySelectorAll("#extensions .imp-ext-item").length ? "extensions" : "";`,
+        ),
+      (v: string) => v === "extensions",
+      60,
+    );
+    if (step !== "extensions") {
+      f.push(finding(
+        "import-extensions",
+        "no Extensions step after an import from a profile with extensions",
+        String(step),
+        "visible bug",
+        "hune/chrome/pages/welcome.js",
+      ));
+      return;
+    }
+    const seen = await m.executeScript(`
+      const items = [...document.querySelectorAll("#extensions .imp-ext-item")];
+      const list = document.querySelector("#extensions .imp-ext-list");
+      const content = document.querySelector(".step:not([hidden]) .content");
+      const out = {
+        rows: items.length,
+        ticked: items.filter((li) => li.querySelector("input").checked).length,
+        disabledRowUnticked: !items.find((li) => li.dataset.key === "qa-ext-3@hune.test")?.querySelector("input").checked,
+        listScrolls: list.scrollHeight > list.clientHeight,
+        stepFits: content.scrollHeight <= content.clientHeight + 1,
+        count: document.querySelector("#extensions .ext-count").textContent,
+        next: document.getElementById("next").textContent,
+      };
+      const search = document.querySelector("#extensions .ext-search");
+      search.value = "extension 1";
+      search.dispatchEvent(new Event("input"));
+      out.searched = items.filter((li) => !li.hidden).length;
+      search.value = "";
+      search.dispatchEvent(new Event("input"));
+      document.querySelector("#extensions .ext-none").click();
+      out.afterNone = items.filter((li) => li.querySelector("input").checked).length;
+      out.nextAfterNone = document.getElementById("next").textContent;
+      document.querySelector("#extensions .ext-all").click();
+      out.afterAll = items.filter((li) => li.querySelector("input").checked).length;
+      document.querySelector("#extensions .ext-none").click();
+      document.getElementById("next").click();
+      return out;
+    `);
+    const after = await poll(
+      () =>
+        m.executeScript(
+          'return document.querySelector(".step:not([hidden])")?.dataset.step ?? "";',
+        ),
+      (v: string) => v === "search",
+      10,
+    );
+    await m.setContext("chrome");
+    const queued = await m.executeScript(
+      'return Object.keys(ChromeUtils.importESModule("resource://hune-modules/HuneImportExtensions.sys.mjs").HuneImportExtensions.queued()).length;',
+    );
+    d.extensions = { ...seen, after, queued };
+    const ok = seen.rows === 40 && seen.ticked === 39 &&
+      seen.disabledRowUnticked && seen.listScrolls && seen.stepFits &&
+      seen.searched === 10 && seen.afterNone === 0 && seen.afterAll === 40 &&
+      seen.nextAfterNone !== seen.next && after === "search" && queued === 0;
+    if (!ok) {
+      f.push(finding(
+        "import-extensions",
+        "the Extensions step does not list, tick, search, scroll or go on as expected",
+        JSON.stringify(d.extensions),
+        "visible bug",
+        "hune/chrome/pages/import.js",
+      ));
+    }
+  } finally {
+    await unplant(s, base);
+    await quit(s);
+  }
+}
+
+/** The plate of every logo matched by `selector`, as the page draws it. */
+const READ_PLATES = `
+  return [...document.querySelectorAll(arguments[0])].map((p) => {
+    const cs = getComputedStyle(p);
+    const r = p.getBoundingClientRect();
+    const img = p.querySelector("img");
+    return { w: Math.round(r.width), h: Math.round(r.height),
+      radius: cs.borderTopLeftRadius, bg: cs.backgroundColor,
+      src: img ? img.currentSrc || img.src : "",
+      shown: img ? img.complete && img.naturalWidth > 0 : !!p.textContent.trim() };
+  });
+`;
+
+/**
+ * RC6, Thomas: one plate under every engine and browser logo, on every
+ * page, day and night: the same size, rounding and white, each logo drawn
+ * (or its letter), and Google's mark the real G.
+ */
+export async function checkLogoPlates(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  type Plate = {
+    w: number;
+    h: number;
+    radius: string;
+    bg: string;
+    src: string;
+    shown: boolean;
+  };
+  const s = await start(bin, {
+    prefs: { "browser.aboutwelcome.enabled": false },
+  });
+  const { m } = s;
+  let base: string | undefined;
+  const seen: Record<string, Plate[]> = {};
+  try {
+    base = await plant(s, {
+      browsers: FOUR_BROWSERS,
+      origins: ["http://127.0.0.1:9"],
+      bookmarks: 3,
+      history: 0,
+      cookies: 0,
+    });
+    for (const theme of ["day", "night"]) {
+      await m.setContext("chrome");
+      await m.executeScript(
+        `Services.prefs.setStringPref("hune.theme.mode", arguments[0]);`,
+        [theme],
+      );
+      await openWelcome(m, "search");
+      seen[`welcome-engines-${theme}`] = await poll<Plate[]>(
+        () => m.executeScript(READ_PLATES, ["#engines .engine .logo"]),
+        (v) => v.length > 0 && v.every((p) => p.shown),
+        30,
+      ) ?? [];
+      await openWelcome(m, "import");
+      seen[`welcome-browsers-${theme}`] = await poll<Plate[]>(
+        () => m.executeScript(READ_PLATES, [".browsers .browser .logo"]),
+        (v) => v.length > 0 && v.every((p) => p.shown),
+        30,
+      ) ?? [];
+      await openTab(m, "about:settings#search");
+      seen[`settings-engines-${theme}`] = await poll<Plate[]>(
+        () => m.executeScript(READ_PLATES, [".engine .engine-icon"]),
+        (v) => v.length > 0 && v.every((p) => p.shown),
+        30,
+      ) ?? [];
+    }
+    d.plates = seen;
+    const all = Object.entries(seen).flatMap(([k, v]) =>
+      v.map((p) => ({ k, ...p }))
+    );
+    const odd = all.filter((p) =>
+      p.w !== 32 || p.h !== 32 || p.radius !== "8px" ||
+      p.bg !== "rgb(255, 255, 255)" || !p.shown
+    );
+    if (!all.length || odd.length) {
+      f.push(finding(
+        "logo-plates",
+        "a logo is not on the shared 32 px white plate rounded 8 px, or does not show",
+        JSON.stringify(odd.slice(0, 10)),
+        "visible bug",
+        "hune/chrome/theme/tokens.css",
+      ));
+    }
+    for (const k of Object.keys(seen)) {
+      if (!seen[k].length) {
+        f.push(finding(
+          "logo-plates",
+          `no logo found in ${k}`,
+          "",
+          "visible bug",
+          "hune/chrome/pages",
+        ));
+      }
+    }
+    const google = all.filter((p) => /google/i.test(p.src));
+    if (google.some((p) => !p.src.endsWith("/engines/google.svg"))) {
+      f.push(finding(
+        "logo-plates",
+        "Google's tile does not use the packaged four-colour G",
+        JSON.stringify(google),
+        "visible bug",
+        "hune/chrome/pages/engines/google.svg",
+      ));
+    }
+  } finally {
+    await unplant(s, base);
+    await quit(s);
   }
 }
 
@@ -1535,13 +1900,64 @@ export async function checkOnboardingSpaces(
       ));
     }
     if (
-      !picked.open || picked.colours !== 8 || picked.icons !== 16 ||
+      !picked.open || picked.colours !== 9 || picked.icons !== 16 ||
       !picked.closed || !picked.focusBack
     ) {
       f.push(finding(
         "onboarding-spaces",
-        "the colour and icon picker does not open with 8 colours and 16 icons, then close with Escape giving the focus back",
+        "the colour and icon picker does not open with 8 colours, a free one and 16 icons, then close with Escape giving the focus back",
         JSON.stringify(picked),
+        "visible bug",
+        "hune/chrome/pages/welcome.js",
+      ));
+    }
+    // RC6 A6: entering the edit of a name moves no card, and the field's
+    // ring is the space's colour. A7: a free colour on the third row.
+    const edit = await m.executeScript(`
+      const boxes = () => [...document.querySelectorAll("#spaces .sprow")].map((r) => {
+        const b = r.getBoundingClientRect();
+        return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)].join(",");
+      });
+      const row = document.querySelectorAll("#spaces .sprow")[0];
+      const nameBox = () => { const b = row.querySelector(".spname").getBoundingClientRect(); return Math.round(b.left) + "," + Math.round(b.width); };
+      const before = boxes();
+      const nameBefore = nameBox();
+      row.querySelector(".spedit").click();
+      const after = boxes();
+      const nameAfter = nameBox();
+      const ring = getComputedStyle(row.querySelector(".spname")).boxShadow;
+      const sp = getComputedStyle(row.querySelector(".spbadge")).backgroundColor;
+      row.querySelector(".spname input").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      const third = document.querySelectorAll("#spaces .sprow")[2];
+      third.querySelector(".spbadge").click();
+      const free = document.querySelector(".splook .swatch.free input");
+      const out = { before, after, nameBefore, nameAfter, ring, sp, free: !!free };
+      if (free) {
+        free.value = "#12ab9c";
+        free.dispatchEvent(new Event("input", { bubbles: true }));
+        out.freeBadge = getComputedStyle(third.querySelector(".spbadge")).backgroundColor;
+      }
+      document.querySelector(".splook")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      return out;
+    `);
+    d.edit = edit;
+    if (
+      JSON.stringify(edit.before) !== JSON.stringify(edit.after) ||
+      edit.nameBefore !== edit.nameAfter || !String(edit.ring).includes(edit.sp)
+    ) {
+      f.push(finding(
+        "onboarding-spaces",
+        "A6: editing a space's name moves a card, resizes the name, or rings it in another colour than the space's",
+        JSON.stringify(edit),
+        "visible bug",
+        "hune/chrome/pages/welcome.css",
+      ));
+    }
+    if (!edit.free || edit.freeBadge !== "rgb(18, 171, 156)") {
+      f.push(finding(
+        "onboarding-spaces",
+        "A7: no free colour in the picker, or the badge does not take it",
+        JSON.stringify(edit),
         "visible bug",
         "hune/chrome/pages/welcome.js",
       ));
@@ -1585,7 +2001,8 @@ export async function checkOnboardingSpaces(
         "hune/chrome/modules/HuneFirstRun.sys.mjs",
       ));
     } else if (
-      made[1].look?.color !== "teal" || made[1].look?.icon !== "leaf"
+      made[1].look?.color !== "teal" || made[1].look?.icon !== "leaf" ||
+      made[2].look?.color !== "#12ab9c"
     ) {
       f.push(finding(
         "onboarding-spaces",

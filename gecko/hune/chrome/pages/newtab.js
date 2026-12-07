@@ -148,6 +148,7 @@
     extensions: "about:hune-extensions",
     memory: "about:usage",
     config: "about:config",
+    translations: "about:translations",
     test: "about:hune-test",
     newtab: "about:newtab",
     welcome: "about:welcome",
@@ -202,6 +203,7 @@
           img.hidden = false;
           $("engine-glass").setAttribute("hidden", "");
         };
+        img.classList.toggle("packaged", url.startsWith("chrome://hune-pages/"));
         img.src = url;
       }
     } catch (e) {

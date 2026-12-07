@@ -11,7 +11,7 @@
 
 (() => {
   const DONE_PREF = "hune.onboarding.done";
-  const STEP_ORDER = ["theme", "language", "import", "search", "adblock", "spaces"];
+  const STEP_ORDER = ["theme", "language", "import", "extensions", "search", "adblock", "spaces"];
 
   const root = document.documentElement;
   const t = globalThis.HuneI18n?.t ?? ((s) => s);
@@ -126,6 +126,38 @@
     importer.then(updateButtons);
   }
 
+  // --- extensions (RC6, A10) --------------------------------------------
+  // A mini step after an import that ran: every extension of the chosen
+  // browser, the ones Hune can bring ticked (import.js, extensionList).
+  // Shown only when the import found some. The ticked ones install when
+  // the user goes on, in the background (HuneImportExtensions.queue).
+  let extensionRows = [];
+  let extensionPick = null;
+  async function prepareExtensions() {
+    extensionRows = [];
+    extensionPick = null;
+    try {
+      const c = await importer;
+      extensionRows = (await c?.extensions?.()) ?? [];
+    } catch (e) {
+      console.error("[HuneWelcome] extensions", e);
+    }
+    if (!extensionRows.length) return;
+    const c = await importer;
+    extensionPick = c.drawExtensions(
+      document.getElementById("extensions"),
+      extensionRows,
+      () => updateButtons(),
+    );
+  }
+  const stepAvailable = (i) =>
+    steps[i]?.dataset.step !== "extensions" || extensionRows.length > 0;
+  function nextIndex(from, dir) {
+    let i = from + dir;
+    while (i > 0 && i < steps.length - 1 && !stepAvailable(i)) i += dir;
+    return i;
+  }
+
   // --- search engine ----------------------------------------------------
   // Hune's default (policies.json), the one shown as recommended. Each
   // engine's own icon, from the search service, else from the engine's own
@@ -203,8 +235,8 @@
           const img = document.createElement("img");
           img.alt = "";
           img.src = url;
-          // A site's own favicon is small: kept at its size, not stretched to a tile.
-          if (!url.startsWith("chrome://hune-pages/")) img.style.width = img.style.height = "20px";
+          // A packaged mark fills the plate; a site's own icon sits inside it.
+          img.classList.toggle("packaged", url.startsWith("chrome://hune-pages/"));
           logo.className = "logo";
           logo.replaceChildren(img);
         }).catch(() => { /* the letter stays */ });
@@ -335,7 +367,7 @@
   addEventListener("resize", () => closeLook(false));
 
   function paintBadge(row) {
-    row.el.style.setProperty("--sp", firstRun.SPACE_COLORS[row.color]);
+    row.el.style.setProperty("--sp", firstRun.spaceColorValue(row.color));
     row.badge.replaceChildren(svgIcon(firstRun.SPACE_ICONS[row.icon]));
   }
 
@@ -372,6 +404,28 @@
       });
       colors.append(b);
     }
+    // A free colour (RC6, A7): any exact colour, beside the eight.
+    const free = document.createElement("label");
+    free.className = "swatch free";
+    free.title = t("Another colour");
+    const freeInput = document.createElement("input");
+    freeInput.type = "color";
+    freeInput.setAttribute("aria-label", t("Another colour"));
+    const custom = /^#[0-9a-f]{6}$/i.test(row.color);
+    freeInput.value = custom ? row.color : firstRun.spaceColorValue(row.color);
+    free.setAttribute("aria-checked", String(custom));
+    if (custom) free.style.setProperty("--sw", row.color);
+    freeInput.addEventListener("input", () => {
+      row.color = freeInput.value.toLowerCase();
+      spacesTouched = true;
+      paintBadge(row);
+      free.style.setProperty("--sw", row.color);
+      for (const o of colors.children) {
+        o.setAttribute("aria-checked", String(o === free));
+      }
+    });
+    free.append(freeInput);
+    colors.append(free);
     const icons = document.createElement("div");
     icons.className = "splook-icons";
     icons.setAttribute("role", "radiogroup");
@@ -452,9 +506,11 @@
     const setEditing = (on) => {
       input.readOnly = !on;
       li.classList.toggle("editing", on);
-      edit.hidden = on;
+      // The pencil keeps its place (hidden by CSS, not removed): the card
+      // and the grid do not move while a name is edited (RC6, A6).
+      edit.tabIndex = on ? -1 : 0;
       if (on) {
-        input.focus();
+        input.focus({ preventScroll: true });
         input.select();
       }
     };
@@ -553,6 +609,9 @@
         ? (!inWindow && languages.restartNeeded() ? "Restart Hune" : "Open Hune")
         : "Continue",
     );
+    if (name === "extensions") {
+      next.textContent = t(extensionPick?.toInstall().length ? "Install and continue" : "Continue");
+    }
     if (name === "import" && !waitingPasswords) {
       importer?.then((c) => {
         if (steps[index].dataset.step !== "import" || waitingPasswords) return;
@@ -567,12 +626,15 @@
     steps.forEach((s, n) => {
       s.hidden = n !== index;
     });
+    // The Extensions step is a part of Import: its marker stays Import's.
+    const shownStep = steps[index].dataset.step === "extensions" ? "import" : steps[index].dataset.step;
+    const at = markers.findIndex((li) => li.dataset.for === shownStep);
     markers.forEach((li, n) => {
-      li.classList.toggle("done", n < index);
+      li.classList.toggle("done", n < at);
       const mark = li.querySelector(".n");
-      if (n < index) mark.innerHTML = CHECK;
+      if (n < at) mark.innerHTML = CHECK;
       else mark.textContent = String(n + 1);
-      if (n === index) li.setAttribute("aria-current", "step");
+      if (n === at) li.setAttribute("aria-current", "step");
       else li.removeAttribute("aria-current");
     });
     waitingPasswords = false;
@@ -650,6 +712,14 @@
 
   async function forward() {
     const name = steps[index].dataset.step;
+    if (name === "extensions") {
+      const ids = extensionPick?.toInstall() ?? [];
+      if (ids.length) {
+        load("resource://hune-modules/HuneImportExtensions.sys.mjs")
+          .HuneImportExtensions.queue(ids)
+          .catch((e) => console.error("[HuneWelcome] extensions", e));
+      }
+    }
     if (name === "import" && importer && !waitingPasswords) {
       const c = await importer;
       if (c?.sources && c.selected().length) {
@@ -658,12 +728,14 @@
         try {
           const r = await c.run();
           importing = false;
+          await prepareExtensions();
           if (closeAfterImport) {
             closeWith(planClose(false));
             return;
           }
-          if (r.passwords || document.querySelector("#browsers .imp-icons .btn")) {
-            // The file is chosen, or the icons fetched, with the button the importer drew.
+          if (r.passwords) {
+            // The file is chosen with the button the importer drew. The
+            // icons need no wait: their pass goes on by itself.
             waitingPasswords = true;
             next.textContent = t("Continue");
             return;
@@ -677,12 +749,12 @@
       }
     }
     if (index === steps.length - 1) finish();
-    else show(index + 1);
+    else show(nextIndex(index, 1));
   }
 
   next.addEventListener("click", forward);
-  back.addEventListener("click", () => show(index - 1));
-  skip.addEventListener("click", () => show(index + 1));
+  back.addEventListener("click", () => show(nextIndex(index, -1)));
+  skip.addEventListener("click", () => show(nextIndex(index, 1)));
   // Arrows move between steps, outside fields and lists, without
   // modifiers (Alt+Left is Back), in the reading direction (Arabic: right
   // to left), and never past the last step (its button opens Hune).

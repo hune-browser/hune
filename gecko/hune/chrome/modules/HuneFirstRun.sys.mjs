@@ -146,6 +146,12 @@ export const SPACE_COLORS = {
  * order: names trimmed, blanks and repeats dropped, at most MAX_SPACES. An
  * unknown colour or icon is left out (the browser then picks its own).
  */
+/** The value of a colour: a named one's, or a free "#rrggbb" as it is. */
+export function spaceColorValue(color) {
+  if (Object.hasOwn(SPACE_COLORS, color)) return SPACE_COLORS[color];
+  return /^#[0-9a-f]{6}$/i.test(color ?? "") ? color : SPACE_COLORS.dusk;
+}
+
 export function spaceSpecs(rows) {
   const out = [];
   for (const r of rows) {
@@ -153,6 +159,10 @@ export function spaceSpecs(rows) {
     if (!name || out.some((s) => s.name === name)) continue;
     const spec = { name };
     if (Object.hasOwn(SPACE_COLORS, r.color)) spec.color = r.color;
+    // A free colour (RC6, A7): an exact "#rrggbb" from the colour picker.
+    else if (/^#[0-9a-f]{6}$/i.test(r.color ?? "")) {
+      spec.color = r.color.toLowerCase();
+    }
     if (Object.hasOwn(SPACE_ICONS, r.icon)) spec.icon = r.icon;
     out.push(spec);
   }

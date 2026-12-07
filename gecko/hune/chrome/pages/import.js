@@ -96,20 +96,32 @@
     vivaldi: { win: "Vivaldi/User Data", mac: "Vivaldi", linux: "vivaldi" },
   };
 
-  // Names of the extensions of a Chromium profile: only names, never
-  // installed (they are not Firefox extensions).
-  async function chromiumExtensionNames(key, profileId) {
-    const entry = CHROMIUM_DATA[key];
+  // The extensions of a Chromium profile, read from their folders: name,
+  // store id, icon (RC6, A10). They are not Firefox extensions: the
+  // Extensions step offers the addons.mozilla.org version when one is
+  // known (core.amoEquivalent), else lists them greyed.
+  const CHROMIUM_EXT_DATA = {
+    ...CHROMIUM_DATA,
+    chromium: { win: "Chromium/User Data", mac: "Chromium", linux: "chromium" },
+    opera: { win: "Opera Software/Opera Stable", mac: "com.operasoftware.Opera", linux: "opera", roaming: true, flat: true },
+    "opera-gx": { win: "Opera Software/Opera GX Stable", mac: "com.operasoftware.OperaGX", linux: "opera-gx", roaming: true, flat: true },
+  };
+  const ROAMING_KEY = "AppData";
+  async function chromiumExtensionList(key, profileId) {
+    const entry = CHROMIUM_EXT_DATA[key];
     if (!entry) return [];
     try {
       const platform = OS === "WINNT" ? "win" : OS === "Darwin" ? "mac" : "linux";
       const root = OS === "WINNT"
-        ? Services.dirsvc.get("LocalAppData", Ci.nsIFile).path
+        ? Services.dirsvc.get(entry.roaming ? ROAMING_KEY : "LocalAppData", Ci.nsIFile).path
         : OS === "Darwin"
         ? baseDir()
         : PathUtils.join(baseDir(), ".config");
-      const dir = PathUtils.join(join(root, entry[platform]), profileId || "Default", "Extensions");
-      const names = [];
+      const base = join(root, entry[platform]);
+      const dir = entry.flat
+        ? PathUtils.join(base, "Extensions")
+        : PathUtils.join(base, profileId || "Default", "Extensions");
+      const out = [];
       for (const ext of (await IOUtils.getChildren(dir)).slice(0, 300)) {
         try {
           const versions = (await IOUtils.getChildren(ext)).sort();
@@ -128,10 +140,11 @@
               } catch (_) { /* next language */ }
             }
           }
-          names.push(core.chromiumExtensionName(manifest, messages));
+          const e = core.chromiumExtension(PathUtils.filename(ext), manifest, messages);
+          if (e) out.push({ ...e, dir: vdir });
         } catch (_) { /* an unreadable extension is left out */ }
       }
-      return core.uniqueNames(names);
+      return out;
     } catch (_) {
       return [];
     }
@@ -159,10 +172,11 @@
           const csv = migrator.showsManualPasswordImport;
           if (csv && !kinds.includes("passwords")) kinds.push("passwords");
           kinds = KINDS.map(([k]) => k).filter((k) => kinds.includes(k));
-          const extensionNames = await chromiumExtensionNames(key, p?.id);
-          if (!kinds.length && !extensionNames.length) continue;
+          const chromiumExtensions = await chromiumExtensionList(key, p?.id);
+          if (!kinds.length && !chromiumExtensions.length) continue;
           profiles.push({
-            extensionNames,
+            chromiumExtensions,
+            extensionNames: core.uniqueNames(chromiumExtensions.map((e) => e.name)),
             id: p?.id ?? "",
             name: p?.name ?? "",
             raw: p ?? "",
@@ -306,10 +320,11 @@
     return best;
   }
 
-  // The extensions the user installed in a Firefox-family profile.
+  // The extensions the user installed in a Firefox-family profile,
+  // disabled ones included (offered unticked).
   async function geckoExtensions(dir) {
     try {
-      return core.firefoxExtensions(await IOUtils.readUTF8(PathUtils.join(dir, "extensions.json")));
+      return core.firefoxExtensionList(await IOUtils.readUTF8(PathUtils.join(dir, "extensions.json")));
     } catch (_) {
       return [];
     }
@@ -770,10 +785,12 @@
     vivaldi: ["%LAD%\\Vivaldi\\Application\\vivaldi.exe", "%PF%\\Vivaldi\\Application\\vivaldi.exe"],
     opera: ["%LAD%\\Programs\\Opera\\opera.exe"],
     "opera-gx": ["%LAD%\\Programs\\Opera GX\\opera.exe"],
+    "chromium-360se": ["%AD%\\360se6\\Application\\360se.exe", "%PF86%\\360se6\\Application\\360se.exe", "%LAD%\\360se6\\Application\\360se.exe"],
   };
-  // The marks packaged in pages/browsers/ come first: they need no installed
-  // program and look the same everywhere. A browser with no mark gets its
-  // program's icon, then its first letter.
+  // The browser's own program icon comes first: the real logo, read from
+  // the program installed on this computer (it was found there). Then the
+  // marks packaged in pages/browsers/, then its first letter. All of them
+  // sit on the same plate (tokens.css, "agent P").
   const LOGO = {
     chrome: "chrome",
     "chrome-beta": "chrome",
@@ -797,13 +814,15 @@
   const packagedLogo = (key) =>
     LOGO[key] ? `chrome://hune-pages/content/browsers/${LOGO[key]}.svg` : null;
   async function browserIcon(key) {
-    const packaged = packagedLogo(key);
-    if (packaged) return packaged;
+    return (await programIcon(key)) ?? packagedLogo(key);
+  }
+  async function programIcon(key) {
     if (OS !== "WINNT") return null;
     const vars = {
       "%PF%": Services.env.get("ProgramFiles"),
       "%PF86%": Services.env.get("ProgramFiles(x86)"),
       "%LAD%": Services.env.get("LOCALAPPDATA"),
+      "%AD%": Services.env.get("APPDATA"),
     };
     for (const template of EXE[key] ?? []) {
       const base = vars[template.match(/^%\w+%/)[0]];
@@ -832,88 +851,236 @@
     return e;
   }
 
-  // After an import: imported bookmarks have no icon yet. One click asks
-  // each site once for it (HuneImportIcons.sys.mjs); nothing before.
-  async function offerIcons(box) {
+  // After an import: imported bookmarks have no icon yet. The import's
+  // click starts the icon pass at once (HuneImportIcons.sys.mjs, which keeps
+  // it going if this page closes). One count per site, one total; "Try the
+  // others again" shows only once a pass has ended with sites left, and
+  // asks every one of them again (RC6, A1 to A3).
+  async function offerIcons(box, { start = true } = {}) {
     const { HuneImportIcons } = load("resource://hune-modules/HuneImportIcons.sys.mjs");
-    let urls;
-    try {
-      urls = await HuneImportIcons.missing();
-    } catch (e) {
-      console.error("[HuneImport] icons", e?.name ?? "error");
-      return;
-    }
     box.replaceChildren();
-    if (!urls.length) return;
-    const note = el("p", "imp-note", t("Imported bookmarks have no icon yet. Hune can ask each site once for its icon, without cookies."));
-    const go = el("button", "btn sm", t("Fetch icons"));
-    go.type = "button";
+    const note = el("p", "imp-note", t("Hune asks each site once for its icon, without cookies."));
+    const bar = el("span", "imp-icons-bar");
+    const fill = el("i");
+    bar.append(fill);
     const stop = el("button", "btn sm ghost", t("Cancel"));
     stop.type = "button";
     stop.hidden = true;
-    const again = el("button", "btn sm ghost", t("Try the others again"));
+    const again = el("button", "btn sm ghost imp-icons-again", t("Try the others again"));
     again.type = "button";
     again.hidden = true;
     const status = el("span", "imp-icons-status");
     status.setAttribute("role", "status");
     const actions = el("div", "imp-icons-actions");
-    actions.append(go, stop, again, status);
-    box.append(note, actions);
-    // The run reports sites (one ask per site, not per bookmark): "X of Y
-    // sites now have an icon", and the others can be asked again.
-    let total = 0;
-    let found = 0;
-    async function run(list, button) {
-      const abort = new AbortController();
-      button.disabled = true;
+    actions.append(status, stop, again);
+    box.append(note, bar, actions);
+    const draw = (st) => {
+      box.dataset.running = String(st.running);
+      box.dataset.total = String(st.total);
+      box.dataset.found = String(st.found);
+      box.dataset.done = String(st.done);
+      box.dataset.cancelled = String(st.cancelled);
+      box.dataset.runs = String(st.runs);
+      box.dataset.asked = String(st.lastAsked);
+      fill.style.width = st.total ? `${Math.round((st.done / st.total) * 100)}%` : "0";
+      bar.hidden = !st.running;
+      stop.hidden = !st.running;
+      again.hidden = !st.canRetry;
+      if (st.running) {
+        status.textContent = fmt("{done} of {total} sites", { done: st.done, total: st.total });
+      } else if (st.runs) {
+        status.textContent = fmt(
+          st.cancelled
+            ? "Stopped. {found} of {total} sites now have an icon."
+            : "{found} of {total} sites now have an icon.",
+          { found: st.found, total: st.total },
+        );
+      }
+    };
+    const off = HuneImportIcons.subscribe(draw);
+    addEventListener("unload", off, { once: true });
+    stop.addEventListener("click", () => HuneImportIcons.cancel());
+    again.addEventListener("click", () => {
       again.hidden = true;
-      stop.hidden = false;
-      stop.onclick = () => abort.abort();
-      status.textContent = t("Importing…");
-      let r;
-      try {
-        r = await HuneImportIcons.fetch(list, {
-          signal: abort.signal,
-          onProgress: ({ done, total: n }) => {
-            status.textContent = fmt("{done} of {total} sites", { done, total: n });
-          },
-        });
-      } catch (e) {
-        console.error("[HuneImport] icons", e?.name ?? "error");
-        r = { total: 0, found: 0, failed: 0, cancelled: false };
-      }
-      stop.hidden = true;
-      go.hidden = true;
-      button.disabled = false;
-      total = total || r.total;
-      found += r.found;
-      status.textContent = fmt(
-        r.cancelled
-          ? "Stopped. {found} of {total} sites now have an icon."
-          : "{found} of {total} sites now have an icon.",
-        { found, total },
-      );
-      box.dataset.found = String(found);
-      box.dataset.total = String(total);
-      box.dataset.cancelled = String(r.cancelled);
-      // What did not answer may answer a second time (a slow site, a busy
-      // moment): the ones still without an icon are asked again on request.
-      again.hidden = !(r.failed > 0 || r.cancelled);
-    }
-    go.addEventListener("click", () => run(urls, go));
-    again.addEventListener("click", async () => {
-      let rest = [];
-      try {
-        rest = await HuneImportIcons.missing();
-      } catch (e) {
-        console.error("[HuneImport] icons", e?.name ?? "error");
-      }
-      if (!rest.length) {
-        again.hidden = true;
-        return;
-      }
-      await run(rest, again);
+      HuneImportIcons.retry().catch((e) => console.error("[HuneImport] icons", e?.name ?? "error"));
     });
+    draw(HuneImportIcons.state());
+    if (!start) return;
+    let urls = [];
+    try {
+      urls = await HuneImportIcons.missing();
+    } catch (e) {
+      console.error("[HuneImport] icons", e?.name ?? "error");
+    }
+    if (!urls.length) {
+      off();
+      box.replaceChildren();
+      return;
+    }
+    HuneImportIcons.start(urls).catch((e) => console.error("[HuneImport] icons", e?.name ?? "error"));
+  }
+
+  // ---------------------------------------------------------- extensions
+
+  // The extension list of the welcome tour's Extensions step and of
+  // Settings, Import (RC6, A10): every extension found, Firefox-family ones
+  // to bring as they are, Chromium ones through their addons.mozilla.org
+  // version when one is known (core.extensionOffer), the rest greyed with
+  // the reason. A box per extension, all or none, a search, a scrolling
+  // list. Icons are read from the other browser's own files.
+  const EXT_ICON_MAX = 256 * 1024;
+
+  function readZipEntry(jarRoot, entry) {
+    const inner = jarRoot.slice(4, jarRoot.indexOf("!/"));
+    const file = Services.io.newURI(inner).QueryInterface(Ci.nsIFileURL).file;
+    const zip = Cc["@mozilla.org/libjar/zip-reader;1"].createInstance(Ci.nsIZipReader);
+    zip.open(file);
+    try {
+      if (!zip.hasEntry(entry)) return null;
+      const stream = zip.getInputStream(entry);
+      const bin = Cc["@mozilla.org/binaryinputstream;1"].createInstance(Ci.nsIBinaryInputStream);
+      bin.setInputStream(stream);
+      const n = stream.available();
+      if (!n || n > EXT_ICON_MAX) return null;
+      return new Uint8Array(bin.readByteArray(n));
+    } finally {
+      zip.close();
+    }
+  }
+
+  async function extensionIcon(row) {
+    if (!row.icon) return null;
+    try {
+      let bytes = null;
+      if (row.dir) {
+        bytes = await IOUtils.read(PathUtils.join(row.dir, ...row.icon.split("/")), { maxBytes: EXT_ICON_MAX });
+      } else if (row.root.startsWith("jar:file:")) {
+        bytes = readZipEntry(row.root, row.icon);
+      } else if (row.root.startsWith("file:")) {
+        const dir = Services.io.newURI(row.root).QueryInterface(Ci.nsIFileURL).file.path;
+        bytes = await IOUtils.read(PathUtils.join(dir, ...row.icon.split("/")), { maxBytes: EXT_ICON_MAX });
+      }
+      const type = bytes && core.sniffImage(bytes);
+      return type ? core.dataUrlOf(bytes, type) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /** The rows of the Extensions step for a source's profile. */
+  async function extensionRows(source, profile) {
+    const gecko = source.family === "gecko" ? profile.extensions ?? [] : [];
+    const chromium = source.family === "chromium" ? profile.chromiumExtensions ?? [] : [];
+    const ids = [
+      ...gecko.map((e) => e.id),
+      ...chromium.map((e) => core.amoEquivalent(e)?.amoId).filter(Boolean),
+    ];
+    let installed = [];
+    try {
+      installed = await load("resource://hune-modules/HuneImportExtensions.sys.mjs")
+        .HuneImportExtensions.installedIds(ids);
+    } catch (e) {
+      console.error("[HuneImport] extensions", e?.name ?? "error");
+    }
+    return core.extensionOffer({ gecko, chromium }, installed);
+  }
+
+  const EXT_TAGS = {
+    direct: "Same extension",
+    equivalent: "Equivalent",
+    installed: "Already in Hune",
+    none: "Not available",
+  };
+
+  /**
+   * The list, drawn: { el, ticked(): keys, toInstall(): AMO ids }.
+   * `onChange` runs when a box, the search or all / none changes.
+   */
+  function extensionList(rows, source, { onChange } = {}) {
+    const box = el("div", "imp-ext ext-pick");
+    const tools = el("div", "ext-tools");
+    const search = el("input", "field ext-search");
+    search.type = "search";
+    search.placeholder = t("Search extensions");
+    search.setAttribute("aria-label", t("Search extensions"));
+    const count = el("span", "ext-count");
+    count.setAttribute("role", "status");
+    const all = el("button", "btn sm ghost ext-all", t("Select all"));
+    all.type = "button";
+    const none = el("button", "btn sm ghost ext-none", t("Select none"));
+    none.type = "button";
+    tools.append(search, count, all, none);
+    const ul = el("ul", "imp-ext-list");
+    ul.setAttribute("aria-label", t("Extensions"));
+    const empty = el("p", "imp-note ext-empty", t("No extension matches."));
+    empty.hidden = true;
+    const inputs = new Map();
+    for (const row of rows) {
+      const li = el("li", "imp-ext-item");
+      li.dataset.kind = row.kind;
+      li.dataset.key = row.key;
+      const label = el("label", "ext-row");
+      const input = el("input", "check");
+      input.type = "checkbox";
+      input.value = row.key;
+      const can = row.kind === "direct" || row.kind === "equivalent";
+      input.disabled = !can;
+      input.checked = can && row.checked;
+      const icon = el("span", "ext-icon");
+      icon.append(neutralMark(row.name));
+      extensionIcon(row).then((url) => {
+        if (!url) return;
+        const img = document.createElement("img");
+        img.alt = "";
+        img.src = url;
+        icon.replaceChildren(img);
+      });
+      const main = el("span", "ext-main");
+      main.append(el("span", "imp-ext-name", row.name));
+      const sub = row.kind === "direct"
+        ? fmt("From {browser}", { browser: source.name }) +
+          (row.checked ? "" : ` · ${t("Turned off there")}`)
+        : row.kind === "equivalent"
+        ? fmt("Equivalent on addons.mozilla.org: {name}", { name: row.equivalent })
+        : row.kind === "installed"
+        ? t("Already in Hune")
+        : t("Made for Chrome only: no version for Hune is known");
+      main.append(el("span", "ext-sub", sub));
+      label.append(input, icon, main, el("span", `tag ext-tag ${row.kind}`, t(EXT_TAGS[row.kind])));
+      li.append(label);
+      ul.append(li);
+      inputs.set(row.key, input);
+    }
+    const tickable = [...inputs.values()].filter((i) => !i.disabled);
+    function update() {
+      const n = tickable.filter((i) => i.checked).length;
+      count.textContent = fmt("{n} of {total} selected", { n, total: tickable.length });
+      all.disabled = tickable.every((i) => i.checked);
+      none.disabled = n === 0;
+      onChange?.();
+    }
+    ul.addEventListener("change", update);
+    const setAll = (on) => {
+      // All or none acts on what the search shows.
+      for (const i of tickable) if (!i.closest("li").hidden) i.checked = on;
+      update();
+    };
+    all.addEventListener("click", () => setAll(true));
+    none.addEventListener("click", () => setAll(false));
+    search.addEventListener("input", () => {
+      const shown = new Set(core.filterExtensions(rows, search.value).map((r) => r.key));
+      for (const li of ul.children) li.hidden = !shown.has(li.dataset.key);
+      empty.hidden = shown.size > 0;
+    });
+    box.append(tools, ul, empty);
+    update();
+    const ticked = () => [...inputs].filter(([, i]) => i.checked && !i.disabled).map(([k]) => k);
+    return {
+      el: box,
+      ticked,
+      toInstall: () => core.extensionsToInstall(rows, ticked()),
+      inputs,
+    };
   }
 
   // The themed select of Hune's pages (ui-select.js); nothing native.
@@ -1001,7 +1168,7 @@
         if (!url) return;
         const img = document.createElement("img");
         img.alt = "";
-        img.width = img.height = 24;
+        img.classList.toggle("packaged", url.startsWith("chrome://hune-pages/"));
         img.src = url;
         avatar.replaceChildren(img);
       });
@@ -1113,77 +1280,51 @@
         drawExtensions();
       }
 
-      // Extensions: Firefox-family profiles offer the same ones from
-      // addons.mozilla.org, as a ticked list and one button; nothing is
-      // installed before the click. Chromium extensions are not Firefox
-      // extensions: their names only.
+      // Extensions (RC6, A10): every one found, the same list as the
+      // welcome tour's step; nothing is installed before the click, and
+      // each install shows the browser's permissions panel.
       async function drawExtensions() {
         extBox.replaceChildren();
         const mine = profile;
-        if (source.family === "gecko" && profile.extensions?.length) {
-          const installed = new Set(
-            await load("resource://hune-modules/HuneImportExtensions.sys.mjs")
-              .HuneImportExtensions.installedIds(profile.extensions.map((e) => e.id)),
-          );
-          if (mine !== profile) return;
-          const offer = profile.extensions.filter((e) => !installed.has(e.id));
-          if (!offer.length) return;
-          extBox.append(
-            el("h4", "imp-ext-title", t("Extensions")),
-            el("p", "imp-note", t("Install the same ones from addons.mozilla.org. Nothing is installed until you click.")),
-          );
-          const ul = el("ul", "imp-ext-list");
-          const rowsById = new Map();
-          for (const ext of offer) {
-            const li = el("li", "imp-ext-item");
-            const l = el("label", "imp-kind");
-            const input = el("input");
-            input.type = "checkbox";
-            input.value = ext.id;
-            input.checked = true;
-            l.append(input, el("span", "", ext.name));
-            const state = el("span", "imp-count");
-            li.append(l, state);
-            ul.append(li);
-            rowsById.set(ext.id, { input, state });
+        const offer = await extensionRows(source, profile);
+        if (mine !== profile || !offer.length) return;
+        extBox.append(
+          el("h4", "imp-ext-title", t("Extensions")),
+          el("p", "imp-note", t("Install the same ones from addons.mozilla.org. Nothing is installed until you click.")),
+        );
+        const install = el("button", "imp-go", t("Install the selected extensions"));
+        install.type = "button";
+        let list = null;
+        list = extensionList(offer, source, {
+          onChange: () => {
+            if (list) install.disabled = list.toInstall().length === 0;
+          },
+        });
+        install.disabled = list.toInstall().length === 0;
+        install.addEventListener("click", async () => {
+          install.disabled = true;
+          const { HuneImportExtensions } = load("resource://hune-modules/HuneImportExtensions.sys.mjs");
+          for (const key of list.ticked()) {
+            const row = offer.find((r) => r.key === key);
+            const input = list.inputs.get(key);
+            if (!row?.amoId || input.disabled) continue;
+            input.disabled = true;
+            const tag = input.closest("li").querySelector(".ext-tag");
+            tag.textContent = t("Installing…");
+            const result = await HuneImportExtensions.install(
+              row.amoId,
+              chromeWindow()?.gBrowser?.selectedBrowser,
+            );
+            tag.textContent = t({
+              installed: "Installed",
+              already: "Installed",
+              cancelled: "Skipped",
+              unavailable: "Not on addons.mozilla.org",
+            }[result] ?? "Something went wrong.");
           }
-          const install = el("button", "imp-go", t("Install the selected extensions"));
-          install.type = "button";
-          const updateInstall = () => {
-            install.disabled = ![...rowsById.values()].some((r) => r.input.checked && !r.input.disabled);
-          };
-          ul.addEventListener("change", updateInstall);
-          install.addEventListener("click", async () => {
-            install.disabled = true;
-            const { HuneImportExtensions } = load("resource://hune-modules/HuneImportExtensions.sys.mjs");
-            for (const [id, row] of rowsById) {
-              if (!row.input.checked || row.input.disabled) continue;
-              row.input.disabled = true;
-              row.state.textContent = t("Installing…");
-              const result = await HuneImportExtensions.install(
-                id,
-                chromeWindow()?.gBrowser?.selectedBrowser,
-              );
-              row.state.textContent = t({
-                installed: "Installed",
-                already: "Installed",
-                cancelled: "Skipped",
-                unavailable: "Not on addons.mozilla.org",
-              }[result] ?? "Something went wrong.");
-            }
-            updateInstall();
-          });
-          updateInstall();
-          extBox.append(ul, install);
-        } else if (profile.extensionNames?.length) {
-          extBox.append(
-            el("h4", "imp-ext-title", t("Extensions")),
-            el("p", "imp-note", t("These Chromium extensions cannot move to Hune. Look for the same ones on addons.mozilla.org.")),
-          );
-          const ul = el("ul", "imp-ext-list");
-          for (const name of profile.extensionNames) ul.append(el("li", "imp-ext-name", name));
-          extBox.append(ul);
-        }
+          install.disabled = list.toInstall().length === 0;
+        });
+        extBox.append(list.el, install);
       }
       drawKinds();
 
@@ -1326,6 +1467,16 @@
         return [...what.querySelectorAll("input.check:checked")].map((i) => i.value);
       },
       run,
+      /** The Extensions step's rows for the chosen browser (RC6, A10). */
+      async extensions() {
+        return state.source ? await extensionRows(state.source, state.profile) : [];
+      },
+      /** Draws the list in `box`; { ticked, toInstall }. */
+      drawExtensions(box, rows, onChange) {
+        const list = extensionList(rows, state.source, { onChange });
+        box.replaceChildren(list.el);
+        return list;
+      },
     };
     if (!sources.length) {
       list.append(el("p", "imp-none", t("No other browser found on this computer.")));
@@ -1439,6 +1590,7 @@
         if (!url) return;
         const img = document.createElement("img");
         img.alt = "";
+        img.classList.toggle("packaged", url.startsWith("chrome://hune-pages/"));
         img.src = url;
         logo.replaceChildren(img);
       });
@@ -1498,7 +1650,7 @@
         Services.prefs.setBoolPref("hune.import.done", true);
       }
       showSummary();
-      if (rows.get("bookmarks")?.dataset.state === "done") await offerIcons(iconsBox);
+      if (rows.get("bookmarks")?.dataset.state === "done") offerIcons(iconsBox);
       state.running = false;
       list.inert = false;
       what.inert = false;

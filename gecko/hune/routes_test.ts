@@ -37,6 +37,7 @@ const OPENS: Record<string, string> = {
   extensions: "about:hune-extensions",
   memory: "about:usage",
   config: "about:config",
+  translations: "about:translations",
   test: "about:hune-test",
   newtab: "about:newtab",
   welcome: "about:welcome",
@@ -215,4 +216,9 @@ Deno.test("CA-02 : the new tab's search uses the same routes", () => {
   );
   assertEquals(pages, OPENS);
   assert(js.includes(HUNE_ADDRESS.source), "same address pattern");
+});
+
+Deno.test("E2 : the page translator shows as hune://translations", () => {
+  assertEquals(shownAddress("about:translations"), "hune://translations");
+  assertEquals(huneToAbout("hune://translations"), "about:translations");
 });

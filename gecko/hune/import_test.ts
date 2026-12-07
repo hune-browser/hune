@@ -12,18 +12,28 @@ import { assert, assertEquals, assertNotEquals } from "@std/assert";
 import * as path from "@std/path";
 import {
   amoApiUrl,
+  amoEquivalent,
   amoPackageUrl,
+  bestIcon,
+  chromiumExtension,
   chromiumExtensionName,
+  createIconTally,
   createPasswordStep,
   dataUrlOf,
+  extensionOffer,
+  extensionsToInstall,
   fetchIcons,
+  filterExtensions,
+  firefoxExtensionList,
   firefoxExtensions,
   HISTORY_DAYS_DEFAULT,
   HISTORY_PAGE_ROWS,
+  ICON_CONCURRENCY,
   iconCandidates,
   iconTargets,
   importHistory,
   installOne,
+  installQuietly,
   isAmoUrl,
   isPublicHost,
   MAX_VISITS_PER_PAGE,
@@ -819,7 +829,10 @@ Deno.test("CA-16 : the icon fetch counts found and failed, a few sites at a time
     onProgress: ({ done }: { done: number }) => progress.push(done),
   });
   assertEquals(r, { total: 10, found: 8, failed: 2, cancelled: false });
-  assert(peak <= 4, `at most 4 at a time, saw ${peak}`);
+  assert(
+    peak <= ICON_CONCURRENCY,
+    `at most ${ICON_CONCURRENCY} at a time, saw ${peak}`,
+  );
   assertEquals(progress.at(-1), 10);
 });
 
@@ -919,4 +932,265 @@ Deno.test("iconCandidates puts what the page declares first, then the usual file
     (_, i) => `https://a.example/${i}.png`,
   );
   assertEquals(iconCandidates("https://a.example", many).length, 5);
+});
+
+Deno.test("A2 : the icon count has one total and done never goes above it", () => {
+  const tally = createIconTally();
+  const origins = Array.from(
+    { length: 128 },
+    (_, i) => `https://s${i}.example`,
+  );
+  tally.add(origins);
+  tally.add(origins.slice(0, 13)); // the same sites again: no new total
+  for (const [i, o] of origins.entries()) tally.set(o, i < 114);
+  assertEquals(tally.counts(), {
+    total: 128,
+    found: 114,
+    failed: 14,
+    done: 128,
+    pending: 0,
+  });
+  // A site that is not in the pass changes nothing.
+  tally.set("https://other.example", true);
+  assertEquals(tally.counts().total, 128);
+  // The retry asks every site that failed, not more, and puts them back.
+  const again = tally.retry();
+  assertEquals(again.length, 14);
+  assertEquals(tally.counts(), {
+    total: 128,
+    found: 114,
+    failed: 0,
+    done: 114,
+    pending: 14,
+  });
+  for (const [i, o] of again.entries()) tally.set(o, i < 10);
+  const c = tally.counts();
+  assertEquals(c, { total: 128, found: 124, failed: 4, done: 128, pending: 0 });
+  assert(c.done <= c.total && c.found <= c.total);
+  // Found sites are never asked again; a second retry asks the four left.
+  assertEquals(tally.retry().length, 4);
+});
+
+Deno.test("A2 : a stopped pass leaves the unreached sites to retry, with the failed ones", async () => {
+  const tally = createIconTally();
+  const urls = Array.from({ length: 30 }, (_, i) => `https://s${i}.example/p`);
+  const targets = iconTargets(urls);
+  tally.add(targets.map((t) => t.origin));
+  const abort = new AbortController();
+  let asked = 0;
+  const r = await fetchIcons({
+    targets,
+    signal: abort.signal,
+    concurrency: 2,
+    gapMs: 0,
+    onResult: (t: { origin: string }, ok: boolean) => tally.set(t.origin, ok),
+    fetchOne: ({ origin }: { origin: string }) => {
+      asked++;
+      if (asked === 10) abort.abort();
+      return Promise.resolve(!origin.includes("s3"));
+    },
+  });
+  assert(r.cancelled);
+  const c = tally.counts();
+  assertEquals(c.total, 30);
+  assert(c.done <= c.total);
+  assertEquals(tally.retry().length, c.total - c.found);
+});
+
+Deno.test("A3 : the import's icon pass is fast: many sites at once, no pause, short timeouts", () => {
+  assert(ICON_CONCURRENCY >= 8, `concurrency ${ICON_CONCURRENCY}`);
+  const finder = Deno.readTextFileSync(
+    path.join(
+      path.dirname(path.fromFileUrl(import.meta.url)),
+      "chrome",
+      "modules",
+      "HuneIconFinder.sys.mjs",
+    ),
+  );
+  const timeout = Number(/const TIMEOUT_MS = (\d+)/.exec(finder)?.[1]);
+  const budget = Number(/const SITE_BUDGET_MS = (\d+)/.exec(finder)?.[1]);
+  assert(timeout > 0 && timeout <= 3000, `request timeout ${timeout}`);
+  assert(budget > 0 && budget <= 8000, `site budget ${budget}`);
+  const icons = Deno.readTextFileSync(
+    path.join(
+      path.dirname(path.fromFileUrl(import.meta.url)),
+      "chrome",
+      "modules",
+      "HuneImportIcons.sys.mjs",
+    ),
+  );
+  assert(
+    !/pages\.slice\(/.test(icons),
+    "every bookmark of a site gets its icon",
+  );
+  const page = Deno.readTextFileSync(
+    path.join(
+      path.dirname(path.fromFileUrl(import.meta.url)),
+      "chrome",
+      "pages",
+      "import.js",
+    ),
+  );
+  // The pass starts with the import, not on a second click.
+  assert(/HuneImportIcons\.start\(/.test(page), "the import starts the pass");
+  assert(!page.includes('t("Fetch icons")'), "no second click to fetch icons");
+  const css = Deno.readTextFileSync(
+    path.join(
+      path.dirname(path.fromFileUrl(import.meta.url)),
+      "chrome",
+      "pages",
+      "import.css",
+    ),
+  );
+  assert(
+    /\.hune-import \[hidden\] \{ display: none !important; \}/.test(css),
+    "hidden buttons stay hidden",
+  );
+});
+
+/** A hand-made extensions.json with `n` extensions (never a real profile). */
+function fixtureExtensions(n: number) {
+  return JSON.stringify({
+    schemaVersion: 36,
+    addons: Array.from({ length: n }, (_, i) => ({
+      id: `qa-ext-${i}@hune.test`,
+      type: "extension",
+      location: "app-profile",
+      userDisabled: i === 3,
+      defaultLocale: { name: `Extension ${String(i).padStart(2, "0")}` },
+      icons: { "16": "i16.png", "48": "icons/i48.png", "96": "i96.png" },
+      rootURI: `jar:file:///C:/fixture/extensions/qa-ext-${i}.xpi!/`,
+      sourceURI: i % 2
+        ? "https://addons.mozilla.org/firefox/downloads/file/1/x.xpi"
+        : "file:///C:/x.xpi",
+    })),
+  });
+}
+
+Deno.test("A10 : a Firefox-family profile lists all its extensions, the disabled ones unticked", () => {
+  const list = firefoxExtensionList(fixtureExtensions(40));
+  assertEquals(list.length, 40);
+  assertEquals(list[0].icon, "icons/i48.png");
+  assert(list[0].root.startsWith("jar:file:"));
+  assertEquals(list.filter((e) => e.disabled).length, 1);
+  assertEquals(list.filter((e) => e.fromAmo).length, 20);
+  // The old reader still gives the enabled ones as { id, name }.
+  assertEquals(firefoxExtensions(fixtureExtensions(40)).length, 39);
+  const rows = extensionOffer({ gecko: list }, ["qa-ext-5@hune.test"]);
+  assertEquals(rows.length, 40);
+  assertEquals(rows.filter((r) => r.kind === "direct").length, 39);
+  assertEquals(rows.filter((r) => r.kind === "installed").length, 1);
+  assertEquals(rows.filter((r) => r.checked).length, 38);
+  // Tickable rows first.
+  assertEquals(rows.at(-1)?.kind, "installed");
+  assertEquals(
+    extensionsToInstall(rows, rows.map((r) => r.key)).length,
+    39,
+  );
+  assertEquals(filterExtensions(rows, "extension 1").length, 10);
+  assertEquals(filterExtensions(rows, "  ").length, 40);
+});
+
+Deno.test("A10 : Chromium extensions come through their addons.mozilla.org version, the rest greyed", () => {
+  const chromium = [
+    chromiumExtension("cjpalhdlnbpafiamejdnhcphjbkeiagm", {
+      name: "uBlock Origin",
+      icons: { "128": "/img/128.png" },
+    }, null),
+    // Another store id, matched by its name.
+    chromiumExtension("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", {
+      name: "Dark Reader",
+    }, null),
+    chromiumExtension("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", {
+      name: "__MSG_n__",
+      default_locale: "en",
+    }, { n: { message: "Bitwarden Password Manager" } }),
+    chromiumExtension("cccccccccccccccccccccccccccccccc", {
+      name: "Some Chrome-only helper",
+    }, null),
+    chromiumExtension("dddddddddddddddddddddddddddddddd", {
+      name: "A theme",
+      theme: {},
+    }, null),
+    chromiumExtension("eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", {
+      name: "An app",
+      app: {},
+    }, null),
+    // The same extension twice gives one row to install.
+    chromiumExtension("ffffffffffffffffffffffffffffffff", {
+      name: "uBlock Origin",
+    }, null),
+  ].filter(Boolean) as Array<{ storeId: string; name: string; icon: string }>;
+  assertEquals(chromium.length, 5);
+  assertEquals(chromium[0].icon, "img/128.png");
+  assertEquals(amoEquivalent(chromium[0])?.amoId, "uBlock0@raymondhill.net");
+  assertEquals(
+    amoEquivalent({ storeId: "", name: "dark  READER" })?.amoId,
+    "addon@darkreader.org",
+  );
+  const rows = extensionOffer({ chromium }, ["addon@darkreader.org"]);
+  const by = (n: string) => rows.find((r) => r.name === n);
+  assertEquals(by("uBlock Origin")?.kind, "equivalent");
+  assertEquals(
+    by("Bitwarden Password Manager")?.amoId,
+    "{446900e4-71c2-419f-a6a7-df9c091e268b}",
+  );
+  assertEquals(by("Dark Reader")?.kind, "installed");
+  assertEquals(by("Some Chrome-only helper")?.kind, "none");
+  assertEquals(by("Some Chrome-only helper")?.checked, false);
+  assertEquals(rows.length, 4);
+  // A greyed row is never installed, even when its key is passed.
+  assertEquals(
+    extensionsToInstall(rows, rows.map((r) => r.key)).sort(),
+    ["uBlock0@raymondhill.net", "{446900e4-71c2-419f-a6a7-df9c091e268b}"]
+      .sort(),
+  );
+  assertEquals(bestIcon({ "16": "a.png", "64": "b.png" }), "b.png");
+  assertEquals(bestIcon(null), "");
+});
+
+Deno.test("A10 : the quiet install keeps the id check and never opens a panel", async () => {
+  let panel = 0;
+  let installed = 0;
+  const deps = {
+    AddonManager: {
+      getAddonByID: () => Promise.resolve(null),
+      getInstallForURL: () =>
+        Promise.resolve({
+          listener: null as null | Record<string, (i: unknown) => void>,
+          addon: { id: "other@x" },
+          addListener(l: Record<string, (i: unknown) => void>) {
+            this.listener = l;
+          },
+          cancel() {
+            this.listener?.onDownloadCancelled?.(this);
+          },
+          install() {
+            this.listener?.onDownloadEnded?.(this);
+            if (this.addon.id === "a@x") {
+              installed++;
+              this.listener?.onInstallEnded?.(this);
+            }
+            return Promise.resolve();
+          },
+        }),
+      installAddonFromWebpage: () => panel++,
+    },
+    fetch: (url: string, init?: { method?: string }) =>
+      Promise.resolve({
+        ok: true,
+        url: init?.method === "HEAD"
+          ? "https://addons.cdn.mozilla.net/x.xpi"
+          : url,
+        json: () =>
+          Promise.resolve({
+            current_version: {
+              file: { url: "https://addons.mozilla.org/x.xpi" },
+            },
+          }),
+      }),
+  };
+  assertEquals(await installQuietly("a@x", deps), "mismatch");
+  assertEquals(installed, 0);
+  assertEquals(panel, 0);
 });

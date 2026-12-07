@@ -12,7 +12,15 @@
 //  - the downloaded add-on must carry the id that was asked for, checked
 //    before anything is installed.
 
-import { installOne } from "resource://hune-modules/HuneImportCore.mjs";
+import {
+  installOne,
+  installQuietly,
+} from "resource://hune-modules/HuneImportCore.mjs";
+
+// The welcome tour's queue (RC6, A10): installed one by one here, so it goes
+// on once the tour's window has closed. id -> result.
+const queued = new Map();
+let draining = null;
 
 function geckoDeps(browser) {
   const { AddonManager } = ChromeUtils.importESModule(
@@ -33,6 +41,35 @@ export const HuneImportExtensions = {
     const out = [];
     for (const id of ids) if (await AddonManager.getAddonByID(id)) out.push(id);
     return out;
+  },
+  /**
+   * Installs the extensions ticked in the welcome tour's Extensions step,
+   * one after the other, without a panel (installQuietly). Resolves when
+   * the queue is empty.
+   */
+  queue(ids) {
+    for (const id of ids) if (!queued.has(id)) queued.set(id, "waiting");
+    draining ??= (async () => {
+      const deps = geckoDeps(null);
+      for (;;) {
+        const next = [...queued].find(([, r]) => r === "waiting")?.[0];
+        if (!next) break;
+        queued.set(next, "installing");
+        try {
+          queued.set(next, await installQuietly(next, deps));
+        } catch (e) {
+          console.error("[HuneImport] extension", e?.name ?? "error");
+          queued.set(next, "failed");
+        }
+      }
+    })().finally(() => {
+      draining = null;
+    });
+    return draining;
+  },
+  /** { id: result } of the queue so far. */
+  queued() {
+    return Object.fromEntries(queued);
   },
   /** `browser`: the tab of the importer, where the permissions panel opens. */
   async install(id, browser) {

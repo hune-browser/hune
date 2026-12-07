@@ -37,13 +37,21 @@ async function hasIcon(url) {
   }
 }
 
-/** The sites of the places Hune knows that have no icon yet. */
-export async function missing() {
+/**
+ * The sites of the places Hune knows that have no icon yet. The bookmarks
+ * page counts bookmarked places only (`bookmarksOnly`): the sites of the
+ * imported history are the history page's (RC6, A3).
+ */
+export async function missing({ bookmarksOnly = false } = {}) {
   const db = await PlacesUtils.promiseDBConnection();
   const rows = await db.executeCached(
-    `SELECT url FROM moz_places
-     WHERE url LIKE :web AND (foreign_count > 0 OR visit_count > 0)
-     ORDER BY frecency DESC LIMIT 20000`,
+    bookmarksOnly
+      ? `SELECT url FROM moz_places
+         WHERE url LIKE :web AND foreign_count > 0
+         ORDER BY frecency DESC LIMIT 20000`
+      : `SELECT url FROM moz_places
+         WHERE url LIKE :web AND (foreign_count > 0 OR visit_count > 0)
+         ORDER BY frecency DESC LIMIT 20000`,
     { web: "http%" },
   );
   const sites = sitesOf(rows.map((r) => r.getResultByName("url")));

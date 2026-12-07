@@ -109,11 +109,15 @@ export async function importHistory({
 const AMO_HOSTS = new Set(["addons.mozilla.org", "addons.cdn.mozilla.net"]);
 
 /**
- * The extensions a Firefox-family profile's extensions.json lists that the
- * user installed (not the browser's own, not themes, not disabled ones):
- * [{ id, name }].
+ * Every extension a Firefox-family profile's extensions.json lists that the
+ * user installed (not the browser's own, not themes, not hidden or
+ * temporary ones), disabled ones included and marked:
+ * [{ id, name, disabled, icon, root, fromAmo }]. `icon` is the path of its
+ * icon nearest 48 px inside the package, `root` the package's address
+ * (jar:file:...xpi!/ or a folder), `fromAmo` whether it was installed from
+ * addons.mozilla.org.
  */
-export function firefoxExtensions(jsonText) {
+export function firefoxExtensionList(jsonText) {
   let data;
   try {
     data = JSON.parse(jsonText);
@@ -124,14 +128,45 @@ export function firefoxExtensions(jsonText) {
   const seen = new Set();
   for (const a of Array.isArray(data?.addons) ? data.addons : []) {
     if (a?.type !== "extension" || a.location !== "app-profile") continue;
-    if (a.userDisabled || a.hidden || a.temporary) continue;
+    if (a.hidden || a.temporary) continue;
     const id = typeof a.id === "string" ? a.id : "";
     if (!id || seen.has(id)) continue;
     seen.add(id);
-    const name = a.defaultLocale?.name || a.name || id;
-    out.push({ id, name: String(name) });
+    const name = String(a.defaultLocale?.name || a.name || id);
+    out.push({
+      id,
+      name,
+      disabled: Boolean(a.userDisabled || a.softDisabled),
+      icon: bestIcon(a.icons),
+      root: typeof a.rootURI === "string" ? a.rootURI : "",
+      fromAmo: isAmoUrl(a.sourceURI ?? ""),
+    });
   }
   return out.sort((x, y) => x.name.localeCompare(y.name));
+}
+
+/**
+ * The enabled extensions of a Firefox-family profile: [{ id, name }].
+ */
+export function firefoxExtensions(jsonText) {
+  return firefoxExtensionList(jsonText).filter((e) => !e.disabled)
+    .map(({ id, name }) => ({ id, name }));
+}
+
+/** The path of the icon nearest 48 px in a manifest's `icons`, or "". */
+export function bestIcon(icons) {
+  if (!icons || typeof icons !== "object") return "";
+  let best = "";
+  let gap = Infinity;
+  for (const [size, file] of Object.entries(icons)) {
+    if (typeof file !== "string" || !file) continue;
+    const g = Math.abs((Number(size) || 0) - 48);
+    if (g < gap) {
+      gap = g;
+      best = file;
+    }
+  }
+  return best.replace(/^\/+/, "");
 }
 
 /** The addons.mozilla.org API address of an extension, by its id. */
@@ -170,6 +205,32 @@ const XPI_MIME = "application/x-xpinstall";
  * principal (the installing principal).
  */
 export async function installOne(id, deps) {
+  const found = await amoInstall(id, deps);
+  if (typeof found === "string") return found;
+  return await watchInstall(found, id, () =>
+    deps.AddonManager.installAddonFromWebpage(
+      XPI_MIME,
+      deps.browser,
+      deps.principal,
+      found,
+    ));
+}
+
+/**
+ * The same as installOne without the permissions panel: for the welcome
+ * tour's Extensions step, whose list the user ticked one by one, and which
+ * runs in a window with no tab for a panel (as uBlock Origin's install from
+ * the same tour). Mozilla's signature is checked by the add-on manager and
+ * the add-on must carry the id asked for, as above.
+ */
+export async function installQuietly(id, deps) {
+  const found = await amoInstall(id, deps);
+  if (typeof found === "string") return found;
+  return await watchInstall(found, id, () => found.install());
+}
+
+/** An AddonInstall from addons.mozilla.org for `id`, or a result string. */
+async function amoInstall(id, deps) {
   if (await deps.AddonManager.getAddonByID(id)) return "already";
 
   const res = await deps.fetch(amoApiUrl(id), { credentials: "omit" });
@@ -190,9 +251,11 @@ export async function installOne(id, deps) {
   const install = await deps.AddonManager.getInstallForURL(head.url, {
     telemetryInfo: { source: "hune-import" },
   });
-  if (!install) return "failed";
+  return install ?? "failed";
+}
 
-  return await new Promise((resolve) => {
+function watchInstall(install, id, begin) {
+  return new Promise((resolve) => {
     let mismatch = false;
     const cancelled = () => resolve(mismatch ? "mismatch" : "cancelled");
     install.addListener({
@@ -210,12 +273,13 @@ export async function installOne(id, deps) {
       onInstallFailed: () => resolve(mismatch ? "mismatch" : "failed"),
       onInstallEnded: () => resolve("installed"),
     });
-    deps.AddonManager.installAddonFromWebpage(
-      XPI_MIME,
-      deps.browser,
-      deps.principal,
-      install,
-    );
+    try {
+      const p = begin();
+      // install() rejects when cancelled: the listener has answered.
+      p?.catch?.(() => {});
+    } catch (_) {
+      resolve("failed");
+    }
   });
 }
 
@@ -236,6 +300,150 @@ export function chromiumExtensionName(manifest, messages) {
   );
   const text = key ? messages[key]?.message : null;
   return typeof text === "string" && text.trim() ? text.trim() : null;
+}
+
+// ---------------------------------------------------------- extension offer
+
+/**
+ * Extensions of Chromium browsers that have a version on
+ * addons.mozilla.org (RC6, A10): [AMO id, name, Chrome Web Store ids, other
+ * names]. Hand-made from the two stores' public pages; a wrong id costs
+ * nothing (the install asks addons.mozilla.org, which answers "not found",
+ * and the package must carry the id asked for). Matched by store id, then
+ * by name.
+ */
+export const AMO_EQUIVALENTS = [
+  ["uBlock0@raymondhill.net", "uBlock Origin", ["cjpalhdlnbpafiamejdnhcphjbkeiagm", "odfafepnkmbhccpbejgmiehpchacaeak"], []],
+  ["uBOLite@raymondhill.net", "uBlock Origin Lite", ["ddkjiahejlhfcafbddmgiahcphecmpfh"], []],
+  ["{446900e4-71c2-419f-a6a7-df9c091e268b}", "Bitwarden", ["nngceckbapebfimnlniiiahkandclblb", "jbkfoedolllekgbhcbcoahefnbanhhlh"], ["Bitwarden Password Manager", "Bitwarden - Free Password Manager"]],
+  ["{d634138d-c276-4fc8-924b-40a0ea21d284}", "1Password", ["aeblfdkhhhdcdjpifhhbdiojplfjncoa", "dppgmdbiimibapkepcbdbmkaabgiofem"], ["1Password – Password Manager", "1Password - Password Manager"]],
+  ["78272b6fa58f4a1abaac99321d503a20@proton.me", "Proton Pass", ["ghmbeldphafepmbegfdlkpapadhbakde"], ["Proton Pass: Free Password Manager"]],
+  ["support@lastpass.com", "LastPass", ["hdokiejnpimakedhajhdlcegeplioahd"], ["LastPass: Free Password Manager"]],
+  ["addon@darkreader.org", "Dark Reader", ["eimadpbcbfnmbkopoojfekhnkhdbieeh", "ifoakfbpdcdoeenechcleahebpibofpc"], []],
+  ["jid1-MnnxcxisBPnSXQ@jetpack", "Privacy Badger", ["pkehgijcmpdhfbdbbnkijodmdjhbjlgp", "mkejgcgkdlddbggjhhflekkondicpnop"], []],
+  ["87677a2c52b84ad3a151a4a72f5bd3c4@jetpack", "Grammarly", ["kbfnbcaeplbcioakkpcpgfkobkghlhen", "cnlefmmeadmemmdciolhbnfeacpdfbkd"], ["Grammarly: AI Writing and Grammar Checker App"]],
+  ["{762f9885-5a13-4abd-9c77-433dcd38b8fd}", "Return YouTube Dislike", ["gebbhagfogifgggkldgodflihgfeippi"], []],
+  ["sponsorBlocker@ajay.app", "SponsorBlock", ["mnjggcdmjocbbbhaepdhchncahnbgone"], ["SponsorBlock for YouTube - Skip Sponsorships"]],
+  ["firefox@ghostery.com", "Ghostery", ["mlomiejdfkolichcflejclcbmpeaniij"], ["Ghostery Tracker & Ad Blocker"]],
+  ["{d10d0bf8-f5b5-c8b4-a8b2-2b9879e08c5d}", "Adblock Plus", ["cfhdojbkjhnklbpkdaibdccddilifddb", "gmgoamodcdcjnbaobigkjelfplakmdhh"], ["Adblock Plus - free ad blocker"]],
+  ["jid1-NIfFY2CA8fy1tg@jetpack", "AdBlock", ["gighmmpiobklfepjocnamgkkbiglidom", "ndcileolkflehcjpmjnfbnaibdcgglog"], ["AdBlock — block ads across the web"]],
+  ["firefox@tampermonkey.net", "Tampermonkey", ["dhdgffkkebhmkfjojejmpbldmpobfkfo", "iikmkjmpaadaobahmlepeloendndfphd"], []],
+  ["{aecec67f-0d10-4fa7-b7c7-609a2db280cf}", "Violentmonkey", ["jinjaccalgkegednnccohejagnlnfdag", "eeagobfjdenkkddmbclomhiblgggliao"], []],
+  ["{7a7a4a92-a2a0-41d1-9fd7-1e92480d612d}", "Stylus", ["clngdbkpkpeebahjckkjfobafhncgmne"], []],
+  ["jid1-ZAdIEUB7XOzOJw@jetpack", "DuckDuckGo Privacy Essentials", ["bkdgflcldnnnapblkhphbgpggdiikppg"], []],
+  ["{d7742d87-e61d-4b78-b8a1-b469842139fa}", "Vimium", ["dbepggeogbaibhgnhhndojpepiihcmeb"], ["Vimium C"]],
+  ["@react-devtools", "React Developer Tools", ["fmkadmapgofadopljbjfkapdkoienihi", "gpphkfbcpidddadnkolkpfckpihlkkil"], []],
+  ["jid1-KKzOGWgsW3Ao4Q@jetpack", "I don't care about cookies", ["fihnjjcciajhdojfnbdddfaoknhalnja"], []],
+  ["{74145f27-f039-47ce-a470-a662b129930a}", "ClearURLs", ["lckanjgmijmafbedllaakclkaicjfmnk"], []],
+  ["zotero@chnm.gmu.edu", "Zotero Connector", ["ekhagklcjbdpajgpjgmbionohlpdbjgc"], []],
+  ["wappalyzer@crunchlabz.com", "Wappalyzer", ["gppongmhjkpfnbhagpmjfkannfbllamg"], ["Wappalyzer - Technology profiler"]],
+];
+
+/** A name as compared: lower case, letters and digits only. */
+export function extensionKey(name) {
+  return String(name ?? "").toLowerCase().normalize("NFKD")
+    .replace(/[^a-z0-9]+/g, "");
+}
+
+const EQUIVALENT_BY_STORE = new Map();
+const EQUIVALENT_BY_NAME = new Map();
+for (const [amoId, name, storeIds, others] of AMO_EQUIVALENTS) {
+  const entry = { amoId, name };
+  for (const sid of storeIds) EQUIVALENT_BY_STORE.set(sid, entry);
+  for (const n of [name, ...others]) EQUIVALENT_BY_NAME.set(extensionKey(n), entry);
+}
+
+/** The addons.mozilla.org version of a Chromium extension, or null. */
+export function amoEquivalent({ storeId, name }) {
+  return EQUIVALENT_BY_STORE.get(storeId) ??
+    EQUIVALENT_BY_NAME.get(extensionKey(name)) ?? null;
+}
+
+/**
+ * A Chromium extension from its folder's manifest: { storeId, name, icon }
+ * or null (a theme, an app, a built-in component, no readable name).
+ */
+export function chromiumExtension(storeId, manifest, messages) {
+  const name = chromiumExtensionName(manifest, messages);
+  if (!name) return null;
+  // Hosted and packaged apps are not extensions.
+  if (manifest.app) return null;
+  return { storeId: String(storeId ?? ""), name, icon: bestIcon(manifest.icons) };
+}
+
+/**
+ * The rows of the Extensions step (RC6, A10), from what a profile holds:
+ * `gecko` (firefoxExtensionList) or `chromium` (chromiumExtension list).
+ * Each row: { key, name, icon, kind, amoId, equivalent, checked }, where
+ * kind is
+ *   "direct"     a Firefox-family extension: the same one from
+ *                addons.mozilla.org (ticked unless it was disabled);
+ *   "equivalent" a Chromium extension whose addons.mozilla.org version is
+ *                known (ticked; `equivalent` names it);
+ *   "installed"  already in Hune (greyed);
+ *   "none"       no version for Hune is known (greyed).
+ * Tickable rows first, then by name; one row per addons.mozilla.org id.
+ *
+ * @param {{ gecko?: any[], chromium?: any[] }} lists
+ * @param {string[]} [installed]
+ */
+export function extensionOffer({ gecko = [], chromium = [] }, installed = []) {
+  const have = new Set(installed);
+  const rows = [];
+  const taken = new Set();
+  for (const e of gecko) {
+    const already = have.has(e.id);
+    if (taken.has(e.id)) continue;
+    taken.add(e.id);
+    rows.push({
+      key: e.id,
+      name: e.name,
+      icon: e.icon ?? "",
+      root: e.root ?? "",
+      kind: already ? "installed" : "direct",
+      amoId: e.id,
+      equivalent: null,
+      checked: !already && !e.disabled,
+    });
+  }
+  for (const e of chromium) {
+    const eq = amoEquivalent(e);
+    const already = eq && have.has(eq.amoId);
+    if (eq && taken.has(eq.amoId)) continue;
+    if (eq) taken.add(eq.amoId);
+    rows.push({
+      key: e.storeId || e.name,
+      name: e.name,
+      icon: e.icon ?? "",
+      dir: e.dir ?? "",
+      kind: !eq ? "none" : already ? "installed" : "equivalent",
+      amoId: eq?.amoId ?? null,
+      equivalent: eq?.name ?? null,
+      checked: Boolean(eq && !already),
+    });
+  }
+  const rank = (r) => (r.kind === "direct" || r.kind === "equivalent" ? 0 : 1);
+  return rows.sort((a, b) =>
+    rank(a) - rank(b) || a.name.localeCompare(b.name)
+  );
+}
+
+/** The ids to install: the ticked rows that can be. */
+export function extensionsToInstall(rows, ticked) {
+  const want = new Set(ticked);
+  return [
+    ...new Set(
+      rows.filter((r) =>
+        want.has(r.key) && (r.kind === "direct" || r.kind === "equivalent")
+      ).map((r) => r.amoId),
+    ),
+  ];
+}
+
+/** Rows whose name holds `query` (any case, accents ignored), in order. */
+export function filterExtensions(rows, query) {
+  const q = extensionKey(query);
+  return q ? rows.filter((r) => extensionKey(r.name).includes(q)) : rows;
 }
 
 /** Names, sorted and without doubles. */
@@ -312,8 +520,10 @@ export function createPasswordStep({ pick, importCsv, report, text }) {
 // ---------------------------------------------------------- favicons
 
 export const ICON_MAX_BYTES = 256 * 1024;
-export const ICON_CONCURRENCY = 4;
-export const ICON_GAP_MS = 60;
+// Part of the import itself (RC6, A3): many sites at once, no pause between
+// them; each site has short timeouts (HuneIconFinder.sys.mjs).
+export const ICON_CONCURRENCY = 12;
+export const ICON_GAP_MS = 0;
 
 /** Tests only: lets the icon requests reach this machine's own servers. */
 export const ALLOW_LOCAL_ICONS_PREF = "hune.test.allowLocalIcons";
@@ -534,24 +744,29 @@ export function iconTargets(urls, { allowLocal = false } = {}) {
 
 /**
  * Asks each site once for its icon (`fetchOne(target)`, true when an icon
- * was stored), a few at a time with a short gap, and stops at once when the
- * signal aborts. Resolves to { total, found, failed, cancelled }.
+ * was stored), many at a time, and stops at once when the signal aborts.
+ * `targets` (from iconTargets) replaces `urls` for a retry of given sites;
+ * `onResult(target, ok)` reports each site. Resolves to
+ * { total, found, failed, cancelled }.
  *
- * @param {{ urls: string[], fetchOne: Function, signal?: AbortSignal,
- *   onProgress?: Function, concurrency?: number, gapMs?: number,
+ * @param {{ urls?: string[], targets?: { origin: string, pages: string[] }[],
+ *   fetchOne: Function, signal?: AbortSignal, onProgress?: Function,
+ *   onResult?: Function, concurrency?: number, gapMs?: number,
  *   wait?: Function, allowLocal?: boolean }} options
  */
 export async function fetchIcons({
-  urls,
+  urls = [],
+  targets: given,
   fetchOne,
   signal,
   onProgress,
+  onResult,
   concurrency = ICON_CONCURRENCY,
   gapMs = ICON_GAP_MS,
   wait = (ms) => new Promise((r) => timers().setTimeout(r, ms)),
   allowLocal = false,
 }) {
-  const targets = iconTargets(urls, { allowLocal });
+  const targets = given ?? iconTargets(urls, { allowLocal });
   const out = { total: targets.length, found: 0, failed: 0, cancelled: false };
   let next = 0;
   async function worker() {
@@ -561,16 +776,18 @@ export async function fetchIcons({
         return;
       }
       const target = targets[next++];
+      let ok = false;
       try {
-        if (await fetchOne(target)) out.found++;
-        else out.failed++;
+        ok = Boolean(await fetchOne(target));
       } catch (_) {
         if (signal?.aborted) {
           out.cancelled = true;
           return;
         }
-        out.failed++;
       }
+      if (ok) out.found++;
+      else out.failed++;
+      onResult?.(target, ok);
       onProgress?.({ done: out.found + out.failed, total: out.total });
       if (gapMs) await wait(gapMs);
     }
@@ -578,5 +795,48 @@ export async function fetchIcons({
   await Promise.all(
     Array.from({ length: Math.min(concurrency, targets.length) }, worker),
   );
+  if (signal?.aborted && out.found + out.failed < out.total) {
+    out.cancelled = true;
+  }
   return out;
+}
+
+/**
+ * The count of an import's icon pass, per site (RC6, A2): one total (the
+ * sites of the import, fixed when the pass starts), a site found or failed
+ * once, so "done" never goes above the total. A retry asks every site that
+ * is not found (failed, or never reached when the pass was stopped) and
+ * puts them back to pending first.
+ */
+export function createIconTally() {
+  /** origin -> "pending" | "found" | "failed" */
+  const state = new Map();
+  return {
+    add(origins) {
+      for (const o of origins) if (!state.has(o)) state.set(o, "pending");
+    },
+    set(origin, ok) {
+      if (state.has(origin)) state.set(origin, ok ? "found" : "failed");
+    },
+    /** The sites to ask again, set back to pending. */
+    retry() {
+      const out = [];
+      for (const [o, s] of state) {
+        if (s === "found") continue;
+        state.set(o, "pending");
+        out.push(o);
+      }
+      return out;
+    },
+    counts() {
+      let found = 0;
+      let failed = 0;
+      for (const s of state.values()) {
+        if (s === "found") found++;
+        else if (s === "failed") failed++;
+      }
+      const total = state.size;
+      return { total, found, failed, done: found + failed, pending: total - found - failed };
+    },
+  };
 }
