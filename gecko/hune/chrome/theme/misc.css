@@ -142,8 +142,7 @@
 :root[hune-theme][hune-launcher] #browser {
   /* backdrop-filter cannot see into a tab's page (another layer, often
      another process), so the window under the field is blurred itself. */
-  filter: blur(7px) saturate(1.05);
-  transition: filter .18s var(--hune-ease-soft);
+  filter: blur(7px);
 }
 
 :root[hune-theme][hune-launcher] #navigator-toolbox {
@@ -286,7 +285,7 @@
 
 /* Alt+click a link: the page opens in a card over the current one. */
 :root[hune-theme][hune-glance] #tabbrowser-tabpanels {
-  filter: blur(10px) saturate(1.05);
+  filter: blur(10px);
 }
 
 :root[hune-theme] #hune-glance-layer {

@@ -557,6 +557,11 @@ globalThis.HuneLocales.ru = {
   "An icon for each space, and its colour and look.": "Значок для каждого пространства, его цвет и оформление.",
   "Animation length": "Длительность анимации",
   "Animations": "Анимации",
+  "Performance": "Производительность",
+  "Reduce transparency effects": "Уменьшить эффекты прозрачности",
+  "Blur, the see-through window frame and wide shadows. On is lighter for the graphics card and smoother when you move the window. Automatic follows Windows' transparency effects.":
+    "Размытие, прозрачная рамка окна и широкие тени. Включено — меньше нагрузка на видеокарту и плавнее перемещение окна. Автоматически — как в настройке эффектов прозрачности Windows.",
+  "On": "Включено",
   "Ask what to do with new file types": "Спрашивать, что делать с новыми типами файлов",
   "Asks for a password before showing or filling the others.": "Запрашивает пароль, прежде чем показывать или заполнять остальные.",
   "Autofill": "Автозаполнение",

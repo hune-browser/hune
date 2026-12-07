@@ -102,10 +102,27 @@ export class WorkspacesToolbarButton {
         }
         this.updateButtonIfNeeded();
       };
-      const intervalId = setInterval(update, 500);
+      // Hune: no endless 500 ms poll (Hune takes this button out of the top
+      // bar, so the poll never found it and woke every window twice a
+      // second). Look for the node during the first 10 s, then only when
+      // CustomizableUI puts the button in this window.
+      let ticks = 0;
+      const intervalId = setInterval(() => {
+        update();
+        if (++ticks >= 20) clearInterval(intervalId);
+      }, 500);
+      const listener = {
+        onWidgetAfterDOMChange(node: Element, _next: unknown, _parent: unknown, removed: boolean) {
+          if (!removed && node?.id === "workspaces-toolbar-button" && node.ownerDocument === document) {
+            update();
+          }
+        },
+      };
+      CustomizableUI.addListener(listener);
       onCleanup(() => {
         stopped = true;
         clearInterval(intervalId);
+        CustomizableUI.removeListener(listener);
       });
       update();
     };

@@ -20,3 +20,8 @@ pref("hune.theme.tint.angle", 180);
 // the desktop and the windows behind, blurred).
 pref("widget.windows.mica", true);
 pref("widget.windows.mica.toplevel-backdrop", 1);
+// No Mica under menus and panels: Hune paints them opaque on purpose
+// (frame.css, "a popup is a window of its own"), so the backdrop Windows
+// composes under each popup is never seen, only paid for; 0 also matches
+// what the CI runner draws (no Mica there). 2 would follow the window.
+pref("widget.windows.mica.popups", 0);

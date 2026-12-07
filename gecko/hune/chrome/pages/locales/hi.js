@@ -556,6 +556,11 @@ globalThis.HuneLocales.hi = {
   "An icon for each space, and its colour and look.": "हर स्पेस के लिए आइकन, उसका रंग और रूप।",
   "Animation length": "एनिमेशन की अवधि",
   "Animations": "एनिमेशन",
+  "Performance": "प्रदर्शन",
+  "Reduce transparency effects": "पारदर्शिता प्रभाव कम करें",
+  "Blur, the see-through window frame and wide shadows. On is lighter for the graphics card and smoother when you move the window. Automatic follows Windows' transparency effects.":
+    "धुंधलापन, पारदर्शी विंडो फ़्रेम और चौड़ी छायाएँ। चालू होने पर ग्राफ़िक्स कार्ड पर भार कम होता है और विंडो खिसकाना ज़्यादा सहज होता है। स्वचालित Windows के पारदर्शिता प्रभावों का पालन करता है।",
+  "On": "चालू",
   "Ask what to do with new file types": "नई फ़ाइल प्रकारों के लिए पूछें कि क्या करना है",
   "Asks for a password before showing or filling the others.": "अन्य को दिखाने या भरने से पहले पासवर्ड माँगता है।",
   "Autofill": "स्वतः भरना",

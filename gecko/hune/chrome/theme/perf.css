@@ -1,0 +1,71 @@
+/* Hune browser chrome theme: "Reduce transparency effects" (Settings >
+ * Appearance > Performance, hune.ui.reduceTransparency).
+ *
+ * hune-theme/transparency.ts sets hune-reduce-transparency on the root when
+ * the setting is on, or on "auto" when Windows' transparency effects are
+ * off. Then nothing in the window is blurred, the frame is opaque (Mica is
+ * turned off too, space-theme.css keeps the frame solid) and the wide soft
+ * shadows become short ones. The look stays: the same colours, the space's
+ * colour, the rounded page card; what goes is what the graphics card
+ * redraws at every frame (docs/light.md, "RC5 speed pass 2"). Loaded last
+ * (hune.css), so it wins a tie. */
+
+/* ---- no blur: a denser veil of the frame's own colour instead */
+
+:root[hune-reduce-transparency] :is(#hune-space-card, #hune-zoom-pill),
+:root[hune-reduce-transparency] .pointerlockfswarning {
+  backdrop-filter: none !important;
+}
+
+:root[hune-reduce-transparency] #hune-space-card {
+  background: color-mix(in srgb, var(--hune-frame) 78%, transparent);
+}
+
+:root[hune-reduce-transparency] #hune-zoom-pill {
+  background: color-mix(in srgb, #1F1A17 94%, transparent);
+}
+
+:root[hune-reduce-transparency] .pointerlockfswarning {
+  background: var(--hune-surface) !important;
+}
+
+/* Ctrl+T and Glance blur the whole page area (a filter on #browser or the
+   tab panels, redrawn at each frame the page paints): a veil instead. */
+:root[hune-theme][hune-reduce-transparency][hune-launcher] #browser,
+:root[hune-theme][hune-reduce-transparency][hune-launcher] :is(#nav-bar-customization-target > :not(#urlbar-container), #nav-bar > :not(#nav-bar-customization-target), #PersonalToolbar),
+:root[hune-theme][hune-reduce-transparency][hune-glance] #tabbrowser-tabpanels {
+  filter: none !important;
+}
+
+:root[hune-theme][hune-reduce-transparency][hune-launcher] #hune-launcher-backdrop {
+  background: color-mix(in srgb, var(--hune-frame) 80%, transparent);
+}
+
+:root[hune-theme][hune-reduce-transparency] #hune-glance-layer {
+  background: color-mix(in srgb, var(--hune-frame) 80%, transparent);
+}
+
+/* ---- short shadows: the ring keeps each card's edge */
+
+:root[hune-theme][hune-reduce-transparency] {
+  --shadow-2: 0 3px 10px var(--hune-card-shadow), 0 0 0 .5px var(--hune-card-ring);
+}
+
+:root[hune-theme][hune-reduce-transparency] #tabbrowser-tabbox {
+  box-shadow: 0 0 0 1px var(--hune-card-ring), 0 2px 6px -3px var(--hune-card-shadow) !important;
+}
+
+:root[hune-theme][hune-reduce-transparency][sizemode="fullscreen"] #tabbrowser-tabbox,
+:root[hune-theme][hune-reduce-transparency][inDOMFullscreen] #tabbrowser-tabbox {
+  box-shadow: none !important;
+}
+
+:root[hune-theme][hune-reduce-transparency] :is(menupopup, panel) {
+  --panel-shadow: 0 3px 10px var(--hune-card-shadow) !important;
+}
+
+:root[hune-theme][hune-reduce-transparency] :is(#command-palette-container, #urlbar[open] > :is(#urlbar-background, .urlbar-background), .hune-glance-card, #hune-copy-toast),
+:root[hune-theme][hune-reduce-transparency][hune-launcher] #urlbar > :is(#urlbar-background, .urlbar-background),
+:root[hune-reduce-transparency] #hune-space-card .hsc-card {
+  box-shadow: 0 0 0 1px var(--hune-card-ring), 0 4px 12px -4px var(--hune-card-shadow) !important;
+}
