@@ -2929,3 +2929,19 @@ Eight points of the RC4 test on the chrome, see docs/verification-v09.md. Not ru
   (one became a backspace character): caught by the host tests.
 - PC froze: no QA run, no CI, no Hune launched; `update tests` failed once
   under load in `check.ts` and passes alone.
+## 2026-12-07 (night): RC5 speed pass and branding residue (`fix/v09-rc5-perf`)
+
+- Measured RC4 headless (next start 0.85 to 1.5 s with the PC in use, 6 processes and
+  624 MB idle, 685 MB with 10 local tabs). No start or memory pref found that
+  helps without a privacy or security cost: none changed. The window-drag stutter
+  is a drawing cost (Mica, `backdrop-filter`) that headless runs cannot see; the PC
+  froze during the session, so nothing with a window was run. Leads for Thomas in
+  `docs/light.md`, "Speed pass of v0.9 RC5". To validate by the final CI.
+- QA `budget` (issue #61, CA-94): start, page load, idle and 10-tab memory and
+  process counts with wide limits. Ran green locally on a patched RC4 copy.
+- Branding inventory of the RC4 package (`docs/branding-residue.md`): fixed the
+  DLLs' ProductName, toast ids, shortcut and error texts, launcher names,
+  about:buildconfig; the package no longer ships source maps or unit tests of
+  Floorp's modules (139 files, 7.7 MB of `omni.ja`). The rest is internal and
+  listed with its reason. To validate by the final CI (`registry-names`,
+  session smoke, `check.ts`).

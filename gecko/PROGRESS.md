@@ -99,3 +99,5 @@ Browser marks in the import step, engine marks at tile size, a finder for
 imported bookmark icons (declared icon, https and www forms, sniffed bytes,
 X of Y and retry), import rows with a round state mark, spaces cards with a
 pencil. Host tests green; to be validated by the final CI.
+| RC5: branding residue in binaries, DLL version values, about:buildconfig, no source maps or tests in the package | done, to validate by the final CI | `branding_residue_test.ts`; `docs/branding-residue.md`; a patched RC4 copy started headless |
+| RC5: QA `budget` (#61, CA-94), speed pass notes | done, to validate by the final CI | green locally on a patched RC4 copy; `docs/light.md` |

@@ -157,8 +157,8 @@
   },
   "kept": [
     {
-      "pattern": "^floorp\\.(app|exe|org|json|css|ts|ftl)(\\.|$)",
-      "reason": "Floorp's domains (floorp.app, an upstream link or the credits) and file names (floorp.exe is the runtime's own launcher before Hune renames it)"
+      "pattern": "^floorp\\.(app|exe|pdb|org|json|css|ts|ftl)(\\.|$)",
+      "reason": "Floorp's domains (floorp.app, an upstream link or the credits) and file names (floorp.pdb, the debug file name patched in hune.exe; floorp.exe is the runtime's own launcher before Hune renames it)"
     },
     {
       "pattern": "^floorp\\.(downloadbar|external-browser|private-container|split-view|tab-stacks|webpanel|share-mode|statusbar|zen-mode)(\\.|$)",

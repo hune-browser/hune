@@ -69,3 +69,11 @@ Deno.test("qa: report merges check files and keeps unreadable ones", () => {
     Deno.removeSync(dir, { recursive: true });
   }
 });
+
+Deno.test("budget: only a figure over its limit is a finding", async () => {
+  const { BUDGET, overBudget } = await import("./qa-budget.ts");
+  assertEquals(overBudget(BUDGET), []);
+  assertEquals(overBudget({ ...BUDGET, idleMB: BUDGET.idleMB + 1 }), [
+    `idleMB ${BUDGET.idleMB + 1} > ${BUDGET.idleMB}`,
+  ]);
+});
