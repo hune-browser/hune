@@ -926,4 +926,12 @@ globalThis.HuneLocales.ru = {
   "Navigation": "Навигация",
   "Page": "Страница",
   "Spaces and layout": "Пространства и вид",
+  // global tint (CA-43)
+  "Global tint": "Общий оттенок",
+  "Tint": "Оттенок",
+  "One colour for every space, laid under each space's own colour.": "Один цвет для всех пространств, под собственным цветом каждого пространства.",
+  "Hue": "Тон",
+  "Saturation and brightness": "Насыщенность и яркость",
+  "Hex colour": "Цвет в формате hex",
+  "Orientation": "Направление",
 };

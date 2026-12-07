@@ -919,4 +919,12 @@ globalThis.HuneLocales.ko = {
   "Navigation": "탐색",
   "Page": "페이지",
   "Spaces and layout": "스페이스와 레이아웃",
+  // global tint (CA-43)
+  "Global tint": "전체 색조",
+  "Tint": "색조",
+  "One colour for every space, laid under each space's own colour.": "모든 공간에 공통인 색을 각 공간 고유의 색 아래에 깝니다.",
+  "Hue": "색상",
+  "Saturation and brightness": "채도와 명도",
+  "Hex colour": "16진수 색상",
+  "Orientation": "방향",
 };

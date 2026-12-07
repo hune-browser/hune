@@ -396,6 +396,20 @@
           ],
         },
         {
+          title: "Global tint",
+          rows: [
+            {
+              kind: "custom",
+              stack: true,
+              label: "Tint",
+              hint: "One colour for every space, laid under each space's own colour.",
+              render: (box) => globalThis.HuneTintSettings?.mount(box),
+              watch: ["hune.theme.tint", "hune.theme.tint.angle"],
+              keywords: "tint colour color angle orientation direction theme frame global",
+            },
+          ],
+        },
+        {
           title: "Animations",
           rows: [
             {

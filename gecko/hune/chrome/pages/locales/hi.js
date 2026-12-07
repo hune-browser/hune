@@ -925,4 +925,12 @@ globalThis.HuneLocales.hi = {
   "Navigation": "नेविगेशन",
   "Page": "पेज",
   "Spaces and layout": "स्पेस और लेआउट",
+  // global tint (CA-43)
+  "Global tint": "वैश्विक रंगत",
+  "Tint": "रंगत",
+  "One colour for every space, laid under each space's own colour.": "सभी स्पेस के लिए एक रंग, जो हर स्पेस के अपने रंग के नीचे रहता है।",
+  "Hue": "रंग-भेद",
+  "Saturation and brightness": "संतृप्ति और चमक",
+  "Hex colour": "हेक्स रंग",
+  "Orientation": "दिशा",
 };

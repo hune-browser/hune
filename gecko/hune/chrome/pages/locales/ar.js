@@ -925,4 +925,12 @@ globalThis.HuneLocales.ar = {
   "Navigation": "التنقل",
   "Page": "الصفحة",
   "Spaces and layout": "المساحات والتخطيط",
+  // global tint (CA-43)
+  "Global tint": "صبغة عامة",
+  "Tint": "الصبغة",
+  "One colour for every space, laid under each space's own colour.": "لون واحد لكل المساحات، يوضع تحت اللون الخاص بكل مساحة.",
+  "Hue": "درجة اللون",
+  "Saturation and brightness": "التشبع والسطوع",
+  "Hex colour": "لون سداسي عشري",
+  "Orientation": "الاتجاه",
 };

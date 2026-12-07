@@ -917,4 +917,12 @@ globalThis.HuneLocales.zh = {
   "Navigation": "导航",
   "Page": "页面",
   "Spaces and layout": "空间和布局",
+  // global tint (CA-43)
+  "Global tint": "全局色调",
+  "Tint": "色调",
+  "One colour for every space, laid under each space's own colour.": "所有空间共用一种颜色，位于各空间自身颜色之下。",
+  "Hue": "色相",
+  "Saturation and brightness": "饱和度和亮度",
+  "Hex colour": "十六进制颜色",
+  "Orientation": "方向",
 };

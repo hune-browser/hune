@@ -926,4 +926,12 @@ globalThis.HuneLocales.de = {
   "Navigation": "Navigation",
   "Page": "Seite",
   "Spaces and layout": "Bereiche und Layout",
+  // global tint (CA-43)
+  "Global tint": "Globale Tönung",
+  "Tint": "Tönung",
+  "One colour for every space, laid under each space's own colour.": "Eine Farbe für alle Bereiche, unter der eigenen Farbe jedes Bereichs.",
+  "Hue": "Farbton",
+  "Saturation and brightness": "Sättigung und Helligkeit",
+  "Hex colour": "Hex-Farbe",
+  "Orientation": "Ausrichtung",
 };

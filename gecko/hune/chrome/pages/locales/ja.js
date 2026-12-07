@@ -919,4 +919,12 @@ globalThis.HuneLocales.ja = {
   "Navigation": "ナビゲーション",
   "Page": "ページ",
   "Spaces and layout": "スペースとレイアウト",
+  // global tint (CA-43)
+  "Global tint": "全体の色合い",
+  "Tint": "色合い",
+  "One colour for every space, laid under each space's own colour.": "すべてのスペースに共通の色を、各スペース自身の色の下に重ねます。",
+  "Hue": "色相",
+  "Saturation and brightness": "彩度と明度",
+  "Hex colour": "16進数カラー",
+  "Orientation": "向き",
 };
