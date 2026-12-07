@@ -71,7 +71,7 @@ export function Motion({ children }) {
         // Dawn: the word rises behind the crest like a sun; the photo itself stays still
         gsap.fromTo('.m-dawn-word span', { yPercent: 110 }, {
           yPercent: 0, ease: 'none',
-          scrollTrigger: { trigger: '.m-dawn', start: 'top bottom', end: 'top 25%', scrub: true, invalidateOnRefresh: true },
+          scrollTrigger: { trigger: '.m-dawn', start: 'top bottom', end: 'top top', scrub: true, invalidateOnRefresh: true },
         });
         // Lazy images and fonts shift the page after the triggers are measured: measure again once everything is in
         window.addEventListener('load', () => ScrollTrigger.refresh(), { once: true });
