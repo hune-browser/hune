@@ -11,18 +11,17 @@ globalThis.HuneLocales.ko = {
   "Good morning": "좋은 아침이에요",
   "Good afternoon": "즐거운 오후 보내세요",
   "Good evening": "편안한 저녁 보내세요",
-  "Clock and greeting": "Clock and greeting",
-  "The time and a greeting above the search field.":
-    "The time and a greeting above the search field.",
-  "Recent links": "Recent links",
+  "Clock and greeting": "시계와 인사말",
+  "The time and a greeting above the search field.": "검색창 위에 표시되는 시간과 인사말입니다.",
+  "Recent links": "최근 링크",
   "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.":
-    "Up to five pages from your history and bookmarks, under the search field. Nothing leaves your device.",
-  "Tasks button": "Tasks button",
+    "방문 기록과 북마크에서 최대 5개 페이지를 검색창 아래에 보여 줍니다. 데이터는 기기 밖으로 나가지 않습니다.",
+  "Tasks button": "할 일 버튼",
   "The small button at the bottom left that opens your to-do list.":
-    "The small button at the bottom left that opens your to-do list.",
-  "Orange horizon at night": "Orange horizon at night",
+    "왼쪽 아래에서 할 일 목록을 여는 작은 버튼입니다.",
+  "Orange horizon at night": "밤의 주황빛 지평선",
   "The night picture with the orange horizon, instead of the plain starry sky.":
-    "The night picture with the orange horizon, instead of the plain starry sky.",
+    "기본 별이 빛나는 하늘 대신 주황빛 지평선이 있는 밤 이미지를 사용합니다.",
   "Search or enter address": "검색어 또는 주소 입력",
   "Most visited": "자주 방문한 사이트",
   "Sites you visit often will gather here.":
