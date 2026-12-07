@@ -967,4 +967,16 @@ globalThis.HuneLocales.zh = {
   "Zoom on a spot (Esc: back to 100 %)": "放大某一处（Esc：恢复到 100 %）",
   "Zoom out": "缩小",
   "Reset…": "重置…",
+  // folders and sidebar buttons (RC5)
+  "Sleep a folded folder after": "折叠的文件夹在多久后休眠",
+  "How long a folded folder stays awake before its tabs go to sleep.": "文件夹折叠后保持唤醒的时间，之后其标签页进入休眠。",
+  "Right away": "立即",
+  "1 minute": "1 分钟",
+  "5 minutes": "5 分钟",
+  "10 minutes": "10 分钟",
+  "30 minutes": "30 分钟",
+  "Give new folders an icon": "为新文件夹设置图标",
+  "Off: a new folder has no icon until you pick one.": "关闭：新文件夹在你选择之前没有图标。",
+  "Show the New folder button": "显示“新建文件夹”按钮",
+  "Show the New tab button": "显示“新建标签页”按钮",
 };

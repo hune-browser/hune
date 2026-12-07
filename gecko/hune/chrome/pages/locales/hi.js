@@ -975,4 +975,16 @@ globalThis.HuneLocales.hi = {
   "Zoom on a spot (Esc: back to 100 %)": "किसी जगह पर ज़ूम करें (Esc: 100 % पर लौटें)",
   "Zoom out": "ज़ूम आउट",
   "Reset…": "रीसेट करें…",
+  // folders and sidebar buttons (RC5)
+  "Sleep a folded folder after": "मोड़े गए फ़ोल्डर को स्लीप में भेजने से पहले का समय",
+  "How long a folded folder stays awake before its tabs go to sleep.": "मोड़ा गया फ़ोल्डर कितनी देर जागा रहता है, फिर उसके टैब स्लीप में चले जाते हैं।",
+  "Right away": "तुरंत",
+  "1 minute": "1 मिनट",
+  "5 minutes": "5 मिनट",
+  "10 minutes": "10 मिनट",
+  "30 minutes": "30 मिनट",
+  "Give new folders an icon": "नए फ़ोल्डर को आइकन दें",
+  "Off: a new folder has no icon until you pick one.": "बंद: नए फ़ोल्डर में आइकन तब तक नहीं होता जब तक आप कोई चुन न लें।",
+  "Show the New folder button": "“नया फ़ोल्डर” बटन दिखाएँ",
+  "Show the New tab button": "“नया टैब” बटन दिखाएँ",
 };

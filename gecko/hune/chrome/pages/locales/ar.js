@@ -975,4 +975,16 @@ globalThis.HuneLocales.ar = {
   "Zoom on a spot (Esc: back to 100 %)": "تكبير نقطة (Esc للعودة إلى 100٪)",
   "Zoom out": "تصغير",
   "Reset…": "إعادة ضبط…",
+  // folders and sidebar buttons (RC5)
+  "Sleep a folded folder after": "وضع المجلد المطوي في السكون بعد",
+  "How long a folded folder stays awake before its tabs go to sleep.": "المدة التي يبقى فيها المجلد المطوي نشطًا قبل أن تدخل علاماته وضع السكون.",
+  "Right away": "فورًا",
+  "1 minute": "دقيقة واحدة",
+  "5 minutes": "5 دقائق",
+  "10 minutes": "10 دقائق",
+  "30 minutes": "30 دقيقة",
+  "Give new folders an icon": "منح المجلدات الجديدة أيقونة",
+  "Off: a new folder has no icon until you pick one.": "متوقف: لا تحمل المجلدات الجديدة أيقونة حتى تختار واحدة.",
+  "Show the New folder button": "إظهار زر مجلد جديد",
+  "Show the New tab button": "إظهار زر علامة تبويب جديدة",
 };

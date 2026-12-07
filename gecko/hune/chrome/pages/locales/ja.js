@@ -969,4 +969,16 @@ globalThis.HuneLocales.ja = {
   "Zoom on a spot (Esc: back to 100 %)": "一部を拡大（Esc：100 % に戻す）",
   "Zoom out": "縮小",
   "Reset…": "リセット…",
+  // folders and sidebar buttons (RC5)
+  "Sleep a folded folder after": "折りたたんだフォルダーをスリープさせるまでの時間",
+  "How long a folded folder stays awake before its tabs go to sleep.": "折りたたんだフォルダーが起きたままでいる時間。過ぎるとタブがスリープします。",
+  "Right away": "すぐに",
+  "1 minute": "1 分",
+  "5 minutes": "5 分",
+  "10 minutes": "10 分",
+  "30 minutes": "30 分",
+  "Give new folders an icon": "新しいフォルダーにアイコンを付ける",
+  "Off: a new folder has no icon until you pick one.": "オフ：選ぶまで新しいフォルダーにアイコンはありません。",
+  "Show the New folder button": "「新しいフォルダー」ボタンを表示",
+  "Show the New tab button": "「新しいタブ」ボタンを表示",
 };

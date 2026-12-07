@@ -976,4 +976,16 @@ globalThis.HuneLocales.ru = {
   "Zoom on a spot (Esc: back to 100 %)": "Увеличить участок (Esc: вернуть 100 %)",
   "Zoom out": "Уменьшить",
   "Reset…": "Сбросить…",
+  // folders and sidebar buttons (RC5)
+  "Sleep a folded folder after": "Усыплять свёрнутую папку через",
+  "How long a folded folder stays awake before its tabs go to sleep.": "Сколько свёрнутая папка остаётся активной, прежде чем её вкладки перейдут в спящий режим.",
+  "Right away": "Сразу",
+  "1 minute": "1 минуту",
+  "5 minutes": "5 минут",
+  "10 minutes": "10 минут",
+  "30 minutes": "30 минут",
+  "Give new folders an icon": "Давать новым папкам значок",
+  "Off: a new folder has no icon until you pick one.": "Выключено: у новой папки нет значка, пока вы его не выберете.",
+  "Show the New folder button": "Показывать кнопку «Новая папка»",
+  "Show the New tab button": "Показывать кнопку «Новая вкладка»",
 };
