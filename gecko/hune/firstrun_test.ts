@@ -246,7 +246,7 @@ Deno.test("guard, source text: six steps in the mock-up's order, each can be ski
   const js = read("chrome/pages/welcome.js");
   // The Extensions mini step (RC6, A10) sits after Import, shown only when
   // the import found extensions.
-  assert(/class="step mini" data-step="extensions"/.test(html));
+  assert(/class="step" data-mini data-step="extensions"/.test(html));
   const order = [...steps];
   order.splice(order.indexOf("import") + 1, 0, "extensions");
   assert(

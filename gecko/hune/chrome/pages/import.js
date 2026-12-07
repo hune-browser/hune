@@ -106,13 +106,14 @@
     opera: { win: "Opera Software/Opera Stable", mac: "com.operasoftware.Opera", linux: "opera", roaming: true, flat: true },
     "opera-gx": { win: "Opera Software/Opera GX Stable", mac: "com.operasoftware.OperaGX", linux: "opera-gx", roaming: true, flat: true },
   };
+  const ROAMING_KEY = "AppData";
   async function chromiumExtensionList(key, profileId) {
     const entry = CHROMIUM_EXT_DATA[key];
     if (!entry) return [];
     try {
       const platform = OS === "WINNT" ? "win" : OS === "Darwin" ? "mac" : "linux";
       const root = OS === "WINNT"
-        ? Services.dirsvc.get(entry.roaming ? "AppData" : "LocalAppData", Ci.nsIFile).path
+        ? Services.dirsvc.get(entry.roaming ? ROAMING_KEY : "LocalAppData", Ci.nsIFile).path
         : OS === "Darwin"
         ? baseDir()
         : PathUtils.join(baseDir(), ".config");
