@@ -87,12 +87,60 @@ export async function checkUrlbarLoader(
 }
 
 /**
+ * Chrome script: the translator as a real profile has it. Marionette sets
+ * browser.translations.enable to false on the default branch
+ * (RecommendedPreferences.sys.mjs) and keeps the value the build shipped;
+ * that value is put back, and only that one: nothing is forced, so a build
+ * that shipped the switch off keeps it off and fails. Returns what decides
+ * whether the feature is on for a user.
+ */
+export const TRANSLATIONS_AS_SHIPPED = `return (async () => {
+  const NAME = "browser.translations.enable";
+  const defaults = Services.prefs.getDefaultBranch("");
+  const replaced = ChromeUtils.importESModule(
+    "chrome://remote/content/shared/RecommendedPreferences.sys.mjs",
+  ).RecommendedPreferences.alteredPrefs;
+  const marionette = replaced.has(NAME);
+  const shipped = marionette ? replaced.get(NAME) : defaults.getBoolPref(NAME, false);
+  if (marionette && typeof shipped === "boolean") defaults.setBoolPref(NAME, shipped);
+  const { TranslationsParent } = ChromeUtils.importESModule(
+    "resource://gre/actors/TranslationsParent.sys.mjs",
+  );
+  return {
+    shipped,
+    marionette,
+    userValue: Services.prefs.prefHasUserValue(NAME),
+    locked: Services.prefs.prefIsLocked(NAME),
+    enabled: Services.prefs.getBoolPref(NAME, false),
+    aiControl: Services.prefs.getStringPref("browser.ai.control.translations", ""),
+    aiDefault: Services.prefs.getStringPref("browser.ai.control.default", ""),
+    engineSupported: await TranslationsParent.getIsTranslationsEngineSupported(),
+  };
+})();`;
+
+/** What in TRANSLATIONS_AS_SHIPPED's answer turns the translator off for a user. */
+export function translationsOff(s: Record<string, unknown>): string[] {
+  const off: string[] = [];
+  if (s.shipped !== true) {
+    off.push("the build ships browser.translations.enable off");
+  }
+  if (s.userValue) off.push("the profile holds a user value for the switch");
+  if (s.locked) off.push("a policy locks the switch");
+  if (s.enabled !== true) off.push("the switch reads off");
+  if (s.aiControl === "blocked" || s.aiDefault === "blocked") {
+    off.push("Firefox's AI controls block translations");
+  }
+  if (s.engineSupported !== true) off.push("the engine is not supported here");
+  return off;
+}
+
+/**
  * E2: about:translations shows as hune://translations, no engine name.
- * RC6 G3: the page is usable. Its engine (Bergamot) does not depend on
- * browser.ml.enable; it is off only when browser.translations.enable is,
- * which Marionette's recommended prefs set on the default branch (that is
- * what showed the "unblock" banner in the autotest). The user value here
- * stands for a real profile, where the pref is on.
+ * RC6 G3 and E2: the page is usable with the switch as the build ships it
+ * (TRANSLATIONS_AS_SHIPPED), never forced on. Its engine (Bergamot,
+ * WebAssembly) does not depend on browser.ml.enable nor on the `ai` pack.
+ * Not provable here: downloading a language model (network; Marionette also
+ * points Remote Settings at a dummy server).
  */
 export async function checkTranslationsName(
   bin: string,
@@ -100,6 +148,21 @@ export async function checkTranslationsName(
   f: Finding[],
 ): Promise<void> {
   await withHune(bin, async (m) => {
+    const state = await m.executeScript(TRANSLATIONS_AS_SHIPPED) as Record<
+      string,
+      unknown
+    >;
+    d.translationsState = state;
+    const off = translationsOff(state);
+    if (off.length) {
+      f.push(finding(
+        "translations-name",
+        "the translator is off for a real user: " + off.join("; "),
+        JSON.stringify(state),
+        "visible bug",
+        "hune/prefs/hune.js",
+      ));
+    }
     await openTab(m, "about:translations");
     await sleep(2000);
     await m.setContext("content");
@@ -164,7 +227,7 @@ export async function checkTranslationsName(
         "hune/locales.ts",
       ));
     }
-  }, { "browser.translations.enable": true });
+  });
 }
 
 /** D3: a private window's new tab shows Hune's private mark. */

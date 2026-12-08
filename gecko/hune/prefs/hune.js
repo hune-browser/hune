@@ -183,8 +183,10 @@ pref("browser.promo.focus.enabled", false);
 pref("browser.promo.pin.enabled", false);
 pref("browser.contentblocking.report.vpn.enabled", false);
 // The local AI engine stays off. The page translator (hune://translations,
-// Translate in the site panel) runs on its own engine, gated only by
-// browser.translations.enable, which stays on (RC6 G3).
+// Translate in the site panel) runs on its own engine (Bergamot, WebAssembly,
+// not onnxruntime.dll), gated only by browser.translations.enable: on, set
+// here so that Hune owns the value instead of inheriting it (RC6 G3, E2).
+pref("browser.translations.enable", true);
 pref("browser.ml.enable", false);
 pref("browser.ml.chat.enabled", false);
 pref("browser.ml.chat.shortcuts", false);
@@ -316,6 +318,12 @@ pref("browser.newtab.preload", false);
 // and form data through session restore).
 pref("hune.tabs.autoUnload", '{"enabled":true,"memoryThresholdMB":1536,"minInactiveMinutes":30,"excludePatterns":[]}');
 pref("hune.memory.idleReclaim", '{"enabled":true,"idleThresholdSec":300,"pollIntervalSec":60,"minIntervalSec":600,"minResidentMB":600,"reclaimOnGhostWindows":true}');
+// RC6 G2 (docs/light.md, "Page speed pass of RC6"): search results sorted
+// by topic, off. Firefox keeps a domain-to-category map, synced through
+// Remote Settings into the profile, and applies it to every search results
+// page only to fill a telemetry ping that is never uploaded (upload is off
+// above). Nothing the user sees changes; the work stops.
+pref("browser.search.serpEventTelemetryCategorization.enabled", false);
 
 // ---------------------------------------------------------------------------
 // Interface defaults

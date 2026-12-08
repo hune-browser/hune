@@ -9,6 +9,11 @@
 //
 //   deno run -A hune/autotest-bench.ts --bin <Hune folder> --out <dir>
 //       [--other <zen.exe|firefox.exe>] [--rounds 3] [--quick] [--quiet]
+//       [--variant <prefs.json>]
+//
+// --variant: Hune against the same Hune with these prefs as user values
+// (a JSON object of pref names and values, inline or in a file), instead of
+// another browser: a pref change measured before it ships (docs/light.md).
 
 import * as path from "@std/path";
 import { arg, exeOf, type Session } from "./qa-core.ts";
@@ -58,6 +63,29 @@ const OTHER_PREFS = {
   "zen.welcome-screen.seen": true,
 };
 
+type Prefs = Record<string, string | number | boolean>;
+
+/** `--variant`'s prefs, from JSON text or a JSON file; null when not given. */
+export function parseVariant(
+  value: string,
+  read: (file: string) => string = Deno.readTextFileSync,
+): Prefs | null {
+  if (!value) return null;
+  const text = value.trim().startsWith("{") ? value : read(value);
+  const prefs: unknown = JSON.parse(text);
+  if (!prefs || typeof prefs !== "object" || Array.isArray(prefs)) {
+    throw new Error("--variant: a JSON object of pref names and values");
+  }
+  const entries = Object.entries(prefs);
+  if (
+    !entries.length ||
+    entries.some(([, v]) => !["string", "number", "boolean"].includes(typeof v))
+  ) {
+    throw new Error("--variant: each value is a string, a number or a boolean");
+  }
+  return prefs as Prefs;
+}
+
 interface Round {
   startMs: number;
   idleProcesses: number;
@@ -91,9 +119,10 @@ async function round(
   o: PhaseOptions,
   exe: string | undefined,
   base: string,
+  prefs: Prefs = {},
 ): Promise<Round> {
   const t = Date.now();
-  const s: Session = await open(o, exe ? OTHER_PREFS : {}, exe);
+  const s: Session = await open(o, exe ? OTHER_PREFS : prefs, exe);
   const startMs = Date.now() - t;
   try {
     const { m } = s;
@@ -202,8 +231,11 @@ export async function bench(o: PhaseOptions): Promise<void> {
   const rec = new Recorder("compare");
   const site = fixtureServer();
   const rounds = Number(arg("--rounds", o.quick ? "1" : "3"));
-  const other = arg("--other", "") || findOther();
-  const otherName = other
+  const variant = parseVariant(arg("--variant", ""));
+  const other = variant ? null : arg("--other", "") || findOther();
+  const otherName = variant
+    ? "Variant"
+    : other
     ? path.basename(other, ".exe").replace(/^./, (c) => c.toUpperCase())
     : "other";
   const hune: Round[] = [];
@@ -218,11 +250,11 @@ export async function bench(o: PhaseOptions): Promise<void> {
       findings: rec.findings,
       metrics: {
         hune: exeOf(o.bin),
-        other,
+        other: variant ? { variant } : other,
         rounds: { hune, other: them },
         table: benchTable(h, x, otherName),
       },
-      notes: other
+      notes: other || variant
         ? rec.notes()
         : ["no Zen or Firefox found: Hune measured alone", ...rec.notes()],
     });
@@ -230,15 +262,16 @@ export async function bench(o: PhaseOptions): Promise<void> {
   try {
     for (let i = 0; i < rounds; i++) {
       for (
-        const which of other
+        const which of other || variant
           ? (i % 2 ? ["other", "hune"] : ["hune", "other"])
           : ["hune"]
       ) {
         try {
           const r = await round(
             o,
-            which === "other" ? other! : undefined,
+            which === "other" && other ? other : undefined,
             site.base,
+            which === "other" && variant ? variant : {},
           );
           (which === "hune" ? hune : them).push(r);
         } catch (e) {
