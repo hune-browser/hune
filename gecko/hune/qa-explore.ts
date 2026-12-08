@@ -22,11 +22,13 @@ import { pageList, tinyPdf } from "./qa-pages.ts";
 import {
   chrome,
   close,
+  exec,
   fixtureServer,
   geometry,
   geometryDiff,
   LAYOUT,
   memory,
+  MOUSE,
   now,
   open,
   type PhaseOptions,
@@ -63,18 +65,28 @@ export const CLOSE_POPUPS = `
 `;
 
 /** A right click on an element (or a point of it), the way Hune's menus listen. */
-export const CONTEXT = `
+export const CONTEXT = MOUSE + `
   const [sel, where, how] = arguments;
   const el = document.querySelector(sel);
   if (!el) return "missing";
   const r = el.getBoundingClientRect();
   if (!r.width || !r.height) return "hidden";
-  const x = r.left + Math.min(r.width / 2, 40);
+  let x = r.left + Math.min(r.width / 2, 40);
   const y = where === "bottom" ? r.bottom - Math.min(40, r.height / 4) : r.top + r.height / 2;
+  // "empty": a point of the bar with no button, field or item under it.
+  if (where === "empty") {
+    const busy = "#urlbar, toolbarbutton, toolbaritem, .titlebar-buttonbox, input";
+    let found = false;
+    for (let px = r.left + 4; px < r.right - 4; px += 6) {
+      const t = document.elementFromPoint(px, y);
+      if (t && el.contains(t) && !t.closest(busy)) { x = px; found = true; break; }
+    }
+    if (!found) return "no empty spot";
+  }
   if (how === "native") {
-    window.windowUtils.sendMouseEvent("mousedown", x, y, 2, 1, 0);
-    window.windowUtils.sendMouseEvent("contextmenu", x, y, 2, 1, 0);
-    window.windowUtils.sendMouseEvent("mouseup", x, y, 2, 1, 0);
+    mouse("mousedown", x, y, 2);
+    mouse("contextmenu", x, y, 2);
+    mouse("mouseup", x, y, 2);
     return "native";
   }
   const target = document.elementFromPoint(x, y) ?? el;
@@ -87,10 +99,23 @@ export const CONTEXT = `
 export const MENU_READ = `
   const p = document.getElementById(arguments[0]) ?? document.querySelector(arguments[0]);
   if (!p) return null;
-  const items = [...p.children].filter((e) => !e.hidden && e.localName !== "menuseparator" &&
+  // Fluent fills labels after the popup shows: wait for it, not the clock.
+  try { await document.l10n?.translateFragment(p); } catch (_) {}
+  const items =[...p.children].filter((e) => !e.hidden && e.localName !== "menuseparator" &&
     getComputedStyle(e).display !== "none")
-    .map((e) => ({ id: e.id, tag: e.localName, label: e.getAttribute("label") ?? e.textContent.trim().slice(0, 60),
+    .map((e) => ({ id: e.id, tag: e.localName, l10n: e.getAttribute("data-l10n-id") ?? "", label: e.getAttribute("label") ?? e.textContent.trim().slice(0, 60),
       disabled: e.hasAttribute("disabled") && e.getAttribute("disabled") !== "false" }));
+  // An entry Fluent has not filled yet: its message, read from the window's
+  // own strings. Empty only when the string is really missing.
+  for (const e of p.children) {
+    const it = items.find((x) => x.id === e.id && x.l10n === (e.getAttribute("data-l10n-id") ?? ""));
+    if (!it || it.label.trim() || !it.l10n || !document.l10n) continue;
+    try {
+      const [msg] = await document.l10n.formatMessages([{ id: it.l10n, args: document.l10n.getAttributes(e).args ?? {} }]);
+      it.label = msg?.attributes?.find((a) => a.name === "label")?.value ?? msg?.value ?? "";
+      it.fromFluent = true;
+    } catch (_) {}
+  }
   const r = p.getOuterScreenRect ? p.getOuterScreenRect() : p.getBoundingClientRect();
   return { items, height: Math.round(r.height), width: Math.round(r.width), avail: screen.availHeight };
 `;
@@ -196,7 +221,7 @@ export async function explore(o: PhaseOptions): Promise<void> {
   const save = (skipped?: string) =>
     writePhase(out, {
       phase: "explore",
-      ok: !rec.findings.some((f) => f.severity !== "cosmetic"),
+      ok: !rec.failed(),
       ...(skipped ? { skipped } : {}),
       seconds: (Date.now() - t0) / 1000,
       findings: rec.findings,
@@ -283,6 +308,8 @@ export async function explore(o: PhaseOptions): Promise<void> {
     save();
   };
 
+  /** What the last right click hit, for the finding: "missing", "dom:<target>"... */
+  let lastContext: string[] = [];
   /** Opens a context menu on `sel`; the popup that opened, or null. */
   const contextMenu = async (
     m: MarionetteClient,
@@ -290,9 +317,11 @@ export async function explore(o: PhaseOptions): Promise<void> {
     where = "center",
   ): Promise<string | null> => {
     const before: string[] = await chrome(m, POPUPS_OPEN);
+    lastContext = [];
     for (const how of ["dom", "native"]) {
       const sent: string = await chrome(m, CONTEXT, [sel, where, how]);
-      if (sent === "missing" || sent === "hidden") return null;
+      lastContext.push(sent);
+      if (["missing", "hidden", "no empty spot"].includes(sent)) return null;
       for (let i = 0; i < 8; i++) {
         await sleep(150);
         const now: string[] = await chrome(m, POPUPS_OPEN);
@@ -311,7 +340,13 @@ export async function explore(o: PhaseOptions): Promise<void> {
   ) => {
     const read = await chrome<
       {
-        items: { id: string; label: string; disabled: boolean }[];
+        items: {
+          id: string;
+          tag?: string;
+          l10n?: string;
+          label: string;
+          disabled: boolean;
+        }[];
         height: number;
         avail: number;
       } | null
@@ -358,12 +393,20 @@ export async function explore(o: PhaseOptions): Promise<void> {
         action: name,
       });
     }
-    if (labels.some((l) => !l.trim())) {
+    const unlabelled = read.items.filter((i) => !i.label.trim());
+    if (unlabelled.length) {
       rec.add(
         "menus",
         `the ${name} menu has an entry without a label`,
         "visible bug",
-        { action: name },
+        {
+          action: name,
+          error: unlabelled.map((i) =>
+            `${i.tag ?? ""}#${i.id || "?"}${i.l10n ? ` (l10n ${i.l10n})` : ""}`
+          ).join(
+            "\n",
+          ),
+        },
       );
     }
   };
@@ -379,6 +422,7 @@ export async function explore(o: PhaseOptions): Promise<void> {
       if (!popup) {
         rec.add("menus", `right click on ${sel} opens no menu`, "visible bug", {
           action: `menu-${name}`,
+          error: `clicks sent: ${lastContext.join(", ")}`,
         });
         return;
       }
@@ -411,7 +455,7 @@ export async function explore(o: PhaseOptions): Promise<void> {
     for (let i = 0; i < seconds * 4; i++) {
       try {
         await m.setContext("content");
-        if (await m.executeScript(script)) return true;
+        if (await exec(m, script)) return true;
       } catch { /* navigating */ }
       await sleep(250);
     }
@@ -482,7 +526,7 @@ export async function explore(o: PhaseOptions): Promise<void> {
       "bottom",
       /layout|sidebar|hune/i,
     );
-    await menuAction("topbar", "#nav-bar", "center", /layout/i);
+    await menuAction("topbar", "#nav-bar", "empty", /layout/i);
     await act("menu-tab", async (m) => {
       await chrome(
         m,
@@ -573,17 +617,43 @@ export async function explore(o: PhaseOptions): Promise<void> {
         m,
         `const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
          await PlacesUtils.bookmarks.insert({ parentGuid: PlacesUtils.bookmarks.toolbarGuid, url: arguments[0], title: "Autotest" });
-         Services.prefs.setStringPref("browser.toolbars.bookmarks.visibility", "always");
+         // The pref alone is read at startup: show the bar as the menu does.
+         setToolbarVisibility(document.getElementById("PersonalToolbar"), "always", false);
          return true;`,
         [`${site.base}/bookmarked`],
       );
-      await sleep(1200);
+      // The bar builds its buttons once shown: wait for the bookmark.
+      let bar: { shown: boolean; collapsed: boolean; buttons: number } = {
+        shown: false,
+        collapsed: true,
+        buttons: 0,
+      };
+      for (let i = 0; i < 20 && !bar.buttons; i++) {
+        await sleep(400);
+        bar = await chrome(
+          m,
+          `const t = document.getElementById("PersonalToolbar");
+           return { shown: !!t && t.getBoundingClientRect().height > 0,
+             collapsed: !!t && (t.collapsed || t.hasAttribute("collapsed")),
+             buttons: document.querySelectorAll("#PlacesToolbarItems toolbarbutton").length };`,
+        );
+      }
+      if (!bar.buttons) {
+        rec.add(
+          "bookmarks",
+          "a bookmark added to the bookmarks bar (shown: always) does not appear on it",
+          "visible bug",
+          { error: JSON.stringify(bar) },
+        );
+        return;
+      }
       const popup = await contextMenu(m, "#PlacesToolbarItems toolbarbutton");
       if (!popup) {
         rec.add(
           "menus",
           "right click on a bookmark of the bar opens no menu",
           "visible bug",
+          { error: `clicks sent: ${lastContext.join(", ")}` },
         );
         return;
       }
@@ -594,7 +664,8 @@ export async function explore(o: PhaseOptions): Promise<void> {
       await press(m, "ctrl+shift+b");
       await sleep(800);
       await press(m, "ctrl+shift+b");
-      await sleep(800);
+      // Past any transition: only a lasting shift counts.
+      await sleep(1800);
       const diff = geometryDiff(g0, await geometry(m));
       if (diff.length) {
         rec.add(
@@ -710,7 +781,7 @@ export async function explore(o: PhaseOptions): Promise<void> {
         `const g = gBrowser.getAllTabGroups()[0];
          const t = gBrowser.addTrustedTab(arguments[0] + "/moved", { inBackground: true });
          await new Promise((r) => setTimeout(r, 600));
-         gBrowser.moveTabToGroup(t, g);
+         g.addTabs([t]);
          await new Promise((r) => setTimeout(r, 500));
          return g.tabs.length;`,
         [site.base],
@@ -735,15 +806,16 @@ export async function explore(o: PhaseOptions): Promise<void> {
          label?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, screenX: 200, screenY: 200 }));
          await new Promise((r) => setTimeout(r, 400));
          const menu = document.getElementById("hune-folder-menu");
-         const item = [...(menu?.querySelectorAll("menuitem") ?? [])].find((i) => /delete|supprim|remove|close|fermer/i.test((i.id || "") + (i.getAttribute("label") || "")));
+         // "Delete folder and close its tabs", not "Delete folder, keep the tabs".
+         const item = document.getElementById("hune-folder-delete");
          if (!item) { menu?.hidePopup(); return { undoPrefs, before, error: "no delete entry" }; }
          item.doCommand ? item.doCommand() : item.click();
          menu.hidePopup();
          await new Promise((r) => setTimeout(r, 900));
          const deleted = gBrowser.getAllTabGroups().length;
-         const toast = [...document.querySelectorAll("[id*=toast], [class*=toast], [id*=undo], [class*=undo]")]
+         const toast = [...document.querySelectorAll("#hune-undo-toast")]
            .find((e) => e.getBoundingClientRect().width > 0);
-         const undo = toast?.querySelector("button, toolbarbutton, .undo") ?? (toast?.matches("button, toolbarbutton") ? toast : null);
+         const undo = toast?.querySelector(".hune-undo-button");
          undo?.click();
          await new Promise((r) => setTimeout(r, 900));
          return { undoPrefs, before, deleted, toast: !!toast, undone: gBrowser.getAllTabGroups().length };`,
@@ -785,8 +857,9 @@ export async function explore(o: PhaseOptions): Promise<void> {
       await sleep(900);
       const st = await chrome<{ tabs: number; launcher: string }>(
         m,
-        `const l = [...document.querySelectorAll("[id*=launcher]")].find((e) => e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== "hidden");
-         return { tabs: gBrowser.tabs.length, launcher: l?.id ?? "" };`,
+        // hune-launcher: the root's attribute while the launcher is open.
+        `return { tabs: gBrowser.tabs.length,
+           launcher: document.documentElement.hasAttribute("hune-launcher") ? "hune-launcher" : "" };`,
       );
       await shot(m, shots, "ctrl-t");
       if (st.tabs === n0 && !st.launcher) {
@@ -800,8 +873,7 @@ export async function explore(o: PhaseOptions): Promise<void> {
       await sleep(600);
       const after = await chrome<string>(
         m,
-        `const l = [...document.querySelectorAll("[id*=launcher]")].find((e) => e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== "hidden" && !e.hidden);
-         return l?.id ?? "";`,
+        `return document.documentElement.hasAttribute("hune-launcher") ? "hune-launcher" : "";`,
       );
       if (st.launcher && after) {
         rec.add(
@@ -815,8 +887,11 @@ export async function explore(o: PhaseOptions): Promise<void> {
       const sig = () =>
         chrome<string>(
           m,
+          // The compact mode pref only matters while compact mode is on
+          // (Ctrl+B leaves it on "full" when it turns compact mode off).
           `const p = Services.prefs;
-           return [p.getBoolPref("hune.compact.enabled", false), p.getStringPref("hune.compact.mode", ""),
+           const on = p.getBoolPref("hune.compact.enabled", false);
+           return [on, on ? p.getStringPref("hune.compact.mode", "") : "-",
              p.getStringPref("hune.topbar.mode", ""), document.documentElement.getAttribute("hune-compact") ?? ""].join("|");`,
         );
       const s0 = await sig();
@@ -869,13 +944,32 @@ export async function explore(o: PhaseOptions): Promise<void> {
       }
     });
     await act("spaces-keys", async (m) => {
+      // Ctrl+Shift+Space opens the new space card; it must be filled and
+      // confirmed (Escape cancels it).
       for (let i = 0; i < 2; i++) {
-        await chrome(
+        const made = await chrome<boolean>(
           m,
-          `document.getElementById("hune-key-space-new")?.doCommand?.(); return true;`,
+          `document.getElementById("hune-key-space-new")?.doCommand?.();
+           await new Promise((r) => setTimeout(r, 600));
+           const card = document.querySelector("form.hsc-card");
+           const input = card?.querySelector(".hsc-name");
+           if (!input) return false;
+           input.value = arguments[0];
+           input.dispatchEvent(new Event("input", { bubbles: true }));
+           card.querySelector(".hsc-ok").click();
+           return true;`,
+          [`Autotest ${i + 2}`],
         );
         await sleep(900);
-        await press(m, "escape");
+        if (!made) {
+          await press(m, "escape");
+          rec.add(
+            "keys",
+            "Ctrl+Shift+Space does not open the new space card",
+            "visible bug",
+          );
+          return;
+        }
       }
       const names: string[] = [];
       for (let k = 1; k <= 9; k++) {
@@ -1089,9 +1183,11 @@ export async function explore(o: PhaseOptions): Promise<void> {
         `const [base] = arguments;
          const a = gBrowser.addTrustedTab(base + "/s1"), b = gBrowser.addTrustedTab(base + "/s2");
          await new Promise((r) => setTimeout(r, 1500));
-         gBrowser.addTabSplitView([a, b]);
+         const split = gBrowser.addTabSplitView([a, b]);
+         // The split view is active only while one of its tabs is selected.
+         gBrowser.selectedTab = a;
          await new Promise((r) => setTimeout(r, 1500));
-         const n = gBrowser.activeSplitView?.tabs?.length ?? 0;
+         const n = (gBrowser.activeSplitView ?? a.splitview ?? split)?.tabs?.length ?? 0;
          const widths = [a, b].map((t) => Math.round(t.linkedBrowser.getBoundingClientRect().width));
          return { n, widths };`,
         [site.base],
@@ -1162,7 +1258,8 @@ export async function explore(o: PhaseOptions): Promise<void> {
       );
       const scale = await (async () => {
         await m.setContext("content");
-        return await m.executeScript(
+        return await exec(
+          m,
           "return window.visualViewport ? window.visualViewport.scale : 1;",
         );
       })();
@@ -1188,7 +1285,8 @@ export async function explore(o: PhaseOptions): Promise<void> {
         "return ZoomManager.getZoomForBrowser(gBrowser.selectedBrowser);",
       );
       await m.setContext("content");
-      const scaleBack = await m.executeScript(
+      const scaleBack = await exec(
+        m,
         "return window.visualViewport ? window.visualViewport.scale : 1;",
       );
       if (
@@ -1380,7 +1478,7 @@ export async function explore(o: PhaseOptions): Promise<void> {
       await openTab(m, "http://127.0.0.1:9/");
       await sleep(2500);
       await m.setContext("content");
-      const uri = String(await m.executeScript("return document.documentURI;"));
+      const uri = String(await exec(m, "return document.documentURI;"));
       if (!/^about:neterror/.test(uri)) {
         rec.add(
           "pages",
@@ -1434,7 +1532,8 @@ export async function explore(o: PhaseOptions): Promise<void> {
         "return document.querySelectorAll('#sections section').length > 0;",
       );
       await m.setContext("content");
-      sections = await m.executeScript(
+      sections = await exec(
+        m,
         "return [...document.querySelectorAll('#sections section')].map((s) => s.id).filter(Boolean);",
       );
       metrics.settings.sections = sections;
@@ -1442,14 +1541,15 @@ export async function explore(o: PhaseOptions): Promise<void> {
     for (const id of sections) {
       await act(`settings-${id}`, async (m) => {
         await m.setContext("content");
-        await m.executeScript(
+        await exec(
+          m,
           "location.hash = arguments[0]; document.getElementById(arguments[0])?.scrollIntoView(); return true;",
           [id],
         );
         await sleep(700);
         await shot(m, shots, `settings-${id}`);
         if (o.quick) return;
-        const res = await m.executeScript(TOGGLE, [
+        const res = await exec(m, TOGGLE, [
           `[id="${id}"]`,
           SAFE_DANGER,
           60,
@@ -1501,7 +1601,8 @@ export async function explore(o: PhaseOptions): Promise<void> {
       await page(m, "about:newtab");
       await sleep(800);
       await m.setContext("content");
-      const opened = await m.executeScript(
+      const opened = await exec(
+        m,
         `const b = [...document.querySelectorAll("button, [role=button]")].find((e) => /custom|personnal|edit|réglages|settings/i.test(e.textContent + (e.getAttribute("aria-label") ?? "")));
          b?.click(); return !!b;`,
       );
@@ -1515,7 +1616,7 @@ export async function explore(o: PhaseOptions): Promise<void> {
         );
         return;
       }
-      const res = await m.executeScript(TOGGLE, ["body", SAFE_DANGER, 20]) as {
+      const res = await exec(m, TOGGLE, ["body", SAFE_DANGER, 20]) as {
         restored?: boolean;
         name: string;
       }[];
@@ -1534,7 +1635,8 @@ export async function explore(o: PhaseOptions): Promise<void> {
         "return !!document.querySelector('.step');",
       );
       await m.setContext("content");
-      const steps: string[] = await m.executeScript(
+      const steps: string[] = await exec(
+        m,
         "return [...document.querySelectorAll('.step')].map((s) => s.dataset.step).filter(Boolean);",
       );
       metrics.menus.welcomeSteps = steps;
@@ -1543,7 +1645,8 @@ export async function explore(o: PhaseOptions): Promise<void> {
         await sleep(1200);
         await shot(m, shots, `welcome-${st}`);
         await m.setContext("content");
-        const fit = await m.executeScript(
+        const fit = await exec(
+          m,
           `const s = document.querySelector(".step:not([hidden])"); const c = s?.querySelector(".content") ?? s;
            return c ? { fits: c.scrollHeight <= c.clientHeight + 1, step: s?.dataset.step } : null;`,
         );
