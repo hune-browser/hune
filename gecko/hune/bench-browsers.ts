@@ -310,9 +310,21 @@ async function launchGecko(
     profile,
     prefs: { ...(f.id === "hune" ? BASE_PREFS : {}), ...NEUTRAL_PREFS },
     headed: true,
-    args: [startUrl],
+    // Zen opens an external URL given on the command line in its Little Zen
+    // window, which is not the browser's normal window: start it blank and
+    // load the page through Marionette instead (its start time then includes
+    // that connection, so it is not comparable with the others').
+    args: f.id === "zen" ? [] : [startUrl],
     exe: f.exe!,
   });
+  if (f.id === "zen") {
+    await chrome(
+      s.m,
+      `gBrowser.selectedBrowser.loadURI(Services.io.newURI(arguments[0]), { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+       return true;`,
+      [startUrl],
+    );
+  }
   const d: Driver = {
     pid: s.child.pid,
     exeName: imageName(f.exe!),
