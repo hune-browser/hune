@@ -709,6 +709,17 @@ export interface Counts {
   favicons?: number | null;
 }
 
+/**
+ * True when a source profile was never really used: no bookmark, no
+ * visited page and no open tab. Edge on Windows keeps such a profile
+ * (with its own built-in extension folders, so extensions are not
+ * counted here); the import step rightly shows no tile for it, and the
+ * autotest skips it instead of reporting a finding.
+ */
+export function unusedProfile(c: Counts): boolean {
+  return [c.bookmarks, c.history, c.tabs].every((n) => !n);
+}
+
 export interface CountRow {
   kind: string;
   source: number | null;

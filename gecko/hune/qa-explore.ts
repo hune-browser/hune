@@ -318,7 +318,11 @@ export async function explore(o: PhaseOptions): Promise<void> {
   ): Promise<string | null> => {
     const before: string[] = await chrome(m, POPUPS_OPEN);
     lastContext = [];
-    for (const how of ["dom", "native"]) {
+    // A trusted right click first, as a user's: Firefox loads some menus'
+    // strings on real pointer events only (the tab menu's, tab-menu.ts), so
+    // a menu opened by a script event alone could read blank. The DOM event
+    // is the fallback for a target the synthesized click misses.
+    for (const how of ["native", "dom"]) {
       const sent: string = await chrome(m, CONTEXT, [sel, where, how]);
       lastContext.push(sent);
       if (["missing", "hidden", "no empty spot"].includes(sent)) return null;

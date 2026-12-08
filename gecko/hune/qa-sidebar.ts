@@ -10,6 +10,10 @@
 
 import type { MarionetteClient } from "../tools/src/browser_connector.ts";
 import {
+  pickLang,
+  tr,
+} from "../browser-features/chrome/common/hune-theme/locale.ts";
+import {
   type Finding,
   finding,
   IS_WINDOWS,
@@ -868,7 +872,9 @@ export async function checkExtensionsEmpty(
   const { m } = s;
   try {
     await sleep(3000);
-    const seen = await chrome<{ heading: string; text: string; all: string }>(
+    const seen = await chrome<
+      { locale: string; heading: string; text: string; all: string }
+    >(
       m,
       `return (async () => {
          const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
@@ -879,7 +885,8 @@ export async function checkExtensionsEmpty(
          await new Promise((ok) => setTimeout(ok, 2500));
          const view = document.getElementById("unified-extensions-view");
          const box = document.getElementById("unified-extensions-empty-state");
-         const out = { heading: box?.querySelector("h2")?.textContent ?? "",
+         const out = { locale: Services.locale.appLocaleAsBCP47,
+           heading: box?.querySelector("h2")?.textContent ?? "",
            text: box?.querySelector("description")?.textContent ?? "",
            all: (view?.innerText ?? view?.textContent ?? "").replace(/\\s+/g, " ").trim() };
          await gUnifiedExtensions.togglePanel();
@@ -887,7 +894,8 @@ export async function checkExtensionsEmpty(
        })();`,
     );
     d.seen = seen;
-    if (seen.heading !== "No extensions yet") {
+    // Hune's heading in the window's language ("Aucune extension" in French).
+    if (seen.heading !== tr("No extensions yet", pickLang(seen.locale))) {
       f.push(
         finding(
           "extensions-empty",

@@ -771,7 +771,9 @@ export async function checkGlobalTint(
       15,
     ) as { checked: string; angle: string };
     d.controlAfterRestart = shown;
-    if (shown.checked !== "Sage" || shown.angle !== "270") {
+    // The tile's colour, not its name: the name follows the interface's
+    // language ("Sauge" on a French system).
+    if (shown.checked !== "#8FA37E" || shown.angle !== "270") {
       f.push(finding(
         "global-tint",
         "Settings does not show the tint that was kept",
@@ -804,7 +806,7 @@ const TINT_CONTROL_STATE = `
   const on = box?.querySelector('.wp-tile[aria-checked="true"]');
   return {
     ready: !!box && box.getClientRects().length > 0,
-    checked: on?.textContent ?? "",
+    checked: on?.dataset.hex ?? "",
     angle: (box?.querySelector(".tn-dial")?.getAttribute("aria-valuenow")) ?? "",
   };
 `;

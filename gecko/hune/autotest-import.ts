@@ -41,6 +41,7 @@ import {
   pickProfile,
   type ProfileFamily,
   redact,
+  unusedProfile,
 } from "./autotest-core.ts";
 
 export interface Source {
@@ -202,11 +203,15 @@ const SOURCE_COUNTS = `
     const places = open("places.sqlite");
     if (places) {
       try { places.executeSimpleSQL("ATTACH DATABASE '" + PathUtils.join(dir, "favicons.sqlite").replaceAll("'", "''") + "' AS fav"); } catch (_) {}
-      const BM = "FROM moz_bookmarks b JOIN moz_places h ON h.id = b.fk WHERE b.type = 1 AND h.url NOT LIKE 'place:%' AND b.parent NOT IN (SELECT id FROM moz_bookmarks WHERE parent = (SELECT id FROM moz_bookmarks WHERE guid = 'tags________'))";
-      out.bookmarks = one(places, "SELECT count(*) " + BM);
+      // As the import reads them (HuneImportCore geckoBookmarkTree): the
+      // web and file bookmarks filed under the toolbar, the menu and the
+      // other bookmarks, at any depth; an address filed twice counts twice.
+      const UNDER = "WITH RECURSIVE under(id) AS (SELECT id FROM moz_bookmarks WHERE guid IN ('toolbar_____', 'menu________', 'unfiled_____') UNION ALL SELECT c.id FROM moz_bookmarks c JOIN under u ON c.parent = u.id WHERE c.type = 2) ";
+      const BM = "FROM moz_bookmarks b JOIN moz_places h ON h.id = b.fk WHERE b.type = 1 AND b.parent IN (SELECT id FROM under) AND (h.url LIKE 'http:%' OR h.url LIKE 'https:%' OR h.url LIKE 'ftp:%' OR h.url LIKE 'file:%')";
+      out.bookmarks = one(places, UNDER + "SELECT count(*) " + BM);
       // A page's own icon, or its site's root icon (/favicon.ico), which has
       // no moz_pages_w_icons row.
-      out.favicons = one(places, "SELECT count(*) " + BM + " AND (EXISTS (SELECT 1 FROM fav.moz_pages_w_icons pw WHERE pw.page_url = h.url)" +
+      out.favicons = one(places, UNDER + "SELECT count(*) " + BM + " AND (EXISTS (SELECT 1 FROM fav.moz_pages_w_icons pw WHERE pw.page_url = h.url)" +
         " OR EXISTS (SELECT 1 FROM moz_origins o JOIN fav.moz_icons i ON i.root = 1 AND i.icon_url = o.prefix || o.host || '/favicon.ico' WHERE o.id = h.origin_id))");
       out.history = one(places, "SELECT count(DISTINCT place_id) FROM moz_historyvisits");
       out.history90 = one(places, "SELECT count(DISTINCT place_id) FROM moz_historyvisits WHERE visit_date > " + since);
@@ -356,6 +361,11 @@ async function importOne(
           source.bookmarks = null;
         }
         source.favicons = null;
+      }
+      if (unusedProfile(source)) {
+        result.skipped =
+          `the ${src.browser} profile has no bookmark, history or tab: nothing to import`;
+        return result;
       }
       const before = await chrome<{ tabs: number }>(m, HUNE_COUNTS);
       await m.setContext("chrome");

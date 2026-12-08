@@ -1703,29 +1703,57 @@ export async function checkEnginesBrands(
         loaded: boolean;
         letter: boolean;
         svg: boolean;
+        generic: boolean;
       }
     > = await s.m.executeScript(`
-      return [...document.querySelectorAll(".browsers .browser")].map((b) => {
-        const img = b.querySelector(".logo img");
-        return { name: b.querySelector(".name").textContent,
-          src: img ? img.src : "",
-          loaded: !!img && img.complete && img.naturalWidth > 0,
-          letter: !!b.querySelector(".logo .letter"),
-          svg: !!b.querySelector(".logo svg") };
-      });
+      return (async () => {
+        // Windows' icon for any program: a program icon equal to it is the
+        // globe-like stand-in, not the browser's logo.
+        const pixels = (image) => {
+          const c = document.createElement("canvas");
+          c.width = c.height = 32;
+          const x = c.getContext("2d");
+          x.drawImage(image, 0, 0, 32, 32);
+          return x.getImageData(0, 0, 32, 32).data.join();
+        };
+        let generic = "";
+        try {
+          const g = new Image();
+          await new Promise((ok, no) => { g.onload = ok; g.onerror = no; g.src = "moz-icon://.exe?size=32"; });
+          generic = pixels(g);
+        } catch (_) { /* not Windows */ }
+        return [...document.querySelectorAll(".browsers .browser")].map((b) => {
+          const img = b.querySelector(".logo img");
+          const loaded = !!img && img.complete && img.naturalWidth > 0;
+          let same = false;
+          try { same = loaded && !!generic && img.src.startsWith("moz-icon:") && pixels(img) === generic; } catch (_) { /* kept */ }
+          return { name: b.querySelector(".name").textContent,
+            src: img ? img.src : "",
+            loaded,
+            letter: !!b.querySelector(".logo .letter"),
+            svg: !!b.querySelector(".logo svg"),
+            generic: same };
+        });
+      })();
     `);
     d.browsers = browsers;
     const PACKAGED_BROWSERS = "chrome://hune-pages/content/browsers/";
     const WITH_LOGO =
       /^(Firefox|Chrome|Chromium|Edge|Zen|Brave|Opera|Vivaldi|LibreWolf|Waterfox|360)/;
+    // The browser's own program icon (moz-icon of its .exe, read where it
+    // is installed: Zen and Firefox on a PC that has them) is its real
+    // logo, unless Windows gave its generic program icon instead.
+    const ownProgram = (b: { name: string; src: string; generic: boolean }) => {
+      const exe = b.name.split(/\s/)[0].toLowerCase();
+      return !b.generic &&
+        new RegExp(`^moz-icon:.*/${exe}\\.exe\\?`, "i").test(b.src);
+    };
     for (const b of browsers) {
       const has = WITH_LOGO.test(b.name);
       if (
-        b.svg ||
+        b.svg || b.generic ||
         (has && (!b.loaded ||
-          !(b.src.startsWith(PACKAGED_BROWSERS) ||
-            (/^Firefox/.test(b.name) &&
-              /^moz-icon:.*firefox\.exe/i.test(b.src))))) ||
+          !(b.src.startsWith(PACKAGED_BROWSERS) || ownProgram(b)))) ||
         (!b.loaded && !b.letter)
       ) {
         f.push(finding(

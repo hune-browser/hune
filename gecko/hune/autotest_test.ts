@@ -39,6 +39,7 @@ import {
   rng,
   runName,
   shutdownBlocker,
+  unusedProfile,
 } from "./autotest-core.ts";
 import { sequence } from "./qa-monkey.ts";
 import { geometryDiff, keyArgs } from "./autotest-browser.ts";
@@ -687,4 +688,21 @@ Deno.test("findings: tool errors are harness, console errors stay product", () =
   assert(md.includes("## Findings (1)"));
   assert(md.includes("## Harness errors (1)"));
   assert(!md.split("## Harness errors")[0].includes("did not complete"));
+});
+
+Deno.test("import: a never used profile is skipped, a used one is not", () => {
+  // Edge as Windows installs it: no bookmark, no visit, its own extensions.
+  assert(
+    unusedProfile({
+      bookmarks: 0,
+      history: 0,
+      tabs: null,
+      extensions: 6,
+      cookies: 0,
+    }),
+  );
+  assert(unusedProfile({ bookmarks: null, history: null, tabs: null }));
+  assert(!unusedProfile({ bookmarks: 1, history: 0, tabs: null }));
+  assert(!unusedProfile({ bookmarks: 0, history: 3, tabs: null }));
+  assert(!unusedProfile({ bookmarks: 0, history: 0, tabs: 2 }));
 });
