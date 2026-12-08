@@ -4,6 +4,41 @@ State of the `gecko` branch for whoever picks it up next. Plan:
 `docs/plans/gecko.md`. History and decisions: `JOURNAL.md`. One line per
 milestone: `PROGRESS.md`. Windows checks for Thomas: `TESTER.md`.
 
+## Where it stands (2026-12-08, v1 candidate RC8)
+
+The v1 candidate is RC8: RC6 (2026-12-07) and its five integration rounds,
+then `rc7-int` (second pass: favicon ratio and retry, speed pref,
+translations, name residue, startup background, uBlock failure handling
+#47, the `hune://test` sheet) and `rc8-int` (compact margins, split panes,
+folder corners, bookmarks strip, private window at night, import step card).
+CI on 44f549c: 107 of 109 checks; the two red ones were the first-launch
+`newtab` flake and `private-surfaces` (DevTools in a private window by day).
+Since then: the DevTools check measures night only (5622448), and `start()` in
+`hune/qa-core.ts` restarts a browser that never starts a content process
+(#49), neither proven by a CI run yet. The RC8 installer is ready; Thomas has
+not installed it.
+
+Tools made on the way: the real-window autotest (`docs/autotest.md`: qa,
+explore, monkey, import, compare, unattended on a real PC) and the browser
+bench (`docs/bench-browsers.md`: Hune against Zen, Firefox, Chrome, Edge,
+Brave). The site has a compare page and a docs page (#68, on the `site`
+branch); memory is measured and published (#5).
+
+What blocks the tag (milestone `v1.0`, checklist in #54):
+
+- Thomas's hand test of the RC8 installer, then his go (#66, #57, #1).
+- A green CI on the tip (the two checks above), then the merge.
+- #30 Chromium import: not proven on a real Chrome or Edge profile.
+- #37 and #4: no Floorp runtime has Firefox 161.0.1 (Floorp-Runtime has 161.0
+  then 162.0), so v1.0.0 ships Firefox 161.0 (`docs/upstream.md`).
+- The environment `release` has only `HUNE_RELEASE_KEY`: the three `R2_*`
+  secrets are missing (`docs/release-v1.md`, step 1).
+- Decision: v1.0.0 unsigned (SignPath is in the announcement milestone).
+
+The cut itself, ordered and not run: `docs/release-v1.md`. Not done and
+known: O6 (native window fill before first paint needs a Gecko compile),
+the README with GIFs (postponed).
+
 ## Done and verified
 
 | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Proof (command)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |

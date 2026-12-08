@@ -12,14 +12,17 @@ Code, comments, commits and documentation are in English.
 
 ## Status
 
-Pre-alpha. On the `gecko` branch, `gecko/` holds Floorp v12.21.4 plus
-Hune's layer, packaged on Floorp's prebuilt Firefox 161 runtime with no
-Gecko compile (milestones G0 to G15 of `docs/plans/gecko.md`, results in
-`gecko/PROGRESS.md`, history in `gecko/JOURNAL.md`, state in
-`gecko/HANDOFF.md`, Windows checks in `gecko/TESTER.md`). Build
-instructions: `docs/building.md`. The first real test of the v1 candidate
-(2026-12-05) found it not stable enough: the redesign of
-`design/refonte/PLAN.md` comes first.
+Pre-alpha, v1 candidate RC8. On the `gecko` branch, `gecko/` holds Floorp
+v12.21.4 plus Hune's layer, packaged on Floorp's prebuilt Firefox 161
+runtime with no Gecko compile (milestones G0 to G15 of
+`docs/plans/gecko.md`, results in `gecko/PROGRESS.md`, history in
+`gecko/JOURNAL.md`, state in `gecko/HANDOFF.md`, Windows checks in
+`gecko/TESTER.md`). Build instructions: `docs/building.md`. The redesign of
+`design/refonte/` is done (RC6 to RC8, tested by the real-window autotest
+and 107 of 109 CI checks). The tag `v1.0.0` waits for Thomas's hand test of
+the RC8 installer and his go; the ordered steps are in
+`gecko/docs/release-v1.md`. Firefox stays at 161.0: Floorp has no runtime with
+161.0.1 yet.
 
 The repository also holds the design direction (`.da/`), research notes
 (`docs/research/`), plans (`docs/plans/`) and the site (`site/`).

@@ -114,3 +114,18 @@ together. Host checks green; the RC6 QA checks are for the CI.
 | Sidebar, folders, spaces: B1-B11, B13, O1-O4, undo toast | written | QA `sidebar-rc6`, `space-editor`, `tabs-rc6`, `undo-toast`, `folder-kept`, `space-colour`, to be validated by the CI |
 | Layout and system: B14, B15, C1-C5, D1, D2, E1, E3, F1, O5, O6, G1 | written | QA `ctrlb-cycle`, `icons-only-return`, `compact-topbar`, `sidebar-urlbar`, `window-default`, `resize-gaps`, `rdm-close`, `newtab-icon-plate`, `favicons-auto`, `popup-hover`, `sites-theme`, `zoom-pill`, `compact-key`, to be validated by the CI; `layout_rc6_test.ts` |
 | G2 page speed | not done | |
+
+## 2026-12-07 to 2026-12-08 (RC6 to RC8, tools, triage)
+
+| Item | State | Proof |
+| ---- | ----- | ----- |
+| RC6 (L, S, P) and rounds 2 to 5, RC7 (`rc7-int`), RC8 (`rc8-int`) | merged into `gecko`, v1 candidate is RC8 | CI 44f549c 107 of 109, `docs/verification-v09.md` |
+| Real-window autotest (qa, explore, monkey, import, compare) | done, run on the RC6 and RC7 installers | `docs/autotest.md`, CI 48032379954 |
+| Browser bench (Hune, Zen, Firefox, Chrome, Edge, Brave) | done | `docs/bench-browsers.md`, `hune/bench-browsers.ts` |
+| Site: compare and docs pages (#68), memory published (#5) | done, on the `site` branch | `docs/light.md` |
+| Issue triage: milestones `v1.0`, `v1.0 announcement`, `v1.1` | done | #54 checklist |
+| #32 shortcuts: one truth (Ctrl+B compact mode) | done | `hune/shortcuts_test.ts` |
+| #37, #4 runtime: no Firefox 161.0.1 in Floorp's runtime, v1 ships 161.0 | blocked upstream | `docs/upstream.md` |
+| #49 first-launch blank pages: restart in `start()` | written, not run on CI | `hune/qa_test.ts`, `hune/qa-core.ts` |
+| v1.0.0 cut written down | written, not run | `docs/release-v1.md` |
+| Hand test of the RC8 installer, the go, the merge and the tag | waiting for Thomas | #54 |

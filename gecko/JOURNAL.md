@@ -3001,3 +3001,47 @@ Local: `check.ts`, `deno task test:host`, `strings.ts --check` green. Next CI de
 
 `rc6-int5`: fix-g1, fix-g2 and fix-g3 merged into `gecko`; one conflict (end of `tokens.css`, both agent sections kept).
 Local: `check.ts`, `deno task test:host`, `strings.ts --check` green. Next CI decides.
+
+## 2026-12-07 to 2026-12-08, RC6 to RC8, tools, triage
+
+- **RC6 to RC8.** RC6 (three agents L, S, P from `docs/prd-rc6.md`, merged
+  2026-12-07) went through five integration rounds on 2026-12-08
+  (`rc6-int2` to `rc6-int5`: check fixes, autotest fixes, icons and imports,
+  hune:// addresses), then `rc7-int` (fix-g8, fix-g9: favicon ratio and
+  retry, one speed pref, translations, name residue, startup background;
+  #47 uBlock failure handling; the `hune://test` sheet in `check.ts`) and
+  `rc8-int` (fix-i48, fix-m1, fix-v1, fix-v2: compact margins 8/8/8/8, split
+  panes, folder corners, bookmarks strip, private window at night by day,
+  the import step's chosen card, a higher residue baseline for the split
+  view's own selectors, with the reason). CI on 44f549c: 107 of 109. Details:
+  `docs/verification-v09.md`, "RC6 round 2" to "round 5", RC7 and RC8.
+- **Autotest** (`hune/autotest.ts`, `docs/autotest.md`): installs a build in a
+  folder of its own, drives a real window through qa, explore, monkey,
+  import (a copy of a real profile) and compare phases, writes a report,
+  cleans up. Run on the RC6 and RC7 installers: qa, explore and compare
+  passed; the monkey memory criterion was rewritten (memory held after the
+  run, judged at one tab) and the import ratio (135 of 144 icons; the rest
+  are sites that never answer) now counts what can have an icon.
+- **Browser bench** (`hune/bench-browsers.ts`, `docs/bench-browsers.md`):
+  Hune, Zen, Firefox, Chrome, Edge and Brave measured with the same local
+  pages; its data feeds the site's compare page. Zen starts blank and the
+  page is loaded through Marionette (an external URL opens Zen's Little Zen
+  window).
+- **Site.** Compare and docs pages published on the `site` branch (#68
+  closed); #5 closed with the numbers in `docs/light.md`.
+- **Triage.** Milestones `v1.0` (what must be done before the tag),
+  `v1.0 announcement` and `v1.1`; #54 holds the checklist.
+- **Closeout (`fix-v1-closeout`).** #32: compact mode is Ctrl+B in the code,
+  Settings and `docs/shortcuts.md` (generated from one list); HANDOFF.md and
+  BACKLOG.md still said Ctrl+Shift+S (the screenshot key), fixed and a test
+  pins it. #37 and #4: `upstream.ts status` shows daily-1215 (Firefox 162.0)
+  as Floorp-Runtime's newest and no 161.0.1 runtime at all; Floorp's `main`
+  locks daily-1212 but no Floorp release does yet; nothing relocked,
+  `docs/upstream.md` has the state and the steps. #49: the three failing
+  runs (48010033179, 48060112940, 48071417112) share one signature (about:blank,
+  remote false, busy true, only the parent process after 43 s, `remoteTab is
+  null`, SanityTestChecks `addMessageListener` TypeErrors; or Marionette
+  never answers): `start()` now waits for the first content process and
+  starts once more; the prelaunch check retries a blank round in a fresh
+  session before judging. `docs/release-v1.md` written, not run.
+- Not run here: no browser and no CI (a video call was on the PC).
