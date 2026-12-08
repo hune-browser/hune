@@ -1517,6 +1517,205 @@ export async function checkImportCardRing(
   }
 }
 
+/**
+ * X1: the theme, language and search steps ringed their chosen card in the
+ * sand action colour, near-white at night, unlike the import card (fix-v2).
+ * Every chosen card and its radio take the dusk colour, day and night.
+ */
+export async function checkOnboardingRings(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const s = await start(bin, {
+    prefs: {
+      "browser.aboutwelcome.enabled": false,
+      "hune.onboarding.done": true,
+    },
+  });
+  const { m } = s;
+  const PROBE = `
+    const i = document.createElement("i");
+    i.style.color = "var(--dusk)";
+    document.body.append(i);
+    const dusk = getComputedStyle(i).color;
+    i.remove();
+    const step = document.querySelector(".step:not([hidden])");
+    const on = [...step.querySelectorAll('[aria-checked="true"]')];
+    return { dusk, theme: document.documentElement.getAttribute("hune-theme"),
+      shadows: on.map((e) => getComputedStyle(e).boxShadow)
+        .concat(on.flatMap((e) => [...e.querySelectorAll(".radio")].map((r) => getComputedStyle(r).boxShadow))) };
+  `;
+  try {
+    await m.setContext("chrome");
+    await m.send("WebDriver:SetWindowRect", { width: 1135, height: 776 });
+    for (const theme of ["day", "night"]) {
+      await m.executeScript(
+        `Services.prefs.setStringPref("hune.theme.mode", arguments[0]);`,
+        [theme],
+      );
+      for (const step of ["theme", "language", "search"]) {
+        await openWelcome(m, step);
+        const r = await poll(
+          () =>
+            m.executeScript(PROBE) as Promise<
+              { dusk: string; theme: string; shadows: string[] }
+            >,
+          (v) => v.theme === theme && v.shadows.length > 0,
+          30,
+        );
+        d[`${theme}-${step}`] = r;
+        for (const sh of r.shadows) {
+          const col = /^(rgba?\([^)]*\))/.exec(sh)?.[1];
+          if (col !== r.dusk) {
+            bad(
+              f,
+              `${theme}: the chosen card of the ${step} step is not ringed in the dusk colour`,
+              { shadow: sh, dusk: r.dusk },
+            );
+          }
+        }
+      }
+    }
+  } finally {
+    await quit(s);
+  }
+}
+
+function bad(f: Finding[], what: string, got: unknown): void {
+  f.push(finding(
+    "onboarding-rings",
+    what,
+    JSON.stringify(got),
+    "visible bug",
+    "hune/chrome/pages/welcome.css",
+  ));
+}
+
+/**
+ * X1: at 1135 px wide the import cards cut their texts ("Libre...",
+ * "Profil p..."). Each card's name and its profile line show whole, in
+ * English, French and German, and the step still fits with no scroll.
+ */
+export async function checkImportNames(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  for (const lang of ["en-US", "fr", "de"]) {
+    const s = await start(bin, {
+      prefs: {
+        "browser.aboutwelcome.enabled": false,
+        "hune.onboarding.done": true,
+        "intl.locale.requested": lang,
+      },
+    });
+    const { m } = s;
+    let base: string | undefined;
+    try {
+      base = await plant(s, {
+        browsers: [
+          FIREFOX,
+          { dir: "librewolf", profile: "Fixture", empty: true },
+          { dir: "zen", profile: "Fixture", empty: true },
+          { dir: "Waterfox", profile: "Fixture", empty: true },
+        ],
+        origins: ["http://127.0.0.1:9"],
+        bookmarks: 1,
+        history: 1,
+        cookies: 1,
+      });
+      await m.setContext("chrome");
+      await m.send("WebDriver:SetWindowRect", { width: 1135, height: 776 });
+      await openWelcome(m, "import");
+      await poll(
+        () =>
+          m.executeScript(
+            "return document.querySelectorAll('.browsers .browser').length;",
+          ),
+        (n: number) => n >= 4,
+        60,
+      );
+      await sleep(500);
+      const r = await m.executeScript(`
+        const cut = [...document.querySelectorAll(".browsers .browser .name, .browsers .browser .s")]
+          .filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)
+          .map((e) => e.textContent);
+        const c = document.querySelector(".step:not([hidden]) .content");
+        return { cut, fits: c.scrollHeight <= c.clientHeight + 1, window: innerWidth + "x" + innerHeight,
+          cards: [...document.querySelectorAll(".browsers .browser")].map((b) => Math.round(b.getBoundingClientRect().width) + "x" + Math.round(b.getBoundingClientRect().height)) };
+      `) as { cut: string[]; fits: boolean; window: string; cards: string[] };
+      d[lang] = r;
+      if (r.cut.length) {
+        f.push(finding(
+          "import-names",
+          `${lang}: an import card cuts its text at 1135 px`,
+          JSON.stringify(r),
+          "visible bug",
+          "hune/chrome/pages/import.css",
+        ));
+      }
+      if (!r.fits) {
+        f.push(finding(
+          "import-names",
+          `${lang}: the import step scrolls at 1135 x 776`,
+          JSON.stringify(r),
+          "visible bug",
+          "hune/chrome/pages/import.css",
+        ));
+      }
+    } finally {
+      await unplant(s, base);
+      await quit(s);
+    }
+  }
+}
+
+/**
+ * X1: hune://extensions with nothing installed drew its "No extension yet"
+ * text under a blank band (base.css gives `.empty` a 34 px top margin). The
+ * text starts one padding under the card's top edge.
+ */
+export async function checkExtensionsEmptyCard(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const s = await start(bin, {
+    prefs: {
+      "browser.aboutwelcome.enabled": false,
+      "hune.onboarding.done": true,
+    },
+  });
+  const { m } = s;
+  try {
+    await openTab(m, "about:hune-extensions");
+    const r = await poll(
+      () =>
+        m.executeScript(`
+          const list = document.getElementById("extensions");
+          const e = list?.querySelector(".empty");
+          if (!e) return null;
+          const a = list.getBoundingClientRect(), b = e.getBoundingClientRect();
+          return { list: Math.round(a.height), above: Math.round(b.top - a.top), below: Math.round(a.bottom - b.bottom), margin: getComputedStyle(e).marginTop };`),
+      (v) => !!v,
+      30,
+    ) as { list: number; above: number; below: number; margin: string };
+    d.card = r;
+    if (r.above > 1 || r.below > 1) {
+      f.push(finding(
+        "ext-empty-card",
+        "the empty extensions card has a blank band around its text",
+        JSON.stringify(r),
+        "visible bug",
+        "hune/chrome/pages/extensions.css",
+      ));
+    }
+  } finally {
+    await quit(s);
+  }
+}
+
 /** The plate of every logo matched by `selector`, as the page draws it. */
 const READ_PLATES = `
   return [...document.querySelectorAll(arguments[0])].map((p) => {

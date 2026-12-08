@@ -454,6 +454,75 @@ export async function checkSplitSymmetry(
   });
 }
 
+/**
+ * X1: the reorder grip of each split pane sat at the top centre, over the
+ * page's text. Two panes side by side: every grip lies in the gap between
+ * them (inside none of the panes), the gap being the one fix-v1 sized.
+ */
+export async function checkSplitHandles(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const bad = (what: string, got: unknown) =>
+    f.push(
+      finding(
+        "split-handles",
+        what,
+        JSON.stringify(got),
+        "visible bug",
+        "hune/chrome/theme/misc.css",
+      ),
+    );
+  await withHune(bin, {}, async (m) => {
+    const made = await run<boolean>(
+      m,
+      `return (async () => {
+         const a = gBrowser.addTrustedTab("data:text/html,<title>A</title>A");
+         const b = gBrowser.addTrustedTab("data:text/html,<title>B</title>B");
+         await new Promise((r) => setTimeout(r, 1200));
+         gBrowser.addTabSplitView([a, b]);
+         gBrowser.selectedTab = a;
+         await new Promise((r) => setTimeout(r, 1500));
+         return !!gBrowser.activeSplitView;
+       })();`,
+    );
+    if (!made) {
+      bad("no split view could be made", made);
+      return;
+    }
+    const r = await run<{
+      panes: Box[];
+      grips: Box[];
+      gap: number;
+    }>(
+      m,
+      `const box = (e) => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
+       const tp = document.getElementById("tabbrowser-tabpanels");
+       const panes = [...tp.querySelectorAll(":scope > .split-view-panel")].filter((p) => p.getBoundingClientRect().width > 0);
+       const grips = [...tp.querySelectorAll(".floorp-pane-drag-grip")].filter((g) => g.getBoundingClientRect().width > 0);
+       return { panes: panes.map(box), grips: grips.map(box),
+         gap: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hune-gap")) || 8 };`,
+    );
+    d.handles = r;
+    if (r.panes.length !== 2 || r.grips.length !== 2) {
+      bad("expected two panes with one grip each", r);
+      return;
+    }
+    const [a, b] = r.panes.sort((x, y) => x.l - y.l);
+    for (const g of r.grips) {
+      if (g.l < a.r - 0.5 || g.r > b.l + 0.5) {
+        bad("a pane's reorder grip is not in the gap between the panes", {
+          grip: g,
+          left: a,
+          right: b,
+        });
+      }
+    }
+    await shot(m, "split-handles");
+  });
+}
+
 const FOLDER = `
   const corners = (el) => { const s = getComputedStyle(el); return [s.borderStartStartRadius, s.borderStartEndRadius, s.borderEndEndRadius, s.borderEndStartRadius].map((v) => parseFloat(v) || 0); };
   const r = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };

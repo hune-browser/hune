@@ -1297,3 +1297,140 @@ export async function checkSidebarRight(
     });
   }
 }
+
+/**
+ * X1: a long address was cut to a few characters in the sidebar field
+ * ("http://127.0.(") and in a 600 px window. In the sidebar the domain shows
+ * whole, in the input's own box, never under a button (at rest, then with
+ * the pointer over the field); in a 600 px window the field keeps room for
+ * the host and the buttons that only show on hover take none at rest.
+ */
+export async function checkLongAddress(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const server = Deno.serve(
+    { hostname: "127.0.0.1", port: 0, onListen() {} },
+    () =>
+      new Response("<!doctype html><title>long</title><p>ok</p>", {
+        headers: { "content-type": "text/html" },
+      }),
+  );
+  const port = (server.addr as Deno.NetAddr).port;
+  const url = `http://127.0.0.1:${port}/a/very/long/path/that/goes/on/and/on/` +
+    `index.html?query=one&second=two&third=three`;
+  const bad = (what: string, got: unknown) =>
+    f.push(
+      finding("long-address", what, JSON.stringify(got), "visible bug", FILE),
+    );
+  const MEASURE = `
+    const r = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { l: Math.round(b.left), r: Math.round(b.right), w: Math.round(b.width) }; };
+    const label = document.getElementById("hune-urlbar-domain");
+    const shown = (id) => { const e = document.getElementById(id); return e && e.getBoundingClientRect().width > 0 ? r(e) : null; };
+    return { text: label?.textContent ?? null, label: r(label),
+      labelCut: label ? label.scrollWidth > label.clientWidth + 1 : null,
+      input: r(document.querySelector("#urlbar .urlbar-input-box")),
+      copy: shown("hune-copy-button"), star: shown("star-button-box"),
+      ext: shown("unified-extensions-button"), win: innerWidth };
+  `;
+  type Seen = {
+    text: string | null;
+    label: { l: number; r: number; w: number } | null;
+    labelCut: boolean | null;
+    input: { l: number; r: number; w: number } | null;
+    copy: { l: number; r: number } | null;
+    star: { l: number; r: number } | null;
+    ext: { l: number; r: number } | null;
+    win: number;
+  };
+  try {
+    await withHune(bin, {}, async ({ m }) => {
+      const load = async (position: string) => {
+        await m.executeScript(
+          `Services.prefs.setStringPref("hune.urlbar.position", arguments[0]); return true;`,
+          [position],
+        );
+        await sleep(1500);
+        await m.executeScript(
+          `gBrowser.selectedBrowser.loadURI(Services.io.newURI(arguments[0]), { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() }); return true;`,
+          [url],
+        );
+        await poll(
+          () =>
+            m.executeScript(
+              `return gBrowser.selectedBrowser.currentURI.spec.startsWith("http://127.0.0.1");`,
+            ),
+          Boolean,
+          20,
+        );
+        await sleep(1500);
+      };
+      const pointer = (x: number, y: number) =>
+        m.send("WebDriver:PerformActions", {
+          actions: [{
+            type: "pointer",
+            id: "mouse",
+            parameters: { pointerType: "mouse" },
+            actions: [{ type: "pointerMove", x, y, origin: "viewport" }],
+          }],
+        });
+
+      await m.send("WebDriver:SetWindowRect", { width: 1135, height: 776 });
+      await load("sidebar");
+      await pointer(900, 400);
+      await sleep(400);
+      const rest = await m.executeScript(MEASURE) as Seen;
+      d.sidebarRest = rest;
+      if (rest.text !== "127.0.0.1" || !rest.label || !rest.input) {
+        bad("the sidebar field does not show the domain label", rest);
+      } else {
+        if (
+          Math.abs(rest.label.l - rest.input.l) > 1 ||
+          Math.abs(rest.label.r - rest.input.r) > 1
+        ) {
+          bad("the domain label is not in the input's own box", rest);
+        }
+        if (rest.labelCut) bad("the domain is cut in the sidebar field", rest);
+        for (const b of [rest.copy, rest.star, rest.ext]) {
+          if (b && rest.label.r > b.l + 1) {
+            bad("the domain is under a button at rest", rest);
+          }
+        }
+      }
+      const at = await m.executeScript(`
+        const b = document.getElementById("urlbar").getBoundingClientRect();
+        return { x: Math.round(b.left + b.width / 2), y: Math.round(b.top + b.height / 2) };`) as {
+        x: number;
+        y: number;
+      };
+      await pointer(at.x, at.y);
+      await sleep(500);
+      const hover = await m.executeScript(MEASURE) as Seen;
+      d.sidebarHover = hover;
+      for (const b of [hover.copy, hover.star, hover.ext]) {
+        if (b && hover.label && hover.label.r > b.l + 1) {
+          bad("the domain is under a button with the pointer over", hover);
+        }
+      }
+      if (!hover.copy && !hover.star) {
+        bad("the copy and star buttons did not show on hover", hover);
+      }
+      await pointer(900, 400);
+
+      await m.send("WebDriver:SetWindowRect", { width: 600, height: 700 });
+      await load("top");
+      await sleep(500);
+      const narrow = await m.executeScript(MEASURE) as Seen;
+      d.top600 = narrow;
+      if (!narrow.input || narrow.input.w < 100) {
+        bad("a 600 px window leaves under 100 px for the address", narrow);
+      }
+      if (narrow.copy || narrow.star) {
+        bad("the hover-only buttons keep their room at rest", narrow);
+      }
+    });
+  } finally {
+    await server.shutdown();
+  }
+}
