@@ -884,11 +884,13 @@ export function pickWeighted<T extends string>(
   return entries[entries.length - 1][0];
 }
 
-/** Memory grown too much over a run: first quarter against last quarter. */
+/**
+ * Memory over a run, first quarter against last quarter: a trend to read,
+ * not a leak test, since it follows the tabs open at the time.
+ */
 export function memoryGrowth(
   samples: number[],
-  limitRatio = 1.6,
-): { from: number; to: number; ratio: number; leak: boolean } | null {
+): { from: number; to: number; ratio: number } | null {
   if (samples.length < 8) return null;
   const q = Math.floor(samples.length / 4);
   const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -899,7 +901,27 @@ export function memoryGrowth(
     from: Math.round(from),
     to: Math.round(to),
     ratio: Math.round(ratio * 100) / 100,
-    leak: ratio > limitRatio && to - from > 200,
+  };
+}
+
+/**
+ * What a run left behind: memory with one tab, idle and minimized, at the
+ * start against the same at the end. Open tabs, caches and allocator pages
+ * held after a peak are out of both samples; what survives the minimize is
+ * held by something. A leak: 25 % more and 200 MB more.
+ */
+export function memoryRetained(
+  start: number,
+  end: number,
+  limitRatio = 1.25,
+  limitMB = 200,
+): { start: number; end: number; ratio: number; leak: boolean } {
+  const ratio = start ? end / start : 1;
+  return {
+    start,
+    end,
+    ratio: Math.round(ratio * 100) / 100,
+    leak: ratio > limitRatio && end - start > limitMB,
   };
 }
 

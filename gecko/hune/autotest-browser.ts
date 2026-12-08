@@ -241,6 +241,28 @@ export async function memory(
 }
 
 /**
+ * about:memory's "Minimize memory usage" in every process: three
+ * heap-minimize notifications (GC, CC, caches dropped, allocator pages
+ * given back).
+ */
+const MINIMIZE = `return new Promise((done) => {
+  Services.obs.notifyObservers(null, "child-mmu-request");
+  Cc["@mozilla.org/memory-reporter-manager;1"]
+    .getService(Ci.nsIMemoryReporterManager)
+    .minimizeMemoryUsage(() => done(true));
+});`;
+
+/** Memory after a minimize: what is left is held, not just not freed yet. */
+export async function minimizedMemory(
+  m: MarionetteClient,
+): Promise<{ processes: number; mb: number; types: string }> {
+  await chrome(m, MINIMIZE);
+  // Content processes minimize on their own, after the parent answers.
+  await sleep(5_000);
+  return await memory(m);
+}
+
+/**
  * Layout invariants of the browser window, whatever the mode: each line a
  * broken rule. Elements drawn past the window, the page smaller than it
  * should be, the sidebar over the page when compact mode is off, the address
