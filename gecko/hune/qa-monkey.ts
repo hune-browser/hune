@@ -19,6 +19,7 @@ import {
   close,
   fixtureServer,
   memory,
+  MOUSE,
   now,
   open,
   type PhaseOptions,
@@ -82,7 +83,7 @@ const HUNE_PAGES = [
 ];
 
 /** Buttons a random click may hit: never the window's close or quit. */
-const CLICKABLE = `
+const CLICKABLE = MOUSE + `
   const r = arguments[0];
   const all = [...document.querySelectorAll("#nav-bar toolbarbutton, #sidebar-main toolbarbutton, #sidebar-container toolbarbutton, #hune-spaces *, .tabbrowser-tab")]
     .filter((e) => { const b = e.getBoundingClientRect(); return b.width > 4 && b.height > 4; })
@@ -91,7 +92,7 @@ const CLICKABLE = `
   const el = all[Math.floor(r * all.length)];
   const b = el.getBoundingClientRect();
   const x = b.left + b.width / 2, y = b.top + b.height / 2;
-  for (const type of ["mousedown", "mouseup"]) window.windowUtils.sendMouseEvent(type, x, y, 0, 1, 0);
+  for (const type of ["mousedown", "mouseup"]) mouse(type, x, y, 0);
   return el.id || el.localName;
 `;
 
@@ -129,7 +130,7 @@ export async function monkey(o: PhaseOptions): Promise<void> {
   const save = () =>
     writePhase(o.out, {
       phase: "monkey",
-      ok: !rec.findings.some((f) => f.severity !== "cosmetic"),
+      ok: !rec.failed(),
       seconds: (Date.now() - t0) / 1000,
       findings: rec.findings,
       metrics: {
