@@ -185,6 +185,20 @@ numbers, URLs and paths>`. So:
   number, "upstream", "eyes"); known findings are listed apart in the next
   reports.
 
+A cause seen again in the same phase only raises its count ("seen 12
+times"): one id, one finding. Each finding has a category: `product` (Hune
+does something wrong) or `harness` (the tool's own script failed: a syntax
+error, an API that does not exist, a key it does not know). Harness errors
+get their own column in the phase table and their own section at the end of
+the report; they do not fail a phase, but what they cover was not tested.
+Console errors of Hune's and Floorp's layers are always `product`.
+
+Phase scripts run in Marionette's chrome or content context through
+`chrome()` / `exec()` (hune/autotest-browser.ts): a script that uses `await`
+is wrapped in an async function there, once, so a script never needs its own
+wrapper. Mouse clicks go through `MOUSE` (`window.synthesizeMouseEvent`:
+Firefox 161 dropped `windowUtils.sendMouseEvent`).
+
 ## What stays a human test
 
 The autotest finds what can be measured. These stay with a person:

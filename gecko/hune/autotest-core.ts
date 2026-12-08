@@ -27,6 +27,32 @@ export interface AutoFinding {
   where?: string;
   /** How many times the same finding was seen in the run. */
   count?: number;
+  /**
+   * "product": something Hune does wrong. "harness": the test tool itself
+   * failed (a script error, a missing API): fix the tool, not Hune.
+   */
+  category?: Category;
+}
+
+export type Category = "product" | "harness";
+
+/**
+ * Errors that come from the tool's own scripts, not from Hune: a script
+ * Marionette cannot parse or that calls what does not exist.
+ */
+const HARNESS_ERROR =
+  /SyntaxError|ReferenceError|is not a function|is not defined|is not iterable|can't access property "[^"]+" of (undefined|null)|unknown key |layout unreadable/;
+
+/**
+ * A finding's category: given, or read from its error. Console errors are
+ * Hune's own, whatever they say.
+ */
+export function categoryOf(f: AutoFinding): Category {
+  if (f.category) return f.category;
+  if (f.check === "console" || f.phase === "qa") return "product";
+  return HARNESS_ERROR.test(`${f.what}\n${f.error ?? ""}`)
+    ? "harness"
+    : "product";
 }
 
 /** What a phase script writes as <out>/phase-<name>.json. */
@@ -75,7 +101,7 @@ export function makeFinding(
   severity: Severity,
   extra: Partial<Omit<AutoFinding, "id" | "phase" | "check" | "what">> = {},
 ): AutoFinding {
-  return {
+  const f: AutoFinding = {
     id: findingId(phase, check, what),
     phase,
     check,
@@ -83,6 +109,19 @@ export function makeFinding(
     severity,
     ...extra,
   };
+  return { ...f, category: categoryOf(f) };
+}
+
+/**
+ * A script body as Marionette runs it: plain functions refuse `await`, so a
+ * body that awaits goes into an async function whose promise Marionette
+ * waits for (`arguments` stays the caller's: arrow functions share it).
+ */
+export function asyncBody(script: string): string {
+  if (!/\bawait\b/.test(script) || /^\s*return\s+\(async\b/.test(script)) {
+    return script;
+  }
+  return `return (async () => {\n${script}\n})();`;
 }
 
 /** One finding per id, the first kept, `count` the times it was seen. */
@@ -847,7 +886,10 @@ export interface PhaseSummary {
   step: string;
   status: "pass" | "fail" | "skipped" | "timeout" | "interrupted";
   seconds: number;
+  /** Product findings, one per id. */
   findings: number;
+  /** Errors of the tool itself, one per id. */
+  harness?: number;
   note?: string;
 }
 
@@ -908,18 +950,22 @@ export function buildReport(input: {
 }): AutotestReport {
   const phases: PhaseSummary[] = input.steps.map((s) => {
     const r = input.results[s.step] ?? null;
+    const own = dedupe(r?.findings ?? []);
+    const harness = own.filter((f) => categoryOf(f) === "harness").length;
     return {
       phase: s.phase,
       step: s.step,
       status: stepStatus(s.journal, r),
       seconds: Math.round(r?.seconds ?? s.seconds ?? 0),
-      findings: r?.findings.length ?? 0,
+      findings: own.length - harness,
+      harness,
       ...(r?.skipped || s.note ? { note: r?.skipped ?? s.note } : {}),
     };
   });
   const all = dedupe(
     Object.values(input.results).flatMap((r) => r?.findings ?? []).map((f) => ({
       ...f,
+      category: categoryOf(f),
       what: redact(f.what),
       ...(f.error ? { error: redact(f.error).slice(0, 4000) } : {}),
     })),
@@ -981,11 +1027,14 @@ export function renderReport(r: AutotestReport): string {
       status: p.status,
       minutes: Math.round(p.seconds / 6) / 10,
       findings: p.findings,
+      harness: p.harness ?? 0,
       note: p.note ?? "",
     }))),
     "",
   ];
-  const wrong = r.findings.filter((f) => f.severity !== "cosmetic").slice(
+  const product = r.findings.filter((f) => categoryOf(f) === "product");
+  const harness = r.findings.filter((f) => categoryOf(f) === "harness");
+  const wrong = product.filter((f) => f.severity !== "cosmetic").slice(
     0,
     15,
   );
@@ -1017,8 +1066,8 @@ export function renderReport(r: AutotestReport): string {
   if (imp?.rows?.length) {
     lines.push("## Import (counts only)", "", mdTable(imp.rows), "");
   }
-  lines.push(`## Findings (${r.findings.length})`, "");
-  for (const f of r.findings) {
+  lines.push(`## Findings (${product.length})`, "");
+  for (const f of product) {
     lines.push(
       `### [${f.severity}] ${f.what}`,
       "",
@@ -1033,6 +1082,22 @@ export function renderReport(r: AutotestReport): string {
       ...(f.error ? ["", "```", f.error.slice(0, 1500), "```"] : []),
       "",
     );
+  }
+  if (harness.length) {
+    lines.push(
+      `## Harness errors (${harness.length})`,
+      "",
+      "The test tool failed here, not Hune: these parts were not tested.",
+      "",
+    );
+    for (const f of harness) {
+      lines.push(
+        `- \`${f.id}\` ${f.what}${f.action ? ` (${f.action})` : ""}${
+          f.count && f.count > 1 ? `, seen ${f.count}x` : ""
+        }: ${(f.error ?? "").split("\n")[0].slice(0, 300)}`,
+      );
+    }
+    lines.push("");
   }
   if (r.known.length) {
     lines.push(`## Known (baseline, ${r.known.length})`, "");

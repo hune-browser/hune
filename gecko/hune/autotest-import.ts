@@ -21,6 +21,7 @@ import { arg, type Session } from "./qa-core.ts";
 import {
   chrome,
   close,
+  exec,
   now,
   open,
   type PhaseOptions,
@@ -192,17 +193,21 @@ const SOURCE_COUNTS = `
   const one = (conn, sql) => {
     if (!conn) return null;
     try { const st = conn.createStatement(sql); try { return st.executeStep() ? st.getInt64(0) : null; } finally { st.finalize(); } }
-    catch (_) { return null; }
+    catch (e) { out.sqlErrors.push(String(e?.message ?? e).slice(0, 200)); return null; }
   };
   const since = (Date.now() - 90 * 86400000) * 1000;
-  const out = {};
+  // SQL errors kept for the report (messages only, never rows).
+  const out = { sqlErrors: [] };
   if (family === "gecko") {
     const places = open("places.sqlite");
     if (places) {
       try { places.executeSimpleSQL("ATTACH DATABASE '" + PathUtils.join(dir, "favicons.sqlite").replaceAll("'", "''") + "' AS fav"); } catch (_) {}
       const BM = "FROM moz_bookmarks b JOIN moz_places h ON h.id = b.fk WHERE b.type = 1 AND h.url NOT LIKE 'place:%' AND b.parent NOT IN (SELECT id FROM moz_bookmarks WHERE parent = (SELECT id FROM moz_bookmarks WHERE guid = 'tags________'))";
       out.bookmarks = one(places, "SELECT count(*) " + BM);
-      out.favicons = one(places, "SELECT count(*) " + BM + " AND EXISTS (SELECT 1 FROM fav.moz_pages_w_icons pw WHERE pw.page_url = h.url)");
+      // A page's own icon, or its site's root icon (/favicon.ico), which has
+      // no moz_pages_w_icons row.
+      out.favicons = one(places, "SELECT count(*) " + BM + " AND (EXISTS (SELECT 1 FROM fav.moz_pages_w_icons pw WHERE pw.page_url = h.url)" +
+        " OR EXISTS (SELECT 1 FROM moz_origins o JOIN fav.moz_icons i ON i.root = 1 AND i.icon_url = o.prefix || o.host || '/favicon.ico' WHERE o.id = h.origin_id))");
       out.history = one(places, "SELECT count(DISTINCT place_id) FROM moz_historyvisits");
       out.history90 = one(places, "SELECT count(DISTINCT place_id) FROM moz_historyvisits WHERE visit_date > " + since);
       places.close();
@@ -243,18 +248,35 @@ const SOURCE_COUNTS = `
 const HUNE_COUNTS = `
   const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
   const db = await PlacesUtils.promiseDBConnection();
-  const one = async (sql) => { try { const r = await db.execute(sql); return r[0].getResultByIndex(0); } catch (_) { return null; } };
-  const BM = "FROM moz_bookmarks b JOIN moz_places h ON h.id = b.fk WHERE b.type = 1 AND h.url NOT LIKE 'place:%' AND b.parent NOT IN (SELECT id FROM moz_bookmarks WHERE parent = (SELECT id FROM moz_bookmarks WHERE guid = 'tags________'))";
+  // SQL errors kept for the report (messages only, never rows).
+  const sqlErrors = [];
+  const one = async (sql) => { try { const r = await db.execute(sql); return r[0].getResultByIndex(0); } catch (e) { sqlErrors.push(String(e?.message ?? e).slice(0, 200)); return null; } };
+  const BM = "FROM moz_bookmarks b JOIN moz_places h ON h.id = b.fk WHERE b.type = 1 AND substr(h.url, 1, 6) <> 'place:' AND b.parent NOT IN (SELECT id FROM moz_bookmarks WHERE parent = (SELECT id FROM moz_bookmarks WHERE guid = 'tags________'))";
   const since = (Date.now() - 90 * 86400000) * 1000;
   let tabs = 0;
   for (const w of Services.wm.getEnumerator("navigator:browser")) tabs += w.gBrowser.tabs.length;
+  // As the product reads them: the page's icon or its site's root icon.
+  let favicons = null;
+  try {
+    const rows = await db.execute("SELECT h.url " + BM);
+    const urls = rows.map((r) => r.getResultByIndex(0));
+    favicons = 0;
+    for (let i = 0; i < urls.length; i += 50) {
+      const got = await Promise.all(urls.slice(i, i + 50).map(async (u) => {
+        try { return !!(await PlacesUtils.favicons.getFaviconForPage(Services.io.newURI(u))); }
+        catch (_) { return false; }
+      }));
+      favicons += got.filter(Boolean).length;
+    }
+  } catch (e) { sqlErrors.push("favicons: " + String(e?.message ?? e).slice(0, 200)); }
   return {
     bookmarks: await one("SELECT count(*) " + BM),
-    favicons: await one("SELECT count(*) " + BM + " AND EXISTS (SELECT 1 FROM moz_pages_w_icons pw WHERE pw.page_url_hash = h.url_hash AND pw.page_url = h.url)"),
+    favicons,
     history: await one("SELECT count(DISTINCT place_id) FROM moz_historyvisits"),
     history90: await one("SELECT count(DISTINCT place_id) FROM moz_historyvisits WHERE visit_date > " + since),
     cookies: Services.cookies.cookies.length,
     tabs,
+    sqlErrors,
   };
 `;
 
@@ -286,8 +308,11 @@ const RUN_IMPORT = `
 const IMPORT_STATE = `
   return { summary: document.querySelector(".imp-summary")?.textContent ?? "",
     rows: [...document.querySelectorAll(".what .srow")].map((r) => ({ kind: r.querySelector("input")?.value, state: r.dataset.state ?? "" })),
-    extensionsOffered: document.querySelectorAll(".imp-ext-list li").length,
-    extensionsTickable: document.querySelectorAll(".imp-ext-list input[type=checkbox]").length };
+    // One per extension: the page may draw the list more than once.
+    extensionsOffered: new Set([...document.querySelectorAll(".imp-ext-list li.imp-ext-item")].map((li) => li.dataset.key)).size,
+    extensionItems: document.querySelectorAll(".imp-ext-list li").length,
+    extensionsTickable: new Set([...document.querySelectorAll(".imp-ext-list li.imp-ext-item")]
+      .filter((li) => li.querySelector("input[type=checkbox]")).map((li) => li.dataset.key)).size };
 `;
 
 async function importOne(
@@ -336,7 +361,8 @@ async function importOne(
       for (let i = 0; i < 120 && !tiles; i++) {
         await sleep(500);
         try {
-          tiles = await m.executeScript(
+          tiles = await exec(
+            m,
             "return document.querySelectorAll('.browsers .browser').length;",
           );
         } catch { /* loading */ }
@@ -350,7 +376,7 @@ async function importOne(
         return result;
       }
       const started = Date.now();
-      const run = await m.executeScript(RUN_IMPORT, [src.tile, !o.quick]);
+      const run = await exec(m, RUN_IMPORT, [src.tile, !o.quick]);
       result.run = run;
       if (run?.error) {
         rec.add(
@@ -371,12 +397,14 @@ async function importOne(
         await sleep(1000);
         try {
           await m.setContext("content");
-          state = await m.executeScript(IMPORT_STATE);
+          state = await exec(m, IMPORT_STATE);
         } catch { /* the step may redraw */ }
         if (state?.summary) break;
       }
       result.importSeconds = Math.round((Date.now() - started) / 1000);
       result.rowStates = state?.rows ?? [];
+      result.extensionItems = (state as { extensionItems?: number } | null)
+        ?.extensionItems ?? null;
       await shot(m, path.join(o.out, "shots"), `import-${src.browser}`);
       if (!state?.summary) {
         rec.add(
@@ -397,6 +425,10 @@ async function importOne(
       // Icons are fetched as part of the import (RC6 A3): give them time.
       await sleep(o.quick ? 20_000 : 90_000);
       const after: Counts & { tabs: number } = await chrome(m, HUNE_COUNTS);
+      result.sqlErrors = {
+        source: (source as { sqlErrors?: string[] }).sqlErrors ?? [],
+        hune: (after as { sqlErrors?: string[] }).sqlErrors ?? [],
+      };
       const hune: Counts = {
         ...after,
         tabs: Math.max(0, after.tabs - before.tabs - 1),
@@ -472,7 +504,7 @@ export async function runImport(o: PhaseOptions): Promise<void> {
   const save = (skipped?: string) =>
     writePhase(o.out, {
       phase: "import",
-      ok: !rec.findings.some((f) => f.severity !== "cosmetic"),
+      ok: !rec.failed(),
       ...(skipped ? { skipped } : {}),
       seconds: (Date.now() - t0) / 1000,
       findings: rec.findings,

@@ -9,9 +9,11 @@ import { assert, assertEquals, assertNotEquals } from "@std/assert";
 import * as path from "@std/path";
 import {
   applyBaseline,
+  asyncBody,
   type AutoFinding,
   batches,
   buildReport,
+  categoryOf,
   cleanupPlan,
   compareCounts,
   compareRuns,
@@ -626,4 +628,63 @@ Deno.test("a hand-made profile is copied with the allow list and laid out like t
   } finally {
     Deno.removeSync(tmp, { recursive: true });
   }
+});
+
+Deno.test("asyncBody wraps only scripts that await, once", () => {
+  assertEquals(asyncBody("return 1;"), "return 1;");
+  const wrapped = asyncBody("await x(); return arguments[0];");
+  assert(wrapped.startsWith("return (async () => {"));
+  assert(wrapped.endsWith("})();"));
+  const already = "return (async () => { await x(); })();";
+  assertEquals(asyncBody(already), already);
+});
+
+Deno.test("findings: tool errors are harness, console errors stay product", () => {
+  const tool = makeFinding(
+    "explore",
+    "action",
+    '"x" did not complete',
+    "visible bug",
+    {
+      error:
+        "Marionette error (javascript error): SyntaxError: await is only valid in async functions",
+    },
+  );
+  assertEquals(tool.category, "harness");
+  const consoleErr = makeFinding(
+    "explore",
+    "console",
+    "console error: TypeError: f is not a function",
+    "visible bug",
+  );
+  assertEquals(consoleErr.category, "product");
+  const layout = makeFinding(
+    "monkey",
+    "layout",
+    "#urlbar drawn past the window",
+    "visible bug",
+  );
+  assertEquals(categoryOf(layout), "product");
+  const report = buildReport({
+    run: "r",
+    machine: { started: "", ended: "", seconds: 0, os: "test" },
+    steps: [{ step: "explore", phase: "explore", journal: "done" }],
+    results: {
+      explore: {
+        phase: "explore",
+        ok: true,
+        seconds: 1,
+        findings: [tool, tool, layout],
+        metrics: {},
+      },
+    },
+    baseline: null,
+    cleanup: null,
+  });
+  assertEquals(report.phases[0].findings, 1);
+  assertEquals(report.phases[0].harness, 1);
+  const md = renderReport(report);
+  assert(md.includes("## Findings (1)"));
+  assert(md.includes("## Harness errors (1)"));
+  assert(!md.split("## Harness errors")[0].includes("did not complete"));
 });

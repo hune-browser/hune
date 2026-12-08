@@ -15,6 +15,7 @@ import { arg, exeOf, type Session } from "./qa-core.ts";
 import {
   chrome,
   close,
+  exec,
   fixtureServer,
   memory,
   open,
@@ -133,7 +134,7 @@ async function round(
     await m.setContext("content");
     let scroll: { fps: number; long: number } | null = null;
     try {
-      scroll = await m.executeScript(SCROLL);
+      scroll = await exec(m, SCROLL);
     } catch { /* not measured */ }
     await chrome(
       m,
@@ -212,7 +213,7 @@ export async function bench(o: PhaseOptions): Promise<void> {
     const x = them.length ? summarize(them) : null;
     writePhase(o.out, {
       phase: "compare",
-      ok: !rec.findings.some((f) => f.severity !== "cosmetic"),
+      ok: !rec.failed(),
       seconds: (Date.now() - t0) / 1000,
       findings: rec.findings,
       metrics: {

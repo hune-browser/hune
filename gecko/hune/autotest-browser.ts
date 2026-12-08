@@ -21,6 +21,7 @@ import {
 } from "./qa-core.ts";
 import { MEMORY } from "./qa-system.ts";
 import {
+  asyncBody,
   type AutoFinding,
   makeFinding,
   parseJournal,
@@ -118,14 +119,41 @@ export async function ping(m: MarionetteClient, ms = 10_000): Promise<boolean> {
   }
 }
 
+/** Runs a script in the current context (chrome or content). */
+// deno-lint-ignore no-explicit-any
+export async function exec<T = any>(
+  m: MarionetteClient,
+  script: string,
+  args: unknown[] = [],
+): Promise<T> {
+  return await m.executeScript(asyncBody(script), args) as T;
+}
+
 export async function chrome<T>(
   m: MarionetteClient,
   script: string,
   args: unknown[] = [],
 ): Promise<T> {
   await m.setContext("chrome");
-  return await m.executeScript(script, args) as T;
+  return await exec<T>(m, script, args);
 }
+
+/**
+ * `mouse(type, x, y, button)` in a chrome script: a real mouse event at a
+ * point of the window. Firefox 161 dropped windowUtils.sendMouseEvent for
+ * window.synthesizeMouseEvent.
+ */
+export const MOUSE = `
+  const mouse = (type, x, y, button = 0) => {
+    const down = type === "mousedown" || type === "contextmenu";
+    const buttons = down ? (button === 2 ? 2 : button === 1 ? 4 : 1) : 0;
+    if (typeof window.synthesizeMouseEvent === "function") {
+      return window.synthesizeMouseEvent(type, x, y, { button, buttons, clickCount: 1 },
+        { toWindow: true, isAsyncEnabled: false });
+    }
+    return window.windowUtils.sendMouseEvent(type, x, y, button, 1, 0);
+  };
+`;
 
 /**
  * A key combination through the window's own key handling, as the keyboard
@@ -227,11 +255,17 @@ export const LAYOUT = `
     (el.checkVisibility ? el.checkVisibility() : true);
   const R = (el) => el.getBoundingClientRect();
   const name = (el) => "#" + (el.id || el.localName);
+  const compact = Services.prefs.getBoolPref("hune.compact.enabled", false) ||
+    document.documentElement.hasAttribute("hune-compact");
   for (const sel of ["#navigator-toolbox", "#nav-bar", "#urlbar", "#sidebar-main", "#sidebar-container",
       "#tabbrowser-tabbox", "#tabbrowser-tabs", "#hune-spaces", "#vertical-tabs-newtab-button", "#PersonalToolbar"]) {
     const el = document.querySelector(sel);
     if (!vis(el)) continue;
     const r = R(el);
+    // Compact mode slides the sidebar and the top bar wholly out of the
+    // window until the pointer calls them: only a part sticking out is wrong.
+    const outside = r.right <= 2 || r.bottom <= 2 || r.left >= W - 2 || r.top >= H - 2;
+    if (compact && outside) continue;
     if (r.left < -2 || r.top < -2 || r.right > W + 2 || r.bottom > H + 2) {
       issues.push(sel + " drawn past the window: " + [r.left, r.top, r.right, r.bottom].map(Math.round).join(",") + " in " + W + "x" + H);
     }
@@ -242,8 +276,6 @@ export const LAYOUT = `
   if (!pr || pr.width < Math.min(200, W / 3) || pr.height < Math.min(150, H / 3)) {
     issues.push("the page is too small or missing: " + (pr ? Math.round(pr.width) + "x" + Math.round(pr.height) : "none"));
   }
-  const compact = Services.prefs.getBoolPref("hune.compact.enabled", false) ||
-    document.documentElement.hasAttribute("hune-compact");
   const side = document.getElementById("sidebar-main") ?? document.getElementById("sidebar-container");
   if (!compact && vis(side) && pr) {
     const s = R(side);
@@ -416,11 +448,20 @@ export class Recorder {
     severity: Severity,
     more: Partial<AutoFinding> = {},
   ): void {
-    this.findings.push(
-      makeFinding(this.phase, check, what, severity, {
-        ...this.extra,
-        ...more,
-      }),
+    const f = makeFinding(this.phase, check, what, severity, {
+      ...this.extra,
+      ...more,
+    });
+    // One finding per id: a cause seen again only counts.
+    const seen = this.findings.find((x) => x.id === f.id);
+    if (seen) seen.count = (seen.count ?? 1) + 1;
+    else this.findings.push(f);
+  }
+
+  /** Whether a product finding above cosmetic was recorded. */
+  failed(): boolean {
+    return this.findings.some((f) =>
+      f.severity !== "cosmetic" && f.category !== "harness"
     );
   }
 
