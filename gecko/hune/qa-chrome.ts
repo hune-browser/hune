@@ -295,7 +295,10 @@ const PRIVATE = `
     const doc = w.document, root = doc.documentElement;
     const tab = w.gBrowser.addTrustedTab("about:privatebrowsing");
     w.gBrowser.selectedTab = tab;
-    await new Promise((r) => setTimeout(r, 4000));
+    for (let i = 0; i < 100 && w.gBrowser.selectedBrowser.currentURI.spec !== "about:privatebrowsing"; i++) {
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    await new Promise((r) => setTimeout(r, 1500));
     const cs = w.getComputedStyle(root);
     const icon = doc.querySelector(".private-browsing-indicator-icon");
     const info = {
