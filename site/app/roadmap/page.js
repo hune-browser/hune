@@ -6,10 +6,11 @@ import '../sections.css';
 import './roadmap.css';
 
 export const metadata = {
-  title: 'Roadmap',
+  title: { absolute: 'Hune roadmap: the phases to a first public build | Hune' },
+  description: 'The phases of Hune, from the Gecko switch and the redesign to the first public build and daily use, and where each one stands today.',
   alternates: { canonical: '/roadmap' },
-  openGraph: { title: 'Roadmap | Hune', url: '/roadmap' },
-  description: 'The phases of Hune and where each one stands.',
+  openGraph: { type: 'website', siteName: 'Hune', title: 'Hune roadmap: the phases to a first public build | Hune', description: 'The phases of Hune, from the Gecko switch and the redesign to the first public build and daily use, and where each one stands today.', url: '/roadmap', locale: 'en', images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'Hune, a calm, private browser' }] },
+  twitter: { card: 'summary_large_image', title: 'Hune roadmap: the phases to a first public build | Hune', description: 'The phases of Hune, from the Gecko switch and the redesign to the first public build and daily use, and where each one stands today.', images: ['/twitter-image'] },
 };
 
 const Arrow = () => (

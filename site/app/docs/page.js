@@ -8,11 +8,11 @@ import '../compare/compare.css';
 import './docs.css';
 
 export const metadata = {
-  title: 'Docs',
+  title: { absolute: 'Hune docs: architecture, privacy, import and updates | Hune' },
+  description: 'How Hune is built on Gecko: its architecture, privacy defaults, how it imports and updates, and how it is tested, with links to the repository.',
   alternates: { canonical: '/docs' },
-  openGraph: { type: 'website', siteName: 'Hune', title: 'Docs | Hune', description: 'How Hune is built, what it does for privacy, how it stays light, how it imports, updates and is tested. Every statement points at the repository.', url: '/docs', locale: 'en', images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'Hune, a calm, private browser' }] },
-  twitter: { card: 'summary_large_image', title: 'Docs | Hune', description: 'How Hune is built, what it does for privacy, how it stays light, how it imports, updates and is tested. Every statement points at the repository.', images: ['/twitter-image'] },
-  description: 'How Hune is built, what it does for privacy, how it stays light, how it imports, updates and is tested. Every statement points at the repository.',
+  openGraph: { type: 'website', siteName: 'Hune', title: 'Hune docs: architecture, privacy, import and updates | Hune', description: 'How Hune is built on Gecko: its architecture, privacy defaults, how it imports and updates, and how it is tested, with links to the repository.', url: '/docs', locale: 'en', images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'Hune, a calm, private browser' }] },
+  twitter: { card: 'summary_large_image', title: 'Hune docs: architecture, privacy, import and updates | Hune', description: 'How Hune is built on Gecko: its architecture, privacy defaults, how it imports and updates, and how it is tested, with links to the repository.', images: ['/twitter-image'] },
 };
 
 // Everything is linked at the commit these pages were written against, so links keep working after the gecko branch is merged and deleted.

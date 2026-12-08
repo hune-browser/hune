@@ -5,10 +5,11 @@ import '../sections.css';
 import '../roadmap/roadmap.css';
 
 export const metadata = {
-  title: 'Release notes',
+  title: { absolute: 'Hune release notes: what has changed so far | Hune' },
+  description: 'What has changed in Hune so far, in plain words, grouped by month: new features, fixes and the work behind each milestone.',
   alternates: { canonical: '/changelog' },
-  openGraph: { title: 'Release notes | Hune', url: '/changelog' },
-  description: 'What has changed in Hune so far, in plain words.',
+  openGraph: { type: 'website', siteName: 'Hune', title: 'Hune release notes: what has changed so far | Hune', description: 'What has changed in Hune so far, in plain words, grouped by month: new features, fixes and the work behind each milestone.', url: '/changelog', locale: 'en', images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'Hune, a calm, private browser' }] },
+  twitter: { card: 'summary_large_image', title: 'Hune release notes: what has changed so far | Hune', description: 'What has changed in Hune so far, in plain words, grouped by month: new features, fixes and the work behind each milestone.', images: ['/twitter-image'] },
 };
 
 const fmt = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });

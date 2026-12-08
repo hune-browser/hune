@@ -13,16 +13,23 @@ import './sections.css';
 
 const jsonLd = {
   '@context': 'https://schema.org',
-  '@type': 'SoftwareApplication',
-  name: siteName,
-  description,
-  url: siteUrl,
-  applicationCategory: 'BrowserApplication',
-  operatingSystem: 'Windows',
-  softwareVersion: 'pre-alpha',
-  isAccessibleForFree: true,
-  sameAs: [repo],
-  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  '@graph': [
+    {
+      '@type': 'SoftwareApplication',
+      '@id': `${siteUrl}/#app`,
+      name: siteName,
+      description,
+      url: siteUrl,
+      applicationCategory: 'BrowserApplication',
+      operatingSystem: 'Windows',
+      softwareVersion: 'pre-alpha',
+      isAccessibleForFree: true,
+      sameAs: [repo],
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    },
+    { '@type': 'WebSite', '@id': `${siteUrl}/#site`, name: siteName, url: siteUrl, inLanguage: 'en' },
+    { '@type': 'Organization', '@id': `${siteUrl}/#org`, name: siteName, url: siteUrl, logo: `${siteUrl}/icon-512.png`, sameAs: [repo] },
+  ],
 };
 
 export default function Page() {

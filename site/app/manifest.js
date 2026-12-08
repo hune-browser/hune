@@ -1,10 +1,12 @@
 export const dynamic = 'force-static';
 
+import { description } from '../content/site';
+
 export default function manifest() {
   return {
     name: 'Hune',
     short_name: 'Hune',
-    description: 'A browser as light as the wind.',
+    description,
     start_url: '/',
     display: 'standalone',
     background_color: '#FBF6EE',

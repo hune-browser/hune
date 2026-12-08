@@ -5,9 +5,9 @@ import { repo } from '../components/links';
 export const siteUrl = process.env.SITE_URL || 'https://hunebrowser.app';
 
 export const siteName = 'Hune';
-export const tagline = 'A browser as light as the wind.';
+export const tagline = 'A calm, private browser.';
 export const description =
-  'Hune is an open-source desktop browser built on Gecko, the engine behind Firefox, with an interface of its own. Designed to be light on memory and private by default. Pre-alpha, built in the open.';
+  'Hune is an open-source desktop browser on Gecko, the engine behind Firefox, with an interface of its own. Private by default. Pre-alpha, built in the open.';
 
 // The download call to action, rendered by components/Download.js wherever it appears (nav, hero, end of the page).
 // One flag switches all of them:
