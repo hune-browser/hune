@@ -250,8 +250,19 @@
     }
     return weight ? sum / weight : null;
   }
-  function markDark(img) {
+  async function markDark(img, url) {
     try {
+      // No icon stored: page-icon: draws Firefox's globe, in the text
+      // colour on the page, never too dark.
+      if (hasServices) {
+        const { PlacesUtils } = ChromeUtils.importESModule(
+          "resource://gre/modules/PlacesUtils.sys.mjs",
+        );
+        const stored = await PlacesUtils.favicons.getFaviconForPage(
+          Services.io.newURI(url),
+        );
+        if (!stored) return;
+      }
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = 16;
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
@@ -267,7 +278,7 @@
     const img = document.createElement("img");
     img.alt = "";
     img.onload = () => {
-      if (img.src !== FALLBACK_ICON) markDark(img);
+      if (img.src !== FALLBACK_ICON) markDark(img, url);
     };
     img.src = `page-icon:${url}`;
     img.onerror = () => {

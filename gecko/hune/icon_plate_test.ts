@@ -25,7 +25,7 @@ function pageRule(): {
   dark: number;
 } {
   const start = newtab.indexOf("const DARK_ICON");
-  const end = newtab.indexOf("function markDark");
+  const end = newtab.indexOf("async function markDark");
   assert(start > 0 && end > start, "newtab.js lost its icon rule");
   return new Function(
     `${

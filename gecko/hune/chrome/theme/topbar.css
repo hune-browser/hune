@@ -638,10 +638,14 @@
 /* RC10 (Thomas, E3): a bookmark with no name is its icon alone, a rounded
    square as tall as the other items, not a wide pill around a lone icon. */
 :root[hune-theme] #PersonalToolbar toolbarbutton.bookmark-item:is([label=""], :not([label])) {
+  /* Its icon and 4 px all round, centred in the row: the bar stretches
+     its items to the row's height, which would make it taller than wide. */
   padding: 4px !important;
-  min-width: 24px !important;
-  width: 24px !important;
-  justify-content: center !important;
+  min-width: 0 !important;
+  width: auto !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  align-self: center !important;
 }
 
 :root[hune-theme] #PersonalToolbar toolbarbutton.bookmark-item:is([label=""], :not([label])) > .toolbarbutton-icon {

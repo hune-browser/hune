@@ -28,7 +28,9 @@ export function reloadButton(doc: Document): () => void {
   const image = doc.createXULElement("image");
   image.className = "urlbar-icon";
   button.append(image);
-  doc.getElementById("page-action-buttons")?.prepend(button);
+  // Beside the page actions, not among them: Firefox hides those while
+  // the field holds no page address (a new tab, an address being typed).
+  doc.getElementById("page-action-buttons")?.before(button);
   const onReload = (e: Event) => {
     if (e.type === "mousedown" && (e as MouseEvent).button !== 0) return;
     if (e.type === "keypress") {
