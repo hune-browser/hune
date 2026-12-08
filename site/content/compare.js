@@ -247,9 +247,12 @@ export const rows = [
 
 // Hune's cells that are not shipped yet, said plainly under the table
 export const notShipped = [
-  'No public build exists yet. The first signed Windows build is v1.0, the next milestone.',
-  'macOS and Linux: Linux builds exist in CI but are not supported; macOS is not set up. Both come after v1.',
-  'Sleeping tabs: the 30 minute rule and the low-memory unloading are shipped; the figure of memory given back on Windows is not published.',
+  'A public build. The first signed Windows build is v1.0, the next milestone.',
+  'macOS and Linux. Linux builds exist in CI but are not supported; macOS is not set up. Both come after v1.',
+  'Sync between devices. No sync service is planned for now.',
+  'User scripts. Mods (CSS) exist; user scripts come later.',
+  'A published figure for the memory that sleeping tabs give back on Windows.',
+  'Measurements against browsers other than Zen.',
 ];
 
 // Measured block. Source: Hune's autotest compare phase, 2026-12-08. Hune vs Zen only.
