@@ -90,7 +90,7 @@ cannot do these.
       bar; drag the window by the top bar.
 - [ ] Menus opened with the mouse: main menu (first opening at night has
       the right colours), tab menu, link menu, bookmarks menu.
-- [ ] Ctrl+Tab panel, Ctrl+K palette, compact mode (Ctrl+Shift+S),
+- [ ] Ctrl+Tab panel, Ctrl+K palette, compact mode (Ctrl+B),
       split view and Glance: feel, motion, nothing stuck.
 - [ ] Look of every Hune page day and night at real size: new tab,
       welcome, settings, history, bookmarks.

@@ -65,3 +65,20 @@ Deno.test("CA-56: a combination is listed once, and ids are not both listed and 
   }
   if (knownKeyIds().size < 60) throw new Error("the list lost keys");
 });
+
+Deno.test("#32: compact mode is Ctrl+B and Ctrl+Shift+S is the screenshot", () => {
+  const compact = SHORTCUT_LIST.filter((e) =>
+    e.ids.includes("hune-key-compact")
+  );
+  if (compact.length !== 1 || compact[0].keys !== "Ctrl+B") {
+    throw new Error("compact mode must be listed once, on Ctrl+B");
+  }
+  const shot = SHORTCUT_LIST.find((e) => e.keys === "Ctrl+Shift+S");
+  if (shot?.action !== "Screenshot") {
+    throw new Error("Ctrl+Shift+S must be the screenshot");
+  }
+  const doc = Deno.readTextFileSync(DOC);
+  if (/compact[^\n|]*Ctrl\+Shift\+S|Ctrl\+Shift\+S[^\n|]*compact/i.test(doc)) {
+    throw new Error("docs/shortcuts.md ties compact mode to Ctrl+Shift+S");
+  }
+});
