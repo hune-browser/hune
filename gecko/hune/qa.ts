@@ -7,6 +7,8 @@
 //
 //   deno run -A hune/qa.ts --bin <Hune folder> [--out _dist/hune-qa]
 //       [--only pages,onboarding,bookmarks,features,offline,reminder,network]
+//       [--shard k/n]   run shard k of n (0-based) of the checks, balanced
+//                       by hune/qa-weights.json
 //       [--langs en-US,fr,de] [--themes day,night] [--network-seconds 120]
 //   deno run -A hune/qa.ts report [--out _dist/hune-qa]
 //   deno run -A hune/qa.ts step <name> <severity> [--out dir] -- <command...>
@@ -156,6 +158,7 @@
 // one report holds every step of the CI workflow.
 
 import * as path from "@std/path";
+import { shardChecks } from "./qa-shard.ts";
 import {
   arg,
   type CheckResult,
@@ -406,10 +409,19 @@ async function main(): Promise<void> {
   }
   const bin = path.resolve(arg("--bin", ""));
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
-  const only = arg(
+  let only = arg(
     "--only",
     "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme,sidebar-rc6,space-editor,tabs-rc6,undo-toast,import-icons-budget,import-extensions,logo-plates,urlbar-loader,translations-name,private-favicon,test-page,compact-margins,split-symmetry,folder-corners,import-card-ring,private-surfaces",
   ).split(",");
+  const shard = arg("--shard", "");
+  if (shard) {
+    const [k, n] = shard.split("/").map(Number);
+    const weights = JSON.parse(
+      Deno.readTextFileSync(new URL("./qa-weights.json", import.meta.url)),
+    );
+    only = shardChecks(only, weights, k, n);
+    console.log(`[qa] shard ${shard}: ${only.join(",")}`);
+  }
   const langs = arg("--langs", "en-US,fr,de").split(",");
   const themes = arg("--themes", "day,night").split(",");
   Deno.mkdirSync(path.join(OUT, "shots"), { recursive: true });

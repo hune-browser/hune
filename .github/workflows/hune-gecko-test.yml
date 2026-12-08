@@ -12,6 +12,11 @@
 #                 into gecko/_dist/hune-qa, merged at the end into
 #                 qa-report.json by hune/qa.ts report. The job fails at the
 #                 very end if any check failed.
+#   qa            (needs build) the QA checks of hune/qa.ts as 5 parallel shards,
+#                 balanced by hune/qa-weights.json; `test` keeps the installer,
+#                 session, update and packs steps.
+#   qa-merge      (needs test, qa) joins both into qa-report.json (artifact
+#                 hune-qa) and fails when a check failed.
 #   visual        (needs build) the visual bench as 4 parallel shards, one
 #                 per theme and scale (hune/visual.ts --themes --scales).
 #   visual-merge  (needs visual) joins the shards into one `visual`
@@ -276,10 +281,6 @@ jobs:
         continue-on-error: true
         run: deno run -A hune/qa.ts step update-tests "blocks daily use" -- deno test -A hune/update_test.ts
 
-      - name: Pages, onboarding, bookmarks, offline start, reminder, prefs, idle network
-        continue-on-error: true
-        run: deno run -A hune/qa.ts --bin "${{ steps.install.outputs.dir }}" --out "$QA" --network-seconds "${{ inputs.network_seconds }}"
-
       - name: Optional packs fetched from a local server, WebGPU after a restart (light package)
         if: ${{ inputs.packs }}
         continue-on-error: true
@@ -298,19 +299,149 @@ jobs:
         shell: pwsh
         run: Start-Process -FilePath "${{ steps.install.outputs.dir }}\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
 
-      - name: Report
-        id: report
+      - name: Collect the session smoke
         if: ${{ always() }}
         continue-on-error: true
-        run: |
-          cp -r _dist/hune-session-smoke "$QA/" 2>/dev/null || true
-          deno run -A hune/qa.ts report --out "$QA"
+        run: cp -r _dist/hune-session-smoke "$QA/" 2>/dev/null || true
 
       - name: Who wrote into the real browser folders (diagnostic)
         if: ${{ always() }}
         continue-on-error: true
         shell: pwsh
         run: ./hune/ci/runner-folders.ps1 -Report
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: hune-qa-steps
+          path: gecko/_dist/hune-qa
+          retention-days: 1
+          if-no-files-found: warn
+
+  # The QA checks in parallel shards (balanced by hune/qa-weights.json).
+  # On one runner they took 33 minutes; now each shard installs the build and
+  # runs its share, and qa-merge joins the reports.
+  qa:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4]
+    defaults:
+      run:
+        shell: bash
+        working-directory: gecko
+    env:
+      QA: _dist/hune-qa
+    steps:
+      - name: Keep line endings as committed
+        working-directory: .
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            gecko
+            .github
+          persist-credentials: false
+
+      - name: Keep the runner's own Firefox out of the real browser folders
+        continue-on-error: true
+        shell: pwsh
+        run: ./hune/ci/runner-folders.ps1 -Prepare
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+          cache: true
+          cache-hash: ${{ hashFiles('gecko/deno.lock') }}
+
+      - name: Install UI dependencies
+        run: deno install
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.exe }}
+          path: gecko/_dist/hune-package
+
+      - name: Install for the checks (silent, per user)
+        id: install
+        shell: pwsh
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\Hune"
+          $p = Start-Process -FilePath "_dist/hune-package/${{ needs.build.outputs.exe }}" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER' -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or -not (Test-Path "$dir\hune.exe")) { throw "install failed: $($p.ExitCode)" }
+          "dir=$dir" >> $env:GITHUB_OUTPUT
+
+      - name: QA checks, one shard of five
+        continue-on-error: true
+        run: deno run -A hune/qa.ts --bin "${{ steps.install.outputs.dir }}" --out "$QA" --shard "${{ matrix.shard }}/5" --network-seconds "${{ inputs.network_seconds }}"
+
+      - name: No key under Software Ablaze or named Floorp after every start of the run
+        continue-on-error: true
+        run: deno run -A hune/qa.ts step registry-names-${{ matrix.shard }} "visible bug" -- pwsh -NoProfile -File hune/installer/registry-names.ps1
+
+      - name: Uninstall
+        if: ${{ always() && steps.install.outcome == 'success' }}
+        continue-on-error: true
+        shell: pwsh
+        run: Start-Process -FilePath "${{ steps.install.outputs.dir }}\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: hune-qa-shard-${{ matrix.shard }}
+          path: gecko/_dist/hune-qa
+          retention-days: 1
+          if-no-files-found: warn
+
+  # One report from the steps job and every shard; fails when a check failed.
+  qa-merge:
+    needs: [test, qa]
+    if: ${{ !cancelled() && needs.qa.result != 'skipped' }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: gecko
+    env:
+      QA: _dist/hune-qa
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            gecko
+          persist-credentials: false
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+          cache: true
+          cache-hash: ${{ hashFiles('gecko/deno.lock') }}
+
+      - name: Install UI dependencies
+        run: deno install
+
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: hune-qa-steps
+          path: gecko/_dist/hune-qa
+
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: hune-qa-shard-*
+          path: gecko/_dist/hune-qa
+          merge-multiple: true
+
+      - name: Report
+        id: report
+        continue-on-error: true
+        run: deno run -A hune/qa.ts report --out "$QA"
 
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
