@@ -10,7 +10,7 @@ import './compare.css';
 
 export const metadata = {
   title: { absolute: 'Compare Hune with Firefox, Zen, Arc, Chrome and Brave | Hune' },
-  description: 'Hune next to Firefox, Zen, Arc, Chrome, Edge, Brave and Vivaldi: a feature table with sources, and what Hune does not have yet.',
+  description: 'Hune next to Firefox, Zen, Arc, Chrome, Edge, Brave, Vivaldi and DuckDuckGo: a feature table with sources, and what Hune does not have yet.',
   alternates: { canonical: '/compare' },
   openGraph: { type: 'website', siteName: 'Hune', title: 'Compare Hune with Firefox, Zen, Arc, Chrome and Brave | Hune', description: 'Hune next to Firefox, Zen, Arc, Chrome, Edge, Brave and Vivaldi: a feature table with sources, and what Hune does not have yet.', url: '/compare', locale: 'en', images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'Hune, a calm, private browser' }] },
   twitter: { card: 'summary_large_image', title: 'Compare Hune with Firefox, Zen, Arc, Chrome and Brave | Hune', description: 'Hune next to Firefox, Zen, Arc, Chrome, Edge, Brave and Vivaldi: a feature table with sources, and what Hune does not have yet.', images: ['/twitter-image'] },
@@ -44,7 +44,8 @@ export default function Compare() {
           <h2 id="c-perf-title" className="c-h">Measured on one PC</h2>
           <p className="c-text">
             Same method and same local pages for every browser, one throwaway profile each, five rounds interleaved,
-            median shown. {measured.machine}. Measured {measured.date}.
+            median shown. {measured.machine}. Measured {measured.date}; DuckDuckGo on {measured.ddgDate}, with a method
+            difference explained in the notes below.
           </p>
           <div className="c-perf-wrap">
             <table className="c-perf">

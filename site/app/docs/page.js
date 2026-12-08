@@ -378,7 +378,7 @@ export default function Docs() {
                   <li><strong>No hidden new tab</strong> is kept ready in the background; Hune’s new tab is a small local page.</li>
                 </ul>
                 <p>
-                  The figures so far are one measurement on one PC (2026-12-08): Hune, Zen, Firefox, Chrome and Edge, same local pages,
+                  The figures so far are one measurement on one PC (2026-12-08): Hune, Zen, Firefox, Chrome and Edge, same local pages (DuckDuckGo was added on 2026-12-09, with a method note),
                   five rounds, median. Hune is ahead of the other Gecko browsers on memory, processes and page load, and behind Chrome
                   and Edge on idle memory, idle processor and start time. They are on the <a href="/compare">compare page</a>, with their
                   method and limits. Treat them as a snapshot: this is the first number to improve, not a final one.
@@ -462,7 +462,7 @@ export default function Docs() {
                   <li><strong>monkey</strong>: seeded random bursts of actions, up to 30 tabs at once, looking for crashes, hangs, console errors, layout breaks and memory held after the run.</li>
                   <li><strong>import</strong>: copies of real profiles imported into a fresh Hune, counts compared.</li>
                   <li><strong>compare</strong>: start time, processes and memory, page load, scrolling and 10 tabs, Hune against Zen or Firefox on local pages.</li>
-                  <li><strong>bench-browsers</strong>: a separate tool that runs the same measurements on Hune, Zen, Firefox, Chrome and Edge, one throwaway profile each, rounds interleaved, medians; it only stops what it started and deletes what it made.</li>
+                  <li><strong>bench-browsers</strong>: a separate tool that runs the same measurements on Hune, Zen, Firefox, Chrome and Edge (bench-ddg adds DuckDuckGo, which cannot be driven), one throwaway profile each, rounds interleaved, medians; it only stops what it started and deletes what it made.</li>
                 </ul>
                 <p>
                   It removes everything it made and writes a report of counts and categories only. Findings have stable

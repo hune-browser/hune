@@ -81,9 +81,19 @@ export const columns = [
       ['Tracker and ad blocker', 'https://help.vivaldi.com/desktop/privacy/tracker-and-ad-blocker/'],
     ],
   },
+  {
+    id: 'duckduckgo', engine: 'Chromium', name: 'DuckDuckGo',
+    note: 'The Windows desktop browser. Its pages say little about tabs and layout, so many cells read Unclear. Its engine is not stated on its pages: the installed package contains libcef.dll (Chromium Embedded Framework), which is what the Chromium label rests on.',
+    sources: [
+      ['About our browser', 'https://duckduckgo.com/app'],
+      ['Privacy policy', 'https://duckduckgo.com/privacy'],
+      ['Web tracking protections', 'https://duckduckgo.com/duckduckgo-help-pages/privacy/web-tracking-protections/'],
+      ['Get the browser on Windows', 'https://duckduckgo.com/duckduckgo-help-pages/get-duckduckgo/get-duckduckgo-browser-on-windows'],
+    ],
+  },
 ];
 
-const U = ['unclear', 'Unclear'];
+const U =  ['unclear', 'Unclear'];
 
 // rows[i].cells follows the order of `columns`
 export const rows = [
@@ -98,6 +108,7 @@ export const rows = [
       U,
       ['yes', 'Shields block ads, trackers and more by default'],
       ['unclear', 'A blocker exists; its default level is not stated on the page'],
+      ['yes', 'Blocks trackers by default; says it blocks most ads and cookie pop-ups'],
     ],
   },
   {
@@ -111,6 +122,7 @@ export const rows = [
       ['yes', 'Yes'],
       ['yes', 'Yes'],
       ['yes', 'Tab bar can sit on a side'],
+      U,
     ],
   },
   {
@@ -124,6 +136,7 @@ export const rows = [
       ['part', 'Workspaces need a Microsoft account'],
       U,
       ['yes', 'Workspaces'],
+      U,
     ],
   },
   {
@@ -137,6 +150,7 @@ export const rows = [
       U,
       ['yes', 'Pinning and grouping'],
       ['yes', 'Tab Stacks'],
+      U,
     ],
   },
   {
@@ -150,6 +164,7 @@ export const rows = [
       ['yes', 'Split screen, two sites'],
       ['yes', 'Yes'],
       ['yes', 'Tab tiling'],
+      U,
     ],
   },
   {
@@ -162,6 +177,7 @@ export const rows = [
       U,
       U,
       ['part', 'The vertical tab panel can be hidden'],
+      U,
       U,
     ],
   },
@@ -176,6 +192,7 @@ export const rows = [
       ['yes', 'Sleeping tabs, after 2 h by default'],
       ['yes', 'Memory Saver'],
       ['yes', 'Tab hibernation'],
+      U,
     ],
   },
   {
@@ -189,6 +206,7 @@ export const rows = [
       U,
       ['yes', 'Import tools'],
       U,
+      ['part', 'Bookmarks and passwords, offered at first start; which browsers is not stated'],
     ],
   },
   {
@@ -202,6 +220,7 @@ export const rows = [
       ['yes', 'Yes'],
       ['yes', 'Chrome Web Store, including MV2 ones'],
       ['yes', 'Chrome extensions'],
+      U,
     ],
   },
   {
@@ -215,6 +234,7 @@ export const rows = [
       U,
       ['part', 'Anonymous product analytics, with a setting to turn them off'],
       ['unclear', 'Says it does not monitor users; collection not detailed'],
+      ['unclear', 'Says it keeps no browsing history and uses only anonymous methods; browser telemetry is not detailed'],
     ],
   },
   {
@@ -227,6 +247,7 @@ export const rows = [
       U,
       U,
       ['yes', 'Yes, MPL-2.0'],
+      U,
       U,
     ],
   },
@@ -241,6 +262,7 @@ export const rows = [
       U,
       ['yes', 'All three'],
       ['unclear', 'Linux listed; Windows and macOS not stated on the page'],
+      ['part', 'Windows and Mac (and Android, iOS); Linux not stated'],
     ],
   },
 ];
@@ -257,26 +279,29 @@ export const notShipped = [
 // Measured block. Source: gecko/hune/bench-browsers.ts, 2026-12-08, one PC, medians of 5 rounds.
 export const measured = {
   date: '2026-12-08',
+  ddgDate: '2026-12-09',
   machine: 'Intel Core i7-10700K, 16 logical processors, 31.8 GB, Windows 11',
-  versions: ['Hune 161.0 (Gecko)', 'Zen 1.25.1b', 'Firefox 133.0.3', 'Chrome 158.0.8127.108', 'Edge 158.0.4370.61'],
-  columns: ['Hune', 'Zen', 'Firefox', 'Chrome', 'Edge'],
+  versions: ['Hune 161.0 (Gecko)', 'Zen 1.25.1b', 'Firefox 133.0.3', 'Chrome 158.0.8127.108', 'Edge 158.0.4370.61', 'DuckDuckGo 0.183.3 (Windows app)'],
+  columns: ['Hune', 'Zen', 'Firefox', 'Chrome', 'Edge', 'DuckDuckGo'],
   best: 'low',
   rows: [
-    { label: 'Memory, idle', unit: 'MB', values: [320, 380, 328, 156, 159], better: 'low' },
-    { label: 'Memory, 10 tabs', unit: 'MB', values: [381, 439, 466, 233, 249], better: 'low' },
-    { label: 'Processes, 10 tabs', unit: '', values: [11, 14, 13, 18, 17], better: 'low' },
-    { label: 'Processor, idle', unit: '% of one core', values: [8.1, 9.5, 12.3, 0.7, 0.7], better: 'low' },
-    { label: 'Start to first page', unit: 'ms', values: [1853, null, 2201, 411, 480], better: 'low' },
-    { label: 'Heavy page load', unit: 'ms', values: [92, 99, 163, 122, 132], better: 'low' },
-    { label: 'JavaScript test', unit: 'ms', values: [361, 284, 249, 435, 424], better: 'low' },
+    { label: 'Memory, idle', unit: 'MB', values: [320, 380, 328, 156, 159, 441], better: 'low' },
+    { label: 'Memory, 10 tabs', unit: 'MB', values: [381, 439, 466, 233, 249, 1110], better: 'low' },
+    { label: 'Processes, 10 tabs', unit: '', values: [11, 14, 13, 18, 17, 21], better: 'low' },
+    { label: 'Processor, idle', unit: '% of one core', values: [8.1, 9.5, 12.3, 0.7, 0.7, 3.4], better: 'low' },
+    { label: 'Start to first page', unit: 'ms', values: [1853, null, 2201, 411, 480, 1846], better: 'low' },
+    { label: 'Heavy page load', unit: 'ms', values: [92, 99, 163, 122, 132, 355], better: 'low' },
+    { label: 'JavaScript test', unit: 'ms', values: [361, 284, 249, 435, 424, 435], better: 'low' },
   ],
   notes: [
     'Zen’s start time is not shown: its page had to be loaded through the test driver, so it is not comparable. Scrolling was a tie (144 fps everywhere) and is left out.',
+    'DuckDuckGo was measured on 2026-12-09, after the others, on the same PC, with the same local pages: median of 4 valid rounds out of 5 (one never loaded its start page). It cannot be driven, so each page was opened by starting its launcher again with the address; the tabs of the test stay open between measures and it keeps its own profile. Its start time includes that launch. Treat its column as close, not identical in method.',
     'Memory is the private working set of every process, on small local pages. Chrome and Edge may freeze background tabs and count shared memory differently, so it is not strictly like for like. One PC, a video call open: a snapshot, not a verdict.',
   ],
   takeaways: [
     ['Against the other Gecko browsers', 'Hune is ahead of Zen and Firefox on memory, processes, idle processor and page load. Firefox is faster on the JavaScript test.'],
     ['Against Chrome and Edge', 'Hune uses more memory (about twice at idle), more processor at idle and starts more slowly. It uses fewer processes with ten tabs and loads the heavy page faster.'],
+    ['Against DuckDuckGo', 'Hune uses less memory (about 320 MB against 440 MB at idle, 380 MB against 1.1 GB with ten tabs, 11 processes against 21) and loads the heavy page and runs the JavaScript test faster. DuckDuckGo uses less processor at idle (3.4 % against 8.1 %). Start time is about the same, around 1.85 s, with the caveat on how it was launched.'],
     ['Why use it anyway', 'Hune sends no usage data, has no account and no sync service, and blocks trackers by default. That is a choice made in the design, not a trade-off measured here. Performance work comes next: nothing here is a final figure.'],
   ],
 };
