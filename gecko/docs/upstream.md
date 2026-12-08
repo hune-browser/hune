@@ -114,3 +114,55 @@ every 6 hours on the default branch (Linux, about a minute; also by hand:
 
 Pull requests opened with the workflow's own token start no checks; see
 `docs/releases.md`, "Setup", for `HUNE_BOT_TOKEN`.
+
+## State on 2026-12-08 (#37, #4)
+
+`deno run -A hune/upstream.ts status` (exit 10):
+
+| | Pinned in Hune | Newest upstream |
+| --- | --- | --- |
+| Floorp | v12.21.4 (2026-12-01) | v12.21.4, nothing newer |
+| Runtime | daily-1188, Firefox 161.0 (build 2026-11-24) | daily-1215, Firefox 162.0 (2026-12-06) |
+| Firefox | 161.0 | 162.0 released; 161.0.1 exists as a Mozilla tag (`FIREFOX_161_0_1_RELEASE`) |
+
+- **No Floorp runtime carries Firefox 161.0.1.** Floorp-Runtime went from
+  daily-1188/1189 (161.0) straight to daily-1212 and daily-1215 (both
+  162.0, read from each `windows-x86_64-application-ini.zip`). Nothing
+  between them is 161.0.1.
+- Floorp's `main` already locks daily-1212 (Firefox 162.0), but no Floorp
+  release carries it yet: v12.21.4 still locks daily-1188. Hune follows
+  Floorp releases, so it moves to 162.0 with the next Floorp release (12.22
+  or later), not before.
+- #4 said daily-1189 was the newest; it is daily-1215 now, and the target is
+  a 162.0 runtime, a major step (new Gecko, not a dot fix).
+- Decision for v1.0.0: ship on 161.0 unless a Floorp release locking 162.0
+  is out and has passed the checks below. Say so in the release notes
+  ("Firefox 161.0; 161.0.1 is not available in Floorp's runtime"). Re-run
+  `status` right before the tag.
+
+### If a Floorp release with a newer runtime appears
+
+Never relock by hand to an untested runtime (rule above). Steps, none run
+yet:
+
+1. `deno run -A hune/upstream.ts status`: note the Floorp tag, the locked
+   runtime and its Firefox version (`windows-x86_64-application-ini.zip` of
+   the runtime's release, field `Version=`).
+2. Branch from `gecko`; `deno run -A hune/upstream.ts update <tag>` (dry
+   run), read the conflict list, then `--write`, resolve conflicts, and
+   follow steps 1 to 6 of "Update to a new Floorp release" above.
+3. For a major Firefox step (161 to 162), also: confirm every `RUNTIME_FIXES`
+   entry in `hune/apply.ts` still matches (the package log must not say
+   `runtime fix skipped, text not found`, or remove the entry if upstream
+   fixed it); `deno run -A hune/rename.ts --check`;
+   `deno run -A hune/prefcheck.ts` against the running build (prefs removed
+   or renamed by Gecko); `deno task test:host`; `deno run -A hune/check.ts`.
+4. One Windows CI run; every QA check (`hune/qa.ts`) green or the same
+   known flakes (#49); the real-window autotest (qa, explore, monkey,
+   import, compare) and the compare memory numbers against the previous
+   build (`docs/light.md`).
+5. Thomas hand-tests the installer. Only then merge, and log it in
+   `JOURNAL.md`.
+6. Crash reporter: daily-1189 only added crash reporter fixes (reports stay
+   local without a server); confirm `crashreporter` policy and prefs in
+   `hune/prefs/hune.js` still hold after the move.
