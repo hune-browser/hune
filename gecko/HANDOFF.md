@@ -33,7 +33,26 @@ What blocks the tag (milestone `v1.0`, checklist in #54):
   then 162.0), so v1.0.0 ships Firefox 161.0 (`docs/upstream.md`).
 - The environment `release` has only `HUNE_RELEASE_KEY`: the three `R2_*`
   secrets are missing (`docs/release-v1.md`, step 1).
-- Decision: v1.0.0 unsigned (SignPath is in the announcement milestone).
+- Decision (Thomas, 2026-12-08, later): v1.0.0 ships ONLY signed. Order: confirm the browser v1 first
+  (hand test, green CI), merge into main only after that, then SignPath, then the tag.
+  No unsigned release. The earlier note 'unsigned' is withdrawn.
+
+Open work at the end of 2026-12-08 (agents may still be running):
+- Branches on origin: `gecko`, `main`, `site`, `site-og` (Open Graph image, SEO, tagline
+  and the compare method link fix; NOT published: Thomas has to say 'publie site'; the
+  live compare page links to the deleted `bench-browsers` branch until then),
+  `fix-v1-closeout` (this docs pass, the #49 start retry; not merged into gecko),
+  `fix-x1` (cosmetic leftovers: long URL in the sidebar bar, split handles over text,
+  empty extensions card, Floorp 'space snapshot' entry, onboarding rings, card names),
+  `perf-v1` (idle processor and start time, issue #70, in v1.0; static analysis first,
+  measure when the PC is free with `bench-browsers.ts` and `autotest-bench.ts --variant`),
+  and two old unmerged ones, `features/v09-p7-mockup` and `spike/v09-p4-mica` (Thomas to decide).
+- CI run 48084667973 (gecko 5622448: bench tool, DevTools night check) was still running.
+  Next CI: merge `fix-v1-closeout`, `fix-x1`, `perf-v1` into gecko in one go.
+- Measured 2026-12-08 (bench-browsers, one PC): Hune idle 320 MB, 8.1 % processor, start 1853 ms;
+  Chrome 156 MB, 0.7 %, 411 ms. Hune is ahead of Zen and Firefox, behind Chromium on those three.
+- Chrome 158 was installed on the test PC (winget) for the bench; the autotest cleans its own Hune installs.
+- Site: Google Search Console sitemap submitted by Thomas (5 pages read). Bing not needed.
 
 The cut itself, ordered and not run: `docs/release-v1.md`. Not done and
 known: O6 (native window fill before first paint needs a Gecko compile),
