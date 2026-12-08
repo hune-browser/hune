@@ -26,12 +26,17 @@ export function tabMenuByContext(
     gBrowser: {
       visibleTabs: Element[];
       getDuplicateTabsToClose(tab: Element): Element[];
+      translateTabContextMenu?(): void;
     };
     TabContextMenu: { contextTab: Element | null };
     SessionStore: { getClosedTabCountForWindow(w: Window): number };
   };
   const onShowing = (e: Event) => {
     if (e.target !== menu) return;
+    // Firefox loads the menu's strings (browser/tabContextMenu.ftl) on the
+    // first pointer or focus event in the tab strip; a menu opened any other
+    // way would show the entries Firefox relabels blank. Once is enough.
+    win.gBrowser.translateTabContextMenu?.();
     const tab = win.TabContextMenu.contextTab;
     const hide = new Set(tabMenuHidden({
       spaces: spaceCount(),
