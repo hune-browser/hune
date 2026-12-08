@@ -177,19 +177,78 @@ export function prefLine(
   return `user_pref(${JSON.stringify(name)}, ${JSON.stringify(value)});`;
 }
 
+/**
+ * A browser whose first content process never started (#49): the window is
+ * up, Marionette answers or not, but no child process exists, so the first
+ * page stays about:blank. Seen on the Windows runner in 3 of the 3 failing
+ * runs of 2026-12-08 (evidence: remote false, busy true, only the parent
+ * process after 43 s, "remoteTab is null" and SanityTestChecks
+ * "addMessageListener" TypeErrors), whichever check it hit.
+ */
+export class ColdStartError extends Error {}
+
+/** A start that failed the way a cold, half-started browser does. */
+export function isColdStart(e: unknown): boolean {
+  if (e instanceof ColdStartError) return true;
+  const msg = e instanceof Error ? e.message : String(e);
+  return /Failed to connect to Marionette|Marionette did not open port|NewSession timed out/
+    .test(msg);
+}
+
+/**
+ * Runs `attempt` and, when it fails like a cold start, once more. The
+ * attempt gets its number (0, then 1): only the first one is strict about
+ * the content process, so a setup that has none never fails twice.
+ */
+export async function retryColdStart<T>(
+  attempt: (n: number) => Promise<T>,
+  onRetry?: (e: unknown) => void,
+): Promise<T> {
+  try {
+    return await attempt(0);
+  } catch (e) {
+    if (!isColdStart(e)) throw e;
+    onRetry?.(e);
+    return await attempt(1);
+  }
+}
+
+/** Seconds a started browser gets to launch its first content process. */
+export const FIRST_PROCESS_WAIT = 20;
+
 export async function start(
   bin: string,
-  opts: {
-    profile?: string;
-    prefs?: Record<string, string | number | boolean>;
-    env?: Record<string, string>;
-    /** A real window (packs check on CI only: WebGPU needs the GPU process). */
-    headed?: boolean;
-    /** After the profile, as from a link: `hune.exe <url>`. */
-    args?: string[];
-    /** Another Gecko browser than bin's Hune (hune/autotest-bench.ts). */
-    exe?: string;
-  } = {},
+  opts: StartOptions = {},
+): Promise<Session> {
+  return await retryColdStart(
+    (n) => startOnce(bin, opts, opts.coldStart !== false && n === 0),
+    (e) =>
+      console.warn(
+        `[qa] cold start (#49), starting again: ${
+          e instanceof Error ? e.message.split("\n")[0] : e
+        }`,
+      ),
+  );
+}
+
+export interface StartOptions {
+  profile?: string;
+  prefs?: Record<string, string | number | boolean>;
+  env?: Record<string, string>;
+  /** A real window (packs check on CI only: WebGPU needs the GPU process). */
+  headed?: boolean;
+  /** After the profile, as from a link: `hune.exe <url>`. */
+  args?: string[];
+  /** Another Gecko browser than bin's Hune (hune/autotest-bench.ts). */
+  exe?: string;
+  /** false: do not restart a browser that has no content process (the prelaunch check measures exactly that). */
+  coldStart?: boolean;
+}
+
+async function startOnce(
+  bin: string,
+  opts: StartOptions,
+  probe: boolean,
 ): Promise<Session> {
   const port = nextPort++;
   const profile = opts.profile ??
@@ -240,6 +299,21 @@ export async function start(
       Boolean,
       60,
     );
+    if (probe) {
+      const up = await poll(
+        () =>
+          m.executeScript(
+            "return ChromeUtils.getAllDOMProcesses().length > 1;",
+          ),
+        Boolean,
+        FIRST_PROCESS_WAIT,
+      );
+      if (!up) {
+        throw new ColdStartError(
+          `no content process after ${FIRST_PROCESS_WAIT} s`,
+        );
+      }
+    }
     try {
       await m.send("WebDriver:SetWindowRect", { width: 1440, height: 900 });
     } catch { /* screenshots keep the default size */ }

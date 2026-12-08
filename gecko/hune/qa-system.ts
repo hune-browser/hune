@@ -361,8 +361,10 @@ export async function checkPrelaunch(
   try {
     for (const prelaunch of [false, true]) {
       const runs = [];
-      for (let i = 0; i < rounds; i++) {
+      const round = async (i: number) => {
         const s = await start(bin, {
+          // This check measures the blank first page: no restart in start().
+          coldStart: false,
           prefs: {
             "intl.locale.requested": "fr",
             "dom.ipc.processPrelaunch.enabled": prelaunch,
@@ -422,16 +424,27 @@ export async function checkPrelaunch(
             );
             youtube = done ? Date.now() - y0 : null;
           }
-          runs.push({
+          return {
             drawn: Boolean(drawn),
             ms: drawn ? ms : null,
             ...memory,
             state,
             youtubeMs: youtube,
-          });
+          };
         } finally {
           await quit(s);
         }
+      };
+      for (let i = 0; i < rounds; i++) {
+        let run = await round(i);
+        if (!run.drawn) {
+          // #49: the first content process sometimes never starts on the
+          // runner (JOURNAL.md 2026-12-08). The first blank is kept as
+          // evidence; the finding needs a blank page in a fresh session too.
+          const first = run;
+          run = { ...await round(i), firstBlank: first.state } as typeof run;
+        }
+        runs.push(run);
       }
       const drawnMs = runs.filter((r) => r.ms !== null).map((r) => r.ms!);
       const median = (xs: number[]) =>
@@ -439,6 +452,7 @@ export async function checkPrelaunch(
       modes[prelaunch ? "on" : "off"] = {
         runs,
         blank: runs.filter((r) => !r.drawn).length,
+        blankFirst: runs.filter((r) => "firstBlank" in r).length,
         medianMs: median(drawnMs),
         medianMB: median(runs.map((r) => r.mb)),
       };
@@ -454,7 +468,7 @@ export async function checkPrelaunch(
       "prelaunch",
       `with the spare process ${
         shipped ? "on" : "off"
-      } (Hune's default), ${mine.blank} first web page(s) stayed blank`,
+      } (Hune's default), ${mine.blank} first web page(s) stayed blank in a second session too`,
       JSON.stringify(modes),
       "blocks daily use",
       "hune/prefs/hune.js (dom.ipc.processPrelaunch.enabled)",

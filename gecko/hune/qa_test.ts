@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { assert, assertEquals } from "@std/assert";
 import * as path from "@std/path";
+import { ColdStartError, isColdStart, retryColdStart } from "./qa-core.ts";
 import {
   colourLuminance,
   explainHost,
@@ -109,4 +110,50 @@ Deno.test("qa: colour luminance skips faint colours", () => {
   assert((colourLuminance("rgb(243, 234, 223)") ?? 0) > 0.7);
   assert((colourLuminance("rgb(169, 155, 230)") ?? 1) < 0.7);
   assertEquals(colourLuminance("color(srgb 1 1 1)"), null);
+});
+
+Deno.test("qa: a cold start (#49) is started again once, any other failure is not", async () => {
+  assert(isColdStart(new ColdStartError("no content process")));
+  assert(
+    isColdStart(
+      new Error(
+        "Failed to connect to Marionette after 3 attempts: NewSession timed out",
+      ),
+    ),
+  );
+  assert(isColdStart(new Error("Marionette did not open port 2901")));
+  assert(!isColdStart(new Error("a check failed")));
+
+  const tries: number[] = [];
+  const got = await retryColdStart((n) => {
+    tries.push(n);
+    return n === 0
+      ? Promise.reject(new ColdStartError("cold"))
+      : Promise.resolve("up");
+  });
+  assertEquals(got, "up");
+  assertEquals(tries, [0, 1]);
+
+  // A second failure is the caller's, not hidden.
+  let calls = 0;
+  let thrown = "";
+  try {
+    await retryColdStart(() => {
+      calls++;
+      return Promise.reject(new ColdStartError("cold"));
+    });
+  } catch (e) {
+    thrown = (e as Error).message;
+  }
+  assertEquals([calls, thrown], [2, "cold"]);
+
+  // Another error is not retried.
+  calls = 0;
+  try {
+    await retryColdStart(() => {
+      calls++;
+      return Promise.reject(new Error("boom"));
+    });
+  } catch { /* expected */ }
+  assertEquals(calls, 1);
 });
