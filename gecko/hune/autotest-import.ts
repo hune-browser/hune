@@ -327,6 +327,9 @@ const IMPORT_STATE = `
     // One per extension: the page may draw the list more than once.
     extensionsOffered: new Set([...document.querySelectorAll(".imp-ext-list li.imp-ext-item")].map((li) => li.dataset.key)).size,
     extensionItems: document.querySelectorAll(".imp-ext-list li").length,
+    // Icons given from the source's own icon database (counts only).
+    iconsCopied: Number(document.querySelector(".imp-icons")?.dataset.copied ?? NaN),
+    iconsCopyFailed: Number(document.querySelector(".imp-icons")?.dataset.copyFailed ?? NaN),
     // Greyed rows (already in Hune, no version for Hune) keep a disabled box.
     extensionsTickable: new Set([...document.querySelectorAll(".imp-ext-list li.imp-ext-item")]
       .filter((li) => li.querySelector("input[type=checkbox]:not(:disabled)")).map((li) => li.dataset.key)).size };
@@ -427,6 +430,15 @@ async function importOne(
       result.rowStates = state?.rows ?? [];
       result.extensionItems = (state as { extensionItems?: number } | null)
         ?.extensionItems ?? null;
+      const icons = state as
+        | { iconsCopied?: number; iconsCopyFailed?: number }
+        | null;
+      result.iconsCopied = Number.isFinite(icons?.iconsCopied)
+        ? icons?.iconsCopied
+        : null;
+      result.iconsCopyFailed = Number.isFinite(icons?.iconsCopyFailed)
+        ? icons?.iconsCopyFailed
+        : null;
       await shot(m, path.join(o.out, "shots"), `import-${src.browser}`);
       if (!state?.summary) {
         rec.add(
@@ -477,7 +489,9 @@ async function importOne(
           `${src.browser} import: ${r.kind} ${
             r.verdict === "low" ? "below" : "above"
           } the source (${r.hune} of ${r.source})`,
-          r.kind === "favicons" ? "cosmetic" : "visible bug",
+          // Favicons too: the source holds an icon for its bookmarks and the
+          // import copies them, so below 95 % is a bug, not the network.
+          "visible bug",
         );
       }
       await rec.after(m, `import ${src.browser}`, since, { layout: false });

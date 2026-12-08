@@ -2,15 +2,18 @@
 // @ts-nocheck
 //
 // The icons of an import's bookmarks (RC6, A1 to A3). Imported bookmarks
-// come without their icons; the import asks each site once for it right
-// after the bookmarks are in (HuneIconFinder.sys.mjs: the icon its page
+// come without their icons. First the import copies the icons the source
+// browser already holds, from the copy of its icon database it made
+// (copyFromSource: on the device, nothing fetched). Then it asks each site
+// still without one, once (HuneIconFinder.sys.mjs: the icon its page
 // declares, /favicon.ico, an Apple touch icon, the https and www forms of
 // the host). The import's own click is the user's go; the cancel button
 // stops it at once. Runs here, not in the page (the pages' policy allows no
 // network), so a pass started from the welcome window goes on when the
 // window closes, and a page that opens later can show it. The limits on
-// what a bookmark may make the browser do (public hosts only, no cookie, no
-// referrer, no redirect, a byte limit, short timeouts) are the finder's.
+// what a bookmark may make the browser do (public hosts only, on every
+// redirect too, no cookie, no referrer, a byte limit, short timeouts) are
+// the finder's.
 //
 // The count is per site (createIconTally): one total, fixed when the pass
 // starts, and "done" never above it. "Try the others again" asks every site
@@ -22,6 +25,7 @@ import {
   dataUrlOf,
   fetchIcons,
   iconTargets,
+  sourceIcons,
 } from "resource://hune-modules/HuneImportCore.mjs";
 import { findIcon } from "resource://hune-modules/HuneIconFinder.sys.mjs";
 
@@ -143,6 +147,54 @@ export const HuneImportIcons = {
       }
     }));
     return urls.filter((_, i) => bare[i]);
+  },
+
+  /**
+   * Gives the bookmarks still without an icon the one the source browser
+   * holds, read from `path`: a copy of its icon database (a Firefox-family
+   * favicons.sqlite, `family` "gecko", or a Chromium "Favicons" file,
+   * "chromium"). The caller owns and deletes the copy. Pages and icons are
+   * never logged; failures are counted by error name only.
+   * Resolves to { asked, found, stored, failed, errors }.
+   */
+  async copyFromSource(path, family) {
+    const PlacesUtils = places();
+    const urls = await this.missing();
+    const out = { asked: urls.length, found: 0, stored: 0, failed: 0, errors: [] };
+    if (!urls.length) return out;
+    const { Sqlite } = ChromeUtils.importESModule(
+      "resource://gre/modules/Sqlite.sys.mjs",
+    );
+    const db = await Sqlite.openConnection({ path, readOnly: true });
+    let icons;
+    try {
+      icons = await sourceIcons(family, async (sql, params, columns) =>
+        (await db.execute(sql, params)).map((r) =>
+          Object.fromEntries(columns.map((c) => [c, r.getResultByName(c)]))
+        ), urls);
+    } finally {
+      await db.close();
+    }
+    out.found = icons.size;
+    const errors = new Set();
+    const list = [...icons];
+    for (let i = 0; i < list.length; i += 50) {
+      await Promise.all(list.slice(i, i + 50).map(async ([page, icon]) => {
+        try {
+          await PlacesUtils.favicons.setFaviconForPage(
+            Services.io.newURI(page),
+            Services.io.newURI(icon.iconUrl),
+            Services.io.newURI(dataUrlOf(icon.bytes, icon.type)),
+          );
+          out.stored++;
+        } catch (e) {
+          out.failed++;
+          errors.add(e?.name ?? String(e?.result ?? "error"));
+        }
+      }));
+    }
+    out.errors = [...errors];
+    return out;
   },
 
   /** { total, found, failed, done, pending, running, cancelled, canRetry }. */
