@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: MPL-2.0
+//
+// The idle and start pass of v1 (docs/light.md, "Idle and start pass (v1)"):
+// work Hune does while nothing happens.
+//   deno test -A hune/idle_test.ts
+
+import { assert, assertEquals, assertThrows } from "@std/assert";
+import {
+  cpuBetween,
+  parsePrefs,
+  parseWindows,
+  type Snapshot,
+} from "./idle-probe.ts";
+import {
+  hasSleepCandidate,
+  PRESSURE_MIN_INACTIVE_MS,
+  type SleepCandidateTab,
+} from "../browser-features/chrome/common/tab-auto-unload/types.ts";
+
+const NOW = 10_000_000;
+const loaded = { isConnected: true };
+const tab = (t: Partial<SleepCandidateTab>): SleepCandidateTab => ({
+  selected: false,
+  undiscardable: false,
+  lastAccessed: NOW - 10 * 60_000,
+  linkedBrowser: loaded,
+  ...t,
+});
+
+Deno.test("tab sleep: one tab in front leaves nothing to put to sleep", () => {
+  assertEquals(
+    hasSleepCandidate([tab({ selected: true })], NOW, PRESSURE_MIN_INACTIVE_MS),
+    false,
+  );
+});
+
+Deno.test("tab sleep: kept awake, not loaded or just used is no candidate", () => {
+  const none = [
+    tab({ selected: true }),
+    tab({ undiscardable: true }),
+    tab({ linkedBrowser: { isConnected: false } }),
+    tab({ linkedBrowser: null }),
+    tab({ lastAccessed: NOW - PRESSURE_MIN_INACTIVE_MS + 1 }),
+  ];
+  assertEquals(hasSleepCandidate(none, NOW, PRESSURE_MIN_INACTIVE_MS), false);
+});
+
+Deno.test("tab sleep: a loaded background tab unused for the floor is one", () => {
+  assert(
+    hasSleepCandidate(
+      [
+        tab({ selected: true }),
+        tab({ lastAccessed: NOW - PRESSURE_MIN_INACTIVE_MS }),
+      ],
+      NOW,
+      PRESSURE_MIN_INACTIVE_MS,
+    ),
+  );
+  // No known last use counts as unused, as in Firefox's TabUnloader.
+  assert(
+    hasSleepCandidate(
+      [tab({ lastAccessed: undefined })],
+      NOW,
+      PRESSURE_MIN_INACTIVE_MS,
+    ),
+  );
+});
+
+Deno.test("tab sleep: the pass reads memory only after the candidate check", async () => {
+  const src = await Deno.readTextFile(
+    new URL(
+      "../browser-features/chrome/common/tab-auto-unload/index.ts",
+      import.meta.url,
+    ),
+  );
+  const check = src.slice(src.indexOf("private async checkMemory"));
+  const candidate = check.indexOf("hasSleepCandidate(");
+  const read = check.indexOf("this.readTotalResident()");
+  assert(candidate > 0 && read > candidate, "candidate check before the read");
+  // The floor is the memory rule's, the shortest wait: never skips a pass
+  // that would have put a tab to sleep.
+  assert(check.includes("inactivityFloorMs(this.settings, true)"));
+});
+
+Deno.test("idle probe: windows are seconds after the start page, in order", () => {
+  assertEquals(parseWindows("15-45,45-75"), [[15, 45], [45, 75]]);
+  assertEquals(parseWindows(" 0.5 - 2 "), [[0.5, 2]]);
+  assertThrows(() => parseWindows("45-15"));
+  assertThrows(() => parseWindows("15-45,40-60"));
+  assertThrows(() => parseWindows("abc"));
+});
+
+Deno.test("idle probe: --prefs is a flat object of pref values", () => {
+  assertEquals(parsePrefs(""), {});
+  assertEquals(parsePrefs('{"gfx.font_loader.delay":120000,"a":"b"}'), {
+    "gfx.font_loader.delay": 120000,
+    a: "b",
+  });
+  assertThrows(() => parsePrefs("[1]"));
+  assertThrows(() => parsePrefs('{"a":{"b":1}}'));
+  assertThrows(() => parsePrefs("not json"));
+});
+
+Deno.test("idle probe: CPU between two snapshots, per process and thread", () => {
+  const ms = 1e6; // requestProcInfo's cpuTime is in nanoseconds
+  const a: Snapshot = {
+    t: 0,
+    procs: [
+      {
+        pid: 1,
+        type: "parent",
+        cpu: 100 * ms,
+        threads: [{ name: "MainThread", tid: 10, cpu: 80 * ms }],
+      },
+      { pid: 2, type: "web", cpu: 5 * ms, threads: [] },
+    ],
+  };
+  const b: Snapshot = {
+    t: 30_000,
+    procs: [
+      {
+        pid: 1,
+        type: "parent",
+        cpu: 400 * ms,
+        threads: [
+          { name: "MainThread", tid: 10, cpu: 280 * ms },
+          { name: "DOM Worker", tid: 11, cpu: 50 * ms },
+        ],
+      },
+      { pid: 3, type: "preallocated", cpu: 6 * ms, threads: [] },
+    ],
+  };
+  const r = cpuBetween(a, b);
+  assertEquals(r.ms, 306);
+  assertEquals(r.percentOfOneCore, 1);
+  assertEquals(r.processes.map((p) => [p.type, p.ms]), [
+    ["parent", 300],
+    ["preallocated", 6],
+  ]);
+  assertEquals(r.threads, [
+    { name: "parent/MainThread", ms: 200 },
+    { name: "parent/DOM Worker", ms: 50 },
+  ]);
+});
+
+/** The body of `name = (...) => { ... }` in a page script, braces balanced. */
+function arrowBody(src: string, name: string): string {
+  const at = src.indexOf(`const ${name} = `);
+  assert(at >= 0, `${name} not found`);
+  const open = src.indexOf("{", at);
+  let depth = 0;
+  for (let i = open; i < src.length; i++) {
+    if (src[i] === "{") depth++;
+    else if (src[i] === "}" && --depth === 0) return src.slice(open, i + 1);
+  }
+  throw new Error(`${name}: unbalanced`);
+}
+
+const page = (name: string) =>
+  Deno.readTextFile(new URL(`./chrome/pages/${name}`, import.meta.url));
+
+Deno.test("memory page: its timers run only while it is shown", async () => {
+  const src = await page("memory.js");
+  const start = arrowBody(src, "startTimers");
+  assertEquals(src.split("setInterval(").length - 1, 2);
+  assertEquals(start.split("setInterval(").length - 1, 2);
+  const onVisibility = arrowBody(src, "onVisibility");
+  assert(onVisibility.includes("stopTimers()"));
+  assert(src.includes('addEventListener("visibilitychange", onVisibility)'));
+  assert(
+    src.includes('if (document.visibilityState === "visible") startTimers();'),
+  );
+});
+
+Deno.test("settings page: the update state is polled only while shown", async () => {
+  const src = await page("settings.js");
+  const updates = src.slice(src.indexOf("function renderUpdates"));
+  const body = updates.slice(0, updates.indexOf("\n  function "));
+  const onVisibility = arrowBody(body, "onVisibility");
+  assert(onVisibility.includes("clearInterval(timer)"));
+  assert(onVisibility.includes('document.visibilityState !== "visible"'));
+  assert(body.includes('addEventListener("visibilitychange", onVisibility)'));
+  // Every poll of the page starts behind a visibility test.
+  for (const m of body.matchAll(/setInterval\(draw/g)) {
+    const before = body.slice(Math.max(0, m.index! - 160), m.index);
+    assert(before.includes("visibilityState"), "poll behind a visibility test");
+  }
+});

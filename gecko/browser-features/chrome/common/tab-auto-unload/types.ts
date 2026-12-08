@@ -88,3 +88,34 @@ export const CHECK_INTERVAL_MS = 30_000;
 export const MIN_CHECK_INTERVAL_MS = 30_000;
 
 export const BYTES_PER_MB = 1024 * 1024;
+
+/** What a sleep pass reads of a tab to know whether it could sleep. */
+export interface SleepCandidateTab {
+  selected?: boolean;
+  undiscardable?: boolean;
+  lastAccessed?: number;
+  linkedBrowser?: { isConnected?: boolean } | null;
+}
+
+/**
+ * Whether a pass could put any tab to sleep now: a tab that is not the one in
+ * front, not kept awake, loaded, and unused for at least `floorMs` (pass the
+ * memory rule's floor, the shortest wait). A superset of what Firefox's
+ * TabUnloader lets a pass discard, so skipping the pass when this is false
+ * never leaves a tab awake that would have slept; it skips the memory reading
+ * of every process the pass starts with (idle and start pass, docs/light.md).
+ */
+export function hasSleepCandidate(
+  tabs: Iterable<SleepCandidateTab>,
+  now: number,
+  floorMs: number,
+): boolean {
+  for (const tab of tabs) {
+    if (tab.selected || tab.undiscardable) continue;
+    if (!tab.linkedBrowser?.isConnected) continue;
+    const last = tab.lastAccessed;
+    if (typeof last === "number" && now - last < floorMs) continue;
+    return true;
+  }
+  return false;
+}

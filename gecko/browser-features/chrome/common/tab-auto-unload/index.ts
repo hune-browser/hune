@@ -10,6 +10,7 @@ import {
   CHECK_INTERVAL_MS,
   DEFAULT_SETTINGS,
   DEFAULT_STATS,
+  hasSleepCandidate,
   LEGACY_TAB_SLEEP_EXCLUSION_PREF,
   MIN_CHECK_INTERVAL_MS,
   MIN_INACTIVE_MINUTES,
@@ -698,6 +699,15 @@ export default class TabAutoUnload extends NoraComponentBase {
     }
   }
 
+  /** The tabs of every browser window, as Firefox's TabUnloader walks them. */
+  private *allWindowTabs(): Generator<BrowserTab> {
+    for (const win of Services.wm.getEnumerator("navigator:browser")) {
+      const gb = (win as unknown as { gBrowser?: { tabs: BrowserTab[] } })
+        .gBrowser;
+      if (gb) yield* gb.tabs;
+    }
+  }
+
   /** Reads resident memory for the parent and every content process. */
   private async readTotalResident(): Promise<number> {
     try {
@@ -734,6 +744,17 @@ export default class TabAutoUnload extends NoraComponentBase {
       const now = Date.now();
       const stats = this.loadStats();
       if (!shouldRunCheck(this.settings, stats, now)) {
+        return;
+      }
+      // Nothing could sleep (one tab, or only tabs just used): no pass, and
+      // no reading of every process's memory every 30 s at idle.
+      if (
+        !hasSleepCandidate(
+          this.allWindowTabs(),
+          now,
+          inactivityFloorMs(this.settings, true),
+        )
+      ) {
         return;
       }
 

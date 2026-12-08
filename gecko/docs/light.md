@@ -1040,3 +1040,99 @@ Remember the Marionette limit above.
 | Tab unloading thresholds | Already Hune's (G7 table above). |
 | `captchadetection.actor.enabled` | Telemetry only, but its actor matches only captcha frames: nothing to gain on other pages. |
 | DevTools at start | `devtools-startup` registers a command-line handler and the keys; the tools load when opened. |
+
+## Idle and start pass (v1) (2026-12-08, issue #70, branch `perf-v1`)
+
+Goal for v1: less idle processor time and a shorter start, without touching
+features, privacy or security. The browser bench of 2026-12-08
+(`bench-browsers.ts`, i7-10700K, 5 rounds) gave Hune 8.1 % of one core at
+idle (Chrome and Edge 0.7 %, Firefox 12.3 %, Zen 9.5 %) and 1853 ms from
+launch to the first page loaded (Chrome 411, Edge 480, Firefox 2201).
+
+Method: the code read first (every timer, observer, poll, animation and
+startup import of Hune's layer and of the Floorp features Hune ships), then
+three short probes, one headless Hune at a time, below normal priority,
+while Thomas was on a call: CI portable build of `gecko` 5622448 (run
+48084667973), the bench's prefs and a local start page. Not quiet-PC
+figures: one run each, other test runs were using the CPU too.
+
+### What the probes found
+
+| Probe | What | Result |
+| --- | --- | --- |
+| 1 | `hune/idle-probe.ts` method, fresh profile: CPU of every process and thread (`ChromeUtils.requestProcInfo`) 15 to 45 s and 45 to 75 s after the start page loaded, the bench's window and the next | 15-45 s: **7.8 %** of one core (the bench's 8.1 %, without drawing anything: not the GPU process nor the compositor). 99 % in the parent process: main thread 567 ms, a DOM Worker 354 ms, IPDL Background 163 ms, BackgroundThreadPool 152 ms, network cache and sockets about 110 ms. 45-75 s: 3.6 %, main thread 653 ms. Start to first page 1726 ms |
+| 2 | Same, Gecko profiler from process start (`MOZ_PROFILER_STARTUP`, JS and native stacks, CPU per sample), profile cut by time | 15-45 s is Gecko's first start of a profile: Remote Settings fills its store from the packaged copies and checks their signatures (the worker is `RemoteSettings.worker.mjs`, canonical JSON for the signature), IndexedDB writes, `RemoteSecuritySettings` (intermediate certificates, CRLite), the add-on blocklist filter, `UpdateTimerManager`; all of it in a burst 25 to 35 s after the page. Hune's and Floorp's code: nothing measurable in that window. 45-75 s: one burst about 60 s after launch, 0.5 s of DirectWrite (`dwrite.dll`) on the main thread from a Gecko C++ task (no JS, no label; the runtime has no symbols to name it), then Hune's icon pass timer (below) |
+| 3 | `hune/idle-probe.ts --warm 75`: the same profile started once for 75 s, quit, started again (what a user's start is) | 15-45 s: **0.2 %** of one core (55 ms in 30 s). 45-75 s: 2.4 %, the same burst at about 60 s. Start to first page **878 ms** |
+
+Reading:
+
+- The bench measures the **first start of a new profile**, for every
+  browser. Gecko does one-time work there (Remote Settings stores, add-on
+  database, `XPIProvider.checkForChanges` 91 ms of the profiled start),
+  which is why Firefox and Zen are as high as Hune. On a profile already
+  started once, Hune's idle is 0.2 % in the same window and its start
+  878 ms (headless): 40 times less idle work, half the start.
+- What stays at every start is the burst at about 60 s (0.5 s of
+  DirectWrite, Gecko's), outside the bench's window. To find what starts it
+  (first suspect: the font loader of `gfx.font_loader.delay`), run probe 3
+  with `--gecko-profile` and that pref changed (a later burst names it).
+- Hune's own layer is quiet at idle: no endless animation, no poll that
+  runs for nothing. What it does at start is 15 % of the main thread's
+  time before the first page (profiled run: 231 of 1477 ms), listed below.
+
+### Ranked list
+
+Expected saving: in the bench (fresh profile, 15-45 s window, start to
+first page) and for a user (warm profile, a day of use). Gecko's own work
+is listed for the reader, not as something to change.
+
+| # | Source | Where | Mechanism | Expected saving | Risk | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Remote Settings stores and signatures, IndexedDB, intermediates, CRLite, blocklist | Gecko (`services-settings`, `RemoteSecuritySettings`, `Blocklist`) | One-time fill of a new profile, then a poll a day | Most of the bench's 7.8 %; nothing on a warm profile | Security: certificate revocation, intermediates, add-on blocklist | **Kept.** Measure warm (below) |
+| 2 | Burst at about 60 s, 0.5 s of DirectWrite on the main thread | Gecko C++ task, every start | Not identified (no symbols) | 0.5 s of CPU once per start, outside the bench's window | Unknown until named | To identify (probe 3 with `--gecko-profile`) |
+| 3 | Floorp's space Sync (`WorkspacesSyncController`) | `workspaces/index.ts:106`, `workspacesSync.ts:264` (`initialize` after `promiseAllWindowsRestored`), `FloorpWorkspacesSync.sys.mts:50` (imports Firefox Sync's engines) | Builds a Sync engine and captures the spaces' tabs, though Firefox accounts are off by policy; a capture 750 ms after every tab event (`workspacesSync.ts:630`) | 84 ms of the profiled start (about half of it real), right when the first page loads; the captures while browsing | **High**: `canOpenWorkspaceTab` (`workspacesService.ts:283`) refuses tabs in a space until the controller is active, so removing or deferring it breaks opening tabs | Not changed. Needs `canOpenWorkspaceTab` to accept no controller, and a QA run of spaces |
+| 4 | Feature modules started one after another after `SessionStore.promiseInitialized` | `bridge/loader-features/loader/index.ts:127-160` | Every kept feature's `init` on the main thread while the first page loads | Part of the 231 ms (profiled); hune-theme 21 ms, loader 18 ms, i18next 10 ms | Medium: a feature started late misses early events (keys, menus, restored splits) | Not changed. Candidate: start the features no first paint needs (palette, glance, copy, zoom, launcher, media) at idle, one by one, with the QA run |
+| 5 | Floorp's web app handler and restart | `NoranekoStartup.sys.mts:621`, `:695` | Imports `SsbCommandLineHandler` (and its runtime) before the first window; no web app can be made in Hune | 6 ms profiled | Low | Not changed (Floorp file; to decide with #3) |
+| 6 | Hune pages' existence check | `NoranekoStartup.sys.mts:471`, `:523` | `fetch()` of each `chrome://hune-pages` page at every start to register `about:` pages | 4 ms profiled | Low, but `hune-test` is packaged only with `--test-page` | Not changed |
+| 7 | Tab sleep pass reading every process's memory | `tab-auto-unload/index.ts:646`, `:714` | Every 30 s (one window does it), `ChromeUtils.requestProcInfo` walks all processes and threads, even with one tab | One process walk per 30 s; inside the bench's window, one | None (skips only passes that cannot sleep a tab) | **Changed** (below) |
+| 8 | Memory page's 1 s and 5 s timers, settings' 2 s update poll | `hune/chrome/pages/memory.js:375`, `settings.js:2106` | Ran while the page sat in a background tab (the settings poll from the page's load, whatever section was shown) | 1 wake a second per hidden memory page, 1 per 2 s per hidden settings page | None | **Changed** (below) |
+| 9 | Idle memory reclaim poll | `idle-memory-reclaim/index.ts:487` | 60 s timer per window, also while the user is active (it only acts after 5 min idle) | 1 wake a minute per window | Low; Floorp file not in `TOUCHED.md` | Not changed: only worth it with #4 |
+| 10 | Hune's icon pass timer | `hune-theme/index.ts:492` | 60 s after each window opens: imports `HuneFavicons.sys.mjs` (and `HuneImportCore`, `HuneIconFinder`), which runs once a day at most | A few ms per window | Its import registers the history-clearing observer (`HuneFavicons.sys.mjs:144`) that deletes the retry file: importing it only when due would leave origins behind after "clear history" | Not changed (privacy) |
+| 11 | Sidebar tools wait | `hune-theme/layout.ts:108` | Looks for `<sidebar-main>`'s tools every 250 ms, at most 10 s, per window | Bounded, a few ms | Low | Not changed |
+| 12 | Day relabel | `hune-theme/index.ts:488` | 10 min interval per window | Negligible | | Kept |
+| — | Checked and quiet at idle | `misc.css:520`, `:555` (spinner and gust: only while the selected tab loads); `appmenu.ts:270` (memory figure: only while the menu is open); `hune-glance/index.ts:277` (only while a Glance is open); `workspaces-panels.tsx:247` (web panels, out of the bundle); `designs/browser.css:149` (Floorp OS tabs only); `workspaces/toolbar/toolbar-element.tsx` (bounded since RC5 pass 2) | | | | |
+
+### Changed
+
+| Change | Files | Proven by | Effect, and how to see it |
+| --- | --- | --- | --- |
+| The 30 s tab sleep pass returns before reading memory when no tab of any window could sleep: not the one in front, not kept awake, loaded, unused for at least the memory rule's floor (1 min). A superset of what Firefox's `TabUnloader` lets the pass discard, so no tab stays awake that would have slept | `tab-auto-unload/types.ts` (`hasSleepCandidate`), `index.ts` (`checkMemory`, `allWindowTabs`) | `hune/idle_test.ts` (the rule, and the candidate check before the memory read) | One `requestProcInfo` (every process and thread walked) less per 30 s while nothing can sleep: one tab, or tabs used in the last minute. Too small for the bench; `hune/idle-probe.ts --warm 75 --windows 60-360` on one tab, before and after: parent `Timer` and `MainThread` time over 5 min |
+| The memory page's timers and the settings page's update poll run only while the page is shown; shown again, the page redraws at once | `hune/chrome/pages/memory.js`, `settings.js` (`renderUpdates`) | `hune/idle_test.ts` (source checks: every interval starts behind the visibility test) | No wake-up from a hidden memory or settings tab. Check by hand: open `hune://memory` and Settings, switch to another tab, `about:processes` shows no CPU for the parent's main thread from them |
+| `hune/idle-probe.ts` | new | `hune/idle_test.ts` (windows, CPU between two snapshots); run once against the CI build (probe 3 above) | The tool for this section: per process and per thread, fresh or warm profile, Gecko profile optional |
+
+No pref changed, no feature removed, no Floorp file touched beyond the two
+`tab-auto-unload` files `TOUCHED.md` already lists.
+
+### Measuring it (when the PC is free)
+
+1. **Warm profile first**, Hune alone, headless, low priority (2 to 3 min):
+   `cmd /c start /belownormal /b /wait deno run -A hune/idle-probe.ts --bin <Hune> --warm 75 --out <dir>\warm.json`.
+   Expected for the CI build of `gecko`: 15-45 s under 0.5 % of one core,
+   a burst at about 60 s, start to first page under 1 s. Then the build of
+   this branch: the same within noise (the changes save wake-ups, not
+   seconds).
+2. **The bench as it is** (fresh profiles): `deno run -A hune/bench-browsers.ts --hune <Hune> --yes`.
+   Expected: unchanged by this branch (one memory walk less inside the
+   30 s window at most). It measures first starts; to compare browsers
+   the way people use them, the bench needs a warm round: start each
+   browser once on the profile for 90 s, quit, then measure (a change to
+   `bench-browsers.ts`, on the `bench-browsers` branch).
+3. **The 60 s burst**: `idle-probe.ts --warm 75 --windows 45-75,105-135`
+   twice, the second time with `--prefs '{"gfx.font_loader.delay":120000}'`:
+   if the burst moves from the first window to the second, it is the font
+   loader, and its cost depends on the fonts installed (Thomas's PC vs the
+   runner). Not a pref to change before that is known.
+4. **Start, Hune's part**: `idle-probe.ts --warm 75 --gecko-profile <file>`,
+   open the profile at profiler.firefox.com, select the range from first
+   paint to the page load, filter `noraneko`: workspaces Sync (#3) and the
+   feature inits (#4) are the two items worth a change after v1.
