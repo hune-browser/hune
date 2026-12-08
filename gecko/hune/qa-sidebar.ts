@@ -274,10 +274,10 @@ export async function checkCompactReveal(
         m,
         `${RECT} const tb = document.getElementById("navigator-toolbox");
          const css = getComputedStyle(document.documentElement);
-         // The bar floats inside the page card (compact.css): the card's top
-         // edge plus the float inset.
+         // RC10 (C1): the bar comes out of the window's top edge with the
+         // peek inset, as the peeking sidebar does from its side.
          const card = r(document.getElementById("tabbrowser-tabbox"));
-         const inset = card.top + (parseFloat(css.getPropertyValue("--hune-float-inset")) || 0);
+         const inset = parseFloat(css.getPropertyValue("--hune-peek-inset")) || 0;
          return { toolbox: r(tb), card, opacity: getComputedStyle(tb).opacity, inset };`,
       );
       result.bar = bar;

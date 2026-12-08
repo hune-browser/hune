@@ -88,24 +88,21 @@ Deno.test("B15: a collapse from a resize is undone once the window grows", () =>
   assert(shouldExpandAgain(900, 960), "clearly wider");
 });
 
-Deno.test("C1: the compact top bar floats inside the page card, rounded", () => {
+Deno.test("C1 (RC10): the compact top bar comes out of the window's top edge, rounded", () => {
   const compact = css("compact.css");
   const rule = compact.match(
     /:not\(\[hune-compact-mode="left"\]\) #navigator-toolbox \{[^}]*\}/g,
   )?.join("\n") ?? "";
   // border-radius as one value: the four corners alike.
   assert(/border-radius: var\(--hune-r-tile\) !important;/.test(rule), rule);
+  // The peeking sidebar's inset from the window's sides, not a pill
+  // floating inside the page card.
+  assert(rule.includes("margin-inline: var(--hune-peek-inset)"), rule);
   assert(
-    rule.includes(
-      "margin-inline: calc(var(--hune-gap) + var(--hune-float-inset))",
-    ),
-    rule,
+    compact.includes("0px))) + var(--hune-peek-inset)))"),
+    "the peek lands the peek inset under the window's top edge",
   );
-  assert(
-    compact.includes("+ var(--hune-card-top) + var(--hune-float-inset)))"),
-    "the peek lands an inset under the card's top",
-  );
-  assert(css("tokens.css").includes("--hune-float-inset: 6px;"));
+  assert(!css("tokens.css").includes("--hune-float-inset"));
 });
 
 Deno.test("G1: a hidden top bar keeps the Windows buttons in a strip", () => {

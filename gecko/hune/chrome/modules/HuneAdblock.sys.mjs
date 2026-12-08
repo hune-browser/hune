@@ -42,26 +42,78 @@ export async function adblockState(deps) {
 }
 
 /**
- * Moves uBlock's button from the toolbar to the extensions panel, once,
- * right after a fresh install. The button does not exist yet when install
- * returns, so a listener waits for it. Pinning it back by hand stays.
+ * Moves an add-on's button (uBlock's by default) from the toolbar to the
+ * extensions panel, once, right after a fresh install. The button does not
+ * exist yet when install returns, so a listener waits for it. Pinning it
+ * back by hand stays.
  */
-export function unpinFromToolbar(deps) {
+export function unpinFromToolbar(deps, widget = UBLOCK_WIDGET) {
   const cui = deps.CustomizableUI;
-  const move = () => cui.addWidgetToArea(UBLOCK_WIDGET, cui.AREA_ADDONS);
-  if (cui.getPlacementOfWidget(UBLOCK_WIDGET)) {
+  const move = () => cui.addWidgetToArea(widget, cui.AREA_ADDONS);
+  if (cui.getPlacementOfWidget(widget)) {
     move();
     return;
   }
   const listener = {
     onWidgetAfterCreation(widgetId) {
-      if (widgetId !== UBLOCK_WIDGET) return;
+      if (widgetId !== widget) return;
       cui.removeListener(listener);
       deps.defer(move);
     },
   };
   cui.addListener(listener);
 }
+
+/** The toolbar button Gecko makes for an add-on (ExtensionCommon.makeWidgetId). */
+export function widgetIdOf(addonId) {
+  return addonId.toLowerCase().replace(/[^a-z0-9_-]/g, "_") + "-browser-action";
+}
+
+/** Set once the buttons left on the toolbar before RC10 went to the panel. */
+export const UNPIN_ONCE_PREF = "hune.extensions.unpinnedOnce";
+
+/**
+ * No extension is pinned by default (RC10, E1): every add-on installed from
+ * now on (welcome tour import, addons.mozilla.org, a file) puts its button in
+ * the extensions panel, even when its manifest asks for the toolbar. An
+ * update, or a button already placed, is left where it is. Once per profile,
+ * the buttons earlier versions left on the toolbar move too. Returns the
+ * function that stops watching.
+ */
+export function keepExtensionsUnpinned(deps) {
+  const cui = deps.CustomizableUI;
+  if (!deps.prefs.getBoolPref(UNPIN_ONCE_PREF, false)) {
+    for (const id of cui.getWidgetIdsInArea(cui.AREA_NAVBAR)) {
+      if (!id.endsWith("-browser-action")) continue;
+      try {
+        cui.addWidgetToArea(id, cui.AREA_ADDONS);
+      } catch (e) {
+        console.error(TAG, "unpin", id, e);
+      }
+    }
+    deps.prefs.setBoolPref(UNPIN_ONCE_PREF, true);
+  }
+  const placed = new Map();
+  const listener = {
+    onInstalling(addon) {
+      placed.set(addon.id, !!cui.getPlacementOfWidget(widgetIdOf(addon.id)));
+    },
+    onInstalled(addon) {
+      const had = placed.get(addon.id);
+      placed.delete(addon.id);
+      if (had || addon.type !== "extension") return;
+      try {
+        unpinFromToolbar(deps, widgetIdOf(addon.id));
+      } catch (e) {
+        console.error(TAG, "unpin", addon.id, e);
+      }
+    },
+  };
+  deps.AddonManager.addAddonListener(listener);
+  return () => deps.AddonManager.removeAddonListener(listener);
+}
+
+let unpinning = false;
 
 /** As the policy's "private_browsing": true did. */
 async function allowPrivate(deps, addon) {
@@ -219,6 +271,12 @@ function geckoDeps() {
 
 export const HuneAdblock = {
   state: () => adblockState(geckoDeps()),
+  /** Starts keepExtensionsUnpinned once per session (every window asks). */
+  keepExtensionsUnpinned() {
+    if (unpinning) return;
+    unpinning = true;
+    keepExtensionsUnpinned(geckoDeps());
+  },
   /** The last turn on failed and nothing has succeeded since. */
   failed: () => Services.prefs.getBoolPref(FAILED_PREF, false),
   /**

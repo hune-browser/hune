@@ -157,16 +157,17 @@
 }
 
 :root[hune-theme][hune-launcher] #urlbar {
-  /* A large field, 46 % of the window wide (480 px at least), centred, its
-     middle a third of the way down (RC4 test: it was too small). */
-  --urlbar-height: 52px;
+  /* A large field, 42 % of the window wide (440 px at least), centred, its
+     middle a third of the way down (RC4 test: it was too small; RC10, C4:
+     46 % and 52 px were a little too big). */
+  --urlbar-height: 48px;
   position: fixed !important;
   top: calc(100vh / 3 - var(--urlbar-height) / 2) !important;
-  left: calc(50vw - max(240px, 23vw)) !important;
-  width: max(480px, 46vw) !important;
+  left: calc(50vw - max(220px, 21vw)) !important;
+  width: max(440px, 42vw) !important;
   height: var(--urlbar-height) !important;
   min-height: var(--urlbar-height) !important;
-  font-size: 18px !important;
+  font-size: 17px !important;
   animation: hune-launcher-in .18s var(--hune-ease-soft);
 }
 
@@ -178,9 +179,27 @@
   box-shadow: 0 24px 64px var(--hune-card-shadow), 0 2px 8px var(--hune-card-shadow) !important;
 }
 
+/* RC10 (C4): the field alone holds the focus here; the popups' quiet line
+   instead of the 2 px focus ring, and with results open the same line and
+   the one shadow go round the field and its results together (topbar.css,
+   "open"). */
+:root[hune-theme][hune-launcher] #urlbar:is([focused], [open]) > :is(#urlbar-background, .urlbar-background) {
+  outline: none !important;
+  border: 1px solid var(--hune-popup-line) !important;
+}
+
+:root[hune-theme][hune-launcher] #urlbar[open] > :is(#urlbar-background, .urlbar-background) {
+  box-shadow: none !important;
+}
+
+:root[hune-theme][hune-launcher] #urlbar[open] .urlbarView-background {
+  background: var(--hune-panel) !important;
+  box-shadow: 0 24px 64px var(--hune-card-shadow), 0 2px 8px var(--hune-card-shadow) !important;
+}
+
 :root[hune-theme][hune-launcher] #urlbar-input {
   text-align: start !important;
-  font-size: 18px !important;
+  font-size: 17px !important;
 }
 
 :root[hune-theme][hune-launcher] #urlbar .urlbar-input-container {

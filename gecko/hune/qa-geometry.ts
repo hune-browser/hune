@@ -7,8 +7,8 @@
 //                    bar shown or not: the page card stands a gap from the
 //                    window's sides and bottom, and from its top too when
 //                    the top bar hides; the peeking sidebar spans the card's
-//                    height and the peeking top bar floats an inset inside
-//                    it; walking the modes in sequence brings each state
+//                    height and the peeking top bar comes out of the window's
+//                    top edge (RC10); walking the modes in sequence brings each state
 //                    back where it was, and a bookmarks bar shown then
 //                    hidden leaves no strip behind (points 2 and 4).
 //   split-symmetry   a two-page split in each compact mode: the panes fill
@@ -120,7 +120,7 @@ const GEOMETRY = `
     toolbox: r(tb), toolboxShown: getComputedStyle(tb).opacity !== "0",
     sidebar: r(sb), sidebarShown: getComputedStyle(sb).opacity !== "0",
     expanded: document.getElementById("tabbrowser-tabs").hasAttribute("expanded"),
-    gap: px("--hune-gap"), cardTop: px("--hune-card-top") || 4, inset: px("--hune-float-inset"),
+    gap: px("--hune-gap"), cardTop: px("--hune-card-top") || 4, inset: px("--hune-peek-inset"),
     motion: root.getAttribute("hune-layout-motion"),
     bookmarks: document.getElementById("PersonalToolbar").getBoundingClientRect().height,
   };`;
@@ -306,17 +306,20 @@ export async function checkCompactMargins(
           const top = await run<Record<string, Box>>(m, PEEK, [
             "hune-topbar-peek",
           ]);
+          // RC10 (C1): out of the window's top edge, as the peeking
+          // sidebar comes out of its side: the peek inset from the top edge
+          // and from both sides of the window.
           const gaps = {
-            top: top.toolbox.t - top.card.t,
-            left: top.toolbox.l - top.card.l,
-            right: top.card.r - top.toolbox.r,
+            top: top.toolbox.t,
+            left: top.toolbox.l,
+            right: g.win.w - top.toolbox.r,
           };
           if (
             !near(gaps.top, g.inset) || !near(gaps.left, g.inset) ||
             !near(gaps.right, g.inset)
           ) {
             bad(
-              `${combo}: the peeking top bar is not an inset inside the card`,
+              `${combo}: the peeking top bar does not come out of the window's top edge with the peek inset`,
               {
                 gaps,
                 inset: g.inset,

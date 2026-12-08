@@ -14,3 +14,7 @@ pref("hune.topbar.mode", "normal");
 pref("hune.urlbar.align", "left");
 // The address field's widest width in px (360 to 1200).
 pref("hune.urlbar.width", 720);
+// The reload button (RC10, C3): "left" (always visible, the default),
+// "urlbar" (in the address field, on hover) or "hidden" (F5 and Ctrl+R
+// still reload). Settings > Appearance, hune-theme/reload.ts.
+pref("hune.topbar.reload", "left");

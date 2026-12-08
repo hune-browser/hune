@@ -233,12 +233,57 @@
       return url;
     }
   }
+  // RC10 (E4): the tabs' rule for icons at night (hune-tabs/icons.ts, the
+  // same formula and threshold; icon_plate_test.ts keeps them equal): a
+  // light plate only under an icon too dark to read.
+  const DARK_ICON = 0.22;
+  function iconLightness(data) {
+    let sum = 0;
+    let weight = 0;
+    for (let i = 0; i + 3 < data.length; i += 4) {
+      const a = data[i + 3] / 255;
+      if (a < 0.2) continue;
+      const l = (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) /
+        255;
+      sum += l * a;
+      weight += a;
+    }
+    return weight ? sum / weight : null;
+  }
+  async function markDark(img, url) {
+    try {
+      // No icon stored: page-icon: draws Firefox's globe, in the text
+      // colour on the page, never too dark.
+      if (hasServices) {
+        const { PlacesUtils } = ChromeUtils.importESModule(
+          "resource://gre/modules/PlacesUtils.sys.mjs",
+        );
+        const stored = await PlacesUtils.favicons.getFaviconForPage(
+          Services.io.newURI(url),
+        );
+        if (!stored) return;
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 16;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, 16, 16);
+      const l = iconLightness(ctx.getImageData(0, 0, 16, 16).data);
+      img.toggleAttribute("hune-dark-icon", l !== null && l < DARK_ICON);
+    } catch (_) {
+      // An icon that cannot be read: no plate.
+    }
+  }
+  const FALLBACK_ICON = "chrome://hune-pages/content/favicon.svg";
   function icon(url) {
     const img = document.createElement("img");
     img.alt = "";
+    img.onload = () => {
+      if (img.src !== FALLBACK_ICON) markDark(img, url);
+    };
     img.src = `page-icon:${url}`;
     img.onerror = () => {
-      img.src = "chrome://hune-pages/content/favicon.svg";
+      img.removeAttribute("hune-dark-icon");
+      img.src = FALLBACK_ICON;
     };
     return img;
   }

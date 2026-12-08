@@ -149,13 +149,12 @@
    half a gap in from the window's sides with the page card's rounding, as
    the peeking sidebar is. Its sides are set while it is hidden too, so
    coming back changes nothing but its place: the page card never moves. */
-/* agent G1 (RC6, C1 again): the bar floats inside the page card, a small
-   inset from its top and sides, so the page shows all round it and each of
-   its four rounded corners reads (Thomas: "il passe au-dessus, il décale
-   pas tout le truc, il faudrait les arrondir"). Flush with the card's top
-   edge it read as a flat strip glued to the page. */
+/* RC10 (Thomas, C1): floating inside the page card it read as a pill. It
+   comes out of the window's top edge as the peeking sidebar comes out of
+   its side edge: the same half-gap inset from the edge and from the
+   window's sides, the same rounding. */
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"]) #navigator-toolbox {
-  margin-inline: calc(var(--hune-gap) + var(--hune-float-inset)) !important;
+  margin-inline: var(--hune-peek-inset) !important;
   border-radius: var(--hune-r-tile) !important;
   z-index: var(--z-topbar-float, 11);
 }
@@ -169,14 +168,31 @@
 
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"])[hune-topbar-peek] #navigator-toolbox,
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"]) #navigator-toolbox:focus-within {
-  /* The card's top plus the inset. */
-  transform: translateY(calc(var(--hune-toolbox-h, calc(var(--hune-bar) + var(--hune-bookmarks-h, 0px))) + var(--hune-card-top) + var(--hune-float-inset)));
+  /* Its own height, plus the inset from the window's top edge. */
+  transform: translateY(calc(var(--hune-toolbox-h, calc(var(--hune-bar) + var(--hune-bookmarks-h, 0px))) + var(--hune-peek-inset)));
   opacity: 1;
   /* Solid while it floats over the page: the frame behind may be see-through. */
   background-color: var(--hune-peek-bg) !important;
   background-image: none !important;
   box-shadow: var(--shadow-2);
   transition: transform var(--hune-anim) var(--hune-ease-wind), opacity calc(var(--hune-anim) / 2) var(--hune-ease-soft);
+}
+
+/* Icons only, in and out (RC10, C2; hune-theme/icons-motion.ts): the
+   sidebar's width is pinned where it was ("start"), then slides to where it
+   goes ("run"). The attribute twice outranks the icons-only width
+   (sidebar.css). */
+:root[hune-theme][hune-icons-motion][hune-icons-motion]:has(#tabbrowser-tabs[orient]) #sidebar-container {
+  width: var(--hune-icons-w) !important;
+  min-width: var(--hune-icons-w) !important;
+  max-width: var(--hune-icons-w) !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  transition: none !important;
+}
+
+:root[hune-theme][hune-icons-motion="run"][hune-icons-motion]:has(#tabbrowser-tabs[orient]) #sidebar-container {
+  transition: width var(--hune-anim) var(--hune-ease-wind), min-width var(--hune-anim) var(--hune-ease-wind), max-width var(--hune-anim) var(--hune-ease-wind) !important;
 }
 
 /* In compact mode the tab list does not rise beside the bookmarks bar. */

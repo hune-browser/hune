@@ -374,6 +374,22 @@
               keywords: "topbar toolbar hide reduce",
             },
             {
+              // RC10 (C3): always on the left (default), in the address
+              // field on hover, or hidden (hune-theme/reload.ts).
+              kind: "select",
+              label: "Reload button",
+              hint: "F5 and Ctrl+R reload in every case.",
+              pref: "hune.topbar.reload",
+              type: "string",
+              fallback: "left",
+              options: [
+                ["left", "On the left"],
+                ["urlbar", "In the address bar, on hover"],
+                ["hidden", "Hidden"],
+              ],
+              keywords: "reload refresh button f5 address",
+            },
+            {
               kind: "select",
               label: "Compact mode",
               hint: "Also in the menu of a right click on the sidebar.",

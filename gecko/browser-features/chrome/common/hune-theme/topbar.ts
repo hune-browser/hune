@@ -5,8 +5,8 @@
 // Puts the address field over the page, not over the window: it starts at
 // the page card's left edge (the line the page itself starts on), never
 // goes into the buttons on either side, and is at most URLBAR_MAX wide. The
-// bookmarks bar follows the field, right under it and exactly as wide, and
-// the tab list rises into the empty space left of the bookmarks bar. Sizes are measured live because the
+// bookmarks bar starts at the page card's start (RC10, C3), and the tab list
+// rises into the empty space left of the bookmarks bar. Sizes are measured live because the
 // sidebar can be resized, hidden or folded away (compact mode).
 
 import type { Span, UrlbarPlace } from "./types.ts";
@@ -47,9 +47,6 @@ export function domainOf(spec: string): string {
     return "";
   }
 }
-
-/** Least room (px) the bookmarks bar needs after the field's start. */
-export const BOOKMARKS_MIN_ROOM = 240;
 
 export const DOMAIN_ID = "hune-urlbar-domain";
 
@@ -320,14 +317,15 @@ export function alignTopBar(doc: Document): () => void {
         `${left - start - drift}px`,
       );
     }
-    // The bookmarks bar starts at the field, and falls back to the card's
-    // start when the field is squeezed against the card's end: it never
-    // starts where its items would run over the sidebar.
-    const bookmarksStart = left > cardRect.right - BOOKMARKS_MIN_ROOM
-      ? cardRect.left
-      : left;
-    root.style.setProperty("--hune-url-left", `${bookmarksStart}px`);
-    root.style.setProperty("--hune-url-width", `${width}px`);
+    // RC10 (C3): the bookmarks bar starts at the page card's start, as in
+    // Zen, in every layout (full sidebar, icons only, sidebar hidden), and
+    // may use the card's whole width: never over the sidebar, never pushed
+    // right by the buttons before the field.
+    root.style.setProperty("--hune-url-left", `${Math.round(cardRect.left)}px`);
+    root.style.setProperty(
+      "--hune-url-width",
+      `${Math.round(cardRect.right - cardRect.left)}px`,
+    );
     // The bookmarks bar's height, for the tab list to rise beside it.
     const bookmarks = doc.getElementById("PersonalToolbar");
     const bmHeight = bookmarks && visible(bookmarks)
