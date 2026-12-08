@@ -163,7 +163,13 @@ export function shownAddress(spec: string): string | null {
   const o = owner(m[1].toLowerCase());
   if (!o) return null;
   const ref = (m[3] ?? "").slice(1);
-  const section = o.firefox ? settingsSection(ref) : ref;
+  // A fragment that is not a section name is the page's own state (the
+  // translator writes #src=detect&trg=fr): it stays out of the address.
+  const section = o.firefox
+    ? settingsSection(ref)
+    : /^[\w-]+$/.test(ref)
+    ? ref
+    : "";
   return `hune://${o.name}${section ? `/${section}` : ""}${m[2] ?? ""}`;
 }
 

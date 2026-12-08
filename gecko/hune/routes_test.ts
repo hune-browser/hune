@@ -221,4 +221,14 @@ Deno.test("CA-02 : the new tab's search uses the same routes", () => {
 Deno.test("E2 : the page translator shows as hune://translations", () => {
   assertEquals(shownAddress("about:translations"), "hune://translations");
   assertEquals(huneToAbout("hune://translations"), "about:translations");
+  // The translator keeps its languages in the fragment: not a section.
+  assertEquals(
+    shownAddress("about:translations#src=detect"),
+    "hune://translations",
+  );
+  assertEquals(
+    shownAddress("about:translations#src=en&trg=fr&text=hi"),
+    "hune://translations",
+  );
+  assertEquals(shownAddress("about:history#today"), "hune://history/today");
 });

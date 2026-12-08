@@ -1462,6 +1462,12 @@ export async function explore(o: PhaseOptions): Promise<void> {
       });
     }
     await act("page-translations", async (m) => {
+      // Marionette turns translations off on the default branch; a real
+      // profile has them on (G3: the "unblock" banner came from this).
+      await chrome(
+        m,
+        `Services.prefs.setBoolPref("browser.translations.enable", true);`,
+      );
       const ok = await page(m, "about:translations");
       const title = await chrome<string>(
         m,

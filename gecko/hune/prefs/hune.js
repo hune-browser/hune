@@ -182,6 +182,9 @@ pref("browser.vpn_promo.enabled", false);
 pref("browser.promo.focus.enabled", false);
 pref("browser.promo.pin.enabled", false);
 pref("browser.contentblocking.report.vpn.enabled", false);
+// The local AI engine stays off. The page translator (hune://translations,
+// Translate in the site panel) runs on its own engine, gated only by
+// browser.translations.enable, which stays on (RC6 G3).
 pref("browser.ml.enable", false);
 pref("browser.ml.chat.enabled", false);
 pref("browser.ml.chat.shortcuts", false);

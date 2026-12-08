@@ -19,8 +19,11 @@ import {
 async function withHune(
   bin: string,
   fn: (m: Awaited<ReturnType<typeof start>>["m"]) => Promise<void>,
+  prefs: Record<string, string | number | boolean> = {},
 ): Promise<void> {
-  const s = await start(bin, { prefs: { "hune.onboarding.done": true } });
+  const s = await start(bin, {
+    prefs: { "hune.onboarding.done": true, ...prefs },
+  });
   try {
     await s.m.setContext("chrome");
     await sleep(3000);
@@ -83,7 +86,14 @@ export async function checkUrlbarLoader(
   });
 }
 
-/** E2: about:translations shows as hune://translations, no engine name. */
+/**
+ * E2: about:translations shows as hune://translations, no engine name.
+ * RC6 G3: the page is usable. Its engine (Bergamot) does not depend on
+ * browser.ml.enable; it is off only when browser.translations.enable is,
+ * which Marionette's recommended prefs set on the default branch (that is
+ * what showed the "unblock" banner in the autotest). The user value here
+ * stands for a real profile, where the pref is on.
+ */
 export async function checkTranslationsName(
   bin: string,
   d: Record<string, unknown>,
@@ -91,13 +101,46 @@ export async function checkTranslationsName(
 ): Promise<void> {
   await withHune(bin, async (m) => {
     await openTab(m, "about:translations");
+    await sleep(2000);
+    await m.setContext("content");
+    const page = await poll<Record<string, unknown> | null>(
+      () =>
+        m.executeScript(`
+          const shown = (id) => { const e = document.getElementById(id); return !!e && !e.hidden && e.getClientRects().length > 0; };
+          const area = document.getElementById("about-translations-source-textarea");
+          if (!area || document.body.style.visibility !== "visible") return null;
+          return { href: location.href,
+            blocked: shown("about-translations-feature-blocked-info-message"),
+            policy: shown("about-translations-policy-disabled-info-message"),
+            loadError: shown("about-translations-language-load-error-message"),
+            main: shown("about-translations-main-user-interface"),
+            areaDisabled: area.disabled };
+        `),
+      Boolean,
+      20,
+    );
+    d.translationsPage = page;
+    if (
+      !page || page.blocked || page.policy || page.loadError || !page.main ||
+      page.areaDisabled
+    ) {
+      f.push(finding(
+        "translations-name",
+        "the translator page is blocked or not usable",
+        JSON.stringify(page),
+        "visible bug",
+        "hune/prefs/hune.js",
+      ));
+    }
     await m.setContext("chrome");
     const shown = await poll<{ url: string; label: string } | null>(
       () =>
         m.executeScript(`
           const label = gBrowser.selectedTab.label;
+          // The page has written its languages in the fragment by now
+          // (#src=detect): the bar must still show the bare address.
           return label && label !== "about:translations" || gURLBar.value.startsWith("hune:")
-            ? { url: gURLBar.value, label } : null;
+            ? { url: gURLBar.value, label, spec: gBrowser.currentURI.spec } : null;
         `),
       Boolean,
       20,
@@ -121,7 +164,7 @@ export async function checkTranslationsName(
         "hune/locales.ts",
       ));
     }
-  });
+  }, { "browser.translations.enable": true });
 }
 
 /** D3: a private window's new tab shows Hune's private mark. */
