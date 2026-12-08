@@ -16,8 +16,11 @@ export type Stop = string | CustomColor;
 /** How one space looks (design/refonte/07-space-theme.html). */
 export interface SpaceTheme {
   fill: "plain" | "gradient";
-  /** Plain uses the first stop only. */
-  stops: [Stop, Stop];
+  /**
+   * One to three colours (RC10, B1). Plain uses the first only; the first
+   * is the space's own colour, which the controls take.
+   */
+  stops: Stop[];
   /** Gradient direction, CSS degrees (0 = towards the top). */
   angle: number;
   /** Frost, 0 to 40: how soft the gradient's transition is. */
@@ -43,6 +46,9 @@ export interface Preset {
 /** A theme worked out for day or night: what the CSS variables say. */
 export interface ResolvedTheme {
   g1: string;
+  /** The middle of the gradient: the second of three colours, else halfway. */
+  gm: string;
+  /** The end of the gradient: the last colour. */
   g2: string;
   angle: number;
   ink: string;

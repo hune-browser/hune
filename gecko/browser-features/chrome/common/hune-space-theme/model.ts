@@ -89,6 +89,9 @@ const PRESET_OF_LOOK: Record<string, string> = {
 /** The eight quick directions of the panel. */
 export const DIRECTIONS = [0, 45, 90, 135, 180, 225, 270, 315];
 
+/** A gradient has two or three colours (RC10, B1). */
+export const MAX_STOPS = 3;
+
 export const LIMITS = {
   blur: [0, 40],
   transparency: [0, 50],
@@ -102,10 +105,7 @@ export function presetOf(key: string): Preset | undefined {
 
 /** The theme a space starts from when the panel opens on it. */
 export function defaultTheme(lookColor?: string): SpaceTheme {
-  // A free colour of the space card (RC6, B4) is its own stop.
-  const stop: Stop = lookColor && HEX.test(lookColor)
-    ? customColor(lookColor, "day")
-    : (lookColor && PRESET_OF_LOOK[lookColor]) || "sand";
+  const stop = stopOfLook(lookColor);
   return {
     fill: "plain",
     stops: [stop, stop],
@@ -115,6 +115,22 @@ export function defaultTheme(lookColor?: string): SpaceTheme {
     glow: true,
     follow: true,
   };
+}
+
+/**
+ * The stop a look colour (hune-spaces/looks.ts COLORS key or a free
+ * "#RRGGBB", RC6 B4) gives: its preset, or the free colour itself.
+ */
+export function stopOfLook(lookColor?: string): Stop {
+  return lookColor && HEX.test(lookColor)
+    ? customColor(lookColor, "day")
+    : (lookColor && PRESET_OF_LOOK[lookColor]) || "sand";
+}
+
+/** The look colour a stop shows in the space card: a COLORS key or "#RRGGBB". */
+export function lookOfStop(stop: Stop): string {
+  if (typeof stop !== "string") return stop.day;
+  return presetOf(stop)?.look ?? "dusk";
 }
 
 const clamp = (n: number, lo: number, hi: number) =>
@@ -153,10 +169,12 @@ function num(v: unknown, fallback: number, lo: number, hi: number): number {
 
 /** The theme as the space's look keeps it. */
 export function toFlat(theme: SpaceTheme): FlatTheme {
+  const [first, second, third] = theme.stops;
   return {
     fill: theme.fill,
-    c1: stopToText(theme.stops[0]),
-    c2: stopToText(theme.stops[1]),
+    c1: stopToText(first),
+    c2: stopToText(second ?? first),
+    ...(third ? { c3: stopToText(third) } : {}),
     angle: normalizeAngle(theme.angle),
     blur: theme.blur,
     transparency: theme.transparency,
@@ -172,9 +190,10 @@ export function fromFlat(v: unknown): SpaceTheme | null {
   const first = parseStop(t.c1);
   if (!first) return null;
   const d = defaultTheme();
+  const third = parseStop(t.c3);
   return {
     fill: t.fill === "gradient" ? "gradient" : "plain",
-    stops: [first, parseStop(t.c2) ?? first],
+    stops: [first, parseStop(t.c2) ?? first, ...(third ? [third] : [])],
     angle: typeof t.angle === "number" ? normalizeAngle(t.angle) : d.angle,
     blur: num(t.blur, d.blur, ...LIMITS.blur),
     transparency: num(t.transparency, d.transparency, ...LIMITS.transparency),
@@ -330,43 +349,34 @@ export function stopColor(stop: Stop, mode: Mode): string {
 }
 
 /**
- * The colour of the controls: the last preset of the theme (the second
- * stop of a gradient, else the first), or one made from the last colour.
+ * The colour of the controls: the first stop's, the space's own colour
+ * (RC10, B3: a gradient ending in sand gave a blue space orange controls,
+ * the selected "New tab" row among them). A preset's ink, or one made
+ * from a picked colour.
  */
 export function inkOf(theme: SpaceTheme, mode: Mode): string {
-  const used = theme.fill === "gradient"
-    ? [theme.stops[1], theme.stops[0]]
-    : [theme.stops[0]];
-  for (const stop of used) {
-    if (typeof stop === "string") {
-      const p = presetOf(stop);
-      if (p) return p.ink[mode];
-    }
-  }
-  return inkFor(stopColor(used[0], mode), mode);
+  const first = theme.stops[0];
+  const p = typeof first === "string" ? presetOf(first) : undefined;
+  return p ? p.ink[mode] : inkFor(stopColor(first, mode), mode);
 }
 
-/** The look colour (hune-spaces/looks.ts COLORS) nearest to the theme. */
+/** The look colour (hune-spaces/looks.ts COLORS) of the theme's first stop. */
 export function lookColorOf(theme: SpaceTheme): string {
-  const used = theme.fill === "gradient"
-    ? [theme.stops[1], theme.stops[0]]
-    : [theme.stops[0]];
-  for (const stop of used) {
-    if (typeof stop === "string") {
-      const p = presetOf(stop);
-      if (p) return p.look;
-    }
-  }
-  return "dusk";
+  const first = theme.stops[0];
+  return (typeof first === "string" && presetOf(first)?.look) || "dusk";
 }
 
 export function resolve(theme: SpaceTheme, mode: Mode): ResolvedTheme {
-  const g1 = readableFrame(stopColor(theme.stops[0], mode), mode);
-  const g2 = theme.fill === "gradient"
-    ? readableFrame(stopColor(theme.stops[1], mode), mode)
-    : g1;
+  const colours =
+    (theme.fill === "gradient" ? theme.stops : theme.stops.slice(0, 1))
+      .slice(0, MAX_STOPS)
+      .map((s) => readableFrame(stopColor(s, mode), mode));
+  const g1 = colours[0];
+  const g2 = colours[colours.length - 1];
+  const gm = colours.length === 3 ? colours[1] : mix(g1, g2, 0.5);
   return {
     g1,
+    gm,
     g2,
     angle: normalizeAngle(theme.angle),
     ink: inkOf(theme, mode),
@@ -381,6 +391,7 @@ export function resolve(theme: SpaceTheme, mode: Mode): ResolvedTheme {
 export function cssVars(r: ResolvedTheme): Record<string, string> {
   return {
     "--g1": r.g1,
+    "--gm": r.gm,
     "--g2": r.g2,
     "--angle": `${r.angle}deg`,
     "--sp-ink": r.ink,
