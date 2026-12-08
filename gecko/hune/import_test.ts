@@ -26,6 +26,7 @@ import {
   filterExtensions,
   firefoxExtensionList,
   firefoxExtensions,
+  geckoBookmarkTree,
   HISTORY_DAYS_DEFAULT,
   HISTORY_PAGE_ROWS,
   ICON_CONCURRENCY,
@@ -1237,4 +1238,96 @@ Deno.test("A10 : the quiet install keeps the id check and never opens a panel", 
   assertEquals(await installQuietly("a@x", deps), "mismatch");
   assertEquals(installed, 0);
   assertEquals(panel, 0);
+});
+
+// A places-like fixture, made by hand: the roots, a folder, a separator, an
+// address filed twice, a bookmarklet, a place: query, a tag and an empty
+// folder.
+Deno.test("Gecko bookmarks: every filed bookmark comes, duplicates across folders included", () => {
+  const rows = [
+    { id: 1, type: 2, parent: 0, guid: "root________", title: "" },
+    { id: 2, type: 2, parent: 1, guid: "menu________", title: "menu" },
+    { id: 3, type: 2, parent: 1, guid: "toolbar_____", title: "toolbar" },
+    { id: 4, type: 2, parent: 1, guid: "tags________", title: "tags" },
+    { id: 5, type: 2, parent: 1, guid: "unfiled_____", title: "unfiled" },
+    { id: 6, type: 2, parent: 1, guid: "mobile______", title: "mobile" },
+    {
+      id: 10,
+      type: 1,
+      parent: 3,
+      guid: "a",
+      title: "A",
+      url: "https://a.example/",
+    },
+    { id: 11, type: 2, parent: 3, guid: "f", title: "Folder" },
+    {
+      id: 12,
+      type: 1,
+      parent: 11,
+      guid: "a2",
+      title: "A again",
+      url: "https://a.example/",
+    },
+    { id: 13, type: 3, parent: 11, guid: "sep", title: "" },
+    {
+      id: 14,
+      type: 1,
+      parent: 11,
+      guid: "js",
+      title: "Let",
+      url: "javascript:void(0)",
+    },
+    {
+      id: 15,
+      type: 1,
+      parent: 2,
+      guid: "q",
+      title: "Recent",
+      url: "place:sort=8",
+    },
+    { id: 16, type: 2, parent: 2, guid: "e", title: "Empty" },
+    { id: 17, type: 2, parent: 4, guid: "t", title: "tag" },
+    {
+      id: 18,
+      type: 1,
+      parent: 17,
+      guid: "tb",
+      title: "",
+      url: "https://a.example/",
+    },
+    {
+      id: 19,
+      type: 1,
+      parent: 5,
+      guid: "b",
+      title: "B",
+      url: "https://b.example/",
+    },
+    {
+      id: 20,
+      type: 1,
+      parent: 5,
+      guid: "c",
+      title: "C",
+      url: "https://c.example/",
+    },
+  ];
+  const types = { bookmark: 1, folder: 2 };
+  const { roots, count } = geckoBookmarkTree(rows, new Set(), types);
+  assertEquals(count, 4);
+  assertEquals(roots.map(([g]) => g), ["toolbar_____", "unfiled_____"]);
+  const [, toolbar] = roots[0];
+  assertEquals(toolbar.length, 2);
+  assertEquals(toolbar[1].title, "Folder");
+  assertEquals(toolbar[1].children.map((c: { url: string }) => c.url), [
+    "https://a.example/",
+  ]);
+  // Imported again: what Hune already has is left out.
+  const again = geckoBookmarkTree(
+    rows,
+    new Set(["https://a.example/", "https://b.example/", "https://c.example/"]),
+    types,
+  );
+  assertEquals(again.count, 0);
+  assertEquals(again.roots, []);
 });

@@ -464,8 +464,9 @@
 
   // Bookmarks: the toolbar goes to Hune's bookmarks bar, the menu and
   // "other bookmarks" to the same places, each in a folder named after the
-  // browser when Hune already has bookmarks there. Addresses Hune already
-  // has are skipped, so importing twice does not double anything.
+  // browser when Hune already has bookmarks there. Addresses Hune had before
+  // are skipped, so importing twice does not double anything
+  // (core.geckoBookmarkTree).
   async function geckoBookmarks(db, browserName) {
     const { PlacesUtils } = load("resource://gre/modules/PlacesUtils.sys.mjs");
     const B = PlacesUtils.bookmarks;
@@ -475,52 +476,27 @@
          FROM moz_bookmarks b LEFT JOIN moz_places h ON h.id = b.fk
         ORDER BY b.parent, b.position`,
     );
-    const byId = new Map();
-    const children = new Map();
-    for (const r of rows) {
-      const node = {
-        id: r.getResultByName("id"),
-        type: r.getResultByName("type"),
-        parent: r.getResultByName("parent"),
-        title: r.getResultByName("title") ?? "",
-        guid: r.getResultByName("guid"),
-        added: r.getResultByName("dateAdded"),
-        url: r.getResultByName("url"),
-      };
-      byId.set(node.id, node);
-      if (!children.has(node.parent)) children.set(node.parent, []);
-      children.get(node.parent).push(node);
-    }
-    const known = await bookmarkedUrls();
-    let count = 0;
-    const tree = (node) => {
-      const date = node.added ? new Date(Math.floor(node.added / 1000)) : new Date();
-      if (node.type === 1) {
-        if (!node.url || !/^(https?|ftp|file):/i.test(node.url) || known.has(node.url)) {
-          return null;
-        }
-        known.add(node.url);
-        count++;
-        return { type: B.TYPE_BOOKMARK, url: node.url, title: node.title, dateAdded: date };
-      }
-      if (node.type === 2) {
-        const kids = (children.get(node.id) ?? []).map(tree).filter(Boolean);
-        if (!kids.length) return null;
-        return { type: B.TYPE_FOLDER, title: node.title, dateAdded: date, children: kids };
-      }
-      return null; // separators are left behind
+    const nodes = rows.map((r) => ({
+      id: r.getResultByName("id"),
+      type: r.getResultByName("type"),
+      parent: r.getResultByName("parent"),
+      title: r.getResultByName("title") ?? "",
+      guid: r.getResultByName("guid"),
+      added: r.getResultByName("dateAdded"),
+      url: r.getResultByName("url"),
+    }));
+    const { roots, count } = core.geckoBookmarkTree(nodes, await bookmarkedUrls(), {
+      bookmark: B.TYPE_BOOKMARK,
+      folder: B.TYPE_FOLDER,
+    });
+    const TARGET = {
+      toolbar_____: B.toolbarGuid,
+      menu________: B.menuGuid,
+      unfiled_____: B.unfiledGuid,
     };
-    const ROOTS = [
-      ["toolbar_____", B.toolbarGuid],
-      ["menu________", B.menuGuid],
-      ["unfiled_____", B.unfiledGuid],
-    ];
     const fromName = fmt("From {name}", { name: browserName });
-    for (const [sourceGuid, targetGuid] of ROOTS) {
-      const root = [...byId.values()].find((n) => n.guid === sourceGuid);
-      if (!root) continue;
-      const kids = (children.get(root.id) ?? []).map(tree).filter(Boolean);
-      if (!kids.length) continue;
+    for (const [sourceGuid, kids] of roots) {
+      const targetGuid = TARGET[sourceGuid];
       const existing = await PlacesUtils.promiseBookmarksTree(targetGuid);
       const empty = !(existing?.children?.length);
       await B.insertTree({
@@ -842,6 +818,60 @@
       } catch (_) { /* try the next place */ }
     }
     return null;
+  }
+  /**
+   * Puts the browser's icon on its plate. A program icon that does not
+   * load, or that Windows answers with its generic program icon (the .exe
+   * found but its icon not readable), gives way to the packaged mark, so a
+   * browser Hune knows never shows a globe; the letter stays for a browser
+   * with neither.
+   */
+  function showLogo(logo, url, key, name) {
+    if (!url) return;
+    const packaged = packagedLogo(key);
+    const img = document.createElement("img");
+    img.alt = "";
+    const set = (src) => {
+      img.classList.toggle("packaged", src.startsWith("chrome://hune-pages/"));
+      img.src = src;
+    };
+    img.addEventListener("error", () => {
+      if (packaged && img.getAttribute("src") !== packaged) set(packaged);
+      else img.replaceWith(neutralMark(name));
+    });
+    if (url.startsWith("moz-icon:") && packaged) {
+      img.addEventListener("load", async () => {
+        if (img.getAttribute("src") === url && await isGenericIcon(img)) set(packaged);
+      }, { once: true });
+    }
+    set(url);
+    logo.replaceChildren(img);
+  }
+  let genericIcon = null;
+  /** True when a loaded moz-icon is Windows' icon for any program. */
+  async function isGenericIcon(img) {
+    try {
+      genericIcon ??= new Promise((ok, no) => {
+        const g = new Image();
+        g.onload = () => ok(g);
+        g.onerror = no;
+        g.src = "moz-icon://.exe?size=32";
+      });
+      const g = await genericIcon;
+      const pixels = (image) => {
+        const c = document.createElement("canvas");
+        c.width = c.height = 32;
+        const x = c.getContext("2d");
+        x.drawImage(image, 0, 0, 32, 32);
+        return x.getImageData(0, 0, 32, 32).data;
+      };
+      const a = pixels(img);
+      const b = pixels(g);
+      for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
   /** The browser's first letter, for a browser with no mark and no program icon. */
   function neutralMark(name) {
@@ -1170,14 +1200,7 @@
       const avatar = el("span", "imp-avatar");
       avatar.dataset.tone = String(i % 3);
       avatar.append(neutralMark(source.name));
-      browserIcon(source.key).then((url) => {
-        if (!url) return;
-        const img = document.createElement("img");
-        img.alt = "";
-        img.classList.toggle("packaged", url.startsWith("chrome://hune-pages/"));
-        img.src = url;
-        avatar.replaceChildren(img);
-      });
+      browserIcon(source.key).then((url) => showLogo(avatar, url, source.key, source.name));
       const text = el("span", "imp-text");
       text.append(el("span", "imp-name", source.name));
       const p = source.profiles[0];
@@ -1595,14 +1618,7 @@
       b.dataset.family = source.family;
       const logo = el("span", "logo lg");
       logo.append(neutralMark(source.name));
-      browserIcon(source.key).then((url) => {
-        if (!url) return;
-        const img = document.createElement("img");
-        img.alt = "";
-        img.classList.toggle("packaged", url.startsWith("chrome://hune-pages/"));
-        img.src = url;
-        logo.replaceChildren(img);
-      });
+      browserIcon(source.key).then((url) => showLogo(logo, url, source.key, source.name));
       b.append(
         logo,
         el("span", "name", source.name),

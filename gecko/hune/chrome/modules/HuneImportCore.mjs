@@ -20,6 +20,53 @@ export function historySince(days, now = Date.now()) {
 
 const VALID_URL = /^(https?|ftp):/i;
 
+/** The roots of a Firefox-family profile whose bookmarks are imported. */
+export const GECKO_BOOKMARK_ROOTS = ["toolbar_____", "menu________", "unfiled_____"];
+
+/**
+ * The bookmark trees to insert, from the rows of a Firefox-family
+ * moz_bookmarks ({ id, type, parent, title, guid, added, url }, ordered by
+ * parent and position). Type 1 is a bookmark, 2 a folder; separators are
+ * left behind, and so are addresses that are not web or file ones and
+ * empty folders. An address Hune already had (`known`, read before the
+ * import) is skipped, so importing twice adds nothing; an address the
+ * source keeps in two folders stays in both, as the user filed it.
+ * `types` are Places' TYPE_BOOKMARK and TYPE_FOLDER.
+ * Returns { roots: [[sourceGuid, children]], count }.
+ */
+export function geckoBookmarkTree(rows, known, types) {
+  const children = new Map();
+  for (const node of rows) {
+    if (!children.has(node.parent)) children.set(node.parent, []);
+    children.get(node.parent).push(node);
+  }
+  let count = 0;
+  const tree = (node) => {
+    const date = node.added ? new Date(Math.floor(node.added / 1000)) : new Date();
+    if (node.type === 1) {
+      if (!node.url || !/^(https?|ftp|file):/i.test(node.url) || known.has(node.url)) {
+        return null;
+      }
+      count++;
+      return { type: types.bookmark, url: node.url, title: node.title ?? "", dateAdded: date };
+    }
+    if (node.type === 2) {
+      const kids = (children.get(node.id) ?? []).map(tree).filter(Boolean);
+      if (!kids.length) return null;
+      return { type: types.folder, title: node.title ?? "", dateAdded: date, children: kids };
+    }
+    return null;
+  };
+  const roots = [];
+  for (const guid of GECKO_BOOKMARK_ROOTS) {
+    const root = rows.find((n) => n.guid === guid);
+    if (!root) continue;
+    const kids = (children.get(root.id) ?? []).map(tree).filter(Boolean);
+    if (kids.length) roots.push([guid, kids]);
+  }
+  return { roots, count };
+}
+
 /**
  * Imports the visits of a source's history without ever holding the whole
  * of it: it asks for `HISTORY_PAGE_ROWS` rows at a time, newest first,
