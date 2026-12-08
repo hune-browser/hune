@@ -66,6 +66,8 @@ lower the baseline in the same change. A new name: remove it; never raise
 the baseline without a line here saying why. A comment in Hune's own CSS
 or prefs that says Floorp is counted too (they are shipped as written).
 
+Baseline raised from 3243 to 3252 text names on 2026-12-08 (split view fix, `hune/chrome/theme/misc.css`): the split view pane selectors must match Floorp's own split view DOM, `[data-floorp-split]` and `.floorp-split-handle` (7 rules, 9 names). They are CSS selectors in a stylesheet the user never reads; renaming them would need a change in Floorp's split view code that Hune does not own.
+
 Checked and clean (no word): window class names (none among `xul.dll`'s
 strings), process names, `application.ini`, `platform.ini`, the installer
 (`hune.iss`, Hune's), profile folders, file properties (version values,
