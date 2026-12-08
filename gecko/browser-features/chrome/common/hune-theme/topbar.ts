@@ -175,7 +175,7 @@ type Browser = {
 function domainLabel(doc: Document): () => void {
   const win = doc.defaultView as Window & { gBrowser?: Browser };
   const update = () => {
-    const box = doc.getElementById("urlbar-input-container");
+    const box = doc.querySelector("#urlbar .urlbar-input-box");
     if (!box) return;
     let label = doc.getElementById(DOMAIN_ID);
     if (!label) {

@@ -331,8 +331,9 @@
 
 .ob-import { display: block; }
 
-/* Compact (RC6, A4): the browsers as low cards, logo beside the name, so
-   the step fits a 1135 x 776 window with no scroll. */
+/* Compact (RC6, A4): the browsers as small cards, logo over the name (X1:
+   beside it, the 110 px cards of a 1135 px window cut "LibreWolf" and
+   "Profil principal"), so the step fits that window with no scroll. */
 .ob-import .browsers {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -342,23 +343,22 @@
 
 .ob-import .browser {
   display: grid;
-  grid-template-columns: var(--brand-plate-size) minmax(0, 1fr);
-  grid-template-rows: auto auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  justify-items: start;
-  column-gap: 10px;
+  justify-items: center;
+  row-gap: 2px;
   min-width: 0;
-  padding: 8px 12px;
+  padding: 8px 6px;
   border: 0;
   border-radius: var(--r-tile);
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--line);
   color: var(--text);
   font: 500 var(--t-ui, 14px)/1.25 var(--font-sans);
-  text-align: start;
+  text-align: center;
   cursor: pointer;
 }
-.ob-import .browser .logo { grid-row: 1 / span 2; }
+.ob-import .browser .logo { margin-bottom: 2px; }
 
 /* The chosen browser is ringed in the dusk detail colour, as in Settings'
    importer (.imp-source): the sand action colour made a near-white ring at

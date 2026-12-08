@@ -263,6 +263,56 @@
   margin-block: 0 !important;
 }
 
+/* The reorder grips sit in the gap between the panes, not over the page
+   (X1: the pill at the top centre of each pane covered its text). Each pane
+   keeps a half of the gap, 4 px by 40 px, on its end side, the last pane on
+   its start side, so two panes that share a gap share the bar. The panes
+   clip with a margin so the grip can paint into the gap. Grid layouts keep
+   the top centre: their gaps run both ways. */
+:root[hune-theme] #tabbrowser-tabbox #tabbrowser-tabpanels:is([splitview], [data-floorp-split]):not([split-view-layout^="grid"]) > .split-view-panel {
+  overflow-clip-margin: calc(var(--hune-gap) / 2);
+}
+
+:root[hune-theme] #tabbrowser-tabbox #tabbrowser-tabpanels:is([splitview], [data-floorp-split]):not([split-view-layout^="grid"]) > .split-view-panel > .floorp-pane-drag-grip {
+  top: 50%;
+  left: auto;
+  inset-inline: auto calc(-1 * var(--hune-gap) / 2);
+  width: calc(var(--hune-gap) / 2);
+  height: 40px;
+  transform: translateY(-50%) !important;
+  border: 0;
+  border-radius: 2px;
+  background: var(--hune-text);
+  opacity: .25;
+  box-shadow: none;
+}
+
+:root[hune-theme] #tabbrowser-tabbox #tabbrowser-tabpanels:is([splitview], [data-floorp-split]):not([split-view-layout^="grid"]) > .split-view-panel:last-of-type > .floorp-pane-drag-grip {
+  inset-inline: calc(-1 * var(--hune-gap) / 2) auto;
+}
+
+:root[hune-theme] #tabbrowser-tabbox #tabbrowser-tabpanels:is([splitview], [data-floorp-split]):not([split-view-layout^="grid"]) > .split-view-panel > .floorp-pane-drag-grip:hover {
+  opacity: .7 !important;
+}
+
+:root[hune-theme] #tabbrowser-tabbox #tabbrowser-tabpanels:is([splitview], [data-floorp-split]):not([split-view-layout^="grid"]) > .split-view-panel > .floorp-pane-drag-grip::after {
+  display: none;
+}
+
+:root[hune-theme] #tabbrowser-tabbox #tabbrowser-tabpanels:is([splitview], [data-floorp-split]):not([split-view-layout^="grid"]):has(> .floorp-split-handle[data-orientation="vertical"]) > .split-view-panel > .floorp-pane-drag-grip {
+  top: auto;
+  left: 50%;
+  inset-block: auto calc(-1 * var(--hune-gap) / 2);
+  inset-inline-end: auto;
+  width: 40px;
+  height: calc(var(--hune-gap) / 2);
+  transform: translateX(-50%) !important;
+}
+
+:root[hune-theme] #tabbrowser-tabbox #tabbrowser-tabpanels:is([splitview], [data-floorp-split]):not([split-view-layout^="grid"]):has(> .floorp-split-handle[data-orientation="vertical"]) > .split-view-panel:last-of-type > .floorp-pane-drag-grip {
+  inset-block: calc(-1 * var(--hune-gap) / 2) auto;
+}
+
 :root[hune-theme] .hune-pane-tools {
   position: absolute;
   top: 6px;

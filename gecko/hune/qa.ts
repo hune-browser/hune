@@ -43,6 +43,16 @@
 //               included; every surface of a private window (address field
 //               and results, tab row, menus, find bar, status line, dialogs,
 //               DevTools) dark by day and by night (hune/qa-private.ts).
+//   onboarding-rings   the theme, language and search steps ring their chosen
+//               card in the dusk colour too, not near-white at night (X1).
+//   import-names   the import cards show their whole name and profile line at
+//               1135 px, in English, French and German, with no scroll (X1).
+//   long-address   a long address: the sidebar field shows its domain whole, never
+//               under a button; a 600 px window keeps 100 px for the address (X1).
+//   split-handles   the split panes' reorder grips lie in the gap between the panes,
+//               not over the page (X1).
+//   ext-empty-card   hune://extensions with nothing installed: no blank band over its
+//               "No extension yet" text (X1).
 //   bookmarks   no Mozilla default bookmark in a new profile.
 //   features    spaces, Ctrl+K palette, Glance, split view, mods, importer
 //               and the settings (backup of tabs and spaces) work; the
@@ -191,6 +201,7 @@ import {
   checkChromeAlign,
   checkCompactKey,
   checkEdgeDistance,
+  checkLongAddress,
   checkPopupTint,
   checkPrivate,
   checkRtlChrome,
@@ -209,16 +220,19 @@ import {
   checkBookmarks,
   checkEnginesBrands,
   checkEnginesLogos,
+  checkExtensionsEmptyCard,
   checkImportCardRing,
   checkImportExtensions,
   checkImportFavicons,
   checkImportIconsBudget,
+  checkImportNames,
   checkImportProgress,
   checkLogoPlates,
   checkMigration,
   checkOnboarding,
   checkOnboardingFit,
   checkOnboardingLanguage,
+  checkOnboardingRings,
   checkOnboardingSpaces,
 } from "./qa-onboarding.ts";
 import { checkPacks, checkPacksDownload } from "./qa-packs.ts";
@@ -254,6 +268,7 @@ import {
 import {
   checkCompactMargins,
   checkFolderCorners,
+  checkSplitHandles,
   checkSplitSymmetry,
 } from "./qa-geometry.ts";
 import { startGuard } from "./qa-sandbox.ts";
@@ -408,7 +423,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   const only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme,sidebar-rc6,space-editor,tabs-rc6,undo-toast,import-icons-budget,import-extensions,logo-plates,urlbar-loader,translations-name,private-favicon,test-page,compact-margins,split-symmetry,folder-corners,import-card-ring,private-surfaces",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme,sidebar-rc6,space-editor,tabs-rc6,undo-toast,import-icons-budget,import-extensions,logo-plates,urlbar-loader,translations-name,private-favicon,test-page,compact-margins,split-symmetry,folder-corners,import-card-ring,private-surfaces,onboarding-rings,import-names,long-address,split-handles,ext-empty-card",
   ).split(",");
   const langs = arg("--langs", "en-US,fr,de").split(",");
   const themes = arg("--themes", "day,night").split(",");
@@ -435,6 +450,8 @@ async function main(): Promise<void> {
   await go("import-extensions", (d, f) => checkImportExtensions(bin, d, f));
   await go("logo-plates", (d, f) => checkLogoPlates(bin, d, f));
   await go("import-card-ring", (d, f) => checkImportCardRing(bin, d, f));
+  await go("import-names", (d, f) => checkImportNames(bin, d, f));
+  await go("onboarding-rings", (d, f) => checkOnboardingRings(bin, d, f));
   await go("urlbar-loader", (d, f) => checkUrlbarLoader(bin, d, f));
   await go("translations-name", (d, f) => checkTranslationsName(bin, d, f));
   await go("private-favicon", (d, f) => checkPrivateFavicon(bin, d, f));
@@ -467,6 +484,8 @@ async function main(): Promise<void> {
   await go("sandbox-dirs", (d, f) => checkSandboxDirs(bin, d, f));
   await go("pages-glow", (d, f) => checkPagesGlow(bin, d, f));
   await go("neterror", (d, f) => checkNetError(bin, d, f));
+  await go("ext-empty-card", (d, f) => checkExtensionsEmptyCard(bin, d, f));
+  await go("long-address", (d, f) => checkLongAddress(bin, d, f));
   await go("urlbar-focus", (d, f) => checkUrlbarFocus(bin, d, f));
   await go("popup-tint", (d, f) => checkPopupTint(bin, d, f));
   await go("caption-corner", (d, f) => checkCaptionCorner(bin, d, f));
@@ -520,6 +539,7 @@ async function main(): Promise<void> {
   await go("sites-theme", (d, f) => checkSitesTheme(bin, d, f));
   await go("site-panel-http", (d, f) => checkSitePanelHttp(bin, d, f));
   await go("compact-margins", (d, f) => checkCompactMargins(bin, d, f));
+  await go("split-handles", (d, f) => checkSplitHandles(bin, d, f));
   await go("split-symmetry", (d, f) => checkSplitSymmetry(bin, d, f));
   await go("folder-corners", (d, f) => checkFolderCorners(bin, d, f));
   await go(

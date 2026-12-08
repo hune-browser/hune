@@ -69,5 +69,5 @@ button.toggle { border: 0; padding: 0; cursor: default; }
 .row.mod { padding: 0 var(--s-4); }
 .row.mod .main .t { font-family: var(--font-mono); font-size: var(--t-ui); }
 .row .kind { color: var(--muted); font-size: var(--t-sm); }
-.empty { padding: var(--s-4); color: var(--muted); font-size: var(--t-body); }
+.empty { margin: 0; padding: var(--s-4); color: var(--muted); font-size: var(--t-body); }
 .note { margin: var(--s-4) 0 0; color: var(--muted); font-size: var(--t-sm); }

@@ -200,6 +200,12 @@
   opacity: 0;
 }
 
+/* The buttons that only show on hover take no room at rest (X1): a long
+   address in a narrow field (the sidebar, a 600 px window) keeps their 56 px. */
+:root[hune-theme] #urlbar:not(:hover, [focused]) :is(#hune-copy-button, #star-button-box:not([starred])) {
+  display: none;
+}
+
 /* The note under the address field after a copy. */
 #hune-copy-toast {
   position: fixed;
@@ -660,24 +666,23 @@
 /* ------------------------------------------------------------ domain in the sidebar */
 
 /* In the sidebar the field shows the domain only (hune-theme/topbar.ts
-   keeps the label); editing shows the whole address. */
+   keeps the label); editing shows the whole address. The label sits in the
+   input's own box (X1: the box ends where the buttons begin, so the domain
+   is never under one, whatever the icons or the width), over the hidden
+   text. */
 #hune-urlbar-domain {
   display: none;
 }
 
-:root[hune-theme][hune-urlbar-position="sidebar"][hune-urlbar-domain] #urlbar:not([focused], [open]) #urlbar-input-container {
-  position: relative;
-}
-
-:root[hune-theme][hune-urlbar-position="sidebar"][hune-urlbar-domain] #urlbar:not([focused], [open]) #urlbar-input {
+:root[hune-theme][hune-urlbar-position="sidebar"][hune-urlbar-domain] #urlbar:not([focused], [open]) :is(#urlbar-input, #urlbar-scheme) {
   color: transparent !important;
+  opacity: 0;
 }
 
 :root[hune-theme][hune-urlbar-position="sidebar"][hune-urlbar-domain] #urlbar:not([focused], [open]) #hune-urlbar-domain {
   display: block;
   position: absolute;
-  inset-block: 0;
-  inset-inline: 36px 8px;
+  inset: 0;
   line-height: 28px;
   overflow: hidden;
   text-overflow: ellipsis;

@@ -185,7 +185,7 @@ html.in-window .ob {
   cursor: pointer;
 }
 
-.card[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+.card[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--dusk); }
 .card:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 .card .lbl {
@@ -197,7 +197,7 @@ html.in-window .ob {
 }
 
 .card .lbl .radio { margin-inline-start: auto; }
-.card[aria-checked="true"] .radio { box-shadow: inset 0 0 0 5px var(--accent); }
+.card[aria-checked="true"] .radio { box-shadow: inset 0 0 0 5px var(--dusk); }
 .card .d { padding: 0 4px; margin-top: -8px; color: var(--muted); font-size: var(--t-sm); }
 
 .mini {
@@ -255,8 +255,8 @@ html.in-window .ob {
 
 .lang .s { margin-inline-start: auto; color: var(--muted); font-size: var(--t-sm); }
 .lang .radio { display: none; }
-.lang[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--accent); font-weight: 500; }
-.lang[aria-checked="true"] .radio { display: inline-grid; box-shadow: inset 0 0 0 5px var(--accent); }
+.lang[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--dusk); font-weight: 500; }
+.lang[aria-checked="true"] .radio { display: inline-grid; box-shadow: inset 0 0 0 5px var(--dusk); }
 .lang[aria-checked="true"] .s + .radio { margin-inline-start: 0; }
 .lang:not(:has(.s)) .radio { margin-inline-start: auto; }
 .lang:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -294,8 +294,8 @@ html.in-window .ob {
 .engine .name small { display: block; font-weight: 400; color: var(--muted); font-size: var(--t-sm); }
 .engine .recommended { margin-inline-start: 8px; padding: 0 7px; line-height: 18px; vertical-align: 1px; }
 .engine .radio { order: 2; }
-.engine[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
-.engine[aria-checked="true"] .radio { box-shadow: inset 0 0 0 5px var(--accent); }
+.engine[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--dusk); }
+.engine[aria-checked="true"] .radio { box-shadow: inset 0 0 0 5px var(--dusk); }
 .engine:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* Every engine and browser logo sits on the same plate (tokens.css,
