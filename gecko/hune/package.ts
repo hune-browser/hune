@@ -32,6 +32,7 @@
 //       [--no-minify]       (Firefox's scripts as Mozilla wrote them)
 //       [--packs | --full]  (optional packs out of the package, or in it)
 //   deno run -A hune/package.ts --check-names <unpacked Hune folder>
+//       (also counts the Floorp, Noraneko and Ablaze names left, hune/residue.ts)
 
 import * as path from "@std/path";
 import { existsSync } from "@std/fs";
@@ -43,6 +44,7 @@ import { findDevUrls } from "./devurls.ts";
 import { minifyScripts } from "./minify.ts";
 import { takeOutPacks } from "./packs.ts";
 import { loadTable, rewriteRuntime } from "./rename.ts";
+import { assertResidue } from "./residue.ts";
 
 const ROOT = path.resolve(
   path.dirname(path.fromFileUrl(import.meta.url)),
@@ -194,10 +196,55 @@ function applyFloorpPrefs(binDir: string): void {
   ]);
 }
 
-/** Whether a file of the built UI is packaged: no source maps (devtools only; they name Floorp's source tree), no unit tests of Floorp's modules. */
+/**
+ * Notes for Floorp's developers next to the vendored Lepton skin, never
+ * loaded (nothing reads them by address): they named Floorp in omni.ja.
+ */
+const UI_DOCS = new Set(["README.md", "UPSTREAM.json"]);
+
+/** Whether a file of the built UI is packaged: no source maps (devtools only; they name Floorp's source tree), no unit tests of Floorp's modules, no developer notes. */
 export function isUiShipped(name: string, isDir: boolean): boolean {
   if (isDir) return name !== "test";
-  return !name.endsWith(".map") && !/\.test\.m?js$/.test(name);
+  return !name.endsWith(".map") && !/\.test\.m?js$/.test(name) &&
+    !UI_DOCS.has(name);
+}
+
+/**
+ * Files of the built UI renamed in the package so their name does not say
+ * Floorp (chrome://noraneko-pages-aboutdialog/content/ lists its folder):
+ * `refs` are the files that load them, each with exactly one reference.
+ */
+export const UI_RENAMES = [
+  {
+    dir: "pages-aboutDialog",
+    from: "floorp-theme.css",
+    to: "about-theme.css",
+    refs: ["aboutDialog.html"],
+  },
+];
+
+/** Applies UI_RENAMES inside a copied `noraneko/` folder; throws when a file or its one reference is not found. */
+export function renameUiFiles(uiDir: string): string[] {
+  const done: string[] = [];
+  for (const r of UI_RENAMES) {
+    const dir = path.join(uiDir, r.dir);
+    Deno.renameSync(path.join(dir, r.from), path.join(dir, r.to));
+    for (const ref of r.refs) {
+      const file = path.join(dir, ref);
+      const text = Deno.readTextFileSync(file);
+      const parts = text.split(`/${r.from}"`);
+      if (parts.length !== 2) {
+        throw new Error(
+          `${r.dir}/${ref}: expected one reference to ${r.from}, found ${
+            parts.length - 1
+          }`,
+        );
+      }
+      Deno.writeTextFileSync(file, parts.join(`/${r.to}"`));
+    }
+    done.push(`${r.dir}/${r.from} -> ${r.to}`);
+  }
+  return done;
 }
 
 function copyUi(from: string, to: string): void {
@@ -252,6 +299,7 @@ function injectUi(binDir: string): void {
       copyUi(path.join(src, e.name), path.join(dst, e.name));
     }
   }
+  for (const r of renameUiFiles(dir)) log(`UI file renamed: ${r}`);
   Deno.writeTextFileSync(
     path.join(dir, "noraneko.manifest"),
     [
@@ -368,6 +416,7 @@ async function main(): Promise<void> {
     assertFileNames(path.resolve(checkOnly));
     assertEngineNames(path.resolve(checkOnly));
     assertNoDevUrls(path.resolve(checkOnly));
+    log(assertResidue(path.resolve(checkOnly)).line);
     return;
   }
   const target = (arg("--target") ??
@@ -510,6 +559,9 @@ async function main(): Promise<void> {
       finalDir,
     ]);
     for (const f of packOmni(finalDir)) log(`omni: ${f}`);
+    // The count can only go down (docs/branding-residue.md): measured on the
+    // packed folder, the one the zip and the installer hold.
+    log(assertResidue(finalDir, target).line);
   }
   const zipName = `Hune-${version}-${target}-x86_64-portable.zip`;
   const zip = path.join(OUT, zipName);
