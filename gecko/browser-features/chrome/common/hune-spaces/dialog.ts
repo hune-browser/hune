@@ -24,7 +24,7 @@ import {
   fromFlat,
   MAX_STOPS,
   mix,
-  resolve,
+  resolve as resolveTheme,
 } from "../hune-space-theme/model.ts";
 import {
   addStop,
@@ -374,7 +374,7 @@ export function openSpaceCard(
         ? "night"
         : "day";
       const theme = fromFlat(look.theme);
-      const r = theme ? resolve(theme, mode) : null;
+      const r = theme ? resolveTheme(theme, mode) : null;
       // Background only: the light tint of the frame (sidebar.css, "the
       // window in the colour of its space").
       const own = colorValue(look.color);

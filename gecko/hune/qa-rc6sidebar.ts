@@ -452,7 +452,7 @@ export async function checkSpaceEditor(
       if (card.more) fail('the card still has "More options"', card);
       if (
         !card.name || !(card.icons as number) || !card.custom ||
-        (card.kinds as string[]).join() !== "none,plain,gradient"
+        (card.kinds as string[]).join() !== "plain,gradient,none"
       ) {
         fail("the card lacks name, icons, a free colour or the theme", card);
       }
