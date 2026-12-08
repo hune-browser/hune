@@ -167,7 +167,6 @@
 .c-perf thead th { font-weight: 500; color: var(--muted); font-size: 13.5px; }
 .c-perf tbody th { text-align: left; font-weight: 500; white-space: nowrap; }
 .c-perf tbody th small { color: var(--muted); font-weight: 400; margin-left: 4px; }
-.c-perf td[data-best] { font-weight: 700; background: color-mix(in srgb, var(--dusk) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dusk) 40%, transparent); border-radius: 8px; }
 .c-take { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(24px, 4vw, 56px); margin: clamp(24px, 3vw, 40px) 0 16px; }
 @media (max-width: 800px) { .c-take { grid-template-columns: 1fr; } }
 
@@ -191,4 +190,8 @@
 .c-srcl details li span { display: block; font: 12px/1.5 var(--font-mono); color: var(--muted); }
 @media (max-width: 720px) { .c-srcl > li { grid-template-columns: 1fr; } }
 /* the tinted best cells: a little air between neighbours */
-.c-perf td[data-best] { outline: 2px solid var(--bg); outline-offset: -2px; }
+
+/* Best value of a row: coloured figure with a small dot, no box */
+.c-perf td { color: var(--text-2); }
+.c-perf td[data-best] { color: var(--dusk); font-weight: 700; }
+.c-perf td[data-best]::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 10px; border-radius: 50%; background: var(--dusk); vertical-align: middle; transform: translateY(-1px); }
