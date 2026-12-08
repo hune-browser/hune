@@ -298,6 +298,14 @@ export async function checkSleepingTitles(
     m.executeScript(
       `return gBrowser.tabs.find(t => t.id === "hune-qa-sleeper")?.label ?? "";`,
     );
+  // The menus in English first: the runner's own language (French in CI)
+  // is what the window starts in, and "Historique" is then the right title.
+  d.startLocale = await m.executeScript(
+    `const was = Services.locale.appLocaleAsBCP47;
+     Services.locale.requestedLocales = ["en-US"];
+     return was;`,
+  );
+  await sleep(500);
   await m.executeScript(`
     const tab = gBrowser.addTrustedTab("about:blank", { createLazyBrowser: false });
     tab.id = "hune-qa-sleeper";

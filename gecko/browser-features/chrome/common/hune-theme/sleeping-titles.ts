@@ -114,16 +114,27 @@ export function sleepingTitles(gb: TabBrowserLike): () => void {
     // SessionStore sets the saved title right after this event.
     globalThis.setTimeout(() => retitle(gb, tab, pageDict(huneLang())), 0);
   };
+  // A tab given its state while it sleeps (setTabState, a restore on
+  // demand) gets the saved title without SSTabRestoring: catch the label
+  // itself. Our own retitle fires this again with the right label: a no-op.
+  const onLabel = (e: Event) => {
+    const changed = (e as CustomEvent<{ changed?: string[] }>).detail?.changed;
+    if (!changed?.includes("label")) return;
+    const tab = e.target as TabLike;
+    globalThis.setTimeout(() => retitle(gb, tab, pageDict(huneLang())), 0);
+  };
   const all = () => {
     const dict = pageDict(huneLang());
     for (const tab of gb.tabs) retitle(gb, tab, dict);
   };
   const observer = { observe: all };
   gb.tabContainer.addEventListener("SSTabRestoring", onRestoring);
+  gb.tabContainer.addEventListener("TabAttrModified", onLabel);
   Services.obs.addObserver(observer, "intl:app-locales-changed");
   all();
   return () => {
     gb.tabContainer.removeEventListener("SSTabRestoring", onRestoring);
+    gb.tabContainer.removeEventListener("TabAttrModified", onLabel);
     Services.obs.removeObserver(observer, "intl:app-locales-changed");
   };
 }
