@@ -218,6 +218,51 @@
   position: relative;
 }
 
+/* RC7 (Thomas: the split looked shifted to one side): each pane is a page
+   card of its own, the single card's rounding, ring and shadow, and the
+   frame shows between them through a gap of the window's gutter. The
+   panes fill the card's box edge to edge, so the outer margins are the
+   single page's on every side. Firefox gave each pane a 4 px margin but
+   none at the end, and the splitter ate half the gap. */
+:root[hune-theme] #tabbrowser-tabbox:has(#tabbrowser-tabpanels:is([splitview], [data-floorp-split])) {
+  overflow: visible !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+:root[hune-theme] #tabbrowser-tabbox #tabbrowser-tabpanels:is([splitview], [data-floorp-split]) {
+  background-color: transparent !important;
+}
+
+:root[hune-theme] #tabbrowser-tabbox #tabbrowser-tabpanels:is([splitview], [data-floorp-split])[split-view-layout^="grid"] {
+  gap: var(--hune-gap);
+}
+
+:root[hune-theme] #tabbrowser-tabbox #tabbrowser-tabpanels:is([splitview], [data-floorp-split]) > .split-view-panel {
+  margin: 0 !important;
+  border-radius: var(--hune-r-control) !important;
+  overflow: clip !important;
+  box-shadow: 0 0 0 1px var(--hune-card-ring), 0 6px 24px -8px var(--hune-card-shadow) !important;
+  background: var(--hune-bg);
+}
+
+:root[hune-theme] #tabbrowser-tabbox #tabbrowser-tabpanels:is([splitview], [data-floorp-split]) > .split-view-panel > .browserContainer {
+  border-radius: var(--hune-r-control) !important;
+  outline: none !important;
+}
+
+/* The handle between two panes is the gap itself (flex layouts; the grid
+   layouts' handles float over their gap). */
+:root[hune-theme] #tabbrowser-tabbox #tabbrowser-tabpanels:is([splitview], [data-floorp-split]) > .floorp-split-handle[data-orientation="horizontal"] {
+  width: var(--hune-gap) !important;
+  margin-inline: 0 !important;
+}
+
+:root[hune-theme] #tabbrowser-tabbox #tabbrowser-tabpanels:is([splitview], [data-floorp-split]) > .floorp-split-handle[data-orientation="vertical"] {
+  height: var(--hune-gap) !important;
+  margin-block: 0 !important;
+}
+
 :root[hune-theme] .hune-pane-tools {
   position: absolute;
   top: 6px;

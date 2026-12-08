@@ -21,6 +21,9 @@
   --hune-ease-soft: cubic-bezier(.2, .8, .2, 1);
   --hune-bar: 44px;
   --hune-gap: 8px;
+  /* The page card's distance from what is above it: 4 px under the top
+     bar, a whole gap when the top bar hides (compact.css). */
+  --hune-card-top: 4px;
   /* Set from hune.ui.animationMs by hune-theme (240ms by default). */
   --hune-anim: 220ms;
 }
@@ -232,7 +235,7 @@
 /* The page is an inset card with rounded corners over the frame. */
 :root[hune-theme] #tabbrowser-tabbox {
   /* Logical sides: in a right-to-left language the gap is on the left. */
-  margin-block: 4px var(--hune-gap) !important;
+  margin-block: var(--hune-card-top) var(--hune-gap) !important;
   /* 4 px on the sidebar's side: with the tab rows' own 4 px, 8 px of frame
      between the selected tab and the page (Thomas, v0.9 test). */
   margin-inline: var(--s-1) var(--hune-gap) !important;

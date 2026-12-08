@@ -583,6 +583,14 @@
   padding-block: 0 !important;
 }
 
+/* RC7: a bar shown then hidden kept its 4 px of padding (the heights above
+   win over Firefox's collapse), so the page card sat 4 px lower than
+   before the bar was ever shown. Hidden, it takes no room at all. */
+:root[hune-theme] #navigator-toolbox #PersonalToolbar[collapsed] {
+  --hune-bookmarks-height: 0px;
+  padding-block: 0 !important;
+}
+
 /* Compact mode hides the bookmarks bar with the top bar (compact mode
    section). */
 

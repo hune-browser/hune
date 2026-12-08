@@ -413,7 +413,7 @@
 
 /* The sidebar on the right (layout menu): the page card mirrors. */
 :root[hune-theme][sidebar-positionend] #tabbrowser-tabbox {
-  margin-block: 4px var(--hune-gap) !important;
+  margin-block: var(--hune-card-top) var(--hune-gap) !important;
   margin-inline: var(--hune-gap) var(--s-1) !important;
 }
 

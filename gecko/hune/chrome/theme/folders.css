@@ -91,21 +91,30 @@
   --hune-io-wash: color-mix(in oklab, var(--hune-folder-ink) var(--hune-io-wash-mix), transparent);
 }
 
+/* RC7 (Thomas: corners of the folder box not rounded as they should be):
+   the box holds rows, so it takes the controls' rounding (12 px) and its
+   rows sit a step in from both of its sides, never flush with one edge;
+   its header keeps the box's shape when hovered (below). */
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([collapsed]) > .tab-group-label-container {
   background-color: var(--hune-folder-wash);
-  border-start-start-radius: var(--r-sm);
-  border-start-end-radius: var(--r-sm);
+  border-start-start-radius: var(--r-control);
+  border-start-end-radius: var(--r-control);
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([collapsed]) > .tab-group-label-container:hover {
+  border-radius: var(--r-control) var(--r-control) 0 0;
+  background-image: linear-gradient(var(--hune-hover), var(--hune-hover));
 }
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab {
   margin-inline-start: 0 !important;
-  padding-inline-start: var(--hune-folder-step) !important;
+  padding-inline: var(--hune-folder-step) !important;
   background-color: var(--hune-folder-wash);
 }
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab:nth-last-child(1 of .tabbrowser-tab:not([hidden])) {
-  border-end-start-radius: var(--r-sm);
-  border-end-end-radius: var(--r-sm);
+  border-end-start-radius: var(--r-control);
+  border-end-end-radius: var(--r-control);
 }
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder] .tab-group-line {
@@ -146,8 +155,10 @@
   display: none !important;
 }
 
+/* Firefox draws no highlight of its own here; its box goes, not the label
+   it holds, which paints the tile (RC7: display none left no tile). */
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder] .tab-group-label-hover-highlight {
-  display: none !important;
+  display: contents !important;
 }
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder] .tab-group-label {
@@ -227,7 +238,9 @@
   border-end-end-radius: 0 !important;
 }
 
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab:not([pinned]) {
+/* #vertical-tabs: sidebar.css's 32 px for every tab counts an id in its
+   :is() and won (RC7: the band was a tab wide, its pills overran it). */
+:root[hune-theme] #vertical-tabs #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab:not([pinned]) {
   box-sizing: border-box !important;
   width: var(--hune-io-band) !important;
   min-width: var(--hune-io-band) !important;
