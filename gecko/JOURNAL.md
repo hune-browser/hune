@@ -2996,3 +2996,8 @@ fixes) merged without conflicts into `gecko`. Local: `check.ts`, `deno task test
 
 `rc6-int4`: fix-f7 (which holds fix-f5 and fix-f6) merged into `gecko` without conflicts.
 Local: `check.ts`, `deno task test:host`, `strings.ts --check` green. Next CI decides.
+
+## 2026-12-08, RC6 round 5
+
+`rc6-int5`: fix-g1, fix-g2 and fix-g3 merged into `gecko`; one conflict (end of `tokens.css`, both agent sections kept).
+Local: `check.ts`, `deno task test:host`, `strings.ts --check` green. Next CI decides.

@@ -573,3 +573,22 @@ All coded, next CI decides. No Hune was started locally.
 | fix-f5 | coded, next CI decides | tab menu strings, Zen and Firefox session tabs, extension reader test |
 | fix-f6 | coded, next CI decides | zoom anchoring, private, tab-sleep and tabs-rc6 checks, autotest counts |
 | fix-f7 | coded, next CI decides | bookmarks filed twice no longer dropped by the importer; packaged mark when the program icon fails; `extension-empty` and global-tint checks locale-aware; empty Edge profile skipped |
+
+### RC6 round 5 (fix-g1, fix-g2 and fix-g3 merged in `rc6-int5`)
+
+All coded, next CI decides. No Hune was started locally.
+
+| Item | Status | Change |
+| ---- | ------ | ------ |
+| fix-g1, caption strip | coded, next CI decides | window buttons keep a slim strip in every layout |
+| fix-g1, compact top bar | coded, next CI decides | the compact bar floats inside the page card |
+| fix-g1, layout submenu | coded, next CI decides | layout choices live in a "Layout" submenu |
+| fix-g1, scrim | coded, next CI decides | stronger scrim behind the space card |
+| fix-g1, explore layout modes | coded, next CI decides | the explore check walks every layout mode |
+| fix-g2, source-icon copy | coded, next CI decides | favicons are copied from the source profile |
+| fix-g2, network finder | coded, next CI decides | redirects, HTTPS-Only and `www` handled |
+| fix-g2, D2 counter | coded, next CI decides | the import icon counter counts as the product does |
+| fix-g3, icons-only folders | coded, next CI decides | folders in the icons-only column |
+| fix-g3, undo titles | coded, next CI decides | folder undo titles |
+| fix-g3, translations address | coded, next CI decides | the translations address |
+| fix-g3, `hune://` paths | coded, next CI decides | `hune://` resolves from every path |
