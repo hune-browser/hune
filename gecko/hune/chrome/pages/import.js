@@ -301,23 +301,26 @@
     }
   }
 
-  async function sessionFile(dir) {
-    // recovery.jsonlz4 while the browser runs, sessionstore.jsonlz4 once it
-    // has closed cleanly: the newer one wins.
-    const candidates = [
-      PathUtils.join(dir, "sessionstore-backups", "recovery.jsonlz4"),
-      PathUtils.join(dir, "sessionstore.jsonlz4"),
-    ];
-    let best = null;
-    let bestTime = 0;
-    for (const c of candidates) {
-      const m = await mtime(c);
-      if (m > bestTime) {
-        best = c;
-        bestTime = m;
-      }
+  // recovery.jsonlz4 while the browser runs, sessionstore.jsonlz4 once it
+  // has closed cleanly, previous.jsonlz4 the session before; Zen also keeps
+  // its tabs in zen-sessions.jsonlz4 (HuneFirstRun.tabsFromSessions).
+  const FIREFOX_SESSIONS = [
+    ["sessionstore-backups", "recovery.jsonlz4"],
+    ["sessionstore.jsonlz4"],
+    ["sessionstore-backups", "previous.jsonlz4"],
+  ];
+  const ZEN_SESSIONS = ["zen-sessions.jsonlz4"];
+
+  /** The session files a profile has: { firefox: [paths], zen: path | null }. */
+  async function sessionFiles(dir) {
+    const firefox = [];
+    for (const parts of FIREFOX_SESSIONS) {
+      const p = PathUtils.join(dir, ...parts);
+      if (await exists(p)) firefox.push(p);
     }
-    return best;
+    const zen = PathUtils.join(dir, ...ZEN_SESSIONS);
+    const files = { firefox, zen: await exists(zen) ? zen : null };
+    return firefox.length || files.zen ? files : null;
   }
 
   // The extensions the user installed in a Firefox-family profile,
@@ -359,7 +362,7 @@
           const places = PathUtils.join(dir, "places.sqlite");
           if (!(await exists(places))) continue;
           const kinds = ["bookmarks", "history"];
-          const session = await sessionFile(dir);
+          const session = await sessionFiles(dir);
           if (session) kinds.push("tabs");
           if (await exists(PathUtils.join(dir, "cookies.sqlite"))) kinds.push("cookies");
           if (
@@ -605,18 +608,21 @@
     return count;
   }
 
-  // The tabs a session file held (HuneFirstRun.tabsFromSession).
-  async function sessionTabs(sessionPath) {
-    if (!sessionPath) return [];
-    const state = await IOUtils.readJSON(sessionPath, { decompress: true });
-    return firstRun.tabsFromSession(state, MAX_TABS);
+  // The tabs a profile's session files held (HuneFirstRun.tabsFromSessions);
+  // a file that cannot be read is left out.
+  async function sessionTabs(files) {
+    if (!files) return [];
+    const read = (p) => IOUtils.readJSON(p, { decompress: true }).catch(() => null);
+    const firefox = (await Promise.all(files.firefox.map(read))).filter(Boolean);
+    const zen = files.zen ? await read(files.zen) : null;
+    return firstRun.tabsFromSessions({ firefox, zen }, MAX_TABS);
   }
 
   // The tabs that were open, as sleeping tabs (they load when selected),
   // pinned ones pinned: in this window, or, from the first launch window,
   // in the browser window once it has opened.
-  async function geckoTabs(sessionPath, win) {
-    const tabs = await sessionTabs(sessionPath);
+  async function geckoTabs(files, win) {
+    const tabs = await sessionTabs(files);
     if (!tabs.length) return 0;
     return win?.gBrowser ? firstRun.openTabs(win, tabs) : firstRun.addTabs(tabs);
   }
@@ -663,7 +669,7 @@
     });
     if (kinds.includes("tabs")) {
       await step("tabs", report, async () =>
-        geckoTabs(await sessionFile(profile.dir) ?? profile.session, win));
+        geckoTabs(await sessionFiles(profile.dir) ?? profile.session, win));
     }
   }
 
@@ -1283,11 +1289,14 @@
       // Extensions (RC6, A10): every one found, the same list as the
       // welcome tour's step; nothing is installed before the click, and
       // each install shows the browser's permissions panel.
+      // Only the last draw lands: switching profiles back and forth would
+      // otherwise append the list once per switch.
+      let extDraw = 0;
       async function drawExtensions() {
         extBox.replaceChildren();
-        const mine = profile;
+        const mine = ++extDraw;
         const offer = await extensionRows(source, profile);
-        if (mine !== profile || !offer.length) return;
+        if (mine !== extDraw || !offer.length) return;
         extBox.append(
           el("h4", "imp-ext-title", t("Extensions")),
           el("p", "imp-note", t("Install the same ones from addons.mozilla.org. Nothing is installed until you click.")),
