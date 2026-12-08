@@ -22,6 +22,7 @@ import {
   extensionsEmptyState,
   extensionsInUrlbar,
   hideSidebarTools,
+  isIconsOnly,
   labelTabGroups,
   layoutMenu,
   plainPlaceholder,
@@ -50,7 +51,9 @@ import {
   parseAnimationMs,
   parseCompactMode,
   parseMode,
+  peekWidth,
   resolveTheme,
+  type SidebarWidths,
   SITES_FOLLOW_PREF,
   sitesScheme,
   SPACE_NUMBER_KEYS,
@@ -273,6 +276,7 @@ export default class HuneTheme extends NoraComponentBase {
     // sidebar peeking in compact mode and the layout motion: compact mode
     // takes the sidebar out of the layout, so it is read while it is in.
     const sidebarBox = document.getElementById("sidebar-container");
+    const sidebarWidths: SidebarWidths = {};
     const widthObserver = new ResizeObserver(() => {
       if (
         !sidebarBox ||
@@ -282,9 +286,33 @@ export default class HuneTheme extends NoraComponentBase {
         ) || root.hasAttribute(MOTION)
       ) return;
       const width = Math.round(sidebarBox.getBoundingClientRect().width);
-      if (width > 0) root.style.setProperty("--hune-sb-w", `${width}px`);
+      if (width > 0) {
+        sidebarWidths[isIconsOnly(document) ? "icons" : "full"] = width;
+        root.style.setProperty("--hune-sb-w", `${width}px`);
+      }
     });
     if (sidebarBox) widthObserver.observe(sidebarBox);
+    // The icons-only list opened or closed while compact mode hides the
+    // sidebar (its button stays in the top bar): it peeks at the width of
+    // its new state, which the hidden sidebar cannot measure.
+    const tabsBox = document.getElementById("tabbrowser-tabs");
+    const expandObserver = new MutationObserver(() => {
+      if (
+        !hidesSidebar(
+          root.getAttribute(COMPACT_ATTR),
+          root.getAttribute(COMPACT_MODE_ATTR),
+        )
+      ) return;
+      const width = peekWidth(sidebarWidths, isIconsOnly(document));
+      if (width) root.style.setProperty("--hune-sb-w", `${width}px`);
+      else root.style.removeProperty("--hune-sb-w");
+    });
+    if (tabsBox) {
+      expandObserver.observe(tabsBox, {
+        attributes: true,
+        attributeFilter: ["expanded"],
+      });
+    }
 
     // The tab menu shows only what applies.
     const tabMenuBack = tabMenuByContext(
@@ -511,6 +539,7 @@ export default class HuneTheme extends NoraComponentBase {
       headBack();
       peekBack();
       widthObserver.disconnect();
+      expandObserver.disconnect();
       tabMenuBack();
       win.clearTimeout(motionTimer);
       win.cancelAnimationFrame(motionFrame);

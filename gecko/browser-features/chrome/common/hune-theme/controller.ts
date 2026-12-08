@@ -188,6 +188,23 @@ export function nextCompactStep(
   return { enabled: false, mode: "full" };
 }
 
+/** The sidebar's widths in the layout, icons only and full, as measured. */
+export type SidebarWidths = { icons?: number; full?: number };
+
+/**
+ * The width the sidebar hidden by compact mode peeks at: the one it last had
+ * in the layout in its present state, icons only or full. Opening or closing
+ * the icons-only list while the sidebar is hidden must not leave it the other
+ * state's width (a 48 px card holding the full list, autotest monkey, RC6).
+ * Null when that state was never measured: the stylesheet's default applies.
+ */
+export function peekWidth(
+  widths: SidebarWidths,
+  iconsOnly: boolean,
+): number | null {
+  return (iconsOnly ? widths.icons : widths.full) || null;
+}
+
 /** Width in px of the zone at the window's edge that reveals a hidden bar. */
 export const EDGE_ZONE_PX = 24;
 

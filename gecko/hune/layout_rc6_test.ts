@@ -10,6 +10,7 @@ import { assert, assertEquals } from "@std/assert";
 import {
   collapseFromResize,
   nextCompactStep,
+  peekWidth,
   shouldExpandAgain,
   sitesScheme,
 } from "../browser-features/chrome/common/hune-theme/controller.ts";
@@ -54,6 +55,17 @@ Deno.test("B14: Ctrl+B walks shown, sidebar hidden, both hidden, shown", () => {
   assertEquals(seen, ["left", "full", "off", "left", "full", "off"]);
   // A top-only mode set from the menu goes back to shown.
   assertEquals(nextCompactStep(true, "top"), { enabled: false, mode: "full" });
+});
+
+Deno.test("the hidden sidebar peeks at the width of its present state", () => {
+  // Autotest monkey (RC6): icons only measured (48), the full list opened
+  // while compact mode hid the sidebar: it peeked as a 48 px card.
+  const widths = { icons: 48, full: 251 };
+  assertEquals(peekWidth(widths, false), 251);
+  assertEquals(peekWidth(widths, true), 48);
+  // A state never measured: the stylesheet's default.
+  assertEquals(peekWidth({ icons: 48 }, false), null);
+  assertEquals(peekWidth({}, true), null);
 });
 
 Deno.test("B14: the peeking sidebar keeps the rows where they are", () => {
