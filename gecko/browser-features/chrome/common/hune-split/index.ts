@@ -8,10 +8,25 @@
 // on the pane of the selected tab:
 // - Fill: that pane takes the whole split, the others wait; again to go back.
 // - Take out: the tab leaves the split and stays open as a plain tab.
+// And before them a small layout chooser (RC10, E2, Thomas): columns, rows,
+// grid (2 x 2 with four panes, one large and two with three; off with two).
+// It sets the layout the way Floorp's own picker in the split menu does.
 
 import { noraComponent, NoraComponentBase } from "#features-chrome/utils/base";
 import { onCleanup } from "solid-js";
-import { remainingPanes } from "./panes.ts";
+import {
+  choiceOf,
+  layoutFor,
+  PANE_LAYOUTS,
+  type PaneLayout,
+  remainingPanes,
+} from "./panes.ts";
+import { applyLayout } from "../split-view/layout.ts";
+import { setSplitViewConfig } from "../split-view/data/config.ts";
+import {
+  getActiveSplitViewGroupId,
+  setPersistedGroupLayout,
+} from "../split-view/patches/session-restore.ts";
 import {
   ACTIVE_PANE_ATTR,
   MAX_PANE_ATTR,
@@ -81,6 +96,29 @@ export default class HuneSplit extends NoraComponentBase {
       }
     };
 
+    const log = console.createInstance({ prefix: "hune-split" });
+    const LAYOUT_WORDS: Record<PaneLayout, string> = {
+      columns: "Columns",
+      rows: "Rows",
+      grid: "Grid",
+    };
+
+    const setLayout = (choice: PaneLayout) => {
+      const split = gb.activeSplitView;
+      const layout = split && layoutFor(choice, split.tabs.length);
+      if (!layout) return;
+      restore();
+      try {
+        const group = getActiveSplitViewGroupId();
+        if (group) setPersistedGroupLayout(group, layout);
+        setSplitViewConfig((prev) => ({ ...prev, layout }));
+        applyLayout(log);
+      } catch (e) {
+        console.error("[HuneSplit] layout", e);
+      }
+      update();
+    };
+
     const button = (
       kind: string,
       onClick: (panel: Element) => void,
@@ -99,12 +137,29 @@ export default class HuneSplit extends NoraComponentBase {
     const tools = (): HTMLElement => {
       const box = document.createElementNS(HTML, "div") as HTMLElement;
       box.className = TOOLS_CLASS;
+      for (const choice of PANE_LAYOUTS) {
+        const b = button(`layout hune-pane-${choice}`, () => setLayout(choice));
+        b.dataset.layout = choice;
+        box.append(b);
+      }
       box.append(button("fill", fill), button("out", takeOut));
       return box;
     };
 
     const label = (box: Element, filled: boolean) => {
-      const [f, o] = box.children;
+      const panes = gb.activeSplitView?.tabs.length ?? 0;
+      const shown = choiceOf(panels.getAttribute("split-view-layout"));
+      for (const choice of PANE_LAYOUTS) {
+        const b = box.querySelector(`[data-layout="${choice}"]`);
+        if (!b) continue;
+        const text = tr(LAYOUT_WORDS[choice]);
+        b.setAttribute("title", text);
+        b.setAttribute("aria-label", text);
+        b.setAttribute("aria-pressed", String(choice === shown));
+        (b as HTMLButtonElement).disabled = !layoutFor(choice, panes);
+      }
+      const f = box.querySelector(".hune-pane-fill")!;
+      const o = box.querySelector(".hune-pane-out")!;
       const fillText = filled ? tr("Back to the split") : tr("Fill the split");
       f.setAttribute("title", fillText);
       f.setAttribute("aria-label", fillText);
@@ -149,7 +204,7 @@ export default class HuneSplit extends NoraComponentBase {
     observer.observe(panels, {
       childList: true,
       attributes: true,
-      attributeFilter: ["class", "data-floorp-split"],
+      attributeFilter: ["class", "data-floorp-split", "split-view-layout"],
     });
     gb.tabContainer.addEventListener("TabSelect", schedule);
     schedule();

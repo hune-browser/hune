@@ -360,6 +360,33 @@
   --hune-pane-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M4 4l8 8M12 4l-8 8'/%3E%3C/svg%3E");
 }
 
+/* RC10 (E2): the layout chooser, columns, rows, grid, before Fill and Take
+   out; the layout in use is marked, a grid of two panes is off. */
+:root[hune-theme] .hune-pane-columns {
+  --hune-pane-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'%3E%3Crect x='2' y='3' width='5' height='10' rx='1.5'/%3E%3Crect x='9' y='3' width='5' height='10' rx='1.5'/%3E%3C/svg%3E");
+}
+
+:root[hune-theme] .hune-pane-rows {
+  --hune-pane-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'%3E%3Crect x='2.5' y='2' width='11' height='5' rx='1.5'/%3E%3Crect x='2.5' y='9' width='11' height='5' rx='1.5'/%3E%3C/svg%3E");
+}
+
+:root[hune-theme] .hune-pane-grid {
+  --hune-pane-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'%3E%3Crect x='2' y='2' width='5' height='5' rx='1.3'/%3E%3Crect x='9' y='2' width='5' height='5' rx='1.3'/%3E%3Crect x='2' y='9' width='5' height='5' rx='1.3'/%3E%3Crect x='9' y='9' width='5' height='5' rx='1.3'/%3E%3C/svg%3E");
+}
+
+:root[hune-theme] .hune-pane-tools > .hune-pane-layout[aria-pressed="true"] {
+  opacity: .95;
+  background-color: var(--hune-accent);
+}
+
+:root[hune-theme] .hune-pane-tools > .hune-pane-layout:disabled {
+  opacity: .2;
+}
+
+:root[hune-theme] .hune-pane-tools > .hune-pane-layout + .hune-pane-fill {
+  margin-inline-start: 6px;
+}
+
 /* One pane fills the split; the others and the dividers wait. */
 :root[hune-theme] #tabbrowser-tabpanels[hune-pane-maximized] > .split-view-panel:not([hune-max]),
 :root[hune-theme] #tabbrowser-tabpanels[hune-pane-maximized] > :is(.floorp-split-handle, splitter) {
