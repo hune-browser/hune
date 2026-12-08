@@ -219,7 +219,7 @@ export async function checkFoldersRc5(
 
     // 5. The folder's tab rail in the full sidebar, then in icons only.
     // RC6 (G3): the rail is judged by where it is drawn, not by its CSS: a
-    // box of real size inside the list's visible area and the sidebar's
+    // box of real size inside the list's visible height and the sidebar's
     // column, and, when the window can be read back, a pixel on it that
     // differs from the pixel just beside it. In icons only the guide is the
     // tab's own background (a gradient layer); in the full sidebar, the
@@ -260,7 +260,9 @@ export async function checkFoldersRc5(
            }
            const list = document.getElementById("tabbrowser-arrowscrollbox").getBoundingClientRect();
            const col = (document.querySelector("sidebar-main") ?? tabs).getBoundingClientRect();
-           const left = Math.max(list.left, col.left), right = Math.min(list.right, col.right);
+           // Across, the sidebar's column bounds the guide: in icons only it
+           // sits on the tab's own box, which starts left of the tab list.
+           const left = col.left, right = col.right;
            const inside = !!guide && guide.w >= 1 && guide.h >= 8 && guide.x >= left - 0.5 &&
              guide.x + guide.w <= right + 0.5 && guide.y >= list.top - 0.5 && guide.y + guide.h <= list.bottom + 0.5;
            let pixel = null;
