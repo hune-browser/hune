@@ -19,7 +19,7 @@ const PIN = '243e1ad';
 const g = (path) => `${repo}/blob/${PIN}/${path}`;
 const UPDATED = '2026-12-08';
 // Where this page's source lives once the site branch is merged; the button below points at it
-const EDIT = `${repo}/edit/site-docs/site/app/docs/page.js`;
+const EDIT = `${repo}/edit/site/site/app/docs/page.js`;
 
 const toc = [
   ['overview', 'Overview'],
