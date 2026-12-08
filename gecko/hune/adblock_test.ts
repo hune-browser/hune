@@ -11,11 +11,14 @@ import {
   applyChoice,
   CHOICE_PREF,
   FAILED_PREF,
+  keepExtensionsUnpinned,
   turnOff,
   turnOn,
   UBLOCK_ID,
   UBLOCK_URL,
   UBLOCK_WIDGET,
+  UNPIN_ONCE_PREF,
+  widgetIdOf,
 } from "./chrome/modules/HuneAdblock.sys.mjs";
 
 interface FakeAddon {
@@ -334,4 +337,108 @@ Deno.test("turning off clears a failure and never sets one", async () => {
   assertEquals(await applyChoice(deps, false), "missing");
   assertEquals(deps.prefs.values.has(FAILED_PREF), false);
   assertEquals(deps.prefs.values.get(CHOICE_PREF), "off");
+});
+
+/** E1 (RC10): a CustomizableUI and an AddonManager for keepExtensionsUnpinned. */
+function fakeUnpin(navBar: string[], unpinnedOnce = false) {
+  const log: string[][] = [];
+  const placements = new Map<string, string>(
+    navBar.map((id) => [id, "nav-bar"]),
+  );
+  const widgetListeners: { onWidgetAfterCreation(id: string): void }[] = [];
+  const addonListeners: {
+    onInstalling(a: { id: string; type: string }): void;
+    onInstalled(a: { id: string; type: string }): void;
+  }[] = [];
+  const prefs = new Map<string, boolean>();
+  if (unpinnedOnce) prefs.set(UNPIN_ONCE_PREF, true);
+  const deps = {
+    prefs: {
+      getBoolPref: (k: string, d: boolean) => prefs.get(k) ?? d,
+      setBoolPref: (k: string, v: boolean) => void prefs.set(k, v),
+    },
+    CustomizableUI: {
+      AREA_NAVBAR: "nav-bar",
+      AREA_ADDONS: "unified-extensions-area",
+      getWidgetIdsInArea: (area: string) =>
+        [...placements].filter(([, a]) => a === area).map(([id]) => id),
+      getPlacementOfWidget: (id: string) =>
+        placements.has(id) ? { area: placements.get(id) } : null,
+      addWidgetToArea: (id: string, area: string) => {
+        placements.set(id, area);
+        log.push([id, area]);
+      },
+      addListener: (l: { onWidgetAfterCreation(id: string): void }) =>
+        widgetListeners.push(l),
+      removeListener: (l: unknown) =>
+        widgetListeners.splice(widgetListeners.indexOf(l as never), 1),
+    },
+    AddonManager: {
+      addAddonListener: (l: (typeof addonListeners)[number]) =>
+        addonListeners.push(l),
+      removeAddonListener: (l: unknown) =>
+        addonListeners.splice(addonListeners.indexOf(l as never), 1),
+    },
+    defer: (fn: () => void) => fn(),
+  };
+  /** Gecko creating the button where the manifest asks (default_area navbar). */
+  const create = (id: string) => {
+    if (!placements.has(id)) placements.set(id, "nav-bar");
+    for (const l of [...widgetListeners]) l.onWidgetAfterCreation(id);
+  };
+  return { deps, log, placements, prefs, addonListeners, create };
+}
+
+Deno.test("E1: the widget id is Gecko's for any add-on id", () => {
+  assertEquals(widgetIdOf(UBLOCK_ID), UBLOCK_WIDGET);
+  assertEquals(
+    widgetIdOf("{446900e4-71c2-419f-a6a7-df9c091e268b}"),
+    "_446900e4-71c2-419f-a6a7-df9c091e268b_-browser-action",
+  );
+});
+
+Deno.test("E1: once per profile, every extension button leaves the toolbar", () => {
+  const { deps, placements, prefs } = fakeUnpin([
+    "back-button",
+    UBLOCK_WIDGET,
+    "bitwarden_browser-browser-action",
+  ]);
+  keepExtensionsUnpinned(deps);
+  assertEquals(placements.get("back-button"), "nav-bar");
+  assertEquals(placements.get(UBLOCK_WIDGET), "unified-extensions-area");
+  assertEquals(
+    placements.get("bitwarden_browser-browser-action"),
+    "unified-extensions-area",
+  );
+  assertEquals(prefs.get(UNPIN_ONCE_PREF), true);
+});
+
+Deno.test("E1: after that once, a button pinned by hand stays", () => {
+  const { deps, placements } = fakeUnpin([UBLOCK_WIDGET], true);
+  keepExtensionsUnpinned(deps);
+  assertEquals(placements.get(UBLOCK_WIDGET), "nav-bar");
+});
+
+Deno.test("E1: a new extension goes to the panel, an update stays put", () => {
+  const { deps, placements, addonListeners, create } = fakeUnpin([], true);
+  const stop = keepExtensionsUnpinned(deps);
+  const fresh = { id: "fresh@example.com", type: "extension" };
+  addonListeners[0].onInstalling(fresh);
+  addonListeners[0].onInstalled(fresh);
+  create(widgetIdOf(fresh.id));
+  assertEquals(
+    placements.get(widgetIdOf(fresh.id)),
+    "unified-extensions-area",
+  );
+  // Pinned by hand, then updated: left on the toolbar.
+  placements.set(widgetIdOf(fresh.id), "nav-bar");
+  addonListeners[0].onInstalling(fresh);
+  addonListeners[0].onInstalled(fresh);
+  assertEquals(placements.get(widgetIdOf(fresh.id)), "nav-bar");
+  // A theme has no button to move.
+  const theme = { id: "theme@example.com", type: "theme" };
+  addonListeners[0].onInstalled(theme);
+  assertEquals(placements.has(widgetIdOf(theme.id)), false);
+  stop();
+  assertEquals(addonListeners.length, 0);
 });

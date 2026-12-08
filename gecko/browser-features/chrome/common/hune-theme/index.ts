@@ -36,6 +36,9 @@ import { sleepingTitles } from "./sleeping-titles.ts";
 import { takeKeyCommands } from "./keys.ts";
 import { applyShortcuts } from "./shortcuts.ts";
 import { alignTopBar } from "./topbar.ts";
+import { ICONS_MOTION_ATTR, iconsOnlyMotion } from "./icons-motion.ts";
+import { reloadButton } from "./reload.ts";
+import { darkBookmarkIcons } from "./bookmark-icons.ts";
 import { iconsOnlyAfterResize } from "./narrow.ts";
 import { responsiveModeCleanup } from "./devtools.ts";
 import { popupOpenMark } from "./popups.ts";
@@ -309,15 +312,28 @@ export default class HuneTheme extends NoraComponentBase {
         hidesSidebar(
           root.getAttribute(COMPACT_ATTR),
           root.getAttribute(COMPACT_MODE_ATTR),
-        ) || root.hasAttribute(MOTION)
+        ) || root.hasAttribute(MOTION) || root.hasAttribute(ICONS_MOTION_ATTR)
       ) return;
-      const width = Math.round(sidebarBox.getBoundingClientRect().width);
+      recordWidth(Math.round(sidebarBox.getBoundingClientRect().width));
+    });
+    const recordWidth = (width: number) => {
       if (width > 0) {
         sidebarWidths[isIconsOnly(document) ? "icons" : "full"] = width;
         root.style.setProperty("--hune-sb-w", `${width}px`);
       }
-    });
+    };
     if (sidebarBox) widthObserver.observe(sidebarBox);
+    // Icons only in and out: a short slide of the sidebar's width (C2).
+    const iconsMotionBack = iconsOnlyMotion(
+      document,
+      () => animMs,
+      () =>
+        hidesSidebar(
+          root.getAttribute(COMPACT_ATTR),
+          root.getAttribute(COMPACT_MODE_ATTR),
+        ),
+      recordWidth,
+    );
     // The icons-only list opened or closed while compact mode hides the
     // sidebar (its button stays in the top bar): it peeks at the width of
     // its new state, which the hidden sidebar cannot measure.
@@ -421,6 +437,8 @@ export default class HuneTheme extends NoraComponentBase {
     const layoutMenuBack = layoutMenu(document, openPage);
     const headBack = sidebarHeadLayout(document);
     const topBarBack = alignTopBar(document);
+    const reloadBack = reloadButton(document);
+    const bookmarkIconsBack = darkBookmarkIcons(document);
     const narrowBack = iconsOnlyAfterResize(win);
     const responsiveBack = responsiveModeCleanup(win);
     const popupsBack = popupOpenMark(document);
@@ -501,6 +519,17 @@ export default class HuneTheme extends NoraComponentBase {
       }
     }, 60_000);
 
+    // No extension pinned by default: every one lands in the extensions
+    // panel (RC10, E1). Started once per session by the module.
+    try {
+      (ChromeUtils.importESModule(
+        "resource://hune-modules/HuneAdblock.sys.mjs",
+      ) as { HuneAdblock: { keepExtensionsUnpinned(): void } }).HuneAdblock
+        .keepExtensionsUnpinned();
+    } catch (e) {
+      console.error("[HuneTheme] extensions unpinned", e);
+    }
+
     // First run: the onboarding, once per profile, in the first window.
     if (
       !Services.prefs.getBoolPref(ONBOARDING_DONE_PREF, false) &&
@@ -566,6 +595,7 @@ export default class HuneTheme extends NoraComponentBase {
       headBack();
       peekBack();
       widthObserver.disconnect();
+      iconsMotionBack();
       expandObserver.disconnect();
       tabMenuBack();
       win.clearTimeout(motionTimer);
@@ -575,6 +605,8 @@ export default class HuneTheme extends NoraComponentBase {
       root.style.removeProperty("--hune-sb-w");
       emptyExtensionsBack();
       topBarBack();
+      reloadBack();
+      bookmarkIconsBack();
       narrowBack();
       responsiveBack();
       popupsBack();

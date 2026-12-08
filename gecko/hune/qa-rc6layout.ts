@@ -9,7 +9,9 @@
 //   icons-only-return  icons only that came with a window resize goes back
 //                      to the full sidebar when the window grows (B15).
 //   compact-topbar     compact "full": the peeking top bar is a rounded
-//                      card and the page card does not move (C1).
+//                      card and the page card does not move (C1); it comes
+//                      out of the window's top edge with the peeking
+//                      sidebar's inset (RC10, C1).
 //   sidebar-urlbar     address in the sidebar with the bookmarks bar shown:
 //                      no band above it, its edges and height are a tab
 //                      row's (C2, C3).
@@ -345,21 +347,34 @@ export async function checkCompactTopbar(
           style.squareKids,
         );
       }
-      // Floating inside the page card: a gap of 4 px or more between the bar
-      // and the card's top and sides, so the page shows all round it.
+      // RC10 (C1): not a pill floating inside the page card any more: it
+      // comes out of the window's top edge as the peeking sidebar comes out
+      // of its side edge, the same inset from that edge and from the
+      // window's sides as the sidebar has from the window's side.
       const tb = peek.toolbox;
-      const card = peek.card;
-      d.gaps = tb && card
-        ? { top: tb.t - card.t, left: tb.l - card.l, right: card.r - tb.r }
+      await run(
+        m,
+        `document.documentElement.setAttribute("hune-sidebar-peek", ""); return true;`,
+      );
+      await sleep(900);
+      const side = await run<Layout>(m, LAYOUT);
+      await run(
+        m,
+        `document.documentElement.removeAttribute("hune-sidebar-peek"); return true;`,
+      );
+      const inset = side.sidebar?.l;
+      d.edges = tb
+        ? { top: tb.t, left: tb.l, right: peek.win - tb.r, sidebar: inset }
         : null;
-      if (!tb || !card) {
-        bad("no top bar or page card to measure", peek);
+      if (!tb || inset === undefined) {
+        bad("no top bar or peeking sidebar to measure", { peek, side });
       } else if (
-        tb.t - card.t < 4 || tb.l - card.l < 4 || card.r - tb.r < 4
+        !near(tb.t, inset) || !near(tb.l, inset) ||
+        !near(peek.win - tb.r, inset)
       ) {
         bad(
-          "the peeking top bar does not float inside the page card (gap under 4 px)",
-          d.gaps,
+          "the peeking top bar does not come out of the window's edge as the sidebar does (same inset from the top and both sides)",
+          d.edges,
         );
       }
       if (
@@ -657,6 +672,8 @@ export async function checkNewtabIconPlate(
         `const ul = document.createElement("ul"); ul.className = "sites";
          const li = document.createElement("li"); const a = document.createElement("a");
          const img = document.createElement("img");
+         // RC10 (E4): the page marks a dark icon (newtab.js); only it has the plate.
+         img.setAttribute("hune-dark-icon", "");
          img.src = "data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16'><rect width='16' height='16' fill='black'/></svg>");
          a.append(img); li.append(a); ul.append(li); document.body.append(ul);
          return { bg: getComputedStyle(img).backgroundColor, theme: document.documentElement.getAttribute("hune-theme") };`,

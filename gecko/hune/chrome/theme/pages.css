@@ -304,12 +304,14 @@
   }
 }
 
-/* agent L (RC6, D1): at night the new tab's site icons sit on a light
-   plate, so a dark logo (GitHub, X, Notion) stays readable on the dark
-   glass. By day the pill's sand already carries them. */
+/* agent L (RC6, D1): at night a dark logo (GitHub, X, Notion) sits on a
+   light plate, so it stays readable on the dark glass. RC10 (E4): only the
+   icons too dark to read (hune-dark-icon, newtab.js), as on the tabs and
+   the bookmarks bar; the others have no plate. By day the pill's sand
+   carries them all. */
 @-moz-document url-prefix("chrome://hune-pages/content/newtab.html"),
   url-prefix("about:newtab"), url-prefix("about:home") {
-  :root[hune-theme="night"] .sites img {
+  :root[hune-theme="night"] .sites img[hune-dark-icon] {
     box-sizing: content-box !important;
     padding: var(--icon-plate-pad, 2px) !important;
     border-radius: var(--icon-plate-r, 5px) !important;

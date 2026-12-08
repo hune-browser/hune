@@ -41,6 +41,34 @@
   margin-inline-start: auto !important;
 }
 
+/* RC10 (Thomas, C3): with the sidebar hidden by compact mode its button
+   has nothing to fold; it goes and the bar's buttons start at the edge
+   (Ctrl+B, the layout menu and the edge peek bring the sidebar back). */
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"]) #nav-bar #sidebar-button {
+  display: none !important;
+}
+
+/* The reload button (Settings, hune.topbar.reload, hune-theme/reload.ts):
+   on the left, always (default); in the address field, on hover; or
+   hidden (F5 and Ctrl+R still reload). */
+:root[hune-theme]:is([hune-reload="urlbar"], [hune-reload="hidden"]) #stop-reload-button {
+  display: none !important;
+}
+
+:root[hune-theme] #hune-urlbar-reload {
+  display: none;
+}
+
+:root[hune-theme][hune-reload="urlbar"] #urlbar:is(:hover, [focused]) #hune-urlbar-reload {
+  display: flex;
+}
+
+:root[hune-theme] #hune-urlbar-reload > .urlbar-icon {
+  -moz-context-properties: fill, fill-opacity;
+  fill: currentColor;
+  list-style-image: url("chrome://browser/skin/reload.svg");
+}
+
 /* Firefox's "remote control" stripes (Marionette, automated tests only)
    are dropped; the robot icon in the field stays as the cue. */
 :root[hune-theme][remotecontrol] #urlbar > .urlbar-background {
@@ -577,6 +605,39 @@
   margin-inline-end: 6px !important;
   image-rendering: auto;
   object-fit: contain;
+}
+
+/* RC10 (Thomas, E3): a bookmark with no name is its icon alone, a rounded
+   square as tall as the other items, not a wide pill around a lone icon. */
+:root[hune-theme] #PersonalToolbar toolbarbutton.bookmark-item:is([label=""], :not([label])) {
+  padding: 4px !important;
+  min-width: 24px !important;
+  width: 24px !important;
+  justify-content: center !important;
+}
+
+:root[hune-theme] #PersonalToolbar toolbarbutton.bookmark-item:is([label=""], :not([label])) > .toolbarbutton-icon {
+  margin: 0 !important;
+}
+
+:root[hune-theme] #PersonalToolbar toolbarbutton.bookmark-item:is([label=""], :not([label])) > .toolbarbutton-text {
+  display: none !important;
+}
+
+/* RC10 (E4): one rule for favicons at night, here as on the tabs and the
+   new tab's shortcuts: no plate, except under an icon too dark to read
+   (hune-dark-icon, hune-theme/bookmark-icons.ts). */
+:root[hune-theme="night"] #PersonalToolbar toolbarbutton.bookmark-item[hune-dark-icon] > .toolbarbutton-icon {
+  box-sizing: content-box !important;
+  padding: var(--icon-plate-pad, 2px) !important;
+  margin: calc(-1 * var(--icon-plate-pad, 2px)) !important;
+  margin-inline-end: calc(6px - var(--icon-plate-pad, 2px)) !important;
+  border-radius: var(--icon-plate-r, 5px) !important;
+  background-color: var(--icon-plate, #F3EADF) !important;
+}
+
+:root[hune-theme="night"] #PersonalToolbar toolbarbutton.bookmark-item[hune-dark-icon]:is([label=""], :not([label])) > .toolbarbutton-icon {
+  margin-inline-end: calc(-1 * var(--icon-plate-pad, 2px)) !important;
 }
 
 /* An empty bar shows nothing: no hint, and the row shrinks to a sliver. */
