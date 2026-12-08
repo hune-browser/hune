@@ -107,20 +107,25 @@
     "opera-gx": { win: "Opera Software/Opera GX Stable", mac: "com.operasoftware.OperaGX", linux: "opera-gx", roaming: true, flat: true },
   };
   const ROAMING_KEY = "AppData";
-  async function chromiumExtensionList(key, profileId) {
+  // The folder of a Chromium profile, or null for a browser not listed.
+  function chromiumProfileDir(key, profileId) {
     const entry = CHROMIUM_EXT_DATA[key];
-    if (!entry) return [];
+    if (!entry) return null;
+    const platform = OS === "WINNT" ? "win" : OS === "Darwin" ? "mac" : "linux";
+    const root = OS === "WINNT"
+      ? Services.dirsvc.get(entry.roaming ? ROAMING_KEY : "LocalAppData", Ci.nsIFile).path
+      : OS === "Darwin"
+      ? baseDir()
+      : PathUtils.join(baseDir(), ".config");
+    const base = join(root, entry[platform]);
+    return entry.flat ? base : PathUtils.join(base, profileId || "Default");
+  }
+
+  async function chromiumExtensionList(key, profileId) {
     try {
-      const platform = OS === "WINNT" ? "win" : OS === "Darwin" ? "mac" : "linux";
-      const root = OS === "WINNT"
-        ? Services.dirsvc.get(entry.roaming ? ROAMING_KEY : "LocalAppData", Ci.nsIFile).path
-        : OS === "Darwin"
-        ? baseDir()
-        : PathUtils.join(baseDir(), ".config");
-      const base = join(root, entry[platform]);
-      const dir = entry.flat
-        ? PathUtils.join(base, "Extensions")
-        : PathUtils.join(base, profileId || "Default", "Extensions");
+      const profileDir = chromiumProfileDir(key, profileId);
+      if (!profileDir) return [];
+      const dir = PathUtils.join(profileDir, "Extensions");
       const out = [];
       for (const ext of (await IOUtils.getChildren(dir)).slice(0, 300)) {
         try {
@@ -603,8 +608,28 @@
     return win?.gBrowser ? firstRun.openTabs(win, tabs) : firstRun.addTabs(tabs);
   }
 
+  // The icons the source browser already holds, given to the bookmarks that
+  // came in (HuneImportIcons.copyFromSource), from the copy of its icon
+  // database; the network pass that follows asks only for the rest.
+  let lastCopy = null;
+  async function copySourceIcons(path, family) {
+    lastCopy = null;
+    if (!(await exists(path))) return;
+    try {
+      const { HuneImportIcons } = load("resource://hune-modules/HuneImportIcons.sys.mjs");
+      lastCopy = await HuneImportIcons.copyFromSource(path, family);
+      if (lastCopy.failed) {
+        console.error("[HuneImport] source icons not kept", lastCopy.failed, lastCopy.errors.join(","));
+      }
+    } catch (e) {
+      console.error("[HuneImport] source icons", e?.name ?? "error");
+    }
+  }
+
   async function runGecko(source, profile, kinds, win, report, options = {}) {
+    lastCopy = null;
     const files = ["places.sqlite"];
+    if (kinds.includes("bookmarks")) files.push("favicons.sqlite");
     if (kinds.includes("cookies")) files.push("cookies.sqlite");
     await withCopies(profile.dir, files, async (tmp) => {
       if (kinds.includes("bookmarks") || kinds.includes("history")) {
@@ -621,6 +646,7 @@
           try {
             if (kinds.includes("bookmarks")) {
               await step("bookmarks", report, () => geckoBookmarks(db, source.name));
+              await copySourceIcons(PathUtils.join(tmp, "favicons.sqlite"), "gecko");
             }
             if (kinds.includes("history")) {
               await step("history", report, () =>
@@ -661,6 +687,7 @@
   }
 
   async function runChromium(source, profile, kinds, report) {
+    lastCopy = null;
     const { MigrationUtils } = load(MIGRATION);
     const R = MigrationUtils.resourceTypes;
     const map = {
@@ -693,6 +720,18 @@
       for (const k of direct) done.add(k);
     }
     for (const k of direct) if (!done.has(k)) report(k, true, "");
+    // The migrator may bring some icons; the rest come from a copy of the
+    // profile's own icon database.
+    if (!kinds.includes("bookmarks")) return;
+    try {
+      const dir = chromiumProfileDir(source.key, profile.id);
+      if (dir) {
+        await withCopies(dir, ["Favicons"], (tmp) =>
+          copySourceIcons(PathUtils.join(tmp, "Favicons"), "chromium"));
+      }
+    } catch (e) {
+      console.error("[HuneImport] source icons", e?.name ?? "error");
+    }
   }
 
   // ---------------------------------------------------------- files
@@ -895,6 +934,9 @@
   async function offerIcons(box, { start = true } = {}) {
     const { HuneImportIcons } = load("resource://hune-modules/HuneImportIcons.sys.mjs");
     box.replaceChildren();
+    // Counts only, for the checks: what the source's own icons gave.
+    box.dataset.copied = String(lastCopy?.stored ?? 0);
+    box.dataset.copyFailed = String(lastCopy?.failed ?? 0);
     const note = el("p", "imp-note", t("Hune asks each site once for its icon, without cookies."));
     const bar = el("span", "imp-icons-bar");
     const fill = el("i");

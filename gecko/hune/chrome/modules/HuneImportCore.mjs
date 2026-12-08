@@ -768,6 +768,41 @@ export function iconCandidates(origin, declared = [], max = 5) {
 }
 
 /**
+ * The forms of a site to ask for its icon, in order. https first, then http
+ * (the finder exempts these requests from HTTPS-Only, so a site that only
+ * answers over http still gives its icon). "www." is added only to a
+ * two-label host (example.com) and dropped from a "www." one: a host that
+ * already has a subdomain (accounts.example.com) has no www form worth a
+ * request. An address, a one-label name or a site on its own port is asked
+ * as it is.
+ */
+export function iconOrigins(origin) {
+  let u;
+  try {
+    u = new URL(origin);
+  } catch (_) {
+    return [];
+  }
+  if (u.protocol !== "https:" && u.protocol !== "http:") return [];
+  if (u.port || !u.hostname.includes(".") || /^[\d.]+$/.test(u.hostname)) {
+    return [u.origin];
+  }
+  const host = u.hostname;
+  const alt = host.startsWith("www.")
+    ? host.slice(4)
+    : host.split(".").length === 2
+    ? `www.${host}`
+    : null;
+  return [
+    ...new Set([
+      `https://${host}`,
+      `http://${host}`,
+      ...(alt ? [`https://${alt}`, `http://${alt}`] : []),
+    ]),
+  ];
+}
+
+/**
  * Imported bookmarks arrive without icons. The pages to give one to, per
  * site: public web addresses only (see isPublicHost; `allowLocal` is for
  * tests), grouped by origin so each site is asked once.
@@ -844,6 +879,162 @@ export async function fetchIcons({
   );
   if (signal?.aborted && out.found + out.failed < out.total) {
     out.cancelled = true;
+  }
+  return out;
+}
+
+// ------------------------------------------- icons kept by the source browser
+
+/** Icons copied from the source profile: at most this many pages. */
+export const SOURCE_ICON_MAX_PAGES = 20000;
+const SOURCE_ICON_CHUNK = 300;
+// Firefox stores an SVG icon with this width.
+const SVG_WIDTH = 65535;
+
+/** Lower is better: an SVG, then the width nearest 32 px, tiny ones last. */
+function iconRank(width) {
+  const w = Number(width) || 0;
+  if (w === SVG_WIDTH) return -1;
+  return Math.abs(w - 32) + (w < 16 ? 1000 : 0);
+}
+
+/**
+ * An icon the source browser stored, when it may be kept: its bytes are an
+ * image (sniffImage) of at most `maxBytes`. A source icon whose address is
+ * not http or https (an icon the page gave as data) gets the address Places
+ * itself uses for those.
+ * Returns { iconUrl, bytes, type } or null.
+ */
+export function storedIcon(iconUrl, data, pageUrl, maxBytes = ICON_MAX_BYTES) {
+  if (!data) return null;
+  const bytes = data instanceof Uint8Array ? data : Uint8Array.from(data);
+  if (!bytes.length || bytes.length > maxBytes) return null;
+  const type = sniffImage(bytes);
+  if (!type) return null;
+  let u = null;
+  try {
+    u = new URL(iconUrl);
+  } catch (_) { /* replaced below */ }
+  const web = u && (u.protocol === "https:" || u.protocol === "http:");
+  return {
+    iconUrl: web ? u.href : `fake-favicon-uri:${pageUrl}`,
+    bytes,
+    type,
+  };
+}
+
+/**
+ * The root icons (/favicon.ico) that serve a page in a Firefox profile: its
+ * host with and without "www.", over https and http, on its own port.
+ */
+export function rootIconUrls(pageUrl) {
+  let u;
+  try {
+    u = new URL(pageUrl);
+  } catch (_) {
+    return [];
+  }
+  if (u.protocol !== "https:" && u.protocol !== "http:") return [];
+  const bare = u.hostname.replace(/^www\./, "");
+  const hosts = [...new Set([u.hostname, bare, `www.${bare}`])];
+  const port = u.port ? `:${u.port}` : "";
+  const schemes = u.protocol === "https:" ? ["https:", "http:"] : ["http:", "https:"];
+  return schemes.flatMap((s) => hosts.map((h) => `${s}//${h}${port}/favicon.ico`));
+}
+
+const SOURCE_PAGE_ICONS = {
+  gecko: (list) =>
+    `SELECT p.page_url, i.icon_url, i.width, i.data
+       FROM moz_pages_w_icons p
+       JOIN moz_icons_to_pages ip ON ip.page_id = p.id
+       JOIN moz_icons i ON i.id = ip.icon_id
+      WHERE p.page_url IN (${list})`,
+  chromium: (list) =>
+    `SELECT m.page_url, f.url AS icon_url, b.width, b.image_data AS data
+       FROM icon_mapping m
+       JOIN favicons f ON f.id = m.icon_id
+       JOIN favicon_bitmaps b ON b.icon_id = f.id
+      WHERE m.page_url IN (${list})`,
+};
+
+function chunks(list, size) {
+  const out = [];
+  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+  return out;
+}
+
+/** `:p0, :p1...` and their values, for an IN list. */
+function inList(values) {
+  return {
+    list: values.map((_, i) => `:p${i}`).join(", "),
+    params: Object.fromEntries(values.map((v, i) => [`p${i}`, v])),
+  };
+}
+
+/**
+ * The icons the source browser already holds for `pageUrls`, read from a
+ * copy of its icon database: a Firefox-family favicons.sqlite (the page's
+ * own icon, else its site's root icon) or a Chromium "Favicons" file. Each
+ * page gets the best size its source has (see iconRank). Nothing is fetched
+ * and nothing is logged; only web pages are looked up, at most `maxPages`.
+ *
+ * `query(sql, params, columns)` runs one read and resolves to plain rows
+ * holding `columns`.
+ * Resolves to Map(pageUrl -> { iconUrl, bytes, type }).
+ *
+ * @param {"gecko" | "chromium"} family
+ * @param {(sql: string, params: Record<string, unknown>, columns: string[]) => Promise<Record<string, unknown>[]>} query
+ * @param {Iterable<string>} pageUrls
+ */
+export async function sourceIcons(family, query, pageUrls, {
+  maxBytes = ICON_MAX_BYTES,
+  maxPages = SOURCE_ICON_MAX_PAGES,
+} = {}) {
+  const pageSql = SOURCE_PAGE_ICONS[family];
+  if (!pageSql) return new Map();
+  const pages = [...new Set(pageUrls)]
+    .filter((u) => /^https?:/i.test(String(u)))
+    .slice(0, maxPages);
+  const best = new Map();
+  const consider = (page, iconUrl, width, data) => {
+    const icon = storedIcon(iconUrl, data, page, maxBytes);
+    if (!icon) return;
+    const rank = iconRank(width);
+    const had = best.get(page);
+    if (!had || rank < had.rank) best.set(page, { ...icon, rank });
+  };
+  for (const part of chunks(pages, SOURCE_ICON_CHUNK)) {
+    const { list, params } = inList(part);
+    const rows = await query(pageSql(list), params, ["page_url", "icon_url", "width", "data"]);
+    for (const r of rows) consider(r.page_url, r.icon_url, r.width, r.data);
+  }
+  if (family === "gecko") {
+    // A site's /favicon.ico is kept as a root icon, tied to no page.
+    const want = new Map();
+    for (const page of pages) {
+      if (best.has(page)) continue;
+      for (const root of rootIconUrls(page)) {
+        if (!want.has(root)) want.set(root, []);
+        want.get(root).push(page);
+      }
+    }
+    for (const part of chunks([...want.keys()], SOURCE_ICON_CHUNK)) {
+      const { list, params } = inList(part);
+      const rows = await query(
+        `SELECT icon_url, width, data FROM moz_icons WHERE root = 1 AND icon_url IN (${list})`,
+        params,
+        ["icon_url", "width", "data"],
+      );
+      for (const r of rows) {
+        for (const page of want.get(r.icon_url) ?? []) {
+          consider(page, r.icon_url, r.width, r.data);
+        }
+      }
+    }
+  }
+  const out = new Map();
+  for (const [page, { iconUrl, bytes, type }] of best) {
+    out.set(page, { iconUrl, bytes, type });
   }
   return out;
 }

@@ -61,7 +61,13 @@ Deno.test("fetchIcons asks every site, a few at a time, and counts what it saved
     },
     onProgress: ({ done }: { done: number }) => progress.push(done),
   });
-  assertEquals(result, { done: 12, saved: 9, cancelled: false });
+  assertEquals(result, {
+    done: 12,
+    saved: 9,
+    errors: 0,
+    errorNames: [],
+    cancelled: false,
+  });
   assertEquals(saved.length, 9);
   assertEquals(progress.at(-1), 12);
   assert(peak <= 3, `at most 3 at once, saw ${peak}`);

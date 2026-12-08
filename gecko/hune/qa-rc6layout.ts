@@ -723,7 +723,16 @@ export async function checkFaviconsAuto(
       { "hune.test.allowLocalIcons": true, "hune.favicons.auto": true },
       async ({ m }) => {
         const result = await run<
-          { before: string[]; after: string[]; run: unknown }
+          {
+            before: string[];
+            after: string[];
+            run: {
+              done?: number;
+              saved?: number;
+              errors?: number;
+              errorNames?: string[];
+            } | null;
+          }
         >(
           m,
           `const pages = arguments[0];
@@ -763,11 +772,51 @@ export async function checkFaviconsAuto(
             ),
           );
         }
+        // Both fixture sites serve an icon: the pass must say it saved both,
+        // with no error (RC6 verification: "saved: 0" passed before).
+        const verdict = faviconsAutoVerdict(result.run, pages.length);
+        if (verdict) {
+          f.push(
+            finding(
+              "favicons-auto",
+              verdict,
+              JSON.stringify(result),
+              "visible bug",
+              "hune/chrome/modules/HuneFavicons.sys.mjs",
+            ),
+          );
+        }
       },
     );
   } finally {
     await server.shutdown();
   }
+}
+
+/**
+ * What is wrong with a background pass over `sites` fixture sites that all
+ * serve an icon, or null: it must have asked each, saved each, and kept no
+ * error.
+ */
+export function faviconsAutoVerdict(
+  run:
+    | { done?: number; saved?: number; errors?: number; errorNames?: string[] }
+    | null,
+  sites: number,
+): string | null {
+  if (!run) return "the background pass did not run";
+  if (run.done !== sites) {
+    return `the background pass asked ${run.done ?? 0} of ${sites} sites`;
+  }
+  if (run.errors) {
+    return `the background pass could not keep ${run.errors} icon(s) (${
+      (run.errorNames ?? []).join(", ")
+    })`;
+  }
+  if (run.saved !== sites) {
+    return `the background pass saved ${run.saved ?? 0} of ${sites} icons`;
+  }
+  return null;
 }
 
 /** O5. */
