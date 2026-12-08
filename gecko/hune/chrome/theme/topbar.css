@@ -635,6 +635,19 @@
   object-fit: contain;
 }
 
+/* RC10 (Thomas, RC9 test): the folder glyph of the bookmarks bar was drawn
+   with a hairline that looks pixelated on a scaled screen. A filled folder
+   with rounded corners, drawn for the 16px box, in the text colour. */
+:root[hune-theme] #PersonalToolbar toolbarbutton.bookmark-item[container]:not([query]) {
+  list-style-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='16'%20height='16'%20viewBox='0%200%2016%2016'%3E%3Cpath%20fill='context-fill'%20fill-opacity='context-fill-opacity'%20d='M1.75%204.25a1.5%201.5%200%200%201%201.5-1.5h2.9c.4%200%20.78.16%201.06.44l.98.98c.14.14.33.22.53.22h3.78a1.5%201.5%200%200%201%201.5%201.5v5.35a1.5%201.5%200%200%201-1.5%201.5H3.25a1.5%201.5%200%200%201-1.5-1.5z'/%3E%3C/svg%3E") !important;
+  -moz-context-properties: fill, fill-opacity;
+  fill: currentColor;
+  fill-opacity: .72;
+}
+:root[hune-theme] #PersonalToolbar toolbarbutton.bookmark-item[container]:not([query]):is(:hover, [open]) {
+  fill-opacity: .95;
+}
+
 /* RC10 (Thomas, E3): a bookmark with no name is its icon alone, a rounded
    square as tall as the other items, not a wide pill around a lone icon. */
 :root[hune-theme] #PersonalToolbar toolbarbutton.bookmark-item:is([label=""], :not([label])) {
