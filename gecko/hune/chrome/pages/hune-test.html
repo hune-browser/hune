@@ -219,6 +219,54 @@
       <div class="card" style="--c: var(--tint-sage)"><h3>Sage</h3><p>A tinted card.</p></div>
     </div>
   </section>
+  <section id="tabs">
+    <h2>Tab and folder rows</h2>
+    <div class="side">
+      <div class="trow"><span class="plate">D</span><span class="tt">A tab</span><button class="ib xs" type="button" aria-label="Close"><svg class="i s14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="trow hovered"><span class="plate">N</span><span class="tt">A hovered tab</span></div>
+      <div class="trow sel"><span class="plate">I</span><span class="tt">The selected tab</span></div>
+      <div class="trow sleep"><span class="plate">R</span><span class="tt">A sleeping tab</span><span class="tag">Zz</span></div>
+      <div class="frow" style="--f: var(--sp-sage-ink)"><span class="fico"></span><span class="tt">A folder</span><span class="n">3</span></div>
+      <div class="trow in"><span class="plate">A</span><span class="tt">A tab in the folder</span></div>
+      <div class="frow folded" style="--f: var(--sp-rose-ink)"><span class="fico"></span><span class="tt">A folded folder</span><span class="n">2</span></div>
+    </div>
+    <div class="side icons">
+      <div class="trow"><span class="plate">D</span></div>
+      <div class="trow sel"><span class="plate">I</span></div>
+      <div class="frow" style="--f: var(--sp-sage-ink)"><span class="fico"></span></div>
+      <div class="frow folded" style="--f: var(--sp-rose-ink)"><span class="fico"></span></div>
+    </div>
+  </section>
+
+  <section id="plates">
+    <h2>Icon plates</h2>
+    <div class="line">
+      <span class="plate">A</span>
+      <span class="plate"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
+      <span class="plate lg">B</span>
+      <span class="plate tint" style="--c: var(--sp-sand)"><i style="color: var(--sp-sand-ink)">S</i></span>
+      <span class="plate tint" style="--c: var(--sp-sage)"><i style="color: var(--sp-sage-ink)">G</i></span>
+      <span class="plate tint" style="--c: var(--sp-rose)"><i style="color: var(--sp-rose-ink)">R</i></span>
+      <span class="plate tint" style="--c: var(--sp-dusk)"><i style="color: var(--sp-dusk-ink)">D</i></span>
+    </div>
+  </section>
+
+  <section id="toasts">
+    <h2>Toasts and indicators</h2>
+    <div class="line">
+      <div class="toast"><span>Closed 2 tabs</span><button type="button">Undo</button></div>
+      <div class="toast accent"><span>Copied</span></div>
+      <button class="zoom" type="button"><span>150 %</span><span class="reset">&times;</span></button>
+    </div>
+  </section>
+
+  <section id="empty">
+    <h2>Empty states</h2>
+    <div class="empties">
+      <div class="emptybox"><svg class="gust" viewBox="0 0 64 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8c12 0 12-4 24-4s12 6 24 6M4 18c12 0 16-4 28-4s10 4 28 4"/></svg><h3>Nothing here yet</h3><p>Pages you visit show up here.</p></div>
+      <div class="emptybox"><h3>No match</h3><p>Try another word.</p><button class="btn sm" type="button">Clear search</button></div>
+    </div>
+  </section>
 </main>
 <script src="chrome://hune-pages/content/hune-test.js"></script>
 </body>
