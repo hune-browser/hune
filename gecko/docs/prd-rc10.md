@@ -13,10 +13,10 @@ Answers already given by Thomas are marked [decided].
 - A5. The user had to press Back to go on, then the import step asks for the import again. After an import, Back must show the done state, not ask again; and "Continue" must be available without Back. Check: QA imports, goes back, expects the done state and no second import.
 
 ## B. Spaces (files: `hune-spaces`, `hune-space-theme`, space editor)
-- B1. Theme modes Teinte / Uni / Dégradé: the user cannot tell the difference and Dégradé lets pick only one colour. [decided] Up to 3 colours, modes uni, gradient and background, an angle, free colour, and a preview, "like before" for customisation. Check: QA sets 3 colours and an angle and reads them back on the space.
+- B1. Theme modes Teinte / Uni / Dégradé: the user cannot tell the difference and Dégradé lets pick only one colour. [decided] Up to 3 colours, modes uni, gradient and background ("fond" = the colour of the panel background, separate from the glow), an angle, free colour, and a preview, "like before" for customisation. Check: QA sets 3 colours and an angle and reads them back on the space.
 - B2. Closing every tab of space 1 jumps to space 2. Stay in the same space and open a new tab there. Check: QA.
-- B3. The new tab page background is orange while the space theme is blue: its glow and background must follow the space colour. Check: QA compares the page tint with the space colour.
-- B4. Space switch: add a short animation (kept light).
+- B3. [decided] The "Nouvel onglet" row of the side panel keeps an orange background while the space theme is blue: tint it with the space theme. Check: QA compares the row tint with the space colour.
+- B4. [decided] Space switch: a short horizontal slide of the tab list (left or right by direction), kept light.
 - B5. [decided] Private window: always dark, remove the day/night choice there; remove the spaces and the odd logo. Check: QA counts space UI in a private window (0).
 
 ## C. Compact mode, top bar, sidebar (files: `hune-theme`, `topbar.css`, layout)
@@ -33,15 +33,17 @@ Answers already given by Thomas are marked [decided].
 
 ## E. Pages and small visuals
 - E1. Extensions: none pinned by default (uBlock and one more were pinned); all reachable from the extensions button in the address bar. Check: adblock-unpinned extended to every extension.
-- E2. Split view: only left/right exists; no UI to choose a layout (columns, rows, grid). Add a layout choice in the split view.
+- E2. [decided] Split view: add a small layout choice, columns, rows, grid 2x2.
 - E3. Bookmarks bar items: a favicon-only bookmark (YouTube) is a horizontal rectangle; it must be a rounded square. Favicons in the bars look slightly pixelated.
-- E4. Favicons on new tab shortcuts and bookmarks: some get a white plate, some not, inconsistent. One rule (plate only when the icon is too dark or transparent, as in other browsers).
+- E4. Favicons on new tab shortcuts and bookmarks: some get a white plate, some not, inconsistent. [decided] The way competitors do it: no plate by default, a light plate only when the icon would be unreadable on the dark background.
 
 ## F. Compare with the DuckDuckGo browser
-- F1. Add it to `hune/bench-browsers.ts` and the site /compare page (same method, same PC, re-measure all browsers in one session). Needs Thomas's PC free (windows open). Not before the PC is free.
+- F1. [decided] Same measures as the others (start, memory, idle CPU) plus the feature rows. Add it to `hune/bench-browsers.ts` and the site /compare page (same method, same PC, re-measure all browsers in one session). Needs Thomas's PC free (windows open). Not before the PC is free.
 
 ## Things reported as working, do not touch
 Compact full mode, the loader line, the tab right-click menu (new folder, cut, sleep, move, close), multi-select, new tab Ctrl+T, search engine icons, settings pages, extensions page, private window overall, bookmarks icons (better).
+
+[decided] Everything above goes in RC10, then Thomas validates.
 
 ## Delivery (after Wed 2026-12-09 13:00, the weekly quota is empty before)
 Three agents on disjoint files, Opus for B, C and D (layout, risky): A pages; B spaces and theme; C/D/E top bar, sidebar, folders, split. Then one independent verifier, then ONE CI, then an RC10 installer in `Downloads\hune-v09`. F1 last, when the PC is free.
