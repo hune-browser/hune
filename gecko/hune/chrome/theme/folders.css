@@ -625,7 +625,7 @@
    the selected tab in a folder is one pill of the folder's own colour,
    clearly stronger than its wash, never the space's tint laid over it. */
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder] {
-  --hune-folder-selected: color-mix(in oklab, var(--hune-folder-ink) 24%, var(--hune-panel));
+  --hune-folder-selected: color-mix(in oklab, var(--hune-folder-ink) 36%, var(--hune-panel));
 }
 
 :root[hune-theme="night"] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder] {
@@ -644,7 +644,7 @@
 /* A sleeping tab keeps its icon, quieter, and says it sleeps with a small
    moon: at the end of its row in the full list (where the close button
    comes on hover), at the top right of the icon in icons only. */
-:root[hune-theme] #vertical-tabs .tabbrowser-tab[pending]:not([pinned]) .tab-icon-image {
+:root[hune-theme] #vertical-tabs .tabbrowser-tab:is([pending], [hune-closed]):not([pinned]) .tab-icon-image {
   display: block !important;
   visibility: visible !important;
   /* Quieter but readable: night lifts it so a grey icon keeps 3:1 on the
@@ -654,11 +654,17 @@
   transition: none !important;
 }
 
+/* RC10 (D4): a folder's tab closed by the user that Firefox could not
+   unload (the new tab page) is drawn as the sleeping tabs are. */
+:root[hune-theme] #vertical-tabs .tabbrowser-tab[hune-closed]:not([pinned]) .tab-label {
+  opacity: .62;
+}
+
 :root[hune-theme] #vertical-tabs .tabbrowser-tab[pending]:not([pinned]) .tab-icon-pending {
   display: none !important;
 }
 
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] .tabbrowser-tab[pending]:not([pinned]) .tab-content::after {
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] .tabbrowser-tab:is([pending], [hune-closed]):not([pinned]) .tab-content::after {
   content: "";
   position: absolute;
   inset-inline-end: 10px;
@@ -670,15 +676,15 @@
   pointer-events: none;
 }
 
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] .tabbrowser-tab[pending]:not([pinned]):hover .tab-content::after {
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] .tabbrowser-tab:is([pending], [hune-closed]):not([pinned]):hover .tab-content::after {
   display: none;
 }
 
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab[pending]:not([pinned]) .tab-icon-stack {
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:is([pending], [hune-closed]):not([pinned]) .tab-icon-stack {
   position: relative;
 }
 
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab[pending]:not([pinned]) .tab-icon-stack::after {
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:is([pending], [hune-closed]):not([pinned]) .tab-icon-stack::after {
   content: "";
   position: absolute;
   top: -5px;

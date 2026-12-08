@@ -147,6 +147,8 @@ interface BrowserWindow {
 /** Marks a group drawn as a Hune folder (folders.css). */
 const FOLDER_ATTR = "hune-folder";
 const AWAY_ATTR = "hune-folder-away";
+/** A folder's tab closed by the user that Firefox could not unload (D4). */
+const CLOSED_ATTR = "hune-closed";
 
 @noraComponent(import.meta.hot)
 export default class HuneTabs extends NoraComponentBase {
@@ -333,13 +335,25 @@ export default class HuneTabs extends NoraComponentBase {
 
     const staysInFolder = (tab: StripTab) =>
       !!tab.group && !tab.pinned && !win.closing && !deleting.has(tab.group.id);
+    // A page Firefox cannot unload (the new tab page and Hune's own pages
+    // live in the main process: D4) is drawn asleep all the same, until it
+    // is opened again.
     const closeAsleep = (tabs: StripTab[]) => {
       const awake = tabs.filter((t) => !t.hasAttribute("pending"));
       if (!awake.length) return;
       void Promise.resolve(gb.explicitUnloadTabs?.(awake)).catch((err) => {
         console.error("[HuneTabs] close in a folder", err);
+      }).then(() => {
+        for (const t of awake) {
+          if (t.isConnected && !t.selected && !t.hasAttribute("pending")) {
+            t.setAttribute(CLOSED_ATTR, "true");
+          }
+        }
       });
     };
+    const onSelectClosed = (e: Event) =>
+      (e.target as Element).removeAttribute(CLOSED_ATTR);
+    strip.addEventListener("TabSelect", onSelectClosed);
     const firefoxRemoveTab = gb.removeTab;
     const firefoxRemoveTabs = gb.removeTabs;
     const removeTab: Browser["removeTab"] = function (this: Browser, tab, o) {
@@ -759,6 +773,8 @@ export default class HuneTabs extends NoraComponentBase {
       menu.remove();
       shapeObserver.disconnect();
       strip.removeEventListener("TabClose", onLastTabClose, true);
+      strip.removeEventListener("TabSelect", onSelectClosed);
+      for (const t of gb.tabs) t.removeAttribute(CLOSED_ATTR);
       if (gb.removeTab === removeTab) gb.removeTab = firefoxRemoveTab;
       if (gb.removeTabs === removeTabs) gb.removeTabs = firefoxRemoveTabs;
       strip.removeEventListener("contextmenu", onLabelMenu, true);
