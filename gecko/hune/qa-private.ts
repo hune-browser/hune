@@ -180,9 +180,9 @@ return (async () => {
     const td = toolbox.doc;
     // The toolbox is its own document and follows the global devtools.theme
     // ("auto" = the browser theme), which Hune does not set per window: by
-    // day it stays light in a private window. Measured at night only, where
-    // it follows the dark theme; the day case is a known limit (issue 66).
-    if (root.getAttribute("hune-theme") === "night") {
+    // day it stays light in a private window. Measured only when the toolbox
+    // itself is dark (the global theme is dark); the day case is a known limit (issue 66).
+    if (td.documentElement.classList.contains("theme-dark")) {
       add("devtools", td.documentElement, { noScheme: true });
       add("devtools tabs", td.querySelector(".devtools-tabbar"), { noScheme: true });
     } else out.notes.push("devtools: light by day in a private window (global devtools.theme), not measured");
