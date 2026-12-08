@@ -547,3 +547,19 @@ All coded, next CI decides. No Hune was started locally.
 | E1 `zoom-pill` | coded, next CI decides | pinch route with stepped fallback, CI details.mode tells which ran (details.apz tells if APZ was on) |
 | `prelaunch`, `neterror` | coded, next CI decides | `blankEvidence` records the evidence when a first page is blank (#49) |
 | Autotest tool | new | `hune/autotest*.ts`, `qa-explore.ts`, `qa-monkey.ts`, `--port-base` and `start({exe})` in `qa-core.ts`; `docs/autotest.md` |
+
+### RC6 round 3 (fix-f3 and fix-f4 merged in `rc6-int3`, after the 8 failing checks)
+
+All coded, next CI decides. No Hune was started locally.
+
+| Item | Status | Change |
+| ---- | ------ | ------ |
+| fix-f3 1, sleeping titles | coded, next CI decides | a sleeping tab is retitled when its saved title lands |
+| fix-f3 2, B5 | coded, next CI decides | "Put to sleep" on the tab in front waits for the switch |
+| fix-f3 3, B3 | coded, next CI decides | right click on an empty area of the panel opens the panel menu |
+| fix-f3 4, D3 | coded, next CI decides | the private tab's mark no longer waits for `privatebrowsingmode` |
+| fix-f3 5, `popup-hover` | coded, next CI decides | the check locks the tab into `:hover` instead of out of it |
+| fix-f3 6, `import-icons-budget` | coded, next CI decides | root icons count as icons |
+| fix-f3 7, engine plate | coded, next CI decides | packaged You.com mark (`engines/you.svg`) |
+| fix-f3 8, `zoom-pill` | coded, next CI decides | APZ read from the chrome window's `windowUtils` |
+| Autotest tool (fix-f4) | fixed | import counts favicons as the product does and its query has no unbound LIKE; explore checks fixed; one finding per cause, harness errors apart from product findings; scripts run in an async wrapper, clicks use `synthesizeMouseEvent` |

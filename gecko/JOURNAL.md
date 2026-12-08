@@ -2985,3 +2985,9 @@ Eight points of the RC4 test on the chrome, see docs/verification-v09.md. Not ru
   `qa-core.ts`).
 - Local: `check.ts`, `deno task test:host`, `strings.ts --check` green.
   Nothing started.
+
+## 2026-12-08, RC6 round 3
+
+`rc6-int3`: fix-f3 (fixes for the 8 failing CI checks) and fix-f4 (autotest tool
+fixes) merged without conflicts into `gecko`. Local: `check.ts`, `deno task test:host`,
+`strings.ts --check` green. Nothing started. Next CI decides.

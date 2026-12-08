@@ -490,3 +490,8 @@ expression. `navigate` needs `-c content`.
 `check.ts` and strings pass; nothing was run in a browser: to validate by the
 final CI (`engines-brands`, `import-favicons`, `import-progress`,
 `onboarding-spaces`) and by Thomas's eyes on the import and spaces steps.
+
+## RC6 round 3 (2026-12-08, `rc6-int3`)
+
+fix-f3 (8 failing checks) and fix-f4 (autotest tool) merged into `gecko`. Details in
+`docs/verification-v09.md`, "RC6 round 3". Next: read the CI run and fix what it flags.
