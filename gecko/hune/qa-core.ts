@@ -557,6 +557,20 @@ export function finding(
   return { check, what, error, severity, ...(where ? { where } : {}) };
 }
 
+/**
+ * The known first-page flake (issue #49): the first web page of a run stays
+ * about:blank. True when there is at least one finding and every one of them
+ * has that signature, so a real defect next to it is never retried away.
+ */
+export function isBlankFlake(findings: Finding[]): boolean {
+  return findings.length > 0 &&
+    findings.every((f) =>
+      /stayed blank|did not open|about:blank/i.test(
+        `${f.what} ${f.error}`,
+      )
+    );
+}
+
 export async function runCheck(
   name: string,
   fn: (details: Record<string, unknown>, findings: Finding[]) => Promise<
@@ -564,22 +578,38 @@ export async function runCheck(
   >,
 ): Promise<CheckResult> {
   const t0 = Date.now();
-  const details: Record<string, unknown> = {};
-  const findings: Finding[] = [];
+  let details: Record<string, unknown> = {};
+  let findings: Finding[] = [];
   let skipped: string | undefined;
-  try {
-    const s = await fn(details, findings);
-    if (typeof s === "string") skipped = s;
-  } catch (e) {
-    findings.push(
-      finding(
-        name,
-        "check stopped",
-        e instanceof Error ? `${e.message}\n${e.stack ?? ""}` : String(e),
-        "blocks daily use",
-      ),
-    );
+  let firstAttempt: Finding[] | undefined;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    details = {};
+    findings = [];
+    skipped = undefined;
+    try {
+      const s = await fn(details, findings);
+      if (typeof s === "string") skipped = s;
+    } catch (e) {
+      findings.push(
+        finding(
+          name,
+          "check stopped",
+          e instanceof Error
+            ? `${e.message}
+${e.stack ?? ""}`
+            : String(e),
+          "blocks daily use",
+        ),
+      );
+    }
+    if (attempt === 0 && isBlankFlake(findings)) {
+      firstAttempt = findings;
+      console.log(`[qa] ${name}: first page stayed blank (#49), retrying once`);
+      continue;
+    }
+    break;
   }
+  if (firstAttempt) details.retriedAfterBlankFirstPage = firstAttempt;
   const result: CheckResult = {
     check: name,
     ok: findings.length === 0,

@@ -235,3 +235,18 @@ The autotest finds what can be measured. These stay with a person:
   be caught from inside: `--resume` then skips the step that never ended and
   no shutdown happens.
 - The bench is on local pages only: no network, no real sites.
+
+## Before a full CI run
+
+The CI runs the QA in 5 shards (`hune/qa-shard.ts`, weights in
+`hune/qa-weights.json`, about 20 minutes). To avoid a run for a mistake that
+shows in minutes:
+
+- `deno run -A hune/check.ts`, `deno task test:host`, `deno run -A hune/strings.ts --check`.
+- On a build that holds the change (the last installer, or a local package),
+  run only the checks it touches: `deno run -A hune/qa.ts --bin <Hune folder> --only <check,check> --out <dir>`.
+  Replay the checks that were red in the last `qa-report.json` the same way.
+- On the CI, a fast run for one fix: `gh workflow run hune-gecko-windows.yml --ref gecko -f test=true -f visual=false -f qa_only=<check,check>`.
+- A check whose findings are all the first-page-blank signature (#49) is run a
+  second time; the first attempt stays in the result as
+  `details.retriedAfterBlankFirstPage`, so the flake is counted, not hidden.

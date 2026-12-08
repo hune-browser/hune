@@ -37,6 +37,10 @@ on:
         description: "With test: interface language of the visual bench (en-US, fr-FR...)"
         type: string
         default: "en-US"
+      qa_only:
+        description: "With test: run only these QA checks, comma separated (empty = all), for a fast run of one fix"
+        type: string
+        default: ""
       installer_bench:
         description: "Time the installer's run (packing variants, Defender on and off, omni.ja, Firefox's installer) and upload installer-bench"
         type: boolean
@@ -72,6 +76,7 @@ jobs:
       packs: ${{ inputs.packs }}
       visual: ${{ inputs.visual }}
       lang: ${{ inputs.lang }}
+      qa_only: ${{ inputs.qa_only }}
 
   windows-portable:
     if: ${{ github.event_name != 'workflow_dispatch' || !inputs.test }}

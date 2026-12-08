@@ -48,6 +48,10 @@ on:
         description: "Interface language of the visual bench (en-US, fr-FR...)"
         type: string
         default: "en-US"
+      qa_only:
+        description: "Run only these QA checks, comma separated (empty = all); with visual false it is a fast run for one fix"
+        type: string
+        default: ""
   workflow_call:
     inputs:
       network_seconds:
@@ -62,6 +66,9 @@ on:
       lang:
         type: string
         default: "en-US"
+      qa_only:
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -377,7 +384,7 @@ jobs:
 
       - name: QA checks, one shard of five
         continue-on-error: true
-        run: deno run -A hune/qa.ts --bin "${{ steps.install.outputs.dir }}" --out "$QA" --shard "${{ matrix.shard }}/5" --network-seconds "${{ inputs.network_seconds }}"
+        run: deno run -A hune/qa.ts --bin "${{ steps.install.outputs.dir }}" --out "$QA" --shard "${{ matrix.shard }}/5" --network-seconds "${{ inputs.network_seconds }}" ${{ inputs.qa_only != '' && format('--only "{0}"', inputs.qa_only) || '' }}
 
       - name: No key under Software Ablaze or named Floorp after every start of the run
         continue-on-error: true

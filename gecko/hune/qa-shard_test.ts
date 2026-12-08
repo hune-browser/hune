@@ -18,3 +18,25 @@ Deno.test("shards stay balanced and keep the original order", () => {
 Deno.test("one shard keeps everything", () => {
   assertEquals(shardChecks(names, weights, 0, 1), names);
 });
+
+import { isBlankFlake } from "./qa-core.ts";
+
+const f = (what: string, error = "") => ({
+  check: "x",
+  what,
+  error,
+  severity: "visible bug" as const,
+});
+
+Deno.test("only the blank first page signature counts as the #49 flake", () => {
+  assertEquals(isBlankFlake([]), false);
+  assertEquals(isBlankFlake([f("1 first web page(s) stayed blank")]), true);
+  assertEquals(
+    isBlankFlake([f("day: the private page did not open", '"about:blank"')]),
+    true,
+  );
+  assertEquals(
+    isBlankFlake([f("stayed blank"), f("the compact bar is misplaced")]),
+    false,
+  );
+});
