@@ -31,7 +31,7 @@ export default async function Image() {
   const frame = { width: '100%', height: '100%', display: 'flex', position: 'relative', fontFamily: 'Red Hat Display', color: '#2B2118' };
   const lockup = await render(
     <div style={frame}>
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 140, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 36 }}>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 112, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 36 }}>
         <img src={markUri} width={198} height={180} alt="" />
         <div style={{ fontSize: 240, fontWeight: 500, letterSpacing: '-0.05em', lineHeight: 1 }}>{siteName}</div>
       </div>
