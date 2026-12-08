@@ -41,7 +41,11 @@ export function sitesOf(urls, max = MAX_ORIGINS) {
  * Asks each site for its icon. `load(site)` returns what to keep or null,
  * `save(site, icon)` keeps it. At most `concurrency` sites at a time;
  * `onProgress({ done, total, saved })` after each answer; `signal.aborted`
- * stops before the next site. Returns { done, saved, cancelled }.
+ * stops before the next site. A site that gives no icon (load resolves to
+ * null or throws) is only not saved; an icon found but not kept (save
+ * throws) is counted in `errors`, with its error's name in `errorNames`
+ * (names only: never an address).
+ * Returns { done, saved, errors, errorNames, cancelled }.
  *
  * @typedef {{ origin: string, url: string }} Site
  * @param {Site[]} sites
@@ -52,7 +56,8 @@ export function sitesOf(urls, max = MAX_ORIGINS) {
  *   signal?: AbortSignal,
  *   concurrency?: number,
  * }} options
- * @returns {Promise<{ done: number, saved: number, cancelled: boolean }>}
+ * @returns {Promise<{ done: number, saved: number, errors: number,
+ *   errorNames: string[], cancelled: boolean }>}
  */
 export async function fetchIcons(
   sites,
@@ -61,17 +66,25 @@ export async function fetchIcons(
   let next = 0;
   let done = 0;
   let saved = 0;
+  let errors = 0;
+  const errorNames = new Set();
   const worker = async () => {
     while (!signal?.aborted && next < sites.length) {
       const site = sites[next++];
+      let icon = null;
       try {
-        const icon = await load(site);
-        if (icon && !signal?.aborted) {
-          await save(site, icon);
-          saved++;
-        }
+        icon = await load(site);
       } catch (_) {
         // A site that does not answer keeps its letter or globe.
+      }
+      if (icon && !signal?.aborted) {
+        try {
+          await save(site, icon);
+          saved++;
+        } catch (e) {
+          errors++;
+          errorNames.add(String(/** @type {any} */ (e)?.name ?? "Error"));
+        }
       }
       done++;
       onProgress({ done, total: sites.length, saved });
@@ -80,7 +93,35 @@ export async function fetchIcons(
   await Promise.all(
     Array.from({ length: Math.min(concurrency, sites.length) }, worker),
   );
-  return { done, saved, cancelled: Boolean(signal?.aborted) };
+  return {
+    done,
+    saved,
+    errors,
+    errorNames: [...errorNames],
+    cancelled: Boolean(signal?.aborted),
+  };
+}
+
+/**
+ * Stores one icon for a site: on the page seen (`site.url`, a page Places
+ * holds), then on the site's home page, which Places may not hold and may
+ * refuse. Resolves to the number of pages that took it; throws the page's
+ * own error when the page itself refused it, so the caller counts it.
+ *
+ * @param {{ origin: string, url: string }} site
+ * @param {(page: string) => Promise<void>} setFor
+ */
+export async function saveForSite(site, setFor) {
+  await setFor(site.url);
+  let n = 1;
+  const home = site.origin + "/";
+  if (home !== site.url) {
+    try {
+      await setFor(home);
+      n++;
+    } catch (_) { /* the home page is not one Places keeps */ }
+  }
+  return n;
 }
 
 /** The background pass (RC6, D2): at most this many sites per run. */

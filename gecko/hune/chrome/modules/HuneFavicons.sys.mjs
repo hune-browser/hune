@@ -15,6 +15,7 @@ import {
   autoRunDue,
   CONCURRENCY,
   fetchIcons,
+  saveForSite,
   sitesOf,
 } from "resource://hune-modules/HuneFaviconsCore.mjs";
 import {
@@ -73,15 +74,19 @@ async function load(site, signal) {
     : null;
 }
 
-async function save(site, icon) {
+// The page seen must take the icon (an error is counted by fetchIcons); the
+// site's home page is a bonus: Places refuses a page it does not hold, which
+// used to throw after the first page was set and count the site as not
+// saved (RC6, D2: "saved: 0" while every site had its icon).
+function save(site, icon) {
   const icons = Services.io.newURI(icon.iconUrl);
-  for (const page of new Set([site.url, site.origin + "/"])) {
-    await PlacesUtils.favicons.setFaviconForPage(
+  const data = Services.io.newURI(icon.dataUrl);
+  return saveForSite(site, (page) =>
+    PlacesUtils.favicons.setFaviconForPage(
       Services.io.newURI(page),
       icons,
-      Services.io.newURI(icon.dataUrl),
-    );
-  }
+      data,
+    ));
 }
 
 /** Fetches the icons of `sites`; `signal` cancels. See fetchIcons(). */
@@ -117,7 +122,9 @@ export function autoFetch({ force = false } = {}) {
   autoRunning = (async () => {
     try {
       const sites = (await missing()).slice(0, AUTO_BATCH);
-      if (!sites.length) return { done: 0, saved: 0, cancelled: false };
+      if (!sites.length) {
+        return { done: 0, saved: 0, errors: 0, errorNames: [], cancelled: false };
+      }
       return await fetchAll(sites, () => {});
     } finally {
       autoRunning = null;
