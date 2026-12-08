@@ -15,6 +15,8 @@ import {
   autoRunDue,
   CONCURRENCY,
   fetchIcons,
+  pickAutoBatch,
+  recordAutoRun,
   saveForSite,
   sitesOf,
 } from "resource://hune-modules/HuneFaviconsCore.mjs";
@@ -89,12 +91,16 @@ function save(site, icon) {
     ));
 }
 
-/** Fetches the icons of `sites`; `signal` cancels. See fetchIcons(). */
-export function fetchAll(sites, onProgress, signal) {
+/**
+ * Fetches the icons of `sites`; `signal` cancels; `onSite(site, saved)`
+ * after each site. See fetchIcons().
+ */
+export function fetchAll(sites, onProgress, signal, onSite) {
   return fetchIcons(sites, {
     load: (site) => load(site, signal),
     save,
     onProgress,
+    onSite,
     signal,
     concurrency: CONCURRENCY,
   });
@@ -104,10 +110,48 @@ export const AUTO_PREF = "hune.favicons.auto";
 export const AUTO_LAST_PREF = "hune.favicons.autoLast";
 let autoRunning = null;
 
+// The sites the background pass missed and when to ask them again
+// (HuneFaviconsCore pickAutoBatch, recordAutoRun), in the profile: origins
+// only, of places Hune already holds; the file goes when the history is
+// cleared.
+export const RETRY_FILE = "hune-favicons-retry.json";
+const retryPath = () => PathUtils.join(PathUtils.profileDir, RETRY_FILE);
+
+async function readRetries() {
+  try {
+    const data = await IOUtils.readJSON(retryPath());
+    return data && typeof data.sites === "object" && data.sites
+      ? data.sites
+      : {};
+  } catch (_) {
+    return {}; // none yet, or unreadable: every site is asked
+  }
+}
+
+async function writeRetries(sites) {
+  try {
+    await IOUtils.writeJSON(retryPath(), { version: 1, sites }, {
+      tmpPath: retryPath() + ".tmp",
+    });
+  } catch (e) {
+    console.error("[HuneFavicons] retry record", e?.name ?? "error");
+  }
+}
+
+const forgetRetries = () => {
+  IOUtils.remove(retryPath(), { ignoreAbsent: true }).catch(() => {});
+};
+Services.obs.addObserver(forgetRetries, "browser:purge-session-history");
+Services.obs.addObserver(
+  forgetRetries,
+  "browser:purge-session-history-for-domain",
+);
+
 /**
  * The background pass: the sites with no icon, AUTO_BATCH at most, fetched
- * as "Fetch icons" does. Once a day at most unless `force` (the QA). Runs
- * one at a time; returns its result, or null when it did not run.
+ * as "Fetch icons" does, skipping the sites it missed before until their
+ * wait is over (pickAutoBatch). Once a day at most unless `force` (the QA).
+ * Runs one at a time; returns its result, or null when it did not run.
  */
 export function autoFetch({ force = false } = {}) {
   if (autoRunning) return autoRunning;
@@ -121,11 +165,22 @@ export function autoFetch({ force = false } = {}) {
   prefs.setIntPref(AUTO_LAST_PREF, Math.floor(now / 1000));
   autoRunning = (async () => {
     try {
-      const sites = (await missing()).slice(0, AUTO_BATCH);
-      if (!sites.length) {
-        return { done: 0, saved: 0, errors: 0, errorNames: [], cancelled: false };
-      }
-      return await fetchAll(sites, () => {});
+      const all = await missing();
+      const retries = await readRetries();
+      const sites = pickAutoBatch(all, retries, now, AUTO_BATCH);
+      const results = new Map();
+      const run = sites.length
+        ? await fetchAll(
+          sites,
+          () => {},
+          undefined,
+          (site, saved) => results.set(site.origin, saved),
+        )
+        : { done: 0, saved: 0, errors: 0, errorNames: [], cancelled: false };
+      await writeRetries(
+        recordAutoRun(retries, results, now, all.map((s) => s.origin)),
+      );
+      return run;
     } finally {
       autoRunning = null;
     }

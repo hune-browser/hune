@@ -20,7 +20,8 @@
 import {
   ALLOW_LOCAL_ICONS_PREF,
   dataUrlOf,
-  isPublicHost,
+  hostAllowed,
+  iconRequestAllowed,
   readBounded,
   withTimeout,
 } from "./HuneImportCore.mjs";
@@ -261,11 +262,15 @@ function localAllowed() {
 
 /**
  * The sites asked for an engine's icon when the engine has none: its own
- * public site only (see isPublicHost; `allowLocal` is for tests).
+ * public site only (see iconRequestAllowed; `allowLocal`, for tests, adds
+ * this machine's own servers, never the local network).
  */
 export function engineIconCandidates(prePath, { allowLocal = false } = {}) {
   if (!/^https?:\/\/[^/]+$/i.test(prePath ?? "")) return [];
-  if (!allowLocal && !isPublicHost(new URL(prePath).hostname)) return [];
+  const u = new URL(prePath);
+  if (!iconRequestAllowed(u.protocol.slice(0, -1), u.hostname, allowLocal)) {
+    return [];
+  }
   return [`${prePath}/favicon.ico`, `${prePath}/apple-touch-icon.png`];
 }
 
@@ -320,17 +325,18 @@ async function fetchIcon(prePath, local, signal) {
       redirect: "manual",
       signal,
     });
-  const allowed = (url) => {
+  // A public host, by name and by the addresses it resolves to; the test
+  // allowance adds this machine only, never the local network.
+  const allowed = async (url) => {
     try {
       const u = new URL(url);
-      return /^https?:$/.test(u.protocol) &&
-        (local || isPublicHost(u.hostname));
+      return await hostAllowed(u.protocol.slice(0, -1), u.hostname, local);
     } catch (_) {
       return false;
     }
   };
   const asData = async (url) => {
-    if (!allowed(url)) return null;
+    if (!(await allowed(url))) return null;
     try {
       const res = await get(url);
       if (!res.ok) return null;
@@ -349,6 +355,7 @@ async function fetchIcon(prePath, local, signal) {
   if (!candidates.length) return null;
   // Last: the icon the home page names in its head.
   try {
+    if (!(await allowed(`${prePath}/`))) return null;
     const page = await get(`${prePath}/`);
     if (!page.ok) return null;
     const body = await readBounded(page, PAGE_MAX_BYTES);

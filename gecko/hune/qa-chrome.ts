@@ -10,6 +10,7 @@
 
 import * as path from "@std/path";
 import {
+  BROWSER_STATE,
   type Finding,
   finding,
   openTab,
@@ -419,8 +420,25 @@ const PRIVATE = `
     const doc = w.document, root = doc.documentElement;
     const tab = w.gBrowser.addTrustedTab("about:privatebrowsing");
     w.gBrowser.selectedTab = tab;
-    for (let i = 0; i < 100 && w.gBrowser.selectedBrowser.currentURI.spec !== "about:privatebrowsing"; i++) {
-      await new Promise((r) => setTimeout(r, 200));
+    const opened = () => w.gBrowser.selectedBrowser.currentURI.spec === "about:privatebrowsing";
+    const waitOpened = async () => {
+      for (let i = 0; i < 100 && !opened(); i++) {
+        await new Promise((r) => setTimeout(r, 200));
+      }
+    };
+    await waitOpened();
+    // #49 family: a load that never commits. The tab's state at the
+    // timeout, then one more load before judging.
+    let retry = null;
+    if (!opened()) {
+      const b = tab.linkedBrowser;
+      retry = { before: (${BROWSER_STATE})(b, tab), selectedWas: w.gBrowser.selectedBrowser.currentURI?.spec ?? null };
+      w.gBrowser.selectedTab = tab;
+      if (b.currentURI?.spec === "about:privatebrowsing") b.reload();
+      else b.loadURI(Services.io.newURI("about:privatebrowsing"), { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+      await waitOpened();
+      retry.recovered = opened();
+      if (!retry.recovered) retry.after = (${BROWSER_STATE})(b, tab);
     }
     await new Promise((r) => setTimeout(r, 1500));
     const cs = w.getComputedStyle(root);
@@ -432,6 +450,7 @@ const PRIVATE = `
       sidebarImage: w.getComputedStyle(doc.querySelector("sidebar-main")).backgroundImage,
       icon: icon ? w.getComputedStyle(icon).listStyleImage : "",
       url: w.gBrowser.selectedBrowser.currentURI.spec,
+      retry,
     };
     // The browser element's drawSnapshot swallows any error and resolves to
     // false, which drawImage then refuses. Draw the private window's own top
@@ -488,6 +507,7 @@ export async function checkPrivate(
       violetShare: number;
       corner: number[];
       png: string;
+      retry: { recovered: boolean } | null;
     };
     Deno.mkdirSync(path.join(OUT, "shots"), { recursive: true });
     Deno.writeFileSync(
@@ -531,7 +551,10 @@ export async function checkPrivate(
       );
     }
     if (r.url !== "about:privatebrowsing") {
-      bad("the private page did not open", r.url);
+      bad(
+        "the private page did not open, after one more load",
+        `${r.url}; ${JSON.stringify(r.retry)}`,
+      );
     }
   });
 }

@@ -142,6 +142,18 @@ export function huneToAbout(typed: string): string | null {
   return pageFor(name) + (m[3] ?? "") + (section ? `#${section}` : m[4] ?? "");
 }
 
+/** The page a tab's hune:// load is swapped for: only a load the browser
+ *  itself asked for (system principal), never a web page's link or script,
+ *  so a site cannot reach about:config through hune://config. */
+export function trustedHuneTarget(
+  url: unknown,
+  principal: { isSystemPrincipal?: boolean } | null | undefined,
+): string | null {
+  return typeof url === "string" && principal?.isSystemPrincipal === true
+    ? huneToAbout(url)
+    : null;
+}
+
 /** Name of the hune:// page an about: page name belongs to, or null. */
 function owner(aboutName: string): { name: string; firefox: boolean } | null {
   const about = `about:${aboutName}`;

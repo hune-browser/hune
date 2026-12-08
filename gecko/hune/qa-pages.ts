@@ -14,6 +14,7 @@ import {
   OUT,
   poll,
   quit,
+  retryLoad,
   type Session,
   sleep,
   start,
@@ -204,6 +205,17 @@ export async function checkPages(
             await poll(() => m.executeScript(p.ready), Boolean, wait),
           );
           if (!loaded && STARTS_A_PROCESS.includes(p.name)) {
+            // #49 family: the tab's state at the timeout (remoteness,
+            // process, frame loader, loading), then one more load in the
+            // same session. A retry that always recovers points at the
+            // runner's cold start, not at Hune.
+            d[`retry-${label}-${p.name}`] = await retryLoad(m, p.url);
+            loaded = Boolean(
+              await poll(() => m.executeScript(p.ready), Boolean, 20),
+            );
+            d[`retry-${label}-${p.name}-recovered`] = loaded;
+          }
+          if (!loaded && STARTS_A_PROCESS.includes(p.name)) {
             // Issue #49: in some French and German sessions on the Windows
             // runner no content process ever starts for the first page that
             // needs one (the certificate error, the PDF); a new tab of the
@@ -273,7 +285,7 @@ export async function checkPages(
             error ||
               `page not drawn after ${
                 STARTS_A_PROCESS.includes(p.name)
-                  ? "a first try and a new session (40 s)"
+                  ? "a first try, one more load and a new session (40 s)"
                   : "20 s"
               }`,
             p.name === "pdf" || p.name === "certerror"
@@ -443,7 +455,85 @@ export async function checkRoutes(
     ).catch(() => {});
     await sleep(300);
   }
+  await checkWebCannotRoute(m, d, f);
   await quit(s);
+}
+
+/**
+ * The negative case of the routes (verifier RC6 3): a web page's link to
+ * hune://config and a script that sets its location to it never open
+ * about:config. Only the browser's own loads are swapped
+ * (hune-pages/url.ts trustedHuneTarget).
+ */
+async function checkWebCannotRoute(
+  m: Session["m"],
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const server = Deno.serve(
+    { hostname: "127.0.0.1", port: 0, onListen: () => {} },
+    () =>
+      new Response(
+        '<!doctype html><title>web</title><a id="go" href="hune://config">config</a>',
+        { headers: { "content-type": "text/html" } },
+      ),
+  );
+  const web = `http://127.0.0.1:${server.addr.port}/`;
+  const ways: Record<string, string> = {
+    link: `document.getElementById("go").click(); return true;`,
+    location: `location.href = "hune://config"; return true;`,
+  };
+  const CONFIG_TABS =
+    `return gBrowser.browsers.filter((b) => (b.currentURI?.spec ?? "").startsWith("about:config")).length;`;
+  const out: Record<string, unknown>[] = [];
+  try {
+    for (const [way, script] of Object.entries(ways)) {
+      await m.setContext("chrome");
+      const before = await m.executeScript(CONFIG_TABS) as number;
+      await openTab(m, web);
+      const ready = await poll(
+        () => m.executeScript(`return !!document.getElementById("go");`),
+        Boolean,
+        15,
+      );
+      if (!ready) {
+        out.push({ way, judged: false });
+        f.push(finding(
+          "routes",
+          `harness: the web page of the hune:// negative case never loaded (${way}); not judged`,
+          web,
+          "visible bug",
+        ));
+        continue;
+      }
+      await m.executeScript(script).catch(() => {});
+      await sleep(2500);
+      await m.setContext("chrome");
+      const after = await m.executeScript(CONFIG_TABS) as number;
+      const page = await m.executeScript(
+        `return gBrowser.currentURI.spec;`,
+      ) as string;
+      const reached = after > before || page.startsWith("about:config");
+      out.push({ way, page, before, after, reached });
+      if (reached) {
+        f.push(finding(
+          "routes",
+          `a web page reached about:config through hune://config (${way})`,
+          `page ${page}, about:config tabs ${before} -> ${after}`,
+          "blocks daily use",
+          "browser-features/chrome/common/hune-pages/",
+        ));
+      }
+      await m.executeScript(
+        `try { gBrowser.removeTab(gBrowser.selectedTab); } catch {}`,
+      ).catch(() => {});
+      await sleep(300);
+    }
+  } finally {
+    d.webRoutes = out;
+    await m.setContext("chrome").catch(() => {});
+    await server.shutdown();
+  }
 }
 
 /**

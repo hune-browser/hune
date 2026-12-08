@@ -19,6 +19,7 @@ import {
   pageFor,
   settingsSection,
   shownAddress,
+  trustedHuneTarget,
 } from "./url.ts";
 import { takeKeyCommands } from "../hune-theme/keys.ts";
 
@@ -181,8 +182,6 @@ export default class HunePages extends NoraComponentBase {
       wasLoad: XULBrowserLike["loadURI"];
     };
     type Hookable = XULBrowserLike & { [HOOKED]?: Hooks };
-    const system = (params?: LoadParams) =>
-      params?.triggeringPrincipal?.isSystemPrincipal === true;
     const hookBrowser = (browser: Hookable | null | undefined) => {
       const fixup = browser?.fixupAndLoadURIString;
       const load = browser?.loadURI;
@@ -190,18 +189,17 @@ export default class HunePages extends NoraComponentBase {
       const mine = browser[HOOKED];
       if (mine && mine.fixup === fixup && mine.load === load) return;
       const hookedFixup = (url: string, params?: LoadParams) => {
-        const target = typeof url === "string" && system(params)
-          ? huneToAbout(url)
-          : null;
+        const target = trustedHuneTarget(url, params?.triggeringPrincipal);
         return fixup.call(browser, target ?? url, params);
       };
       const hookedLoad = (
         uri: { spec: string } | null,
         params?: LoadParams,
       ) => {
-        const target = uri?.spec && system(params)
-          ? huneToAbout(uri.spec)
-          : null;
+        const target = trustedHuneTarget(
+          uri?.spec,
+          params?.triggeringPrincipal,
+        );
         return load.call(
           browser,
           target ? Services.io.newURI(target) : uri,
@@ -237,9 +235,7 @@ export default class HunePages extends NoraComponentBase {
     const sent = new WeakMap<XULBrowserLike, number>();
     // Only loads the browser itself asked for (command line, the bar, a
     // bookmark): a web page's link to hune://config must not reach a page
-    // it could not open as about:config.
-    const trusted = (request: LoadRequest | null | undefined) =>
-      request?.loadInfo?.triggeringPrincipal?.isSystemPrincipal === true;
+    // it could not open as about:config (trustedHuneTarget).
     const tabsListener = {
       onStateChange(
         browser: XULBrowserLike,
@@ -248,8 +244,10 @@ export default class HunePages extends NoraComponentBase {
         flags: number,
       ) {
         if (!(flags & STATE_START) || !(flags & STATE_IS_DOCUMENT)) return;
-        if (!trusted(request)) return;
-        const target = request?.name ? huneToAbout(request.name) : null;
+        const target = trustedHuneTarget(
+          request?.name,
+          request?.loadInfo?.triggeringPrincipal,
+        );
         if (!target) return;
         try {
           request?.cancel?.(NS_BINDING_ABORTED);
@@ -263,8 +261,11 @@ export default class HunePages extends NoraComponentBase {
         location: { spec: string },
       ) {
         // An unknown scheme ends on an error page that keeps the address.
-        if (progress?.isTopLevel === false || !trusted(request)) return;
-        const target = huneToAbout(location?.spec ?? "");
+        if (progress?.isTopLevel === false) return;
+        const target = trustedHuneTarget(
+          location?.spec,
+          request?.loadInfo?.triggeringPrincipal,
+        );
         if (target) loadIn(browser, target);
       },
     };

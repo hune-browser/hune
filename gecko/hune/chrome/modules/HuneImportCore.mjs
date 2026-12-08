@@ -585,21 +585,164 @@ export const ALLOW_LOCAL_ICONS_PREF = "hune.test.allowLocalIcons";
 export function isPublicHost(hostname) {
   const host = String(hostname).toLowerCase().replace(/\.$/, "");
   if (!host || host.includes(":") || host.startsWith("[")) return false;
-  if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
-    const [a, b] = host.split(".").map(Number);
-    return !(
-      a === 0 || a === 10 || a === 127 || a >= 224 ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      (a === 192 && b === 0) ||
-      (a === 198 && (b === 18 || b === 19))
-    );
-  }
+  if (IPV4.test(host)) return isPublicIPv4(host);
   if (!host.includes(".")) return false;
   return !/(^|\.)(localhost|local|internal|lan|home\.arpa|intranet|corp)$/
     .test(host);
+}
+
+const IPV4 = /^\d+\.\d+\.\d+\.\d+$/;
+
+function isPublicIPv4(address) {
+  const [a, b] = address.split(".").map(Number);
+  return !(
+    a === 0 || a === 10 || a === 127 || a >= 224 ||
+    (a === 100 && b >= 64 && b <= 127) ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 192 && b === 0) ||
+    (a === 198 && (b === 18 || b === 19))
+  );
+}
+
+/** The eight 16-bit groups of an IPv6 address, or null. */
+function ipv6Groups(address) {
+  let text = address;
+  const tail = /(\d+\.\d+\.\d+\.\d+)$/.exec(text);
+  if (tail) {
+    const [a, b, c, d] = tail[1].split(".").map(Number);
+    if ([a, b, c, d].some((n) => n > 255)) return null;
+    text = text.slice(0, -tail[1].length) +
+      `${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  const halves = text.split("::");
+  if (halves.length > 2) return null;
+  const part = (s) => (s ? s.split(":") : []);
+  const head = part(halves[0]);
+  const rest = halves.length === 2 ? part(halves[1]) : [];
+  const missing = 8 - head.length - rest.length;
+  if (halves.length === 1 ? head.length !== 8 : missing < 1) return null;
+  const groups = [...head, ...Array(halves.length === 2 ? missing : 0).fill("0"), ...rest];
+  if (groups.some((g) => !/^[0-9a-f]{1,4}$/i.test(g))) return null;
+  return groups.map((g) => parseInt(g, 16));
+}
+
+/** The IPv4 address an IPv6 one carries (mapped, NAT64), or "". */
+function embeddedIPv4(g) {
+  const mapped = g.slice(0, 5).every((n) => n === 0) && g[5] === 0xffff;
+  const nat64 = g[0] === 0x64 && g[1] === 0xff9b && g.slice(2, 6).every((n) => n === 0);
+  if (!mapped && !nat64) return "";
+  return [g[6] >> 8, g[6] & 255, g[7] >> 8, g[7] & 255].join(".");
+}
+
+/**
+ * Whether a resolved address (IPv4 or IPv6, as the resolver gives it) is on
+ * the public internet: never this machine, a private, link-local, unique
+ * local, multicast or reserved range.
+ */
+export function isPublicAddress(address) {
+  const ip = String(address).toLowerCase().replace(/^\[|\]$/g, "")
+    .replace(/%.*$/, "");
+  if (IPV4.test(ip)) return isPublicIPv4(ip);
+  const g = ipv6Groups(ip);
+  if (!g) return false;
+  const v4 = embeddedIPv4(g);
+  if (v4) return isPublicIPv4(v4);
+  if (g.slice(0, 7).every((n) => n === 0)) return false; // :: and ::1
+  return !(
+    (g[0] & 0xfe00) === 0xfc00 || // unique local
+    (g[0] & 0xffc0) === 0xfe80 || // link-local
+    (g[0] & 0xffc0) === 0xfec0 || // site-local
+    (g[0] & 0xff00) === 0xff00 || // multicast
+    (g[0] === 0x2001 && g[1] === 0x0db8) || // documentation
+    (g[0] === 0x0100 && g.slice(1, 4).every((n) => n === 0)) // discard
+  );
+}
+
+/** This machine only: 127.x.x.x, ::1 and their mapped form. */
+export function isLoopbackAddress(address) {
+  const ip = String(address).toLowerCase().replace(/^\[|\]$/g, "")
+    .replace(/%.*$/, "");
+  if (IPV4.test(ip)) return /^127\./.test(ip);
+  const g = ipv6Groups(ip);
+  if (!g) return false;
+  const v4 = embeddedIPv4(g);
+  if (v4) return /^127\./.test(v4);
+  return g.slice(0, 7).every((n) => n === 0) && g[7] === 1;
+}
+
+/**
+ * Whether every address a host resolved to may be asked: all public, or,
+ * with the test allowance, all on this machine. Nothing resolved: no.
+ */
+export function addressesAllowed(addresses, allowLocal = false) {
+  if (!Array.isArray(addresses) || !addresses.length) return false;
+  return addresses.every((a) =>
+    isPublicAddress(a) || (allowLocal && isLoopbackAddress(a))
+  );
+}
+
+/**
+ * The addresses `host` resolves to, through Gecko's own resolver (its
+ * cache, its DNS over HTTPS), or null when it does not resolve or outside
+ * Gecko.
+ */
+export function resolveHost(host) {
+  if (typeof Services === "undefined") return Promise.resolve(null);
+  return new Promise((resolve) => {
+    try {
+      Services.dns.asyncResolve(
+        host,
+        Ci.nsIDNSService.RESOLVE_TYPE_DEFAULT,
+        0,
+        null,
+        {
+          QueryInterface: ChromeUtils.generateQI(["nsIDNSListener"]),
+          onLookupComplete(_request, record, status) {
+            if (!Components.isSuccessCode(status) || !record) {
+              resolve(null);
+              return;
+            }
+            try {
+              const addr = record.QueryInterface(Ci.nsIDNSAddrRecord);
+              const out = [];
+              while (addr.hasMore()) out.push(addr.getNextAddrAsString());
+              resolve(out);
+            } catch (_) {
+              resolve(null);
+            }
+          },
+        },
+        Services.tm.currentThread,
+        {},
+      );
+    } catch (_) {
+      resolve(null);
+    }
+  });
+}
+
+/**
+ * Whether an icon request, or a redirect hop of one, may go to this host,
+ * by its name (iconRequestAllowed) and then by the addresses it resolves
+ * to (verifier RC6 5): a public name that points at this machine or the
+ * user's network (a rebinding domain, *.nip.io) is refused before any
+ * request is sent. An address literal needs no lookup. `resolve` is for
+ * tests. Left: a name whose answer changes between this lookup and the
+ * request's own (Gecko's DNS cache serves both, so only past its expiry).
+ */
+export async function hostAllowed(
+  scheme,
+  host,
+  allowLocal = false,
+  resolve = resolveHost,
+) {
+  if (!iconRequestAllowed(scheme, host, allowLocal)) return false;
+  const bare = String(host).toLowerCase().replace(/^\[|\]$/g, "")
+    .replace(/\.$/, "");
+  if (IPV4.test(bare) || bare.includes(":")) return true;
+  return addressesAllowed(await resolve(bare), allowLocal);
 }
 
 /** This machine only: 127.x.x.x, ::1 and `localhost` names. */
@@ -843,12 +986,29 @@ export function iconTargets(urls, { allowLocal = false } = {}) {
   return [...byOrigin].map(([origin, pages]) => ({ origin, pages }));
 }
 
+/** Why a site gave no icon (iconOutcome), as the icon pass records it. */
+export const ICON_FAILURES = ["noIcon", "timeout", "error"];
+
 /**
- * Asks each site once for its icon (`fetchOne(target)`, true when an icon
- * was stored), many at a time, and stops at once when the signal aborts.
- * `targets` (from iconTargets) replaces `urls` for a retry of given sites;
- * `onResult(target, ok)` reports each site. Resolves to
- * { total, found, failed, cancelled }.
+ * Why the finder found no icon for a site, from what its requests met
+ * (`{ answered, timedOut }`): "timeout" when a request or the site's budget
+ * ran out (the site was not fully asked), "noIcon" when the site answered
+ * (any HTTP status) and none of its answers was an icon, "error" when no
+ * request got an answer at all (an unknown name, a refused connection or
+ * address, a fault in the finder). Only "noIcon" says the site has none.
+ */
+export function iconOutcome({ answered = false, timedOut = false } = {}) {
+  if (timedOut) return "timeout";
+  return answered ? "noIcon" : "error";
+}
+
+/**
+ * Asks each site once for its icon (`fetchOne(target)`: true or "found"
+ * when an icon was stored, else why not, one of ICON_FAILURES; false, a
+ * throw or anything else is an "error"), many at a time, and stops at once
+ * when the signal aborts. `targets` (from iconTargets) replaces `urls` for
+ * a retry of given sites; `onResult(target, ok, outcome)` reports each
+ * site. Resolves to { total, found, failed, cancelled }.
  *
  * @param {{ urls?: string[], targets?: { origin: string, pages: string[] }[],
  *   fetchOne: Function, signal?: AbortSignal, onProgress?: Function,
@@ -877,18 +1037,24 @@ export async function fetchIcons({
         return;
       }
       const target = targets[next++];
-      let ok = false;
+      let outcome = "error";
       try {
-        ok = Boolean(await fetchOne(target));
+        const r = await fetchOne(target);
+        outcome = r === true || r === "found"
+          ? "found"
+          : ICON_FAILURES.includes(r)
+          ? r
+          : "error";
       } catch (_) {
         if (signal?.aborted) {
           out.cancelled = true;
           return;
         }
       }
+      const ok = outcome === "found";
       if (ok) out.found++;
       else out.failed++;
-      onResult?.(target, ok);
+      onResult?.(target, ok, outcome);
       onProgress?.({ done: out.found + out.failed, total: out.total });
       if (gapMs) await wait(gapMs);
     }
@@ -1063,17 +1229,22 @@ export async function sourceIcons(family, query, pageUrls, {
  * sites of the import, fixed when the pass starts), a site found or failed
  * once, so "done" never goes above the total. A retry asks every site that
  * is not found (failed, or never reached when the pass was stopped) and
- * puts them back to pending first.
+ * puts them back to pending first. A site that gave no icon keeps why
+ * (ICON_FAILURES; "error" when not said), for the autotest.
  */
 export function createIconTally() {
-  /** origin -> "pending" | "found" | "failed" */
+  /** origin -> "pending" | "found" | "noIcon" | "timeout" | "error" */
   const state = new Map();
   return {
     add(origins) {
       for (const o of origins) if (!state.has(o)) state.set(o, "pending");
     },
-    set(origin, ok) {
-      if (state.has(origin)) state.set(origin, ok ? "found" : "failed");
+    set(origin, ok, outcome) {
+      if (!state.has(origin)) return;
+      state.set(
+        origin,
+        ok ? "found" : ICON_FAILURES.includes(outcome) ? outcome : "error",
+      );
     },
     /** The sites to ask again, set back to pending. */
     retry() {
@@ -1090,12 +1261,12 @@ export function createIconTally() {
       let failed = 0;
       for (const s of state.values()) {
         if (s === "found") found++;
-        else if (s === "failed") failed++;
+        else if (s !== "pending") failed++;
       }
       const total = state.size;
       return { total, found, failed, done: found + failed, pending: total - found - failed };
     },
-    /** origin -> "pending" | "found" | "failed", a copy. */
+    /** origin -> "pending" | "found" | "noIcon" | "timeout" | "error", a copy. */
     states() {
       return Object.fromEntries(state);
     },

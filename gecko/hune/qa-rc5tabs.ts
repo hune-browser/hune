@@ -24,6 +24,7 @@
 
 import type { MarionetteClient } from "../tools/src/browser_connector.ts";
 import {
+  BROWSER_STATE,
   type Finding,
   finding,
   poll,
@@ -590,7 +591,34 @@ export async function checkLauncherSearch(
       20,
     );
     d.loaded = loaded === true;
-    const before = await poll(info, (v) => v.url.endsWith("/first"), 15);
+    const atFirst = (v: { url?: string } | undefined) =>
+      !!v?.url?.endsWith("/first");
+    let before = await poll(info, atFirst, 15);
+    if (!atFirst(before)) {
+      // The load never committed (#49 family, CI 48010033179): the tab's
+      // state, then one more load before anything is judged.
+      d.firstRetry = await chrome(
+        m,
+        `const tab = gBrowser.tabs[0], b = tab.linkedBrowser;
+         const state = { selectedUri: gBrowser.selectedBrowser.currentURI?.spec ?? null, ...(${BROWSER_STATE})(b, tab) };
+         gBrowser.selectedTab = tab;
+         const url = arguments[0] + "/first";
+         if (b.currentURI?.spec === url) b.reload();
+         else b.loadURI(Services.io.newURI(url), { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+         return state;`,
+        [base],
+      ).catch((e) => ({ unreadable: String(e) }));
+      before = await poll(info, atFirst, 15);
+      d.firstRecovered = atFirst(before);
+    }
+    if (!atFirst(before)) {
+      // A fixture that never loaded says nothing about the quick search.
+      fail(
+        "harness: page never loaded (/first, after one more load); the quick search is not judged",
+        { before, retry: d.firstRetry },
+      );
+      return;
+    }
     await chrome(m, `gBrowser.selectedBrowser.focus();`);
     await key("t", "KeyT", true);
     const open = await poll(info, (v) => v.on, 8);

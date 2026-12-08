@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // @colocated-env browser
 
-import { huneToAbout } from "../url.ts";
+import { huneToAbout, trustedHuneTarget } from "../url.ts";
 import {
   assertEquals,
   runTests,
@@ -36,9 +36,37 @@ function testHuneToAbout(): void {
   assertEquals(huneToAbout("hune settings"), null, "a search");
 }
 
+// A web page's link, location change or window.open carries the page's own
+// principal: the interception must never swap its hune:// load for an
+// about: page.
+function testWebPrincipalNotRedirected(): void {
+  const web = { isSystemPrincipal: false };
+  for (const url of ["hune://config", "hune://settings", "hune:memory"]) {
+    assertEquals(trustedHuneTarget(url, web), null, `web principal, ${url}`);
+    assertEquals(trustedHuneTarget(url, null), null, `no principal, ${url}`);
+    assertEquals(trustedHuneTarget(url, {}), null, `unknown principal, ${url}`);
+  }
+  assertEquals(
+    trustedHuneTarget("hune://config", { isSystemPrincipal: "yes" as never }),
+    null,
+    "only a real true",
+  );
+  assertEquals(
+    trustedHuneTarget("hune://config", { isSystemPrincipal: true }),
+    "about:config",
+    "the browser's own load",
+  );
+  assertEquals(
+    trustedHuneTarget({ spec: "hune://config" }, { isSystemPrincipal: true }),
+    null,
+    "not a string",
+  );
+}
+
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
     { name: "huneToAbout", fn: testHuneToAbout },
+    { name: "web principal not redirected", fn: testWebPrincipalNotRedirected },
   ];
   await runTests("hunePages.test.ts", tests);
 }

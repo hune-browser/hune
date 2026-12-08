@@ -11,6 +11,7 @@
 import { assert, assertEquals, assertNotEquals } from "@std/assert";
 import * as path from "@std/path";
 import {
+  addressesAllowed,
   amoApiUrl,
   amoEquivalent,
   amoPackageUrl,
@@ -29,15 +30,19 @@ import {
   geckoBookmarkTree,
   HISTORY_DAYS_DEFAULT,
   HISTORY_PAGE_ROWS,
+  hostAllowed,
   ICON_CONCURRENCY,
   iconCandidates,
+  iconOutcome,
   iconRequestAllowed,
   iconTargets,
   importHistory,
   installOne,
   installQuietly,
   isAmoUrl,
+  isLoopbackAddress,
   isLoopbackHost,
+  isPublicAddress,
   isPublicHost,
   MAX_VISITS_PER_PAGE,
   parseIconLinks,
@@ -821,6 +826,183 @@ Deno.test("CA-16 : an icon request or redirect hop goes to a public web host onl
   assert(!ok("file", "", true));
   assert(isLoopbackHost("LOCALHOST."));
   assert(!isLoopbackHost("localhost.example.com"));
+});
+
+Deno.test("verifier RC6 5 : resolved addresses are checked, IPv4 and IPv6", () => {
+  for (
+    const a of [
+      "127.0.0.1",
+      "10.1.2.3",
+      "172.20.0.1",
+      "192.168.1.10",
+      "169.254.169.254",
+      "100.64.0.1",
+      "0.0.0.0",
+      "224.0.0.1",
+      "::",
+      "::1",
+      "[::1]",
+      "fe80::1%12",
+      "fe80::1ff:fe23:4567:890a",
+      "fc00::1",
+      "fd12:3456:789a::1",
+      "fec0::1",
+      "ff02::1",
+      "2001:db8::1",
+      "::ffff:127.0.0.1",
+      "::ffff:192.168.0.1",
+      "::ffff:c0a8:1",
+      "64:ff9b::10.0.0.1",
+      "not an address",
+      "",
+      "1:2:3:4:5:6:7:8:9",
+      "1::2::3",
+    ]
+  ) assertEquals(isPublicAddress(a), false, a);
+  for (
+    const a of [
+      "8.8.8.8",
+      "93.184.216.34",
+      "2606:4700:4700::1111",
+      "2a00:1450:4007:80e::200e",
+      "::ffff:8.8.8.8",
+      "64:ff9b::8.8.8.8",
+    ]
+  ) assertEquals(isPublicAddress(a), true, a);
+  for (const a of ["127.0.0.1", "127.9.9.9", "::1", "::ffff:127.0.0.1"]) {
+    assert(isLoopbackAddress(a), a);
+  }
+  for (const a of ["10.0.0.1", "192.168.1.1", "fe80::1", "::", "8.8.8.8"]) {
+    assert(!isLoopbackAddress(a), a);
+  }
+  // Every address must pass: one private answer among public ones refuses.
+  assert(addressesAllowed(["8.8.8.8", "2606:4700:4700::1111"]));
+  assert(!addressesAllowed(["8.8.8.8", "192.168.1.1"]));
+  assert(!addressesAllowed([]));
+  assert(!addressesAllowed(null));
+  // The test allowance adds this machine only, never the local network.
+  assert(addressesAllowed(["127.0.0.1", "::1"], true));
+  assert(!addressesAllowed(["127.0.0.1", "192.168.1.1"], true));
+  assert(!addressesAllowed(["10.0.0.1"], true));
+});
+
+Deno.test("verifier RC6 5 : a public name that resolves into the user's network is refused before any request", async () => {
+  const dns: Record<string, string[] | null> = {
+    "example.com": ["93.184.216.34", "2606:2800:220:1:248:1893:25c8:1946"],
+    "rebind.example": ["127.0.0.1"],
+    "10-0-0-1.nip.io": ["10.0.0.1"],
+    "mixed.example": ["93.184.216.34", "192.168.1.1"],
+    "gone.example": null,
+    "localhost": ["::1", "127.0.0.1"],
+  };
+  const asked: string[] = [];
+  const resolve = (host: string) => {
+    asked.push(host);
+    return Promise.resolve(dns[host] ?? null);
+  };
+  const ok = (h: string, local = false) =>
+    hostAllowed("https", h, local, resolve);
+  assert(await ok("example.com"));
+  assert(await ok("EXAMPLE.com."), "the name as the resolver wants it");
+  assert(!(await ok("rebind.example")));
+  assert(!(await ok("10-0-0-1.nip.io")));
+  assert(!(await ok("mixed.example")));
+  assert(!(await ok("gone.example")), "a name that does not resolve");
+  // The test allowance: this machine's names and addresses only.
+  assert(await ok("localhost", true));
+  assert(await ok("rebind.example", true), "resolves to this machine");
+  assert(!(await ok("10-0-0-1.nip.io", true)), "never the local network");
+  // A refused name or scheme is not even looked up; nor is an address
+  // literal, already judged by iconRequestAllowed.
+  asked.length = 0;
+  assert(!(await ok("printer.local")));
+  assert(!(await hostAllowed("file", "example.com", false, resolve)));
+  assert(await ok("8.8.8.8"));
+  assert(!(await ok("192.168.1.1", true)));
+  assert(await ok("127.0.0.1", true));
+  assert(await ok("[::1]", true));
+  assertEquals(asked, []);
+  // Outside Gecko nothing resolves: a name is refused.
+  assert(!(await hostAllowed("https", "example.com")));
+});
+
+Deno.test("verifier RC6 1 : why a site gave no icon; only an answered site has 'none'", async () => {
+  assertEquals(iconOutcome({ answered: true }), "noIcon");
+  assertEquals(iconOutcome({ answered: true, timedOut: true }), "timeout");
+  assertEquals(iconOutcome({ timedOut: true }), "timeout");
+  assertEquals(iconOutcome({}), "error");
+  assertEquals(iconOutcome(), "error");
+  // fetchIcons passes the finder's reason on; anything unsaid is an error.
+  const tally = createIconTally();
+  const targets = iconTargets(
+    ["a", "b", "c", "d", "e", "f", "g"].map((s) => `https://${s}.example/p`),
+  );
+  tally.add(targets.map((t: { origin: string }) => t.origin));
+  const answers: Record<string, unknown> = {
+    "https://a.example": "found",
+    "https://b.example": true,
+    "https://c.example": "noIcon",
+    "https://d.example": "timeout",
+    "https://e.example": false,
+    "https://f.example": "failed",
+  };
+  const seen: [string, boolean, string][] = [];
+  const r = await fetchIcons({
+    targets,
+    concurrency: 2,
+    gapMs: 0,
+    onResult: (t: { origin: string }, ok: boolean, outcome: string) => {
+      seen.push([t.origin, ok, outcome]);
+      tally.set(t.origin, ok, outcome);
+    },
+    fetchOne: ({ origin }: { origin: string }) =>
+      origin.includes("g.")
+        ? Promise.reject(new Error("finder fault"))
+        : Promise.resolve(answers[origin]),
+  });
+  assertEquals(r, { total: 7, found: 2, failed: 5, cancelled: false });
+  assertEquals(tally.states(), {
+    "https://a.example": "found",
+    "https://b.example": "found",
+    "https://c.example": "noIcon",
+    "https://d.example": "timeout",
+    "https://e.example": "error",
+    "https://f.example": "error",
+    "https://g.example": "error",
+  });
+  assertEquals(tally.counts(), {
+    total: 7,
+    found: 2,
+    failed: 5,
+    done: 7,
+    pending: 0,
+  });
+  assertEquals(seen.find(([o]) => o.includes("c."))?.[2], "noIcon");
+  // A retry asks every site without an icon, whatever the reason.
+  assertEquals(tally.retry().length, 5);
+});
+
+Deno.test("verifier RC6 1 and 5 : the finder checks resolved addresses on every hop and says why a site gave none", () => {
+  const read = (name: string) =>
+    Deno.readTextFileSync(
+      new URL(`./chrome/modules/${name}`, import.meta.url),
+    );
+  const finder = read("HuneIconFinder.sys.mjs");
+  assert(/await hostAllowed\(uri\.scheme, host, allowLocal\)/.test(finder));
+  assert(!/iconRequestAllowed/.test(finder), "no name-only check left");
+  const redirect = finder.slice(finder.indexOf("asyncOnChannelRedirect"));
+  assert(/allowed\(next\.URI, allowLocal\)\.then/.test(redirect));
+  assert(/trace\.answered = true/.test(finder));
+  assert(/trace\.timedOut = true/.test(finder));
+  assert(/iconOutcome\(trace\)/.test(finder));
+  // A fault that is not the budget is an error, never "no icon".
+  assert(/outcome: "error"/.test(finder));
+  const icons = read("HuneImportIcons.sys.mjs");
+  assert(/lookUpIcon\(origin/.test(icons));
+  assert(/pass\.tally\.set\(target\.origin, ok, outcome\)/.test(icons));
+  const firstRun = read("HuneFirstRun.sys.mjs");
+  assert(/await hostAllowed\(/.test(firstRun));
+  assert(!/local \|\| isPublicHost/.test(firstRun), "test pref: loopback only");
 });
 
 Deno.test("CA-16 : an answer is read through a byte limit, from its length or from the stream", async () => {

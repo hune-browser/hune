@@ -380,6 +380,66 @@ export async function tabState(m: MarionetteClient): Promise<string> {
 }
 
 /**
+ * A function, as source for a chrome script, that reads where a tab's
+ * load stands (#49, a load that never commits): its browser's remoteness,
+ * process type, frame loader and remote tab, whether a document is
+ * loading, and the content processes up. `(browser, tab) => {...}`.
+ */
+export const BROWSER_STATE = `(b, tab) => {
+  let loadingDocument = null;
+  try { loadingDocument = b.webProgress?.isLoadingDocument ?? null; } catch (e) { loadingDocument = "unreadable"; }
+  return {
+    uri: b.currentURI?.spec ?? null,
+    remote: b.isRemoteBrowser,
+    remoteType: b.remoteType ?? null,
+    frameLoader: !!b.frameLoader,
+    remoteTab: !!b.frameLoader?.remoteTab,
+    loadingDocument,
+    busy: tab ? tab.hasAttribute("busy") : null,
+    selected: tab ? tab === tab.ownerGlobal.gBrowser.selectedTab : null,
+    processes: ChromeUtils.getAllDOMProcesses().map((p) => p.remoteType || "parent"),
+  };
+}`;
+
+/**
+ * One more try of a page that never loaded (#49): the tab Marionette is on
+ * is selected again and loads `url` again (reload() when it already holds
+ * it). Resolves to the tab's state before the retry, for the report; the
+ * context is back on content.
+ */
+export async function retryLoad(
+  m: MarionetteClient,
+  url: string,
+): Promise<Record<string, unknown>> {
+  let state: Record<string, unknown>;
+  try {
+    // A string answer comes wrapped as { value }, an array does not.
+    const got = await m.send("WebDriver:GetWindowHandle");
+    const handle = String(got?.value ?? got);
+    await m.setContext("chrome");
+    state = await m.executeScript(
+      `const [handle, url] = arguments;
+       const tab = gBrowser.tabs.find((t) => String(t.linkedBrowser.browsingContext?.id) === handle || String(t.linkedBrowser.browserId) === handle);
+       const b = (tab ?? gBrowser.selectedTab).linkedBrowser;
+       const state = { tabFound: !!tab, tabs: gBrowser.tabs.length,
+         selectedUri: gBrowser.selectedBrowser.currentURI?.spec ?? null,
+         ...(${BROWSER_STATE})(b, tab ?? gBrowser.selectedTab) };
+       if (tab) gBrowser.selectedTab = tab;
+       if (b.currentURI?.spec === url) b.reload();
+       else b.loadURI(Services.io.newURI(url), { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+       return state;`,
+      [handle, url],
+    );
+  } catch (e) {
+    state = { unreadable: String(e) };
+  }
+  try {
+    await m.setContext("content");
+  } catch { /* the caller's next call says */ }
+  return state;
+}
+
+/**
  * More evidence for a page that never came (#49), read from the window:
  * the content processes (a launch that never ends leaves none at all), the
  * selected browser's size and remoteness (a paint problem would leave a

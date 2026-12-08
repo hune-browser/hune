@@ -12,7 +12,8 @@
 // other forms of the host (HuneImportCore iconOrigins: https then http, the
 // www form of a two-label host). What a bookmark may make the browser do
 // stays limited: only public web hosts (never this machine, a private or
-// link-local address or a `.local` name), no cookie and no referrer, three
+// link-local address or a `.local` name, checked by name and then by the
+// addresses the name resolves to), no cookie and no referrer, three
 // seconds per request and seven per site, every answer read through a byte
 // limit and accepted only when its bytes are an image.
 //
@@ -24,10 +25,11 @@
 // an icon.
 
 import {
+  hostAllowed,
   ICON_MAX_BYTES,
   iconCandidates,
   iconOrigins,
-  iconRequestAllowed,
+  iconOutcome,
   parseIconLinks,
   sniffImage,
   withTimeout,
@@ -41,12 +43,18 @@ const PAGE_MAX_BYTES = 128 * 1024;
 const MAX_CANDIDATES = 5;
 const MAX_REDIRECTS = 5;
 
-function allowed(uri, allowLocal) {
+// By name, then by the addresses the name resolves to (HuneImportCore
+// hostAllowed): a public name pointing into the user's network is refused.
+async function allowed(uri, allowLocal) {
   let host = "";
   try {
     host = uri.host;
   } catch (_) { /* no host: file:, data: */ }
-  return iconRequestAllowed(uri.scheme, host, allowLocal);
+  try {
+    return await hostAllowed(uri.scheme, host, allowLocal);
+  } catch (_) {
+    return false;
+  }
 }
 
 /**
@@ -86,14 +94,15 @@ function load(url, { signal, allowLocal }, max) {
         return this.QueryInterface(iid);
       },
       asyncOnChannelRedirect(_old, next, _flags, callback) {
-        const ok = allowed(next.URI, allowLocal);
-        if (ok) {
-          next.loadFlags |= Ci.nsIRequest.LOAD_ANONYMOUS;
-          next.loadInfo.httpsOnlyStatus |= Ci.nsILoadInfo.HTTPS_ONLY_EXEMPT;
-        }
-        callback.onRedirectVerifyCallback(
-          ok ? Cr.NS_OK : Cr.NS_ERROR_ABORT,
-        );
+        allowed(next.URI, allowLocal).then((ok) => {
+          if (ok) {
+            next.loadFlags |= Ci.nsIRequest.LOAD_ANONYMOUS;
+            next.loadInfo.httpsOnlyStatus |= Ci.nsILoadInfo.HTTPS_ONLY_EXEMPT;
+          }
+          callback.onRedirectVerifyCallback(
+            ok ? Cr.NS_OK : Cr.NS_ERROR_ABORT,
+          );
+        });
       },
     };
     const chunks = [];
@@ -162,18 +171,37 @@ function load(url, { signal, allowLocal }, max) {
   });
 }
 
-async function get(url, { signal, allowLocal }, max) {
+// `trace` records what the site's requests met, for iconOutcome: a request
+// that got an HTTP answer (any status), one cut by its timeout.
+async function get(url, { signal, allowLocal, trace }, max) {
   let uri;
   try {
     uri = Services.io.newURI(url);
   } catch (_) {
     return null;
   }
-  if (!allowed(uri, allowLocal)) return null;
   const limit = withTimeout(TIMEOUT_MS, signal);
   try {
+    // The lookup counts in the request's time: a name that never resolves
+    // is a timeout, not a site with no icon.
+    const ok = await new Promise((resolve) => {
+      const stop = () => resolve(false);
+      limit.signal.addEventListener("abort", stop, { once: true });
+      if (limit.signal.aborted) stop();
+      allowed(uri, allowLocal).then((v) => {
+        limit.signal.removeEventListener("abort", stop);
+        resolve(v);
+      });
+    });
+    if (signal?.aborted) throw new DOMException("aborted", "AbortError");
+    if (!ok) {
+      if (limit.signal.aborted) trace.timedOut = true;
+      return null;
+    }
     const res = await load(url, { signal: limit.signal, allowLocal }, max);
     if (signal?.aborted) throw new DOMException("aborted", "AbortError");
+    if (res?.status) trace.answered = true;
+    else if (limit.signal.aborted) trace.timedOut = true;
     if (!res || res.status < 200 || res.status > 299) return null;
     return res;
   } finally {
@@ -200,23 +228,33 @@ async function tryOrigin(origin, opts) {
 }
 
 /**
- * The icon of the site at `origin`: { iconUrl, bytes, type } or null.
- * `signal` cancels (an AbortError is thrown); `allowLocal` is for tests.
+ * The icon of the site at `origin` and why there is none:
+ * { icon: { iconUrl, bytes, type } | null, outcome }, outcome "found" or
+ * one of HuneImportCore ICON_FAILURES (iconOutcome). `signal` cancels (an
+ * AbortError is thrown); `allowLocal` is for tests.
  */
-export async function findIcon(origin, { signal, allowLocal = false } = {}) {
+export async function lookUpIcon(origin, { signal, allowLocal = false } = {}) {
   const budget = withTimeout(SITE_BUDGET_MS, signal);
-  const opts = { signal: budget.signal, allowLocal };
+  const trace = { answered: false, timedOut: false };
+  const opts = { signal: budget.signal, allowLocal, trace };
   try {
     for (const o of iconOrigins(origin)) {
       const found = await tryOrigin(o, opts);
-      if (found) return found;
+      if (found) return { icon: found, outcome: "found" };
     }
-    return null;
   } catch (e) {
     // The user's cancel ends the run; the site's own budget only ends the site.
     if (signal?.aborted) throw e;
-    return null;
+    // Anything but the budget is a fault here, never "no icon".
+    if (!budget.signal.aborted) return { icon: null, outcome: "error" };
+    trace.timedOut = true;
   } finally {
     budget.done();
   }
+  return { icon: null, outcome: iconOutcome(trace) };
+}
+
+/** The icon of the site at `origin`: { iconUrl, bytes, type } or null. */
+export async function findIcon(origin, options) {
+  return (await lookUpIcon(origin, options)).icon;
 }

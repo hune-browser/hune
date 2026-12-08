@@ -619,6 +619,23 @@ Deno.test("CA-13 : an engine without an icon is asked at its own site, web addre
     engineIconCandidates("http://localhost:8080", { allowLocal: true }).length,
     2,
   );
+  // The test allowance is this machine only (verifier RC6 6), never the
+  // local network.
+  for (
+    const p of [
+      "http://192.168.1.1",
+      "http://10.0.0.1:8080",
+      "http://169.254.169.254",
+      "http://printer.local",
+      "http://[fe80::1]",
+    ]
+  ) {
+    assertEquals(engineIconCandidates(p, { allowLocal: true }), [], p);
+  }
+  assertEquals(
+    engineIconCandidates("http://127.0.0.1:9", { allowLocal: true }).length,
+    2,
+  );
   assertEquals(engineIconCandidates(""), []);
   assertEquals(engineIconCandidates(undefined), []);
   assertEquals(engineIconCandidates("chrome://browser/skin"), []);

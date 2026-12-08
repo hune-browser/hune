@@ -707,44 +707,60 @@ export interface Counts {
   tabs?: number | null;
   extensions?: number | null;
   favicons?: number | null;
+  /** Source: distinct web pages bookmarked with an icon (what the copy can give). */
+  faviconPages?: number | null;
+  /** Hune: pages the import gave the source's own icon (copyFromSource). */
+  iconsCopied?: number | null;
   icons?: IconCounts | null;
 }
 
 /**
  * Why imported bookmarks have no icon, in counts (autotest-import.ts
  * HUNE_COUNTS): bookmarks without one that the icon pass may not ask for
- * (not a public web site), of sites it asked that gave none, of sites that
- * gave one, of sites still pending, and of no site of the pass; then the
- * pass's own per-site counts.
+ * (not a public web site), of sites that answered with no icon, of sites
+ * that did not answer (a timeout or an error), of sites that gave one, of
+ * sites still pending, and of no site of the pass; then the pass's own
+ * per-site counts.
  */
 export interface IconCounts {
   missing: number;
   notAskable: number;
-  ofFailedSites: number;
+  ofNoIconSites: number;
+  ofUnansweredSites: number;
   ofFoundSites: number;
   ofPendingSites: number;
   notInPass: number;
-  sites: { total: number; found: number; failed: number; pending: number };
+  sites: {
+    total: number;
+    found: number;
+    noIcon: number;
+    timeout: number;
+    error: number;
+    pending: number;
+  };
   running: boolean;
   runs: number;
 }
 
 /**
  * Bookmarks no import can give an icon: not a public web site (the pass
- * never asks one, by rule), or of a site the pass asked that gave none
- * (offline, gone, no icon, refused). The icon ratio is held against the
- * other bookmarks only. A bookmark of a site that gave its icon, of a site
- * still pending or missed by the pass is not excused.
+ * never asks one, by rule), or of a site that answered and has none (the
+ * finder got its answers, none an icon). The icon ratio is held against the
+ * other bookmarks only. A bookmark of a site that timed out or failed (not
+ * proven to have no icon: it may be the network or the finder), gave its
+ * icon, is still pending or was missed by the pass is not excused; the
+ * sites that did not answer are counted on their own (iconSites).
  */
 export function iconsExcused(c: IconCounts | null | undefined): number {
-  return c ? c.notAskable + c.ofFailedSites : 0;
+  return c ? c.notAskable + c.ofNoIconSites : 0;
 }
 
 /** One line for the report's notes. */
 export function iconNote(c: IconCounts): string {
-  return `${c.sites.total} sites asked (${c.sites.found} gave an icon, ${c.sites.failed} none, ${c.sites.pending} pending${
+  const s = c.sites;
+  return `${s.total} sites asked (${s.found} gave an icon, ${s.noIcon} answered with none, ${s.timeout} timed out, ${s.error} failed, ${s.pending} pending${
     c.running ? ", pass still running" : ""
-  }); ${c.missing} bookmarks without an icon: ${c.notAskable} not a public web site, ${c.ofFailedSites} of sites that gave none, ${c.ofFoundSites} of sites that gave one, ${c.ofPendingSites} of pending sites, ${c.notInPass} missed by the pass`;
+  }); ${c.missing} bookmarks without an icon: ${c.notAskable} not a public web site, ${c.ofNoIconSites} of sites with none, ${c.ofUnansweredSites} of sites that did not answer, ${c.ofFoundSites} of sites that gave one, ${c.ofPendingSites} of pending sites, ${c.notInPass} missed by the pass`;
 }
 
 /**
@@ -770,9 +786,13 @@ export interface CountRow {
  * Source against Hune, kind by kind. History is held to the last 90 days
  * (Hune's default range) when the source gives that count. `minRatio` is
  * how much of the source must arrive. Favicons: Hune's bookmarks with an
- * icon against those that can have one (iconsExcused); "source icons":
- * against the bookmarks the source itself held an icon for, which the
- * import copies.
+ * icon against those that can have one (iconsExcused). "Source icons": the
+ * pages the import gave the source's own icon (iconsCopied) against the
+ * distinct pages the source held an icon for (faviconPages): the copy
+ * alone, not what the network added. "Icon sites": the sites of the icon
+ * pass that answered (an icon or a proven "none") against those it asked;
+ * a timeout or an error is never excused, a few are allowed (dead sites of
+ * old bookmarks), more is a finding.
  */
 export function compareCounts(
   source: Counts,
@@ -785,6 +805,7 @@ export function compareCounts(
     extensions: 1,
     favicons: 0.95,
     sourceIcons: 0.98,
+    iconSites: 0.9,
   },
 ): CountRow[] {
   const kinds = [
@@ -795,9 +816,12 @@ export function compareCounts(
     "extensions",
     "favicons",
     "sourceIcons",
+    "iconSites",
   ];
+  const sites = hune.icons?.sites;
   return kinds.map((kind) => {
     let s = (source as Record<string, number | null | undefined>)[kind] ?? null;
+    let h = (hune as Record<string, number | null | undefined>)[kind] ?? null;
     if (kind === "history" && typeof source.history90 === "number") {
       s = source.history90;
     }
@@ -806,10 +830,16 @@ export function compareCounts(
         ? hune.bookmarks - iconsExcused(hune.icons)
         : null;
     }
-    if (kind === "sourceIcons") s = source.favicons ?? null;
-    const h = kind === "sourceIcons"
-      ? hune.favicons ?? null
-      : (hune as Record<string, number | null | undefined>)[kind] ?? null;
+    if (kind === "sourceIcons") {
+      s = source.faviconPages ?? null;
+      h = hune.iconsCopied ?? null;
+    }
+    if (kind === "iconSites") {
+      s = sites
+        ? sites.found + sites.noIcon + sites.timeout + sites.error
+        : null;
+      h = sites ? sites.found + sites.noIcon : null;
+    }
     if (s === null || h === null) {
       return { kind, source: s, hune: h, ratio: null, verdict: "n/a" };
     }
@@ -817,8 +847,8 @@ export function compareCounts(
     const r = Math.round(ratio * 1000) / 1000;
     const verdict = ratio < (minRatio[kind] ?? 1)
       ? "low"
-      : kind !== "favicons" && kind !== "sourceIcons" && ratio > 1.05 &&
-          h - s > 2
+      : !["favicons", "sourceIcons", "iconSites"].includes(kind) &&
+          ratio > 1.05 && h - s > 2
       ? "high"
       : "ok";
     return { kind, source: s, hune: h, ratio: r, verdict };

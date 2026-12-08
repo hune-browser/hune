@@ -215,6 +215,10 @@ const SOURCE_COUNTS = `
       // no moz_pages_w_icons row.
       out.favicons = one(places, UNDER + "SELECT count(*) " + BM + " AND (EXISTS (SELECT 1 FROM fav.moz_pages_w_icons pw WHERE pw.page_url = h.url)" +
         " OR EXISTS (SELECT 1 FROM moz_origins o JOIN fav.moz_icons i ON i.root = 1 AND i.icon_url = o.prefix || o.host || '/favicon.ico' WHERE o.id = h.origin_id))");
+      // The same, as the copy counts them (HuneImportIcons.copyFromSource):
+      // each web page once.
+      out.faviconPages = one(places, UNDER + "SELECT count(DISTINCT h.url) " + BM + " AND (h.url LIKE 'http:%' OR h.url LIKE 'https:%') AND (EXISTS (SELECT 1 FROM fav.moz_pages_w_icons pw WHERE pw.page_url = h.url)" +
+        " OR EXISTS (SELECT 1 FROM moz_origins o JOIN fav.moz_icons i ON i.root = 1 AND i.icon_url = o.prefix || o.host || '/favicon.ico' WHERE o.id = h.origin_id))");
       out.history = one(places, "SELECT count(DISTINCT place_id) FROM moz_historyvisits");
       out.history90 = one(places, "SELECT count(DISTINCT place_id) FROM moz_historyvisits WHERE visit_date > " + since);
       places.close();
@@ -297,14 +301,21 @@ const HUNE_COUNTS = `
       const core = ChromeUtils.importESModule("resource://hune-modules/HuneImportCore.mjs");
       const { HuneImportIcons } = ChromeUtils.importESModule("resource://hune-modules/HuneImportIcons.sys.mjs");
       const targets = core.iconTargets(missing, { allowLocal: Services.prefs.getBoolPref(core.ALLOW_LOCAL_ICONS_PREF, false) });
+      // Per site: "found", "pending", or why none (core.ICON_FAILURES:
+      // "noIcon" answered with none, "timeout", "error"). An unknown state
+      // counts as an error, never as "no icon".
       const sites = HuneImportIcons.sites();
-      const pages = { found: 0, failed: 0, pending: 0, none: 0 };
-      for (const t of targets) pages[sites[t.origin] ?? "none"] += t.pages.length;
+      const kind = (s) => s === "found" || s === "pending" || core.ICON_FAILURES.includes(s) ? s : "error";
+      const pages = { found: 0, noIcon: 0, timeout: 0, error: 0, pending: 0, none: 0 };
+      for (const t of targets) pages[t.origin in sites ? kind(sites[t.origin]) : "none"] += t.pages.length;
+      const perSite = { found: 0, noIcon: 0, timeout: 0, error: 0, pending: 0 };
+      for (const s of Object.values(sites)) perSite[kind(s)]++;
       const askable = targets.reduce((n, t) => n + t.pages.length, 0);
       const pass = HuneImportIcons.state();
       icons = { missing: missing.length, notAskable: missing.length - askable,
-        ofFailedSites: pages.failed, ofFoundSites: pages.found, ofPendingSites: pages.pending, notInPass: pages.none,
-        sites: { total: pass.total, found: pass.found, failed: pass.failed, pending: pass.pending }, running: pass.running, runs: pass.runs };
+        ofNoIconSites: pages.noIcon, ofUnansweredSites: pages.timeout + pages.error,
+        ofFoundSites: pages.found, ofPendingSites: pages.pending, notInPass: pages.none,
+        sites: { total: pass.total, ...perSite }, running: pass.running, runs: pass.runs };
     } catch (e) { sqlErrors.push("icons: " + String(e?.message ?? e).slice(0, 200)); }
   } catch (e) { sqlErrors.push("favicons: " + String(e?.message ?? e).slice(0, 200)); }
   return {
@@ -508,6 +519,7 @@ async function importOne(
       };
       const hune: Counts = {
         ...after,
+        iconsCopied: (result.iconsCopied as number | null | undefined) ?? null,
         tabs: Math.max(0, after.tabs - before.tabs - 1),
         // Firefox family: the rows that can be ticked, as the source side
         // counts them. Chromium: every row (one per extension folder).
@@ -531,11 +543,18 @@ async function importOne(
           "import",
           r.kind === "favicons"
             ? `${src.browser} import: ${r.hune} of the ${r.source} bookmarks that can have an icon have one`
+            : r.kind === "sourceIcons"
+            ? `${src.browser} import: the source's own icons were copied to ${r.hune} of its ${r.source} pages`
+            : r.kind === "iconSites"
+            ? `${src.browser} import: ${
+              (r.source ?? 0) - (r.hune ?? 0)
+            } of the ${r.source} sites asked for an icon did not answer (timeout or error)`
             : `${src.browser} import: ${r.kind} ${
               r.verdict === "low" ? "below" : "above"
             } the source (${r.hune} of ${r.source})`,
-          // Favicons too: what the source holds is copied, and what is
-          // excused is counted (iconsExcused), so the rest is not the network.
+          // Favicons too: what the source holds is copied, and only proven
+          // "no icon" is excused (iconsExcused); sites that did not answer
+          // have their own count (iconSites).
           "visible bug",
         );
       }

@@ -27,7 +27,7 @@ import {
   iconTargets,
   sourceIcons,
 } from "resource://hune-modules/HuneImportCore.mjs";
-import { findIcon } from "resource://hune-modules/HuneIconFinder.sys.mjs";
+import { lookUpIcon } from "resource://hune-modules/HuneIconFinder.sys.mjs";
 
 const allowLocal = () =>
   Services.prefs.getBoolPref(ALLOW_LOCAL_ICONS_PREF, false);
@@ -38,10 +38,14 @@ function places() {
   ).PlacesUtils;
 }
 
+/** "found", or why the site gave none (HuneImportCore ICON_FAILURES). */
 async function storeIcon({ origin, pages }, signal) {
   const PlacesUtils = places();
-  const found = await findIcon(origin, { signal, allowLocal: allowLocal() });
-  if (!found) return false;
+  const { icon: found, outcome } = await lookUpIcon(origin, {
+    signal,
+    allowLocal: allowLocal(),
+  });
+  if (!found) return outcome;
   const data = Services.io.newURI(dataUrlOf(found.bytes, found.type));
   const icon = Services.io.newURI(found.iconUrl);
   // Every bookmark of the site (a cap here left hundreds of a big site's
@@ -55,7 +59,7 @@ async function storeIcon({ origin, pages }, signal) {
       );
     } catch (_) { /* a page Places refuses keeps no icon; the rest go on */ }
   }
-  return true;
+  return "found";
 }
 
 /** The pass of the last import: kept here so it outlives the page. */
@@ -106,8 +110,8 @@ async function run(list) {
       signal,
       allowLocal: allowLocal(),
       fetchOne: (target) => storeIcon(target, signal),
-      onResult: (target, ok) => {
-        pass.tally.set(target.origin, ok);
+      onResult: (target, ok, outcome) => {
+        pass.tally.set(target.origin, ok, outcome);
         notify();
       },
     });
@@ -202,8 +206,9 @@ export const HuneImportIcons = {
 
   /**
    * Each site of the last pass and where it stands (origin -> "pending",
-   * "found" or "failed"): the autotest tells a site that gave no icon from
-   * a bookmark the pass missed.
+   * "found", or why it gave none: "noIcon", "timeout", "error"): the
+   * autotest tells a site that has no icon from one that did not answer
+   * and from a bookmark the pass missed.
    */
   sites() {
     return pass.tally?.states() ?? {};
