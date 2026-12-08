@@ -46,15 +46,22 @@
   display: none !important;
 }
 
+/* RC7 (Thomas): with the top bar hidden too, the page card stands as far
+   from the window's top as from its sides and bottom; 4 px read as glued
+   to the edge. Under a shown top bar it keeps the 4 px of the full layout. */
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"]) {
+  --hune-card-top: var(--hune-gap);
+}
+
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"]) #tabbrowser-tabbox {
-  margin: 4px var(--hune-gap) var(--hune-gap) !important;
+  margin: var(--hune-card-top) var(--hune-gap) var(--hune-gap) !important;
 }
 
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"]) #sidebar-container {
   position: absolute !important;
   z-index: 10 !important;
   /* The page card's top and bottom (its margins above). */
-  top: 4px !important;
+  top: var(--hune-card-top) !important;
   bottom: var(--hune-gap) !important;
   inset-inline: var(--hune-gap) auto !important;
   /* The width the sidebar had in the layout (resized or icons only),
@@ -162,8 +169,8 @@
 
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"])[hune-topbar-peek] #navigator-toolbox,
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"]) #navigator-toolbox:focus-within {
-  /* The card's top (4 px) plus the inset. */
-  transform: translateY(calc(var(--hune-toolbox-h, calc(var(--hune-bar) + var(--hune-bookmarks-h, 0px))) + 4px + var(--hune-float-inset)));
+  /* The card's top plus the inset. */
+  transform: translateY(calc(var(--hune-toolbox-h, calc(var(--hune-bar) + var(--hune-bookmarks-h, 0px))) + var(--hune-card-top) + var(--hune-float-inset)));
   opacity: 1;
   /* Solid while it floats over the page: the frame behind may be see-through. */
   background-color: var(--hune-peek-bg) !important;

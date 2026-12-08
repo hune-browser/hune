@@ -102,7 +102,7 @@ Deno.test("C1: the compact top bar floats inside the page card, rounded", () => 
     rule,
   );
   assert(
-    compact.includes("+ 4px + var(--hune-float-inset)))"),
+    compact.includes("+ var(--hune-card-top) + var(--hune-float-inset)))"),
     "the peek lands an inset under the card's top",
   );
   assert(css("tokens.css").includes("--hune-float-inset: 6px;"));
