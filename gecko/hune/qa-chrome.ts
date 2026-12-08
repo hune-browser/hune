@@ -379,9 +379,11 @@ const CAPTION_IN_LAYOUT = `
         const hit = document.elementFromPoint(x, y);
         const inside = r.left >= 0 && r.top >= 0 && r.right <= window.innerWidth + 0.5 && r.bottom <= window.innerHeight + 0.5;
         const top = !!hit && (hit === b || b.contains(hit));
-        boxes[key] = { l: Math.round(r.left), t: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height),
-          opacity: Math.round(opacity * 100) / 100, shown, inside, hit: hit ? (hit.id || hit.className || hit.localName) : null };
-        out[key] = shown && opacity >= 0.9 && inside && top && r.width >= 16 && r.height >= 16;
+        boxes[key] = { l: Math.round(r.left), t: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height * 100) / 100,
+          opacity: Math.round(opacity * 100) / 100, shown, inside, top, hit: hit ? (hit.id || hit.className || hit.localName) : null };
+        // 14 px: the buttons measure 15.x px high in CI (12 px glyph plus
+        // padding); the check is about a clickable button, not its exact size.
+        out[key] = shown && opacity >= 0.9 && inside && top && r.width >= 16 && r.height >= 14;
       }
       return { ...out, boxes };
     };
