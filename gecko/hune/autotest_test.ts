@@ -37,6 +37,7 @@ import {
   type ManifestEntry,
   mayDelete,
   memoryGrowth,
+  memoryRetained,
   parseJournal,
   parseProfilesIni,
   pickProfile,
@@ -553,10 +554,24 @@ Deno.test("a seed gives the same monkey sequence; another seed another", () => {
   assert(xs.every((x) => x >= 0 && x < 1));
 });
 
-Deno.test("memory growth: a leak needs both a ratio and megabytes", () => {
+Deno.test("memory growth is a trend, first quarter against last", () => {
   assertEquals(memoryGrowth([1, 2, 3]), null);
-  assert(memoryGrowth([500, 500, 510, 520, 900, 1000, 1100, 1200])!.leak);
-  assert(!memoryGrowth([100, 100, 100, 100, 180, 190, 190, 190])!.leak);
+  assertEquals(
+    memoryGrowth([500, 500, 510, 520, 900, 1000, 1100, 1200]),
+    { from: 500, to: 1150, ratio: 2.3 },
+  );
+});
+
+Deno.test("memory retained: a leak needs both a ratio and megabytes", () => {
+  // Monkey 20261208-103019Z: the trend went 1137 to 1829 MB with 17 then
+  // 56 tabs open on average; only one tab against one tab tells a leak.
+  assert(!memoryRetained(900, 1000).leak);
+  assert(memoryRetained(900, 1400).leak);
+  assert(memoryRetained(900, 1150).leak);
+  assert(!memoryRetained(700, 900).leak, "200 MB is not more than 200 MB");
+  assert(!memoryRetained(1200, 1480).leak, "280 MB but only 23 %");
+  assert(!memoryRetained(300, 450).leak, "50 % but only 150 MB");
+  assertEquals(memoryRetained(1000, 1555).ratio, 1.56);
 });
 
 Deno.test("baseline and two runs compared: new, fixed, persisting", () => {

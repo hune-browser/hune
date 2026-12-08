@@ -165,6 +165,17 @@ trips (Ctrl+B cycle, layout modes, sidebar side, resize) must give the same
 geometry back. Menus must open, not be empty, fit 70 % of the screen and
 name no other product.
 
+Monkey memory. Each burst logs the memory of all processes, their count
+and the tabs open; `metrics.memory.trend` is the first quarter against the
+last, to read only: it follows the tabs the seed opens (30 at once, up to
+150), not a leak. The leak test is `metrics.memory.retained`: before the
+first burst and after the last, Hune is put back to one tab, left idle 15 s
+and minimized in every process (about:memory's "Minimize memory usage":
+GC, CC, caches dropped), then measured. More than 25 % and more than
+200 MB held at the end is the finding "memory is held after the monkey
+run". To find what holds it, replay the seed and save about:memory reports
+at both points.
+
 ## Results and comparing runs
 
 Each run is a folder named by its start time (`20261208-010203Z`) holding

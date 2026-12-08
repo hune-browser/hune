@@ -19,6 +19,7 @@ import {
   close,
   fixtureServer,
   memory,
+  minimizedMemory,
   MOUSE,
   now,
   open,
@@ -32,7 +33,12 @@ import {
   withTimeout,
   writePhase,
 } from "./autotest-browser.ts";
-import { memoryGrowth, pickWeighted, rng } from "./autotest-core.ts";
+import {
+  memoryGrowth,
+  memoryRetained,
+  pickWeighted,
+  rng,
+} from "./autotest-core.ts";
 
 /** The actions and how often each comes up. */
 export const WEIGHTS = {
@@ -72,6 +78,9 @@ export function sequence(seed: number, n: number): MonkeyAction[] {
   const r = rng(seed);
   return Array.from({ length: n }, () => pickWeighted(r, WEIGHTS));
 }
+
+const ONE_TAB =
+  "for (const t of [...gBrowser.tabs]) if (t !== gBrowser.selectedTab) gBrowser.removeTab(t, { animate: false });";
 
 const HUNE_PAGES = [
   "about:settings",
@@ -116,10 +125,15 @@ export async function monkey(o: PhaseOptions): Promise<void> {
       burst: number;
       actions: string[];
       mb: number | null;
+      processes: number | null;
       tabs: number | null;
       ms: number;
     }
   > = [];
+  let calm: { start: number | null; end: number | null } = {
+    start: null,
+    end: null,
+  };
   let s: Session = await open(o);
   let exited = false;
   const watch = (x: Session) => void x.child.status.then(() => exited = true);
@@ -139,7 +153,12 @@ export async function monkey(o: PhaseOptions): Promise<void> {
         bursts: log.length,
         actions: next,
         restarts,
-        memory: memoryGrowth(mem),
+        memory: {
+          trend: memoryGrowth(mem),
+          retained: calm.start && calm.end
+            ? memoryRetained(calm.start, calm.end)
+            : null,
+        },
         log: log.slice(-200),
       },
       notes: [`monkey seed ${seed}`, ...rec.notes()],
@@ -329,8 +348,17 @@ export async function monkey(o: PhaseOptions): Promise<void> {
     rec.add("session", `Hune restarted after: ${why}`, "blocks daily use");
   };
 
+  // One tab, idle, minimized, before and after the run: the open tabs come
+  // and go with the seed, so only this pair tells what the run left behind.
+  const settled = async (x: Session) => {
+    await chrome(x.m, ONE_TAB);
+    await sleep(15_000);
+    return (await minimizedMemory(x.m)).mb;
+  };
+
   try {
-    const end = t0 + minutes * 60_000;
+    calm = { start: await settled(s).catch(() => null), end: null };
+    const end = Date.now() + minutes * 60_000;
     let b = 0;
     while (Date.now() < end) {
       b++;
@@ -423,26 +451,27 @@ export async function monkey(o: PhaseOptions): Promise<void> {
         burst: b,
         actions: done,
         mb: mm?.mb ?? null,
+        processes: mm?.processes ?? null,
         tabs: st?.tabs ?? null,
         ms: Date.now() - started,
       });
       save();
     }
-    // Back to one tab and idle: what is left is what leaked.
-    await chrome(
-      s.m,
-      "for (const t of [...gBrowser.tabs]) if (t !== gBrowser.selectedTab) gBrowser.removeTab(t, { animate: false });",
-    ).catch(() => {});
-    await sleep(15_000);
-    const idle = await memory(s.m).catch(() => null);
-    const growth = memoryGrowth(mem);
-    if (growth?.leak) {
+    calm = { ...calm, end: await settled(s).catch(() => null) };
+    const kept = calm.start && calm.end
+      ? memoryRetained(calm.start, calm.end)
+      : null;
+    if (kept?.leak) {
       rec.add(
         "memory",
-        "memory keeps growing over the monkey run",
+        "memory is held after the monkey run, back to one tab",
         "visible bug",
         {
-          error: JSON.stringify({ ...growth, idleAfterMB: idle?.mb }),
+          error: JSON.stringify({
+            ...kept,
+            restarts,
+            trend: memoryGrowth(mem),
+          }),
         },
       );
     }
