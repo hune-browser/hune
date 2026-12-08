@@ -168,6 +168,12 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
     "cmd":
       "exec(): powershell, reg, tar, taskkill, tasklist, shutdown, the setup and its uninstaller; refuses a browser",
   },
+  "bench-browsers.ts": {
+    '"powershell"': "reads processes, memory and file versions",
+    '"reg"': "reads the App Paths of installed browsers",
+    '"taskkill"':
+      "stops the bench's own browser processes (its pid tree, never others)",
+  },
   "check.ts": { "Deno.execPath()": "runs deno tests" },
   "compare.ts": { '"powershell"': "reads a file version" },
   "installer.ts": { "iscc": "Inno Setup compiler" },
@@ -220,6 +226,7 @@ Deno.test("the scripts that start browsers use launchHune and guard the real fol
   for (
     const file of [
       "qa-core.ts",
+      "bench-browsers.ts",
       "qa-system.ts",
       "qa-packs.ts",
       "session-smoke.ts",
@@ -239,6 +246,7 @@ Deno.test("the scripts that start browsers use launchHune and guard the real fol
       "qa.ts",
       "visual.ts",
       "perfmon.ts",
+      "bench-browsers.ts",
       "smoke.ts",
       "measure.ts",
       "netlog.ts",
