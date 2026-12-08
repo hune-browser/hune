@@ -6,8 +6,9 @@
 // sets and the free colour it reads (RC6, B4), the colours of a gradient
 // and its angle (RC10, B1). Tested under Deno.
 
-import { COLORS, isLookColor, type SpaceLook } from "./looks.ts";
+import { COLORS, colorValue, isLookColor, type SpaceLook } from "./looks.ts";
 import {
+  customColor,
   defaultTheme,
   fromFlat,
   lookOfStop,
@@ -98,7 +99,12 @@ export function setStop(
   }
   if (index >= theme.stops.length || index >= MAX_STOPS) return look;
   const stops = [...theme.stops];
-  stops[index] = stopOfLook(color);
+  // Two look colours share a preset (teal and sky, ochre and ink): the
+  // one picked is kept as its own colour, so the card shows it again.
+  const preset = stopOfLook(color);
+  stops[index] = lookOfStop(preset) === color
+    ? preset
+    : customColor(colorValue(color), "day");
   return withFlat(look, { ...theme, stops });
 }
 

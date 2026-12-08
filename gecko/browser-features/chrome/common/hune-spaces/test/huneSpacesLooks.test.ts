@@ -148,6 +148,11 @@ function testCardGradient(): void {
     "sage,violet",
     "back from plain: a fresh second colour (the lavender preset)",
   );
+  assertEquals(
+    gradientColors(setStop(two, 1, "teal"))[1],
+    COLORS.teal,
+    "teal shares sky's preset: kept as its own colour",
+  );
   assertEquals(angleAt(1, 0), 90, "right is 90");
   assertEquals(angleAt(0, 1), 180, "down is 180");
 }

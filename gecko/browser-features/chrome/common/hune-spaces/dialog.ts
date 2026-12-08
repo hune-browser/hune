@@ -413,10 +413,14 @@ export function openSpaceCard(
       for (const b of icons.children) {
         radio(b, (b as HTMLElement).dataset.key === look.icon);
       }
-      const free = !(current in COLORS);
+      // A swatch is the colour edited by its key or by its value (a second
+      // stop in teal is kept as teal's own value, card.ts setStop).
+      const swatch = (key: string) =>
+        key === current || COLORS[key] === editing;
+      const free = !Object.keys(COLORS).some(swatch);
       for (const b of colors.children) {
         const key = (b as HTMLElement).dataset.key;
-        radio(b, key ? key === current : free);
+        radio(b, key ? swatch(key) : free);
       }
       if (free) custom.style.setProperty("--swatch", editing);
       else custom.style.removeProperty("--swatch");
