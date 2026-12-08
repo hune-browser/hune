@@ -367,17 +367,36 @@
   const redraw = () => draw().catch((e) => console.error("[HuneMemory]", e));
   redraw();
   // Not while a row has the keyboard focus or the pointer: a redraw
-  // would drop the focus or a click.
+  // would drop the focus or a click. The timers run only while the page is
+  // shown: a memory page left in a background tab wakes nothing.
   const list = $("list");
-  const timer = setInterval(() => {
-    if (document.visibilityState !== "visible") return;
-    if (list.contains(document.activeElement) || list.matches(":hover")) return;
-    redraw();
-  }, 5000);
-  const ticker = setInterval(tick, 1000);
-  addEventListener("unload", () => {
+  let timer = 0;
+  let ticker = 0;
+  const startTimers = () => {
+    if (timer) return;
+    timer = setInterval(() => {
+      if (list.contains(document.activeElement) || list.matches(":hover")) {
+        return;
+      }
+      redraw();
+    }, 5000);
+    ticker = setInterval(tick, 1000);
+  };
+  const stopTimers = () => {
     clearInterval(timer);
     clearInterval(ticker);
+    timer = ticker = 0;
+  };
+  const onVisibility = () => {
+    if (document.visibilityState !== "visible") return stopTimers();
+    redraw();
+    startTimers();
+  };
+  document.addEventListener("visibilitychange", onVisibility);
+  if (document.visibilityState === "visible") startTimers();
+  addEventListener("unload", () => {
+    stopTimers();
+    document.removeEventListener("visibilitychange", onVisibility);
     Services.prefs.removeObserver("hune.theme.mode", applyTheme);
   });
 })();

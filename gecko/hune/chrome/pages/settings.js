@@ -2143,8 +2143,24 @@
     });
     box.append(check);
     draw();
-    const timer = setInterval(draw, 2000);
-    addEventListener("unload", () => clearInterval(timer));
+    // The update state is polled only while the settings are shown: a
+    // settings page left in a background tab wakes nothing.
+    let timer = 0;
+    const onVisibility = () => {
+      clearInterval(timer);
+      timer = 0;
+      if (document.visibilityState !== "visible") return;
+      draw();
+      timer = setInterval(draw, 2000);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    if (document.visibilityState === "visible") {
+      timer = setInterval(draw, 2000);
+    }
+    addEventListener("unload", () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    });
   }
 
   function renderWebsiteLanguages(box, el) {
