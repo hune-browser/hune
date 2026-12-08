@@ -572,13 +572,25 @@ export async function checkLauncherSearch(
         `return { tabs: gBrowser.tabs.length, url: gBrowser.selectedBrowser.currentURI.spec,
            on: document.documentElement.hasAttribute("hune-launcher") };`,
       );
-    await chrome(
-      m,
-      `gBrowser.selectedBrowser.loadURI(Services.io.newURI(arguments[0] + "/first"), { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });`,
-      [base],
+    // On a first launch the selected browser can be remote before its
+    // content process is up: loadURI then throws "remoteTab is null" (the
+    // #49 family, one CI run of RC6). Wait for the process, load again if
+    // it still throws, then wait for the page itself.
+    const loaded = await poll(
+      () =>
+        chrome<boolean>(
+          m,
+          `const b = gBrowser.selectedBrowser;
+           if (b.isRemoteBrowser && !b.frameLoader?.remoteTab) return false;
+           b.loadURI(Services.io.newURI(arguments[0] + "/first"), { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+           return true;`,
+          [base],
+        ),
+      (v) => v === true,
+      20,
     );
-    await sleep(2500);
-    const before = await info();
+    d.loaded = loaded === true;
+    const before = await poll(info, (v) => v.url.endsWith("/first"), 15);
     await chrome(m, `gBrowser.selectedBrowser.focus();`);
     await key("t", "KeyT", true);
     const open = await poll(info, (v) => v.on, 8);
