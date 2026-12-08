@@ -499,6 +499,11 @@ export function openModal() {
       return;
     }
     subject.addEventListener("load", () => {
+      // An extension's hidden background window is not a window the user
+      // sees (uBlock Origin, installed during the tour).
+      if (subject.location.href === "chrome://extensions/content/dummy.xhtml") {
+        return;
+      }
       lastRun.strayWindows.push(
         subject.document.documentElement.getAttribute("windowtype") ||
           subject.location.href,
@@ -541,11 +546,14 @@ function deferRemote(cmdLine) {
   cmdLine.preventDefault = true;
   lastRun.deferred++;
   const urls = urlsFromArgs(args);
-  if (urls.length) addTabs(urls.map((url) => ({ url, title: url, pinned: false })));
+  if (urls.length) {
+    addTabs(urls.map((url) => ({ url, title: url, pinned: false })));
+  }
 }
 
 function onCommandLine(cmdLine) {
-  const initialLaunch = cmdLine.state === Ci.nsICommandLine.STATE_INITIAL_LAUNCH;
+  const initialLaunch =
+    cmdLine.state === Ci.nsICommandLine.STATE_INITIAL_LAUNCH;
   if (remoteAction({ tourOpen, initialLaunch }) === "defer") {
     deferRemote(cmdLine);
     return;

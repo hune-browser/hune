@@ -256,7 +256,14 @@ async function startOnce(
   const lines = [prefLine("marionette.port", port)];
   // "auto" follows the runner's Windows transparency switch, unknown there:
   // every check sees the full look unless it asks for the reduced one.
-  const prefs = { "hune.ui.reduceTransparency": "off", ...opts.prefs };
+  // Same for motion: the runner's Windows has animation effects off, which
+  // Gecko reports as reduced motion and the transitions (icons only, space
+  // switch) are then cut. 0 = motion on.
+  const prefs = {
+    "hune.ui.reduceTransparency": "off",
+    "ui.prefersReducedMotion": 0,
+    ...opts.prefs,
+  };
   for (const [k, v] of Object.entries(prefs)) {
     lines.push(prefLine(k, v));
   }
