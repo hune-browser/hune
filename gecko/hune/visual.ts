@@ -432,11 +432,13 @@ export const EXPECT_SCRIPT = `
   return why.join("; ");
 `;
 
-interface Screen {
+export interface Screen {
   id: string;
   title: string;
   group: Group;
   prep: (c: Ctx) => Promise<void>;
+  /** Undoes what prep left in the session (zoom, a setting), after the capture. */
+  after?: (c: Ctx) => Promise<void>;
   expect?: Expect;
 }
 
@@ -660,7 +662,7 @@ async function openLayoutMenu(c: Ctx): Promise<void> {
 }
 
 // The first launch window's steps (design/refonte/02-first-launch.html).
-const WELCOME_STEPS = [
+export const WELCOME_STEPS = [
   "theme",
   "language",
   "import",
@@ -772,7 +774,7 @@ async function openSpaceTheme(
 }
 
 /** Sections of the component sheet (ids in hune-test.html). */
-const HUNE_TEST_SECTIONS: Array<[string, string]> = [
+export const HUNE_TEST_SECTIONS: Array<[string, string]> = [
   ["colours", "base colours and tints"],
   ["surfaces", "interface and space colours"],
   ["shapes", "radii, shadows, heights"],
@@ -783,6 +785,10 @@ const HUNE_TEST_SECTIONS: Array<[string, string]> = [
   ["dense", "dense lists"],
   ["menus", "menus and dialog"],
   ["cards", "cards"],
+  ["tabs", "tab and folder rows"],
+  ["plates", "icon plates"],
+  ["toasts", "toasts and indicators"],
+  ["empty", "empty states"],
 ];
 
 /**
@@ -844,7 +850,7 @@ const installBenchExtension = (c: Ctx) =>
 const POPUP_WHY =
   "a headless window capture draws no popup; needs --popups on a machine with a screen (the Windows CI)";
 
-const SCREENS: Screen[] = [
+export const SCREENS: Screen[] = [
   // --- pages -------------------------------------------------------------
   ...(["dunes", "colour", "gradient", "photos"] as const).map((bg) =>
     pageScreen(
@@ -932,6 +938,55 @@ const SCREENS: Screen[] = [
       );
     },
   })),
+  // RC6 (A10): the Extensions mini step after an import, drawn with the
+  // rows the importer's list would build (same classes as import.js).
+  {
+    id: "welcome-extensions",
+    title: "Welcome, Extensions step (after an import)",
+    group: "pages",
+    expect: { selector: "#extensions .imp-ext-item" },
+    async prep(c) {
+      await c.open(
+        "about:welcome?step=extensions",
+        "return !!document.querySelector('#extensions');",
+      );
+      await c.m.setContext("content");
+      await c.m.executeScript(
+        `const rows = [
+           ["Ad blocker", "From Chrome", "direct", "Ready", true],
+           ["Password manager", "From Chrome", "direct", "Ready", true],
+           ["Dark reader", "Equivalent on addons.mozilla.org: Dark Reader", "equivalent", "Equivalent", true],
+           ["Translator", "Already in Hune", "installed", "Installed", false],
+           ["Chrome only tool", "Made for Chrome only: no version for Hune is known", "none", "No version", false],
+         ];
+         const el = (tag, cls, text) => {
+           const e = document.createElement(tag);
+           if (cls) e.className = cls;
+           if (text !== undefined) e.textContent = text;
+           return e;
+         };
+         const box = el("div", "imp-ext ext-pick");
+         const ul = el("ul", "imp-ext-list");
+         for (const [name, sub, kind, tag, on] of rows) {
+           const li = el("li", "imp-ext-item");
+           const label = el("label", "ext-row");
+           const input = el("input", "check");
+           input.type = "checkbox";
+           input.checked = on;
+           input.disabled = kind === "installed" || kind === "none";
+           const main = el("span", "ext-main");
+           main.append(el("span", "imp-ext-name", name), el("span", "ext-sub", sub));
+           label.append(input, el("span", "ext-icon", name[0]), main, el("span", "tag ext-tag " + kind, tag));
+           li.append(label);
+           ul.append(li);
+         }
+         box.append(ul);
+         document.getElementById("extensions").replaceChildren(box);`,
+      );
+      await sleep(400);
+      await c.m.setContext("chrome");
+    },
+  },
   {
     id: "welcome-spaces-picker",
     title: "Welcome, spaces step, the colour and icon picker open",
@@ -1419,6 +1474,39 @@ const SCREENS: Screen[] = [
         `document.getElementById("hune-layout-compact-icons")?.doCommand();`,
       );
       await sleep(1500);
+    },
+  },
+
+  // RC6 (B-group, E): the close toast, and the zoom pill in the address
+  // field. Each puts back what it changed.
+  {
+    id: "undo-toast",
+    title: "Closed tab, the Undo toast",
+    group: "window",
+    async prep(c) {
+      await setPref(c, "hune.tabs.undoClose", true);
+      await c.chrome(
+        `const t = gBrowser.addTrustedTab(arguments[0] + "docs");
+         setTimeout(() => gBrowser.removeTab(t, { animate: false }), 1500);`,
+        [c.base],
+      );
+      await sleep(2800);
+    },
+    async after(c) {
+      await clearPref(c, "hune.tabs.undoClose");
+      await c.chrome(`document.getElementById("hune-undo-toast")?.remove();`);
+    },
+  },
+  {
+    id: "zoom-indicator",
+    title: "Zoom pill in the address field (150 %)",
+    group: "window",
+    async prep(c) {
+      await c.chrome(`ZoomManager.zoom = 1.5;`);
+      await sleep(1000);
+    },
+    async after(c) {
+      await c.chrome(`ZoomManager.zoom = 1;`);
     },
   },
 
@@ -2098,6 +2186,9 @@ async function capture(
   } catch (e) {
     error = e instanceof Error ? e.message : String(e);
   }
+  await screen.after?.(c).catch((e) =>
+    console.log(`[visual] ${name}: after: ${e}`)
+  );
   const errors = await consoleErrors(c.m, since).catch(() => []);
   const hune = errors.filter((e) =>
     /chrome:\/\/hune|resource:\/\/hune-|hune-(theme|spaces|pages|mods|glance|layout)|\/hune\/chrome\/|\[hune/i

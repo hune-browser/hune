@@ -34,6 +34,9 @@
 //               scrolls 40 extensions; every logo on one plate; the loading
 //               line spans the address field; hune://translations; the
 //               private tab's mark.
+//   test-page   hune://test (component sheet, test builds only) draws every
+//               section and token, day and night, with nothing past the
+//               window's edges (issue 48, hune/qa-testpage.ts).
 //   bookmarks   no Mozilla default bookmark in a new profile.
 //   features    spaces, Ctrl+K palette, Glance, split view, mods, importer
 //               and the settings (backup of tabs and spaces) work; the
@@ -213,6 +216,7 @@ import {
 } from "./qa-rc6pages.ts";
 import { checkPages, checkRoutes, checkSelects } from "./qa-pages.ts";
 import { checkNetError, checkPagesGlow } from "./qa-hunepages.ts";
+import { checkTestPage } from "./qa-testpage.ts";
 import {
   checkNetwork,
   checkOffline,
@@ -300,6 +304,7 @@ export * from "./qa-spaces.ts";
 export * from "./qa-site.ts";
 export * from "./qa-budget.ts";
 export * from "./qa-rc6pages.ts";
+export * from "./qa-testpage.ts";
 
 /** Runs a command and writes step-<name>.json (CI steps in the report). */
 async function runStep(
@@ -382,7 +387,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   const only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme,sidebar-rc6,space-editor,tabs-rc6,undo-toast,import-icons-budget,import-extensions,logo-plates,urlbar-loader,translations-name,private-favicon",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme,sidebar-rc6,space-editor,tabs-rc6,undo-toast,import-icons-budget,import-extensions,logo-plates,urlbar-loader,translations-name,private-favicon,test-page",
   ).split(",");
   const langs = arg("--langs", "en-US,fr,de").split(",");
   const themes = arg("--themes", "day,night").split(",");
@@ -411,6 +416,7 @@ async function main(): Promise<void> {
   await go("urlbar-loader", (d, f) => checkUrlbarLoader(bin, d, f));
   await go("translations-name", (d, f) => checkTranslationsName(bin, d, f));
   await go("private-favicon", (d, f) => checkPrivateFavicon(bin, d, f));
+  await go("test-page", (d, f) => checkTestPage(bin, d, f));
   await go("engines-logos", (d, f) => checkEnginesLogos(bin, d, f));
   await go("engines-brands", (d, f) => checkEnginesBrands(bin, d, f));
   await go("onboarding-spaces", (d, f) => checkOnboardingSpaces(bin, d, f));
