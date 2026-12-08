@@ -47,3 +47,6 @@ Compact full mode, the loader line, the tab right-click menu (new folder, cut, s
 
 ## Delivery (after Wed 2026-12-09 13:00, the weekly quota is empty before)
 Three agents on disjoint files, Opus for B, C and D (layout, risky): A pages; B spaces and theme; C/D/E top bar, sidebar, folders, split. Then one independent verifier, then ONE CI, then an RC10 installer in `Downloads\hune-v09`. F1 last, when the PC is free.
+
+## Status 2026-12-08 (night)
+Built in RC10 (gecko df1cdc5, full QA CI 48166314973: 131 checks, 3 CI-environment reds fixed and rechecked green in 48170946186): A2-A5, B1-B5, C1-C4, D1-D4, E1, E2, E3 (squares), E4. Not done: E3 pixelated icons (icon fetch pass), F1 DuckDuckGo bench (needs the PC free). A1 (black window) has a guard but is unproven: the CI cannot make the installer's second launch; Thomas must try it from the installer's last page. By eye: private logo, top bar out of the edge, split layout chooser, Nouvel onglet tint, D2 at night.
