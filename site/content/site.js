@@ -5,7 +5,9 @@ import { repo } from '../components/links';
 export const siteUrl = process.env.SITE_URL || 'https://hunebrowser.app';
 
 export const siteName = 'Hune';
-export const tagline = 'A calm, private browser.';
+export const tagline = 'A browser as light as the wind.';
+// Plain line for titles, descriptions and the preview image: nothing in it claims a measurement.
+export const shortLine = 'A calm, private browser.';
 export const description =
   'Hune is an open-source desktop browser on Gecko, the engine behind Firefox, with an interface of its own. Private by default. Pre-alpha, built in the open.';
 

@@ -1,5 +1,5 @@
 import { Red_Hat_Display, JetBrains_Mono } from 'next/font/google';
-import { siteUrl, siteName, tagline, description } from '../content/site';
+import { siteUrl, siteName, shortLine, description } from '../content/site';
 import './tokens.css';
 import './globals.css';
 
@@ -9,12 +9,12 @@ const mono = JetBrains_Mono({ subsets: ['latin'], weight: ['400', '500'], variab
 
 export const metadata = {
   metadataBase: new URL(siteUrl),
-  title: { default: `${siteName}, ${tagline.toLowerCase().replace(/ browser\.$/, '')} open-source browser built on Gecko`, template: `%s | ${siteName}` },
+  title: { default: `${siteName}, ${shortLine.toLowerCase().replace(/ browser\.$/, '')} open-source browser built on Gecko`, template: `%s | ${siteName}` },
   description,
   applicationName: siteName,
   alternates: { canonical: '/' },
-  openGraph: { type: 'website', siteName, title: `${siteName}, ${tagline.toLowerCase().replace(/ browser\.$/, '')} open-source browser built on Gecko`, description, url: '/', locale: 'en' },
-  twitter: { card: 'summary_large_image', title: `${siteName}, ${tagline.toLowerCase().replace(/ browser\.$/, '')} open-source browser built on Gecko`, description },
+  openGraph: { type: 'website', siteName, title: `${siteName}, ${shortLine.toLowerCase().replace(/ browser\.$/, '')} open-source browser built on Gecko`, description, url: '/', locale: 'en' },
+  twitter: { card: 'summary_large_image', title: `${siteName}, ${shortLine.toLowerCase().replace(/ browser\.$/, '')} open-source browser built on Gecko`, description },
 };
 
 export const viewport = {
