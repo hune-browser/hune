@@ -114,6 +114,34 @@
   border-radius: var(--hune-r-tile) !important;
 }
 
+/* RC10 (Thomas, C4): open, the field's box covers only its own row and
+   Firefox draws the results on a second box under it (.urlbarView-
+   background) with its own grey border: the focus ring ran down the sides,
+   then stopped where the second box began. One outline instead, the
+   popups' line, drawn by both boxes on the same edges: the field's box
+   its top and upper sides, the results' box its sides and bottom, with the
+   same rounding and one shadow. */
+:root[hune-theme] #urlbar[open] > :is(#urlbar-background, .urlbar-background) {
+  outline: none !important;
+  border-color: var(--hune-popup-line) !important;
+  box-shadow: none !important;
+}
+
+:root[hune-theme] #urlbar[open] .urlbarView-background {
+  background-color: var(--hune-popup) !important;
+  border: 1px solid var(--hune-popup-line) !important;
+  border-top-width: 0 !important;
+  /* Rounded on top too: it starts inside the field's rounded corners and
+     must not poke out of them. */
+  border-radius: var(--hune-r-tile) !important;
+  box-shadow: 0 12px 32px -12px var(--hune-card-shadow) !important;
+}
+
+/* The line between the field and its results in the same colour. */
+:root[hune-theme] #urlbar[open] .urlbarView-results {
+  border-top-color: var(--hune-popup-line) !important;
+}
+
 /* In the sidebar the field fills the sidebar's width and no more (the
    centred width above is for the top bar and pushed the field past the
    sidebar's edge). */

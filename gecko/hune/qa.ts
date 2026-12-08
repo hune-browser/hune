@@ -156,6 +156,15 @@
 //               a walk through the modes, no strip left by a hidden
 //               bookmarks bar, split panes as symmetric cards,
 //               an open folder's rounded box and its icons-only tile.
+//   urlbar-outline, compact-start, reload-place, icons-motion,
+//   extensions-unpinned, bookmark-icons  the top bar, compact layout,
+//               extensions and favicons after the RC9 test (RC10, agent C,
+//               hune/qa-rc10c.ts): one outline round the address results
+//               and Ctrl+T's smaller field; the bookmarks bar at the page
+//               card in every layout and no sidebar button with the sidebar
+//               hidden; Settings' reload button place; icons only sliding in
+//               and out; no extension pinned; nameless bookmarks square and
+//               a plate only under dark icons at night.
 //   packs-download  only with --only packs-download, on a light build
 //               (package.ts --packs): a local server stands in for
 //               hune.packs.baseUrl (--packs-dir, default
@@ -315,6 +324,14 @@ import {
 } from "./qa-rc6sidebar.ts";
 import { checkBudget } from "./qa-budget.ts";
 import { checkPrivateSurfaces } from "./qa-private.ts";
+import {
+  checkBookmarkIcons,
+  checkCompactStart,
+  checkExtensionsUnpinned,
+  checkIconsMotion,
+  checkReloadPlace,
+  checkUrlbarOutline,
+} from "./qa-rc10c.ts";
 export * from "./qa-core.ts";
 export * from "./qa-startup.ts";
 export * from "./qa-pages.ts";
@@ -344,6 +361,7 @@ export * from "./qa-rc6pages.ts";
 export * from "./qa-testpage.ts";
 export * from "./qa-geometry.ts";
 export * from "./qa-private.ts";
+export * from "./qa-rc10c.ts";
 
 /** Runs a command and writes step-<name>.json (CI steps in the report). */
 async function runStep(
@@ -426,7 +444,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   let only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme,sidebar-rc6,space-editor,tabs-rc6,undo-toast,import-icons-budget,import-extensions,logo-plates,urlbar-loader,translations-name,private-favicon,test-page,compact-margins,split-symmetry,folder-corners,import-card-ring,private-surfaces,onboarding-rings,import-names,long-address,split-handles,ext-empty-card",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme,sidebar-rc6,space-editor,tabs-rc6,undo-toast,import-icons-budget,import-extensions,logo-plates,urlbar-loader,translations-name,private-favicon,test-page,compact-margins,split-symmetry,folder-corners,import-card-ring,private-surfaces,onboarding-rings,import-names,long-address,split-handles,ext-empty-card,urlbar-outline,compact-start,reload-place,icons-motion,extensions-unpinned,bookmark-icons",
   ).split(",");
   const shard = arg("--shard", "");
   if (shard) {
@@ -554,6 +572,15 @@ async function main(): Promise<void> {
   await go("split-handles", (d, f) => checkSplitHandles(bin, d, f));
   await go("split-symmetry", (d, f) => checkSplitSymmetry(bin, d, f));
   await go("folder-corners", (d, f) => checkFolderCorners(bin, d, f));
+  await go("urlbar-outline", (d, f) => checkUrlbarOutline(bin, d, f));
+  await go("compact-start", (d, f) => checkCompactStart(bin, d, f));
+  await go("reload-place", (d, f) => checkReloadPlace(bin, d, f));
+  await go("icons-motion", (d, f) => checkIconsMotion(bin, d, f));
+  await go(
+    "extensions-unpinned",
+    (d, f) => checkExtensionsUnpinned(bin, d, f),
+  );
+  await go("bookmark-icons", (d, f) => checkBookmarkIcons(bin, d, f));
   await go(
     "prelaunch",
     (d, f) => checkPrelaunch(bin, Number(arg("--prelaunch-rounds", "4")), d, f),
