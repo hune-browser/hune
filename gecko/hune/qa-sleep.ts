@@ -62,27 +62,40 @@ export async function checkTabSleep(
   };
   try {
     await sleep(3000);
-    const opened = await run<string[]>(
-      `return (async () => {
-         const urls = arguments[0];
-         const wait = (t) => new Promise((r) => setTimeout(r, t));
-         const tabs = [];
-         for (const u of urls) {
+    // One script per tab, each well inside Marionette's 30 s read timeout
+    // (the three loads in one script could reach 60 s on a slow runner, and
+    // the report then said nothing of where it stood).
+    const steps: unknown[] = [];
+    d.steps = steps;
+    for (const name of ["old", "fresh", "front"]) {
+      const u = `${base}/${name}`;
+      const t0 = Date.now();
+      const got = await run<{ spec: string; busy: boolean }>(
+        `return (async () => {
+           const [u, name] = arguments;
+           const wait = (t) => new Promise((r) => setTimeout(r, t));
            const t = gBrowser.addTrustedTab(u);
            gBrowser.selectedTab = t;
-           for (let i = 0; i < 80 && t.linkedBrowser.currentURI.spec !== u; i++) await wait(250);
+           (window.__huneSleepTabs ??= {})[name] = t;
+           for (let i = 0; i < 60 && t.linkedBrowser.currentURI.spec !== u; i++) await wait(250);
            await wait(500);
-           tabs.push(t);
-         }
+           return { spec: t.linkedBrowser.currentURI.spec, busy: t.hasAttribute("busy") };
+         })();`,
+        [u, name],
+      );
+      steps.push({ name, ...got, ms: Date.now() - t0 });
+    }
+    const opened = await run<string[]>(
+      `return (async () => {
+         const q = window.__huneSleepTabs;
          // The tab in front: the third one, the others now sit in the background.
-         gBrowser.selectedTab = tabs[2];
-         await wait(500);
-         window.__huneSleepQa = { old: tabs[0], fresh: tabs[1], front: tabs[2] };
+         gBrowser.selectedTab = q.front;
+         await new Promise((r) => setTimeout(r, 500));
+         window.__huneSleepQa = q;
          // The old tab was last used five minutes ago.
-         tabs[0]._lastAccessed = Date.now() - 5 * 60000;
-         return tabs.map((t) => t.linkedBrowser.currentURI.spec);
+         q.old._lastAccessed = Date.now() - 5 * 60000;
+         return [q.old, q.fresh, q.front].map((t) => t.linkedBrowser.currentURI.spec);
        })();`,
-      [[`${base}/old`, `${base}/fresh`, `${base}/front`]],
     );
     d.opened = opened;
 

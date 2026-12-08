@@ -501,9 +501,13 @@ export async function checkTabsRc6(
            const r = tab.getBoundingClientRect();
            const x = r.left + Math.min(r.width / 2, 40), y = r.top + r.height / 2;
            const shown = new Promise((ok) => menu.addEventListener("popupshown", ok, { once: true }));
-           window.windowUtils.sendMouseEvent("mousedown", x, y, 2, 1, 0);
-           window.windowUtils.sendMouseEvent("contextmenu", x, y, 2, 1, 0);
-           window.windowUtils.sendMouseEvent("mouseup", x, y, 2, 1, 0);
+           // Firefox 161 dropped windowUtils.sendMouseEvent.
+           const send = (type, buttons) =>
+             window.synthesizeMouseEvent(type, x, y, { button: 2, buttons, clickCount: 1 },
+               { toWindow: true, isAsyncEnabled: false });
+           send("mousedown", 2);
+           send("contextmenu", 2);
+           send("mouseup", 0);
            await Promise.race([shown, wait(3000)]);
          };
          const sleepIt = async (tab) => {

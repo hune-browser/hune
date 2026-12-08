@@ -79,21 +79,32 @@ export class HuneZoomChild extends JSWindowActorChild {
     }
   }
 
+  /**
+   * The page point under `at` (client px, now) and where it sits on screen
+   * within the page's box. Taken once per gesture: once the scale moves,
+   * the same client point no longer lies under the pointer.
+   */
+  anchorAt(at) {
+    const win = this.contentWindow;
+    const vv = win?.visualViewport;
+    if (!vv) return null;
+    const pageX = win.scrollX + (at?.x ?? vv.width / 2);
+    const pageY = win.scrollY + (at?.y ?? vv.height / 2);
+    return {
+      pageX,
+      pageY,
+      screenX: (pageX - vv.pageLeft) * vv.scale,
+      screenY: (pageY - vv.pageTop) * vv.scale,
+    };
+  }
+
   /** Zooms to `scale`, keeping the page point under `at` (client px). */
-  zoomTo(scale, at) {
+  zoomTo(scale, at, anchor = this.anchorAt(at)) {
     const win = this.contentWindow;
     const vv = win?.visualViewport;
     const utils = win?.windowUtils;
-    if (!vv || !utils) return;
-    const before = vv.scale;
-    const x = at?.x ?? vv.width / 2;
-    const y = at?.y ?? vv.height / 2;
-    // The point under the pointer, in page coordinates, and where it is
-    // on screen within the page's box.
-    const pageX = win.scrollX + x;
-    const pageY = win.scrollY + y;
-    const screenX = (pageX - vv.pageLeft) * before;
-    const screenY = (pageY - vv.pageTop) * before;
+    if (!vv || !utils || !anchor) return;
+    const { pageX, pageY, screenX, screenY } = anchor;
     try {
       utils.setResolutionAndScaleTo(scale);
       const to = anchoredOffset(pageX, pageY, screenX, screenY, scale);
@@ -210,7 +221,7 @@ export class HuneZoomChild extends JSWindowActorChild {
     const vv = win?.visualViewport;
     if (!win || !vv) return;
     this.stopGlide();
-    const glide = { to, from: vv.scale, frame: 0, id: 0 };
+    const glide = { to, from: vv.scale, frame: 0, id: 0, anchor: this.anchorAt(at) };
     this.glide = glide;
     const step = () => {
       if (this.glide !== glide) return;
@@ -221,7 +232,7 @@ export class HuneZoomChild extends JSWindowActorChild {
       const scale = Math.exp(
         Math.log(glide.from) + (Math.log(glide.to) - Math.log(glide.from)) * k,
       );
-      this.zoomTo(t >= 1 ? glide.to : scale, at);
+      this.zoomTo(t >= 1 ? glide.to : scale, at, glide.anchor);
       if (t < 1) glide.id = win.requestAnimationFrame(step);
       else {
         this.glide = null;

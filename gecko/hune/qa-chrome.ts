@@ -306,13 +306,30 @@ const PRIVATE = `
       icon: icon ? w.getComputedStyle(icon).listStyleImage : "",
       url: w.gBrowser.selectedBrowser.currentURI.spec,
     };
+    // The browser element's drawSnapshot swallows any error and resolves to
+    // false, which drawImage then refuses. Draw the private window's own top
+    // window global instead (remote content included, as the first-run test
+    // picture does), cropped to the page, on a canvas of that same window.
     const b = w.gBrowser.selectedBrowser;
-    const bmp = await b.drawSnapshot(0, 0, 900, 600, 1, "white");
-    const canvas = document.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
-    canvas.width = 900; canvas.height = 600;
+    const box = b.getBoundingClientRect();
+    const W = Math.min(900, Math.floor(box.width)), H = Math.min(600, Math.floor(box.height));
+    const rect = new w.DOMRect(box.left, box.top, W, H);
+    let bmp = null;
+    info.snapshotErrors = [];
+    for (let i = 0; i < 10 && !bmp; i++) {
+      try {
+        bmp = await w.browsingContext.currentWindowGlobal.drawSnapshot(rect, 1, "white");
+      } catch (e) {
+        info.snapshotErrors.push(String(e));
+        await new Promise((r) => setTimeout(r, 500));
+      }
+    }
+    if (!bmp) { w.close(); throw new Error("no snapshot of the private window: " + info.snapshotErrors.join(" | ")); }
+    const canvas = w.document.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
+    canvas.width = bmp.width; canvas.height = bmp.height;
     const g = canvas.getContext("2d");
     g.drawImage(bmp, 0, 0);
-    const px = g.getImageData(0, 0, 900, 600).data;
+    const px = g.getImageData(0, 0, canvas.width, canvas.height).data;
     let violet = 0, total = 0;
     for (let i = 0; i < px.length; i += 4 * 17) {
       total++;
@@ -449,6 +466,7 @@ export async function checkZoomPill(
     d.apz = await m.executeScript(
       `return window.windowUtils.asyncPanZoomEnabled;`,
     );
+    const vv0 = await viewport();
     await m.executeScript(wheel);
     // A glide (8 frames), the hold check (300 ms) and, in the fallback, one
     // stepped zoom and its reflow.
@@ -469,12 +487,16 @@ export async function checkZoomPill(
     if (mode === "none") {
       bad("Ctrl+wheel does not zoom the page", { vv, zoom: after.zoom });
     } else {
-      // The page point under the pointer before (300, 200) is under it after.
+      // The page point under the pointer before is under it after: the
+      // pointer sits at (300, 200) of the page's box, and the visual
+      // viewport maps that spot to pageLeft + 300 / scale.
       const z = vv.scale * after.zoom;
+      const wantX = vv0.left + 300 / vv0.scale;
+      const wantY = vv0.top + 200 / vv0.scale;
       const px = vv.left + 300 / z;
       const py = vv.top + 200 / z;
-      d.pointKept = { px, py };
-      if (Math.abs(px - 300) > 6 || Math.abs(py - 200) > 6) {
+      d.pointKept = { px, py, wantX, wantY };
+      if (Math.abs(px - wantX) > 6 || Math.abs(py - wantY) > 6) {
         bad("the zoom does not keep the point under the pointer", d.pointKept);
       }
     }

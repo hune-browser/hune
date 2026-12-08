@@ -215,17 +215,28 @@ const SOURCE_COUNTS = `
     const cookies = open("cookies.sqlite");
     out.cookies = one(cookies, "SELECT count(*) FROM moz_cookies WHERE expiry > " + Math.floor(Date.now() / 1000));
     cookies?.close();
+    // As the import counts them (import.js sessionTabs): the newest of the
+    // Firefox session snapshots, Zen's own file merged in, web pages only.
     out.tabs = null;
-    for (const name of ["sessionstore-backups/recovery.jsonlz4", "sessionstore.jsonlz4"]) {
-      try {
-        const s = await IOUtils.readJSON(PathUtils.join(dir, ...name.split("/")), { decompress: true });
-        out.tabs = (s.windows ?? []).filter((w) => !w.isPrivate).reduce((n, w) => n + (w.tabs?.length ?? 0), 0);
-        break;
-      } catch (_) {}
-    }
+    try {
+      const firstRun = ChromeUtils.importESModule("resource://hune-modules/HuneFirstRun.sys.mjs");
+      const read = (parts) => IOUtils.readJSON(PathUtils.join(dir, ...parts), { decompress: true }).catch(() => null);
+      const firefox = (await Promise.all([
+        ["sessionstore-backups", "recovery.jsonlz4"],
+        ["sessionstore.jsonlz4"],
+        ["sessionstore-backups", "previous.jsonlz4"],
+      ].map(read))).filter(Boolean);
+      const zen = await read(["zen-sessions.jsonlz4"]);
+      if (firefox.length || zen) out.tabs = firstRun.tabsFromSessions({ firefox, zen }, firstRun.MAX_TABS).length;
+    } catch (_) {}
+    // The extensions the step can tick: every one the profile lists
+    // (disabled ones included, offered unticked) but those already in Hune.
     try {
       const core = ChromeUtils.importESModule("resource://hune-modules/HuneImportCore.mjs");
-      out.extensions = core.firefoxExtensions(await IOUtils.readUTF8(PathUtils.join(dir, "extensions.json"))).length;
+      const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
+      const have = new Set((await AddonManager.getAllAddons()).map((a) => a.id));
+      out.extensions = core.firefoxExtensionList(await IOUtils.readUTF8(PathUtils.join(dir, "extensions.json")))
+        .filter((e) => !have.has(e.id)).length;
     } catch (_) { out.extensions = null; }
   } else {
     const history = open("History");
@@ -311,8 +322,9 @@ const IMPORT_STATE = `
     // One per extension: the page may draw the list more than once.
     extensionsOffered: new Set([...document.querySelectorAll(".imp-ext-list li.imp-ext-item")].map((li) => li.dataset.key)).size,
     extensionItems: document.querySelectorAll(".imp-ext-list li").length,
+    // Greyed rows (already in Hune, no version for Hune) keep a disabled box.
     extensionsTickable: new Set([...document.querySelectorAll(".imp-ext-list li.imp-ext-item")]
-      .filter((li) => li.querySelector("input[type=checkbox]")).map((li) => li.dataset.key)).size };
+      .filter((li) => li.querySelector("input[type=checkbox]:not(:disabled)")).map((li) => li.dataset.key)).size };
 `;
 
 async function importOne(
@@ -432,7 +444,11 @@ async function importOne(
       const hune: Counts = {
         ...after,
         tabs: Math.max(0, after.tabs - before.tabs - 1),
-        extensions: state?.extensionsOffered ?? null,
+        // Firefox family: the rows that can be ticked, as the source side
+        // counts them. Chromium: every row (one per extension folder).
+        extensions: (src.family === "gecko"
+          ? state?.extensionsTickable
+          : state?.extensionsOffered) ?? null,
       };
       const allHistory = run?.range === "all";
       const rows: CountRow[] = compareCounts(
@@ -442,7 +458,9 @@ async function importOne(
       result.rows = rows;
       result.historyRange = run?.range ?? null;
       for (
-        const r of rows.filter((r) => r.verdict !== "ok" && r.verdict !== "n/a")
+        const r of rows.filter((r) =>
+          r.verdict !== "ok" && r.verdict !== "n/a"
+        )
       ) {
         rec.add(
           "import",
