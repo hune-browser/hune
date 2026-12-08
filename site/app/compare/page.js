@@ -1,6 +1,5 @@
 import { Nav } from '../../components/Nav';
 import { Footer } from '../../components/sections/Footer';
-import { DeviceCard } from '../../components/DeviceCard';
 import { BrowserLogo } from '../../components/BrowserLogo';
 import { CompareTable } from '../../components/CompareTable';
 import { repo } from '../../components/links';
@@ -88,29 +87,35 @@ export default function Compare() {
         </section>
 
         <section aria-labelledby="c-src-title" className="c-block">
-          <h2 id="c-src-title" className="c-h">Sources, checked {CHECKED}</h2>
-          <div className="c-src">
+          <h2 id="c-src-title" className="c-h">Where the cells come from</h2>
+          <p className="c-text">
+            Every yes, partly and no above comes from an official page of the browser, read on {CHECKED}. A cell with no
+            such page stays dashed. The links are listed per browser; open the notes to see what each cell relies on.
+          </p>
+          <ul className="c-srcl">
             {columns.map((c, i) => (
-              <details key={c.id}>
-                <summary><BrowserLogo id={c.id} /><span>{c.name}</span></summary>
-                {c.note && <p className="c-src-note">{c.note}</p>}
-                <ul className="c-src-notes">
-                  {rows.filter((r) => r.cells[i][0] !== 'unclear').map((r) => (
-                    <li key={r.label}><span>{r.label}</span>{r.cells[i][1]}</li>
-                  ))}
-                </ul>
-                <ul className="c-src-links">
-                  {c.sources.map(([t, href]) => <li key={href}><a href={href} rel="noopener noreferrer">{t}</a></li>)}
-                </ul>
-              </details>
+              <li key={c.id}>
+                <div className="c-srcl-name"><BrowserLogo id={c.id} /><span>{c.name}</span></div>
+                <div className="c-srcl-body">
+                  {c.note && <p className="c-src-note">{c.note}</p>}
+                  <p className="c-srcl-links">
+                    {c.sources.map(([t, href], k) => (
+                      <span key={href}>{k > 0 && <i aria-hidden="true"> · </i>}<a href={href} rel="noopener noreferrer">{t}</a></span>
+                    ))}
+                  </p>
+                  <details>
+                    <summary>Notes per row</summary>
+                    <ul>
+                      {rows.filter((r) => r.cells[i][0] !== 'unclear').map((r) => (
+                        <li key={r.label}><span>{r.label}</span>{r.cells[i][1]}</li>
+                      ))}
+                    </ul>
+                  </details>
+                </div>
+              </li>
             ))}
-          </div>
+          </ul>
           <p className="c-text c-text-small">Browsers change quickly. If a cell is out of date, please <a href={`${repo}/issues`}>open an issue</a> with a link to the source. Logos only name each browser; their provenance is in THIRD-PARTY-NOTICES.md in the repository.</p>
-        </section>
-
-        <section aria-labelledby="c-dev-title" className="c-block">
-          <h2 id="c-dev-title" className="c-h">Your own browser</h2>
-          <DeviceCard />
         </section>
       </main>
 
