@@ -194,7 +194,7 @@ const NAMES = [
   "firefox.exe",
 ];
 
-async function takeSnapshot(): Promise<Snapshot> {
+export async function takeSnapshot(): Promise<Snapshot> {
   for (let i = 0; i < 3; i++) {
     const s = parseSnapshot(await powershell(snapshotScript(NAMES)));
     if (s && s.procs.length) return s;
