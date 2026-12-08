@@ -787,7 +787,9 @@
   z-index: 2147483000;
   display: grid;
   place-items: center;
-  background: color-mix(in srgb, var(--hune-frame) 35%, transparent);
+  /* agent G1 (RC6): 35 % let the new tab's search box and pills show
+     around the card at night, and the blur does not reach the page. */
+  background: var(--hune-scrim);
   backdrop-filter: blur(10px);
   animation: hsc-in .22s var(--hune-ease-soft) both;
   font: 400 14px/1.4 var(--hune-font);

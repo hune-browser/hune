@@ -37,6 +37,8 @@ import {
 } from "./chrome/modules/HuneFaviconsCore.mjs";
 import { shouldMinify } from "./minify.ts";
 import { contrast } from "./qa-rc6layout.ts";
+import { captionCombos } from "./qa-chrome.ts";
+import { SCRIM_MIN, scrimAlpha } from "./qa-rc6sidebar.ts";
 
 const css = (f: string) =>
   Deno.readTextFileSync(new URL(`./chrome/theme/${f}`, import.meta.url))
@@ -74,13 +76,98 @@ Deno.test("B15: a collapse from a resize is undone once the window grows", () =>
   assert(shouldExpandAgain(900, 960), "clearly wider");
 });
 
-Deno.test("C1: the compact top bar is a rounded card, half a gap in", () => {
+Deno.test("C1: the compact top bar floats inside the page card, rounded", () => {
   const compact = css("compact.css");
   const rule = compact.match(
     /:not\(\[hune-compact-mode="left"\]\) #navigator-toolbox \{[^}]*\}/g,
   )?.join("\n") ?? "";
-  assert(rule.includes("border-radius: var(--hune-r-tile)"), rule);
-  assert(rule.includes("margin-inline: var(--hune-peek-inset)"), rule);
+  // border-radius as one value: the four corners alike.
+  assert(/border-radius: var\(--hune-r-tile\) !important;/.test(rule), rule);
+  assert(
+    rule.includes(
+      "margin-inline: calc(var(--hune-gap) + var(--hune-float-inset))",
+    ),
+    rule,
+  );
+  assert(
+    compact.includes("+ 4px + var(--hune-float-inset)))"),
+    "the peek lands an inset under the card's top",
+  );
+  assert(css("tokens.css").includes("--hune-float-inset: 6px;"));
+});
+
+Deno.test("G1: a hidden top bar keeps the Windows buttons in a strip", () => {
+  const top = css("topbar.css");
+  const hidden = '[hune-urlbar-position="sidebar"][hune-topbar-mode="hidden"]';
+  const rules = top.split("\n}").filter((r) => r.includes(hidden)).join("}");
+  assert(rules.includes("height: var(--hune-caption-strip) !important;"));
+  assert(!/opacity:\s*0/.test(rules), "never faded out");
+  assert(!rules.includes("position: fixed"), "in the strip, not over the page");
+  assert(
+    rules.includes(
+      "#nav-bar > .titlebar-buttonbox-container {\n  margin-inline-start: auto",
+    ),
+    "at the strip's end",
+  );
+  assert(css("tokens.css").includes("--hune-caption-strip: 32px;"));
+});
+
+Deno.test("B3: position, address bar and top bar wait in a Layout submenu", () => {
+  const src = Deno.readTextFileSync(
+    new URL(
+      "../browser-features/chrome/common/hune-theme/layout.ts",
+      import.meta.url,
+    ),
+  ).replaceAll("\r\n", "\n");
+  const top = src.match(/ {2}popup\.append\(([^;]*)\);/)?.[1] ?? "";
+  assert(top.includes("layout,"), top);
+  for (
+    const moved of [
+      "sideItems",
+      "urlbarItems",
+      "topbarItems",
+      "hune-layout-more",
+    ]
+  ) {
+    assert(!top.includes(moved), `${moved} on the first level`);
+  }
+  const sub = src.match(/layoutPopup\.append\(([^;]*)\);/)?.[1] ?? "";
+  for (
+    const moved of [
+      "sideItems",
+      "urlbarItems",
+      "topbarItems",
+      "hune-layout-more",
+    ]
+  ) {
+    assert(sub.includes(moved), `${moved} not in the submenu`);
+  }
+});
+
+Deno.test("G1: the caption check walks every layout of the menu", () => {
+  const combos = captionCombos();
+  // Address on top: 2 sides x 4 compact; in the sidebar: 3 top bars more.
+  assertEquals(combos.length, 8 + 24);
+  assert(
+    combos.some((c) =>
+      c.urlbar === "sidebar" && c.topbar === "hidden" && c.compact === "off"
+    ),
+  );
+});
+
+Deno.test("G1: the space card's scrim covers most of the page", () => {
+  assert(css("sidebar.css").includes("background: var(--hune-scrim);"));
+  assert(
+    css("tokens.css").includes(
+      "--hune-scrim: rgb(from var(--hune-frame) r g b / 80%);",
+    ),
+  );
+  assertEquals(scrimAlpha("rgba(18, 16, 22, 0.8)"), 0.8);
+  assertEquals(scrimAlpha("color(srgb 0.07 0.06 0.09 / 0.8)"), 0.8);
+  assertEquals(scrimAlpha("rgb(18 16 22 / 80%)"), 0.8);
+  assertEquals(scrimAlpha("rgb(18, 16, 22)"), 1);
+  assertEquals(scrimAlpha("transparent"), 0);
+  assert(scrimAlpha("rgba(18, 16, 22, 0.35)") < SCRIM_MIN);
 });
 
 Deno.test("C2, C3: the sidebar's address field is a tab row", () => {

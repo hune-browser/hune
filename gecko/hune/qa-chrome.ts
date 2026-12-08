@@ -281,8 +281,130 @@ export async function checkCaptionCorner(
         FILE,
       ));
     }
+    // agent G1 (RC6): every layout the menu offers keeps the Windows buttons
+    // shown and clickable (the hidden top bar with the address in the
+    // sidebar lost them). Compact "hide the top bar too" hides them with the
+    // bar on purpose: there they must come back with the bar's peek.
+    const combos = captionCombos();
+    const bad: Record<string, unknown>[] = [];
+    for (const c of combos) {
+      const got = await m.executeScript(CAPTION_IN_LAYOUT, [
+        c.urlbar,
+        c.topbar,
+        c.left,
+        c.compact,
+      ]) as CaptionState;
+      const ok = got.min && got.max && got.close;
+      if (!ok) bad.push({ ...c, ...got });
+    }
+    await m.executeScript(CAPTION_RESET);
+    d.layouts = { tried: combos.length, failed: bad.length };
+    d.layoutsFailed = bad;
+    for (const b of bad) {
+      f.push(finding(
+        "caption-corner",
+        `the window buttons are not all shown and clickable with the address ${b.urlbar}, top bar ${b.topbar}, sidebar ${
+          b.left ? "left" : "right"
+        }, compact ${b.compact}`,
+        JSON.stringify(b),
+        "blocks daily use",
+        "hune/chrome/theme/topbar.css",
+      ));
+    }
   });
 }
+
+/** One layout of the menu: address, top bar, sidebar side, compact mode. */
+export interface CaptionCombo {
+  urlbar: "top" | "sidebar";
+  topbar: "normal" | "reduced" | "hidden";
+  left: boolean;
+  compact: "off" | "icons" | "sidebar" | "all";
+}
+
+/** Every combination the layout menu can reach (the top bar's modes apply
+ * with the address in the sidebar only). */
+export function captionCombos(): CaptionCombo[] {
+  const out: CaptionCombo[] = [];
+  for (const urlbar of ["top", "sidebar"] as const) {
+    const topbars = urlbar === "sidebar"
+      ? (["normal", "reduced", "hidden"] as const)
+      : (["normal"] as const);
+    for (const topbar of topbars) {
+      for (const left of [true, false]) {
+        for (const compact of ["off", "icons", "sidebar", "all"] as const) {
+          out.push({ urlbar, topbar, left, compact });
+        }
+      }
+    }
+  }
+  return out;
+}
+
+interface CaptionState {
+  min: boolean;
+  max: boolean;
+  close: boolean;
+  peeked: boolean;
+  boxes: Record<string, unknown>;
+}
+
+/** Sets a layout, then reads each Windows button: shown, in the window and
+ * the topmost thing under its centre. */
+const CAPTION_IN_LAYOUT = `
+  return (async () => {
+    const [urlbar, topbar, left, compact] = arguments;
+    const wait = (t) => new Promise((r) => setTimeout(r, t));
+    const root = document.documentElement;
+    root.removeAttribute("hune-topbar-peek");
+    Services.prefs.setStringPref("hune.urlbar.position", urlbar);
+    Services.prefs.setStringPref("hune.topbar.mode", topbar);
+    Services.prefs.setBoolPref("sidebar.position_start", left);
+    document.getElementById("hune-layout-compact-" + compact)?.doCommand();
+    await wait(900);
+    const read = () => {
+      const out = {};
+      const boxes = {};
+      for (const [key, sel] of [["min", ".titlebar-min"], ["max", ".titlebar-max, .titlebar-restore"], ["close", ".titlebar-close"]]) {
+        const b = [...document.querySelectorAll(sel)].find((e) => e.getBoundingClientRect().width > 0);
+        if (!b) { out[key] = false; boxes[key] = null; continue; }
+        const r = b.getBoundingClientRect();
+        let opacity = 1, shown = true;
+        for (let e = b; e && e.nodeType === 1; e = e.parentElement) {
+          const cs = getComputedStyle(e);
+          opacity *= parseFloat(cs.opacity);
+          if (cs.display === "none" || cs.visibility !== "visible") shown = false;
+        }
+        const x = r.left + r.width / 2, y = r.top + r.height / 2;
+        const hit = document.elementFromPoint(x, y);
+        const inside = r.left >= 0 && r.top >= 0 && r.right <= window.innerWidth + 0.5 && r.bottom <= window.innerHeight + 0.5;
+        const top = !!hit && (hit === b || b.contains(hit));
+        boxes[key] = { l: Math.round(r.left), t: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height),
+          opacity: Math.round(opacity * 100) / 100, shown, inside, hit: hit ? (hit.id || hit.className || hit.localName) : null };
+        out[key] = shown && opacity >= 0.9 && inside && top && r.width >= 16 && r.height >= 16;
+      }
+      return { ...out, boxes };
+    };
+    let state = read();
+    let peeked = false;
+    if (compact === "all" && !(state.min && state.max && state.close)) {
+      // Hidden with the bar on purpose: the bar's peek must bring them back.
+      root.setAttribute("hune-topbar-peek", "");
+      await wait(900);
+      state = read();
+      peeked = true;
+      root.removeAttribute("hune-topbar-peek");
+    }
+    return { ...state, peeked };
+  })();
+`;
+
+const CAPTION_RESET = `
+  document.documentElement.removeAttribute("hune-topbar-peek");
+  document.getElementById("hune-layout-compact-off")?.doCommand();
+  for (const p of ["hune.urlbar.position", "hune.topbar.mode", "sidebar.position_start"]) Services.prefs.clearUserPref(p);
+  return true;
+`;
 
 const PRIVATE = `
   return (async () => {

@@ -206,3 +206,18 @@
 :root[hune-theme="night"] {
   --brand-plate-line: rgba(0, 0, 0, 0);
 }
+
+/* agent G1 (RC6): window buttons, the compact top bar's card and the scrim
+   behind modal cards. */
+:root {
+  /* With the address in the sidebar and the top bar hidden, the Windows
+     buttons keep a slim strip of their own above the page card. */
+  --hune-caption-strip: 32px;
+  /* The compact top bar floats this far inside the page card's edges. */
+  --hune-float-inset: 6px;
+  /* Behind the space card: the page under it reads as a hint, never as
+     text or controls (day and night, with or without the blur). The
+     frame's own alpha is replaced: a see-through space frame (Windows 11
+     backdrop) must not thin the scrim. */
+  --hune-scrim: rgb(from var(--hune-frame) r g b / 80%);
+}

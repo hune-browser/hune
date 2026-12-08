@@ -306,17 +306,61 @@ export async function checkCompactTopbar(
       );
       await sleep(900);
       const peek = await run<Layout>(m, LAYOUT);
-      const style = await run<{ radius: string; bg: string }>(
+      // Each corner of the visible bar: its own radius, and no child painting
+      // a square corner over it (a child with a background reaching the
+      // corner and no radius of its own).
+      const style = await run<{
+        radii: number[];
+        bg: string;
+        squareKids: string[];
+      }>(
         m,
         `const t = document.getElementById("navigator-toolbox"); const cs = getComputedStyle(t);
-         return { radius: cs.borderBottomLeftRadius + " " + cs.borderTopRightRadius, bg: cs.backgroundColor };`,
+         const radii = ["borderTopLeftRadius", "borderTopRightRadius", "borderBottomRightRadius", "borderBottomLeftRadius"]
+           .map((k) => parseFloat(cs[k]) || 0);
+         const tb = t.getBoundingClientRect();
+         const squareKids = [...t.querySelectorAll("*")].filter((e) => {
+           const c = getComputedStyle(e);
+           if (c.display === "none" || c.visibility === "hidden") return false;
+           const painted = !/rgba\\(0, 0, 0, 0\\)|transparent/.test(c.backgroundColor) || c.backgroundImage !== "none";
+           if (!painted) return false;
+           const b = e.getBoundingClientRect();
+           const corner = (b.left <= tb.left + 1 || b.right >= tb.right - 1) && (b.top <= tb.top + 1 || b.bottom >= tb.bottom - 1);
+           return corner && b.width > 0 && b.height > 0 && (parseFloat(c.borderTopLeftRadius) || 0) < 4 && (parseFloat(c.borderBottomRightRadius) || 0) < 4;
+         }).map((e) => e.id || e.localName);
+         return { radii, bg: cs.backgroundColor, squareKids };`,
       );
       d.before = before;
       d.peek = peek;
       d.style = style;
-      const radii = style.radius.split(" ").map((v) => parseFloat(v) || 0);
-      if (radii.some((r) => r < 12)) {
-        bad("the peeking top bar has no rounded corners", style);
+      if (style.radii.length !== 4 || style.radii.some((r) => r < 16)) {
+        bad(
+          "the peeking top bar is not rounded at 16 px on all four corners",
+          style.radii,
+        );
+      }
+      if (style.squareKids.length) {
+        bad(
+          "something in the peeking top bar paints a square corner over its rounding",
+          style.squareKids,
+        );
+      }
+      // Floating inside the page card: a gap of 4 px or more between the bar
+      // and the card's top and sides, so the page shows all round it.
+      const tb = peek.toolbox;
+      const card = peek.card;
+      d.gaps = tb && card
+        ? { top: tb.t - card.t, left: tb.l - card.l, right: card.r - tb.r }
+        : null;
+      if (!tb || !card) {
+        bad("no top bar or page card to measure", peek);
+      } else if (
+        tb.t - card.t < 4 || tb.l - card.l < 4 || card.r - tb.r < 4
+      ) {
+        bad(
+          "the peeking top bar does not float inside the page card (gap under 4 px)",
+          d.gaps,
+        );
       }
       if (
         !peek.toolbox || peek.toolbox.l < 2 || peek.toolbox.r > peek.win - 2

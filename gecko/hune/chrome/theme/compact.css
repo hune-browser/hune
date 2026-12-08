@@ -142,15 +142,28 @@
    half a gap in from the window's sides with the page card's rounding, as
    the peeking sidebar is. Its sides are set while it is hidden too, so
    coming back changes nothing but its place: the page card never moves. */
+/* agent G1 (RC6, C1 again): the bar floats inside the page card, a small
+   inset from its top and sides, so the page shows all round it and each of
+   its four rounded corners reads (Thomas: "il passe au-dessus, il décale
+   pas tout le truc, il faudrait les arrondir"). Flush with the card's top
+   edge it read as a flat strip glued to the page. */
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"]) #navigator-toolbox {
-  margin-inline: var(--hune-peek-inset) !important;
+  margin-inline: calc(var(--hune-gap) + var(--hune-float-inset)) !important;
   border-radius: var(--hune-r-tile) !important;
   z-index: var(--z-topbar-float, 11);
 }
 
+/* The Windows close button sits in the bar's end corner: its hover fill
+   follows the corner instead of poking out of it. */
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"]) #navigator-toolbox .titlebar-close {
+  border-start-end-radius: var(--hune-r-tile);
+  border-end-end-radius: var(--hune-r-tile);
+}
+
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"])[hune-topbar-peek] #navigator-toolbox,
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"]) #navigator-toolbox:focus-within {
-  transform: translateY(calc(var(--hune-toolbox-h, calc(var(--hune-bar) + var(--hune-bookmarks-h, 0px))) + var(--hune-peek-inset)));
+  /* The card's top (4 px) plus the inset. */
+  transform: translateY(calc(var(--hune-toolbox-h, calc(var(--hune-bar) + var(--hune-bookmarks-h, 0px))) + 4px + var(--hune-float-inset)));
   opacity: 1;
   /* Solid while it floats over the page: the frame behind may be see-through. */
   background-color: var(--hune-peek-bg) !important;
