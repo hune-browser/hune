@@ -37,6 +37,8 @@ import {
   countChromiumBookmarks,
   type CountRow,
   type Counts,
+  type IconCounts,
+  iconNote,
   parseProfilesIni,
   pickProfile,
   type ProfileFamily,
@@ -273,27 +275,55 @@ const HUNE_COUNTS = `
   for (const w of Services.wm.getEnumerator("navigator:browser")) tabs += w.gBrowser.tabs.length;
   // As the product reads them: the page's icon or its site's root icon.
   let favicons = null;
+  let icons = null;
   try {
     const rows = await db.execute("SELECT h.url " + BM);
     const urls = rows.map((r) => r.getResultByIndex(0));
     favicons = 0;
+    const missing = [];
     for (let i = 0; i < urls.length; i += 50) {
-      const got = await Promise.all(urls.slice(i, i + 50).map(async (u) => {
+      const part = urls.slice(i, i + 50);
+      const got = await Promise.all(part.map(async (u) => {
         try { return !!(await PlacesUtils.favicons.getFaviconForPage(Services.io.newURI(u))); }
         catch (_) { return false; }
       }));
       favicons += got.filter(Boolean).length;
+      missing.push(...part.filter((_, k) => !got[k]));
     }
+    // Why the others have none, in counts only (iconBreakdown): a bookmark
+    // the pass may not ask for (not a public web site), or one of a site
+    // the pass asked and that gave no icon, against one the pass missed.
+    try {
+      const core = ChromeUtils.importESModule("resource://hune-modules/HuneImportCore.mjs");
+      const { HuneImportIcons } = ChromeUtils.importESModule("resource://hune-modules/HuneImportIcons.sys.mjs");
+      const targets = core.iconTargets(missing, { allowLocal: Services.prefs.getBoolPref(core.ALLOW_LOCAL_ICONS_PREF, false) });
+      const sites = HuneImportIcons.sites();
+      const pages = { found: 0, failed: 0, pending: 0, none: 0 };
+      for (const t of targets) pages[sites[t.origin] ?? "none"] += t.pages.length;
+      const askable = targets.reduce((n, t) => n + t.pages.length, 0);
+      const pass = HuneImportIcons.state();
+      icons = { missing: missing.length, notAskable: missing.length - askable,
+        ofFailedSites: pages.failed, ofFoundSites: pages.found, ofPendingSites: pages.pending, notInPass: pages.none,
+        sites: { total: pass.total, found: pass.found, failed: pass.failed, pending: pass.pending }, running: pass.running, runs: pass.runs };
+    } catch (e) { sqlErrors.push("icons: " + String(e?.message ?? e).slice(0, 200)); }
   } catch (e) { sqlErrors.push("favicons: " + String(e?.message ?? e).slice(0, 200)); }
   return {
     bookmarks: await one("SELECT count(*) " + BM),
     favicons,
+    icons,
     history: await one("SELECT count(DISTINCT place_id) FROM moz_historyvisits"),
     history90: await one("SELECT count(DISTINCT place_id) FROM moz_historyvisits WHERE visit_date > " + since),
     cookies: Services.cookies.cookies.length,
     tabs,
     sqlErrors,
   };
+`;
+
+/** Whether the import's icon pass has run and ended. */
+const ICON_PASS_OVER = `
+  const { HuneImportIcons } = ChromeUtils.importESModule("resource://hune-modules/HuneImportIcons.sys.mjs");
+  const s = HuneImportIcons.state();
+  return s.runs > 0 && !s.running;
 `;
 
 /** Starts the import from the welcome tour's step: the user's path. */
@@ -456,9 +486,22 @@ async function importOne(
           );
         }
       }
-      // Icons are fetched as part of the import (RC6 A3): give them time.
-      await sleep(o.quick ? 20_000 : 90_000);
-      const after: Counts & { tabs: number } = await chrome(m, HUNE_COUNTS);
+      // Icons are fetched as part of the import (RC6 A3): until the pass
+      // ends, not a fixed time (a site still pending is not excused).
+      const passEnd = Date.now() + (o.quick ? 60_000 : 240_000);
+      do {
+        await sleep(5000);
+      } while (
+        Date.now() < passEnd &&
+        !(await chrome<boolean>(m, ICON_PASS_OVER).catch(() => false))
+      );
+      const after: Counts & { tabs: number; icons?: IconCounts | null } =
+        await chrome(m, HUNE_COUNTS);
+      result.icons = after.icons ?? null;
+      result.sourceIcons = source.favicons ?? null;
+      if (after.icons) {
+        rec.note(`${src.browser} icons: ${iconNote(after.icons)}`);
+      }
       result.sqlErrors = {
         source: (source as { sqlErrors?: string[] }).sqlErrors ?? [],
         hune: (after as { sqlErrors?: string[] }).sqlErrors ?? [],
@@ -486,11 +529,13 @@ async function importOne(
       ) {
         rec.add(
           "import",
-          `${src.browser} import: ${r.kind} ${
-            r.verdict === "low" ? "below" : "above"
-          } the source (${r.hune} of ${r.source})`,
-          // Favicons too: the source holds an icon for its bookmarks and the
-          // import copies them, so below 95 % is a bug, not the network.
+          r.kind === "favicons"
+            ? `${src.browser} import: ${r.hune} of the ${r.source} bookmarks that can have an icon have one`
+            : `${src.browser} import: ${r.kind} ${
+              r.verdict === "low" ? "below" : "above"
+            } the source (${r.hune} of ${r.source})`,
+          // Favicons too: what the source holds is copied, and what is
+          // excused is counted (iconsExcused), so the rest is not the network.
           "visible bug",
         );
       }

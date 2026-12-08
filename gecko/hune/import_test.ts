@@ -985,6 +985,21 @@ Deno.test("iconCandidates puts what the page declares first, then the usual file
     (_, i) => `https://a.example/${i}.png`,
   );
   assertEquals(iconCandidates("https://a.example", many).length, 5);
+  // Many declared icons never push /favicon.ico out (autotest RC6).
+  assertEquals(iconCandidates("https://a.example", many), [
+    "https://a.example/0.png",
+    "https://a.example/1.png",
+    "https://a.example/2.png",
+    "https://a.example/3.png",
+    "https://a.example/favicon.ico",
+  ]);
+  assertEquals(
+    iconCandidates("https://a.example", ["https://a.example/favicon.ico"]),
+    [
+      "https://a.example/favicon.ico",
+      "https://a.example/apple-touch-icon.png",
+    ],
+  );
 });
 
 Deno.test("A2 : the icon count has one total and done never goes above it", () => {
@@ -1022,6 +1037,10 @@ Deno.test("A2 : the icon count has one total and done never goes above it", () =
   assert(c.done <= c.total && c.found <= c.total);
   // Found sites are never asked again; a second retry asks the four left.
   assertEquals(tally.retry().length, 4);
+  // Each site's state, for the autotest's count of why icons are missing.
+  const states = tally.states();
+  assertEquals(states[origins[0]], "found");
+  assertEquals(Object.values(states).filter((s) => s === "pending").length, 4);
 });
 
 Deno.test("A2 : a stopped pass leaves the unreached sites to retry, with the failed ones", async () => {

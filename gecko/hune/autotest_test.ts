@@ -5,7 +5,12 @@
 // run comparison, report, shutdown decision, profile copy, import counts,
 // seeded sequences. Every profile here is made by hand in a temporary folder.
 
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import {
+  assert,
+  assertEquals,
+  assertNotEquals,
+  assertStringIncludes,
+} from "@std/assert";
 import * as path from "@std/path";
 import {
   applyBaseline,
@@ -19,9 +24,12 @@ import {
   compareRuns,
   copyAllowed,
   countChromiumBookmarks,
+  type Counts,
   dedupe,
   findingId,
   fromQaReport,
+  iconNote,
+  iconsExcused,
   interrupted,
   isInside,
   makeFinding,
@@ -402,6 +410,52 @@ Deno.test("import counts: history held to 90 days, favicons against Hune's bookm
     "high",
   );
   assertEquals(compareCounts({}, {})[0].verdict, "n/a");
+});
+
+Deno.test("import icons: held against the bookmarks that can have one; the source's own icons kept", () => {
+  // RC6 autotest, zen: 166 bookmarks, 135 with an icon. The 31 others: 4
+  // not a public web site, 25 of sites that gave none, 2 of a site that
+  // gave its icon (the pass missed them: still counted against Hune).
+  const icons = {
+    missing: 31,
+    notAskable: 4,
+    ofFailedSites: 25,
+    ofFoundSites: 2,
+    ofPendingSites: 0,
+    notInPass: 0,
+    sites: { total: 101, found: 80, failed: 21, pending: 0 },
+    running: false,
+    runs: 1,
+  };
+  assertEquals(iconsExcused(icons), 29);
+  assertEquals(iconsExcused(null), 0);
+  const by = (source: Counts, hune: Counts) =>
+    Object.fromEntries(compareCounts(source, hune).map((r) => [r.kind, r]));
+  const ok = by({ bookmarks: 166, favicons: 46 }, {
+    bookmarks: 166,
+    favicons: 135,
+    icons,
+  });
+  assertEquals(ok.favicons.source, 137);
+  assertEquals(ok.favicons.verdict, "ok");
+  assertEquals(ok.sourceIcons.source, 46);
+  assertEquals(ok.sourceIcons.verdict, "ok");
+  // Sites still pending or missed are not excused.
+  const pending = by({ bookmarks: 166 }, {
+    bookmarks: 166,
+    favicons: 120,
+    icons: { ...icons, missing: 46, ofFailedSites: 10, ofPendingSites: 30 },
+  });
+  assertEquals(pending.favicons.source, 152);
+  assertEquals(pending.favicons.verdict, "low");
+  // Icons the source held must all arrive.
+  const lost = by({ bookmarks: 100, favicons: 90 }, {
+    bookmarks: 100,
+    favicons: 80,
+  });
+  assertEquals(lost.sourceIcons.verdict, "low");
+  assertEquals(by({}, {}).sourceIcons.verdict, "n/a");
+  assertStringIncludes(iconNote(icons), "25 of sites that gave none");
 });
 
 Deno.test("a seed gives the same monkey sequence; another seed another", () => {

@@ -501,10 +501,20 @@ export class Recorder {
     }
   }
 
+  /** Plain lines for the report's notes (counts, never page data). */
+  info: string[] = [];
+
+  note(line: string): void {
+    this.info.push(`${this.phase}: ${line}`);
+  }
+
   notes(): string[] {
-    return [...this.otherErrors].sort((a, b) => b[1] - a[1]).slice(0, 20).map(
-      ([msg, n]) => `${this.phase}: engine console error x${n}: ${msg}`,
-    );
+    return [
+      ...this.info,
+      ...[...this.otherErrors].sort((a, b) => b[1] - a[1]).slice(0, 20).map(
+        ([msg, n]) => `${this.phase}: engine console error x${n}: ${msg}`,
+      ),
+    ];
   }
 }
 

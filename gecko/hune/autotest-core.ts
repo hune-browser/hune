@@ -707,6 +707,44 @@ export interface Counts {
   tabs?: number | null;
   extensions?: number | null;
   favicons?: number | null;
+  icons?: IconCounts | null;
+}
+
+/**
+ * Why imported bookmarks have no icon, in counts (autotest-import.ts
+ * HUNE_COUNTS): bookmarks without one that the icon pass may not ask for
+ * (not a public web site), of sites it asked that gave none, of sites that
+ * gave one, of sites still pending, and of no site of the pass; then the
+ * pass's own per-site counts.
+ */
+export interface IconCounts {
+  missing: number;
+  notAskable: number;
+  ofFailedSites: number;
+  ofFoundSites: number;
+  ofPendingSites: number;
+  notInPass: number;
+  sites: { total: number; found: number; failed: number; pending: number };
+  running: boolean;
+  runs: number;
+}
+
+/**
+ * Bookmarks no import can give an icon: not a public web site (the pass
+ * never asks one, by rule), or of a site the pass asked that gave none
+ * (offline, gone, no icon, refused). The icon ratio is held against the
+ * other bookmarks only. A bookmark of a site that gave its icon, of a site
+ * still pending or missed by the pass is not excused.
+ */
+export function iconsExcused(c: IconCounts | null | undefined): number {
+  return c ? c.notAskable + c.ofFailedSites : 0;
+}
+
+/** One line for the report's notes. */
+export function iconNote(c: IconCounts): string {
+  return `${c.sites.total} sites asked (${c.sites.found} gave an icon, ${c.sites.failed} none, ${c.sites.pending} pending${
+    c.running ? ", pass still running" : ""
+  }); ${c.missing} bookmarks without an icon: ${c.notAskable} not a public web site, ${c.ofFailedSites} of sites that gave none, ${c.ofFoundSites} of sites that gave one, ${c.ofPendingSites} of pending sites, ${c.notInPass} missed by the pass`;
 }
 
 /**
@@ -731,7 +769,10 @@ export interface CountRow {
 /**
  * Source against Hune, kind by kind. History is held to the last 90 days
  * (Hune's default range) when the source gives that count. `minRatio` is
- * how much of the source must arrive.
+ * how much of the source must arrive. Favicons: Hune's bookmarks with an
+ * icon against those that can have one (iconsExcused); "source icons":
+ * against the bookmarks the source itself held an icon for, which the
+ * import copies.
  */
 export function compareCounts(
   source: Counts,
@@ -743,6 +784,7 @@ export function compareCounts(
     tabs: 0.9,
     extensions: 1,
     favicons: 0.95,
+    sourceIcons: 0.98,
   },
 ): CountRow[] {
   const kinds = [
@@ -752,14 +794,22 @@ export function compareCounts(
     "tabs",
     "extensions",
     "favicons",
+    "sourceIcons",
   ];
   return kinds.map((kind) => {
     let s = (source as Record<string, number | null | undefined>)[kind] ?? null;
     if (kind === "history" && typeof source.history90 === "number") {
       s = source.history90;
     }
-    if (kind === "favicons") s = hune.bookmarks ?? null;
-    const h = (hune as Record<string, number | null | undefined>)[kind] ?? null;
+    if (kind === "favicons") {
+      s = typeof hune.bookmarks === "number"
+        ? hune.bookmarks - iconsExcused(hune.icons)
+        : null;
+    }
+    if (kind === "sourceIcons") s = source.favicons ?? null;
+    const h = kind === "sourceIcons"
+      ? hune.favicons ?? null
+      : (hune as Record<string, number | null | undefined>)[kind] ?? null;
     if (s === null || h === null) {
       return { kind, source: s, hune: h, ratio: null, verdict: "n/a" };
     }
@@ -767,7 +817,8 @@ export function compareCounts(
     const r = Math.round(ratio * 1000) / 1000;
     const verdict = ratio < (minRatio[kind] ?? 1)
       ? "low"
-      : kind !== "favicons" && ratio > 1.05 && h - s > 2
+      : kind !== "favicons" && kind !== "sourceIcons" && ratio > 1.05 &&
+          h - s > 2
       ? "high"
       : "ok";
     return { kind, source: s, hune: h, ratio: r, verdict };

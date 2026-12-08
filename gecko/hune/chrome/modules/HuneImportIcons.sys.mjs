@@ -200,6 +200,15 @@ export const HuneImportIcons = {
   /** { total, found, failed, done, pending, running, cancelled, canRetry }. */
   state: snapshot,
 
+  /**
+   * Each site of the last pass and where it stands (origin -> "pending",
+   * "found" or "failed"): the autotest tells a site that gave no icon from
+   * a bookmark the pass missed.
+   */
+  sites() {
+    return pass.tally?.states() ?? {};
+  },
+
   /** Calls `fn(state)` on every change; returns the function that stops it. */
   subscribe(fn) {
     pass.listeners.add(fn);

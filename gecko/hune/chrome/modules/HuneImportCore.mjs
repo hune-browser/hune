@@ -774,16 +774,16 @@ export function sameSiteRedirect(from, to) {
 
 /**
  * The addresses to try for a site, in order: what the site's own page
- * declares, then the conventional files. At most `max`.
+ * declares, then the conventional files. At most `max`; /favicon.ico is
+ * always among them: a page declaring many icons (every size of an Apple
+ * touch icon) used to push it out, and the site got none when those failed.
  */
 export function iconCandidates(origin, declared = [], max = 5) {
-  return [
-    ...new Set([
-      ...declared,
-      `${origin}/favicon.ico`,
-      `${origin}/apple-touch-icon.png`,
-    ]),
+  const ico = `${origin}/favicon.ico`;
+  const list = [
+    ...new Set([...declared, ico, `${origin}/apple-touch-icon.png`]),
   ].slice(0, max);
+  return list.includes(ico) ? list : [...list.slice(0, max - 1), ico];
 }
 
 /**
@@ -1094,6 +1094,10 @@ export function createIconTally() {
       }
       const total = state.size;
       return { total, found, failed, done: found + failed, pending: total - found - failed };
+    },
+    /** origin -> "pending" | "found" | "failed", a copy. */
+    states() {
+      return Object.fromEntries(state);
     },
   };
 }
