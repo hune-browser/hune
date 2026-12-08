@@ -6,7 +6,7 @@ Rule: an item is done when a QA check measures it, or marked "eyes" and listed i
 Answers already given by Thomas are marked [decided].
 
 ## A. Onboarding and import (files: `gecko/hune/chrome/pages/`)
-- A1. First launch opens two things: the welcome tour and a second black Hune window, which becomes the browser window after the tour. Only one window must show at first launch. [decided: the black window is the real browser window opening behind the tour]. Check: QA counts windows at first launch (one visible, the tour inside it or the tour alone).
+- A1. First launch opens two things: the welcome tour and a second black Hune window, which becomes the browser window after the tour. [decided] The tour shows alone; when it is finished the browser window appears with the new tab page. No black window behind the tour. Check: QA counts windows at first launch (one visible, the tour inside it or the tour alone).
 - A2. Passwords row: remove the line under "Mots de passe". [decided] Text on the left and a button on the right to import the CSV (download icon, "choose the CSV file"), or a drop zone, whichever looks best; shown only when ticked.
 - A3. Icon pass: the progress box shows once, then jumps to the end state, so one cannot tell when it is done, and it takes the whole step. Show a compact, steady progress and a clear "done" state that does not move the layout. Check: QA reads the box height during and after the pass (no jump).
 - A4. The count sits at 99 or 100 of 101 for a long time (slow, not stuck). Show that it is finishing, and let the user continue before the pass ends (it keeps running in the background).
@@ -17,12 +17,12 @@ Answers already given by Thomas are marked [decided].
 - B2. Closing every tab of space 1 jumps to space 2. Stay in the same space and open a new tab there. Check: QA.
 - B3. The new tab page background is orange while the space theme is blue: its glow and background must follow the space colour. Check: QA compares the page tint with the space colour.
 - B4. Space switch: add a short animation (kept light).
-- B5. Private window: spaces must not show; the private logo looks odd; the theme cannot be changed there (always dark), explain or hide the day control. Check: QA counts space UI in a private window (0).
+- B5. [decided] Private window: always dark, remove the day/night choice there; remove the spaces and the odd logo. Check: QA counts space UI in a private window (0).
 
 ## C. Compact mode, top bar, sidebar (files: `hune-theme`, `topbar.css`, layout)
 - C1. Compact mode, top bar: it shows as a pill. It must come out of the edge like the left panel (borders that seem to leave from the window edge). Eyes plus geometry check.
-- C2. Icons-only mode: no animation when switching; may be "too much", review. Add a light transition.
-- C3. With the sidebar hidden the expand button stays top left: remove it and shift everything left. Option: the reload button moves into the address bar (shown on hover) to gain space. Bookmarks bar must start at the left edge as in Zen. Space must follow the compact mode in use. Check: QA reads the x of the first bar item per mode.
+- C2. [decided] Icons-only mode: keep it, add a short transition in and out.
+- C3. With the sidebar hidden the expand button stays top left: remove it and shift everything left. [decided] Reload button: a global setting in Settings, "left, always visible" (default) or "in the address bar, on hover" (or hidden); Thomas uses F5 and does not mind either. Bookmarks bar must start at the left edge as in Zen. Space must follow the compact mode in use. Check: QA reads the x of the first bar item per mode.
 - C4. Address bar results popup: a border then a cut (the outline stops abruptly). Also Ctrl+T launcher slightly too big and its outline odd. Check: QA reads the popup border box against the field.
 
 ## D. Folders and tabs
