@@ -82,7 +82,7 @@ export default function Compare() {
           </div>
           {measured.notes.map((n) => <p className="c-text c-text-small" key={n}>{n}</p>)}
           <p className="c-text c-text-small">
-            Method and definitions: <a href={`${repo}/blob/bench-browsers/gecko/docs/bench-browsers.md`}>bench-browsers.md</a> in the repository.
+            Method and definitions: <a href={`${repo}/blob/5622448/gecko/docs/bench-browsers.md`}>bench-browsers.md</a> in the repository.
             What Hune sends, and when: the Privacy section of <a href="/docs#privacy">the documentation</a>.
           </p>
         </section>
