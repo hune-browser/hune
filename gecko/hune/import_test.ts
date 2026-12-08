@@ -1048,6 +1048,50 @@ Deno.test("A3 : the import's icon pass is fast: many sites at once, no pause, sh
   );
 });
 
+Deno.test("A10 : only the add-ons the user installed are offered, once each, the disabled ones marked", () => {
+  // Hand-made, shaped like a Zen profile: built-in and system add-ons,
+  // themes, a dictionary and a language pack, a temporary one, a duplicate.
+  const addon = (id: string, more: Record<string, unknown>) => ({
+    id,
+    type: "extension",
+    location: "app-profile",
+    defaultLocale: { name: id },
+    ...more,
+  });
+  const json = JSON.stringify({
+    schemaVersion: 36,
+    addons: [
+      addon("on-1@x", {}),
+      addon("on-2@x", {}),
+      addon("off-1@x", { userDisabled: true }),
+      addon("off-2@x", { softDisabled: true }),
+      addon("on-1@x", {}),
+      addon("builtin@x", { location: "app-builtin-addons", hidden: true }),
+      addon("builtin-2@x", { location: "app-builtin" }),
+      addon("system@x", { location: "app-system-defaults" }),
+      addon("hidden@x", { hidden: true }),
+      addon("temp@x", { location: "app-temporary", temporary: true }),
+      addon("theme@x", { type: "theme", location: "app-builtin" }),
+      addon("user-theme@x", { type: "theme" }),
+      addon("dict@x", { type: "dictionary" }),
+      addon("lang@x", { type: "locale" }),
+    ],
+  });
+  const list = firefoxExtensionList(json);
+  assertEquals(list.map((e) => [e.id, e.disabled]), [
+    ["off-1@x", true],
+    ["off-2@x", true],
+    ["on-1@x", false],
+    ["on-2@x", false],
+  ]);
+  assertEquals(firefoxExtensions(json).map((e) => e.id), ["on-1@x", "on-2@x"]);
+  // The offer: one row per extension, the disabled ones unticked.
+  const rows = extensionOffer({ gecko: list }, []);
+  assertEquals(rows.length, 4);
+  assertEquals(new Set(rows.map((r) => r.key)).size, 4);
+  assertEquals(rows.filter((r) => r.checked).length, 2);
+});
+
 /** A hand-made extensions.json with `n` extensions (never a real profile). */
 function fixtureExtensions(n: number) {
   return JSON.stringify({
