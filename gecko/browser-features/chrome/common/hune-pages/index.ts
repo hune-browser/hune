@@ -37,8 +37,13 @@ interface LoadRequest {
   loadInfo?: { triggeringPrincipal?: { isSystemPrincipal?: boolean } };
 }
 
+interface LoadParams {
+  triggeringPrincipal?: { isSystemPrincipal?: boolean };
+}
+
 interface XULBrowserLike {
-  fixupAndLoadURIString?(url: string, params: object): void;
+  fixupAndLoadURIString?(url: string, params?: LoadParams): void;
+  loadURI?(uri: { spec: string } | null, params?: LoadParams): void;
 }
 
 type TabsListener = Record<string, (...args: never[]) => void>;
@@ -62,6 +67,7 @@ interface BrowserWindow {
   setTimeout?: (fn: () => void, ms: number) => number;
   gBrowser?: {
     selectedBrowser?: { focus(): void };
+    browsers?: XULBrowserLike[];
     addTabsProgressListener?(listener: TabsListener): void;
     removeTabsProgressListener?(listener: TabsListener): void;
   };
@@ -79,8 +85,9 @@ export default class HunePages extends NoraComponentBase {
     // - Enter, "Paste and go" and a drop on the bar all end in
     //   handleNavigation();
     // - a click on a row of the list goes to pickResult();
-    // - an address from elsewhere (the command line, a link, a script)
-    //   loads in a tab: caught by the tabs' progress listener below.
+    // - an address from elsewhere (the command line, a bookmark, another
+    //   app) loads in a tab: caught where the tab's browser is asked to
+    //   load it (hookBrowser below).
     const open = (target: string, event?: Event | null) => {
       const e = event as (MouseEvent & KeyboardEvent) | null | undefined;
       const where = e && (e.altKey || e.metaKey || e.ctrlKey || e.button === 1)
@@ -151,8 +158,77 @@ export default class HunePages extends NoraComponentBase {
     };
     globalThis.addEventListener("focus", onFocus, true);
 
-    // A hune:// address loaded in a tab by anything else: Gecko knows no
-    // hune: scheme, so the load is stopped and the page opened instead.
+    // A hune:// address loaded in a tab by anything else. Gecko knows no
+    // hune: scheme, so the address is swapped for its page where the
+    // browser itself asks a tab to load it: the command line, a bookmark,
+    // another app, session restore and the urlbar all end in the tab
+    // browser's loadURI() / fixupAndLoadURIString(), with the system
+    // principal. A web page's link or window.open() never does (its own
+    // principal), so it cannot reach about:config through hune://config.
+    // (RC6 G4: the progress listener below sees a remote tab's request as
+    // RemoteWebProgressRequest, which has no loadInfo, so trusted() was
+    // always false there and hune://memory from the command line stayed on
+    // the unknown-scheme error page.)
+    // Tabbrowser gives each tab browser its own loadURI and
+    // fixupAndLoadURIString when the browser is inserted (Firefox 161,
+    // Tabbrowser.sys.mjs #insertBrowser), then fires TabBrowserInserted,
+    // before TabOpen and before the tab's first load.
+    const HOOKED = Symbol("hunePagesHooked");
+    type Hooks = {
+      fixup: XULBrowserLike["fixupAndLoadURIString"];
+      load: XULBrowserLike["loadURI"];
+      wasFixup: XULBrowserLike["fixupAndLoadURIString"];
+      wasLoad: XULBrowserLike["loadURI"];
+    };
+    type Hookable = XULBrowserLike & { [HOOKED]?: Hooks };
+    const system = (params?: LoadParams) =>
+      params?.triggeringPrincipal?.isSystemPrincipal === true;
+    const hookBrowser = (browser: Hookable | null | undefined) => {
+      const fixup = browser?.fixupAndLoadURIString;
+      const load = browser?.loadURI;
+      if (!browser || !fixup || !load) return;
+      const mine = browser[HOOKED];
+      if (mine && mine.fixup === fixup && mine.load === load) return;
+      const hookedFixup = (url: string, params?: LoadParams) => {
+        const target = typeof url === "string" && system(params)
+          ? huneToAbout(url)
+          : null;
+        return fixup.call(browser, target ?? url, params);
+      };
+      const hookedLoad = (
+        uri: { spec: string } | null,
+        params?: LoadParams,
+      ) => {
+        const target = uri?.spec && system(params)
+          ? huneToAbout(uri.spec)
+          : null;
+        return load.call(
+          browser,
+          target ? Services.io.newURI(target) : uri,
+          params,
+        );
+      };
+      browser.fixupAndLoadURIString = hookedFixup;
+      browser.loadURI = hookedLoad;
+      browser[HOOKED] = {
+        fixup: hookedFixup,
+        load: hookedLoad,
+        wasFixup: fixup,
+        wasLoad: load,
+      };
+    };
+    for (const browser of win.gBrowser?.browsers ?? []) hookBrowser(browser);
+    const onBrowserInserted = (e: Event) =>
+      hookBrowser(
+        (e.target as { linkedBrowser?: Hookable } | null)?.linkedBrowser,
+      );
+    // Both bubble from the tab, wherever it sits (a folder, a split view).
+    globalThis.addEventListener("TabBrowserInserted", onBrowserInserted, true);
+    globalThis.addEventListener("TabOpen", onBrowserInserted, true);
+
+    // Loads that report their principal to this window (a browser in this
+    // process): stopped and replaced by the page. Kept for those; a remote
+    // tab's loads are caught by hookBrowser above.
     const STATE_START = 0x1;
     const STATE_IS_DOCUMENT = 0x20000;
     const NS_BINDING_ABORTED = 0x804b0002;
@@ -280,6 +356,22 @@ export default class HunePages extends NoraComponentBase {
       globalThis.removeEventListener("focus", onFocus, true);
       for (const back of restoreBar.splice(0)) back();
       win.gBrowser?.removeTabsProgressListener?.(tabsListener);
+      globalThis.removeEventListener(
+        "TabBrowserInserted",
+        onBrowserInserted,
+        true,
+      );
+      globalThis.removeEventListener("TabOpen", onBrowserInserted, true);
+      for (const browser of win.gBrowser?.browsers ?? []) {
+        const b = browser as Hookable;
+        const mine = b[HOOKED];
+        if (!mine) continue;
+        if (b.fixupAndLoadURIString === mine.fixup) {
+          b.fixupAndLoadURIString = mine.wasFixup;
+        }
+        if (b.loadURI === mine.load) b.loadURI = mine.wasLoad;
+        delete b[HOOKED];
+      }
       globalThis.removeEventListener("SetURI", onSetURI, true);
       keysBack();
       if (hook && organizer) hook.showPlacesOrganizer = organizer;
