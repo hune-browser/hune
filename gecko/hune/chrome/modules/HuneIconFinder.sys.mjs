@@ -3,23 +3,30 @@
 //
 // Finds the icon of a site, for the two "Fetch icons" offers (the import
 // step, HuneImportIcons.sys.mjs, and the bookmarks and history pages,
-// HuneFavicons.sys.mjs). A site was asked for /favicon.ico only, which fails
-// for the many sites that declare their icon in the page (a PNG or SVG on a
-// CDN), serve it under www. or over https only, or send it with a wrong type.
+// HuneFavicons.sys.mjs). An import first copies the icons the source browser
+// already holds (HuneImportCore sourceIcons); this asks the network only for
+// what is still missing.
 //
 // Per site, in order: the home page's <link rel="icon"> tags, then
 // /favicon.ico, then /apple-touch-icon.png; and, when none of that works, the
-// same on the https and the www / non-www form of the host. What a bookmark
-// may make the browser do stays limited, as before: only public web hosts
-// (never this machine, a private or link-local address or a `.local` name),
-// no cookie and no referrer, no redirect followed (only the variants above
-// are tried, so a redirect cannot lead anywhere), three seconds per request
-// and seven per site, every answer read through a byte limit and
-// accepted only when its bytes are an image.
+// other forms of the host (HuneImportCore iconOrigins: https then http, the
+// www form of a two-label host). What a bookmark may make the browser do
+// stays limited: only public web hosts (never this machine, a private or
+// link-local address or a `.local` name), no cookie and no referrer, three
+// seconds per request and seven per site, every answer read through a byte
+// limit and accepted only when its bytes are an image.
+//
+// Redirects are followed (http to https, apex to www, an icon moved to a
+// CDN are common), each hop checked as the first request is: a hop to
+// anything but a public web host is refused before it is sent, and at most
+// MAX_REDIRECTS hops. The requests are exempt from HTTPS-Only: they carry no
+// cookie, and a site that answers over http only would otherwise never get
+// an icon.
 
 import {
   ICON_MAX_BYTES,
   iconCandidates,
+  iconOrigins,
   isPublicHost,
   parseIconLinks,
   sniffImage,
@@ -32,73 +39,140 @@ const TIMEOUT_MS = 3000;
 const SITE_BUDGET_MS = 7000;
 const PAGE_MAX_BYTES = 128 * 1024;
 const MAX_CANDIDATES = 5;
+const MAX_REDIRECTS = 5;
 
-/** Other forms of the same site, tried only when the first one gave nothing. */
-function variants(origin) {
-  let u;
-  try {
-    u = new URL(origin);
-  } catch (_) {
-    return [];
-  }
-  // An address, a one-label name or a site on its own port is left as it is.
-  if (u.port || !u.hostname.includes(".") || /^[\d.]+$/.test(u.hostname)) {
-    return [];
-  }
-  const alt = u.hostname.startsWith("www.")
-    ? u.hostname.slice(4)
-    : `www.${u.hostname}`;
-  return [
-    ...(u.protocol === "http:" ? [`https://${u.hostname}`] : []),
-    `https://${alt}`,
-    `http://${alt}`,
-  ].filter((o) => o !== u.origin);
+function allowed(uri, allowLocal) {
+  return (uri.scheme === "https" || uri.scheme === "http") &&
+    (allowLocal || isPublicHost(uri.host));
 }
 
-async function readUpTo(res, max) {
-  if (!res.body) return null;
-  const reader = res.body.getReader();
-  const chunks = [];
-  let size = 0;
-  while (size < max) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    size += value.byteLength;
-  }
-  await reader.cancel().catch(() => {});
-  const bytes = new Uint8Array(Math.min(size, max));
-  let at = 0;
-  for (const c of chunks) {
-    const part = c.subarray(0, bytes.length - at);
-    bytes.set(part, at);
-    at += part.length;
-  }
-  return bytes;
+/**
+ * One GET through a channel: { status, type, bytes, truncated } or null.
+ * At most `max` bytes are read; past that the request is cancelled and
+ * `truncated` is set.
+ */
+function load(url, { signal, allowLocal }, max) {
+  const { NetUtil } = ChromeUtils.importESModule(
+    "resource://gre/modules/NetUtil.sys.mjs",
+  );
+  return new Promise((resolve) => {
+    let channel;
+    try {
+      channel = NetUtil.newChannel({
+        uri: url,
+        loadUsingSystemPrincipal: true,
+        contentPolicyType: Ci.nsIContentPolicy.TYPE_OTHER,
+      });
+    } catch (_) {
+      resolve(null);
+      return;
+    }
+    channel.loadFlags |= Ci.nsIRequest.LOAD_ANONYMOUS |
+      Ci.nsIRequest.LOAD_BACKGROUND;
+    channel.loadInfo.httpsOnlyStatus |= Ci.nsILoadInfo.HTTPS_ONLY_EXEMPT;
+    // A system load sends no referrer.
+    if (channel instanceof Ci.nsIHttpChannel) {
+      channel.redirectionLimit = MAX_REDIRECTS;
+    }
+    channel.notificationCallbacks = {
+      QueryInterface: ChromeUtils.generateQI([
+        "nsIInterfaceRequestor",
+        "nsIChannelEventSink",
+      ]),
+      getInterface(iid) {
+        return this.QueryInterface(iid);
+      },
+      asyncOnChannelRedirect(_old, next, _flags, callback) {
+        const ok = allowed(next.URI, allowLocal);
+        if (ok) {
+          next.loadFlags |= Ci.nsIRequest.LOAD_ANONYMOUS;
+          next.loadInfo.httpsOnlyStatus |= Ci.nsILoadInfo.HTTPS_ONLY_EXEMPT;
+        }
+        callback.onRedirectVerifyCallback(
+          ok ? Cr.NS_OK : Cr.NS_ERROR_ABORT,
+        );
+      },
+    };
+    const chunks = [];
+    let size = 0;
+    let truncated = false;
+    let settled = false;
+    const onAbort = () => {
+      try {
+        channel.cancel(Cr.NS_BINDING_ABORTED);
+      } catch (_) { /* already over */ }
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+    if (signal?.aborted) onAbort();
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      signal?.removeEventListener("abort", onAbort);
+      resolve(value);
+    };
+    try {
+      channel.asyncOpen({
+        QueryInterface: ChromeUtils.generateQI([
+          "nsIStreamListener",
+          "nsIRequestObserver",
+        ]),
+        onStartRequest() {},
+        onDataAvailable(_req, stream, _offset, count) {
+          const input = Cc["@mozilla.org/binaryinputstream;1"].createInstance(
+            Ci.nsIBinaryInputStream,
+          );
+          input.setInputStream(stream);
+          const bytes = input.readByteArray(count);
+          if (truncated) return;
+          const room = max - size;
+          chunks.push(Uint8Array.from(bytes.slice(0, room)));
+          size += Math.min(count, room);
+          if (count > room) {
+            truncated = true;
+            onAbort();
+          }
+        },
+        onStopRequest(req, status) {
+          if (!Components.isSuccessCode(status) && !truncated) {
+            finish(null);
+            return;
+          }
+          let code = 0;
+          let type = "";
+          try {
+            const http = req.QueryInterface(Ci.nsIHttpChannel);
+            code = http.responseStatus;
+            type = http.getResponseHeader("content-type");
+          } catch (_) { /* no status or no type */ }
+          const out = new Uint8Array(size);
+          let at = 0;
+          for (const c of chunks) {
+            out.set(c, at);
+            at += c.length;
+          }
+          finish({ status: code, type, bytes: out, truncated });
+        },
+      });
+    } catch (_) {
+      finish(null);
+    }
+  });
 }
 
-async function get(url, { signal, allowLocal }, read) {
-  let u;
+async function get(url, { signal, allowLocal }, max) {
+  let uri;
   try {
-    u = new URL(url);
+    uri = Services.io.newURI(url);
   } catch (_) {
     return null;
   }
-  if (u.protocol !== "https:" && u.protocol !== "http:") return null;
-  if (!allowLocal && !isPublicHost(u.hostname)) return null;
+  if (!allowed(uri, allowLocal)) return null;
   const limit = withTimeout(TIMEOUT_MS, signal);
   try {
-    const res = await fetch(url, {
-      credentials: "omit",
-      referrerPolicy: "no-referrer",
-      redirect: "manual",
-      signal: limit.signal,
-    });
-    if (!res.ok) return null;
-    return await read(res);
-  } catch (_) {
+    const res = await load(url, { signal: limit.signal, allowLocal }, max);
     if (signal?.aborted) throw new DOMException("aborted", "AbortError");
-    return null;
+    if (!res || res.status < 200 || res.status > 299) return null;
+    return res;
   } finally {
     limit.done();
   }
@@ -106,29 +180,18 @@ async function get(url, { signal, allowLocal }, read) {
 
 async function declaredIcons(origin, opts) {
   const home = `${origin}/`;
-  const html = await get(home, opts, async (res) => {
-    if (!/html/i.test(res.headers.get("content-type") ?? "")) return null;
-    const bytes = await readUpTo(res, PAGE_MAX_BYTES);
-    return bytes ? new TextDecoder().decode(bytes) : null;
-  });
-  return html ? parseIconLinks(html, home) : [];
+  const res = await get(home, opts, PAGE_MAX_BYTES);
+  if (!res || !/html/i.test(res.type)) return [];
+  return parseIconLinks(new TextDecoder().decode(res.bytes), home);
 }
 
 async function tryOrigin(origin, opts) {
   const declared = await declaredIcons(origin, opts);
   for (const url of iconCandidates(origin, declared, MAX_CANDIDATES)) {
-    const found = await get(url, opts, async (res) => {
-      const declaredLength = Number(res.headers.get("content-length"));
-      if (Number.isFinite(declaredLength) && declaredLength > ICON_MAX_BYTES) {
-        await res.body?.cancel();
-        return null;
-      }
-      const bytes = await readUpTo(res, ICON_MAX_BYTES + 1);
-      if (!bytes?.length || bytes.length > ICON_MAX_BYTES) return null;
-      const type = sniffImage(bytes);
-      return type ? { iconUrl: url, bytes, type } : null;
-    });
-    if (found) return found;
+    const res = await get(url, opts, ICON_MAX_BYTES + 1);
+    if (!res?.bytes.length || res.truncated) continue;
+    const type = sniffImage(res.bytes);
+    if (type) return { iconUrl: url, bytes: res.bytes, type };
   }
   return null;
 }
@@ -141,7 +204,7 @@ export async function findIcon(origin, { signal, allowLocal = false } = {}) {
   const budget = withTimeout(SITE_BUDGET_MS, signal);
   const opts = { signal: budget.signal, allowLocal };
   try {
-    for (const o of [origin, ...variants(origin)]) {
+    for (const o of iconOrigins(origin)) {
       const found = await tryOrigin(o, opts);
       if (found) return found;
     }
