@@ -27,7 +27,7 @@ import {
   ICON_MAX_BYTES,
   iconCandidates,
   iconOrigins,
-  isPublicHost,
+  iconRequestAllowed,
   parseIconLinks,
   sniffImage,
   withTimeout,
@@ -42,8 +42,11 @@ const MAX_CANDIDATES = 5;
 const MAX_REDIRECTS = 5;
 
 function allowed(uri, allowLocal) {
-  return (uri.scheme === "https" || uri.scheme === "http") &&
-    (allowLocal || isPublicHost(uri.host));
+  let host = "";
+  try {
+    host = uri.host;
+  } catch (_) { /* no host: file:, data: */ }
+  return iconRequestAllowed(uri.scheme, host, allowLocal);
 }
 
 /**

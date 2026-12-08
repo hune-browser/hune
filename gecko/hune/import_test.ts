@@ -31,11 +31,13 @@ import {
   HISTORY_PAGE_ROWS,
   ICON_CONCURRENCY,
   iconCandidates,
+  iconRequestAllowed,
   iconTargets,
   importHistory,
   installOne,
   installQuietly,
   isAmoUrl,
+  isLoopbackHost,
   isPublicHost,
   MAX_VISITS_PER_PAGE,
   parseIconLinks,
@@ -769,6 +771,29 @@ Deno.test("CA-16 : a bookmark cannot send the browser into the user's own networ
     1,
     "tests may reach their own server",
   );
+});
+
+Deno.test("CA-16 : an icon request or redirect hop goes to a public web host only", () => {
+  const ok = (s: string, h: string, local = false) =>
+    iconRequestAllowed(s, h, local);
+  assert(ok("https", "example.com"));
+  assert(ok("http", "www.example.com"));
+  for (const h of ["127.0.0.1", "localhost", "::1", "10.0.0.5", "192.168.1.1", "169.254.169.254"]) {
+    assert(!ok("http", h), h);
+  }
+  for (const s of ["file", "ftp", "data", "javascript", "resource", "chrome"]) {
+    assert(!ok(s, "example.com"), s);
+  }
+  // The test allowance adds this machine's own servers, not the local network.
+  for (const h of ["127.0.0.1", "127.8.0.1", "localhost", "a.localhost", "::1", "[::1]"]) {
+    assert(ok("http", h, true), h);
+  }
+  for (const h of ["10.0.0.5", "192.168.1.1", "172.16.0.1", "169.254.169.254", "printer.local", "fe80::1"]) {
+    assert(!ok("http", h, true), h);
+  }
+  assert(!ok("file", "", true));
+  assert(isLoopbackHost("LOCALHOST."));
+  assert(!isLoopbackHost("localhost.example.com"));
 });
 
 Deno.test("CA-16 : an answer is read through a byte limit, from its length or from the stream", async () => {

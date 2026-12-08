@@ -738,12 +738,18 @@ export async function checkImportFavicons(
   const sites = [iconSite(), iconSite(), iconSite(0, false)];
   const slow = [iconSite(30_000), iconSite(30_000)];
   const elsewhere = iconSite();
-  const redirecting = serve(() =>
-    new Response(null, {
-      status: 302,
-      headers: { location: `${elsewhere.origin}/favicon.ico` },
-    })
-  );
+  const redirectTo = (location: string) =>
+    serve(() => new Response(null, { status: 302, headers: { location } }));
+  // Redirects are followed (fix-g2: http to https, apex to www, a CDN), each
+  // hop checked as the first request: to a public host (this machine's test
+  // server stands in for one under the test allowance) it is followed; into
+  // the local network or off http(s) it is refused before it is sent.
+  const redirecting = redirectTo(`${elsewhere.origin}/favicon.ico`);
+  const PRIVATE_HOST = "10.255.255.1";
+  const toPrivate = redirectTo(`http://${PRIVATE_HOST}/favicon.ico`);
+  const iconFile = await Deno.makeTempFile({ suffix: ".png" });
+  await Deno.writeFile(iconFile, PNG);
+  const toFile = redirectTo(path.toFileUrl(iconFile).href);
   const big = serve(() =>
     new Response(new Uint8Array(300 * 1024), {
       headers: { "content-type": "image/png" },
@@ -893,25 +899,53 @@ export async function checkImportFavicons(
         "hune/chrome/modules/HuneImportIcons.sys.mjs",
       ));
     }
-    // No cookie and no referrer went out; a redirect is not followed; an icon
-    // past the byte limit is not stored; off the test allowance a loopback
-    // site is not asked at all.
-    const leaks = sites.flatMap((x) => x.hits).filter((h) =>
-      h.referer !== null || h.cookie !== null
-    );
+    // No cookie and no referrer went out, on a redirect hop either; a
+    // redirect to a public host is followed, one into the local network or
+    // off http(s) is not (no request opened to it); an icon past the byte
+    // limit is not stored; off the test allowance a loopback site is not
+    // asked at all.
     await m.setContext("chrome");
     const limits = await m.executeScript(
       `const { HuneImportIcons } = ChromeUtils.importESModule("resource://hune-modules/HuneImportIcons.sys.mjs");
-       const [redirecting, big, plain] = arguments[0];
+       const [redirecting, toPrivate, toFile, big, plain, privateHost] = arguments[0];
        const run = (u) => HuneImportIcons.fetch([u], { signal: new AbortController().signal });
+       const opened = [];
+       const observer = {
+         observe(subject) {
+           try {
+             const host = subject.QueryInterface(Ci.nsIChannel).URI.host;
+             if (host === privateHost) opened.push(host);
+           } catch (_) {}
+         },
+       };
+       Services.obs.addObserver(observer, "http-on-opening-request");
        return (async () => {
-         const out = { redirect: await run(redirecting + "/p"), big: await run(big + "/p") };
-         Services.prefs.setBoolPref("hune.test.allowLocalIcons", false);
-         out.loopback = await run(plain + "/p");
-         return out;
+         try {
+           const out = {
+             redirect: await run(redirecting + "/p"),
+             toPrivate: await run(toPrivate + "/p"),
+             toFile: await run(toFile + "/p"),
+             big: await run(big + "/p"),
+           };
+           Services.prefs.setBoolPref("hune.test.allowLocalIcons", false);
+           out.loopback = await run(plain + "/p");
+           out.privateOpened = opened.length;
+           return out;
+         } finally {
+           Services.obs.removeObserver(observer, "http-on-opening-request");
+         }
        })();`,
-      [[redirecting.origin, big.origin, sites[0].origin]],
+      [[
+        redirecting.origin,
+        toPrivate.origin,
+        toFile.origin,
+        big.origin,
+        sites[0].origin,
+        PRIVATE_HOST,
+      ]],
     );
+    const leaks = [...sites, elsewhere, redirecting].flatMap((x) => x.hits)
+      .filter((h) => h.referer !== null || h.cookie !== null);
     const plainHits = sites[0].hits.length;
     d.limits = {
       limits,
@@ -920,12 +954,13 @@ export async function checkImportFavicons(
       plainHits,
     };
     if (
-      leaks.length || elsewhere.hits.length || limits.redirect.found ||
-      limits.big.found || limits.loopback.total !== 0
+      leaks.length || !elsewhere.hits.length || limits.redirect.found !== 1 ||
+      limits.toPrivate.found || limits.privateOpened ||
+      limits.toFile.found || limits.big.found || limits.loopback.total !== 0
     ) {
       f.push(finding(
         "import-favicons",
-        "an icon request leaked a cookie or referrer, followed a redirect, passed the size limit or reached this machine without the test allowance",
+        "an icon request leaked a cookie or referrer, missed a redirect to a public host, followed one into the local network or off http(s), passed the size limit or reached this machine without the test allowance",
         JSON.stringify(d.limits),
         "visible bug",
         "hune/chrome/modules/HuneImportIcons.sys.mjs",
@@ -958,9 +993,12 @@ export async function checkImportFavicons(
   } finally {
     await unplant(s, base);
     await quit(s);
-    for (const x of [...sites, ...slow, elsewhere, redirecting, big]) {
+    for (
+      const x of [...sites, ...slow, elsewhere, redirecting, toPrivate, toFile, big]
+    ) {
       await x.close();
     }
+    await Deno.remove(iconFile).catch(() => {});
   }
 }
 

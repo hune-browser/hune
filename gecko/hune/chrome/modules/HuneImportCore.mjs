@@ -602,6 +602,25 @@ export function isPublicHost(hostname) {
     .test(host);
 }
 
+/** This machine only: 127.x.x.x, ::1 and `localhost` names. */
+export function isLoopbackHost(hostname) {
+  const host = String(hostname).toLowerCase().replace(/\.$/, "")
+    .replace(/^\[(.*)\]$/, "$1");
+  return host === "localhost" || host.endsWith(".localhost") ||
+    host === "::1" || /^127\.\d+\.\d+\.\d+$/.test(host);
+}
+
+/**
+ * Whether an icon request, or a redirect hop of one, may go to this address:
+ * http(s) to a public host. The test allowance (`allowLocal`) adds this
+ * machine's own servers only, never a private or link-local address, so a
+ * redirect into the local network is refused in tests too.
+ */
+export function iconRequestAllowed(scheme, host, allowLocal = false) {
+  return (scheme === "https" || scheme === "http") &&
+    (isPublicHost(host) || (allowLocal && isLoopbackHost(host)));
+}
+
 /**
  * A response's body, at most `max` bytes: refused at once when its
  * content-length is larger, and cut off (null) as soon as the stream goes
