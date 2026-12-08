@@ -10,6 +10,21 @@ export function folderAway(hidden: readonly boolean[]): boolean {
   return hidden.length > 0 && hidden.every(Boolean);
 }
 
+/**
+ * RC10 (D3): a close the user asked for (close button, middle click, Ctrl+W,
+ * the tab menu), as Firefox marks it, not one a feature makes in code. Only
+ * those keep a folder's tab, asleep, in its folder.
+ */
+export function closedByUser(
+  options: {
+    triggeringEvent?: unknown;
+    metricsContext?: { isUserTriggered?: boolean };
+  } | undefined,
+): boolean {
+  return !!(options?.triggeringEvent ||
+    options?.metricsContext?.isUserTriggered);
+}
+
 /** Where an editor of `size` goes beside `anchor`, kept in the window. */
 export function editorPlace(
   anchor: { left: number; right: number; top: number; width: number },

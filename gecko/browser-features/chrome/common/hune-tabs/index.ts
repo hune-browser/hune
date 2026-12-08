@@ -17,6 +17,8 @@
 //   Firefox's session brings it back, tabs and history, when Hune starts
 //   again. No pin and no kept copy: folders kept by RC5 ("Keep this
 //   folder", hune.tabs.kept) are opened once as plain folders (kept.ts).
+// - A tab in a folder stays too (RC10, D3): the user closing it puts it to
+//   sleep in its place; "Delete tab" in the tab menu closes it for good.
 // - A folder shows only in the space its tabs are in (hune-folder-away).
 // - Folding a folder puts its tabs to sleep after a delay (pref
 //   hune.tabs.folderSleepDelay, seconds, 10 minutes by default; 0 at once);
@@ -38,7 +40,7 @@ import { tr } from "../hune-theme/locale.ts";
 import { iconSvg } from "../hune-spaces/dialog.ts";
 import { tabsToSleep } from "./sleep.ts";
 import { closedKept, parseKept } from "./kept.ts";
-import { folderAway } from "./folders.ts";
+import { closedByUser, folderAway } from "./folders.ts";
 import {
   closeFolderEditor,
   EDITOR_ID,
@@ -95,6 +97,15 @@ type Folder = XULElement & {
   select(): void;
 };
 
+/** What Firefox's close calls carry that tells a user's close (D3). */
+type CloseOptions = {
+  animate?: boolean;
+  triggeringEvent?: Event;
+  inMultiselection?: boolean;
+  skipGroupCheck?: boolean;
+  metricsContext?: { isUserTriggered?: boolean };
+};
+
 interface Browser {
   tabs: StripTab[];
   selectedTab: StripTab;
@@ -104,6 +115,8 @@ interface Browser {
   addTabGroup(tabs: StripTab[], options: object): Folder | null;
   getAllTabGroups(): Folder[];
   removeTabGroup(group: Folder): Promise<void>;
+  removeTab(tab: StripTab, options?: CloseOptions): void;
+  removeTabs(tabs: StripTab[], options?: CloseOptions): void;
   ungroupTab(tab: StripTab): void;
   explicitUnloadTabs?(tabs: TabLike[]): void | Promise<void>;
   discardBrowser?(tab: TabLike, force: boolean): void;
@@ -134,6 +147,8 @@ interface BrowserWindow {
 /** Marks a group drawn as a Hune folder (folders.css). */
 const FOLDER_ATTR = "hune-folder";
 const AWAY_ATTR = "hune-folder-away";
+/** A folder's tab closed by the user that Firefox could not unload (D4). */
+const CLOSED_ATTR = "hune-closed";
 
 @noraComponent(import.meta.hot)
 export default class HuneTabs extends NoraComponentBase {
@@ -309,6 +324,60 @@ export default class HuneTabs extends NoraComponentBase {
       }
     };
     strip.addEventListener("TabClose", onLastTabClose, true);
+
+    // ---- RC10 (D3, D4, Thomas): a tab put in a folder stays in it when the
+    // user closes it, new tab or not: its entry stays, asleep, and leaves
+    // only through "Delete tab" in its menu, by being moved out, or with its
+    // folder. Firefox's own close calls are wrapped: a close the user asked
+    // for puts the folder's tabs to sleep (Firefox picks the next tab first
+    // when one is in front) and closes the others; a close made in code
+    // (spaces, a deleted folder, a test) closes as before.
+
+    const staysInFolder = (tab: StripTab) =>
+      !!tab.group && !tab.pinned && !win.closing && !deleting.has(tab.group.id);
+    // A page Firefox cannot unload (the new tab page and Hune's own pages
+    // live in the main process: D4) is drawn asleep all the same, until it
+    // is opened again.
+    const closeAsleep = (tabs: StripTab[]) => {
+      const awake = tabs.filter((t) => !t.hasAttribute("pending"));
+      if (!awake.length) return;
+      void Promise.resolve(gb.explicitUnloadTabs?.(awake)).catch((err) => {
+        console.error("[HuneTabs] close in a folder", err);
+      }).then(() => {
+        for (const t of awake) {
+          if (t.isConnected && !t.selected && !t.hasAttribute("pending")) {
+            t.setAttribute(CLOSED_ATTR, "true");
+          }
+        }
+      });
+    };
+    const onSelectClosed = (e: Event) =>
+      (e.target as Element).removeAttribute(CLOSED_ATTR);
+    strip.addEventListener("TabSelect", onSelectClosed);
+    const firefoxRemoveTab = gb.removeTab;
+    const firefoxRemoveTabs = gb.removeTabs;
+    const removeTab: Browser["removeTab"] = function (this: Browser, tab, o) {
+      if (closedByUser(o) && !o?.inMultiselection && staysInFolder(tab)) {
+        return closeAsleep([tab]);
+      }
+      return firefoxRemoveTab.call(this, tab, o);
+    };
+    // skipGroupCheck: Firefox deleting a whole folder, which goes on.
+    const removeTabs: Browser["removeTabs"] = function (
+      this: Browser,
+      tabs,
+      o,
+    ) {
+      if (!closedByUser(o) || o?.skipGroupCheck) {
+        return firefoxRemoveTabs.call(this, tabs, o);
+      }
+      const kept = tabs.filter(staysInFolder);
+      closeAsleep(kept);
+      const rest = tabs.filter((t) => !kept.includes(t));
+      if (rest.length) firefoxRemoveTabs.call(this, rest, o);
+    };
+    gb.removeTab = removeTab;
+    gb.removeTabs = removeTabs;
 
     // ---- folding puts the folder's tabs to sleep, after a delay
 
@@ -634,6 +703,13 @@ export default class HuneTabs extends NoraComponentBase {
       takeOut: () => {
         for (const tab of contextTabs()) if (tab.group) gb.ungroupTab(tab);
       },
+      // D3: closed for good, as a close made in code is (its folder, left
+      // empty, keeps a new tab: the rule above).
+      remove: () => {
+        for (const tab of contextTabs()) {
+          if (tab.group) firefoxRemoveTab.call(gb, tab, { animate: true });
+        }
+      },
     });
 
     // ---- the tab menu's "Put to sleep" (B5)
@@ -701,6 +777,10 @@ export default class HuneTabs extends NoraComponentBase {
       menu.remove();
       shapeObserver.disconnect();
       strip.removeEventListener("TabClose", onLastTabClose, true);
+      strip.removeEventListener("TabSelect", onSelectClosed);
+      for (const t of gb.tabs) t.removeAttribute(CLOSED_ATTR);
+      if (gb.removeTab === removeTab) gb.removeTab = firefoxRemoveTab;
+      if (gb.removeTabs === removeTabs) gb.removeTabs = firefoxRemoveTabs;
       strip.removeEventListener("contextmenu", onLabelMenu, true);
       doc.removeEventListener("popupshowing", onFirefoxPanel, true);
       strip.removeEventListener("TabGroupCreateByUser", onCreateByUser);

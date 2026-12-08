@@ -2,7 +2,7 @@
 // @colocated-env browser
 
 import { tabsToSleep } from "../sleep.ts";
-import { editorPlace, folderAway } from "../folders.ts";
+import { closedByUser, editorPlace, folderAway } from "../folders.ts";
 import {
   FOLDER_COLORS,
   FOLDER_ICONS,
@@ -269,6 +269,19 @@ function testSavedPage() {
   assertEquals(savedPage(JSON.stringify({ entries: [] })), null, "no entry");
 }
 
+function testClosedByUser() {
+  const user = { isUserTriggered: true };
+  assertEquals(closedByUser({ metricsContext: user }), true, "Ctrl+W, menu");
+  assertEquals(closedByUser({ triggeringEvent: {} }), true, "a click");
+  assertEquals(closedByUser({}), false, "in code");
+  assertEquals(
+    closedByUser({ metricsContext: { isUserTriggered: false } }),
+    false,
+    "Firefox's unknown context",
+  );
+  assertEquals(closedByUser(undefined), false, "no options");
+}
+
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
     { name: "tabs to sleep", fn: testTabsToSleep },
@@ -283,6 +296,7 @@ export async function runAllTests(): Promise<void> {
     { name: "RC6 : the undo toast's words", fn: testUndoLabel },
     { name: "RC6 : dark favicons at night", fn: testDarkIcon },
     { name: "RC6 : an undone folder's tab keeps its page", fn: testSavedPage },
+    { name: "RC10 D3 : a close the user asked for", fn: testClosedByUser },
   ];
   await runTests("huneTabs.test.ts", tests);
 }

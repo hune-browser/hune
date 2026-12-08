@@ -171,6 +171,11 @@
 //               hidden; Settings' reload button place; icons only sliding in
 //               and out; no extension pinned; nameless bookmarks square and
 //               a plate only under dark icons at night.
+//   folder-close-keeps, folder-selected, split-layouts  Thomas's RC9 test
+//               (RC10, agent D, hune/qa-rc10d.ts): a folder's tab closed by
+//               the user stays in it asleep, "Delete tab" closes it; one
+//               selected pill in the folder's hue; the split's columns,
+//               rows and grid chooser.
 //   packs-download  only with --only packs-download, on a light build
 //               (package.ts --packs): a local server stands in for
 //               hune.packs.baseUrl (--packs-dir, default
@@ -290,6 +295,11 @@ import {
   checkSplitHandles,
   checkSplitSymmetry,
 } from "./qa-geometry.ts";
+import {
+  checkFolderCloseKeeps,
+  checkFolderSelected,
+  checkSplitLayouts,
+} from "./qa-rc10d.ts";
 import { startGuard } from "./qa-sandbox.ts";
 import {
   checkCompactReveal,
@@ -453,7 +463,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   let only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme,sidebar-rc6,space-editor,tabs-rc6,undo-toast,import-icons-budget,import-extensions,logo-plates,urlbar-loader,translations-name,private-favicon,test-page,compact-margins,split-symmetry,folder-corners,import-card-ring,private-surfaces,onboarding-rings,import-names,long-address,split-handles,ext-empty-card,rc10-import,spaces-rc10,private-spaces,urlbar-outline,compact-start,reload-place,icons-motion,extensions-unpinned,bookmark-icons",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme,sidebar-rc6,space-editor,tabs-rc6,undo-toast,import-icons-budget,import-extensions,logo-plates,urlbar-loader,translations-name,private-favicon,test-page,compact-margins,split-symmetry,folder-corners,import-card-ring,private-surfaces,onboarding-rings,import-names,long-address,split-handles,ext-empty-card,rc10-import,spaces-rc10,private-spaces,urlbar-outline,compact-start,reload-place,icons-motion,extensions-unpinned,bookmark-icons,folder-close-keeps,folder-selected,split-layouts",
   ).split(",");
   const shard = arg("--shard", "");
   if (shard) {
@@ -593,6 +603,9 @@ async function main(): Promise<void> {
     (d, f) => checkExtensionsUnpinned(bin, d, f),
   );
   await go("bookmark-icons", (d, f) => checkBookmarkIcons(bin, d, f));
+  await go("folder-close-keeps", (d, f) => checkFolderCloseKeeps(bin, d, f));
+  await go("folder-selected", (d, f) => checkFolderSelected(bin, d, f));
+  await go("split-layouts", (d, f) => checkSplitLayouts(bin, d, f));
   await go(
     "prelaunch",
     (d, f) => checkPrelaunch(bin, Number(arg("--prelaunch-rounds", "4")), d, f),

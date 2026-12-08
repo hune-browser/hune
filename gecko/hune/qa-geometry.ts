@@ -18,7 +18,8 @@
 //                    the controls' radius on its four outer corners, its
 //                    rows a step in from both sides, the header's hover in
 //                    the box's shape; icons only: the folder's tile drawn
-//                    and its band as wide as the tile (point 1).
+//                    in the middle of its band (point 1), the size of a
+//                    tab's pill, open and folded (RC10, D1).
 
 /// <reference path="../libs/@types/gecko/index.d.ts" />
 
@@ -575,13 +576,23 @@ export function folderFaults(x: Folder, hovered = false): string[] {
   return out;
 }
 
+/** The tile of a folder against a tab's pill, both in icons only (D1). */
+export function tileFaults(tile: Box, pill: Box | null | undefined): string[] {
+  const tw = tile.r - tile.l, th = tile.b - tile.t;
+  if (!pill) return th < 24 ? [`the folder's tile is ${tw} x ${th} px`] : [];
+  const pw = pill.r - pill.l, ph = pill.b - pill.t;
+  return near(tw, pw) && near(th, ph)
+    ? []
+    : [`the folder's tile is ${tw} x ${th} px, a tab's pill ${pw} x ${ph} px`];
+}
+
 /** Icons only: the folder's tile and the band of its tabs. */
 export function bandFaults(x: Folder): string[] {
-  const out: string[] = [];
-  const w = x.head.r - x.head.l;
-  if (x.tile.r - x.tile.l < w - 1 || x.tile.b - x.tile.t < 24) {
+  // RC10 (D1, Thomas): the tile is a tab's pill, in the middle of the band.
+  const out = tileFaults(x.tile, x.tabs[0]?.pill);
+  if (!near((x.tile.l + x.tile.r) / 2, (x.head.l + x.head.r) / 2)) {
     out.push(
-      `the folder's tile is ${x.tile.r - x.tile.l} x ${x.tile.b - x.tile.t} px`,
+      `the tile ${x.tile.l}-${x.tile.r} is off the band ${x.head.l}-${x.head.r}`,
     );
   }
   for (const t of x.tabs) {
@@ -654,6 +665,27 @@ export async function checkFolderCorners(
         bad(`${theme}, icons only: an open folder's tile and band`, bandBad);
       }
       await shot(m, `folder-${theme}-icons`);
+      // RC10 (D1): folded, the tile is the size of a loose tab's pill.
+      const folded = await run<{ tile: Box; pill: Box | null }>(
+        m,
+        `return (async () => {
+           const r = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
+           const g = gBrowser.getAllTabGroups()[0];
+           g.collapsed = true;
+           await new Promise((ok) => setTimeout(ok, 800));
+           const loose = gBrowser.tabs.find((t) => !t.group && !t.pinned && !t.hidden);
+           const out = { tile: r(g.querySelector(".tab-group-label")),
+             pill: loose ? r(loose.querySelector(".tab-background")) : null };
+           g.collapsed = false;
+           return out;
+         })();`,
+      );
+      d[`${theme} icons only, folded`] = folded;
+      const foldedBad = tileFaults(folded.tile, folded.pill);
+      if (!folded.pill) foldedBad.push("no loose tab to compare with");
+      if (foldedBad.length) {
+        bad(`${theme}, icons only: a folded folder's tile`, foldedBad);
+      }
       await compact(m, "off");
     });
   }

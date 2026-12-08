@@ -22,6 +22,8 @@ export const FIREFOX_GROUP_ITEMS = [
 export const TAB_ITEM_NEW = "hune-folder-tab-new";
 export const TAB_ITEM_MOVE = "hune-folder-tab-move";
 export const TAB_ITEM_OUT = "hune-folder-tab-out";
+/** RC10 (D3): the only way a tab leaves its folder closed for good. */
+export const TAB_ITEM_DELETE = "hune-folder-tab-delete";
 export const FOLDER_MENU_ID = "hune-folder-menu";
 
 /** A folder as the menus show it. */
@@ -73,6 +75,7 @@ export interface TabMenuHooks {
   addToNew: () => void;
   moveTo: (folderId: string) => void;
   takeOut: () => void;
+  remove: () => void;
 }
 
 /**
@@ -110,7 +113,9 @@ export function folderTabMenu(doc: Document, hooks: TabMenuHooks): () => void {
     });
     move.append(popup);
     const out = item(doc, TAB_ITEM_OUT, hooks.takeOut);
-    added = [addNew, move, out];
+    const remove = item(doc, TAB_ITEM_DELETE, hooks.remove);
+    remove.classList.add("hune-danger");
+    added = [addNew, move, out, remove];
     if (anchor) anchor.before(...added);
     else menu.append(...added);
   };
@@ -127,13 +132,15 @@ export function folderTabMenu(doc: Document, hooks: TabMenuHooks): () => void {
       build();
     }
     const state = hooks.state();
-    const [addNew, move, out] = added;
+    const [addNew, move, out, remove] = added;
     addNew.setAttribute("label", tr("Add to a new folder"));
     addNew.hidden = !state.canFold;
     move.setAttribute("label", tr("Move to folder"));
     move.hidden = !state.canFold || !state.targets.length;
     out.setAttribute("label", tr("Remove from folder"));
     out.hidden = !state.inFolder;
+    remove.setAttribute("label", tr("Delete tab"));
+    remove.hidden = !state.inFolder;
   };
   menu.addEventListener("popupshowing", onShowing);
   return () => {
