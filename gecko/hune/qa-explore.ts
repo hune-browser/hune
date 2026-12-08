@@ -65,6 +65,31 @@ export const CLOSE_POPUPS = `
   return true;
 `;
 
+/** A pref as it was: its user value, or null when it had none. */
+type PrefValue = { value: boolean | string } | null;
+
+/** Sets a boolean or string pref; returns what it was (PrefValue). */
+export const PREF_SET = `
+  const [name, value] = arguments;
+  const P = Services.prefs;
+  const bool = typeof value === "boolean";
+  const was = P.prefHasUserValue(name)
+    ? { value: bool ? P.getBoolPref(name) : P.getStringPref(name) }
+    : null;
+  if (bool) P.setBoolPref(name, value); else P.setStringPref(name, value);
+  return was;
+`;
+
+/** Puts a pref back as PREF_SET found it. */
+export const PREF_RESTORE = `
+  const [name, was] = arguments;
+  const P = Services.prefs;
+  if (!was) P.clearUserPref(name);
+  else if (typeof was.value === "boolean") P.setBoolPref(name, was.value);
+  else P.setStringPref(name, was.value);
+  return true;
+`;
+
 /** A right click on an element (or a point of it), the way Hune's menus listen. */
 export const CONTEXT = MOUSE + `
   const [sel, where, how] = arguments;
@@ -1065,9 +1090,14 @@ export async function explore(o: PhaseOptions): Promise<void> {
         }
       }
       for (const id of initial) {
+        // The menu reads its state when it opens (popupshowing): a command
+        // sent with the menu closed leaves every check mark where it was, so
+        // read without that the first choices all looked still on and none
+        // was put back (the RC6 run's four "roundtrip" findings).
         const checked = await chrome<boolean>(
           m,
-          `return document.getElementById(arguments[0])?.getAttribute("checked") === "true";`,
+          `document.getElementById("hune-layout-menu")?.dispatchEvent(new Event("popupshowing"));
+           return document.getElementById(arguments[0])?.getAttribute("checked") === "true";`,
           [id],
         );
         if (!checked) {
@@ -1096,27 +1126,17 @@ export async function explore(o: PhaseOptions): Promise<void> {
       }
     }, { timeout: 180_000 });
     for (
-      const [name, set, unset] of [
-        [
-          "sidebar-right",
-          `Services.prefs.setBoolPref("sidebar.position_start", false);`,
-          `Services.prefs.setBoolPref("sidebar.position_start", true);`,
-        ],
-        [
-          "urlbar-in-sidebar",
-          `Services.prefs.setStringPref("hune.urlbar.position", "sidebar");`,
-          `Services.prefs.clearUserPref("hune.urlbar.position");`,
-        ],
-        [
-          "compact-on",
-          `Services.prefs.setBoolPref("hune.compact.enabled", true);`,
-          `Services.prefs.setBoolPref("hune.compact.enabled", false);`,
-        ],
-      ]
+      const [name, pref, on] of [
+        ["sidebar-right", "sidebar.position_start", false],
+        ["urlbar-in-sidebar", "hune.urlbar.position", "sidebar"],
+        ["compact-on", "hune.compact.enabled", true],
+      ] as const
     ) {
       await act(name, async (m) => {
         const g0 = await geometry(m);
-        await chrome(m, set + " return true;");
+        // Off means the pref as it was, not a fixed value: a mode left on
+        // by an earlier step would otherwise read as a lost round trip.
+        const was = await chrome<PrefValue>(m, PREF_SET, [pref, on]);
         await sleep(1200);
         await shot(m, shots, `${name}-on`);
         for (const issue of await chrome<string[]>(m, LAYOUT)) {
@@ -1124,7 +1144,7 @@ export async function explore(o: PhaseOptions): Promise<void> {
             action: name,
           });
         }
-        await chrome(m, unset + " return true;");
+        await chrome(m, PREF_RESTORE, [pref, was]);
         await sleep(1200);
         const diff = geometryDiff(g0, await geometry(m));
         if (diff.length) {
