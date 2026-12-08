@@ -159,6 +159,26 @@ Deno.test("tab menu: items that do not apply are hidden (CA-23)", () => {
   );
 });
 
+Deno.test("tab menu: its strings load however it opens, not only from the tab strip", () => {
+  // Firefox inserts browser/tabContextMenu.ftl on the first contextmenu,
+  // mouseover or focus in the tab strip only; a menu opened otherwise
+  // showed the entries it relabels blank (autotest, RC6).
+  const src = Deno.readTextFileSync(
+    new URL(
+      "../browser-features/chrome/common/hune-theme/tab-menu.ts",
+      import.meta.url,
+    ),
+  );
+  const showing = src.slice(src.indexOf("const onShowing"));
+  const translate = showing.indexOf("gBrowser.translateTabContextMenu?.()");
+  assertEq(translate > 0, true, "the popupshowing handler loads the strings");
+  assertEq(
+    translate < showing.indexOf("menu.addEventListener"),
+    true,
+    "inside the handler",
+  );
+});
+
 Deno.test("compact mode: which bars hide, and the edge zone (CA-20)", () => {
   assertEq(hiddenBars(false, "full"), { sidebar: false, topbar: false }, "off");
   assertEq(hiddenBars(true, "left"), { sidebar: true, topbar: false }, "left");

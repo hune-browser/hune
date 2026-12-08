@@ -59,23 +59,72 @@ export function shouldOpen(
   return !automation && !headless;
 }
 
-/** The tabs a Firefox-family session held, at most `max`, web pages only. */
+/**
+ * The tabs a Firefox-family session held, at most `max`, web pages only:
+ * every non-private window's tabs, and the top-level `tabs` of Zen's own
+ * zen-sessions.jsonlz4. Zen's essentials come in pinned; its glance
+ * (peek) tabs are left out.
+ */
 export function tabsFromSession(state, max = MAX_TABS) {
   const tabs = [];
-  for (const w of state?.windows ?? []) {
-    for (const tab of w.tabs ?? []) {
-      const entries = tab.entries ?? [];
+  const lists = [
+    ...(state?.windows ?? []).filter((w) => !w?.isPrivate).map((w) => w.tabs),
+    state?.tabs,
+  ];
+  for (const list of lists) {
+    for (const tab of Array.isArray(list) ? list : []) {
+      if (tab?.zenIsGlance) continue;
+      const entries = tab?.entries ?? [];
       const entry = entries[(tab.index ?? entries.length) - 1];
       if (!entry?.url || !/^(https?|ftp|file):/i.test(entry.url)) continue;
       tabs.push({
         url: entry.url,
         title: entry.title || entry.url,
-        pinned: !!tab.pinned,
+        pinned: !!(tab.pinned || tab.zenEssential),
       });
       if (tabs.length >= max) return tabs;
     }
   }
   return tabs;
+}
+
+/**
+ * The tabs of a Firefox-family profile from its session files, at most
+ * `max`. `firefox` holds the states of recovery.jsonlz4, sessionstore.jsonlz4
+ * and previous.jsonlz4 (missing ones left out): snapshots of the same
+ * session at different times, so only the newest one counts (by its
+ * `session.lastUpdate`, the first given on a tie), lest closed tabs come
+ * back. `zen` is zen-sessions.jsonlz4, where Zen also keeps its tabs (pinned
+ * and essentials among them): merged in, without the addresses the first
+ * already has.
+ *
+ * @param {{ firefox?: any[], zen?: any }} files
+ * @param {number} [max]
+ */
+export function tabsFromSessions(
+  { firefox = [], zen = null } = {},
+  max = MAX_TABS,
+) {
+  let newest = null;
+  for (const s of firefox) {
+    if (!Array.isArray(s?.windows)) continue;
+    if (
+      !newest ||
+      (s.session?.lastUpdate ?? 0) > (newest.session?.lastUpdate ?? 0)
+    ) newest = s;
+  }
+  const out = tabsFromSession(newest, max);
+  const byUrl = new Map(out.map((t) => [t.url, t]));
+  for (const tab of tabsFromSession(zen, max)) {
+    const known = byUrl.get(tab.url);
+    if (known) {
+      known.pinned ||= tab.pinned;
+      continue;
+    }
+    if (out.length >= max) break;
+    out.push(tab);
+  }
+  return out;
 }
 
 /**

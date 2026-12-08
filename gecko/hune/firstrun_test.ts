@@ -33,6 +33,7 @@ import {
   SPACES_EVENT,
   spaceSpecs,
   tabsFromSession,
+  tabsFromSessions,
   WIDTH,
   WINDOW_URL,
 } from "./chrome/modules/HuneFirstRun.sys.mjs";
@@ -151,6 +152,110 @@ Deno.test("CA-01 : open tabs of a Firefox-family session, at most 300", () => {
   };
   assertEquals(tabsFromSession(many).length, MAX_TABS);
   assertEquals(tabsFromSession(null), []);
+});
+
+// Hand-made session states (never a real profile).
+const tab = (url: string, more: Record<string, unknown> = {}) => ({
+  entries: [{ url, title: url }],
+  index: 1,
+  ...more,
+});
+const firefoxState = (lastUpdate: number, ...urls: string[]) => ({
+  session: { lastUpdate },
+  windows: [{ tabs: urls.map((u) => tab(u)) }],
+});
+
+Deno.test("zen import: tabs of every window, no private window, essentials pinned, no glance", () => {
+  const state = {
+    windows: [
+      { tabs: [tab("https://a.example/"), tab("about:newtab")] },
+      { tabs: [tab("https://b.example/", { pinned: true })] },
+      { isPrivate: true, tabs: [tab("https://private.example/")] },
+    ],
+  };
+  assertEquals(tabsFromSession(state).map((t) => t.url), [
+    "https://a.example/",
+    "https://b.example/",
+  ]);
+  // zen-sessions.jsonlz4: the tabs at the top level.
+  const zen = {
+    lastCollected: 1,
+    spaces: [{ uuid: "{s}" }],
+    tabs: [
+      tab("https://e.example/", { zenEssential: true, pinned: false }),
+      tab("https://g.example/", { zenIsGlance: true }),
+      tab("https://c.example/"),
+    ],
+  };
+  assertEquals(tabsFromSession(zen), [
+    { url: "https://e.example/", title: "https://e.example/", pinned: true },
+    { url: "https://c.example/", title: "https://c.example/", pinned: false },
+  ]);
+});
+
+Deno.test("zen import: the newest Firefox session, merged with Zen's, without repeats", () => {
+  const recovery = firefoxState(
+    300,
+    "https://a.example/",
+    "https://b.example/",
+    "https://c.example/",
+  );
+  const sessionstore = firefoxState(200, "https://a.example/");
+  const previous = firefoxState(100, "https://old.example/");
+  const zen = {
+    tabs: [
+      tab("https://a.example/", { zenEssential: true }),
+      tab("https://pinned.example/", { pinned: true }),
+    ],
+  };
+  // A copy of the profile can change the files' dates: the state's own
+  // lastUpdate decides, whatever the order.
+  for (
+    const firefox of [[recovery, sessionstore, previous], [
+      sessionstore,
+      previous,
+      recovery,
+    ]]
+  ) {
+    assertEquals(tabsFromSessions({ firefox, zen }), [
+      { url: "https://a.example/", title: "https://a.example/", pinned: true },
+      { url: "https://b.example/", title: "https://b.example/", pinned: false },
+      { url: "https://c.example/", title: "https://c.example/", pinned: false },
+      {
+        url: "https://pinned.example/",
+        title: "https://pinned.example/",
+        pinned: true,
+      },
+    ]);
+  }
+  // previous.jsonlz4 alone, Zen's file alone, nothing.
+  assertEquals(tabsFromSessions({ firefox: [previous] }).map((t) => t.url), [
+    "https://old.example/",
+  ]);
+  assertEquals(tabsFromSessions({ zen }).length, 2);
+  assertEquals(tabsFromSessions({}), []);
+  assertEquals(tabsFromSessions({ firefox: [null, { windows: null }] }), []);
+  // At most MAX_TABS, Zen's included.
+  const many = firefoxState(
+    1,
+    ...Array.from({ length: MAX_TABS - 1 }, (_, i) => `https://x.example/${i}`),
+  );
+  assertEquals(tabsFromSessions({ firefox: [many], zen }).length, MAX_TABS);
+});
+
+Deno.test("zen import: the importer reads every session file of a profile", () => {
+  const page = read("chrome/pages/import.js");
+  for (
+    const f of [
+      "recovery.jsonlz4",
+      "sessionstore.jsonlz4",
+      "previous.jsonlz4",
+      "zen-sessions.jsonlz4",
+    ]
+  ) {
+    assert(page.includes(`"${f}"`), f);
+  }
+  assert(/firstRun\.tabsFromSessions\(/.test(page));
 });
 
 Deno.test("CA-01 : first spaces: ticked names, trimmed, no repeats, six at most", () => {
