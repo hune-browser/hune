@@ -136,7 +136,6 @@ export async function checkFolderCloseKeeps(
         `gBrowser.selectedTab = tabs[3];
          await wait(600);
          TabContextMenu.contextTab = tabs[3];
-         TabContextMenu.contextTabs = [tabs[3]];
          TabContextMenu.closeContextTabs();`,
       ],
     ];
