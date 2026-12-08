@@ -199,6 +199,7 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
   },
   "qa-sidebar.ts": { '"powershell"': "moves the cursor (CI runner only)" },
   "qa.ts": { "cmd[0]": "`qa.ts step`: CI steps that are not browsers" },
+  "residue.ts": { "unpacker()": "tar or unzip, opens omni.ja to count names" },
   "update-smoke.ts": { '"taskkill"': "stops the updated Hune" },
   "upstream.ts": { '"git"': "git" },
   "visual.ts": { '"powershell"': "screen capture" },

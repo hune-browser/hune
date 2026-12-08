@@ -6,14 +6,23 @@
 //
 //   deno test -A hune/branding_residue_test.ts
 
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals, assertThrows } from "@std/assert";
+import * as path from "@std/path";
 import {
   applyEngineNameFix,
+  BRANDING_DROPPED,
   ENGINE_NAME_FIXES,
   huneLibraryValue,
   RUNTIME_FIXES,
 } from "./apply.ts";
-import { isUiShipped } from "./package.ts";
+import { isUiShipped, renameUiFiles, UI_RENAMES } from "./package.ts";
+import {
+  assertResidue,
+  countWords,
+  loadBaseline,
+  residueRegressions,
+  scanResidue,
+} from "./residue.ts";
 
 const WORDS = /floorp|ablaze|noraneko|firefox/i;
 
@@ -74,10 +83,163 @@ Deno.test("about:buildconfig text fixes name no engine", () => {
   for (const fix of fixes) assert(!WORDS.test(fix.to), fix.to);
 });
 
-Deno.test("the packaged UI has no source map and no unit test", () => {
+Deno.test("the packaged UI has no source map, no unit test, no developer notes", () => {
   assert(!isUiShipped("index.js.map", false));
   assert(!isUiShipped("Policy.test.mjs", false));
   assert(!isUiShipped("test", true));
+  assert(!isUiShipped("README.md", false));
+  assert(!isUiShipped("UPSTREAM.json", false));
   assert(isUiShipped("index.js", false));
   assert(isUiShipped("modules", true));
+  assert(isUiShipped("LEPTON", false));
+});
+
+Deno.test("UI renames: the file and its one reference take a name without an engine", () => {
+  const dir = Deno.makeTempDirSync();
+  try {
+    for (const r of UI_RENAMES) {
+      assert(WORDS.test(r.from) && !WORDS.test(r.to), r.from);
+      Deno.mkdirSync(path.join(dir, r.dir), { recursive: true });
+      Deno.writeTextFileSync(path.join(dir, r.dir, r.from), "a{}");
+      for (const ref of r.refs) {
+        Deno.writeTextFileSync(
+          path.join(dir, r.dir, ref),
+          `<link href="chrome://x/content/${r.from}" />`,
+        );
+      }
+    }
+    renameUiFiles(dir);
+    for (const r of UI_RENAMES) {
+      assertEquals(Deno.readTextFileSync(path.join(dir, r.dir, r.to)), "a{}");
+      for (const ref of r.refs) {
+        const text = Deno.readTextFileSync(path.join(dir, r.dir, ref));
+        assert(text.includes(`/${r.to}"`) && !text.includes(r.from), text);
+      }
+    }
+    // Run twice: the file is gone, so the package build stops.
+    assertThrows(() => renameUiFiles(dir));
+  } finally {
+    Deno.removeSync(dir, { recursive: true });
+  }
+});
+
+Deno.test("UI renames: a missing reference stops the package", () => {
+  const dir = Deno.makeTempDirSync();
+  try {
+    const r = UI_RENAMES[0];
+    Deno.mkdirSync(path.join(dir, r.dir), { recursive: true });
+    Deno.writeTextFileSync(path.join(dir, r.dir, r.from), "a{}");
+    for (const ref of r.refs) {
+      Deno.writeTextFileSync(path.join(dir, r.dir, ref), "<html></html>");
+    }
+    assertThrows(() => renameUiFiles(dir), Error, "expected one reference");
+  } finally {
+    Deno.removeSync(dir, { recursive: true });
+  }
+});
+
+Deno.test("branding: the About backdrop is loaded under Hune's name, Floorp's files go", () => {
+  for (const name of BRANDING_DROPPED) assert(WORDS.test(name), name);
+  const fix = RUNTIME_FIXES.find((f) => f.file.endsWith("aboutDialog.css"));
+  assert(fix);
+  assert(fix.from.includes("floorp-background.png"));
+  assert(fix.to.includes("about-background.png") && !WORDS.test(fix.to));
+});
+
+Deno.test("residue: words are counted single-byte and UTF-16, any case", () => {
+  const wide = (s: string) => [...s].flatMap((c) => [c.charCodeAt(0), 0]);
+  const bytes = new Uint8Array([
+    ...new TextEncoder().encode("Floorp noraneko ABLAZE firefox "),
+    ...wide("FloorpToast"),
+  ]);
+  assertEquals(countWords(bytes), 4);
+  assertEquals(countWords(new TextEncoder().encode("Hune")), 0);
+});
+
+Deno.test("residue: a folder's names, binaries and text are counted apart", () => {
+  const dir = Deno.makeTempDirSync();
+  try {
+    Deno.mkdirSync(path.join(dir, "noraneko"));
+    Deno.writeTextFileSync(path.join(dir, "noraneko", "a.mjs"), "Floorp x; ok");
+    Deno.writeTextFileSync(path.join(dir, "xul.dll"), "Floorp Floorp");
+    Deno.writeTextFileSync(path.join(dir, "hune.txt"), "Hune");
+    // An installed folder's uninstaller is Inno Setup's, not the package's.
+    Deno.writeTextFileSync(path.join(dir, "unins000.dat"), "noraneko");
+    const r = scanResidue(dir);
+    assertEquals([r.binaries, r.names, r.text], [2, 1, 1]);
+    assertEquals(r.paths, ["noraneko"]);
+    assertEquals(r.files["noraneko/a.mjs"], 1);
+  } finally {
+    Deno.removeSync(dir, { recursive: true });
+  }
+});
+
+Deno.test({
+  name: "residue: archives (omni.ja) are opened and counted",
+  ignore: Deno.build.os !== "windows",
+  fn() {
+    const dir = Deno.makeTempDirSync();
+    const src = Deno.makeTempDirSync();
+    try {
+      Deno.writeTextFileSync(path.join(src, "floorp-x.css"), "noraneko");
+      const out = new Deno.Command(
+        path.join(
+          Deno.env.get("SystemRoot") ?? "C:\\Windows",
+          "System32",
+          "tar.exe",
+        ),
+        {
+          args: [
+            "--format",
+            "zip",
+            "-c",
+            "-f",
+            path.join(dir, "omni.ja"),
+            "floorp-x.css",
+          ],
+          cwd: src,
+        },
+      ).outputSync();
+      assert(out.success);
+      const r = scanResidue(dir);
+      assertEquals(r.paths, ["omni.ja!/floorp-x.css"]);
+      assertEquals(r.text, 1);
+    } finally {
+      Deno.removeSync(dir, { recursive: true });
+      Deno.removeSync(src, { recursive: true });
+    }
+  },
+});
+
+Deno.test("residue: only a higher count is a regression", () => {
+  const base = { binaries: 10, names: 5, text: 100 };
+  assertEquals(residueRegressions(base, base), []);
+  assertEquals(
+    residueRegressions({ binaries: 9, names: 4, text: 99 }, base),
+    [],
+  );
+  assertEquals(
+    residueRegressions({ binaries: 10, names: 6, text: 100 }, base),
+    ["names: 6 > 5"],
+  );
+});
+
+Deno.test("residue: the Windows baseline is recorded, a package above it fails", () => {
+  const base = loadBaseline("windows");
+  assert(base);
+  for (const k of ["binaries", "names", "text"] as const) {
+    assert(Number.isInteger(base[k]) && base[k] >= 0, k);
+  }
+  assertEquals(loadBaseline("nowhere"), null);
+  const dir = Deno.makeTempDirSync();
+  try {
+    Deno.writeTextFileSync(
+      path.join(dir, "a.js"),
+      "floorp ".repeat(base.text + 1),
+    );
+    assertThrows(() => assertResidue(dir, "windows"), Error, "text:");
+    assert(assertResidue(dir, "nowhere").line.includes("baseline none"));
+  } finally {
+    Deno.removeSync(dir, { recursive: true });
+  }
 });

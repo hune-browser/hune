@@ -36,6 +36,41 @@ rest are code names (shortcut ids kept in users' prefs, CSS attributes,
 module paths) listed below. Measured with the method at the end of this
 page on an unpacked `omni.ja`, nothing launched.
 
+RC6 G9 (F1, O8): re-measured with `hune/residue.ts` on the CI portable zip
+of 2026-12-07 23:05 UTC (test page, full packs; no shipped file gained or
+lost one of the words up to gecko 243e1ad), every file, `omni.ja` and
+`browser/omni.ja` opened, single-byte and UTF-16, any case:
+
+| Count | Before | After G9 | What it is |
+| --- | --- | --- | --- |
+| binaries | 2733 | 2733 | `.exe`/`.dll`; 2000+ are compiled build paths, the rest is listed below |
+| names | 20 | 17 | paths whose own name says floorp, noraneko or ablaze |
+| text | 3256 | 3243 | every other file; 2,900 are code names in `noraneko/` |
+
+"After" is G9 replayed on that package with the real functions
+(`isUiShipped`, `renameUiFiles`, `BRANDING_DROPPED`, `RUNTIME_FIXES`,
+`packOmni`), then `package.ts --check-names`. What G9 removed:
+
+| Where | What | Class | Fix |
+| --- | --- | --- | --- |
+| `chrome://branding/content/` (Gecko lists the folder) | `floorp-background.png`, the About backdrop | visible | `about-background.png`; its one reference in the branding's `aboutDialog.css` is a runtime fix |
+| same folder | `floorp-pb-toolbar-icon.ico`, read by nothing (searched in `xul.dll`, `hune.exe`, `private_browsing.exe`, both `omni.ja`) | visible | removed (`apply.ts` `BRANDING_DROPPED`) |
+| `chrome://noraneko-pages-aboutdialog/content/` | `floorp-theme.css` | visible | `about-theme.css`, its one link in `aboutDialog.html` (`package.ts` `UI_RENAMES`) |
+| `noraneko/skin/` | `README.md` (2), `lepton/UPSTREAM.json`: Floorp's developer notes, never loaded | detectable | not packaged (`isUiShipped`) |
+
+The ratchet: `hune/residue-baseline.json` holds the highest counts.
+`package.ts` counts the packed folder (Windows) and the QA step `file-names`
+(`--check-names` on the installed folder, Inno Setup's `unins000.*` left
+out) counts it again; either fails above the baseline. A lower count:
+lower the baseline in the same change. A new name: remove it; never raise
+the baseline without a line here saying why. A comment in Hune's own CSS
+or prefs that says Floorp is counted too (they are shipped as written).
+
+Checked and clean (no word): window class names (none among `xul.dll`'s
+strings), process names, `application.ini`, `platform.ini`, the installer
+(`hune.iss`, Hune's), profile folders, file properties (version values,
+RC4), the Start menu shortcut (Inno Setup, `hune.iss`).
+
 Earlier rounds (RC3, RC4), unchanged: `Software\Ablaze\Floorp` registry paths
 (`Software\Hune\Hune-Web`), `floorp.exe` launcher and its app data,
 `private_browsing.exe` target, `.exe` version info, `Installer\<hash>` key.
@@ -54,6 +89,12 @@ Earlier rounds (RC3, RC4), unchanged: `Software\Ablaze\Floorp` registry paths
 | `omni.ja` | `resource://noraneko/`, `chrome://noraneko-*`, `noraneko/` folder, `NR*` actors, `floorp.*` prefs, `AppConstants` `MOZ_APP_NAME: "floorp"`, `@floorp.app` | internal | code paths and pref names; prefs are renamed to `hune.*` at packaging where Hune uses them (`rename.json`); the folder name is a resource root every Floorp module imports |
 | `omni.ja` | `one.ablaze.floorp` (macOS, Flatpak), `floorp-*.png` icon picker files | internal | other platforms; the icon picker is off |
 | `omni.ja` | `floorpWebPanelId`, `floorp-browser-quit-requested` | internal | event and parameter names |
+| `xul.dll` | `resource://noraneko/modules/pwa/SsbCommandLineHandler.sys.mjs` (twice) | internal | compiled in: renaming the `noraneko` resource root breaks the web app command line; the `chrome://noraneko*` packages stay with it (devtools only) |
+| `omni.ja` `noraneko/resource/` | 14 module files named `Floorp*`, `Noraneko*`, `migrate-floorp-names` (and `noraneko/`, `noraneko.manifest`, `skin/noraneko`) | detectable (devtools, chrome:// listing) | Floorp's module names: a rename touches every import in Floorp's tree, and each upstream merge |
+| `nmhproxy.exe` | narrow `floorp` (the program it starts) | internal | Firefox Bridge's native messaging proxy, not used by Hune; compiled in |
+| `browser/omni.ja` | `browserIcon.ftl`: 34 labels "Floorp ..." of the taskbar icon picker | visible only if the picker shows | the picker is off (`browser.shell.customIcon.enabled` false); the file is the runtime's |
+| `browser/omni.ja` `defaults/preferences/hune.js` | `app.feedback.baseURL` = docs.floorp.app (runtime line), comments of Hune's prefs | detectable (about:config shows the value Hune sets, "") | overridden later in the same file; comments ship as written |
+| `omni.ja` `hune/theme/*.css` | 20 words in comments and Floorp's ids (`.floorp-split-handle`, `#floorp-split-drop-overlay`) | detectable | the ids are Floorp's elements; comments ship as written |
 | `application.ini`, `platform.ini` | no Floorp text: `Vendor=Hune`, `Name=Hune`; `ID` is Firefox's (extension compatibility) | n/a | by design |
 | user agent | `Firefox/161.0`: sites decide on it | visible to sites | compatibility, not branding |
 | `brand.ftl` (all languages), `THIRD-PARTY-NOTICES.md`, `HUNE-BUILD.txt`, `about:license` | credits and licences | visible | wanted: MPL-2.0 attributions |
@@ -65,9 +106,12 @@ users.
 ## Method
 
 ```
-unzip omni.ja browser/omni.ja into their own folders
-deno run -A <scan> <folder> floorp,ablaze,noraneko     # narrow and UTF-16, per file
+deno run -A hune/residue.ts <unpacked Hune folder> [--top 40] [--json]
 ```
+
+It opens every `.ja` archive in a temporary folder, counts the three words
+(single-byte and UTF-16, any case) per file and per path, prints the top
+files and every path, and exits 1 above `hune/residue-baseline.json`.
 
 Registry names at launch are checked by `hune/installer/registry-names.ps1`
 (QA `registry-names`, green since RC4).

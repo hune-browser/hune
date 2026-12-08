@@ -354,6 +354,17 @@ function brandExecutables(binDir: string, log: (m: string) => void): void {
   );
 }
 
+/**
+ * Files of the runtime's branding folder named after Floorp and removed:
+ * the About photo (now about-background.png) and a private-window icon that
+ * no script, stylesheet or binary of the runtime names (searched in xul.dll,
+ * hune.exe, private_browsing.exe and both omni.ja, RC6 F1).
+ */
+export const BRANDING_DROPPED = [
+  "floorp-background.png",
+  "floorp-pb-toolbar-icon.ico",
+];
+
 function applyBranding(binDir: string, options: ApplyOptions): void {
   const log = options.log ?? console.log;
   const loc = path.join(HUNE_DIR, "branding", "locale");
@@ -430,16 +441,18 @@ function applyBranding(binDir: string, options: ApplyOptions): void {
     path.join(HUNE_DIR, "branding", "wordmark-sand.svg"),
     path.join(brandingDir, "firefox-wordmark.svg"),
   );
-  copyFile(
-    path.join(icons, "private", "private.ico"),
-    path.join(brandingDir, "floorp-pb-toolbar-icon.ico"),
-  );
   // About dialog backdrop: Floorp's photo replaced by an original night
-  // sky (hune/branding/about-background.sh builds it).
+  // sky (hune/branding/about-background.sh builds it), under Hune's name:
+  // chrome://branding/content/ lists the folder. Its one reference, in the
+  // branding's aboutDialog.css, is a runtime fix (RUNTIME_FIXES).
   copyFile(
     path.join(HUNE_DIR, "branding", "about-background.png"),
-    path.join(brandingDir, "floorp-background.png"),
+    path.join(brandingDir, "about-background.png"),
   );
+  for (const name of BRANDING_DROPPED) {
+    const file = path.join(brandingDir, name);
+    if (existsSync(file)) Deno.removeSync(file);
+  }
   if (existsSync(path.join(binDir, "browser/VisualElements"))) {
     // Windows Start tiles use these PNGs.
     for (
@@ -890,6 +903,19 @@ export const RUNTIME_FIXES = [
     from,
     to,
   })),
+  {
+    // The About dialog's backdrop, renamed in the package (BRANDING_DROPPED).
+    file: path.join(
+      "browser",
+      "chrome",
+      "browser",
+      "content",
+      "branding",
+      "aboutDialog.css",
+    ),
+    from: 'url("chrome://branding/content/floorp-background.png")',
+    to: 'url("chrome://branding/content/about-background.png")',
+  },
   ...["about:newtab", "about:home", "about:welcome"].map((page) => ({
     // The tab of about:home, about:newtab and about:welcome showed the
     // application's icon (icon32.png) while Hune's own pages show the page
