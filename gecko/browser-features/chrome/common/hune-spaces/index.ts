@@ -50,7 +50,7 @@ import {
   LOOKS_PREF,
   PURPOSES,
 } from "./looks.ts";
-import { iconSvg, openSpaceCard } from "./dialog.ts";
+import { glowOf, iconSvg, openSpaceCard } from "./dialog.ts";
 
 function renameSpace(id: string, name: string): void {
   setWorkspacesDataStore("data", (prev) => {
@@ -241,6 +241,17 @@ function setupSpaces(names: string[], service: SpacesService | null): void {
   if (firstId && rest.length) service.changeWorkspace(firstId);
 }
 
+function isPrivateWindow(): boolean {
+  try {
+    const { PrivateBrowsingUtils } = ChromeUtils.importESModule(
+      "resource://gre/modules/PrivateBrowsingUtils.sys.mjs",
+    ) as { PrivateBrowsingUtils: { isWindowPrivate(w: Window): boolean } };
+    return PrivateBrowsingUtils.isWindowPrivate(window);
+  } catch {
+    return false;
+  }
+}
+
 type Tab = XULElement & {
   pinned: boolean;
   label: string;
@@ -293,16 +304,7 @@ function spaceMenu(
   };
 
   // A private window keeps nothing after it closes: no snapshot there.
-  const isPrivate = () => {
-    try {
-      const { PrivateBrowsingUtils } = ChromeUtils.importESModule(
-        "resource://gre/modules/PrivateBrowsingUtils.sys.mjs",
-      ) as { PrivateBrowsingUtils: { isWindowPrivate(w: Window): boolean } };
-      return PrivateBrowsingUtils.isWindowPrivate(window);
-    } catch {
-      return false;
-    }
-  };
+  const isPrivate = isPrivateWindow;
 
   const save = () => {
     const id = selectedWorkspaceID();
@@ -399,6 +401,9 @@ export default class HuneSpaces extends NoraComponentBase {
   init(): void {
     const container = document.getElementById("sidebar-container");
     if (!container) return;
+    // A private window has no spaces (RC10, B5): no space bar, no space
+    // menu; private.css hides the runtime's own space entries there.
+    if (isPrivateWindow()) return;
 
     const root = document.createElement("div");
     root.id = SWITCHER_ID;
@@ -546,9 +551,15 @@ export default class HuneSpaces extends NoraComponentBase {
         root.hidden = list.length === 0;
         const html = document.documentElement;
         const current = list.find((s) => s.selected);
-        // A change of space: the tab list comes in with the wind (hune.css).
+        // A change of space: the tab list slides in from the side of the
+        // space it goes to (RC10, B4; space-theme.css).
         if (current && lastSpace && current.id !== lastSpace) {
-          html.setAttribute("hune-space-switching", "");
+          const from = list.findIndex((s) => s.id === lastSpace);
+          const to = list.indexOf(current);
+          html.setAttribute(
+            "hune-space-switching",
+            from >= 0 && to < from ? "prev" : "next",
+          );
           clearTimeout(switchTimer);
           switchTimer = setTimeout(
             () => html.removeAttribute("hune-space-switching"),
@@ -565,6 +576,8 @@ export default class HuneSpaces extends NoraComponentBase {
           html.style.removeProperty("--hune-space");
           html.removeAttribute("hune-space-tinted");
         }
+        // The glow is a switch of its own, with or without a theme (B1).
+        html.toggleAttribute("hune-space-noglow", !!chosen && !glowOf(chosen));
         // The name: the spaces mark (or, with icons on, the space's icon).
         const showIcons = icons();
         root.toggleAttribute("hune-icons", showIcons);
@@ -636,6 +649,7 @@ export default class HuneSpaces extends NoraComponentBase {
       Services.prefs.removeObserver(LOOKS_PREF, looksObserver);
       Services.prefs.removeObserver(SPACE_ICONS_PREF, iconsObserver);
       document.documentElement.removeAttribute("hune-space-tinted");
+      document.documentElement.removeAttribute("hune-space-noglow");
       dispose();
       root.remove();
       slot.remove();

@@ -21,13 +21,16 @@ export async function runAllTests(): Promise<void> {
       { closeWithLastTab: false, exitWorkspace: true },
       { closeWithLastTab: true, exitWorkspace: false },
     ].map(({ closeWithLastTab, exitWorkspace }) => ({
+      // Hune (RC10, B2): the workspace stays, with a new tab in it.
       name:
-        `last visible tab switches to preserved workspace (native ${closeWithLastTab}, workspace exit ${exitWorkspace})`,
+        `last visible tab leaves a new tab in its workspace (native ${closeWithLastTab}, workspace exit ${exitWorkspace})`,
       fn: () =>
         withWindows(closeWithLastTab, exitWorkspace, async (open) => {
           const win = await open();
+          const before = win.workspacesFuncs?.getSelectedWorkspaceID();
           const hidden = addHiddenWorkspace(win);
-          win.gBrowser.removeTab(win.gBrowser.selectedTab, { animate: false });
+          const closing = win.gBrowser.selectedTab;
+          win.gBrowser.removeTab(closing, { animate: false });
           await settle();
           assert(
             !win.closed,
@@ -38,13 +41,20 @@ export async function runAllTests(): Promise<void> {
             "hidden user tab survives",
           );
           assertEquals(
-            win.gBrowser.selectedTab,
-            hidden,
-            "remaining workspace becomes selected",
+            win.workspacesFuncs?.getSelectedWorkspaceID(),
+            before,
+            "the workspace stays the current one",
+          );
+          const selected = win.gBrowser.selectedTab;
+          assert(selected !== hidden && selected !== closing, "a new tab");
+          assertEquals(
+            selected.getAttribute(WORKSPACE_TAB_ATTRIBUTION_ID),
+            before,
+            "the new tab is in the workspace",
           );
           assert(
-            !hidden.hasAttribute("hidden"),
-            "remaining workspace becomes visible",
+            hidden.hasAttribute("hidden"),
+            "the other workspace stays hidden",
           );
         }),
     })),

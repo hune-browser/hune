@@ -119,13 +119,18 @@ function testInk(): void {
     fill: "gradient",
     stops: ["rose", "lavender"],
   };
-  assertEquals(inkOf(t, "day"), "#7A58B4", "gradient: ink of the 2nd stop");
+  assertEquals(inkOf(t, "day"), "#9A5446", "gradient: ink of the 1st stop");
   assertEquals(inkOf({ ...t, fill: "plain" }, "day"), "#9A5446", "plain: 1st");
   const custom = customColor("#F1B48E", "day");
   assertEquals(
     inkOf({ ...t, stops: ["apricot", custom] }, "night"),
     "#E8A070",
     "a picked 2nd stop: the 1st stop's preset ink",
+  );
+  assertEquals(
+    inkOf({ ...t, stops: ["sky", "rose", "sand"] }, "day"),
+    "#3A6A86",
+    "B3: three stops, still the space's own (1st) colour",
   );
   assertEquals(
     lookColorOf({ ...t, stops: ["apricot", custom] }),
@@ -173,6 +178,14 @@ function testStorage(): void {
   assertEquals(odd?.blur, 40, "blur clamped");
   assertEquals(odd?.transparency, 0, "transparency clamped");
   assertEquals(odd?.stops[1], "sage", "one stop is both");
+  const three = fromFlat(toFlat({
+    ...defaultTheme(),
+    fill: "gradient",
+    stops: ["sky", "rose", customColor("#8C7BD6", "day")],
+    angle: 200,
+  }));
+  assertEquals(three?.stops.length, 3, "B1: three colours are kept");
+  assertEquals(three?.angle, 200, "B1: the angle is kept");
   assertEquals(fromFlat({ c1: "sage" })?.fill, "plain", "plain by default");
   assertEquals(normalizeAngle(-45), 315, "negative angle");
 }
@@ -206,6 +219,12 @@ function testVars(): void {
     "night",
   );
   assertEquals(plain.g2, plain.g1, "plain: one colour");
+  assertEquals(plain.gm, plain.g1, "plain: the middle too");
+  const tri = resolve(
+    { ...defaultTheme(), fill: "gradient", stops: ["sky", "rose", "sage"] },
+    "day",
+  );
+  assertEquals(tri.gm, readableFrame(PRESETS[3].day, "day"), "B1: middle stop");
   assertEquals(DIRECTIONS.length, 8, "eight quick directions");
   assertEquals(BASE.day, "#F5ECDF", "day base is the frame token");
 }

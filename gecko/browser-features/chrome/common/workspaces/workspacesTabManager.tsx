@@ -265,22 +265,15 @@ export class WorkspacesTabManager {
         // Check if exitOnLastTabClose is enabled - if not, just create a new tab
         // and switch to another workspace instead of closing the window.
         if (!exitOnLastTabClose) {
-          if (replacementTab) {
-            this.reuseOrReplaceTrackedReplacement(
-              replacementTab,
-              closingWorkspaceId,
-              false,
-            );
-          }
-
-          // Find the first workspace with tabs and switch to it
-          const firstOtherTab = otherWorkspaceTabs[0];
-          const targetWorkspaceId = this.getWorkspaceIdFromAttribute(
-            firstOtherTab,
+          // Hune (RC10, B2): stay in this workspace with a new tab in it,
+          // as when it is the window's last tab, rather than jumping to
+          // another workspace.
+          this.reuseOrReplaceTrackedReplacement(
+            replacementTab,
+            closingWorkspaceId,
+            true,
           );
-          if (targetWorkspaceId) {
-            this.changeWorkspace(targetWorkspaceId);
-          }
+          this.updateTabsVisibility();
           return;
         }
 

@@ -1,8 +1,11 @@
 /* Hune's private window (v0.9 plan, P5, finding 22): the night theme in a
  * warm graphite instead of violet, no gradient, a small pill with Hune's
- * private mark (the mark's second stroke fading out: nothing is kept), and
- * Hune's own about:privatebrowsing. Loaded by hune.css (the window) and by
- * pages.css (the page, as a user sheet).
+ * private mark, and Hune's own about:privatebrowsing. The mark is Hune's
+ * own two strokes, whole (RC10, B5: the half-faded stroke read as an odd,
+ * broken logo); on the page it sits on a graphite tile edged in sand. Both
+ * SVGs are drawn from hune/branding's mark paths, nothing borrowed.
+ * Loaded by hune.css (the window) and by pages.css (the page, as a user
+ * sheet).
  */
 
 /* ------------------------------------------------------------ the window */
@@ -30,6 +33,14 @@
 :root[privatebrowsingmode="temporary"] sidebar-main,
 :root[privatebrowsingmode="temporary"] #sidebar-container {
   background-image: none !important;
+}
+
+/* RC10 (B5): a private window is always night and has no spaces. The main
+   menu's day / night row, the space bar (hune-spaces does not build it
+   there), the runtime's space button and "Move to another space" are
+   left out. */
+:root[privatebrowsingmode="temporary"] :is(#hune-appmenu-theme, #hune-spaces, #workspaces-toolbar-button, #context_MoveTabToOtherWorkspace) {
+  display: none !important;
 }
 
 /* Firefox draws a few of the window's own surfaces in the pages' colour

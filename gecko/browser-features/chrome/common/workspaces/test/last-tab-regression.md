@@ -20,8 +20,8 @@ Expected behavior:
 | ------------------------------------- | ------------------------------------ | ---------------------- | ---------------------------------------------------------------------------- |
 | false                                 | no                                   | either                 | Keep the window with one replacement tab                                     |
 | true                                  | no                                   | either                 | Native window closure, including when another window has hidden tabs (#2684) |
-| false                                 | yes                                  | either                 | Keep the window and switch to the remaining workspace                        |
-| true                                  | yes                                  | false                  | Keep the window and switch to the remaining workspace                        |
+| false                                 | yes                                  | either                 | Keep the window and the workspace, with a new tab in it (Hune, B2)           |
+| true                                  | yes                                  | false                  | Keep the window and the workspace, with a new tab in it (Hune, B2)           |
 | true                                  | yes                                  | true                   | Preserve a replacement and hidden workspace tabs in the closing session      |
 
 The native preference is never written by Workspace. The Runtime prevents its

@@ -12,7 +12,17 @@ import {
   parseLooks,
   PURPOSES,
 } from "../looks.ts";
-import { freeColor, themeKind, withTheme } from "../card.ts";
+import {
+  addStop,
+  angleAt,
+  freeColor,
+  gradientColors,
+  removeStop,
+  setAngle,
+  setStop,
+  themeKind,
+  withTheme,
+} from "../card.ts";
 import {
   assert,
   assertEquals,
@@ -108,8 +118,43 @@ function testCardTheme(): void {
   assertEquals(themeKind(grad), "gradient", "gradient");
   assertEquals(grad.theme?.glow, false, "the glow switch");
   assert(String(grad.theme?.c1).startsWith("#2E86C1/"), "a free colour stop");
-  assertEquals(grad.theme?.c2, "sand", "a second colour");
+  assertEquals(grad.theme?.c2, "lavender", "a second colour");
   assertEquals(withTheme(grad, "none", true).theme, undefined, "tint only");
+}
+
+function testCardGradient(): void {
+  const base = { icon: "book", color: "sky", purpose: "work" };
+  let look = withTheme(base, "gradient", true);
+  look = setStop(look, 1, "rose");
+  look = addStop(look);
+  look = setStop(look, 2, "#2E86C1");
+  look = setAngle(look, 405);
+  assertEquals(
+    gradientColors(look).join(),
+    "sky,rose,#2E86C1",
+    "three colours, each its own",
+  );
+  assertEquals(look.theme?.angle, 45, "the angle wraps");
+  assertEquals(addStop(look), look, "three at most");
+  look = setStop(look, 0, "sage");
+  assertEquals(look.color, "sage", "the first colour is the space's");
+  assertEquals(gradientColors(look).join(), "sage,rose,#2E86C1", "rest kept");
+  const two = removeStop(look, 1);
+  assertEquals(gradientColors(two).join(), "sage,#2E86C1", "one removed");
+  assertEquals(removeStop(two, 1), two, "two at least");
+  assertEquals(
+    gradientColors(withTheme(withTheme(look, "plain", true), "gradient", true))
+      .join(),
+    "sage,violet",
+    "back from plain: a fresh second colour (the lavender preset)",
+  );
+  assertEquals(
+    gradientColors(setStop(two, 1, "teal"))[1],
+    COLORS.teal,
+    "teal shares sky's preset: kept as its own colour",
+  );
+  assertEquals(angleAt(1, 0), 90, "right is 90");
+  assertEquals(angleAt(0, 1), 180, "down is 180");
 }
 
 export async function runAllTests(): Promise<void> {
@@ -126,6 +171,10 @@ export async function runAllTests(): Promise<void> {
     },
     { name: "RC6 B4 : a free colour for a space", fn: testFreeColour },
     { name: "RC6 B4 : the card sets the theme", fn: testCardTheme },
+    {
+      name: "RC10 B1 : up to three colours and an angle",
+      fn: testCardGradient,
+    },
   ];
   await runTests("huneSpacesLooks.test.ts", tests);
 }

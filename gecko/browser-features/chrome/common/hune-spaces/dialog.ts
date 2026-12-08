@@ -5,9 +5,10 @@
 // The space card: a floating card over a blurred window, to create a space
 // or edit one. It is the only editor of a space (RC6, B4): what the space is
 // for (new space only; it suggests an icon and a colour), a name, an icon, a
-// colour (a preset or a free "#RRGGBB"), the theme (a tint only, plain or
-// gradient, with or without the glow), and for a new space whether it keeps
-// its own cookies and sign-ins.
+// colour (a preset or a free "#RRGGBB"), the background of the window
+// (none, plain, or a gradient of two or three colours at an angle; RC10,
+// B1), the glow on its own switch, a preview of the result, and for a new
+// space whether it keeps its own cookies and sign-ins.
 
 import { tr } from "../hune-theme/locale.ts";
 import {
@@ -18,16 +19,30 @@ import {
   PURPOSES,
   type SpaceLook,
 } from "./looks.ts";
-import { fromFlat } from "../hune-space-theme/model.ts";
 import {
+  DIRECTIONS,
+  fromFlat,
+  MAX_STOPS,
+  mix,
+  resolve as resolveTheme,
+} from "../hune-space-theme/model.ts";
+import {
+  addStop,
+  angleAt,
+  angleOf,
   freeColor,
+  glowOf,
+  gradientColors,
+  removeStop,
+  setAngle,
+  setStop,
   THEME_KINDS,
   type ThemeKind,
   themeKind,
   withTheme,
 } from "./card.ts";
 
-export { freeColor, THEME_KINDS, type ThemeKind, themeKind, withTheme };
+export { freeColor, glowOf, THEME_KINDS, type ThemeKind, themeKind, withTheme };
 
 const XHTML = "http://www.w3.org/1999/xhtml";
 const SVG = "http://www.w3.org/2000/svg";
@@ -93,8 +108,10 @@ export function openSpaceCard(
     // Until the user picks an icon or a colour, the purpose chooses them.
     let iconTouched = options.mode === "edit";
     let colorTouched = options.mode === "edit";
-    let glowOn = fromFlat(look.theme)?.glow ?? true;
+    let glowOn = glowOf(look);
     let hexOpen = false;
+    /** The gradient colour the swatches edit; 0 is the space's own. */
+    let stopIndex = 0;
 
     const overlay = h(doc, "div");
     overlay.id = DIALOG_ID;
@@ -153,15 +170,17 @@ export function openSpaceCard(
     hexInput.setAttribute("aria-label", tr("Hex colour"));
     hexRow.append(hexDot, hexInput);
 
+    // The theme (RC10, B1): plain, a gradient, or only the panel's
+    // background tinted; the glow is its own switch in each.
     const themeLabel = h(doc, "p", "hsc-label", tr("Theme"));
     const themeRow = h(doc, "div", "hsc-theme");
     const kinds = h(doc, "div", "hsc-seg");
     kinds.setAttribute("role", "radiogroup");
     kinds.setAttribute("aria-label", tr("Theme"));
     const kindLabel: Record<ThemeKind, string> = {
-      none: "Tint",
       plain: "Plain",
       gradient: "Gradient",
+      none: "Background",
     };
     for (const kind of THEME_KINDS) {
       const b = h(doc, "button", "", tr(kindLabel[kind]));
@@ -170,10 +189,121 @@ export function openSpaceCard(
       b.dataset.key = kind;
       b.addEventListener("click", () => {
         look = withTheme(look, kind, glowOn);
+        if (kind !== "gradient") stopIndex = 0;
         paint();
       });
       kinds.append(b);
     }
+
+    // A gradient's colours: the swatches below edit the one chosen here.
+    const stopNames = ["First colour", "Second colour", "Third colour"];
+    const stopsRow = h(doc, "div", "hsc-stops");
+    stopsRow.setAttribute("role", "radiogroup");
+    stopsRow.setAttribute("aria-label", tr("Colour"));
+    const stopButtons = stopNames.map((text, i) => {
+      const b = h(doc, "button", "hsc-stop");
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-label", tr(text));
+      b.title = tr(text);
+      b.dataset.index = String(i);
+      b.addEventListener("click", () => {
+        stopIndex = i;
+        hexOpen = false;
+        paint();
+      });
+      return b;
+    });
+    const addStopButton = h(doc, "button", "hsc-stop-add");
+    addStopButton.type = "button";
+    addStopButton.setAttribute("aria-label", tr("Add a colour"));
+    addStopButton.title = tr("Add a colour");
+    addStopButton.append(iconSvg(doc, "plus"));
+    addStopButton.addEventListener("click", () => {
+      look = addStop(look);
+      stopIndex = gradientColors(look).length - 1;
+      paint();
+    });
+    const removeStopButton = h(doc, "button", "hsc-stop-remove", tr("Remove"));
+    removeStopButton.type = "button";
+    removeStopButton.addEventListener("click", () => {
+      look = removeStop(look, stopIndex);
+      stopIndex = Math.min(stopIndex, gradientColors(look).length - 1);
+      paint();
+    });
+    stopsRow.append(...stopButtons, addStopButton, removeStopButton);
+
+    // The gradient's angle: a dial (drag, arrows) and eight directions.
+    const angleLabel = h(doc, "p", "hsc-label", tr("Orientation"));
+    const angleRow = h(doc, "div", "hsc-angle");
+    const dial = h(doc, "span", "hsc-dial");
+    dial.tabIndex = 0;
+    dial.setAttribute("role", "slider");
+    dial.setAttribute("aria-label", tr("Orientation"));
+    dial.setAttribute("aria-valuemin", "0");
+    dial.setAttribute("aria-valuemax", "359");
+    const quick = h(doc, "div", "hsc-quick");
+    quick.setAttribute("role", "radiogroup");
+    quick.setAttribute("aria-label", tr("Orientation"));
+    const angleValue = h(doc, "span", "hsc-angle-value");
+    const turnTo = (deg: number) => {
+      look = setAngle(look, deg);
+      paint();
+    };
+    for (const deg of DIRECTIONS) {
+      const b = h(doc, "button");
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.dataset.angle = String(deg);
+      b.setAttribute("aria-label", `${tr("Orientation")} ${deg}°`);
+      b.title = `${deg}°`;
+      const arrow = iconSvg(doc, "plus");
+      arrow.firstElementChild?.setAttribute("d", "M12 19V5M7 10l5-5 5 5");
+      arrow.style.transform = `rotate(${deg}deg)`;
+      b.append(arrow);
+      b.addEventListener("click", () => turnTo(deg));
+      quick.append(b);
+    }
+    const fromPointer = (e: PointerEvent) => {
+      const r = dial.getBoundingClientRect();
+      turnTo(
+        angleAt(
+          e.clientX - (r.left + r.width / 2),
+          e.clientY - (r.top + r.height / 2),
+        ),
+      );
+    };
+    dial.addEventListener("pointerdown", (e) => {
+      dial.setPointerCapture(e.pointerId);
+      dial.focus();
+      fromPointer(e);
+    });
+    dial.addEventListener("pointermove", (e) => {
+      if (dial.hasPointerCapture(e.pointerId)) fromPointer(e);
+    });
+    dial.addEventListener("keydown", (e) => {
+      const step = e.shiftKey ? 1 : 15;
+      const now = angleOf(look);
+      const next = e.key === "ArrowRight" || e.key === "ArrowUp"
+        ? now + step
+        : e.key === "ArrowLeft" || e.key === "ArrowDown"
+        ? now - step
+        : e.key === "Home"
+        ? 0
+        : null;
+      if (next === null) return;
+      e.preventDefault();
+      turnTo(next);
+    });
+    angleRow.append(dial, quick, angleValue);
+
+    // What the window will look like: the frame, the sidebar's glow, the
+    // selected tab in the controls' colour and the page card.
+    const preview = h(doc, "div", "hsc-preview");
+    preview.setAttribute("aria-hidden", "true");
+    const pvSide = h(doc, "span", "hsc-pv-side");
+    for (let i = 0; i < 3; i++) pvSide.append(h(doc, "i"));
+    preview.append(pvSide, h(doc, "span", "hsc-pv-page"));
     const glow = h(doc, "button", "hsc-switch");
     glow.type = "button";
     glow.setAttribute("role", "switch");
@@ -222,11 +352,15 @@ export function openSpaceCard(
     card.append(
       iconLabel,
       icons,
-      colorLabel,
-      colors,
-      hexRow,
       themeLabel,
       themeRow,
+      colorLabel,
+      stopsRow,
+      colors,
+      hexRow,
+      angleLabel,
+      angleRow,
+      preview,
     );
     if (options.mode === "create") card.append(own);
     card.append(actions);
@@ -235,8 +369,42 @@ export function openSpaceCard(
     const radio = (b: Element, on: boolean) =>
       b.setAttribute("aria-checked", String(on));
 
+    function paintPreview(kind: ThemeKind): void {
+      const mode = doc.documentElement?.getAttribute("hune-theme") === "night"
+        ? "night"
+        : "day";
+      const theme = fromFlat(look.theme);
+      const r = theme ? resolveTheme(theme, mode) : null;
+      // Background only: the light tint of the frame (sidebar.css, "the
+      // window in the colour of its space").
+      const own = colorValue(look.color);
+      const tint = mode === "day"
+        ? mix(own, "#FFFFFF", 0.24)
+        : mix(own, "#121016", 0.09);
+      const vars: Record<string, string> = {
+        "--pv-g1": r?.g1 ?? tint,
+        "--pv-gm": r?.gm ?? tint,
+        "--pv-g2": r?.g2 ?? tint,
+        "--pv-soft": r ? "58%" : "100%",
+        "--pv-angle": `${r?.angle ?? 180}deg`,
+        "--pv-spread": `${r?.spread ?? 50}%`,
+        // Without a theme the selected tab takes the space's colour.
+        "--pv-ink": r?.ink ?? own,
+        "--pv-glow": glowOn ? (r?.ink ?? own) : "transparent",
+      };
+      for (const [k, v] of Object.entries(vars)) {
+        preview.style.setProperty(k, v);
+      }
+      preview.dataset.kind = kind;
+    }
+
     function paint(): void {
+      const kind = themeKind(look);
+      const colours = gradientColors(look);
+      if (kind !== "gradient" || stopIndex >= colours.length) stopIndex = 0;
+      const current = colours[stopIndex] ?? look.color;
       const color = colorValue(look.color);
+      const editing = colorValue(current);
       card.style.setProperty("--hsc-color", color);
       badge.replaceChildren(iconSvg(doc, look.icon));
       for (const b of purposes.children) {
@@ -245,33 +413,55 @@ export function openSpaceCard(
       for (const b of icons.children) {
         radio(b, (b as HTMLElement).dataset.key === look.icon);
       }
-      const free = !(look.color in COLORS);
+      // A swatch is the colour edited by its key or by its value (a second
+      // stop in teal is kept as teal's own value, card.ts setStop).
+      const swatch = (key: string) =>
+        key === current || COLORS[key] === editing;
+      const free = !Object.keys(COLORS).some(swatch);
       for (const b of colors.children) {
         const key = (b as HTMLElement).dataset.key;
-        radio(b, key ? key === look.color : free);
+        radio(b, key ? swatch(key) : free);
       }
-      if (free) custom.style.setProperty("--swatch", color);
+      if (free) custom.style.setProperty("--swatch", editing);
       else custom.style.removeProperty("--swatch");
       hexRow.hidden = !free && !hexOpen;
-      hexRow.style.setProperty("--swatch", color);
+      hexRow.style.setProperty("--swatch", editing);
       if (doc.activeElement !== hexInput) {
-        hexInput.value = color;
+        hexInput.value = editing;
         hexInput.removeAttribute("invalid");
       }
-      const kind = themeKind(look);
       for (const b of kinds.children) {
         radio(b, (b as HTMLElement).dataset.key === kind);
       }
       glow.setAttribute("aria-checked", String(glowOn));
-      glow.hidden = kind === "none";
+      // The gradient's own rows.
+      const gradient = kind === "gradient";
+      stopsRow.hidden = !gradient;
+      angleLabel.hidden = !gradient;
+      angleRow.hidden = !gradient;
+      stopButtons.forEach((b, i) => {
+        b.hidden = i >= colours.length;
+        if (i < colours.length) {
+          b.style.setProperty("--swatch", colorValue(colours[i]));
+        }
+        radio(b, i === stopIndex);
+      });
+      addStopButton.hidden = colours.length >= MAX_STOPS;
+      removeStopButton.hidden = stopIndex === 0 || colours.length <= 2;
+      const angle = angleOf(look);
+      dial.style.setProperty("--hsc-angle", `${angle}deg`);
+      dial.setAttribute("aria-valuenow", String(angle));
+      dial.setAttribute("aria-valuetext", `${angle}°`);
+      angleValue.textContent = `${angle}°`;
+      for (const b of quick.children) {
+        radio(b, Number((b as HTMLElement).dataset.angle) === angle);
+      }
+      paintPreview(kind);
     }
 
     function setColor(color: string): void {
-      colorTouched = true;
-      look = { ...look, color };
-      // A theme follows the colour.
-      const kind = themeKind(look);
-      if (kind !== "none") look = withTheme(look, kind, glowOn);
+      if (stopIndex === 0) colorTouched = true;
+      look = setStop(look, stopIndex, color);
       paint();
     }
 
