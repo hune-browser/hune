@@ -802,6 +802,11 @@ export async function checkUndoToast(
          const g = gBrowser.getAllTabGroups().find((x) => x.id === arguments[0]);
          const color = getComputedStyle(g).getPropertyValue("--hune-folder").trim();
          const index = gBrowser.tabs.indexOf(g.tabs[0]);
+         // Asleep, as a folded folder's tabs are (verifier, 016): their
+         // titles come from the session only.
+         try { await gBrowser.explicitUnloadTabs(g.tabs); } catch (e) {}
+         await wait(800);
+         const titles = g.tabs.map((t) => t.label);
          const menu = document.getElementById("hune-folder-menu");
          const shown = new Promise((ok) => menu.addEventListener("popupshown", ok, { once: true }));
          g.labelElement.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true,
@@ -811,7 +816,7 @@ export async function checkUndoToast(
          menu.hidePopup();
          await wait(1500);
          const toast = document.getElementById("hune-undo-toast");
-         const out = { color, index, gone: !g.isConnected,
+         const out = { color, index, titles, gone: !g.isConnected,
            text: toast?.querySelector(".hune-undo-text")?.textContent ?? "" };
          toast?.querySelector(".hune-undo-button")?.click();
          await wait(2500);
@@ -819,7 +824,8 @@ export async function checkUndoToast(
          out.back = back ? { tabs: back.tabs.length,
            color: getComputedStyle(back).getPropertyValue("--hune-folder").trim(),
            index: gBrowser.tabs.indexOf(back.tabs[0]),
-           urls: back.tabs.map((t) => t.linkedBrowser?.currentURI?.spec ?? "") } : null;
+           urls: back.tabs.map((t) => t.linkedBrowser?.currentURI?.spec ?? ""),
+           titles: back.tabs.map((t) => t.label) } : null;
          return out;
        })();`,
       [id],
@@ -830,11 +836,19 @@ export async function checkUndoToast(
       fail('no "Folder Client closed" toast', folder);
     }
     const back = folder.back as
-      | { tabs: number; color: string; index: number }
+      | { tabs: number; color: string; index: number; titles: string[] }
       | null;
     if (!back || back.tabs !== 3) {
       fail("Undo did not bring the folder back with its 3 tabs", folder);
     } else {
+      // RC6 (G3): each tab comes back under its own title, not "New tab".
+      const before = folder.titles as string[];
+      if (
+        before.some((t) => !t.startsWith("qa ")) ||
+        JSON.stringify(back.titles) !== JSON.stringify(before)
+      ) {
+        fail("a tab of the undone folder lost its title", folder);
+      }
       if (back.color !== folder.color) {
         fail("the folder came back in another colour", folder);
       }

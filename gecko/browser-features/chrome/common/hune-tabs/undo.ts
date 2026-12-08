@@ -32,6 +32,38 @@ export function undoLabel(
     : tr("Tab closed", lang);
 }
 
+/**
+ * The page a saved tab state (SessionStore.getTabState) is on: its address,
+ * its title and its icon, from the active history entry. Null when the
+ * state is missing or has no entry.
+ */
+export function savedPage(
+  state: string | null,
+): { url: string; title: string; image: string | null } | null {
+  if (!state) return null;
+  try {
+    const s = JSON.parse(state) as {
+      entries?: Array<{ url?: string; title?: string }>;
+      index?: number;
+      image?: string | null;
+    };
+    const entries = s.entries ?? [];
+    const i = Math.min(
+      Math.max((s.index ?? entries.length) - 1, 0),
+      entries.length - 1,
+    );
+    const entry = entries[i];
+    if (!entry?.url) return null;
+    return {
+      url: entry.url,
+      title: entry.title || entry.url,
+      image: s.image || null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export interface UndoToast {
   /**
    * A folder is closing: `restore` brings it back; its tabs add no toast
