@@ -363,7 +363,11 @@ export default class HuneTabs extends NoraComponentBase {
       return firefoxRemoveTab.call(this, tab, o);
     };
     // skipGroupCheck: Firefox deleting a whole folder, which goes on.
-    const removeTabs: Browser["removeTabs"] = function (this: Browser, tabs, o) {
+    const removeTabs: Browser["removeTabs"] = function (
+      this: Browser,
+      tabs,
+      o,
+    ) {
       if (!closedByUser(o) || o?.skipGroupCheck) {
         return firefoxRemoveTabs.call(this, tabs, o);
       }

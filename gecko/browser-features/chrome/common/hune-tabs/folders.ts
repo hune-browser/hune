@@ -21,7 +21,8 @@ export function closedByUser(
     metricsContext?: { isUserTriggered?: boolean };
   } | undefined,
 ): boolean {
-  return !!(options?.triggeringEvent || options?.metricsContext?.isUserTriggered);
+  return !!(options?.triggeringEvent ||
+    options?.metricsContext?.isUserTriggered);
 }
 
 /** Where an editor of `size` goes beside `anchor`, kept in the window. */
