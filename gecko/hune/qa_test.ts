@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 import { assert, assertEquals } from "@std/assert";
 import * as path from "@std/path";
-import { explainHost, huneErrors, mergeReport, tinyPdf } from "./qa.ts";
+import {
+  colourLuminance,
+  explainHost,
+  huneErrors,
+  mergeReport,
+  privateSurfaceFault,
+  tinyPdf,
+} from "./qa.ts";
 
 Deno.test("qa: hosts of docs/connections.md are explained, others not", () => {
   assert(explainHost("firefox.settings.services.mozilla.com"));
@@ -76,4 +83,30 @@ Deno.test("budget: only a figure over its limit is a finding", async () => {
   assertEquals(overBudget({ ...BUDGET, idleMB: BUDGET.idleMB + 1 }), [
     `idleMB ${BUDGET.idleMB + 1} > ${BUDGET.idleMB}`,
   ]);
+});
+
+Deno.test("qa: a private window's surface is faulted for what Thomas saw (fix-v2)", () => {
+  const ok = {
+    name: "x",
+    bg: "rgb(17, 15, 14)",
+    text: "rgb(243, 234, 223)",
+    scheme: "dark",
+  };
+  assertEquals(privateSurfaceFault(ok), null);
+  // The day address field and find field: white on the dark frame.
+  assert(privateSurfaceFault({ ...ok, bg: "rgb(255, 252, 247)" }));
+  // The day ink on the dark frame.
+  assert(privateSurfaceFault({ ...ok, text: "rgb(43, 33, 24)" }));
+  assert(privateSurfaceFault({ ...ok, scheme: "light" }));
+  assertEquals(
+    privateSurfaceFault({ ...ok, bg: "", text: "", scheme: "" }),
+    null,
+  );
+});
+
+Deno.test("qa: colour luminance skips faint colours", () => {
+  assertEquals(colourLuminance("rgba(243, 234, 223, 0.08)"), null);
+  assert((colourLuminance("rgb(243, 234, 223)") ?? 0) > 0.7);
+  assert((colourLuminance("rgb(169, 155, 230)") ?? 1) < 0.7);
+  assertEquals(colourLuminance("color(srgb 1 1 1)"), null);
 });

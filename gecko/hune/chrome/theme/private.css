@@ -32,6 +32,14 @@
   background-image: none !important;
 }
 
+/* Firefox draws a few of the window's own surfaces in the pages' colour
+   scheme, light by day: the link shown under the page, split view's footer
+   and a page's dialogs (alert, confirm). A private window is night all over
+   (fix-v2, Thomas: white parts in a dark private window). */
+:root[privatebrowsingmode="temporary"] :is(#statuspanel-label, split-view-footer, .dialogStack.content-prompt-dialog) {
+  color-scheme: dark;
+}
+
 :root[privatebrowsingmode="temporary"] #tabbrowser-tabbox {
   box-shadow: 0 0 0 1px var(--hune-border), 0 8px 28px rgba(0, 0, 0, .5) !important;
 }

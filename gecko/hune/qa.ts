@@ -34,6 +34,12 @@
 //               scrolls 40 extensions; every logo on one plate; the loading
 //               line spans the address field; hune://translations; the
 //               private tab's mark.
+//   import-card-ring, private-surfaces   Thomas's test after RC7 (fix-v2):
+//               the import step's chosen browser ringed in the dusk colour,
+//               not a near-white ring at night, hover and keyboard focus
+//               included; every surface of a private window (address field
+//               and results, tab row, menus, find bar, status line, dialogs,
+//               DevTools) dark by day and by night (hune/qa-private.ts).
 //   bookmarks   no Mozilla default bookmark in a new profile.
 //   features    spaces, Ctrl+K palette, Glance, split view, mods, importer
 //               and the settings (backup of tabs and spaces) work; the
@@ -194,6 +200,7 @@ import {
   checkBookmarks,
   checkEnginesBrands,
   checkEnginesLogos,
+  checkImportCardRing,
   checkImportExtensions,
   checkImportFavicons,
   checkImportIconsBudget,
@@ -274,6 +281,7 @@ import {
   checkUndoToast,
 } from "./qa-rc6sidebar.ts";
 import { checkBudget } from "./qa-budget.ts";
+import { checkPrivateSurfaces } from "./qa-private.ts";
 export * from "./qa-core.ts";
 export * from "./qa-startup.ts";
 export * from "./qa-pages.ts";
@@ -300,6 +308,7 @@ export * from "./qa-spaces.ts";
 export * from "./qa-site.ts";
 export * from "./qa-budget.ts";
 export * from "./qa-rc6pages.ts";
+export * from "./qa-private.ts";
 
 /** Runs a command and writes step-<name>.json (CI steps in the report). */
 async function runStep(
@@ -382,7 +391,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   const only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme,sidebar-rc6,space-editor,tabs-rc6,undo-toast,import-icons-budget,import-extensions,logo-plates,urlbar-loader,translations-name,private-favicon",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme,sidebar-rc6,space-editor,tabs-rc6,undo-toast,import-icons-budget,import-extensions,logo-plates,urlbar-loader,translations-name,private-favicon,import-card-ring,private-surfaces",
   ).split(",");
   const langs = arg("--langs", "en-US,fr,de").split(",");
   const themes = arg("--themes", "day,night").split(",");
@@ -408,6 +417,7 @@ async function main(): Promise<void> {
   );
   await go("import-extensions", (d, f) => checkImportExtensions(bin, d, f));
   await go("logo-plates", (d, f) => checkLogoPlates(bin, d, f));
+  await go("import-card-ring", (d, f) => checkImportCardRing(bin, d, f));
   await go("urlbar-loader", (d, f) => checkUrlbarLoader(bin, d, f));
   await go("translations-name", (d, f) => checkTranslationsName(bin, d, f));
   await go("private-favicon", (d, f) => checkPrivateFavicon(bin, d, f));
@@ -443,6 +453,7 @@ async function main(): Promise<void> {
   await go("popup-tint", (d, f) => checkPopupTint(bin, d, f));
   await go("caption-corner", (d, f) => checkCaptionCorner(bin, d, f));
   await go("private", (d, f) => checkPrivate(bin, d, f));
+  await go("private-surfaces", (d, f) => checkPrivateSurfaces(bin, d, f));
   await go("zoom-pill", (d, f) => checkZoomPill(bin, d, f));
   await go("shortcuts", (d, f) => checkShortcuts(bin, d, f));
   await go("compact-key", (d, f) => checkCompactKey(bin, d, f));
