@@ -36,11 +36,15 @@ async function run<T>(
 const MENU_READ = `
   const menu = document.getElementById("hune-layout-menu");
   menu.dispatchEvent(new Event("popupshowing"));
-  return [...menu.children].map((el) => ({
+  return [...menu.querySelectorAll("menuitem, menu, menugroup")].map((el) => ({
     tag: el.localName, id: el.id, label: el.getAttribute("label") ?? "",
     type: el.getAttribute("type") ?? "", hidden: el.hidden,
+    top: el.parentElement === menu,
   }));
 `;
+
+/** Rows of the panel menu's first level at most (RC6, B3): the rest waits in "Layout". */
+const TOP_ROWS_MAX = 9;
 
 export async function checkLayoutMenu(
   bin: string,
@@ -74,9 +78,31 @@ export async function checkLayoutMenu(
         label: string;
         type: string;
         hidden: boolean;
+        top: boolean;
       }[]
     >(s.m, MENU_READ);
     d.rows = rows;
+    const top = rows.filter((r) => r.top && !r.hidden);
+    d.topRows = top.length;
+    if (top.length > TOP_ROWS_MAX) {
+      fail(
+        `the layout menu's first level has ${top.length} rows (over ${TOP_ROWS_MAX})`,
+        top.map((r) => r.id || r.label),
+      );
+    }
+    const sub = rows.find((r) => r.id === "hune-layout-sub");
+    if (!sub?.top || sub.tag !== "menu") {
+      fail('the layout menu has no "Layout" submenu', top.map((r) => r.id));
+    }
+    const notNested = rows.filter((r) =>
+      r.top && /^hune-layout-(side|urlbar|topbar)-/.test(r.id)
+    );
+    if (notNested.length) {
+      fail(
+        "position, address bar or top bar choices are on the first level",
+        notNested.map((r) => r.id),
+      );
+    }
     if (rows.some((r) => r.tag === "menugroup")) {
       fail("the layout menu still has a segmented row", rows);
     }

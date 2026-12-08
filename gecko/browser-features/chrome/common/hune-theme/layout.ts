@@ -401,6 +401,9 @@ export async function setIconsOnly(win: Window, on: boolean): Promise<void> {
 /** The menu's id: T1 opens it from the top bar by this id. */
 export const LAYOUT_MENU_ID = "hune-layout-menu";
 
+/** The "Layout" submenu: sidebar position, address bar, top bar. */
+export const LAYOUT_SUBMENU_ID = "hune-layout-sub";
+
 /** Where "More layout options" leads (hune://settings/appearance). */
 export const LAYOUT_SETTINGS_URL = "about:settings#appearance";
 
@@ -422,10 +425,10 @@ type Popup = XULElement & {
 };
 
 /**
- * The layout menu (#hune-layout-menu), one list of radio items under four
- * headings: compact mode (off / icons only / hide the sidebar / hide the top
- * bar too), sidebar position (left or right), address bar (in the top bar
- * or in the sidebar) and, only with the address in the sidebar, the top bar
+ * The layout menu (#hune-layout-menu): compact mode (off / icons only / hide
+ * the sidebar / hide the top bar too), then a "Layout" submenu with the
+ * sidebar position (left or right), the address bar (in the top bar or in
+ * the sidebar) and, only with the address in the sidebar, the top bar
  * (normal, reduced or hidden); then the way to the Appearance settings. Nothing else
  * (no tab commands, no shortcut hints). It opens on a right click anywhere
  * in the sidebar but on what has its own menu (OWN_MENU_SELECTOR); the top
@@ -515,10 +518,14 @@ export function layoutMenu(
   const sep = () => doc.createXULElement("menuseparator");
   const topbarSep = sep();
 
-  popup.append(
-    item(tr("Compact mode"), { disabled: "true", class: "hune-layout-head" }),
-    ...compactItems,
-    sep(),
+  // RC6, B3: the rarer choices wait in one "Layout" submenu, so the menu
+  // itself stays short (New tab, New folder, compact mode, Layout).
+  const layout = doc.createXULElement("menu");
+  layout.id = LAYOUT_SUBMENU_ID;
+  layout.setAttribute("label", tr("Layout"));
+  const layoutPopup = doc.createXULElement("menupopup");
+  layoutPopup.id = `${LAYOUT_SUBMENU_ID}-popup`;
+  layoutPopup.append(
     ...sideItems,
     sep(),
     ...urlbarItems,
@@ -530,6 +537,14 @@ export function layoutMenu(
       { id: "hune-layout-more" },
       () => openUrl(LAYOUT_SETTINGS_URL),
     ),
+  );
+  layout.append(layoutPopup);
+
+  popup.append(
+    item(tr("Compact mode"), { disabled: "true", class: "hune-layout-head" }),
+    ...compactItems,
+    sep(),
+    layout,
   );
 
   const check = (id: string, on: boolean) => {

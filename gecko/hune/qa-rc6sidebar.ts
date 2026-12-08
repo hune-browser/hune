@@ -248,8 +248,16 @@ export async function checkSidebarRc6(
       if (!(menu.ids as string[]).includes("hune-layout-compact-icons")) {
         fail("the panel menu has no compact options", menu);
       }
-      if ((menu.height as number) > 520) {
-        fail(`the panel menu is ${menu.height} px high (over 520)`, menu);
+      // B3 after RC6: position, address bar and top bar wait in the
+      // "Layout" submenu; the first level is 8 rows (about 290 px).
+      if ((menu.height as number) > 360) {
+        fail(`the panel menu is ${menu.height} px high (over 360)`, menu);
+      }
+      if ((menu.ids as string[]).length > 9) {
+        fail(
+          `the panel menu has ${(menu.ids as string[]).length} rows (over 9)`,
+          menu.ids,
+        );
       }
       if ((menu.rows as number[]).some((h) => h > 30)) {
         fail("the panel menu's rows are taller than 30 px", menu.rows);
@@ -350,6 +358,19 @@ export async function checkSidebarRc6(
 
 // ------------------------------------------------------------ space-editor
 
+/** The least the space card's scrim covers of the page (agent G1, RC6). */
+export const SCRIM_MIN = 0.7;
+
+/** The alpha of a computed colour: rgba(), rgb(), color(srgb … / a). */
+export function scrimAlpha(colour: string): number {
+  const slash = colour.match(/\/\s*([\d.]+)(%?)\s*\)$/);
+  if (slash) return Number(slash[1]) / (slash[2] ? 100 : 1);
+  const rgba = colour.match(/^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\s*\)$/);
+  if (rgba) return Number(rgba[1]);
+  if (/^(rgb|color)\(/.test(colour)) return 1;
+  return 0;
+}
+
 export async function checkSpaceEditor(
   bin: string,
   d: Record<string, unknown>,
@@ -398,6 +419,11 @@ export async function checkSpaceEditor(
            custom: !!c.querySelector(".hsc-color-custom"),
            kinds: [...c.querySelectorAll(".hsc-seg > button")].map((b) => b.dataset.key),
          };
+         // The scrim behind the card: what it lets through of the page.
+         const o = document.getElementById("hune-space-card");
+         const cs = getComputedStyle(o);
+         out.scrim = { background: cs.backgroundColor, opacity: cs.opacity, blur: cs.backdropFilter,
+           theme: document.documentElement.getAttribute("hune-theme") };
          c.querySelector('.hsc-seg [data-key="gradient"]')?.click();
          await wait(100);
          c.requestSubmit();
@@ -413,6 +439,16 @@ export async function checkSpaceEditor(
       fail("Edit space opens no card", card, "blocks daily use");
     } else {
       if (card.panels) fail("a theme panel opened beside the card", card);
+      const scrim = card.scrim as { background: string; opacity: string };
+      const cover = scrimAlpha(scrim.background) * Number(scrim.opacity);
+      if (!(cover >= SCRIM_MIN)) {
+        fail(
+          `the space card's scrim covers ${
+            cover.toFixed(2)
+          } of the page (under ${SCRIM_MIN}): the new tab shows around the card`,
+          card.scrim,
+        );
+      }
       if (card.more) fail('the card still has "More options"', card);
       if (
         !card.name || !(card.icons as number) || !card.custom ||

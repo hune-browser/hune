@@ -439,3 +439,42 @@
 #hune-appmenu-update[hidden] {
   display: none !important;
 }
+
+/* agent G1 (RC6, B3): the panel menu's "Layout" submenu (layout.ts) keeps
+   the panel menu's compact rhythm (sidebar.css, "sidebar menus"). */
+#hune-layout-sub-popup {
+  min-width: 0 !important;
+  max-width: 280px;
+}
+
+#hune-layout-sub-popup > menuitem {
+  min-height: var(--hune-menu-row) !important;
+  padding-block: 0 !important;
+  padding-inline: var(--s-2) var(--s-3) !important;
+  font-size: var(--t-ui) !important;
+}
+
+#hune-layout-sub-popup > menuseparator {
+  margin: var(--s-1) var(--s-2) !important;
+  padding: 0 !important;
+}
+
+#hune-layout-sub-popup > .hune-layout-head {
+  min-height: var(--hune-menu-head) !important;
+  padding-block: var(--s-1) 0 !important;
+  padding-inline: var(--s-2) !important;
+  color: var(--hune-muted) !important;
+  font-size: var(--t-xs, 11px) !important;
+  font-weight: 600 !important;
+  letter-spacing: .04em;
+  background: none !important;
+  opacity: 1 !important;
+}
+
+#hune-layout-sub-popup > .hune-layout-head > :is(.menu-icon, .menu-accel) {
+  display: none !important;
+}
+
+#hune-layout-sub-popup > [hidden] {
+  display: none !important;
+}

@@ -17,6 +17,7 @@ const DICTS: Record<string, Dict> = {
     "Address bar": "Barre d'adresse",
     "In the top bar": "Dans la barre du haut",
     "Top bar": "Barre du haut",
+    "Layout": "Disposition",
     "Forget this site…": "Oublier ce site…",
     "Forget this site?": "Oublier ce site ?",
     "Hune removes the history, cookies, sign-ins, storage and permissions of {site}. This cannot be undone.":
@@ -201,6 +202,7 @@ const DICTS: Record<string, Dict> = {
     "Address bar": "Barra de direcciones",
     "In the top bar": "En la barra superior",
     "Top bar": "Barra superior",
+    "Layout": "Diseño",
     "Forget this site…": "Olvidar este sitio…",
     "Forget this site?": "¿Olvidar este sitio?",
     "Hune removes the history, cookies, sign-ins, storage and permissions of {site}. This cannot be undone.":
@@ -389,6 +391,7 @@ const DICTS: Record<string, Dict> = {
     "Address bar": "Adressleiste",
     "In the top bar": "In der oberen Leiste",
     "Top bar": "Obere Leiste",
+    "Layout": "Layout",
     "Forget this site…": "Diese Website vergessen…",
     "Forget this site?": "Diese Website vergessen?",
     "Hune removes the history, cookies, sign-ins, storage and permissions of {site}. This cannot be undone.":
@@ -573,6 +576,7 @@ const DICTS: Record<string, Dict> = {
     "Address bar": "Barra degli indirizzi",
     "In the top bar": "Nella barra superiore",
     "Top bar": "Barra superiore",
+    "Layout": "Disposizione",
     "Forget this site…": "Dimentica questo sito…",
     "Forget this site?": "Dimenticare questo sito?",
     "Hune removes the history, cookies, sign-ins, storage and permissions of {site}. This cannot be undone.":
@@ -759,6 +763,7 @@ const DICTS: Record<string, Dict> = {
     "Address bar": "Barra de endereço",
     "In the top bar": "Na barra superior",
     "Top bar": "Barra superior",
+    "Layout": "Disposição",
     "Forget this site…": "Esquecer este site…",
     "Forget this site?": "Esquecer este site?",
     "Hune removes the history, cookies, sign-ins, storage and permissions of {site}. This cannot be undone.":
@@ -942,6 +947,7 @@ const DICTS: Record<string, Dict> = {
     "Address bar": "Адресная строка",
     "In the top bar": "В верхней панели",
     "Top bar": "Верхняя панель",
+    "Layout": "Макет",
     "Forget this site…": "Забыть этот сайт…",
     "Forget this site?": "Забыть этот сайт?",
     "Hune removes the history, cookies, sign-ins, storage and permissions of {site}. This cannot be undone.":
@@ -1131,6 +1137,7 @@ const DICTS: Record<string, Dict> = {
     "Address bar": "地址栏",
     "In the top bar": "在顶部栏",
     "Top bar": "顶部栏",
+    "Layout": "布局",
     "Forget this site…": "忘记此网站…",
     "Forget this site?": "忘记此网站？",
     "Hune removes the history, cookies, sign-ins, storage and permissions of {site}. This cannot be undone.":
@@ -1314,6 +1321,7 @@ const DICTS: Record<string, Dict> = {
     "Address bar": "アドレスバー",
     "In the top bar": "上部バーに",
     "Top bar": "上部バー",
+    "Layout": "レイアウト",
     "Forget this site…": "このサイトを忘れる…",
     "Forget this site?": "このサイトを忘れますか？",
     "Hune removes the history, cookies, sign-ins, storage and permissions of {site}. This cannot be undone.":
@@ -1497,6 +1505,7 @@ const DICTS: Record<string, Dict> = {
     "Address bar": "주소 표시줄",
     "In the top bar": "상단 표시줄에",
     "Top bar": "상단 표시줄",
+    "Layout": "레이아웃",
     "Forget this site…": "이 사이트 잊기…",
     "Forget this site?": "이 사이트를 잊을까요?",
     "Hune removes the history, cookies, sign-ins, storage and permissions of {site}. This cannot be undone.":
@@ -1680,6 +1689,7 @@ const DICTS: Record<string, Dict> = {
     "Address bar": "एड्रेस बार",
     "In the top bar": "ऊपरी बार में",
     "Top bar": "ऊपरी बार",
+    "Layout": "लेआउट",
     "Forget this site…": "यह साइट भूलें…",
     "Forget this site?": "यह साइट भूलें?",
     "Hune removes the history, cookies, sign-ins, storage and permissions of {site}. This cannot be undone.":
@@ -1863,6 +1873,7 @@ const DICTS: Record<string, Dict> = {
     "Address bar": "شريط العنوان",
     "In the top bar": "في الشريط العلوي",
     "Top bar": "الشريط العلوي",
+    "Layout": "التخطيط",
     "Forget this site…": "انسَ هذا الموقع…",
     "Forget this site?": "أتريد نسيان هذا الموقع؟",
     "Hune removes the history, cookies, sign-ins, storage and permissions of {site}. This cannot be undone.":

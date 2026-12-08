@@ -998,29 +998,48 @@ export async function explore(o: PhaseOptions): Promise<void> {
     });
     await act("layout-menu-modes", async (m) => {
       const g0 = await geometry(m);
-      const popup = await contextMenu(
-        m,
-        "#sidebar-container, #sidebar-main",
-        "bottom",
-      );
+      // The New tab row opens the panel (layout) menu; the bottom of the
+      // sidebar is the space bar, whose own menu has no layout entry (the
+      // RC6 run read an empty list there).
+      const popup = await contextMenu(m, "#vertical-tabs-newtab-button");
       if (!popup) {
         rec.add(
           "menus",
           "the layout menu does not open from the sidebar",
           "visible bug",
+          { error: `clicks sent: ${lastContext.join(", ")}` },
         );
         return;
       }
+      if (popup !== "hune-layout-menu") {
+        rec.add(
+          "menus",
+          `a right click on the New tab row opens ${popup}, not the layout menu`,
+          "visible bug",
+        );
+      }
+      // Every choice, the "Layout" submenu's too. The top bar's are hidden
+      // while the address is on top, yet they come after "In the sidebar" in
+      // this order, so each one is tried with the address in the sidebar.
       const items = await chrome<
-        { id: string; checked: boolean; type: string }[]
+        { id: string; checked: boolean; type: string; sub: boolean }[]
       >(
         m,
-        `return [...document.getElementById(arguments[0]).querySelectorAll("menuitem")]
-           .filter((i) => !i.hidden && (i.getAttribute("type") === "radio" || i.getAttribute("type") === "checkbox"))
-           .map((i) => ({ id: i.id, checked: i.getAttribute("checked") === "true", type: i.getAttribute("type") }));`,
-        [popup],
+        `const menu = document.getElementById("hune-layout-menu");
+         if (!menu) return [];
+         return [...menu.querySelectorAll("menuitem")]
+           .filter((i) => i.id && (i.getAttribute("type") === "radio" || i.getAttribute("type") === "checkbox"))
+           .map((i) => ({ id: i.id, checked: i.getAttribute("checked") === "true", type: i.getAttribute("type"),
+             sub: i.parentElement !== menu }));`,
       );
       await chrome(m, CLOSE_POPUPS);
+      if (items.length === 0) {
+        rec.add(
+          "menus",
+          "the layout menu lists no layout choice",
+          "visible bug",
+        );
+      }
       const initial = items.filter((i) => i.checked).map((i) => i.id);
       for (const it of items.filter((i) => i.id)) {
         await chrome(
@@ -1060,7 +1079,9 @@ export async function explore(o: PhaseOptions): Promise<void> {
         }
       }
       await sleep(800);
-      metrics.menus.layoutModes = items.map((i) => i.id);
+      metrics.menus.layoutModes = items.map((i) =>
+        i.sub ? `Layout > ${i.id}` : i.id
+      );
       const diff = geometryDiff(g0, await geometry(m));
       if (diff.length) {
         rec.add(
