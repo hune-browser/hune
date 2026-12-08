@@ -603,15 +603,26 @@ export default class HuneTabs extends NoraComponentBase {
     const removeSleepItem = sleepTabMenu(doc, {
       tabs: contextTabs,
       sleep: (tabs) => {
-        // The tab in front cannot sleep: another one comes forward first.
-        if (tabs.some((t) => t.selected)) {
-          const awake = gb.tabs.find((t) =>
-            !tabs.includes(t) && !t.hidden && !t.pinned
-          ) ?? gb.tabs.find((t) => !tabs.includes(t) && !t.hidden);
-          if (awake) gb.selectedTab = awake;
-          else newTab();
+        // The tab in front cannot sleep: another one comes forward first,
+        // and the unload waits for the switch to end (the runtime does not
+        // discard the tab it is still switching away from).
+        if (!tabs.some((t) => t.selected)) {
+          void putToSleep(tabsToSleep(tabs));
+          return;
         }
-        void putToSleep(tabsToSleep(tabs));
+        const switched = new Promise<void>((done) => {
+          const timer = setTimeout(done, 1500);
+          win.addEventListener("TabSwitchDone", () => {
+            clearTimeout(timer);
+            done();
+          }, { once: true });
+        });
+        const awake = gb.tabs.find((t) =>
+          !tabs.includes(t) && !t.hidden && !t.pinned
+        ) ?? gb.tabs.find((t) => !tabs.includes(t) && !t.hidden);
+        if (awake) gb.selectedTab = awake;
+        else newTab();
+        void switched.then(() => putToSleep(tabsToSleep(tabs)));
       },
     });
 

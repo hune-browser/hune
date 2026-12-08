@@ -491,18 +491,42 @@ export async function checkTabsRc6(
       m,
       `return (async () => {
          const wait = (t) => new Promise((r) => setTimeout(r, t));
+         const menu = document.getElementById("tabContextMenu");
+         // A real right click on the tab's row (trusted, hit-tested), so the
+         // menu's tab is this one; openPopup without a trigger left the menu
+         // on the selected tab.
+         const rightClick = async (tab) => {
+           tab.scrollIntoView?.({ block: "nearest" });
+           await wait(200);
+           const r = tab.getBoundingClientRect();
+           const x = r.left + Math.min(r.width / 2, 40), y = r.top + r.height / 2;
+           const shown = new Promise((ok) => menu.addEventListener("popupshown", ok, { once: true }));
+           window.windowUtils.sendMouseEvent("mousedown", x, y, 2, 1, 0);
+           window.windowUtils.sendMouseEvent("contextmenu", x, y, 2, 1, 0);
+           window.windowUtils.sendMouseEvent("mouseup", x, y, 2, 1, 0);
+           await Promise.race([shown, wait(3000)]);
+         };
+         const sleepIt = async (tab) => {
+           await rightClick(tab);
+           const item = document.getElementById("hune-tab-sleep");
+           const out = { state: menu.state, item: !!item, hidden: item?.hidden ?? null,
+             label: item?.getAttribute("label"), menuTab: TabContextMenu.contextTab === tab };
+           item?.doCommand();
+           menu.hidePopup();
+           // The unload asks the page first: wait for it, up to 8 s.
+           for (let i = 0; i < 40 && !tab.hasAttribute("pending"); i++) await wait(200);
+           out.pending = tab.hasAttribute("pending");
+           out.selected = tab.selected;
+           return out;
+         };
          const t = gBrowser.addTrustedTab(arguments[0] + "/sleepy", { inBackground: true });
          await wait(1800);
-         const menu = document.getElementById("tabContextMenu");
-         const shown = new Promise((ok) => menu.addEventListener("popupshown", ok, { once: true }));
-         menu.openPopup(t, "after_start", 0, 0, true, false);
-         await Promise.race([shown, wait(3000)]);
-         const item = document.getElementById("hune-tab-sleep");
-         const out = { state: menu.state, item: !!item, hidden: item?.hidden ?? null, label: item?.getAttribute("label") };
-         item?.doCommand();
-         menu.hidePopup();
-         await wait(2500);
-         out.pending = t.hasAttribute("pending");
+         const out = await sleepIt(t);
+         // The tab in front: another one comes forward, then it sleeps.
+         const front = gBrowser.addTrustedTab(arguments[0] + "/front");
+         gBrowser.selectedTab = front;
+         await wait(1800);
+         out.front = await sleepIt(front);
          return out;
        })();`,
       [base],
@@ -512,6 +536,10 @@ export async function checkTabsRc6(
       fail('the tab menu has no "Put to sleep"', asleep, "blocks daily use");
     } else if (!asleep.pending) {
       fail('"Put to sleep" left the tab awake', asleep);
+    }
+    const front = asleep.front as Record<string, unknown> | undefined;
+    if (!front?.pending || front.selected) {
+      fail('"Put to sleep" on the tab in front left it awake', front);
     }
 
     // B6: a tab dragged onto the page: two zones, a split.
