@@ -994,7 +994,15 @@ export async function checkImportFavicons(
     await unplant(s, base);
     await quit(s);
     for (
-      const x of [...sites, ...slow, elsewhere, redirecting, toPrivate, toFile, big]
+      const x of [
+        ...sites,
+        ...slow,
+        elsewhere,
+        redirecting,
+        toPrivate,
+        toFile,
+        big,
+      ]
     ) {
       await x.close();
     }

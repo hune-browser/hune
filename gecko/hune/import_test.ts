@@ -778,17 +778,44 @@ Deno.test("CA-16 : an icon request or redirect hop goes to a public web host onl
     iconRequestAllowed(s, h, local);
   assert(ok("https", "example.com"));
   assert(ok("http", "www.example.com"));
-  for (const h of ["127.0.0.1", "localhost", "::1", "10.0.0.5", "192.168.1.1", "169.254.169.254"]) {
+  for (
+    const h of [
+      "127.0.0.1",
+      "localhost",
+      "::1",
+      "10.0.0.5",
+      "192.168.1.1",
+      "169.254.169.254",
+    ]
+  ) {
     assert(!ok("http", h), h);
   }
   for (const s of ["file", "ftp", "data", "javascript", "resource", "chrome"]) {
     assert(!ok(s, "example.com"), s);
   }
   // The test allowance adds this machine's own servers, not the local network.
-  for (const h of ["127.0.0.1", "127.8.0.1", "localhost", "a.localhost", "::1", "[::1]"]) {
+  for (
+    const h of [
+      "127.0.0.1",
+      "127.8.0.1",
+      "localhost",
+      "a.localhost",
+      "::1",
+      "[::1]",
+    ]
+  ) {
     assert(ok("http", h, true), h);
   }
-  for (const h of ["10.0.0.5", "192.168.1.1", "172.16.0.1", "169.254.169.254", "printer.local", "fe80::1"]) {
+  for (
+    const h of [
+      "10.0.0.5",
+      "192.168.1.1",
+      "172.16.0.1",
+      "169.254.169.254",
+      "printer.local",
+      "fe80::1",
+    ]
+  ) {
     assert(!ok("http", h, true), h);
   }
   assert(!ok("file", "", true));
