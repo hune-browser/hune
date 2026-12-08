@@ -117,3 +117,5 @@ files and every path, and exits 1 above `hune/residue-baseline.json`.
 
 Registry names at launch are checked by `hune/installer/registry-names.ps1`
 (QA `registry-names`, green since RC4).
+
+Baseline raised from 3252 to 3267 text names on 2026-12-08 (X1, split view grips, `hune/chrome/theme/misc.css`): 7 more rules repeat the selectors `[data-floorp-split]` and the grip class of Floorp's split view (15 names), because the grips must be placed by Floorp's own split view DOM. Same reason as the 3243 to 3252 raise: stylesheet selectors the user never reads, renaming would need a change in Floorp's split view code that Hune does not own.
