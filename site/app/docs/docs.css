@@ -1,0 +1,30 @@
+/* /docs. d- prefix; shares the c- blocks of the compare page. */
+
+.d-page .d-sec { margin-top: clamp(48px, 7vw, 88px); scroll-margin-top: 96px; }
+.d-toc { margin-top: clamp(32px, 4vw, 48px); display: flex; flex-wrap: wrap; gap: 8px; }
+.d-toc a { padding: 8px 14px; border-radius: 999px; font-size: 14px; color: var(--text-2); box-shadow: inset 0 0 0 1px var(--line-2); transition: color .3s, background .3s; }
+.d-toc a:hover { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
+
+.d-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 360px); gap: clamp(24px, 4vw, 64px); align-items: start; }
+.d-prose { max-width: 70ch; display: grid; gap: 16px; }
+.d-prose p { margin: 0; font-size: 16px; line-height: 1.65; color: var(--text-2); text-wrap: pretty; }
+.d-prose strong { font-weight: 500; color: var(--text); }
+.d-prose a { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-2); transition: text-decoration-color .3s; }
+.d-prose a:hover { text-decoration-color: currentColor; }
+.d-prose .d-src { font: 13px/1.6 var(--font-mono); color: var(--muted); }
+.d-prose .c-list li { font-size: 16px; line-height: 1.6; }
+
+.d-code { margin: 0; padding: 18px 20px; overflow-x: auto; border-radius: var(--r-tile); background: var(--deep); color: var(--deep-text); font: 13.5px/1.7 var(--font-mono); }
+.d-code code { padding: 0; background: none; font: inherit; }
+
+.d-diagram { width: 100%; height: auto; }
+.d-diagram .d-box rect { fill: var(--surface); stroke: var(--line-2); stroke-width: 1; }
+.d-diagram .d-box .d-hi { fill: color-mix(in srgb, var(--dusk) 12%, var(--surface)); stroke: var(--dusk); }
+.d-diagram text { font: 400 13.5px var(--font-sans); fill: var(--text-2); }
+.d-diagram .d-t { font-weight: 500; font-size: 15px; fill: var(--text); }
+.d-diagram .d-arrows path { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+@media (max-width: 860px) {
+  .d-cols { grid-template-columns: minmax(0, 1fr); }
+  .d-diagram { max-width: 420px; }
+}
