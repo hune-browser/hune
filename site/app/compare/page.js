@@ -51,7 +51,7 @@ export default function Compare() {
               <thead>
                 <tr>
                   <th scope="col"><span className="sr-only">Measure</span></th>
-                  {measured.columns.map((n, i) => <th scope="col" key={n} data-us={i === 0 ? '' : undefined}>{n}</th>)}
+                  {measured.columns.map((n, i) => <th scope="col" key={n}>{n}</th>)}
                 </tr>
               </thead>
               <tbody>
@@ -62,7 +62,7 @@ export default function Compare() {
                     <tr key={r.label}>
                       <th scope="row">{r.label}{r.unit && <small> {r.unit}</small>}</th>
                       {r.values.map((v, i) => (
-                        <td key={i} data-us={i === 0 ? '' : undefined} data-best={v === bestV ? '' : undefined}>{v === null ? 'n/a' : v}</td>
+                        <td key={i} data-best={v === bestV ? '' : undefined}>{v === null ? 'n/a' : v}</td>
                       ))}
                     </tr>
                   );
@@ -70,7 +70,7 @@ export default function Compare() {
               </tbody>
             </table>
           </div>
-          <p className="c-text c-text-small">Bold marks the best value of each row. Versions: {measured.versions.join(', ')}.</p>
+          <p className="c-text c-text-small">The tinted cell is the best value of each row. Versions: {measured.versions.join(', ')}.</p>
 
           <div className="c-take">
             {measured.takeaways.map(([h, b]) => (
@@ -80,9 +80,7 @@ export default function Compare() {
               </div>
             ))}
           </div>
-          <ul className="c-list c-text-small">
-            {measured.notes.map((n) => <li key={n}>{n}</li>)}
-          </ul>
+          {measured.notes.map((n) => <p className="c-text c-text-small" key={n}>{n}</p>)}
           <p className="c-text c-text-small">
             Method and definitions: <a href={`${repo}/blob/bench-browsers/gecko/docs/bench-browsers.md`}>bench-browsers.md</a> in the repository.
             What Hune sends, and when: the Privacy section of <a href="/docs#privacy">the documentation</a>.

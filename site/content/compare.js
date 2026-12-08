@@ -264,18 +264,15 @@ export const measured = {
   rows: [
     { label: 'Memory, idle', unit: 'MB', values: [320, 380, 328, 156, 159], better: 'low' },
     { label: 'Memory, 10 tabs', unit: 'MB', values: [381, 439, 466, 233, 249], better: 'low' },
-    { label: 'Processes, idle', unit: '', values: [8, 11, 10, 11, 11], better: 'low' },
     { label: 'Processes, 10 tabs', unit: '', values: [11, 14, 13, 18, 17], better: 'low' },
     { label: 'Processor, idle', unit: '% of one core', values: [8.1, 9.5, 12.3, 0.7, 0.7], better: 'low' },
     { label: 'Start to first page', unit: 'ms', values: [1853, null, 2201, 411, 480], better: 'low' },
     { label: 'Heavy page load', unit: 'ms', values: [92, 99, 163, 122, 132], better: 'low' },
     { label: 'JavaScript test', unit: 'ms', values: [361, 284, 249, 435, 424], better: 'low' },
-    { label: 'Scrolling', unit: 'fps', values: [144.5, 144.5, 144.4, 144, 144], better: 'high' },
   ],
   notes: [
-    'Zen’s start time is not shown: its page had to be loaded through the test driver, so it is not comparable.',
-    'Memory is the private working set of every process of the browser, on small local test pages, in a throwaway profile. Chrome and Edge may freeze or free background tabs, and count shared memory differently, so memory is not strictly like for like.',
-    'One PC, one afternoon, a video call open in the background: read it as a snapshot, not a verdict.',
+    'Zen’s start time is not shown: its page had to be loaded through the test driver, so it is not comparable. Scrolling was a tie (144 fps everywhere) and is left out.',
+    'Memory is the private working set of every process, on small local pages. Chrome and Edge may freeze background tabs and count shared memory differently, so it is not strictly like for like. One PC, a video call open: a snapshot, not a verdict.',
   ],
   takeaways: [
     ['Against the other Gecko browsers', 'Hune is ahead of Zen and Firefox on memory, processes, idle processor and page load. Firefox is faster on the JavaScript test.'],
