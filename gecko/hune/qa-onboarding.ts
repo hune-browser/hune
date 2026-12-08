@@ -8,12 +8,14 @@ import {
   type Finding,
   finding,
   openTab,
+  OUT,
   poll,
   quit,
   type Session,
   sleep,
   start,
 } from "./qa-core.ts";
+import { luminance } from "./qa-sidebar.ts";
 
 export async function checkOnboarding(
   bin: string,
@@ -1231,6 +1233,283 @@ export async function checkImportExtensions(
         "visible bug",
         "hune/chrome/pages/import.js",
       ));
+    }
+  } finally {
+    await unplant(s, base);
+    await quit(s);
+  }
+}
+
+/**
+ * The import step's browser cards, as drawn: each card's ring (its inset
+ * box-shadow), outline and the page's tokens they should use. `arguments[0]`
+ * is the name of a card to mark as hovered in the result.
+ */
+const CARD_RINGS = `
+  return (async () => {
+  // Transitions (hover, choice) run to their end before anything is read.
+  await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {})));
+  const probe = (v) => {
+    const i = document.createElement("i");
+    i.style.color = v;
+    document.body.append(i);
+    const c = getComputedStyle(i).color;
+    i.remove();
+    return c;
+  };
+  const ring = (s) => {
+    const m = /^(rgba?\\([^)]*\\)|color\\([^)]*\\)) 0px 0px 0px ([\\d.]+)px inset/.exec(s);
+    return m ? { colour: m[1], width: Number(m[2]) } : { colour: "none", width: 0, raw: s };
+  };
+  const cards = [...document.querySelectorAll(".browsers .browser")].map((b) => {
+    const cs = getComputedStyle(b);
+    return { name: b.querySelector(".name").textContent,
+      checked: b.getAttribute("aria-checked") === "true",
+      ring: ring(cs.boxShadow),
+      outline: { width: parseFloat(cs.outlineWidth) || 0, style: cs.outlineStyle, colour: cs.outlineColor },
+      focusVisible: b.matches(":focus-visible"),
+      hovered: b.matches(":hover") };
+  });
+  let under = document.querySelector(".browsers");
+  while (under && /^rgba\\(.*, 0\\)$|^transparent$/.test(getComputedStyle(under).backgroundColor)) under = under.parentElement;
+  return { theme: document.documentElement.getAttribute("hune-theme"),
+    background: under ? getComputedStyle(under).backgroundColor : "",
+    tokens: { dusk: probe("var(--dusk)"), line: probe("var(--line)"), focus: probe("var(--focus)"), accent: probe("var(--accent)") },
+    cards };
+  })();
+`;
+
+/** Relative luminance of a CSS rgb() colour opaque enough to count, else null. */
+export function colourLuminance(colour: string): number | null {
+  const m = /rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)/.exec(colour);
+  if (!m || (m[4] !== undefined && Number(m[4]) < 0.5)) return null;
+  return luminance([Number(m[1]), Number(m[2]), Number(m[3])]);
+}
+
+type CardRing = {
+  name: string;
+  checked: boolean;
+  ring: { colour: string; width: number };
+  outline: { width: number; style: string; colour: string };
+  focusVisible: boolean;
+  hovered: boolean;
+};
+type CardRings = {
+  theme: string;
+  background: string;
+  tokens: { dusk: string; line: string; focus: string; accent: string };
+  cards: CardRing[];
+};
+
+/**
+ * Thomas's test (fix-v2): the chosen browser of the import step (his Zen
+ * profile) wore a near-white ring at night, the sand action colour, odd on
+ * that card. Day and night, with Zen chosen: the chosen card's ring is the
+ * dusk detail colour 2 px wide, the others keep the 1 px line, a hovered
+ * card's ring takes some dusk, a card reached with the keyboard has the
+ * 2 px focus outline; at night no ring or outline is near-white.
+ */
+export async function checkImportCardRing(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const s = await start(bin, {
+    // No first-run tour of its own: only the tab this check opens.
+    prefs: {
+      "browser.aboutwelcome.enabled": false,
+      "hune.onboarding.done": true,
+    },
+  });
+  const { m } = s;
+  let base: string | undefined;
+  const bad = (what: string, got: unknown) =>
+    f.push(finding(
+      "import-card-ring",
+      what,
+      JSON.stringify(got),
+      "visible bug",
+      "hune/chrome/pages/import.css",
+    ));
+  const pointer = (x: number, y: number) =>
+    m.send("WebDriver:PerformActions", {
+      actions: [{
+        type: "pointer",
+        id: "mouse",
+        parameters: { pointerType: "mouse" },
+        actions: [{ type: "pointerMove", x, y, origin: "viewport" }],
+      }],
+    });
+  try {
+    base = await plant(s, {
+      browsers: [
+        { dir: "zen", profile: "Fixture" },
+        FIREFOX,
+        { dir: "librewolf", profile: "Fixture", empty: true },
+      ],
+      origins: ["http://127.0.0.1:9"],
+      bookmarks: 3,
+      history: 3,
+      cookies: 1,
+    });
+    for (const theme of ["day", "night"]) {
+      await m.setContext("chrome");
+      await m.send("WebDriver:SetWindowRect", { width: 1135, height: 776 });
+      await m.executeScript(
+        `Services.prefs.setStringPref("hune.theme.mode", arguments[0]);`,
+        [theme],
+      );
+      await openWelcome(m, "import");
+      await poll(
+        () =>
+          m.executeScript(
+            "return document.querySelectorAll('.browsers .browser').length;",
+          ),
+        (n: number) => n >= 3,
+        60,
+      );
+      await poll(
+        () =>
+          m.executeScript(
+            "return document.documentElement.getAttribute('hune-theme');",
+          ),
+        (v: string) => v === theme,
+        10,
+      );
+      // Zen chosen with the mouse, as Thomas did; then the pointer and the
+      // focus away: the card at rest.
+      const zen = await m.executeScript(`
+        const b = [...document.querySelectorAll(".browsers .browser")].find((x) => /^Zen/.test(x.querySelector(".name").textContent));
+        if (!b) return null;
+        const r = b.getBoundingClientRect();
+        return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+      `) as { x: number; y: number } | null;
+      if (!zen) {
+        bad(`${theme}: no Zen card in the import step`, null);
+        continue;
+      }
+      await m.send("WebDriver:PerformActions", {
+        actions: [{
+          type: "pointer",
+          id: "mouse",
+          parameters: { pointerType: "mouse" },
+          actions: [
+            { type: "pointerMove", x: zen.x, y: zen.y, origin: "viewport" },
+            { type: "pointerDown", button: 0 },
+            { type: "pointerUp", button: 0 },
+          ],
+        }],
+      });
+      await pointer(2, 2);
+      await m.executeScript("document.activeElement?.blur();");
+      await sleep(400);
+      const rest = await m.executeScript(CARD_RINGS) as CardRings;
+      Deno.mkdirSync(path.join(OUT, "shots"), { recursive: true });
+      await Deno.writeFile(
+        path.join(OUT, "shots", `import-card-ring-${theme}.png`),
+        await m.takeScreenshot({ full: false }),
+      );
+      // Hover the next card.
+      const other = await m.executeScript(`
+        const b = [...document.querySelectorAll(".browsers .browser")].find((x) => x.getAttribute("aria-checked") !== "true");
+        const r = b.getBoundingClientRect();
+        return { name: b.querySelector(".name").textContent, x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+      `) as { name: string; x: number; y: number };
+      await pointer(other.x, other.y);
+      const hover = await poll(
+        () => m.executeScript(CARD_RINGS) as Promise<CardRings>,
+        (r) => !!r?.cards.find((c) => c.name === other.name)?.hovered,
+        5,
+      ) as CardRings;
+      await pointer(2, 2);
+      // The keyboard: Tab from the first card to the second.
+      await m.executeScript(
+        `document.querySelector(".browsers .browser").focus();`,
+      );
+      await m.send("WebDriver:PerformActions", {
+        actions: [{
+          type: "key",
+          id: "keyboard",
+          actions: [{ type: "keyDown", value: "" }, {
+            type: "keyUp",
+            value: "",
+          }],
+        }],
+      });
+      await sleep(400);
+      const focus = await m.executeScript(CARD_RINGS) as CardRings;
+      await m.send("WebDriver:ReleaseActions", {});
+      d[theme] = { rest, hover, focus };
+
+      const t = rest.tokens;
+      if (rest.theme !== theme) {
+        bad(`${theme}: the page is not in ${theme}`, rest.theme);
+      }
+      const chosen = rest.cards.filter((c) => c.checked);
+      if (chosen.length !== 1 || !/^Zen/.test(chosen[0].name)) {
+        bad(`${theme}: Zen is not the one chosen card`, rest.cards);
+      }
+      for (const c of chosen) {
+        if (c.ring.width !== 2 || c.ring.colour !== t.dusk) {
+          bad(
+            `${theme}: the chosen card's ring is not 2 px of the dusk colour`,
+            { ring: c.ring, dusk: t.dusk, accent: t.accent },
+          );
+        }
+        const a = colourLuminance(c.ring.colour),
+          b = colourLuminance(rest.background);
+        const ratio = a === null || b === null
+          ? 0
+          : (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        if (ratio < 3) {
+          bad(`${theme}: the chosen card's ring is under 3:1 on its page`, {
+            ring: c.ring.colour,
+            background: rest.background,
+            ratio: Math.round(ratio * 100) / 100,
+          });
+        }
+      }
+      for (const c of rest.cards.filter((c) => !c.checked)) {
+        if (c.ring.width !== 1 || c.ring.colour !== t.line) {
+          bad(`${theme}: a card at rest is not ringed with the 1 px line`, {
+            card: c.name,
+            ring: c.ring,
+            line: t.line,
+          });
+        }
+      }
+      for (const c of rest.cards) {
+        if (c.outline.style !== "none" && c.outline.width > 0) {
+          bad(`${theme}: a card at rest has an outline`, c);
+        }
+      }
+      const h = hover.cards.find((c) => c.name === other.name);
+      if (
+        !h?.hovered || h.ring.colour === t.line || h.ring.colour === t.accent
+      ) {
+        bad(`${theme}: a hovered card's ring does not take the dusk colour`, h);
+      }
+      const fv = focus.cards.find((c) => c.focusVisible);
+      if (
+        !fv || fv.outline.style !== "solid" || fv.outline.width !== 2 ||
+        fv.outline.colour !== t.focus
+      ) {
+        bad(`${theme}: the card reached with Tab has no 2 px focus outline`, {
+          card: fv,
+          focus: t.focus,
+        });
+      }
+      if (theme === "night") {
+        const bright = [...rest.cards, ...hover.cards, ...focus.cards]
+          .flatMap((c) => [
+            c.ring.colour,
+            c.outline.style === "none" ? "" : c.outline.colour,
+          ])
+          .filter((col) => (colourLuminance(col) ?? 0) > 0.7);
+        if (bright.length) {
+          bad("night: a card's ring or outline is near-white", bright);
+        }
+      }
     }
   } finally {
     await unplant(s, base);

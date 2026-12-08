@@ -76,6 +76,13 @@ import {
   THEME_SHEET,
 } from "./types.ts";
 
+function isWindowPrivate(win: Window): boolean {
+  const { PrivateBrowsingUtils } = ChromeUtils.importESModule(
+    "resource://gre/modules/PrivateBrowsingUtils.sys.mjs",
+  ) as { PrivateBrowsingUtils: { isWindowPrivate(w: Window): boolean } };
+  return PrivateBrowsingUtils.isWindowPrivate(win);
+}
+
 @noraComponent(import.meta.hot)
 export default class HuneTheme extends NoraComponentBase {
   init(): void {
@@ -111,9 +118,12 @@ export default class HuneTheme extends NoraComponentBase {
     }
 
     const dark = win.matchMedia("(prefers-color-scheme: dark)");
-    // Private windows are always night, with their own tint (hune.css,
-    // "Private windows"), so they cannot be mistaken for normal ones.
-    const isPrivate = root.getAttribute("privatebrowsingmode") === "temporary";
+    // Private windows are always night, with their own tint (private.css),
+    // so they cannot be mistaken for normal ones. Asked of the window, not of
+    // its privatebrowsingmode attribute: Firefox sets that after this runs,
+    // and a private window by day was left on the day tokens (white address
+    // field, find field and tab row on its dark frame).
+    const isPrivate = isWindowPrivate(win);
     const applyTheme = () => {
       const mode = parseMode(
         Services.prefs.getStringPref(THEME_MODE_PREF, "system"),

@@ -128,6 +128,18 @@ Deno.test("native fill: browser windows keep it in step, private ones do not wri
   assert(/isPrivate\s*\?\s*null/.test(index));
 });
 
+Deno.test("private windows: night asked of the window, not of an attribute Firefox sets later", () => {
+  const index = Deno.readTextFileSync(
+    new URL(
+      "../browser-features/chrome/common/hune-theme/index.ts",
+      import.meta.url,
+    ),
+  );
+  assert(/PrivateBrowsingUtils\.isWindowPrivate\(win\)/.test(index));
+  assert(/const isPrivate = isWindowPrivate\(win\);/.test(index));
+  assert(!index.includes('getAttribute("privatebrowsingmode")'));
+});
+
 Deno.test("first paint: the start-up skeleton is off", () => {
   assert(
     /pref\("browser\.startup\.preXulSkeletonUI", false\);/.test(huneprefs()),
