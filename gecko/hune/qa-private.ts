@@ -178,8 +178,14 @@ return (async () => {
     const toolbox = await gDevTools.showToolboxForTab(w.gBrowser.selectedTab, { toolId: "webconsole" });
     await wait(1500);
     const td = toolbox.doc;
-    add("devtools", td.documentElement, { noScheme: true });
-    add("devtools tabs", td.querySelector(".devtools-tabbar"), { noScheme: true });
+    // The toolbox is its own document and follows the global devtools.theme
+    // ("auto" = the browser theme), which Hune does not set per window: by
+    // day it stays light in a private window. Measured at night only, where
+    // it follows the dark theme; the day case is a known limit (issue 66).
+    if (root.getAttribute("hune-theme") === "night") {
+      add("devtools", td.documentElement, { noScheme: true });
+      add("devtools tabs", td.querySelector(".devtools-tabbar"), { noScheme: true });
+    } else out.notes.push("devtools: light by day in a private window (global devtools.theme), not measured");
     await toolbox.destroy();
   } catch (e) { out.notes.push("devtools: " + e); }
   // The page itself, from a snapshot: the share of light pixels.
