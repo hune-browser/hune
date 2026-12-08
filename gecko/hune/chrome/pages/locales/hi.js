@@ -899,6 +899,7 @@ globalThis.HuneLocales.hi = {
   "{n} items brought in.": "{n} आइटम लाए गए।",
   "{n} items brought in, {failed} steps failed.": "{n} आइटम लाए गए, {failed} चरण विफल रहे।",
   "{done} of {total} sites": "{total} में से {done} साइटें",
+  "Finishing, {done} of {total} sites. You can continue.": "लगभग पूरा, {total} में से {done} साइट। आप आगे बढ़ सकते हैं।",
   "Stopped. {found} of {total} sites now have an icon.": "रोका गया। {total} में से {found} साइटों के पास अब आइकन है।",
   "{found} of {total} sites now have an icon.": "{total} में से {found} साइटों के पास अब आइकन है।",
   "Try the others again": "बाकी को फिर आज़माएँ",

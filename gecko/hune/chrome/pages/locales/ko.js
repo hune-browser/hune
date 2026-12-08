@@ -893,6 +893,7 @@ globalThis.HuneLocales.ko = {
   "{n} items brought in.": "{n}개 항목을 가져왔습니다.",
   "{n} items brought in, {failed} steps failed.": "{n}개 항목을 가져왔고 {failed}개 단계가 실패했습니다.",
   "{done} of {total} sites": "사이트 {total}개 중 {done}개",
+  "Finishing, {done} of {total} sites. You can continue.": "거의 끝났습니다. {total}개 사이트 중 {done}개. 계속하셔도 됩니다.",
   "Stopped. {found} of {total} sites now have an icon.": "중지됨. 사이트 {total}곳 중 {found}곳에 아이콘이 생겼습니다.",
   "{found} of {total} sites now have an icon.": "사이트 {total}곳 중 {found}곳에 아이콘이 생겼습니다.",
   "Try the others again": "나머지 다시 시도",

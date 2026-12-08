@@ -961,10 +961,15 @@
       box.dataset.runs = String(st.runs);
       box.dataset.asked = String(st.lastAsked);
       fill.style.width = st.total ? `${Math.round((st.done / st.total) * 100)}%` : "0";
-      bar.hidden = !st.running;
+      // The bar and the status line keep their place from the first draw to
+      // the end, so the box never changes height (RC10, A3).
+      const phase = core.iconPassPhase(st);
+      box.dataset.phase = phase;
       stop.hidden = !st.running;
       again.hidden = !st.canRetry;
-      if (st.running) {
+      if (phase === "finishing") {
+        status.textContent = fmt("Finishing, {done} of {total} sites. You can continue.", { done: st.done, total: st.total });
+      } else if (st.running) {
         status.textContent = fmt("{done} of {total} sites", { done: st.done, total: st.total });
       } else if (st.runs) {
         status.textContent = fmt(
@@ -1592,6 +1597,46 @@
       summary.dataset.state = s.failed ? "failed" : "done";
     }
 
+    // Passwords come from the browser's own CSV export (RC10, A2): a button
+    // on the row, shown only while the row is ticked, picks the file and
+    // brings it in. Nothing else says what the file is.
+    const DOWNLOAD =
+      '<svg class="i s14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7.5M4.8 7.2 8 10.4l3.2-3.2M3 13h10"/></svg>';
+    function passwordPicker(source, input, row) {
+      const choose = el("button", "btn sm imp-csv-pick");
+      choose.type = "button";
+      choose.title = fmt(EXPORT_STEPS[source.family], { name: source.name });
+      choose.insertAdjacentHTML("afterbegin", DOWNLOAD);
+      choose.append(el("span", "", t("Choose the passwords file")));
+      choose.hidden = !input.checked;
+      input.addEventListener("change", () => {
+        choose.hidden = !input.checked;
+      });
+      choose.addEventListener("click", async () => {
+        if (state.running) return;
+        choose.disabled = true;
+        let r = null;
+        try {
+          const win = window.browsingContext?.isContent ? chromeWindow() : window;
+          r = await core.createPasswordStep({
+            pick: () => pickPasswordFile(win),
+            importCsv: importPasswordPath,
+            report,
+            text: { skipped: t("Skipped"), unreadable: t("This file could not be read.") },
+          }).choose();
+        } finally {
+          choose.disabled = false;
+        }
+        if (r) {
+          choose.hidden = true;
+          showCsvResult(passwordBox, r);
+          showSummary();
+          Services.prefs.setBoolPref("hune.import.done", true);
+        }
+      });
+      return choose;
+    }
+
     function drawWhat() {
       what.replaceChildren();
       rows.clear();
@@ -1606,10 +1651,8 @@
         input.checked = kind !== "passwords";
         const main = el("span", "main");
         main.append(el("span", "t", t(WHAT_LABELS[kind])));
-        if (kind === "passwords") {
-          main.append(el("span", "d", t("From a CSV file exported from the browser, asked only if ticked")));
-        }
         row.append(input, main);
+        if (kind === "passwords" && profile.csvPasswords) row.append(passwordPicker(source, input, row));
         if (kind === "history" && source.family === "gecko") {
           row.append(choice(
             HISTORY_RANGES.map(([v, label]) => [v, t(label)]),
@@ -1675,8 +1718,8 @@
     pick(sources[0], list.querySelector(".browser"));
 
     /**
-     * Imports what is ticked. Resolves to { passwords: true } when the
-     * passwords file is still to be chosen (the step stays open for it).
+     * Imports what is ticked. Passwords come through their own button on
+     * the row (RC10, A2), so { passwords } is always false.
      */
     async function run() {
       const kinds = controller.selected();
@@ -1691,7 +1734,7 @@
       what.classList.add("running");
       for (const [kind, row] of rows) {
         row.classList.toggle("off", !kinds.includes(kind));
-        if (kinds.includes(kind)) setRow(row, "waiting");
+        if (kinds.includes(kind) && !(kind === "passwords" && row.dataset.state)) setRow(row, "waiting");
         else delete row.dataset.state;
       }
       const win = window.browsingContext?.isContent ? chromeWindow() : null;
@@ -1721,37 +1764,8 @@
       state.running = false;
       list.inert = false;
       what.inert = false;
-      if (!kinds.includes("passwords") || !profile.csvPasswords) return { passwords: false };
-      passwordBox.replaceChildren();
-      passwordBox.append(el("p", "imp-note", fmt(
-        "Passwords come from a file you export first. {steps}",
-        { steps: fmt(EXPORT_STEPS[source.family], { name: source.name }) },
-      )));
-      const step = core.createPasswordStep({
-        pick: () => pickPasswordFile(win ?? window),
-        importCsv: importPasswordPath,
-        report,
-        text: { skipped: t("Skipped"), unreadable: t("This file could not be read.") },
-      });
-      const choose = el("button", "btn sm", t("Choose the passwords file"));
-      choose.type = "button";
-      choose.addEventListener("click", async () => {
-        choose.disabled = true;
-        let r = null;
-        try {
-          r = await step.choose();
-        } finally {
-          choose.disabled = false;
-        }
-        if (r) {
-          choose.remove();
-          showCsvResult(passwordBox, r);
-          showSummary();
-          Services.prefs.setBoolPref("hune.import.done", true);
-        }
-      });
-      passwordBox.append(choose);
-      return { passwords: true };
+      controller.done = [...rows.values()].some((r) => r.dataset.state === "done");
+      return { passwords: false };
     }
     return controller;
   }

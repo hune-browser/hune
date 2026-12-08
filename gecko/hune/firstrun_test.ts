@@ -821,13 +821,26 @@ Deno.test("RC10 A1: a command line that arrives during the tour is held back", (
   assertEquals(remoteAction({ tourOpen: true, initialLaunch: true }), "pass");
   assertEquals(remoteAction({ tourOpen: false, initialLaunch: false }), "pass");
   const module = read("chrome/modules/HuneFirstRun.sys.mjs");
-  assert(module.includes("cmdLine.preventDefault = true"), "the browser's handler is stopped");
-  assert(module.includes("strayWindows"), "windows that open beside the tour are recorded");
+  assert(
+    module.includes("cmdLine.preventDefault = true"),
+    "the browser's handler is stopped",
+  );
+  assert(
+    module.includes("strayWindows"),
+    "windows that open beside the tour are recorded",
+  );
 });
 
 Deno.test("RC10 A1: a held command line keeps only web addresses", () => {
   assertEquals(
-    urlsFromArgs(["-osint", "-url", "https://example.org/a", "file:///c:/x", "-new-tab", "http://b.test/"]),
+    urlsFromArgs([
+      "-osint",
+      "-url",
+      "https://example.org/a",
+      "file:///c:/x",
+      "-new-tab",
+      "http://b.test/",
+    ]),
     ["https://example.org/a", "http://b.test/"],
   );
   assertEquals(urlsFromArgs(["--url", "javascript:alert(1)"]), []);

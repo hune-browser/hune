@@ -898,6 +898,7 @@ globalThis.HuneLocales.fr = {
   "{n} items brought in.": "{n} éléments importés.",
   "{n} items brought in, {failed} steps failed.": "{n} éléments importés, {failed} étapes ont échoué.",
   "{done} of {total} sites": "{done} sites sur {total}",
+  "Finishing, {done} of {total} sites. You can continue.": "Presque fini, {done} sites sur {total}. Vous pouvez continuer.",
   "Stopped. {found} of {total} sites now have an icon.": "Arrêté. {found} sites sur {total} ont maintenant une icône.",
   "{found} of {total} sites now have an icon.": "{found} sites sur {total} ont maintenant une icône.",
   "Try the others again": "Réessayer les autres",

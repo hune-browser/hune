@@ -34,6 +34,7 @@ import {
   ICON_CONCURRENCY,
   iconCandidates,
   iconOutcome,
+  iconPassPhase,
   iconRequestAllowed,
   iconTargets,
   importHistory,
@@ -1583,4 +1584,40 @@ Deno.test("Gecko bookmarks: every filed bookmark comes, duplicates across folder
   );
   assertEquals(again.count, 0);
   assertEquals(again.roots, []);
+});
+
+Deno.test("RC10 A4: the icon pass says it is finishing near the end, and done after", () => {
+  assertEquals(
+    iconPassPhase({ running: false, runs: 0, done: 0, total: 0 }),
+    "idle",
+  );
+  assertEquals(
+    iconPassPhase({ running: true, runs: 1, done: 10, total: 101 }),
+    "counting",
+  );
+  assertEquals(
+    iconPassPhase({ running: true, runs: 1, done: 91, total: 101 }),
+    "finishing",
+  );
+  assertEquals(
+    iconPassPhase({ running: true, runs: 1, done: 100, total: 101 }),
+    "finishing",
+  );
+  assertEquals(
+    iconPassPhase({ running: false, runs: 1, done: 101, total: 101 }),
+    "done",
+  );
+});
+
+Deno.test("RC10 A2, A5: the passwords row has no description, and the welcome keeps the import done", () => {
+  const pages = (name: string) =>
+    Deno.readTextFileSync(new URL(`./chrome/pages/${name}`, import.meta.url));
+  const importJs = pages("import.js");
+  assert(
+    !importJs.includes('"d", t("From a CSV file'),
+    "no line under Passwords",
+  );
+  assert(importJs.includes("imp-csv-pick"), "the CSV button is on the row");
+  const welcome = pages("welcome.js");
+  assert(welcome.includes("!importedDone"), "no second import after Back");
 });

@@ -898,6 +898,7 @@ globalThis.HuneLocales.pt = {
   "{n} items brought in.": "{n} itens importados.",
   "{n} items brought in, {failed} steps failed.": "{n} itens importados, {failed} passos falharam.",
   "{done} of {total} sites": "{done} de {total} sites",
+  "Finishing, {done} of {total} sites. You can continue.": "Quase pronto, {done} de {total} sites. Você pode continuar.",
   "Stopped. {found} of {total} sites now have an icon.": "Parado. {found} de {total} sites já têm ícone.",
   "{found} of {total} sites now have an icon.": "{found} de {total} sites já têm ícone.",
   "Try the others again": "Tentar de novo os outros",

@@ -109,7 +109,7 @@
       document.getElementById("engines").replaceChildren();
       if (steps[index].dataset.step === "search") listEngines();
     }
-    if (importer && !importing) {
+    if (importer && !importing && !importedDone) {
       importer = null;
       document.getElementById("browsers").replaceChildren();
       if (steps[index].dataset.step === "import") listBrowsers();
@@ -119,6 +119,9 @@
 
   // --- import -----------------------------------------------------------
   let importer = null;
+  // Set once the import has run: Back then shows the done state and Continue
+  // goes on, nothing asks for the import a second time (RC10, A5).
+  let importedDone = false;
   function listBrowsers() {
     importer ??= globalThis.HuneImport?.mountWelcome(
       document.getElementById("browsers"),
@@ -598,7 +601,6 @@
   // --- navigation -------------------------------------------------------
   const CHECK =
     '<svg class="i s14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
-  let waitingPasswords = false;
 
   function enter(step) {
     if (step.dataset.step === "import") listBrowsers();
@@ -618,10 +620,10 @@
     if (name === "extensions") {
       next.textContent = t(extensionPick?.toInstall().length ? "Install and continue" : "Continue");
     }
-    if (name === "import" && !waitingPasswords) {
+    if (name === "import") {
       importer?.then((c) => {
-        if (steps[index].dataset.step !== "import" || waitingPasswords) return;
-        next.textContent = t(c?.sources ? "Import and continue" : "Continue");
+        if (steps[index].dataset.step !== "import") return;
+        next.textContent = t(c?.sources && !importedDone ? "Import and continue" : "Continue");
       });
     }
   }
@@ -643,7 +645,6 @@
       if (n === at) li.setAttribute("aria-current", "step");
       else li.removeAttribute("aria-current");
     });
-    waitingPasswords = false;
     enter(steps[index]);
     updateButtons();
     steps[index].querySelector("h1")?.focus?.();
@@ -726,27 +727,22 @@
           .catch((e) => console.error("[HuneWelcome] extensions", e));
       }
     }
-    if (name === "import" && importer && !waitingPasswords) {
+    if (name === "import" && importer && !importedDone) {
       const c = await importer;
       if (c?.sources && c.selected().length) {
         next.disabled = true;
         importing = true;
         try {
-          const r = await c.run();
+          await c.run();
           importing = false;
           await prepareExtensions();
           if (closeAfterImport) {
             closeWith(planClose(false));
             return;
           }
-          if (r.passwords) {
-            // The file is chosen with the button the importer drew. The
-            // icons need no wait: their pass goes on by itself.
-            waitingPasswords = true;
-            next.textContent = t("Continue");
-            return;
-          }
-          // A moment to see what came in.
+          importedDone = Boolean(c.done);
+          // A moment to see what came in. The icons need no wait: their
+          // pass goes on by itself.
           await new Promise((r) => setTimeout(r, 700));
         } finally {
           importing = false;

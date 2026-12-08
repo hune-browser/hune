@@ -899,6 +899,7 @@ globalThis.HuneLocales.ar = {
   "{n} items brought in.": "تم جلب {n} عنصر.",
   "{n} items brought in, {failed} steps failed.": "تم جلب {n} عنصر، وفشلت {failed} خطوات.",
   "{done} of {total} sites": "{done} من {total} مواقع",
+  "Finishing, {done} of {total} sites. You can continue.": "على وشك الانتهاء، {done} من {total} موقعًا. يمكنك المتابعة.",
   "Stopped. {found} of {total} sites now have an icon.": "تم الإيقاف. أصبح لـ {found} من أصل {total} موقعًا أيقونة.",
   "{found} of {total} sites now have an icon.": "أصبح لـ {found} من أصل {total} موقعًا أيقونة.",
   "Try the others again": "إعادة المحاولة للمواقع الأخرى",

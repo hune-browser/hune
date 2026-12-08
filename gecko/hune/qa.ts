@@ -219,6 +219,7 @@ import {
   checkNewTabLinks,
   checkNewTabPage,
 } from "./qa-newtab-page.ts";
+import { checkRc10Import } from "./qa-rc10a.ts";
 import {
   checkBookmarks,
   checkEnginesBrands,
@@ -426,7 +427,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   let only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme,sidebar-rc6,space-editor,tabs-rc6,undo-toast,import-icons-budget,import-extensions,logo-plates,urlbar-loader,translations-name,private-favicon,test-page,compact-margins,split-symmetry,folder-corners,import-card-ring,private-surfaces,onboarding-rings,import-names,long-address,split-handles,ext-empty-card",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme,sidebar-rc6,space-editor,tabs-rc6,undo-toast,import-icons-budget,import-extensions,logo-plates,urlbar-loader,translations-name,private-favicon,test-page,compact-margins,split-symmetry,folder-corners,import-card-ring,private-surfaces,onboarding-rings,import-names,long-address,split-handles,ext-empty-card,rc10-import",
   ).split(",");
   const shard = arg("--shard", "");
   if (shard) {
@@ -455,6 +456,7 @@ async function main(): Promise<void> {
   await go("onboarding-fit", (d, f) => checkOnboardingFit(bin, d, f));
   await go("import-progress", (d, f) => checkImportProgress(bin, d, f));
   await go("import-favicons", (d, f) => checkImportFavicons(bin, d, f));
+  await go("rc10-import", (d, f) => checkRc10Import(bin, d, f));
   await go(
     "import-icons-budget",
     (d, f) => checkImportIconsBudget(bin, d, f),

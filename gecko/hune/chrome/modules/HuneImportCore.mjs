@@ -501,6 +501,17 @@ export function uniqueNames(names) {
 // ---------------------------------------------------------- progress
 
 /**
+ * Where an icon pass is for the page (RC10, A3 and A4): "idle" before it
+ * starts, "counting" while it runs, "finishing" once most sites are done (the
+ * last ones are the slow ones: the count may sit a long while near the
+ * total), "done" when it has ended.
+ */
+export function iconPassPhase({ running, runs, done, total }) {
+  if (running) return total > 0 && done / total >= 0.9 ? "finishing" : "counting";
+  return runs > 0 ? "done" : "idle";
+}
+
+/**
  * The state a row of the import shows for a step's report: `ok` is null
  * while it runs, "skipped", true or false.
  */

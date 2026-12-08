@@ -891,6 +891,7 @@ globalThis.HuneLocales.zh = {
   "{n} items brought in.": "已导入 {n} 项。",
   "{n} items brought in, {failed} steps failed.": "已导入 {n} 项，{failed} 个步骤失败。",
   "{done} of {total} sites": "{done}/{total} 个网站",
+  "Finishing, {done} of {total} sites. You can continue.": "即将完成，{total} 个网站中已完成 {done} 个。可以继续。",
   "Stopped. {found} of {total} sites now have an icon.": "已停止。{total} 个网站中有 {found} 个已有图标。",
   "{found} of {total} sites now have an icon.": "{total} 个网站中有 {found} 个已有图标。",
   "Try the others again": "重试其余网站",

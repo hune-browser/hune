@@ -900,6 +900,7 @@ globalThis.HuneLocales.ru = {
   "{n} items brought in.": "Перенесено элементов: {n}.",
   "{n} items brought in, {failed} steps failed.": "Перенесено элементов: {n}, не удалось шагов: {failed}.",
   "{done} of {total} sites": "Сайтов: {done} из {total}",
+  "Finishing, {done} of {total} sites. You can continue.": "Почти готово: {done} из {total} сайтов. Можно продолжать.",
   "Stopped. {found} of {total} sites now have an icon.": "Остановлено. Значки есть у {found} из {total} сайтов.",
   "{found} of {total} sites now have an icon.": "Значки есть у {found} из {total} сайтов.",
   "Try the others again": "Повторить для остальных",

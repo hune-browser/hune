@@ -247,7 +247,7 @@ export async function checkOnboarding(
 // session is pointed at, never read from a real profile.
 
 /** One browser profile of the fixture: where it lives and what it holds. */
-interface FixtureBrowser {
+export interface FixtureBrowser {
   /** Folder under AppData\Roaming (`Mozilla/Firefox`, `zen`...). */
   dir: string;
   profile: string;
@@ -255,9 +255,11 @@ interface FixtureBrowser {
   empty?: boolean;
   /** Hand-made extensions.json with this many extensions (RC6, A10). */
   extensions?: number;
+  /** An empty logins.json: the importer then offers the passwords row (RC10). */
+  logins?: boolean;
 }
 
-interface Fixture {
+export interface Fixture {
   browsers: FixtureBrowser[];
   /** Web origins the bookmarks point at, in turn. */
   origins: string[];
@@ -346,6 +348,9 @@ const PLANT_PROFILES = `
         }
       });
       await cookies.close();
+      if (b.logins) {
+        await IOUtils.writeUTF8(PathUtils.join(dir, "logins.json"), JSON.stringify({ nextId: 1, logins: [] }));
+      }
       if (b.extensions) {
         const addons = [];
         for (let i = 0; i < b.extensions; i++) {
@@ -368,7 +373,7 @@ interface Hit {
 }
 
 /** A web server on a free local port, closed with the returned function. */
-function serve(
+export function serve(
   handler: (req: Request) => Response | Promise<Response>,
 ): { origin: string; hits: Hit[]; close: () => Promise<void> } {
   const hits: Hit[] = [];
@@ -398,7 +403,7 @@ const PNG = Uint8Array.from(
 );
 
 /** A site that has an icon at /favicon.ico (after `delayMs`), or has none. */
-function iconSite(delayMs = 0, hasIcon = true) {
+export function iconSite(delayMs = 0, hasIcon = true) {
   return serve(async (req) => {
     if (new URL(req.url).pathname !== "/favicon.ico" || !hasIcon) {
       return new Response("", { status: 404 });
@@ -409,13 +414,16 @@ function iconSite(delayMs = 0, hasIcon = true) {
 }
 
 /** Makes the fixture; returns the temporary folder it lives in. */
-async function plant(s: Session, fixture: Fixture): Promise<string> {
+export async function plant(s: Session, fixture: Fixture): Promise<string> {
   await s.m.setContext("chrome");
   return await s.m.executeScript(PLANT_PROFILES, [fixture]);
 }
 
 /** Deletes the fixture's folder (the check's own temporary AppData). */
-async function unplant(s: Session, base: string | undefined): Promise<void> {
+export async function unplant(
+  s: Session,
+  base: string | undefined,
+): Promise<void> {
   if (!base) return;
   try {
     await s.m.setContext("chrome");
@@ -426,7 +434,7 @@ async function unplant(s: Session, base: string | undefined): Promise<void> {
   } catch { /* the sandbox is deleted with the run */ }
 }
 
-const FIREFOX = { dir: "Mozilla/Firefox", profile: "Fixture" };
+export const FIREFOX = { dir: "Mozilla/Firefox", profile: "Fixture" };
 const FOUR_BROWSERS: FixtureBrowser[] = [
   FIREFOX,
   { dir: "librewolf", profile: "Fixture", empty: true },
@@ -435,7 +443,7 @@ const FOUR_BROWSERS: FixtureBrowser[] = [
 ];
 
 /** Opens the welcome tour on a step and waits for its script to have run. */
-async function openWelcome(
+export async function openWelcome(
   m: Parameters<typeof openTab>[0],
   step: string,
 ): Promise<void> {

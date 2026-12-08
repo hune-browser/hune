@@ -893,6 +893,7 @@ globalThis.HuneLocales.ja = {
   "{n} items brought in.": "{n} 件を取り込みました。",
   "{n} items brought in, {failed} steps failed.": "{n} 件を取り込みました。{failed} 件の手順が失敗しました。",
   "{done} of {total} sites": "{total} サイト中 {done}",
+  "Finishing, {done} of {total} sites. You can continue.": "もうすぐ完了、{total} サイト中 {done}。続けられます。",
   "Stopped. {found} of {total} sites now have an icon.": "停止しました。{total} 件中 {found} 件のサイトにアイコンが付きました。",
   "{found} of {total} sites now have an icon.": "{total} 件中 {found} 件のサイトにアイコンが付きました。",
   "Try the others again": "残りをもう一度試す",

@@ -900,6 +900,7 @@ globalThis.HuneLocales.de = {
   "{n} items brought in.": "{n} Elemente übernommen.",
   "{n} items brought in, {failed} steps failed.": "{n} Elemente übernommen, {failed} Schritte fehlgeschlagen.",
   "{done} of {total} sites": "{done} von {total} Seiten",
+  "Finishing, {done} of {total} sites. You can continue.": "Fast fertig, {done} von {total} Seiten. Du kannst weitermachen.",
   "Stopped. {found} of {total} sites now have an icon.": "Angehalten. {found} von {total} Seiten haben jetzt ein Symbol.",
   "{found} of {total} sites now have an icon.": "{found} von {total} Seiten haben jetzt ein Symbol.",
   "Try the others again": "Die übrigen erneut versuchen",
