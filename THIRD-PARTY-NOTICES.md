@@ -139,6 +139,7 @@ page's text colour) and belong to their owners.
 | Chrome | simple-icons `googlechrome` | CC0 1.0; trademark of Google |
 | Brave | simple-icons `brave` | CC0 1.0; trademark of Brave Software |
 | Vivaldi | simple-icons `vivaldi` | CC0 1.0; trademark of Vivaldi Technologies |
+| DuckDuckGo | simple-icons `duckduckgo` | CC0 1.0; trademark of Duck Duck Go, Inc. |
 | Edge | none: simple-icons no longer ships it, so the page uses a plain letter in a circle | not a logo |
 | Hune | Hune's own mark (`.da/logo.svg`) | MPL-2.0, like the rest of Hune |
 
