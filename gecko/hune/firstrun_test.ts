@@ -23,6 +23,7 @@ import {
   MAX_SPACES,
   MAX_TABS,
   openModal,
+  remoteAction,
   setupSpaces,
   shouldOpen,
   SHOWN_PREF,
@@ -34,6 +35,7 @@ import {
   spaceSpecs,
   tabsFromSession,
   tabsFromSessions,
+  urlsFromArgs,
   WIDTH,
   WINDOW_URL,
 } from "./chrome/modules/HuneFirstRun.sys.mjs";
@@ -812,4 +814,22 @@ Deno.test("A6, A7 : editing a space keeps its card still and outlined in its col
   const js = read("chrome/pages/welcome.js");
   assert(!js.includes("edit.hidden = on"), "the pencil is not removed");
   assert(js.includes('freeInput.type = "color"'), "a free colour input");
+});
+
+Deno.test("RC10 A1: a command line that arrives during the tour is held back", () => {
+  assertEquals(remoteAction({ tourOpen: true, initialLaunch: false }), "defer");
+  assertEquals(remoteAction({ tourOpen: true, initialLaunch: true }), "pass");
+  assertEquals(remoteAction({ tourOpen: false, initialLaunch: false }), "pass");
+  const module = read("chrome/modules/HuneFirstRun.sys.mjs");
+  assert(module.includes("cmdLine.preventDefault = true"), "the browser's handler is stopped");
+  assert(module.includes("strayWindows"), "windows that open beside the tour are recorded");
+});
+
+Deno.test("RC10 A1: a held command line keeps only web addresses", () => {
+  assertEquals(
+    urlsFromArgs(["-osint", "-url", "https://example.org/a", "file:///c:/x", "-new-tab", "http://b.test/"]),
+    ["https://example.org/a", "http://b.test/"],
+  );
+  assertEquals(urlsFromArgs(["--url", "javascript:alert(1)"]), []);
+  assertEquals(urlsFromArgs([]), []);
 });

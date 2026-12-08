@@ -61,6 +61,32 @@ export function shouldOpen(
 }
 
 /**
+ * What a command line that arrives while the tour is open does (RC10, A1).
+ * A second launch of Hune (the installer's "launch Hune", a link, the Start
+ * menu) is handed to this running instance and handled inside the tour's
+ * nested event loop: the browser's handler would open a browser window
+ * beside the tour. "defer" holds it until the tour has closed.
+ */
+export function remoteAction({ tourOpen, initialLaunch }) {
+  return tourOpen && !initialLaunch ? "defer" : "pass";
+}
+
+/**
+ * The web addresses a deferred command line asked to open: `-url x` and the
+ * bare arguments that are web pages; anything else is dropped (nothing but
+ * pages may open from a command line while the tour runs).
+ */
+export function urlsFromArgs(args, max = 20) {
+  const urls = [];
+  for (let i = 0; i < args.length && urls.length < max; i++) {
+    let a = args[i];
+    if (/^-{1,2}url$/i.test(a)) a = args[++i] ?? "";
+    if (/^https?:\/\/\S+$/i.test(a)) urls.push(a);
+  }
+  return urls;
+}
+
+/**
  * The tabs a Firefox-family session held, at most `max`, web pages only:
  * every non-private window's tabs, and the top-level `tabs` of Zen's own
  * zen-sessions.jsonlz4. Zen's essentials come in pinned; its glance
@@ -386,9 +412,14 @@ export const lastRun = {
   browserWindowsAtOpen: -1,
   browserWindowsAtClose: -1,
   shot: "",
+  /** Window types that opened while the tour was open (RC10, A1): none. */
+  strayWindows: [],
+  /** Command lines held back while the tour was open (RC10, A1). */
+  deferred: 0,
 };
 
 const pending = { tabs: [], spaces: null, watching: false };
+let tourOpen = false;
 
 function browserWindows() {
   let n = 0;
@@ -458,12 +489,24 @@ export function openModal() {
   Services.prefs.setBoolPref(SHOWN_PREF, true);
   lastRun.opened = Date.now();
   lastRun.browserWindowsAtOpen = browserWindows();
+  lastRun.strayWindows = [];
+  let tour = null;
   const observer = (subject, topic) => {
     if (topic !== "domwindowopened") return;
-    Services.ww.unregisterNotification(observer);
-    testHooks(subject);
+    if (!tour) {
+      tour = subject;
+      testHooks(subject);
+      return;
+    }
+    subject.addEventListener("load", () => {
+      lastRun.strayWindows.push(
+        subject.document.documentElement.getAttribute("windowtype") ||
+          subject.location.href,
+      );
+    }, { once: true });
   };
   Services.ww.registerNotification(observer);
+  tourOpen = true;
   // Closing the only window must not end the application: the browser
   // window opens right after.
   Services.startup.enterLastWindowClosingSurvivalArea();
@@ -481,6 +524,7 @@ export function openModal() {
     lastRun.opened = 0;
     return false;
   } finally {
+    tourOpen = false;
     Services.ww.unregisterNotification(observer);
     Services.startup.exitLastWindowClosingSurvivalArea();
   }
@@ -491,12 +535,26 @@ export function openModal() {
   return true;
 }
 
+function deferRemote(cmdLine) {
+  const args = [];
+  for (let i = 0; i < cmdLine.length; i++) args.push(cmdLine.getArgument(i));
+  cmdLine.preventDefault = true;
+  lastRun.deferred++;
+  const urls = urlsFromArgs(args);
+  if (urls.length) addTabs(urls.map((url) => ({ url, title: url, pinned: false })));
+}
+
 function onCommandLine(cmdLine) {
+  const initialLaunch = cmdLine.state === Ci.nsICommandLine.STATE_INITIAL_LAUNCH;
+  if (remoteAction({ tourOpen, initialLaunch }) === "defer") {
+    deferRemote(cmdLine);
+    return;
+  }
   const open = shouldOpen({
     done: Services.prefs.getBoolPref(DONE_PREF, false),
     shown: Services.prefs.getBoolPref(SHOWN_PREF, false),
     mode: Services.prefs.getStringPref(WINDOW_PREF, "auto"),
-    initialLaunch: cmdLine.state === Ci.nsICommandLine.STATE_INITIAL_LAUNCH,
+    initialLaunch,
     automation: automated(),
     headless: headless(),
   });
