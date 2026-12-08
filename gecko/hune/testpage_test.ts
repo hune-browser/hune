@@ -74,6 +74,7 @@ function measure(
         overflow?: string;
         bg?: string;
         swatch?: boolean;
+        tip?: boolean;
       }
     >;
     theme?: string;
@@ -89,7 +90,8 @@ function measure(
   const el = (b: NonNullable<typeof opts.boxes>[number], i: number) => ({
     localName: "div",
     id: "",
-    className: b.swatch ? "swatch" : "",
+    className: b.swatch ? "swatch" : b.tip ? "ttw" : "",
+    matches: (sel: string) => !!b.tip && sel.includes(".ttw"),
     textContent: `e${i}`,
     clientWidth: b.client ?? 100,
     scrollWidth: b.scroll ?? b.client ?? 100,
@@ -135,6 +137,7 @@ Deno.test("test page: a missing section, an overflow and an empty token are name
       { right: 1200 },
       { client: 100, scroll: 160 },
       { client: 100, scroll: 160, overflow: "hidden" },
+      { client: 100, scroll: 160, tip: true },
       { swatch: true, bg: "rgba(0, 0, 0, 0)" },
     ],
     scroll: 40,
@@ -146,7 +149,7 @@ Deno.test("test page: a missing section, an overflow and an empty token are name
   assertEquals(
     r.spill.length,
     1,
-    "a clipped block is not a spill",
+    "a clipped block or a tooltip host is not a spill",
   );
   assertStringIncludes(text, "resolve to nothing");
   assertStringIncludes(

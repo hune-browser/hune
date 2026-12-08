@@ -838,6 +838,10 @@ export async function checkUndoToast(
          const g = gBrowser.getAllTabGroups().find((x) => x.id === arguments[0]);
          const color = getComputedStyle(g).getPropertyValue("--hune-folder").trim();
          const index = gBrowser.tabs.indexOf(g.tabs[0]);
+         // The pages' own titles first: on a slow runner a background tab can
+         // still show its address after the folder is made, and a title that
+         // never came is not one that was lost.
+         for (let i = 0; i < 40 && !g.tabs.every((t) => t.label.startsWith("qa ")); i++) await wait(250);
          // Asleep, as a folded folder's tabs are (verifier, 016): their
          // titles come from the session only.
          try { await gBrowser.explicitUnloadTabs(g.tabs); } catch (e) {}

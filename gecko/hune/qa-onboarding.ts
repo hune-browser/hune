@@ -443,7 +443,7 @@ async function openWelcome(
   await poll(
     () =>
       m.executeScript(
-        "return document.readyState === 'complete' && !!document.getElementById('next') && !!document.querySelector('.step:not([hidden])');",
+        "const s = document.querySelector('.step:not([hidden])'); return document.readyState === 'complete' && !!document.getElementById('next') && !!s && s.getBoundingClientRect().height > 0;",
       ),
     Boolean,
     30,

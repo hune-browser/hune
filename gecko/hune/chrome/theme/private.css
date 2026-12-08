@@ -40,6 +40,10 @@
   color-scheme: dark;
 }
 
+:root[privatebrowsingmode="temporary"] :is(.devtools-toolbox-bottom-iframe, .devtools-toolbox-side-iframe) {
+  color-scheme: dark;
+}
+
 :root[privatebrowsingmode="temporary"] #tabbrowser-tabbox {
   box-shadow: 0 0 0 1px var(--hune-border), 0 8px 28px rgba(0, 0, 0, .5) !important;
 }

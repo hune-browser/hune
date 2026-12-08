@@ -53,11 +53,16 @@ export const TEST_PAGE_MEASURE = `
   });
   const wide = [];
   const spill = [];
+  // Tooltip hosts and switches draw a pseudo-element (the tip, the knob) on
+  // purpose past their own box: that is not content sticking out.
+  const drawn = "[data-tip], .ttw, .toggle";
   for (const e of document.querySelectorAll("main *")) {
     const r = e.getBoundingClientRect();
     if (r.width && (r.right > vw + 1 || r.left < -1)) wide.push(name(e));
     if (e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1 &&
-        getComputedStyle(e).overflowX === "visible") spill.push(name(e));
+        getComputedStyle(e).overflowX === "visible" && !e.matches(drawn)) {
+      spill.push(name(e));
+    }
   }
   const bare = [...document.querySelectorAll(".swatches > div")]
     .filter((e) => getComputedStyle(e).backgroundColor === "rgba(0, 0, 0, 0)")
