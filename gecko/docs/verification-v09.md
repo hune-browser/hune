@@ -563,3 +563,13 @@ All coded, next CI decides. No Hune was started locally.
 | fix-f3 7, engine plate | coded, next CI decides | packaged You.com mark (`engines/you.svg`) |
 | fix-f3 8, `zoom-pill` | coded, next CI decides | APZ read from the chrome window's `windowUtils` |
 | Autotest tool (fix-f4) | fixed | import counts favicons as the product does and its query has no unbound LIKE; explore checks fixed; one finding per cause, harness errors apart from product findings; scripts run in an async wrapper, clicks use `synthesizeMouseEvent` |
+
+### RC6 round 4 (fix-f5, fix-f6 and fix-f7 merged in `rc6-int4`)
+
+All coded, next CI decides. No Hune was started locally.
+
+| Item | Status | Change |
+| ---- | ------ | ------ |
+| fix-f5 | coded, next CI decides | tab menu strings, Zen and Firefox session tabs, extension reader test |
+| fix-f6 | coded, next CI decides | zoom anchoring, private, tab-sleep and tabs-rc6 checks, autotest counts |
+| fix-f7 | coded, next CI decides | bookmarks filed twice no longer dropped by the importer; packaged mark when the program icon fails; `extension-empty` and global-tint checks locale-aware; empty Edge profile skipped |

@@ -2991,3 +2991,8 @@ Eight points of the RC4 test on the chrome, see docs/verification-v09.md. Not ru
 `rc6-int3`: fix-f3 (fixes for the 8 failing CI checks) and fix-f4 (autotest tool
 fixes) merged without conflicts into `gecko`. Local: `check.ts`, `deno task test:host`,
 `strings.ts --check` green. Nothing started. Next CI decides.
+
+## 2026-12-08, RC6 round 4
+
+`rc6-int4`: fix-f7 (which holds fix-f5 and fix-f6) merged into `gecko` without conflicts.
+Local: `check.ts`, `deno task test:host`, `strings.ts --check` green. Next CI decides.

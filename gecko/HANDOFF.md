@@ -495,3 +495,8 @@ final CI (`engines-brands`, `import-favicons`, `import-progress`,
 
 fix-f3 (8 failing checks) and fix-f4 (autotest tool) merged into `gecko`. Details in
 `docs/verification-v09.md`, "RC6 round 3". Next: read the CI run and fix what it flags.
+
+## RC6 round 4 (2026-12-08, `rc6-int4`)
+
+fix-f5, fix-f6 and fix-f7 merged into `gecko`. Details in `docs/verification-v09.md`,
+"RC6 round 4". Next: read the CI run and fix what it flags.
