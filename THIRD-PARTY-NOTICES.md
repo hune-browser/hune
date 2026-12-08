@@ -124,6 +124,27 @@ Inno Setup's licence permits distributing the setup programs it makes; the
 setup program carries Inno Setup's runtime and the notice it requires.
 Publisher: Flukx Studio.
 
+## Browser logos on the website
+
+The comparison page of the website (`site/app/compare`) shows the logo of each
+browser it compares, for nominative use only: to name that browser, not to
+suggest any link with its maker. The logos are not altered (only drawn in the
+page's text colour) and belong to their owners.
+
+| Browser | Source | Licence of the file |
+| --- | --- | --- |
+| Firefox | simple-icons `firefoxbrowser`, v16.40.0 (<https://simpleicons.org>) | CC0 1.0; the mark is a Mozilla trademark |
+| Zen | simple-icons `zenbrowser` | CC0 1.0; trademark of its owner |
+| Arc | simple-icons `arc` | CC0 1.0; trademark of The Browser Company |
+| Chrome | simple-icons `googlechrome` | CC0 1.0; trademark of Google |
+| Brave | simple-icons `brave` | CC0 1.0; trademark of Brave Software |
+| Vivaldi | simple-icons `vivaldi` | CC0 1.0; trademark of Vivaldi Technologies |
+| Edge | none: simple-icons no longer ships it, so the page uses a plain letter in a circle | not a logo |
+| Hune | Hune's own mark (`.da/logo.svg`) | MPL-2.0, like the rest of Hune |
+
+The paths are in `site/content/logos.js`. simple-icons' CC0 dedication covers
+the files, not the trademarks they depict.
+
 ## Gaps
 
 These are known and not yet closed. Nothing here was invented to fill them.

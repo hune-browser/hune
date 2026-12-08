@@ -6,7 +6,7 @@ export const CHECKED = '2026-12-08';
 
 export const columns = [
   {
-    id: 'hune', name: 'Hune', us: true,
+    id: 'hune', engine: 'Gecko', name: 'Hune', us: true,
     note: 'From the repository (AGENTS.md, gecko/docs, gecko/HANDOFF.md). No public build exists yet.',
     sources: [
       ['AGENTS.md', 'https://github.com/hune-browser/hune/blob/main/AGENTS.md'],
@@ -15,7 +15,7 @@ export const columns = [
     ],
   },
   {
-    id: 'firefox', name: 'Firefox',
+    id: 'firefox', engine: 'Gecko', name: 'Firefox',
     sources: [
       ['Vertical tabs and tab groups', 'https://www.firefox.com/en-US/features/vertical-tabs/'],
       ['Release notes 150 (split view)', 'https://www.firefox.com/en-US/firefox/150.0/releasenotes/'],
@@ -25,7 +25,7 @@ export const columns = [
     ],
   },
   {
-    id: 'zen', name: 'Zen',
+    id: 'zen', engine: 'Gecko', name: 'Zen',
     sources: [
       ['Release notes', 'https://zen-browser.app/release-notes/'],
       ['Welcome page', 'https://zen-browser.app/welcome/'],
@@ -35,7 +35,7 @@ export const columns = [
     ],
   },
   {
-    id: 'arc', name: 'Arc',
+    id: 'arc', engine: 'Chromium', name: 'Arc',
     note: 'Arc stops working on 2026-12-22. Several rows come from the pages describing what carries over to Dia, its successor.',
     sources: [
       ['TechCrunch, 2026-10-22', 'https://techcrunch.com/2026/10/22/arc-browser-sunsets-december-22-as-the-browser-company-doubles-down-on-dia/'],
@@ -44,7 +44,7 @@ export const columns = [
     ],
   },
   {
-    id: 'chrome', name: 'Chrome',
+    id: 'chrome', engine: 'Chromium', name: 'Chrome',
     sources: [
       ['Vertical tabs, Google blog, 2026-04-07', 'https://blog.google/products-and-platforms/products/chrome/new-chrome-productivity-features/'],
       ['Split view', 'https://support.google.com/chrome/answer/16971124'],
@@ -54,7 +54,7 @@ export const columns = [
     ],
   },
   {
-    id: 'edge', name: 'Edge',
+    id: 'edge', engine: 'Chromium', name: 'Edge',
     sources: [
       ['Vertical tabs', 'https://explore.microsoft.com/en-gb/edge/features/vertical-tabs'],
       ['Split screen', 'https://explore.microsoft.com/en-us/edge/features/split-screen'],
@@ -63,7 +63,7 @@ export const columns = [
     ],
   },
   {
-    id: 'brave', name: 'Brave',
+    id: 'brave', engine: 'Chromium', name: 'Brave',
     sources: [
       ['Features', 'https://brave.com/features/'],
       ['Memory Saver', 'https://support.brave.app/hc/en-us/articles/13383683902733-How-do-I-use-the-Memory-and-Energy-Saver-features-in-Brave'],
@@ -73,7 +73,7 @@ export const columns = [
     ],
   },
   {
-    id: 'vivaldi', name: 'Vivaldi',
+    id: 'vivaldi', engine: 'Chromium', name: 'Vivaldi',
     sources: [
       ['Features', 'https://vivaldi.com/features/'],
       ['Tab bar position', 'https://help.vivaldi.com/desktop/tabs/tab-bar/'],
@@ -87,19 +87,6 @@ const U = ['unclear', 'Unclear'];
 
 // rows[i].cells follows the order of `columns`
 export const rows = [
-  {
-    label: 'Engine',
-    cells: [
-      ['yes', 'Gecko, through Floorp’s prebuilt runtime'],
-      ['yes', 'Gecko'],
-      ['yes', 'Gecko (Firefox-based)'],
-      ['yes', 'Chromium'],
-      ['yes', 'Chromium'],
-      ['yes', 'Chromium'],
-      ['yes', 'Chromium'],
-      ['yes', 'Chromium'],
-    ],
-  },
   {
     label: 'Tracker and ad blocking by default',
     cells: [
@@ -218,7 +205,7 @@ export const rows = [
     ],
   },
   {
-    label: 'Telemetry',
+    label: 'No telemetry by default',
     cells: [
       ['yes', 'Off by default; an update check at each launch'],
       ['part', 'Sends data, with a setting to opt out'],
@@ -279,3 +266,5 @@ export const bench = {
   ],
   earlier: 'Start time in two earlier runs: Hune 2432 and 2497 ms, Zen 2523 and 2577 ms.',
 };
+
+export const groups = [["Privacy",["Tracker and ad blocking by default","No telemetry by default"]],["Tabs and layout",["Vertical tabs","Spaces","Tab folders or groups","Split view","Compact mode"]],["Performance",["Built-in sleeping tabs"]],["Switching",["Import from other browsers","Extensions","Windows, macOS, Linux"]],["Openness",["Open source and licence"]]];
