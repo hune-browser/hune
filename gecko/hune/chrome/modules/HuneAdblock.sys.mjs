@@ -18,6 +18,15 @@ export const UBLOCK_URL =
   "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi";
 /** "": never chosen; "on" or "off": the welcome tour's or settings' choice. */
 export const CHOICE_PREF = "hune.adblock.choice";
+/**
+ * true after an install or enable that failed (no network, AMO down, bad
+ * signature, permission refused); cleared by the next success or by turning
+ * it off. Lives in a pref, so Settings sees a failure from the welcome tour
+ * and after a restart.
+ */
+export const FAILED_PREF = "hune.adblock.failed";
+/** A download that makes no progress for this long counts as failed. */
+export const INSTALL_TIMEOUT_MS = 120000;
 const PRIVATE_ALLOWED = "internal:privateBrowsingAllowed";
 const TAG = "[hune-adblock]";
 /** The toolbar button Gecko makes for the add-on (makeWidgetId + suffix). */
@@ -54,6 +63,28 @@ export function unpinFromToolbar(deps) {
   cui.addListener(listener);
 }
 
+/** As the policy's "private_browsing": true did. */
+async function allowPrivate(deps, addon) {
+  await deps.ExtensionPermissions.add(
+    UBLOCK_ID,
+    { permissions: [PRIVATE_ALLOWED], origins: [] },
+    deps.runningExtension?.(UBLOCK_ID),
+  );
+  if (addon.isActive) await addon.reload();
+}
+
+/** Rejects after `ms`, unless the race is already won. */
+function withTimeout(deps, promise, ms, onTimeout) {
+  let cancel;
+  const timer = new Promise((_, reject) => {
+    cancel = deps.setTimeout(() => {
+      onTimeout?.();
+      reject(new Error("install timed out after " + ms + " ms"));
+    }, ms);
+  });
+  return Promise.race([promise, timer]).finally(() => deps.clearTimeout(cancel));
+}
+
 async function install(deps) {
   const am = deps.AddonManager;
   // A button the user placed before survives a reinstall: only a fresh one
@@ -64,20 +95,43 @@ async function install(deps) {
   } catch (e) {
     console.error(TAG, "placement", e);
   }
-  const installer = await am.getInstallForURL(UBLOCK_URL, { id: UBLOCK_ID });
+  // No `id` option: Gecko may ignore it. The id is read from the downloaded
+  // package instead and checked before anything is installed or enabled.
+  const installer = await am.getInstallForURL(UBLOCK_URL);
   if (!installer) throw new Error("no install for " + UBLOCK_URL);
-  const addon = await installer.install();
+  let wrongId = null;
+  installer.addListener?.({
+    onDownloadEnded(i) {
+      if (i.addon && i.addon.id !== UBLOCK_ID) {
+        wrongId = i.addon.id;
+        i.cancel();
+      }
+    },
+  });
+  let addon;
+  try {
+    addon = await withTimeout(
+      deps,
+      installer.install(),
+      deps.installTimeoutMs ?? INSTALL_TIMEOUT_MS,
+      () => installer.cancel?.(),
+    );
+  } catch (e) {
+    if (wrongId) throw new Error("unexpected add-on " + wrongId);
+    throw e;
+  }
   if (addon?.id !== UBLOCK_ID) {
     await addon?.uninstall?.();
     throw new Error("unexpected add-on " + addon?.id);
   }
-  // As the policy's "private_browsing": true did.
-  await deps.ExtensionPermissions.add(
-    UBLOCK_ID,
-    { permissions: [PRIVATE_ALLOWED], origins: [] },
-    deps.runningExtension?.(UBLOCK_ID),
-  );
-  if (addon.isActive) await addon.reload();
+  try {
+    await allowPrivate(deps, addon);
+  } catch (e) {
+    // Active without private browsing is not what was asked: take it back,
+    // so the state the page reports (missing, failed) is the real one.
+    await addon.uninstall?.().catch((u) => console.error(TAG, "rollback", u));
+    throw e;
+  }
   try {
     if (!hadPlacement) unpinFromToolbar(deps);
   } catch (e) {
@@ -95,7 +149,16 @@ export function turnOn(deps) {
   pending ??= (async () => {
     const addon = await deps.AddonManager.getAddonByID(UBLOCK_ID);
     if (addon) {
-      if (addon.userDisabled) await addon.enable();
+      if (addon.userDisabled) {
+        await addon.enable();
+        // The permission may have been lost (reset add-on, new profile data).
+        try {
+          await allowPrivate(deps, addon);
+        } catch (e) {
+          await addon.disable().catch((d) => console.error(TAG, "rollback", d));
+          throw e;
+        }
+      }
     } else {
       await install(deps);
     }
@@ -113,6 +176,22 @@ export async function turnOff(deps) {
   return addon ? "off" : "missing";
 }
 
+/**
+ * Applies a choice: the choice pref first, then on or off. A failed turn on
+ * sets FAILED_PREF and rejects; a success or an off clears it.
+ */
+export async function applyChoice(deps, on) {
+  deps.prefs.setStringPref(CHOICE_PREF, on ? "on" : "off");
+  try {
+    const state = await (on ? turnOn : turnOff)(deps);
+    deps.prefs.clearUserPref(FAILED_PREF);
+    return state;
+  } catch (e) {
+    if (on) deps.prefs.setBoolPref(FAILED_PREF, true);
+    throw e;
+  }
+}
+
 function geckoDeps() {
   const { AddonManager } = ChromeUtils.importESModule(
     "resource://gre/modules/AddonManager.sys.mjs",
@@ -123,10 +202,16 @@ function geckoDeps() {
   const { CustomizableUI } = ChromeUtils.importESModule(
     "moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs",
   );
+  const { setTimeout, clearTimeout } = ChromeUtils.importESModule(
+    "resource://gre/modules/Timer.sys.mjs",
+  );
   return {
     AddonManager,
     ExtensionPermissions,
     CustomizableUI,
+    prefs: Services.prefs,
+    setTimeout,
+    clearTimeout,
     defer: (fn) => Services.tm.dispatchToMainThread(fn),
     runningExtension: (id) => WebExtensionPolicy.getByID(id)?.extension,
   };
@@ -134,15 +219,17 @@ function geckoDeps() {
 
 export const HuneAdblock = {
   state: () => adblockState(geckoDeps()),
+  /** The last turn on failed and nothing has succeeded since. */
+  failed: () => Services.prefs.getBoolPref(FAILED_PREF, false),
   /**
    * Applies a choice and remembers it. Runs here, not in the page, so an
    * install goes on when the welcome tab moves to the new tab page.
-   * Rejects when the install fails (no network, AMO down, bad signature).
+   * Rejects when the install fails (no network, AMO down, bad signature);
+   * the failure stays in `failed()` for any page to show.
    */
   async set(on) {
-    Services.prefs.setStringPref(CHOICE_PREF, on ? "on" : "off");
     try {
-      return await (on ? turnOn : turnOff)(geckoDeps());
+      return await applyChoice(geckoDeps(), on);
     } catch (e) {
       console.error(TAG, on ? "install" : "disable", e);
       throw e;

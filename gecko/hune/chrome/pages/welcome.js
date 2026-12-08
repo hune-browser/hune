@@ -265,10 +265,16 @@
   // by HuneAdblock.sys.mjs, so the download goes on after this window.
   // Strict tracking protection and cookie banners apply at once.
   const adblockBox = document.getElementById("adblock");
+  const adblockFailed = document.getElementById("adblock-failed");
   const adblockReady = HuneAdblock.state().then((state) => {
     adblockBox.checked = state === "on" || state === "installing" ||
       (state === "missing" &&
         Services.prefs.getStringPref(CHOICE_PREF, "") !== "off");
+    // A failure from an earlier run stays visible; ticked, the box tries again.
+    if (state !== "on" && state !== "installing" && HuneAdblock.failed()) {
+      adblockFailed.textContent = t("Could not install. Check the connection and try again.");
+      adblockFailed.hidden = false;
+    }
   }).catch((e) => console.error("[HuneWelcome] ad blocker", e));
   async function applyAdblock() {
     await adblockReady;

@@ -1361,10 +1361,16 @@
     const { HuneAdblock } = ChromeUtils.importESModule(
       "resource://hune-modules/HuneAdblock.sys.mjs",
     );
-    let failed = false;
+    const retry = document.createElement("button");
+    retry.className = "btn";
+    retry.textContent = t("Try again");
+    retry.hidden = true;
+    box.prepend(retry);
     const refresh = async () => {
       const now = await HuneAdblock.state();
+      const failed = now !== "on" && now !== "installing" && HuneAdblock.failed();
       sw.disabled = now === "installing";
+      retry.hidden = !failed;
       sw.setAttribute(
         "aria-checked",
         String(now === "on" || now === "installing"),
@@ -1375,16 +1381,16 @@
         ? t("Could not install. Check the connection and try again.")
         : "";
     };
-    sw.addEventListener("click", async () => {
-      const on = sw.getAttribute("aria-checked") !== "true";
-      failed = false;
+    const apply = async (on) => {
       const done = HuneAdblock.set(on).catch(() => {
-        failed = on;
+        /* kept by the module (HuneAdblock.failed) and read by refresh */
       });
       await refresh();
       await done;
       refresh();
-    });
+    };
+    sw.addEventListener("click", () => apply(sw.getAttribute("aria-checked") !== "true"));
+    retry.addEventListener("click", () => apply(true));
     const listener = {
       onEnabled: refresh,
       onDisabled: refresh,
