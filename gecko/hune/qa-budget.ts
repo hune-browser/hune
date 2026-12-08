@@ -39,6 +39,34 @@ export function overBudget(got: Budget, limit: Budget = BUDGET): string[] {
   return over;
 }
 
+/**
+ * Chrome script: the search results categoriser (telemetry only) is off and
+ * never opened its store in the profile.
+ */
+export const SKIPPED_WORK = `return (async () => {
+  const { SERPCategorization } = ChromeUtils.importESModule(
+    "moz-src:///browser/components/search/SERPCategorization.sys.mjs",
+  );
+  return {
+    serpCategorization: SERPCategorization.enabled,
+    serpStore: await IOUtils.exists(
+      PathUtils.join(PathUtils.profileDir, "domain_to_categories.sqlite"),
+    ),
+  };
+})();`;
+
+/** What SKIPPED_WORK found still running, one sentence each. */
+export function workNotSkipped(s: Record<string, boolean>): string[] {
+  const out: string[] = [];
+  if (s.serpCategorization !== false) {
+    out.push("G2: the search results categoriser is on");
+  }
+  if (s.serpStore !== false) {
+    out.push("G2: the search results categoriser opened its store");
+  }
+  return out;
+}
+
 const PROCS = `
   const info = await ChromeUtils.requestProcInfo();
   const all = [info, ...info.children];
@@ -113,6 +141,19 @@ export async function checkBudget(
     d.limits = BUDGET;
     for (const what of overBudget(got)) {
       f.push(finding("budget", what, JSON.stringify(got), "visible bug"));
+    }
+    // RC6 G2: work Hune turned off stays off (docs/light.md). Read after the
+    // start's idle tasks, which is when the categoriser would open its store.
+    const skipped = await run<Record<string, boolean>>(SKIPPED_WORK);
+    d.skipped = skipped;
+    for (const what of workNotSkipped(skipped)) {
+      f.push(finding(
+        "budget",
+        what,
+        JSON.stringify(skipped),
+        "cosmetic",
+        "hune/prefs/hune.js",
+      ));
     }
   } finally {
     await quit(s);

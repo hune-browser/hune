@@ -19,6 +19,7 @@ import * as path from "@std/path";
 import type { MarionetteClient } from "../tools/src/browser_connector.ts";
 import { closeOtherTabs, openTab, type Session } from "./qa-core.ts";
 import { pageList, tinyPdf } from "./qa-pages.ts";
+import { TRANSLATIONS_AS_SHIPPED, translationsOff } from "./qa-rc6pages.ts";
 import { huneToAbout } from "../browser-features/chrome/common/hune-pages/url.ts";
 import {
   chrome,
@@ -1504,12 +1505,17 @@ export async function explore(o: PhaseOptions): Promise<void> {
       });
     }
     await act("page-translations", async (m) => {
-      // Marionette turns translations off on the default branch; a real
-      // profile has them on (G3: the "unblock" banner came from this).
-      await chrome(
+      // Marionette turns translations off on the default branch; the value
+      // the build shipped is put back, never forced (RC6 E2).
+      const state = await chrome<Record<string, unknown>>(
         m,
-        `Services.prefs.setBoolPref("browser.translations.enable", true);`,
+        TRANSLATIONS_AS_SHIPPED,
       );
+      for (const what of translationsOff(state)) {
+        rec.add("pages", `translations: ${what}`, "visible bug", {
+          error: JSON.stringify(state),
+        });
+      }
       const ok = await page(m, "about:translations");
       const title = await chrome<string>(
         m,

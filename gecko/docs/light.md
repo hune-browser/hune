@@ -983,3 +983,60 @@ kept because it cannot be slower, not claimed as a gain.
    look as before (they are opaque), opened without delay.
 5. Ctrl+T and Alt+click (Glance): the page behind is blurred at once (no
    180 ms blur-in); with the setting on, a veil instead of a blur.
+
+## Page speed pass of RC6 (2026-12-08, `docs/prd-rc6.md` G2)
+
+Rule of the pass: no pref changed without the code that reads it, read in
+the runtime Hune ships (Firefox 161, the CI portable zip of 2026-12-07
+unpacked: `omni.ja`, `browser/omni.ja`, `xul.dll`), and a way to check it.
+Nothing was run here (Thomas was using the PC): no figure below is measured.
+
+### What the autotest cannot see
+
+The compare phase (`hune/autotest-bench.ts`), QA `budget` and `measure.ts`
+run under Marionette, which writes its recommended prefs over Hune's
+(`chrome/remote/content/shared/RecommendedPreferences.sys.mjs`). Some of them
+switch off start work a real profile does: `browser.backup.enabled`,
+`browser.newtabpage.activity-stream.testing.shouldInitializeFeeds`,
+`browser.pagethumbnails.capturing_disabled`, `services.settings.server` (a
+dummy Remote Settings server), `browser.translations.enable`. So the bench
+reports less start work than a user's Hune does, and cannot show a gain on
+those. `hune/prefcheck.ts` now reads, for the prefs Marionette replaced, the
+value it replaced (the shipped one), so these are checked again instead of
+being listed as known exceptions.
+
+### Changed
+
+| Pref | Before | Now | Mechanism | How it is checked |
+| --- | --- | --- | --- | --- |
+| `browser.search.serpEventTelemetryCategorization.enabled` | `true` (runtime's `firefox.js`) | `false` | Read by `SERPCategorization.sys.mjs` and `SearchSERPTelemetryChild.sys.mjs`. On: at idle after start it opens `domain_to_categories.sqlite` in the profile and registers the `search-categorization` Remote Settings collection (synced with the others every 24 h, its attachments downloaded when the region matches); then on every search results page of a known engine the content process extracts every link's domain from the document and the parent categorises them, only to fill the `serp-categorization` Glean ping, never uploaded in Hune (upload is off). Off: none of it. | QA `budget` (`SKIPPED_WORK`): the categoriser reports disabled and the store file does not exist after the start's idle tasks. `hune/speed_prefs_test.ts`. Speed on a search page: `autotest-bench.ts --variant` (below) on a page of search results; the bench's own pages are not one, so its table is not expected to move. |
+
+Not undone for an existing profile: a store written by an earlier build stays
+in the profile (Firefox deletes it only when the pref changes while running).
+
+### Measuring a pref before it ships
+
+`deno run -A hune/autotest-bench.ts --bin <Hune> --out <dir> --variant
+<prefs.json>`: the compare phase with, instead of Zen or Firefox, the same
+Hune with these prefs as user values, rounds alternated (startMs, idleMB,
+loadMs, tenTabsMB, scrollFps). To measure this pass's change backwards, the
+file holds `{"browser.search.serpEventTelemetryCategorization.enabled": true}`.
+Remember the Marionette limit above.
+
+### Tried and rejected
+
+| Candidate | Why not |
+| --- | --- |
+| `browser.places.interactions.enabled` = `false` (an actor in every top-level page, view time, key presses and scrolling written to `moz_places_metadata` every few seconds) | Firefox 161's frecency reads that table: `xul.dll` holds the SQL `interactions AS (SELECT place_id … FROM moz_places_metadata WHERE … total_view_time >= :viewTimeSeconds …)` and the prefs `places.frecency.pages.interactions.*`, and a trigger on the table asks for the page's frecency again. Off would change the order of address bar results and of the new tab's frequent sites (`pages/newtab.js` reads frecency). |
+| `browser.backup.enabled` = `false` | `BackupService` starts at idle (`BrowserGlue`, "BackupService initialization"), registers an idle observer and a Places observer, and after 5 min idle measures the size of every profile part for telemetry that is not uploaded. Off also removes Firefox's Backup section of `about:preferences`, a user feature: Thomas's choice, not a speed pass's. Marionette already sets it off, so the bench cannot show it either way. |
+| Firefox's new tab feeds at the first window (`AboutNewTab.init`) | Hune's new tab reads `NewTabUtils` itself (`pages/newtab.js`), yet Activity Stream's feeds still start. The only switch is a testing pref (`…testing.shouldInitializeFeeds`); to profile on a real profile (Gecko profiler at start) before deciding. |
+| `SearchSERPTelemetry` actor on every https page | No pref: it is registered unconditionally (`BrowserGlue`); only a patch of the runtime's files could remove it. Its cost on pages that are not search results was not measured. |
+| Prefetch, DNS prefetch, predictor, speculative connections (`network.*`, `browser.*.speculativeConnect.enabled`) | Off for privacy (`hune.js`); the speed passes of RC5 left them to Thomas. Unchanged, and pinned by `speed_prefs_test.ts`. |
+| `dom.ipc.processCount`, Fission | Unchanged (RC5 pass): Fission is a security boundary; the web processes follow the sites. |
+| `browser.sessionhistory.max_total_viewers` (`-1`: Gecko keeps up to 8 pages in the back-forward cache, by RAM) | Lower saves memory and makes Back reload the page: a trade-off to measure with `--variant` on real sites first. |
+| `browser.cache.memory.capacity`, `browser.cache.disk.capacity` | Sized by Gecko from the RAM and the disk; no evidence that another value is faster. |
+| JIT and GC (`javascript.options.*`) | Gecko's tuned defaults; turning a JIT tier off is a security hardening that costs much speed, the opposite of this pass. |
+| Image decoding (`image.mem.*`), font and style caches | Static prefs with tuned defaults; no mechanism found that a value improves. |
+| Tab unloading thresholds | Already Hune's (G7 table above). |
+| `captchadetection.actor.enabled` | Telemetry only, but its actor matches only captcha frames: nothing to gain on other pages. |
+| DevTools at start | `devtools-startup` registers a command-line handler and the keys; the tools load when opened. |

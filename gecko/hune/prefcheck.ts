@@ -21,16 +21,12 @@ type Value = string | number | boolean;
 
 /**
  * Prefs a check cannot see as Hune sets them, with the reason. Marionette
- * (which this check needs) writes its own defaults over these, from
- * chrome/remote/content/shared/RecommendedPreferences.sys.mjs.
+ * (which this check needs) also writes its own defaults over some prefs
+ * (chrome/remote/content/shared/RecommendedPreferences.sys.mjs), but it
+ * keeps the value it replaced: that one is read for them (RC6 E2, the
+ * translator's switch is one of them).
  */
 const EXPECTED_DIFFERENCES: Record<string, string> = {
-  "browser.tabs.unloadOnLowMemory": "Marionette sets false while it runs",
-  "dom.push.connection.enabled": "Marionette sets false while it runs",
-  "privacy.trackingprotection.enabled": "Marionette sets false while it runs",
-  "toolkit.telemetry.server": "Marionette points it at a dummy server",
-  "browser.toolbars.bookmarks.visibility":
-    "Marionette sets never while it runs",
   "toolkit.telemetry.enabled":
     "computed by the build from the release channel; telemetry is off " +
     "through the DisableTelemetry policy and the upload prefs",
@@ -63,10 +59,14 @@ lines.forEach((line, i) => {
 const expr = `[(() => {
   const want = ${JSON.stringify(expected)};
   const b = Services.prefs.getDefaultBranch(null);
+  const replaced = ChromeUtils.importESModule(
+    "chrome://remote/content/shared/RecommendedPreferences.sys.mjs",
+  ).RecommendedPreferences.alteredPrefs;
   const out = [];
   for (const [name, value] of Object.entries(want)) {
     let got;
-    try {
+    if (replaced.has(name)) got = replaced.get(name);
+    else try {
       const t = b.getPrefType(name);
       got = t === 32 ? b.getStringPref(name)
         : t === 64 ? b.getIntPref(name)
