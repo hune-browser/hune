@@ -43,7 +43,7 @@ export default async function Image() {
   );
   const line = await render(
     <div style={frame}>
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 505, display: 'flex', justifyContent: 'center', fontSize: 56, fontWeight: 500, letterSpacing: '-0.02em' }}>{shortLine}</div>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 505, display: 'flex', justifyContent: 'center', fontSize: 46, fontWeight: 500, letterSpacing: '-0.02em' }}>{shortLine}</div>
     </div>,
     fonts,
   );
