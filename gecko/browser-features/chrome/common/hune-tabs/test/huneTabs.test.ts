@@ -17,7 +17,7 @@ import {
   withoutLook,
 } from "../looks.ts";
 import { moveTargets, sleepable } from "../menus.ts";
-import { undoLabel } from "../undo.ts";
+import { savedPage, undoLabel } from "../undo.ts";
 import { DARK_ICON, iconLightness } from "../icons.ts";
 import { closedKept, keepableUrl, parseKept, withoutKept } from "../kept.ts";
 import {
@@ -240,6 +240,35 @@ function testDarkIcon() {
   assertEquals(iconLightness(clear), null, "nothing visible");
 }
 
+function testSavedPage() {
+  const state = JSON.stringify({
+    entries: [
+      { url: "https://a.test/", title: "A" },
+      { url: "https://b.test/moved", title: "Page moved" },
+    ],
+    index: 2,
+    image: "https://b.test/favicon.ico",
+  });
+  assertEquals(
+    JSON.stringify(savedPage(state)),
+    JSON.stringify({
+      url: "https://b.test/moved",
+      title: "Page moved",
+      image: "https://b.test/favicon.ico",
+    }),
+    "the active entry's address, title and the tab's icon",
+  );
+  assertEquals(
+    savedPage(JSON.stringify({ entries: [{ url: "https://c.test/" }] }))
+      ?.title,
+    "https://c.test/",
+    "no title: the address stands in",
+  );
+  assertEquals(savedPage(null), null, "no state");
+  assertEquals(savedPage("{"), null, "a broken state");
+  assertEquals(savedPage(JSON.stringify({ entries: [] })), null, "no entry");
+}
+
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
     { name: "tabs to sleep", fn: testTabsToSleep },
@@ -253,6 +282,7 @@ export async function runAllTests(): Promise<void> {
     { name: "RC6 B5 : the tabs that can sleep", fn: testSleepable },
     { name: "RC6 : the undo toast's words", fn: testUndoLabel },
     { name: "RC6 : dark favicons at night", fn: testDarkIcon },
+    { name: "RC6 : an undone folder's tab keeps its page", fn: testSavedPage },
   ];
   await runTests("huneTabs.test.ts", tests);
 }

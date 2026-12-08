@@ -308,6 +308,8 @@ export async function checkPages(
  * typed in the address bar (Enter through the keyboard path) and each
  * about: address loaded opens its page, and the bar shows hune://<name>.
  */
+type Way = "row" | "command" | "load";
+
 export async function checkRoutes(
   bin: string,
   d: Record<string, unknown>,
@@ -319,7 +321,7 @@ export async function checkRoutes(
   const { m } = s;
   // [what is typed or loaded, the about: page it must open, what the bar
   // must show].
-  const cases: [string, string, string][] = [
+  const cases: [string, string, string, Way?][] = [
     ["hune://settings", "about:settings", "hune://settings"],
     [
       "hune://settings/privacy",
@@ -347,6 +349,10 @@ export async function checkRoutes(
       "about:settings#privacy",
       "hune://settings/privacy",
     ],
+    // RC6 G3: the bar's other ways in, judged by the page that loaded.
+    ["hune://history", "about:history", "hune://history", "row"],
+    ["hune://bookmarks", "about:bookmarks", "hune://bookmarks", "command"],
+    ["hune://memory", "about:usage", "hune://memory", "load"],
   ];
   type Seen = { page: string; bar: string; loading: boolean };
   const look = () =>
@@ -369,15 +375,36 @@ export async function checkRoutes(
     tip.keydown(enter); tip.keyup(enter);
     return true;
   `;
+  // A click on the list's first row, handleCommand() (Paste and go, a drop)
+  // and a load from outside the bar (the command line).
+  const WAYS: Record<Way, string> = {
+    row: `return (async () => {
+      gURLBar.focus(); gURLBar.search(arguments[0]);
+      for (let i = 0; i < 30 && !gURLBar.view.getResultAtIndex(0); i++) await new Promise((r) => setTimeout(r, 100));
+      const result = gURLBar.view.getResultAtIndex(0);
+      if (!result) return false;
+      gURLBar.pickResult({ result, event: new MouseEvent("click", { button: 0 }) });
+      return true;
+    })();`,
+    command:
+      `gURLBar.focus(); gURLBar.value = arguments[0]; gURLBar.handleCommand(); return true;`,
+    load: `gBrowser.selectedBrowser.fixupAndLoadURIString(arguments[0], {
+      triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
+    }); return true;`,
+  };
   const results: Record<string, unknown>[] = [];
-  for (const [go, page, bar] of cases) {
+  for (const [go, page, bar, way] of cases) {
     await m.executeScript(`
       const tab = gBrowser.addTrustedTab("about:blank");
       gBrowser.selectedTab = tab;
     `);
     let seen: Seen | undefined;
     for (let attempt = 1; attempt <= 3; attempt++) {
-      if (go.startsWith("hune:")) {
+      if (way) {
+        await sleep(800);
+        const done = await m.executeScript(WAYS[way], [go]) as boolean;
+        if (!done) continue;
+      } else if (go.startsWith("hune:")) {
         const typed = await poll(
           () => m.executeScript(TYPE, [go]) as Promise<boolean>,
           Boolean,
@@ -400,11 +427,11 @@ export async function checkRoutes(
       if (seen?.page === page) break;
     }
     const ok = seen?.page === page && seen?.bar === bar;
-    results.push({ go, page: seen?.page, bar: seen?.bar, ok });
+    results.push({ go, way, page: seen?.page, bar: seen?.bar, ok });
     if (!ok) {
       f.push(finding(
         "routes",
-        `${go} does not open ${page} shown as ${bar}`,
+        `${go}${way ? ` (${way})` : ""} does not open ${page} shown as ${bar}`,
         `page ${JSON.stringify(seen?.page)}, bar ${JSON.stringify(seen?.bar)}`,
         "visible bug",
         "browser-features/chrome/common/hune-pages/",

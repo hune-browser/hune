@@ -53,7 +53,7 @@ import {
   panelMenuEntries,
   sleepTabMenu,
 } from "./menus.ts";
-import { undoCloseToast } from "./undo.ts";
+import { savedPage, undoCloseToast } from "./undo.ts";
 import { darkIcons } from "./icons.ts";
 import {
   type FolderLook,
@@ -107,6 +107,17 @@ interface Browser {
   ungroupTab(tab: StripTab): void;
   explicitUnloadTabs?(tabs: TabLike[]): void | Promise<void>;
   discardBrowser?(tab: TabLike, force: boolean): void;
+  setInitialTabTitle?(
+    tab: StripTab,
+    title: string,
+    opts?: { isContentTitle?: boolean },
+  ): void;
+  setIcon?(
+    tab: StripTab,
+    url: string,
+    original?: string,
+    principal?: unknown,
+  ): void;
 }
 
 interface BrowserWindow {
@@ -492,14 +503,41 @@ export default class HuneTabs extends NoraComponentBase {
       const after = gb.tabs.slice(first).find((t) => t.group !== group) ?? null;
       return () => {
         const tabs = states.map((state) => {
-          const tab = gb.addTrustedTab("about:blank", {
+          // RC6 (G3): the tab is made on its own page, with its title and
+          // icon, and they are set again after the session's restore: a
+          // blank lazy tab kept "New tab" and the globe (verifier, 016).
+          const page = savedPage(state);
+          const tab = gb.addTrustedTab(page?.url ?? "about:blank", {
             inBackground: true,
             createLazyBrowser: true,
+            ...(page ? { lazyTabTitle: page.title } : {}),
           });
           try {
             if (state) win.SessionStore?.setTabState(tab, state);
           } catch (err) {
             console.error("[HuneTabs] undo folder tab", err);
+          }
+          if (page) {
+            const dress = () => {
+              if (!tab.isConnected) return;
+              if (tab.getAttribute("label") !== page.title) {
+                gb.setInitialTabTitle?.(tab, page.title, {
+                  isContentTitle: true,
+                });
+              }
+              if (page.image && !tab.getAttribute("image")) {
+                try {
+                  // Firefox wants the page's principal for a remote icon.
+                  const principal = Services.scriptSecurityManager
+                    .createContentPrincipal(Services.io.newURI(page.url), {});
+                  gb.setIcon?.(tab, page.image, page.image, principal);
+                } catch (err) {
+                  console.error("[HuneTabs] undo folder icon", err);
+                }
+              }
+            };
+            dress();
+            win.setTimeout(dress, 0);
           }
           return tab;
         });

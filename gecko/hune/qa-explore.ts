@@ -19,6 +19,7 @@ import * as path from "@std/path";
 import type { MarionetteClient } from "../tools/src/browser_connector.ts";
 import { closeOtherTabs, openTab, type Session } from "./qa-core.ts";
 import { pageList, tinyPdf } from "./qa-pages.ts";
+import { huneToAbout } from "../browser-features/chrome/common/hune-pages/url.ts";
 import {
   chrome,
   close,
@@ -1483,6 +1484,12 @@ export async function explore(o: PhaseOptions): Promise<void> {
       });
     }
     await act("page-translations", async (m) => {
+      // Marionette turns translations off on the default branch; a real
+      // profile has them on (G3: the "unblock" banner came from this).
+      await chrome(
+        m,
+        `Services.prefs.setBoolPref("browser.translations.enable", true);`,
+      );
       const ok = await page(m, "about:translations");
       const title = await chrome<string>(
         m,
@@ -1517,29 +1524,56 @@ export async function explore(o: PhaseOptions): Promise<void> {
       await openTab(m, "file:///C:/hune-autotest-missing-file.html");
       await sleep(2000);
     });
+    // RC6 G3: judged by the document that loaded, not by the bar's text (a
+    // search for "hune://x" kept the text in the bar and passed). Each way
+    // the bar can go: handleCommand() (Enter, Paste and go), a click on the
+    // list's first row, and a load from outside the bar (command line).
     await act("routes-typed", async (m) => {
       const bad: string[] = [];
-      for (
-        const url of [
-          "hune://settings",
-          "hune://history",
-          "hune://bookmarks",
-          "hune://extensions",
-        ]
-      ) {
-        await chrome(
+      const ways: Record<string, string> = {
+        command:
+          `gURLBar.focus(); gURLBar.value = arguments[0]; gURLBar.handleCommand();`,
+        row: `gURLBar.focus(); gURLBar.search(arguments[0]);
+          for (let i = 0; i < 30 && !gURLBar.view.getResultAtIndex(0); i++) await new Promise((r) => setTimeout(r, 100));
+          const result = gURLBar.view.getResultAtIndex(0);
+          if (!result) return "no row";
+          gURLBar.pickResult({ result, event: new MouseEvent("click", { button: 0 }) });`,
+        load:
+          `gBrowser.selectedBrowser.fixupAndLoadURIString(arguments[0], { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });`,
+      };
+      const cases: [string, string][] = [
+        ["hune://settings", "command"],
+        ["hune://history", "row"],
+        ["hune://bookmarks", "load"],
+        ["hune://extensions", "row"],
+      ];
+      for (const [url, way] of cases) {
+        const target = huneToAbout(url)!;
+        const note = await chrome<string | undefined>(
           m,
-          `gURLBar.focus(); gURLBar.value = arguments[0]; gURLBar.handleCommand(); return true;`,
+          `return (async () => { ${ways[way]} })();`,
           [url],
         );
         await sleep(1800);
-        const shown = await chrome<string>(m, "return gURLBar.value;");
-        if (shown !== url) bad.push(`${url} -> ${shown}`);
+        const got = await chrome<{ spec: string; shown: string }>(
+          m,
+          `return { spec: gBrowser.currentURI.spec, shown: gURLBar.value };`,
+        );
+        if (
+          !got.spec.split("#")[0].startsWith(target.split("#")[0]) ||
+          got.shown !== url
+        ) {
+          bad.push(
+            `${url} (${way}${
+              note ? `, ${note}` : ""
+            }) -> ${got.spec} / ${got.shown}`,
+          );
+        }
       }
       if (bad.length) {
         rec.add(
           "pages",
-          "a hune:// address typed in the bar does not stay shown as typed",
+          "a hune:// address does not open its page from every way in",
           "visible bug",
           {
             error: bad.join("\n"),

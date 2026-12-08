@@ -218,6 +218,12 @@ export async function checkFoldersRc5(
     }
 
     // 5. The folder's tab rail in the full sidebar, then in icons only.
+    // RC6 (G3): the rail is judged by where it is drawn, not by its CSS: a
+    // box of real size inside the list's visible area and the sidebar's
+    // column, and, when the window can be read back, a pixel on it that
+    // differs from the pixel just beside it. In icons only the guide is the
+    // tab's own background (a gradient layer); in the full sidebar, the
+    // tab stack's ::after.
     const rail = (mode: string) =>
       chrome<Record<string, unknown>>(
         m,
@@ -228,13 +234,61 @@ export async function checkFoldersRc5(
            const g = gBrowser.getAllTabGroups().find((x) => x.id === arguments[1]);
            g.collapsed = false;
            await wait(600);
-           const box = g.querySelector(".tab-group-label-container").getBoundingClientRect();
+           const label = g.querySelector(".tab-group-label-container");
+           const box = label.getBoundingClientRect();
            const tab = g.tabs[0];
-           const guide = getComputedStyle(tab.querySelector(".tab-stack"), "::after");
            const tabs = document.getElementById("tabbrowser-tabs");
-           return { expanded: tabs.hasAttribute("expanded"), w: Math.round(box.width), h: Math.round(box.height),
-             guide: guide.backgroundColor, ink: getComputedStyle(g).getPropertyValue("--hune-folder").trim(),
-             hasRail: guide.content !== "none" && guide.backgroundColor !== "rgba(0, 0, 0, 0)" };
+           const expanded = tabs.hasAttribute("expanded");
+           let guide = null;
+           if (expanded) {
+             const stack = tab.querySelector(".tab-stack");
+             const cs = getComputedStyle(stack, "::after");
+             const r = stack.getBoundingClientRect();
+             if (cs.content !== "none" && cs.display !== "none" && cs.backgroundColor !== "rgba(0, 0, 0, 0)") {
+               guide = { x: r.left + parseFloat(cs.left), w: parseFloat(cs.width),
+                 y: r.top + parseFloat(cs.top), h: parseFloat(cs.height) };
+             }
+           } else {
+             const cs = getComputedStyle(tab);
+             const r = tab.getBoundingClientRect();
+             if (cs.backgroundImage.includes("gradient")) {
+               const [gw, gh] = cs.backgroundSize.split(",")[0].trim().split(/\\s+/);
+               const px = (v, of) => v.endsWith("%") ? of * parseFloat(v) / 100 : parseFloat(v);
+               guide = { x: r.left + px(cs.backgroundPositionX.split(",")[0].trim(), r.width), w: px(gw, r.width),
+                 y: r.top + px(cs.backgroundPositionY.split(",")[0].trim(), r.height), h: px(gh ?? gw, r.height) };
+             }
+           }
+           const list = document.getElementById("tabbrowser-arrowscrollbox").getBoundingClientRect();
+           const col = (document.querySelector("sidebar-main") ?? tabs).getBoundingClientRect();
+           const left = Math.max(list.left, col.left), right = Math.min(list.right, col.right);
+           const inside = !!guide && guide.w >= 1 && guide.h >= 8 && guide.x >= left - 0.5 &&
+             guide.x + guide.w <= right + 0.5 && guide.y >= list.top - 0.5 && guide.y + guide.h <= list.bottom + 0.5;
+           let pixel = null;
+           if (guide) {
+             try {
+               const read = (x, y) => {
+                 const c = document.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
+                 c.width = c.height = 1;
+                 const ctx = c.getContext("2d");
+                 ctx.drawWindow(window, Math.round(x), Math.round(y), 1, 1, "rgb(255,0,255)");
+                 return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
+               };
+               const y = guide.y + guide.h / 2;
+               const on = read(guide.x + guide.w / 2, y);
+               const beside = read(guide.x + guide.w + 2, y);
+               pixel = { on, beside, diff: on.reduce((s, v, i) => s + Math.abs(v - beside[i]), 0) };
+             } catch (e) {
+               pixel = { error: String(e) };
+             }
+           }
+           // The rhythm of the open folder in icons only: tile, then each tab.
+           const tops = [box.top, ...g.tabs.filter((t) => !t.hidden).map((t) => t.getBoundingClientRect().top)];
+           const steps = tops.slice(1).map((t, i) => Math.round(t - tops[i]));
+           const visible = inside && (!pixel || pixel.error !== undefined || pixel.diff >= 30);
+           return { expanded, w: Math.round(box.width), h: Math.round(box.height),
+             ink: getComputedStyle(g).getPropertyValue("--hune-folder").trim(),
+             guide, list: { left: list.left, right: list.right }, col: { left: col.left, right: col.right },
+             inside, pixel, steps, hasRail: visible };
          })();`,
         [mode, id],
       );
@@ -257,6 +311,15 @@ export async function checkFoldersRc5(
       if (!icons.hasRail) {
         fail(
           "the tabs of an open folder carry no rail of its colour (icons only)",
+          icons,
+        );
+      }
+      const steps = icons.steps as number[];
+      if (
+        steps.length && Math.max(...steps) - Math.min(...steps) > 1
+      ) {
+        fail(
+          "an open folder's tile and tabs are not one rhythm in icons only",
           icons,
         );
       }
@@ -385,6 +448,56 @@ export async function checkSleepIcon(
       }
     } else {d.hoverNote =
         "the headless window took no pointer: hover not judged";}
+    // RC6 (G3): at night a sleeping grey icon stays readable on the column,
+    // 3:1 or more, read from the drawn pixels.
+    const night = await chrome<Record<string, unknown>>(
+      m,
+      `return (async () => {
+         const wait = (t) => new Promise((r) => setTimeout(r, t));
+         Services.prefs.setStringPref("hune.theme.mode", "night");
+         const t = window.__rc5Sleeper;
+         gBrowser.setIcon(t, "data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16'><rect width='16' height='16' fill='#7a7a7a'/></svg>"));
+         await wait(1200);
+         const img = t.querySelector(".tab-icon-image");
+         const r = img.getBoundingClientRect();
+         const col = (document.querySelector("sidebar-main") ?? t).getBoundingClientRect();
+         const read = (x, y) => {
+           const c = document.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
+           c.width = c.height = 1;
+           const ctx = c.getContext("2d");
+           ctx.drawWindow(window, Math.round(x), Math.round(y), 1, 1, "rgb(255,0,255)");
+           return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
+         };
+         const lum = (c) => {
+           const [R, G, B] = c.map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+           return 0.2126 * R + 0.7152 * G + 0.0722 * B;
+         };
+         const out = { night: document.documentElement.getAttribute("hune-theme"), pending: t.hasAttribute("pending"),
+           plate: t.hasAttribute("hune-dark-icon"), opacity: Number(getComputedStyle(img).opacity) };
+         try {
+           const y = r.top + r.height / 2 + 2;
+           const icon = read(r.left + 4, y);
+           const bg = read(col.left + 2, y);
+           const [a, b] = [lum(icon), lum(bg)].sort((x, z) => z - x);
+           Object.assign(out, { icon, bg, ratio: Math.round(((a + 0.05) / (b + 0.05)) * 100) / 100 });
+         } catch (e) {
+           out.error = String(e);
+         }
+         Services.prefs.setStringPref("hune.theme.mode", "day");
+         return out;
+       })();`,
+    );
+    d.nightContrast = night;
+    if (night.error !== undefined) {
+      d.nightNote = "the window could not be read back: contrast not judged";
+    } else if (night.night !== "night") {
+      d.nightNote = "night mode not reached: contrast not judged";
+    } else if (night.pending && (night.ratio as number) < 3) {
+      fail(
+        "at night a sleeping tab's grey icon is under 3:1 on the sidebar",
+        night,
+      );
+    }
   } finally {
     await quit(s);
     await server.shutdown();

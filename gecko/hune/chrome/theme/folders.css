@@ -87,6 +87,8 @@
      colour rather than by a deep indent. */
   --hune-folder-step: 6px;
   --hune-folder-guide: color-mix(in oklab, var(--hune-folder-ink) 60%, transparent);
+  /* Icons only (G3): the band under an open folder's tile. */
+  --hune-io-wash: color-mix(in oklab, var(--hune-folder-ink) var(--hune-io-wash-mix), transparent);
 }
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([collapsed]) > .tab-group-label-container {
@@ -128,11 +130,13 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  width: calc(var(--h-md) + 2 * var(--s-1)) !important;
+  width: var(--hune-io-band) !important;
   min-width: 0 !important;
-  height: calc(var(--h-md) + var(--s-2)) !important;
+  /* RC6 (G3): one row of the column's pitch, so tiles and tabs keep one
+     rhythm (the 2 px margins made it 34 / 44 px). */
+  height: var(--hune-io-pitch) !important;
   min-height: 0 !important;
-  margin: 2px calc(-1 * var(--s-1)) !important;
+  margin: 0 calc((var(--h-md) - var(--hune-io-band)) / 2) !important;
   padding: 0 !important;
 }
 
@@ -191,6 +195,71 @@
   width: auto;
   height: auto;
   transform: none;
+}
+
+/* RC6 (G3, verifier finding 4): an open folder in icons only is one band
+   of its colour: the tile on top, its tabs under it in a lighter wash with
+   a thin guide of its colour down the start, as wide as the tile, so a
+   folder cannot be taken for a tab. Painted on the tab's own box (no
+   pseudo-element out of it, which the scroll box clipped). Every row of
+   the column, tile or tab, is one pitch: a 32 px pill and 8 px. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]) {
+  padding-block: calc((var(--hune-io-pitch) - var(--h-md)) / 2) !important;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) > #vertical-tabs-newtab-button {
+  /* The gap under "New tab" stays the full sidebar's (B1): the first row's
+     own padding is taken back. */
+  margin-block-end: calc(var(--s-1) + 2px - (var(--hune-io-pitch) - var(--h-md)) / 2) !important;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab[hune-group] {
+  margin-top: var(--s-2) !important;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab[hune-group]::before {
+  /* Halfway between the two pills. */
+  top: calc(-1 * var(--s-2) / 2 - 1px);
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder]:not([collapsed]) .tab-group-label {
+  border-end-start-radius: 0 !important;
+  border-end-end-radius: 0 !important;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab:not([pinned]) {
+  box-sizing: border-box !important;
+  width: var(--hune-io-band) !important;
+  min-width: var(--hune-io-band) !important;
+  max-width: var(--hune-io-band) !important;
+  margin-inline: calc((var(--h-md) - var(--hune-io-band)) / 2) !important;
+  margin-top: 0 !important;
+  padding-inline: calc((var(--hune-io-band) - var(--h-md)) / 2) !important;
+  background:
+    linear-gradient(var(--hune-folder-guide), var(--hune-folder-guide))
+      var(--hune-io-guide-x) 0 / var(--hune-io-guide-w) 100% no-repeat,
+    var(--hune-io-wash) !important;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab:nth-last-child(1 of .tabbrowser-tab:not([hidden])) {
+  border-end-start-radius: var(--r-sm);
+  border-end-end-radius: var(--r-sm);
+  background-size: var(--hune-io-guide-w) calc(100% - var(--r-sm)) !important;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab[hune-group]::before,
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder] > .tabbrowser-tab > .tab-stack::after {
+  display: none !important;
+}
+
+/* The tab list scrolls without a bar over the column; the bar shows,
+   thin, while the pointer is on the list. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) #tabbrowser-arrowscrollbox::part(scrollbox) {
+  scrollbar-width: none;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) #tabbrowser-arrowscrollbox:hover::part(scrollbox) {
+  scrollbar-width: thin;
 }
 
 /* ------------------------------------------------------------ menus */
@@ -543,8 +612,10 @@
 :root[hune-theme] #vertical-tabs .tabbrowser-tab[pending]:not([pinned]) .tab-icon-image {
   display: block !important;
   visibility: visible !important;
-  filter: grayscale(.85) !important;
-  opacity: .55 !important;
+  /* Quieter but readable: night lifts it so a grey icon keeps 3:1 on the
+     dark column (G3, tokens.css). */
+  filter: var(--hune-sleep-filter) !important;
+  opacity: var(--hune-sleep-opacity) !important;
   transition: none !important;
 }
 

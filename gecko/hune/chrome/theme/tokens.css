@@ -221,3 +221,21 @@
      backdrop) must not thin the scrim. */
   --hune-scrim: rgb(from var(--hune-frame) r g b / 80%);
 }
+
+/* agent G3 (RC6 fix): the icons-only column and sleeping tabs. */
+:root {
+  --hune-io-pitch: 40px;     /* one row of the icons-only column: a 32 px pill and 8 px */
+  --hune-io-band: 40px;      /* an open folder's tile and the band of its tabs */
+  --hune-io-guide-w: 2px;    /* the folder's guide down its tabs */
+  --hune-io-guide-x: 2px;    /* from the band's start */
+  --hune-io-wash-mix: 10%;   /* the folder's colour in the band (its tile has 20 %) */
+  --hune-sleep-opacity: .55; /* a sleeping tab's icon, quieter */
+  --hune-sleep-filter: grayscale(.85);
+}
+
+:root[hune-theme="night"] {
+  /* A mid-grey icon at .55 fell under 3:1 on the night column: lifted and
+     less faded, still clearly quieter than an awake one. */
+  --hune-sleep-opacity: .8;
+  --hune-sleep-filter: grayscale(.85) brightness(1.5);
+}
