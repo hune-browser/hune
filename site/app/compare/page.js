@@ -4,7 +4,7 @@ import { DeviceCard } from '../../components/DeviceCard';
 import { BrowserLogo } from '../../components/BrowserLogo';
 import { CompareTable } from '../../components/CompareTable';
 import { repo } from '../../components/links';
-import { CHECKED, columns, rows, groups, notShipped } from '../../content/compare';
+import { CHECKED, columns, rows, groups, notShipped, measured } from '../../content/compare';
 import '../sections.css';
 import '../roadmap/roadmap.css';
 import './compare.css';
@@ -34,15 +34,59 @@ export default function Compare() {
         <section aria-labelledby="c-table-title" className="c-block c-first">
           <h2 id="c-table-title" className="sr-only">Feature by feature</h2>
           <CompareTable columns={columns} rows={rows} groups={groups} />
-          <p className="c-text c-text-small c-note">
-            Performance figures are not compared here: Hune has only been measured against Zen so far, with the results
-            in <a href={`${repo}/blob/243e1ad/gecko/docs/light.md`}>the repository</a>. Other browsers will be measured before they are shown.
-          </p>
-
           <h3 className="c-sub">What Hune does not have yet</h3>
           <ul className="c-list">
             {notShipped.map((t) => <li key={t}>{t}</li>)}
           </ul>
+        </section>
+
+        <section aria-labelledby="c-perf-title" className="c-block">
+          <h2 id="c-perf-title" className="c-h">Measured on one PC</h2>
+          <p className="c-text">
+            Same method and same local pages for every browser, one throwaway profile each, five rounds interleaved,
+            median shown. {measured.machine}. Measured {measured.date}.
+          </p>
+          <div className="c-perf-wrap">
+            <table className="c-perf">
+              <thead>
+                <tr>
+                  <th scope="col"><span className="sr-only">Measure</span></th>
+                  {measured.columns.map((n, i) => <th scope="col" key={n} data-us={i === 0 ? '' : undefined}>{n}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {measured.rows.map((r) => {
+                  const nums = r.values.filter((v) => v !== null);
+                  const bestV = r.better === 'low' ? Math.min(...nums) : Math.max(...nums);
+                  return (
+                    <tr key={r.label}>
+                      <th scope="row">{r.label}{r.unit && <small> {r.unit}</small>}</th>
+                      {r.values.map((v, i) => (
+                        <td key={i} data-us={i === 0 ? '' : undefined} data-best={v === bestV ? '' : undefined}>{v === null ? 'n/a' : v}</td>
+                      ))}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="c-text c-text-small">Bold marks the best value of each row. Versions: {measured.versions.join(', ')}.</p>
+
+          <div className="c-take">
+            {measured.takeaways.map(([h, b]) => (
+              <div key={h}>
+                <h3 className="c-sub c-sub-first">{h}</h3>
+                <p className="c-text">{b}</p>
+              </div>
+            ))}
+          </div>
+          <ul className="c-list c-text-small">
+            {measured.notes.map((n) => <li key={n}>{n}</li>)}
+          </ul>
+          <p className="c-text c-text-small">
+            Method and definitions: <a href={`${repo}/blob/bench-browsers/gecko/docs/bench-browsers.md`}>bench-browsers.md</a> in the repository.
+            What Hune sends, and when: the Privacy section of <a href="/docs#privacy">the documentation</a>.
+          </p>
         </section>
 
         <section aria-labelledby="c-src-title" className="c-block">

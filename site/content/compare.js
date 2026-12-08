@@ -252,22 +252,36 @@ export const notShipped = [
   'Sync between devices. No sync service is planned for now.',
   'User scripts. Mods (CSS) exist; user scripts come later.',
   'A published figure for the memory that sleeping tabs give back on Windows.',
-  'Measurements against browsers other than Zen.',
 ];
 
-// Measured block. Source: Hune's autotest compare phase, 2026-12-08. Hune vs Zen only.
-export const bench = {
+// Measured block. Source: gecko/hune/bench-browsers.ts, 2026-12-08, one PC, medians of 5 rounds.
+export const measured = {
   date: '2026-12-08',
+  machine: 'Intel Core i7-10700K, 16 logical processors, 31.8 GB, Windows 11',
+  versions: ['Hune 161.0 (Gecko)', 'Zen 1.25.1b', 'Firefox 133.0.3', 'Chrome 158.0.8127.108', 'Edge 158.0.4370.61'],
+  columns: ['Hune', 'Zen', 'Firefox', 'Chrome', 'Edge'],
+  best: 'low',
   rows: [
-    ['Idle memory', '743 MB', '773 MB'],
-    ['Memory with 10 tabs', '1015 MB', '1049 MB'],
-    ['Idle processes', '7', '10'],
-    ['Processes with 10 tabs', '11', '14'],
-    ['Page load', '148 ms', '161 ms'],
-    ['Scroll', '144 fps', '144 fps'],
-    ['Start', '3140 ms', '2936 ms'],
+    { label: 'Memory, idle', unit: 'MB', values: [320, 380, 328, 156, 159], better: 'low' },
+    { label: 'Memory, 10 tabs', unit: 'MB', values: [381, 439, 466, 233, 249], better: 'low' },
+    { label: 'Processes, idle', unit: '', values: [8, 11, 10, 11, 11], better: 'low' },
+    { label: 'Processes, 10 tabs', unit: '', values: [11, 14, 13, 18, 17], better: 'low' },
+    { label: 'Processor, idle', unit: '% of one core', values: [8.1, 9.5, 12.3, 0.7, 0.7], better: 'low' },
+    { label: 'Start to first page', unit: 'ms', values: [1853, null, 2201, 411, 480], better: 'low' },
+    { label: 'Heavy page load', unit: 'ms', values: [92, 99, 163, 122, 132], better: 'low' },
+    { label: 'JavaScript test', unit: 'ms', values: [361, 284, 249, 435, 424], better: 'low' },
+    { label: 'Scrolling', unit: 'fps', values: [144.5, 144.5, 144.4, 144, 144], better: 'high' },
   ],
-  earlier: 'Start time in two earlier runs: Hune 2432 and 2497 ms, Zen 2523 and 2577 ms.',
+  notes: [
+    'Zen’s start time is not shown: its page had to be loaded through the test driver, so it is not comparable.',
+    'Memory is the private working set of every process of the browser, on small local test pages, in a throwaway profile. Chrome and Edge may freeze or free background tabs, and count shared memory differently, so memory is not strictly like for like.',
+    'One PC, one afternoon, a video call open in the background: read it as a snapshot, not a verdict.',
+  ],
+  takeaways: [
+    ['Against the other Gecko browsers', 'Hune is ahead of Zen and Firefox on memory, processes, idle processor and page load. Firefox is faster on the JavaScript test.'],
+    ['Against Chrome and Edge', 'Hune uses more memory (about twice at idle), more processor at idle and starts more slowly. It uses fewer processes with ten tabs and loads the heavy page faster.'],
+    ['Why use it anyway', 'Hune sends no usage data, has no account and no sync service, and blocks trackers by default. That is a choice made in the design, not a trade-off measured here. Performance work comes next: nothing here is a final figure.'],
+  ],
 };
 
 export const groups = [["Privacy",["Tracker and ad blocking by default","No telemetry by default"]],["Tabs and layout",["Vertical tabs","Spaces","Tab folders or groups","Split view","Compact mode"]],["Performance",["Built-in sleeping tabs"]],["Switching",["Import from other browsers","Extensions","Windows, macOS, Linux"]],["Openness",["Open source and licence"]]];

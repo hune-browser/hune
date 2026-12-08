@@ -159,3 +159,15 @@
   .c-main thead th { position: sticky; top: 0; z-index: 3; }
   .c-main thead th:first-child { z-index: 4; }
 }
+
+/* Measured table */
+.c-perf-wrap { overflow-x: auto; border-radius: var(--r-card); -webkit-overflow-scrolling: touch; }
+.c-perf { width: 100%; min-width: 640px; border-collapse: separate; border-spacing: 0; font-size: 15px; }
+.c-perf th, .c-perf td { padding: 16px 18px; text-align: right; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.c-perf thead th { font-weight: 500; color: var(--muted); font-size: 13.5px; }
+.c-perf tbody th { text-align: left; font-weight: 500; white-space: nowrap; }
+.c-perf tbody th small { color: var(--muted); font-weight: 400; margin-left: 4px; }
+.c-perf [data-us] { background: color-mix(in srgb, var(--dusk) 9%, transparent); }
+.c-perf td[data-best] { font-weight: 700; }
+.c-take { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(24px, 4vw, 56px); margin: clamp(32px, 4vw, 56px) 0 24px; }
+@media (max-width: 800px) { .c-take { grid-template-columns: 1fr; } }
