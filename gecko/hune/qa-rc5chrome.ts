@@ -9,7 +9,8 @@
 //                    night, plain, tinted and with a space colour; hover
 //                    tints stay under 5 %; popups follow a space colour.
 //   startup-theme    the window's colour scheme prefs follow hune.theme.mode
-//                    from the first window, whatever the system says.
+//                    from the first window, whatever the system says; the
+//                    native fill before any CSS is the frame's day and night.
 //   bookmarks-layout the bookmarks bar never overlaps the page card or the
 //                    sidebar, sidebar left or right, address on top or in the
 //                    sidebar, top bar normal, reduced or hidden.
@@ -247,6 +248,38 @@ export async function checkFrameSeamless(
   }
 }
 
+/**
+ * What Gecko fills a new window with before any CSS: the system colour
+ * Window, without stand-ins in a chrome document, in the window's scheme
+ * (nsWindow::Show, ClearWindow), read in both schemes.
+ */
+const NATIVE_FILL_READ = `
+  const probe = document.createElementNS("http://www.w3.org/1999/xhtml", "div");
+  probe.style.cssText = "position:fixed;width:1px;height:1px;background-color:Window;color-scheme:light";
+  document.body.append(probe);
+  const light = getComputedStyle(probe).backgroundColor;
+  probe.style.colorScheme = "dark";
+  const dark = getComputedStyle(probe).backgroundColor;
+  probe.remove();
+  const ui = (n) => Services.prefs.prefHasUserValue(n) ? Services.prefs.getStringPref(n) : "";
+  return { light, dark,
+    contrast: !matchMedia("(prefers-contrast: no-preference)").matches,
+    prefs: [ui("ui.window"), ui("ui.window.dark")] };
+`;
+
+interface NativeFill {
+  light: string;
+  dark: string;
+  contrast: boolean;
+  prefs: [string, string];
+}
+
+/** The frame's day and night (early.ts FIRST_PAINT_DAY, FIRST_PAINT_NIGHT). */
+const NATIVE_FILL = { light: "rgb(241, 228, 209)", dark: "rgb(18, 16, 22)" };
+
+const matchesFrame = (v: NativeFill | undefined) =>
+  v?.light === NATIVE_FILL.light && v?.dark === NATIVE_FILL.dark;
+
 export async function checkStartupTheme(
   bin: string,
   d: Record<string, unknown>,
@@ -319,6 +352,30 @@ export async function checkStartupTheme(
         );
       }
       d[mode] = got;
+      // RC6 O6: the native fill, before any CSS, is the frame's colour in
+      // both schemes (a high contrast runner keeps its own). The theme
+      // feature writes the prefs; the system colours follow a moment later.
+      const fill = await poll(
+        () => run<NativeFill>(s.m, NATIVE_FILL_READ),
+        (v) => v?.contrast || matchesFrame(v),
+        10,
+      );
+      d[`${mode}-nativeFill`] = fill;
+      if (!fill?.contrast && !matchesFrame(fill)) {
+        f.push(
+          finding(
+            "startup-theme",
+            `hune.theme.mode=${mode}: a new window is filled with ${
+              JSON.stringify(fill?.light)
+            } (light) / ${
+              JSON.stringify(fill?.dark)
+            } (dark) before its first frame, not the frame's ${NATIVE_FILL.light} / ${NATIVE_FILL.dark}`,
+            JSON.stringify(fill),
+            "visible bug",
+            "browser-features/chrome/common/hune-theme/early.ts",
+          ),
+        );
+      }
       if (got.toolbar !== want || got.content !== want) {
         f.push(
           finding(

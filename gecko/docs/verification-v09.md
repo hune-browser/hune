@@ -513,7 +513,7 @@ Thomas can judge it; "not done" says why.
 | E1 | done, partly | `zoom-pill` (visual viewport scale, point kept, level in the address field, reset, no menu row); Ctrl+wheel inside iframes keeps the stepped zoom |
 | E2 | done | `translations-name`; `strings.ts --check` |
 | E3 | done | `rdm-close` |
-| F1, O8 | done, partly | stored scripts stripped of comments; `docs/branding-residue.md` |
+| F1, O8 | done, partly | stored scripts stripped of comments; re-measured on a CI package with `hune/residue.ts` (2733 / 20 / 3256 names in binaries / paths / text), 3 paths and 13 text names fewer after G9 (replayed on that package); the package and `file-names` fail above `hune/residue-baseline.json`; `docs/branding-residue.md` |
 | G1 | done | `sites-theme`; settings switch "Sites follow Hune's theme" in 11 languages |
 | G2 | not done | not attempted in RC6 |
 | O1 | done | `tabs-rc6` (folders drawn through the layouts) |
@@ -521,7 +521,7 @@ Thomas can judge it; "not done" says why.
 | O3 | done | `sidebar-rc6` (450 ms rest before the close button) |
 | O4 | done | `tabs-rc6` |
 | O5 | done | `popup-hover`; undo toast on `--z-toast` |
-| O6 | done, partly | `startup-theme`, first paint host tests; the native window background is unchanged (needs a Gecko compile) |
+| O6 | done, partly | `startup-theme` (scheme prefs, first frame, and since G9 the native fill: system colour Window in light and dark), first paint host tests. Gecko fills a new window with Window before any CSS; `ui.window` / `ui.window.dark` (written by the theme feature, not under a high contrast theme) make it the frame's day and night, in the last session's scheme. Left native: the first window of a new profile (prefs not written yet), private windows in day mode (filled day, then night), the window class brush seen only while resizing (DKGRAY, compiled in) |
 | O7 | done | `engines-brands` (generic window mark, 360se.exe's icon when installed) |
 
 Also new: the optional undo toast after closing a tab or a folder

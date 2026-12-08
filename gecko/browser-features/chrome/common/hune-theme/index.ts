@@ -30,7 +30,7 @@ import {
   sidebarHeadLayout,
 } from "./layout.ts";
 import { tr } from "./locale.ts";
-import { syncChromeScheme } from "./early.ts";
+import { syncChromeScheme, syncNativeFill } from "./early.ts";
 import { isUntouched } from "../hune-launcher/keys.ts";
 import { sleepingTitles } from "./sleeping-titles.ts";
 import { takeKeyCommands } from "./keys.ts";
@@ -263,6 +263,22 @@ export default class HuneTheme extends NoraComponentBase {
     const animationObserver = { observe: applyAnimation };
     Services.prefs.addObserver(ANIMATION_MS_PREF, animationObserver);
     dark?.addEventListener("change", applyTheme);
+
+    // The native fill of the next windows and the next start (RC6 O6): the
+    // frame's day and night colours, unless a high contrast theme is on (in
+    // a chrome window any contrast preference means one).
+    const contrast = isPrivate
+      ? null
+      : win.matchMedia("(prefers-contrast: no-preference)");
+    const applyNativeFill = () => {
+      try {
+        if (contrast) syncNativeFill(Services.prefs, !contrast.matches);
+      } catch (e) {
+        console.error("[HuneTheme] native window fill not set", e);
+      }
+    };
+    applyNativeFill();
+    contrast?.addEventListener("change", applyNativeFill);
 
     // Peek: in compact mode, the pointer resting at the window's edge
     // brings the sidebar (or, at the top, the top bar) back over the page
@@ -531,6 +547,7 @@ export default class HuneTheme extends NoraComponentBase {
     }
 
     onCleanup(() => {
+      contrast?.removeEventListener("change", applyNativeFill);
       transparencyBack();
       extensionsBack();
       placeholderBack();

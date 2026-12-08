@@ -10,7 +10,9 @@ import {
   FIRST_PAINT_DAY,
   FIRST_PAINT_NIGHT,
   firstPaintCss,
+  NATIVE_FILL_PREFS,
   registerFirstPaint,
+  syncNativeFill,
 } from "../browser-features/chrome/common/hune-theme/early.ts";
 import { huneprefs } from "./apply.ts";
 
@@ -62,6 +64,68 @@ Deno.test("first paint: the startup module registers the sheet", () => {
     ),
   );
   assert(/registerFirstPaint\(\s*Cc\[/.test(startup));
+});
+
+function fakePrefs(user: Record<string, string> = {}) {
+  const values = { ...user };
+  return {
+    values,
+    getStringPref: (n: string, f: string) => values[n] ?? f,
+    setStringPref: (n: string, v: string) => {
+      values[n] = v;
+    },
+    prefHasUserValue: (n: string) => n in values,
+    clearUserPref: (n: string) => {
+      delete values[n];
+    },
+  };
+}
+
+Deno.test("native fill: the window's system colour is the frame's, day and night", () => {
+  assertEquals(NATIVE_FILL_PREFS, {
+    "ui.window": FIRST_PAINT_DAY,
+    "ui.window.dark": FIRST_PAINT_NIGHT,
+  });
+  const p = fakePrefs();
+  syncNativeFill(p, false);
+  assertEquals(p.values, {
+    "ui.window": FIRST_PAINT_DAY,
+    "ui.window.dark": FIRST_PAINT_NIGHT,
+  });
+  syncNativeFill(p, false);
+  assertEquals(Object.keys(p.values).length, 2);
+});
+
+Deno.test("native fill: a high contrast theme gets its own colours back", () => {
+  const p = fakePrefs({
+    "ui.window": FIRST_PAINT_DAY,
+    "ui.window.dark": FIRST_PAINT_NIGHT,
+  });
+  syncNativeFill(p, true);
+  assertEquals(p.values, {});
+  syncNativeFill(p, true);
+  assertEquals(p.values, {});
+});
+
+Deno.test("native fill: a colour the user set is never touched", () => {
+  const p = fakePrefs({ "ui.window": "#000000" });
+  syncNativeFill(p, false);
+  assertEquals(p.values["ui.window"], "#000000");
+  assertEquals(p.values["ui.window.dark"], FIRST_PAINT_NIGHT);
+  syncNativeFill(p, true);
+  assertEquals(p.values, { "ui.window": "#000000" });
+});
+
+Deno.test("native fill: browser windows keep it in step, private ones do not write it", () => {
+  const index = Deno.readTextFileSync(
+    new URL(
+      "../browser-features/chrome/common/hune-theme/index.ts",
+      import.meta.url,
+    ),
+  );
+  assert(/syncNativeFill\(Services\.prefs, !contrast\.matches\)/.test(index));
+  assert(index.includes('"(prefers-contrast: no-preference)"'));
+  assert(/isPrivate\s*\?\s*null/.test(index));
 });
 
 Deno.test("first paint: the start-up skeleton is off", () => {

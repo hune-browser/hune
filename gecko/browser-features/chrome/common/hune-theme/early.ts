@@ -68,6 +68,49 @@ export function firstPaintCss(mode: unknown = "system"): string {
     `@media (prefers-color-scheme:dark){${paint(FIRST_PAINT_NIGHT)}}` + night;
 }
 
+/**
+ * Before any CSS, Gecko fills a new top-level window with the system colour
+ * "Window" in the window's own scheme (widget/windows/nsWindow.cpp, Show:
+ * ClearWindow, LookAndFeel Window, ColorSchemeForChrome, no stand-ins): white
+ * on a light scheme, Gecko's grey on a dark one, then the frame. These two
+ * prefs replace that colour (widget/nsXPLookAndFeel.cpp, "ui.window" and its
+ * ".dark" variant), so the native fill is already the frame's day or night.
+ * The scheme is the one browser.theme.toolbar-theme gives
+ * (`syncChromeScheme`), saved with the profile: the next start fills with the
+ * last session's day or night. Chrome documents without a background of
+ * their own take the same colour (layout/style/PreferenceSheet.cpp).
+ */
+export const NATIVE_FILL_PREFS: Readonly<Record<string, string>> = {
+  "ui.window": FIRST_PAINT_DAY,
+  "ui.window.dark": FIRST_PAINT_NIGHT,
+};
+
+/**
+ * Writes NATIVE_FILL_PREFS, or takes Hune's values back under a high
+ * contrast theme: there "Window" is the background the user chose for pages
+ * and dialogs, and must stay theirs. A value the user set is left alone.
+ */
+export function syncNativeFill(
+  prefs: {
+    getStringPref(name: string, fallback: string): string;
+    setStringPref(name: string, value: string): void;
+    prefHasUserValue(name: string): boolean;
+    clearUserPref(name: string): void;
+  },
+  highContrast: boolean,
+): void {
+  for (const [name, colour] of Object.entries(NATIVE_FILL_PREFS)) {
+    const current = prefs.prefHasUserValue(name)
+      ? prefs.getStringPref(name, "")
+      : null;
+    if (highContrast) {
+      if (current === colour) prefs.clearUserPref(name);
+    } else if (current === null) {
+      prefs.setStringPref(name, colour);
+    }
+  }
+}
+
 /** Registers that sheet for every browser window, once, before the first one opens. */
 export function registerFirstPaint(
   sss: {
