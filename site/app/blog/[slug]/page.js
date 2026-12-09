@@ -5,6 +5,8 @@ import { SmoothScroll } from '../../../components/SmoothScroll';
 import { BlogBody, inline, plain, longDate } from '../../../components/BlogBody';
 import { PostCard } from '../../../components/PostCard';
 import { headerSvg } from '../../../components/blogArt';
+import { CopyButton, ReadingProgress } from '../../../components/BlogClient';
+import { repo } from '../../../components/links';
 import { posts, bySlug } from '../../../content/blog';
 import { siteUrl } from '../../../content/site';
 
@@ -56,6 +58,8 @@ function jsonLd(p) {
       mainEntityOfPage: { '@type': 'WebPage', '@id': url },
       author: hune,
       publisher: hune,
+      isAccessibleForFree: true,
+      citation: p.sources.map(([, href]) => (href.startsWith('/') ? `${siteUrl}${href}` : href)),
     },
     {
       '@context': 'https://schema.org',
@@ -74,6 +78,22 @@ function jsonLd(p) {
   ];
 }
 
+const host = (href) => (href.startsWith('/') ? 'hunebrowser.app' : new URL(href).hostname.replace(/^www\./, ''));
+
+const cite = (p) => `Hune team. “${p.title}” Hune blog, ${longDate(p.date)}, updated ${longDate(p.updated)}. ${siteUrl}/blog/${p.slug}`;
+
+// Plain share links: no script, no tracking, nothing loaded until clicked
+const shares = (p) => {
+  const u = encodeURIComponent(`${siteUrl}/blog/${p.slug}`);
+  const t = encodeURIComponent(p.title);
+  return [
+    ['X', `https://x.com/intent/post?url=${u}&text=${t}`],
+    ['Reddit', `https://www.reddit.com/submit?url=${u}&title=${t}`],
+    ['Hacker News', `https://news.ycombinator.com/submitlink?u=${u}&t=${t}`],
+    ['LinkedIn', `https://www.linkedin.com/sharing/share-offsite/?url=${u}`],
+  ];
+};
+
 export default async function Post({ params }) {
   const p = bySlug((await params).slug);
   if (!p) notFound();
@@ -83,6 +103,7 @@ export default async function Post({ params }) {
   return (
     <div className="m-sheet r-page" id="top">
       <SmoothScroll />
+      <ReadingProgress />
       <Nav home={false} />
       <main className="m-wrap c-page">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd(p)).replace(/</g, '\\u003c') }} />
@@ -123,9 +144,23 @@ export default async function Post({ params }) {
 
             <section className="b-sources" aria-labelledby="sources">
               <h2 id="sources">Sources</h2>
-              <ul>{p.sources.map(([label, href]) => <li key={href}>{inline(`{${label}|${href}}`)}</li>)}</ul>
+              <ol>{p.sources.map(([label, href]) => <li key={href}>{inline(`{${label}|${href}}`)} <span className="b-src-host">{host(href)}</span></li>)}</ol>
             </section>
           </div>
+
+          <section className="b-about" aria-labelledby="about">
+            <h2 id="about" className="b-about-k">About this post</h2>
+            <p className="b-about-by">Written by the Hune team. Published <time dateTime={p.date}>{longDate(p.date)}</time>, last updated <time dateTime={p.updated}>{longDate(p.updated)}</time>. Every fact links to its source; if one is out of date, <a href={`${repo}/issues`} target="_blank" rel="noopener">tell us</a>.</p>
+            <div className="b-cite">
+              <p><span className="b-about-k">Cite this page</span> <span className="b-cite-text">{cite(p)}</span></p>
+              <CopyButton text={cite(p)} label="Copy the citation" className="b-chip">Copy citation</CopyButton>
+            </div>
+            <div className="b-share">
+              <span className="b-about-k">Share</span>
+              <CopyButton label="Copy the link to this post" className="b-chip">Copy link</CopyButton>
+              {shares(p).map(([label, href]) => <a key={label} className="b-chip" href={href} target="_blank" rel="noopener">{label}</a>)}
+            </div>
+          </section>
 
           <aside className="b-cta" aria-labelledby="cta">
             <h2 id="cta">{p.cta.title}</h2>
@@ -136,12 +171,15 @@ export default async function Post({ params }) {
           </aside>
         </article>
 
-        {related.length > 0 && (
-          <section className="b-related" aria-labelledby="more">
-            <h2 id="more" className="m-kicker">More from the blog</h2>
-            <ul className="b-grid">{related.map((r) => <li key={r.slug}><PostCard post={r} level={3} /></li>)}</ul>
-          </section>
-        )}
+        <section className="b-related" aria-labelledby="more">
+          <h2 id="more" className="m-kicker">Keep reading</h2>
+          {related.length > 0 && <ul className="b-grid">{related.map((r) => <li key={r.slug}><PostCard post={r} level={3} /></li>)}</ul>}
+          <ul className="b-next">
+            {[['Hune next to other browsers', 'Every cell sourced, memory measured.', '/compare'], ['Roadmap', 'What is done, what comes next.', '/roadmap'], ['Changelog', 'Each release, what changed.', '/changelog']].map(([t, d, href]) => (
+              <li key={href}><a href={href}><strong>{t}</strong><span>{d}</span></a></li>
+            ))}
+          </ul>
+        </section>
       </main>
       <Footer home={false} />
     </div>

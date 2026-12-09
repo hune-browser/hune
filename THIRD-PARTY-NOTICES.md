@@ -147,9 +147,12 @@ The paths are in `site/content/logos.js`. simple-icons' CC0 dedication covers
 the files, not the trademarks they depict.
 
 The blog post on Arc's closing (`site/app/blog`) shows Arc's own logo, in its
-colours, next to Hune's, for the same nominative use: to name Arc. It appears
-once, small, in the post's "How to move from Arc" figure
-(`site/components/BlogBody.js`).
+colours, for the same nominative use: to name Arc. It is drawn, unaltered, in
+the post's header (on its card, at the top of the post and in its share image
+`site/public/blog/arc-browser-closing-alternatives-og.png`) and next to Hune's
+mark in the "How to move from Arc" figure, all from `site/components/blogArt.js`.
+It was compared on 2026-12-09 with the logo on Arc's own farewell card
+(<https://arc.net/farewell/og.png>): the same mark.
 
 | Mark | File | Source | Licence of the file |
 | --- | --- | --- | --- |

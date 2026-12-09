@@ -31,14 +31,31 @@
 .b-date { margin: 0; font-size: 14px; color: var(--muted); }
 .b-cover { margin: clamp(28px, 4vw, 40px) 0 0; overflow: hidden; border: 1px solid var(--line-2); border-radius: var(--r-card); }
 
-.b-body { margin-top: clamp(36px, 5vw, 52px); font-size: 18px; line-height: 1.72; color: var(--text-2); }
+.b-body { margin-top: clamp(36px, 5vw, 52px); font-size: 18.5px; line-height: 1.75; color: var(--text-2); }
 .b-body > :first-child { margin-top: 0; }
-.b-body p { margin: 1.1em 0 0; text-wrap: pretty; }
+.b-body p { margin: 1.15em 0 0; text-wrap: pretty; }
 .b-body strong { font-weight: 600; color: var(--text); }
-.b-body a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-2); transition: text-decoration-color .3s; }
-.b-body a:hover { text-decoration-color: currentColor; }
-.b-body h2 { margin: clamp(52px, 7vw, 72px) 0 0; font-weight: 500; font-size: clamp(27px, 3vw, 34px); line-height: 1.12; letter-spacing: -.035em; color: var(--text); text-wrap: balance; scroll-margin-top: 110px; }
-.b-body h3 { margin: 36px 0 0; font-weight: 500; font-size: 21px; line-height: 1.25; letter-spacing: -.02em; color: var(--text); }
+.b-body a, .b-about a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-2); transition: text-decoration-color .3s; }
+.b-body a:hover, .b-about a:hover { text-decoration-color: currentColor; }
+.b-body h2 { margin: 0; font-weight: 500; font-size: clamp(27px, 3vw, 34px); line-height: 1.12; letter-spacing: -.035em; color: var(--text); text-wrap: balance; scroll-margin-top: 110px; }
+.b-body h3 { margin: 40px 0 0; font-weight: 500; font-size: 21px; line-height: 1.25; letter-spacing: -.02em; color: var(--text); }
+.b-body h3 + * { margin-top: .6em; }
+
+/* A section heading, its anchor and the button that copies its link (shown on hover and focus, always on touch) */
+.b-h2 { display: flex; align-items: center; gap: 10px; margin: clamp(60px, 8vw, 88px) 0 0; }
+.b-body .b-h2 h2 a { color: inherit; text-decoration: none; }
+.b-copy { position: relative; flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity .2s, color .2s, background-color .2s; }
+.b-copy svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.b-h2:hover .b-copy, .b-copy:focus-visible, .b-copy[data-done] { opacity: 1; }
+.b-copy:hover { color: var(--text); background: var(--surface); }
+.b-copy:focus-visible { outline: 2px solid var(--dusk); outline-offset: 2px; }
+@media (hover: none) { .b-copy { opacity: 1; } }
+.b-copy-state:empty { display: none; }
+.b-copy .b-copy-state { position: absolute; left: 100%; margin-left: 4px; padding: 4px 8px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font: 500 12px/1 var(--font-mono); white-space: nowrap; }
+
+/* Reading progress, along the very top */
+.b-progress { position: fixed; inset: 0 0 auto; z-index: 60; height: 3px; pointer-events: none; }
+.b-progress > div { height: 100%; background: var(--dusk); transform: scaleX(0); transform-origin: 0 50%; }
 
 .b-ul, .b-points { margin: 1.1em 0 0; padding: 0; list-style: none; display: grid; gap: 12px; }
 .b-ul li { position: relative; padding-left: 22px; }
@@ -70,17 +87,10 @@
   .b-timeline li::before { left: 0; top: -7px; }
 }
 
-/* From Arc to Hune: two marks and a gust, on the faint grid of the illustrations */
-.b-move { margin: 28px 0 0; }
-.b-move-row {
-  --g: color-mix(in srgb, var(--text) 6%, transparent);
-  display: flex; align-items: center; justify-content: center; gap: clamp(16px, 4vw, 32px); padding: 32px 20px;
-  border: 1px solid var(--line-2); border-radius: var(--r-card);
-  background: linear-gradient(var(--g) 1px, transparent 1px) 0 0 / 40px 40px, linear-gradient(90deg, var(--g) 1px, transparent 1px) 0 0 / 40px 40px, color-mix(in srgb, var(--surface) 45%, var(--bg));
-}
-.b-move-row img { width: 60px; height: auto; }
-.b-move-gust { width: clamp(80px, 18vw, 140px); height: auto; fill: none; stroke: var(--dusk); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.b-move-hune { width: 54px; height: auto; fill: var(--text); }
+/* Section drawings: the same frame as the header */
+.b-fig { margin: 28px 0 0; }
+.b-fig .b-art { overflow: hidden; border: 1px solid var(--line-2); border-radius: var(--r-card); }
+.b-h2 + .b-fig { margin-top: 24px; }
 
 /* Images of data: bars and tables */
 .b-bars, .b-table { margin: 32px 0 0; }
@@ -119,8 +129,33 @@
 
 /* Sources */
 .b-sources { margin-top: clamp(48px, 6vw, 64px); }
-.b-body .b-sources h2 { margin: 0 0 12px; font: 500 12px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.b-sources ul { margin: 0; padding: 0 0 0 18px; display: grid; gap: 6px; font-size: 15px; line-height: 1.5; }
+.b-body .b-sources h2 { margin: 0 0 14px; font: 500 12px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.b-sources ol { margin: 0; padding: 0 0 0 22px; display: grid; gap: 8px; font-size: 15px; line-height: 1.5; }
+.b-sources li::marker { font: 500 12.5px var(--font-mono); color: var(--muted); }
+.b-src-host { font: 12.5px/1 var(--font-mono); color: var(--muted); }
+
+/* About this post: who, when, how to cite and share */
+.b-about { margin-top: clamp(40px, 5vw, 56px); padding: clamp(20px, 3vw, 28px); display: grid; gap: 16px; border: 1px solid var(--line-2); border-radius: var(--r-card); font-size: 15.5px; line-height: 1.6; color: var(--text-2); }
+.b-about-k { margin: 0; font: 500 12px/1.4 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.b-about p { margin: 0; }
+.b-cite { display: grid; gap: 10px; justify-items: start; padding-top: 16px; border-top: 1px solid var(--line); }
+.b-cite-text { display: block; margin-top: 6px; font: 13.5px/1.55 var(--font-mono); color: var(--text); overflow-wrap: anywhere; }
+.b-share { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 16px; border-top: 1px solid var(--line); }
+.b-share .b-about-k { margin-right: 6px; }
+.b-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: 999px; background: none; color: var(--text); font: 500 14px/1 var(--font-sans); cursor: pointer; transition: border-color .2s; }
+.b-about a.b-chip { text-decoration: none; }
+.b-chip:hover { border-color: color-mix(in srgb, var(--text) 45%, transparent); }
+.b-chip:focus-visible { outline: 2px solid var(--dusk); outline-offset: 2px; }
+.b-chip .b-copy-state { padding: 3px 7px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font: 500 11.5px/1 var(--font-mono); }
+
+/* Keep reading: related posts, then three pages of the site */
+.b-next { margin: 16px 0 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+@media (min-width: 640px) { .b-next { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.b-next a { display: flex; flex-direction: column; gap: 4px; height: 100%; padding: 16px 18px; border: 1px solid var(--line-2); border-radius: var(--r-tile); transition: border-color .3s; }
+.b-next a:hover { border-color: color-mix(in srgb, var(--text) 45%, transparent); }
+.b-next a:focus-visible { outline: 2px solid var(--dusk); outline-offset: 2px; }
+.b-next strong { font-weight: 500; font-size: 16px; color: var(--text); }
+.b-next span { font-size: 14px; line-height: 1.45; color: var(--muted); }
 
 /* Closing call to action: the dark band, the same in both themes */
 .b-cta { margin: clamp(56px, 7vw, 80px) 0 0; padding: clamp(28px, 5vw, 48px); border-radius: var(--r-panel); background: var(--deep); color: var(--deep-text); }
@@ -131,4 +166,4 @@
 .b-cta .btn-text { background: none; color: var(--deep-text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--deep-text) 30%, transparent); }
 
 .b-related { max-width: 720px; margin: clamp(56px, 7vw, 80px) auto 0; }
-.b-related .b-grid { margin-top: 0; }
+.b-related .b-grid { margin: 0 0 4px; }

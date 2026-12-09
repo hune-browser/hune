@@ -1,5 +1,6 @@
 import { columns as cmpColumns, rows as cmpRows, CHECKED, measured } from '../content/compare';
-import { Logo } from './Logo';
+import { figureSvg } from './blogArt';
+import { CopyButton } from './BlogClient';
 
 // The blocks of a post (see content/blog.js). Each block type has its look here; posts carry only data.
 
@@ -7,7 +8,7 @@ import { Logo } from './Logo';
 export function inline(text) {
   return text.split(/(\{[^}]+\}|\*\*[^*]+\*\*)/).map((part, i) => {
     const link = part.match(/^\{(.+)\|(.+)\}$/);
-    if (link) return link[2].startsWith('/') ? <a key={i} href={link[2]}>{link[1]}</a> : <a key={i} href={link[2]} target="_blank" rel="noopener noreferrer">{link[1]}</a>;
+    if (link) return link[2].startsWith('/') ? <a key={i} href={link[2]}>{link[1]}</a> : <a key={i} href={link[2]} target="_blank" rel="noopener">{link[1]}</a>;
     if (part.startsWith('**')) return <strong key={i}>{part.slice(2, -2)}</strong>;
     return part;
   });
@@ -21,9 +22,9 @@ export const slug = (t) => t.toLowerCase().replace(/[’']/g, '').replace(/[^a-z
 const levelLabel = { yes: 'Yes', part: 'Partly', no: 'No', unclear: 'Unclear' };
 export const longDate = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
-function Table({ head, rows, caption, children, wide = false }) {
+function Table({ head, rows, caption, children, wide = false, id }) {
   return (
-    <figure className={wide ? 'b-table b-wide' : 'b-table'}>
+    <figure className={wide ? 'b-table b-wide' : 'b-table'} id={id}>
       <div className="b-table-scroll" role="region" aria-label={head.filter(Boolean).join(', ')} tabIndex={0}>
         <table>
           <thead><tr>{head.map((h, i) => <th key={i} scope="col">{h}</th>)}</tr></thead>
@@ -38,7 +39,7 @@ function Table({ head, rows, caption, children, wide = false }) {
 function Compare({ columns, rows }) {
   const cols = columns.map((id) => [cmpColumns.findIndex((c) => c.id === id), cmpColumns.find((c) => c.id === id)]);
   return (
-    <Table wide head={['', ...cols.map(([, c]) => c.name)]} caption={`From {the compare page|/compare}, checked on ${longDate(CHECKED)} against each browser’s own pages; the sources are listed there, column by column. Unclear means the page did not say.`}>
+    <Table wide id="comparison" head={['', ...cols.map(([, c]) => c.name)]} caption={`From {the compare page|/compare}, checked on ${longDate(CHECKED)} against each browser’s own pages; the sources are listed there, column by column. Unclear means the page did not say.`}>
       {rows.map((label) => {
         const row = cmpRows.find((r) => r.label === label);
         return (
@@ -112,16 +113,25 @@ function Timeline({ steps }) {
   );
 }
 
-// From Arc to Hune: the two marks, named (nominative use, see THIRD-PARTY-NOTICES.md)
-function Move() {
+// A section heading with a stable anchor and a button that copies its link
+function Heading({ text }) {
+  const id = slug(text);
   return (
-    <figure className="b-move">
-      <div className="b-move-row" role="img" aria-label="From Arc to Hune: Arc’s logo, a gust of wind, Hune’s logo.">
-        <img src="/brands/arc.svg" alt="" width="82" height="68" />
-        <svg className="b-move-gust" viewBox="0 0 160 40" aria-hidden="true"><path d="M4 28 C40 8 74 32 110 16 C126 9 140 10 152 14" /><path d="M142 6 L154 14 L142 22" /></svg>
-        <Logo className="b-move-hune" />
-      </div>
-      <figcaption>Export from Arc first, then bring what you can into the next browser.</figcaption>
+    <div className="b-h2">
+      <h2 id={id}><a href={`#${id}`}>{text}</a></h2>
+      <CopyButton hash={id} label={`Copy the link to “${text}”`}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1" /></svg>
+      </CopyButton>
+    </div>
+  );
+}
+
+// A section drawing (components/blogArt.js)
+function Figure({ name, label, alt, caption }) {
+  return (
+    <figure className="b-fig">
+      <div className="b-art" role="img" aria-label={alt} dangerouslySetInnerHTML={{ __html: figureSvg(name, label) }} />
+      {caption && <figcaption>{inline(caption)}</figcaption>}
     </figure>
   );
 }
@@ -134,7 +144,7 @@ export function BlogBody({ body }) {
       case 'p':
         return <p key={i}>{inline(v)}</p>;
       case 'h':
-        return <h2 key={i} id={slug(v)}>{v}</h2>;
+        return <Heading key={i} text={v} />;
       case 'h3':
         return <h3 key={i}>{v}</h3>;
       case 'ul':
@@ -155,8 +165,8 @@ export function BlogBody({ body }) {
         );
       case 'timeline':
         return <Timeline key={i} steps={v} />;
-      case 'move':
-        return <Move key={i} />;
+      case 'figure':
+        return <Figure key={i} {...v} />;
       case 'table':
         return <Table key={i} {...v} />;
       case 'compare':
