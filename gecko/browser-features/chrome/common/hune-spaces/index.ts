@@ -609,6 +609,15 @@ export default class HuneSpaces extends NoraComponentBase {
           html.style.removeProperty("--hune-space");
           html.removeAttribute("hune-space-tinted");
         }
+        // A space with no look glows in the first space's colour (RC12).
+        const firstLook = list[0] ? all[list[0].id] : undefined;
+        if (!chosen && firstLook) {
+          html.style.setProperty("--hune-first", colorValue(firstLook.color));
+          html.setAttribute("hune-glow-first", "");
+        } else {
+          html.style.removeProperty("--hune-first");
+          html.removeAttribute("hune-glow-first");
+        }
         // The glow is a switch of its own, with or without a theme (B1).
         html.toggleAttribute("hune-space-noglow", !!chosen && !glowOf(chosen));
         // The name: the spaces mark (or, with icons on, the space's icon).
@@ -683,6 +692,8 @@ export default class HuneSpaces extends NoraComponentBase {
       Services.prefs.removeObserver(SPACE_ICONS_PREF, iconsObserver);
       document.documentElement.removeAttribute("hune-space-tinted");
       document.documentElement.removeAttribute("hune-space-noglow");
+      document.documentElement.removeAttribute("hune-glow-first");
+      document.documentElement.style.removeProperty("--hune-first");
       dispose();
       root.remove();
       slot.remove();

@@ -792,6 +792,12 @@
   --hune-glow: rgba(224, 118, 58, .16);
 }
 
+/* RC12 (Thomas): better still, a space with no look glows in the first
+   space's colour (hune-spaces sets --hune-first and hune-glow-first). */
+:root[hune-theme][hune-glow-first]:not([hune-space-tinted], [privatebrowsingmode]) {
+  --hune-glow: color-mix(in srgb, var(--hune-first) 20%, transparent);
+}
+
 :root[hune-theme="night"][hune-space-tinted]:not([privatebrowsingmode]) {
   --hune-space-night: color-mix(in srgb, var(--hune-space) 72%, #FFFFFF);
   --hune-frame: color-mix(in srgb, var(--hune-space) 9%, #121016);
