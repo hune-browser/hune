@@ -3045,3 +3045,8 @@ Local: `check.ts`, `deno task test:host`, `strings.ts --check` green. Next CI de
   starts once more; the prelaunch check retries a blank round in a fresh
   session before judging. `docs/release-v1.md` written, not run.
 - Not run here: no browser and no CI (a video call was on the PC).
+
+
+## 2026-12-09 to 2026-12-10, RC12 and the RC13 plan
+
+RC11 (798b37b) and its QA fixes (2f316f4) were verified on an installed build; RC12 added: the peeking sidebar pushes the page and is flat (compact.css), the glow follows the first space's colour (hune-spaces sets --hune-first; sidebar.css), the address field takes 80 % of the room in a medium window (hune-theme/topbar.ts placeUrlbar, 1080 px cap), the container label next to the address is hidden, a retry in session-smoke for the discarded browsing context, the QA reminder check judged by Hune's own launch count (#49 restarts count as launches). Warm-profile bench (`bench-browsers.ts --warm`) and the perf round 1 (branch perf-v1: Hune's layer costs nothing against the bare runtime; the JS gap is the fingerprinting protection) are in #89 and docs/light.md. Hand test of RC12 by Thomas: no black window at first launch; findings in docs/prd-rc13.md. RC13 is built from branches rc13-ui and rc13-pages by agents, merged by hand; Firefox 162 (upstream-162, PR #78) stays out until RC13 is validated, a QA run on it showed one real fault (split-symmetry 6 px instead of 8) plus the old expectations fixed on gecko. perf-v2 (two built-in add-ons dropped) waits for a bench A/B. Site: compare page leads with normal-use figures, a blog with two posts, the intro flash fixed (Hero.js renders the start states before releasing the hidden state), live on hunebrowser.app.

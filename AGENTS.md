@@ -12,17 +12,20 @@ Code, comments, commits and documentation are in English.
 
 ## Status
 
-Pre-alpha, v1 candidate RC8. On the `gecko` branch, `gecko/` holds Floorp
-v12.21.4 plus Hune's layer, packaged on Floorp's prebuilt Firefox 161
-runtime with no Gecko compile (milestones G0 to G15 of
+Pre-alpha, v1 candidate RC13 (in the making). On the `gecko` branch,
+`gecko/` holds Floorp v12.21.4 plus Hune's layer, packaged on Floorp's
+prebuilt Firefox 161 runtime with no Gecko compile (milestones G0 to G15 of
 `docs/plans/gecko.md`, results in `gecko/PROGRESS.md`, history in
 `gecko/JOURNAL.md`, state in `gecko/HANDOFF.md`, Windows checks in
 `gecko/TESTER.md`). Build instructions: `docs/building.md`. The redesign of
-`design/refonte/` is done (RC6 to RC8, tested by the real-window autotest
-and 107 of 109 CI checks). The tag `v1.0.0` waits for Thomas's hand test of
-the RC8 installer and his go; the ordered steps are in
-`gecko/docs/release-v1.md`. Firefox stays at 161.0: Floorp has no runtime with
-161.0.1 yet.
+`design/refonte/` is done and was hand-tested through RC12; RC13 holds the
+fixes of that test (`gecko/docs/prd-rc13.md`, issue #109), checked by the
+real-window autotest and the 131+ checks of the CI. The tag `v1.0.0` waits for
+Thomas's hand test of RC13 and his go, and ships only signed; the ordered
+steps are in `gecko/docs/release-v1.md`. Firefox stays at 161.0 for RC13:
+Firefox 162 and Floorp v12.21.5 are ready on the branch `upstream-162` (PR #78)
+and go in after RC13 is validated. The site (`site` branch, built by
+Cloudflare) is live with a compare page and a blog.
 
 The repository also holds the design direction (`.da/`), research notes
 (`docs/research/`), plans (`docs/plans/`) and the site (`site/`).
