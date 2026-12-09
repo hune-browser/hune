@@ -135,8 +135,8 @@ Deno.test("CA-01 : history submenu lines, closed tabs and recent pages", () => {
   );
   assertEq(
     recent.map((r) => r.title),
-    ["P1", "https://p2.test/", "P3", "P4"],
-    "four recent pages, none already above",
+    ["P1", "https://p2.test/", "P3", "P4", "P5"],
+    "the recent pages, none already above",
   );
   assertEq(shorten("x".repeat(60)).length, 44, "long titles are cut");
 });

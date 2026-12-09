@@ -82,7 +82,7 @@ export const MENU_ORDER = [
 ];
 
 const RECENT_TABS = 3;
-const RECENT_PAGES = 4;
+const RECENT_PAGES = 15;
 const TITLE_MAX = 44;
 
 type OpenTab = (url: string) => void;
@@ -142,7 +142,11 @@ export function recentPageLines(
     if (lines.length >= max) break;
     if (!p.url || seen.has(p.url)) continue;
     seen.add(p.url);
-    lines.push({ index: -1, title: shorten(p.title || p.url), url: p.url });
+    lines.push({
+      index: -1,
+      title: shorten(p.title || p.url, 120),
+      url: p.url,
+    });
   }
   return lines;
 }
@@ -169,7 +173,10 @@ interface PlacesHistory {
 }
 
 type MenuWindow = Window & {
-  PanelUI?: { showSubView(id: string, anchor?: Element | null): void };
+  PanelUI?: {
+    showSubView(id: string, anchor?: Element | null): void;
+    hide?(): void;
+  };
   PanelMultiView?: { forNode(n: Element | null): { goBack(): void } | null };
   PlacesUtils?: { history: PlacesHistory };
 };
@@ -317,7 +324,10 @@ export function huneAppMenu(doc: Document, openTab: OpenTab): () => void {
     view.id = HISTORY_VIEW;
     const body = doc.createXULElement("vbox");
     body.className = "panel-subview-body";
-    view.append(body);
+    // "Show all history" stays under the scrolling list (RC13, C5).
+    const footer = doc.createXULElement("vbox");
+    footer.className = "hune-appmenu-footer";
+    view.append(body, footer);
     return view;
   };
 
@@ -348,22 +358,32 @@ export function huneAppMenu(doc: Document, openTab: OpenTab): () => void {
     const body = doc.querySelector(`#${HISTORY_VIEW} .panel-subview-body`);
     if (!body) return;
     body.replaceChildren();
-    const line = (
-      label: string,
-      shortcut: string | undefined,
-      run: () => void,
-    ) => {
-      const b = button(doc, "", label, shortcut);
-      b.addEventListener("command", run);
-      body.append(b);
-      return b;
-    };
     const sep = () => body.append(doc.createXULElement("toolbarseparator"));
     const head = (text: string) => {
       const l = doc.createXULElement("label");
       l.className = "hune-appmenu-head";
       l.setAttribute("value", text);
       body.append(l);
+    };
+    // A page line: its icon, its title on one line, the full title and the
+    // address in the tooltip; a click opens it, a middle click in a new tab.
+    const pageLine = (into: Element, p: MenuPage, run: () => void) => {
+      const b = button(doc, "", p.title);
+      b.classList.add("hune-appmenu-page");
+      if (p.url) {
+        b.setAttribute("image", `page-icon:${p.url}`);
+        b.setAttribute("tooltiptext", `${p.title}
+${p.url}`);
+      }
+      b.addEventListener("command", run);
+      b.addEventListener("click", (e) => {
+        if ((e as MouseEvent).button === 1 && p.url) {
+          e.preventDefault();
+          openTab(p.url);
+          win.PanelUI?.hide?.();
+        }
+      });
+      into.append(b);
     };
 
     const back = button(doc, "", tr("History"));
@@ -374,43 +394,45 @@ export function huneAppMenu(doc: Document, openTab: OpenTab): () => void {
         ?.goBack();
     });
     body.append(back);
-    sep();
 
-    line(tr("Show all history"), "Ctrl+H", () => openTab(pageFor("history")));
     let closed: MenuPage[] = [];
     try {
       closed = closedTabLines(session.getClosedTabData(win));
     } catch (e) {
       console.error("[HuneAppMenu] closed tabs", e);
     }
-    const last = line(
-      tr("Reopen the last closed tab"),
-      "Ctrl+Shift+T",
-      () => undoClose.undoCloseTab(win, 0),
-    );
+    const last = button(doc, "", tr("Reopen the last closed tab"), "Ctrl+Shift+T");
+    last.addEventListener("command", () => undoClose.undoCloseTab(win, 0));
     last.toggleAttribute("disabled", closed.length === 0);
+    body.append(last);
+    const clear = button(doc, "", tr("Clear recent history…"));
+    clear.addEventListener("command", () =>
+      (doc.getElementById("Tools:Sanitize") as Commandable | null)
+        ?.doCommand());
+    body.append(clear);
 
     if (closed.length) {
       sep();
       head(tr("Recently closed tabs"));
       for (const c of closed) {
-        line(c.title, undefined, () => undoClose.undoCloseTab(win, c.index));
+        pageLine(body, c, () => undoClose.undoCloseTab(win, c.index));
       }
     }
     const recent = recentPageLines(recentPages(), closed.map((c) => c.url));
     if (recent.length) {
       sep();
       head(tr("Recent pages"));
-      for (const r of recent) line(r.title, undefined, () => openTab(r.url));
+      const list = doc.createXULElement("vbox");
+      list.className = "hune-appmenu-recent";
+      for (const r of recent) pageLine(list, r, () => openTab(r.url));
+      body.append(list);
     }
-    sep();
-    line(
-      tr("Clear recent history…"),
-      undefined,
-      () =>
-        (doc.getElementById("Tools:Sanitize") as Commandable | null)
-          ?.doCommand(),
-    );
+
+    const footer = doc.querySelector(`#${HISTORY_VIEW} .hune-appmenu-footer`);
+    footer?.replaceChildren();
+    const all = button(doc, "", tr("Show all history"), "Ctrl+H");
+    all.addEventListener("command", () => openTab(pageFor("history")));
+    footer?.append(all);
   };
 
   const fill = () => {
