@@ -971,6 +971,64 @@ export const UNUSED_FILES: Record<string, string> = {
     "only for the 'Open with' fallback of ShellService._setAsDefaultPDFHandlerWin, turned off by browser.shell.setDefaultPDFHandler.useOpenWith = false (hune.js)",
 };
 
+/**
+ * Built-in add-ons of the runtime that Hune does not ship (perf-v2). Firefox
+ * installs every entry of `built_in_addons.json` on every profile and starts
+ * it in the extension process; nothing else in the runtime, Floorp or Hune
+ * names these two (only Glean metric names in xul.dll and the add-on's own
+ * strings), so leaving them out removes their work and nothing the user sees.
+ * The profiles that still hold them are rescanned once
+ * (hune/chrome/modules/HuneBuiltins.sys.mjs).
+ */
+export const UNUSED_BUILTIN_ADDONS: Record<
+  string,
+  { dir: string; reason: string }
+> = {
+  "addons-search-detection@mozilla.com": {
+    dir: "search-detection",
+    reason:
+      "watches redirects of search engine URLs only to fill Glean telemetry (addonsSearchDetection.*), which Hune never uploads (DisableTelemetry, hune.js)",
+  },
+  "ipp-activator@mozilla.com": {
+    dir: "ipp-activator",
+    reason:
+      "breakage hints for Mozilla's IP Protection VPN, off in Hune (browser.ipProtection.enabled false, FloorpIPProtectionGate); it still listened to every tab's address and load state",
+  },
+};
+
+export const BUILT_IN_ADDONS_JSON =
+  "browser/chrome/browser/content/browser/built_in_addons.json";
+const BUILT_IN_ADDONS_DIR = "browser/chrome/browser/builtin-addons";
+
+/** Takes UNUSED_BUILTIN_ADDONS out of the list and their folders out of the package. */
+export function dropBuiltinAddons(binDir: string, options: ApplyOptions): void {
+  const log = options.log ?? console.log;
+  const list = path.join(binDir, BUILT_IN_ADDONS_JSON);
+  if (!existsSync(list)) {
+    log(`[hune] built-in add-ons: ${BUILT_IN_ADDONS_JSON} not found, skipped`);
+    return;
+  }
+  const data = JSON.parse(Deno.readTextFileSync(list)) as {
+    builtins?: { addon_id: string }[];
+  };
+  const before = data.builtins?.length ?? 0;
+  data.builtins = (data.builtins ?? []).filter((b) =>
+    !(b.addon_id in UNUSED_BUILTIN_ADDONS)
+  );
+  if (data.builtins.length !== before) {
+    Deno.writeTextFileSync(list, JSON.stringify(data));
+  }
+  for (const { dir } of Object.values(UNUSED_BUILTIN_ADDONS)) {
+    const folder = path.join(binDir, BUILT_IN_ADDONS_DIR, dir);
+    if (existsSync(folder)) Deno.removeSync(folder, { recursive: true });
+  }
+  log(
+    `[hune] built-in add-ons: ${before - data.builtins.length} left out (${
+      Object.keys(UNUSED_BUILTIN_ADDONS).join(", ")
+    })`,
+  );
+}
+
 /** application.ini as hune.exe's compiled app data really is (rebrandLauncher). */
 function applicationIni(text: string): string {
   const set: Record<string, string> = {
@@ -1131,6 +1189,7 @@ export function applyHune(binDir: string, options: ApplyOptions): void {
   applyBuildModule(binDir, options);
   applyRuntimeFixes(binDir, options);
   cleanInstallFolder(binDir, options);
+  dropBuiltinAddons(binDir, options);
   installLicences(binDir, options);
   applyBuildId(binDir, options);
 }

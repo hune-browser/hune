@@ -324,6 +324,11 @@ pref("hune.memory.idleReclaim", '{"enabled":true,"idleThresholdSec":300,"pollInt
 // page only to fill a telemetry ping that is never uploaded (upload is off
 // above). Nothing the user sees changes; the work stops.
 pref("browser.search.serpEventTelemetryCategorization.enabled", false);
+// Set by Hune (perf-v2, docs/light.md "Built-in add-ons left out"): the
+// built-in add-ons apply.ts no longer ships, once this profile has been
+// checked for them; a profile that still listed one is rescanned once at
+// the next start (HuneBuiltins.sys.mjs) so Firefox forgets it.
+pref("hune.builtins.dropped", "");
 
 // ---------------------------------------------------------------------------
 // Interface defaults

@@ -10,3 +10,4 @@ category browser-idle-startup resource://hune-modules/HuneDefaultReminder.sys.mj
 category browser-window-delayed-startup resource://hune-modules/HuneDefaultBrowser.sys.mjs HuneDefaultBrowser.startup
 category browser-idle-startup resource://hune-modules/HuneStartupCache.sys.mjs HuneStartupCache.startup
 category browser-idle-startup resource://hune-modules/HunePacks.sys.mjs HunePacks.startup
+category browser-idle-startup resource://hune-modules/HuneBuiltins.sys.mjs HuneBuiltins.startup
