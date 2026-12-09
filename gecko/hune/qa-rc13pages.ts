@@ -119,7 +119,7 @@ export async function checkRc13ImportIcons(
       window.__q = { running: null, nextDisabled: [] };
       const box = document.querySelector(".what .imp-icons");
       new MutationObserver(() => {
-        if (box.dataset.running === "true" && !window.__q.running) {
+        if (box.dataset.running === "true") {
           const bar = box.querySelector(".imp-bar");
           const r = box.getBoundingClientRect();
           const rows = [...document.querySelectorAll(".what .srow")];
@@ -136,6 +136,16 @@ export async function checkRc13ImportIcons(
       }).observe(box, { subtree: true, childList: true, attributes: true, characterData: true });
       document.getElementById("next").click();
     `);
+    await poll(
+      () =>
+        m.executeScript(
+          `return document.querySelector(".what .imp-icons")?.dataset.running === "true";`,
+        ),
+      Boolean,
+      30,
+    );
+    await sleep(300);
+    await shot(m, "rc13-import-icons-running");
     const done = await poll(
       () =>
         m.executeScript(
@@ -332,7 +342,12 @@ export async function checkRc13SpaceEditor(
       await sleep(600);
       const out = await m.executeScript(`return (async () => {
         const wait = (t) => new Promise((r) => setTimeout(r, t));
+        const menu = document.getElementById("hune-spaces-menu");
+        const shown = new Promise((ok) => menu.addEventListener("popupshown", ok, { once: true }));
+        document.querySelector("#hune-spaces .hune-spaces-name")?.click();
+        await Promise.race([shown, wait(3000)]);
         document.getElementById("hune-spaces-edit")?.doCommand();
+        menu.hidePopup();
         await wait(500);
         const c = document.querySelector("#hune-space-card:not(.closing) .hsc-card");
         if (!c) return { error: "no card" };
