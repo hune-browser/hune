@@ -3,8 +3,8 @@
 // words. To add a language, add a locale key under `text` (and a route prefix); a post missing in a locale falls back to
 // English. Reading time is counted from the words, never typed. The first post of `posts` is featured on the index.
 //
-// Each post has one header illustration, drawn by components/blogArt.js (`motif`), inline on the card and the post,
-// and rendered to public/blog/<slug>-og.png (the share card) by scripts/render-blog.mjs.
+// Each post has one cover, drawn by components/blogArt.js (`motif`), inline on the card and the post, and rendered to
+// public/blog/<slug>-og.png (the share card) by scripts/render-blog.mjs.
 //
 // Voice: we, plain sentences, what we did and saw. Every claim carries its proof: a source link, a measurement of ours
 // (content/compare.js, gecko/docs, a commit), or a figure the reader can check.
@@ -25,9 +25,6 @@
 //   ['figure', { name, label, alt, caption }]  a drawing from components/blogArt.js
 //   ['table', { head, rows, caption }]   a table
 //   ['compare', { columns, rows }]       rows of the /compare table, read from content/compare.js (nothing retyped)
-//   ['measured', { set, labels, id }]    measured rows (content/bench.js), set 'warm' (normal use) or 'first'
-//   ['bars', { set, label, title }]      one measured row as bars
-//   ['pairs', { label, title }]          one measured row, first start against normal use
 //   ['minibars', { title, unit, items, caption }]  a few values from elsewhere, each given with its source
 //   ['downloads', [[label, href, note]]] files to download
 //   ['code', { title, text }]            a snippet with a copy button
@@ -41,13 +38,12 @@
 // linked where the fact is stated and listed in `sources`. Every link in `L` below was opened on 2026-12-09.
 
 import { repo } from '../components/links.js';
-import { SETS, row, DATA, machine } from './bench.js';
-
 export const defaultLocale = 'en';
 
+// Newest first; on the same day, the order here decides (the first one is featured on the index)
 export const posts = [
-  { slug: 'browser-memory-startup-measured', date: '2026-12-09', updated: '2026-12-09', motif: 'stopwatch', related: ['arc-browser-closing-alternatives'], dataset: true },
-  { slug: 'arc-browser-closing-alternatives', date: '2026-12-09', updated: '2026-12-09', motif: 'calendar', related: ['browser-memory-startup-measured'] },
+  { slug: 'how-to-organize-browser-tabs', date: '2026-12-09', updated: '2026-12-09', motif: 'tabs', related: ['arc-browser-closing-alternatives'] },
+  { slug: 'arc-browser-closing-alternatives', date: '2026-12-09', updated: '2026-12-09', motif: 'calendar', related: ['how-to-organize-browser-tabs'] },
 ];
 
 // Drafts are listed (with their badge) only in development; a built site keeps them out of the index, the feed and the
@@ -64,137 +60,156 @@ const L = {
   braveCore: 'https://github.com/brave/brave-core', // customizing Chromium to make the Brave browser
   zenRepo: 'https://github.com/zen-browser/desktop', // a Firefox-based browser, MPL-2.0
   zen: 'https://zen-browser.app/', // workspaces, split view
-  firefoxTabs: 'https://www.firefox.com/en-US/features/vertical-tabs/', // vertical tabs, tab groups
+  firefoxTabs: 'https://www.firefox.com/en-US/features/vertical-tabs/', // vertical tabs in the sidebar (right-click the toolbar, or Settings > General > Browser layout), panel collapses, "simple tab grouping in each window", collapse groups
+  firefoxGroups: 'https://www.firefox.com/en-US/firefox/137.0/releasenotes/', // tab groups: "drag a tab onto another, pause until you see a highlight, then drop"; "Groups can be named, color-coded, and are always saved"
   chromeTabs: 'https://blog.google/products-and-platforms/products/chrome/new-chrome-productivity-features/', // vertical tabs, 2026-04-07
-  edgeTabs: 'https://explore.microsoft.com/en-gb/edge/features/vertical-tabs', // vertical tabs
+  chromeHelp: 'https://support.google.com/chrome/answer/2391819?hl=en&co=GENIE.Platform%3DDesktop', // Manage tabs in Chrome (computer): groups (name, colour, collapse, closed groups kept, synced), Show Tabs Vertically, pinned tabs
+  chromeMemory: 'https://support.google.com/chrome/answer/12929150?hl=en', // Memory Saver: "Chrome deactivates tabs that you aren't currently using", reloads on return, "Always keep these sites active"
+  edgeTabs: 'https://explore.microsoft.com/en-gb/edge/features/vertical-tabs', // vertical tabs; Ctrl+Shift+, switches layouts
+  edgeWorkspaces: 'https://support.microsoft.com/en-us/edge/getting-started-with-microsoft-edge-workspaces', // Edge 144+, signed in with a Microsoft or Azure AD account, Windows 10/11 or macOS; sync
+  edgeSleep: 'https://support.microsoft.com/en-us/edge/learn-about-performance-features-in-microsoft-edge', // sleeping tabs after two hours by default, adjustable, "Always keep these sites active"
   vivaldiTabs: 'https://help.vivaldi.com/desktop/tabs/tab-bar/', // the tab bar on any side of the window
   mpl: 'https://www.mozilla.org/en-US/MPL/2.0/', // the licence text
 };
 // Hune's own proofs, in the public repository
 const H = {
-  agents: `${repo}/blob/main/AGENTS.md`, // "Every performance claim is measured before it is published."
-  bench: `${repo}/blob/gecko/gecko/hune/bench-browsers-core.ts`, // the bench: pages, metrics, the JS micro-benchmark
-  light: `${repo}/blob/gecko/gecko/docs/light.md`, // startup caches deleted at every start: next start 1.63 s to 1.02 s (laptop)
-  prefs: `${repo}/blob/gecko/gecko/hune/prefs/hune.js`, // privacy.fingerprintingProtection = true
-  jsGap: `${repo}/commit/7b4e7164c33a1770ad5362743a17565721e796b2`, // issue #89: the JS gap is JSMathFdlibm; Firefox 161 control
+  features: `${repo}/blob/gecko/gecko/FEATURES.md`, // spaces (icon, colour, own container, snapshots), folders that sleep when folded, Essentials, sleeping tabs (grey favicon, moon), Today / Earlier
+  shortcuts: `${repo}/blob/gecko/gecko/docs/shortcuts.md`, // Ctrl+B compact mode, Ctrl+Alt+Right/Left, Ctrl+1 to 9, right-click the space bar for snapshots
+  light: `${repo}/blob/gecko/gecko/docs/light.md`, // hune.tabs.autoUnload (gecko branch, since 2026-12-07): 30 min unused, or one tab per 30 s unused for a minute above 1.5 GB; keeps history, scroll position and form data; low-memory unloading; sites that never sleep
 };
 const issue = (n) => `${repo}/issues/${n}`;
-const BENCH = '/blog/browser-memory-startup-measured';
 const ARC = '/blog/arc-browser-closing-alternatives';
-
-// The embeddable table of the benchmark post, from the data itself
-const w = (label) => row('warm', label);
-const embed = `<table>
-  <caption>Five browsers on one Windows 11 PC, normal use (Hune blog, ${SETS.warm.date})</caption>
-  <tr><th>Browser</th><th>Memory, idle</th><th>Memory, 10 tabs</th><th>Start to first page</th></tr>
-${SETS.warm.columns.map((name, i) => (w('Memory, idle').values[i] === null ? null : `  <tr><td>${name}</td><td>${w('Memory, idle').values[i]} MB</td><td>${w('Memory, 10 tabs').values[i]} MB</td><td>${w('Start to first page').values[i]} ms</td></tr>`)).filter(Boolean).join('\n')}
-</table>
-<p>Source: <a href="https://hunebrowser.app${BENCH}">We measured five browsers on one PC, Hune</a></p>`;
+const TABS = '/blog/how-to-organize-browser-tabs';
 
 const en = {
-  'browser-memory-startup-measured': {
-    title: 'We measured five browsers on one PC: memory, startup, CPU.',
-    seoTitle: 'Browser memory and startup, measured on one Windows PC',
-    description: 'We measured Hune, Zen, Firefox, Chrome and Edge on one Windows 11 PC: memory, start time and idle CPU, first start and normal use. Data included.',
-    lead: 'On a brand new profile, our own browser sat there doing nothing and used 8.3 % of a processor core. Once it had run once, the same browser idled at 0.1 %. That gap taught us more than any ranking, so this is the story of how we measured, where Hune loses, and the one number that turned out to be a privacy setting.',
-    tag: 'Measured',
-    alt: 'A stopwatch with its hand stopped short of the top, the first stretch of its dial in orange.',
+  'how-to-organize-browser-tabs': {
+    title: 'How to keep 50 tabs under control: spaces, folders and sleeping tabs.',
+    seoTitle: 'How to organize browser tabs when you have too many',
+    description: 'Too many tabs? A method that works in any browser: spaces, tab groups, vertical tabs and sleeping tabs, each from its maker’s docs. Then how Hune does it.',
+    lead: 'Count your open tabs. If the number has two digits and you could not say what half of them are for, we have been there: a strip so crowded the titles were gone, and the one page we needed buried among forty we did not. This is the method that got us out, step by step, in the browser you already use. Then, since we make a browser, how Hune does it, and where it does not.',
+    tag: 'Guide',
+    alt: 'A stack of three coloured tab panels at dusk, the front one showing a folder, tabs and sleeping tabs, with loose tabs drifting into it.',
     body: [
       ['keyfacts', { title: 'The short version', items: [
-        'In normal use (each browser had run once before), **Edge and Chrome used the least memory** at idle: 104 and 119 MB. Firefox 133 used 219 MB, Hune 287 MB, Zen 329 MB.',
-        '**Chrome reached its first page fastest**, in 330 ms. Hune took 1,128 ms, Zen 1,659 ms.',
-        'The first start is a different browser: Hune went from 8.3 % of a core at idle to 0.1 %, and from 1.8 s to 1.1 s to the first page, once it had run once.',
-        'Hune’s slow JavaScript score comes from a fingerprinting protection we keep on: without it, 355 ms becomes 248 ms ({the measurement|' + H.jsGap + '}).',
-        'One PC, five rounds per browser, medians. {Download the data|#download-the-data}.',
+        '**Split by context first**: one space, window or workspace for work, one for home, one for the research rabbit hole of the week. Edge calls them Workspaces, and they need a signed-in Microsoft account ({Edge|' + L.edgeWorkspaces + '}).',
+        '**Then group what belongs together.** Chrome’s tab groups take a name and a colour and collapse to a label ({Chrome|' + L.chromeHelp + '}); Firefox’s can be named and colour-coded ({Firefox|' + L.firefoxGroups + '}).',
+        '**Put tabs down the side** once the titles stop fitting: Firefox, Chrome and Edge all offer vertical tabs ({Firefox|' + L.firefoxTabs + '}, {Chrome|' + L.chromeHelp + '}, {Edge|' + L.edgeTabs + '}).',
+        '**Let idle tabs sleep.** Chrome’s Memory Saver and Edge’s sleeping tabs free up resources from tabs you are not using, and both keep a list of sites that stay awake ({Chrome|' + L.chromeMemory + '}, {Edge|' + L.edgeSleep + '}).',
+        'In **Hune**, spaces (each with its colour, and its own cookies if you want), folders, Essentials, compact mode and sleeping tabs are built in. It runs on Windows only for now, with no sync ({what it does|' + H.features + '}).',
       ] }],
+      ['p', 'A tab is a promise to your future self: read this, answer that, compare those two. One promise is easy to keep. Fifty is a pile of notes with no folder, and every new one makes the others harder to find.'],
+      ['p', 'In a strip along the top, every new tab squeezes the rest. Past a few dozen, ours were down to their icons, and a row of identical icons tells you nothing. So we stopped trying to remember and started sorting.'],
+      ['quote', { pull: true, text: 'A tab is a promise to your future self. Fifty of them is a pile of notes with no folder.' }],
+      ['figure', { name: 'pile', label: 'Before and after', alt: 'Left, a crowded strip of tabs over a heap of tabs; right, the same tabs in three coloured columns named Work, Home and Research, each with a folder and some tabs asleep. One tab is orange on both sides.', caption: 'The same tabs, twice. The one you were looking for is orange on both sides; only on the right can you find it.' }],
 
-      ['h', 'Why we measured at all'],
-      ['p', 'Hune has a rule: every performance claim is measured before it is published ({it is in our AGENTS.md|' + H.agents + '}). Which is a polite way of saying we were not allowed to write “light” on the website until we had numbers.'],
-      ['p', 'So we wrote a small bench ({bench-browsers-core.ts|' + H.bench + '}). It starts each browser on a throwaway profile, serves it the same pages from the same PC, and reads memory, processes and processor time. Five browsers, five rounds each, and we keep the median.'],
-      ['p', 'We expected to learn where Hune stood. We did not expect the most telling difference to be between a browser and itself.'],
-
-      ['h', 'The surprise: the first start lies'],
-      ['p', 'Our first table was a first start: a brand new profile, exactly what a new user gets. Hune idled at 8.3 % of a core. Zen at 9.5 %. Firefox at 12.3 %. Chrome and Edge at 0.7 %. It looked damning.'],
-      ['p', 'Then we remembered what a first start does. It builds the profile, fills caches, sets things up once. Nobody lives in that browser. So we ran every browser once for 90 seconds, quit, and measured again on the same profile. We call that normal use.'],
-      ['pairs', { label: 'Start to first page', title: 'Start to first page, first start against normal use' }],
-      ['p', 'Every browser got faster. Hune went from 1.8 s to 1.1 s to its first page. Firefox 133 went from 2.2 s to 0.85 s. And Hune’s idle processor fell from 8.3 % of a core to 0.1 %.'],
-      ['quote', { pull: true, text: 'The most telling difference we measured was between a browser and itself.' }],
-      ['p', 'So, a tip for reading any browser benchmark, ours included: ask which start you are looking at. We now publish both, normal use first, on {the compare page|/compare}.'],
-
-      ['h', 'Where Hune loses'],
-      ['p', 'We make Hune, so we would love this to be the part where it wins. It is not.'],
-      ['bars', { set: 'warm', label: 'Memory, idle', title: 'Memory at idle, normal use, MB (shorter is better)' }],
-      ['p', 'At idle, Edge used 104 MB and Chrome 119 MB. Hune used 287 MB, about two and a half times as much. With ten small tabs open the gap narrows, 337 MB for Hune against 231 and 235 MB, but it does not close.'],
-      ['p', 'Chrome also reaches its first page about three times sooner: 330 ms against Hune’s 1,128 ms.'],
-      ['p', 'Firefox 133 is leaner than Hune too: 219 MB at idle, 849 ms to the first page. One caveat we owe you: that Firefox runs an older engine (133) than Hune (161), so it is not the same build. When we later measured Firefox 161 itself on the same PC, it idled at 344 MB against Hune’s 286 MB ({the issue #89 run|' + H.jsGap + '}). That was another session with three rounds for Firefox, so it stays out of the charts.'],
-      ['p', 'Where Hune does fine: it beat Zen on memory and start time, used the fewest processes with ten tabs (12, against 17 for Edge and 18 for Chrome), and loaded our heavy test page fastest, in 92 ms.'],
-      ['callout', { kind: 'note', title: 'Not quite like for like', text: 'Memory here is the private working set of every process, on small local pages. Chrome and Edge may freeze background tabs and count shared memory differently, as {the compare page|/compare} notes.' }],
-
-      ['h', 'The JavaScript mystery'],
-      ['p', 'One number bugged us. Our JavaScript test is seven small loops: integers, floats, arrays, objects, strings, sorting and maps. Hune took 358 ms. Zen took 241 and Firefox 253. Same engine family. Where did a hundred milliseconds go?'],
-      ['p', 'The bench times each loop on its own, so we looked closer. One function stood out: Math.sin took 137 ms in Hune, against 23 ms without one setting. The setting is a privacy default: Hune turns on Firefox’s fingerprinting protection ({the pref|' + H.prefs + '}), and one of its targets, JSMathFdlibm, covers functions like Math.sin.'],
-      ['minibars', {
-        title: 'JavaScript test, ms, same session (shorter is better)',
-        items: [['Hune', 355, true], ['Hune without JSMathFdlibm', 248], ['Firefox 161, strict mode', 378]],
-        caption: 'From {the issue #89 measurement|' + H.jsGap + '}, a separate session from the charts above, which is why Hune reads 355 ms here and 358 ms there.',
-      }],
-      ['p', 'Turn that one target off and Hune drops from 355 ms to 248 ms. Turn on Firefox 161’s own strict privacy mode and it takes 378 ms, slower than Hune. So we kept it. It is a privacy default Hune shares with Firefox’s strict mode, and a hundred milliseconds on a synthetic loop is a price we will pay for it.'],
-
-      ['h', 'What we are doing about it'],
-      ['p', 'Start time first. While chasing slow starts we found that Hune threw away Gecko’s startup caches at every single start: a patch in the runtime we build on declared them invalid, so every start recompiled the interface from scratch. We fixed it. On the laptop we tested, the next start went from 1.63 s to 1.02 s ({the write-up|' + H.light + '}).'],
-      ['p', 'Memory is next, and nothing here is a final figure. We have not yet published how much memory sleeping tabs give back on Windows; we will once we have measured it.'],
-      ['p', 'When that work lands, we will run the same bench again and publish the result here, whichever way it goes.'],
-
-      ['h', 'How we measured'],
-      ['ul', [
-        `**The PC.** ${machine}. One PC: a snapshot, not a verdict.`,
-        '**The browsers.** ' + SETS.warm.versions.join(', ') + '. DuckDuckGo 0.183.3 joins the first start only.',
-        '**The pages.** All local, the same for everyone: a start page, ten tabs, a heavy page (12,000 elements plus 3,000 added by a script, then a forced layout), and the JavaScript test (seven loops, one warm-up, the median of three).',
-        '**The readings.** Memory is the private working set summed over the browser’s processes. Processor time is a share of one core, while the browser sits idle.',
-        '**The rounds.** Five per browser, the median kept. Normal use: each browser first ran for 90 seconds on its profile, quit, and was then measured on that same profile.',
-        '**The noise.** Six browser processes of other apps were already running on the PC, so every figure carries a little noise. Zen’s start time includes its page being loaded through the test driver.',
+      ['h', 'Three piles we all know'],
+      ['p', 'Before any method, look at where your tabs come from. Ours fell into three piles, and yours probably will too.'],
+      ['points', [
+        ['Work', 'The project you are on: a document, a tracker, a chat, the mail, the page someone shared in a meeting. You need them all day, and you need them together.'],
+        ['Home', 'The bank, a recipe, a parcel to track, the holiday you are half booking. Each one matters for ten minutes a week, and none of them belongs next to work.'],
+        ['The rabbit hole', 'You wanted one review of a laptop. Now there are twelve reviews, three shops, an old forum thread and a spreadsheet. This pile grows fastest, and it is the one to close once the question is answered.'],
       ]],
-      ['measured', { set: 'warm', id: 'results', labels: ['Memory, idle', 'Memory, 10 tabs', 'Processes, 10 tabs', 'Processor, idle (one core)', 'Start to first page', 'Heavy page load', 'JavaScript test'] }],
-      ['p', 'The first-start table, with DuckDuckGo, and every note are on {the compare page|/compare}. The bench itself is {in the repository|' + H.bench + '}: run it on your PC and tell us what you get.'],
+      ['p', 'Mixing the three is what hurts. Work buries the recipe; the rabbit hole buries the work. So the first step is not a feature. It is a split.'],
 
-      ['h', 'Download the data'],
-      ['p', 'Every number in this post is in two files, built from the same source as our compare page: one row per value, with the browser, its version, the metric, the unit and the condition.'],
-      ['downloads', [['browser-benchmark.json', DATA.json, 'JSON, both conditions'], ['browser-benchmark.csv', DATA.csv, 'CSV, one row per value']]],
-      // TODO(owner): pick a licence for the data (for example CC BY 4.0), say it here, and add it to the Dataset data.
-      ['p', 'If you reuse it, please link back to this page. Or paste this table into your own post; it carries its source with it.'],
-      ['code', { title: 'Embeddable table (HTML)', text: embed }],
+      ['h', 'The method, in any browser'],
+      ['p', 'You do not need a new browser for this. Here is what works in the one you have, with each maker’s own page linked so you can check the details.'],
+      ['steps', [
+        ['Split by context', 'One place per pile. In Microsoft Edge, Workspaces group the tabs of a task and open from the top left of the window; they need Edge 144 or later and a signed-in Microsoft account ({Edge Workspaces|' + L.edgeWorkspaces + '}). In any browser, one window per pile does the same job with no feature at all.', 'Day one'],
+        ['Group what belongs together', 'Inside each pile, group the tabs of one job. In Chrome, right-click a tab, choose Add tab to group, then New group; name it, pick a colour, and collapse it so only its name or coloured circle shows ({Chrome help|' + L.chromeHelp + '}). In Firefox, drag a tab onto another, pause until you see a highlight, and drop; groups can be named and colour-coded ({Firefox release notes|' + L.firefoxGroups + '}).', 'Day one'],
+        ['Move the tabs down the side', 'A list down the side has room for each title, where a crowded strip shows icons. In Firefox, right-click the toolbar to turn the sidebar on, or switch in Settings, General, Browser layout ({Firefox|' + L.firefoxTabs + '}). In Chrome, right-click the tab strip and choose Show Tabs Vertically ({Chrome help|' + L.chromeHelp + '}). In Edge, Ctrl+Shift+Comma switches between the two layouts ({Edge|' + L.edgeTabs + '}).', 'Day one'],
+        ['Pin the few you always use', 'Mail, calendar, the team chat. In Chrome, pinned tabs are smaller and show only the site’s icon ({Chrome help|' + L.chromeHelp + '}), so they stop competing with everything else.', 'Day two'],
+        ['Let the rest sleep', 'Chrome’s Memory Saver deactivates tabs you are not using and reloads them when you come back ({Chrome|' + L.chromeMemory + '}). Edge puts background tabs to sleep after two hours of inactivity by default, and you can change the delay ({Edge|' + L.edgeSleep + '}). Both keep a list of sites that are always active: put your music and your calls there.', 'Day two'],
+        ['Close with a rule, not with guilt', 'Once a week, every tab outside a group gets a choice: join a group, become a bookmark, or close. If you cannot say why a tab is open, that is your answer.', 'Every Friday'],
+      ]],
+      ['callout', { kind: 'tip', title: 'The rule that did the most for us', text: 'A tab with no group gets one week. No feature fixed our pile on its own; that rule did, and the groups made it easy to keep.' }],
+
+      ['h', 'Vertical tabs or horizontal tabs?'],
+      ['p', 'This one starts arguments, so here is our honest take: it depends on how many tabs you keep and how wide your screen is.'],
+      ['table', {
+        head: ['', 'Tabs along the top', 'Tabs down the side'],
+        rows: [
+          ['Titles', 'Shrink as you add tabs', 'One per line, with room to read'],
+          ['Room taken', 'A strip of height', 'A column of width, which Firefox and Chrome can collapse'],
+          ['Best with', 'A few tabs, a narrow window', 'Many tabs, a wide screen'],
+          ['Habit', 'Familiar', 'Takes a few days to get used to'],
+        ],
+        caption: 'Our take, not a measurement. Collapsing the side column: {Firefox|' + L.firefoxTabs + '}, {Chrome|' + L.chromeHelp + '}.',
+      }],
+      ['p', 'Our rule of thumb: if you can still read every title along the top, stay there. If you cannot, the side is where tabs become readable again. Firefox, Chrome and Edge all switch back in a click or a shortcut, so the experiment costs you nothing.'],
+
+      ['h', 'How Hune does it'],
+      ['p', 'We make Hune, a Windows browser built on Gecko, the engine behind Firefox. We built the same ideas in, so they are there from the first launch. Here is each one, and where it is written down.'],
+      ['figure', { name: 'spaces', label: 'Spaces in Hune', alt: 'Three coloured tiles named Work, Home and Research, each with a folder and tabs; a row of Essentials above is linked to all three; the Work tile is marked own cookies.', caption: 'Essentials stay in every space; each space keeps its own tabs, folders and colour, and can keep its own cookies. From {FEATURES.md|' + H.features + '}.' }],
+      ['h3', 'Spaces'],
+      ['p', 'A space is a pile with a name. Creating one asks what it is for, then a name, an icon (16 of Hune’s own) and a colour (8 to choose from). The window takes the colour, and it glides when you switch ({FEATURES.md|' + H.features + '}).'],
+      ['p', 'A space can also keep its own cookies and sign-ins, in a container of its own. Your work sign-ins stay in the work space; the rest of your browsing does not carry them.'],
+      ['p', 'To switch, scroll or click the switcher at the bottom of the tab list, press Ctrl+Alt+Right or Ctrl+Alt+Left, or Ctrl+1 to Ctrl+9 for a space by its number ({shortcuts|' + H.shortcuts + '}).'],
+      ['h3', 'Folders and Essentials'],
+      ['p', 'Tabs run down the side, in folders you name. Fold a folder and its tabs go to sleep with it. Essentials are the few sites you want everywhere, mail or calendar for instance: pinned tiles that stay in every space ({FEATURES.md|' + H.features + '}).'],
+      ['p', 'New tabs sit under Today, older ones under Earlier, and old sleeping tabs fold away under “Earlier · n asleep”, unless they live in a folder.'],
+      ['h3', 'Compact mode'],
+      ['p', 'Ctrl+B hides the tab list, or the top bar too, and the page takes the whole window. Move the pointer to the edge and the list slides back over the page. A page that uses Ctrl+B itself, for bold in an editor, keeps it ({shortcuts|' + H.shortcuts + '}).'],
+      ['h3', 'Sleeping tabs'],
+      ['figure', { name: 'sleep', label: 'A tab asleep', alt: 'Three pages in a row: open; asleep, faded, with a moon; then back, with the same scroll position and the same half-typed field.', caption: 'Asleep, a tab keeps its history, scroll position and form data ({light.md|' + H.light + '}). In the list, its icon turns grey, with a small moon.' }],
+      ['p', 'A tab you have not used for 30 minutes goes to sleep. When Hune as a whole holds more than 1.5 GB of memory, it goes further: every 30 seconds, one more tab left unused for a minute goes to sleep. Never the tab in front, a tab playing sound, holding a call or showing picture-in-picture, or a site you asked to keep awake. And when Windows runs low on memory, the tabs used least recently sleep first ({light.md|' + H.light + '}).'],
+      // TODO(owner): light.md's Windows plan (step 4) checks that scroll position and a half-filled form come back after a
+      // sleep; confirm it on the RC before publishing. The claim rests on gBrowser.discardBrowser keeping both.
+      ['p', 'Asleep, a tab gives its memory back and keeps its place: its history, where you had scrolled, and what you had typed in a form are there when you click it ({light.md|' + H.light + '}).'],
+      ['p', 'Some sites should never sleep. List them in Settings, Tabs & spaces, or click Keep this site awake on the memory page, which also shows what each tab and extension costs ({light.md|' + H.light + '}).'],
+      ['callout', { kind: 'note', title: 'No figure yet', text: 'We have not published how much memory sleeping tabs give back on Windows. We will once we have measured it properly, and we will say so here and on {the compare page|/compare}.' }],
+
+      ['h', 'Your rabbit hole, start to finish'],
+      ['p', 'Here is the laptop hunt from earlier, in Hune. Open a Research space and give it a colour you will not confuse with work. Make one folder per question: reviews, shops, that forum thread.'],
+      ['p', 'Once the question is answered, save a snapshot of the space’s tabs (right-click the space bar), then close them. If the question comes back a month later, open the snapshot: the tabs return asleep, and each one wakes when you click it ({FEATURES.md|' + H.features + '}, {shortcuts|' + H.shortcuts + '}).'],
+      ['p', 'Work keeps its space all week, home keeps its own, and nothing from the rabbit hole spills into either.'],
+      ['quote', { pull: true, text: 'Sorting beats remembering. Give every tab a place, and the pile stops growing.' }],
+
+      ['h', 'Where Hune does not fit, yet'],
+      ['p', 'We would rather you hear the limits from us.'],
+      ['ul', [
+        '**Windows only.** Hune v1 runs on Windows; macOS and Linux come after v1 ({compare page|/compare}).',
+        '**No sync, no phone.** There is no sync service, and none is planned for now. If you need your groups on several devices, Chrome syncs tab groups across the devices where you are signed in ({Chrome help|' + L.chromeHelp + '}), and Edge keeps Workspaces up to date across devices with sync on ({Edge|' + L.edgeWorkspaces + '}).',
+        '**No Arc layout import yet.** Reading Arc’s spaces, pinned tabs and folders is planned after v1 ({issue #80|' + issue(80) + '}); {our Arc post|' + ARC + '} has the details.',
+        '**A first version.** v1 is Hune’s first public build, with everything that implies.',
+      ]],
 
       ['h', 'Next steps'],
       ['next', [
-        ['See both tables', 'Normal use and first start, with every note.', '/compare'],
-        ['Run the bench yourself', 'The same pages and readings, on your PC.', H.bench],
-        ['Leaving Arc?', 'What ends on 22 December, and where to go.', ARC],
-        ['Follow the work', 'Start time, memory and the rest, in the open.', '/roadmap'],
+        ['Compare browsers', 'Tabs, spaces and sleeping tabs, cell by cell, with sources.', '/compare'],
+        ['Leaving Arc?', 'What ends on 22 December, and how to move.', ARC],
+        ['See Hune’s features', 'Tabs, spaces, compact mode and mods.', '/#features'],
+        ['Follow the work', 'What is done, what comes next.', '/roadmap'],
       ]],
+      ['p', 'Try the method for a week in the browser you use today. If you try Hune, tell us what your tabs still get wrong in {an issue|' + repo + '/issues}.'],
     ],
     faq: [
-      ['How much RAM does a web browser use?', 'On our test PC, in normal use with one small page open, between 104 MB (Edge) and 329 MB (Zen). With ten small tabs, between 231 MB (Chrome) and 368 MB (Zen). Real sites and extensions use more: these were small local pages.'],
-      ['Which browser starts fastest?', 'Chrome, at 330 ms to the first page in normal use, then Edge (399 ms), Firefox 133 (849 ms), Hune (1,128 ms) and Zen (1,659 ms). On a brand new profile every one of them was slower.'],
-      ['Is Chrome lighter than Firefox?', 'On our PC, in normal use, yes: Chrome used 119 MB at idle against 219 MB for Firefox 133, and 231 MB against 288 MB with ten tabs. Chrome ran more processes (18 against 13), and Chrome and Edge count shared memory differently, so it is not strictly like for like.'],
-      ['What is a warm profile, or normal use?', 'A browser that has already run once on its profile, as yours has. We started each browser for 90 seconds, quit, then measured on the same profile. A first start also does one-time set-up work, which is why it is slower.'],
-      ['Is Hune lighter than Zen and Firefox?', 'Lighter than Zen (287 against 329 MB at idle), heavier than Firefox 133 (219 MB) in normal use. In a later run on the same PC, Firefox 161, the engine version Hune uses, idled at 344 MB against Hune’s 286 MB.'],
-      ['Why is Hune slower on JavaScript tests?', 'Because of a fingerprinting protection Hune turns on by default. Its JSMathFdlibm target slows functions like Math.sin: without it our test drops from 355 ms to 248 ms. Firefox 161 in strict mode took 378 ms. We keep it on.'],
-      ['Can I reuse the data?', 'Yes. Download it as JSON or CSV from this page; each value carries its browser, version, metric, unit and condition. Please link back to this page.'],
-      ['Why is DuckDuckGo only in the first-start table?', 'Our bench cannot drive it the way it drives the others, so we could not run it once and measure again on the same profile. It is in the first-start table on the compare page, with a note on how it was launched.'],
+      ['How do I organize too many browser tabs?', 'Split them by context first (work, home, research), then group the tabs of each job, move the list down the side once titles stop fitting, pin the few you always use and let the rest sleep. Once a week, close or bookmark anything outside a group.'],
+      ['Are vertical tabs better than horizontal tabs?', 'With many tabs on a wide screen, usually: each title gets a line of its own. With a few tabs or a narrow window, a strip along the top takes less room. Firefox, Chrome and Edge all let you switch, so try a week of each.'],
+      ['What are browser spaces?', 'Separate sets of tabs for separate parts of your life, such as work and home. Edge calls them Workspaces ({Edge|' + L.edgeWorkspaces + '}). In Hune, each space has its own colour and icon, and can keep its own cookies and sign-ins.'],
+      ['Do many open tabs slow down my computer?', 'Open tabs hold memory and can keep working in the background, which is why browsers put idle ones to sleep: Chrome’s Memory Saver deactivates tabs you are not using ({Chrome|' + L.chromeMemory + '}), and Edge’s sleeping tabs free up resources ({Edge|' + L.edgeSleep + '}). How much it matters depends on the sites.'],
+      ['What is a sleeping tab?', 'A tab the browser has unloaded to give its memory back, while keeping it in your list. In Hune it shows a grey icon and a small moon, and wakes when you click it. Edge calls them sleeping tabs; Chrome’s Memory Saver does a similar job.'],
+      ['Will a sleeping tab lose my place?', 'In Hune, no: a sleeping tab keeps its history, scroll position and form data. Chrome says an inactive tab reloads automatically when you go back to it ({Chrome|' + L.chromeMemory + '}). For sites that must never sleep, such as music or calls, Hune, Chrome and Edge each keep a list of sites to leave awake.'],
+      ['How do I make a tab group in Chrome or Firefox?', 'In Chrome, right-click a tab, choose Add tab to group, then New group, and give it a name and a colour ({Chrome|' + L.chromeHelp + '}). In Firefox, drag a tab onto another, pause until you see a highlight, and drop ({Firefox|' + L.firefoxGroups + '}).'],
+      ['Does Hune sync tabs between devices?', 'No. Hune runs on Windows only for now, and there is no sync service, none planned for now. Its spaces, folders and sleeping tabs stay on your PC.'],
     ],
     cta: {
-      title: 'Measure it yourself.',
-      text: 'The bench is open source. Run it, send us your numbers, and we will add what we learn.',
-      links: [['See both tables', '/compare'], ['Get the bench', H.bench]],
+      title: 'Tame the pile.',
+      text: 'Try the method in your browser this week, or see how Hune puts it all in one place.',
+      links: [['Discover Hune', '/'], ['Compare browsers', '/compare']],
     },
     sources: [
-      ['Hune next to other browsers: both tables and every note', '/compare'],
-      ['The bench: bench-browsers-core.ts', H.bench],
-      ['Issue #89 measurement: the JavaScript gap, Firefox 161', H.jsGap],
-      ['Startup caches deleted at every start: the fix (light.md)', H.light],
-      ['Hune’s privacy prefs (fingerprinting protection)', H.prefs],
-      ['AGENTS.md: every performance claim is measured before it is published', H.agents],
-      ['Gecko, MDN Web Docs glossary', L.gecko],
+      ['Vertical tabs and tab groups in Firefox, firefox.com', L.firefoxTabs],
+      ['Firefox 137 release notes: tab groups, firefox.com', L.firefoxGroups],
+      ['Manage tabs in Chrome (computer), Google Chrome Help', L.chromeHelp],
+      ['Customize Chrome performance (Memory Saver), Google Chrome Help', L.chromeMemory],
+      ['Vertical tabs in Microsoft Edge, microsoft.com', L.edgeTabs],
+      ['Getting started with Microsoft Edge Workspaces, Microsoft Support', L.edgeWorkspaces],
+      ['Performance features in Microsoft Edge (sleeping tabs), Microsoft Support', L.edgeSleep],
+      ['What Hune adds: tabs, spaces, folders, Essentials (FEATURES.md)', H.features],
+      ['Hune’s shortcuts: compact mode, spaces, snapshots (shortcuts.md)', H.shortcuts],
+      ['Light by default: sleeping tabs and sites that never sleep (light.md)', H.light],
+      ['Hune next to other browsers, with sources per column', '/compare'],
+      ['Issue #80, import from Arc', issue(80)],
     ],
   },
 
@@ -204,7 +219,7 @@ const en = {
     description: 'Arc stops working on 22 December 2026. What stops, how to export your data, what to look for in an Arc alternative, and how to move.',
     lead: 'On 22 December 2026, the browser a lot of us opened first every morning stops working. We read the farewell line by line, checked every alternative against its own pages, and wrote down what we found: what ends, what you can still save, and where to go next.',
     tag: 'Switching',
-    alt: 'A calendar page for 22 December 2026, the day Arc stops working, with Arc’s logo on it.',
+    alt: 'A desk calendar showing 22 December 2026, the day Arc stops working, with Arc’s logo on its page and the sun setting behind a dune.',
     body: [
       ['keyfacts', { title: 'The short version', items: [
         'Arc stops working on macOS and Windows on **22 December 2026**. Accounts are deactivated and personal data is deleted within 30 days ({arc.net|' + L.arc + '}).',
@@ -252,7 +267,7 @@ const en = {
       ['p', 'Four kinds of Arc users kept coming up when we talked this through. Here is where each would probably land, and what that rests on.'],
       ['choose', [
         ['You loved Arc exactly as it was', 'Dia', 'Same team as Arc. It imports Arc’s passwords, bookmarks, history, extensions, spaces and folders, on macOS and Windows ({arc.net|' + L.arc + '}, {Dia|' + L.dia + '}).'],
-        ['You want the lightest browser we measured', 'Chrome or Edge', 'They used the least memory and started fastest in {our measurements|' + BENCH + '}, and both now have vertical tabs ({Chrome|' + L.chromeTabs + '}, {Edge|' + L.edgeTabs + '}).'],
+        ['You want the lightest browser we measured', 'Chrome or Edge', 'They used the least memory and started fastest in {our measurements|/compare}, and both now have vertical tabs ({Chrome|' + L.chromeTabs + '}, {Edge|' + L.edgeTabs + '}).'],
         ['You are on a Mac and like Firefox’s engine', 'Zen or Firefox', '{Zen|' + L.zen + '} has workspaces and split view; {Firefox|' + L.firefoxTabs + '} has vertical tabs and tab groups. Both run on macOS ({compare page|/compare}).'],
         ['You are on Windows and want private by default', 'Hune', 'Trackers blocked from the first launch, no telemetry, open source, tabs down the side ({compare page|/compare}). No Arc import yet.'],
       ]],
@@ -299,7 +314,7 @@ const en = {
       ['next', [
         ['Export your Arc data', 'From Arc’s settings, while it still opens.', L.arc],
         ['Compare the browsers', 'Every cell sourced against each browser’s own pages.', '/compare'],
-        ['See what we measured', 'Memory, start time and processor, on one PC.', BENCH],
+        ['Too many tabs?', 'Spaces, folders and sleeping tabs, in any browser.', TABS],
         ['Try Hune', 'Windows, open source, no account.', '/'],
       ]],
       ['p', 'If you try Hune, tell us what you miss from Arc in {an issue|' + repo + '/issues}. It decides what we build next.'],
@@ -353,7 +368,7 @@ const words = (v) => {
   if (v && typeof v === 'object') return Object.values(v).reduce((n, x) => n + words(x), 0);
   return 0;
 };
-const SKIP = new Set(['figure', 'code', 'downloads', 'measured', 'bars', 'pairs', 'minibars', 'compare']);
+const SKIP = new Set(['figure', 'code', 'downloads', 'minibars', 'compare']);
 const readable = (t) => [t.lead, ...t.body.map(([type, ...v]) => (SKIP.has(type) ? (v[0]?.caption ?? '') : v)), ...t.faq];
 export const wordCount = (t) => words(readable(t));
 const minutes = (t) => Math.max(1, Math.round(wordCount(t) / 230));

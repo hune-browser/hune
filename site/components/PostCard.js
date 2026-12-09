@@ -6,7 +6,7 @@ export function PostCard({ post, level = 2, featured = false }) {
   const H = `h${level}`;
   return (
     <a className={featured ? 'b-card b-card-featured' : 'b-card'} href={`/blog/${post.slug}`}>
-      <div className="b-art" role="img" aria-label={post.alt} dangerouslySetInnerHTML={{ __html: headerSvg(post.motif, post.tag, 'page', !featured) }} />
+      <div className="b-art" role="img" aria-label={post.alt} dangerouslySetInnerHTML={{ __html: headerSvg(post.motif) }} />
       <div className="b-card-body">
         <p className="b-meta">
           {featured && <><span className="b-latest">Latest</span><span aria-hidden="true">·</span></>}

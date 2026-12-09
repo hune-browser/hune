@@ -23,15 +23,14 @@
 .b-featured { display: flex; margin-top: clamp(40px, 6vw, 64px); }
 .b-featured + .b-grid { margin-top: clamp(16px, 2vw, 24px); }
 .b-latest { color: var(--dusk); }
-/* Its drawing has no grid of its own: the column draws one, at the drawing's scale (12 cells across), so it fills the column */
-.b-card-featured { container-type: inline-size; }
-.b-card-featured .b-art { --cell: calc(100cqw / 12); --g: color-mix(in srgb, var(--text) 6%, transparent); background: linear-gradient(to right, var(--g) 1px, transparent 1px) 0 0 / var(--cell) var(--cell), linear-gradient(to bottom, var(--g) 1px, transparent 1px) 0 0 / var(--cell) var(--cell), var(--b-paper); }
 .b-read { margin-top: auto; padding-top: 8px; font-weight: 500; font-size: 15.5px; color: var(--text); }
 .b-read span { display: inline-block; transition: translate .4s var(--ease-wind); }
 .b-card:hover .b-read span { translate: 4px 0; }
 @media (min-width: 900px) {
   .b-card-featured { flex-direction: row; }
-  .b-card-featured .b-art { --cell: calc(58cqw / 12); flex: 0 0 58%; align-self: stretch; display: flex; align-items: center; border-bottom: 0; border-right: 1px solid var(--line); }
+  /* The cover fills its column, whatever the card's height: the scene's edges are cropped, never the object */
+  .b-card-featured .b-art { position: relative; flex: 0 0 58%; align-self: stretch; min-height: 360px; border-bottom: 0; border-right: 1px solid var(--line); }
+  .b-card-featured .b-art svg { position: absolute; inset: 0; height: 100%; }
   .b-card-featured .b-card-body { gap: 16px; justify-content: center; padding: clamp(28px, 3.4vw, 48px); }
   .b-card-featured .b-card-title { font-size: clamp(28px, 2.8vw, 40px); line-height: 1.08; letter-spacing: -.04em; }
   .b-card-featured .b-card-lead { font-size: 16.5px; -webkit-line-clamp: 5; }
@@ -179,25 +178,6 @@
 .b-body figcaption { margin-top: 12px; font-size: 14px; line-height: 1.5; color: var(--muted); }
 .b-fig-n { margin-right: 4px; font: 500 12px/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--text); }
 
-/* First start against normal use: two bars per browser */
-.b-pairs-key { margin: 0 0 14px; display: flex; gap: 18px; font: 500 12.5px/1 var(--font-mono); color: var(--muted); }
-.b-pairs-key span::before { content: ""; display: inline-block; width: 14px; height: 8px; margin-right: 8px; border-radius: 4px; vertical-align: middle; }
-.b-pairs-key [data-k="first"]::before { background: color-mix(in srgb, var(--text) 25%, transparent); }
-.b-pairs-key [data-k="warm"]::before { background: var(--text); }
-.b-pairs ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
-.b-pairs li { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 12px; align-items: center; padding: 8px 12px; border-radius: var(--r-control); }
-.b-pairs li[data-us] { background: color-mix(in srgb, var(--dusk) 11%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dusk) 35%, transparent); }
-.b-pairs-name { font-weight: 500; font-size: 16px; }
-.b-pairs-bars { display: grid; gap: 5px; }
-.b-pairs-row { display: grid; grid-template-columns: minmax(0, 1fr) 9.5em; gap: 10px; align-items: center; }
-.b-pairs-track { display: flex; height: 9px; border-radius: 999px; background: color-mix(in srgb, var(--text) 6%, transparent); overflow: hidden; }
-.b-pairs-track > span { border-radius: 999px; }
-.b-pairs-row[data-k="first"] .b-pairs-track > span { background: color-mix(in srgb, var(--text) 25%, transparent); }
-.b-pairs-row[data-k="warm"] .b-pairs-track > span { background: var(--text); }
-.b-pairs li[data-us] .b-pairs-row[data-k="warm"] .b-pairs-track > span { background: var(--dusk); }
-.b-pairs-n { font: 500 12.5px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
-.b-pairs-row[data-k="warm"] .b-pairs-n { color: var(--text); }
-
 /* Tables: the first column stays put while the rest scrolls, light zebra rows, Hune's column marked */
 .b-table-scroll { overflow-x: auto; border-radius: var(--r-tile); box-shadow: inset 0 0 0 1px var(--line-2); overscroll-behavior-x: contain; scrollbar-width: thin; }
 .b-table-scroll:focus-visible { outline: 2px solid var(--dusk); outline-offset: 2px; }
@@ -217,7 +197,6 @@
 }
 .b-cell { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; }
 .b-cell .c-dot { flex: none; margin-top: 4px; }
-.b-num { font-family: var(--font-mono); font-size: 14px; white-space: nowrap; }
 
 /* Questions */
 .b-faq { margin-top: clamp(56px, 7vw, 80px); }

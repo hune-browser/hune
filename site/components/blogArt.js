@@ -1,11 +1,18 @@
 // The blog's drawings, as SVG, in the page's colours (day and night).
-//   headerSvg(motif, tag)    a post's header (1200 x 630): on its card, at the top of the post, and rendered to the
-//                            share card PNG (day colours) by scripts/render-blog.mjs. Tag top left, wordmark top right.
+//   headerSvg(motif)         a post's cover (1200 x 630): on its card, at the top of the post, and rendered to the
+//                            share card PNG (day colours) by scripts/render-blog.mjs. No text but what the object
+//                            itself carries: the post's tag is in the card's text, not on the art.
 //   figureSvg(name, tag)     a section figure (1200 x 500), label top left. Real data where there is some.
 //
-// One system for all of them: the same faint 100 px grid, one object per drawing built from tiles (radius 40, 4 px
-// ink outline, filled with the page colour), 4 px lines, rows as 14 px pills at 15 % ink, a single orange (night:
-// violet) accent, labels in JetBrains Mono, figures in Red Hat Display. No interface mock-ups, no sticker outlines.
+// Covers: one object, large, in a dusk scene. A sky gradient, a warm glow, two dunes, a light grain on the scene
+// only (the object stays crisp), light from the top left, a soft shadow cast to the bottom right and a contact
+// shadow on the sand. The colours are COVER below, day and night; on the page each cover carries them as CSS
+// properties that switch with the site's theme, so the PNG and the page are drawn from the same values.
+//
+// Figures: the same faint 100 px grid, one object per drawing built from tiles (radius 40, 4 px ink outline,
+// filled with the page colour), 4 px lines, rows as 14 px pills at 15 % ink, a single orange (night: violet)
+// accent, labels in JetBrains Mono, figures in Red Hat Display. No interface mock-ups, no sticker outlines.
+//
 // Arc's logo comes from Arc's own file (public/brands/arc.svg, see THIRD-PARTY-NOTICES.md): its coloured shapes only,
 // without the white outline of the file.
 import { readFileSync } from 'node:fs';
@@ -16,12 +23,39 @@ const PALETTES = {
   page: {
     paper: 'var(--b-paper)', ink: 'var(--text)', muted: 'var(--muted)', accent: 'var(--dusk)', tile: 'var(--bg)',
     sans: 'var(--font-sans)', mono: 'var(--font-mono)',
+    sand: 'var(--tint-sand)', sandInk: 'var(--tint-sand-ink)', rose: 'var(--tint-rose)', roseInk: 'var(--tint-rose-ink)', sage: 'var(--tint-sage)', sageInk: 'var(--tint-sage-ink)',
   },
   day: {
     paper: '#F7EFE3', ink: '#2B2118', muted: '#7A6A58', accent: '#E0763A', tile: '#FBF6EE',
     sans: "'Red Hat Display', sans-serif", mono: "'JetBrains Mono', monospace",
+    sand: '#F6E3C8', sandInk: '#7A5A36', rose: '#F5DAD3', roseInk: '#8A4E43', sage: '#E3E6D4', sageInk: '#55613F',
   },
 };
+
+// The covers' colours. Day: light sand under a peach sky, the sun low; night: the desert after dark, an orange
+// horizon, stars. Panels (p1 to p3) are the three tints of .da/tokens.css by day, lifted a little at night so
+// they read on the dark sand. Shadows and grain carry their opacity.
+const COVER = {
+  day: {
+    sky1: '#F4D3BC', sky2: '#F9E5D3', sky3: '#FDF2E5', glow: 'rgba(242,158,104,.42)', glow2: 'rgba(236,170,158,.42)',
+    sun1: '#F8BC86', sun2: '#EC8850', halo: 'rgba(244,160,100,.55)', stars: '0',
+    dune1: '#EFD1AC', dune2: '#E6BF93', dune3: '#D6A674', shadow: 'rgba(92,56,26,.34)', contact: 'rgba(92,56,26,.42)', grain: 'rgba(74,46,22,.09)',
+    accent: '#E0763A', tile: '#FFFBF5', rim: 'rgba(255,255,255,.85)',
+    p1: '#F6E3C8', p1ink: '#7A5A36', p2: '#F5DAD3', p2ink: '#8A4E43', p3: '#E3E6D4', p3ink: '#55613F',
+  },
+  night: {
+    sky1: '#05050A', sky2: '#0D0C17', sky3: '#271C2A', glow: 'rgba(196,104,70,.34)', glow2: 'rgba(110,84,150,.40)',
+    sun1: '#D9805A', sun2: '#8E4458', halo: 'rgba(196,104,70,.42)', stars: '1',
+    dune1: '#2A2333', dune2: '#1F1A28', dune3: '#14111A', shadow: 'rgba(0,0,0,.62)', contact: 'rgba(0,0,0,.7)', grain: 'rgba(255,240,225,.05)',
+    accent: '#A99BE6', tile: '#3E3546', rim: 'rgba(255,255,255,.16)',
+    p1: '#30271F', p1ink: '#E2BE8C', p2: '#3B2A30', p2ink: '#EDB1A5', p3: '#2A3228', p3ink: '#BCCD9B',
+  },
+};
+const KEYS = Object.keys(COVER.day);
+const props = (set) => KEYS.map((k) => `--cv-${k}:${set[k]}`).join(';');
+// On the page: the night values follow the site's theme (data-theme on <html>, or the system's dark mode)
+const COVER_CSS = `.b-cv{${props(COVER.day)}}:root[data-theme="night"] .b-cv,.night .b-cv{${props(COVER.night)}}@media (prefers-color-scheme:dark){:root:not([data-theme="day"]) .b-cv{${props(COVER.night)}}}`;
+const coverColours = (palette) => (palette === 'page' ? Object.fromEntries(KEYS.map((k) => [k, `var(--cv-${k})`])) : COVER[palette]);
 
 // Arc's mark: the six coloured shapes of its file, cropped to them (the file's white outline and black base left out)
 const arcFile = readFileSync(path.join(process.cwd(), 'public/brands/arc.svg'), 'utf8');
@@ -39,7 +73,7 @@ const hune = (c, cx, cy, w) => {
   return `<svg x="${cx - w / 2}" y="${cy - h / 2}" width="${w}" height="${h}" viewBox="0 0 408 372" style="fill:${c.ink}"><path d="${HUNE_RIGHT}"/><path d="${HUNE_LEFT}"/></svg>`;
 };
 
-// The parts every drawing is built from
+// The parts every figure is built from
 const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const tile = (c, x, y, w, h, fill = c.tile, stroke = c.ink) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="40" style="fill:${fill};stroke:${stroke}" stroke-width="4"/>`;
 // Arc's colours need a light ground: the tiles that hold its mark keep the day colours at night too, like paper
@@ -49,35 +83,118 @@ const tick = (c, cx, cy, hot = false) => `<circle cx="${cx}" cy="${cy}" r="15" s
 const open = (c, cx, cy, hot = false) => `<circle cx="${cx}" cy="${cy}" r="13" fill="none" style="stroke:${hot ? c.accent : c.ink}" stroke-width="4" stroke-dasharray="5 6" opacity="${hot ? 1 : 0.5}"/>`;
 const text = (c, x, y, t, { size = 30, anchor = 'middle', color = c.muted, font = c.mono, weight = 500, spacing = 3 } = {}) =>
   `<text x="${x}" y="${y}" text-anchor="${anchor}" style="font-family:${font};fill:${color}" font-size="${size}" font-weight="${weight}" letter-spacing="${spacing}">${esc(String(t))}</text>`;
+// A crescent, for a sleeping tab
+const moon = (cx, cy, r, fill, opacity = 1) => `<path d="M${cx + r * 0.3} ${cy - r} a${r} ${r} 0 1 0 ${r * 0.7} ${r * 1.4} a${r * 0.8} ${r * 0.8} 0 0 1 -${r * 0.7} -${r * 1.4} Z" style="fill:${fill}" opacity="${opacity}"/>`;
+// A folder glyph, 22 x 17, top left at x, y
+const folder = (x, y, fill, opacity = 1) => `<path d="M${x} ${y + 2} a2 2 0 0 1 2 -2 h6 l3 3 h9 a2 2 0 0 1 2 2 v10 a2 2 0 0 1 -2 2 h-18 a2 2 0 0 1 -2 -2 z" style="fill:${fill}" opacity="${opacity}"/>`;
 
 // The browsers on the compare page, by engine (content/compare.js)
 const byEngine = (e) => columns.filter((col) => col.engine === e);
 export const engineCounts = () => ({ chromium: byEngine('Chromium').length, gecko: byEngine('Gecko').length });
 
-const HEADERS = {
-  // Arc: a calendar page for the day Arc stops, Arc's mark on it
-  calendar: (c) => `
-<path d="M520 126 V164 M680 126 V164" style="stroke:${c.ink}" stroke-width="12" stroke-linecap="round"/>
-${tile(c, 410, 150, 380, 410, PAPER.tile)}
-<path d="M410 190 a40 40 0 0 1 40 -40 H750 a40 40 0 0 1 40 40 V250 H410 Z" style="fill:${PAPER.ink}"/>
-${text(c, 600, 211, '22 DEC 2026', { size: 32, color: PAPER.tile, spacing: 4 })}
-${arc(600, 400, 230)}`,
-  // The benchmark post: a stopwatch, the first stretch of its dial marked
-  stopwatch: (c) => {
-    const cx = 600; const cy = 382; const r = 172;
-    const at = (deg, rr) => [cx + rr * Math.sin((deg * Math.PI) / 180), cy - rr * Math.cos((deg * Math.PI) / 180)];
-    const [ex, ey] = at(118, r - 34);
-    const [hx, hy] = at(118, r - 52);
-    const ticks = Array.from({ length: 12 }, (_, i) => { const [x1, y1] = at(i * 30, r - 18); const [x2, y2] = at(i * 30, r - (i % 3 ? 30 : 40)); return `M${x1.toFixed(1)} ${y1.toFixed(1)} L${x2.toFixed(1)} ${y2.toFixed(1)}`; }).join(' ');
-    return `<rect x="566" y="140" width="68" height="30" rx="10" style="fill:${c.ink}"/><rect x="590" y="168" width="20" height="46" rx="4" style="fill:${c.ink}"/>
-<path d="M${at(42, r + 2)[0]} ${at(42, r + 2)[1]} l20 -20" style="stroke:${c.ink}" stroke-width="16" stroke-linecap="round"/>
-<circle cx="${cx}" cy="${cy}" r="${r}" style="fill:${c.tile};stroke:${c.ink}" stroke-width="4"/>
-<path d="${ticks}" style="stroke:${c.ink}" stroke-width="4" stroke-linecap="round" opacity=".3"/>
-<path d="M${cx} ${cy - (r - 34)} A${r - 34} ${r - 34} 0 0 1 ${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" style="stroke:${c.accent}" stroke-width="14" stroke-linecap="round"/>
-<path d="M${cx} ${cy} L${hx.toFixed(1)} ${hy.toFixed(1)}" style="stroke:${c.ink}" stroke-width="8" stroke-linecap="round"/>
-<circle cx="${cx}" cy="${cy}" r="14" style="fill:${c.ink}"/>`;
-  },
+// ---------- Covers ----------
+
+// The scene: sky, stars (night), glow, an optional sun, two dunes, then grain over all of it
+const scene = (k, id, { glow = [600, 320], sun = null, back = 'M0 470 C 180 440, 360 446, 560 468 S 940 430, 1200 452 V630 H0 Z', front = 'M0 540 C 240 500, 480 512, 700 534 S 1040 560, 1200 520 V630 H0 Z' } = {}) => `<defs>
+<linearGradient id="${id}-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${k.sky1}"/><stop offset=".6" style="stop-color:${k.sky2}"/><stop offset="1" style="stop-color:${k.sky3}"/></linearGradient>
+<radialGradient id="${id}-glow"><stop offset="0" style="stop-color:${k.glow}"/><stop offset="1" style="stop-color:${k.glow};stop-opacity:0"/></radialGradient>
+<radialGradient id="${id}-glow2"><stop offset="0" style="stop-color:${k.glow2}"/><stop offset="1" style="stop-color:${k.glow2};stop-opacity:0"/></radialGradient>
+<radialGradient id="${id}-halo"><stop offset=".45" style="stop-color:${k.halo}"/><stop offset="1" style="stop-color:${k.halo};stop-opacity:0"/></radialGradient>
+<linearGradient id="${id}-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${k.sun1}"/><stop offset="1" style="stop-color:${k.sun2}"/></linearGradient>
+<linearGradient id="${id}-dune" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${k.dune2}"/><stop offset="1" style="stop-color:${k.dune3}"/></linearGradient>
+<filter id="${id}-grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="7" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -3 1.9" result="n"/><feFlood style="flood-color:${k.grain}" result="f"/><feComposite in="f" in2="n" operator="in"/></filter>
+<filter id="${id}-soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="16"/></filter>
+<filter id="${id}-lift" x="-40%" y="-40%" width="180%" height="190%">
+<feGaussianBlur in="SourceAlpha" stdDeviation="22"/><feOffset dx="18" dy="30" result="o1"/><feFlood style="flood-color:${k.shadow}"/><feComposite in2="o1" operator="in" result="s1"/>
+<feGaussianBlur in="SourceAlpha" stdDeviation="3.5"/><feOffset dx="2" dy="4" result="o2"/><feFlood style="flood-color:${k.shadow}"/><feComposite in2="o2" operator="in" result="s2"/>
+<feMerge><feMergeNode in="s1"/><feMergeNode in="s2"/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+</defs>
+<rect width="1200" height="630" fill="url(#${id}-sky)"/>
+<g style="opacity:calc(${k.stars} * .8)">${[[140, 70, 1.6], [262, 152, 1.1], [420, 58, 1.3], [980, 92, 1.7], [1084, 196, 1.1], [858, 40, 1.2], [70, 232, 1], [1150, 62, 1.3], [700, 46, 1], [560, 130, 0.9], [330, 260, 0.9]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#F3EADF"/>`).join('')}</g>
+<ellipse cx="${glow[0]}" cy="${glow[1]}" rx="600" ry="400" fill="url(#${id}-glow)"/>
+<ellipse cx="${glow[0] - 420}" cy="${glow[1] - 190}" rx="440" ry="270" fill="url(#${id}-glow2)"/>
+${sun ? `<circle cx="${sun[0]}" cy="${sun[1]}" r="${sun[2] * 1.9}" fill="url(#${id}-halo)"/><circle cx="${sun[0]}" cy="${sun[1]}" r="${sun[2]}" fill="url(#${id}-sun)"/>` : ''}
+<path d="${back}" style="fill:${k.dune1}"/>
+<path d="M${back.slice(1).split(' V')[0]}" fill="none" stroke="#FFFFFF" stroke-opacity=".22" stroke-width="2"/>
+<path d="${front}" fill="url(#${id}-dune)"/>
+<rect width="1200" height="630" filter="url(#${id}-grain)"/>`;
+
+// A soft contact shadow on the sand
+const contact = (k, id, cx, cy, rx, ry = 20) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" style="fill:${k.contact}" filter="url(#${id}-soft)"/>`;
+
+// Arc: a desk calendar at 22 December 2026, Arc's mark on its page, the sun going down behind the dunes.
+// The calendar is paper in both themes (Arc's colours need a light ground).
+const CAL = { top: '#FFFCF7', bottom: '#F2E6D5', edge: '#E6D5BE', edge2: '#D5C0A3', band1: '#41322A', band2: '#271D16', ring1: '#1A140F', ring2: '#77675A' };
+const calendar = (k) => {
+  const id = 'cv-cal';
+  const x = 300; const y = 104; const w = 372; const h = 436; const r = 36; const bandH = 92;
+  return `${scene(k, id, {
+    glow: [860, 430], sun: [880, 486, 176],
+    back: 'M0 488 C 260 458, 560 466, 800 486 S 1080 476, 1200 470 V630 H0 Z',
+    front: 'M0 556 C 240 516, 470 528, 690 550 S 1040 574, 1200 534 V630 H0 Z',
+  })}
+<defs>
+<linearGradient id="${id}-paper" x1="0" y1="0" x2=".55" y2="1"><stop offset="0" stop-color="${CAL.top}"/><stop offset="1" stop-color="${CAL.bottom}"/></linearGradient>
+<linearGradient id="${id}-band" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${CAL.band1}"/><stop offset="1" stop-color="${CAL.band2}"/></linearGradient>
+<linearGradient id="${id}-ring" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${CAL.ring1}"/><stop offset=".38" stop-color="${CAL.ring2}"/><stop offset="1" stop-color="${CAL.ring1}"/></linearGradient>
+<linearGradient id="${id}-curl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#ECDFCC"/><stop offset="1" stop-color="#C9B193"/></linearGradient>
+</defs>
+${contact(k, id, x + w / 2 + 24, y + h + 20, w * 0.62)}
+<g transform="rotate(-3 ${x + w / 2} ${y + h / 2})" filter="url(#${id}-lift)">
+<rect x="${x + 14}" y="${y + 18}" width="${w}" height="${h}" rx="${r}" fill="${CAL.edge2}"/>
+<rect x="${x + 7}" y="${y + 9}" width="${w}" height="${h}" rx="${r}" fill="${CAL.edge}"/>
+<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="url(#${id}-paper)"/>
+<path d="M${x} ${y + r} a${r} ${r} 0 0 1 ${r} -${r} H${x + w - r} a${r} ${r} 0 0 1 ${r} ${r} V${y + bandH} H${x} Z" fill="url(#${id}-band)"/>
+<path d="M${x + r} ${y + 1.5} H${x + w - r}" stroke="#FFFFFF" stroke-opacity=".2" stroke-width="2" stroke-linecap="round"/>
+<path d="M${x} ${y + bandH + 1} H${x + w}" stroke="#000000" stroke-opacity=".12" stroke-width="2"/>
+<text x="${x + w / 2}" y="${y + bandH / 2 + 12}" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-weight="500" font-size="34" letter-spacing="5" fill="#FBF6EE">22 DEC 2026</text>
+${[x + w * 0.27, x + w * 0.73].map((cx) => `<rect x="${cx - 9}" y="${y - 30}" width="18" height="56" rx="9" fill="url(#${id}-ring)"/><circle cx="${cx}" cy="${y + 18}" r="6" fill="#120D09"/>`).join('')}
+${arc(x + w / 2, y + bandH + (h - bandH) / 2 + 2, 226)}
+<path d="M${x + w} ${y + h - 72} V${y + h - r} a${r} ${r} 0 0 1 -${r} ${r} H${x + w - 72} Z" fill="url(#${id}-paper)"/>
+<path d="M${x + w} ${y + h - 72} C ${x + w - 30} ${y + h - 64}, ${x + w - 58} ${y + h - 50}, ${x + w - 72} ${y + h} C ${x + w - 46} ${y + h - 30}, ${x + w - 22} ${y + h - 52}, ${x + w} ${y + h - 72} Z" fill="url(#${id}-curl)"/>
+</g>`;
 };
+
+// Tabs: loose tabs drift in from the left and settle into a space; two more spaces stand behind it.
+// The front space shows Essentials, an open folder, the selected tab, sleeping tabs (moons) and the space switcher.
+const space = (k, x, y, w, h, fill, ink, detail) => {
+  const r = 30;
+  const face = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" style="fill:${fill};stroke:${k.rim}" stroke-width="1" stroke-opacity=".5"/><path d="M${x + r} ${y + 1.5} H${x + w - r}" style="stroke:${k.rim}" stroke-width="2" stroke-linecap="round"/>`;
+  if (!detail) return face;
+  const px = x + 28; const pw = w - 56; const ew = (pw - 24) / 3;
+  const ess = [0, 1, 2].map((i) => `<rect x="${px + i * (ew + 12)}" y="${y + 30}" width="${ew}" height="58" rx="16" style="fill:${k.tile}"/><circle cx="${px + i * (ew + 12) + ew / 2}" cy="${y + 59}" r="11" style="fill:${ink}" opacity="${i === 0 ? 0.9 : 0.4}"/>`).join('');
+  const rows = [
+    [0, 0.54, 'folder'], [26, 0.5, 'sel'], [26, 0.38], [26, 0.44, 'sleep'], [0, 0.58], [0, 0.34, 'sleep'],
+  ].map(([ind, len, kind], i) => {
+    const ry = y + 126 + i * 47; const cx = px + ind + 10;
+    const mark = kind === 'folder' ? folder(cx - 11, ry - 8, ink) : kind === 'sleep' ? moon(cx, ry, 8.5, ink, 0.8) : `<circle cx="${cx}" cy="${ry}" r="8" style="fill:${kind === 'sel' ? k.accent : ink}" opacity="${kind === 'sel' ? 1 : 0.75}"/>`;
+    const sel = kind === 'sel' ? `<rect x="${px + ind - 10}" y="${ry - 21}" width="${pw - ind + 10}" height="42" rx="13" style="fill:${k.tile}"/>` : '';
+    return `${sel}${mark}<rect x="${cx + 22}" y="${ry - 6}" width="${pw * len}" height="12" rx="6" style="fill:${ink}" opacity="${kind === 'sleep' ? 0.25 : kind === 'sel' ? 0.8 : 0.5}"/>`;
+  }).join('');
+  const sw = [0, 1, 2].map((i) => `<circle cx="${x + w / 2 - 22 + i * 22}" cy="${y + h - 30}" r="${i === 0 ? 7 : 5}" style="fill:${ink}" opacity="${i === 0 ? 0.95 : 0.35}"/>`).join('');
+  return `${face}${ess}${rows}${sw}`;
+};
+const tabs = (k) => {
+  const id = 'cv-tabs';
+  const x = 584; const y = 100; const w = 310; const h = 446;
+  // Loose tabs: centre x, y, angle, length, which tint; the nearest leaves a dotted trail
+  const loose = [[262, 176, -16, 90, 2], [342, 266, 10, 112, 1], [250, 362, -8, 80, 3], [366, 440, 18, 96, 1], [470, 200, -24, 64, 3]];
+  const tint = (n) => [[k.p1, k.p1ink], [k.p2, k.p2ink], [k.p3, k.p3ink]][n - 1];
+  return `${scene(k, id, { glow: [660, 300] })}
+${contact(k, id, x + w / 2 + 50, y + h + 14, 280)}
+<g filter="url(#${id}-lift)">
+${loose.map(([cx, cy, a, len, n]) => { const [f, ink] = tint(n); return `<g transform="rotate(${a} ${cx} ${cy})"><rect x="${cx - len / 2 - 26}" y="${cy - 22}" width="${len + 52}" height="44" rx="15" style="fill:${f}"/><path d="M${cx - len / 2 - 11} ${cy - 20.5} H${cx + len / 2 + 11}" style="stroke:${k.rim}" stroke-width="1.5" stroke-linecap="round"/><circle cx="${cx - len / 2 - 4}" cy="${cy}" r="7.5" style="fill:${ink}" opacity=".75"/><rect x="${cx - len / 2 + 12}" y="${cy - 5}" width="${len - 12}" height="10" rx="5" style="fill:${ink}" opacity=".45"/></g>`; }).join('')}
+<g transform="translate(118 -46) rotate(5 ${x + w / 2} ${y + h / 2})">${space(k, x, y, w, h, k.p3, k.p3ink, false)}</g>
+<g transform="translate(60 -22) rotate(2.5 ${x + w / 2} ${y + h / 2})">${space(k, x, y, w, h, k.p2, k.p2ink, false)}</g>
+${space(k, x, y, w, h, k.p1, k.p1ink, true)}
+</g>
+<path d="M514 236 C 536 230, 552 228, 570 230" fill="none" style="stroke:${k.accent}" stroke-width="6" stroke-linecap="round" stroke-dasharray="0.5 12"/>`;
+};
+
+const HEADERS = { calendar, tabs };
+
+// ---------- Figures ----------
 
 const FIGURES = {
   // Tabs down the side: a tall tile, its tabs listed down one edge
@@ -100,6 +217,56 @@ ${[0, 1, 2, 3, 4].map((i) => { const y = 214 + i * 50; const hot = k === 1 && i 
   move: (c) => `${tile(c, 270, 130, 260, 260, PAPER.tile)}${arc(400, 260, 170)}
 <path d="M580 260 H648" style="stroke:${c.accent}" stroke-width="8" stroke-linecap="round"/><path d="M626 236 L652 260 L626 284" fill="none" style="stroke:${c.accent}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
 ${tile(c, 670, 130, 260, 260)}${hune(c, 800, 260, 150)}`,
+  // A pile of tabs, then the same tabs in three spaces: one strip squeezed to slivers and a heap, against three
+  // columns with a folder each, a few tabs and the ones asleep. The tab you were looking for is orange in both.
+  pile: (c) => {
+    const strip = Array.from({ length: 28 }, (_, i) => `<rect x="${112 + i * 15.4}" y="146" width="13" height="28" rx="5" style="fill:${c.ink}" opacity="${i % 3 ? 0.14 : 0.24}"/>`).join('');
+    const heap = [[170, 236, -9, 150], [300, 224, 6, 120], [400, 250, -4, 110], [200, 282, 12, 130], [340, 296, -14, 150], [452, 300, 8, 70], [160, 336, -3, 110], [270, 346, 5, 160], [420, 352, -10, 100], [210, 396, 9, 120], [350, 402, -6, 140], [460, 404, 15, 60]];
+    const heaped = heap.map(([x, y, a, w], i) => `<g transform="rotate(${a} ${x} ${y})"><rect x="${x - w / 2}" y="${y - 15}" width="${w}" height="30" rx="11" style="fill:${c.tile};stroke:${c.ink}" stroke-width="3" ${i === 7 ? '' : 'opacity=".9"'}/><rect x="${x - w / 2 + 12}" y="${y - 4}" width="${w - 24}" height="8" rx="4" style="fill:${i === 7 ? c.accent : c.ink}" opacity="${i === 7 ? 1 : 0.2}"/></g>`).join('');
+    const cols = [['WORK', c.sand, c.sandInk], ['HOME', c.rose, c.roseInk], ['RESEARCH', c.sage, c.sageInk]].map(([name, fill, ink], j) => {
+      const x = 690 + j * 142;
+      const rows = [[0, 'f'], [18, j === 0 ? 'hot' : 't'], [18, 't'], [18, 's'], [0, 's']].map(([ind, kind], i) => {
+        const y = 222 + i * 40;
+        const mark = kind === 'f' ? folder(x + 14 + ind, y - 8, ink) : kind === 's' ? moon(x + 25 + ind, y, 8, ink, 0.6) : `<circle cx="${x + 25 + ind}" cy="${y}" r="7" style="fill:${kind === 'hot' ? c.accent : ink}"/>`;
+        return `${mark}<rect x="${x + 44 + ind}" y="${y - 5}" width="${70 - ind}" height="10" rx="5" style="fill:${kind === 'hot' ? c.accent : ink}" opacity="${kind === 's' ? 0.3 : kind === 'hot' ? 1 : 0.55}"/>`;
+      }).join('');
+      return `<rect x="${x}" y="150" width="128" height="264" rx="22" style="fill:${fill}"/>${text(c, x + 64, 186, name, { size: 15, color: ink, spacing: 1.5 })}${rows}`;
+    }).join('');
+    return `${tile(c, 80, 110, 470, 340)}${strip}${heaped}
+<path d="M576 280 H632" style="stroke:${c.accent}" stroke-width="8" stroke-linecap="round"/><path d="M612 258 L636 280 L612 302" fill="none" style="stroke:${c.accent}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+${tile(c, 660, 110, 470, 340)}${cols}`;
+  },
+  // Spaces: Essentials above, shared by all three; each space its colour, a folder, its tabs; one keeps its own cookies
+  spaces: (c) => {
+    const sp = [['WORK', c.sand, c.sandInk, 150], ['HOME', c.rose, c.roseInk, 470], ['RESEARCH', c.sage, c.sageInk, 790]];
+    const ess = [0, 1, 2].map((i) => `<rect x="${530 + i * 52}" y="126" width="40" height="40" rx="12" style="fill:${c.tile};stroke:${c.ink}" stroke-width="3"/><circle cx="${550 + i * 52}" cy="146" r="7" style="fill:${c.ink}" opacity=".5"/>`).join('');
+    const lines = sp.map(([, , , x]) => `<path d="M600 176 C 600 196, ${x + 130} 196, ${x + 130} 224" fill="none" style="stroke:${c.ink}" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round" opacity=".45"/>`).join('');
+    const spaces = sp.map(([name, fill, ink, x], j) => {
+      const rows = [[0, 'f'], [22, j === 0 ? 'hot' : 't'], [22, 't'], [0, 's']].map(([ind, kind], i) => {
+        const y = 300 + i * 34;
+        const mark = kind === 'f' ? folder(x + 26 + ind, y - 8, ink) : kind === 's' ? moon(x + 37 + ind, y, 8, ink, 0.6) : `<circle cx="${x + 37 + ind}" cy="${y}" r="7" style="fill:${kind === 'hot' ? c.accent : ink}"/>`;
+        return `${mark}<rect x="${x + 58 + ind}" y="${y - 5}" width="${[130, 110, 140, 90][i] - ind}" height="10" rx="5" style="fill:${ink}" opacity="${kind === 's' ? 0.3 : 0.55}"/>`;
+      }).join('');
+      const own = j === 0 ? `<rect x="${x + 26}" y="424" width="150" height="30" rx="15" fill="none" style="stroke:${c.accent}" stroke-width="3"/>${text(c, x + 101, 444, 'OWN COOKIES', { size: 13, color: c.accent, spacing: 1.5 })}` : '';
+      return `<rect x="${x}" y="226" width="260" height="${j === 0 ? 248 : 196}" rx="32" style="fill:${fill};stroke:${c.ink}" stroke-width="4"/><circle cx="${x + 38}" cy="262" r="9" style="fill:${ink}"/>${text(c, x + 58, 269, name, { anchor: 'start', size: 18, color: ink, spacing: 2 })}${rows}${own}`;
+    }).join('');
+    return `${text(c, 506, 154, 'ESSENTIALS', { anchor: 'end', size: 18, spacing: 2 })}${ess}${lines}${spaces}`;
+  },
+  // A tab goes to sleep and comes back: the same page, the same scroll position, the same half-typed field
+  sleep: (c) => {
+    const page = (x, asleep) => {
+      const o = asleep ? 0.35 : 1;
+      return `${tile(c, x, 110, 250, 290)}
+<g opacity="${o}">${[0, 1, 2, 3].map((i) => pill(c, x + 34, 164 + i * 30, [150, 120, 160, 100][i])).join('')}
+<rect x="${x + 34}" y="${296}" width="170" height="44" rx="12" fill="none" style="stroke:${c.ink}" stroke-width="3"/>
+<rect x="${x + 50}" y="${312}" width="78" height="12" rx="6" style="fill:${c.ink}" opacity=".55"/><path d="M${x + 138} 308 V328" style="stroke:${c.accent}" stroke-width="3" stroke-linecap="round"/>
+<rect x="${x + 222}" y="150" width="6" height="210" rx="3" style="fill:${c.ink}" opacity=".12"/><rect x="${x + 222}" y="226" width="6" height="56" rx="3" style="fill:${c.ink}" opacity=".6"/></g>
+${asleep ? `<circle cx="${x + 206}" cy="${152}" r="26" style="fill:${c.accent}"/>${moon(x + 204, 152, 13, c.tile)}` : ''}`;
+    };
+    const arrow = (x) => `<path d="M${x} 255 H${x + 64}" style="stroke:${c.ink}" stroke-width="4" stroke-linecap="round" opacity=".5"/><path d="M${x + 50} 243 L${x + 66} 255 L${x + 50} 267" fill="none" style="stroke:${c.ink}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".5"/>`;
+    return `${page(130, false)}${arrow(410)}${page(505, true)}${arrow(785)}${page(880, false)}
+${text(c, 255, 448, 'OPEN', { size: 20, spacing: 2 })}${text(c, 630, 448, 'ASLEEP', { size: 20, spacing: 2, color: c.accent })}${text(c, 1005, 448, 'BACK, AS YOU LEFT IT', { size: 20, spacing: 2 })}`;
+  },
 };
 
 export const MOTIF_NAMES = Object.keys(HEADERS);
@@ -111,30 +278,30 @@ const grid = (c, h) => {
   return `<path d="${[...v, ...hz].join('')}" fill="none" style="stroke:${c.ink}" stroke-width="1" opacity=".06" vector-effect="non-scaling-stroke"/>`;
 };
 
-const frame = (c, h, inner, withGrid = true) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 ${h}" width="1200" height="${h}" aria-hidden="true" focusable="false">
-${withGrid ? `<rect width="1200" height="${h}" style="fill:${c.paper}"/>
-${grid(c, h)}` : ''}
-${inner}
-</svg>`;
-
 const pick = (palette) => {
   const c = PALETTES[palette];
   if (!c) throw new Error(`blogArt: unknown palette ${palette}`);
   return c;
 };
 
-// withGrid false: the page draws the grid behind it (the featured card, whose drawing does not fill its column)
-export function headerSvg(motif, tag, palette = 'page', withGrid = true) {
-  const c = pick(palette);
+// palette 'page' (the site's theme, day or night) or 'day' (the share card). The cover fills its box (slice), so a
+// box of another shape crops the scene's edges, never the object, which stays in the middle 60 %.
+export function headerSvg(motif, palette = 'page') {
   if (!HEADERS[motif]) throw new Error(`blogArt: unknown motif ${motif}`);
-  return frame(c, 630, `${text(c, 64, 90, tag.toUpperCase(), { anchor: 'start' })}
-${text(c, 1136, 94, 'Hune', { anchor: 'end', size: 42, color: c.ink, font: c.sans, spacing: -1 })}
-${HEADERS[motif](c)}`, withGrid);
+  if (palette !== 'page' && !COVER[palette]) throw new Error(`blogArt: unknown palette ${palette}`);
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="b-cv" viewBox="0 0 1200 630" width="1200" height="630" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+${palette === 'page' ? `<style>${COVER_CSS}</style>` : ''}
+${HEADERS[motif](coverColours(palette))}
+</svg>`;
 }
 
 export function figureSvg(name, tag, palette = 'page') {
   const c = pick(palette);
   if (!FIGURES[name]) throw new Error(`blogArt: unknown figure ${name}`);
-  return frame(c, 500, `${text(c, 64, 84, tag.toUpperCase(), { anchor: 'start' })}
-${FIGURES[name](c)}`);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500" width="1200" height="500" aria-hidden="true" focusable="false">
+<rect width="1200" height="500" style="fill:${c.paper}"/>
+${grid(c, 500)}
+${text(c, 64, 84, tag.toUpperCase(), { anchor: 'start' })}
+${FIGURES[name](c)}
+</svg>`;
 }

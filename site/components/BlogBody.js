@@ -1,5 +1,4 @@
 import { columns as cmpColumns, rows as cmpRows, CHECKED } from '../content/compare';
-import { SETS, machine, row as benchRow } from '../content/bench';
 import { figureSvg } from './blogArt';
 import { CopyButton } from './BlogClient';
 
@@ -23,7 +22,6 @@ export const slug = (t) => t.toLowerCase().replace(/[’']/g, '').replace(/[^a-z
 
 const levelLabel = { yes: 'Yes', part: 'Partly', no: 'No', unclear: 'Unclear' };
 export const longDate = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-const fmt = (v, unit) => (unit === 'proc' ? `${v}` : `${v.toLocaleString('en-GB')} ${unit}`);
 
 function Caption({ n, children }) {
   return <figcaption><span className="b-fig-n">{n}</span> {children}</figcaption>;
@@ -67,79 +65,7 @@ function Compare({ columns, rows, n }) {
   );
 }
 
-const setCaption = (set) => (set === 'warm'
-  ? `Normal use: each browser had run once before on its profile. Medians of five rounds on one PC (${machine}), ${longDate(SETS.warm.date)}. Lower is better.`
-  : `First start: a brand new profile. Medians of five rounds on one PC (${machine}), ${longDate(SETS.first.date)}; Hune again on 9 December 2026, DuckDuckGo on 9 December 2026. Lower is better.`);
-
-// Measured rows as a table, every browser of the set as a column
-function Measured({ set = 'first', labels, n, caption, id }) {
-  const s = SETS[set];
-  const keep = s.columns.map((_, i) => labels.some((l) => benchRow(set, l).values[i] !== null));
-  return (
-    <Table n={n} wide id={id} head={['', ...s.columns.filter((_, i) => keep[i])]} caption={caption ?? setCaption(set)}>
-      {labels.map((label) => {
-        const r = benchRow(set, label);
-        return (
-          <tr key={label}>
-            <th scope="row">{label}</th>
-            {r.values.map((v, i) => keep[i] && <td key={i} data-us={i === 0 ? '' : undefined} className="b-num">{v === null ? '–' : fmt(v, r.unit)}</td>)}
-          </tr>
-        );
-      })}
-    </Table>
-  );
-}
-
-// One measured row as bars, Hune marked; the shortest bar is the best
-function Bars({ set = 'first', label, title, caption, n }) {
-  const s = SETS[set];
-  const r = benchRow(set, label);
-  const items = r.values.map((v, i) => [s.columns[i], v, i]).filter(([, v]) => v !== null);
-  const max = Math.max(...items.map(([, v]) => v));
-  return (
-    <figure className="b-bars">
-      <p className="b-bars-title">{title ?? `${label}, ${s.name.toLowerCase()}`}</p>
-      <ul className="c-bars">
-        {items.map(([name, v, i]) => (
-          <li key={name} data-us={i === 0 ? '' : undefined}>
-            <span className="c-bars-name">{name}</span>
-            <span className="c-bars-track" aria-hidden="true"><span className="c-bars-yes" style={{ width: `${(v / max) * 100}%` }} /></span>
-            <span className="c-bars-n">{v.toLocaleString('en-GB')}{r.unit !== 'proc' && <small> {r.unit}</small>}</span>
-          </li>
-        ))}
-      </ul>
-      <Caption n={n}>{inline(caption ?? setCaption(set))}</Caption>
-    </figure>
-  );
-}
-
-// The same metric on a first start and in normal use, two bars per browser
-function Pairs({ label, title, caption, n }) {
-  const a = benchRow('first', label);
-  const b = benchRow('warm', label);
-  const names = SETS.warm.columns.filter((_, i) => b.values[i] !== null);
-  const max = Math.max(...names.map((_, i) => Math.max(a.values[i], b.values[i])));
-  return (
-    <figure className="b-bars b-pairs">
-      <p className="b-bars-title">{title ?? label}</p>
-      <p className="b-pairs-key" aria-hidden="true"><span data-k="first">First start</span><span data-k="warm">Normal use</span></p>
-      <ul>
-        {names.map((name, i) => (
-          <li key={name} data-us={i === 0 ? '' : undefined}>
-            <span className="b-pairs-name">{name}</span>
-            <span className="b-pairs-bars">
-              <span className="b-pairs-row" data-k="first"><span className="b-pairs-track" aria-hidden="true"><span style={{ width: `${(a.values[i] / max) * 100}%` }} /></span><span className="b-pairs-n">First start {fmt(a.values[i], a.unit)}</span></span>
-              <span className="b-pairs-row" data-k="warm"><span className="b-pairs-track" aria-hidden="true"><span style={{ width: `${(b.values[i] / max) * 100}%` }} /></span><span className="b-pairs-n">Normal use {fmt(b.values[i], b.unit)}</span></span>
-            </span>
-          </li>
-        ))}
-      </ul>
-      <Caption n={n}>{inline(caption ?? `Same PC and pages; first start on ${longDate(SETS.first.date)} (Hune on 9 December 2026), normal use on ${longDate(SETS.warm.date)}. Lower is better.`)}</Caption>
-    </figure>
-  );
-}
-
-// A few values measured elsewhere (each post links where), drawn like the bars above
+// A few values, each from a source the post links, as bars (compare.css's bars)
 function MiniBars({ title, unit = 'ms', items, caption, n }) {
   const max = Math.max(...items.map(([, v]) => v));
   return (
@@ -343,18 +269,12 @@ export function BlogBody({ body }) {
         return <Timeline key={i} steps={v} />;
       case 'figure':
         return <Figure key={i} n={nextFig()} {...v} />;
-      case 'bars':
-        return <Bars key={i} n={nextFig()} {...v} />;
-      case 'pairs':
-        return <Pairs key={i} n={nextFig()} {...v} />;
       case 'minibars':
         return <MiniBars key={i} n={nextFig()} {...v} />;
       case 'table':
         return <Table key={i} n={nextTab()} {...v} />;
       case 'compare':
         return <Compare key={i} n={nextTab()} {...v} />;
-      case 'measured':
-        return <Measured key={i} n={nextTab()} {...v} />;
       default:
         throw new Error(`BlogBody: unknown block ${type}`);
     }

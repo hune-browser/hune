@@ -12,8 +12,8 @@ import './blog.css';
 // Newest first; the newest is featured, the rest follow in a grid
 const [latest, ...older] = localePosts().filter(listed).sort((a, b) => b.date.localeCompare(a.date));
 
-const title = 'Hune blog: leaving Arc and switching browsers';
-const description = 'Long reads from the Hune browser project on leaving Arc and choosing a private browser, with a source behind every fact.';
+const title = 'Hune blog: taming your tabs and switching browsers';
+const description = 'Long reads from the Hune browser project on keeping tabs under control, leaving Arc and choosing a private browser, with a source behind every fact.';
 
 export const metadata = {
   title: { absolute: title },
