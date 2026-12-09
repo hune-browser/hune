@@ -786,6 +786,12 @@
   --hune-glow: color-mix(in srgb, var(--hune-space) 26%, transparent);
 }
 
+/* RC12 (Thomas): a space with no look chosen is the default orange (dusk),
+   so its glow is orange at night too, not the night theme's violet. */
+:root[hune-theme="night"]:not([hune-space-tinted], [privatebrowsingmode]) {
+  --hune-glow: rgba(224, 118, 58, .16);
+}
+
 :root[hune-theme="night"][hune-space-tinted]:not([privatebrowsingmode]) {
   --hune-space-night: color-mix(in srgb, var(--hune-space) 72%, #FFFFFF);
   --hune-frame: color-mix(in srgb, var(--hune-space) 9%, #121016);
