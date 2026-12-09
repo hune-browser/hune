@@ -4,6 +4,16 @@ State of the `gecko` branch for whoever picks it up next. Plan:
 `docs/plans/gecko.md`. History and decisions: `JOURNAL.md`. One line per
 milestone: `PROGRESS.md`. Windows checks for Thomas: `TESTER.md`.
 
+## Where it stands (2026-12-09, v1 candidate RC10, next RC11)
+
+- **Candidate**: gecko df1cdc5 (RC10). Installer in `Downloads\hune-v09` (CI 48170946186). Full QA run 48166314973: 131 checks, 3 reds that were test-environment artefacts (runner reports reduced motion, an extension's hidden window), fixed and green in the targeted run.
+- **CI is now about 20 minutes** (was about 45): the QA runs in 5 shards (`hune/qa-shard.ts`, weights in `hune/qa-weights.json`), merged by the `qa-merge` job into the same `hune-qa` artifact. `qa_only=<checks>` with `visual=false` is a fast run for one fix. A check whose findings are all the first-page-blank signature (#49) is run a second time; the first attempt stays in the result. See `docs/autotest.md` "Before a full CI run".
+- **Thomas's RC10 hand test**: very good, not yet a v1. His list is in `docs/prd-rc11.md` and issue #71 (first launch shows a second black window, compact open/close squashes the labels, compact top bar corners, compact panel padding, tabs sticking on resize, tab hover preview vanishing, no visible space switch animation, empty reload icon in the address bar, folders open/selected look, sleep time setting free, 1080 px address bar). Fixes wait for the quota reset (Wed 2026-12-09 13:00): straight in the code (no mockup), Opus for layout, folders, hover and animation.
+- **Performance (#70)**: Hune re-measured on the RC10 with the same bench: start 1808 ms, 322 MB idle, 8.3 % idle processor, 388 MB with 10 tabs, 92 ms page load, 370 ms JS: the same as 2026-12-08 within noise. The perf-v1 work only helps a warm profile (0.2 % idle, 878 ms to the first page, `hune/idle-probe.ts`), and the fresh-profile figure is dominated by the first Remote Settings fill, kept on purpose. Nothing more to gain there without a design change.
+- **Compare page**: DuckDuckGo added (feature column from its own pages, many cells Unclear; measured with `hune/bench-ddg.ts` on 2026-12-09, method note on the page). It cannot be driven (CEF, no debugging port): pages are opened by relaunching its launcher with the address. Site `site` branch at 562c4d5.
+- **Import Chrome (#30)**: bookmarks 23/23, icons 21/22, extensions 23/24 offered on one profile (RC9 and RC10); history reads 0 on both sides (copy or count wrong, to investigate), cookies not imported by choice, passwords not run.
+- **Still waiting for Thomas**: R2 secrets in the `release` environment, the v1 decision after RC11, SignPath, then merge `gecko` into `main` and tag `v1.0.0` (signed only). Nothing merged to main, nothing tagged.
+
 ## Where it stands (2026-12-08, v1 candidate RC8)
 
 The v1 candidate is RC8: RC6 (2026-12-07) and its five integration rounds,
