@@ -143,7 +143,10 @@ export async function checkReminder(
     }
   }
   d.launches = seen;
-  const shown = seen.filter((x) => x.card).map((x) => x.launch);
+  // By the count Hune keeps, not by the run's launch number: the harness
+  // restarts a browser that starts no content process (#49), which counts as
+  // one more launch.
+  const shown = seen.filter((x) => x.card).map((x) => x.launches);
   if (shown.length !== 1 || shown[0] !== 3) {
     f.push(finding(
       "reminder",
