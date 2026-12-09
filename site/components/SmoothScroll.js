@@ -45,10 +45,7 @@ function start(Lenis) {
   gsap.ticker.add(tick);
   gsap.ticker.lagSmoothing(0);
 
-  // In-page links. A short hop glides; a long one, or one across the pinned scenes, fades out, jumps and fades back,
-  // so the page never scrolls through Light / Fast / Private on its way.
-  const root = document.documentElement;
-  let timer;
+  // In-page links always glide (RC11, Thomas): no fade and jump. The longer the way, the longer the glide.
   const onClick = (e) => {
     const a = e.target.closest?.('a[href^="#"]');
     if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -57,29 +54,13 @@ function start(Lenis) {
     if (id !== 'top' && !el) return;
     e.preventDefault();
     const to = el ? el.getBoundingClientRect().top + scrollY : 0;
-    const from = scrollY;
-    const pin = document.querySelector('.m-scenes');
-    const p0 = pin ? pin.offsetTop : Infinity;
-    const crosses = pin && Math.min(from, to) < p0 + pin.offsetHeight - innerHeight && Math.max(from, to) > p0;
-    if (!crosses && Math.abs(to - from) < innerHeight * 1.5) {
-      lenis.scrollTo(to, { duration: 1 });
-      return;
-    }
-    clearTimeout(timer);
-    root.dataset.jump = 'out';
-    timer = setTimeout(() => {
-      lenis.scrollTo(to, { immediate: true, force: true });
-      ScrollTrigger.update();
-      requestAnimationFrame(() => { root.dataset.jump = 'in'; });
-      timer = setTimeout(() => { delete root.dataset.jump; }, 400);
-    }, 220);
+    const screens = Math.abs(to - scrollY) / innerHeight;
+    lenis.scrollTo(to, { duration: Math.min(2.4, 0.9 + screens * 0.25) });
   };
   document.addEventListener('click', onClick);
 
   return () => {
     document.removeEventListener('click', onClick);
-    clearTimeout(timer);
-    delete root.dataset.jump;
     gsap.ticker.remove(tick);
     gsap.ticker.lagSmoothing(500, 33);
     lenis.destroy();
