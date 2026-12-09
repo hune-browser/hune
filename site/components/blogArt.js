@@ -4,10 +4,11 @@
 //                            itself carries: the post's tag is in the card's text, not on the art.
 //   figureSvg(name, tag)     a section figure (1200 x 500), label top left. Real data where there is some.
 //
-// Covers: one object, large, in a dusk scene. A sky gradient, a warm glow, two dunes, a light grain on the scene
-// only (the object stays crisp), light from the top left, a soft shadow cast to the bottom right and a contact
-// shadow on the sand. The colours are COVER below, day and night; on the page each cover carries them as CSS
-// properties that switch with the site's theme, so the PNG and the page are drawn from the same values.
+// Covers: one object, large, in a desert scene with its own light per post. A sky gradient, a glow, two dunes, a
+// light grain on the scene only (the object stays crisp), light from the top left, a soft shadow cast to the bottom
+// right and a contact shadow on the sand. The colours are COVERS below, per motif, day and night; on the page each
+// cover carries them as CSS properties that switch with the site's theme, so the PNG and the page are drawn from the
+// same values.
 //
 // Figures: the same faint 100 px grid, one object per drawing built from tiles (radius 40, 4 px ink outline,
 // filled with the page colour), 4 px lines, rows as 14 px pills at 15 % ink, a single orange (night: violet)
@@ -32,30 +33,56 @@ const PALETTES = {
   },
 };
 
-// The covers' colours. Day: light sand under a peach sky, the sun low; night: the desert after dark, an orange
-// horizon, stars. Panels (p1 to p3) are the three tints of .da/tokens.css by day, lifted a little at night so
-// they read on the dark sand. Shadows and grain carry their opacity.
-const COVER = {
-  day: {
-    sky1: '#F4D3BC', sky2: '#F9E5D3', sky3: '#FDF2E5', glow: 'rgba(242,158,104,.42)', glow2: 'rgba(236,170,158,.42)',
-    sun1: '#F8BC86', sun2: '#EC8850', halo: 'rgba(244,160,100,.55)', stars: '0',
-    dune1: '#EFD1AC', dune2: '#E6BF93', dune3: '#D6A674', shadow: 'rgba(92,56,26,.34)', contact: 'rgba(92,56,26,.42)', grain: 'rgba(74,46,22,.09)',
-    accent: '#E0763A', tile: '#FFFBF5', rim: 'rgba(255,255,255,.85)',
-    p1: '#F6E3C8', p1ink: '#7A5A36', p2: '#F5DAD3', p2ink: '#8A4E43', p3: '#E3E6D4', p3ink: '#55613F',
+// The covers' colours, one light per post so the index never shows two copies of the same scene.
+//   calendar (Arc): dusk. Day: light sand under a peach sky, the sun low; night: an orange horizon, stars.
+//   tabs: early morning. Day: a cool mist from sage to paper white, pale sage sand, a long diagonal light from the
+//   top left; night: a blue night, the light turned to moonlight, stars.
+// Panels (p1 to p3) are the three tints of .da/tokens.css by day, lifted a little at night so they read on the
+// dark sand. Shadows and grain carry their opacity; `beam` is the diagonal light (transparent where there is none).
+const DUSK_PANELS = {
+  day: { p1: '#F6E3C8', p1ink: '#7A5A36', p2: '#F5DAD3', p2ink: '#8A4E43', p3: '#E3E6D4', p3ink: '#55613F' },
+  night: { p1: '#30271F', p1ink: '#E2BE8C', p2: '#3B2A30', p2ink: '#EDB1A5', p3: '#2A3228', p3ink: '#BCCD9B' },
+};
+const COVERS = {
+  calendar: {
+    day: {
+      sky1: '#F4D3BC', sky2: '#F9E5D3', sky3: '#FDF2E5', glow: 'rgba(242,158,104,.42)', glow2: 'rgba(236,170,158,.42)',
+      sun1: '#F8BC86', sun2: '#EC8850', halo: 'rgba(244,160,100,.55)', stars: '0', beam: 'rgba(255,255,255,0)',
+      dune1: '#EFD1AC', dune2: '#E6BF93', dune3: '#D6A674', shadow: 'rgba(92,56,26,.34)', contact: 'rgba(92,56,26,.42)', grain: 'rgba(74,46,22,.09)',
+      accent: '#E0763A', tile: '#FFFBF5', rim: 'rgba(255,255,255,.85)', ...DUSK_PANELS.day,
+    },
+    night: {
+      sky1: '#05050A', sky2: '#0D0C17', sky3: '#271C2A', glow: 'rgba(196,104,70,.34)', glow2: 'rgba(110,84,150,.40)',
+      sun1: '#D9805A', sun2: '#8E4458', halo: 'rgba(196,104,70,.42)', stars: '1', beam: 'rgba(255,255,255,0)',
+      dune1: '#2A2333', dune2: '#1F1A28', dune3: '#14111A', shadow: 'rgba(0,0,0,.62)', contact: 'rgba(0,0,0,.7)', grain: 'rgba(255,240,225,.05)',
+      accent: '#A99BE6', tile: '#3E3546', rim: 'rgba(255,255,255,.16)', ...DUSK_PANELS.night,
+    },
   },
-  night: {
-    sky1: '#05050A', sky2: '#0D0C17', sky3: '#271C2A', glow: 'rgba(196,104,70,.34)', glow2: 'rgba(110,84,150,.40)',
-    sun1: '#D9805A', sun2: '#8E4458', halo: 'rgba(196,104,70,.42)', stars: '1',
-    dune1: '#2A2333', dune2: '#1F1A28', dune3: '#14111A', shadow: 'rgba(0,0,0,.62)', contact: 'rgba(0,0,0,.7)', grain: 'rgba(255,240,225,.05)',
-    accent: '#A99BE6', tile: '#3E3546', rim: 'rgba(255,255,255,.16)',
-    p1: '#30271F', p1ink: '#E2BE8C', p2: '#3B2A30', p2ink: '#EDB1A5', p3: '#2A3228', p3ink: '#BCCD9B',
+  tabs: {
+    day: {
+      sky1: '#BFD3D7', sky2: '#DCE5DE', sky3: '#F6F3EA', glow: 'rgba(255,250,230,.9)', glow2: 'rgba(160,192,206,.55)',
+      sun1: '#FFFFFF', sun2: '#FFFFFF', halo: 'rgba(255,255,255,0)', stars: '0', beam: 'rgba(255,252,236,.78)',
+      dune1: '#E4E2CE', dune2: '#D0D3B8', dune3: '#AEB896', shadow: 'rgba(38,58,60,.30)', contact: 'rgba(38,58,60,.40)', grain: 'rgba(30,48,52,.08)',
+      accent: '#E0763A', tile: '#FFFDF8', rim: 'rgba(255,255,255,.9)', ...DUSK_PANELS.day,
+    },
+    night: {
+      sky1: '#03060B', sky2: '#0A1521', sky3: '#172B3B', glow: 'rgba(96,140,180,.30)', glow2: 'rgba(110,104,176,.30)',
+      sun1: '#FFFFFF', sun2: '#FFFFFF', halo: 'rgba(255,255,255,0)', stars: '1', beam: 'rgba(186,210,255,.13)',
+      dune1: '#1D2733', dune2: '#151D28', dune3: '#0C121A', shadow: 'rgba(0,0,0,.62)', contact: 'rgba(0,0,0,.7)', grain: 'rgba(225,238,255,.05)',
+      accent: '#A99BE6', tile: '#343A4C', rim: 'rgba(255,255,255,.16)', ...DUSK_PANELS.night,
+    },
   },
 };
-const KEYS = Object.keys(COVER.day);
+const KEYS = Object.keys(COVERS.calendar.day);
 const props = (set) => KEYS.map((k) => `--cv-${k}:${set[k]}`).join(';');
-// On the page: the night values follow the site's theme (data-theme on <html>, or the system's dark mode)
-const COVER_CSS = `.b-cv{${props(COVER.day)}}:root[data-theme="night"] .b-cv,.night .b-cv{${props(COVER.night)}}@media (prefers-color-scheme:dark){:root:not([data-theme="day"]) .b-cv{${props(COVER.night)}}}`;
-const coverColours = (palette) => (palette === 'page' ? Object.fromEntries(KEYS.map((k) => [k, `var(--cv-${k})`])) : COVER[palette]);
+// On the page: the night values follow the site's theme (data-theme on <html>, or the system's dark mode). Each
+// motif has its own class, so two covers on one page (the index) keep their own light.
+const coverCss = (motif) => {
+  const { day, night } = COVERS[motif];
+  const c = `.b-cv-${motif}`;
+  return `${c}{${props(day)}}:root[data-theme="night"] ${c},.night ${c}{${props(night)}}@media (prefers-color-scheme:dark){:root:not([data-theme="day"]) ${c}{${props(night)}}}`;
+};
+const coverColours = (motif, palette) => (palette === 'page' ? Object.fromEntries(KEYS.map((k) => [k, `var(--cv-${k})`])) : COVERS[motif][palette]);
 
 // Arc's mark: the six coloured shapes of its file, cropped to them (the file's white outline and black base left out)
 const arcFile = readFileSync(path.join(process.cwd(), 'public/brands/arc.svg'), 'utf8');
@@ -94,8 +121,10 @@ export const engineCounts = () => ({ chromium: byEngine('Chromium').length, geck
 
 // ---------- Covers ----------
 
-// The scene: sky, stars (night), glow, an optional sun, two dunes, then grain over all of it
-const scene = (k, id, { glow = [600, 320], sun = null, back = 'M0 470 C 180 440, 360 446, 560 468 S 940 430, 1200 452 V630 H0 Z', front = 'M0 540 C 240 500, 480 512, 700 534 S 1040 560, 1200 520 V630 H0 Z' } = {}) => `<defs>
+// The scene: sky, stars (night), glow, an optional sun or diagonal light, two dunes, then grain over all of it
+const scene = (k, id, { glow = [600, 320], sun = null, beam = false, back = 'M0 470 C 180 440, 360 446, 560 468 S 940 430, 1200 452 V630 H0 Z', front = 'M0 540 C 240 500, 480 512, 700 534 S 1040 560, 1200 520 V630 H0 Z' } = {}) => `<defs>
+<linearGradient id="${id}-beam" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:${k.beam}"/><stop offset=".7" style="stop-color:${k.beam};stop-opacity:.35"/><stop offset="1" style="stop-color:${k.beam};stop-opacity:0"/></linearGradient>
+<filter id="${id}-haze" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="26"/></filter>
 <linearGradient id="${id}-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${k.sky1}"/><stop offset=".6" style="stop-color:${k.sky2}"/><stop offset="1" style="stop-color:${k.sky3}"/></linearGradient>
 <radialGradient id="${id}-glow"><stop offset="0" style="stop-color:${k.glow}"/><stop offset="1" style="stop-color:${k.glow};stop-opacity:0"/></radialGradient>
 <radialGradient id="${id}-glow2"><stop offset="0" style="stop-color:${k.glow2}"/><stop offset="1" style="stop-color:${k.glow2};stop-opacity:0"/></radialGradient>
@@ -115,6 +144,7 @@ const scene = (k, id, { glow = [600, 320], sun = null, back = 'M0 470 C 180 440,
 <ellipse cx="${glow[0]}" cy="${glow[1]}" rx="600" ry="400" fill="url(#${id}-glow)"/>
 <ellipse cx="${glow[0] - 420}" cy="${glow[1] - 190}" rx="440" ry="270" fill="url(#${id}-glow2)"/>
 ${sun ? `<circle cx="${sun[0]}" cy="${sun[1]}" r="${sun[2] * 1.9}" fill="url(#${id}-halo)"/><circle cx="${sun[0]}" cy="${sun[1]}" r="${sun[2]}" fill="url(#${id}-sun)"/>` : ''}
+${beam ? `<g filter="url(#${id}-haze)"><path d="M-160 -60 H230 L1010 640 H560 Z" fill="url(#${id}-beam)"/><path d="M330 -60 H420 L1180 640 H1050 Z" fill="url(#${id}-beam)" opacity=".7"/></g>` : ''}
 <path d="${back}" style="fill:${k.dune1}"/>
 <path d="M${back.slice(1).split(' V')[0]}" fill="none" stroke="#FFFFFF" stroke-opacity=".22" stroke-width="2"/>
 <path d="${front}" fill="url(#${id}-dune)"/>
@@ -181,7 +211,7 @@ const tabs = (k) => {
   // Loose tabs: centre x, y, angle, length, which tint; the nearest leaves a dotted trail
   const loose = [[262, 176, -16, 90, 2], [342, 266, 10, 112, 1], [250, 362, -8, 80, 3], [366, 440, 18, 96, 1], [470, 200, -24, 64, 3]];
   const tint = (n) => [[k.p1, k.p1ink], [k.p2, k.p2ink], [k.p3, k.p3ink]][n - 1];
-  return `${scene(k, id, { glow: [660, 300] })}
+  return `${scene(k, id, { glow: [300, 150], beam: true })}
 ${contact(k, id, x + w / 2 + 50, y + h + 14, 280)}
 <g filter="url(#${id}-lift)">
 ${loose.map(([cx, cy, a, len, n]) => { const [f, ink] = tint(n); return `<g transform="rotate(${a} ${cx} ${cy})"><rect x="${cx - len / 2 - 26}" y="${cy - 22}" width="${len + 52}" height="44" rx="15" style="fill:${f}"/><path d="M${cx - len / 2 - 11} ${cy - 20.5} H${cx + len / 2 + 11}" style="stroke:${k.rim}" stroke-width="1.5" stroke-linecap="round"/><circle cx="${cx - len / 2 - 4}" cy="${cy}" r="7.5" style="fill:${ink}" opacity=".75"/><rect x="${cx - len / 2 + 12}" y="${cy - 5}" width="${len - 12}" height="10" rx="5" style="fill:${ink}" opacity=".45"/></g>`; }).join('')}
@@ -288,10 +318,10 @@ const pick = (palette) => {
 // box of another shape crops the scene's edges, never the object, which stays in the middle 60 %.
 export function headerSvg(motif, palette = 'page') {
   if (!HEADERS[motif]) throw new Error(`blogArt: unknown motif ${motif}`);
-  if (palette !== 'page' && !COVER[palette]) throw new Error(`blogArt: unknown palette ${palette}`);
-  return `<svg xmlns="http://www.w3.org/2000/svg" class="b-cv" viewBox="0 0 1200 630" width="1200" height="630" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-${palette === 'page' ? `<style>${COVER_CSS}</style>` : ''}
-${HEADERS[motif](coverColours(palette))}
+  if (palette !== 'page' && !COVERS[motif][palette]) throw new Error(`blogArt: unknown palette ${palette}`);
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="b-cv b-cv-${motif}" viewBox="0 0 1200 630" width="1200" height="630" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+${palette === 'page' ? `<style>${coverCss(motif)}</style>` : ''}
+${HEADERS[motif](coverColours(motif, palette))}
 </svg>`;
 }
 

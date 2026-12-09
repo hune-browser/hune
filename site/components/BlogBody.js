@@ -27,13 +27,13 @@ function Caption({ n, children }) {
   return <figcaption><span className="b-fig-n">{n}</span> {children}</figcaption>;
 }
 
-function Table({ head, rows, caption, children, wide = false, id, n }) {
+function Table({ head, rows, caption, n }) {
   return (
-    <figure className={wide ? 'b-table b-wide' : 'b-table'} id={id}>
+    <figure className="b-table">
       <div className="b-table-scroll" role="region" aria-label={`${n}: ${head.filter(Boolean).join(', ')}`} tabIndex={0}>
         <table>
           <thead><tr>{head.map((h, i) => <th key={i} scope="col" data-us={h === 'Hune' ? '' : undefined}>{h}</th>)}</tr></thead>
-          <tbody>{children ?? rows.map((r) => <tr key={r[0]}>{r.map((c, j) => (j === 0 ? <th key={j} scope="row">{inline(c)}</th> : <td key={j}>{inline(c)}</td>))}</tr>)}</tbody>
+          <tbody>{rows.map((r) => <tr key={r[0]}>{r.map((c, j) => (j === 0 ? <th key={j} scope="row">{inline(c)}</th> : <td key={j}>{inline(c)}</td>))}</tr>)}</tbody>
         </table>
       </div>
       {caption && <Caption n={n}>{inline(caption)}</Caption>}
@@ -41,27 +41,50 @@ function Table({ head, rows, caption, children, wide = false, id, n }) {
   );
 }
 
-function Compare({ columns, rows, n }) {
-  const cols = columns.map((id) => [cmpColumns.findIndex((c) => c.id === id), cmpColumns.find((c) => c.id === id)]);
+// A state mark: a tick, a half disc, a cross, or a dashed ring with a question mark
+const MARK = {
+  yes: <><circle cx="10" cy="10" r="9" className="f" /><path d="M6 10.4l2.7 2.7L14.2 7.4" className="k" /></>,
+  part: <><circle cx="10" cy="10" r="8.25" className="s" /><path d="M10 1.75a8.25 8.25 0 0 0 0 16.5z" className="f" /></>,
+  no: <><circle cx="10" cy="10" r="8.25" className="s" /><path d="M7 7l6 6M13 7l-6 6" className="x" /></>,
+  unclear: <><circle cx="10" cy="10" r="8.25" className="s" strokeDasharray="2.6 2.6" /><path d="M8 8a2 2 0 1 1 2.6 1.9c-.4.2-.6.5-.6.9v.4M10 13.6v.01" className="x" /></>,
+};
+
+// Rows of the /compare table as one card per browser (content/compare.js, nothing retyped): the browser, a one-line
+// verdict from the post, then each row as a mark, a short label, the state, and compare.js's own wording when it
+// says more than the state. Hune's card comes first, across the grid.
+function Compare({ columns, rows, verdicts, n }) {
   return (
-    <Table n={n} wide id="comparison" head={['', ...cols.map(([, c]) => c.name)]} caption={`From {the compare page|/compare}, checked on ${longDate(CHECKED)} against each browser’s own pages; the sources are listed there, column by column. Unclear means the page did not say.`}>
-      {rows.map((label) => {
-        const r = cmpRows.find((x) => x.label === label);
-        return (
-          <tr key={label}>
-            <th scope="row">{label}</th>
-            {cols.map(([i, c]) => {
-              const [level, text] = r.cells[i];
-              return (
-                <td key={c.id} data-us={c.us ? '' : undefined}>
-                  <span className="b-cell"><i className="c-dot" data-level={level} aria-label={levelLabel[level]} role="img" />{text}</span>
-                </td>
-              );
-            })}
-          </tr>
-        );
-      })}
-    </Table>
+    <figure className="b-cmp" id="comparison">
+      <ul className="b-cmp-grid">
+        {columns.map((id) => {
+          const i = cmpColumns.findIndex((c) => c.id === id);
+          const col = cmpColumns[i];
+          return (
+            <li key={id} className="b-cmp-card" data-us={col.us ? '' : undefined}>
+              <div className="b-cmp-top">
+                <h3>{col.name}</h3>
+                <span className="b-cmp-engine">{col.engine}</span>
+              </div>
+              <p className="b-cmp-verdict">{inline(verdicts[id])}</p>
+              <ul className="b-cmp-facts">
+                {rows.map(([label, short]) => {
+                  const [level, text] = cmpRows.find((r) => r.label === label).cells[i];
+                  return (
+                    <li key={label} data-level={level}>
+                      <svg className="b-cmp-mark" viewBox="0 0 20 20" aria-hidden="true">{MARK[level]}</svg>
+                      <span className="b-cmp-k" title={label}>{short}</span>
+                      <span className="b-cmp-v">{levelLabel[level]}</span>
+                      {text !== levelLabel[level] && <span className="b-cmp-d">{text}</span>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </li>
+          );
+        })}
+      </ul>
+      <Caption n={n}>{inline(`From {the compare page|/compare}, checked on ${longDate(CHECKED)} against each browser’s own pages; the sources are listed there, column by column. Unclear means the page did not say.`)}</Caption>
+    </figure>
   );
 }
 

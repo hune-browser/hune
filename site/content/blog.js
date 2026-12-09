@@ -24,7 +24,9 @@
 //   ['timeline', [[iso, title, text]]]   dated steps; the last one is marked
 //   ['figure', { name, label, alt, caption }]  a drawing from components/blogArt.js
 //   ['table', { head, rows, caption }]   a table
-//   ['compare', { columns, rows }]       rows of the /compare table, read from content/compare.js (nothing retyped)
+//   ['compare', { columns, rows, verdicts }]  one card per browser (columns: compare.js ids, Hune first); rows are
+//                                        [compare.js row label, short label], read from content/compare.js (nothing
+//                                        retyped); verdicts[id] is one line per browser, each fact in the post
 //   ['minibars', { title, unit, items, caption }]  a few values from elsewhere, each given with its source
 //   ['downloads', [[label, href, note]]] files to download
 //   ['code', { title, text }]            a snippet with a copy button
@@ -79,7 +81,6 @@ const H = {
 };
 const issue = (n) => `${repo}/issues/${n}`;
 const ARC = '/blog/arc-browser-closing-alternatives';
-const TABS = '/blog/how-to-organize-browser-tabs';
 
 const en = {
   'how-to-organize-browser-tabs': {
@@ -176,8 +177,6 @@ const en = {
       ['h', 'Next steps'],
       ['next', [
         ['Compare browsers', 'Tabs, spaces and sleeping tabs, cell by cell, with sources.', '/compare'],
-        ['Leaving Arc?', 'What ends on 22 December, and how to move.', ARC],
-        ['See Hune’s features', 'Tabs, spaces, compact mode and mods.', '/#features'],
         ['Follow the work', 'What is done, what comes next.', '/roadmap'],
       ]],
       ['p', 'Try the method for a week in the browser you use today. If you try Hune, tell us what your tabs still get wrong in {an issue|' + repo + '/issues}.'],
@@ -192,11 +191,7 @@ const en = {
       ['How do I make a tab group in Chrome or Firefox?', 'In Chrome, right-click a tab, choose Add tab to group, then New group, and give it a name and a colour ({Chrome|' + L.chromeHelp + '}). In Firefox, drag a tab onto another, pause until you see a highlight, and drop ({Firefox|' + L.firefoxGroups + '}).'],
       ['Does Hune sync tabs between devices?', 'No. Hune runs on Windows only for now, and there is no sync service, none planned for now. Its spaces, folders and sleeping tabs stay on your PC.'],
     ],
-    cta: {
-      title: 'Tame the pile.',
-      text: 'Try the method in your browser this week, or see how Hune puts it all in one place.',
-      links: [['Discover Hune', '/'], ['Compare browsers', '/compare']],
-    },
+    cta: { text: 'Hune has spaces, folders and sleeping tabs built in, from the first launch.', link: ['Discover Hune', '/'] },
     sources: [
       ['Vertical tabs and tab groups in Firefox, firefox.com', L.firefoxTabs],
       ['Firefox 137 release notes: tab groups, firefox.com', L.firefoxGroups],
@@ -279,7 +274,14 @@ const en = {
       ['p', 'For everyone else we keep one table where every cell has a source: {the compare page|/compare}. Here is the short version. {Link to it|#comparison} if you quote it.'],
       ['compare', {
         columns: ['hune', 'arc', 'zen', 'firefox', 'chrome'],
-        rows: ['Vertical tabs', 'Spaces', 'Import from other browsers', 'Tracker and ad blocking by default', 'Windows, macOS, Linux'],
+        rows: [['Vertical tabs', 'Vertical tabs'], ['Spaces', 'Spaces'], ['Import from other browsers', 'Import'], ['Tracker and ad blocking by default', 'Blocking by default'], ['Windows, macOS, Linux', 'Windows, macOS, Linux']],
+        verdicts: {
+          hune: 'Tabs down the side and spaces, trackers blocked from the first launch. Windows only, and no Arc import yet.',
+          arc: 'Stops working on 22 December 2026. Dia, from the same team, carries on ({arc.net|' + L.arc + '}).',
+          zen: 'Firefox’s engine, with workspaces and folders. Pre-release builds for all three systems.',
+          firefox: 'Vertical tabs and tab groups on all three systems. Blocks trackers by default, not ads.',
+          chrome: 'Vertical tabs since April 2026, and among the lightest we measured ({compare page|/compare}).',
+        },
       }],
       ['p', '“Unclear” means the page we read did not say, so we did not guess. Spot something out of date? {Open an issue|' + repo + '/issues} and we will fix it, with the source.'],
 
@@ -314,8 +316,6 @@ const en = {
       ['next', [
         ['Export your Arc data', 'From Arc’s settings, while it still opens.', L.arc],
         ['Compare the browsers', 'Every cell sourced against each browser’s own pages.', '/compare'],
-        ['Too many tabs?', 'Spaces, folders and sleeping tabs, in any browser.', TABS],
-        ['Try Hune', 'Windows, open source, no account.', '/'],
       ]],
       ['p', 'If you try Hune, tell us what you miss from Arc in {an issue|' + repo + '/issues}. It decides what we build next.'],
     ],
@@ -331,11 +331,7 @@ const en = {
       ['What is Dia?', 'The Browser Company’s successor to Arc, made by the same team. {Dia’s site|' + L.dia + '} says it is available for macOS and Windows and free to download; {arc.net|' + L.arc + '} says it keeps Arc’s main features and brings over Arc’s data.'],
       ['Arc vs Dia: what changes?', 'Both come from The Browser Company. Per {its announcement|' + L.farewell + '}, Dia was built from the ground up to meet today’s security standards, the browser features you use in Arc are free in Dia, and its AI is optional. Spaces become Profiles and folders become nestable tab groups, according to {arc.net|' + L.arc + '}. Arc stops working on 22 December 2026; Dia carries on.'],
     ],
-    cta: {
-      title: 'Leaving Arc? Start here.',
-      text: 'Read the full comparison, see what Hune is, or follow the Arc import work.',
-      links: [['Compare browsers', '/compare'], ['Discover Hune', '/'], ['Follow issue #80', issue(80)]],
-    },
+    cta: { text: 'Hune keeps tabs down the side and spaces apart, and blocks trackers from the first launch.', link: ['Discover Hune', '/'] },
     sources: [
       ['A farewell to Arc, arc.net (timeline, export, Dia)', L.arc],
       ['A farewell to Arc, The Browser Company’s announcement', L.farewell],

@@ -6,7 +6,6 @@ import { BlogBody, inline, plain, longDate } from '../../../components/BlogBody'
 import { PostCard } from '../../../components/PostCard';
 import { headerSvg } from '../../../components/blogArt';
 import { CopyButton, ReadingProgress } from '../../../components/BlogClient';
-import { repo } from '../../../components/links';
 import { posts, bySlug } from '../../../content/blog';
 import { siteUrl } from '../../../content/site';
 
@@ -146,40 +145,35 @@ export default async function Post({ params }) {
               <h2 id="sources">Sources</h2>
               <ol>{p.sources.map(([label, href]) => <li key={href}>{inline(`{${label}|${href}}`)} <span className="b-src-host">{host(href)}</span></li>)}</ol>
             </section>
+
+            {/* Folded, but in the page: the citation and the share links are still read by search engines */}
+            <details className="b-sharecite">
+              <summary>Share or cite this post</summary>
+              <div className="b-sharecite-in">
+                <div className="b-share">
+                  <CopyButton label="Copy the link to this post" className="b-chip">Copy link</CopyButton>
+                  {shares(p).map(([label, href]) => <a key={label} className="b-chip" href={href} target="_blank" rel="noopener">{label}</a>)}
+                </div>
+                <div className="b-cite">
+                  <p className="b-cite-text">{cite(p)}</p>
+                  <CopyButton text={cite(p)} label="Copy the citation" className="b-chip">Copy citation</CopyButton>
+                </div>
+              </div>
+            </details>
           </div>
-
-          <section className="b-about" aria-labelledby="about">
-            <h2 id="about" className="b-about-k">About this post</h2>
-            <p className="b-about-by">Written by the Hune team. Published <time dateTime={p.date}>{longDate(p.date)}</time>, last updated <time dateTime={p.updated}>{longDate(p.updated)}</time>. Every fact links to its source; if one is out of date, <a href={`${repo}/issues`} target="_blank" rel="noopener">tell us</a>.</p>
-            <div className="b-cite">
-              <p><span className="b-about-k">Cite this page</span> <span className="b-cite-text">{cite(p)}</span></p>
-              <CopyButton text={cite(p)} label="Copy the citation" className="b-chip">Copy citation</CopyButton>
-            </div>
-            <div className="b-share">
-              <span className="b-about-k">Share</span>
-              <CopyButton label="Copy the link to this post" className="b-chip">Copy link</CopyButton>
-              {shares(p).map(([label, href]) => <a key={label} className="b-chip" href={href} target="_blank" rel="noopener">{label}</a>)}
-            </div>
-          </section>
-
-          <aside className="b-cta" aria-labelledby="cta">
-            <h2 id="cta">{p.cta.title}</h2>
-            <p>{p.cta.text}</p>
-            <div className="b-cta-links">
-              {p.cta.links.map(([label, href], j) => <a key={href} className={j === 0 ? 'btn' : 'btn btn-text'} href={href}>{label}</a>)}
-            </div>
-          </aside>
         </article>
 
-        <section className="b-related" aria-labelledby="more">
-          <h2 id="more" className="m-kicker">Keep reading</h2>
-          {related.length > 0 && <ul className="b-grid">{related.map((r) => <li key={r.slug}><PostCard post={r} level={3} /></li>)}</ul>}
-          <ul className="b-next">
-            {[['Hune next to other browsers', 'Every cell sourced, memory measured.', '/compare'], ['Roadmap', 'What is done, what comes next.', '/roadmap'], ['Changelog', 'Each release, what changed.', '/changelog']].map(([t, d, href]) => (
-              <li key={href}><a href={href}><strong>{t}</strong><span>{d}</span></a></li>
-            ))}
-          </ul>
-        </section>
+        {related[0] && (
+          <section className="b-related" aria-labelledby="more">
+            <h2 id="more" className="m-kicker">Keep reading</h2>
+            <PostCard post={related[0]} level={3} compact />
+          </section>
+        )}
+
+        <aside className="b-end" aria-label="Hune">
+          <p>{p.cta.text}</p>
+          <a className="btn" href={p.cta.link[1]}>{p.cta.link[0]}</a>
+        </aside>
       </main>
       <Footer home={false} />
     </div>
