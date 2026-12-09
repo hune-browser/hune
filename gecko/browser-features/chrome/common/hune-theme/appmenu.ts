@@ -372,8 +372,11 @@ export function huneAppMenu(doc: Document, openTab: OpenTab): () => void {
       b.classList.add("hune-appmenu-page");
       if (p.url) {
         b.setAttribute("image", `page-icon:${p.url}`);
-        b.setAttribute("tooltiptext", `${p.title}
-${p.url}`);
+        b.setAttribute(
+          "tooltiptext",
+          `${p.title}
+${p.url}`,
+        );
       }
       b.addEventListener("command", run);
       b.addEventListener("click", (e) => {
@@ -401,14 +404,22 @@ ${p.url}`);
     } catch (e) {
       console.error("[HuneAppMenu] closed tabs", e);
     }
-    const last = button(doc, "", tr("Reopen the last closed tab"), "Ctrl+Shift+T");
+    const last = button(
+      doc,
+      "",
+      tr("Reopen the last closed tab"),
+      "Ctrl+Shift+T",
+    );
     last.addEventListener("command", () => undoClose.undoCloseTab(win, 0));
     last.toggleAttribute("disabled", closed.length === 0);
     body.append(last);
     const clear = button(doc, "", tr("Clear recent history…"));
-    clear.addEventListener("command", () =>
-      (doc.getElementById("Tools:Sanitize") as Commandable | null)
-        ?.doCommand());
+    clear.addEventListener(
+      "command",
+      () =>
+        (doc.getElementById("Tools:Sanitize") as Commandable | null)
+          ?.doCommand(),
+    );
     body.append(clear);
 
     if (closed.length) {
