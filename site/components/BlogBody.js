@@ -1,6 +1,5 @@
-import { existsSync } from 'node:fs';
-import path from 'node:path';
 import { columns as cmpColumns, rows as cmpRows, CHECKED, measured } from '../content/compare';
+import { Logo } from './Logo';
 
 // The blocks of a post (see content/blog.js). Each block type has its look here; posts carry only data.
 
@@ -14,29 +13,17 @@ export function inline(text) {
   });
 }
 
+// The same text without its marks, for structured data and feeds
+export const plain = (t) => t.replace(/\{([^|}]+)\|[^}]+\}/g, '$1').replace(/\*\*/g, '');
+
 export const slug = (t) => t.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-// The section headings of a body, for the contents list
-export const sections = (body) => body.filter(([t]) => t === 'h').map(([, v]) => [slug(v), v]);
-
-export const IMAGE = { width: 1920, height: 1080 };
-export const imageSrc = (id) => `/blog/${id}.webp`;
-// Images are made by scripts/render-blog.mjs. Until it has run, the page says which one is missing instead of a broken image.
-const rendered = (id) => existsSync(path.join(process.cwd(), 'public', 'blog', `${id}.webp`));
-
-export function BlogImage({ id, alt, className, eager = false }) {
-  if (!rendered(id)) {
-    return <div className={`${className} b-pending`} role="img" aria-label={alt}><span>Image not rendered yet: {id}</span></div>;
-  }
-  return <img className={className} src={imageSrc(id)} alt={alt} width={IMAGE.width} height={IMAGE.height} loading={eager ? 'eager' : 'lazy'} decoding="async" />;
-}
-
 const levelLabel = { yes: 'Yes', part: 'Partly', no: 'No', unclear: 'Unclear' };
-const longDate = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+export const longDate = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
-function Table({ head, rows, caption, children }) {
+function Table({ head, rows, caption, children, wide = false }) {
   return (
-    <figure className="b-table">
+    <figure className={wide ? 'b-table b-wide' : 'b-table'}>
       <div className="b-table-scroll" role="region" aria-label={head.filter(Boolean).join(', ')} tabIndex={0}>
         <table>
           <thead><tr>{head.map((h, i) => <th key={i} scope="col">{h}</th>)}</tr></thead>
@@ -51,7 +38,7 @@ function Table({ head, rows, caption, children }) {
 function Compare({ columns, rows }) {
   const cols = columns.map((id) => [cmpColumns.findIndex((c) => c.id === id), cmpColumns.find((c) => c.id === id)]);
   return (
-    <Table head={['', ...cols.map(([, c]) => c.name)]} caption={`From {the compare page|/compare}, checked on ${longDate(CHECKED)} against each browser’s own pages; the sources are listed there, column by column. Unclear means the page did not say.`}>
+    <Table wide head={['', ...cols.map(([, c]) => c.name)]} caption={`From {the compare page|/compare}, checked on ${longDate(CHECKED)} against each browser’s own pages; the sources are listed there, column by column. Unclear means the page did not say.`}>
       {rows.map((label) => {
         const row = cmpRows.find((r) => r.label === label);
         return (
@@ -72,9 +59,11 @@ function Compare({ columns, rows }) {
   );
 }
 
+const measuredCaption = `Medians of five rounds on one PC (${measured.machine}), measured ${longDate(measured.date)}; Hune again on ${longDate(measured.huneDate)}, DuckDuckGo on ${longDate(measured.ddgDate)}. Lower is better. Method and caveats on {the compare page|/compare}.`;
+
 function Measured({ labels }) {
   return (
-    <Table head={['', ...measured.columns]} caption={`Medians of five rounds on one PC (${measured.machine}), measured ${longDate(measured.date)}; Hune again on ${longDate(measured.huneDate)}, DuckDuckGo on ${longDate(measured.ddgDate)}. Lower is better. Method and caveats on {the compare page|/compare}.`}>
+    <Table head={['', ...measured.columns]} caption={measuredCaption}>
       {labels.map((label) => {
         const row = measured.rows.find((r) => r.label === label);
         return (
@@ -88,10 +77,59 @@ function Measured({ labels }) {
   );
 }
 
+// One measured row as bars (the compare page's bars), Hune first and marked
+function Bars({ label }) {
+  const row = measured.rows.find((r) => r.label === label);
+  const max = Math.max(...row.values);
+  return (
+    <figure className="b-bars">
+      <p className="b-bars-title">{label}, {row.unit}, lower is better</p>
+      <ul className="c-bars">
+        {row.values.map((v, i) => (
+          <li key={measured.columns[i]} data-us={i === 0 ? '' : undefined}>
+            <span className="c-bars-name">{measured.columns[i]}</span>
+            <span className="c-bars-track" aria-hidden="true"><span className="c-bars-yes" style={{ width: `${(v / max) * 100}%` }} /></span>
+            <span className="c-bars-n">{v} <small>{row.unit}</small></span>
+          </li>
+        ))}
+      </ul>
+      <figcaption>{inline(measuredCaption)}</figcaption>
+    </figure>
+  );
+}
+
+function Timeline({ steps }) {
+  return (
+    <ol className="b-timeline">
+      {steps.map(([iso, title, text], i) => (
+        <li key={iso} data-last={i === steps.length - 1 ? '' : undefined}>
+          <time dateTime={iso}>{longDate(iso)}</time>
+          <strong>{title}</strong>
+          <p>{inline(text)}</p>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+// From Arc to Hune: the two marks, named (nominative use, see THIRD-PARTY-NOTICES.md)
+function Move() {
+  return (
+    <figure className="b-move">
+      <div className="b-move-row" role="img" aria-label="From Arc to Hune: Arc’s logo, a gust of wind, Hune’s logo.">
+        <img src="/brands/arc.svg" alt="" width="82" height="68" />
+        <svg className="b-move-gust" viewBox="0 0 160 40" aria-hidden="true"><path d="M4 28 C40 8 74 32 110 16 C126 9 140 10 152 14" /><path d="M142 6 L154 14 L142 22" /></svg>
+        <Logo className="b-move-hune" />
+      </div>
+      <figcaption>Export from Arc first, then bring what you can into the next browser.</figcaption>
+    </figure>
+  );
+}
+
 const calloutLabel = { tip: 'Tip', note: 'Note', warn: 'Before you go' };
 
 export function BlogBody({ body }) {
-  return body.map(([type, v, ...rest], i) => {
+  return body.map(([type, v], i) => {
     switch (type) {
       case 'p':
         return <p key={i}>{inline(v)}</p>;
@@ -115,21 +153,20 @@ export function BlogBody({ body }) {
             <p>{inline(v.text)}</p>
           </aside>
         );
-      case 'img':
-        return (
-          <figure key={i} className="b-figure">
-            <BlogImage id={v} alt={rest[0]} className="b-img" />
-            {rest[1] && <figcaption>{inline(rest[1])}</figcaption>}
-          </figure>
-        );
+      case 'timeline':
+        return <Timeline key={i} steps={v} />;
+      case 'move':
+        return <Move key={i} />;
       case 'table':
         return <Table key={i} {...v} />;
       case 'compare':
         return <Compare key={i} {...v} />;
       case 'measured':
         return <Measured key={i} labels={v} />;
+      case 'bars':
+        return <Bars key={i} label={v} />;
       default:
-        return null;
+        throw new Error(`BlogBody: unknown block ${type}`);
     }
   });
 }

@@ -1,69 +1,36 @@
-// The blog's images: writes each page of marketing/blog/figures.mjs to marketing/blog/<name>.html, then renders it
-// with a headless browser (Playwright's Chromium, no window) to public/blog/: the covers and figures as 1920 x 1080 WebP
-// (1200 x 675 at 1.6x, sharp on dense screens), the share cards as 1200 x 630 PNG (what every social network reads).
-// A guard lists anything that spills out of the frame or out of its card, so a cut word is caught before it ships.
+// The blog's share cards: each post's header drawing (components/blogArt.js, day colours) rendered to
+// public/blog/<slug>-og.png, 1200 x 630, with a headless browser (Playwright's Chromium, no window).
+// The page itself draws the same SVG inline, so nothing else needs rendering.
 //
-// Usage, from site/:
-//   node scripts/render-blog.mjs              write the HTML and render everything
-//   node scripts/render-blog.mjs arc-is       only the images whose name contains one of the filters
-//   node scripts/render-blog.mjs --html       write the HTML only (no browser), to open a page by hand
+// Usage, from site/:  node scripts/render-blog.mjs
 // Needs Playwright's Chromium once: npx playwright install chromium
 import path from 'node:path';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import sharp from 'sharp';
-import { images, shareCards } from '../marketing/blog/figures.mjs';
+import { headerSvg } from '../components/blogArt.js';
+import { localePosts } from '../content/blog.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SRC = path.join(root, 'marketing/blog');
 const OUT = path.join(root, 'public/blog');
 mkdirSync(OUT, { recursive: true });
 
-const args = process.argv.slice(2);
-const htmlOnly = args.includes('--html');
-const only = args.filter((a) => !a.startsWith('--'));
-const jobs = [
-  ...Object.entries(images).map(([name, fn]) => ({ name, html: fn(), w: 1200, h: 675, scale: 1.6, type: 'webp' })),
-  ...Object.entries(shareCards).map(([name, fn]) => ({ name, html: fn(), w: 1200, h: 630, scale: 1, type: 'png' })),
-].filter((j) => !only.length || only.some((f) => j.name.includes(f)));
-
-for (const j of jobs) writeFileSync(path.join(SRC, `${j.name}.html`), j.html);
-if (htmlOnly) {
-  console.log(`wrote ${jobs.length} pages to marketing/blog/`);
-  process.exit(0);
-}
+const font = (pkg, file) => readFileSync(path.join(root, 'node_modules/@fontsource', pkg, 'files', file)).toString('base64');
+const css = `
+@font-face { font-family: 'Red Hat Display'; font-weight: 500; src: url(data:font/woff2;base64,${font('red-hat-display', 'red-hat-display-latin-500-normal.woff2')}) format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 500; src: url(data:font/woff2;base64,${font('jetbrains-mono', 'jetbrains-mono-latin-500-normal.woff2')}) format('woff2'); }
+html, body { margin: 0; } svg { display: block; }`;
 
 const { chromium } = await import('playwright');
 const browser = await chromium.launch();
-let failed = 0;
-for (const j of jobs) {
-  const ctx = await browser.newContext({ viewport: { width: j.w, height: j.h }, deviceScaleFactor: j.scale, colorScheme: 'light' });
-  const p = await ctx.newPage();
-  await p.goto(`file:///${path.join(SRC, `${j.name}.html`).replaceAll('\\', '/')}`);
-  await p.waitForLoadState('networkidle');
-  await p.evaluate(() => document.fonts.ready);
-  const over = await p.evaluate(() => {
-    const pg = document.querySelector('.page').getBoundingClientRect();
-    const bad = [];
-    const what = (el) => `${el.tagName.toLowerCase()}.${el.className?.baseVal ?? el.className} "${(el.textContent || '').trim().slice(0, 30)}"`;
-    for (const el of document.querySelectorAll('.page *')) {
-      const r = el.getBoundingClientRect();
-      if (!r.width || (el.tagName !== 'svg' && el.closest('svg'))) continue;
-      if (r.left < pg.left - 0.5 || r.right > pg.right + 0.5 || r.top < pg.top - 0.5 || r.bottom > pg.bottom + 0.5) bad.push(`out of frame: ${what(el)}`);
-    }
-    for (const el of document.querySelectorAll('.card, .h, .p, .t')) {
-      if (el.scrollHeight > el.clientHeight + 6 || el.scrollWidth > el.clientWidth + 1) bad.push(`too big for its box: ${what(el)}`);
-    }
-    for (const img of document.images) if (!img.complete || !img.naturalWidth) bad.push(`image missing: ${img.getAttribute('src')}`);
-    return bad;
-  });
-  const png = await p.screenshot({ clip: { x: 0, y: 0, width: j.w, height: j.h } });
-  const file = path.join(OUT, `${j.name}.${j.type}`);
-  const img = sharp(png);
-  const info = await (j.type === 'webp' ? img.webp({ quality: 82, effort: 6 }) : img.png({ compressionLevel: 9, palette: false })).toFile(file);
-  await ctx.close();
-  if (over.length) failed += 1;
-  console.log(over.length ? '!!' : 'ok', `${j.name}.${j.type}`, `${info.width}x${info.height}`, `${Math.round(info.size / 1024)} KB`, over.join(' | '));
+const ctx = await browser.newContext({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1, colorScheme: 'light' });
+const page = await ctx.newPage();
+for (const p of localePosts()) {
+  await page.setContent(`<!doctype html><meta charset="utf-8"><style>${css}</style>${headerSvg(p.motif, p.tag, 'day')}`);
+  await page.evaluate(() => document.fonts.ready);
+  const missing = await page.evaluate(() => ['Red Hat Display', 'JetBrains Mono'].filter((f) => !document.fonts.check(`500 20px '${f}'`)));
+  const file = path.join(OUT, `${p.slug}-og.png`);
+  await page.screenshot({ path: file, clip: { x: 0, y: 0, width: 1200, height: 630 } });
+  console.log(missing.length ? '!! fonts missing:' : 'ok', missing.join(', '), path.relative(root, file));
+  if (missing.length) process.exitCode = 1;
 }
 await browser.close();
-if (failed) process.exitCode = 1;

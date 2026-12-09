@@ -2,24 +2,37 @@ import { Nav } from '../../components/Nav';
 import { Footer } from '../../components/sections/Footer';
 import { SmoothScroll } from '../../components/SmoothScroll';
 import { PostCard } from '../../components/PostCard';
-import { localePosts } from '../../content/blog';
+import { localePosts, listed } from '../../content/blog';
+import { siteUrl } from '../../content/site';
 import '../sections.css';
 import '../roadmap/roadmap.css';
 import '../compare/compare.css';
 import './blog.css';
 
-const posts = localePosts();
+const posts = localePosts().filter(listed);
 
-const title = 'Blog | Hune';
-const description = 'Long reads from the Hune project: leaving Arc, and the first public version of Hune.';
+const title = 'Hune blog: switching browsers, privacy, releases';
+const description = 'Long reads from the Hune browser project: leaving Arc, choosing a private browser, and what each Hune release brings. A source behind every fact.';
 
 export const metadata = {
   title: { absolute: title },
   description,
-  alternates: { canonical: '/blog' },
+  alternates: { canonical: '/blog', types: { 'application/rss+xml': [{ url: '/blog/feed.xml', title: 'Hune blog' }] } },
   openGraph: { type: 'website', siteName: 'Hune', title, description, url: '/blog', locale: 'en', images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'Hune, a calm, private browser' }] },
   twitter: { card: 'summary_large_image', title, description, images: ['/twitter-image'] },
 };
+
+const data = [
+  { '@context': 'https://schema.org', '@type': 'Blog', name: 'Hune blog', description, url: `${siteUrl}/blog`, publisher: { '@type': 'Organization', name: 'Hune', url: siteUrl } },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Hune', item: `${siteUrl}/` },
+      { '@type': 'ListItem', position: 2, name: 'Blog', item: `${siteUrl}/blog` },
+    ],
+  },
+];
 
 export default function Blog() {
   return (
@@ -27,13 +40,14 @@ export default function Blog() {
       <SmoothScroll />
       <Nav home={false} />
       <main className="m-wrap c-page">
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, '\\u003c') }} />
         <header className="r-head">
           <p className="m-kicker">Blog</p>
           <h1 className="m-title">Notes from the mast.</h1>
-          <p className="m-lede">Long reads on switching browsers and on what Hune is, with a source behind every fact.</p>
+          <p className="m-lede">Long reads on switching browsers and on what Hune is, with a source behind every fact. Follow them by <a href="/blog/feed.xml">RSS</a>.</p>
         </header>
         <ul className="b-grid">
-          {posts.map((p, i) => <li key={p.slug}><PostCard post={p} eager={i < 2} /></li>)}
+          {posts.map((p) => <li key={p.slug}><PostCard post={p} /></li>)}
         </ul>
       </main>
       <Footer home={false} />

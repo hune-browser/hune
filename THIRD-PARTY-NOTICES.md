@@ -147,11 +147,9 @@ The paths are in `site/content/logos.js`. simple-icons' CC0 dedication covers
 the files, not the trademarks they depict.
 
 The blog post on Arc's closing (`site/app/blog`) shows Arc's own logo, in its
-colours, next to Hune's, for the same nominative use: to name Arc. It is drawn
-into the post's images (`site/marketing/blog/`, rendered to `site/public/blog/`).
-The blog's images also show the simple-icons marks of Zen, Chrome, Brave and
-Firefox (listed above) in a mock-up of Hune's import step, where the real
-interface shows each browser's own icon.
+colours, next to Hune's, for the same nominative use: to name Arc. It appears
+once, small, in the post's "How to move from Arc" figure
+(`site/components/BlogBody.js`).
 
 | Mark | File | Source | Licence of the file |
 | --- | --- | --- | --- |
