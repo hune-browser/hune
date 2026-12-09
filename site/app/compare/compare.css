@@ -155,8 +155,8 @@
      so no row shows between the nav and the header */
   .c-main[data-stuck] thead th::before { content: ""; position: absolute; left: -1px; right: -1px; bottom: 100%; height: var(--c-top); background: var(--bg); pointer-events: none; }
     .c-main[data-stuck] thead th:is(:first-child, :last-child)::after { content: ""; position: absolute; top: 0; width: var(--r-card); height: var(--r-card); pointer-events: none; }
-  .c-main[data-stuck] thead th:first-child::after { left: 0; background: radial-gradient(circle at 100% 100%, transparent calc(var(--r-card) - .5px), var(--bg) var(--r-card)); }
-  .c-main[data-stuck] thead th:last-child::after { right: 0; background: radial-gradient(circle at 0 100%, transparent calc(var(--r-card) - .5px), var(--bg) var(--r-card)); }
+  .c-main[data-stuck] thead th:first-child::after { left: -1px; width: calc(var(--r-card) + 1px); background: radial-gradient(circle at 100% 100%, transparent calc(var(--r-card) - .5px), var(--bg) var(--r-card)); }
+  .c-main[data-stuck] thead th:last-child::after { right: -1px; width: calc(var(--r-card) + 1px); background: radial-gradient(circle at 0 100%, transparent calc(var(--r-card) - .5px), var(--bg) var(--r-card)); }
   .c-main tbody:last-of-type tr:last-child > :first-child { border-bottom-left-radius: var(--r-card); }
   .c-main tbody:last-of-type tr:last-child > :last-child { border-bottom-right-radius: var(--r-card); }
 }
@@ -175,7 +175,7 @@
 .c-perf th, .c-perf td { padding: 11px 16px; text-align: right; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .c-perf thead th { font-weight: 500; color: var(--muted); font-size: 13.5px; }
 .c-perf tbody th { text-align: left; font-weight: 500; white-space: nowrap; }
-.c-perf td small { color: var(--muted); font-weight: 400; font-size: .8em; margin-left: 4px; }
+.c-perf td small { color: var(--muted); font: 400 11.5px/1 var(--font-mono); letter-spacing: 0; text-transform: none; margin-left: 5px; }
 .c-take { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(24px, 4vw, 56px); margin: clamp(24px, 3vw, 40px) 0 16px; }
 @media (max-width: 800px) { .c-take { grid-template-columns: 1fr; } }
 
