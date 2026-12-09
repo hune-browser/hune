@@ -1136,3 +1136,99 @@ No pref changed, no feature removed, no Floorp file touched beyond the two
    open the profile at profiler.firefox.com, select the range from first
    paint to the page load, filter `noraneko`: workspaces Sync (#3) and the
    feature inits (#4) are the two items worth a change after v1.
+
+## Background savings (2026-12-09, branch `perf-v2`)
+
+Rule of this pass (Thomas): only work the user cannot see or feel, nothing
+that changes the look or how tabs behave. Done from the files alone (the PC
+was in use: no browser started, nothing measured). Sources read: the
+runtime's `omni.ja` and `browser/omni.ja` (Firefox 161, the `perf-v1`
+package), Mozilla's process model
+(<https://source.firefox.dev/docs/dom/ipc/process_model.html>), bugzilla
+1727158 and 1731792 (`dom.ipc.processCount.webIsolated` 1 to 4, Firefox 94,
+2021), 1742689 (the back-forward cache in the parent keeps processes
+alive), 1529894 (no jarlog ordering of `omni.ja` on Windows PGO builds),
+Betterfox's Fastfox v154.
+
+### Built-in add-ons left out
+
+Firefox installs every entry of `built_in_addons.json` on every profile and
+starts it in the extension process. Two of the six do nothing for a Hune
+user:
+
+| Add-on | What it does | Why Hune has no use for it |
+| --- | --- | --- |
+| `addons-search-detection@mozilla.com` | Background script; watches redirects of search engine URLs to see whether an extension rewrites them | Only reports to Glean (`addonsSearchDetection.*`); Hune uploads no telemetry |
+| `ipp-activator@mozilla.com` | Breakage hints for Mozilla's IP Protection VPN; a `tabs.onUpdated` listener (address, load state) on every tab | The VPN is off (`browser.ipProtection.enabled` false, Floorp's gate) |
+
+Nothing else names them: the runtime's scripts, Floorp's and Hune's code,
+prefs and policies were searched (only Glean metric names in `xul.dll` and
+the add-on's own Fluent strings). `hune/apply.ts` (`UNUSED_BUILTIN_ADDONS`,
+`dropBuiltinAddons`) takes them out of the list and their folders out of the
+package; `hune/builtins_test.ts` checks the list, the folders, and that no
+shipped source names them.
+
+A profile made by an earlier build still lists them, and Firefox forgets a
+built-in add-on only when it rescans its locations, which it does when the
+build id changes (`extensions.lastAppBuildId`); a Hune update on the same
+runtime keeps that id. `HuneBuiltins.sys.mjs`, at idle, once per profile
+(`hune.builtins.dropped`): if one of them is still known, it clears that
+pref, so the next start rescans as after any Firefox update and drops them.
+Until then the stale entry fails to start (one console line), nothing else.
+
+Expected: less memory and work in the extension process, no wake-up of it
+at each navigation. Not measured. To measure (from the `perf-v1` worktree,
+which has `bench-ab.ts`; two packages, the second with this branch):
+
+    deno run -A hune/bench-ab.ts ab-builtins.json --out <dir> --rounds 3
+    // ab-builtins.json
+    { "warmMs": 90000, "runs": [
+      { "id": "before", "label": "gecko", "exe": "<gecko package>\hune.exe", "hune": true },
+      { "id": "after", "label": "perf-v2", "exe": "<perf-v2 package>\hune.exe", "hune": true } ] }
+
+By hand: `about:addons` shows the same add-ons as before (both were hidden);
+`about:support` > Add-ons no longer lists them; the browser console has no
+error from `HuneBuiltins` after the second start of an old profile.
+
+### Looked at and not changed (not provably invisible, or no gain)
+
+| Candidate | Why not |
+| --- | --- |
+| `HuneUpdate`, `HunePacks`, `HuneStartupCache`, `HuneDefaultReminder` | Already started at `browser-idle-startup` (`hune.manifest`), after the first paint; their startup is their job (update check, packs), so a later import would change when it runs |
+| `HuneWallpaper` | Imported by `HuneUpdate` at idle for one helper; 15 KB, after the first paint: nothing to win |
+| `HuneImportCore` | Imported before the first window through `HuneFirstRun` (helpers of `engineIconCandidates`, which is synchronous and tested on the host); `HuneFavicons` imports it anyway 60 s after each window, and that import must stay (light.md #10, privacy). Deferring would only move one module import (49 KB of source) 60 s later |
+| Floorp's space Sync (Firefox Sync's engine modules) | `canOpenWorkspaceTab` needs the controller (light.md #3); high risk |
+| SSB handler pulling the macOS shim modules on Windows | `SsbRestart.init()` imports the handler statically at start on Windows too; making the macOS imports lazy turns synchronous Floorp code async, not provable without a run |
+| `omni.ja` layout | Both Hune's and Firefox's are stored; Firefox's central-directory-first layout only helps a cold start |
+| Fastfox prefs, JS GC prefs | Page speed for memory, or Mozilla-tuned values with no source for another |
+
+### Prepared, needs measuring and Thomas's choice (they change tab behaviour)
+
+All with `bench-ab.ts` from the `perf-v1` worktree, warm, rounds alternated,
+the plain package as baseline in the same run.
+
+1. `dom.ipc.processCount.webIsolated` 4 to 1 or 2 (runtime default 4,
+   `greprefs.js`). Expected about 3 processes and 40 to 70 MB less with 10
+   tabs of one site. Same-site tabs then share a process: a heavy tab slows
+   the others, a crash closes them all. No privacy or security change.
+
+       { "warmMs": 90000, "runs": [
+         { "id": "base", "label": "Hune", "exe": "<Hune>\hune.exe", "hune": true },
+         { "id": "wi1", "label": "webIsolated 1", "exe": "<Hune>\hune.exe", "hune": true, "prefs": { "dom.ipc.processCount.webIsolated": 1 } },
+         { "id": "wi2", "label": "webIsolated 2", "exe": "<Hune>\hune.exe", "hune": true, "prefs": { "dom.ipc.processCount.webIsolated": 2 } } ] }
+
+2. `browser.sessionhistory.max_total_viewers` -1 (8 pages on a 32 GB PC) to
+   2 or 4: with site isolation, a page kept for Back keeps its process. Back
+   reloads the older pages. `bench-ab.ts` has no navigation step yet: add one
+   (10 sites opened one after another in one tab, then memory and processes
+   at idle) before measuring.
+3. The real profile's start: Marionette turns off Activity Stream's feeds,
+   `browser.backup.enabled` and thumbnails (above, RC6). First a baseline
+   with them back (`"prefs": { "browser.newtabpage.activity-stream.testing.shouldInitializeFeeds": true, "browser.backup.enabled": true, "browser.pagethumbnails.capturing_disabled": false }`),
+   then the same with the feeds off, to see what Hune's new tab (which reads
+   `NewTabUtils` only) pays for them.
+
+Owner decisions, measured only if asked: `fission.webContentIsolationStrategy`
+2 (weaker site isolation), `extensions.webextensions.remote` false
+(extensions in the main process), `accessibility.force_disabled` 1 (breaks
+screen readers; check `about:support` > Accessibility first).
