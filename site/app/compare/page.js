@@ -3,7 +3,7 @@ import { Footer } from '../../components/sections/Footer';
 import { BrowserLogo } from '../../components/BrowserLogo';
 import { CompareTable } from '../../components/CompareTable';
 import { repo } from '../../components/links';
-import { CHECKED, columns, rows, groups, notShipped, measured } from '../../content/compare';
+import { CHECKED, columns, rows, groups, notShipped, measured, measuredWarm } from '../../content/compare';
 import '../sections.css';
 import '../roadmap/roadmap.css';
 import './compare.css';
@@ -40,10 +40,54 @@ export default function Compare() {
           </ul>
         </section>
 
-        <section aria-labelledby="c-perf-title" className="c-block">
-          <h2 id="c-perf-title" className="c-h">Measured on one PC</h2>
+        <section aria-labelledby="c-warm-title" className="c-block">
+          <h2 id="c-warm-title" className="c-h">Measured on one PC: normal use</h2>
           <p className="c-text">
-            Same method and same local pages for every browser, one throwaway profile each, five rounds interleaved,
+            The browser has already run once, as it has for anyone using it daily. Same method and same local pages for every browser,
+            five rounds, median shown. {measured.machine}. Measured {measuredWarm.date}.
+          </p>
+          <div className="c-perf-wrap">
+            <table className="c-perf">
+              <thead>
+                <tr>
+                  <th scope="col"><span className="sr-only">Measure</span></th>
+                  {measuredWarm.columns.map((n) => <th scope="col" key={n}>{n}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {measuredWarm.rows.map((r) => {
+                  const nums = r.values.filter((v) => v !== null);
+                  const bestV = r.better === 'low' ? Math.min(...nums) : Math.max(...nums);
+                  return (
+                    <tr key={r.label}>
+                      <th scope="row">{r.label}</th>
+                      {r.values.map((v, i) => (
+                        <td key={i} data-best={v === bestV ? '' : undefined}>{v === null ? 'n/a' : <>{v}<small aria-hidden={r.unit ? undefined : 'true'}>{r.unit || '00'}</small></>}</td>
+                      ))}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="c-text c-text-small">The orange figure is the best value of its row. Versions: {measuredWarm.versions.join(', ')}.</p>
+          <div className="c-take">
+            {measuredWarm.takeaways.map(([h, b]) => (
+              <div key={h}>
+                <h3 className="c-sub c-sub-first">{h}</h3>
+                <p className="c-text">{b}</p>
+              </div>
+            ))}
+          </div>
+          <div className="c-notes">
+            {measuredWarm.notes.map((n) => <p className="c-text c-text-small" key={n}>{n}</p>)}
+          </div>
+        </section>
+
+        <section aria-labelledby="c-perf-title" className="c-block">
+          <h2 id="c-perf-title" className="c-h">Measured on one PC: first start</h2>
+          <p className="c-text">
+            Same method and same local pages for every browser, one brand new throwaway profile each (the first start, with its one-time set-up work), five rounds interleaved,
             median shown. {measured.machine}. Measured {measured.date}; DuckDuckGo on {measured.ddgDate}, with a method
             difference explained in the notes below.
           </p>

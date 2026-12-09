@@ -309,3 +309,31 @@ export const measured = {
 };
 
 export const groups = [["Privacy",["Tracker and ad blocking by default","No telemetry by default"]],["Tabs and layout",["Vertical tabs","Spaces","Tab folders or groups","Split view","Compact mode"]],["Performance",["Built-in sleeping tabs"]],["Switching",["Import from other browsers","Extensions","Windows, macOS, Linux"]],["Openness",["Open source and licence"]]];
+
+// Normal use: the browser has already run once (90 s on the throwaway profile, then quit), so its one-time
+// first-run work is done. Source: gecko/hune/bench-browsers.ts --warm, 2026-12-09, one PC, medians of 5 rounds,
+// Hune RC11 build. DuckDuckGo cannot be driven this way and was not measured warm.
+export const measuredWarm = {
+  date: '2026-12-09',
+  columns: measured.columns,
+  versions: ['Hune 161.0 (Gecko, RC11)', 'Zen 1.25.1b', 'Firefox 133.0.3', 'Chrome 158.0.8127.108', 'Edge 158.0.4370.61'],
+  rows: [
+    { label: 'Memory, idle', unit: 'MB', values: [287, 329, 219, 119, 104, null], better: 'low' },
+    { label: 'Memory, 10 tabs', unit: 'MB', values: [337, 368, 288, 231, 235, null], better: 'low' },
+    { label: 'Processes, 10 tabs', unit: 'proc', values: [12, 14, 13, 18, 17, null], better: 'low' },
+    { label: 'Processor, idle (one core)', unit: '%', values: [0.1, 0.2, 0.1, 0.2, 0.4, null], better: 'low' },
+    { label: 'Start to first page', unit: 'ms', values: [1128, 1659, 849, 330, 399, null], better: 'low' },
+    { label: 'Heavy page load', unit: 'ms', values: [92, 101, 158, 114, 134, null], better: 'low' },
+    { label: 'JavaScript test', unit: 'ms', values: [358, 241, 253, 437, 423, null], better: 'low' },
+  ],
+  takeaways: [
+    ['Against Zen', 'Hune uses less memory (287 MB against 329 MB at idle, 337 against 368 with ten tabs), starts faster (1.1 s against 1.7 s) and loads the heavy page slightly faster. Zen is faster on the JavaScript test.'],
+    ['Against Firefox 133', 'Firefox uses less memory (219 MB at idle), starts faster (0.85 s) and is faster on the JavaScript test. Hune loads the heavy page faster (92 ms against 158 ms) and uses one process fewer with ten tabs. Hune runs a newer engine (161), so the two are not the same build.'],
+    ['Against Chrome and Edge', 'Hune uses about two and a half times their memory at idle (287 MB against 104 to 119 MB), and starts about three times more slowly (1.1 s against 0.3 to 0.4 s). With ten tabs it uses fewer processes (12 against 17 to 18) and loads the heavy page faster. Idle processor is close to zero for all of them.'],
+    ['What changed from a first start', 'Once it has run once, Hune idles at 0.1 % of a core (8.3 % on a brand new profile) and reaches the first page in 1.1 s (1.8 s). The first-start table below is kept because it is what a new user sees.'],
+  ],
+  notes: [
+    'Each browser was started once for 90 seconds on its throwaway profile, quit, then measured on that same profile; everything else is as in the first-start table. Six browser processes of other apps were already running on the PC before the test, so every figure carries a little noise.',
+    'Zen’s start time still includes its page being loaded through the test driver: close, not identical. DuckDuckGo is only in the first-start table: it cannot be driven this way.',
+  ],
+};
