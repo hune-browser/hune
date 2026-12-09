@@ -147,15 +147,17 @@ export async function checkRuleFieldGap(
       [
         "space card",
         "#hune-space-card",
-        `Services.prefs.setStringPref("hune.urlbar.position", "top");
-         window.dispatchEvent(new CustomEvent("hune-space-theme-open"));`,
+        `return (async () => { Services.prefs.setStringPref("hune.urlbar.position", "top");
+         window.dispatchEvent(new CustomEvent("hune-spaces-setup", { detail: JSON.stringify(["Personal", "Work"]) }));
+         await new Promise((r) => setTimeout(r, 2000));
+         window.dispatchEvent(new CustomEvent("hune-space-theme-open")); })();`,
       ],
     ];
     const all: Record<string, Pair[]> = {};
     for (const [label, selector, before] of surfaces) {
       if (before) {
         await run(m, before);
-        await sleep(900);
+        await sleep(1500);
       }
       const found = await run<
         | {
@@ -212,7 +214,12 @@ const BADGE = `
       g.drawWindow(window, x, y, w, h, "rgb(255,0,255)");
       return g.getImageData(0, 0, w, h).data;
     };
-    if (hover) InspectorUtils.addPseudoClassLock(tab, ":hover");
+    // The pointer on the close button's place: :hover on it and on every
+    // element up to the tab, as a real pointer sets it.
+    const close0 = tab.querySelector(".tab-close-button");
+    const chain = [];
+    for (let e = close0; e && e !== tab.parentElement; e = e.parentElement) chain.push(e);
+    if (hover) for (const e of chain) InspectorUtils.addPseudoClassLock(e, ":hover");
     await pause(wait);
     const shown = draw();
     const ov = tab.querySelector(".tab-icon-overlay");
@@ -227,7 +234,7 @@ const BADGE = `
     const close = tab.querySelector(".tab-close-button");
     const cb = close.getBoundingClientRect();
     const cs = getComputedStyle(close);
-    if (hover) InspectorUtils.removePseudoClassLock(tab, ":hover");
+    if (hover) for (const e of chain) InspectorUtils.removePseudoClassLock(e, ":hover");
     let n = 0, l = 1e9, t = 1e9, r = -1, b = -1;
     for (let i = 0; i < shown.length; i += 4) {
       const d = Math.abs(shown[i] - hidden[i]) + Math.abs(shown[i + 1] - hidden[i + 1]) + Math.abs(shown[i + 2] - hidden[i + 2]);

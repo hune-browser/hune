@@ -231,8 +231,11 @@ export async function checkLabelsAfterToggle(
   const real = realPointer() === null;
   d.real = real;
   for (const reduce of [0, 1]) {
+    // A second real window on the runner does not get the cursor: the
+    // reduced motion pass is headless, with the peek set by hand.
+    const live = real && reduce === 0;
     const s = await start(bin, {
-      headed: real,
+      headed: live,
       prefs: { ...QUIET, "ui.prefersReducedMotion": reduce },
     });
     const m = s.m;
@@ -252,7 +255,7 @@ export async function checkLabelsAfterToggle(
           m,
           `const b = document.getElementById("tabbrowser-tabbox").getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2];`,
         );
-        if (real) await osPointer(m, page[0], page[1], false);
+        if (live) await osPointer(m, page[0], page[1], false);
         else {
           await run(
             m,
@@ -275,7 +278,7 @@ export async function checkLabelsAfterToggle(
             `const r = document.documentElement; return r.getAttribute("hune-compact") === "true" && r.getAttribute("hune-compact-mode") !== "top";`,
           );
         await run(m, WATCH, [false]);
-        if (how === "button" && real && button) {
+        if (how === "button" && live && button) {
           await osPointer(m, button[0], button[1], true);
         } else {
           await run(m, ACT, [how]);
@@ -288,7 +291,7 @@ export async function checkLabelsAfterToggle(
           // Hidden by compact mode: judged as it peeks back.
           await sleep(500);
           await run(m, WATCH, [true]);
-          if (real) {
+          if (live) {
             const mid = await run<number>(m, "return innerHeight / 2;");
             const end = await run<boolean>(
               m,
@@ -598,8 +601,12 @@ export async function checkNarrowSidebar(
 const RINGS = `
   const [selector] = arguments;
   document.documentElement.style.setProperty("--hune-card-ring", "rgb(255, 0, 0)");
-  const b = document.querySelector(selector).getBoundingClientRect();
-  return { box: [b.left, b.top, b.right, b.bottom], dpr: devicePixelRatio };`;
+  const el = document.querySelector(selector);
+  const b = el.getBoundingClientRect();
+  const s = getComputedStyle(el);
+  return { box: [b.left, b.top, b.right, b.bottom], dpr: devicePixelRatio,
+    css: { outline: s.outlineStyle + ' ' + s.outlineWidth + ' ' + s.outlineColor, shadow: s.boxShadow.slice(0, 120),
+      ring: getComputedStyle(document.documentElement).getPropertyValue('--hune-card-ring') } };`;
 
 /** The seven pixels across each side of a box, from 3 px outside in. */
 export function ringSides(
@@ -685,17 +692,22 @@ export async function checkCompactRings(
       for (const [what, script, selector] of cases) {
         if (script) await run(m, script);
         await sleep(900);
-        const at = await run<{ box: number[]; dpr: number }>(m, RINGS, [
-          selector,
-        ]);
+        const at = await run<{ box: number[]; dpr: number; css: unknown }>(
+          m,
+          RINGS,
+          [
+            selector,
+          ],
+        );
         await sleep(150);
         const img = await decodePng(await m.takeScreenshot({ full: false }));
         await run(
           m,
           `document.documentElement.style.removeProperty("--hune-card-ring");`,
         );
-        const x: Record<string, Px[] | number[]> = {
+        const x: Record<string, unknown> = {
           box: at.box,
+          css: at.css,
           ...ringSides(img, at.box, at.dpr),
         };
         d[`${theme} ${what}`] = x;
