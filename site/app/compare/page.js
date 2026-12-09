@@ -61,9 +61,9 @@ export default function Compare() {
                   const bestV = r.better === 'low' ? Math.min(...nums) : Math.max(...nums);
                   return (
                     <tr key={r.label}>
-                      <th scope="row">{r.label}{r.unit && <small> {r.unit}</small>}</th>
+                      <th scope="row">{r.label}</th>
                       {r.values.map((v, i) => (
-                        <td key={i} data-best={v === bestV ? '' : undefined}>{v === null ? 'n/a' : v}</td>
+                        <td key={i} data-best={v === bestV ? '' : undefined}>{v === null ? 'n/a' : <>{v}{r.unit && <small>{r.unit}</small>}</>}</td>
                       ))}
                     </tr>
                   );

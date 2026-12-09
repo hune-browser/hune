@@ -151,9 +151,8 @@
   .c-main thead th:first-child { border-top-left-radius: var(--r-card); }
   .c-main thead th:last-child { border-top-right-radius: var(--r-card); }
   .c-main thead th[data-us] { box-shadow: inset 0 2px 0 var(--dusk), 0 1px 0 var(--line); }
-  /* Once stuck, the header row squares off and a band of page colour fills the space above it, nav included,
-     so no row shows between the nav and the header or in its corners */
-  .c-main[data-stuck] thead th { border-radius: 0; }
+  /* Once stuck, the header row keeps its rounded corners and a band of page colour fills the space above it, nav included,
+     so no row shows between the nav and the header */
   .c-main[data-stuck] thead th::before { content: ""; position: absolute; left: -1px; right: -1px; bottom: 100%; height: var(--c-top); background: var(--bg); pointer-events: none; }
   .c-main tbody:last-of-type tr:last-child > :first-child { border-bottom-left-radius: var(--r-card); }
   .c-main tbody:last-of-type tr:last-child > :last-child { border-bottom-right-radius: var(--r-card); }
@@ -173,7 +172,7 @@
 .c-perf th, .c-perf td { padding: 11px 16px; text-align: right; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .c-perf thead th { font-weight: 500; color: var(--muted); font-size: 13.5px; }
 .c-perf tbody th { text-align: left; font-weight: 500; white-space: nowrap; }
-.c-perf tbody th small { color: var(--muted); font-weight: 400; margin-left: 4px; }
+.c-perf td small { color: var(--muted); font-weight: 400; font-size: .8em; margin-left: 4px; }
 .c-take { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(24px, 4vw, 56px); margin: clamp(24px, 3vw, 40px) 0 16px; }
 @media (max-width: 800px) { .c-take { grid-template-columns: 1fr; } }
 
