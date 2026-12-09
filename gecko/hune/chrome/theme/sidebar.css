@@ -742,6 +742,39 @@
   display: none !important;
 }
 
+/* The next-space arrow exists only in the icons-only column, on hover. */
+:root[hune-theme] #hune-spaces .hune-spaces-next {
+  display: none;
+}
+
+:root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #hune-spaces:hover .hune-spaces-next {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--hune-muted);
+}
+
+:root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #hune-spaces .hune-spaces-next:hover {
+  color: var(--hune-text);
+  background: color-mix(in oklab, var(--hune-text) 10%, transparent);
+}
+
+:root[hune-theme] #hune-spaces .hune-spaces-next svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* RC12 (Thomas): the container's name next to the address: the space's
+   theme already says where you are. */
+:root[hune-theme] :is(#userContext-label, #userContext-indicator, #userContext-icons) {
+  display: none !important;
+}
+
 /* The window in the colour of its space: a light tint of the frame, the
    sidebar's glow and a mark on the selected tab. Spaces without a chosen
    look keep the sand (day) or the night. */

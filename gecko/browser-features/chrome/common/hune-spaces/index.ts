@@ -437,7 +437,17 @@ export default class HuneSpaces extends NoraComponentBase {
       // it again inside the container, so it does not share cookies.
       reopenInContainer(id);
     });
-    root.append(name, dots, add);
+    // Icons-only sidebar (RC12): the arrow beside the mark, shown on hover,
+    // goes to the next space (the wheel and the dots are hidden there).
+    const next = document.createElement("button");
+    next.className = "hune-spaces-next";
+    next.title = tr("Spaces");
+    next.setAttribute("aria-label", tr("Spaces"));
+    const chevron = iconSvg(document, "plus");
+    chevron.firstElementChild?.setAttribute("d", "M9 6l6 6-6 6");
+    next.append(chevron);
+    next.addEventListener("click", () => ctx()?.changeWorkspaceToNext());
+    root.append(name, next, dots, add);
     // Where another feature may add a row above the space bar (api.ts).
     const slot = document.createElement("div");
     slot.id = SIDEBAR_SLOT_ID;
@@ -562,13 +572,28 @@ export default class HuneSpaces extends NoraComponentBase {
           clearTimeout(switchTimer);
           html.removeAttribute("hune-space-switching");
           if (box) void getComputedStyle(box)?.animationName;
-          html.setAttribute(
-            "hune-space-switching",
-            from >= 0 && to < from ? "prev" : "next",
-          );
-          const ms = box
-            ? parseFloat(getComputedStyle(box)?.animationDuration ?? "0") * 1000
-            : 0;
+          const prev = from >= 0 && to < from;
+          html.setAttribute("hune-space-switching", prev ? "prev" : "next");
+          // RC12 (Thomas: still no slide): driven from here, not by a CSS
+          // animation that a reduced-motion or a rebuilt list can cancel.
+          const dur = parseFloat(
+            getComputedStyle(html)?.getPropertyValue("--hune-anim") ?? "0",
+          ) * 2;
+          const ms = dur > 0 ? dur : 0;
+          if (box && ms > 0) {
+            const dx = (prev ? -40 : 40) *
+              (getComputedStyle(html)?.getPropertyValue("--hune-inline-sign")
+                  .trim() === "-1"
+                ? -1
+                : 1);
+            box.animate(
+              [
+                { opacity: 0, transform: `translateX(${dx}px)` },
+                { opacity: 1, transform: "none" },
+              ],
+              { duration: ms, easing: "cubic-bezier(.22,.61,.36,1)" },
+            );
+          }
           switchTimer = setTimeout(
             () => html.removeAttribute("hune-space-switching"),
             (ms || 0) + 100,

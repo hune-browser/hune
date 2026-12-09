@@ -55,6 +55,24 @@
 
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"]) #tabbrowser-tabbox {
   margin: var(--hune-card-top) var(--hune-gap) var(--hune-gap) !important;
+  transition: margin var(--hune-anim) var(--hune-ease-wind);
+}
+
+/* RC12 (Thomas): the peeking sidebar pushes the page card instead of
+   covering it: the card gives up the sidebar's width on its side. */
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"])[hune-sidebar-peek] #tabbrowser-tabbox {
+  margin-inline-start: calc(var(--hune-peek-inset) + var(--hune-sb-w, var(--sb-w)) + var(--hune-gap)) !important;
+}
+
+:root[hune-theme][sidebar-positionend][hune-compact="true"]:not([hune-compact-mode="top"])[hune-sidebar-peek] #tabbrowser-tabbox {
+  margin-inline-start: var(--hune-gap) !important;
+  margin-inline-end: calc(var(--hune-peek-inset) + var(--hune-sb-w, var(--sb-w)) + var(--hune-gap)) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[hune-theme][hune-compact="true"] #tabbrowser-tabbox {
+    transition: none;
+  }
 }
 
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"]) #sidebar-container {
@@ -191,7 +209,7 @@
   /* Solid while it floats over the page: the frame behind may be see-through. */
   background-color: var(--hune-peek-bg) !important;
   background-image: none !important;
-  box-shadow: var(--shadow-2);
+  box-shadow: 0 0 0 1px var(--hune-card-ring), var(--shadow-2);
   transition: transform var(--hune-anim) var(--hune-ease-wind), opacity calc(var(--hune-anim) / 2) var(--hune-ease-soft);
 }
 
@@ -237,11 +255,11 @@
 
 /* RC11 (B1): while the width slides, the words would be cut mid-row: they
    wait hidden and fade in once the sidebar has its width. */
-:root[hune-theme] #sidebar-container :is(.tab-label-container, #vertical-tabs-newtab-button > .toolbarbutton-text, .tab-group-label-container) {
+:root[hune-theme] #sidebar-container :is(.tab-label-container, #vertical-tabs-newtab-button > .toolbarbutton-text) {
   transition: opacity var(--dur-fast) var(--hune-ease-soft);
 }
 
-:root[hune-theme][hune-icons-motion] #sidebar-container :is(.tab-label-container, #vertical-tabs-newtab-button > .toolbarbutton-text, .tab-group-label-container) {
+:root[hune-theme][hune-icons-motion] #sidebar-container :is(.tab-label-container, #vertical-tabs-newtab-button > .toolbarbutton-text) {
   opacity: 0 !important;
   transition: none !important;
 }

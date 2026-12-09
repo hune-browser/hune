@@ -60,6 +60,9 @@
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder] .tab-group-label {
   padding-inline: 34px 56px !important;
+  /* RC12 (Thomas): the folder's row takes its colour, not only its icon. */
+  background-color: color-mix(in oklab, var(--hune-folder-ink) 16%, transparent) !important;
+  border-radius: var(--r-sm) !important;
 }
 
 :root[hune-theme] tab-group[hune-folder] .hune-folder-count {
