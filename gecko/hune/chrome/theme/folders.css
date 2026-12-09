@@ -545,20 +545,67 @@
   border-radius: var(--r-sm) !important;
 }
 
-/* RC10 (D2, Thomas: a second colour on the folder's, strange at night):
-   the selected tab in a folder is one pill of the folder's own colour,
-   never the space's tint laid over it. RC11 (C1): at a low strength, a
-   tint and not a plate (36 % read as a large brown plate). */
+/* RC13 (B2, Thomas: the open folder's row and its selected tab were two
+   brown plates, one on the other): one look. The folder's row is tinted
+   (above), its tabs sit on the sidebar's own colour, and the selected one
+   is the normal selected pill with a small mark in the folder's colour at
+   its start. (RC10 D2 and RC11 C1 tinted the pill itself.) */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder] > .tabbrowser-tab:is([selected], [multiselected]) .tab-background {
+  position: relative;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder] > .tabbrowser-tab:is([selected], [multiselected]) .tab-background::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 3px;
+  top: calc(50% - 6px);
+  width: 3px;
+  height: 12px;
+  border-radius: 2px;
+  background-color: var(--hune-folder-ink);
+  pointer-events: none;
+}
+
+/* RC13 (B3, Thomas: in icons only a folder's tabs looked loose): the open
+   folder's colour runs on from under its tile down its tabs as one band, a
+   low tint as wide as the pills (the list clips anything wider) with a
+   rounded end; the tile (20 %) stays on top of it, the band starting at its
+   foot so the two tints never overlap. Each tab's piece of the band is
+   drawn behind its pill over its row's full height, so the pieces meet with
+   no seam. */
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder] {
-  --hune-folder-selected: color-mix(in oklab, var(--hune-folder-ink) 20%, var(--hune-panel));
+  --hune-folder-band: color-mix(in oklab, var(--hune-folder-ink) 11%, transparent);
 }
 
-:root[hune-theme="night"] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder] {
-  --hune-folder-selected: color-mix(in oklab, var(--hune-folder-ink) 22%, var(--hune-panel));
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder]:not([collapsed], [hune-folder-away]) > .tab-group-label-container {
+  background: linear-gradient(var(--hune-folder-band), var(--hune-folder-band)) center bottom / var(--h-md) calc((var(--hune-io-pitch) - var(--h-md)) / 2) no-repeat !important;
 }
 
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder] > .tabbrowser-tab:is([selected], [multiselected]) .tab-background {
-  background-color: var(--hune-folder-selected) !important;
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab:not([pinned]) .tab-stack {
+  position: relative;
+  z-index: 0;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab:not([pinned]) .tab-stack::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block: calc((var(--h-md) - var(--hune-io-pitch)) / 2);
+  inset-inline: 0;
+  background-color: var(--hune-folder-band);
+  pointer-events: none;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab:not([pinned]):last-of-type .tab-stack::before {
+  border-end-start-radius: var(--r-sm);
+  border-end-end-radius: var(--r-sm);
+}
+
+/* RC13 (B7): a tab that plays sound keeps its close button on hover, like
+   any other (Firefox gives its place to the audio button, which Hune
+   hides: the sound badge on the icon mutes). */
+:root[hune-theme] #vertical-tabs .tabbrowser-tab:not([pinned]):is([soundplaying], [muted], [activemedia-blocked]) .tab-close-button {
+  display: flex !important;
 }
 
 /* "New tab" hidden by its setting (Settings > Tabs and spaces). */
@@ -601,8 +648,18 @@
   pointer-events: none;
 }
 
+/* RC13 (B7, Thomas: the close button hid the moon): hovered, the moon
+   steps left of the close button instead of going: both are flex items of
+   the row, the moon first, so neither covers the other and the title gives
+   up the room. */
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] .tabbrowser-tab:is([pending], [hune-closed]):not([pinned]):hover .tab-content::after {
-  display: none;
+  position: static;
+  flex: none;
+  margin-inline: 4px 2px;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] .tabbrowser-tab:is([pending], [hune-closed]):not([pinned]):hover .tab-close-button {
+  order: 1;
 }
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:is([pending], [hune-closed]):not([pinned]) .tab-icon-stack {
@@ -652,6 +709,17 @@
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]):hover .tab-icon-stack {
   visibility: hidden;
   transition: visibility 0s linear var(--hune-close-delay, 450ms);
+}
+
+/* RC13 (B7, Thomas): the close button takes the favicon's place, never the
+   sound or sleep badge's: the badges stay drawn, above the close button. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]) .tab-icon-stack::after {
+  visibility: visible;
+  z-index: 4;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]) .tab-icon-overlay {
+  z-index: 4 !important;
 }
 
 /* ------------------------------------------------------------ RC6: previews */

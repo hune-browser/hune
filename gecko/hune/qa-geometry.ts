@@ -18,8 +18,9 @@
 //                    header row and its tabs one light step in, no plate
 //                    behind them and no guide down the side; icons only
 //                    (C2): the folder's tile the size of a tab's pill, on
-//                    the column of its tabs' pills, no band, open and
-//                    folded (RC10, D1).
+//                    the column of its tabs' pills, open and folded (RC10,
+//                    D1); open, its colour runs on under its tabs as one
+//                    band (RC13, B3).
 
 /// <reference path="../libs/@types/gecko/index.d.ts" />
 
@@ -533,7 +534,23 @@ const FOLDER = `
   const g = gBrowser.getAllTabGroups()[0];
   const head = g.querySelector(".tab-group-label-container");
   const tabs = [...g.querySelectorAll(":scope > .tabbrowser-tab")].filter((t) => t.getBoundingClientRect().height > 0);
+  // Drawn pixels (RC13, B3): beside each pill, inside the band, and past it.
+  const read = (x, y) => {
+    const c = document.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
+    c.width = c.height = 1;
+    const ctx = c.getContext("2d");
+    ctx.drawWindow(window, Math.round(x), Math.round(y), 1, 1, "rgb(255,0,255)");
+    return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  };
+  // On the pills' column: the room between two pills (in the band) against
+  // the room above the folder's row (the sidebar).
+  const tile = g.querySelector(".tab-group-label").getBoundingClientRect();
+  const cx = tile.left + tile.width / 2;
+  const above = read(cx, head.getBoundingClientRect().top - 2);
+  const beside = [{ band: read(cx, head.getBoundingClientRect().bottom - 2), out: above }]
+    .concat(tabs.map((t) => ({ band: read(cx, t.getBoundingClientRect().top + 1), out: above })));
   return {
+    beside,
     control: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--r-control")),
     head: { ...r(head), radii: corners(head), bg: getComputedStyle(head).backgroundColor },
     tile: r(g.querySelector(".tab-group-label")),
@@ -543,6 +560,11 @@ const FOLDER = `
 
 interface Folder {
   control: number;
+  /**
+   * Pixels on the pills' column (B3): under the tile, then above each tab's
+   * pill, each with the sidebar's pixel above the folder.
+   */
+  beside?: { band: number[]; out: number[] }[];
   head: Box & { radii: number[]; bg: string };
   tile: Box;
   tabs: (Box & {
@@ -592,22 +614,38 @@ export function tileFaults(tile: Box, pill: Box | null | undefined): string[] {
     : [`the folder's tile is ${tw} x ${th} px, a tab's pill ${pw} x ${ph} px`];
 }
 
-/** Icons only: the open folder's tile over its tabs' pills (RC11, C2). */
+/**
+ * Icons only: the open folder's tile over its tabs' pills (RC11, C2), the
+ * folder's colour running on under them as one band (RC13, B3): the tile's
+ * row tinted, and beside every pill a pixel of the band that differs from
+ * the sidebar past it; rows that meet with no gap.
+ */
 export function bandFaults(x: Folder): string[] {
   // RC10 (D1, Thomas): the tile is a tab's pill.
   const out = tileFaults(x.tile, x.tabs[0]?.pill);
-  if (!clear(x.head.bg)) {
-    out.push(`the open tile's row has a band ${x.head.bg}`);
+  const apart = (p?: { band: number[]; out: number[] }) =>
+    p ? p.band.reduce((s, v, k) => s + Math.abs(v - p.out[k]), 0) : 0;
+  if (apart(x.beside?.[0]) < 6) {
+    out.push("the open tile has no band under it");
   }
-  for (const t of x.tabs) {
+  let below = x.head.b;
+  for (const [i, t] of x.tabs.entries()) {
     if (!near((t.pill.l + t.pill.r) / 2, (x.tile.l + x.tile.r) / 2)) {
       out.push(
         `a pill ${t.pill.l}-${t.pill.r} is off the tile's column ${x.tile.l}-${x.tile.r}`,
       );
       break;
     }
-    if (!clear(t.bg)) {
-      out.push(`a folder's tab has a band ${t.bg}`);
+    if (!near(t.t, below)) {
+      out.push(`the band breaks above tab ${i} (${below} to ${t.t})`);
+      break;
+    }
+    below = t.b;
+    const px = x.beside?.[i + 1];
+    if (apart(px) < 6) {
+      out.push(
+        `no band above tab ${i}'s pill (${px?.band} against ${px?.out})`,
+      );
       break;
     }
   }

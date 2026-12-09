@@ -20,6 +20,8 @@ B6. **Space switcher hover in icons-only: the arrow REPLACES the space icon** (o
 B7. **Close (X) button on hover covers everything**: it hides the sound and sleeping indicators. The X shows only where there is room and never over an audio or sleep icon (indicators shift left or the X takes the favicon's place in icons-only without hiding the indicator).
 B8. **Compact side panel: ONE border all around** (the top bar peek has its ring, the side panel and the page card miss it on some edges): a single 1 px ring token on every compact card, all edges, checked by pixel in QA.
 B9. **Setting "Compact mode: the sidebar pushes the page / floats over it"** in Settings > Appearance next to Compact mode (issue #87), default: pushes. Float = the RC11 overlay with its card look (ring, shadow, rounding).
+<!-- rc13-ui: the pref is `hune.compact.sidebarMode`, a string, "push" (default, hune/prefs/sidebar.js) or "float"; any other value reads as "push". hune-theme copies it live to the window's root as hune-compact-sidebar="push|float", and compact.css switches on that. The Settings row (branch rc13-pages) only reads and writes the pref. QA: compact-float. -->
+
 
 ## C. Pages and dialogs (branch rc13-pages)
 

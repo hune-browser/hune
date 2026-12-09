@@ -377,6 +377,17 @@ export function shouldExpandAgain(
   return collapsedAt !== null && width >= collapsedAt + EXPAND_MARGIN_PX;
 }
 
+/**
+ * Under this window width the full sidebar folds to icons only by itself
+ * (RC13, B4; narrow.ts).
+ */
+export const NARROW_WINDOW_PX = 720;
+
+/** Whether the window is too narrow for the full sidebar. */
+export function tooNarrow(width: number): boolean {
+  return width > 0 && width < NARROW_WINDOW_PX;
+}
+
 /** Whether a collapse at `now` follows a resize that ended at `lastResize`. */
 export function collapseFromResize(lastResize: number, now: number): boolean {
   return lastResize > 0 && now - lastResize <= RESIZE_WINDOW_MS;

@@ -785,8 +785,8 @@
   from { opacity: 0; transform: scale(.7); }
 }
 
-/* Switching space: the window's colour glides to the new one and the tab
-   list comes in with the wind. */
+/* Switching space: the window's colour glides to the new one; the tab list
+   does not move (RC13, B5, Thomas). */
 @property --hune-space {
   syntax: "<color>";
   inherits: true;
@@ -795,10 +795,6 @@
 
 :root[hune-theme] {
   transition: --hune-space var(--hune-anim) var(--hune-ease-soft);
-}
-
-:root[hune-theme][hune-space-switching] #tabbrowser-arrowscrollbox {
-  animation: hune-tab-in calc(var(--hune-anim) * .8) var(--hune-ease-wind);
 }
 
 /* ------------------------------------------- default browser reminder */

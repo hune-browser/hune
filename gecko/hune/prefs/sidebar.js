@@ -23,6 +23,11 @@ pref("hune.ui.reduceTransparency.micaOff", false);
 // Compact mode hides the sidebar only by default ("left"); "full" hides the
 // top bar too. Ctrl+B and the layout menu (right click on the sidebar).
 pref("hune.compact.mode", "left");
+// In compact mode the sidebar comes back from the window's edge and pushes
+// the page card aside ("push", RC12, Thomas's choice), or floats over the
+// page as a card with its ring and shadow ("float", the RC11 look). Settings
+// > Appearance, next to Compact mode (RC13, B9, issue #87).
+pref("hune.compact.sidebarMode", "push");
 // The address field on top (default) or at the head of the sidebar
 // ("sidebar"): the layout menu and Settings > Appearance.
 pref("hune.urlbar.position", "top");

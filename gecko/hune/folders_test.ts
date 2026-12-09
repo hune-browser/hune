@@ -13,7 +13,7 @@ import * as path from "@std/path";
 import { FIREFOX_GROUP_ITEMS } from "../browser-features/chrome/common/hune-tabs/menus.ts";
 import { bandFaults, folderFaults } from "./qa-geometry.ts";
 import { selectedFaults } from "./qa-rc10d.ts";
-import { slideVisible } from "./qa-rc10spaces.ts";
+import { listMoved } from "./qa-rc10spaces.ts";
 
 const ROOT = path.resolve(
   path.dirname(path.fromFileUrl(import.meta.url)),
@@ -95,16 +95,13 @@ Deno.test("RC11 C1: an open folder is a header and its tabs a light step in, no 
       "--hune-folder-wash",
       "--hune-folder-guide",
       "--hune-io-wash",
+      // RC13 (B2): the selected pill is no longer tinted in the folder.
+      "--hune-folder-selected",
     ]
   ) {
     assert(!css.includes(gone), `${gone} is gone`);
   }
   assert(!/\.tab-stack::after \{\s*content: ""/.test(css), "no guide");
-  const mix = [...css.matchAll(
-    /--hune-folder-selected: color-mix\(in oklab, var\(--hune-folder-ink\) (\d+)%/g,
-  )].map((m) => Number(m[1]));
-  assertEquals(mix.length, 2);
-  assert(mix.every((p) => p >= 15 && p <= 24), `low strength: ${mix}`);
 
   const head = { ...box(0, 200), radii: [0, 0, 0, 0], bg: "rgba(0, 0, 0, 0)" };
   const good = {
@@ -121,67 +118,91 @@ Deno.test("RC11 C1: an open folder is a header and its tabs a light step in, no 
     tabs: [row(6, "rgba(224, 118, 58, 0.09)", '""')],
   };
   assertEquals(folderFaults(old).length, 3);
-  // A pink folder's selected pill: RC10's 36 % is a plate, 20 % a tint.
-  const pink = 313;
-  const night = [18, 16, 22];
-  assert(selectedFaults({ selected: [78, 56, 76], wash: night }, pink).length);
-  assertEquals(
-    selectedFaults({ selected: [64, 47, 64], wash: night }, pink),
-    [],
-  );
 });
 
-Deno.test("RC11 C2: icons only, an open folder's tile over its tabs' pills, no band", () => {
-  const tile = box(8, 40);
-  const head = { ...box(4, 44), radii: [0, 0, 0, 0], bg: "rgba(0, 0, 0, 0)" };
-  const tab = { ...row(8), l: 8, r: 40, pill: box(8, 40) };
-  assertEquals(bandFaults({ control: 12, head, tile, tabs: [tab] }), []);
-  const banded = { ...head, bg: "rgba(224, 118, 58, 0.1)" };
+Deno.test("RC13 B2: the selected tab in a folder is the normal pill with a mark in the folder's colour", () => {
+  const pink = 313;
+  const normal = [200, 200, 204];
+  const wash = [236, 214, 232];
+  const mark = [180, 90, 160];
   assertEquals(
-    bandFaults({ control: 12, head: banded, tile, tabs: [tab] }).length,
+    selectedFaults({ selected: normal, normal, mark, wash }, pink),
+    [],
+  );
+  // RC12's look: the pill a pink plate on the pink row, no mark.
+  assertEquals(
+    selectedFaults(
+      { selected: [222, 186, 214], normal, mark: [222, 186, 214], wash },
+      pink,
+    ).length,
+    2,
+  );
+  assertEquals(
+    selectedFaults({ selected: normal, normal, mark: normal, wash }, pink)
+      .length,
     1,
   );
 });
 
-/** Progress of a cubic-bezier ease at time fraction x. */
-function ease([x1, y1, x2, y2]: number[], x: number): number {
-  const c = (a: number, b: number, t: number) =>
-    3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
-  let lo = 0, hi = 1;
-  for (let i = 0; i < 60; i++) {
-    const m = (lo + hi) / 2;
-    if (c(x1, x2, m) < x) lo = m;
-    else hi = m;
-  }
-  return c(y1, y2, (lo + hi) / 2);
-}
-
-Deno.test("RC11 D2: the space slide is still moving 100 ms after the switch", () => {
-  const css = read("hune/chrome/theme/space-theme.css");
-  const frame = read("hune/chrome/theme/frame.css");
-  const rule =
-    /hune-space-slide-next calc\(var\(--hune-anim\) \* ([\d.]+)\) var\((--hune-ease-\w+)\)/
-      .exec(css);
-  assert(rule, "the slide's duration and ease");
-  const curve = new RegExp(`${rule[2]}: cubic-bezier\\(([^)]+)\\)`).exec(frame);
-  assert(curve, `${rule[2]} is a cubic-bezier`);
-  const ms = 240 * Number(rule[1]);
-  const at = (t: number) => ease(curve[1].split(",").map(Number), t / ms);
-  assert(at(50) <= 0.6, `${Math.round(at(50) * 100)} % done after 50 ms`);
-  assert(at(100) <= 0.85, `${Math.round(at(100) * 100)} % done after 100 ms`);
-  const px = Number(
-    /translateX\(calc\(var\(--hune-inline-sign, 1\) \* (\d+)px\)\)/.exec(css)
-      ?.[1],
+Deno.test("RC13 B3: icons only, an open folder's colour runs on under its tabs as a band", () => {
+  const tile = { l: 8, r: 40, t: 4, b: 36 };
+  const head = {
+    l: 4,
+    r: 44,
+    t: 0,
+    b: 40,
+    radii: [12, 12, 0, 0],
+    bg: "rgba(224, 118, 58, 0.11)",
+  };
+  const tab = (t: number) => ({
+    ...row(8),
+    l: 8,
+    r: 40,
+    t,
+    b: t + 40,
+    pill: { l: 8, r: 40, t: t + 4, b: t + 36 },
+  });
+  const band = { band: [236, 222, 210], out: [246, 240, 232] };
+  const good = {
+    control: 12,
+    head,
+    tile,
+    tabs: [tab(40), tab(80)],
+    beside: [band, band, band],
+  };
+  assertEquals(bandFaults(good), []);
+  // RC11's look: no band under the tile or beside the pills.
+  const flat = { band: [246, 240, 232], out: [246, 240, 232] };
+  assertEquals(
+    bandFaults({
+      ...good,
+      head: { ...head, bg: "rgba(0, 0, 0, 0)" },
+      beside: [flat, flat, flat],
+    }).length,
+    2,
   );
-  assert(px * (1 - at(100)) >= 4, "4 px or more left to see at 100 ms");
+  // A gap between two rows breaks the band.
+  assertEquals(bandFaults({ ...good, tabs: [tab(40), tab(90)] }).length, 1);
+  const css = read("hune/chrome/theme/folders.css");
+  assert(
+    /--hune-folder-band: color-mix\(in oklab, var\(--hune-folder-ink\) \d+%/
+      .test(css),
+    "a low tint",
+  );
+});
+
+Deno.test("RC13 B5: a space switch moves nothing in the tab list", () => {
+  const css = read("hune/chrome/theme/space-theme.css") +
+    read("hune/chrome/theme/misc.css");
+  assert(!/hune-space-switching|hune-space-slide/.test(css), "no slide CSS");
   const index = read("browser-features/chrome/common/hune-spaces/index.ts");
   assert(
-    /removeAttribute\("hune-space-switching"\);\s*if \(box\) void getComputedStyle/
-      .test(index),
-    "a switch the same way restarts the slide",
+    !/hune-space-switching|\.animate\(/.test(index),
+    "no slide driven from hune-spaces",
   );
-  assert(slideVisible([20, 40, 60, 80, 120].map((t) => ({ t, x: 10 }))));
-  assert(!slideVisible([{ t: 16, x: 12 }, { t: 33, x: 5 }, { t: 50, x: 2 }]));
+  assert(listMoved([{ t: 20, x: 10 }]));
+  assert(listMoved([{ t: 20, x: 0, o: 0.4 }]));
+  assert(!listMoved([{ t: 16, x: 0, o: 1 }, { t: 33, x: 0.4 }]));
 });
 
 Deno.test("CA-32 : Firefox's group entries of the tab menu are hidden", () => {

@@ -193,6 +193,9 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
   },
   "prefcheck.ts": { '"deno"': "runs deno" },
   "qa-packs.ts": { '"pwsh"': "lists loaded DLLs" },
+  "qa-rc13.ts": {
+    '"powershell"': "moves and clicks the cursor (user32), CI runner only",
+  },
   "qa-sandbox.ts": {
     '"tasklist"': "looks for the user's running browsers",
     '"ps"': "same",

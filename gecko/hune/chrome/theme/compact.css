@@ -58,21 +58,44 @@
   transition: margin var(--hune-anim) var(--hune-ease-wind);
 }
 
-/* RC12 (Thomas): the peeking sidebar pushes the page card instead of
-   covering it: the card gives up the sidebar's width on its side. */
-:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"])[hune-sidebar-peek] #tabbrowser-tabbox {
-  margin-inline-start: calc(var(--hune-peek-inset) + var(--hune-sb-w, var(--sb-w)) + var(--hune-gap)) !important;
+/* RC13 (B8, Thomas: the ring was missing on some edges): in compact mode the
+   page card's ring is one 1 px line drawn inside its edge, over the page,
+   so nothing beside the card (the peeking sidebar, the top bar) can hide a
+   side of it; the soft shadow stays outside. An outline did not paint over
+   the page (QA run 48427842443): a layer of its own above it does. */
+:root[hune-theme][hune-compact="true"]:not([sizemode="fullscreen"], [inDOMFullscreen]) #tabbrowser-tabbox {
+  position: relative;
+  box-shadow: 0 6px 24px -8px var(--hune-card-shadow) !important;
 }
 
-:root[hune-theme][sidebar-positionend][hune-compact="true"]:not([hune-compact-mode="top"])[hune-sidebar-peek] #tabbrowser-tabbox {
+:root[hune-theme][hune-compact="true"]:not([sizemode="fullscreen"], [inDOMFullscreen]) #tabbrowser-tabbox::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--hune-card-ring);
+  pointer-events: none;
+}
+
+/* RC12 (Thomas): the peeking sidebar pushes the page card instead of
+   covering it: the card gives up the sidebar's width on its side.
+   RC13 (B9, issue #87): a setting, hune.compact.sidebarMode: "push" (the
+   default) or "float", the RC11 card over the page; hune-theme/index.ts
+   copies it to the root as hune-compact-sidebar. */
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"], [hune-compact-sidebar="float"])[hune-sidebar-peek] #tabbrowser-tabbox {
+  margin-inline-start: calc(var(--hune-peek-inset) + min(var(--hune-sb-w, var(--sb-w)), var(--hune-sb-cap)) + var(--hune-gap)) !important;
+}
+
+:root[hune-theme][sidebar-positionend][hune-compact="true"]:not([hune-compact-mode="top"], [hune-compact-sidebar="float"])[hune-sidebar-peek] #tabbrowser-tabbox {
   margin-inline-start: var(--hune-gap) !important;
-  margin-inline-end: calc(var(--hune-peek-inset) + var(--hune-sb-w, var(--sb-w)) + var(--hune-gap)) !important;
+  margin-inline-end: calc(var(--hune-peek-inset) + min(var(--hune-sb-w, var(--sb-w)), var(--hune-sb-cap)) + var(--hune-gap)) !important;
 }
 
 /* RC12 (Thomas): pushing the page, the peeking sidebar no longer floats: it
    looks like the normal sidebar, flat on the frame, with no ring, shadow or
-   rounding of its own. */
-:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"])[hune-sidebar-peek] #sidebar-container {
+   rounding of its own. Floating (RC13, B9) it keeps the card below. */
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"], [hune-compact-sidebar="float"])[hune-sidebar-peek] #sidebar-container {
   background-color: transparent !important;
   box-shadow: none !important;
   border-radius: 0;
@@ -218,7 +241,9 @@
   /* Solid while it floats over the page: the frame behind may be see-through. */
   background-color: var(--hune-peek-bg) !important;
   background-image: none !important;
-  box-shadow: 0 0 0 1px var(--hune-card-ring), var(--shadow-2);
+  /* RC13 (B8): !important, or frame.css's flat top bar (box-shadow none)
+     took its ring and shadow away. */
+  box-shadow: 0 0 0 1px var(--hune-card-ring), var(--shadow-2) !important;
   transition: transform var(--hune-anim) var(--hune-ease-wind), opacity calc(var(--hune-anim) / 2) var(--hune-ease-soft);
 }
 
