@@ -176,9 +176,19 @@
 //               the user stays in it asleep, "Delete tab" closes it; one
 //               selected pill in the folder's hue; the split's columns,
 //               rows and grid chooser.
-//   labels-after-toggle  Thomas's RC12 test (RC13, hune/qa-rc13.ts): the
+//   labels-after-toggle, space-arrow, narrow-sidebar, compact-rings,
+//   compact-float  Thomas's RC12 test (RC13, hune/qa-rc13.ts): the
 //               sidebar's words and icons drawn within 500 ms of every
-//               layout switch (button, Ctrl+B, layout menu) (B1).
+//               layout switch, real window and cursor on CI (B1); the
+//               icons-only space arrow in the mark's slot (B6); a narrow
+//               window caps the sidebar and folds it under 720 px (B4); one
+//               1 px ring on every compact card (B8); the compact sidebar
+//               pushing or floating (B9).
+//   rule-field-gap, rule-hover-status, rule-motion-settles  the checkable
+//               rules of gecko/docs/design-rules.md (hune/qa-rules.ts):
+//               8 px between a field and its neighbour, hover controls
+//               never over a status badge (B7), nothing hidden after its
+//               motion.
 //   packs-download  only with --only packs-download, on a light build
 //               (package.ts --packs): a local server stands in for
 //               hune.packs.baseUrl (--packs-dir, default
@@ -353,7 +363,18 @@ import {
   checkReloadPlace,
   checkUrlbarOutline,
 } from "./qa-rc10c.ts";
-import { checkLabelsAfterToggle } from "./qa-rc13.ts";
+import {
+  checkCompactFloat,
+  checkCompactRings,
+  checkLabelsAfterToggle,
+  checkNarrowSidebar,
+  checkSpaceArrow,
+} from "./qa-rc13.ts";
+import {
+  checkRuleFieldGap,
+  checkRuleHoverStatus,
+  checkRuleMotionSettles,
+} from "./qa-rules.ts";
 export * from "./qa-core.ts";
 export * from "./qa-startup.ts";
 export * from "./qa-pages.ts";
@@ -386,6 +407,7 @@ export * from "./qa-private.ts";
 export * from "./qa-rc10spaces.ts";
 export * from "./qa-rc10c.ts";
 export * from "./qa-rc13.ts";
+export * from "./qa-rules.ts";
 
 /** Runs a command and writes step-<name>.json (CI steps in the report). */
 async function runStep(
@@ -468,7 +490,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   let only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme,sidebar-rc6,space-editor,tabs-rc6,undo-toast,import-icons-budget,import-extensions,logo-plates,urlbar-loader,translations-name,private-favicon,test-page,compact-margins,split-symmetry,folder-corners,import-card-ring,private-surfaces,onboarding-rings,import-names,long-address,split-handles,ext-empty-card,rc10-import,spaces-rc10,private-spaces,urlbar-outline,compact-start,reload-place,icons-motion,extensions-unpinned,bookmark-icons,folder-close-keeps,folder-selected,split-layouts,labels-after-toggle",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme,sidebar-rc6,space-editor,tabs-rc6,undo-toast,import-icons-budget,import-extensions,logo-plates,urlbar-loader,translations-name,private-favicon,test-page,compact-margins,split-symmetry,folder-corners,import-card-ring,private-surfaces,onboarding-rings,import-names,long-address,split-handles,ext-empty-card,rc10-import,spaces-rc10,private-spaces,urlbar-outline,compact-start,reload-place,icons-motion,extensions-unpinned,bookmark-icons,folder-close-keeps,folder-selected,split-layouts,labels-after-toggle,space-arrow,narrow-sidebar,compact-rings,compact-float,rule-field-gap,rule-hover-status,rule-motion-settles",
   ).split(",");
   const shard = arg("--shard", "");
   if (shard) {
@@ -612,6 +634,13 @@ async function main(): Promise<void> {
   await go("folder-selected", (d, f) => checkFolderSelected(bin, d, f));
   await go("split-layouts", (d, f) => checkSplitLayouts(bin, d, f));
   await go("labels-after-toggle", (d, f) => checkLabelsAfterToggle(bin, d, f));
+  await go("space-arrow", (d, f) => checkSpaceArrow(bin, d, f));
+  await go("narrow-sidebar", (d, f) => checkNarrowSidebar(bin, d, f));
+  await go("compact-rings", (d, f) => checkCompactRings(bin, d, f));
+  await go("compact-float", (d, f) => checkCompactFloat(bin, d, f));
+  await go("rule-field-gap", (d, f) => checkRuleFieldGap(bin, d, f));
+  await go("rule-hover-status", (d, f) => checkRuleHoverStatus(bin, d, f));
+  await go("rule-motion-settles", (d, f) => checkRuleMotionSettles(bin, d, f));
   await go(
     "prelaunch",
     (d, f) => checkPrelaunch(bin, Number(arg("--prelaunch-rounds", "4")), d, f),

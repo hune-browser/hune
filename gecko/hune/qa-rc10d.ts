@@ -10,8 +10,9 @@
 //                       and a close made in code still close.
 //   folder-selected     D2: the selected tab in an open folder, day and
 //                       night, with the space's tint on the selected pill:
-//                       one pill in the folder's own hue, clearly apart
-//                       from the folder's wash.
+//                       RC13 (B2) the normal selected pill, a small mark in
+//                       the folder's hue at its start, the folder's row
+//                       tinted (no plate on a plate).
 //   split-layouts       E2: the split's pane tools hold columns, rows and
 //                       grid; each sets the layout (panes side by side,
 //                       stacked, 2 x 2 with four), the one in use is marked,
@@ -258,13 +259,22 @@ const SELECTED = `return (async () => {
   };
   const row = tabs[0].getBoundingClientRect();
   const pill = tabs[0].querySelector(".tab-background").getBoundingClientRect();
-  // What is behind the folder's own row (RC11, C1: the sidebar, no wash).
+  // The folder's own row, tinted in its colour (RC12).
   const head = g.querySelector(".tab-group-label-container").getBoundingClientRect();
   const out = { row: [row.left, row.top, row.width, row.height].map(Math.round),
     pill: [pill.left, pill.top, pill.width, pill.height].map(Math.round),
     selected: read(pill.left + pill.width / 2, pill.top + 3),
+    // RC13 (B2): the small mark at the pill's start, in the folder's colour.
+    mark: read(pill.left + 4, pill.top + pill.height / 2),
     wash: read(head.left + 3, head.top + head.height / 2),
     expanded: document.getElementById("tabbrowser-tabs").hasAttribute("expanded") };
+  // The same pill for a tab outside any folder: the normal selected look.
+  const loose = gBrowser.addTrustedTab("data:text/html,<title>Loose</title>x");
+  await wait(800);
+  gBrowser.selectedTab = loose;
+  await wait(800);
+  const lp = loose.querySelector(".tab-background").getBoundingClientRect();
+  out.normal = read(lp.left + lp.width / 2, lp.top + 3);
   document.documentElement.style.removeProperty("--hune-tab-active");
   return out;
 })();`;
@@ -287,31 +297,39 @@ export function hueGap(a: number, b: number): number {
   return d > 180 ? 360 - d : d;
 }
 
-/** What is wrong with a selected pill in a folder of hue `folder` (D2). */
+/**
+ * What is wrong with a selected tab in an open folder of hue `folder`
+ * (RC13, B2): its pill is the normal selected pill (the one a tab outside
+ * any folder gets), not a second plate of the folder's colour; a small mark
+ * at its start is in the folder's hue; the folder's row is tinted in it.
+ */
 export function selectedFaults(
-  x: { selected: number[]; wash: number[] },
+  x: { selected: number[]; wash: number[]; mark: number[]; normal: number[] },
   folder: number,
 ): string[] {
   const out: string[] = [];
+  const apart = (a: number[], b: number[]) =>
+    a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0);
+  if (apart(x.selected, x.normal) > 12) {
+    out.push(
+      `the selected pill ${x.selected} is not the normal selected pill ${x.normal}`,
+    );
+  }
   const h = hue(x.selected);
-  if (h === null || hueGap(h, folder) > 35) {
+  if (
+    h !== null && hueGap(h, folder) <= 20 && apart(x.selected, x.normal) > 12
+  ) {
     out.push(
-      `the selected pill ${x.selected} is not in the folder's hue (${
-        h === null ? "grey" : Math.round(h)
-      } against ${Math.round(folder)})`,
+      `the selected pill ${x.selected} is a plate of the folder's colour`,
     );
   }
-  const apart = x.selected.reduce((s, v, i) => s + Math.abs(v - x.wash[i]), 0);
-  if (apart < 24) {
-    out.push(
-      `the selected pill ${x.selected} is barely apart from the wash ${x.wash}`,
-    );
+  const m = hue(x.mark);
+  if (m === null || hueGap(m, folder) > 35) {
+    out.push(`no mark in the folder's hue at the pill's start (${x.mark})`);
   }
-  // RC11 (C1): a tint at a low strength, not a plate (36 % was one).
-  if (apart > 130) {
-    out.push(
-      `the selected pill ${x.selected} is a plate on the sidebar ${x.wash}`,
-    );
+  const w = hue(x.wash);
+  if (w === null || hueGap(w, folder) > 40) {
+    out.push(`the folder's row is not tinted in its colour (${x.wash})`);
   }
   return out;
 }
@@ -326,7 +344,13 @@ export async function checkFolderSelected(
   for (const theme of ["day", "night"]) {
     await withHune(bin, { "hune.theme.mode": theme }, async (m) => {
       const x = await chrome<
-        { selected: number[]; wash: number[]; expanded: boolean }
+        {
+          selected: number[];
+          wash: number[];
+          mark: number[];
+          normal: number[];
+          expanded: boolean;
+        }
       >(m, SELECTED);
       d[theme] = x;
       const faults = selectedFaults(x, folder);

@@ -95,16 +95,13 @@ Deno.test("RC11 C1: an open folder is a header and its tabs a light step in, no 
       "--hune-folder-wash",
       "--hune-folder-guide",
       "--hune-io-wash",
+      // RC13 (B2): the selected pill is no longer tinted in the folder.
+      "--hune-folder-selected",
     ]
   ) {
     assert(!css.includes(gone), `${gone} is gone`);
   }
   assert(!/\.tab-stack::after \{\s*content: ""/.test(css), "no guide");
-  const mix = [...css.matchAll(
-    /--hune-folder-selected: color-mix\(in oklab, var\(--hune-folder-ink\) (\d+)%/g,
-  )].map((m) => Number(m[1]));
-  assertEquals(mix.length, 2);
-  assert(mix.every((p) => p >= 15 && p <= 24), `low strength: ${mix}`);
 
   const head = { ...box(0, 200), radii: [0, 0, 0, 0], bg: "rgba(0, 0, 0, 0)" };
   const good = {
@@ -121,25 +118,76 @@ Deno.test("RC11 C1: an open folder is a header and its tabs a light step in, no 
     tabs: [row(6, "rgba(224, 118, 58, 0.09)", '""')],
   };
   assertEquals(folderFaults(old).length, 3);
-  // A pink folder's selected pill: RC10's 36 % is a plate, 20 % a tint.
+});
+
+Deno.test("RC13 B2: the selected tab in a folder is the normal pill with a mark in the folder's colour", () => {
   const pink = 313;
-  const night = [18, 16, 22];
-  assert(selectedFaults({ selected: [78, 56, 76], wash: night }, pink).length);
+  const normal = [200, 200, 204];
+  const wash = [236, 214, 232];
+  const mark = [180, 90, 160];
   assertEquals(
-    selectedFaults({ selected: [64, 47, 64], wash: night }, pink),
+    selectedFaults({ selected: normal, normal, mark, wash }, pink),
     [],
+  );
+  // RC12's look: the pill a pink plate on the pink row, no mark.
+  assertEquals(
+    selectedFaults(
+      { selected: [222, 186, 214], normal, mark: [222, 186, 214], wash },
+      pink,
+    ).length,
+    2,
+  );
+  assertEquals(
+    selectedFaults({ selected: normal, normal, mark: normal, wash }, pink)
+      .length,
+    1,
   );
 });
 
-Deno.test("RC11 C2: icons only, an open folder's tile over its tabs' pills, no band", () => {
-  const tile = box(8, 40);
-  const head = { ...box(4, 44), radii: [0, 0, 0, 0], bg: "rgba(0, 0, 0, 0)" };
-  const tab = { ...row(8), l: 8, r: 40, pill: box(8, 40) };
-  assertEquals(bandFaults({ control: 12, head, tile, tabs: [tab] }), []);
-  const banded = { ...head, bg: "rgba(224, 118, 58, 0.1)" };
+Deno.test("RC13 B3: icons only, an open folder's colour runs on under its tabs as a band", () => {
+  const tile = { l: 8, r: 40, t: 4, b: 36 };
+  const head = {
+    l: 4,
+    r: 44,
+    t: 0,
+    b: 40,
+    radii: [12, 12, 0, 0],
+    bg: "rgba(224, 118, 58, 0.11)",
+  };
+  const tab = (t: number) => ({
+    ...row(8),
+    l: 8,
+    r: 40,
+    t,
+    b: t + 40,
+    pill: { l: 8, r: 40, t: t + 4, b: t + 36 },
+  });
+  const band = { band: [236, 222, 210], out: [246, 240, 232] };
+  const good = {
+    control: 12,
+    head,
+    tile,
+    tabs: [tab(40), tab(80)],
+    beside: [band, band],
+  };
+  assertEquals(bandFaults(good), []);
+  // RC11's look: no band under the tile or beside the pills.
+  const flat = { band: [246, 240, 232], out: [246, 240, 232] };
   assertEquals(
-    bandFaults({ control: 12, head: banded, tile, tabs: [tab] }).length,
-    1,
+    bandFaults({
+      ...good,
+      head: { ...head, bg: "rgba(0, 0, 0, 0)" },
+      beside: [flat, flat],
+    }).length,
+    2,
+  );
+  // A gap between two rows breaks the band.
+  assertEquals(bandFaults({ ...good, tabs: [tab(40), tab(90)] }).length, 1);
+  const css = read("hune/chrome/theme/folders.css");
+  assert(
+    /--hune-folder-band: color-mix\(in oklab, var\(--hune-folder-ink\) \d+%/
+      .test(css),
+    "a low tint",
   );
 });
 
