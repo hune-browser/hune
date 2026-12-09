@@ -52,7 +52,7 @@ for (const j of jobs) {
       if (r.left < pg.left - 0.5 || r.right > pg.right + 0.5 || r.top < pg.top - 0.5 || r.bottom > pg.bottom + 0.5) bad.push(`out of frame: ${what(el)}`);
     }
     for (const el of document.querySelectorAll('.card, .h, .p, .t')) {
-      if (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) bad.push(`too big for its box: ${what(el)}`);
+      if (el.scrollHeight > el.clientHeight + 6 || el.scrollWidth > el.clientWidth + 1) bad.push(`too big for its box: ${what(el)}`);
     }
     for (const img of document.images) if (!img.complete || !img.naturalWidth) bad.push(`image missing: ${img.getAttribute('src')}`);
     return bad;

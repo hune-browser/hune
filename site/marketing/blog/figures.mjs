@@ -61,7 +61,7 @@ const mk = (n) => `<span class="n mk">${n}</span>`;
 
 // The tab list of one space: New tab, three Essentials, an open folder, a folded one, loose tabs, the space switcher.
 const sidebar = ({ marks = {}, space = 'Work' } = {}) => `<div class="side" style="flex:1">
-  <div class="row">${svg(I.plus, 'chev')}<span>New tab</span></div>
+  <div class="row">${svg(I.plus, 'chev')}<span>New tab</span>${marks.list ? mk(marks.list) : ''}</div>
   <div class="ess" style="position:relative"><i style="background:var(--sp-rose);color:var(--sp-rose-ink)"></i><i style="background:var(--sp-sage);color:var(--sp-sage-ink)"></i><i style="background:var(--sp-sand);color:var(--sp-sand-ink)"></i>${marks.ess ? mk(marks.ess) : ''}</div>
   ${folder('Project', true, { mark: marks.folder ? mk(marks.folder) : '' })}
   ${row('Roadmap', { tone: 'sage', inside: true })}
@@ -146,12 +146,13 @@ const FIGS = {
       ['23 November 2026', 'Arc Search on iOS and Android:', 'AI features off, no more sign-in or tab sync.'],
       ['22 December 2026', 'Arc stops working on macOS and Windows.', 'Accounts are deactivated; their personal data is deleted within 30 days.'],
     ];
-    const col = ([d, a, b], i) => `<div style="display:flex;flex-direction:column;gap:22px;min-width:0">
-      <div style="display:flex;align-items:center;gap:16px"><span class="dot" style="width:26px;height:26px;background:${i === 2 ? 'var(--dusk)' : 'var(--text)'};box-shadow:0 0 0 8px var(--bg)"></span><span class="mono" style="font-size:24px;font-weight:500;color:${i === 2 ? 'var(--dusk)' : 'var(--text)'}">${d}</span></div>
+    const col = ([d, a, b], i) => `<div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+      <span class="dot" style="width:26px;height:26px;background:${i === 2 ? 'var(--dusk)' : 'var(--text)'};box-shadow:0 0 0 8px var(--bg)"></span>
+      <span class="mono" style="font-size:24px;font-weight:500;color:${i === 2 ? 'var(--dusk)' : 'var(--text)'}">${d}</span>
       <div class="card ${i === 2 ? 'rose' : ''}" style="flex:1;gap:12px"><p class="h" style="font-size:28px">${a}</p><p class="p">${b}</p></div></div>`;
     return page(`${title('Arc’s last three months')}
-      <div style="position:relative;flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:28px;min-height:0">
-        <div style="position:absolute;left:13px;right:0;top:13px;height:3px;background:var(--border);border-radius:2px"></div>
+      <div style="position:relative;margin:auto 0;display:grid;grid-template-columns:repeat(3,1fr);gap:28px">
+        <div style="position:absolute;left:13px;right:0;top:11.5px;height:3px;background:var(--border);border-radius:2px"></div>
         ${items.map(col).join('')}
       </div>
       <p class="src">Source: arc.net, read 9 December 2026</p>`);
@@ -240,7 +241,7 @@ const FIGS = {
     const card = ([h, p], i) => `<div class="card${i === 0 ? ' rose' : ''}" style="gap:14px;padding:24px 22px">
       <span class="n${i === 0 ? ' dusk' : ''}">${i + 1}</span><p class="h" style="font-size:28px">${h}</p><p class="p" style="font-size:23px">${p}</p></div>`;
     return page(`${title('Moving before 22 December', 'Step 1 first: Arc’s export works only while Arc does')}
-      <div style="flex:1;display:grid;grid-template-columns:repeat(5,1fr);gap:16px;min-height:0">${steps.map(card).join('')}</div>`);
+      <div style="margin:auto 0;display:grid;grid-template-columns:repeat(5,1fr);gap:16px">${steps.map(card).join('')}</div>`);
   },
 
   // ---------- Figures: Hune v1 ----------
@@ -254,7 +255,7 @@ const FIGS = {
     ];
     return page(`${title('Tabs down the side, in folders and spaces')}
       <div style="flex:1;display:grid;grid-template-columns:720px 1fr;gap:40px;min-height:0">
-        ${windowMock({ u: 1.08, marks: { ess: 1, folder: 2, space: 3, toggle: 4 }, style: 'height:100%' })}
+        ${windowMock({ u: 1.08, marks: { ess: 1, folder: 2, space: 3, list: 4 }, style: 'height:100%' })}
         <div class="notes">${notes.map(([h, p], i) => `<div class="note"><span class="n">${i + 1}</span><div><p class="h">${h}</p><p class="p">${p}</p></div></div>`).join('')}</div>
       </div>`);
   },
@@ -330,8 +331,8 @@ const FIGS = {
     ];
     const card = ([k, h, p], i) => `<div class="card${i === 1 ? ' sand' : ''}" style="gap:12px;padding:24px 24px"><span class="n">${i + 1}</span><span class="k">${k}</span><p class="h" style="font-size:29px">${h}</p><p class="p" style="font-size:23px">${p}</p></div>`;
     return page(`${title('How Hune checks an update')}
-      <div style="flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:16px;min-height:0">${steps.map(card).join('')}</div>
-      <div class="card ghost" style="margin-top:20px;flex-direction:row;align-items:center;gap:16px;padding:18px 26px">${tick}<p class="p" style="font-size:24px">A failed check stops the update. A failed install puts the old version back.</p></div>`);
+      <div style="margin:auto 0"><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px">${steps.map(card).join('')}</div>
+      <div class="card ghost" style="margin-top:20px;flex-direction:row;align-items:center;gap:16px;padding:18px 26px">${tick}<p class="p" style="font-size:24px">A failed check stops the update. A failed install puts the old version back.</p></div></div>`);
   },
 };
 
