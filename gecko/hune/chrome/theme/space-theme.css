@@ -218,11 +218,11 @@
 }
 
 #hune-space-card .hsc-stop {
-  width: 36px;
+  width: 28px;
   height: 28px;
   padding: 0;
   border: 0;
-  border-radius: var(--r-sm);
+  border-radius: 50%;
   background: var(--swatch);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hune-text) 10%, transparent);
   transition: box-shadow var(--dur-fast) var(--hune-ease-soft);
@@ -243,7 +243,7 @@
   height: 28px;
   padding: 0;
   border: 1px dashed var(--hune-border);
-  border-radius: var(--r-sm);
+  border-radius: 50%;
   background: transparent;
   color: var(--hune-text-2);
 }
