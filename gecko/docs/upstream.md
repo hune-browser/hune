@@ -173,6 +173,10 @@ yet:
    fixed it); `deno run -A hune/rename.ts --check`;
    `deno run -A hune/prefcheck.ts` against the running build (prefs removed
    or renamed by Gecko); `deno task test:host`; `deno run -A hune/check.ts`.
+   Move `hune/langpacks.lock.json` to Mozilla's language packs of the new
+   version (`firefox`, the two URLs, each `size` and `sha256` from that
+   release's `SHA256SUMS`): `package.ts` stops when they differ from the
+   runtime.
 4. One Windows CI run; every QA check (`hune/qa.ts`) green or the same
    known flakes (#49); the real-window autotest (qa, explore, monkey,
    import, compare) and the compare memory numbers against the previous

@@ -3074,3 +3074,8 @@ Local: `check.ts`, `deno task test:host`, `strings.ts --check` green. Next CI de
   in a runtime patch) added to `kept`.
 - `hune/check.ts`: all checks passed. `deno task test:host`: 563 passed,
   0 failed.
+- Windows CI run 48297900155 stopped in `package.ts`: "language packs are
+  for Firefox 161.0, runtime is 162.0". `hune/langpacks.lock.json` moved to
+  Mozilla's 162.0 language packs (11 files downloaded, each sha256 equal to
+  `SHA256SUMS`, win64 and linux-x86_64 sums equal). The 33 Floorp runtime
+  patches applied on daily-1220.
