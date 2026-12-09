@@ -222,6 +222,9 @@ export async function checkNewTab(
       ? "did not open"
       : run.browserWindowsAtOpen !== 0 || run.browserWindowsAtClose !== 0
       ? "a browser window was open beside it"
+      // RC11 A1: any window, the early blank one ("navigator:blank") too.
+      : (run.windowsAtOpen as string[] | undefined)?.length !== 0
+      ? "a window was already open behind the tour"
       : (run.strayWindows as string[] | undefined)?.length
       ? "a window opened beside the tour while it was open"
       : tabs.some((u) => u.startsWith("about:welcome"))

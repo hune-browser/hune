@@ -405,6 +405,19 @@
   background-color: transparent !important;
 }
 
+/* RC11 (Thomas, B4): dragging the sidebar's edge to resize it left the rows
+   glued to the window's border and the corners off. The resize sets a width
+   on sidebar-main, and its 8 px padding then came on top of it, pushing the
+   rows out of the column. It takes the column's width, padding included,
+   as in compact mode (B3). Icons only pins its own widths below. */
+:root[hune-theme]:not(:has(#tabbrowser-tabs[orient="vertical"]:not([expanded]))) #sidebar-container > :is(sidebar-main, #hune-sidebar-head) {
+  box-sizing: border-box !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  align-self: stretch !important;
+}
+
 /* No resize line at the sidebar's edge, under the pointer or not. */
 :root[hune-theme] #sidebar-launcher-splitter,
 :root[hune-theme] #sidebar-launcher-splitter:hover {

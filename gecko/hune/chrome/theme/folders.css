@@ -77,44 +77,18 @@
   display: block;
 }
 
-/* Open, it is a box in a light wash of its colour, its tabs inside it one
-   step in, like files in a folder: no thread down the side (Thomas, v0.9
-   test). The group itself has no box (display: contents), so the row and
-   each tab paint their part of the wash. */
+/* RC11 (C1, Thomas: the open folder's box, the selected tab's brown plate
+   in it and the orange bar beside it looked wrong): one look, open or
+   folded. The folder is its own row (icon, name, chevron), its tabs sit a
+   light step in under it, and nothing else is drawn: no box, no band, no
+   guide down the side. Only the selected tab takes the folder's colour,
+   at a low strength (below), so there is never a plate on a plate. */
 :root[hune-theme] tab-group[hune-folder] {
-  --hune-folder-wash: color-mix(in oklab, var(--hune-folder-ink) 9%, transparent);
-  /* RC6 (B7): a short step in, the folder told by a thin guide in its
-     colour rather than by a deep indent. */
-  --hune-folder-step: 6px;
-  --hune-folder-guide: color-mix(in oklab, var(--hune-folder-ink) 60%, transparent);
-  /* Icons only (G3): the band under an open folder's tile. */
-  --hune-io-wash: color-mix(in oklab, var(--hune-folder-ink) var(--hune-io-wash-mix), transparent);
+  --hune-folder-step: 12px;
 }
 
-/* RC7 (Thomas: corners of the folder box not rounded as they should be):
-   the box holds rows, so it takes the controls' rounding (12 px) and its
-   rows sit a step in from both of its sides, never flush with one edge;
-   its header keeps the box's shape when hovered (below). */
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([collapsed]) > .tab-group-label-container {
-  background-color: var(--hune-folder-wash);
-  border-start-start-radius: var(--r-control);
-  border-start-end-radius: var(--r-control);
-}
-
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([collapsed]) > .tab-group-label-container:hover {
-  border-radius: var(--r-control) var(--r-control) 0 0;
-  background-image: linear-gradient(var(--hune-hover), var(--hune-hover));
-}
-
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab {
-  margin-inline-start: 0 !important;
-  padding-inline: var(--hune-folder-step) !important;
-  background-color: var(--hune-folder-wash);
-}
-
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab:nth-last-child(1 of .tabbrowser-tab:not([hidden])) {
-  border-end-start-radius: var(--r-control);
-  border-end-end-radius: var(--r-control);
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder] > .tabbrowser-tab {
+  margin-inline-start: var(--hune-folder-step) !important;
 }
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder] .tab-group-line {
@@ -212,12 +186,8 @@
   transform: none;
 }
 
-/* RC6 (G3, verifier finding 4): an open folder in icons only is one band
-   of its colour: the tile on top, its tabs under it in a lighter wash with
-   a thin guide of its colour down the start, as wide as the tile, so a
-   folder cannot be taken for a tab. Painted on the tab's own box (no
-   pseudo-element out of it, which the scroll box clipped). Every row of
-   the column, tile or tab, is one pitch: a 32 px pill and 8 px. */
+/* Every row of the icons-only column, tile or tab, is one pitch: a 32 px
+   pill and 8 px. */
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]) {
   padding-block: calc((var(--hune-io-pitch) - var(--h-md)) / 2) !important;
 }
@@ -237,38 +207,16 @@
   top: calc(-1 * var(--s-2) / 2 - 1px);
 }
 
-/* RC10 (D1): open, the band starts at the folder's row, its tile a pill in
-   it like its tabs' pills under it. */
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder]:not([collapsed]):not([hune-folder-away]) > .tab-group-label-container {
-  background-color: var(--hune-io-wash);
-  border-start-start-radius: var(--r-sm);
-  border-start-end-radius: var(--r-sm);
-}
-
-/* #vertical-tabs: sidebar.css's 32 px for every tab counts an id in its
-   :is() and won (RC7: the band was a tab wide, its pills overran it). */
-:root[hune-theme] #vertical-tabs #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab:not([pinned]) {
-  box-sizing: border-box !important;
-  width: var(--hune-io-band) !important;
-  min-width: var(--hune-io-band) !important;
-  max-width: var(--hune-io-band) !important;
-  margin-inline: calc((var(--h-md) - var(--hune-io-band)) / 2) !important;
+/* RC11 (C2, Thomas: the open folder odd in icons only, the folded one
+   good): open, the tile stays as it is folded and its tabs are the
+   column's own pills under it, on the icons' column; no band and no guide,
+   as in the full sidebar (C1). The selected one takes the folder's colour
+   at a low strength. A day heading inside the folder adds no gap. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab {
   margin-top: 0 !important;
-  padding-inline: calc((var(--hune-io-band) - var(--h-md)) / 2) !important;
-  background:
-    linear-gradient(var(--hune-folder-guide), var(--hune-folder-guide))
-      var(--hune-io-guide-x) 0 / var(--hune-io-guide-w) 100% no-repeat,
-    var(--hune-io-wash) !important;
 }
 
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab:nth-last-child(1 of .tabbrowser-tab:not([hidden])) {
-  border-end-start-radius: var(--r-sm);
-  border-end-end-radius: var(--r-sm);
-  background-size: var(--hune-io-guide-w) calc(100% - var(--r-sm)) !important;
-}
-
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab[hune-group]::before,
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder] > .tabbrowser-tab > .tab-stack::after {
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab[hune-group]::before {
   display: none !important;
 }
 
@@ -586,35 +534,8 @@
   border-radius: var(--r-sm);
 }
 
-/* Which tab belongs to which folder (RC6, B7 and O4): a thin guide of the
-   folder's colour down the start of its tabs, beside the row and not on
-   it, so the selected pill and the hover keep their own plain shape. The
-   selected tab in a folder has no shadow either. */
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder] > .tabbrowser-tab {
-  overflow: visible !important;
-}
-
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder] > .tabbrowser-tab > .tab-stack {
-  position: relative;
-}
-
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder] > .tabbrowser-tab > .tab-stack::after {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  top: 6px;
-  bottom: 6px;
-  inset-inline-start: calc(-1 * var(--hune-folder-step) + 1px);
-  width: 2px;
-  border-radius: 1px;
-  background-color: var(--hune-folder-guide);
-  pointer-events: none;
-}
-
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder] > .tabbrowser-tab > .tab-stack::after {
-  inset-inline-start: -6px;
-}
-
+/* The selected tab in a folder has no shadow either; which folder a tab is
+   in is told by its step in (C1), no guide down the side. */
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder] > .tabbrowser-tab .tab-background,
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder] > .tabbrowser-tab:is([selected], [multiselected]) .tab-background {
   box-shadow: none !important;
@@ -623,13 +544,14 @@
 
 /* RC10 (D2, Thomas: a second colour on the folder's, strange at night):
    the selected tab in a folder is one pill of the folder's own colour,
-   clearly stronger than its wash, never the space's tint laid over it. */
+   never the space's tint laid over it. RC11 (C1): at a low strength, a
+   tint and not a plate (36 % read as a large brown plate). */
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder] {
-  --hune-folder-selected: color-mix(in oklab, var(--hune-folder-ink) 36%, var(--hune-panel));
+  --hune-folder-selected: color-mix(in oklab, var(--hune-folder-ink) 20%, var(--hune-panel));
 }
 
 :root[hune-theme="night"] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder] {
-  --hune-folder-selected: color-mix(in oklab, var(--hune-folder-ink) 30%, var(--hune-panel));
+  --hune-folder-selected: color-mix(in oklab, var(--hune-folder-ink) 22%, var(--hune-panel));
 }
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder] > .tabbrowser-tab:is([selected], [multiselected]) .tab-background {

@@ -14,7 +14,8 @@
 //   reload-place       Settings' reload button: on the left, in the address
 //                      field on hover (focus), hidden (C3).
 //   icons-motion       icons only in and out: the sidebar's width passes
-//                      through widths between the two, then settles (C2).
+//                      through widths between the two, then settles (C2);
+//                      no tab words show while it slides (RC11, B1).
 //   extensions-unpinned  an extension whose manifest asks for the toolbar
 //                      lands in the extensions panel (E1).
 //   bookmark-icons     a nameless bookmark is a square; at night a dark icon
@@ -307,7 +308,12 @@ export async function checkReloadPlace(
       hidden: [false, false],
     };
     for (const [place, [left, inField]] of Object.entries(want)) {
-      const got = await run<{ left: boolean; inField: boolean; attr: string }>(
+      const got = await run<{
+        left: boolean;
+        inField: boolean;
+        attr: string;
+        icon: { w: number; h: number; src: string; loaded: boolean };
+      }>(
         m,
         `Services.prefs.setStringPref("hune.topbar.reload", arguments[0]);
          gURLBar.focus();
@@ -316,8 +322,18 @@ export async function checkReloadPlace(
            const out = { left: shown(document.getElementById("stop-reload-button")),
              inField: shown(document.getElementById("hune-urlbar-reload")),
              attr: document.documentElement.getAttribute("hune-reload") };
+           // RC11 B6: the icon in the field, its box and its image.
+           const img = document.querySelector("#hune-urlbar-reload > .urlbar-icon");
+           const r = img?.getBoundingClientRect();
+           const src = img
+             ? /url\\("?([^")]+)"?\\)/.exec(getComputedStyle(img).listStyleImage)?.[1] ?? ""
+             : "";
+           out.icon = { w: Math.round(r?.width ?? 0), h: Math.round(r?.height ?? 0), src, loaded: false };
            gBrowser.selectedBrowser.focus();
-           ok(out);
+           if (!src) return ok(out);
+           const probe = new Image();
+           probe.src = src;
+           probe.decode().then(() => { out.icon.loaded = true; }, () => {}).then(() => ok(out));
          })));`,
         [place],
       );
@@ -332,6 +348,20 @@ export async function checkReloadPlace(
             JSON.stringify(got),
             "visible bug",
             `${THEME}/reload.ts`,
+          ),
+        );
+      }
+      if (
+        place === "urlbar" &&
+        (!got.icon?.loaded || got.icon.w < 12 || got.icon.h < 12)
+      ) {
+        f.push(
+          finding(
+            "reload-place",
+            "RC11 B6: the reload button in the field has no icon",
+            JSON.stringify(got.icon),
+            "visible bug",
+            "hune/chrome/theme/topbar.css",
           ),
         );
       }
@@ -362,26 +392,49 @@ export async function checkIconsMotion(
 ): Promise<void> {
   await withHune(bin, { "hune.ui.animationMs": 320 }, async ({ m }) => {
     for (const icons of [true, false]) {
-      const trace = await run<number[]>(
+      // RC11 (B1): each frame also notes whether a tab's words show while
+      // the width slides (they must wait hidden) and whether Firefox's view
+      // transition, which stretched a snapshot of the labels, runs.
+      const sampled = await run<{ widths: number[]; squashed: number[] }>(
         m,
         `const icons = arguments[0];
          const box = document.getElementById("sidebar-container");
          const widths = [Math.round(box.getBoundingClientRect().width)];
+         const squashed = [];
+         const root = document.documentElement;
          const s = SidebarController.getUIState();
          SidebarController.updateUIState({ ...s, launcherExpanded: !icons });
          return new Promise((ok) => {
            const t0 = performance.now();
            const step = () => {
-             widths.push(Math.round(box.getBoundingClientRect().width));
+             const w = Math.round(box.getBoundingClientRect().width);
+             widths.push(w);
+             const label = box.querySelector(".tabbrowser-tab:not([hidden]) .tab-label-container");
+             const shown = label && label.getBoundingClientRect().width > 0 && Number(getComputedStyle(label).opacity) > 0.05;
+             if (document.activeViewTransition || (root.hasAttribute("hune-icons-motion") && shown)) squashed.push(w);
              if (performance.now() - t0 < 700) requestAnimationFrame(step);
-             else ok(widths);
+             else ok({ widths, squashed });
            };
            requestAnimationFrame(step);
          });`,
         [icons],
       );
+      const trace = sampled.widths;
       const tag = icons ? "in" : "out";
-      d[tag] = trace;
+      d[tag] = sampled;
+      if (sampled.squashed.length) {
+        f.push(
+          finding(
+            "icons-motion",
+            `icons only ${tag}: tab words show while the width slides (or Firefox's snapshot transition runs), at ${
+              sampled.squashed.join(", ")
+            } px`,
+            JSON.stringify(sampled),
+            "visible bug",
+            "hune/chrome/theme/compact.css",
+          ),
+        );
+      }
       const from = trace[0];
       const to = trace[trace.length - 1];
       const between = trace.filter((w) =>

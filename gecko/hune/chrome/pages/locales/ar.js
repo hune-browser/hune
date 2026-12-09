@@ -127,6 +127,7 @@ globalThis.HuneLocales.ar = {
   "15 min": "15 دقيقة",
   "30 min": "30 دقيقة",
   "1 hour": "ساعة واحدة",
+  "minutes": "دقيقة",
   "Never": "أبدًا",
   "Passwords": "كلمات السر",
   "Offer to save passwords": "اعرض حفظ كلمات السر",

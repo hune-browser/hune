@@ -127,6 +127,7 @@ globalThis.HuneLocales.es = {
   "15 min": "15 min",
   "30 min": "30 min",
   "1 hour": "1 hora",
+  "minutes": "minutos",
   "Never": "Nunca",
   "Passwords": "Contraseñas",
   "Offer to save passwords": "Ofrecer guardar contraseñas",

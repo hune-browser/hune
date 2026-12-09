@@ -149,7 +149,7 @@ function testUrlbarAlignAndWidth(): void {
   assertEquals(parseUrlbarAlign("x"), "left", "CA-01 : align default");
   assertEquals(parseUrlbarWidth(100), 360, "CA-01 : width floor");
   assertEquals(parseUrlbarWidth(5000), 1200, "CA-01 : width ceiling");
-  assertEquals(parseUrlbarWidth("a"), 720, "CA-01 : width default");
+  assertEquals(parseUrlbarWidth("a"), 1080, "CA-01, RC11 B7 : width default");
   assertEquals(
     domainOf("https://www.example.org/a/b?c=1"),
     "example.org",
@@ -159,9 +159,9 @@ function testUrlbarAlignAndWidth(): void {
 }
 
 function testPlaceUrlbar(): void {
-  // Wide window: on the card's left edge, 720 wide.
+  // Wide window: on the card's left edge, 1080 wide (RC11, B7).
   const wide = placeUrlbar({ left: 260, right: 1600 }, 100, 1500);
-  assertEquals(wide.width, 720, "full width");
+  assertEquals(wide.width, 1080, "full width");
   assertEquals(wide.left, 260, "starts with the page");
   // Narrow window: never left of the card, never into the right buttons.
   const narrow = placeUrlbar({ left: 260, right: 1000 }, 100, 900);
@@ -429,7 +429,7 @@ function testInlineSpan(): void {
   // the right, the field gets room, not 0 px (v0.9 test, defect 1).
   const card = inlineSpan({ left: 0, right: 960 }, true, 1280);
   const before = inlineSpan({ left: 1200, right: 1280 }, true, 1280);
-  const place = placeUrlbar(card, before.right, 1280 - 180);
+  const place = placeUrlbar(card, before.right, 1280 - 180, 720);
   assertEquals(place.width, 720, "right to left: the field keeps its width");
 }
 

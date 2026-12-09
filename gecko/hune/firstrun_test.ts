@@ -12,13 +12,16 @@ import { assert, assertEquals } from "@std/assert";
 import * as path from "@std/path";
 import {
   addTabs,
+  BLANK_WINDOW_PREF,
   closePlan,
   DONE_PREF,
   engineIconCandidates,
   FEATURES,
   fetchEngineIcon,
   HEIGHT,
+  holdBlankWindow,
   iconLinkFromHtml,
+  lastRun,
   looksFromStore,
   MAX_SPACES,
   MAX_TABS,
@@ -845,4 +848,98 @@ Deno.test("RC10 A1: a held command line keeps only web addresses", () => {
   );
   assertEquals(urlsFromArgs(["--url", "javascript:alert(1)"]), []);
   assertEquals(urlsFromArgs([]), []);
+});
+
+Deno.test("RC11 A1: no early blank window behind the tour, only at a start that shows it", () => {
+  const set: Array<[string, boolean]> = [];
+  const defaults = {
+    setBoolPref: (n: string, v: boolean) => set.push([n, v]),
+  };
+  assertEquals(holdBlankWindow(defaults, false), false);
+  assertEquals(set, [], "a start without the tour keeps the blank window");
+  assertEquals(holdBlankWindow(defaults, true), true);
+  assertEquals(set, [[BLANK_WINDOW_PREF, false]]);
+  assertEquals(BLANK_WINDOW_PREF, "browser.startup.blankWindow");
+});
+
+Deno.test("RC11 A1, source text: the blank window is held back before BrowserGlue's app-startup", () => {
+  const module = read("chrome/modules/HuneFirstRun.sys.mjs");
+  const register = module.slice(module.indexOf("export function register()"));
+  // On the default branch (not saved: later starts keep the blank window),
+  // for the start that will show the tour, before the handler is added.
+  assert(
+    /holdBlankWindow\(Services\.prefs\.getDefaultBranch\(""\), opensNow\(true\)\)/
+      .test(register),
+  );
+  assert(
+    register.indexOf("holdBlankWindow(") < register.indexOf("registerFactory("),
+  );
+  // BrowserGlue imports NoranekoStartup first thing, before its observer
+  // gets "app-startup" (where the blank window opens)...
+  const patch = Deno.readTextFileSync(
+    path.join(HERE, "../tools/patches/browser-modules-BrowserGlue.sys.patch"),
+  );
+  assert(
+    /\+\s+ChromeUtils\.importESModule\("resource:\/\/noraneko\/modules\/NoranekoStartup\.sys\.mjs"\)/
+      .test(patch),
+  );
+  // ...and NoranekoStartup registers the first run before its first await,
+  // after seeding the window size that makes the blank window open.
+  const startup = read(
+    "../browser-features/modules/modules/NoranekoStartup.sys.mts",
+  );
+  const iife = startup.slice(startup.indexOf("(async () => {"));
+  const reg = iife.indexOf("HuneFirstRun.sys.mjs");
+  assert(reg > 0 && (iife.indexOf("await") < 0 || reg < iife.indexOf("await")));
+  assert(
+    startup.indexOf("seedWindowSize(") < startup.indexOf("(async () => {"),
+  );
+  assert(
+    !/^await\s/m.test(startup.slice(0, startup.indexOf("(async () => {"))),
+  );
+});
+
+Deno.test("RC11 A1: the windows open when the tour opens are recorded for the QA", () => {
+  const g = globalThis as unknown as Record<string, unknown>;
+  const blank = {
+    document: {
+      documentElement: {
+        getAttribute: (
+          a: string,
+        ) => (a === "windowtype" ? "navigator:blank" : null),
+      },
+    },
+    location: { href: "chrome://browser/content/browser.xhtml" },
+  };
+  g.Services = {
+    prefs: { setBoolPref: () => {} },
+    wm: {
+      getEnumerator: (type: string | null) => type === null ? [blank] : [],
+    },
+    ww: {
+      registerNotification: () => {},
+      unregisterNotification: () => {},
+      openWindow: () => {
+        throw new Error("no window");
+      },
+    },
+    startup: {
+      enterLastWindowClosingSurvivalArea: () => {},
+      exitLastWindowClosingSurvivalArea: () => {},
+    },
+  };
+  const error = console.error;
+  console.error = () => {};
+  try {
+    openModal();
+  } finally {
+    console.error = error;
+  }
+  assertEquals(lastRun.windowsAtOpen, ["navigator:blank"]);
+  assertEquals(lastRun.browserWindowsAtOpen, 0);
+  const qa = read("qa-newtab.ts");
+  assert(
+    qa.includes("run.windowsAtOpen"),
+    "the QA fails on a window behind the tour",
+  );
 });

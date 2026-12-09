@@ -127,6 +127,7 @@ globalThis.HuneLocales.hi = {
   "15 min": "15 मिनट",
   "30 min": "30 मिनट",
   "1 hour": "1 घंटा",
+  "minutes": "मिनट",
   "Never": "कभी नहीं",
   "Passwords": "पासवर्ड",
   "Offer to save passwords": "पासवर्ड सहेजने के लिए पूछें",

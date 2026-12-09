@@ -352,7 +352,7 @@
               hint: "Up to {n} px",
               pref: "hune.urlbar.width",
               type: "int",
-              fallback: 720,
+              fallback: 1080,
               min: 360,
               max: 1200,
               step: 40,
@@ -558,13 +558,10 @@
               keywords: "unload memory discard sleep",
             },
             {
-              kind: "select",
+              kind: "custom",
               sub: true,
               label: "After",
-              type: "custom",
-              options: [["15", "15 minutes"], ["30", "30 minutes"], ["60", "1 hour"]],
-              get: () => String(core.readSleepMinutes(prefs)),
-              set: (v) => core.setSleepMinutes(prefs, Number(v)),
+              render: renderSleepMinutes,
               enabled: () => core.readSleepEnabled(prefs),
               watch: [UNLOAD_PREF],
               keywords: "unload minutes inactive",
@@ -1506,6 +1503,39 @@
     } catch (_) {
       dir.reveal();
     }
+  }
+
+  /** After how many minutes an inactive tab sleeps: a free value, the usual ones as a list. */
+  function renderSleepMinutes(box) {
+    const input = document.createElement("input");
+    input.type = "number";
+    input.className = "field number";
+    input.min = "1";
+    input.step = "1";
+    input.setAttribute("list", "hune-sleep-presets");
+    input.setAttribute("aria-label", t("After"));
+    const list = document.createElement("datalist");
+    list.id = "hune-sleep-presets";
+    for (const m of [...core.SLEEP_MINUTES, 120, 240]) {
+      const option = document.createElement("option");
+      option.value = String(m);
+      list.append(option);
+    }
+    const unit = document.createElement("span");
+    unit.className = "state";
+    unit.textContent = t("minutes");
+    const draw = () => {
+      input.value = String(core.readSleepMinutes(prefs));
+    };
+    input.addEventListener("change", () => {
+      core.setSleepMinutes(prefs, input.value);
+      draw();
+    });
+    const observer = { observe: draw };
+    prefs.addObserver(UNLOAD_PREF, observer);
+    addEventListener("unload", () => prefs.removeObserver(UNLOAD_PREF, observer));
+    draw();
+    box.append(input, list, unit);
   }
 
   /** The memory that puts tabs to sleep, in GB (the pref is in MB). */

@@ -126,6 +126,7 @@ globalThis.HuneLocales.ja = {
   "15 min": "15 分",
   "30 min": "30 分",
   "1 hour": "1 時間",
+  "minutes": "分",
   "Never": "しない",
   "Passwords": "パスワード",
   "Offer to save passwords": "パスワードの保存を確認する",

@@ -126,6 +126,23 @@
   padding-inline: var(--hune-peek-inset) !important;
 }
 
+/* RC11 (Thomas, B3): the rows ran past the card's end edge, glued to it.
+   sidebar-main kept the width it has in the layout, its padding added on
+   top: inside the card it takes the card's width, padding included, so the
+   rows keep a half gap from both edges. The card gets the page card's ring,
+   as every other card does. */
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"]) #sidebar-container > :is(sidebar-main, #hune-sidebar-head) {
+  box-sizing: border-box !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  align-self: stretch !important;
+}
+
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"]) #sidebar-container {
+  box-shadow: 0 0 0 1px var(--hune-card-ring), var(--shadow-2);
+}
+
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"])[hune-sidebar-peek] #sidebar-container,
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"]) #sidebar-container:focus-within {
   transform: none;
@@ -178,6 +195,29 @@
   transition: transform var(--hune-anim) var(--hune-ease-wind), opacity calc(var(--hune-anim) / 2) var(--hune-ease-soft);
 }
 
+/* RC11 (Thomas, B2): shown over the page, the bar's rounded bottom corners
+   cut the site with a notch. Its bottom is straight, and the site gets the
+   rounded top corners instead: two inverse corners in the bar's colour hang
+   under its bottom edge. */
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"])[hune-topbar-peek] #navigator-toolbox,
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"]) #navigator-toolbox:focus-within {
+  border-end-start-radius: 0 !important;
+  border-end-end-radius: 0 !important;
+}
+
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"])[hune-topbar-peek] #navigator-toolbox::after,
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"]) #navigator-toolbox:focus-within::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  height: var(--hune-r-tile);
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 100% 100%, transparent var(--hune-r-tile), var(--hune-peek-bg) calc(var(--hune-r-tile) + 0.5px)) left top / var(--hune-r-tile) var(--hune-r-tile) no-repeat,
+    radial-gradient(circle at 0 100%, transparent var(--hune-r-tile), var(--hune-peek-bg) calc(var(--hune-r-tile) + 0.5px)) right top / var(--hune-r-tile) var(--hune-r-tile) no-repeat;
+}
+
 /* Icons only, in and out (RC10, C2; hune-theme/icons-motion.ts): the
    sidebar's width is pinned where it was ("start"), then slides to where it
    goes ("run"). The attribute twice outranks the icons-only width
@@ -193,6 +233,17 @@
 
 :root[hune-theme][hune-icons-motion="run"][hune-icons-motion]:has(#tabbrowser-tabs[orient]) #sidebar-container {
   transition: width var(--hune-anim) var(--hune-ease-wind), min-width var(--hune-anim) var(--hune-ease-wind), max-width var(--hune-anim) var(--hune-ease-wind) !important;
+}
+
+/* RC11 (B1): while the width slides, the words would be cut mid-row: they
+   wait hidden and fade in once the sidebar has its width. */
+:root[hune-theme] #sidebar-container :is(.tab-label-container, #vertical-tabs-newtab-button > .toolbarbutton-text, .tab-group-label-container) {
+  transition: opacity var(--dur-fast) var(--hune-ease-soft);
+}
+
+:root[hune-theme][hune-icons-motion] #sidebar-container :is(.tab-label-container, #vertical-tabs-newtab-button > .toolbarbutton-text, .tab-group-label-container) {
+  opacity: 0 !important;
+  transition: none !important;
 }
 
 /* In compact mode the tab list does not rise beside the bookmarks bar. */

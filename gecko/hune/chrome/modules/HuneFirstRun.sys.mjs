@@ -16,6 +16,12 @@
 //
 // Not opened under automation (Marionette) or headless, where nothing can
 // close it, unless hune.firstrun.window says "always" (the QA run does).
+//
+// Firefox's early blank window (BrowserGlue, "app-startup", before any
+// command-line handler) opens once the profile has a saved window size,
+// which hune-theme/early.ts seeds on a new profile (RC6, C4). It stood
+// behind the tour, black, until the browser window took it over (RC11,
+// A1): at a start that shows the tour it is held back for this session.
 
 import {
   ALLOW_LOCAL_ICONS_PREF,
@@ -35,6 +41,8 @@ export const TEST_CLOSE_PREF = "hune.firstrun.testCloseMs";
 /** Tests only: where to save a picture of the window before that. */
 export const TEST_SHOT_PREF = "hune.firstrun.testShot";
 export const WINDOW_URL = "chrome://hune-pages/content/welcome.html";
+/** Firefox's early blank window at startup (BrowserGlue). */
+export const BLANK_WINDOW_PREF = "browser.startup.blankWindow";
 export const WIDTH = 1080;
 export const HEIGHT = 700;
 /** Native minimise and close; a dialog has no maximise and keeps its size. */
@@ -58,6 +66,18 @@ export function shouldOpen(
   if (mode === "never" || !initialLaunch || done || shown) return false;
   if (mode === "always") return true;
   return !automation && !headless;
+}
+
+/**
+ * Keeps Firefox's early blank window from opening at a start that shows the
+ * tour (RC11, A1): false on the default branch, which is not saved, so later
+ * starts keep it. `defaults` is the default pref branch. Returns whether it
+ * held it back.
+ */
+export function holdBlankWindow(defaults, willOpen) {
+  if (!willOpen) return false;
+  defaults.setBoolPref(BLANK_WINDOW_PREF, false);
+  return true;
 }
 
 /**
@@ -416,6 +436,8 @@ export const lastRun = {
   strayWindows: [],
   /** Command lines held back while the tour was open (RC10, A1). */
   deferred: 0,
+  /** Windows already open when the tour opened (RC11, A1): none. */
+  windowsAtOpen: [],
 };
 
 const pending = { tabs: [], spaces: null, watching: false };
@@ -489,6 +511,13 @@ export function openModal() {
   Services.prefs.setBoolPref(SHOWN_PREF, true);
   lastRun.opened = Date.now();
   lastRun.browserWindowsAtOpen = browserWindows();
+  lastRun.windowsAtOpen = [];
+  for (const w of Services.wm.getEnumerator(null)) {
+    lastRun.windowsAtOpen.push(
+      w.document?.documentElement?.getAttribute("windowtype") ||
+        String(w.location?.href ?? ""),
+    );
+  }
   lastRun.strayWindows = [];
   let tour = null;
   const observer = (subject, topic) => {
@@ -558,7 +587,11 @@ function onCommandLine(cmdLine) {
     deferRemote(cmdLine);
     return;
   }
-  const open = shouldOpen({
+  if (opensNow(initialLaunch)) openModal();
+}
+
+function opensNow(initialLaunch) {
+  return shouldOpen({
     done: Services.prefs.getBoolPref(DONE_PREF, false),
     shown: Services.prefs.getBoolPref(SHOWN_PREF, false),
     mode: Services.prefs.getStringPref(WINDOW_PREF, "auto"),
@@ -566,11 +599,19 @@ function onCommandLine(cmdLine) {
     automation: automated(),
     headless: headless(),
   });
-  if (open) openModal();
 }
 
-/** Called once at startup by NoranekoStartup.sys.mts. */
+/**
+ * Called once at startup by NoranekoStartup.sys.mts, which BrowserGlue
+ * imports first thing: before its "app-startup" opens the early blank
+ * window, and before the command line is handled.
+ */
 export function register() {
+  try {
+    holdBlankWindow(Services.prefs.getDefaultBranch(""), opensNow(true));
+  } catch (e) {
+    console.error(TAG, "early blank window", e);
+  }
   const handler = {
     handle(cmdLine) {
       try {

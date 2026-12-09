@@ -126,6 +126,7 @@ globalThis.HuneLocales.zh = {
   "15 min": "15 分钟",
   "30 min": "30 分钟",
   "1 hour": "1 小时",
+  "minutes": "分钟",
   "Never": "从不",
   "Passwords": "密码",
   "Offer to save passwords": "询问是否保存密码",

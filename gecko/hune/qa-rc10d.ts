@@ -258,7 +258,7 @@ const SELECTED = `return (async () => {
   };
   const row = tabs[0].getBoundingClientRect();
   const pill = tabs[0].querySelector(".tab-background").getBoundingClientRect();
-  // The wash, on the folder's own row (its tabs' rows carry its guide).
+  // What is behind the folder's own row (RC11, C1: the sidebar, no wash).
   const head = g.querySelector(".tab-group-label-container").getBoundingClientRect();
   const out = { row: [row.left, row.top, row.width, row.height].map(Math.round),
     pill: [pill.left, pill.top, pill.width, pill.height].map(Math.round),
@@ -305,6 +305,12 @@ export function selectedFaults(
   if (apart < 24) {
     out.push(
       `the selected pill ${x.selected} is barely apart from the wash ${x.wash}`,
+    );
+  }
+  // RC11 (C1): a tint at a low strength, not a plate (36 % was one).
+  if (apart > 130) {
+    out.push(
+      `the selected pill ${x.selected} is a plate on the sidebar ${x.wash}`,
     );
   }
   return out;

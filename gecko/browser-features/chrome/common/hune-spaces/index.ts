@@ -552,18 +552,26 @@ export default class HuneSpaces extends NoraComponentBase {
         const html = document.documentElement;
         const current = list.find((s) => s.selected);
         // A change of space: the tab list slides in from the side of the
-        // space it goes to (RC10, B4; space-theme.css).
+        // space it goes to (RC10, B4; space-theme.css). RC11 (D2): taken
+        // off and flushed first, so a second switch the same way restarts
+        // it, and kept for as long as the slide runs.
         if (current && lastSpace && current.id !== lastSpace) {
           const from = list.findIndex((s) => s.id === lastSpace);
           const to = list.indexOf(current);
+          const box = document.getElementById("tabbrowser-arrowscrollbox");
+          clearTimeout(switchTimer);
+          html.removeAttribute("hune-space-switching");
+          if (box) void getComputedStyle(box)?.animationName;
           html.setAttribute(
             "hune-space-switching",
             from >= 0 && to < from ? "prev" : "next",
           );
-          clearTimeout(switchTimer);
+          const ms = box
+            ? parseFloat(getComputedStyle(box)?.animationDuration ?? "0") * 1000
+            : 0;
           switchTimer = setTimeout(
             () => html.removeAttribute("hune-space-switching"),
-            400,
+            (ms || 0) + 100,
           );
         }
         lastSpace = current?.id ?? null;

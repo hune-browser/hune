@@ -223,10 +223,7 @@
 /* agent G3 (RC6 fix): the icons-only column and sleeping tabs. */
 :root {
   --hune-io-pitch: 40px;     /* one row of the icons-only column: a 32 px pill and 8 px */
-  --hune-io-band: 40px;      /* an open folder's tile and the band of its tabs */
-  --hune-io-guide-w: 2px;    /* the folder's guide down its tabs */
-  --hune-io-guide-x: 2px;    /* from the band's start */
-  --hune-io-wash-mix: 10%;   /* the folder's colour in the band (its tile has 20 %) */
+  --hune-io-band: 40px;      /* the row of a folder's tile */
   --hune-sleep-opacity: .55; /* a sleeping tab's icon, quieter */
   --hune-sleep-filter: grayscale(.85);
 }

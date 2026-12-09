@@ -186,6 +186,16 @@ export async function checkCtrlBCycle(
               },
             );
           }
+          // RC11 (B3): the rows keep a half gap from both edges of the card.
+          if (
+            !peek.tab || !peek.sidebar || peek.tab.l - peek.sidebar.l < 3 ||
+            peek.sidebar.r - peek.tab.r < 3
+          ) {
+            bad("the peeking sidebar's tab rows touch its edges", {
+              panel: peek.sidebar,
+              tab: peek.tab,
+            });
+          }
           await run(
             m,
             `document.documentElement.removeAttribute("hune-sidebar-peek"); gBrowser.selectedBrowser.focus(); return true;`,
@@ -538,6 +548,26 @@ export async function checkResizeGaps(
       await sleep(1000);
       const g = await run<Layout>(m, LAYOUT);
       d[`width ${width}`] = g;
+      // RC11 (B4): the step between two tab rows (their pills 2 px apart).
+      const rows = await run<number[]>(
+        m,
+        `return [...document.querySelectorAll("#vertical-tabs .tabbrowser-tab:not([hidden]) .tab-background")]
+           .slice(0, 2).map((e) => { const b = e.getBoundingClientRect(); return [b.top, b.bottom]; }).flat();`,
+      );
+      d[`rows ${width}`] = rows;
+      if (rows.length === 4 && rows[2] - rows[1] < 1) {
+        f.push(
+          finding(
+            "resize-gaps",
+            `at ${width} px two tab rows touch (gap ${
+              (rows[2] - rows[1]).toFixed(1)
+            } px)`,
+            JSON.stringify(rows),
+            "visible bug",
+            "hune/chrome/theme/sidebar.css",
+          ),
+        );
+      }
       if (!g.tab || !g.card || !g.sidebar) continue;
       const rtl = g.sidebar.l > g.card.l;
       const between = rtl ? g.tab.l - g.card.r : g.card.l - g.tab.r;

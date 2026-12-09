@@ -376,6 +376,11 @@ pref("hune.shortcuts", "{}");
 pref("sidebar.revamp", true);
 pref("sidebar.verticalTabs", true);
 pref("sidebar.visibility", "always-show");
+// Hune moves the sidebar itself (icons only: hune-theme/icons-motion.ts;
+// compact mode: compact.css). Firefox's own view transition on top of it
+// stretched a snapshot of the tab list, the labels squashed into glyphs
+// while the sidebar opened or closed (RC11, B1).
+pref("sidebar.animation.enabled", false);
 pref("sidebar.verticalTabs.dragToPinPromo.dismissed", true);
 pref("sidebar.main.tools", "bookmarks,history");
 pref("sidebar.new-sidebar.has-used", true);

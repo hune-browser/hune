@@ -53,6 +53,20 @@ const RGB = `
   };
 `;
 
+export interface Shift {
+  t: number;
+  x: number;
+}
+
+/**
+ * RC11 (D2): a slide the eye sees: at least 4 frames where the tab list is
+ * 4 px or more off its place, one of them 100 ms or more after the click.
+ */
+export function slideVisible(shifts: Shift[] | undefined): boolean {
+  const off = (shifts ?? []).filter((s) => Math.abs(s.x) >= 4);
+  return off.length >= 4 && off.some((s) => s.t >= 100);
+}
+
 /** Hue in degrees of an RGB colour, or null when it is (nearly) grey. */
 export function hueOf([r, g, b]: number[]): number | null {
   const max = Math.max(r, g, b);
@@ -255,10 +269,19 @@ export async function checkSpacesRc10(
          const box = document.getElementById("tabbrowser-arrowscrollbox");
          const read = () => ({ attr: root.getAttribute("hune-space-switching"),
            animation: getComputedStyle(box).animationName });
+         // RC11 (D2): the list's shift, frame by frame, during the switch.
+         const shifts = [];
+         const t0 = performance.now();
+         const sample = () => {
+           const m = new DOMMatrix(getComputedStyle(box).transform);
+           shifts.push({ t: Math.round(performance.now() - t0), x: Math.round(m.m41 * 10) / 10 });
+           if (performance.now() - t0 < 600) requestAnimationFrame(sample);
+         };
          const dots = document.querySelectorAll("#hune-spaces .hune-spaces-dot");
          dots[1].click();
+         requestAnimationFrame(sample);
          await wait(30);
-         const next = read();
+         const next = { ...read(), shifts };
          await wait(700);
          document.querySelectorAll("#hune-spaces .hune-spaces-dot")[0].click();
          await wait(30);
@@ -276,6 +299,9 @@ export async function checkSpacesRc10(
       sp.animation !== "hune-space-slide-prev"
     ) {
       fail("B4", "switching space does not slide by direction", slide);
+    }
+    if (!slideVisible(sn.shifts as unknown as Shift[])) {
+      fail("D2", "the space slide is not visible frame by frame", slide);
     }
 
     // ---- B2: every tab of space 1 closed, space 1 stays with a new tab

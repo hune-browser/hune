@@ -14,12 +14,12 @@
 //   split-symmetry   a two-page split in each compact mode: the panes fill
 //                    the card edge to edge, are as wide as each other, one
 //                    gap apart and rounded as the single page card (point 3).
-//   folder-corners   an open folder by day and by night: its box rounded at
-//                    the controls' radius on its four outer corners, its
-//                    rows a step in from both sides, the header's hover in
-//                    the box's shape; icons only: the folder's tile drawn
-//                    in the middle of its band (point 1), the size of a
-//                    tab's pill, open and folded (RC10, D1).
+//   folder-corners   an open folder by day and by night (RC11, C1): a
+//                    header row and its tabs one light step in, no plate
+//                    behind them and no guide down the side; icons only
+//                    (C2): the folder's tile the size of a tab's pill, on
+//                    the column of its tabs' pills, no band, open and
+//                    folded (RC10, D1).
 
 /// <reference path="../libs/@types/gecko/index.d.ts" />
 
@@ -535,45 +535,51 @@ const FOLDER = `
   const tabs = [...g.querySelectorAll(":scope > .tabbrowser-tab")].filter((t) => t.getBoundingClientRect().height > 0);
   return {
     control: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--r-control")),
-    head: { ...r(head), radii: corners(head) },
+    head: { ...r(head), radii: corners(head), bg: getComputedStyle(head).backgroundColor },
     tile: r(g.querySelector(".tab-group-label")),
-    tabs: tabs.map((t) => ({ ...r(t), radii: corners(t), pill: r(t.querySelector(".tab-background")), selected: t.selected })),
+    tabs: tabs.map((t) => ({ ...r(t), radii: corners(t), pill: r(t.querySelector(".tab-background")), selected: t.selected,
+      bg: getComputedStyle(t).backgroundColor, guide: getComputedStyle(t.querySelector(".tab-stack"), "::after").content })),
   };`;
 
 interface Folder {
   control: number;
-  head: Box & { radii: number[] };
+  head: Box & { radii: number[]; bg: string };
   tile: Box;
-  tabs: (Box & { radii: number[]; pill: Box; selected: boolean })[];
+  tabs: (Box & {
+    radii: number[];
+    pill: Box;
+    selected: boolean;
+    bg: string;
+    guide: string;
+  })[];
 }
 
-/** An open folder in the full sidebar: its box and its rows. */
+/** Whether a computed colour paints nothing. */
+const clear = (c: string) => c === "transparent" || /, 0\)$/.test(c);
+
+/**
+ * RC11 (C1): an open folder in the full sidebar is a header row and its
+ * tabs a light step in, nothing drawn round them: no box behind the header
+ * or the rows (unless the header is hovered), no guide down the side.
+ */
 export function folderFaults(x: Folder, hovered = false): string[] {
   const out: string[] = [];
-  const c = x.control;
-  const [hs, he, hee, hes] = x.head.radii;
-  if (!near(hs, c, 0.5) || !near(he, c, 0.5) || hee || hes) {
-    out.push(
-      `${
-        hovered ? "hovered " : ""
-      }header corners ${x.head.radii}, not ${c},${c},0,0`,
-    );
+  if (!hovered && !clear(x.head.bg)) {
+    out.push(`the open folder's header has a plate ${x.head.bg}`);
   }
-  const last = x.tabs[x.tabs.length - 1];
-  if (last) {
-    const [s, e, ee, es] = last.radii;
-    if (s || e || !near(ee, c, 0.5) || !near(es, c, 0.5)) {
-      out.push(`last row's corners ${last.radii}, not 0,0,${c},${c}`);
-    }
-  }
+  const steps = new Set<number>();
   for (const t of x.tabs) {
-    const start = t.pill.l - t.l, end = t.r - t.pill.r;
-    if (!near(start, end) || start <= 0) {
-      out.push(`a row's pill sits ${start} / ${end} px in from the box`);
-      break;
+    if (!clear(t.bg)) out.push(`a folder's row has a plate ${t.bg}`);
+    if (t.guide && t.guide !== "none" && t.guide !== "normal") {
+      out.push(`a folder's row has a guide (${t.guide})`);
     }
+    steps.add(Math.round(t.pill.l - x.head.l));
   }
-  return out;
+  const [step] = steps;
+  if (steps.size > 1 || !(step >= 4 && step <= 20)) {
+    out.push(`the folder's tabs sit ${[...steps]} px in, not one light step`);
+  }
+  return [...new Set(out)];
 }
 
 /** The tile of a folder against a tab's pill, both in icons only (D1). */
@@ -586,24 +592,22 @@ export function tileFaults(tile: Box, pill: Box | null | undefined): string[] {
     : [`the folder's tile is ${tw} x ${th} px, a tab's pill ${pw} x ${ph} px`];
 }
 
-/** Icons only: the folder's tile and the band of its tabs. */
+/** Icons only: the open folder's tile over its tabs' pills (RC11, C2). */
 export function bandFaults(x: Folder): string[] {
-  // RC10 (D1, Thomas): the tile is a tab's pill, in the middle of the band.
+  // RC10 (D1, Thomas): the tile is a tab's pill.
   const out = tileFaults(x.tile, x.tabs[0]?.pill);
-  if (!near((x.tile.l + x.tile.r) / 2, (x.head.l + x.head.r) / 2)) {
-    out.push(
-      `the tile ${x.tile.l}-${x.tile.r} is off the band ${x.head.l}-${x.head.r}`,
-    );
+  if (!clear(x.head.bg)) {
+    out.push(`the open tile's row has a band ${x.head.bg}`);
   }
   for (const t of x.tabs) {
-    if (!near(t.l, x.head.l) || !near(t.r, x.head.r)) {
-      out.push(`a tab's band ${t.l}-${t.r}, the tile ${x.head.l}-${x.head.r}`);
+    if (!near((t.pill.l + t.pill.r) / 2, (x.tile.l + x.tile.r) / 2)) {
+      out.push(
+        `a pill ${t.pill.l}-${t.pill.r} is off the tile's column ${x.tile.l}-${x.tile.r}`,
+      );
       break;
     }
-    if (t.pill.l < t.l - 0.5 || t.pill.r > t.r + 0.5) {
-      out.push(
-        `a pill ${t.pill.l}-${t.pill.r} runs out of its band ${t.l}-${t.r}`,
-      );
+    if (!clear(t.bg)) {
+      out.push(`a folder's tab has a band ${t.bg}`);
       break;
     }
   }

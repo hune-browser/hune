@@ -173,21 +173,26 @@
 
 /* RC10 (B4): the tab list slides in a short way from the side of the
    space it goes to (the next space from the end, the previous from the
-   start), in the user's duration. Above misc.css's own entrance. */
+   start), in the user's duration. Above misc.css's own entrance.
+   RC11 (D2, Thomas: no visible slide): 28 px over 0.8 x 240 ms with the
+   wind's ease was 82 % done after 50 ms, three frames, while the switch
+   itself repaints the window: nothing was left to see. Now 40 px over
+   twice the user's duration with the soft ease (75 % at 100 ms at
+   Normal); hune-spaces restarts it at every switch. */
 @keyframes hune-space-slide-next {
-  from { opacity: 0; transform: translateX(calc(var(--hune-inline-sign, 1) * 28px)); }
+  from { opacity: 0; transform: translateX(calc(var(--hune-inline-sign, 1) * 40px)); }
 }
 
 @keyframes hune-space-slide-prev {
-  from { opacity: 0; transform: translateX(calc(var(--hune-inline-sign, 1) * -28px)); }
+  from { opacity: 0; transform: translateX(calc(var(--hune-inline-sign, 1) * -40px)); }
 }
 
 :root[hune-theme][hune-space-switching="next"] #tabbrowser-tabs #tabbrowser-arrowscrollbox {
-  animation: hune-space-slide-next calc(var(--hune-anim) * .8) var(--hune-ease-wind);
+  animation: hune-space-slide-next calc(var(--hune-anim) * 2) var(--hune-ease-soft);
 }
 
 :root[hune-theme][hune-space-switching="prev"] #tabbrowser-tabs #tabbrowser-arrowscrollbox {
-  animation: hune-space-slide-prev calc(var(--hune-anim) * .8) var(--hune-ease-wind);
+  animation: hune-space-slide-prev calc(var(--hune-anim) * 2) var(--hune-ease-soft);
 }
 
 @media (prefers-reduced-motion: reduce) {

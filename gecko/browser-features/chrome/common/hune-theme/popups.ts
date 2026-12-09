@@ -5,13 +5,22 @@
 // While a menu or a panel is open the chrome under it shows no hover
 // (RC6, O5): the root carries hune-popup-open and overlays.css drops the
 // hover look of the rows and buttons, so nothing seems to answer the
-// pointer but the menu. Tooltips do not count.
+// pointer but the menu. Tooltips do not count, nor the hover previews of a
+// tab or a folder: they are panels, and counting them made the tab preview
+// hide itself (folders.css hides the previews while a popup is open) half a
+// second after it showed, for as long as it stayed open (RC11, D1).
 
 export const POPUP_OPEN_ATTR = "hune-popup-open";
 
+/** Firefox's hover previews: panels that follow the pointer, not hold it. */
+export const HOVER_PREVIEWS = ["tab-preview-panel", "tabgroup-preview-panel"];
+
 /** Whether an opened element is a menu or panel that holds the pointer. */
-export function holdsPointer(el: { localName?: string } | null): boolean {
+export function holdsPointer(
+  el: { localName?: string; id?: string } | null,
+): boolean {
   const name = el?.localName ?? "";
+  if (HOVER_PREVIEWS.includes(el?.id ?? "")) return false;
   return name === "menupopup" || name === "panel";
 }
 

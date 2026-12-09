@@ -20,11 +20,11 @@
    and margin, and the field fills it. */
 :root[hune-theme]:not([hune-urlbar-placed]) #urlbar-container > #urlbar,
 :root[hune-theme]:not([hune-urlbar-placed]) #urlbar:not([breakout-extend]) {
-  max-width: min(720px, 60vw) !important;
+  max-width: min(1080px, 60vw) !important;
 }
 
 :root[hune-theme]:not([hune-urlbar-placed]) #urlbar-container {
-  min-width: min(720px, 60vw) !important;
+  min-width: min(1080px, 60vw) !important;
 }
 
 :root[hune-theme][hune-urlbar-placed] #urlbar-container {
@@ -63,10 +63,13 @@
   display: flex;
 }
 
+/* The reload button's own image (Firefox's toolbarbutton-icons.css):
+   chrome://browser/skin/reload.svg does not exist, the button showed as an
+   empty square (RC11, B6). */
 :root[hune-theme] #hune-urlbar-reload > .urlbar-icon {
   -moz-context-properties: fill, fill-opacity;
   fill: currentColor;
-  list-style-image: url("chrome://browser/skin/reload.svg");
+  list-style-image: url("chrome://global/skin/icons/reload.svg");
 }
 
 /* Firefox's "remote control" stripes (Marionette, automated tests only)

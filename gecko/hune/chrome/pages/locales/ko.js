@@ -126,6 +126,7 @@ globalThis.HuneLocales.ko = {
   "15 min": "15분",
   "30 min": "30분",
   "1 hour": "1시간",
+  "minutes": "분",
   "Never": "안 함",
   "Passwords": "비밀번호",
   "Offer to save passwords": "비밀번호 저장 제안",

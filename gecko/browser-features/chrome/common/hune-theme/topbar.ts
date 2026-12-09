@@ -15,8 +15,8 @@ export const PLACED_ATTR = "hune-urlbar-placed";
 /** The address is in the sidebar and the sidebar rises beside the bookmarks bar. */
 export const RISES_ATTR = "hune-sidebar-rises";
 
-/** Widest the address field gets, in CSS pixels (hune.urlbar.width). */
-export const URLBAR_MAX = 720;
+/** Widest the address field gets, in CSS pixels (hune.urlbar.width; RC11, B7). */
+export const URLBAR_MAX = 1080;
 
 export const URLBAR_ALIGN_PREF = "hune.urlbar.align";
 export const URLBAR_WIDTH_PREF = "hune.urlbar.width";
@@ -28,7 +28,7 @@ export function parseUrlbarAlign(value: unknown): UrlbarAlign {
   return value === "center" || value === "right" ? value : "left";
 }
 
-/** The field's widest width in px: a number from 360 to 1200, else 720. */
+/** The field's widest width in px: a number from 360 to 1200, else 1080. */
 export function parseUrlbarWidth(value: unknown): number {
   if (typeof value !== "number" || !Number.isFinite(value)) return URLBAR_MAX;
   return Math.min(1200, Math.max(360, Math.round(value)));

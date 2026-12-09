@@ -127,6 +127,7 @@ globalThis.HuneLocales.ru = {
   "15 min": "15 мин",
   "30 min": "30 мин",
   "1 hour": "1 час",
+  "minutes": "мин.",
   "Never": "Никогда",
   "Passwords": "Пароли",
   "Offer to save passwords": "Предлагать сохранять пароли",

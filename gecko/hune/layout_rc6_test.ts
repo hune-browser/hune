@@ -28,6 +28,11 @@ import {
 import { isResponsiveNotice } from "../browser-features/chrome/common/hune-theme/devtools.ts";
 import { holdsPointer } from "../browser-features/chrome/common/hune-theme/popups.ts";
 import {
+  parseUrlbarWidth,
+  placeUrlbar,
+  URLBAR_MAX,
+} from "../browser-features/chrome/common/hune-theme/topbar.ts";
+import {
   indicatorLabel,
   zoomLabel,
 } from "../browser-features/chrome/common/hune-zoom/types.ts";
@@ -299,6 +304,15 @@ Deno.test("O5: menus and panels mark the window, tooltips do not", () => {
   assert(holdsPointer({ localName: "panel" }));
   assert(!holdsPointer({ localName: "tooltip" }));
   assert(!holdsPointer(null));
+  // RC11 (D1): the hover previews are panels; counting them made the tab
+  // preview hide itself (folders.css) half a second after it showed.
+  assert(!holdsPointer({ localName: "panel", id: "tab-preview-panel" }));
+  assert(!holdsPointer({ localName: "panel", id: "tabgroup-preview-panel" }));
+  assert(
+    /:root\[hune-popup-open\] :is\(#tab-preview-panel, #tabgroup-preview-panel\)/
+      .test(css("folders.css")),
+    "the previews still hide while another menu is open",
+  );
   const tokens = css("tokens.css");
   const z = (n: string) =>
     Number(tokens.match(new RegExp(`--z-${n}: (\\d+)`))?.[1]);
@@ -342,4 +356,36 @@ Deno.test("G1: pages follow the theme unless the setting is off", () => {
   syncChromeScheme(prefs);
   assertEquals(ints.get(TOOLBAR_THEME_PREF), 0, "the window is night");
   assertEquals(ints.get(CONTENT_THEME_PREF) ?? 2, 2, "pages follow Windows");
+});
+
+Deno.test("RC11 B6: the reload button in the field draws Firefox's own reload image", () => {
+  const top = css("topbar.css");
+  const rule = top.slice(top.indexOf("#hune-urlbar-reload > .urlbar-icon {"));
+  const body = rule.slice(0, rule.indexOf("}"));
+  // The image #reload-button uses (toolbarbutton-icons.css); the old
+  // chrome://browser/skin/reload.svg does not exist in the runtime.
+  assert(
+    body.includes('url("chrome://global/skin/icons/reload.svg")'),
+    body,
+  );
+  assert(!/url\("chrome:\/\/browser\/skin\/reload\.svg"\)/.test(top));
+});
+
+Deno.test("RC11 B7: the address field is 1080 px wide by default", () => {
+  assertEquals(URLBAR_MAX, 1080);
+  assertEquals(parseUrlbarWidth(undefined), 1080);
+  assertEquals(placeUrlbar({ left: 260, right: 1800 }, 100, 1700).width, 1080);
+  const prefs = Deno.readTextFileSync(
+    new URL("./prefs/topbar.js", import.meta.url),
+  );
+  assert(/^pref\("hune\.urlbar\.width", 1080\);/m.test(prefs));
+  const settings = Deno.readTextFileSync(
+    new URL("./chrome/pages/settings.js", import.meta.url),
+  );
+  const row = settings.slice(settings.indexOf('pref: "hune.urlbar.width"'));
+  assert(
+    /^\s*type: "int",\s*fallback: 1080,/.test(row.slice(row.indexOf("\n"))),
+  );
+  // Before the field is placed: the same width, no jump once it is.
+  assert(css("topbar.css").includes("min(1080px, 60vw)"));
 });
