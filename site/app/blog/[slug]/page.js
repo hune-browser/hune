@@ -8,6 +8,7 @@ import { headerSvg } from '../../../components/blogArt';
 import { CopyButton, ReadingProgress } from '../../../components/BlogClient';
 import { repo } from '../../../components/links';
 import { posts, bySlug } from '../../../content/blog';
+import { SETS, DATA, machine } from '../../../content/bench';
 import { siteUrl } from '../../../content/site';
 
 // English only for now: when a locale is added, read it from the route.
@@ -75,6 +76,24 @@ function jsonLd(p) {
         { '@type': 'ListItem', position: 3, name: p.title, item: url },
       ],
     },
+    // The post's own measurements, downloadable (content/bench.js)
+    ...(p.dataset ? [{
+      '@context': 'https://schema.org',
+      '@type': 'Dataset',
+      name: 'Five browsers measured on one Windows PC: memory, start time, processor',
+      description: `Hune, Zen, Firefox, Chrome and Edge (and DuckDuckGo on a first start) measured on one PC (${machine}): memory at idle and with ten tabs, processes, idle processor, start to first page, heavy page load and a JavaScript test. Medians of five rounds, first start and normal use.`,
+      url,
+      creator: hune,
+      dateModified: SETS.warm.date,
+      temporalCoverage: `${SETS.first.date}/${SETS.warm.date}`,
+      isAccessibleForFree: true,
+      measurementTechnique: 'Local test pages served to each browser on a throwaway profile, five rounds, median kept; memory as the private working set of all its processes.',
+      variableMeasured: SETS.warm.rows.map((r) => r.label),
+      distribution: [
+        { '@type': 'DataDownload', encodingFormat: 'application/json', contentUrl: `${siteUrl}${DATA.json}` },
+        { '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${siteUrl}${DATA.csv}` },
+      ],
+    }] : []),
   ];
 }
 

@@ -62,6 +62,21 @@ ${tile(c, 410, 150, 380, 410, PAPER.tile)}
 <path d="M410 190 a40 40 0 0 1 40 -40 H750 a40 40 0 0 1 40 40 V250 H410 Z" style="fill:${PAPER.ink}"/>
 ${text(c, 600, 211, '22 DEC 2026', { size: 32, color: PAPER.tile, spacing: 4 })}
 ${arc(600, 400, 230)}`,
+  // The benchmark post: a stopwatch, the first stretch of its dial marked
+  stopwatch: (c) => {
+    const cx = 600; const cy = 382; const r = 172;
+    const at = (deg, rr) => [cx + rr * Math.sin((deg * Math.PI) / 180), cy - rr * Math.cos((deg * Math.PI) / 180)];
+    const [ex, ey] = at(118, r - 34);
+    const [hx, hy] = at(118, r - 52);
+    const ticks = Array.from({ length: 12 }, (_, i) => { const [x1, y1] = at(i * 30, r - 18); const [x2, y2] = at(i * 30, r - (i % 3 ? 30 : 40)); return `M${x1.toFixed(1)} ${y1.toFixed(1)} L${x2.toFixed(1)} ${y2.toFixed(1)}`; }).join(' ');
+    return `<rect x="566" y="140" width="68" height="30" rx="10" style="fill:${c.ink}"/><rect x="590" y="168" width="20" height="46" rx="4" style="fill:${c.ink}"/>
+<path d="M${at(42, r + 2)[0]} ${at(42, r + 2)[1]} l20 -20" style="stroke:${c.ink}" stroke-width="16" stroke-linecap="round"/>
+<circle cx="${cx}" cy="${cy}" r="${r}" style="fill:${c.tile};stroke:${c.ink}" stroke-width="4"/>
+<path d="${ticks}" style="stroke:${c.ink}" stroke-width="4" stroke-linecap="round" opacity=".3"/>
+<path d="M${cx} ${cy - (r - 34)} A${r - 34} ${r - 34} 0 0 1 ${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" style="stroke:${c.accent}" stroke-width="14" stroke-linecap="round"/>
+<path d="M${cx} ${cy} L${hx.toFixed(1)} ${hy.toFixed(1)}" style="stroke:${c.ink}" stroke-width="8" stroke-linecap="round"/>
+<circle cx="${cx}" cy="${cy}" r="14" style="fill:${c.ink}"/>`;
+  },
 };
 
 const FIGURES = {
@@ -96,9 +111,9 @@ const grid = (c, h) => {
   return `<path d="${[...v, ...hz].join('')}" fill="none" style="stroke:${c.ink}" stroke-width="1" opacity=".06" vector-effect="non-scaling-stroke"/>`;
 };
 
-const frame = (c, h, inner) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 ${h}" width="1200" height="${h}" aria-hidden="true" focusable="false">
-<rect width="1200" height="${h}" style="fill:${c.paper}"/>
-${grid(c, h)}
+const frame = (c, h, inner, withGrid = true) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 ${h}" width="1200" height="${h}" aria-hidden="true" focusable="false">
+${withGrid ? `<rect width="1200" height="${h}" style="fill:${c.paper}"/>
+${grid(c, h)}` : ''}
 ${inner}
 </svg>`;
 
@@ -108,12 +123,13 @@ const pick = (palette) => {
   return c;
 };
 
-export function headerSvg(motif, tag, palette = 'page') {
+// withGrid false: the page draws the grid behind it (the featured card, whose drawing does not fill its column)
+export function headerSvg(motif, tag, palette = 'page', withGrid = true) {
   const c = pick(palette);
   if (!HEADERS[motif]) throw new Error(`blogArt: unknown motif ${motif}`);
   return frame(c, 630, `${text(c, 64, 90, tag.toUpperCase(), { anchor: 'start' })}
 ${text(c, 1136, 94, 'Hune', { anchor: 'end', size: 42, color: c.ink, font: c.sans, spacing: -1 })}
-${HEADERS[motif](c)}`);
+${HEADERS[motif](c)}`, withGrid);
 }
 
 export function figureSvg(name, tag, palette = 'page') {
