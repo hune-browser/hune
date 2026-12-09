@@ -567,19 +567,18 @@
 }
 
 /* RC13 (B3, Thomas: in icons only a folder's tabs looked loose): the open
-   folder's colour runs on from its tile down its tabs as one band, a low
-   tint with rounded ends, as wide as the tile's row (--hune-io-band) on the
-   icons' column; the tile (20 %) stays on top of it. Each tab's piece of
-   the band is drawn behind its pill, its row's full height, so the pieces
-   meet with no seam. */
+   folder's colour runs on from under its tile down its tabs as one band, a
+   low tint as wide as the pills (the list clips anything wider) with a
+   rounded end; the tile (20 %) stays on top of it, the band starting at its
+   foot so the two tints never overlap. Each tab's piece of the band is
+   drawn behind its pill over its row's full height, so the pieces meet with
+   no seam. */
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder] {
   --hune-folder-band: color-mix(in oklab, var(--hune-folder-ink) 11%, transparent);
 }
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder]:not([collapsed], [hune-folder-away]) > .tab-group-label-container {
-  background-color: var(--hune-folder-band) !important;
-  border-start-start-radius: var(--r-control) !important;
-  border-start-end-radius: var(--r-control) !important;
+  background: linear-gradient(var(--hune-folder-band), var(--hune-folder-band)) center bottom / var(--h-md) calc((var(--hune-io-pitch) - var(--h-md)) / 2) no-repeat !important;
 }
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab:not([pinned]) .tab-stack {
@@ -592,14 +591,21 @@
   position: absolute;
   z-index: -1;
   inset-block: calc((var(--h-md) - var(--hune-io-pitch)) / 2);
-  inset-inline: calc((var(--h-md) - var(--hune-io-band)) / 2);
+  inset-inline: 0;
   background-color: var(--hune-folder-band);
   pointer-events: none;
 }
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab:not([pinned]):last-of-type .tab-stack::before {
-  border-end-start-radius: var(--r-control);
-  border-end-end-radius: var(--r-control);
+  border-end-start-radius: var(--r-sm);
+  border-end-end-radius: var(--r-sm);
+}
+
+/* RC13 (B7): a tab that plays sound keeps its close button on hover, like
+   any other (Firefox gives its place to the audio button, which Hune
+   hides: the sound badge on the icon mutes). */
+:root[hune-theme] #vertical-tabs .tabbrowser-tab:not([pinned]):is([soundplaying], [muted], [activemedia-blocked]) .tab-close-button {
+  display: flex !important;
 }
 
 /* "New tab" hidden by its setting (Settings > Tabs and spaces). */
