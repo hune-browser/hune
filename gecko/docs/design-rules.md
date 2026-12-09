@@ -1,0 +1,106 @@
+# Design rules
+
+Rules the interface keeps, each written so it can be checked. They come
+from Thomas's hand test of RC12 (`docs/prd-rc13.md`, A1): every one of them
+was broken somewhere. A rule that a measurement can check has a QA check in
+`hune/qa-rules.ts`, run by `hune/qa.ts` and CI; the others are checked by
+eye in the hand test and in review.
+
+The design direction itself (colours, type, shape, motion) is in `.da/`;
+these rules are about how the pieces sit together.
+
+| # | Rule | Checked by |
+| - | ---- | ---------- |
+| 1 | A field and the control beside it on its row are at least **8 px** apart. | `rule-field-gap` |
+| 2 | A control that appears on hover never covers a **status icon** (sound, sleeping). | `rule-hover-status` |
+| 3 | A progress that runs in the background is a **row of its list**, not a footnote under it. | hand test |
+| 4 | No element keeps a transient hidden state **after its animation**. | `rule-motion-settles`, `labels-after-toggle` |
+| 5 | A card has **one border**: one 1 px ring, on all four sides. | `compact-rings` |
+| 6 | A list inside a panel has no extra rule above its **first item**. | hand test |
+| 7 | A panel that opens from a button opens **on click**, not on hover. | hand test |
+
+## 1. 8 px between a field and its neighbour
+
+What broke: the space name field touched its icon tile in the welcome tour
+and the space editor (RC12).
+
+The rule: for every text field, the nearest control on its left and on its
+right, on the same row (sharing half the smaller height), not inside the
+field and not around it, stands 8 px or more from the field's box. Buttons
+inside a field (the address field's icons) are part of the field.
+
+Check: `rule-field-gap` measures the top bar, the sidebar's head (address
+field in the sidebar) and the space card. Pages (welcome tour, settings)
+follow the same rule; their own QA checks measure their pairs.
+
+## 2. Hover controls never cover a status icon
+
+What broke: a tab's close button, shown on hover, hid the sound badge and
+the sleeping moon (RC12, B7).
+
+The rule: what a hover adds (a close button, a menu button) takes free room
+or the place of a decoration (the favicon), never the place of something
+that tells a state. In the full list the moon steps left of the close
+button; in icons only the close button takes the favicon's place and the
+badges stay drawn above it.
+
+Check: `rule-hover-status` draws a tab with and without its badge, at rest
+and hovered: hovered, the badge keeps at least 70 % of its pixels, the close
+button is shown, and in the full list the badge's pixels and the close
+button do not overlap.
+
+## 3. A background progress is a row of its list
+
+What broke: the import's favicon fetch was a line of small text under the
+list of what is imported (RC12, C1).
+
+The rule: work that goes on while the user does something else shows as one
+more row of the list it belongs to, with the same spinner, count and check
+as the other rows, and never blocks Back or Continue.
+
+## 4. Nothing stays hidden after its motion
+
+What broke: after switching the sidebar with its button the tab words and
+the "New tab" words stayed invisible: a state meant for the length of a
+slide outlived it (RC12, B1).
+
+The rule: an attribute or class that hides or freezes something for a
+motion is removed when the motion ends, by a timer as well as by the
+motion's own end, and at once when the layout changes under it. 500 ms
+after any motion, every word of the sidebar and the top bar that is in view
+is drawn at full opacity.
+
+Check: `rule-motion-settles` runs each motion (icons only in and out,
+compact mode on and off, the peek in and out, a space switch) and reads,
+500 ms later, the window's motion attributes (`hune-icons-motion`,
+`hune-layout-motion`, `hune-layout-settling`, `hune-space-switching`) and
+the opacity of every word in view. `labels-after-toggle` does the same for
+every way of switching the layout, in a real window with a real cursor on
+CI.
+
+## 5. A card has one border
+
+What broke: in compact mode the page card and the side panel lost their
+ring on some sides while the top bar's peek had it (RC12, B8).
+
+The rule: a card's edge is one 1 px ring in the ring token
+(`--hune-card-ring`) on all four sides, never two lines and never a side
+without one. A ring that a neighbour could cover is drawn inside the card's
+edge. A shadow is not a border.
+
+Check: `compact-rings` paints the ring token red for the time of a read and
+counts the red pixels across each side of the page card, the peeking top
+bar and the floating sidebar: exactly one on each side.
+
+## 6. No rule above a list's first item
+
+What broke: the history submenu started with a separator (RC12, C5).
+
+The rule: a separator only ever stands between two groups of items; a list
+or a menu never starts or ends with one, and a heading is not followed by
+one.
+
+## 7. Panels open on click
+
+Decision recorded with Thomas (RC12, C5): a submenu or panel that opens from
+a button opens when it is clicked, not when the pointer passes over it.
