@@ -438,11 +438,9 @@ export async function checkRc13SettingsSearch(
       (n: number) => n > 3,
       30,
     );
-    const type = (q: string) =>
-      `const i = document.getElementById("filter"); i.value = ${
-        JSON.stringify(q)
-      }; i.dispatchEvent(new Event("input", { bubbles: true }));`;
+    const type = (q: string) => `type(${JSON.stringify(q)});`;
     const out = await m.executeScript(`
+      const type = (q) => { const i = document.getElementById("filter"); i.value = q; i.dispatchEvent(new Event("input", { bubbles: true })); };
       ${type("com")}
       const fold = (s) => s.normalize("NFD").replace(/\\p{M}/gu, "").toLowerCase();
       const hits = [...document.querySelectorAll("#results .hit")];
