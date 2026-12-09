@@ -16,6 +16,38 @@ Deno.test("dev/test and stage profiles opt into profile token isolation", async 
 const BASELINE_CSP_PREF =
   'user_pref("security.chrome_baseline_csp.enabled", false);';
 
+Deno.test("generated profiles do not persist a remote notification override", async () => {
+  const userJs = await generateUserJs(true);
+  assertEquals(userJs.includes("hune.notifications.enabled"), false);
+});
+
+Deno.test("feles-build test launches disable remote notifications only in the child environment", async () => {
+  const source = await Deno.readTextFile(
+    new URL("../feles-build.ts", import.meta.url),
+  );
+  const runTest = source.split("async function runTest")[1]?.split(
+    "async function runBuild",
+  )[0];
+  assertStringIncludes(
+    runTest ?? "",
+    'env: { FLOORP_DISABLE_REMOTE_NOTIFICATIONS: "1" }',
+  );
+});
+
+Deno.test("remote notification service honors the child environment opt-out", async () => {
+  const source = await Deno.readTextFile(
+    new URL(
+      "../../browser-features/modules/modules/remote-notifications/FloorpRemoteNotificationService.sys.mts",
+      import.meta.url,
+    ),
+  );
+  assertStringIncludes(
+    source,
+    'DISABLE_ENV = "FLOORP_DISABLE_REMOTE_NOTIFICATIONS"',
+  );
+  assertStringIncludes(source, "disabledByEnvironment()");
+});
+
 function countOccurrences(text: string, needle: string): number {
   return text.split(needle).length - 1;
 }
@@ -101,6 +133,7 @@ Deno.test(
           'user_pref("marionette.port", 5280);',
           'user_pref("hune.dev.port_offset", 100);',
           'user_pref("hune.os.server.port", 5275);',
+          'user_pref("hune.notifications.enabled", false);',
         ].join("\n"),
       );
 
@@ -109,6 +142,10 @@ Deno.test(
       assertEquals(/marionette\.port/.test(prefs), false);
       assertEquals(/hune\.dev\.port_offset/.test(prefs), false);
       assertEquals(/hune\.os\.server\.port/.test(prefs), false);
+      assertStringIncludes(
+        prefs,
+        'user_pref("hune.notifications.enabled", false);',
+      );
       assertStringIncludes(
         prefs,
         'user_pref("browser.startup.homepage", "https://example.com");',

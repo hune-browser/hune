@@ -203,6 +203,10 @@
     {
       "pattern": "^floorp\\.nma\\.hash_state$",
       "reason": "named in a comment and a README about a key Floorp dropped; no code reads it"
+    },
+    {
+      "pattern": "^floorp\\.privateContainer\\.userContextId$",
+      "reason": "not a pref of the browser: a host-side test checks that the runtime's private container patch does not use this name"
     }
   ],
   "builtOk": [

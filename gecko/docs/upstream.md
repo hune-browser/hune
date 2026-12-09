@@ -113,7 +113,23 @@ every 6 hours on the default branch (Linux, about a minute; also by hand:
   (100 % at once).
 
 Pull requests opened with the workflow's own token start no checks; see
-`docs/releases.md`, "Setup", for `HUNE_BOT_TOKEN`.
+`docs/releases.md`, "Setup", for `HUNE_BOT_TOKEN`. With neither that secret
+nor the repository setting "Allow GitHub Actions to create and approve pull
+requests", the branch is pushed but the pull request is refused and the run
+fails with that hint; the next run finds the branch without a pull request
+and opens it (a draft) once the setup is fixed.
+
+## State on 2026-12-09: Floorp v12.21.5, Firefox 162.0
+
+Floorp v12.21.5 (commit `b559d2cb`) locks Floorp-Runtime daily-1220
+(Firefox 162.0). The scheduled watch ran `update v12.21.5 --write` and
+pushed `upstream/floorp-v12.21.5`, then GitHub refused the pull request
+(neither `HUNE_BOT_TOKEN` nor the Actions setting). The same update,
+finished by hand, is on the branch `upstream-162` (`JOURNAL.md`,
+2026-12-09): 171 files taken, 822 deleted (Floorp removed its QA logs
+`docs/qa/`, its FDH tooling in `tools/` and the matching workflows), 15
+merged, 20 conflicts resolved. Not merged: the real-window autotest and
+Thomas's hand test (steps 4 and 5 below) are still to do.
 
 ## State on 2026-12-08 (#37, #4)
 

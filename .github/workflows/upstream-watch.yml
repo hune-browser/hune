@@ -166,8 +166,21 @@ jobs:
             echo "::notice::A pull request from $BRANCH exists (open or closed): nothing to do."
             exit 0
           fi
+          # Opening the pull request fails when the repository lets neither
+          # Actions nor HUNE_BOT_TOKEN create one (see the top of this file).
+          open_pr() {
+            if ! gh pr create --base "$BASE" --head "$BRANCH" "$@" \
+              --title "upstream: Floorp $FLOORP" --body-file "$RUNNER_TEMP/body.md"; then
+              echo "::error::$BRANCH is pushed but its pull request could not be opened: set the secret HUNE_BOT_TOKEN, or turn on \"Allow GitHub Actions to create and approve pull requests\" (Settings, Actions, General). The next run opens it."
+              exit 1
+            fi
+          }
+          # A branch without a pull request: an earlier run pushed it and
+          # could not open the pull request. Open it now, as a draft (its
+          # conflicts are in that run's log).
           if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
-            echo "::notice::$BRANCH already exists: nothing to do."
+            echo "Floorp published $FLOORP. \`hune/upstream.ts update $FLOORP --write\` was pushed to \`$BRANCH\` by an earlier run of the upstream watch, whose log lists the conflicts. Left to a person: gecko/docs/upstream.md, after --write." > "$RUNNER_TEMP/body.md"
+            open_pr --draft
             exit 0
           fi
           code=0
@@ -197,5 +210,4 @@ jobs:
             echo
             echo "Left to a person (gecko/docs/upstream.md, after --write): resolve conflicts, \`hune/strings.ts\` then \`--check\`, \`hune/rename.ts --check\`, \`deno install\`, \`hune/check.ts\`, \`deno task test:host\`, a Windows CI run, \`JOURNAL.md\`. Then a patch release."
           } > "$RUNNER_TEMP/body.md"
-          gh pr create --base "$BASE" --head "$BRANCH" "${draft[@]}" \
-            --title "upstream: Floorp $FLOORP" --body-file "$RUNNER_TEMP/body.md"
+          open_pr "${draft[@]}"
