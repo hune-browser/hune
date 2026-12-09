@@ -542,8 +542,13 @@ const FOLDER = `
     ctx.drawWindow(window, Math.round(x), Math.round(y), 1, 1, "rgb(255,0,255)");
     return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
   };
-  const beside = tabs.map((t) => { const p = t.querySelector(".tab-background").getBoundingClientRect();
-    const y = p.top + p.height / 2; return { band: read(p.left - 2, y), out: read(p.left - 7, y) }; });
+  // On the pills' column: the room between two pills (in the band) against
+  // the room above the folder's row (the sidebar).
+  const tile = g.querySelector(".tab-group-label").getBoundingClientRect();
+  const cx = tile.left + tile.width / 2;
+  const above = read(cx, head.getBoundingClientRect().top - 2);
+  const beside = [{ band: read(cx, head.getBoundingClientRect().bottom - 2), out: above }]
+    .concat(tabs.map((t) => ({ band: read(cx, t.getBoundingClientRect().top + 1), out: above })));
   return {
     beside,
     control: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--r-control")),
@@ -555,7 +560,10 @@ const FOLDER = `
 
 interface Folder {
   control: number;
-  /** Pixels beside each tab's pill: inside the band and past it (B3). */
+  /**
+   * Pixels on the pills' column (B3): under the tile, then above each tab's
+   * pill, each with the sidebar's pixel above the folder.
+   */
   beside?: { band: number[]; out: number[] }[];
   head: Box & { radii: number[]; bg: string };
   tile: Box;
@@ -615,8 +623,10 @@ export function tileFaults(tile: Box, pill: Box | null | undefined): string[] {
 export function bandFaults(x: Folder): string[] {
   // RC10 (D1, Thomas): the tile is a tab's pill.
   const out = tileFaults(x.tile, x.tabs[0]?.pill);
-  if (clear(x.head.bg)) {
-    out.push("the open tile's row has no band under it");
+  const apart = (p?: { band: number[]; out: number[] }) =>
+    p ? p.band.reduce((s, v, k) => s + Math.abs(v - p.out[k]), 0) : 0;
+  if (apart(x.beside?.[0]) < 6) {
+    out.push("the open tile has no band under it");
   }
   let below = x.head.b;
   for (const [i, t] of x.tabs.entries()) {
@@ -631,13 +641,10 @@ export function bandFaults(x: Folder): string[] {
       break;
     }
     below = t.b;
-    const px = x.beside?.[i];
-    const apart = px
-      ? px.band.reduce((s, v, k) => s + Math.abs(v - px.out[k]), 0)
-      : 0;
-    if (apart < 6) {
+    const px = x.beside?.[i + 1];
+    if (apart(px) < 6) {
       out.push(
-        `no band beside tab ${i}'s pill (${px?.band} against ${px?.out})`,
+        `no band above tab ${i}'s pill (${px?.band} against ${px?.out})`,
       );
       break;
     }

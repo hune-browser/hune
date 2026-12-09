@@ -215,6 +215,9 @@ const BADGE = `
     if (hover) InspectorUtils.addPseudoClassLock(tab, ":hover");
     await pause(wait);
     const shown = draw();
+    const ov = tab.querySelector(".tab-icon-overlay");
+    const os = ov ? getComputedStyle(ov) : null;
+    const overlay = os ? { img: os.listStyleImage.slice(0, 60), o: os.opacity, v: os.visibility, d: os.display, w: Math.round(ov.getBoundingClientRect().width), z: os.zIndex } : null;
     const style = document.createElementNS("http://www.w3.org/1999/xhtml", "style");
     style.textContent = hideCss;
     document.documentElement.append(style);
@@ -235,6 +238,8 @@ const BADGE = `
     }
     return { n, box: n ? { l: l + x, t: t + y, r: r + x + 1, b: b + y + 1 } : null,
       close: cs.visibility === "visible" && cb.width > 0 ? { l: cb.left, t: cb.top, r: cb.right, b: cb.bottom } : null,
+      overlay,
+      why: { display: cs.display, visibility: cs.visibility, w: Math.round(cb.width) },
       hovered: tab.matches(":hover") || hover };
   })();`;
 
@@ -282,8 +287,8 @@ export async function checkRuleHoverStatus(
       m,
       `return (async () => {
          const wait = (t) => new Promise((r) => setTimeout(r, t));
-         const sound = gBrowser.addTrustedTab("about:robots");
-         const sleeper = gBrowser.addTrustedTab("about:robots");
+         const sound = gBrowser.addTrustedTab("data:text/html,<title>Sound</title>sound");
+         const sleeper = gBrowser.addTrustedTab("data:text/html,<title>Asleep</title>asleep");
          const front = gBrowser.addTrustedTab("about:blank");
          await wait(1500);
          gBrowser.selectedTab = front;

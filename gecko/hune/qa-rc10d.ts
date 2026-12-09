@@ -267,6 +267,7 @@ const SELECTED = `return (async () => {
     // RC13 (B2): the small mark at the pill's start, in the folder's colour.
     mark: read(pill.left + 4, pill.top + pill.height / 2),
     wash: read(head.left + 3, head.top + head.height / 2),
+    side: read(head.left - 4, head.top + head.height / 2),
     expanded: document.getElementById("tabbrowser-tabs").hasAttribute("expanded") };
   // The same pill for a tab outside any folder: the normal selected look.
   const loose = gBrowser.addTrustedTab("data:text/html,<title>Loose</title>x");
@@ -304,7 +305,13 @@ export function hueGap(a: number, b: number): number {
  * at its start is in the folder's hue; the folder's row is tinted in it.
  */
 export function selectedFaults(
-  x: { selected: number[]; wash: number[]; mark: number[]; normal: number[] },
+  x: {
+    selected: number[];
+    wash: number[];
+    mark: number[];
+    normal: number[];
+    side?: number[];
+  },
   folder: number,
 ): string[] {
   const out: string[] = [];
@@ -327,9 +334,16 @@ export function selectedFaults(
   if (m === null || hueGap(m, folder) > 35) {
     out.push(`no mark in the folder's hue at the pill's start (${x.mark})`);
   }
+  // A low tint over the sand leans to its warmth: near the folder's hue,
+  // and apart from the sidebar beside the row.
   const w = hue(x.wash);
-  if (w === null || hueGap(w, folder) > 40) {
-    out.push(`the folder's row is not tinted in its colour (${x.wash})`);
+  if (
+    w === null || hueGap(w, folder) > 60 ||
+    (x.side && apart(x.wash, x.side) < 8)
+  ) {
+    out.push(
+      `the folder's row is not tinted in its colour (${x.wash}, sidebar ${x.side})`,
+    );
   }
   return out;
 }

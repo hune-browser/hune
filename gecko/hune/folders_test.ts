@@ -168,7 +168,7 @@ Deno.test("RC13 B3: icons only, an open folder's colour runs on under its tabs a
     head,
     tile,
     tabs: [tab(40), tab(80)],
-    beside: [band, band],
+    beside: [band, band, band],
   };
   assertEquals(bandFaults(good), []);
   // RC11's look: no band under the tile or beside the pills.
@@ -177,7 +177,7 @@ Deno.test("RC13 B3: icons only, an open folder's colour runs on under its tabs a
     bandFaults({
       ...good,
       head: { ...head, bg: "rgba(0, 0, 0, 0)" },
-      beside: [flat, flat],
+      beside: [flat, flat, flat],
     }).length,
     2,
   );

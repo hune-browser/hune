@@ -22,6 +22,7 @@ import {
   start,
 } from "./qa-core.ts";
 import { realPointer } from "./qa-sidebar.ts";
+import { decodePng, type Image } from "./visual-diff.ts";
 
 const QUIET = {
   "browser.aboutwelcome.enabled": false,
@@ -590,32 +591,38 @@ export async function checkNarrowSidebar(
 // ------------------------------------------------------------ B8 rings
 
 /**
- * Reads the 1 px ring of a card on its four sides, at the middle of each,
- * seven pixels across the edge, with the ring token painted red.
+ * Paints the ring token red and gives the card's box, in CSS pixels, and
+ * the window's device pixel ratio; the screenshot that follows is read in
+ * Deno, seven pixels across the middle of each side (`ringSides`).
  */
 const RINGS = `
   const [selector] = arguments;
-  const el = document.querySelector(selector);
-  // The ring token in a colour nothing else has, for the time of the read.
   document.documentElement.style.setProperty("--hune-card-ring", "rgb(255, 0, 0)");
-  el.getBoundingClientRect();
-  const b = el.getBoundingClientRect();
-  const read = (x, y) => {
-    const c = document.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
-    c.width = c.height = 1;
-    const g = c.getContext("2d");
-    g.drawWindow(window, Math.floor(x), Math.floor(y), 1, 1, "rgb(255,0,255)");
-    return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3);
-  };
-  const mx = b.left + b.width / 2, my = b.top + b.height / 2;
-  // Each side: from 3 px outside to 3 px inside, one pixel each.
-  const side = (x0, y0, dx, dy) => [-3, -2, -1, 0, 1, 2, 3].map((k) => read(x0 + dx * k, y0 + dy * k));
-  const out = { box: [b.left, b.top, b.right, b.bottom].map(Math.round),
-    top: side(mx, b.top, 0, 1), bottom: side(mx, b.bottom - 1, 0, -1),
-    start: side(b.left, my, 1, 0), end: side(b.right - 1, my, -1, 0) };
-  document.documentElement.style.removeProperty("--hune-card-ring");
-  return out;`;
+  const b = document.querySelector(selector).getBoundingClientRect();
+  return { box: [b.left, b.top, b.right, b.bottom], dpr: devicePixelRatio };`;
 
+/** The seven pixels across each side of a box, from 3 px outside in. */
+export function ringSides(
+  img: Image,
+  box: number[],
+  dpr: number,
+): Record<string, number[][]> {
+  const at = (x: number, y: number) => {
+    const px = Math.floor(x * dpr), py = Math.floor(y * dpr);
+    const i = (py * img.width + px) * 4;
+    return [img.data[i], img.data[i + 1], img.data[i + 2]];
+  };
+  const [l, t, r, b] = box;
+  const mx = (l + r) / 2, my = (t + b) / 2;
+  const side = (x0: number, y0: number, dx: number, dy: number) =>
+    [-3, -2, -1, 0, 1, 2, 3].map((k) => at(x0 + dx * k, y0 + dy * k));
+  return {
+    top: side(mx, t, 0, 1),
+    bottom: side(mx, b - 1, 0, -1),
+    start: side(l, my, 1, 0),
+    end: side(r - 1, my, -1, 0),
+  };
+}
 type Px = number[];
 
 /** Whether a pixel is the test ring's red (RINGS paints the ring token red). */
@@ -678,9 +685,19 @@ export async function checkCompactRings(
       for (const [what, script, selector] of cases) {
         if (script) await run(m, script);
         await sleep(900);
-        const x = await run<Record<string, Px[] | number[]>>(m, RINGS, [
+        const at = await run<{ box: number[]; dpr: number }>(m, RINGS, [
           selector,
         ]);
+        await sleep(150);
+        const img = await decodePng(await m.takeScreenshot({ full: false }));
+        await run(
+          m,
+          `document.documentElement.style.removeProperty("--hune-card-ring");`,
+        );
+        const x: Record<string, Px[] | number[]> = {
+          box: at.box,
+          ...ringSides(img, at.box, at.dpr),
+        };
         d[`${theme} ${what}`] = x;
         const bad: string[] = [];
         for (const side of ["top", "bottom", "start", "end"]) {
