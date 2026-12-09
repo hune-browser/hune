@@ -1,4 +1,3 @@
-import { Fragment } from 'react';
 import { Nav } from '../../components/Nav';
 import { Footer } from '../../components/sections/Footer';
 import { BrowserLogo } from '../../components/BrowserLogo';
@@ -8,8 +7,6 @@ import { CHECKED, columns, rows, groups, notShipped, measured } from '../../cont
 import '../sections.css';
 import '../roadmap/roadmap.css';
 import './compare.css';
-
-const UNIT_TITLES = { MB: 'Memory, in MB', '': 'Number of processes', '% of one core': 'Processor, in % of one core', ms: 'Time, in ms' };
 
 export const metadata = {
   title: { absolute: 'Compare Hune with Firefox, Zen, Arc, Chrome and Brave | Hune' },
@@ -59,24 +56,16 @@ export default function Compare() {
                 </tr>
               </thead>
               <tbody>
-                {measured.rows.map((r, k) => {
+                {measured.rows.map((r) => {
                   const nums = r.values.filter((v) => v !== null);
                   const bestV = r.better === 'low' ? Math.min(...nums) : Math.max(...nums);
-                  const head = r.unit !== measured.rows[k - 1]?.unit;
                   return (
-                    <Fragment key={r.label}>
-                      {head && (
-                        <tr className="c-perf-unit">
-                          <th scope="colgroup" colSpan={measured.columns.length + 1}>{UNIT_TITLES[r.unit] ?? r.unit}</th>
-                        </tr>
-                      )}
-                      <tr>
-                        <th scope="row">{r.label}</th>
-                        {r.values.map((v, i) => (
-                          <td key={i} data-best={v === bestV ? '' : undefined}>{v === null ? 'n/a' : v}</td>
-                        ))}
-                      </tr>
-                    </Fragment>
+                    <tr key={r.label}>
+                      <th scope="row">{r.label}</th>
+                      {r.values.map((v, i) => (
+                        <td key={i} data-best={v === bestV ? '' : undefined}>{v === null ? 'n/a' : <>{v}{r.unit && <small>{r.unit}</small>}</>}</td>
+                      ))}
+                    </tr>
                   );
                 })}
               </tbody>
