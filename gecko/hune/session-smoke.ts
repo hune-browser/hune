@@ -132,18 +132,32 @@ try {
   await m.executeScript(
     "gBrowser.selectedTab = gBrowser.addTrustedTab('about:settings');",
   );
-  const handles: string[] = await m.send("WebDriver:GetWindowHandles");
-  await m.send("WebDriver:SwitchToWindow", {
-    handle: handles[handles.length - 1],
-  });
-  await m.setContext("content");
-  steps.settingsSections = await poll(
-    () =>
-      m.executeScript(
-        "return document.querySelectorAll('#sections section').length;",
-      ),
-    (n: number) => n > 0,
-  );
+  // The window list can change right after a first start (the tour window
+  // closes as the browser window opens): a handle that was discarded is
+  // looked up again.
+  for (let attempt = 0; attempt < 8; attempt++) {
+    try {
+      const handles: string[] = await m.send("WebDriver:GetWindowHandles");
+      await m.send("WebDriver:SwitchToWindow", {
+        handle: handles[handles.length - 1],
+      });
+      await m.setContext("content");
+      steps.settingsSections = await poll(
+        () =>
+          m.executeScript(
+            "return document.querySelectorAll('#sections section').length;",
+          ),
+        (n: number) => n > 0,
+      );
+      break;
+    } catch (e) {
+      if (attempt === 7 || !/discarded|no such window/i.test(String(e))) {
+        throw e;
+      }
+      await new Promise((r) => setTimeout(r, 1000));
+      await m.setContext("chrome");
+    }
+  }
   steps.settingsTitle = await m.getTitle();
 
   // Console errors since start, after the idle time.
