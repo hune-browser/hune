@@ -303,7 +303,7 @@ export const measured = {
   takeaways: [
     ['Against the other Gecko browsers', 'Hune is ahead of Zen and Firefox on memory, processes, idle processor and page load. Firefox is faster on the JavaScript test.'],
     ['Against Chrome and Edge', 'Hune uses more memory (about twice at idle), more processor at idle and starts more slowly. It uses fewer processes with ten tabs and loads the heavy page faster.'],
-    ['Against DuckDuckGo', 'Hune uses less memory (about 320 MB against 440 MB at idle, 380 MB against 1.1 GB with ten tabs, 11 processes against 21) and loads the heavy page and runs the JavaScript test faster. DuckDuckGo uses less processor at idle (3.4 % against 8.1 %). Start time is about the same, around 1.85 s, with the caveat on how it was launched.'],
+    ['Against DuckDuckGo', 'Hune uses less memory (about 320 MB against 440 MB at idle, 390 MB against 1.1 GB with ten tabs, 11 processes against 21) and loads the heavy page and runs the JavaScript test faster. DuckDuckGo uses less processor at idle (3.4 % against 8.1 %). Start time is about the same, around 1.85 s, with the caveat on how it was launched.'],
     ['Why use it anyway', 'Hune sends no usage data, has no account and no sync service, and blocks trackers by default. That is a choice made in the design, not a trade-off measured here. Performance work comes next: nothing here is a final figure.'],
   ],
 };
