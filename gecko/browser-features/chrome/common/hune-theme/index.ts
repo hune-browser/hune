@@ -67,6 +67,8 @@ import {
   COMPACT_MODE_ATTR,
   COMPACT_MODE_PREF,
   COMPACT_PREF,
+  COMPACT_SIDEBAR_ATTR,
+  COMPACT_SIDEBAR_PREF,
   CONTENT_SCHEME_PREF,
   EARLIER_FOLDED_PREF,
   FOLD_EARLIER_PREF,
@@ -74,6 +76,7 @@ import {
   ONBOARDING_SHOWN_PREF,
   PAGES_SHEET,
   PALETTE_TOGGLE_EVENT,
+  parseCompactSidebar,
   THEME_ATTR,
   THEME_MODE_PREF,
   THEME_SHEET,
@@ -257,9 +260,20 @@ export default class HuneTheme extends NoraComponentBase {
         });
       }
     };
+    // How the sidebar comes back in compact mode (RC13, B9): pushing the
+    // page card (default) or floating over it (compact.css).
+    const applyCompactSidebar = () => {
+      root.setAttribute(
+        COMPACT_SIDEBAR_ATTR,
+        parseCompactSidebar(
+          Services.prefs.getStringPref(COMPACT_SIDEBAR_PREF, "push"),
+        ),
+      );
+    };
     applyAnimation();
     applyTheme();
     applyCompact();
+    applyCompactSidebar();
     let transparencyBack = () => {};
     try {
       transparencyBack = reduceTransparency(win);
@@ -273,6 +287,8 @@ export default class HuneTheme extends NoraComponentBase {
     Services.prefs.addObserver(THEME_MODE_PREF, themeObserver);
     Services.prefs.addObserver(COMPACT_PREF, compactObserver);
     Services.prefs.addObserver(COMPACT_MODE_PREF, compactObserver);
+    const compactSidebarObserver = { observe: applyCompactSidebar };
+    Services.prefs.addObserver(COMPACT_SIDEBAR_PREF, compactSidebarObserver);
     const animationObserver = { observe: applyAnimation };
     Services.prefs.addObserver(ANIMATION_MS_PREF, animationObserver);
     dark?.addEventListener("change", applyTheme);
@@ -625,6 +641,10 @@ export default class HuneTheme extends NoraComponentBase {
       Services.prefs.removeObserver(SITES_FOLLOW_PREF, themeObserver);
       Services.prefs.removeObserver(COMPACT_PREF, compactObserver);
       Services.prefs.removeObserver(COMPACT_MODE_PREF, compactObserver);
+      Services.prefs.removeObserver(
+        COMPACT_SIDEBAR_PREF,
+        compactSidebarObserver,
+      );
       Services.prefs.removeObserver(ANIMATION_MS_PREF, animationObserver);
       root.style.removeProperty("--hune-anim");
       dark?.removeEventListener("change", applyTheme);
