@@ -18,8 +18,9 @@
 //                 has the same size for two colours and after a reset.
 //   tabs-rc6      B5 "Put to sleep" in the tab menu; B6 a tab dragged onto
 //                 the page shows the left and right zones and splits; B7
-//                 and O4 a folder's tabs: short step, a guide, no shadow on
-//                 the selected one; O1 folders drawn in icons only and
+//                 and O4 a folder's tabs: one light step, no guide (RC11,
+//                 C1), no shadow on the selected one; O1 folders drawn in
+//                 icons only and
 //                 compact modes and back; folders stay where they are put,
 //                 among loose tabs, after a move (the drag's own gesture is
 //                 Firefox's: eyes); a black favicon on a light plate at
@@ -679,10 +680,16 @@ export async function checkTabsRc6(
       [id],
     );
     d.guide = guide;
-    if (guide.step !== null && (guide.step as number) > 10) {
-      fail(`a folder's tabs step in ${guide.step} px (over 10)`, guide);
+    // RC11 (C1, Thomas, 2026-12-09): the guide is gone and the step alone
+    // tells a folder's tabs, one light step (folder-corners' 4 to 20 px;
+    // folders.css sets 12). RC6 wanted 10 px at most beside a guide.
+    if (
+      guide.step !== null &&
+      ((guide.step as number) < 4 || (guide.step as number) > 20)
+    ) {
+      fail(`a folder's tabs step in ${guide.step} px (not 4 to 20)`, guide);
     }
-    if (!guide.guide) fail("a folder's tabs have no thin guide", guide);
+    if (guide.guide) fail("a folder's tabs still have a guide", guide);
     if (guide.shadow !== "none") {
       fail("the selected tab in a folder has a shadow", guide);
     }

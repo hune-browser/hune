@@ -10,7 +10,8 @@
 //                   it was opened again; no icon by default when asked; the
 //                   sidebar's two buttons hidden by their settings; the
 //                   folder's tile in icons only is big enough and drawn, and
-//                   its tabs carry the folder's guide (RC6). folder-kept
+//                   its tabs carry no guide down the side (RC11, C1 and C2;
+//                   RC6 asked for one). folder-kept
 //                   moved to qa-rc6sidebar.ts (no kept folders since RC6).
 //   sleep-icon      a sleeping tab keeps its favicon (quieter) and shows the
 //                   sleep mark: at the end of its row, or on the icon's
@@ -218,7 +219,8 @@ export async function checkFoldersRc5(
       fail("the New tab setting does not hide and show it", buttons);
     }
 
-    // 5. The folder's tab rail in the full sidebar, then in icons only.
+    // 5. The folder's tab rail in the full sidebar, then in icons only
+    // (none since RC11: found, it fails).
     // RC6 (G3): the rail is judged by where it is drawn, not by its CSS: a
     // box of real size inside the list's visible height and the sidebar's
     // column, and, when the window can be read back, a pixel on it that
@@ -295,11 +297,16 @@ export async function checkFoldersRc5(
          })();`,
         [mode, id],
       );
+    // RC11 (C1 and C2, Thomas, 2026-12-09): an open folder is its header and
+    // its tabs a light step in, no band and no guide down the side, in the
+    // full sidebar and in icons only. The rail RC6 asked for is now a fault;
+    // the step and the selected tint are measured by folder-corners and
+    // tabs-rc6.
     const off = await rail("off");
     d.railFull = off;
-    if (!off.hasRail) {
+    if (off.guide) {
       fail(
-        "the tabs of an open folder carry no rail of its colour (full sidebar)",
+        "the tabs of an open folder still carry a rail down the side (full sidebar)",
         off,
       );
     }
@@ -311,9 +318,9 @@ export async function checkFoldersRc5(
       if ((icons.w as number) < 36 || (icons.h as number) < 36) {
         fail("a folder's tile in icons only is smaller than 36 px", icons);
       }
-      if (!icons.hasRail) {
+      if (icons.guide) {
         fail(
-          "the tabs of an open folder carry no rail of its colour (icons only)",
+          "the tabs of an open folder still carry a rail down the side (icons only)",
           icons,
         );
       }

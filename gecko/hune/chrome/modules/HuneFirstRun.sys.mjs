@@ -438,7 +438,25 @@ export const lastRun = {
   deferred: 0,
   /** Windows already open when the tour opened (RC11, A1): none. */
   windowsAtOpen: [],
+  /**
+   * Windows open then but off every screen, not counted above (2026-12-09):
+   * Firefox's graphics sanity test ("Test Page", 160 x 234, moved to
+   * 1e8, 1e9 by SanityTestChecks) runs at a profile's first start.
+   */
+  offScreenAtOpen: [],
 };
+
+/**
+ * Whether a window lies wholly outside the screen it is nearest to, so
+ * nobody can see it. `screen` is its avail rectangle.
+ */
+export function offScreen(
+  { x, y, w, h },
+  { left, top, width, height },
+) {
+  return x >= left + width || y >= top + height || x + w <= left ||
+    y + h <= top;
+}
 
 const pending = { tabs: [], spaces: null, watching: false };
 let tourOpen = false;
@@ -512,11 +530,21 @@ export function openModal() {
   lastRun.opened = Date.now();
   lastRun.browserWindowsAtOpen = browserWindows();
   lastRun.windowsAtOpen = [];
+  lastRun.offScreenAtOpen = [];
   for (const w of Services.wm.getEnumerator(null)) {
-    lastRun.windowsAtOpen.push(
-      w.document?.documentElement?.getAttribute("windowtype") ||
-        String(w.location?.href ?? ""),
+    const what = w.document?.documentElement?.getAttribute("windowtype") ||
+      String(w.location?.href ?? "");
+    const s = w.screen;
+    const hidden = !!s && offScreen(
+      { x: w.screenX, y: w.screenY, w: w.outerWidth, h: w.outerHeight },
+      {
+        left: s.availLeft,
+        top: s.availTop,
+        width: s.availWidth,
+        height: s.availHeight,
+      },
     );
+    (hidden ? lastRun.offScreenAtOpen : lastRun.windowsAtOpen).push(what);
   }
   lastRun.strayWindows = [];
   let tour = null;

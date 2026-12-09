@@ -25,6 +25,7 @@ import {
   looksFromStore,
   MAX_SPACES,
   MAX_TABS,
+  offScreen,
   openModal,
   remoteAction,
   setupSpaces,
@@ -942,4 +943,15 @@ Deno.test("RC11 A1: the windows open when the tour opens are recorded for the QA
     qa.includes("run.windowsAtOpen"),
     "the QA fails on a window behind the tour",
   );
+});
+
+Deno.test("2026-12-09: a window off every screen (the graphics sanity test) is not one behind the tour", () => {
+  const screen = { left: 0, top: 0, width: 1440, height: 900 };
+  // SanityTestChecks moves its 160 x 234 window to 1e8, 1e9.
+  assert(offScreen({ x: 1e8, y: 1e9, w: 160, h: 234 }, screen));
+  assert(offScreen({ x: -400, y: 10, w: 160, h: 234 }, screen));
+  // The early blank window, or any window on the screen, even partly.
+  assert(!offScreen({ x: 0, y: 0, w: 1440, h: 900 }, screen));
+  assert(!offScreen({ x: 1400, y: 880, w: 160, h: 234 }, screen));
+  assert(!offScreen({ x: -100, y: -100, w: 160, h: 234 }, screen));
 });

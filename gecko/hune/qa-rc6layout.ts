@@ -11,7 +11,8 @@
 //   compact-topbar     compact "full": the peeking top bar is a rounded
 //                      card and the page card does not move (C1); it comes
 //                      out of the window's top edge with the peeking
-//                      sidebar's inset (RC10, C1).
+//                      sidebar's inset (RC10, C1); its bottom straight with
+//                      two inverse corners under it (RC11, B2).
 //   sidebar-urlbar     address in the sidebar with the bookmarks bar shown:
 //                      no band above it, its edges and height are a tab
 //                      row's (C2, C3).
@@ -325,6 +326,7 @@ export async function checkCompactTopbar(
         radii: number[];
         bg: string;
         squareKids: string[];
+        under: { content: string; top: string; height: string; bg: string };
       }>(
         m,
         `const t = document.getElementById("navigator-toolbox"); const cs = getComputedStyle(t);
@@ -340,15 +342,34 @@ export async function checkCompactTopbar(
            const corner = (b.left <= tb.left + 1 || b.right >= tb.right - 1) && (b.top <= tb.top + 1 || b.bottom >= tb.bottom - 1);
            return corner && b.width > 0 && b.height > 0 && (parseFloat(c.borderTopLeftRadius) || 0) < 4 && (parseFloat(c.borderBottomRightRadius) || 0) < 4;
          }).map((e) => e.id || e.localName);
-         return { radii, bg: cs.backgroundColor, squareKids };`,
+         const a = getComputedStyle(t, "::after");
+         const under = { content: a.content, top: a.top, height: a.height, bg: a.backgroundImage };
+         return { radii, bg: cs.backgroundColor, squareKids, under };`,
       );
       d.before = before;
       d.peek = peek;
       d.style = style;
-      if (style.radii.length !== 4 || style.radii.some((r) => r < 16)) {
+      // RC11 (B2, 2026-12-09): the bar's rounded bottom corners cut the page
+      // with a notch. Its top corners stay round, its bottom is straight and
+      // the page gets rounded top corners instead: two inverse corners of
+      // 16 px hang under the bar (compact.css). Replaces RC10's "16 px on
+      // all four corners".
+      const [tl, tr, br, bl] = style.radii;
+      if (style.radii.length !== 4 || tl < 16 || tr < 16 || br || bl) {
         bad(
-          "the peeking top bar is not rounded at 16 px on all four corners",
+          "the peeking top bar is not rounded at 16 px on top and straight at the bottom",
           style.radii,
+        );
+      }
+      const u = style.under;
+      if (
+        !u || u.content === "none" || parseFloat(u.height) < 16 ||
+        !/radial-gradient[\s\S]*radial-gradient/.test(u.bg) ||
+        (!!peek.toolbox && Math.abs(parseFloat(u.top) - peek.toolbox.h) > 1)
+      ) {
+        bad(
+          "no inverse corners under the peeking top bar: the page's top corners are square",
+          u,
         );
       }
       if (style.squareKids.length) {
