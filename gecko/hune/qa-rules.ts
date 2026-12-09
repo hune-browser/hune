@@ -247,7 +247,8 @@ const BADGE = `
       close: cs.visibility === "visible" && cb.width > 0 ? { l: cb.left, t: cb.top, r: cb.right, b: cb.bottom } : null,
       overlay,
       why: { display: cs.display, visibility: cs.visibility, w: Math.round(cb.width) },
-      hovered: tab.matches(":hover") || hover };
+      hovered: tab.matches(":hover") || hover,
+      popupOpen: document.documentElement.hasAttribute("hune-popup-open") };
   })();`;
 
 export interface Badge {

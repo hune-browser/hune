@@ -220,7 +220,7 @@ Deno.test("B8: one ring, red under test, on each side", () => {
   );
   const css = read("hune/chrome/theme/compact.css");
   assert(
-    /outline: 1px solid var\(--hune-card-ring\) !important;\s*outline-offset: -1px !important;/
+    /#tabbrowser-tabbox::before \{[^}]*box-shadow: inset 0 0 0 1px var\(--hune-card-ring\);/
       .test(css),
   );
 });

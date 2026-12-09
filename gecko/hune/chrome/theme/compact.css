@@ -61,11 +61,21 @@
 /* RC13 (B8, Thomas: the ring was missing on some edges): in compact mode the
    page card's ring is one 1 px line drawn inside its edge, over the page,
    so nothing beside the card (the peeking sidebar, the top bar) can hide a
-   side of it; the soft shadow stays outside. */
+   side of it; the soft shadow stays outside. An outline did not paint over
+   the page (QA run 48427842443): a layer of its own above it does. */
 :root[hune-theme][hune-compact="true"]:not([sizemode="fullscreen"], [inDOMFullscreen]) #tabbrowser-tabbox {
+  position: relative;
   box-shadow: 0 6px 24px -8px var(--hune-card-shadow) !important;
-  outline: 1px solid var(--hune-card-ring) !important;
-  outline-offset: -1px !important;
+}
+
+:root[hune-theme][hune-compact="true"]:not([sizemode="fullscreen"], [inDOMFullscreen]) #tabbrowser-tabbox::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--hune-card-ring);
+  pointer-events: none;
 }
 
 /* RC12 (Thomas): the peeking sidebar pushes the page card instead of
@@ -231,7 +241,9 @@
   /* Solid while it floats over the page: the frame behind may be see-through. */
   background-color: var(--hune-peek-bg) !important;
   background-image: none !important;
-  box-shadow: 0 0 0 1px var(--hune-card-ring), var(--shadow-2);
+  /* RC13 (B8): !important, or frame.css's flat top bar (box-shadow none)
+     took its ring and shadow away. */
+  box-shadow: 0 0 0 1px var(--hune-card-ring), var(--shadow-2) !important;
   transition: transform var(--hune-anim) var(--hune-ease-wind), opacity calc(var(--hune-anim) / 2) var(--hune-ease-soft);
 }
 
