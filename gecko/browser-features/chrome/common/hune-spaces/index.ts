@@ -29,6 +29,7 @@ import {
 import { enabled } from "../workspaces/data/config.ts";
 import { tr, trCount } from "../hune-theme/locale.ts";
 import { spaceShortcut } from "../hune-theme/controller.ts";
+import { isIconsOnly as iconsOnlyIn } from "../hune-theme/layout.ts";
 import {
   readLooks,
   saveLook,
@@ -437,17 +438,7 @@ export default class HuneSpaces extends NoraComponentBase {
       // it again inside the container, so it does not share cookies.
       reopenInContainer(id);
     });
-    // Icons-only sidebar (RC12): the arrow beside the mark, shown on hover,
-    // goes to the next space (the wheel and the dots are hidden there).
-    const next = document.createElement("button");
-    next.className = "hune-spaces-next";
-    next.title = tr("Spaces");
-    next.setAttribute("aria-label", tr("Spaces"));
-    const chevron = iconSvg(document, "plus");
-    chevron.firstElementChild?.setAttribute("d", "M9 6l6 6-6 6");
-    next.append(chevron);
-    next.addEventListener("click", () => ctx()?.changeWorkspaceToNext());
-    root.append(name, next, dots, add);
+    root.append(name, dots, add);
     // Where another feature may add a row above the space bar (api.ts).
     const slot = document.createElement("div");
     slot.id = SIDEBAR_SLOT_ID;
@@ -503,9 +494,18 @@ export default class HuneSpaces extends NoraComponentBase {
       deleteCurrent,
       () => spaces().length,
     );
-    // A click on the name: the space's menu, above the name (#57).
+    // A click on the name: the space's menu, above the name (#57). In the
+    // icons-only column with more than one space (RC13, B6), the mark turns
+    // into an arrow on hover, in the same place: a click goes to the next
+    // space, Shift+click to the previous one; the menu stays on a right
+    // click.
     name.setAttribute("aria-haspopup", "menu");
-    name.addEventListener("click", () => {
+    name.addEventListener("click", (e) => {
+      if (iconsOnlyIn(document) && spaces().length > 1) {
+        if (e.shiftKey) ctx()?.changeWorkspaceToPrevious();
+        else ctx()?.changeWorkspaceToNext();
+        return;
+      }
       menu.popup.openPopup(name, "before_start");
     });
 
@@ -592,7 +592,10 @@ export default class HuneSpaces extends NoraComponentBase {
           showIcons && current ? lookOf(all, current.id).icon : "layers",
         );
         mark.classList.add("hune-spaces-mark");
-        name.replaceChildren(mark, label);
+        const arrow = iconSvg(document, "plus");
+        arrow.firstElementChild?.setAttribute("d", "M9 6l6 6-6 6");
+        arrow.classList.add("hune-spaces-arrow");
+        name.replaceChildren(mark, arrow, label);
         name.title = current?.name ?? "";
         // The dots and the name share one row: sidebar.css hides the name
         // (kept in the tooltip) when this many dots leave it under 8 letters.
