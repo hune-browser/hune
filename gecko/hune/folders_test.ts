@@ -13,7 +13,7 @@ import * as path from "@std/path";
 import { FIREFOX_GROUP_ITEMS } from "../browser-features/chrome/common/hune-tabs/menus.ts";
 import { bandFaults, folderFaults } from "./qa-geometry.ts";
 import { selectedFaults } from "./qa-rc10d.ts";
-import { slideVisible } from "./qa-rc10spaces.ts";
+import { listMoved } from "./qa-rc10spaces.ts";
 
 const ROOT = path.resolve(
   path.dirname(path.fromFileUrl(import.meta.url)),
@@ -143,45 +143,18 @@ Deno.test("RC11 C2: icons only, an open folder's tile over its tabs' pills, no b
   );
 });
 
-/** Progress of a cubic-bezier ease at time fraction x. */
-function ease([x1, y1, x2, y2]: number[], x: number): number {
-  const c = (a: number, b: number, t: number) =>
-    3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
-  let lo = 0, hi = 1;
-  for (let i = 0; i < 60; i++) {
-    const m = (lo + hi) / 2;
-    if (c(x1, x2, m) < x) lo = m;
-    else hi = m;
-  }
-  return c(y1, y2, (lo + hi) / 2);
-}
-
-Deno.test("RC11 D2: the space slide is still moving 100 ms after the switch", () => {
-  const css = read("hune/chrome/theme/space-theme.css");
-  const frame = read("hune/chrome/theme/frame.css");
-  const rule =
-    /hune-space-slide-next calc\(var\(--hune-anim\) \* ([\d.]+)\) var\((--hune-ease-\w+)\)/
-      .exec(css);
-  assert(rule, "the slide's duration and ease");
-  const curve = new RegExp(`${rule[2]}: cubic-bezier\\(([^)]+)\\)`).exec(frame);
-  assert(curve, `${rule[2]} is a cubic-bezier`);
-  const ms = 240 * Number(rule[1]);
-  const at = (t: number) => ease(curve[1].split(",").map(Number), t / ms);
-  assert(at(50) <= 0.6, `${Math.round(at(50) * 100)} % done after 50 ms`);
-  assert(at(100) <= 0.85, `${Math.round(at(100) * 100)} % done after 100 ms`);
-  const px = Number(
-    /translateX\(calc\(var\(--hune-inline-sign, 1\) \* (\d+)px\)\)/.exec(css)
-      ?.[1],
-  );
-  assert(px * (1 - at(100)) >= 4, "4 px or more left to see at 100 ms");
+Deno.test("RC13 B5: a space switch moves nothing in the tab list", () => {
+  const css = read("hune/chrome/theme/space-theme.css") +
+    read("hune/chrome/theme/misc.css");
+  assert(!/hune-space-switching|hune-space-slide/.test(css), "no slide CSS");
   const index = read("browser-features/chrome/common/hune-spaces/index.ts");
   assert(
-    /removeAttribute\("hune-space-switching"\);\s*if \(box\) void getComputedStyle/
-      .test(index),
-    "a switch the same way restarts the slide",
+    !/hune-space-switching|\.animate\(/.test(index),
+    "no slide driven from hune-spaces",
   );
-  assert(slideVisible([20, 40, 60, 80, 120].map((t) => ({ t, x: 10 }))));
-  assert(!slideVisible([{ t: 16, x: 12 }, { t: 33, x: 5 }, { t: 50, x: 2 }]));
+  assert(listMoved([{ t: 20, x: 10 }]));
+  assert(listMoved([{ t: 20, x: 0, o: 0.4 }]));
+  assert(!listMoved([{ t: 16, x: 0, o: 1 }, { t: 33, x: 0.4 }]));
 });
 
 Deno.test("CA-32 : Firefox's group entries of the tab menu are hidden", () => {

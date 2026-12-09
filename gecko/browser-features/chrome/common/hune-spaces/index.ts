@@ -543,8 +543,6 @@ export default class HuneSpaces extends NoraComponentBase {
       wheelQuietUntil = now + 250;
     }, { passive: false });
 
-    let lastSpace: string | null = null;
-    let switchTimer = 0;
     const dispose = createRoot((dispose) => {
       createEffect(() => {
         if (enabled() && workspacesDataStore.order.length) {
@@ -561,45 +559,8 @@ export default class HuneSpaces extends NoraComponentBase {
         root.hidden = list.length === 0;
         const html = document.documentElement;
         const current = list.find((s) => s.selected);
-        // A change of space: the tab list slides in from the side of the
-        // space it goes to (RC10, B4; space-theme.css). RC11 (D2): taken
-        // off and flushed first, so a second switch the same way restarts
-        // it, and kept for as long as the slide runs.
-        if (current && lastSpace && current.id !== lastSpace) {
-          const from = list.findIndex((s) => s.id === lastSpace);
-          const to = list.indexOf(current);
-          const box = document.getElementById("tabbrowser-arrowscrollbox");
-          clearTimeout(switchTimer);
-          html.removeAttribute("hune-space-switching");
-          if (box) void getComputedStyle(box)?.animationName;
-          const prev = from >= 0 && to < from;
-          html.setAttribute("hune-space-switching", prev ? "prev" : "next");
-          // RC12 (Thomas: still no slide): driven from here, not by a CSS
-          // animation that a reduced-motion or a rebuilt list can cancel.
-          const dur = parseFloat(
-            getComputedStyle(html)?.getPropertyValue("--hune-anim") ?? "0",
-          ) * 2;
-          const ms = dur > 0 ? dur : 0;
-          if (box && ms > 0) {
-            const dx = (prev ? -40 : 40) *
-              (getComputedStyle(html)?.getPropertyValue("--hune-inline-sign")
-                  .trim() === "-1"
-                ? -1
-                : 1);
-            box.animate(
-              [
-                { opacity: 0, transform: `translateX(${dx}px)` },
-                { opacity: 1, transform: "none" },
-              ],
-              { duration: ms, easing: "cubic-bezier(.22,.61,.36,1)" },
-            );
-          }
-          switchTimer = setTimeout(
-            () => html.removeAttribute("hune-space-switching"),
-            (ms || 0) + 100,
-          );
-        }
-        lastSpace = current?.id ?? null;
+        // RC13 (B5, Thomas): a change of space does not move the tab list;
+        // only the window's colour glides to the new one (misc.css).
         // The window's colour: only spaces that were given a look.
         const chosen = current ? all[current.id] : undefined;
         if (chosen) {
