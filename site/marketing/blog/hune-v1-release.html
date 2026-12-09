@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en" data-theme="day"><head><meta charset="utf-8">
+<link rel="stylesheet" href="kit.css">
+</head><body>
+<div class="page fig"><h3 class="t">How Hune checks an update</h3>
+      <div style="flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:16px;min-height:0"><div class="card" style="gap:12px;padding:24px 24px"><span class="n">1</span><span class="k">Fetch</span><p class="h" style="font-size:29px"><span class="mono" style="font-size:18px;letter-spacing:-.02em">hune-release.json</span></p><p class="p" style="font-size:23px">At launch, without cookies</p></div><div class="card sand" style="gap:12px;padding:24px 24px"><span class="n">2</span><span class="k">Signature</span><p class="h" style="font-size:29px">Ed25519</p><p class="p" style="font-size:23px">Checked with the key built into Hune</p></div><div class="card" style="gap:12px;padding:24px 24px"><span class="n">3</span><span class="k">Download</span><p class="h" style="font-size:29px">Size and SHA-256</p><p class="p" style="font-size:23px">Must match the list, or the file is deleted</p></div><div class="card" style="gap:12px;padding:24px 24px"><span class="n">4</span><span class="k">Restart</span><p class="h" style="font-size:29px">Update ready</p><p class="p" style="font-size:23px">Installed when you restart Hune</p></div></div>
+      <div class="card ghost" style="margin-top:20px;flex-direction:row;align-items:center;gap:16px;padding:18px 26px"><span class="tick"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg></span><p class="p" style="font-size:24px">A failed check stops the update. A failed install puts the old version back.</p></div></div>
+</body></html>

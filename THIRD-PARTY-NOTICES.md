@@ -146,12 +146,16 @@ page's text colour) and belong to their owners.
 The paths are in `site/content/logos.js`. simple-icons' CC0 dedication covers
 the files, not the trademarks they depict.
 
-The blog post on Arc's closing (`site/app/blog`) shows Arc's own mark, in its
-colours, next to Hune's, for the same nominative use: to name Arc.
+The blog post on Arc's closing (`site/app/blog`) shows Arc's own logo, in its
+colours, next to Hune's, for the same nominative use: to name Arc. It is drawn
+into the post's images (`site/marketing/blog/`, rendered to `site/public/blog/`).
+The blog's images also show the simple-icons marks of Zen, Chrome, Brave and
+Firefox (listed above) in a mock-up of Hune's import step, where the real
+interface shows each browser's own icon.
 
 | Mark | File | Source | Licence of the file |
 | --- | --- | --- | --- |
-| Arc | `site/public/brands/arc.svg` | The icon served by Arc's own site, <https://arc.net/favicon.svg>, downloaded 2026-12-09 and not altered (SHA-256 `951d9a7ceb23b9c9447e11abfe8b862ebeed774060e4c7f41c4b2603de3e3e70`) | None granted: the mark and the file belong to The Browser Company of New York; shown only to name Arc |
+| Arc | `site/public/brands/arc.svg` | Wikimedia Commons, [File:Arc (browser) logo.svg](https://commons.wikimedia.org/wiki/File:Arc_(browser)_logo.svg) (source given there: <https://arc.net/>), downloaded 2026-12-09 and not altered (SHA-256 `a7fd59f61b9c00de29497e77f24579f483a7dcca8b02fda17e7556d3cfbdd954`). It matches the logo on Arc's own farewell card, <https://arc.net/farewell/og.png> | Public domain on Commons (simple geometric shapes, below the threshold of originality); the logo is a trademark of The Browser Company of New York, shown only to name Arc |
 
 ## Gaps
 
