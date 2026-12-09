@@ -63,7 +63,7 @@ export default function Compare() {
                     <tr key={r.label}>
                       <th scope="row">{r.label}</th>
                       {r.values.map((v, i) => (
-                        <td key={i} data-best={v === bestV ? '' : undefined}>{v === null ? 'n/a' : <>{v}{r.unit && <small>{r.unit}</small>}</>}</td>
+                        <td key={i} data-best={v === bestV ? '' : undefined}>{v === null ? 'n/a' : <>{v}<small aria-hidden={r.unit ? undefined : 'true'}>{r.unit || '00'}</small></>}</td>
                       ))}
                     </tr>
                   );
@@ -81,11 +81,13 @@ export default function Compare() {
               </div>
             ))}
           </div>
-          {measured.notes.map((n) => <p className="c-text c-text-small" key={n}>{n}</p>)}
+          <div className="c-notes">
+            {measured.notes.map((n) => <p className="c-text c-text-small" key={n}>{n}</p>)}
           <p className="c-text c-text-small">
             Method and definitions: <a href={`${repo}/blob/5622448/gecko/docs/bench-browsers.md`}>bench-browsers.md</a> in the repository.
             What Hune sends, and when: the Privacy section of <a href="/docs#privacy">the documentation</a>.
           </p>
+          </div>
         </section>
 
         <section aria-labelledby="c-src-title" className="c-block">

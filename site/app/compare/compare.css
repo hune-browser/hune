@@ -177,7 +177,12 @@
 .c-perf tbody th { text-align: left; font-weight: 500; white-space: nowrap; }
 .c-perf td small { color: var(--muted); font: 400 11.5px/1 var(--font-mono); letter-spacing: 0; text-transform: none; margin-left: 5px; display: inline-block; min-width: 2.2em; text-align: left; }
 .c-take { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(24px, 4vw, 56px); margin: clamp(24px, 3vw, 40px) 0 16px; }
-@media (max-width: 800px) { .c-take { grid-template-columns: 1fr; } }
+.c-take > :nth-child(4) { grid-column: 1 / -1; padding: clamp(20px, 2.5vw, 32px); border-radius: var(--r-card); background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
+.c-take > :nth-child(4) .c-text { max-width: 75ch; margin-bottom: 0; }
+.c-notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 clamp(24px, 4vw, 56px); margin-top: clamp(32px, 4vw, 56px); }
+.c-notes .c-text { max-width: none; margin-top: 0; }
+.c-perf td small[aria-hidden="true"] { visibility: hidden; }
+@media (max-width: 800px) { .c-take, .c-notes { grid-template-columns: 1fr; } }
 
 /* Sources as a quiet list */
 .c-srcl { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
