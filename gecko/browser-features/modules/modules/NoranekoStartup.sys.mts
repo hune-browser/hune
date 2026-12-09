@@ -30,6 +30,7 @@ interface ScreenLike {
   ): void;
 }
 
+<<<<<<< hune
 /** The screen's usable area in CSS pixels (the unit of the window's size). */
 function availCss(
   screen: ScreenLike | null,
@@ -48,6 +49,11 @@ function availCss(
     height: (h.value ?? 0) / scale,
   };
 }
+=======
+/** Launch-local dev port resolver: dev/test URLs of
+ * this launch resolve to the ports actually in use, not the base table. */
+const launchDevPort = launchDevPorts();
+>>>>>>> upstream
 
 // Floorp's mode-aware startup opens the versioned release notes. Firefox's
 // separate milestone-update page ignores that choice and can open a second tab.

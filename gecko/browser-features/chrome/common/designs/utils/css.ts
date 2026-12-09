@@ -22,6 +22,12 @@ import leptonChromeOverlayRaw from "@nora/skin/lepton/overlay/leptonChromeOverla
 import leptonContentOverlayRaw from "@nora/skin/lepton/overlay/leptonContentOverlay.css?raw";
 import fluerialStylesRaw from "@nora/skin/fluerial/css/fluerial.css?raw";
 import { launchDevPorts } from "#modules/common/dev-port-offset.ts";
+<<<<<<< hune
+=======
+
+/** Launch-local dev port resolver. */
+const launchDevPort = launchDevPorts();
+>>>>>>> upstream
 import {
   FLUERIAL_TAB_CORNER_CSS,
   TAB_COLOR_LIKE_TOOLBAR_CSS,
