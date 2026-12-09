@@ -74,6 +74,8 @@ export function Hero() {
         // If the head script's fallback already showed the hero (this script came too late), show the end state.
         const html = document.documentElement;
         const late = html.dataset.intro === 'off';
+        // Render the start states now: until the first step the paused timeline has painted nothing, and the end state would show for a moment.
+        if (!late) tl.time(0.001);
         html.dataset.intro = 'run';
 
         // The intro is stepped by hand, at most 1/15 s per frame. The ticker runs without lag smoothing (Lenis needs that),
