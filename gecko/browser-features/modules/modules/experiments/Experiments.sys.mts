@@ -35,6 +35,10 @@ const FORCE_ENROLLED_EXPERIMENTS_PREF = "hune.experiments.forceEnrolled";
 // with the hune.experiments.manifestUrl pref for local testing.
 const DEFAULT_EXPERIMENTS_URL = "";
 
+function nonLocalConnectionsDisabled(): boolean {
+  return Services.env.get("MOZ_DISABLE_NONLOCAL_CONNECTIONS") === "1";
+}
+
 const { setTimeout, clearTimeout } = ChromeUtils.importESModule(
   "resource://gre/modules/Timer.sys.mjs",
 );
@@ -550,6 +554,13 @@ export class ExperimentsClient {
     // Hune: nothing to fetch when no manifest URL is configured.
     if (!this.experimentsUrl) {
       this.experiments = [];
+      return this;
+    }
+
+    if (
+      this.experimentsUrl === DEFAULT_EXPERIMENTS_URL &&
+      nonLocalConnectionsDisabled()
+    ) {
       return this;
     }
 

@@ -98,7 +98,7 @@ Earlier rounds (RC3, RC4), unchanged: `Software\Ablaze\Floorp` registry paths
 | `browser/omni.ja` `defaults/preferences/hune.js` | `app.feedback.baseURL` = docs.floorp.app (runtime line), comments of Hune's prefs | detectable (about:config shows the value Hune sets, "") | overridden later in the same file; comments ship as written |
 | `omni.ja` `hune/theme/*.css` | 20 words in comments and Floorp's ids (`.floorp-split-handle`, `#floorp-split-drop-overlay`) | detectable | the ids are Floorp's elements; comments ship as written |
 | `application.ini`, `platform.ini` | no Floorp text: `Vendor=Hune`, `Name=Hune`; `ID` is Firefox's (extension compatibility) | n/a | by design |
-| user agent | `Firefox/161.0`: sites decide on it | visible to sites | compatibility, not branding |
+| user agent | `Firefox/162.0`: sites decide on it | visible to sites | compatibility, not branding |
 | `brand.ftl` (all languages), `THIRD-PARTY-NOTICES.md`, `HUNE-BUILD.txt`, `about:license` | credits and licences | visible | wanted: MPL-2.0 attributions |
 | `distribution/policies.json`, profile folders | no Floorp name | n/a | profile paths under `%APPDATA%\Hune` are not renamed |
 
@@ -119,3 +119,8 @@ Registry names at launch are checked by `hune/installer/registry-names.ps1`
 (QA `registry-names`, green since RC4).
 
 Baseline raised from 3252 to 3267 text names on 2026-12-08 (X1, split view grips, `hune/chrome/theme/misc.css`): 7 more rules repeat the selectors `[data-floorp-split]` and the grip class of Floorp's split view (15 names), because the grips must be placed by Floorp's own split view DOM. Same reason as the 3243 to 3252 raise: stylesheet selectors the user never reads, renaming would need a change in Floorp's split view code that Hune does not own.
+
+Baseline raised on 2026-12-09 (Floorp v12.21.5, runtime daily-1220, Firefox 162.0; Windows CI run 48299229227) from 2733 to 4843 binary names and from 3267 to 3336 text names; file names unchanged (17). Measured file by file against the RC10 package (daily-1188); nothing new is visible:
+
+- Binaries, +2110: build paths of the runtime build (`/home/runner/work/Floorp-Runtime/...` in panic and assert strings): `xul.dll` +1157 (2058 to 3215), `crashreporter.exe` +914, `crashhelper.exe` +26, `mozwer.dll` +10; daily-1188's crash reporter files had none. Plus one internal command line argument in `crashreporter.exe` (`floorp--backgroundtask...`) and the product and vendor names in `crashhelper.exe`'s crash annotations (`Floorp`, `Ablaze`): crash reports stay on the device, no server is set. Compiled in; only a Gecko build changes them.
+- Text, +69, all from Floorp's new runtime patches (`tools/patches`): `ContextualIdentityService.sys.mjs` +27 (private container identity: `_floorpPrivateContainers`, `floorpRemovalOperations`...), `CustomIconManager.sys.mjs` +17 (`floorpOwnedIcons`, `LEGACY_FLOORP_ICON_RESOURCE_*`; the icon picker stays off), `session.schema.json` +10 (the session attributes `floorpWorkspaceId`, `floorpSSB`... and their `$comment` lines), `Tabbrowser.sys.mjs` +2, `containers.mjs` +1 (`isFloorpRemovalCurrent`), `UpdateService.sys.mjs` +1 (a `noraneko debug` console line), `browserIcon.ftl` +1 (one more label of the hidden picker), Floorp's UI bundles +10 (code names). Identifiers, comments and session keys: renaming them means patching Floorp's runtime patches at every merge, and the session keys must stay so saved sessions restore.

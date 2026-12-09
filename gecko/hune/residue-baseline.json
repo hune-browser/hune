@@ -2,9 +2,10 @@
   "$comment": [
     "Highest number of Floorp, Noraneko and Ablaze names a package may hold (hune/residue.ts, docs/branding-residue.md).",
     "Lower it when a package counts fewer. Never raise it without a reason in docs/branding-residue.md.",
-    "windows: the CI portable zip built 2026-12-07 23:05 UTC (test page, full packs; no shipped file gained or lost a name up to gecko 243e1ad), RC6 F1 replayed on it: 2733 / 20 / 3256 before."
+    "windows: the CI portable zip built 2026-12-07 23:05 UTC (test page, full packs; no shipped file gained or lost a name up to gecko 243e1ad), RC6 F1 replayed on it: 2733 / 20 / 3256 before.",
+    "2026-12-09: Floorp v12.21.5 and its runtime daily-1220 (Firefox 162.0), CI run 48299229227: 4843 / 17 / 3336, every new name internal (docs/branding-residue.md)."
   ],
   "targets": {
-    "windows": { "binaries": 2733, "names": 17, "text": 3267 }
+    "windows": { "binaries": 4843, "names": 17, "text": 3336 }
   }
 }

@@ -67,8 +67,8 @@ function getFallbackFavicon(panel: Panel): string {
       return getFaviconFromExtension(panel.extensionId ?? "");
     default:
       if (
-        panel.url?.startsWith("http://") ||
-        panel.url?.startsWith("https://")
+        Services.env.get("MOZ_DISABLE_NONLOCAL_CONNECTIONS") !== "1" &&
+        (panel.url?.startsWith("http://") || panel.url?.startsWith("https://"))
       ) {
         // Hune: the local favicon cache, never a third-party favicon service.
         return `page-icon:${panel.url}`;
