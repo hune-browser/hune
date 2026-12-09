@@ -1013,4 +1013,5 @@ globalThis.HuneLocales.zh = {
   "Tick the ones to bring. Each one comes from addons.mozilla.org, checked and signed.": "勾选要带过来的扩展。每个都来自 addons.mozilla.org，经过检查和签名。",
   "Sites follow Hune's theme": "网站跟随 Hune 的主题",
   "Sites that have a dark look show it at night in Hune. Off: they follow Windows' mode.": "有深色外观的网站会在 Hune 的夜间显示它。关闭：网站跟随 Windows 的模式。",
+  "Icons": "图标",
 };

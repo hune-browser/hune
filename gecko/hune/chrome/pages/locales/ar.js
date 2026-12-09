@@ -1021,4 +1021,5 @@ globalThis.HuneLocales.ar = {
   "Tick the ones to bring. Each one comes from addons.mozilla.org, checked and signed.": "حدّد ما تريد نقله. كل إضافة تأتي من addons.mozilla.org، مفحوصة وموقّعة.",
   "Sites follow Hune's theme": "المواقع تتبع سمة Hune",
   "Sites that have a dark look show it at night in Hune. Off: they follow Windows' mode.": "المواقع التي لها مظهر داكن تعرضه ليلًا في Hune. عند الإيقاف: تتبع وضع Windows.",
+  "Icons": "الأيقونات",
 };

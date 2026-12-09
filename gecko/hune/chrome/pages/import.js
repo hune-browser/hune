@@ -931,9 +931,10 @@
   // it going if this page closes). One count per site, one total; "Try the
   // others again" shows only once a pass has ended with sites left, and
   // asks every one of them again (RC6, A1 to A3).
-  async function offerIcons(box, { start = true } = {}) {
+  async function offerIcons(box, { start = true, row = false } = {}) {
     const { HuneImportIcons } = load("resource://hune-modules/HuneImportIcons.sys.mjs");
     box.replaceChildren();
+    box.classList.toggle("imp-icons-row", row);
     // Counts only, for the checks: what the source's own icons gave.
     box.dataset.copied = String(lastCopy?.stored ?? 0);
     box.dataset.copyFailed = String(lastCopy?.failed ?? 0);
@@ -951,7 +952,19 @@
     status.setAttribute("role", "status");
     const actions = el("div", "imp-icons-actions");
     actions.append(status, stop, again);
-    box.append(note, bar, actions);
+    let count = null;
+    if (row) {
+      // A row of the import list (RC13, C1): label and promise, the count,
+      // the buttons, then the same round mark as the other rows.
+      count = el("span", "meta imp-count");
+      const main = el("span", "main");
+      main.append(el("span", "t", t("Icons")), el("span", "d", note.textContent));
+      const mark = el("span", "imp-bar");
+      mark.append(el("i"));
+      box.append(main, status, count, stop, again, mark);
+    } else {
+      box.append(note, bar, actions);
+    }
     const draw = (st) => {
       box.dataset.running = String(st.running);
       box.dataset.total = String(st.total);
@@ -967,6 +980,10 @@
       box.dataset.phase = phase;
       stop.hidden = !st.running;
       again.hidden = !st.canRetry;
+      if (count) {
+        const n = phase === "done" ? st.found : st.done;
+        count.textContent = st.total ? `${n.toLocaleString()} / ${st.total.toLocaleString()}` : "";
+      }
       if (phase === "finishing") {
         status.textContent = fmt("Finishing, {done} of {total} sites. You can continue.", { done: st.done, total: st.total });
       } else if (st.running) {
@@ -1583,7 +1600,7 @@
     const summary = el("p", "imp-summary");
     summary.setAttribute("role", "status");
     const iconsBox = el("div", "imp-icons");
-    box.append(summary, iconsBox);
+    box.append(summary);
     function showSummary() {
       const s = core.summarize([...rows.values()].map((r) => ({
         state: r.dataset.state,
@@ -1675,6 +1692,7 @@
         rows.set(kind, row);
         what.append(row);
       }
+      what.append(iconsBox);
     }
 
     function pick(source, button) {
@@ -1760,7 +1778,7 @@
         Services.prefs.setBoolPref("hune.import.done", true);
       }
       showSummary();
-      if (rows.get("bookmarks")?.dataset.state === "done") offerIcons(iconsBox);
+      if (rows.get("bookmarks")?.dataset.state === "done") offerIcons(iconsBox, { row: true });
       state.running = false;
       list.inert = false;
       what.inert = false;

@@ -1015,4 +1015,5 @@ globalThis.HuneLocales.ko = {
   "Tick the ones to bring. Each one comes from addons.mozilla.org, checked and signed.": "가져올 항목을 선택하세요. 모두 addons.mozilla.org에서 검증·서명되어 옵니다.",
   "Sites follow Hune's theme": "사이트가 Hune 테마를 따름",
   "Sites that have a dark look show it at night in Hune. Off: they follow Windows' mode.": "어두운 모양이 있는 사이트는 Hune의 밤에 그것을 보여줍니다. 끔: Windows 모드를 따릅니다.",
+  "Icons": "아이콘",
 };

@@ -539,6 +539,50 @@
   .imp-icons[data-phase="finishing"] .imp-icons-bar i { animation: none; }
 }
 
+/* The icon pass as the last row of the import list (RC13, C1): same height,
+   rhythm and round mark as the rows above, with its count and buttons. */
+.ob-import .what .imp-icons-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  min-height: 34px;
+  padding: 2px 14px;
+  border-radius: 0;
+  box-shadow: inset 0 1px 0 var(--line);
+  font-size: var(--t-body);
+}
+.imp-icons-row .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.imp-icons-row .main .t { font-weight: 400; }
+.imp-icons-row .main .d { color: var(--muted); font-size: var(--t-sm); line-height: var(--l-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imp-icons-row .imp-icons-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
+.imp-icons-row .imp-bar { opacity: 1; }
+.imp-icons-row[data-running="true"] .imp-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  border-top-color: var(--accent);
+  animation: imp-spin .9s linear infinite;
+}
+.imp-icons-row[data-running="false"][data-phase="done"] .imp-bar { background: var(--ok); box-shadow: none; }
+.imp-icons-row[data-running="false"][data-phase="done"] .imp-bar::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 3px;
+  width: 4px;
+  height: 8px;
+  border: solid var(--page);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.ob-import .what .imp-icons-row[data-phase="done"] .imp-count { color: var(--ok); }
+@media (prefers-reduced-motion: reduce) {
+  .imp-icons-row[data-running="true"] .imp-bar::before { animation: none; }
+}
+
 .ob-import .what .srow[data-state="done"] .imp-count { color: var(--ok); }
 .ob-import .what .srow[data-state="failed"] .imp-count { color: var(--danger); }
 
@@ -629,3 +673,4 @@
 .imp-csv-pick { margin-inline-start: auto; gap: 6px; display: inline-flex; align-items: center; }
 .imp-csv-pick .i { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .imp-csv-pick:not([hidden]) + .imp-count { margin-inline-start: 8px; }
+.imp-icons-row .btn { height: 26px; }
