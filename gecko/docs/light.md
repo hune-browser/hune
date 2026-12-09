@@ -1136,3 +1136,96 @@ No pref changed, no feature removed, no Floorp file touched beyond the two
    open the profile at profiler.firefox.com, select the range from first
    paint to the page load, filter `noraneko`: workspaces Sync (#3) and the
    feature inits (#4) are the two items worth a change after v1.
+
+## Against the runtime and Firefox 161 (2026-12-09, issue #89, branch `perf-v1`)
+
+Question: is Hune's layer what makes it slower and heavier than plain Firefox in
+the warm bench of issue #89 (Hune 161: 1128 ms, 287 MB idle, 337 MB with 10
+tabs, JS 358 ms; Firefox 133: 849 ms, 219 MB, 288 MB, 253 ms)? Same PC
+(i7-10700K, Windows 11), one evening, nothing else run, the bench's pages and
+method (`hune/bench-ab.ts`: warm, 90 s first start on the throwaway profile,
+then measured; rounds alternated; medians, range in brackets). Builds: Hune at
+`gecko` 89fae74 (RC12, `package.ts`, no rcedit); the bare runtime of
+`floorp-runtime.lock.json` (daily-1188, Firefox 161.0, packed into `omni.ja`
+with `hune/omni.ts` like Hune, default prefs); Mozilla's own Firefox 161.0
+(installer checked against `SHA256SUMS`, unpacked, not installed).
+
+|                                                   | Start to first page (ms) | Idle (MB)     | 10 tabs (MB)  | Idle CPU (%) | JS (ms)       | Heavy load (ms) | Processes idle / 10 tabs |
+| ------------------------------------------------- | ------------------------ | ------------- | ------------- | ------------ | ------------- | --------------- | ------------------------ |
+| Hune RC12 (5 rounds)                              | 1169 (1077-1312)         | 286 (284-288) | 335 (332-337) | 0.3          | 387 (372-422) | 93              | 9 / 12                   |
+| Bare runtime 161 (5 rounds, alternated with Hune) | 1446 (1362-1617)         | 335 (332-337) | 377 (375-378) | 0.2          | 257 (247-277) | 93              | 11 / 14                  |
+| Mozilla Firefox 161.0 (3 rounds, right after)     | 1165 (1026-1179)         | 344 (310-349) | 392 (359-392) | 0.2          | 236 (236-241) | 97              | 11 / 14                  |
+
+Reading:
+
+- Hune's layer does not cost start or memory: on the same runtime Hune starts
+  280 ms sooner and holds 49 MB less idle and 42 MB less with 10 tabs, and it
+  matches Mozilla's Firefox 161 on start while holding 58 MB less. So the gap
+  with Firefox 133 in #89 comes from the engine (161 against 133), not from
+  Hune (Firefox 133 was not run again in this session). The runtime is a PGO and LTO build (its `about:buildconfig`:
+  `--enable-profile-use=cross`, `MOZ_LTO=cross`).
+- Where Hune saves: two processes fewer (one spare web process, not three; no
+  preloaded new tab process), idle parent private memory 181 MB against 191 to
+  197 MB for the runtime and 162 to 210 MB for Firefox 161.
+- Warm start, one probe each (`hune/startup-probe.ts`, ms from process start):
+  first paint Hune 727, runtime 1072, Firefox 881; session restored 827,
+  1192, 940. The parent's heap: 106, 114, 87 MB; modules loaded: 687, 632, 645.
+  Hune's layer costs about 20 MB of parent heap and 42 modules over Mozilla's
+  Firefox, and saves more than that elsewhere.
+
+### The JS micro-benchmark: fingerprinting protection
+
+The whole gap is one part, `floats` (`Math.sin` × `Math.sqrt`): 137 ms in Hune
+against 23 ms in the runtime; every other part is equal. Firefox's
+fingerprinting protection, on in Hune as in Firefox's strict category, turns on
+the `JSMathFdlibm` target: `Math.sin`, `cos` and `tan` use fdlibm, which gives
+the same result on every machine and is slower. JS-only runs (no warm start, 3
+rounds, alternated):
+
+|                                                                      | JS (ms)       |
+| -------------------------------------------------------------------- | ------------- |
+| Hune RC12                                                            | 355 (350-393) |
+| Hune, `privacy.fingerprintingProtection.overrides` = `-JSMathFdlibm` | 248 (239-307) |
+| Hune, `privacy.fingerprintingProtection` = false                     | 254 (232-278) |
+| Bare runtime 161                                                     | 291 (243-299) |
+| Mozilla Firefox 161                                                  | 273 (229-277) |
+| Mozilla Firefox 161, strict category                                 | 378 (366-449) |
+
+Not changed: it is a privacy default Hune shares with Firefox's strict category
+(what Hune promises). Turning the target off gives back about 100 ms on this
+test and makes the trigonometry of a page tell the machine's maths library
+again. Thomas's choice; the figure to quote is "the same as Firefox in strict
+mode".
+
+### Compact mode's push (RC12)
+
+`hune/peek-probe.ts`: compact mode ("left"), a local page of 3000 flex rows,
+`hune-sidebar-peek` set and removed 10 times (20 motions of 240 ms) through
+Marionette, frame gaps counted by the page and by the window (144 Hz screen).
+
+| Run                                  | Page resizes | Page frames  | Page frames over 25 ms | Page p95 gap (ms) | Window p95 gap (ms) |
+| ------------------------------------ | ------------ | ------------ | ---------------------- | ----------------- | ------------------- |
+| Outside compact mode (nothing moves) | 0            | 1812         | 0                      | 7.0               | 6.9                 |
+| Push, as shipped (3 runs)            | 189 to 229   | 1485 to 1528 | 31 to 56               | 20.8              | 6.9                 |
+| Push with `hune.ui.animationMs` = 0  | 20           | 1799         | 1                      | 7.0               | 6.9                 |
+
+The margin's transition resizes the page about 10 times a motion: each frame of
+the motion the page is laid out again at a new width, and the page drops to
+about 48 frames a second while the window itself stays smooth. A heavier real
+page costs more. Cheaper ways, to choose with Thomas (the look changes): (1) the
+card's margin moves in one step at the start of the motion and the card slides
+by `transform` from where it was (one page layout per motion, the card's far
+edge moves during the 240 ms); (2) the sidebar slides over the card and the card
+gives up the room in one step at the end (one layout, the RC11 look during the
+motion). Not changed on this branch.
+
+### What was not changed, and what is reachable
+
+No product change was kept: none of the measured costs comes from Hune's layer.
+Against Firefox on the same engine Hune is already level on start and lighter on
+memory; only the JS test differs, by the privacy default above. Against Chrome
+(330 ms, 119 MB idle, 231 MB with 10 tabs in #89) the gap is Gecko's: the parent
+process alone holds about 180 MB private before any page, and Firefox 161 has
+the same start. What is left on Hune's side is small (about 20 MB of parent heap
+and 42 modules over Firefox, the feature inits of "Idle and start pass", #3 and
+#4 above).

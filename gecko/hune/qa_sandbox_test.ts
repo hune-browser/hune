@@ -168,6 +168,11 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
     "cmd":
       "exec(): powershell, reg, tar, taskkill, tasklist, shutdown, the setup and its uninstaller; refuses a browser",
   },
+  "bench-ab.ts": {
+    '"powershell"': "reads processes and memory",
+    '"taskkill"':
+      "stops the bench's own browser processes (its pid tree, never others)",
+  },
   "bench-browsers.ts": {
     '"powershell"': "reads processes, memory and file versions",
     '"reg"': "reads the App Paths of installed browsers",
