@@ -288,7 +288,7 @@ export const measured = {
   rows: [
     { label: 'Memory, idle', unit: 'MB', values: [322, 380, 328, 156, 159, 441], better: 'low' },
     { label: 'Memory, 10 tabs', unit: 'MB', values: [388, 439, 466, 233, 249, 1110], better: 'low' },
-    { label: 'Number of processes, 10 tabs', unit: '', values: [11, 14, 13, 18, 17, 21], better: 'low' },
+    { label: 'Processes, 10 tabs', unit: 'proc', values: [11, 14, 13, 18, 17, 21], better: 'low' },
     { label: 'Processor, idle (one core)', unit: '%', values: [8.3, 9.5, 12.3, 0.7, 0.7, 3.4], better: 'low' },
     { label: 'Start to first page', unit: 'ms', values: [1808, null, 2201, 411, 480, 1846], better: 'low' },
     { label: 'Heavy page load', unit: 'ms', values: [92, 99, 163, 122, 132, 355], better: 'low' },
