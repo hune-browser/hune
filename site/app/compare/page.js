@@ -71,7 +71,7 @@ export default function Compare() {
               </tbody>
             </table>
           </div>
-          <p className="c-text c-text-small">The orange figure with a dot is the best value of its row. Versions: {measured.versions.join(', ')}.</p>
+          <p className="c-text c-text-small">The orange figure is the best value of its row. Versions: {measured.versions.join(', ')}.</p>
 
           <div className="c-take">
             {measured.takeaways.map(([h, b]) => (

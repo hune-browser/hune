@@ -154,6 +154,9 @@
   /* Once stuck, the header row keeps its rounded corners and a band of page colour fills the space above it, nav included,
      so no row shows between the nav and the header */
   .c-main[data-stuck] thead th::before { content: ""; position: absolute; left: -1px; right: -1px; bottom: 100%; height: var(--c-top); background: var(--bg); pointer-events: none; }
+    .c-main[data-stuck] thead th:is(:first-child, :last-child)::after { content: ""; position: absolute; top: 0; width: var(--r-card); height: var(--r-card); pointer-events: none; }
+  .c-main[data-stuck] thead th:first-child::after { left: 0; background: radial-gradient(circle at 100% 100%, transparent calc(var(--r-card) - .5px), var(--bg) var(--r-card)); }
+  .c-main[data-stuck] thead th:last-child::after { right: 0; background: radial-gradient(circle at 0 100%, transparent calc(var(--r-card) - .5px), var(--bg) var(--r-card)); }
   .c-main tbody:last-of-type tr:last-child > :first-child { border-bottom-left-radius: var(--r-card); }
   .c-main tbody:last-of-type tr:last-child > :last-child { border-bottom-right-radius: var(--r-card); }
 }
@@ -200,4 +203,3 @@
 /* Best value of a row: coloured figure with a small dot, no box */
 .c-perf td { color: var(--text-2); }
 .c-perf td[data-best] { color: var(--dusk); font-weight: 700; }
-.c-perf td[data-best]::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 10px; border-radius: 50%; background: var(--dusk); vertical-align: middle; transform: translateY(-1px); }
