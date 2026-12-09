@@ -69,6 +69,15 @@
   margin-inline-end: calc(var(--hune-peek-inset) + var(--hune-sb-w, var(--sb-w)) + var(--hune-gap)) !important;
 }
 
+/* RC12 (Thomas): pushing the page, the peeking sidebar no longer floats: it
+   looks like the normal sidebar, flat on the frame, with no ring, shadow or
+   rounding of its own. */
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"])[hune-sidebar-peek] #sidebar-container {
+  background-color: transparent !important;
+  box-shadow: none !important;
+  border-radius: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root[hune-theme][hune-compact="true"] #tabbrowser-tabbox {
     transition: none;
