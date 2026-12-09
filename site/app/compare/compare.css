@@ -140,14 +140,21 @@
 .c-switch input:focus-visible + .c-switch-ui { outline: 2px solid var(--dusk); outline-offset: 2px; }
 .c-note { max-width: 70ch; }
 
-/* Desktop: no inner scroll box, so the header row sticks to the window under the nav; a row lights up on hover */
+/* Desktop: no inner scroll box, so the header row sticks to the window under the nav; a row lights up on hover.
+   --c-top is just under the scrolled nav pill (14 px from the top plus a 58 px bar). CompareTable.js reads it too. */
+.c-page { --c-top: 76px; }
+.c-stick { display: block; height: 0; }
 @media (min-width: 861px) {
   .c-scroll:has(.c-main) { overflow: visible; background: none; box-shadow: none; border-radius: 0; }
   .c-main { background: var(--surface); border-radius: var(--r-card); box-shadow: 0 0 0 1px var(--line); }
-  .c-main thead th { position: sticky; top: 76px; z-index: 3; box-shadow: 0 1px 0 var(--line); }
+  .c-main thead th { position: sticky; top: var(--c-top); z-index: 3; box-shadow: 0 1px 0 var(--line); }
   .c-main thead th:first-child { border-top-left-radius: var(--r-card); }
   .c-main thead th:last-child { border-top-right-radius: var(--r-card); }
   .c-main thead th[data-us] { box-shadow: inset 0 2px 0 var(--dusk), 0 1px 0 var(--line); }
+  /* Once stuck, the header row squares off and a band of page colour fills the space above it, nav included,
+     so no row shows between the nav and the header or in its corners */
+  .c-main[data-stuck] thead th { border-radius: 0; }
+  .c-main[data-stuck] thead th::before { content: ""; position: absolute; left: -1px; right: -1px; bottom: 100%; height: var(--c-top); background: var(--bg); pointer-events: none; }
   .c-main tbody:last-of-type tr:last-child > :first-child { border-bottom-left-radius: var(--r-card); }
   .c-main tbody:last-of-type tr:last-child > :last-child { border-bottom-right-radius: var(--r-card); }
 }

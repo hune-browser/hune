@@ -17,6 +17,11 @@ export function Motion({ children }) {
       const mm = gsap.matchMedia();
 
       mm.add('(prefers-reduced-motion: no-preference)', () => {
+        // If the head script's fallback has already shown the sections (this script came too late), the entrances below
+        // are skipped: hiding what is on screen to bring it in again is the flash the CSS start states are there to avoid.
+        // The scroll-linked ones still run, they follow the scroll position.
+        const late = !document.documentElement.classList.contains('anim-pending');
+
         // The nav pill steps aside while the scenes are pinned, so you are inside the desert, then comes back
         const nav = document.querySelector('.nav');
         ScrollTrigger.create({
@@ -60,9 +65,11 @@ export function Motion({ children }) {
         scenes.set({}, {}, 6.2);
 
         // Where it stands: the heading and the steps settle in, then the rail fills from step to step up to the one in progress
-        gsap.timeline({ scrollTrigger: { trigger: '.m-road', start: 'top 72%', once: true } })
-          .fromTo('.m-road > :not(ol)', { y: 28, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 1.1, stagger: 0.08, ease: 'expo.out' }, 0)
-          .fromTo('.m-road-step', { y: 28, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 1.2, stagger: 0.08, ease: 'expo.out' }, 0.25);
+        if (!late) {
+          gsap.timeline({ scrollTrigger: { trigger: '.m-road', start: 'top 72%', once: true } })
+            .fromTo('.m-road > :not(ol)', { y: 28, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 1.1, stagger: 0.08, ease: 'expo.out' }, 0)
+            .fromTo('.m-road-step', { y: 28, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 1.2, stagger: 0.08, ease: 'expo.out' }, 0.25);
+        }
         gsap.fromTo('.m-road-step[data-status="done"] .m-road-fill', { scaleX: 0 }, {
           scaleX: 1, ease: 'none', stagger: 1,
           scrollTrigger: { trigger: '.m-road-steps', start: 'top 92%', end: 'top 58%', scrub: true },
@@ -75,17 +82,19 @@ export function Motion({ children }) {
         });
         // Lazy images and fonts shift the page after the triggers are measured: measure again once everything is in
         window.addEventListener('load', () => ScrollTrigger.refresh(), { once: true });
-        gsap.fromTo('.m-dawn-copy > *', { y: 24, autoAlpha: 0 }, {
-          y: 0, autoAlpha: 1, duration: 1.2, stagger: 0.1, ease: 'expo.out',
-          scrollTrigger: { trigger: '.m-dawn', start: 'top 35%', once: true },
-        });
+        if (!late) {
+          gsap.fromTo('.m-dawn-copy > *', { y: 24, autoAlpha: 0 }, {
+            y: 0, autoAlpha: 1, duration: 1.2, stagger: 0.1, ease: 'expo.out',
+            scrollTrigger: { trigger: '.m-dawn', start: 'top 35%', once: true },
+          });
 
-        // What it looks like: the heading, the list and the stage settle in as they come into view
-        gsap.set('.m-show-title, .m-show-item, .m-show-stage, .m-show-note', { y: 28, autoAlpha: 0 });
-        ScrollTrigger.batch('.m-show-title, .m-show-item, .m-show-stage, .m-show-note', {
-          start: 'top 90%', once: true,
-          onEnter: (els) => gsap.to(els, { y: 0, autoAlpha: 1, duration: 1.1, stagger: 0.08, ease: 'expo.out' }),
-        });
+          // What it looks like: the heading, the list and the stage settle in as they come into view
+          gsap.set('.m-show-title, .m-show-item, .m-show-stage, .m-show-note', { y: 28, autoAlpha: 0 });
+          ScrollTrigger.batch('.m-show-title, .m-show-item, .m-show-stage, .m-show-note', {
+            start: 'top 90%', once: true,
+            onEnter: (els) => gsap.to(els, { y: 0, autoAlpha: 1, duration: 1.1, stagger: 0.08, ease: 'expo.out' }),
+          });
+        }
 
         // Every start state is now set by GSAP itself: the CSS ones can go
         document.documentElement.classList.remove('anim-pending');

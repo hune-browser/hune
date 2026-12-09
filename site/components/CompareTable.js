@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BrowserLogo } from './BrowserLogo';
 
 const label = { yes: 'Yes', part: 'Partly', no: 'No', unclear: 'Unclear' };
@@ -13,7 +13,19 @@ const differs = (r) => {
 
 export function CompareTable({ columns, rows, groups }) {
   const [onlyDiff, setOnlyDiff] = useState(false);
+  const [stuck, setStuck] = useState(false);
+  const mark = useRef(null);
   const byLabel = Object.fromEntries(rows.map((r) => [r.label, r]));
+  // The browsers share what the feature column leaves, evenly (a long name only widens its column if it cannot fit)
+  const colWidth = `${78 / columns.length}%`;
+
+  // The header row is stuck once the top of the table has passed under the nav (compare.css, --c-top)
+  useEffect(() => {
+    const top = parseFloat(getComputedStyle(mark.current).getPropertyValue('--c-top')) || 0;
+    const io = new IntersectionObserver(([e]) => setStuck(!e.isIntersecting && e.boundingClientRect.top < e.rootBounds.top), { rootMargin: `${-top}px 0px 0px 0px` });
+    io.observe(mark.current);
+    return () => io.disconnect();
+  }, []);
 
   return (
     <>
@@ -30,13 +42,14 @@ export function CompareTable({ columns, rows, groups }) {
           Only where Hune differs
         </label>
       </div>
+      <span className="c-stick" ref={mark} aria-hidden="true" />
       <div className="c-scroll" role="region" aria-label="Feature comparison, scrolls sideways on small screens" tabIndex={0}>
-        <table className="c-table c-main">
+        <table className="c-table c-main" data-stuck={stuck ? '' : undefined}>
           <thead>
             <tr>
               <th scope="col"><span className="sr-only">Feature</span></th>
               {columns.map((c) => (
-                <th key={c.id} scope="col" data-us={c.us ? '' : undefined}>
+                <th key={c.id} scope="col" data-us={c.us ? '' : undefined} style={{ width: colWidth }}>
                   <BrowserLogo id={c.id} />
                   <span className="c-th-name">{c.name}</span>
                   <span className="c-th-eng">{c.engine}</span>
