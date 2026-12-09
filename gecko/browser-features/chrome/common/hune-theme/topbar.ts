@@ -67,7 +67,9 @@ export function placeUrlbar(
   const min = Math.min(Math.max(card.left, leftEnd + gap), card.right);
   const end = Math.min(card.right, rightStart - gap);
   const room = Math.max(0, end - min);
-  const width = Math.min(max, room);
+  // RC12: in a smaller window the field takes 80 % of the room (360 px at
+  // least), not all of it; in a large one it stops at `max`.
+  const width = Math.min(max, room, Math.max(360, Math.round(room * 0.8)));
   const free = room - width;
   const shift = align === "center" ? free / 2 : align === "right" ? free : 0;
   return { left: Math.round(min + shift), width: Math.round(width) };

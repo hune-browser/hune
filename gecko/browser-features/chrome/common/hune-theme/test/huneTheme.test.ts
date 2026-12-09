@@ -144,7 +144,8 @@ function testUrlbarAlignAndWidth(): void {
     8,
     "right",
   );
-  assertEquals(tight.left, 260, "CA-01 : no room to move");
+  // RC12: 440 px of room, the field takes its 360 px minimum, shifted right.
+  assertEquals(tight.left, 340, "CA-01 : narrow room, field at its minimum");
   assertEquals(parseUrlbarAlign("center"), "center", "CA-01 : align center");
   assertEquals(parseUrlbarAlign("x"), "left", "CA-01 : align default");
   assertEquals(parseUrlbarWidth(100), 360, "CA-01 : width floor");
@@ -160,13 +161,16 @@ function testUrlbarAlignAndWidth(): void {
 
 function testPlaceUrlbar(): void {
   // Wide window: on the card's left edge, 1080 wide (RC11, B7).
-  const wide = placeUrlbar({ left: 260, right: 1600 }, 100, 1500);
+  const wide = placeUrlbar({ left: 260, right: 2000 }, 100, 1900);
   assertEquals(wide.width, 1080, "full width");
+  // RC12: a smaller window gives the field 80 % of the room, not all of it.
+  const medium = placeUrlbar({ left: 260, right: 1600 }, 100, 1500);
+  assertEquals(medium.width, 986, "medium window: 80 % of the room");
   assertEquals(wide.left, 260, "starts with the page");
   // Narrow window: never left of the card, never into the right buttons.
   const narrow = placeUrlbar({ left: 260, right: 1000 }, 100, 900);
   assertEquals(narrow.left, 260, "starts at the card");
-  assertEquals(narrow.width, 632, "stops before the buttons");
+  assertEquals(narrow.width, 506, "80 % of the room, before the buttons");
   // Left buttons over the card (sidebar hidden): after them.
   const hidden = placeUrlbar({ left: 8, right: 900 }, 90, 800);
   assertEquals(hidden.left, 98, "after the left buttons");
@@ -430,7 +434,7 @@ function testInlineSpan(): void {
   const card = inlineSpan({ left: 0, right: 960 }, true, 1280);
   const before = inlineSpan({ left: 1200, right: 1280 }, true, 1280);
   const place = placeUrlbar(card, before.right, 1280 - 180, 720);
-  assertEquals(place.width, 720, "right to left: the field keeps its width");
+  assertEquals(place.width, 618, "right to left: 80 % of the room (RC12)");
 }
 
 export async function runAllTests(): Promise<void> {
