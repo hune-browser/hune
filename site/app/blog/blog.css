@@ -19,6 +19,22 @@
 .b-card-title { margin: 0; font-weight: 500; font-size: clamp(21px, 1.9vw, 25px); line-height: 1.18; letter-spacing: -.028em; text-wrap: balance; }
 .b-card-lead { margin: 2px 0 0; padding-top: 14px; border-top: 1px solid var(--line); font-size: 15.5px; line-height: 1.55; color: var(--text-2); text-wrap: pretty; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
+/* The latest post, featured: the drawing beside the text on a wide screen, above it otherwise */
+.b-featured { display: flex; margin-top: clamp(40px, 6vw, 64px); }
+.b-featured + .b-grid { margin-top: clamp(16px, 2vw, 24px); }
+.b-latest { color: var(--dusk); }
+.b-read { margin-top: auto; padding-top: 8px; font-weight: 500; font-size: 15.5px; color: var(--text); }
+.b-read span { display: inline-block; transition: translate .4s var(--ease-wind); }
+.b-card:hover .b-read span { translate: 4px 0; }
+@media (min-width: 900px) {
+  .b-card-featured { flex-direction: row; }
+  .b-card-featured .b-art { flex: 0 0 58%; align-self: stretch; display: flex; align-items: center; border-bottom: 0; border-right: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 45%, var(--bg)); }
+  .b-card-featured .b-card-body { gap: 16px; justify-content: center; padding: clamp(28px, 3.4vw, 48px); }
+  .b-card-featured .b-card-title { font-size: clamp(28px, 2.8vw, 40px); line-height: 1.08; letter-spacing: -.04em; }
+  .b-card-featured .b-card-lead { font-size: 16.5px; -webkit-line-clamp: 5; }
+  .b-card-featured .b-read { margin-top: 8px; }
+}
+
 /* ---------- Post: one centred reading column ---------- */
 .b-post { max-width: 720px; margin: 0 auto; }
 .b-crumbs ol { margin: 0 0 28px; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px; font: 500 12.5px/1.4 var(--font-mono); color: var(--muted); }

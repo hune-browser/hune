@@ -9,10 +9,11 @@ import '../roadmap/roadmap.css';
 import '../compare/compare.css';
 import './blog.css';
 
-const posts = localePosts().filter(listed);
+// Newest first; the newest is featured, the rest follow in a grid
+const [latest, ...older] = localePosts().filter(listed).sort((a, b) => b.date.localeCompare(a.date));
 
-const title = 'Hune blog: switching browsers, privacy, releases';
-const description = 'Long reads from the Hune browser project: leaving Arc, choosing a private browser, and what each Hune release brings. A source behind every fact.';
+const title = 'Hune blog: leaving Arc and switching browsers';
+const description = 'Long reads from the Hune browser project on leaving Arc and choosing a private browser, with a source behind every fact.';
 
 export const metadata = {
   title: { absolute: title },
@@ -46,9 +47,12 @@ export default function Blog() {
           <h1 className="m-title">Notes from the mast.</h1>
           <p className="m-lede">Long reads on switching browsers and on what Hune is, with a source behind every fact. Follow them by <a href="/blog/feed.xml">RSS</a>.</p>
         </header>
-        <ul className="b-grid">
-          {posts.map((p) => <li key={p.slug}><PostCard post={p} /></li>)}
-        </ul>
+        {latest && <div className="b-featured"><PostCard post={latest} featured /></div>}
+        {older.length > 0 && (
+          <ul className="b-grid">
+            {older.map((p) => <li key={p.slug}><PostCard post={p} /></li>)}
+          </ul>
+        )}
       </main>
       <Footer home={false} />
     </div>

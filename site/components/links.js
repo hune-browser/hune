@@ -15,5 +15,5 @@ const all = {
 const resolve = (keys, home) => keys.map((k) => all[k]).map(([label, href]) => [label, !home && href.startsWith('#') ? `/${href}` : href]);
 
 // The nav keeps the main sections and pages; GitHub is the button next to it, everything is in the footer
-export const navLinks = (home = true) => resolve(['why', 'features', 'roadmap', 'changelog', 'blog'], home);
+export const navLinks = (home = true) => resolve(['why', 'features', 'roadmap', 'changelog'], home);
 export const footerLinks = (home = true) => resolve(['why', 'features', 'roadmap', 'changelog', 'docs', 'compare', 'blog', 'github'], home);

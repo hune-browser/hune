@@ -34,9 +34,7 @@ import { repo } from '../components/links.js';
 export const defaultLocale = 'en';
 
 export const posts = [
-  { slug: 'arc-browser-closing-alternatives', date: '2026-12-09', updated: '2026-12-09', motif: 'sunset', related: ['hune-v1'] },
-  // TODO(owner): set the release date, then remove `draft` the day v1 is published.
-  { slug: 'hune-v1', date: '2026-12-09', updated: '2026-12-09', motif: 'mast', draft: true, related: ['arc-browser-closing-alternatives'] },
+  { slug: 'arc-browser-closing-alternatives', date: '2026-12-09', updated: '2026-12-09', motif: 'calendar', related: [] },
 ];
 
 // Drafts are listed (with their badge) only in development; a built site keeps them out of the index, the feed and the
@@ -69,7 +67,7 @@ const en = {
     description: 'Arc stops working on 22 December 2026. What stops, how to export your data, what to look for in an Arc alternative, and how to move.',
     lead: 'On 22 December 2026, Arc stops working on macOS and Windows. If Arc is the first window you open every morning, the question is no longer whether to move, but where, and what you take with you.',
     tag: 'Switching',
-    alt: 'A sun half set on the horizon at the end of a dotted arc, above the date 22 December 2026.',
+    alt: 'A calendar page for 22 December 2026, the day Arc stops working, with Arc’s logo on it.',
     body: [
       ['p', 'The Browser Company says so plainly, in {its announcement|' + L.farewell + '} and on {arc.net|' + L.arc + '}: there is a date, an export and a successor. Here is what happens and when, seven questions to ask of the next browser, where Hune fits and where it does not, and how to move before the date.'],
 
@@ -84,11 +82,11 @@ const en = {
       ['callout', { kind: 'warn', title: 'Export first, decide later', text: 'Whatever you choose next, export your data while Arc still opens. Arc’s export is a feature of Arc: once Arc stops working, it is gone too.' }],
 
       ['h', 'Why the end of Arc matters'],
-      ['figure', { name: 'sidebar', label: 'Tabs down the side', alt: 'A list of tabs along the left edge, one of them marked in orange.' }],
+      ['figure', { name: 'sidebar', label: 'Tabs down the side', alt: 'A tall tile with a list of tabs down its left edge, one of them marked in orange.' }],
       ['p', 'Arc changed what many people expect from a browser: tabs down the side, spaces that keep work apart, pinned tabs and folders that turn a pile of pages into something closer to a desk. Those ideas will outlive Arc. Vertical tabs are now in {Firefox|' + L.firefoxTabs + '}, {Chrome|' + L.chromeTabs + '} and {Edge|' + L.edgeTabs + '}, and {Vivaldi|' + L.vivaldiTabs + '} puts its tab bar on any side of the window. What will not outlive the date is your own setup: which sites sit in which space, what is pinned, what lives in which folder. That is the part worth planning for.'],
 
       ['h', 'Seven questions for your next browser'],
-      ['figure', { name: 'checklist', label: 'Seven questions', alt: 'Seven lines, each ticked; the fifth, import, is marked in orange.', caption: 'Ask all seven of every candidate. The fifth, import, is the hard one when you leave Arc.' }],
+      ['figure', { name: 'checklist', label: 'Seven questions', alt: 'A tile with seven ticked lines; the fifth, import, is marked in orange.', caption: 'Ask all seven of every candidate. The fifth, import, is the hard one when you leave Arc.' }],
       ['p', 'No browser wins every line. What matters is that you know the answer to each of these before you move years of tabs. Ask them of every candidate, Hune included.'],
       ['points', [
         ['Engine', 'The browsers in this post are built on {Chromium|' + L.chromium + '} (Chrome, Edge, {Brave|' + L.braveCore + '}, Vivaldi, and Arc itself) or on {Gecko|' + L.gecko + '}, Mozilla’s engine (Firefox, {Zen|' + L.zenRepo + '}, Hune). The engine decides which extension store you use and whose code runs under every page.'],
@@ -102,7 +100,7 @@ const en = {
 
       ['h', 'Arc browser alternatives, side by side'],
       ['p', 'The Browser Company’s own answer is {Dia|' + L.dia + '}, made by the team that made Arc. {arc.net|' + L.arc + '} says Dia keeps vertical tabs in a sidebar, spaces (called Profiles), pinned tabs, folders (as nestable tab groups) and split view, and brings over Arc’s passwords, history, tabs, profiles, folders, bookmarks and extensions. Dia runs on macOS and Windows and is a free download, and {the announcement|' + L.farewell + '} adds that the browser features you use in Arc are free in Dia and that its AI is optional. If you want Arc’s way of working with the least friction, that is the obvious first look.'],
-      ['figure', { name: 'engines', label: 'By engine', alt: 'Six dots under Chromium and three under Gecko, Hune’s dot in orange.', caption: 'The browsers on {the compare page|/compare}, by engine. Picking one also picks the engine, and with it the extension store.' }],
+      ['figure', { name: 'engines', label: 'By engine', alt: 'Two tiles: 6 browsers on Chromium and 3 on Gecko, one dot each, Hune’s dot in orange.', caption: 'The browsers on {the compare page|/compare}, by engine. Picking one also picks the engine, and with it the extension store.' }],
       ['p', 'For the rest, we keep one table with a source behind every cell, checked against each browser’s own pages: {the compare page|/compare}. Here are the rows that matter most when you leave Arc; {link to this table|#comparison} directly if you cite it.'],
       ['compare', {
         columns: ['hune', 'arc', 'zen', 'firefox', 'chrome'],
@@ -111,7 +109,7 @@ const en = {
       ['p', '“Unclear” means the page we read that day did not say, so we did not guess. If a cell is out of date, {open an issue|' + repo + '/issues} and we will fix it, with the source.'],
 
       ['h', 'Where Hune fits, and where it does not'],
-      ['figure', { name: 'fit', label: 'Fit, not yet', alt: 'Five ticked circles on the left, five dashed circles on the right, the first dashed one in orange.', caption: 'Five reasons it fits, five reasons it does not yet. The first of those: Hune runs on Windows only.' }],
+      ['figure', { name: 'fit', label: 'Fit, not yet', alt: 'Two tiles: five ticked lines under Fits, five open circles under Not yet, the first of them in orange.', caption: 'Five reasons it fits, five reasons it does not yet. The first of those: Hune runs on Windows only.' }],
       ['p', 'Hune is a desktop browser built on {Gecko|' + L.gecko + '}, the engine behind Firefox, with an interface of its own. Your tabs run down the side, in folders you name. Spaces split work from the rest, each with its own colour, and can keep their own cookies and sign-ins. Essentials, the sites you always need, stay in every space. Trackers are blocked from the first launch, uBlock Origin is offered in the welcome tour, and no usage data is sent. The code is open, under the {MPL-2.0|' + L.mpl + '}, and there is no account to create.'],
       ['h3', 'A good fit if'],
       ['ul', [
@@ -132,7 +130,7 @@ const en = {
       ['callout', { kind: 'note', title: 'On a Mac?', text: 'Then Hune is not your answer yet. Look at {Dia|' + L.dia + '}, {Zen|' + L.zen + '} or {Firefox|' + L.firefoxTabs + '} first, and come back when Hune runs on macOS.' }],
 
       ['h', 'How to move from Arc to another browser'],
-      ['figure', { name: 'move', label: 'Arc to Hune', alt: 'Arc’s logo, an orange gust of wind, and Hune’s logo.', caption: 'Export from Arc first, then bring what you can into the next browser.' }],
+      ['figure', { name: 'move', label: 'Arc to Hune', alt: 'Arc’s logo in one tile, an orange arrow, Hune’s logo in another tile.', caption: 'Export from Arc first, then bring what you can into the next browser.' }],
       ['p', 'Arc is built on Chromium, and Hune already imports from Chromium browsers. In v1 that means bookmarks, and passwords through a CSV file exported from the browser; history from Chromium browsers comes in v1.1. Hune’s welcome tour lists the browsers it finds on your PC and offers to import from them.'],
       // TODO(owner): confirm on a real Arc install before publishing. As of 2026-12-09 the import page
       // (gecko/hune/chrome/pages/import.js, CHROMIUM_NAMES and chromiumSources) only lists browsers that Firefox's
@@ -202,137 +200,6 @@ const en = {
     ],
   },
 
-  'hune-v1': {
-    title: 'Hune v1, a private browser for Windows.',
-    seoTitle: 'Hune browser v1: a private Gecko browser for Windows',
-    description: 'Hune v1 is the first public version of the Hune browser, a private Gecko browser for Windows: what is in it, what is not yet, and how to try it.',
-    // TODO(owner): the release date, the version number on the day (1.0.0 or a signed 1.0.1, see gecko/docs/release-v1.md),
-    // and the download link. Until then this post is a draft: not in the sitemap or the feed, noindex.
-    lead: 'Hune v1 is out. It is the first public version of Hune, a desktop browser for Windows built on Gecko, the engine behind Firefox, with an interface of its own. It is open source, it asks for no account, and it starts private.',
-    tag: 'Release',
-    alt: 'A mast with a lookout platform near the top and an orange flag in the wind, standing on a dune.',
-    body: [
-      ['p', 'Hune (/yn/) is the top of the mast, the small platform high above the deck where you see furthest. This post says what v1 is, what it is not yet, who made it possible, and how to try it today.'],
-
-      ['h', 'Why Hune exists'],
-      ['p', 'Most of a working day happens in a browser. We wanted one that feels calm to live in, respects the person using it, and does not ask for trust it has not earned. Four principles shaped every choice in v1.'],
-      ['points', [
-        ['Fast and frugal', 'Low memory, a responsive interface, nothing loaded that is not needed. Every performance claim is measured before it is published.'],
-        ['Beautiful', 'A designed interface, not a default one. Day and night are designed as equals.'],
-        ['Useful', 'Features that change daily browsing, not a checklist.'],
-        ['Private', 'Tracking blocked by default. Your data stays on your device.'],
-      ]],
-      ['p', 'Hune did not start on Gecko. Its first prototype ran on Servo, a young engine written in Rust. Servo could not yet play adaptive video, hold a video call or play protected content, and a browser that fails on the sites you use every day is not one you can switch to. So Hune moved to {Gecko|' + L.gecko + '}, through Floorp’s open-source tree, and kept its own interface on top. Nothing in it comes from Microsoft or Google: no WebView2, no Chromium Embedded Framework.'],
-
-      ['h', 'What is in v1'],
-      ['figure', { name: 'sidebar', label: 'Tabs down the side', alt: 'A list of tabs along the left edge, one of them marked in orange.' }],
-      ['p', '**Tabs down the side.** Your tabs run down the side, in folders you name. Hidden tabs are throttled, idle ones sleep and give their memory back, and one page shows what each tab and extension costs.'],
-      ['p', '**Spaces.** One place for work and one for the rest. Each has its own colour, and can keep its own cookies and sign-ins. Essentials, the sites you always need, stay in every space.'],
-      ['p', '**Compact mode.** Ctrl+B hides the tab list, or the top bar too, and the page takes the whole window. Move the pointer to the edge and the list slides back over the page.'],
-      ['p', '**Day and night.** Both are designed: light sand by day, a dark desert at dusk by night, or follow your system. Split view, a command palette on Ctrl+K and mods round it out. Firefox extensions run as they are, and mods restyle the interface or any site with a CSS file, managed in settings. The interface speaks 12 languages.'],
-
-      ['h', 'Private before you change a setting'],
-      ['figure', { name: 'padlock', label: 'Private by default', alt: 'A closed padlock with an orange keyhole.' }],
-      ['p', 'Privacy you have to switch on is privacy most people never get. Hune starts from the other end.'],
-      ['table', {
-        head: ['On the first launch', 'In Hune v1'],
-        rows: [
-          ['Trackers', 'Blocked: strict tracking protection'],
-          ['Ads', 'uBlock Origin offered in the welcome tour, ticked by default'],
-          ['Usage data', 'None sent; telemetry is off'],
-          ['Account', 'None needed, and no sync service'],
-          ['Connections Hune makes on its own', 'Each one listed, with what triggers it and how to turn it off'],
-          ['DRM', 'Off until you turn it on'],
-        ],
-        caption: 'From the compare page and the list of connections in the repository.',
-      }],
-      ['p', 'Every connection Hune makes without you asking is written down, with its reason, in {the connections list|https://github.com/hune-browser/hune/blob/gecko/gecko/docs/connections.md}. Data you import stays on the device: copies are temporary and deleted, and a passwords file is offered for deletion once it is read.'],
-
-      ['h', 'Switching costs nothing'],
-      ['figure', { name: 'transfer', label: 'On this computer', alt: 'A dashed box, an orange arrow, and a filled box: data moving from one browser to another on the same computer.' }],
-      ['p', 'The welcome tour lists the browsers it finds on your PC and offers to import from them. Hune reads your data on this computer and writes it into Hune; nothing leaves your device.'],
-      ['table', {
-        head: ['From', 'What comes over in v1'],
-        rows: [
-          ['Firefox and Zen', 'Bookmarks, history, cookies (sites stay signed in), passwords through a CSV export, open tabs'],
-          ['Chromium browsers (Chrome, Edge, Brave and others)', 'Bookmarks, and passwords through a CSV export. History comes in v1.1'],
-        ],
-        caption: 'Import has been checked on hand-made profiles and on copies of real ones; more real profiles come after v1.',
-      }],
-      // TODO(owner): trim the caption above to what is true on release day (issues #30 and #76).
-
-      ['h', 'Light by design, measured in the open'],
-      ['p', 'Sessions restore only the active tab. Hidden tabs are throttled. Inactive tabs sleep and give their memory back, keeping their scroll position and form state. Here is where Hune stands today, on one PC, next to the browsers we measured. Chrome and Edge use less memory than Hune; we say so here and on {the compare page|/compare}.'],
-      ['bars', 'Memory, 10 tabs'],
-      ['measured', ['Memory, idle', 'Processes, 10 tabs']],
-
-      ['h', 'Signed releases'],
-      ['figure', { name: 'seal', label: 'hune-release.json', alt: 'A list of files with an orange seal and a tick on its corner.' }],
-      ['p', 'Every release comes with a manifest, hune-release.json, that lists each file with its size and SHA-256, signed with an Ed25519 key. Hune fetches it at launch, without cookies, and checks the signature with the key built into Hune before anything else. It then downloads the update, checks its size and SHA-256 against the list, and only then offers to restart. No account and no identifier are sent with the check.'],
-      // TODO(owner): say whether the installer itself is code-signed on release day (SignPath, issues #2 and #3).
-      // If it is not, add: "Windows SmartScreen may ask before the first install."
-
-      ['h', 'What is not in v1'],
-      ['table', {
-        head: ['Not in v1', 'When'],
-        rows: [
-          ['History import from Chrome and other Chromium browsers', 'v1.1'],
-          ['macOS and Linux', 'After v1'],
-          ['Sync between devices', 'None planned for now'],
-          ['User scripts', 'Later; mods (CSS) exist today'],
-          ['Arc’s sidebar import', 'Planned after v1 ({issue #80|' + issue(80) + '})'],
-        ],
-      }],
-
-      ['h', 'What comes next'],
-      ['figure', { name: 'roadmap', label: 'After v1', alt: 'One filled step and three dashed ones, with an orange line rising over them.' }],
-      ['p', 'v1 is a start line. The next steps are public, as issues in the v1.1 milestone, and anyone can follow them or join in.'],
-      ['points', [
-        ['History from Chromium browsers', 'Bring history over from Chrome, Edge and the others, checked on real profiles. {Issue #76|' + issue(76) + '}.'],
-        ['Feedback without telemetry', 'A Send feedback entry in the menu that sends only what you choose: the Hune version and your system, nothing else. {Issue #24|' + issue(24) + '}.'],
-        ['Sleeping tabs settings', 'Choose how long tabs wait before they sleep and which sites never sleep, and see the memory they give back. {Issue #33|' + issue(33) + '}.'],
-        ['Accessibility pass', 'Keyboard use, screen readers and contrast, checked on every Hune page. {Issue #31|' + issue(31) + '}.'],
-        ['Profile backup and export', 'Keep a copy of your profile, or move it to another PC, without a sync service. {Issue #25|' + issue(25) + '}.'],
-        ['User scripts', 'Per-site scripts next to the CSS mods, once they have a permission model. {Issue #26|' + issue(26) + '}.'],
-      ]],
-      // TODO(owner): check the v1.1 milestone on release day; drop the items that moved.
-
-      ['h', 'Thank you'],
-      ['p', 'Hune stands on other people’s work. Gecko and Firefox, by Mozilla and its contributors. Floorp, by Ablaze, whose open-source tree Hune’s interface is built on. uBlock Origin, by Raymond Hill. Every project in our {third-party notices|' + repo + '/blob/main/THIRD-PARTY-NOTICES.md} made this version possible.'],
-      ['p', 'Thank you to the first outside contributor, whose native review of the Korean pages landed before v1, and to everyone who tested the candidates and told us what broke.'],
-      // TODO(owner): name the people you want to thank, with their consent.
-
-      ['h', 'How to try it'],
-      ['points', [
-        ['Download the installer', 'Hune v1 for Windows x64, from the release page.'],
-        ['Install it, no admin rights needed', 'By default Hune installs for your user only. A first dialog offers to install it for everyone instead.'],
-        ['Follow the welcome tour', 'Pick day or night, a search engine, your first spaces, and import from the browsers it finds.'],
-        ['Tell us what breaks', 'Open an issue on GitHub. Hune sends no usage data, so your reports are how we learn.'],
-      ]],
-      // TODO(owner): check the download link on release day (download.state 'live' in content/site.js points at the latest release).
-    ],
-    faq: [
-      ['Which systems does Hune v1 run on?', 'Windows x64. macOS and Linux come after v1.'],
-      ['Is Hune free and open source?', 'Yes. Hune is free, its code is open under the {MPL-2.0|' + L.mpl + '}, and it asks for no account.'],
-      ['Does Hune send usage data?', 'No. Telemetry is off, and every connection Hune makes on its own is listed, with how to turn it off, in {the connections list|https://github.com/hune-browser/hune/blob/gecko/gecko/docs/connections.md}.'],
-      ['Can I bring my things over from Chrome?', 'Yes: bookmarks, and passwords through a CSV export. History from Chrome and other Chromium browsers comes in v1.1. From Firefox and Zen, history, cookies and open tabs come too.'],
-      ['Do Firefox extensions work?', 'Yes. Hune is built on Gecko and runs WebExtensions as they are.'],
-      ['Do I need an account?', 'No. Hune has no account and no sync service.'],
-    ],
-    cta: {
-      title: 'Try Hune v1.',
-      text: 'Open source, for Windows. No account, no telemetry.',
-      links: [['Download', repo + '/releases/latest'], ['Compare browsers', '/compare'], ['Read the code', repo]],
-    },
-    sources: [
-      ['Hune next to other browsers, measured and sourced', '/compare'],
-      ['Outgoing connections', 'https://github.com/hune-browser/hune/blob/gecko/gecko/docs/connections.md'],
-      ['Releases and updates', 'https://github.com/hune-browser/hune/blob/gecko/gecko/docs/releases.md'],
-      ['Light by default', 'https://github.com/hune-browser/hune/blob/gecko/gecko/docs/light.md'],
-      ['Gecko, MDN Web Docs glossary', L.gecko],
-      ['Mozilla Public License 2.0', L.mpl],
-    ],
-  },
 };
 
 export const text = { en };
