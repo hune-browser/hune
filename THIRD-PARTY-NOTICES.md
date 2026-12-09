@@ -146,6 +146,13 @@ page's text colour) and belong to their owners.
 The paths are in `site/content/logos.js`. simple-icons' CC0 dedication covers
 the files, not the trademarks they depict.
 
+The blog post on Arc's closing (`site/app/blog`) shows Arc's own mark, in its
+colours, next to Hune's, for the same nominative use: to name Arc.
+
+| Mark | File | Source | Licence of the file |
+| --- | --- | --- | --- |
+| Arc | `site/public/brands/arc.svg` | The icon served by Arc's own site, <https://arc.net/favicon.svg>, downloaded 2026-12-09 and not altered (SHA-256 `951d9a7ceb23b9c9447e11abfe8b862ebeed774060e4c7f41c4b2603de3e3e70`) | None granted: the mark and the file belong to The Browser Company of New York; shown only to name Arc |
+
 ## Gaps
 
 These are known and not yet closed. Nothing here was invented to fill them.

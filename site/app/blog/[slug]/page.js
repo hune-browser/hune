@@ -1,8 +1,10 @@
 import { notFound } from 'next/navigation';
 import { Nav } from '../../../components/Nav';
 import { Footer } from '../../../components/sections/Footer';
-import { BlogVisual } from '../../../components/BlogVisual';
-import { BlogBody } from '../../../components/BlogBody';
+import { SmoothScroll } from '../../../components/SmoothScroll';
+import { BlogHero } from '../../../components/BlogArt';
+import { BlogBody, sections } from '../../../components/BlogBody';
+import { BlogMotion } from '../../../components/BlogMotion';
 import { posts, bySlug } from '../../../content/blog';
 
 // English only for now: when a locale is added, read it from the route.
@@ -17,7 +19,7 @@ export const generateStaticParams = () => posts.map(({ slug }) => ({ slug }));
 export async function generateMetadata({ params }) {
   const p = bySlug((await params).slug);
   if (!p) return {};
-  const title = `${p.title} | Hune`;
+  const title = `${p.title.replace(/\.$/, '')} | Hune`;
   const url = `/blog/${p.slug}`;
   return {
     title: { absolute: title },
@@ -29,22 +31,33 @@ export async function generateMetadata({ params }) {
   };
 }
 
+const longDate = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
 export default async function Post({ params }) {
   const p = bySlug((await params).slug);
   if (!p) notFound();
+  const toc = sections(p.body);
   return (
     <div className="m-sheet r-page" id="top">
+      <SmoothScroll />
       <Nav home={false} />
-      <main className="m-wrap c-page b-post">
+      <BlogMotion className="m-wrap c-page b-post">
         <p className="b-back"><a href="/blog">All posts</a></p>
-        <header className="r-head">
+        <header className="b-head">
           <p className="m-kicker">{p.tag}{p.draft && <span className="b-draft">Draft</span>}</p>
           <h1 className="m-title">{p.title}</h1>
-          <p className="b-meta"><time dateTime={p.date}>{p.date}</time> · {p.minutes} min read</p>
+          <p className="b-dek">{p.description}</p>
+          <p className="b-meta"><time dateTime={p.date}>{longDate(p.date)}</time><span aria-hidden="true">·</span>{p.minutes} min read</p>
         </header>
-        <div className="b-hero"><BlogVisual kind={p.visual} /></div>
-        <article className="b-article"><BlogBody body={p.body} /></article>
-      </main>
+        <div className="b-post-hero"><BlogHero kind={p.art} /></div>
+        <article className="b-article">
+          <nav className="b-toc" aria-label="In this post">
+            <p className="b-toc-title">In this post</p>
+            <ol>{toc.map(([id, t]) => <li key={id}><a href={`#${id}`}>{t}</a></li>)}</ol>
+          </nav>
+          <BlogBody body={p.body} />
+        </article>
+      </BlogMotion>
       <Footer home={false} />
     </div>
   );
