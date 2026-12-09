@@ -418,6 +418,19 @@
   align-self: stretch !important;
 }
 
+/* RC13 (B4, Thomas: a wide sidebar in a narrow window cut its rows and
+   their close buttons): the full sidebar takes at most 40 % of the window
+   and always leaves the page card 480 px. Under 720 px hune-theme/narrow.ts
+   folds it to icons only. Compact mode's peek uses the same cap. */
+:root[hune-theme] {
+  --hune-sb-cap: max(var(--hune-io-pitch), min(40vw, calc(100vw - 480px - 3 * var(--hune-gap))));
+}
+
+:root[hune-theme]:not(:has(#tabbrowser-tabs[orient="vertical"]:not([expanded]))) #sidebar-container {
+  max-width: var(--hune-sb-cap) !important;
+  min-width: 0 !important;
+}
+
 /* No resize line at the sidebar's edge, under the pointer or not. */
 :root[hune-theme] #sidebar-launcher-splitter,
 :root[hune-theme] #sidebar-launcher-splitter:hover {
@@ -742,31 +755,20 @@
   display: none !important;
 }
 
-/* The next-space arrow exists only in the icons-only column, on hover. */
-:root[hune-theme] #hune-spaces .hune-spaces-next {
+/* RC13 (B6, Thomas): in the icons-only column the arrow to the next space
+   takes the mark's place on hover, the same 14 px in the same slot (no
+   second button beside it); a click goes to the next space, Shift+click to
+   the previous one (hune-spaces/index.ts). With one space the mark stays. */
+:root[hune-theme] #hune-spaces .hune-spaces-arrow {
   display: none;
 }
 
-:root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #hune-spaces:hover .hune-spaces-next {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--r-sm);
-  background: none;
-  color: var(--hune-muted);
+:root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #hune-spaces:not([data-count="1"]) .hune-spaces-name:is(:hover, :focus-visible) .hune-spaces-mark {
+  display: none;
 }
 
-:root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #hune-spaces .hune-spaces-next:hover {
-  color: var(--hune-text);
-  background: color-mix(in oklab, var(--hune-text) 10%, transparent);
-}
-
-:root[hune-theme] #hune-spaces .hune-spaces-next svg {
-  width: 14px;
-  height: 14px;
+:root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #hune-spaces:not([data-count="1"]) .hune-spaces-name:is(:hover, :focus-visible) .hune-spaces-arrow {
+  display: block;
 }
 
 /* RC12 (Thomas): the container's name next to the address: the space's
