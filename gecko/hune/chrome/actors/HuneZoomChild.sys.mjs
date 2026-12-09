@@ -189,15 +189,17 @@ export class HuneZoomChild extends JSWindowActorChild {
     e.stopPropagation();
     const vv = this.contentWindow?.visualViewport;
     const at = { x: e.clientX, y: e.clientY };
+    // Below 100 % a visual zoom cannot go (it starts at 1): the window's
+    // own zoom takes over there, in both directions, and holds without a
+    // reload (RC13, C6). Back up to 100 % it hands over to the pinch again.
+    const full = this.fullZoom();
+    const inPinch = vv && vv.scale > 1.001;
+    if (!inPinch && (e.deltaY > 0 || full < 0.999)) {
+      this.stepWheel(e, at);
+      return;
+    }
     if (!vv || !this.canPinch()) {
-      // A touchpad sends many small steps: one window step per notch-sized
-      // amount, not one per event.
-      if (e.deltaMode === 0 && Math.abs(e.deltaY) < NOTCH_PX) {
-        this.stepSum = (this.stepSum ?? 0) + e.deltaY;
-        if (Math.abs(this.stepSum) < NOTCH_PX) return;
-        this.stepSum = 0;
-      }
-      this.step(e.deltaY, at);
+      this.stepWheel(e, at);
       return;
     }
     // Notches add up while a glide runs: each one starts from where the
@@ -213,6 +215,28 @@ export class HuneZoomChild extends JSWindowActorChild {
       return;
     }
     this.glideTo(to, at);
+  }
+
+  /** The window's zoom of this page (1 = 100 %). */
+  fullZoom() {
+    try {
+      return this.browsingContext?.top?.fullZoom ?? 1;
+    } catch (_) {
+      return 1;
+    }
+  }
+
+  /**
+   * A wheel event as one step of the window's zoom. A touchpad sends many
+   * small steps: one window step per notch-sized amount, not one per event.
+   */
+  stepWheel(e, at) {
+    if (e.deltaMode === 0 && Math.abs(e.deltaY) < NOTCH_PX) {
+      this.stepSum = (this.stepSum ?? 0) + e.deltaY;
+      if (Math.abs(this.stepSum) < NOTCH_PX) return;
+      this.stepSum = 0;
+    }
+    this.step(e.deltaY, at);
   }
 
   /** A mouse notch: from the scale now to `to` over GLIDE_FRAMES frames. */
@@ -254,7 +278,8 @@ export class HuneZoomChild extends JSWindowActorChild {
 
   onKey(e) {
     const vv = this.contentWindow?.visualViewport;
-    if (!vv || vv.scale <= 1.001) return;
+    const pinched = !!vv && vv.scale > 1.001;
+    if (!pinched && Math.abs(this.fullZoom() - 1) < 0.005) return;
     const reset = (e.key === "Escape" && !e.ctrlKey && !e.altKey && !e.metaKey) ||
       ((e.ctrlKey || e.metaKey) && e.key === "0");
     if (!reset) return;
@@ -263,6 +288,8 @@ export class HuneZoomChild extends JSWindowActorChild {
       e.stopPropagation();
     }
     this.stopGlide();
-    this.zoomTo(MIN_SCALE);
+    if (pinched) this.zoomTo(MIN_SCALE);
+    // Escape also leaves a zoom out; Ctrl+0 is the window's own.
+    else if (e.key === "Escape") this.sendAsyncMessage("HuneZoom:ResetFull");
   }
 }

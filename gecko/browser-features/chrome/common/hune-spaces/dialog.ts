@@ -437,6 +437,9 @@ export function openSpaceCard(
       // The gradient's own rows.
       const gradient = kind === "gradient";
       stopsRow.hidden = !gradient;
+      colorLabel.textContent = gradient
+        ? tr(stopNames[stopIndex] ?? "Colour")
+        : tr("Colour");
       angleLabel.hidden = !gradient;
       angleRow.hidden = !gradient;
       stopButtons.forEach((b, i) => {

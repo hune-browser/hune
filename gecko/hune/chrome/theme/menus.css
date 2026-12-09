@@ -322,6 +322,29 @@
   display: none;
 }
 
+/* RC13, C5: the pages list scrolls, "Show all history" stays under it, and
+   no rule or gap sits above the first line or under the last. */
+:root[hune-theme] #hune-appmenu-historyView > .panel-subview-body { padding-bottom: 0; }
+:root[hune-theme] .hune-appmenu-recent {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(var(--h-item) * 8);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+:root[hune-theme] #hune-appmenu-historyView .hune-appmenu-page .toolbarbutton-icon {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border-radius: 3px;
+}
+:root[hune-theme] #hune-appmenu-historyView .hune-appmenu-page { flex: none; }
+:root[hune-theme] #hune-appmenu-historyView > .hune-appmenu-footer {
+  flex: none;
+  padding: 6px var(--panel-padding);
+  box-shadow: inset 0 1px 0 var(--line);
+}
+
 :root[hune-theme] .hune-appmenu-back {
   font-weight: 600;
 }

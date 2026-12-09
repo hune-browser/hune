@@ -16,6 +16,10 @@ export class HuneZoomParent extends JSWindowActorParent {
       else win.FullZoom?.reduce();
       return;
     }
+    if (message.name === "HuneZoom:ResetFull") {
+      if (win && browser === win.gBrowser?.selectedBrowser) win.FullZoom?.reset();
+      return;
+    }
     if (message.name !== "HuneZoom:Scale") return;
     win?.dispatchEvent(
       new win.CustomEvent("HuneZoomScale", {

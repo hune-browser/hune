@@ -193,6 +193,7 @@ button.row.srow:hover { background: var(--hover); }
 .engine .main .t { font-weight: 500; display: flex; align-items: center; gap: 8px; }
 .hit svg.go { transform: rotate(-90deg); color: var(--icon); }
 #results .list { margin-top: var(--s-3); }
+#results mark { background: color-mix(in srgb, var(--accent) 28%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
 #nothing { margin-top: var(--s-4); }
 
 .spaces { display: grid; gap: 2px; }

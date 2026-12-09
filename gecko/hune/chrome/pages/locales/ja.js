@@ -1015,4 +1015,5 @@ globalThis.HuneLocales.ja = {
   "Tick the ones to bring. Each one comes from addons.mozilla.org, checked and signed.": "持ってくるものにチェックを入れてください。どれも addons.mozilla.org から、確認・署名済みで届きます。",
   "Sites follow Hune's theme": "サイトを Hune のテーマに合わせる",
   "Sites that have a dark look show it at night in Hune. Off: they follow Windows' mode.": "ダーク表示を持つサイトは Hune の夜にそれを表示します。オフ: Windows のモードに従います。",
+  "Icons": "アイコン",
 };
