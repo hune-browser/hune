@@ -19,6 +19,7 @@ export class HuneZoomParent extends JSWindowActorParent {
       const level = Math.min(zm.MAX, Math.max(zm.MIN, zoom));
       if (message.data?.keep) win.FullZoom?.setZoom(level, browser);
       else zm.setZoomForBrowser(browser, level);
+      this.full(zm.getZoomForBrowser(browser));
       return;
     }
     if (message.name === "HuneZoom:Step") {
@@ -46,5 +47,10 @@ export class HuneZoomParent extends JSWindowActorParent {
 
   here() {
     this.sendAsyncMessage("HuneZoom:Here");
+  }
+
+  /** The window's zoom of this page changed (FullZoomChange). */
+  full(zoom) {
+    this.sendAsyncMessage("HuneZoom:Full", { zoom });
   }
 }

@@ -29,6 +29,7 @@ const XHTML = "http://www.w3.org/1999/xhtml";
 interface ZoomActor {
   reset(): void;
   here(): void;
+  full(zoom: number): void;
 }
 type ContentBrowser = XULElement & {
   browsingContext?: {
@@ -159,9 +160,15 @@ export default class HuneZoom extends NoraComponentBase {
         if (p.isTopLevel) show();
       },
     };
+    // The page decides between the visual zoom and the window's zoom by the
+    // window's level: it is told each time that level changes.
+    const onFullZoom = () => {
+      show();
+      actorOf(win.gBrowser?.selectedBrowser)?.full(win.ZoomManager?.zoom ?? 1);
+    };
     win.addEventListener(SCALE_EVENT, onScale);
-    win.addEventListener("FullZoomChange", show);
-    win.gBrowser?.tabContainer.addEventListener("TabSelect", show);
+    win.addEventListener("FullZoomChange", onFullZoom);
+    win.gBrowser?.tabContainer.addEventListener("TabSelect", onFullZoom);
     win.gBrowser?.addTabsProgressListener(progress);
     indicator.addEventListener("click", onClick);
     indicator.addEventListener("mousedown", onDown);
@@ -200,8 +207,8 @@ export default class HuneZoom extends NoraComponentBase {
 
     onCleanup(() => {
       win.removeEventListener(SCALE_EVENT, onScale);
-      win.removeEventListener("FullZoomChange", show);
-      win.gBrowser?.tabContainer.removeEventListener("TabSelect", show);
+      win.removeEventListener("FullZoomChange", onFullZoom);
+      win.gBrowser?.tabContainer.removeEventListener("TabSelect", onFullZoom);
       win.gBrowser?.removeTabsProgressListener(progress);
       win.removeEventListener("aftercustomization", show);
       menu?.removeEventListener("popupshowing", onShowing);

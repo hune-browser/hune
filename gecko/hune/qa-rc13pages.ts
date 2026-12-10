@@ -608,6 +608,7 @@ export interface ZoomRead {
   zoom: number;
   scale: number;
   pill: string;
+  child?: unknown;
 }
 
 /**
@@ -701,7 +702,16 @@ export async function checkRc13Zoom(
         `return window.visualViewport.scale;`,
       ) as number;
       await m.setContext("chrome");
-      steps[label] = { ...chrome, scale };
+      // What the page's side of the zoom holds, for a failure's report.
+      const child = await m.executeScript(`
+        const b = gBrowser.selectedBrowser;
+        return (async () => {
+          try {
+            return { window: b.browsingContext.fullZoom,
+              page: await b.browsingContext.currentWindowGlobal.getActor("HuneZoom").sendQuery("HuneZoom:State") };
+          } catch (e) { return { error: String(e) }; }
+        })();`);
+      steps[label] = { ...chrome, scale, child };
     };
     const expect = (label: string, zoom: number, scale = 1) => {
       const faults = zoomReadFaults(steps[label], { zoom, scale });

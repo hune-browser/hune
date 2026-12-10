@@ -65,6 +65,30 @@ export class HuneZoomChild extends JSWindowActorChild {
   }
 
   receiveMessage(message) {
+    // The window's level, sent by the window whenever it changes: the page
+    // reads it here rather than from its own copy of the browsing context.
+    if (message.name === "HuneZoom:Full") {
+      const zoom = Number(message.data?.zoom);
+      if (Number.isFinite(zoom) && zoom > 0) this.windowFull = zoom;
+    }
+    // What the zoom holds now, for the QA (hune/qa-rc13pages.ts).
+    if (message.name === "HuneZoom:State") {
+      let ownCopy = null;
+      try {
+        ownCopy = this.browsingContext?.top?.fullZoom ?? null;
+      } catch (_) {
+        // Not readable here.
+      }
+      return {
+        full: this.fullZoom(),
+        ownCopy,
+        windowFull: this.windowFull ?? null,
+        fullTarget: this.fullTarget ?? null,
+        scale: this.contentWindow?.visualViewport?.scale ?? null,
+        stepped: !!this.stepped,
+        canPinch: this.canPinch(),
+      };
+    }
     if (message.name === "HuneZoom:Reset") {
       // The window resets its own zoom too: a resting wheel keeps nothing.
       this.endFull(false);
@@ -250,6 +274,7 @@ export class HuneZoomChild extends JSWindowActorChild {
 
   /** The window's zoom of this page (1 = 100 %). */
   fullZoom() {
+    if (this.windowFull !== undefined) return this.windowFull;
     try {
       return this.browsingContext?.top?.fullZoom ?? 1;
     } catch (_) {
