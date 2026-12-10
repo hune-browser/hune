@@ -10,6 +10,13 @@
 import { assert, assertEquals } from "@std/assert";
 import * as path from "@std/path";
 import {
+  MIN_FULL,
+  PAN_THRESHOLD,
+  panOffset,
+  pastPanThreshold,
+  wheelFullZoom,
+} from "./chrome/actors/HuneZoomMath.sys.mjs";
+import {
   dragShift,
   folderDropAt,
 } from "../browser-features/chrome/common/hune-tabs/drop.ts";
@@ -377,4 +384,100 @@ Deno.test("U6: Firefox's separator under its hidden header goes too", () => {
     ),
   );
   assert(css.includes("padding-top: var(--panel-subview-body-padding-block);"));
+});
+
+Deno.test("zoom below 100 %: any level, no fixed steps, never past 100 % going in", () => {
+  // A mouse notch: a quarter, like the visual zoom above 100 %.
+  assertEquals(wheelFullZoom(1, 3, 1), 0.8);
+  assertEquals(wheelFullZoom(0.8, -3, 1), 1);
+  // Touchpad steps follow the fingers: levels Firefox's steps never hold.
+  const small = wheelFullZoom(1, 10, 0);
+  assert(small < 1 && small > 0.97, `a small step is small: ${small}`);
+  assert(![0.9, 0.8, 0.67, 0.5, 0.3].includes(small));
+  // Several notches out, then back in, cross nothing but 100 %.
+  let z = 1;
+  for (let i = 0; i < 4; i++) z = wheelFullZoom(z, 3, 1);
+  assert(z < 0.45 && z > MIN_FULL, `four notches out: ${z}`);
+  for (let i = 0; i < 6; i++) z = wheelFullZoom(z, -3, 1);
+  assertEquals(z, 1, "back in stops at 100 %, the visual zoom takes over");
+  // Floor, and out of a window zoom above 100 % (a site at 110 %).
+  assertEquals(wheelFullZoom(0.31, 100, 0), MIN_FULL);
+  assert(wheelFullZoom(1.1, 3, 1) < 1.1);
+  assertEquals(wheelFullZoom(Number.NaN, 3, 1), 0.8);
+});
+
+Deno.test("pan: a press under the threshold is a click; the page follows the hand within its range", () => {
+  assertEquals(PAN_THRESHOLD, 4);
+  assert(!pastPanThreshold(0, 0));
+  assert(!pastPanThreshold(2, 3), "3.6 px is still a click");
+  assert(pastPanThreshold(3, 3), "4.2 px pans");
+  assert(pastPanThreshold(-4, 0), "any direction");
+  // At 2x, 100 screen px move the visual viewport 50 CSS px back.
+  assertEquals(panOffset(300, 100, 2, 0, 1000), 250);
+  assertEquals(panOffset(300, -100, 2, 0, 1000), 350);
+  // Clamped at both ends; a page narrower than its view stays at min.
+  assertEquals(panOffset(10, 100, 2, 0, 1000), 0);
+  assertEquals(panOffset(990, -100, 2, 0, 1000), 1000);
+  assertEquals(panOffset(0, -100, 2, 0, -5), 0);
+  // Right to left: the range lies below 0.
+  assertEquals(panOffset(-300, 100, 2, -800, 0), -350);
+  assertEquals(panOffset(-790, 100, 2, -800, 0), -800);
+});
+
+Deno.test("rc13-zoom QA: the RC13 run's stepped levels fail it, Hune's zoom passes", async () => {
+  const { panFaults, zoomReadFaults } = await import("./qa-rc13pages.ts");
+  // What CI read on RC13/RC14 (run 48528291782): Firefox's 90 % step.
+  assert(
+    zoomReadFaults({ zoom: 0.9, scale: 1, pill: "90 %" }, {
+      zoom: 0.8,
+      scale: 1,
+    }).length,
+  );
+  assertEquals(
+    zoomReadFaults({ zoom: 0.8, scale: 1, pill: "80 %" }, {
+      zoom: 0.8,
+      scale: 1,
+    }),
+    [],
+  );
+  assertEquals(
+    zoomReadFaults({ zoom: 1, scale: 1.5625, pill: "156 %" }, {
+      zoom: 1,
+      scale: 1.5625,
+    }),
+    [],
+  );
+  assert(
+    zoomReadFaults({ zoom: 1, scale: 1, pill: "100 %" }, { zoom: 1, scale: 1 })
+      .length,
+    "no pill at 100 %",
+  );
+  const ok = {
+    scale: 1.5625,
+    start: { left: 100, top: 100 },
+    dragged: { left: 176.8, top: 151.2 },
+    released: { left: 176.8, top: 151.2 },
+    clicked: { left: 176.8, top: 151.2 },
+    clicksBefore: 0,
+    clicksAfterDrag: 0,
+    clicksAfterClick: 1,
+  };
+  assertEquals(panFaults(ok, -120, -80), []);
+  assert(
+    panFaults(
+      { ...ok, dragged: ok.start, released: ok.start, clicked: ok.start },
+      -120,
+      -80,
+    ).length,
+    "no pan",
+  );
+  assert(
+    panFaults({ ...ok, clicksAfterDrag: 1, clicksAfterClick: 2 }, -120, -80)
+      .length,
+    "the drag clicked",
+  );
+  assert(
+    panFaults({ ...ok, clicked: { left: 190, top: 151.2 } }, -120, -80).length,
+    "a click panned",
+  );
 });

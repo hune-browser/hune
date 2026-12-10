@@ -4,14 +4,20 @@
 // not) enlarges the page into the point under the pointer, like a phone:
 // the page is not laid out again, the text stays sharp, the wheel then
 // moves around the enlarged page. A mouse notch glides to its level over a
-// few frames; a touchpad's small steps follow the fingers. Escape or
-// Ctrl+0 goes back to 100 %. The window shows the level in the address
-// field (hune-zoom feature).
+// few frames; a touchpad's small steps follow the fingers. Below 100 % a
+// visual zoom cannot go: there the same wheel sets the window's zoom, at
+// any level, into the pointer, gliding the same way (RC14 review: no more
+// Firefox's fixed steps). Escape or Ctrl+0 goes back to 100 %. While the
+// page is enlarged, holding the left button and moving pans it, like a map.
+// The window shows the level in the address field (hune-zoom feature).
 
 import {
   anchoredOffset,
   clampScale,
   MIN_SCALE,
+  panOffset,
+  pastPanThreshold,
+  wheelFullZoom,
   wheelScale,
 } from "resource://hune-actors/HuneZoomMath.sys.mjs";
 
@@ -21,6 +27,13 @@ const GLIDE_FRAMES = 8;
 const NOTCH_PX = 50;
 /** How long a zoom has to hold before the page is trusted to keep it. */
 const HOLD_MS = 300;
+/** What a press keeps for itself: it never starts a pan. */
+const PRESS_TARGETS = "a[href], area[href], input, textarea, select, " +
+  "button, label, option, summary, video, audio, iframe, embed, object, " +
+  "[draggable='true']";
+/** The hand while the page is dragged, above any cursor the page sets. */
+const GRABBING_SHEET = "data:text/css," +
+  encodeURIComponent("*, *::before, *::after { cursor: grabbing !important; }");
 
 export class HuneZoomChild extends JSWindowActorChild {
   handleEvent(e) {
@@ -29,6 +42,18 @@ export class HuneZoomChild extends JSWindowActorChild {
         return this.onWheel(e);
       case "keydown":
         return this.onKey(e);
+      case "mousedown":
+        return this.onPress(e);
+      case "mousemove":
+        return this.onDrag(e);
+      case "mouseup":
+        return this.onRelease(e);
+      case "blur":
+        // The window's own blur, not a field's.
+        if (e.target?.nodeType) return undefined;
+        return this.endPress();
+      case "pagehide":
+        return this.endPress();
       case "contextmenu":
         this.menuAt = { x: e.clientX, y: e.clientY };
         return undefined;
@@ -41,6 +66,8 @@ export class HuneZoomChild extends JSWindowActorChild {
 
   receiveMessage(message) {
     if (message.name === "HuneZoom:Reset") {
+      // The window resets its own zoom too: a resting wheel keeps nothing.
+      this.endFull(false);
       this.stopGlide();
       this.zoomTo(MIN_SCALE);
     }
@@ -190,14 +217,18 @@ export class HuneZoomChild extends JSWindowActorChild {
     const vv = this.contentWindow?.visualViewport;
     const at = { x: e.clientX, y: e.clientY };
     // Below 100 % a visual zoom cannot go (it starts at 1): the window's
-    // own zoom takes over there, in both directions, and holds without a
-    // reload (RC13, C6). Back up to 100 % it hands over to the pinch again.
-    const full = this.fullZoom();
+    // own zoom takes over there, in both directions, at any level, and
+    // holds without a reload (RC13, C6). Back up to 100 % it hands over to
+    // the pinch again.
+    const full = this.fullTarget ?? this.fullZoom();
     const inPinch = vv && vv.scale > 1.001;
     if (!inPinch && (e.deltaY > 0 || full < 0.999)) {
-      this.stepWheel(e, at);
+      this.fullWheel(e, at);
       return;
     }
+    // 100 % is a stop on the way in: the visual zoom starts once the
+    // window's zoom has come to rest there (the two never move together).
+    if (!inPinch && this.fullTarget != null) return;
     if (!vv || !this.canPinch()) {
       this.stepWheel(e, at);
       return;
@@ -239,6 +270,112 @@ export class HuneZoomChild extends JSWindowActorChild {
     this.step(e.deltaY, at);
   }
 
+  /**
+   * The zoom below 100 % (and out of a window zoom above it): the window's
+   * zoom at any level, the page point under the pointer kept under it, a
+   * notch gliding like the visual zoom. Kept for the site once the wheel
+   * rests, as Firefox keeps its own zoom.
+   */
+  fullWheel(e, at) {
+    const win = this.contentWindow;
+    if (!win) return;
+    const from = this.fullTarget ?? this.fullZoom();
+    const to = wheelFullZoom(from, e.deltaY, e.deltaMode);
+    if (Math.abs(to - from) < 0.001) return;
+    if (e.deltaY > 0) this.wheeledOut = true;
+    this.fullTarget = to;
+    this.holdAnchor(at);
+    if (e.deltaMode === 0 && Math.abs(e.deltaY) < NOTCH_PX) {
+      this.stopFullGlide();
+      this.setFull(to);
+    } else {
+      this.glideFull(to);
+    }
+    if (this.restTimer) win.clearTimeout(this.restTimer);
+    this.restTimer = win.setTimeout(() => this.endFull(true), HOLD_MS);
+  }
+
+  setFull(zoom, keep = false) {
+    this.fullApplied = zoom;
+    try {
+      this.sendAsyncMessage("HuneZoom:SetFull", { zoom, keep });
+    } catch (_) {
+      // The page is going away.
+    }
+  }
+
+  glideFull(to) {
+    const win = this.contentWindow;
+    this.stopFullGlide();
+    const from = this.fullApplied ?? this.fullZoom();
+    const glide = { id: 0, frame: 0 };
+    this.fullGlide = glide;
+    const step = () => {
+      if (this.fullGlide !== glide) return;
+      glide.frame++;
+      const t = Math.min(1, glide.frame / GLIDE_FRAMES);
+      const k = 1 - Math.pow(1 - t, 3);
+      this.setFull(
+        t >= 1 ? to : Math.exp(Math.log(from) + (Math.log(to) - Math.log(from)) * k),
+      );
+      if (t < 1) glide.id = win.requestAnimationFrame(step);
+      else this.fullGlide = null;
+    };
+    glide.id = win.requestAnimationFrame(step);
+  }
+
+  stopFullGlide() {
+    if (!this.fullGlide) return;
+    try {
+      this.contentWindow?.cancelAnimationFrame(this.fullGlide.id);
+    } catch (_) {
+      // The page is going away.
+    }
+    this.fullGlide = null;
+  }
+
+  /**
+   * While the window's zoom moves, the page point under the pointer when
+   * the gesture began is put back under it after each new layout.
+   */
+  holdAnchor(at) {
+    const win = this.contentWindow;
+    if (!win || this.anchorListener) return;
+    if (this.lingering) {
+      win.removeEventListener("resize", this.lingering);
+      this.lingering = null;
+    }
+    const ratio = win.devicePixelRatio;
+    const pageX = win.scrollX + at.x;
+    const pageY = win.scrollY + at.y;
+    this.anchorListener = () => {
+      const k = ratio / win.devicePixelRatio;
+      win.scrollTo(pageX - at.x * k, pageY - at.y * k);
+    };
+    win.addEventListener("resize", this.anchorListener);
+  }
+
+  /** The wheel rests: the level is kept for the site (`keep`) or dropped. */
+  endFull(keep) {
+    const win = this.contentWindow;
+    if (this.restTimer) win?.clearTimeout(this.restTimer);
+    this.restTimer = 0;
+    this.stopFullGlide();
+    if (keep && this.fullTarget != null) this.setFull(this.fullTarget, true);
+    // The last layout lands after the message: the anchor stays a moment.
+    const listener = this.anchorListener;
+    this.anchorListener = null;
+    if (listener && win) {
+      this.lingering = listener;
+      win.setTimeout(() => {
+        win.removeEventListener("resize", listener);
+        if (this.lingering === listener) this.lingering = null;
+      }, 500);
+    }
+    this.fullTarget = null;
+    this.fullApplied = null;
+  }
+
   /** A mouse notch: from the scale now to `to` over GLIDE_FRAMES frames. */
   glideTo(to, at) {
     const win = this.contentWindow;
@@ -277,12 +414,20 @@ export class HuneZoomChild extends JSWindowActorChild {
   }
 
   onKey(e) {
-    const vv = this.contentWindow?.visualViewport;
-    const pinched = !!vv && vv.scale > 1.001;
-    if (!pinched && Math.abs(this.fullZoom() - 1) < 0.005) return;
     const reset = (e.key === "Escape" && !e.ctrlKey && !e.altKey && !e.metaKey) ||
       ((e.ctrlKey || e.metaKey) && e.key === "0");
     if (!reset) return;
+    // Ctrl+0 is the window's own reset: a wheel still resting must not
+    // keep its level over it.
+    if (e.key === "0") this.endFull(false);
+    const vv = this.contentWindow?.visualViewport;
+    const pinched = !!vv && vv.scale > 1.001;
+    // Escape leaves a zoom out only when the wheel on this page set it: a
+    // level from Settings or remembered for the site keeps Escape for the
+    // page and is never wiped by it.
+    const wheeledOut = !!this.wheeledOut &&
+      (this.fullTarget ?? this.fullZoom()) < 0.995;
+    if (!pinched && !wheeledOut) return;
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
@@ -290,6 +435,138 @@ export class HuneZoomChild extends JSWindowActorChild {
     this.stopGlide();
     if (pinched) this.zoomTo(MIN_SCALE);
     // Escape also leaves a zoom out; Ctrl+0 is the window's own.
-    else if (e.key === "Escape") this.sendAsyncMessage("HuneZoom:ResetFull");
+    else if (e.key === "Escape") {
+      this.endFull(false);
+      this.wheeledOut = false;
+      this.sendAsyncMessage("HuneZoom:ResetFull");
+    }
   }
+
+  // ---- holding the left button pans an enlarged page, like a map
+
+  /**
+   * A press on an enlarged page may become a pan. It comes after the page's
+   * own handlers (system group): a page that takes the press for itself
+   * (preventDefault: a map, a canvas) keeps it. Shift+press selects text as
+   * usual; links, fields, buttons, media and scroll bars keep their press.
+   * The press takes no text selection or drag (preventDefault), but a click
+   * without movement still reaches the page.
+   */
+  onPress(e) {
+    if (!e.isTrusted || e.defaultPrevented || e.button !== 0) return;
+    if (e.detail > 1 || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) {
+      return;
+    }
+    const win = this.contentWindow;
+    const vv = win?.visualViewport;
+    if (!vv || vv.scale <= 1.001 || this.press) return;
+    if (!pannable(e)) return;
+    e.preventDefault();
+    this.press = {
+      x: e.screenX,
+      y: e.screenY,
+      left: vv.pageLeft,
+      top: vv.pageTop,
+      panning: false,
+    };
+    for (const type of ["mousemove", "mouseup", "blur", "pagehide"]) {
+      win.addEventListener(type, this, true);
+    }
+  }
+
+  onDrag(e) {
+    const p = this.press;
+    if (!p || !e.isTrusted) return;
+    // The button came up where no event told us (outside every window).
+    if (!(e.buttons & 1)) {
+      this.endPress();
+      return;
+    }
+    const dx = e.screenX - p.x;
+    const dy = e.screenY - p.y;
+    if (!p.panning) {
+      if (!pastPanThreshold(dx, dy)) return;
+      p.panning = true;
+      this.grabbing(true);
+    }
+    e.preventDefault();
+    const win = this.contentWindow;
+    const vv = win?.visualViewport;
+    const utils = win?.windowUtils;
+    if (!vv || !utils) return;
+    // The page's whole scroll range, the layout viewport's and the visual
+    // viewport's within it (scrollMinX is below 0 on a right-to-left page).
+    const root = win.document.documentElement;
+    const minX = win.scrollMinX ?? 0;
+    const minY = win.scrollMinY ?? 0;
+    const maxX = win.scrollMaxX + (root?.clientWidth ?? vv.width) - vv.width;
+    const maxY = win.scrollMaxY + (root?.clientHeight ?? vv.height) -
+      vv.height;
+    try {
+      utils.scrollToVisual(
+        panOffset(p.left, dx, vv.scale, minX, maxX),
+        panOffset(p.top, dy, vv.scale, minY, maxY),
+        utils.UPDATE_TYPE_MAIN_THREAD ?? 1,
+        utils.SCROLL_MODE_INSTANT ?? 0,
+      );
+    } catch (_) {
+      // No layout yet.
+    }
+  }
+
+  onRelease(e) {
+    const p = this.press;
+    if (!p || !e.isTrusted || e.button !== 0) return;
+    // A pan is not a click on what lay under the press.
+    if (p.panning) {
+      const win = this.contentWindow;
+      const swallow = (click) => {
+        click.preventDefault();
+        click.stopPropagation();
+      };
+      win?.addEventListener("click", swallow, { capture: true, once: true });
+      win?.setTimeout(() => win.removeEventListener("click", swallow, true), 0);
+    }
+    this.endPress();
+  }
+
+  endPress() {
+    const win = this.contentWindow;
+    if (this.press?.panning) this.grabbing(false);
+    this.press = null;
+    for (const type of ["mousemove", "mouseup", "blur", "pagehide"]) {
+      try {
+        win?.removeEventListener(type, this, true);
+      } catch (_) {
+        // The page is going away.
+      }
+    }
+  }
+
+  grabbing(on) {
+    try {
+      const utils = this.contentWindow?.windowUtils;
+      if (on) utils?.loadSheetUsingURIString(GRABBING_SHEET, utils.AGENT_SHEET);
+      else utils?.removeSheetUsingURIString(GRABBING_SHEET, utils.AGENT_SHEET);
+    } catch (_) {
+      // The page is going away.
+    }
+  }
+
+  didDestroy() {
+    this.endPress();
+  }
+}
+
+/** Whether a press may pan the page: not on what keeps its own press. */
+function pannable(e) {
+  const element = (node) => node?.nodeType === 1 ? node : node?.parentElement;
+  // Scroll bars are anonymous content: the retargeted target is the page.
+  if (element(e.originalTarget)?.closest?.("scrollbar, scrollcorner, resizer")) {
+    return false;
+  }
+  const target = element(e.target);
+  if (!target) return true;
+  if (target.isContentEditable) return false;
+  return !target.closest(PRESS_TARGETS);
 }

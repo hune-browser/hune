@@ -64,6 +64,10 @@ function registerActor(): void {
           wheel: { capture: true },
           keydown: { capture: true },
           contextmenu: { capture: true },
+          // After the page's own handlers: a page that takes the press
+          // (a map, a canvas) keeps it; otherwise a held press pans an
+          // enlarged page.
+          mousedown: { mozSystemGroup: true },
           pageshow: {},
         },
       },
