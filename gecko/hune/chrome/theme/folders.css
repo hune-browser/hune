@@ -609,11 +609,12 @@
 /* RC13 (B3, Thomas: in icons only a folder's tabs looked loose), redrawn in
    RC14 (U3, the band read as a second piece under the tile): the open
    folder's colour is one band on the icons' column, as wide as the tiles,
-   rounded at both ends, from the tile's top down to its last tab; the tile
-   lies on top of it, drawn over the sidebar's own colour so it looks as it
-   does folded and the band's rounded top sits exactly under it. Each tab's
-   piece of the band is drawn behind its pill over its row's full height,
-   so the pieces meet with no seam. */
+   rounded at both ends, from the tile down to its last tab, the tile its
+   rounded top. The tile keeps its folded look (no tint on a tint): the
+   band starts at its foot and fills the two corners its rounding leaves,
+   so tile and band read as one shape. Each tab's piece of the band is
+   drawn behind its pill over its row's full height, so the pieces meet
+   with no seam. */
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder] {
   --hune-folder-band: color-mix(in oklab, var(--hune-folder-ink) 11%, transparent);
 }
@@ -627,17 +628,16 @@
   display: block !important;
   position: absolute !important;
   z-index: -1;
-  inset-block: calc((var(--hune-io-pitch) - var(--h-md)) / 2) 0 !important;
+  /* From the tile's rounded corners (its foot less its radius) down. */
+  inset-block: calc((var(--hune-io-pitch) + var(--h-md)) / 2 - var(--r-sm)) 0 !important;
   inset-inline: calc((var(--hune-io-band) - var(--h-md)) / 2) !important;
   width: auto !important;
-  background-color: var(--hune-folder-band) !important;
-  border-radius: var(--r-sm) var(--r-sm) 0 0 !important;
+  border-radius: 0 !important;
+  background:
+    radial-gradient(circle at 100% 0, transparent var(--r-sm), var(--hune-folder-band) calc(var(--r-sm) + 0.5px)) left top / var(--r-sm) var(--r-sm) no-repeat,
+    radial-gradient(circle at 0 0, transparent var(--r-sm), var(--hune-folder-band) calc(var(--r-sm) + 0.5px)) right top / var(--r-sm) var(--r-sm) no-repeat,
+    linear-gradient(var(--hune-folder-band), var(--hune-folder-band)) left bottom / 100% calc(100% - var(--r-sm)) no-repeat !important;
   pointer-events: none;
-}
-
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder]:not([collapsed]) .tab-group-label {
-  background-image: linear-gradient(color-mix(in oklab, var(--hune-folder-ink) 20%, transparent), color-mix(in oklab, var(--hune-folder-ink) 20%, transparent)) !important;
-  background-color: var(--hune-frame) !important;
 }
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab:not([pinned]) .tab-stack {

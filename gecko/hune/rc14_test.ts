@@ -273,12 +273,18 @@ Deno.test("U3: one band under the tile, as wide, rounded at its end", () => {
     band,
     gaps: [band, band, band],
     edges: [band, band, [250, 247, 240]],
-    outside: [sand, sand],
+    outside: [sand, [236, 225, 210]],
+    // The end column runs by the page card's shadow: judged against the
+    // same column beside the row above.
+    outsideRef: [sand, [236, 225, 210]],
+    foot: [band, band],
     corners: [sand, sand],
     tile: [200, 215, 190],
     foldedTile: [201, 215, 190],
   };
   assertEquals(bandFaults14(good), []);
+  // RC13: the band started square under the tile's rounded foot.
+  assertEquals(bandFaults14({ ...good, foot: [sand, sand] }).length, 1);
   assertEquals(bandFaults14({ ...good, band: sand }).length, 1);
   assertEquals(bandFaults14({ ...good, gaps: [band, sand, band] }).length, 1);
   assertEquals(bandFaults14({ ...good, edges: [band, sand] }).length, 1);

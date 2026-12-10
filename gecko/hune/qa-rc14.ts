@@ -327,14 +327,15 @@ export async function checkLabelsReveal(
       await run(m, ACT, [how]);
       let frames = await run<Frame[]>(m, "return window.__rc14Frames;");
       const after = frames[frames.length - 1];
-      // The full sidebar comes into view: it opens from icons only, or comes
-      // back from compact mode, sliding.
-      const opening = after.expanded && (!before.expanded || before.hidden);
-      let faults = revealFaults(frames, ref, opening);
       const hidden = await run<boolean>(
         m,
         `const r = document.documentElement; return r.getAttribute("hune-compact") === "true" && r.getAttribute("hune-compact-mode") !== "top";`,
       );
+      // The full sidebar comes into view: it opens from icons only, or comes
+      // back from compact mode, sliding.
+      const opening = after.expanded && !hidden &&
+        (!before.expanded || before.hidden);
+      let faults = revealFaults(frames, ref, opening);
       let peek: Frame[] | null = null;
       if (hidden && after.expanded) {
         // Hidden by compact mode on purpose: judged as it peeks.
@@ -623,8 +624,9 @@ export async function checkFolderPlate(
       const folded = await run<Record<string, Px>>(
         m,
         `return (async () => {
-           const { g, after } = window.__rc14;
-           gBrowser.selectedTab = after;
+           // The tab above selected: the row under the folder is plain.
+           const { g, before } = window.__rc14;
+           gBrowser.selectedTab = before;
            g.collapsed = true;
            await new Promise((r) => setTimeout(r, 900));
            const read = (x, y) => {
@@ -666,6 +668,10 @@ export interface BandRead {
   edges: Px[];
   /** Just outside the band's edges (2 px out), from the tile down. */
   outside: Px[];
+  /** The same two columns beside the loose row above the folder. */
+  outsideRef: Px[];
+  /** The two corners at the tile's foot, which the band fills. */
+  foot: Px[];
   /** The band's bottom corners. */
   corners: Px[];
   /** The tile, open and folded. */
@@ -690,8 +696,11 @@ export function bandFaults14(x: BandRead): string[] {
   }
   const edge = x.edges.findIndex((p) => apart(p, x.bg) < 4);
   if (edge >= 0) out.push(`the band is narrower than the tile (edge ${edge})`);
-  if (x.outside.some((p) => apart(p, x.bg) > 6)) {
+  if (x.outside.some((p, i) => apart(p, x.outsideRef[i % 2]) > 6)) {
     out.push("the band is wider than the tile");
+  }
+  if (x.foot.some((p) => apart(p, x.band) > apart(p, x.bg))) {
+    out.push("the band leaves the corners at the tile's foot open");
   }
   if (x.corners.some((p) => apart(p, x.band) < apart(p, x.bg))) {
     out.push("the band's end is not rounded");
@@ -753,6 +762,10 @@ export async function checkFolderBand(
           [tile.l + 0.5, last.b - 0.6],
           [tile.r - 1, last.b - 0.6],
           [tile.l + 3, (tile.t + tile.b) / 2],
+          [tile.l - 2, (x.above.t + x.above.b) / 2],
+          [tile.r + 1.5, (x.above.t + x.above.b) / 2],
+          [tile.l + 0.5, tile.b - 0.6],
+          [tile.r - 1, tile.b - 0.6],
         ];
         const px = await pixels(m, pts);
         let k = 0;
@@ -764,6 +777,8 @@ export async function checkFolderBand(
           outside: ys.flatMap(() => [px[k++], px[k++]]),
           corners: [px[k++], px[k++]],
           tile: px[k++],
+          outsideRef: [px[k++], px[k++]],
+          foot: [px[k++], px[k++]],
           foldedTile: [0, 0, 0],
         };
         // The same tile folded, a loose tab selected.
@@ -1164,7 +1179,7 @@ export async function checkFolderDrop(
         `const [sel, fy] = arguments;
          window.focus();
          const { g, before } = window.__rc14;
-         const el = sel === "loose" ? before : sel === "header" ? g.querySelector(":scope > .tab-group-label-container") : g.tabs[g.tabs.length - 1];
+         const el = sel === "loose" ? before : sel === "after" ? window.__rc14.after : sel === "header" ? g.querySelector(":scope > .tab-group-label-container") : g.tabs[g.tabs.length - 1];
          const b = el.getBoundingClientRect();
          return [Math.round((mozInnerScreenX + b.left + Math.min(60, b.width / 2)) * devicePixelRatio),
            Math.round((mozInnerScreenY + b.top + b.height * fy) * devicePixelRatio)];`,
@@ -1173,6 +1188,8 @@ export async function checkFolderDrop(
     const drags: [string, string, number][] = [
       ["onto the folder's row, top quarter", "header", 0.25],
       ["onto the lower part of the folder's last tab", "last", 0.85],
+      // The control: a drop on the loose row under the folder stays out.
+      ["onto the loose row under the folder", "after", 0.5],
     ];
     const results: Record<string, unknown> = {};
     for (const [what, target, fy] of drags) {
@@ -1203,7 +1220,9 @@ export async function checkFolderDrop(
         results[`${what}, note`] = "no native drag started";
         continue;
       }
-      if (!r.into) {
+      if (target === "after" && r.into) {
+        bad(`a real drag ${what} puts the tab into the folder`, r);
+      } else if (target !== "after" && !r.into) {
         bad(`a real drag ${what} does not put the tab into the open folder`, r);
       }
     }
@@ -1354,7 +1373,7 @@ export async function checkHistoryRule(
           Math.round(h.panel.x * k),
           Math.round(h.panel.y * k),
           Math.round(h.panel.w * k),
-          Math.round((h.firstTop + 4) * k),
+          Math.round((h.firstTop + 30) * k),
         );
         const img = await decodePng(await Deno.readFile(file));
         // The panel's own colour: just under the back row, start side.
