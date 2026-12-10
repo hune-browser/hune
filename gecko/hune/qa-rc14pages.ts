@@ -177,7 +177,7 @@ export async function checkRc14ImportIcons(
     await m.executeScript(`
       window.__q = { t0: performance.now(), icons: null, waiting: null, running: null };
       const what = document.querySelector(".what");
-      const measure = new Function(${JSON.stringify(IMPORT_ROWS)});
+      const measure = () => { ${IMPORT_ROWS} };
       const look = () => {
         const row = what.querySelector(".imp-icons-row");
         if (row && !window.__q.icons) {
@@ -236,7 +236,7 @@ export async function checkRc14ImportIcons(
     await sleep(400);
     await shot(m, "import-done");
     const end = await m.executeScript(`
-      const measure = new Function(${JSON.stringify(IMPORT_ROWS)});
+      const measure = () => { ${IMPORT_ROWS} };
       const shown = measure();
       const rows = [...document.querySelectorAll(".what .srow, .what .imp-icons-row")];
       const kept = rows.map((r) => [r.dataset.state, r.dataset.phase]);
@@ -374,7 +374,7 @@ export async function checkRc14SpaceWheel(
       await sleep(600);
       const out = await m.executeScript(`return (async () => {
         const wait = (t) => new Promise((r) => setTimeout(r, t));
-        const read = new Function(${JSON.stringify(WHEEL_READ)});
+        const read = () => { ${WHEEL_READ} };
         const id = window.workspacesFuncs?.getSelectedWorkspaceID?.();
         window.dispatchEvent(new CustomEvent("hune-space-theme-open"));
         await wait(500);
