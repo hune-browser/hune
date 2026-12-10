@@ -376,3 +376,15 @@ Deno.test("F3: a folder's row is never wider than the sidebar", () => {
       .test(css),
   );
 });
+
+Deno.test("F3: the icons-only edge takes no room beside the column", () => {
+  const css = read("hune/chrome/theme/sidebar.css");
+  assert(
+    /:not\(\[expanded\]\)\) #sidebar-launcher-splitter \{\s*margin-inline: -6px 0 !important;/
+      .test(css),
+  );
+  assert(
+    /#sidebar-container\[sidebar-positionend\] \+ #sidebar-launcher-splitter \{\s*margin-inline: 0 -6px !important;/
+      .test(css),
+  );
+});

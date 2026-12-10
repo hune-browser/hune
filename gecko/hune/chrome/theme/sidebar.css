@@ -196,7 +196,15 @@
 /* RC15: the column keeps its edge, which Hune's own pull handles
    (hune-theme/sidebar-drag.ts): pulled out, the full sidebar comes back.
    Hiding the edge in the middle of a drag left Firefox's drag never ended
-   and icons only stuck on. */
+   and icons only stuck on. The edge lies over the column's last 6 px and
+   takes no room: the page card stays where it was. */
+:root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #sidebar-launcher-splitter {
+  margin-inline: -6px 0 !important;
+}
+
+:root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #sidebar-container[sidebar-positionend] + #sidebar-launcher-splitter {
+  margin-inline: 0 -6px !important;
+}
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) :is(.tabbrowser-tab, #vertical-tabs-newtab-button) {
   width: var(--h-md) !important;
