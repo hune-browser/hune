@@ -135,7 +135,9 @@ export async function checkRc14ImportIcons(
         "hune/chrome/pages/import.js",
       ),
     );
-  const sites = Array.from({ length: 6 }, () => iconSite(1500));
+  // Slow sites: the pass outlasts the tour's pause after the import, so
+  // Continue is judged while the icons still come.
+  const sites = Array.from({ length: 6 }, () => iconSite(5000));
   const s = await start(bin, {
     prefs: {
       "browser.aboutwelcome.enabled": false,
@@ -198,6 +200,8 @@ export async function checkRc14ImportIcons(
         }
       };
       new MutationObserver(look).observe(what, { subtree: true, childList: true, attributes: true, characterData: true });
+      new MutationObserver(look).observe(document.getElementById("next"), { attributes: true });
+      for (const s of document.querySelectorAll(".step")) new MutationObserver(look).observe(s, { attributes: true, attributeFilter: ["hidden"] });
       document.getElementById("next").click();
       look();
       return true;`);
