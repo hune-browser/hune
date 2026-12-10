@@ -679,6 +679,12 @@
   z-index: 2;
 }
 
+/* RC13 (B7): hovered in icons only, the moon stays above the close button
+   that takes the icon's place. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:is([pending], [hune-closed]):not([pinned]):hover .tab-icon-stack::after {
+  z-index: 4;
+}
+
 /* Icons only: the close button takes the favicon's place on hover instead
    of sitting over it, and is not there otherwise. */
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]) .tab-close-button {

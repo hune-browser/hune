@@ -283,7 +283,10 @@ export function badgeFaults(
   const out: string[] = [];
   if (rest.n < 6) return ["the badge is not drawn at rest"];
   if (!hover.close) out.push("hovered, the tab shows no close button");
-  if (hover.n < rest.n * 0.7) {
+  // Full list, the badge clear of the close button: the hover tint changes
+  // its contrast, not its visibility.
+  const clear = full && hover.box && hover.close && !overlap(hover.box, hover.close);
+  if (!clear && hover.n < rest.n * 0.7) {
     out.push(`hovered, ${hover.n} of its ${rest.n} pixels are drawn`);
   }
   if (full && hover.box && hover.close && overlap(hover.box, hover.close)) {
