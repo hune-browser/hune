@@ -274,24 +274,27 @@ export async function checkCompactReveal(
         m,
         `${RECT} const tb = document.getElementById("navigator-toolbox");
          const css = getComputedStyle(document.documentElement);
-         // RC10 (C1): the bar comes out of the window's top edge with the
-         // peek inset, as the peeking sidebar does from its side.
          const card = r(document.getElementById("tabbrowser-tabbox"));
          const inset = parseFloat(css.getPropertyValue("--hune-peek-inset")) || 0;
          return { toolbox: r(tb), card, opacity: getComputedStyle(tb).opacity, inset };`,
       );
       result.bar = bar;
-      if (bar.opacity !== "1" || Math.abs(bar.toolbox.top - bar.inset) > 1) {
+      // RC14 (U4): by default the bar pushes the page card, flush with the
+      // window's top as the full layout's top bar, the card 4 px under it
+      // (the floating card of RC10 is hune.compact.sidebarMode "float",
+      // checked by compact-topbar and topbar-push).
+      if (bar.opacity !== "1" || Math.abs(bar.toolbox.top) > 1) {
         fail(
           "full: the top bar is not shown at the top of the window",
           bar,
           "blocks daily use",
         );
       }
-      if (Math.abs(bar.card.top - top.card.top) > 0.5) {
-        fail("full: the page card moves when the top bar comes", {
+      if (Math.abs(bar.card.top - bar.toolbox.bottom - 4) > 1) {
+        fail("full: the top bar does not push the page card 4 px under it", {
           before: top.card.top,
           after: bar.card.top,
+          bar: bar.toolbox.bottom,
         }, "visible bug");
       }
       await chrome(m, "window.__huneQaPeek.stop();");
