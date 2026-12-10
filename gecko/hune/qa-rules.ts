@@ -214,12 +214,9 @@ const BADGE = `
       g.drawWindow(window, x, y, w, h, "rgb(255,0,255)");
       return g.getImageData(0, 0, w, h).data;
     };
-    // The pointer on the close button's place: :hover on it and on every
-    // element up to the tab, as a real pointer sets it.
-    const close0 = tab.querySelector(".tab-close-button");
-    const chain = [];
-    for (let e = close0; e && e !== tab.parentElement; e = e.parentElement) chain.push(e);
-    if (hover) for (const e of chain) InspectorUtils.addPseudoClassLock(e, ":hover");
+    // :hover on the tab, as its screenshot does (locked on every element
+    // down to the close button, the button read hidden in the CI).
+    if (hover) InspectorUtils.addPseudoClassLock(tab, ":hover");
     await pause(wait);
     const shown = draw();
     const ov = tab.querySelector(".tab-icon-overlay");
@@ -234,7 +231,7 @@ const BADGE = `
     const close = tab.querySelector(".tab-close-button");
     const cb = close.getBoundingClientRect();
     const cs = getComputedStyle(close);
-    if (hover) for (const e of chain) InspectorUtils.removePseudoClassLock(e, ":hover");
+    if (hover) InspectorUtils.removePseudoClassLock(tab, ":hover");
     let n = 0, l = 1e9, t = 1e9, r = -1, b = -1;
     for (let i = 0; i < shown.length; i += 4) {
       const d = Math.abs(shown[i] - hidden[i]) + Math.abs(shown[i + 1] - hidden[i + 1]) + Math.abs(shown[i + 2] - hidden[i + 2]);
