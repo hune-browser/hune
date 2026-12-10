@@ -928,27 +928,9 @@
 
   const iconRows = new WeakMap();
 
-  // After an import: imported bookmarks have no icon yet. The import's
-  // click starts the icon pass at once (HuneImportIcons.sys.mjs, which keeps
-  // it going if this page closes). One count per site, one total; "Try the
-  // others again" shows only once a pass has ended with sites left, and
-  // asks every one of them again (RC6, A1 to A3). With `after` (the welcome
-  // tour's list, RC14 P1) the row is drawn at once and waits with the other
-  // rows; the pass starts when `after` resolves true (the bookmarks are in).
-  async function offerIcons(box, { start = true, row = false, after = null } = {}) {
-    const { HuneImportIcons } = load("resource://hune-modules/HuneImportIcons.sys.mjs");
-    // A new import in the same box: the last row stops drawing into it.
-    iconRows.get(box)?.();
-    box.replaceChildren();
-    box.classList.toggle("imp-icons-row", row);
-    // Counts only, for the checks: what the source's own icons gave.
-    box.dataset.copied = String(lastCopy?.stored ?? 0);
-    box.dataset.copyFailed = String(lastCopy?.failed ?? 0);
-    const note = el("p", "imp-note", t("Hune asks each site once for its icon, without cookies."));
-    const bar = el("span", "imp-icons-bar");
-    const fill = el("i");
-    bar.append(fill);
-    const stop = el("button", "btn sm ghost", t("Cancel"));
+  /** The icon pass's status line, Cancel and "Try the others again". */
+  function iconControls() {
+    const stop = el("button", "btn sm ghost imp-icons-stop", t("Cancel"));
     stop.type = "button";
     stop.hidden = true;
     const again = el("button", "btn sm ghost imp-icons-again", t("Try the others again"));
@@ -956,24 +938,70 @@
     again.hidden = true;
     const status = el("span", "imp-icons-status");
     status.setAttribute("role", "status");
-    const actions = el("div", "imp-icons-actions");
-    actions.append(status, stop, again);
-    let count = null;
+    return { stop, again, status };
+  }
+
+  /**
+   * The Icons row of the welcome tour's list (RC14, Thomas's last test): a
+   * row like the others from the start, its box ticked by default, its
+   * label and promise, its count, Cancel while the pass runs and the same
+   * round mark in the box's place (offerIcons draws into it).
+   */
+  function iconRow() {
+    const row = el("label", "imp-icons imp-icons-row");
+    const input = el("input", "check");
+    input.type = "checkbox";
+    input.value = "icons";
+    input.checked = true;
+    const main = el("span", "main");
+    main.append(
+      el("span", "t", t("Icons")),
+      el("span", "d", t("Hune asks each site once for its icon, without cookies.")),
+    );
+    const { stop, again, status } = iconControls();
+    const mark = el("span", "imp-bar");
+    mark.append(el("i"));
+    row.append(input, main, status, el("span", "meta imp-count"), stop, again, mark);
+    return row;
+  }
+
+  // After an import: imported bookmarks have no icon yet. The import's
+  // click starts the icon pass at once (HuneImportIcons.sys.mjs, which keeps
+  // it going if this page closes). One count per site, one total; "Try the
+  // others again" shows only once a pass has ended with sites left, and
+  // asks every one of them again (RC6, A1 to A3). With `row` (the welcome
+  // tour's list) `box` is the Icons row iconRow() drew with the list; with
+  // `after` it waits with the other rows and the pass starts when `after`
+  // resolves true (the bookmarks are in).
+  async function offerIcons(box, { start = true, row = false, after = null } = {}) {
+    const { HuneImportIcons } = load("resource://hune-modules/HuneImportIcons.sys.mjs");
+    // A new import in the same box: the last row stops drawing into it.
+    iconRows.get(box)?.();
+    // Counts only, for the checks: what the source's own icons gave.
+    box.dataset.copied = String(lastCopy?.stored ?? 0);
+    box.dataset.copyFailed = String(lastCopy?.failed ?? 0);
+    let fill, stop, again, status, count = null;
     if (row) {
-      // A row of the import list (RC13, C1): label and promise, the count,
-      // the buttons, then the same round mark as the other rows.
-      count = el("span", "meta imp-count");
-      const main = el("span", "main");
-      main.append(el("span", "t", t("Icons")), el("span", "d", note.textContent));
-      const mark = el("span", "imp-bar");
-      mark.append(el("i"));
-      box.append(main, status, count, stop, again, mark);
+      fill = box.querySelector(".imp-bar > i");
+      stop = box.querySelector(".imp-icons-stop");
+      again = box.querySelector(".imp-icons-again");
+      status = box.querySelector(".imp-icons-status");
+      count = box.querySelector(".imp-count");
     } else {
+      box.replaceChildren();
+      const note = el("p", "imp-note", t("Hune asks each site once for its icon, without cookies."));
+      const bar = el("span", "imp-icons-bar");
+      fill = el("i");
+      bar.append(fill);
+      ({ stop, again, status } = iconControls());
+      const actions = el("div", "imp-icons-actions");
+      actions.append(status, stop, again);
       box.append(note, bar, actions);
     }
     let waiting = Boolean(after);
     const draw = (st) => {
       const phase = core.iconRowPhase(st, waiting);
+      if (row) box.dataset.state = core.iconRowState(phase, st.running);
       box.dataset.running = String(phase !== "waiting" && st.running);
       box.dataset.total = String(st.total);
       box.dataset.found = String(st.found);
@@ -1011,13 +1039,18 @@
       }
     };
     const off = HuneImportIcons.subscribe(draw);
-    iconRows.set(box, off);
+    // The row's buttons outlive a pass: the next one drops this one's.
+    const buttons = new AbortController();
+    iconRows.set(box, () => {
+      off();
+      buttons.abort();
+    });
     addEventListener("unload", off, { once: true });
-    stop.addEventListener("click", () => HuneImportIcons.cancel());
+    stop.addEventListener("click", () => HuneImportIcons.cancel(), { signal: buttons.signal });
     again.addEventListener("click", () => {
       again.hidden = true;
       HuneImportIcons.retry().catch((e) => console.error("[HuneImport] icons", e?.name ?? "error"));
-    });
+    }, { signal: buttons.signal });
     draw(HuneImportIcons.state());
     if (!start) return;
     // The row stays where it is to the end: skipped when the bookmarks did
@@ -1026,6 +1059,7 @@
       off();
       box.dataset.running = "false";
       box.dataset.phase = phase;
+      box.dataset.state = core.iconRowState(phase, false);
       stop.hidden = true;
       again.hidden = true;
       count.textContent = text;
@@ -1042,7 +1076,7 @@
       console.error("[HuneImport] icons", e?.name ?? "error");
     }
     if (!urls.length) {
-      if (row) settle("done", "");
+      if (row) settle("done", "0");
       else {
         off();
         box.replaceChildren();
@@ -1633,7 +1667,20 @@
     }
     const summary = el("p", "imp-summary");
     summary.setAttribute("role", "status");
-    const iconsBox = el("div", "imp-icons");
+    // The icons need the bookmarks: the row is greyed and unticked while
+    // they are not brought (none in this browser, or unticked), and takes
+    // back the user's choice when they are.
+    const iconsRow = iconRow();
+    const iconsInput = iconsRow.querySelector("input.check");
+    let iconsWanted = true;
+    iconsInput.addEventListener("change", () => (iconsWanted = iconsInput.checked));
+    function iconsAllowed(marks) {
+      iconsInput.disabled = !marks?.checked;
+      iconsInput.checked = !iconsInput.disabled && iconsWanted;
+      if (!iconsRow.dataset.state) {
+        iconsRow.querySelector(".imp-count").textContent = marks ? "" : (0).toLocaleString();
+      }
+    }
     box.append(summary);
     function showSummary() {
       const s = core.summarize([...rows.values()].map((r) => ({
@@ -1726,7 +1773,10 @@
         rows.set(kind, row);
         what.append(row);
       }
-      what.append(iconsBox);
+      const marks = rows.get("bookmarks")?.querySelector("input.check");
+      marks?.addEventListener("change", () => iconsAllowed(marks));
+      iconsAllowed(marks);
+      what.append(iconsRow);
     }
 
     function pick(source, button) {
@@ -1774,7 +1824,8 @@
      * the row (RC10, A2), so { passwords } is always false.
      */
     async function run() {
-      const kinds = controller.selected();
+      const icons = controller.selected().includes("icons");
+      const kinds = controller.selected().filter((k) => k !== "icons");
       const { source, profile } = state;
       if (!kinds.length || !source || state.running) return { passwords: false };
       state.running = true;
@@ -1782,18 +1833,21 @@
       what.inert = true;
       summary.textContent = "";
       delete summary.dataset.state;
-      iconsBox.replaceChildren();
       what.classList.add("running");
       for (const [kind, row] of rows) {
         row.classList.toggle("off", !kinds.includes(kind));
         if (kinds.includes(kind) && !(kind === "passwords" && row.dataset.state)) setRow(row, "waiting");
         else delete row.dataset.state;
       }
-      // The icons are a row of the list from the start (RC14, P1): waiting
-      // with the others, fetched once the bookmarks are in.
+      // The Icons row, ticked, waits with the others and its pass starts
+      // once the bookmarks are in; unticked, no site is asked for its icon.
+      iconsRow.classList.toggle("off", !icons);
       let bookmarksIn = () => {};
-      if (kinds.includes("bookmarks")) {
-        offerIcons(iconsBox, { row: true, after: new Promise((ok) => (bookmarksIn = ok)) });
+      if (icons) {
+        offerIcons(iconsRow, { row: true, after: new Promise((ok) => (bookmarksIn = ok)) });
+      } else {
+        iconRows.get(iconsRow)?.();
+        delete iconsRow.dataset.state;
       }
       const win = window.browsingContext?.isContent ? chromeWindow() : null;
       try {
@@ -1818,6 +1872,9 @@
         Services.prefs.setBoolPref("hune.import.done", true);
       }
       showSummary();
+      // Counts only, for the checks: what the source's own icons gave.
+      iconsRow.dataset.copied = String(lastCopy?.stored ?? 0);
+      iconsRow.dataset.copyFailed = String(lastCopy?.failed ?? 0);
       bookmarksIn(rows.get("bookmarks")?.dataset.state === "done");
       state.running = false;
       list.inert = false;

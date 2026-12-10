@@ -115,7 +115,7 @@ export async function checkRc13ImportIcons(
       30,
     );
     await m.executeScript(`
-      for (const i of document.querySelectorAll(".what input.check")) if (i.value !== "bookmarks" && i.checked) i.click();
+      for (const i of document.querySelectorAll(".what input.check")) if (!["bookmarks", "icons"].includes(i.value) && i.checked) i.click();
       window.__q = { running: null, nextDisabled: [] };
       const box = document.querySelector(".what .imp-icons");
       new MutationObserver(() => {

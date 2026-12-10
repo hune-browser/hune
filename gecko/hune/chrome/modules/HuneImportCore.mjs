@@ -529,6 +529,18 @@ export function iconRowCount({ found, done, total }, phase) {
 }
 
 /**
+ * The state the Icons row shows, the other rows' states (RC14, Thomas's
+ * last test): its mark waits with them, turns while the pass runs, checks
+ * once it has ended; skipped when the bookmarks did not come in; none
+ * before the import (its box shows).
+ */
+export function iconRowState(phase, running) {
+  if (phase === "waiting" || phase === "skipped") return phase;
+  if (running) return "running";
+  return phase === "done" ? "done" : "";
+}
+
+/**
  * The state a row of the import shows for a step's report: `ok` is null
  * while it runs, "skipped", true or false.
  */

@@ -94,9 +94,10 @@ export async function checkRc10Import(
       ));
     }
 
-    // Only the bookmarks, then import. The step goes on by itself.
+    // Only the bookmarks and their icons, then import. The step goes on by
+    // itself.
     const continueLabel = await m.executeScript(`
-      for (const i of document.querySelectorAll(".what input.check")) if (i.value !== "bookmarks" && i.checked) i.click();
+      for (const i of document.querySelectorAll(".what input.check")) if (!["bookmarks", "icons"].includes(i.value) && i.checked) i.click();
       return document.getElementById("next").textContent;
     `);
     await m.executeScript(`document.getElementById("next").click();`);

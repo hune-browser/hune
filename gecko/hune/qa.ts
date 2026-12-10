@@ -191,15 +191,22 @@
 //               band in icons only (U3); the top bar pushing the page card
 //               flat (U4); a tab dropped on an open folder goes in (U5); no
 //               rule above the History submenu's first item (U6).
+//   icons-peek  Thomas's RC14 test (hune/qa-rc14.ts): icons only in compact
+//               mode, the column pushing the page is the icons-only
+//               sidebar's box (width, edge, page card, pills) with the same
+//               glow pixels behind it, day, night, right, right to left.
+//   ctrltab-ring  the Ctrl+Tab panel and the list of all tabs on the CI screen:
+//               one line on each side of the panel and of the selected tile.
 //   rule-field-gap, rule-hover-status, rule-motion-settles  the checkable
 //               rules of gecko/docs/design-rules.md (hune/qa-rules.ts):
 //               8 px between a field and its neighbour, hover controls
 //               never over a status badge (B7), nothing hidden after its
 //               motion.
 //   rc14-import-icons, rc14-space-wheel, rc14-settings-column  Thomas's
-//               RC13 test, pages (hune/qa-rc14pages.ts): the Icons row in
-//               the import list from the start, controls flush right and the
-//               mark in the checkbox's place; the gradient's colour wheel and
+//               RC13 test, pages (hune/qa-rc14pages.ts): the Icons row a
+//               ticked row of the import list before the import, fetching
+//               after the bookmarks and only when ticked, controls flush
+//               right and the mark in the checkbox's place; the gradient's colour wheel and
 //               its dots; settings results in the section's column.
 //   packs-download  only with --only packs-download, on a light build
 //               (package.ts --packs): a local server stands in for
@@ -396,10 +403,12 @@ import {
   checkSpaceArrow,
 } from "./qa-rc13.ts";
 import {
+  checkCtrlTabRing,
   checkFolderBand,
   checkFolderDrop,
   checkFolderPlate,
   checkHistoryRule,
+  checkIconsPeek,
   checkLabelsReveal,
   checkTopbarPush,
 } from "./qa-rc14.ts";
@@ -524,7 +533,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   let only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme,sidebar-rc6,space-editor,tabs-rc6,undo-toast,import-icons-budget,import-extensions,logo-plates,urlbar-loader,translations-name,private-favicon,test-page,compact-margins,split-symmetry,folder-corners,import-card-ring,private-surfaces,onboarding-rings,import-names,long-address,split-handles,ext-empty-card,rc10-import,spaces-rc10,private-spaces,urlbar-outline,compact-start,reload-place,icons-motion,extensions-unpinned,bookmark-icons,folder-close-keeps,folder-selected,split-layouts,labels-after-toggle,space-arrow,narrow-sidebar,compact-rings,compact-float,rule-field-gap,rule-hover-status,rule-motion-settles,rc13-import-icons,rc13-field-gaps,rc13-space-editor,rc13-settings-search,rc13-history-menu,rc13-zoom,labels-reveal,folder-plate,folder-band,topbar-push,folder-drop,history-rule,rc14-import-icons,rc14-space-wheel,rc14-settings-column",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme,sidebar-rc6,space-editor,tabs-rc6,undo-toast,import-icons-budget,import-extensions,logo-plates,urlbar-loader,translations-name,private-favicon,test-page,compact-margins,split-symmetry,folder-corners,import-card-ring,private-surfaces,onboarding-rings,import-names,long-address,split-handles,ext-empty-card,rc10-import,spaces-rc10,private-spaces,urlbar-outline,compact-start,reload-place,icons-motion,extensions-unpinned,bookmark-icons,folder-close-keeps,folder-selected,split-layouts,labels-after-toggle,space-arrow,narrow-sidebar,compact-rings,compact-float,rule-field-gap,rule-hover-status,rule-motion-settles,rc13-import-icons,rc13-field-gaps,rc13-space-editor,rc13-settings-search,rc13-history-menu,rc13-zoom,labels-reveal,folder-plate,folder-band,topbar-push,folder-drop,history-rule,rc14-import-icons,rc14-space-wheel,rc14-settings-column,icons-peek,ctrltab-ring",
   ).split(",");
   const shard = arg("--shard", "");
   if (shard) {
@@ -688,6 +697,8 @@ async function main(): Promise<void> {
   await go("folder-plate", (d, f) => checkFolderPlate(bin, d, f));
   await go("folder-band", (d, f) => checkFolderBand(bin, d, f));
   await go("topbar-push", (d, f) => checkTopbarPush(bin, d, f));
+  await go("icons-peek", (d, f) => checkIconsPeek(bin, d, f));
+  await go("ctrltab-ring", (d, f) => checkCtrlTabRing(bin, d, f));
   await go("folder-drop", (d, f) => checkFolderDrop(bin, d, f));
   await go("history-rule", (d, f) => checkHistoryRule(bin, d, f));
   await go("rc14-import-icons", (d, f) => checkRc14ImportIcons(bin, d, f));

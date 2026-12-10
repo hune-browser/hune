@@ -101,6 +101,38 @@
   border-radius: 0;
 }
 
+/* RC14 (Thomas's last test): icons only, the column pushing the page stood
+   half a gap in from the window's edge, a gap from the page card and a gap
+   above the window's foot, so it took 12 px more than the icons-only
+   sidebar and its glow, painted on it alone, stopped in hard bands on three
+   sides with the bare frame around them. It now takes the icons-only
+   sidebar's own box: against the window's edge and its foot, as wide, its
+   pills 8 px from each side, the page card right after it, so the glow
+   meets the window's edges and the page card as in the layout. Its width is
+   the icons-only one (sidebar.css), never a measured one: compact mode on at
+   start has measured nothing. The full sidebar keeps its peek above. */
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"], [hune-compact-sidebar="float"]):has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #sidebar-container {
+  inset-inline: 0 auto !important;
+  bottom: 0 !important;
+}
+
+:root[hune-theme][sidebar-positionend][hune-compact="true"]:not([hune-compact-mode="top"], [hune-compact-sidebar="float"]):has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #sidebar-container {
+  inset-inline: auto 0 !important;
+}
+
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"], [hune-compact-sidebar="float"]):has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #sidebar-container > sidebar-main {
+  padding-inline: var(--s-2) !important;
+}
+
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"], [hune-compact-sidebar="float"])[hune-sidebar-peek]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #tabbrowser-tabbox {
+  margin-inline-start: calc(var(--h-md) + 2 * var(--s-2)) !important;
+}
+
+:root[hune-theme][sidebar-positionend][hune-compact="true"]:not([hune-compact-mode="top"], [hune-compact-sidebar="float"])[hune-sidebar-peek]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #tabbrowser-tabbox {
+  margin-inline-start: var(--hune-gap) !important;
+  margin-inline-end: calc(var(--h-md) + 2 * var(--s-2)) !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root[hune-theme][hune-compact="true"] #tabbrowser-tabbox {
     transition: none;

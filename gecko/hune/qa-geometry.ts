@@ -7,7 +7,8 @@
 //                    bar shown or not: the page card stands a gap from the
 //                    window's sides and bottom, and from its top too when
 //                    the top bar hides; the peeking sidebar spans the card's
-//                    height and the peeking top bar pushes the page card
+//                    height (icons only: down to the window's foot, RC14)
+//                    and the peeking top bar pushes the page card
 //                    from the window's top edge (RC14, U4); walking the modes in sequence brings each state
 //                    back where it was, and a bookmarks bar shown then
 //                    hidden leaves no strip behind (points 2 and 4).
@@ -295,12 +296,18 @@ export async function checkCompactMargins(
         const peek = await run<Record<string, Box>>(m, PEEK, [
           "hune-sidebar-peek",
         ]);
+        // RC14 (Thomas's last test): icons only, the column pushing the page
+        // runs down to the window's foot, as the icons-only sidebar does, so
+        // its glow is not cut a gap above it (icons-peek).
+        const foot = g.expanded ? peek.card.b : g.win.h;
         if (
           !near(peek.sidebar.t, peek.card.t) ||
-          !near(peek.sidebar.b, peek.card.b)
+          !near(peek.sidebar.b, foot)
         ) {
           bad(
-            `${combo}, compact ${state}: the peeking sidebar is not the card's height`,
+            `${combo}, compact ${state}: the peeking sidebar is not the card's height${
+              g.expanded ? "" : " (icons only: down to the window's foot)"
+            }`,
             peek,
           );
         }

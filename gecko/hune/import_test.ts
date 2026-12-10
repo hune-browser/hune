@@ -38,6 +38,7 @@ import {
   iconRequestAllowed,
   iconRowCount,
   iconRowPhase,
+  iconRowState,
   iconTargets,
   importHistory,
   installOne,
@@ -1634,14 +1635,52 @@ Deno.test("RC14 P1: the icon row waits with the others, then counts", () => {
   assertEquals(iconRowCount(old, "done"), { n: 40, total: 50 }, "found");
 });
 
-Deno.test("RC14 P1: the icon row is in the list from the import's start", () => {
+Deno.test("RC14: the icon row takes the other rows' states", () => {
+  assertEquals(iconRowState("idle", false), "", "before the import, its box");
+  assertEquals(iconRowState("waiting", false), "waiting");
+  assertEquals(
+    iconRowState("waiting", true),
+    "waiting",
+    "an older pass still running is not shown",
+  );
+  assertEquals(iconRowState("counting", true), "running");
+  assertEquals(iconRowState("finishing", true), "running");
+  assertEquals(iconRowState("done", false), "done");
+  assertEquals(iconRowState("skipped", false), "skipped");
+});
+
+Deno.test("RC14: the Icons row is a ticked row of the list before the import", () => {
   const importJs = Deno.readTextFileSync(
     new URL("./chrome/pages/import.js", import.meta.url),
   );
+  const row = importJs.slice(
+    importJs.indexOf("function iconRow()"),
+    importJs.indexOf("async function offerIcons"),
+  );
+  assert(row.includes('input.value = "icons"'), "its box is a kind");
+  assert(row.includes("input.checked = true"), "ticked by default");
+  const draw = importJs.slice(
+    importJs.indexOf("function drawWhat()"),
+    importJs.indexOf("function pick("),
+  );
+  assert(draw.includes("what.append(iconsRow)"), "drawn with the list");
+  assert(draw.includes("iconsAllowed(marks)"), "follows the bookmarks row");
   const run = importJs.slice(importJs.indexOf("async function run()"));
   assert(
-    run.indexOf("offerIcons(iconsBox") < run.indexOf("await runGecko"),
-    "the row is drawn before the import runs",
+    run.includes('.filter((k) => k !== "icons")'),
+    "not a kind for the importers",
+  );
+  assert(
+    /if \(icons\) \{\s+offerIcons\(iconsRow/.test(run),
+    "fetched only when ticked",
+  );
+  assert(
+    run.indexOf("offerIcons(iconsRow") < run.indexOf("await runGecko"),
+    "waiting with the others from the start",
+  );
+  assert(
+    run.indexOf("bookmarksIn(") > run.indexOf("await runGecko"),
+    "the pass starts after the bookmarks",
   );
 });
 

@@ -1059,6 +1059,235 @@ export async function checkTopbarPush(
   }
 }
 
+// ------------------------------------------------------------ icons peek
+
+/** The sidebar, the page card and the selected tab, as the window lays them. */
+const PEEK_READ = `
+  const r = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
+  const sb = document.getElementById("sidebar-container");
+  return { win: { w: innerWidth, h: innerHeight }, dpr: devicePixelRatio,
+    sidebar: r(sb), card: r(document.getElementById("tabbrowser-tabbox")), tab: r(gBrowser.selectedTab),
+    shown: Number(getComputedStyle(sb).opacity),
+    expanded: document.getElementById("tabbrowser-tabs").hasAttribute("expanded") };`;
+
+export interface PeekRead {
+  win: { w: number; h: number };
+  dpr: number;
+  sidebar: B;
+  card: B;
+  tab: B;
+  shown: number;
+  expanded: boolean;
+}
+
+/** Whether the sidebar stands on the window's right. */
+function onRight(x: PeekRead): boolean {
+  return x.sidebar.l + x.sidebar.r > x.win.w;
+}
+
+/**
+ * Where the glow is read: three columns of the icons-only sidebar (the
+ * window's edge, the gutter before the pills, the gutter after them) at
+ * four heights over the window's foot, the glow's corner, in CSS px.
+ */
+export function glowPoints(x: PeekRead): number[][] {
+  const w = x.sidebar.r - x.sidebar.l;
+  const right = onRight(x);
+  const out: number[][] = [];
+  for (const inset of [1, 4, w - 5]) {
+    const px = right ? x.win.w - 1 - inset : inset;
+    for (const up of [2, 12, 60, 200]) out.push([px, x.win.h - up]);
+  }
+  return out;
+}
+
+/** The most the glow may differ from the layout's, summed over R, G, B. */
+export const GLOW_TOLERANCE = 8;
+
+/**
+ * What is wrong with the icons-only sidebar pushing the page (RC14,
+ * Thomas's last test) against the icons-only layout: its width, its edge
+ * on the window, the page card's edge on its side, the selected tab's pill,
+ * its foot at the window's, and the glow's pixels behind it at the same
+ * points (`normalPx`, `peekPx`, read at glowPoints of the layout).
+ */
+export function iconsPeekFaults(
+  normal: PeekRead,
+  peek: PeekRead,
+  normalPx: Px[],
+  peekPx: Px[],
+): string[] {
+  const out: string[] = [];
+  const near = (a: number, b: number) => Math.abs(a - b) <= 0.5;
+  const right = onRight(normal);
+  const width = (x: PeekRead) => x.sidebar.r - x.sidebar.l;
+  if (normal.expanded || peek.expanded) {
+    out.push("the sidebar is not icons only");
+  }
+  if (peek.shown < 0.99) out.push("the sidebar does not peek");
+  if (!near(width(peek), width(normal))) {
+    out.push(
+      `the peeking column is ${width(peek)} px wide, the icons-only sidebar ${
+        width(normal)
+      } px`,
+    );
+  }
+  const edge = (x: PeekRead) => right ? x.win.w - x.sidebar.r : x.sidebar.l;
+  if (!near(edge(peek), edge(normal))) {
+    out.push(
+      `the peeking column stands ${
+        edge(peek)
+      } px from the window's edge, the icons-only sidebar ${edge(normal)} px`,
+    );
+  }
+  const card = (x: PeekRead) => right ? x.win.w - x.card.r : x.card.l;
+  if (!near(card(peek), card(normal))) {
+    out.push(
+      `the pushed page card starts ${
+        card(peek)
+      } px from the sidebar's edge of the window, ${
+        card(normal)
+      } px in the icons-only layout`,
+    );
+  }
+  if (!near(peek.tab.l, normal.tab.l) || !near(peek.tab.r, normal.tab.r)) {
+    out.push(
+      `the selected tab's pill is at ${peek.tab.l}-${peek.tab.r}, ${normal.tab.l}-${normal.tab.r} in the layout`,
+    );
+  }
+  if (!near(peek.sidebar.b, peek.win.h)) {
+    out.push(
+      `the peeking column ends ${
+        peek.win.h - peek.sidebar.b
+      } px above the window's foot`,
+    );
+  }
+  const off = normalPx.map((p, i) => apart(p, peekPx[i] ?? [0, 0, 0]));
+  const worst = Math.max(0, ...off);
+  if (worst > GLOW_TOLERANCE) {
+    out.push(
+      `the glow behind the peeking column differs from the layout's by up to ${worst} (${
+        off.join(",")
+      })`,
+    );
+  }
+  return out;
+}
+
+/**
+ * RC14 (Thomas's last test): compact mode with the sidebar icons only, the
+ * column pushing the page. It was 12 px wider than the icons-only sidebar
+ * (half a gap from the window's edge, a gap from the page card) and its
+ * glow stopped in bands at its sides and a gap above the window's foot.
+ * Measured against the icons-only layout in the same window: compact
+ * "full" and "left", day, night, the sidebar on the right, right to left;
+ * and the full sidebar's peek kept as it was.
+ */
+export async function checkIconsPeek(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const bad = (what: string, got: unknown) =>
+    f.push(
+      finding(
+        "icons-peek",
+        what,
+        JSON.stringify(got).slice(0, 4000),
+        "visible bug",
+        "hune/chrome/theme/compact.css",
+      ),
+    );
+  const passes: [string, Record<string, string | boolean>][] = [
+    ["day", { "hune.theme.mode": "day" }],
+    ["night", { "hune.theme.mode": "night" }],
+    ["right", { "hune.theme.mode": "day", "sidebar.position_start": false }],
+    ["rtl", { "hune.theme.mode": "night", "intl.locale.requested": "ar" }],
+  ];
+  const expand = (open: boolean) =>
+    `return (async () => { const st = SidebarController.getUIState();
+       if (st.launcherExpanded !== ${open}) await SidebarController.updateUIState({ ...st, launcherExpanded: ${open} });
+       return true; })();`;
+  for (const [pass, prefs] of passes) {
+    await withHune(bin, prefs, async (m) => {
+      await run(
+        m,
+        `gBrowser.selectedBrowser.loadURI(Services.io.newURI("data:text/html,<body style='background:#fff;margin:0'>page</body>"), { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() }); return true;`,
+      );
+      await run(m, expand(false));
+      await sleep(1500);
+      const glow = async (x: PeekRead): Promise<Px[]> => {
+        const img = await decodePng(await m.takeScreenshot({ full: false }));
+        return glowPoints(x).map(([px, py]) => {
+          const i =
+            (Math.floor(py * x.dpr) * img.width + Math.floor(px * x.dpr)) * 4;
+          return [img.data[i], img.data[i + 1], img.data[i + 2]];
+        });
+      };
+      const normal = await run<PeekRead>(m, PEEK_READ);
+      const normalPx = await glow(normal);
+      await shot(m, `icons-peek-${pass}-layout`);
+      const peekIn = async (mode: string) => {
+        await run(
+          m,
+          `Services.prefs.setStringPref("hune.compact.mode", "${mode}"); Services.prefs.setBoolPref("hune.compact.enabled", true);
+           document.documentElement.removeAttribute("hune-topbar-peek"); return true;`,
+        );
+        await sleep(1300);
+        await run(
+          m,
+          `document.documentElement.setAttribute("hune-sidebar-peek", ""); return true;`,
+        );
+        await sleep(1000);
+        return await run<PeekRead>(m, PEEK_READ);
+      };
+      for (const mode of ["full", "left"]) {
+        const peek = await peekIn(mode);
+        // The glow is read where the layout has it: the same window.
+        const peekPx = await glow({ ...peek, sidebar: normal.sidebar });
+        await shot(m, `icons-peek-${pass}-${mode}`);
+        d[`${pass} ${mode}`] = { normal, peek, normalPx, peekPx };
+        const faults = iconsPeekFaults(normal, peek, normalPx, peekPx);
+        if (normal.win.w !== peek.win.w || normal.win.h !== peek.win.h) {
+          faults.push("the window changed size between the reads");
+        }
+        if (faults.length) {
+          bad(
+            `${pass}, compact ${mode}: ${faults.join("; ")}`,
+            d[`${pass} ${mode}`],
+          );
+        }
+        await run(
+          m,
+          `document.documentElement.removeAttribute("hune-sidebar-peek"); Services.prefs.setBoolPref("hune.compact.enabled", false); return true;`,
+        );
+        await sleep(1300);
+      }
+      // The full sidebar's peek is as it was (RC12, B14): half a gap in from
+      // the window's edge, the page card a gap after it, the card's height.
+      if (pass === "day" || pass === "rtl") {
+        await run(m, expand(true));
+        await sleep(1200);
+        const full = await peekIn("full");
+        await shot(m, `icons-peek-${pass}-full-sidebar`);
+        d[`${pass} full sidebar`] = full;
+        const right = onRight(full);
+        const edge = right ? full.win.w - full.sidebar.r : full.sidebar.l;
+        const gap = right
+          ? full.sidebar.l - full.card.r
+          : full.card.l - full.sidebar.r;
+        if (
+          !full.expanded || Math.abs(edge - 4) > 0.5 ||
+          Math.abs(gap - 8) > 0.5 ||
+          Math.abs(full.sidebar.b - full.card.b) > 0.5
+        ) {
+          bad(`${pass}: the full sidebar's peek moved`, { full, edge, gap });
+        }
+      }
+    });
+  }
+}
+
 // ------------------------------------------------------------ U5 drop
 
 /** Rows of the open folder where they lie without the drag's shift. */
@@ -1350,6 +1579,239 @@ async function screenPng(x: number, y: number, w: number, h: number) {
   }).output();
   if (!out.success) throw new Error(new TextDecoder().decode(out.stderr));
   return file;
+}
+
+// ------------------------------------------------------------ Ctrl+Tab
+
+/**
+ * The lines a scan across an edge crosses (one sample per CSS px): runs of at most 2 pixels that
+ * stand out from the pixels on both sides of them, both lighter or both
+ * darker (a shadow's gradient is never one). One clean border is one.
+ */
+export function ringLines(px: Px[], tol = 12): number[] {
+  const lum = (p: Px) => p[0] * 0.3 + p[1] * 0.59 + p[2] * 0.11;
+  const runs: { at: number; n: number; p: Px }[] = [];
+  for (const [i, p] of px.entries()) {
+    const last = runs.at(-1);
+    if (last && apart(last.p, p) <= tol) last.n++;
+    else runs.push({ at: i, n: 1, p });
+  }
+  const out: number[] = [];
+  for (let i = 1; i < runs.length - 1; i++) {
+    const [a, r, b] = [runs[i - 1], runs[i], runs[i + 1]];
+    if (r.n > 2 || apart(r.p, a.p) <= tol || apart(r.p, b.p) <= tol) continue;
+    const up = lum(r.p) > lum(a.p) && lum(r.p) > lum(b.p);
+    const down = lum(r.p) < lum(a.p) && lum(r.p) < lum(b.p);
+    if (up || down) out.push(r.at);
+  }
+  return out;
+}
+
+/**
+ * Opens Firefox's Ctrl+Tab panel (the previews of the tabs) or the list of
+ * all tabs, five tabs open, and reads where they are on the screen and the
+ * styles that could draw a line on their edges.
+ */
+const CTRLTAB = `
+  const [mode] = arguments;
+  return (async () => {
+    const wait = (t) => new Promise((r) => setTimeout(r, t));
+    if (!window.__ctTabs) {
+      window.__ctTabs = [];
+      for (const [i, c] of ["#e8d5c4", "#c9d8c5", "#d4cde6", "#f0e0b0", "#c4d8e8"].entries()) {
+        window.__ctTabs.push(gBrowser.addTrustedTab("data:text/html,<title>Tab " + (i + 1) + "</title><body style='margin:0;background:" + c + "'><h1>Tab " + (i + 1) + "</h1>"));
+      }
+      await wait(1500);
+      for (const t of window.__ctTabs) { gBrowser.selectedTab = t; await wait(300); }
+    }
+    let panel;
+    if (mode === "previews") {
+      ctrlTab.readPref();
+      ctrlTab.open();
+      panel = document.getElementById("ctrlTab-panel");
+    } else {
+      gTabsPanel.showAllTabsPanel(null, "hune-qa");
+      await wait(300);
+      panel = document.getElementById("allTabsMenu-allTabsView")?.closest("panel");
+    }
+    for (let i = 0; i < 40 && panel?.state !== "open"; i++) await wait(100);
+    await wait(500);
+    if (panel?.state !== "open") return { error: "not open", state: panel?.state ?? null };
+    const pr = panel.getBoundingClientRect();
+    const box = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left - pr.left, t: b.top - pr.top, r: b.right - pr.left, b: b.bottom - pr.top }; };
+    const style = (e) => { if (!e) return null; const s = getComputedStyle(e);
+      return { border: s.borderTopWidth + " " + s.borderTopStyle + " " + s.borderTopColor, outline: s.outlineWidth + " " + s.outlineStyle + " " + s.outlineColor,
+        shadow: s.boxShadow, text: s.textShadow, bg: s.backgroundColor, radius: s.borderTopLeftRadius, appearance: s.appearance }; };
+    const content = panel.shadowRoot?.querySelector("[part~='content']");
+    const sel = mode === "previews" ? document.activeElement?.closest?.(".ctrlTab-preview") : null;
+    const tile = sel?.querySelector(".ctrlTab-preview-inner") ?? null;
+    const screen = panel.getOuterScreenRect();
+    return { mode, state: panel.state, dpr: devicePixelRatio,
+      screen: { x: screen.left, y: screen.top, w: screen.width, h: screen.height },
+      panel: style(panel), content: style(content), contentBox: box(content),
+      tile: box(tile), tileStyle: style(tile), preview: style(sel),
+      canvas: style(sel?.querySelector(".ctrlTab-canvas")), favicon: style(sel?.querySelector(".ctrlTab-favicon")),
+      label: style(sel?.querySelector(".ctrlTab-label")), showAll: style(document.getElementById("ctrlTab-showAll")) };
+  })();`;
+
+interface CtrlTabRead {
+  error?: string;
+  mode: string;
+  dpr: number;
+  screen: { x: number; y: number; w: number; h: number };
+  contentBox: B | null;
+  tile: B | null;
+  [k: string]: unknown;
+}
+
+/** The panel's edges and the selected tile's, read on a screen copy. */
+export function ctrlTabLines(
+  img: Image,
+  x: { contentBox: B | null; tile: B | null; dpr: number },
+  pad: number,
+): Record<string, number[]> {
+  const k = x.dpr;
+  const at = (cx: number, cy: number): Px => {
+    const i =
+      (Math.round(cy * k + pad) * img.width + Math.round(cx * k + pad)) *
+      4;
+    return [img.data[i], img.data[i + 1], img.data[i + 2]];
+  };
+  const scan = (
+    from: [number, number],
+    dx: number,
+    dy: number,
+    n: number,
+  ) =>
+    Array.from({ length: n }, (_, i) => at(from[0] + dx * i, from[1] + dy * i));
+  const out: Record<string, number[]> = {};
+  const c = x.contentBox;
+  if (c) {
+    const my = (c.t + c.b) / 2, mx = (c.l + c.r) / 2;
+    // From 10 px outside to 14 px inside, across each side's middle.
+    out.panelStart = ringLines(scan([c.l - 10, my], 1, 0, 24));
+    out.panelEnd = ringLines(scan([c.r + 10, my], -1, 0, 24));
+    out.panelTop = ringLines(scan([mx, c.t - 10], 0, 1, 24));
+    out.panelBottom = ringLines(scan([mx, c.b + 10], 0, -1, 24));
+  }
+  const t = x.tile;
+  if (t) {
+    const my = (t.t + t.b) / 2;
+    // From the panel's surface into the tile, short of the page's preview.
+    out.tileStart = ringLines(scan([t.l - 6, my], 1, 0, 14));
+    out.tileEnd = ringLines(scan([t.r + 6, my], -1, 0, 14));
+  }
+  return out;
+}
+
+/**
+ * Thomas's RC14 test: the Ctrl+Tab panel had an odd outline around it or
+ * its tiles. A real window on CI: the previews panel (five tabs) and the
+ * list of all tabs, day and night, copied from the screen and magnified;
+ * the lines across each side of the panel and of the selected tile.
+ */
+export async function checkCtrlTabRing(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const bad = (what: string, got: unknown) =>
+    f.push(
+      finding(
+        "ctrltab-ring",
+        what,
+        JSON.stringify(got).slice(0, 4000),
+        "visible bug",
+        "hune/chrome/theme/misc.css",
+      ),
+    );
+  const real = realPointer() === null;
+  if (!real) {
+    d.skipped = realPointer();
+    return;
+  }
+  for (const theme of ["day", "night"]) {
+    await withHune(bin, {
+      "hune.theme.mode": theme,
+      "browser.ctrlTab.sortByRecentlyUsed": true,
+    }, async (m) => {
+      for (const mode of ["previews", "all"]) {
+        await activate();
+        const x = await run<CtrlTabRead>(m, CTRLTAB, [mode]);
+        const tag = `${theme} ${mode}`;
+        if (x.error) {
+          bad(`${tag}: the panel did not open`, x);
+          continue;
+        }
+        const pad = 16;
+        const k = x.dpr;
+        const file = await screenPng(
+          Math.round(x.screen.x * k) - pad,
+          Math.round(x.screen.y * k) - pad,
+          Math.round(x.screen.w * k) + 2 * pad,
+          Math.round(x.screen.h * k) + 2 * pad,
+        );
+        const img = await decodePng(await Deno.readFile(file));
+        const lines = ctrlTabLines(img, x, pad);
+        d[tag] = { ...x, lines, file: path.basename(file) };
+        // Magnified corner and selected tile, to read by eye.
+        const zoom = 3;
+        const crop = {
+          x: 0,
+          y: 0,
+          w: Math.min(img.width, 360),
+          h: Math.min(img.height, 260),
+        };
+        const big = new Uint8Array(crop.w * zoom * crop.h * zoom * 4);
+        for (let yy = 0; yy < crop.h * zoom; yy++) {
+          for (let xx = 0; xx < crop.w * zoom; xx++) {
+            const s =
+              (Math.floor(yy / zoom) * img.width + Math.floor(xx / zoom)) * 4;
+            big.set(img.data.subarray(s, s + 4), (yy * crop.w * zoom + xx) * 4);
+          }
+        }
+        await Deno.writeFile(
+          path.join(OUT, "shots", `rc14-ctrltab-${theme}-${mode}-corner.png`),
+          await encodePng({
+            width: crop.w * zoom,
+            height: crop.h * zoom,
+            data: big,
+          }),
+        );
+        await Deno.copyFile(
+          file,
+          path.join(OUT, "shots", `rc14-ctrltab-${theme}-${mode}.png`),
+        );
+        const faults: string[] = [];
+        for (
+          const side of ["panelStart", "panelEnd", "panelTop", "panelBottom"]
+        ) {
+          if (lines[side] && lines[side].length !== 1) {
+            faults.push(
+              `${lines[side].length} line(s) on the panel's ${
+                side.slice(5).toLowerCase()
+              } side`,
+            );
+          }
+        }
+        for (const side of ["tileStart", "tileEnd"]) {
+          if (lines[side] && lines[side].length > 1) {
+            faults.push(
+              `${lines[side].length} lines on the selected tile's ${
+                side.slice(4).toLowerCase()
+              } side`,
+            );
+          }
+        }
+        if (faults.length) bad(`${tag}: ${faults.join("; ")}`, d[tag]);
+        await run(
+          m,
+          `ctrlTab.close(); for (const p of document.querySelectorAll("panel[panelopen], panel[open]")) p.hidePopup?.(); return true;`,
+        );
+        await sleep(600);
+      }
+    }, real);
+  }
 }
 
 /** U6: no rule between the History submenu's header row and its first item. */

@@ -3,12 +3,16 @@
 // QA module of hune/qa.ts: Thomas's hand test of the RC13 installer, pages
 // (RC14). Each check measures what he saw.
 //   rc14-import-icons    P1 the welcome tour's import list: the Icons row is
-//                        in the list within 1 s of the import's start, waiting
-//                        with the others, then spinning with its count; the
-//                        count, the history select and the buttons sit flush
-//                        with the row's end before, during and after the
-//                        import, the status mark sits in the checkbox's
-//                        place, and showing a mark moves nothing (LTR, RTL)
+//                        a row of the list before the import, its box ticked
+//                        (greyed and unticked without the bookmarks), waits
+//                        with the others within 1 s of the import's start,
+//                        then spins with its count and Cancel once the
+//                        bookmarks are in, and asks the sites; unticked, or
+//                        with no bookmarks, no site is asked; the count, the
+//                        history select and the buttons sit flush with the
+//                        row's end before, during and after the import, the
+//                        status mark sits in the checkbox's place, and
+//                        showing a mark moves nothing (LTR, RTL)
 //   rc14-space-wheel     P2 the space editor's gradient: a round colour wheel
 //                        with one round dot per colour inside it; a drag of a
 //                        dot recolours that colour, the preview's pixels and
@@ -120,6 +124,65 @@ export function markAway(rows: ImportRow[]): ImportRow[] {
   );
 }
 
+/** The Icons row before the import, as ICON_ROW reads it. */
+export interface IconRow {
+  label: string;
+  note: string;
+  value: string | null;
+  checked: boolean;
+  disabled: boolean;
+  boxShown: boolean;
+  state: string;
+  opacity: number;
+  last: boolean;
+  selected: string[];
+}
+
+/**
+ * What is wrong with the Icons row before the import (RC14, Thomas's last
+ * test): at first a row of the list, the last one, labelled, its box shown
+ * and ticked, no mark, picked with the others; with the bookmarks unticked,
+ * greyed, unticked and disabled; with them ticked again, ticked again.
+ */
+export function iconRowFaults(
+  first: IconRow | null,
+  noMarks: IconRow | null,
+  marksBack: IconRow | null,
+): string[] {
+  if (!first) return ["no Icons row in the list before the import"];
+  const out: string[] = [];
+  if (!first.label || !first.note) {
+    out.push("the Icons row has no label or no description");
+  }
+  if (first.value !== "icons" || !first.boxShown) {
+    out.push("the Icons row has no box of its own");
+  }
+  if (!first.checked || first.disabled) {
+    out.push("the Icons row is not ticked by default");
+  }
+  if (first.state) {
+    out.push(`the Icons row shows a mark before the import (${first.state})`);
+  }
+  if (!first.last) out.push("the Icons row is not the list's last row");
+  if (!first.selected.includes("icons")) {
+    out.push("the ticked Icons row is not picked with the others");
+  }
+  if (
+    !noMarks || noMarks.checked || !noMarks.disabled || noMarks.opacity > 0.6
+  ) {
+    out.push("without the bookmarks the Icons row is not greyed and unticked");
+  }
+  if (noMarks?.selected.includes("icons")) {
+    out.push("without the bookmarks the icons are still picked");
+  }
+  if (!marksBack || !marksBack.checked || marksBack.disabled) {
+    out.push(
+      "with the bookmarks ticked again the Icons row is not ticked again",
+    );
+  }
+  return out;
+}
+
 export async function checkRc14ImportIcons(
   bin: string,
   d: Record<string, unknown>,
@@ -163,10 +226,36 @@ export async function checkRc14ImportIcons(
       (n: number) => n > 0,
       30,
     );
-    // Bookmarks and history (its select) ticked, nothing else.
+    // The Icons row before the click (RC14, Thomas's last test): a row of
+    // the list from the start, its box ticked, no mark; greyed and unticked
+    // while the bookmarks are not brought, ticked again when they are.
+    const ICON_ROW = `
+      const row = document.querySelector(".what .imp-icons-row");
+      const box = row?.querySelector("input.check");
+      return row ? { label: row.querySelector(".t")?.textContent ?? "", note: row.querySelector(".d")?.textContent ?? "",
+        value: box?.value ?? null, checked: !!box?.checked, disabled: !!box?.disabled, boxShown: !!box && getComputedStyle(box).visibility !== "hidden",
+        state: row.dataset.state ?? "", opacity: Number(getComputedStyle(row).opacity),
+        last: row === [...document.querySelectorAll(".what > *")].at(-1),
+        selected: [...document.querySelectorAll(".what input.check:checked")].map((i) => i.value) } : null;`;
+    const iconsAtFirst = await m.executeScript(ICON_ROW) as IconRow | null;
+    const toggle = async (kind: string) => {
+      await m.executeScript(
+        `document.querySelector('.what input.check[value="${kind}"]').click(); return true;`,
+      );
+      await sleep(200);
+      return await m.executeScript(ICON_ROW) as IconRow | null;
+    };
+    const noMarks = await toggle("bookmarks");
+    await shot(m, "import-no-bookmarks");
+    const marksBack = await toggle("bookmarks");
+    d.iconRow = { first: iconsAtFirst, noMarks, marksBack };
+    for (const fault of iconRowFaults(iconsAtFirst, noMarks, marksBack)) {
+      fail(fault, d.iconRow);
+    }
+    // Bookmarks, history (its select) and the icons ticked, nothing else.
     await m.executeScript(`
       for (const i of document.querySelectorAll(".what input.check")) {
-        const want = i.value === "bookmarks" || i.value === "history";
+        const want = ["bookmarks", "history", "icons"].includes(i.value);
         if (i.checked !== want) i.click();
       }
       return true;`);
@@ -174,8 +263,9 @@ export async function checkRc14ImportIcons(
     const before = await m.executeScript(IMPORT_ROWS) as ImportRow[];
     d.before = before;
     await shot(m, "import-before");
-    // The import's start: when the Icons row comes, and the first look at
-    // every row once their marks show.
+    // The import's start: the Icons row waiting with the others, and the
+    // first look at every row once their marks show; its pass starts once
+    // the bookmarks are in.
     await m.executeScript(`
       window.__q = { t0: performance.now(), icons: null, waiting: null, running: null, free: false };
       const what = document.querySelector(".what");
@@ -186,17 +276,18 @@ export async function checkRc14ImportIcons(
         // already went on.
         if (row?.dataset.running === "true" && (!document.getElementById("next").disabled ||
             document.querySelector(".step:not([hidden])")?.dataset.step !== "import")) window.__q.free = true;
-        if (row && !window.__q.icons) {
+        if (row?.dataset.state === "waiting" && !window.__q.icons) {
           window.__q.icons = { ms: Math.round(performance.now() - window.__q.t0),
             label: row.querySelector(".t")?.textContent ?? "", phase: row.dataset.phase ?? "",
             count: row.querySelector(".imp-count")?.textContent ?? "" };
         }
         if (!window.__q.waiting && what.querySelector(".srow[data-state='waiting']")) window.__q.waiting = measure();
-        if (!window.__q.running && row?.dataset.running === "true") {
+        if (!window.__q.running && row?.dataset.state === "running") {
           const bar = row.querySelector(".imp-bar");
           window.__q.running = { rows: measure(), count: row.querySelector(".imp-count").textContent,
             spin: getComputedStyle(bar, "::before").animationName,
-            cancel: !!row.querySelector("button:not([hidden])") };
+            cancel: !!row.querySelector("button:not([hidden])"),
+            bookmarks: what.querySelector('.srow:has(input[value="bookmarks"])')?.dataset.state ?? "" };
         }
       };
       new MutationObserver(look).observe(what, { subtree: true, childList: true, attributes: true, characterData: true });
@@ -238,6 +329,7 @@ export async function checkRc14ImportIcons(
         count: string;
         spin: string;
         cancel: boolean;
+        bookmarks: string;
       } | null;
       free: boolean;
     };
@@ -282,10 +374,10 @@ export async function checkRc14ImportIcons(
         notFlush(before),
       );
     }
-    if (!q.icons) fail("the Icons row never came into the list", q);
+    if (!q.icons) fail("the Icons row never waited with the others", q);
     else {
       if (q.icons.ms > 1000) {
-        fail("the Icons row came more than 1 s after the import's start", q);
+        fail("the Icons row waited more than 1 s after the import's start", q);
       }
       if (!q.icons.label || q.icons.phase !== "waiting" || !q.icons.count) {
         fail("the Icons row does not wait with the others", q.icons);
@@ -312,6 +404,9 @@ export async function checkRc14ImportIcons(
       }
       if (!r.spin || r.spin === "none") fail("no spinner on the Icons row", r);
       if (!r.cancel) fail("no Cancel while the icons are fetched", r);
+      if (r.bookmarks !== "done") {
+        fail("the icons are fetched before the bookmarks are in", r);
+      }
       if (!q.free) fail("Continue does not work while the icons run", q);
       if (notFlush(r.rows).length) {
         fail("running: a row's controls are not flush right", r.rows);
@@ -342,6 +437,119 @@ export async function checkRc14ImportIcons(
         end.rtl,
       );
     }
+    const asked = sites.reduce((n, x) => n + x.hits.length, 0);
+    d.asked = asked;
+    if (!asked) fail("ticked, the Icons row asked no site for its icon", asked);
+  } finally {
+    for (const x of sites) await x.close();
+    await unplant(s, base);
+    await quit(s);
+  }
+  // Unticked: the bookmarks come in and no site is asked for its icon.
+  const off = await importOnce(bin, "icons-unticked", 30, false);
+  d.unticked = off;
+  if (off.hits) fail("unticked, the icons were fetched anyway", off);
+  if (off.end.bookmarks !== "done") {
+    fail("unticked: the bookmarks did not come in", off);
+  }
+  if (off.end.state || off.end.running === "true" || !off.end.off) {
+    fail("unticked: the Icons row shows a mark or is not greyed", off);
+  }
+  // A browser with no bookmarks: the row ends with the others, nothing asked.
+  const none = await importOnce(bin, "icons-no-bookmarks", 0, true);
+  d.noBookmarks = none;
+  if (none.hits) fail("no bookmarks: a site was asked for its icon", none);
+  if (
+    !["done", "skipped"].includes(none.end.state) ||
+    none.end.running === "true" || !none.end.count
+  ) {
+    fail("no bookmarks: the Icons row does not end as the others", none);
+  }
+}
+
+/** The Icons row and the bookmarks row once an import is over. */
+const ICON_END = `
+  const row = document.querySelector(".what .imp-icons-row");
+  return { state: row?.dataset.state ?? "", running: row?.dataset.running ?? "",
+    count: row?.querySelector(".imp-count")?.textContent ?? "", off: !!row?.classList.contains("off") || Number(getComputedStyle(row).opacity) < 0.6,
+    bookmarks: document.querySelector('.what .srow:has(input[value="bookmarks"])')?.dataset.state ?? "",
+    bookmarksCount: document.querySelector('.what .srow:has(input[value="bookmarks"]) .imp-count')?.textContent ?? "" };`;
+
+/**
+ * One import of the bookmarks from a planted Firefox with `bookmarks` of
+ * them, the Icons row ticked or not; the row once it is over, and how many
+ * requests the sites behind the bookmarks got.
+ */
+async function importOnce(
+  bin: string,
+  tag: string,
+  bookmarks: number,
+  icons: boolean,
+): Promise<{
+  end: {
+    state: string;
+    running: string;
+    count: string;
+    off: boolean;
+    bookmarks: string;
+    bookmarksCount: string;
+  };
+  hits: number;
+}> {
+  const sites = Array.from({ length: 3 }, () => iconSite(0));
+  const s = await start(bin, {
+    prefs: {
+      "browser.aboutwelcome.enabled": false,
+      "hune.test.allowLocalIcons": true,
+    },
+  });
+  const { m } = s;
+  let base: string | undefined;
+  try {
+    base = await plant(s, {
+      browsers: [FIREFOX],
+      origins: sites.map((x) => x.origin),
+      bookmarks,
+      history: 0,
+      cookies: 0,
+    });
+    await openWelcome(m, "import");
+    await poll(
+      () =>
+        m.executeScript(
+          "return document.querySelectorAll('.what .srow').length;",
+        ),
+      (n: number) => n > 0,
+      30,
+    );
+    await m.executeScript(
+      `const [icons] = arguments;
+       for (const i of document.querySelectorAll(".what input.check")) {
+         const want = i.value === "bookmarks" || (icons && i.value === "icons");
+         if (i.checked !== want) i.click();
+       }
+       document.getElementById("next").click();
+       return true;`,
+      [icons],
+    );
+    await poll(
+      () =>
+        m.executeScript(
+          `return document.querySelector(".step:not([hidden])")?.dataset.step !== "import" || !document.getElementById("next").disabled;`,
+        ),
+      Boolean,
+      60,
+    );
+    await m.executeScript(
+      `if (document.querySelector(".step:not([hidden])")?.dataset.step !== "import") document.getElementById("back").click(); return true;`,
+    );
+    // Time for a pass that must not run, or has nothing to ask, to show.
+    await sleep(4000);
+    const end = await m.executeScript(ICON_END) as Awaited<
+      ReturnType<typeof importOnce>
+    >["end"];
+    await shot(m, `import-${tag}`);
+    return { end, hits: sites.reduce((n, x) => n + x.hits.length, 0) };
   } finally {
     for (const x of sites) await x.close();
     await unplant(s, base);

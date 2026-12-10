@@ -16,9 +16,13 @@ import {
 import {
   bandFaults14,
   type Frame,
+  glowPoints,
+  iconsPeekFaults,
+  type PeekRead,
   plateFaults,
   pushFaults,
   revealFaults,
+  ringLines,
   ruleRows,
   settledAt,
 } from "./qa-rc14.ts";
@@ -346,6 +350,152 @@ Deno.test("U4: the top bar pushing the page has no look of its own", () => {
   for (const m of card) {
     assert(m[0].includes('[hune-compact-sidebar="float"]'), m[0]);
   }
+});
+
+// ------------------------------------------------------------ icons peek
+
+const layout = (over: Partial<PeekRead> = {}): PeekRead => ({
+  win: { w: 1280, h: 800 },
+  dpr: 1,
+  sidebar: { l: 0, t: 44, r: 48, b: 800 },
+  card: { l: 48, t: 48, r: 1272, b: 792 },
+  tab: { l: 8, t: 60, r: 40, b: 92 },
+  shown: 1,
+  expanded: false,
+  ...over,
+});
+
+Deno.test("icons peek: the glow is read in the icons-only column's gutters", () => {
+  const left = glowPoints(layout());
+  assertEquals(left.length, 12);
+  assertEquals(left.map(([x]) => x).filter((x, i, a) => a.indexOf(x) === i), [
+    1,
+    4,
+    43,
+  ]);
+  assertEquals(left.map(([, y]) => y).slice(0, 4), [798, 788, 740, 600]);
+  // On the window's right (or right to left), mirrored.
+  const right = glowPoints(
+    layout({ sidebar: { l: 1232, t: 44, r: 1280, b: 800 } }),
+  );
+  assertEquals(right[0], [1278, 798]);
+  assertEquals(right.at(-1), [1236, 600]);
+});
+
+Deno.test("icons peek: the pushing column is the icons-only sidebar", () => {
+  const normal = layout();
+  const px = glowPoints(normal).map(() => [64, 40, 33]);
+  const peek = layout({
+    sidebar: { l: 0, t: 8, r: 48, b: 800 },
+    card: { l: 48, t: 8, r: 1272, b: 792 },
+  });
+  assertEquals(iconsPeekFaults(normal, peek, px, px), []);
+  assertEquals(
+    iconsPeekFaults(normal, peek, px, px.map(([r, g, b]) => [r + 3, g + 2, b])),
+    [],
+    "a glow a little taller is the same glow",
+  );
+  // RC14 as Thomas saw it: half a gap in, a gap before the card, a gap
+  // above the foot, the frame bare around the glow.
+  const rc14 = layout({
+    sidebar: { l: 4, t: 8, r: 52, b: 792 },
+    card: { l: 60, t: 8, r: 1272, b: 792 },
+    tab: { l: 12, t: 24, r: 44, b: 56 },
+  });
+  const bare = px.map((p, i) => i < 4 ? [32, 24, 28] : p);
+  const faults = iconsPeekFaults(normal, rc14, px, bare);
+  assertEquals(faults.length, 5, faults.join("\n"));
+  assert(faults.some((x) => x.includes("from the window's edge")));
+  assert(faults.some((x) => x.includes("page card starts 60")));
+  assert(faults.some((x) => x.includes("8 px above the window's foot")));
+  assert(faults.some((x) => x.includes("glow")));
+  // A wider column (the 248 px fallback before any measure) is a fault.
+  assert(
+    iconsPeekFaults(
+      normal,
+      layout({ sidebar: { l: 0, t: 8, r: 248, b: 800 } }),
+      px,
+      px,
+    ).some((x) => x.includes("248 px wide")),
+  );
+  // On the right: the edges are read from the window's right.
+  const rightNormal = layout({
+    sidebar: { l: 1232, t: 44, r: 1280, b: 800 },
+    card: { l: 8, t: 48, r: 1232, b: 792 },
+    tab: { l: 1240, t: 60, r: 1272, b: 92 },
+  });
+  assertEquals(
+    iconsPeekFaults(
+      rightNormal,
+      { ...rightNormal, sidebar: { l: 1232, t: 8, r: 1280, b: 800 } },
+      px,
+      px,
+    ),
+    [],
+  );
+});
+
+Deno.test("icons peek: compact mode gives the icons-only column its layout box", () => {
+  const css = read("hune/chrome/theme/compact.css");
+  const push =
+    ':root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"], [hune-compact-sidebar="float"])';
+  const icons = ':has(#tabbrowser-tabs[orient="vertical"]:not([expanded]))';
+  const rule = (sel: string) => {
+    const at = css.indexOf(sel + " {");
+    assert(at >= 0, sel);
+    return css.slice(at, css.indexOf("}", at));
+  };
+  const box = rule(`${push}${icons} #sidebar-container`);
+  assert(box.includes("inset-inline: 0 auto !important;"), "against the edge");
+  assert(box.includes("bottom: 0 !important;"), "down to the foot");
+  assert(
+    rule(`${push}${icons} #sidebar-container > sidebar-main`).includes(
+      "padding-inline: var(--s-2) !important;",
+    ),
+    "the pills 8 px from each side",
+  );
+  assert(
+    rule(`${push}[hune-sidebar-peek]${icons} #tabbrowser-tabbox`).includes(
+      "margin-inline-start: calc(var(--h-md) + 2 * var(--s-2)) !important;",
+    ),
+    "the card right after the icons-only width",
+  );
+  // The same width as sidebar.css's icons only.
+  assert(
+    read("hune/chrome/theme/sidebar.css").includes(
+      "width: calc(var(--h-md) + 2 * var(--s-2)) !important;",
+    ),
+  );
+});
+
+// ------------------------------------------------------------ Ctrl+Tab
+
+Deno.test("Ctrl+Tab: one ring is one line, a shadow none", () => {
+  const page = [200, 200, 200], panel = [250, 246, 240], ring = [180, 170, 160];
+  const run = (p: number[], n: number) => Array.from({ length: n }, () => p);
+  assertEquals(ringLines([...run(page, 8), ring, ...run(panel, 8)]), [8]);
+  // A ring, then a second one in another colour: two lines.
+  assertEquals(
+    ringLines([
+      ...run(page, 6),
+      ring,
+      ...run(panel, 3),
+      [120, 140, 230],
+      ...run(panel, 6),
+    ])
+      .length,
+    2,
+  );
+  // A 2 px border is one line; a soft shadow fading into the page is none.
+  assertEquals(
+    ringLines([...run(page, 6), ring, ring, ...run(panel, 6)]).length,
+    1,
+  );
+  const shadow = Array.from(
+    { length: 12 },
+    (_, i) => [200 - i * 4, 200 - i * 4, 200 - i * 4],
+  );
+  assertEquals(ringLines([...shadow, ...run([150, 150, 150], 6)]), []);
 });
 
 // ------------------------------------------------------------ U6

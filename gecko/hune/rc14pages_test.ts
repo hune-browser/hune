@@ -5,6 +5,8 @@
 
 import { assert, assertEquals } from "@std/assert";
 import {
+  type IconRow,
+  iconRowFaults,
   type ImportRow,
   markAway,
   notFlush,
@@ -44,6 +46,76 @@ Deno.test("RC14 P1: the mark is out of the row's flow, the box hidden under it",
       css,
     ),
     "the box hidden while a mark shows",
+  );
+});
+
+Deno.test("RC14: the Icons row is a ticked row before the import, greyed without bookmarks", () => {
+  const first: IconRow = {
+    label: "Icons",
+    note: "Hune asks each site once for its icon, without cookies.",
+    value: "icons",
+    checked: true,
+    disabled: false,
+    boxShown: true,
+    state: "",
+    opacity: 1,
+    last: true,
+    selected: ["bookmarks", "history", "icons"],
+  };
+  const noMarks = {
+    ...first,
+    checked: false,
+    disabled: true,
+    opacity: 0.45,
+    selected: ["history"],
+  };
+  assertEquals(iconRowFaults(first, noMarks, first), []);
+  assertEquals(iconRowFaults(null, null, null).length, 1, "no row");
+  // RC14 as Thomas saw it: no box, the row coming only with the import.
+  assertEquals(
+    iconRowFaults({ ...first, value: null, boxShown: false }, noMarks, first)
+      .length,
+    1,
+  );
+  assertEquals(
+    iconRowFaults(
+      { ...first, checked: false, selected: ["bookmarks"] },
+      noMarks,
+      first,
+    ).length,
+    2,
+    "unticked by default, not picked",
+  );
+  assertEquals(
+    iconRowFaults(first, { ...first, selected: ["history", "icons"] }, first)
+      .length,
+    2,
+    "still ticked and picked without the bookmarks",
+  );
+  assertEquals(
+    iconRowFaults(first, noMarks, noMarks).length,
+    1,
+    "not ticked again",
+  );
+});
+
+Deno.test("RC14: the Icons row's mark follows the rows' states", () => {
+  const css = sheet("./chrome/pages/import.css");
+  assert(
+    css.includes(
+      '.imp-icons-row:is([data-state="waiting"], [data-state="running"], [data-state="done"]) .imp-bar { opacity: 1; }',
+    ),
+    "no mark before the import",
+  );
+  assert(css.includes('.imp-icons-row[data-state="running"] .imp-bar::before'));
+  assert(css.includes('.imp-icons-row[data-state="done"] .imp-bar::before'));
+  assert(
+    css.includes(".ob-import .what :is(.srow, .imp-icons-row):is([data-state="),
+    "its box hidden under its mark, as the others",
+  );
+  assert(
+    !css.includes(".imp-icons-row::before"),
+    "no blank in the box's place",
   );
 });
 

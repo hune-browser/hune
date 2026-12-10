@@ -470,7 +470,7 @@
   transform: rotate(45deg);
 }
 .what .srow[data-state="failed"] .imp-bar::after { transform: rotate(-45deg); }
-.what.running .srow.off { opacity: .45; }
+.what.running :is(.srow, .imp-icons-row).off { opacity: .45; }
 
 /* The mark takes the place of the row's box (RC14, P1): the box is inert
    once the import starts and the mark says what became of it. Nothing is
@@ -484,7 +484,7 @@
   top: calc(50% - 9px);
   pointer-events: none;
 }
-.ob-import .what .srow:is([data-state="waiting"], [data-state="running"], [data-state="done"], [data-state="failed"]) input.check {
+.ob-import .what :is(.srow, .imp-icons-row):is([data-state="waiting"], [data-state="running"], [data-state="done"], [data-state="failed"]) input.check {
   visibility: hidden;
 }
 
@@ -556,7 +556,9 @@
 }
 
 /* The icon pass as the last row of the import list (RC13, C1): same height,
-   rhythm and round mark as the rows above, with its count and buttons. */
+   rhythm, box and round mark as the rows above, with its count and buttons.
+   RC14 (Thomas's last test): a row like the others from the start, its box
+   ticked by default; its mark follows the same states (data-state). */
 .ob-import .what .imp-icons-row {
   display: flex;
   align-items: center;
@@ -567,15 +569,23 @@
   border-radius: 0;
   box-shadow: inset 0 1px 0 var(--line);
   font-size: var(--t-body);
+  cursor: pointer;
 }
-.imp-icons-row::before { content: ""; flex: none; width: 16px; }
+.imp-icons-row input.check {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--dusk);
+}
+/* No bookmarks to bring: nothing to fetch icons for, greyed. */
+.ob-import .what .imp-icons-row:has(> input.check:disabled) { opacity: .45; cursor: default; }
 .imp-icons-row .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .imp-icons-row .main .t { font-weight: 400; }
 .imp-icons-row .main .d { color: var(--muted); font-size: var(--t-sm); line-height: var(--l-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .imp-icons-row .imp-icons-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
-.imp-icons-row .imp-bar { opacity: 1; }
-.imp-icons-row[data-phase="skipped"] .imp-bar { opacity: 0; }
-.imp-icons-row[data-running="true"] .imp-bar::before {
+.imp-icons-row:is([data-state="waiting"], [data-state="running"], [data-state="done"]) .imp-bar { opacity: 1; }
+.imp-icons-row[data-state="running"] .imp-bar::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -584,8 +594,8 @@
   border-top-color: var(--accent);
   animation: imp-spin .9s linear infinite;
 }
-.imp-icons-row[data-running="false"][data-phase="done"] .imp-bar { background: var(--ok); box-shadow: none; }
-.imp-icons-row[data-running="false"][data-phase="done"] .imp-bar::before {
+.imp-icons-row[data-state="done"] .imp-bar { background: var(--ok); box-shadow: none; }
+.imp-icons-row[data-state="done"] .imp-bar::before {
   content: "";
   position: absolute;
   left: 6px;
@@ -596,9 +606,9 @@
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }
-.ob-import .what .imp-icons-row[data-phase="done"] .imp-count { color: var(--ok); }
+.ob-import .what .imp-icons-row[data-state="done"] .imp-count { color: var(--ok); }
 @media (prefers-reduced-motion: reduce) {
-  .imp-icons-row[data-running="true"] .imp-bar::before { animation: none; }
+  .imp-icons-row[data-state="running"] .imp-bar::before { animation: none; }
 }
 
 .ob-import .what .srow[data-state="done"] .imp-count { color: var(--ok); }
