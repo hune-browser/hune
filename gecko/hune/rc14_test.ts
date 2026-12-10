@@ -481,3 +481,19 @@ Deno.test("rc13-zoom QA: the RC13 run's stepped levels fail it, Hune's zoom pass
     "a click panned",
   );
 });
+
+Deno.test("merged wheel notches each count, whatever the lines of one notch", async () => {
+  const { wheelFactor, wheelScale } = await import(
+    "./chrome/actors/HuneZoomMath.sys.mjs"
+  );
+  // Gecko merged three 3-line notches into one 9-line event (CI, RC14 review).
+  assertEquals(wheelFullZoom(0.4, -9, 1), 0.781);
+  assertEquals(wheelFullZoom(0.55, -12, 1), 1, "past 100 %: stops at 100 %");
+  assertEquals(wheelScale(1, -6, 1), 1.5625);
+  // One notch of 1 line or of 5 lines is one notch.
+  assertEquals(wheelFactor(-1, 1, 1), 1.25);
+  assertEquals(wheelFactor(5, 1, 5), 0.8);
+  assertEquals(wheelFactor(-10, 1, 5), 1.5625);
+  // Pages: one per event.
+  assertEquals(wheelFactor(-1, 2), 1.25);
+});

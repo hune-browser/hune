@@ -25,14 +25,30 @@ export function clampScale(scale) {
  * @param {number} [deltaMode]
  * @returns {number}
  */
-export function wheelScale(scale, deltaY, deltaMode = 0) {
-  // Lines or pages: a mouse notch, a quarter whatever its size. Pixels: a
-  // touchpad or smooth wheel, in proportion, a notch at most per event.
-  const next = deltaMode !== 0
-    ? scale * (deltaY < 0 ? 1.25 : 1 / 1.25)
-    : scale * Math.exp(-Math.max(-100, Math.min(100, deltaY)) * 0.0022);
+export function wheelScale(scale, deltaY, deltaMode = 0, notch = 3) {
+  const next = scale * wheelFactor(deltaY, deltaMode, notch);
   // Close to 1: snap back, so the page is not left at 101 %.
   return next < 1.02 ? MIN_SCALE : clampScale(next);
+}
+
+/**
+ * What one wheel event multiplies the zoom by. Lines or pages: a mouse
+ * notch zooms by a quarter; Gecko merges notches that come faster than the
+ * page reads them into one event, so each notch of `notch` lines counts.
+ * Pixels: a touchpad or smooth wheel, in proportion, a notch at most per
+ * event.
+ * @param {number} deltaY
+ * @param {number} [deltaMode]
+ * @param {number} [notch] the lines of one notch (the smallest step seen)
+ * @returns {number}
+ */
+export function wheelFactor(deltaY, deltaMode = 0, notch = 3) {
+  if (deltaMode !== 0) {
+    const size = deltaMode === 1 && notch > 0 ? notch : 1;
+    const notches = Math.max(1, Math.round(Math.abs(deltaY) / size));
+    return Math.pow(1.25, deltaY < 0 ? notches : -notches);
+  }
+  return Math.exp(-Math.max(-100, Math.min(100, deltaY)) * 0.0022);
 }
 
 /** The lowest window zoom (toolkit.zoomManager.minPercent: 30 %). */
@@ -48,11 +64,9 @@ export const MIN_FULL = 0.3;
  * @param {number} [deltaMode]
  * @returns {number}
  */
-export function wheelFullZoom(zoom, deltaY, deltaMode = 0) {
+export function wheelFullZoom(zoom, deltaY, deltaMode = 0, notch = 3) {
   const from = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
-  const next = deltaMode !== 0
-    ? from * (deltaY < 0 ? 1.25 : 1 / 1.25)
-    : from * Math.exp(-Math.max(-100, Math.min(100, deltaY)) * 0.0022);
+  const next = from * wheelFactor(deltaY, deltaMode, notch);
   if (deltaY < 0) {
     // Close to 1 on the way in: 100 %, so the page is not left at 99 %.
     return next >= 0.98 ? Math.max(1, from) : Math.round(next * 1000) / 1000;

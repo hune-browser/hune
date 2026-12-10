@@ -236,7 +236,7 @@ export class HuneZoomChild extends JSWindowActorChild {
     // Notches add up while a glide runs: each one starts from where the
     // last one is going.
     const from = this.glide?.to ?? vv.scale;
-    const to = wheelScale(from, e.deltaY, e.deltaMode);
+    const to = wheelScale(from, e.deltaY, e.deltaMode, notchLines(e));
     // A touchpad's small pixel steps follow the fingers; a notch (lines,
     // or a big pixel step from a smooth wheel) glides.
     if (e.deltaMode === 0 && Math.abs(e.deltaY) < NOTCH_PX) {
@@ -280,7 +280,7 @@ export class HuneZoomChild extends JSWindowActorChild {
     const win = this.contentWindow;
     if (!win) return;
     const from = this.fullTarget ?? this.fullZoom();
-    const to = wheelFullZoom(from, e.deltaY, e.deltaMode);
+    const to = wheelFullZoom(from, e.deltaY, e.deltaMode, notchLines(e));
     if (Math.abs(to - from) < 0.001) return;
     if (e.deltaY > 0) this.wheeledOut = true;
     this.fullTarget = to;
@@ -556,6 +556,18 @@ export class HuneZoomChild extends JSWindowActorChild {
   didDestroy() {
     this.endPress();
   }
+}
+
+/**
+ * The lines of one wheel notch: the smallest line step seen in this
+ * process (Windows' "lines to scroll" setting; merged notches are larger).
+ */
+let smallestLines = Infinity;
+function notchLines(e) {
+  if (e.deltaMode === 1 && e.deltaY) {
+    smallestLines = Math.min(smallestLines, Math.abs(e.deltaY));
+  }
+  return Number.isFinite(smallestLines) ? smallestLines : 3;
 }
 
 /** Whether a press may pan the page: not on what keeps its own press. */
