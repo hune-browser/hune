@@ -12,8 +12,9 @@
 //   rc13-history-menu   C5 the history panel: no rule above the first line,
 //                       recent pages with icons, footer visible while the
 //                       list scrolls
-//   rc13-zoom           C6 zoom below 100 % holds with no reload; Escape
-//                       reaches the page unless the wheel zoomed it out
+//   rc13-zoom           C6 zoom below 100 % holds with no reload, by tenths
+//                       (RC15), 100 % a stop both ways; Escape reaches the
+//                       page unless the wheel zoomed it out
 
 import * as path from "@std/path";
 import {
@@ -583,51 +584,38 @@ export async function checkRc13HistoryMenu(
   }
 }
 
-/** Firefox's own zoom steps (toolkit.zoomManager.zoomValues). */
-export const FIREFOX_ZOOM_STEPS = [
-  0.3,
-  0.5,
-  0.67,
-  0.8,
-  0.9,
-  1,
-  1.1,
-  1.2,
-  1.33,
-  1.5,
-  1.7,
-  2,
-  2.4,
-  3,
-  4,
-  5,
-];
-
 /** One read of the zoom: the window's level, the page's visual scale, the pill. */
 export interface ZoomRead {
   zoom: number;
   scale: number;
   pill: string;
+  /** The browsing context's own level, unrounded (ZoomManager keeps two decimals). */
+  bc?: number;
   child?: unknown;
 }
 
 /**
  * What is wrong with a zoom read against what Hune's zoom should show:
- * `zoom` the window's level and `scale` the visual one (each within 0.02),
- * and the pill: the product as "N %", or nothing at 100 %.
+ * `zoom` the window's level (exactly, a tenth below 100 %: within 0.005
+ * as ZoomManager reads it, within 0.0005 as the page holds it) and `scale`
+ * the visual one (within 0.02), and the pill: the product as "N %", or
+ * nothing at 100 %.
  */
 export function zoomReadFaults(
   read: ZoomRead,
   want: { zoom: number; scale: number },
 ): string[] {
   const out: string[] = [];
-  if (Math.abs(read.zoom - want.zoom) > 0.02) {
+  if (Math.abs(read.zoom - want.zoom) > 0.005) {
     out.push(`window zoom ${read.zoom}, want ${want.zoom}`);
+  }
+  if (read.bc !== undefined && Math.abs(read.bc - want.zoom) > 0.0005) {
+    out.push(`the page holds ${read.bc}, not ${want.zoom}`);
   }
   if (Math.abs(read.scale - want.scale) > 0.02) {
     out.push(`visual scale ${read.scale}, want ${want.scale}`);
   }
-  const total = read.zoom * read.scale;
+  const total = want.zoom * want.scale;
   const pill = Math.abs(total - 1) < 0.005
     ? ""
     : `${Math.round(total * 100)} %`;
@@ -635,6 +623,13 @@ export function zoomReadFaults(
   return out;
 }
 
+/**
+ * RC15: below 100 % Ctrl+wheel goes by tenths, both ways, a touchpad's
+ * small deltas adding up to whole tenths; 100 % is a stop between the
+ * window's zoom and the visual one, crossed three times each way, with
+ * quick, merged and slow notches; the pill shows the step; the level is
+ * kept in the site; Escape, Ctrl+0 and the pill go back to 100 %.
+ */
 export async function checkRc13Zoom(
   bin: string,
   d: Record<string, unknown>,
@@ -665,133 +660,148 @@ export async function checkRc13Zoom(
   const state = `return { zoom: ZoomManager.zoom,
     pill: document.getElementById("hune-zoom-indicator")?.hidden ? "" : document.getElementById("hune-zoom-indicator")?.querySelector("span")?.textContent ?? "" };`;
   // The real gesture: wheel events with Ctrl through the window, as a
-  // mouse notch (lines) or a touchpad (small pixel steps) sends them.
-  const wheel = (dir: number, n: number, pixels = 0) => `
-    const b = gBrowser.selectedBrowser.getBoundingClientRect();
-    for (let i = 0; i < ${n}; i++) {
-      window.windowUtils.sendWheelEvent(b.left + 300, b.top + 200, 0, ${
-    pixels ? dir * pixels : dir * 3
-  }, 0,
-        ${
-    pixels ? "WheelEvent.DOM_DELTA_PIXEL" : "WheelEvent.DOM_DELTA_LINE"
-  }, Ci.nsIDOMWindowUtils.MODIFIER_CONTROL, 0, ${pixels ? 0 : dir}, 0);
-    }
-    return true;`;
-  const escape = `
-    window.focus();
-    gBrowser.selectedBrowser.focus();
-    const tip = Cc["@mozilla.org/text-input-processor;1"].createInstance(Ci.nsITextInputProcessor);
-    if (!tip.beginInputTransactionForTests(window)) return false;
-    const k = new KeyboardEvent("", { key: "Escape", code: "Escape", keyCode: KeyboardEvent.DOM_VK_ESCAPE });
-    tip.keydown(k); tip.keyup(k);
-    return true;`;
+  // mouse notch (3 lines) or a touchpad (small pixel steps) sends them;
+  // `gap` ms between events, or none (Gecko may merge them).
+  const wheel = (dir: number, n: number, pixels = 0, gap = 0) =>
+    m.executeScript(
+      `const [dir, n, pixels, gap] = arguments;
+      const b = gBrowser.selectedBrowser.getBoundingClientRect();
+      return (async () => {
+        for (let i = 0; i < n; i++) {
+          window.windowUtils.sendWheelEvent(b.left + 300, b.top + 200, 0,
+            pixels ? dir * pixels : dir * 3, 0,
+            pixels ? WheelEvent.DOM_DELTA_PIXEL : WheelEvent.DOM_DELTA_LINE,
+            Ci.nsIDOMWindowUtils.MODIFIER_CONTROL, 0, pixels ? 0 : dir, 0);
+          if (gap) await new Promise((r) => setTimeout(r, gap));
+        }
+        return true;
+      })();`,
+      [dir, n, pixels, gap],
+    );
+  const key = (k: string, code: string, vk: string, ctrl = false) =>
+    m.executeScript(
+      `const [k, code, vk, ctrl] = arguments;
+      window.focus();
+      gBrowser.selectedBrowser.focus();
+      const tip = Cc["@mozilla.org/text-input-processor;1"].createInstance(Ci.nsITextInputProcessor);
+      if (!tip.beginInputTransactionForTests(window)) return false;
+      const mk = (a, c, v) => new KeyboardEvent("", { key: a, code: c, keyCode: KeyboardEvent["DOM_VK_" + v] });
+      const c = mk("Control", "ControlLeft", "CONTROL");
+      if (ctrl) tip.keydown(c);
+      const e = mk(k, code, vk);
+      tip.keydown(e); tip.keyup(e);
+      if (ctrl) tip.keyup(c);
+      return true;`,
+      [k, code, vk, ctrl],
+    );
   try {
     await sleep(3000);
     await openTab(m, `${site.origin}/a`);
     await m.setContext("chrome");
     await sleep(2500);
     const steps: Record<string, ZoomRead> = {};
-    const read = async (label: string) => {
+    const wants: Record<string, { zoom: number; scale: number }> = {};
+    const read = async (label: string, zoom: number, scale = 1) => {
       await sleep(1200);
       const chrome = await m.executeScript(state) as {
         zoom: number;
         pill: string;
       };
       await m.setContext("content");
-      const scale = await m.executeScript(
+      const vs = await m.executeScript(
         `return window.visualViewport.scale;`,
       ) as number;
       await m.setContext("chrome");
       // What the page's side of the zoom holds, for a failure's report.
-      const child = await m.executeScript(`
+      const page = await m.executeScript(`
         const b = gBrowser.selectedBrowser;
         return (async () => {
           try {
-            return { window: b.browsingContext.fullZoom,
-              page: await b.browsingContext.currentWindowGlobal.getActor("HuneZoom").sendQuery("HuneZoom:State") };
-          } catch (e) { return { error: String(e) }; }
-        })();`);
-      steps[label] = { ...chrome, scale, child };
+            return { bc: b.browsingContext.fullZoom,
+              child: await b.browsingContext.currentWindowGlobal.getActor("HuneZoom").sendQuery("HuneZoom:State") };
+          } catch (e) { return { bc: undefined, child: String(e) }; }
+        })();`) as { bc?: number; child: unknown };
+      steps[label] = { ...chrome, scale: vs, ...page };
+      wants[label] = { zoom, scale };
     };
-    const expect = (label: string, zoom: number, scale = 1) => {
-      const faults = zoomReadFaults(steps[label], { zoom, scale });
-      if (faults.length) fail(`${label}: ${faults.join("; ")}`, steps);
-    };
-    // Down from 100 %: Hune's quarter per notch, not Firefox's 90 % step.
-    await m.executeScript(wheel(1, 1));
-    await read("out1");
-    await m.executeScript(wheel(1, 1));
-    await read("out2");
-    // A touchpad: small steps, levels Firefox's steps never hold.
-    await m.executeScript(wheel(1, 6, 8));
-    await read("touchpad");
+    // Down from 100 %, a notch at a time: 90, 80 ... 30 %, and no lower.
+    const ladder = [0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.3];
+    for (const [i, z] of ladder.entries()) {
+      await wheel(1, 1);
+      await read(`down${i + 1}`, z);
+    }
+    // Back up: 40 ... 100 %, then the next notch is the visual zoom.
+    for (const [i, z] of [0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1].entries()) {
+      await wheel(-1, 1);
+      await read(`up${i + 1}`, z);
+    }
+    await wheel(-1, 1);
+    await read("pinch0", 1, 1.25);
+    await shot(m, "rc13-zoom");
+    // Across 100 % three times each way: three notches out stop at 100 %
+    // (the visual zoom down to 1, the rest held), the next one rests and
+    // goes to 90 %; three in stop at 100 %, the next one pinches. Quick
+    // notches (maybe merged), slow ones (a hand's pace), quick again.
+    for (const [c, gap] of [0, 90, 0].entries()) {
+      await wheel(1, 3, 0, gap);
+      await read(`c${c + 1}-stopOut`, 1);
+      await wheel(1, 1);
+      await read(`c${c + 1}-below`, 0.9);
+      await wheel(-1, 3, 0, gap);
+      await read(`c${c + 1}-stopIn`, 1);
+      await wheel(-1, 1);
+      await read(`c${c + 1}-pinch`, 1, 1.25);
+    }
+    await wheel(1, 1);
+    await read("padStart", 1);
+    // A touchpad: 7 x 8 px is one notch's worth (50 px), 13 x 8 px two.
+    await wheel(1, 7, 8);
+    await read("padOut1", 0.9);
+    await wheel(1, 13, 8);
+    await read("padOut2", 0.7);
+    await wheel(-1, 13, 8);
+    await read("padIn", 0.9);
+    // Kept in the site, on the next page.
     await m.setContext("content");
     await m.executeScript(`location.href = "/b"; return true;`);
     await sleep(2500);
     await m.setContext("chrome");
-    await read("afterNavigation");
+    await read("afterNavigation", 0.9);
     // The site's remembered level was not set by the wheel on this page:
     // Escape goes to the page and leaves the level as it is.
-    await m.executeScript(escape);
-    await read("afterEscape");
+    await key("Escape", "Escape", "ESCAPE");
+    await read("afterEscape", 0.9);
     await m.setContext("content");
     const pageEscape = await m.executeScript(
       `return document.body.dataset.esc === "1";`,
     );
     await m.setContext("chrome");
-    // Across 100 % and back, twice: the same zoom on both sides.
-    await m.executeScript(wheel(-1, 3));
-    await read("up1");
-    await m.executeScript(wheel(-1, 2));
-    await read("pinch1");
-    await shot(m, "rc13-zoom");
-    await m.executeScript(wheel(1, 2));
-    await read("down1");
-    await m.executeScript(wheel(1, 1));
-    await read("below1");
-    // 100 % is a stop: the next notch crosses once the last one rests.
-    await m.executeScript(wheel(-1, 2));
-    await read("stop1");
-    await m.executeScript(wheel(-1, 1));
-    await read("pinch2");
-    await m.executeScript(wheel(1, 2));
-    await read("stop2");
-    await m.executeScript(wheel(1, 1));
-    await read("below2");
     // A zoom out the wheel set on this page: Escape leaves it.
-    await m.executeScript(escape);
-    await read("escapeWheeled");
+    await wheel(1, 1);
+    await read("wheeled", 0.8);
+    await key("Escape", "Escape", "ESCAPE");
+    await read("escapeWheeled", 1);
+    // Ctrl+0 and a click on the pill: back to 100 %.
+    await wheel(1, 2);
+    await read("beforeCtrl0", 0.8);
+    await key("0", "Digit0", "0", true);
+    await read("afterCtrl0", 1);
+    await wheel(1, 1);
+    await read("beforePill", 0.9);
+    await m.executeScript(
+      `document.getElementById("hune-zoom-indicator").click(); return true;`,
+    );
+    await read("afterPill", 1);
     d.steps = steps;
-    const z = (k: string) => steps[k].zoom;
-    expect("out1", 0.8);
-    expect("out2", 0.64);
-    const pad = z("touchpad");
-    if (
-      !(pad < z("out2") - 0.02) ||
-      FIREFOX_ZOOM_STEPS.some((v) => Math.abs(v - pad) < 0.005)
-    ) {
-      fail("a touchpad's small steps do not zoom out freely", steps);
+    for (const [label, want] of Object.entries(wants)) {
+      const faults = zoomReadFaults(steps[label], want);
+      if (faults.length) {
+        fail(`${label}: ${faults.join("; ")}`, { [label]: steps[label] });
+      }
     }
-    expect("touchpad", pad);
-    if (Math.abs(z("afterNavigation") - pad) > 0.01) {
-      fail("the level is lost after navigation in the site", steps);
-    }
-    expect("afterNavigation", pad);
     if (!pageEscape) {
-      fail("Escape does not reach a page below 100 %", steps);
+      fail("Escape does not reach a page below 100 %", steps.afterEscape);
     }
-    if (Math.abs(z("afterEscape") - z("afterNavigation")) > 0.01) {
-      fail("Escape wipes a level the wheel did not set on this page", steps);
-    }
-    expect("up1", 1);
-    expect("pinch1", 1, 1.5625);
-    expect("down1", 1);
-    expect("below1", 0.8);
-    expect("stop1", 1);
-    expect("pinch2", 1, 1.25);
-    expect("stop2", 1);
-    expect("below2", 0.8);
-    expect("escapeWheeled", 1);
   } finally {
     await site.close();
     await quit(s);

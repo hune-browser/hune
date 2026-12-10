@@ -45,33 +45,106 @@ export function wheelScale(scale, deltaY, deltaMode = 0, notch = 3) {
 export function wheelFactor(deltaY, deltaMode = 0, notch = 3) {
   if (deltaMode !== 0) {
     const size = deltaMode === 1 && notch > 0 ? notch : 1;
-    const notches = Math.max(1, Math.round(Math.abs(deltaY) / size));
+    const n = Math.abs(deltaY) / size;
+    // A high-resolution wheel's fraction of a notch zooms by its fraction.
+    const notches = n >= 1 ? Math.round(n) : n;
     return Math.pow(1.25, deltaY < 0 ? notches : -notches);
   }
   return Math.exp(-Math.max(-100, Math.min(100, deltaY)) * 0.0022);
 }
 
-/** The lowest window zoom (toolkit.zoomManager.minPercent: 30 %). */
-export const MIN_FULL = 0.3;
+/** A pixel step this big is a mouse notch, not a touchpad. */
+export const NOTCH_PX = 50;
 
 /**
- * The window's zoom after one wheel event, the zoom below 100 % (a visual
- * zoom cannot go under 1): the same amounts as wheelScale, at any level
- * from MIN_FULL, never past 100 % on the way in (the visual zoom takes over
- * there), never Firefox's fixed steps.
- * @param {number} zoom
+ * The lines of one wheel notch after an event: the smallest whole line step
+ * seen (Windows' "lines to scroll"; merged notches are larger). A fraction
+ * of a line (a high-resolution wheel, a touchpad) teaches nothing: taken as
+ * a notch, it made every later notch count many times.
+ * @param {number} smallest the notch so far (Infinity: none seen)
  * @param {number} deltaY
- * @param {number} [deltaMode]
+ * @param {number} deltaMode
  * @returns {number}
  */
-export function wheelFullZoom(zoom, deltaY, deltaMode = 0, notch = 3) {
-  const from = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
-  const next = from * wheelFactor(deltaY, deltaMode, notch);
-  if (deltaY < 0) {
-    // Close to 1 on the way in: 100 %, so the page is not left at 99 %.
-    return next >= 0.98 ? Math.max(1, from) : Math.round(next * 1000) / 1000;
+export function learnNotch(smallest, deltaY, deltaMode) {
+  const lines = Math.abs(deltaY);
+  if (deltaMode !== 1 || lines < 1 || !Number.isInteger(lines)) return smallest;
+  return Math.min(smallest, lines);
+}
+
+/** The lowest window zoom (toolkit.zoomManager.minPercent: 30 %). */
+export const MIN_FULL = 0.3;
+/** Below 100 % the window's zoom goes by tenths: 90, 80 ... 30 %. */
+export const FULL_STEP = 0.1;
+/**
+ * How far a level read back may sit from its tenth and still be it: Gecko
+ * reads 0.9988 for 1 and two decimals elsewhere, and the screen keeps whole
+ * device pixels (0.9 lays out as 0.906 at 125 %).
+ */
+export const FULL_SNAP = 0.025;
+
+/**
+ * A window zoom read back, put on its tenth when it is that tenth give or
+ * take the rounding (0.9988 is 1, 0.899 is 0.9); other levels (a site's
+ * 67 % from Ctrl+-) are kept, to the thousandth.
+ * @param {number} zoom
+ * @returns {number}
+ */
+export function normalFull(zoom) {
+  if (!Number.isFinite(zoom) || zoom <= 0) return 1;
+  const tenth = Math.round(zoom * 10) / 10;
+  return Math.abs(zoom - tenth) < FULL_SNAP
+    ? tenth
+    : Math.round(zoom * 1000) / 1000;
+}
+
+/**
+ * The window's zoom `steps` tenths away from `zoom`: positive out (smaller),
+ * negative in. Always a tenth, from MIN_FULL; never past 100 % on the way in
+ * from below (the visual zoom takes over there). From a level between
+ * tenths (67 %), the first step goes to the next tenth (60 % or 70 %).
+ * @param {number} zoom
+ * @param {number} steps
+ * @returns {number}
+ */
+export function fullStep(zoom, steps) {
+  const from = normalFull(zoom);
+  if (!steps) return from;
+  if (steps > 0) {
+    return Math.max(MIN_FULL, (Math.ceil(from * 10 - 1e-6) - steps) / 10);
   }
-  return Math.max(MIN_FULL, Math.round(next * 1000) / 1000);
+  return Math.min(
+    Math.max(1, from),
+    (Math.floor(from * 10 + 1e-6) - steps) / 10,
+  );
+}
+
+/**
+ * How many notches one wheel event is, signed (positive out): a line notch
+ * is `notch` lines (merged notches count each), a pixel one NOTCH_PX, a page
+ * one; a touchpad's small deltas are fractions.
+ * @param {number} deltaY
+ * @param {number} [deltaMode]
+ * @param {number} [notch]
+ * @returns {number}
+ */
+export function wheelNotches(deltaY, deltaMode = 0, notch = 3) {
+  if (deltaMode === 2) return Math.sign(deltaY);
+  return deltaY / (deltaMode === 1 ? (notch > 0 ? notch : 3) : NOTCH_PX);
+}
+
+/**
+ * Adds one event's notches to what a gesture has gathered: the whole
+ * notches are steps, the rest waits for more. Turning the other way starts
+ * afresh.
+ * @param {number} sum
+ * @param {number} notches
+ * @returns {{ steps: number, sum: number }}
+ */
+export function addNotches(sum, notches) {
+  const total = Math.sign(sum) === Math.sign(notches) ? sum + notches : notches;
+  const steps = Math.trunc(total + Math.sign(total) * 1e-9);
+  return { steps, sum: total - steps };
 }
 
 /** Pixels the pointer moves, button held, before a press becomes a pan. */

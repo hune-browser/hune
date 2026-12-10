@@ -5,26 +5,30 @@
 // the page is not laid out again, the text stays sharp, the wheel then
 // moves around the enlarged page. A mouse notch glides to its level over a
 // few frames; a touchpad's small steps follow the fingers. Below 100 % a
-// visual zoom cannot go: there the same wheel sets the window's zoom, at
-// any level, into the pointer, gliding the same way (RC14 review: no more
-// Firefox's fixed steps). Escape or Ctrl+0 goes back to 100 %. While the
+// visual zoom cannot go: there the same wheel sets the window's zoom by
+// tenths (90, 80 ... 30 %), into the pointer, gliding from one to the next;
+// a touchpad's small steps add up to whole tenths (RC15). 100 % is a stop
+// both ways. Escape or Ctrl+0 goes back to 100 %. While the
 // page is enlarged, holding the left button and moving pans it, like a map.
 // The window shows the level in the address field (hune-zoom feature).
 
 import {
+  addNotches,
   anchoredOffset,
   clampScale,
+  fullStep,
+  learnNotch,
   MIN_SCALE,
+  normalFull,
+  NOTCH_PX,
   panOffset,
   pastPanThreshold,
-  wheelFullZoom,
+  wheelNotches,
   wheelScale,
 } from "resource://hune-actors/HuneZoomMath.sys.mjs";
 
 /** Frames a mouse notch glides over (about 130 ms at 60 Hz). */
 const GLIDE_FRAMES = 8;
-/** A pixel step this big is a mouse notch, not a touchpad. */
-const NOTCH_PX = 50;
 /** How long a zoom has to hold before the page is trusted to keep it. */
 const HOLD_MS = 300;
 /** What a press keeps for itself: it never starts a pan. */
@@ -87,13 +91,25 @@ export class HuneZoomChild extends JSWindowActorChild {
         scale: this.contentWindow?.visualViewport?.scale ?? null,
         stepped: !!this.stepped,
         canPinch: this.canPinch(),
+        stop: this.stopDir ?? 0,
       };
     }
     if (message.name === "HuneZoom:Reset") {
       // The window resets its own zoom too: a resting wheel keeps nothing.
+      const wheeling = this.fullTarget != null;
       this.endFull(false);
       this.stopGlide();
       this.zoomTo(MIN_SCALE);
+      this.wheeledOut = false;
+      // A glide's frame may still be on its way to the window, after its
+      // reset: the window resets once more, behind it.
+      if (wheeling) {
+        try {
+          this.sendAsyncMessage("HuneZoom:ResetFull");
+        } catch (_) {
+          // The page is going away.
+        }
+      }
     }
     if (message.name === "HuneZoom:Here") {
       const win = this.contentWindow;
@@ -240,19 +256,29 @@ export class HuneZoomChild extends JSWindowActorChild {
     e.stopPropagation();
     const vv = this.contentWindow?.visualViewport;
     const at = { x: e.clientX, y: e.clientY };
-    // Below 100 % a visual zoom cannot go (it starts at 1): the window's
-    // own zoom takes over there, in both directions, at any level, and
-    // holds without a reload (RC13, C6). Back up to 100 % it hands over to
-    // the pinch again.
-    const full = this.fullTarget ?? this.fullZoom();
-    const inPinch = vv && vv.scale > 1.001;
-    if (!inPinch && (e.deltaY > 0 || full < 0.999)) {
-      this.fullWheel(e, at);
+    const dir = Math.sign(e.deltaY);
+    const idle = e.timeStamp - (this.lastWheel ?? -Infinity);
+    this.lastWheel = e.timeStamp;
+    // 100 % is a stop both ways: the wheel that brought the page there goes
+    // on only once it has rested, so one gesture never runs from one zoom
+    // into the other (the two never move together).
+    if (this.stopDir === dir && idle < HOLD_MS) {
+      this.fullSum = 0;
       return;
     }
-    // 100 % is a stop on the way in: the visual zoom starts once the
-    // window's zoom has come to rest there (the two never move together).
-    if (!inPinch && this.fullTarget != null) return;
+    this.stopDir = 0;
+    // Below 100 % a visual zoom cannot go (it starts at 1): the window's
+    // own zoom takes over there, in both directions, by tenths, and holds
+    // without a reload (RC13, C6). Back up to 100 % it hands over to the
+    // pinch again.
+    const full = this.fullTarget ?? this.fullZoom();
+    const inPinch = !!vv && (vv.scale > 1.001 || !!this.glide);
+    if (!inPinch && (e.deltaY > 0 || full < 0.999)) {
+      this.fullWheel(e, at, idle);
+      return;
+    }
+    // A window zoom still settling is kept before the visual zoom moves.
+    if (this.fullTarget != null) this.endFull(true);
     if (!vv || !this.canPinch()) {
       this.stepWheel(e, at);
       return;
@@ -261,6 +287,7 @@ export class HuneZoomChild extends JSWindowActorChild {
     // last one is going.
     const from = this.glide?.to ?? vv.scale;
     const to = wheelScale(from, e.deltaY, e.deltaMode, notchLines(e));
+    if (to <= MIN_SCALE && from > MIN_SCALE) this.stopDir = dir;
     // A touchpad's small pixel steps follow the fingers; a notch (lines,
     // or a big pixel step from a smooth wheel) glides.
     if (e.deltaMode === 0 && Math.abs(e.deltaY) < NOTCH_PX) {
@@ -272,11 +299,15 @@ export class HuneZoomChild extends JSWindowActorChild {
     this.glideTo(to, at);
   }
 
-  /** The window's zoom of this page (1 = 100 %). */
+  /**
+   * The window's zoom of this page (1 = 100 %), on its tenth: a page that
+   * read 0.9988 for 100 % took every notch in for a zoom below 100 % and
+   * never started the visual zoom.
+   */
   fullZoom() {
-    if (this.windowFull !== undefined) return this.windowFull;
+    if (this.windowFull !== undefined) return normalFull(this.windowFull);
     try {
-      return this.browsingContext?.top?.fullZoom ?? 1;
+      return normalFull(this.browsingContext?.top?.fullZoom ?? 1);
     } catch (_) {
       return 1;
     }
@@ -297,25 +328,33 @@ export class HuneZoomChild extends JSWindowActorChild {
 
   /**
    * The zoom below 100 % (and out of a window zoom above it): the window's
-   * zoom at any level, the page point under the pointer kept under it, a
-   * notch gliding like the visual zoom. Kept for the site once the wheel
+   * zoom by tenths, one per notch, a touchpad's small deltas adding up to
+   * whole tenths; the page point under the pointer kept under it, each
+   * tenth gliding like the visual zoom. Kept for the site once the wheel
    * rests, as Firefox keeps its own zoom.
    */
-  fullWheel(e, at) {
+  fullWheel(e, at, idle) {
     const win = this.contentWindow;
     if (!win) return;
+    // A pause starts the count afresh: half a notch from a minute ago is
+    // not half of the next one.
+    const { steps, sum } = addNotches(
+      idle < HOLD_MS ? this.fullSum ?? 0 : 0,
+      wheelNotches(e.deltaY, e.deltaMode, notchLines(e)),
+    );
+    this.fullSum = sum;
     const from = this.fullTarget ?? this.fullZoom();
-    const to = wheelFullZoom(from, e.deltaY, e.deltaMode, notchLines(e));
-    if (Math.abs(to - from) < 0.001) return;
-    if (e.deltaY > 0) this.wheeledOut = true;
-    this.fullTarget = to;
-    this.holdAnchor(at);
-    if (e.deltaMode === 0 && Math.abs(e.deltaY) < NOTCH_PX) {
-      this.stopFullGlide();
-      this.setFull(to);
-    } else {
+    const to = fullStep(from, steps);
+    if (to !== from) {
+      if (e.deltaY > 0) this.wheeledOut = true;
+      if (to >= 0.995) this.wheeledOut = false;
+      if (to === 1) this.stopDir = Math.sign(e.deltaY);
+      this.fullTarget = to;
+      this.holdAnchor(at);
       this.glideFull(to);
     }
+    // The wheel still turns: the level is kept once it rests.
+    if (this.fullTarget == null) return;
     if (this.restTimer) win.clearTimeout(this.restTimer);
     this.restTimer = win.setTimeout(() => this.endFull(true), HOLD_MS);
   }
@@ -341,7 +380,9 @@ export class HuneZoomChild extends JSWindowActorChild {
       const t = Math.min(1, glide.frame / GLIDE_FRAMES);
       const k = 1 - Math.pow(1 - t, 3);
       this.setFull(
-        t >= 1 ? to : Math.exp(Math.log(from) + (Math.log(to) - Math.log(from)) * k),
+        t >= 1
+          ? to
+          : Math.exp(Math.log(from) + (Math.log(to) - Math.log(from)) * k),
       );
       if (t < 1) glide.id = win.requestAnimationFrame(step);
       else this.fullGlide = null;
@@ -407,7 +448,13 @@ export class HuneZoomChild extends JSWindowActorChild {
     const vv = win?.visualViewport;
     if (!win || !vv) return;
     this.stopGlide();
-    const glide = { to, from: vv.scale, frame: 0, id: 0, anchor: this.anchorAt(at) };
+    const glide = {
+      to,
+      from: vv.scale,
+      frame: 0,
+      id: 0,
+      anchor: this.anchorAt(at),
+    };
     this.glide = glide;
     const step = () => {
       if (this.glide !== glide) return;
@@ -439,7 +486,8 @@ export class HuneZoomChild extends JSWindowActorChild {
   }
 
   onKey(e) {
-    const reset = (e.key === "Escape" && !e.ctrlKey && !e.altKey && !e.metaKey) ||
+    const reset =
+      (e.key === "Escape" && !e.ctrlKey && !e.altKey && !e.metaKey) ||
       ((e.ctrlKey || e.metaKey) && e.key === "0");
     if (!reset) return;
     // Ctrl+0 is the window's own reset: a wheel still resting must not
@@ -580,18 +628,19 @@ export class HuneZoomChild extends JSWindowActorChild {
 
   didDestroy() {
     this.endPress();
+    // A closed tab's glide asks nothing more of the window.
+    this.stopGlide();
+    this.stopFullGlide();
   }
 }
 
 /**
- * The lines of one wheel notch: the smallest line step seen in this
+ * The lines of one wheel notch: the smallest whole line step seen in this
  * process (Windows' "lines to scroll" setting; merged notches are larger).
  */
 let smallestLines = Infinity;
 function notchLines(e) {
-  if (e.deltaMode === 1 && e.deltaY) {
-    smallestLines = Math.min(smallestLines, Math.abs(e.deltaY));
-  }
+  smallestLines = learnNotch(smallestLines, e.deltaY, e.deltaMode);
   return Number.isFinite(smallestLines) ? smallestLines : 3;
 }
 
@@ -599,7 +648,9 @@ function notchLines(e) {
 function pannable(e) {
   const element = (node) => node?.nodeType === 1 ? node : node?.parentElement;
   // Scroll bars are anonymous content: the retargeted target is the page.
-  if (element(e.originalTarget)?.closest?.("scrollbar, scrollcorner, resizer")) {
+  if (
+    element(e.originalTarget)?.closest?.("scrollbar, scrollcorner, resizer")
+  ) {
     return false;
   }
   const target = element(e.target);

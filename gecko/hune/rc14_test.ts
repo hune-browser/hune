@@ -10,12 +10,19 @@
 import { assert, assertEquals } from "@std/assert";
 import * as path from "@std/path";
 import {
+  addNotches,
+  fullStep,
+  learnNotch,
   MIN_FULL,
+  normalFull,
+  NOTCH_PX,
   PAN_THRESHOLD,
   panOffset,
   pastPanThreshold,
-  wheelFullZoom,
+  wheelFactor,
+  wheelNotches,
 } from "./chrome/actors/HuneZoomMath.sys.mjs";
+import { indicatorLabel } from "../browser-features/chrome/common/hune-zoom/types.ts";
 import {
   dragShift,
   folderDropAt,
@@ -619,24 +626,97 @@ Deno.test("U6: Firefox's separator under its hidden header goes too", () => {
   assert(css.includes("padding-top: var(--panel-subview-body-padding-block);"));
 });
 
-Deno.test("zoom below 100 %: any level, no fixed steps, never past 100 % going in", () => {
-  // A mouse notch: a quarter, like the visual zoom above 100 %.
-  assertEquals(wheelFullZoom(1, 3, 1), 0.8);
-  assertEquals(wheelFullZoom(0.8, -3, 1), 1);
-  // Touchpad steps follow the fingers: levels Firefox's steps never hold.
-  const small = wheelFullZoom(1, 10, 0);
-  assert(small < 1 && small > 0.97, `a small step is small: ${small}`);
-  assert(![0.9, 0.8, 0.67, 0.5, 0.3].includes(small));
-  // Several notches out, then back in, cross nothing but 100 %.
+Deno.test("zoom below 100 % (RC15): tenths both ways, from 30 %, never past 100 % going in", () => {
+  // Down a notch at a time: exactly 0.9, 0.8 ... 0.3, then no lower.
+  const down: number[] = [];
   let z = 1;
-  for (let i = 0; i < 4; i++) z = wheelFullZoom(z, 3, 1);
-  assert(z < 0.45 && z > MIN_FULL, `four notches out: ${z}`);
-  for (let i = 0; i < 6; i++) z = wheelFullZoom(z, -3, 1);
-  assertEquals(z, 1, "back in stops at 100 %, the visual zoom takes over");
-  // Floor, and out of a window zoom above 100 % (a site at 110 %).
-  assertEquals(wheelFullZoom(0.31, 100, 0), MIN_FULL);
-  assert(wheelFullZoom(1.1, 3, 1) < 1.1);
-  assertEquals(wheelFullZoom(Number.NaN, 3, 1), 0.8);
+  for (let i = 0; i < 8; i++) down.push(z = fullStep(z, 1));
+  assertEquals(down, [0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.3]);
+  assertEquals(MIN_FULL, 0.3);
+  // And back up: exactly 0.4 ... 1, never past 100 %.
+  const up: number[] = [];
+  for (let i = 0; i < 8; i++) up.push(z = fullStep(z, -1));
+  assertEquals(up, [0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1]);
+  // Merged notches: each a tenth; in, capped at 100 %.
+  assertEquals(fullStep(1, 3), 0.7);
+  assertEquals(fullStep(0.5, -9), 1);
+  assertEquals(fullStep(0.4, 20), 0.3);
+  // A level read back rounded is its tenth: one step from it is the next.
+  assertEquals(fullStep(0.9988, 1), 0.9);
+  assertEquals(fullStep(0.9057, 1), 0.8);
+  assertEquals(fullStep(0.8947, -1), 1);
+  // Between tenths (Firefox's 67 %, a site at 133 %): to the next tenth.
+  assertEquals(fullStep(0.67, 1), 0.6);
+  assertEquals(fullStep(0.67, -1), 0.7);
+  assertEquals(fullStep(1.33, 1), 1.3);
+  assertEquals(fullStep(1.1, 1), 1);
+  assertEquals(fullStep(1.1, -1), 1.1, "never in from above 100 %");
+  assertEquals(fullStep(0.8, 0), 0.8);
+  assertEquals(fullStep(Number.NaN, 1), 0.9);
+});
+
+Deno.test("zoom levels read back are normalised to their tenth (RC15)", () => {
+  assertEquals(normalFull(0.9988), 1, "Gecko's 1 at some scales");
+  assertEquals(normalFull(1.0012), 1);
+  assertEquals(normalFull(0.904), 0.9, "a glide's frame the browser kept");
+  assertEquals(normalFull(0.899), 0.9);
+  assertEquals(normalFull(0.3), 0.3);
+  assertEquals(normalFull(0.67), 0.67, "Firefox's 67 % stays");
+  assertEquals(normalFull(1.33), 1.33);
+  assertEquals(normalFull(1.25), 1.25);
+  assertEquals(normalFull(0), 1);
+  assertEquals(normalFull(Number.NaN), 1);
+  // The tenths are the very numbers 0.9, 0.7 ... (no 0.30000000000000004).
+  for (const t of [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]) {
+    assertEquals(normalFull(t + 0.004), t);
+    assertEquals(normalFull(t - 0.004), t);
+  }
+  // The pill says the step: 0.899 is 90 %, not 89 %; 0.9988 shows nothing.
+  assertEquals(indicatorLabel(1, 0.899), "90 %");
+  assertEquals(indicatorLabel(1, 0.8947), "90 %");
+  assertEquals(indicatorLabel(1, 0.9988), null);
+  assertEquals(indicatorLabel(1.0003, 0.9), "90 %");
+  assertEquals(indicatorLabel(1.25, 1), "125 %");
+  assertEquals(indicatorLabel(1, 0.67), "67 %");
+});
+
+Deno.test("a touchpad's small deltas add up to whole tenths; a notch is one", () => {
+  // Lines: a notch of 3 lines is one; merged notches count each.
+  assertEquals(wheelNotches(3, 1, 3), 1);
+  assertEquals(wheelNotches(-9, 1, 3), -3);
+  assertEquals(wheelNotches(1, 2), 1, "a page is one");
+  assertEquals(wheelNotches(NOTCH_PX, 0), 1);
+  // 7 x 8 px: the 7th makes one step, 0.12 left; 13 x 8 px make two.
+  let sum = 0;
+  const made: number[] = [];
+  for (let i = 0; i < 13; i++) {
+    const r = addNotches(sum, wheelNotches(8, 0));
+    sum = r.sum;
+    made.push(r.steps);
+  }
+  assertEquals(made.indexOf(1), 6);
+  assertEquals(made.reduce((a, b) => a + b, 0), 2);
+  // Turning the other way starts afresh: no step from the old remainder.
+  const turn = addNotches(0.9, wheelNotches(-8, 0));
+  assertEquals(turn.steps, 0);
+  assert(turn.sum < 0);
+  assertEquals(addNotches(0, -1).steps, -1);
+  assertEquals(addNotches(0.999999999999, 0).steps, 0);
+  assertEquals(addNotches(0.5, 0.5).steps, 1, "exactly one notch");
+});
+
+Deno.test("a notch's lines are learnt from whole notches only", () => {
+  // A high-resolution wheel's quarter notch (0.75 line) taught 0.75: every
+  // later 3-line notch then counted four times.
+  assertEquals(learnNotch(Infinity, 0.75, 1), Infinity);
+  assertEquals(learnNotch(Infinity, 3, 1), 3);
+  assertEquals(learnNotch(3, -1, 1), 1);
+  assertEquals(learnNotch(3, 1.5, 1), 3);
+  assertEquals(learnNotch(3, 40, 0), 3, "pixels teach nothing");
+  // And a fraction of a notch zooms by its fraction, not a whole quarter.
+  const quarter = wheelFactor(-0.75, 1, 3);
+  assert(quarter > 1.05 && quarter < 1.06, `a quarter notch: ${quarter}`);
+  assertEquals(wheelFactor(-3, 1, 3), 1.25);
 });
 
 Deno.test("pan: a press under the threshold is a click; the page follows the hand within its range", () => {
@@ -665,6 +745,27 @@ Deno.test("rc13-zoom QA: the RC13 run's stepped levels fail it, Hune's zoom pass
       zoom: 0.8,
       scale: 1,
     }).length,
+  );
+  // RC15: the page left at 0.9988 by a glide's last frame fails, as does a
+  // pill that says 89 % for 90 %.
+  assert(
+    zoomReadFaults({ zoom: 1, bc: 0.9988, scale: 1, pill: "" }, {
+      zoom: 1,
+      scale: 1,
+    }).length,
+  );
+  assert(
+    zoomReadFaults({ zoom: 0.9, scale: 1, pill: "89 %" }, {
+      zoom: 0.9,
+      scale: 1,
+    }).length,
+  );
+  assertEquals(
+    zoomReadFaults({ zoom: 0.9, bc: 0.9, scale: 1, pill: "90 %" }, {
+      zoom: 0.9,
+      scale: 1,
+    }),
+    [],
   );
   assertEquals(
     zoomReadFaults({ zoom: 0.8, scale: 1, pill: "80 %" }, {
@@ -720,8 +821,9 @@ Deno.test("merged wheel notches each count, whatever the lines of one notch", as
     "./chrome/actors/HuneZoomMath.sys.mjs"
   );
   // Gecko merged three 3-line notches into one 9-line event (CI, RC14 review).
-  assertEquals(wheelFullZoom(0.4, -9, 1), 0.781);
-  assertEquals(wheelFullZoom(0.55, -12, 1), 1, "past 100 %: stops at 100 %");
+  assertEquals(fullStep(0.4, wheelNotches(-9, 1, 3)), 0.7);
+  assertEquals(fullStep(0.5, wheelNotches(-12, 1, 3)), 0.9);
+  assertEquals(fullStep(0.6, wheelNotches(-15, 1, 3)), 1, "stops at 100 %");
   assertEquals(wheelScale(1, -6, 1), 1.5625);
   // One notch of 1 line or of 5 lines is one notch.
   assertEquals(wheelFactor(-1, 1, 1), 1.25);

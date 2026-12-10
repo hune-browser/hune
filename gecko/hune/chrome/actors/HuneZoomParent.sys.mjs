@@ -4,7 +4,7 @@
 // the window (which shows it) and the window's requests to the page. When
 // the page cannot hold a visual zoom (no compositor zoom), Ctrl+wheel falls
 // back to the window's stepped zoom, done here. Below 100 % the page asks
-// for the window's zoom at any level (SetFull): applied as it glides, kept
+// for the window's zoom by tenths (SetFull): applied as it glides, kept
 // for the site when the wheel rests, as Firefox keeps its own zoom.
 
 export class HuneZoomParent extends JSWindowActorParent {
@@ -12,11 +12,27 @@ export class HuneZoomParent extends JSWindowActorParent {
     const win = this.browsingContext.topChromeWindow;
     const browser = this.browsingContext.top?.embedderElement;
     if (message.name === "HuneZoom:SetFull") {
-      if (!win || browser !== win.gBrowser?.selectedBrowser) return;
+      // Any tab of this window: a tab left mid-glide by a switch still
+      // lands on its level and keeps it.
+      if (!win || !browser || !win.gBrowser?.getTabForBrowser(browser)) return;
       const zm = win.ZoomManager;
       const zoom = Number(message.data?.zoom);
       if (!zm || !Number.isFinite(zoom)) return;
       const level = Math.min(zm.MAX, Math.max(zm.MIN, zoom));
+      // The browser drops a change it rounds to the same two decimals: a
+      // glide's last frame never landed (the page stayed at 0.9988 for
+      // 100 %, 0.904 for 90 %, and the site kept that). The level is set
+      // exactly first.
+      try {
+        const bc = browser.browsingContext;
+        if (
+          (zm.useFullZoomForBrowser?.(browser) ?? zm.useFullZoom) &&
+          !bc.inRDMPane &&
+          bc.fullZoom !== level
+        ) bc.fullZoom = level;
+      } catch (_) {
+        // The browser is going away.
+      }
       if (message.data?.keep) win.FullZoom?.setZoom(level, browser);
       else zm.setZoomForBrowser(browser, level);
       this.full(zm.getZoomForBrowser(browser));
@@ -30,7 +46,9 @@ export class HuneZoomParent extends JSWindowActorParent {
       return;
     }
     if (message.name === "HuneZoom:ResetFull") {
-      if (win && browser === win.gBrowser?.selectedBrowser) win.FullZoom?.reset();
+      if (win && browser === win.gBrowser?.selectedBrowser) {
+        win.FullZoom?.reset();
+      }
       return;
     }
     if (message.name !== "HuneZoom:Scale") return;

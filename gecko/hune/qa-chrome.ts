@@ -664,6 +664,59 @@ export async function checkZoomPill(
       bad("the indicator does not return to 100 %", { back, zoom: reset.zoom });
     }
     if (!reset.hidden) bad("the indicator stays at 100 %", reset);
+    const pad = (dir: number, n: number, pixels: number, lines = false) =>
+      m.executeScript(
+        `const [dir, n, pixels, lines] = arguments;
+        const b = gBrowser.selectedBrowser.getBoundingClientRect();
+        for (let i = 0; i < n; i++) {
+          window.windowUtils.sendWheelEvent(b.left + 300, b.top + 200, 0, dir * pixels, 0,
+            lines ? WheelEvent.DOM_DELTA_LINE : WheelEvent.DOM_DELTA_PIXEL,
+            Ci.nsIDOMWindowUtils.MODIFIER_CONTROL, 0, lines ? dir : 0, 0);
+        }
+        return true;`,
+        [dir, n, pixels, lines],
+      );
+    const click = async () => {
+      await m.executeScript(
+        `document.getElementById("hune-zoom-indicator").click(); return true;`,
+      );
+      await sleep(1200);
+    };
+    // RC15: above 100 % a touchpad's small steps zoom freely, to the level
+    // its fingers ask (5 x 10 px: 111.6 %), not by steps.
+    if (mode === "pinch") {
+      await pad(-1, 5, 10);
+      await sleep(1500);
+      const free = await viewport();
+      const freeState = await state_(m, state);
+      const want = Math.exp(50 * 0.0022);
+      d.free = { free, freeState, want };
+      if (Math.abs(free.scale - want) > 0.01 || freeState.zoom !== 1) {
+        bad("a touchpad does not zoom freely above 100 %", d.free);
+      }
+      if (freeState.text !== `${Math.round(free.scale * 100)} %`) {
+        bad("the pill does not show the free level", d.free);
+      }
+      await click();
+    }
+    // Below 100 %: one tenth a notch, and the pill says the step.
+    const tenths: Array<{ zoom: number; text: string }> = [];
+    for (let i = 0; i < 2; i++) {
+      await pad(1, 1, 3, true);
+      await sleep(1500);
+      const st = await state_(m, state);
+      tenths.push({ zoom: st.zoom, text: st.hidden ? "" : st.text });
+    }
+    await click();
+    const rest = await state_(m, state);
+    d.tenths = { tenths, rest };
+    if (
+      tenths[0]?.zoom !== 0.9 || tenths[0]?.text !== "90 %" ||
+      tenths[1]?.zoom !== 0.8 || tenths[1]?.text !== "80 %"
+    ) bad("a notch out is not a tenth, or the pill is not its step", d.tenths);
+    if (rest.zoom !== 1 || !rest.hidden) {
+      bad("the pill does not return to 100 % from below", d.tenths);
+    }
     const zoomRow = await m.executeScript(
       `const r = document.getElementById("appMenu-zoom-controls");
        return !!r && !!r.closest("#appMenu-mainView") && getComputedStyle(r).display !== "none" && !r.hidden;`,
