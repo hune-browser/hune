@@ -231,6 +231,18 @@ const BADGE = `
     const close = tab.querySelector(".tab-close-button");
     const cb = close.getBoundingClientRect();
     const cs = getComputedStyle(close);
+    // The close button is there when hiding it changes pixels (the computed
+    // visibility read hidden in the CI while its screenshot shows it).
+    const noClose = document.createElementNS("http://www.w3.org/1999/xhtml", "style");
+    noClose.textContent = ":root:root:root:root #vertical-tabs .tab-close-button { opacity: 0 !important; }";
+    document.documentElement.append(noClose);
+    await pause(80);
+    const without = draw();
+    noClose.remove();
+    let cn = 0;
+    for (let i = 0; i < shown.length; i += 4) {
+      if (Math.abs(shown[i] - without[i]) + Math.abs(shown[i + 1] - without[i + 1]) + Math.abs(shown[i + 2] - without[i + 2]) >= 24) cn++;
+    }
     if (hover) InspectorUtils.removePseudoClassLock(tab, ":hover");
     let n = 0, l = 1e9, t = 1e9, r = -1, b = -1;
     for (let i = 0; i < shown.length; i += 4) {
@@ -241,7 +253,7 @@ const BADGE = `
       l = Math.min(l, px); r = Math.max(r, px); t = Math.min(t, py); b = Math.max(b, py);
     }
     return { n, box: n ? { l: l + x, t: t + y, r: r + x + 1, b: b + y + 1 } : null,
-      close: cs.visibility === "visible" && cb.width > 0 ? { l: cb.left, t: cb.top, r: cb.right, b: cb.bottom } : null,
+      close: cn > 8 && cb.width > 0 ?{ l: cb.left, t: cb.top, r: cb.right, b: cb.bottom } : null,
       overlay,
       why: { display: cs.display, visibility: cs.visibility, w: Math.round(cb.width) },
       hovered: tab.matches(":hover") || hover,
