@@ -187,6 +187,14 @@
   z-index: 2147483001 !important;
 }
 
+/* The field takes the launcher's height, not the sidebar row's 32 px: its
+   surface (the urlbar's box) stopped 16 px above its row's foot, and the
+   page showed through as a band above the results. */
+:root[hune-theme][hune-launcher][hune-urlbar-position="sidebar"] #hune-sidebar-urlbar #urlbar:not([breakout-extend]) {
+  height: var(--urlbar-height) !important;
+  min-height: var(--urlbar-height) !important;
+}
+
 :root[hune-theme][hune-launcher][hune-urlbar-position="sidebar"] :is(#sidebar-container > :not(#hune-sidebar-head), #hune-sidebar-head > :not(#hune-sidebar-urlbar), #hune-sidebar-urlbar > :not(#urlbar-container)) {
   filter: blur(6px);
   opacity: .45;

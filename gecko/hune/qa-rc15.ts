@@ -215,9 +215,20 @@ export function panelFaults(
   x: PanelRead,
   down: Px[],
   sides: Px[][],
+  fill: Px[] = [],
 ): string[] {
   const out: string[] = [];
   if (!x.open || !x.rows.length) return ["the results did not open"];
+  // The field's own surface, top to bottom: one colour (a band of the page
+  // under it was its box shorter than its row, RC15).
+  const off = fill.findIndex((p) => apart(p, fill[0]) > 12);
+  if (off >= 0) {
+    out.push(
+      `the field's surface breaks ${off} px down its row (${fill[off]} under ${
+        fill[0]
+      })`,
+    );
+  }
   const lines = redRuns(down);
   if (lines < 2) {
     out.push(
@@ -310,6 +321,7 @@ export async function checkUrlbarPanel(
         const box = x.vbg ?? x.view;
         const first = x.rows[0]?.box;
         let down: Px[] = [];
+        let fill: Px[] = [];
         const sides: Px[][] = [];
         if (top && box && first) {
           await run(
@@ -317,11 +329,16 @@ export async function checkUrlbarPanel(
             `document.documentElement.style.setProperty("--hune-popup-line", "rgb(255, 0, 0)");`,
           );
           await sleep(200);
+          if (x.field) {
+            const fy: number[] = [];
+            for (let y = x.field.t + 3; y <= x.field.b - 3; y++) fy.push(y);
+            fill = await pixels(m, fy.map((y) => [box.r - 90, y]));
+          }
           const cx = (box.l + box.r) / 2 + 37;
           const ys: number[] = [];
           for (let y = top.t - 4; y <= first.t + 4; y++) ys.push(y);
           down = await pixels(m, ys.map((y) => [cx, y]));
-          const seam = top.b;
+          const seam = x.field?.b ?? top.b;
           const at = [
             (top.t + top.b) / 2,
             seam - 2,
@@ -343,7 +360,7 @@ export async function checkUrlbarPanel(
             `document.documentElement.style.removeProperty("--hune-popup-line");`,
           );
         }
-        const faults = panelFaults(x, down, sides);
+        const faults = panelFaults(x, down, sides, fill);
         d[tag] = {
           read: x,
           lines: redRuns(down),

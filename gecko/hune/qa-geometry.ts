@@ -561,7 +561,7 @@ const FOLDER = `
     control: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--r-control")),
     head: { ...r(head), radii: corners(head), bg: getComputedStyle(head).backgroundColor },
     tile: r(g.querySelector(".tab-group-label")),
-    tabs: tabs.map((t) => ({ ...r(t), radii: corners(t), pill: r(t.querySelector(".tab-background")), selected: t.selected,
+    tabs: tabs.map((t) => ({ ...r(t), radii: corners(t), pill: r(t.querySelector(".tab-background")), content: r(t.querySelector(".tab-content")), selected: t.selected,
       bg: getComputedStyle(t).backgroundColor, guide: getComputedStyle(t.querySelector(".tab-stack"), "::after").content })),
   };`;
 
@@ -577,6 +577,8 @@ interface Folder {
   tabs: (Box & {
     radii: number[];
     pill: Box;
+    /** The row's icon and words (RC15: the step in is theirs, F2a). */
+    content?: Box;
     selected: boolean;
     bg: string;
     guide: string;
@@ -603,7 +605,9 @@ export function folderFaults(x: Folder, hovered = false): string[] {
     if (t.guide && t.guide !== "none" && t.guide !== "normal") {
       out.push(`a folder's row has a guide (${t.guide})`);
     }
-    steps.add(Math.round(t.pill.l - x.head.l));
+    // RC15 (F2a): the pill spans the plate like a loose tab's; the step in
+    // is the icon's and the words'.
+    steps.add(Math.round((t.content ?? t.pill).l - x.head.l));
   }
   const [step] = steps;
   if (steps.size > 1 || !(step >= 4 && step <= 20)) {

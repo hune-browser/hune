@@ -326,6 +326,8 @@ Deno.test("F1: panelFaults", () => {
     1,
   );
   assertEquals(panelFaults(x, [dark, red, dark], [straight]).length, 1);
+  assertEquals(panelFaults(x, lines, [straight], [dark, dark, red]).length, 1);
+  assertEquals(panelFaults(x, lines, [straight], [dark, dark, dark]), []);
   const notch = [dark, dark, dark, dark, dark, dark, dark, dark, dark, red];
   assertEquals(panelFaults(x, lines, [straight, notch]).length, 1);
   assertEquals(
@@ -354,6 +356,11 @@ Deno.test("F1: with the field in the sidebar, #browser is not its containing blo
     /\[hune-compact="true"\]:not\(\[hune-compact-mode="top"\]\) #sidebar-container \{\s*transform: none !important;/
       .test(css),
     "compact mode's transform does not hold the field either",
+  );
+  assert(
+    /\[hune-launcher\]\[hune-urlbar-position="sidebar"\] #hune-sidebar-urlbar #urlbar:not\(\[breakout-extend\]\) \{\s*height: var\(--urlbar-height\) !important;/
+      .test(css),
+    "the field keeps the launcher's height in the sidebar",
   );
   const menus = read("hune/chrome/theme/menus.css");
   assert(
