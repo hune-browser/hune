@@ -325,6 +325,7 @@ Deno.test("F1: panelFaults", () => {
     panelFaults(x, [dark, red, dark, red, dark, red, dark], [straight]).length,
     1,
   );
+  assertEquals(panelFaults(x, [dark, red, dark], [straight]).length, 1);
   const notch = [dark, dark, dark, dark, dark, dark, dark, dark, dark, red];
   assertEquals(panelFaults(x, lines, [straight, notch]).length, 1);
   assertEquals(
@@ -336,5 +337,35 @@ Deno.test("F1: panelFaults", () => {
     panelFaults({ ...x, inner: b(104, 160, 592, 196) }, lines, [straight])
       .length,
     1,
+  );
+});
+
+Deno.test("F1: with the field in the sidebar, #browser is not its containing block", () => {
+  const css = read("hune/chrome/theme/misc.css");
+  assert(
+    /\[hune-launcher\]\[hune-urlbar-position="sidebar"\] #browser \{\s*filter: none;/
+      .test(css),
+  );
+  assert(
+    /\[hune-launcher\]\[hune-urlbar-position="sidebar"\] #browser > :not\(#sidebar-container\) \{\s*filter: blur\(7px\);/
+      .test(css),
+  );
+  assert(
+    /\[hune-compact="true"\]:not\(\[hune-compact-mode="top"\]\) #sidebar-container \{\s*transform: none !important;/
+      .test(css),
+    "compact mode's transform does not hold the field either",
+  );
+  const menus = read("hune/chrome/theme/menus.css");
+  assert(
+    /\.urlbarView-row\[selected\] > \.urlbarView-row-inner \{[^}]*border-radius: var\(--r-sm\) !important;/
+      .test(menus),
+  );
+});
+
+Deno.test("F3: a folder's row is never wider than the sidebar", () => {
+  const css = read("hune/chrome/theme/folders.css");
+  assert(
+    /\[expanded\] tab-group\[hune-folder\] \.tab-group-label \{[^}]*max-width: 100% !important;/
+      .test(css),
   );
 });

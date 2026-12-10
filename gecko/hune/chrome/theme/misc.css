@@ -168,6 +168,45 @@
   z-index: 2147483001 !important;
 }
 
+/* RC15 (F1, Thomas: Ctrl+T with the address field in the sidebar showed
+   the results with no field above them): the filter on #browser made it the
+   floating field's containing block, so the field was placed and blurred
+   inside the page area, under the page card. With the field in the sidebar
+   the page area's parts blur one by one, and the sidebar rises over the
+   veil as the top bar does, its other parts blurred and faded as the top
+   bar's are. */
+:root[hune-theme][hune-launcher][hune-urlbar-position="sidebar"] #browser {
+  filter: none;
+}
+
+:root[hune-theme][hune-launcher][hune-urlbar-position="sidebar"] #browser > :not(#sidebar-container) {
+  filter: blur(7px);
+}
+
+:root[hune-theme][hune-launcher][hune-launcher][hune-urlbar-position="sidebar"] #sidebar-container {
+  z-index: 2147483001 !important;
+}
+
+:root[hune-theme][hune-launcher][hune-urlbar-position="sidebar"] :is(#sidebar-container > :not(#hune-sidebar-head), #hune-sidebar-head > :not(#hune-sidebar-urlbar), #hune-sidebar-urlbar > :not(#urlbar-container)) {
+  filter: blur(6px);
+  opacity: .45;
+  pointer-events: none;
+}
+
+/* Compact mode keeps the sidebar past the window's edge (a transform, also
+   a containing block): only the field comes out of it. */
+:root[hune-theme][hune-launcher][hune-launcher][hune-urlbar-position="sidebar"][hune-compact="true"]:not([hune-compact-mode="top"]) #sidebar-container {
+  transform: none !important;
+  opacity: 1 !important;
+  transition: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+:root[hune-theme][hune-launcher][hune-urlbar-position="sidebar"][hune-compact="true"]:not([hune-compact-mode="top"]) :is(#sidebar-container > :not(#hune-sidebar-head), #hune-sidebar-head > :not(#hune-sidebar-urlbar), #hune-sidebar-urlbar > :not(#urlbar-container)) {
+  visibility: hidden;
+}
+
 :root[hune-theme][hune-launcher] :is(#nav-bar-customization-target > :not(#urlbar-container), #nav-bar > :not(#nav-bar-customization-target), #PersonalToolbar) {
   filter: blur(6px);
   opacity: .45;

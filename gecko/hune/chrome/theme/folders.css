@@ -64,6 +64,11 @@
      Open, the plate under the row and its tabs takes it (RC14, below). */
   background-color: var(--hune-folder-plate) !important;
   border-radius: var(--r-sm) !important;
+  /* RC15 (Thomas: in a narrow sidebar the folder's name ran under its
+     count, "EXEMPL1", and its tint past the sidebar): never wider than its
+     row; the name ends in an ellipsis before the count. */
+  box-sizing: border-box !important;
+  max-width: 100% !important;
 }
 
 :root[hune-theme] tab-group[hune-folder] {

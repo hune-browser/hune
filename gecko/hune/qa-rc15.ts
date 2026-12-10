@@ -219,6 +219,11 @@ export function panelFaults(
   const out: string[] = [];
   if (!x.open || !x.rows.length) return ["the results did not open"];
   const lines = redRuns(down);
+  if (lines < 2) {
+    out.push(
+      `${lines} line from the field's top to the first row: the field is not drawn above its results`,
+    );
+  }
   if (lines > 2) {
     out.push(
       `${lines} lines from the field's top to the first row (one outline and one separator at most)`,
@@ -280,11 +285,13 @@ export async function checkUrlbarPanel(
       ),
     );
   for (const theme of ["day", "night"]) {
-    for (const where of ["top", "sidebar"]) {
+    for (const where of ["top", "sidebar", "sidebar-compact"]) {
       const tag = `${theme}, address ${where}`;
       await withHune(bin, {
         "hune.theme.mode": theme,
-        "hune.urlbar.position": where,
+        "hune.urlbar.position": where.startsWith("sidebar") ? "sidebar" : "top",
+        "hune.compact.enabled": where === "sidebar-compact",
+        "hune.compact.mode": "left",
       }, async (m) => {
         await run(m, HISTORY);
         await sleep(800);
