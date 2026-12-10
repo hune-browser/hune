@@ -285,7 +285,8 @@ export function badgeFaults(
   if (!hover.close) out.push("hovered, the tab shows no close button");
   // Full list, the badge clear of the close button: the hover tint changes
   // its contrast, not its visibility.
-  const clear = full && hover.box && hover.close && !overlap(hover.box, hover.close);
+  const clear = full && hover.box && hover.close &&
+    !overlap(hover.box, hover.close);
   if (!clear && hover.n < rest.n * 0.7) {
     out.push(`hovered, ${hover.n} of its ${rest.n} pixels are drawn`);
   }
