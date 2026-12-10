@@ -175,11 +175,15 @@ export async function checkRc14ImportIcons(
     // The import's start: when the Icons row comes, and the first look at
     // every row once their marks show.
     await m.executeScript(`
-      window.__q = { t0: performance.now(), icons: null, waiting: null, running: null };
+      window.__q = { t0: performance.now(), icons: null, waiting: null, running: null, free: false };
       const what = document.querySelector(".what");
       const measure = () => { ${IMPORT_ROWS} };
       const look = () => {
         const row = what.querySelector(".imp-icons-row");
+        // Continue works while the icons are fetched: enabled, or the tour
+        // already went on.
+        if (row?.dataset.running === "true" && (!document.getElementById("next").disabled ||
+            document.querySelector(".step:not([hidden])")?.dataset.step !== "import")) window.__q.free = true;
         if (row && !window.__q.icons) {
           window.__q.icons = { ms: Math.round(performance.now() - window.__q.t0),
             label: row.querySelector(".t")?.textContent ?? "", phase: row.dataset.phase ?? "",
@@ -190,8 +194,7 @@ export async function checkRc14ImportIcons(
           const bar = row.querySelector(".imp-bar");
           window.__q.running = { rows: measure(), count: row.querySelector(".imp-count").textContent,
             spin: getComputedStyle(bar, "::before").animationName,
-            cancel: !!row.querySelector("button:not([hidden])"),
-            next: document.getElementById("next").disabled };
+            cancel: !!row.querySelector("button:not([hidden])") };
         }
       };
       new MutationObserver(look).observe(what, { subtree: true, childList: true, attributes: true, characterData: true });
@@ -208,7 +211,20 @@ export async function checkRc14ImportIcons(
       Boolean,
       60,
     );
-    await sleep(400);
+    // The tour goes on by itself after the import: Back shows the list.
+    const back = `
+      if (document.querySelector(".step:not([hidden])")?.dataset.step !== "import") document.getElementById("back").click();
+      return true;`;
+    await poll(
+      () =>
+        m.executeScript(
+          `return document.querySelector(".step:not([hidden])")?.dataset.step !== "import" || !document.getElementById("next").disabled;`,
+        ),
+      Boolean,
+      30,
+    );
+    await m.executeScript(back);
+    await sleep(300);
     await shot(m, "import-running");
     const q = await m.executeScript("return window.__q;") as {
       icons: { ms: number; label: string; phase: string; count: string } | null;
@@ -218,8 +234,8 @@ export async function checkRc14ImportIcons(
         count: string;
         spin: string;
         cancel: boolean;
-        next: boolean;
       } | null;
+      free: boolean;
     };
     d.start = q;
     // The end: every row done, then each mark hidden for a read to show it
@@ -233,6 +249,7 @@ export async function checkRc14ImportIcons(
       Boolean,
       90,
     );
+    await m.executeScript(back);
     await sleep(400);
     await shot(m, "import-done");
     const end = await m.executeScript(`
@@ -291,7 +308,7 @@ export async function checkRc14ImportIcons(
       }
       if (!r.spin || r.spin === "none") fail("no spinner on the Icons row", r);
       if (!r.cancel) fail("no Cancel while the icons are fetched", r);
-      if (r.next) fail("Continue is disabled while the icons run", r);
+      if (!q.free) fail("Continue does not work while the icons run", q);
       if (notFlush(r.rows).length) {
         fail("running: a row's controls are not flush right", r.rows);
       }
@@ -300,6 +317,9 @@ export async function checkRc14ImportIcons(
       }
     }
     if (!done) fail("the icon pass never ended", done);
+    if (!end.shown.some((x) => x.edges.length)) {
+      fail("the list was not on screen for the end reading", end.shown);
+    }
     if (notFlush(end.shown).length || markAway(end.shown).length) {
       fail("done: controls not flush right or a mark away", end.shown);
     }
@@ -414,10 +434,12 @@ export async function checkRc14SpaceWheel(
         const w = r(wheel), R = w.width / 2, cx = w.left + R, cy = w.top + R;
         const from = r(dot);
         const fx = from.left + from.width / 2, fy = from.top + from.height / 2;
-        // The opposite side of the wheel, or its left half when the dot sits
-        // at the centre.
-        const far = Math.hypot(fx - cx, fy - cy) > 0.15 * R;
-        const tx = far ? cx - (fx - cx) * 0.6 : cx - 0.5 * R, ty = far ? cy - (fy - cy) * 0.6 : cy;
+        // The opposite hue near the rim (a strong change, even at night when
+        // the frame's colours are dark), or the left of the rim when the dot
+        // sits at the centre.
+        const dist = Math.hypot(fx - cx, fy - cy);
+        const far = dist > 0.15 * R;
+        const tx = far ? cx - (fx - cx) / dist * 0.85 * R : cx - 0.85 * R, ty = far ? cy - (fy - cy) / dist * 0.85 * R : cy;
         let path = "synthesizeMouseEvent";
         const send = (type, x, y, buttons) =>
           window.synthesizeMouseEvent(type, x, y, { button: 0, buttons, clickCount: 1 }, { toWindow: true, isAsyncEnabled: false });
