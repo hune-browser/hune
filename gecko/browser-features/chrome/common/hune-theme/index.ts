@@ -40,6 +40,7 @@ import { ICONS_MOTION_ATTR, iconsOnlyMotion } from "./icons-motion.ts";
 import { reloadButton } from "./reload.ts";
 import { darkBookmarkIcons } from "./bookmark-icons.ts";
 import { iconsOnlyAfterResize } from "./narrow.ts";
+import { sidebarEdgeDrag } from "./sidebar-drag.ts";
 import { responsiveModeCleanup } from "./devtools.ts";
 import { popupOpenMark } from "./popups.ts";
 import { huneAppMenu } from "./appmenu.ts";
@@ -456,6 +457,14 @@ export default class HuneTheme extends NoraComponentBase {
     const reloadBack = reloadButton(document);
     const bookmarkIconsBack = darkBookmarkIcons(document);
     const narrowBack = iconsOnlyAfterResize(win);
+    const edgeBack = sidebarEdgeDrag(
+      win,
+      () =>
+        hidesSidebar(
+          root.getAttribute(COMPACT_ATTR),
+          root.getAttribute(COMPACT_MODE_ATTR),
+        ),
+    );
     const responsiveBack = responsiveModeCleanup(win);
     const popupsBack = popupOpenMark(document);
     const gb = (globalThis as unknown as {
@@ -625,6 +634,7 @@ export default class HuneTheme extends NoraComponentBase {
       reloadBack();
       bookmarkIconsBack();
       narrowBack();
+      edgeBack();
       responsiveBack();
       popupsBack();
       for (const ev of tabEvents) {

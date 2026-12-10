@@ -57,6 +57,8 @@
 :root[hune-theme] .urlbarView-row[selected] > .urlbarView-row-inner {
   background-color: var(--hune-press) !important;
   color: var(--hune-text) !important;
+  /* RC15 (F1): rounded like the rows of every other Hune menu. */
+  border-radius: var(--r-sm) !important;
 }
 
 /* ------------------------------------------------------------ popups, forced */

@@ -193,8 +193,17 @@
   padding-inline: var(--s-2) !important;
 }
 
+/* RC15: the column keeps its edge, which Hune's own pull handles
+   (hune-theme/sidebar-drag.ts): pulled out, the full sidebar comes back.
+   Hiding the edge in the middle of a drag left Firefox's drag never ended
+   and icons only stuck on. The edge lies over the column's last 6 px and
+   takes no room: the page card stays where it was. */
 :root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #sidebar-launcher-splitter {
-  display: none !important;
+  margin-inline: -6px 0 !important;
+}
+
+:root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #sidebar-container[sidebar-positionend] + #sidebar-launcher-splitter {
+  margin-inline: 0 -6px !important;
 }
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) :is(.tabbrowser-tab, #vertical-tabs-newtab-button) {
@@ -429,6 +438,14 @@
 :root[hune-theme]:not(:has(#tabbrowser-tabs[orient="vertical"]:not([expanded]))) #sidebar-container {
   max-width: var(--hune-sb-cap) !important;
   min-width: 0 !important;
+}
+
+/* RC15 (Thomas: dragged narrow, the rows' words were cut, "Nouvel on"): the
+   full sidebar is never narrower than its rows can be read at; a drag that
+   ends narrower folds it to icons only (hune-theme/sidebar-drag.ts, which
+   holds the same 140 px). */
+:root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"][expanded]) #sidebar-container {
+  min-width: 140px !important;
 }
 
 /* No resize line at the sidebar's edge, under the pointer or not. */
