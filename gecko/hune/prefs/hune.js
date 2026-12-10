@@ -351,8 +351,10 @@ pref("hune.theme.sitesFollow", true);
 // Responsive design mode: no "reload needed" notice over the page; the
 // mode's notices are removed when it closes (hune-theme/devtools.ts, E3).
 pref("devtools.responsive.reloadNotification.enabled", false);
-// Sites with no icon get it in the background, once a day, a few at a
-// time, no cookies (hune/chrome/modules/HuneFavicons.sys.mjs, RC6 D2).
+// Bookmarked sites with no icon get it in the background, once a day, a few
+// at a time, over https only and with no cookies; the history's sites are
+// never asked unprompted (hune/chrome/modules/HuneFavicons.sys.mjs, RC6 D2,
+// docs/connections.md).
 pref("hune.favicons.auto", true);
 // Empty: Firefox uses the system's language when it is built in
 // (hune/langpacks.ts), English otherwise. Also the language of Hune's own

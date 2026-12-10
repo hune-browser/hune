@@ -8,7 +8,8 @@
 // stores the answer in Places. The page offers it (hune/chrome/pages/
 // favicons.js); since RC6 (D2) the same pass also runs by itself in the
 // background, once a day at most, a batch at a time (autoFetch), unless
-// hune.favicons.auto is off.
+// hune.favicons.auto is off. The background pass asks the sites of bookmarks
+// only, never of the history, and over https only (pre-release review).
 
 import {
   AUTO_BATCH,
@@ -66,10 +67,13 @@ export async function missing({ bookmarksOnly = false } = {}) {
   return out;
 }
 
-async function load(site, signal) {
+async function load(site, signal, httpsOnly) {
+  const allowLocal = Services.prefs.getBoolPref(ALLOW_LOCAL_ICONS_PREF, false);
   const found = await findIcon(site.origin, {
     signal,
-    allowLocal: Services.prefs.getBoolPref(ALLOW_LOCAL_ICONS_PREF, false),
+    allowLocal,
+    // The QA's local fixture (allowLocal, tests only) answers over http.
+    httpsOnly: httpsOnly && !allowLocal,
   });
   return found
     ? { iconUrl: found.iconUrl, dataUrl: dataUrlOf(found.bytes, found.type) }
@@ -93,11 +97,11 @@ function save(site, icon) {
 
 /**
  * Fetches the icons of `sites`; `signal` cancels; `onSite(site, saved)`
- * after each site. See fetchIcons().
+ * after each site; `httpsOnly` for the background pass. See fetchIcons().
  */
-export function fetchAll(sites, onProgress, signal, onSite) {
+export function fetchAll(sites, onProgress, signal, onSite, httpsOnly = false) {
   return fetchIcons(sites, {
-    load: (site) => load(site, signal),
+    load: (site) => load(site, signal, httpsOnly),
     save,
     onProgress,
     onSite,
@@ -148,9 +152,11 @@ Services.obs.addObserver(
 );
 
 /**
- * The background pass: the sites with no icon, AUTO_BATCH at most, fetched
- * as "Fetch icons" does, skipping the sites it missed before until their
- * wait is over (pickAutoBatch). Once a day at most unless `force` (the QA).
+ * The background pass: the bookmarked sites with no icon, AUTO_BATCH at
+ * most, fetched as "Fetch icons" does but over https only, skipping the
+ * sites it missed before until their wait is over (pickAutoBatch). The
+ * history's sites are never asked unprompted. Once a day at most unless
+ * `force` (the QA).
  * Runs one at a time; returns its result, or null when it did not run.
  */
 export function autoFetch({ force = false } = {}) {
@@ -165,7 +171,7 @@ export function autoFetch({ force = false } = {}) {
   prefs.setIntPref(AUTO_LAST_PREF, Math.floor(now / 1000));
   autoRunning = (async () => {
     try {
-      const all = await missing();
+      const all = await missing({ bookmarksOnly: true });
       const retries = await readRetries();
       const sites = pickAutoBatch(all, retries, now, AUTO_BATCH);
       const results = new Map();
@@ -175,6 +181,7 @@ export function autoFetch({ force = false } = {}) {
           () => {},
           undefined,
           (site, saved) => results.set(site.origin, saved),
+          true,
         )
         : { done: 0, saved: 0, errors: 0, errorNames: [], cancelled: false };
       await writeRetries(

@@ -521,7 +521,8 @@ export default class HuneTheme extends NoraComponentBase {
     // A day can end while the window stays open.
     const dayTimer = win.setInterval(relabel, 10 * 60 * 1000);
 
-    // Sites with no icon get it in the background (RC6, D2), a minute after
+    // Bookmarked sites with no icon get it in the background over https
+    // (RC6, D2; never the history's sites), a minute after
     // the window opens; the module runs it once a day at most.
     const iconTimer = isPrivate ? 0 : win.setTimeout(() => {
       try {
