@@ -1630,6 +1630,9 @@ const CTRLTAB = `
       ctrlTab.open();
       panel = document.getElementById("ctrlTab-panel");
     } else {
+      // Without a list of all tabs to open (no tab strip button), Firefox
+      // hides "List all tabs" and Ctrl+Shift+Tab has nothing to show.
+      if (!gTabsPanel.canOpen) return { skipped: "gTabsPanel.canOpen is false: no list of all tabs" };
       gTabsPanel.showAllTabsPanel(null, "hune-qa");
       await wait(300);
       panel = document.getElementById("allTabsMenu-allTabsView")?.closest("panel");
@@ -1656,6 +1659,7 @@ const CTRLTAB = `
 
 interface CtrlTabRead {
   error?: string;
+  skipped?: string;
   mode: string;
   dpr: number;
   screen: { x: number; y: number; w: number; h: number };
@@ -1664,12 +1668,26 @@ interface CtrlTabRead {
   [k: string]: unknown;
 }
 
-/** The panel's edges and the selected tile's, read on a screen copy. */
-export function ctrlTabLines(
+/** How many separate red lines a scan crosses (a ring painted red). */
+export function redRuns(px: Px[]): number {
+  let n = 0, prev = false;
+  for (const p of px) {
+    const red = p[0] >= 180 && p[1] <= 90 && p[2] <= 90;
+    if (red && !prev) n++;
+    prev = red;
+  }
+  return n;
+}
+
+/**
+ * The pixels across the panel's edges and the selected tile's, read on a
+ * screen copy taken `pad` device px around the panel, one per CSS px.
+ */
+export function ctrlTabScans(
   img: Image,
   x: { contentBox: B | null; tile: B | null; dpr: number },
   pad: number,
-): Record<string, number[]> {
+): Record<string, Px[]> {
   const k = x.dpr;
   const at = (cx: number, cy: number): Px => {
     const i =
@@ -1684,31 +1702,88 @@ export function ctrlTabLines(
     n: number,
   ) =>
     Array.from({ length: n }, (_, i) => at(from[0] + dx * i, from[1] + dy * i));
-  const out: Record<string, number[]> = {};
+  const out: Record<string, Px[]> = {};
   const c = x.contentBox;
   if (c) {
     const my = (c.t + c.b) / 2, mx = (c.l + c.r) / 2;
     // From 10 px outside to 14 px inside, across each side's middle.
-    out.panelStart = ringLines(scan([c.l - 10, my], 1, 0, 24));
-    out.panelEnd = ringLines(scan([c.r + 10, my], -1, 0, 24));
-    out.panelTop = ringLines(scan([mx, c.t - 10], 0, 1, 24));
-    out.panelBottom = ringLines(scan([mx, c.b + 10], 0, -1, 24));
+    out.panelStart = scan([c.l - 10, my], 1, 0, 24);
+    out.panelEnd = scan([c.r + 10, my], -1, 0, 24);
+    out.panelTop = scan([mx, c.t - 10], 0, 1, 24);
+    out.panelBottom = scan([mx, c.b + 10], 0, -1, 24);
   }
   const t = x.tile;
   if (t) {
-    const my = (t.t + t.b) / 2;
+    const my = (t.t + t.b) / 2, mx = (t.l + t.r) / 2;
     // From the panel's surface into the tile, short of the page's preview.
-    out.tileStart = ringLines(scan([t.l - 6, my], 1, 0, 14));
-    out.tileEnd = ringLines(scan([t.r + 6, my], -1, 0, 14));
+    out.tileStart = scan([t.l - 6, my], 1, 0, 14);
+    out.tileEnd = scan([t.r + 6, my], -1, 0, 14);
+    out.tileTop = scan([mx, t.t - 6], 0, 1, 12);
+  }
+  return out;
+}
+
+/**
+ * What is wrong with the Ctrl+Tab panel (Thomas's RC14 test, "a weird
+ * outline"): its ring painted red is one line on each side; the selected
+ * tile draws no line of its own (its fill only) and stands clear of the
+ * panel's ring; no halo around the words.
+ */
+export function ctrlTabFaults(
+  x: {
+    contentBox: B | null;
+    tile: B | null;
+    preview?: { text: string } | null;
+    label?: { text: string } | null;
+  },
+  natural: Record<string, Px[]>,
+  red: Record<string, Px[]>,
+): string[] {
+  const out: string[] = [];
+  for (const side of ["panelStart", "panelEnd", "panelTop", "panelBottom"]) {
+    const n = red[side] ? redRuns(red[side]) : -1;
+    if (n !== 1) {
+      out.push(
+        `${n} ring line(s) on the panel's ${side.slice(5).toLowerCase()} side`,
+      );
+    }
+  }
+  for (const side of ["tileStart", "tileEnd", "tileTop"]) {
+    const lines = natural[side] ? ringLines(natural[side]) : [];
+    if (lines.length) {
+      out.push(
+        `${lines.length} line(s) on the selected tile's ${
+          side.slice(4).toLowerCase()
+        } side`,
+      );
+    }
+  }
+  if (x.tile && x.contentBox && x.tile.t - x.contentBox.t < 6) {
+    out.push(
+      `the selected tile stands ${
+        x.tile.t - x.contentBox.t
+      } px under the panel's edge`,
+    );
+  }
+  for (
+    const [what, s] of [["preview", x.preview], ["label", x.label]] as const
+  ) {
+    if (s && s.text !== "none") {
+      out.push(
+        `a halo around the ${what}'s words (${s.text})`,
+      );
+    }
   }
   return out;
 }
 
 /**
  * Thomas's RC14 test: the Ctrl+Tab panel had an odd outline around it or
- * its tiles. A real window on CI: the previews panel (five tabs) and the
- * list of all tabs, day and night, copied from the screen and magnified;
- * the lines across each side of the panel and of the selected tile.
+ * its tiles: Firefox's 2 px focus border, recoloured, around the selected
+ * tile, pulled up against the panel's ring, and a dark halo around every
+ * label. A real window on CI: the previews panel (five tabs; the list of
+ * all tabs when Firefox can open one), day and night, copied from the
+ * screen and magnified; ctrlTabFaults on the copies.
  */
 export async function checkCtrlTabRing(
   bin: string,
@@ -1739,6 +1814,10 @@ export async function checkCtrlTabRing(
         await activate();
         const x = await run<CtrlTabRead>(m, CTRLTAB, [mode]);
         const tag = `${theme} ${mode}`;
+        if (x.skipped) {
+          d[tag] = x;
+          continue;
+        }
         if (x.error) {
           bad(`${tag}: the panel did not open`, x);
           continue;
@@ -1752,8 +1831,35 @@ export async function checkCtrlTabRing(
           Math.round(x.screen.h * k) + 2 * pad,
         );
         const img = await decodePng(await Deno.readFile(file));
-        const lines = ctrlTabLines(img, x, pad);
-        d[tag] = { ...x, lines, file: path.basename(file) };
+        const natural = ctrlTabScans(img, x, pad);
+        // The panel's ring painted red for one more copy of the screen.
+        await run(
+          m,
+          `document.documentElement.style.setProperty("--hune-popup-line", "rgb(255, 0, 0)"); return true;`,
+        );
+        await sleep(300);
+        const redFile = await screenPng(
+          Math.round(x.screen.x * k) - pad,
+          Math.round(x.screen.y * k) - pad,
+          Math.round(x.screen.w * k) + 2 * pad,
+          Math.round(x.screen.h * k) + 2 * pad,
+        );
+        await run(
+          m,
+          `document.documentElement.style.removeProperty("--hune-popup-line"); return true;`,
+        );
+        const red = ctrlTabScans(
+          await decodePng(await Deno.readFile(redFile)),
+          x,
+          pad,
+        );
+        const lines = Object.fromEntries(
+          Object.entries(natural).map(([k2, v]) => [k2, ringLines(v)]),
+        );
+        const rings = Object.fromEntries(
+          Object.entries(red).map(([k2, v]) => [k2, redRuns(v)]),
+        );
+        d[tag] = { ...x, lines, rings, file: path.basename(file) };
         // Magnified corner and selected tile, to read by eye.
         const zoom = 3;
         const crop = {
@@ -1782,27 +1888,12 @@ export async function checkCtrlTabRing(
           file,
           path.join(OUT, "shots", `rc14-ctrltab-${theme}-${mode}.png`),
         );
-        const faults: string[] = [];
-        for (
-          const side of ["panelStart", "panelEnd", "panelTop", "panelBottom"]
-        ) {
-          if (lines[side] && lines[side].length !== 1) {
-            faults.push(
-              `${lines[side].length} line(s) on the panel's ${
-                side.slice(5).toLowerCase()
-              } side`,
-            );
-          }
-        }
-        for (const side of ["tileStart", "tileEnd"]) {
-          if (lines[side] && lines[side].length > 1) {
-            faults.push(
-              `${lines[side].length} lines on the selected tile's ${
-                side.slice(4).toLowerCase()
-              } side`,
-            );
-          }
-        }
+        const faults = ctrlTabFaults(
+          x as Parameters<typeof ctrlTabFaults>[0],
+          natural,
+          red,
+        );
+        if (mode === "previews" && !x.tile) faults.push("no selected tile");
         if (faults.length) bad(`${tag}: ${faults.join("; ")}`, d[tag]);
         await run(
           m,

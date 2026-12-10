@@ -59,11 +59,20 @@
   color: var(--hune-text) !important;
 }
 
+/* RC14 (Thomas: an odd outline around the Ctrl+Tab tiles). The selected
+   tile is one fill, on its inner box only: the button around it filled too,
+   10 px off the inner box (below), drew a second edge. */
 :root[hune-theme] .ctrlTab-preview:focus-visible,
 :root[hune-theme] .ctrlTab-preview:focus,
 :root[hune-theme] .ctrlTab-preview[selected] {
   outline: none !important;
-  background: var(--hune-hover) !important;
+  background: transparent !important;
+}
+
+/* Firefox's dark halo around the words, made for its grey see-through
+   panel, outlined every label on Hune's solid one. */
+:root[hune-theme] :is(.ctrlTab-preview, #ctrlTab-showAll) {
+  text-shadow: none !important;
 }
 
 :root[hune-theme] .ctrlTab-canvas {
@@ -76,13 +85,16 @@
   font-weight: 500 !important;
 }
 
+/* Firefox pulls the tile 10 px up into its panel's 20 px top padding; Hune's
+   panel pads 10 px all round, so the pulled tile met the panel's ring. */
 :root[hune-theme] .ctrlTab-preview-inner {
   border-radius: var(--hune-r-tile) !important;
   outline: none !important;
+  margin-top: 0 !important;
 }
 
 :root[hune-theme] .ctrlTab-preview:is(:focus, [selected]) > .ctrlTab-preview-inner {
-  background: var(--hune-hover) !important;
+  background: var(--hune-menu-hover) !important;
   color: var(--hune-text) !important;
   outline: none !important;
   box-shadow: none !important;
@@ -95,12 +107,18 @@
 }
 
 /* Firefox draws the selected preview and "Show all" with a 2px blue
- * border (#45a1ff, tabbrowser/ctrlTab.css): Hune's detail colour instead
- * (issue #27). */
+ * border (#45a1ff, tabbrowser/ctrlTab.css). Issue #27 made it Hune's detail
+ * colour; RC14 (Thomas: "a weird outline") drops it: the selected tile is
+ * the menus' hover fill (menus.css), as a selected row of any Hune panel,
+ * with no line around it. The border stays, transparent, so nothing moves. */
 :root[hune-theme] .ctrlTab-preview:focus > .ctrlTab-preview-inner,
 :root[hune-theme] .ctrlTab-preview[selected] > .ctrlTab-preview-inner,
 :root[hune-theme] #ctrlTab-showAll:focus {
-  border-color: var(--hune-dusk) !important;
+  border-color: transparent !important;
+}
+
+:root[hune-theme] #ctrlTab-showAll:focus {
+  background-color: var(--hune-menu-hover) !important;
 }
 
 :root[hune-theme] #ctrlTab-showAll {

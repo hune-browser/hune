@@ -15,12 +15,14 @@ import {
 } from "../browser-features/chrome/common/hune-tabs/drop.ts";
 import {
   bandFaults14,
+  ctrlTabFaults,
   type Frame,
   glowPoints,
   iconsPeekFaults,
   type PeekRead,
   plateFaults,
   pushFaults,
+  redRuns,
   revealFaults,
   ringLines,
   ruleRows,
@@ -496,6 +498,87 @@ Deno.test("Ctrl+Tab: one ring is one line, a shadow none", () => {
     (_, i) => [200 - i * 4, 200 - i * 4, 200 - i * 4],
   );
   assertEquals(ringLines([...shadow, ...run([150, 150, 150], 6)]), []);
+});
+
+Deno.test("Ctrl+Tab: one red ring per side, no line around the selected tile", () => {
+  const run = (p: number[], n: number) => Array.from({ length: n }, () => p);
+  const page = [200, 200, 200], panel = [250, 246, 240], red = [255, 0, 0];
+  const fill = [236, 230, 222], dusk = [224, 118, 58];
+  assertEquals(redRuns([...run(page, 10), red, ...run(panel, 13)]), 1);
+  assertEquals(
+    redRuns([...run(page, 9), red, page, red, ...run(panel, 13)]),
+    2,
+    "a doubled ring",
+  );
+  const side = [...run(page, 10), red, ...run(panel, 13)];
+  const redScans = {
+    panelStart: side,
+    panelEnd: side,
+    panelTop: side,
+    panelBottom: side,
+  };
+  const clean = {
+    tileStart: [...run(panel, 6), ...run(fill, 8)],
+    tileEnd: [...run(panel, 6), ...run(fill, 8)],
+    tileTop: [...run(panel, 6), ...run(fill, 6)],
+  };
+  const now = {
+    contentBox: { l: 4, t: 4, r: 934, b: 158 },
+    tile: { l: 169, t: 14, r: 314, b: 146 },
+    preview: { text: "none" },
+    label: { text: "none" },
+  };
+  assertEquals(ctrlTabFaults(now, clean, redScans), []);
+  // As Thomas saw it: a 2 px dusk border on the tile, pulled up against the
+  // panel's ring, and Firefox's halo around the words.
+  const rc14 = {
+    contentBox: now.contentBox,
+    tile: { l: 169, t: 5, r: 314, b: 137 },
+    preview: {
+      text: "rgb(31, 31, 31) 0px 0px 1px, rgb(31, 31, 31) 0px 0px 2px",
+    },
+    label: { text: "none" },
+  };
+  const bordered = [...run(panel, 6), dusk, dusk, ...run(fill, 6)];
+  const faults = ctrlTabFaults(rc14, {
+    tileStart: bordered,
+    tileEnd: bordered,
+    tileTop: bordered,
+  }, redScans);
+  assertEquals(faults.length, 5, faults.join("\n"));
+  assert(faults.some((x) => x.includes("1 px under the panel's edge")));
+  assert(faults.some((x) => x.includes("halo")));
+  assert(
+    ctrlTabFaults(now, clean, { ...redScans, panelTop: run(panel, 24) })[0]
+      .includes("0 ring line(s) on the panel's top side"),
+  );
+});
+
+Deno.test("Ctrl+Tab: the selected tile is a fill, clear of the panel's ring", () => {
+  const css = read("hune/chrome/theme/misc.css").replaceAll("\r\n", "\n");
+  const rule = (sel: string) => {
+    const at = css.indexOf(sel);
+    assert(at >= 0, sel);
+    return css.slice(at, css.indexOf("}", at));
+  };
+  assert(
+    rule(
+      ":root[hune-theme] .ctrlTab-preview[selected] > .ctrlTab-preview-inner,\n:root[hune-theme] #ctrlTab-showAll:focus {",
+    ).includes("border-color: transparent !important;"),
+    "no line around the selected tile",
+  );
+  assert(
+    rule(":root[hune-theme] .ctrlTab-preview-inner {").includes(
+      "margin-top: 0 !important;",
+    ),
+    "not pulled up against the panel's ring",
+  );
+  assert(
+    rule(":root[hune-theme] :is(.ctrlTab-preview, #ctrlTab-showAll) {")
+      .includes("text-shadow: none !important;"),
+    "no halo around the words",
+  );
+  assert(!css.includes("border-color: var(--hune-dusk) !important;"));
 });
 
 // ------------------------------------------------------------ U6

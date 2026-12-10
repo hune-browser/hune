@@ -196,7 +196,8 @@
 //               sidebar's box (width, edge, page card, pills) with the same
 //               glow pixels behind it, day, night, right, right to left.
 //   ctrltab-ring  the Ctrl+Tab panel and the list of all tabs on the CI screen:
-//               one line on each side of the panel and of the selected tile.
+//               one ring line on each side of the panel, none around the
+//               selected tile, clear of the ring, no halo on the words.
 //   rule-field-gap, rule-hover-status, rule-motion-settles  the checkable
 //               rules of gecko/docs/design-rules.md (hune/qa-rules.ts):
 //               8 px between a field and its neighbour, hover controls
