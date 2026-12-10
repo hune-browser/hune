@@ -195,6 +195,15 @@
 //               mode, the column pushing the page is the icons-only
 //               sidebar's box (width, edge, page card, pills) with the same
 //               glow pixels behind it, day, night, right, right to left.
+//   urlbar-panel, folder-pill, folder-fold, sidebar-drag, narrow-state
+//               Thomas's RC14b test (RC15, hune/qa-rc15.ts): one outline
+//               round the Ctrl+T field and its results, the selected row's
+//               fill even and rounded (F1); the selected pill in an open
+//               folder a loose tab's pill (F2a); a folded folder holding the
+//               selected tab looks folded, every frame (F2b); the sidebar's
+//               edge dragged narrow folds to icons only and pulled brings
+//               it back, never stuck; the narrow-window rule an overlay the
+//               user can always leave (F3).
 //   ctrltab-ring  the Ctrl+Tab panel and the list of all tabs on the CI screen:
 //               one ring line on each side of the panel, none around the
 //               selected tile, clear of the ring, no halo on the words.
@@ -418,6 +427,13 @@ import {
   checkTopbarPush,
 } from "./qa-rc14.ts";
 import {
+  checkFolderFold,
+  checkFolderPill,
+  checkNarrowState,
+  checkSidebarDrag,
+  checkUrlbarPanel,
+} from "./qa-rc15.ts";
+import {
   checkRuleFieldGap,
   checkRuleHoverStatus,
   checkRuleMotionSettles,
@@ -455,6 +471,7 @@ export * from "./qa-rc10spaces.ts";
 export * from "./qa-rc10c.ts";
 export * from "./qa-rc13.ts";
 export * from "./qa-rc14.ts";
+export * from "./qa-rc15.ts";
 export * from "./qa-rules.ts";
 
 /** Runs a command and writes step-<name>.json (CI steps in the report). */
@@ -538,7 +555,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   let only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme,sidebar-rc6,space-editor,tabs-rc6,undo-toast,import-icons-budget,import-extensions,logo-plates,urlbar-loader,translations-name,private-favicon,test-page,compact-margins,split-symmetry,folder-corners,import-card-ring,private-surfaces,onboarding-rings,import-names,long-address,split-handles,ext-empty-card,rc10-import,spaces-rc10,private-spaces,urlbar-outline,compact-start,reload-place,icons-motion,extensions-unpinned,bookmark-icons,folder-close-keeps,folder-selected,split-layouts,labels-after-toggle,space-arrow,narrow-sidebar,compact-rings,compact-float,rule-field-gap,rule-hover-status,rule-motion-settles,rc13-import-icons,rc13-field-gaps,rc13-space-editor,rc13-settings-search,rc13-history-menu,rc13-zoom,labels-reveal,folder-plate,folder-band,topbar-push,folder-drop,history-rule,rc14-import-icons,rc14-space-wheel,rc14-settings-column,icons-peek,ctrltab-ring,zoom-pan",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme,sidebar-rc6,space-editor,tabs-rc6,undo-toast,import-icons-budget,import-extensions,logo-plates,urlbar-loader,translations-name,private-favicon,test-page,compact-margins,split-symmetry,folder-corners,import-card-ring,private-surfaces,onboarding-rings,import-names,long-address,split-handles,ext-empty-card,rc10-import,spaces-rc10,private-spaces,urlbar-outline,compact-start,reload-place,icons-motion,extensions-unpinned,bookmark-icons,folder-close-keeps,folder-selected,split-layouts,labels-after-toggle,space-arrow,narrow-sidebar,compact-rings,compact-float,rule-field-gap,rule-hover-status,rule-motion-settles,rc13-import-icons,rc13-field-gaps,rc13-space-editor,rc13-settings-search,rc13-history-menu,rc13-zoom,labels-reveal,folder-plate,folder-band,topbar-push,folder-drop,history-rule,rc14-import-icons,rc14-space-wheel,rc14-settings-column,icons-peek,ctrltab-ring,zoom-pan,urlbar-panel,folder-pill,folder-fold,sidebar-drag,narrow-state",
   ).split(",");
   const shard = arg("--shard", "");
   if (shard) {
@@ -707,6 +724,11 @@ async function main(): Promise<void> {
   await go("ctrltab-ring", (d, f) => checkCtrlTabRing(bin, d, f));
   await go("folder-drop", (d, f) => checkFolderDrop(bin, d, f));
   await go("history-rule", (d, f) => checkHistoryRule(bin, d, f));
+  await go("urlbar-panel", (d, f) => checkUrlbarPanel(bin, d, f));
+  await go("folder-pill", (d, f) => checkFolderPill(bin, d, f));
+  await go("folder-fold", (d, f) => checkFolderFold(bin, d, f));
+  await go("sidebar-drag", (d, f) => checkSidebarDrag(bin, d, f));
+  await go("narrow-state", (d, f) => checkNarrowState(bin, d, f));
   await go("rc14-import-icons", (d, f) => checkRc14ImportIcons(bin, d, f));
   await go("rc14-space-wheel", (d, f) => checkRc14SpaceWheel(bin, d, f));
   await go(

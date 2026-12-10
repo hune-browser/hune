@@ -606,6 +606,25 @@
   background-color: var(--hune-frame) !important;
 }
 
+/* RC15 (Thomas, RC14b test: the selected pill in an open folder was not the
+   right size): a tab's pill in the open folder is a loose tab's pill, as
+   wide as the plate with the same edges on both sides (8 px from the
+   sidebar's), 32 px tall, its corners the rows' rounding. Only the words
+   and the icon keep the step in (the tab's padding); the pill takes the
+   step back. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab .tab-background {
+  margin-inline-start: calc(-1 * var(--hune-folder-step)) !important;
+}
+
+/* RC15 (Thomas: a folded folder holding the selected tab looked wrong in
+   the full sidebar): folded, the folder is its tinted row and nothing
+   else, whichever tab is selected. Firefox adds a "+n" counter under the
+   selected tab of a folded group with a line in the group's colour; Hune's
+   count is on the folder's row already. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder] > .tab-group-overflow-count-container {
+  display: none !important;
+}
+
 /* RC13 (B3, Thomas: in icons only a folder's tabs looked loose), redrawn in
    RC14 (U3, the band read as a second piece under the tile): the open
    folder's colour is one band on the icons' column, as wide as the tiles,

@@ -430,7 +430,11 @@ export interface PlateRead {
   bg: Px;
   /** The plate on the folder's own row, on the start side. */
   plate: Px;
-  /** Down the start side, a pixel every 2 px from top to bottom. */
+  /**
+   * Down the start side, a pixel every 2 px from top to bottom, on the rows
+   * that are not selected (RC15: the selected pill reaches the plate's
+   * edges, F2a).
+   */
   side: Px[];
   /** Down the end side, on the rows that are not selected. */
   end: Px[];
@@ -522,7 +526,7 @@ async function readPlate(m: M, x: FolderBoxes): Promise<PlateRead> {
   const pts = [
     [start(-4), (top + x.head.b) / 2],
     [start(4), (top + x.head.b) / 2],
-    ...ys.map((y) => [start(4), y]),
+    ...endYs.map((y) => [start(4), y]),
     ...endYs.map((y) => [end(4), y]),
     ...ys.map((y) => [start(-3), y]),
     [start(0.5), top + 0.5],
@@ -532,7 +536,7 @@ async function readPlate(m: M, x: FolderBoxes): Promise<PlateRead> {
   const px = await pixels(m, pts);
   let k = 0;
   const bg = px[k++], plate = px[k++];
-  const side = ys.map(() => px[k++]);
+  const side = endYs.map(() => px[k++]);
   const endPx = endYs.map(() => px[k++]);
   const outside = ys.map(() => px[k++]);
   const corners = [px[k++], px[k++]];
