@@ -184,6 +184,13 @@
 //               window caps the sidebar and folds it under 720 px (B4); one
 //               1 px ring on every compact card (B8); the compact sidebar
 //               pushing or floating (B9).
+//   labels-reveal, folder-plate, folder-band, topbar-push, folder-drop,
+//   history-rule  Thomas's RC13 test (RC14, hune/qa-rc14.ts): the words
+//               drawn every frame as soon as the sidebar has its width (U1);
+//               an open folder one plate in the full sidebar (U2) and one
+//               band in icons only (U3); the top bar pushing the page card
+//               flat (U4); a tab dropped on an open folder goes in (U5); no
+//               rule above the History submenu's first item (U6).
 //   rule-field-gap, rule-hover-status, rule-motion-settles  the checkable
 //               rules of gecko/docs/design-rules.md (hune/qa-rules.ts):
 //               8 px between a field and its neighbour, hover controls
@@ -379,6 +386,14 @@ import {
   checkSpaceArrow,
 } from "./qa-rc13.ts";
 import {
+  checkFolderBand,
+  checkFolderDrop,
+  checkFolderPlate,
+  checkHistoryRule,
+  checkLabelsReveal,
+  checkTopbarPush,
+} from "./qa-rc14.ts";
+import {
   checkRuleFieldGap,
   checkRuleHoverStatus,
   checkRuleMotionSettles,
@@ -415,6 +430,7 @@ export * from "./qa-private.ts";
 export * from "./qa-rc10spaces.ts";
 export * from "./qa-rc10c.ts";
 export * from "./qa-rc13.ts";
+export * from "./qa-rc14.ts";
 export * from "./qa-rules.ts";
 
 /** Runs a command and writes step-<name>.json (CI steps in the report). */
@@ -498,7 +514,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   let only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme,sidebar-rc6,space-editor,tabs-rc6,undo-toast,import-icons-budget,import-extensions,logo-plates,urlbar-loader,translations-name,private-favicon,test-page,compact-margins,split-symmetry,folder-corners,import-card-ring,private-surfaces,onboarding-rings,import-names,long-address,split-handles,ext-empty-card,rc10-import,spaces-rc10,private-spaces,urlbar-outline,compact-start,reload-place,icons-motion,extensions-unpinned,bookmark-icons,folder-close-keeps,folder-selected,split-layouts,labels-after-toggle,space-arrow,narrow-sidebar,compact-rings,compact-float,rule-field-gap,rule-hover-status,rule-motion-settles,rc13-import-icons,rc13-field-gaps,rc13-space-editor,rc13-settings-search,rc13-history-menu,rc13-zoom",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme,sidebar-rc6,space-editor,tabs-rc6,undo-toast,import-icons-budget,import-extensions,logo-plates,urlbar-loader,translations-name,private-favicon,test-page,compact-margins,split-symmetry,folder-corners,import-card-ring,private-surfaces,onboarding-rings,import-names,long-address,split-handles,ext-empty-card,rc10-import,spaces-rc10,private-spaces,urlbar-outline,compact-start,reload-place,icons-motion,extensions-unpinned,bookmark-icons,folder-close-keeps,folder-selected,split-layouts,labels-after-toggle,space-arrow,narrow-sidebar,compact-rings,compact-float,rule-field-gap,rule-hover-status,rule-motion-settles,rc13-import-icons,rc13-field-gaps,rc13-space-editor,rc13-settings-search,rc13-history-menu,rc13-zoom,labels-reveal,folder-plate,folder-band,topbar-push,folder-drop,history-rule",
   ).split(",");
   const shard = arg("--shard", "");
   if (shard) {
@@ -658,6 +674,12 @@ async function main(): Promise<void> {
   );
   await go("rc13-history-menu", (d, f) => checkRc13HistoryMenu(bin, d, f));
   await go("rc13-zoom", (d, f) => checkRc13Zoom(bin, d, f));
+  await go("labels-reveal", (d, f) => checkLabelsReveal(bin, d, f));
+  await go("folder-plate", (d, f) => checkFolderPlate(bin, d, f));
+  await go("folder-band", (d, f) => checkFolderBand(bin, d, f));
+  await go("topbar-push", (d, f) => checkTopbarPush(bin, d, f));
+  await go("folder-drop", (d, f) => checkFolderDrop(bin, d, f));
+  await go("history-rule", (d, f) => checkHistoryRule(bin, d, f));
   await go(
     "prelaunch",
     (d, f) => checkPrelaunch(bin, Number(arg("--prelaunch-rounds", "4")), d, f),

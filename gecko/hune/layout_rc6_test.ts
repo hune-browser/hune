@@ -93,10 +93,11 @@ Deno.test("B15: a collapse from a resize is undone once the window grows", () =>
   assert(shouldExpandAgain(900, 960), "clearly wider");
 });
 
-Deno.test("C1 (RC10): the compact top bar comes out of the window's top edge, rounded", () => {
+Deno.test("C1 (RC10): the floating compact top bar comes out of the window's top edge, rounded", () => {
   const compact = css("compact.css");
+  // RC14 (U4): the card look is the floating one; pushing, the bar is flat.
   const rule = compact.match(
-    /:not\(\[hune-compact-mode="left"\]\) #navigator-toolbox \{[^}]*\}/g,
+    /:not\(\[hune-compact-mode="left"\]\)\[hune-compact-sidebar="float"\] #navigator-toolbox \{[^}]*\}/g,
   )?.join("\n") ?? "";
   // border-radius as one value: the four corners alike.
   assert(/border-radius: var\(--hune-r-tile\) !important;/.test(rule), rule);

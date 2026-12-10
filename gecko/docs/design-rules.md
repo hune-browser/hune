@@ -14,9 +14,9 @@ these rules are about how the pieces sit together.
 | 1 | A field and the control beside it on its row are at least **8 px** apart. | `rule-field-gap` |
 | 2 | A control that appears on hover never covers a **status icon** (sound, sleeping). | `rule-hover-status` |
 | 3 | A progress that runs in the background is a **row of its list**, not a footnote under it. | hand test |
-| 4 | No element keeps a transient hidden state **after its animation**. | `rule-motion-settles`, `labels-after-toggle` |
+| 4 | No element keeps a transient hidden state **after its animation**. | `rule-motion-settles`, `labels-after-toggle`, `labels-reveal` |
 | 5 | A card has **one border**: one 1 px ring, on all four sides. | `compact-rings` |
-| 6 | A list inside a panel has no extra rule above its **first item**. | hand test |
+| 6 | A list inside a panel has no extra rule above its **first item**. | `history-rule` |
 | 7 | A panel that opens from a button opens **on click**, not on hover. | hand test |
 
 ## 1. 8 px between a field and its neighbour
@@ -76,7 +76,10 @@ compact mode on and off, the peek in and out, a space switch) and reads,
 `hune-layout-motion`, `hune-layout-settling`, `hune-space-switching`) and
 the opacity of every word in view. `labels-after-toggle` does the same for
 every way of switching the layout, in a real window with a real cursor on
-CI.
+CI. `labels-reveal` (RC14, U1: the words still vanished for a moment as the
+sidebar opened) reads the words every frame, by their opacity and their
+pixels: they are drawn as soon as the sidebar has its width, and never
+hidden while it slides open (the sliding edge uncovers them).
 
 ## 5. A card has one border
 
@@ -99,6 +102,11 @@ What broke: the history submenu started with a separator (RC12, C5).
 The rule: a separator only ever stands between two groups of items; a list
 or a menu never starts or ends with one, and a heading is not followed by
 one.
+
+Check: `history-rule` (RC14, U6: Firefox's own separator under the hidden
+header of a sub-view was still drawn) lists what draws a line between the
+History submenu's top and its first item, and on CI reads the screen's rows
+there, by day and at night: none.
 
 ## 7. Panels open on click
 

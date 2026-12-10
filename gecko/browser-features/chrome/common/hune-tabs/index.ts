@@ -41,6 +41,7 @@ import { iconSvg } from "../hune-spaces/dialog.ts";
 import { tabsToSleep } from "./sleep.ts";
 import { closedKept, parseKept } from "./kept.ts";
 import { closedByUser, folderAway } from "./folders.ts";
+import { folderDropTarget } from "./drop.ts";
 import {
   closeFolderEditor,
   EDITOR_ID,
@@ -453,6 +454,9 @@ export default class HuneTabs extends NoraComponentBase {
     };
     strip.addEventListener("click", onRowClick);
 
+    // An open folder takes a tab dropped anywhere on its plate (RC14, U5).
+    const stopFolderDrop = folderDropTarget(strip);
+
     // ---- making, editing and deleting folders
 
     const show = (group: Folder, draft: FolderDraft) => {
@@ -787,6 +791,7 @@ export default class HuneTabs extends NoraComponentBase {
       strip.removeEventListener("TabGroupCollapse", onCollapse);
       strip.removeEventListener("TabGroupExpand", onExpand);
       strip.removeEventListener("click", onRowClick);
+      stopFolderDrop();
       for (const t of sleepTimers.values()) clearTimeout(t);
       Services.prefs.removeObserver(SHOW_TAB_PREF, buttonsObserver);
       root.removeAttribute("hune-hide-newtab");

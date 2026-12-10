@@ -317,14 +317,23 @@
 }
 
 /* Firefox adds its own header (back arrow and title) to a sub-view it shows;
-   the view draws one itself, a single header with a back button. */
-:root[hune-theme] #hune-appmenu-historyView > .panel-header {
+   the view draws one itself, a single header with a back button.
+   RC14 (U6, Thomas: a rule still sat at the very top, above "History"):
+   with its header Firefox puts a separator, a child of the view beside the
+   header (PanelMultiView's ensureHeaderSeparator). It goes with it; the
+   view's own separators are in its body, between its groups. */
+:root[hune-theme] #hune-appmenu-historyView > :is(.panel-header, toolbarseparator) {
   display: none;
 }
 
 /* RC13, C5: the pages list scrolls, "Show all history" stays under it, and
    no rule or gap sits above the first line or under the last. */
-:root[hune-theme] #hune-appmenu-historyView > .panel-subview-body { padding-bottom: 0; }
+:root[hune-theme] #hune-appmenu-historyView > .panel-subview-body {
+  padding-bottom: 0;
+  /* Firefox takes it away under the (hidden) separator: the back row keeps
+     the room the main menu's first row has. */
+  padding-top: var(--panel-subview-body-padding-block);
+}
 :root[hune-theme] .hune-appmenu-recent {
   display: flex;
   flex-direction: column;

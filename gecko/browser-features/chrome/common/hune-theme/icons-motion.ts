@@ -8,7 +8,8 @@
 // --hune-icons-w while hune-icons-motion is set: "start" pins it where it
 // was with no transition, "run" lets it slide to where it goes. Nothing
 // moves with a 0 ms setting, reduced motion, or the sidebar hidden by
-// compact mode (it peeks at its new width instead).
+// compact mode (it peeks at its new width instead). The words stay drawn
+// all along (RC14, U1): the rows keep the full width under the moving edge.
 
 export const ICONS_MOTION_ATTR = "hune-icons-motion";
 
@@ -40,6 +41,7 @@ export function iconsOnlyMotion(
     win.cancelAnimationFrame(frame);
     root.removeAttribute(ICONS_MOTION_ATTR);
     root.style.removeProperty("--hune-icons-w");
+    root.style.removeProperty("--hune-icons-full");
   };
   const sizes = new win.ResizeObserver(() => {
     if (!root.hasAttribute(ICONS_MOTION_ATTR)) last = width();
@@ -67,6 +69,9 @@ export function iconsOnlyMotion(
       settled(last);
     };
     root.style.setProperty("--hune-icons-w", `${from}px`);
+    // RC14 (U1): the rows keep the full width while the edge slides over
+    // them (compact.css), so the words are never hidden.
+    root.style.setProperty("--hune-icons-full", `${Math.max(from, to)}px`);
     root.setAttribute(ICONS_MOTION_ATTR, "start");
     box.getBoundingClientRect();
     // RC13 (B1): the end never waits on a frame alone. A window that paints

@@ -201,64 +201,96 @@
 }
 
 /* The top bar hides too ("full"): wholly above the window, it comes back
-   over the page (no page moves) while hune-topbar-peek is set (the pointer
-   resting at the top edge, peek.ts) or the address field has the focus
-   (Ctrl+L). Its height is measured by hune-theme/topbar.ts. */
+   while hune-topbar-peek is set (the pointer resting at the top edge,
+   peek.ts) or the address field has the focus (Ctrl+L). Its height is
+   measured by hune-theme/topbar.ts. */
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"]) #navigator-toolbox {
   position: relative;
-  z-index: 11;
+  z-index: var(--z-topbar-float, 11);
   margin-top: calc(-1 * var(--hune-toolbox-h, calc(var(--hune-bar) + var(--hune-bookmarks-h, 0px)))) !important;
   opacity: 0;
   transition: transform var(--hune-anim) var(--hune-ease-soft), opacity var(--hune-anim) var(--hune-ease-soft);
 }
 
-/* agent L (RC6, C1): hidden or peeking, the top bar is a card of its own,
-   half a gap in from the window's sides with the page card's rounding, as
-   the peeking sidebar is. Its sides are set while it is hidden too, so
-   coming back changes nothing but its place: the page card never moves. */
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"])[hune-topbar-peek] #navigator-toolbox,
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"]) #navigator-toolbox:focus-within {
+  opacity: 1;
+  transition: transform var(--hune-anim) var(--hune-ease-wind), opacity calc(var(--hune-anim) / 2) var(--hune-ease-soft);
+}
+
+/* RC14 (U4, Thomas: the top bar pushing the page looked bad with its own
+   card look): as the sidebar pushing the page (RC12), the peeking top bar
+   pushes it with no look of its own: flat on the frame, as wide as the
+   window, no ring, shadow or rounding, where the top bar of the full layout
+   sits. The page card gives up the bar's height and keeps its rounded
+   corners and its ring; it moves with the bar, in the same time and ease,
+   so the two never overlap. "float" (hune.compact.sidebarMode) keeps the
+   RC11 card over the page, below. */
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"], [hune-compact-sidebar="float"]):is([hune-topbar-peek], :has(#navigator-toolbox:focus-within)) {
+  /* The bar's height, then the full layout's 4 px (frame.css). */
+  --hune-card-top: calc(var(--hune-toolbox-h, calc(var(--hune-bar) + var(--hune-bookmarks-h, 0px))) + 4px);
+}
+
+:root[hune-theme][hune-compact="true"][hune-compact-mode="top"] #tabbrowser-tabbox {
+  transition: margin var(--hune-anim) var(--hune-ease-wind);
+}
+
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"], [hune-compact-sidebar="float"])[hune-topbar-peek] #navigator-toolbox,
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"], [hune-compact-sidebar="float"]) #navigator-toolbox:focus-within {
+  transform: translateY(var(--hune-toolbox-h, calc(var(--hune-bar) + var(--hune-bookmarks-h, 0px))));
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+
+/* Floating (hune.compact.sidebarMode "float"): the top bar comes back over
+   the page (no page moves) as a card of its own. */
+/* agent L (RC6, C1): hidden or peeking, the floating top bar is a card of
+   its own, half a gap in from the window's sides with the page card's
+   rounding, as the floating sidebar is. Its sides are set while it is
+   hidden too, so coming back changes nothing but its place: the page card
+   never moves. */
 /* RC10 (Thomas, C1): floating inside the page card it read as a pill. It
    comes out of the window's top edge as the peeking sidebar comes out of
    its side edge: the same half-gap inset from the edge and from the
    window's sides, the same rounding. */
-:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"]) #navigator-toolbox {
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"])[hune-compact-sidebar="float"] #navigator-toolbox {
   margin-inline: var(--hune-peek-inset) !important;
   border-radius: var(--hune-r-tile) !important;
-  z-index: var(--z-topbar-float, 11);
 }
 
 /* The Windows close button sits in the bar's end corner: its hover fill
    follows the corner instead of poking out of it. */
-:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"]) #navigator-toolbox .titlebar-close {
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"])[hune-compact-sidebar="float"] #navigator-toolbox .titlebar-close {
   border-start-end-radius: var(--hune-r-tile);
   border-end-end-radius: var(--hune-r-tile);
 }
 
-:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"])[hune-topbar-peek] #navigator-toolbox,
-:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"]) #navigator-toolbox:focus-within {
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"])[hune-compact-sidebar="float"][hune-topbar-peek] #navigator-toolbox,
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"])[hune-compact-sidebar="float"] #navigator-toolbox:focus-within {
   /* Its own height, plus the inset from the window's top edge. */
   transform: translateY(calc(var(--hune-toolbox-h, calc(var(--hune-bar) + var(--hune-bookmarks-h, 0px))) + var(--hune-peek-inset)));
-  opacity: 1;
   /* Solid while it floats over the page: the frame behind may be see-through. */
   background-color: var(--hune-peek-bg) !important;
   background-image: none !important;
   /* RC13 (B8): !important, or frame.css's flat top bar (box-shadow none)
      took its ring and shadow away. */
   box-shadow: 0 0 0 1px var(--hune-card-ring), var(--shadow-2) !important;
-  transition: transform var(--hune-anim) var(--hune-ease-wind), opacity calc(var(--hune-anim) / 2) var(--hune-ease-soft);
 }
 
 /* RC11 (Thomas, B2): shown over the page, the bar's rounded bottom corners
    cut the site with a notch. Its bottom is straight, and the site gets the
    rounded top corners instead: two inverse corners in the bar's colour hang
    under its bottom edge. */
-:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"])[hune-topbar-peek] #navigator-toolbox,
-:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"]) #navigator-toolbox:focus-within {
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"])[hune-compact-sidebar="float"][hune-topbar-peek] #navigator-toolbox,
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"])[hune-compact-sidebar="float"] #navigator-toolbox:focus-within {
   border-end-start-radius: 0 !important;
   border-end-end-radius: 0 !important;
 }
 
-:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"])[hune-topbar-peek] #navigator-toolbox::after,
-:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"]) #navigator-toolbox:focus-within::after {
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"])[hune-compact-sidebar="float"][hune-topbar-peek] #navigator-toolbox::after,
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"])[hune-compact-sidebar="float"] #navigator-toolbox:focus-within::after {
   content: "";
   position: absolute;
   inset-inline: 0;
@@ -287,15 +319,25 @@
   transition: width var(--hune-anim) var(--hune-ease-wind), min-width var(--hune-anim) var(--hune-ease-wind), max-width var(--hune-anim) var(--hune-ease-wind) !important;
 }
 
-/* RC11 (B1): while the width slides, the words would be cut mid-row: they
-   wait hidden and fade in once the sidebar has its width. */
-:root[hune-theme] #sidebar-container :is(.tab-label-container, #vertical-tabs-newtab-button > .toolbarbutton-text) {
-  transition: opacity var(--dur-fast) var(--hune-ease-soft);
+/* RC14 (U1, Thomas: the words vanished for a moment each time the panel
+   opened). RC11 hid them for the whole slide and faded them in after it.
+   Now they stay drawn: opening, the column's rows keep the width they end
+   at and the sliding edge uncovers them, so no word is cut mid-row or
+   squeezed, and none is hidden. The edge on the window's side stays put.
+   The id twice outranks sidebar.css's widths for the full sidebar. */
+:root[hune-theme][hune-icons-motion][hune-icons-motion]:has(#tabbrowser-tabs[orient="vertical"][expanded]) #sidebar-container#sidebar-container > * {
+  box-sizing: border-box !important;
+  min-width: calc(var(--hune-icons-full) - var(--hune-curtain-margin, 0px)) !important;
+  max-width: none !important;
 }
 
-:root[hune-theme][hune-icons-motion] #sidebar-container :is(.tab-label-container, #vertical-tabs-newtab-button > .toolbarbutton-text) {
-  opacity: 0 !important;
-  transition: none !important;
+:root[hune-theme][hune-icons-motion] #sidebar-container > #hune-spaces {
+  /* Its 8 px margin on each side. */
+  --hune-curtain-margin: 16px;
+}
+
+:root[hune-theme][sidebar-positionend][hune-icons-motion][hune-icons-motion]:has(#tabbrowser-tabs[orient="vertical"][expanded]) #sidebar-container#sidebar-container > * {
+  align-self: unsafe flex-end !important;
 }
 
 /* In compact mode the tab list does not rise beside the bookmarks bar. */

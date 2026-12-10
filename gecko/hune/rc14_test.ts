@@ -1,0 +1,374 @@
+// SPDX-License-Identifier: MPL-2.0
+//
+// RC14 (Thomas's hand test of the RC13 installer, U1 to U6): the pure
+// helpers of the drop on open folders and of hune/qa-rc14.ts, and the
+// stylesheet promises that need no running window. The behaviour is proved
+// on CI by hune/qa-rc14.ts.
+//
+//   deno test -A --unstable-sloppy-imports hune/rc14_test.ts
+
+import { assert, assertEquals } from "@std/assert";
+import * as path from "@std/path";
+import {
+  dragShift,
+  folderDropAt,
+} from "../browser-features/chrome/common/hune-tabs/drop.ts";
+import {
+  bandFaults14,
+  type Frame,
+  plateFaults,
+  pushFaults,
+  revealFaults,
+  ruleRows,
+  settledAt,
+} from "./qa-rc14.ts";
+
+const ROOT = path.resolve(
+  path.dirname(path.fromFileUrl(import.meta.url)),
+  "..",
+);
+const read = (p: string) => Deno.readTextFileSync(path.join(ROOT, p));
+
+// ------------------------------------------------------------ U5
+
+Deno.test("U5: a drop anywhere on an open folder's plate goes into it", () => {
+  // The folder's row 100-134, three tabs of 34 px under it, no gap.
+  const folder = {
+    header: { top: 100, bottom: 134 },
+    tabs: [
+      { top: 134, bottom: 168 },
+      { top: 168, bottom: 202 },
+      { top: 202, bottom: 236 },
+    ],
+  };
+  // The row's top quarter: Firefox drops before the folder there.
+  assertEquals(folderDropAt(108, [folder]), {
+    folder: 0,
+    tab: 0,
+    before: true,
+  });
+  assertEquals(folderDropAt(150, [folder]), {
+    folder: 0,
+    tab: 0,
+    before: true,
+  });
+  assertEquals(folderDropAt(160, [folder]), {
+    folder: 0,
+    tab: 0,
+    before: false,
+  });
+  // The lower part of the last tab: Firefox drops after the folder there.
+  assertEquals(folderDropAt(233, [folder]), {
+    folder: 0,
+    tab: 2,
+    before: false,
+  });
+  // Off the plate.
+  assertEquals(folderDropAt(96, [folder]), null);
+  assertEquals(folderDropAt(240, [folder]), null);
+  // A gap between two tabs goes before the tab under it.
+  const gapped = {
+    header: folder.header,
+    tabs: [{ top: 136, bottom: 168 }, { top: 172, bottom: 204 }],
+  };
+  assertEquals(folderDropAt(170, [gapped]), {
+    folder: 0,
+    tab: 1,
+    before: true,
+  });
+  assertEquals(folderDropAt(135, [gapped]), {
+    folder: 0,
+    tab: 0,
+    before: true,
+  });
+  // The second of two folders; a folder with no tab left is no target.
+  const second = {
+    header: { top: 300, bottom: 334 },
+    tabs: [{ top: 334, bottom: 368 }],
+  };
+  assertEquals(folderDropAt(350, [folder, second]), {
+    folder: 1,
+    tab: 0,
+    before: true,
+  });
+  assertEquals(
+    folderDropAt(110, [{ header: folder.header, tabs: [] }]),
+    null,
+  );
+});
+
+Deno.test("U5: the drag's shift is taken back to find the rows", () => {
+  assertEquals(dragShift("translateY(-34px)"), -34);
+  assertEquals(dragShift("translateY(12.5px)"), 12.5);
+  assertEquals(dragShift(""), 0);
+  assertEquals(dragShift("translateX(20px)"), 0);
+});
+
+Deno.test("U5: the drop is wired after Firefox's, on the tab strip", () => {
+  const index = read("browser-features/chrome/common/hune-tabs/index.ts");
+  assert(index.includes("const stopFolderDrop = folderDropTarget(strip);"));
+  assert(index.includes("stopFolderDrop();"));
+  const drop = read("browser-features/chrome/common/hune-tabs/drop.ts");
+  assert(drop.includes('strip.addEventListener("dragover", onDragOver);'));
+  assert(drop.includes("data.dropElement = rows[at.folder][at.tab];"));
+  // A folded folder is no target: only the open ones are read.
+  assert(drop.includes("!group.collapsed"));
+});
+
+// ------------------------------------------------------------ U1
+
+const frame = (t: number, w: number, o: number | null, ink: number | null) =>
+  ({
+    t,
+    w,
+    l: 0,
+    expanded: true,
+    inView: o !== null,
+    o,
+    ink,
+    motion: null,
+  }) as Frame;
+
+Deno.test("U1: the sidebar settles when its box stops moving", () => {
+  assertEquals(
+    settledAt([
+      frame(0, 48, null, null),
+      frame(16, 90, null, null),
+      frame(
+        240,
+        240,
+        1,
+        0.2,
+      ),
+      frame(400, 240, 1, 0.2),
+    ]),
+    240,
+  );
+});
+
+Deno.test("U1: words hidden after the sidebar settles are a fault", () => {
+  // RC13: hidden for the slide, faded in after it (400 ms and more).
+  const rc13 = [
+    frame(0, 48, null, null),
+    frame(120, 150, 0, 0),
+    frame(250, 240, 0, 0),
+    frame(300, 240, 0, 0),
+    frame(420, 240, 0.6, 0.1),
+    frame(520, 240, 1, 0.2),
+  ];
+  assertEquals(revealFaults(rc13, 0.2, true).length, 1);
+  // RC14: drawn all along, the edge uncovering them.
+  const rc14 = [
+    frame(0, 48, null, null),
+    frame(120, 150, 1, 0.19),
+    frame(250, 240, 1, 0.2),
+    frame(420, 240, 1, 0.2),
+  ];
+  assertEquals(revealFaults(rc14, 0.2, true), []);
+  // A peek fades in on purpose: judged from 150 ms after it settles.
+  const peek = [
+    frame(0, 240, 0.2, 0.05),
+    frame(240, 240, 1, 0.2),
+    frame(400, 240, 1, 0.2),
+  ];
+  assertEquals(revealFaults(peek, 0.2, false), []);
+  assertEquals(
+    revealFaults([...peek, frame(500, 240, 0.5, 0.1)], 0.2, false).length,
+    1,
+  );
+  assert(revealFaults(rc14, 0, true)[0].includes("no ink"));
+});
+
+Deno.test("U1: the words are not hidden while the width slides", () => {
+  const css = read("hune/chrome/theme/compact.css");
+  assert(
+    !/\[hune-icons-motion\] #sidebar-container :is\(\.tab-label-container[^{]*\{\s*opacity: 0/
+      .test(css),
+    "no rule hides the words during the slide",
+  );
+  assert(
+    css.includes(
+      "min-width: calc(var(--hune-icons-full) - var(--hune-curtain-margin, 0px)) !important;",
+    ),
+  );
+  const ts = read("browser-features/chrome/common/hune-theme/icons-motion.ts");
+  assert(ts.includes('root.style.setProperty("--hune-icons-full"'));
+  assert(ts.includes('root.style.removeProperty("--hune-icons-full")'));
+});
+
+// ------------------------------------------------------------ U2 and U3
+
+const sand = [241, 228, 209];
+const tint = [214, 222, 200];
+
+Deno.test("U2: one plate, rounded, nothing past it", () => {
+  const good = {
+    bg: sand,
+    plate: tint,
+    side: [tint, tint, tint, tint],
+    end: [tint, tint],
+    outside: [sand, sand],
+    corners: [sand, sand],
+    under: sand,
+  };
+  assertEquals(plateFaults(good), []);
+  // RC13: the tint on the folder's row only.
+  assertEquals(
+    plateFaults({ ...good, side: [tint, tint, sand, sand] }).length,
+    1,
+  );
+  assertEquals(plateFaults({ ...good, plate: sand }).length, 1);
+  assertEquals(plateFaults({ ...good, corners: [tint, sand] }).length, 1);
+  assertEquals(plateFaults({ ...good, outside: [tint, sand] }).length, 1);
+  assertEquals(plateFaults({ ...good, under: tint }).length, 1);
+  const box = (l: number, t: number, r: number, b: number) => ({ l, t, r, b });
+  const boxes = {
+    head: box(8, 100, 240, 134),
+    tile: box(8, 100, 240, 134),
+    tabs: [
+      {
+        ...box(8, 134, 240, 168),
+        pill: box(20, 135, 240, 167),
+        selected: false,
+      },
+      {
+        ...box(8, 168, 240, 202),
+        pill: box(20, 169, 240, 201),
+        selected: true,
+      },
+    ],
+    loose: { ...box(8, 202, 240, 236), pill: box(8, 203, 240, 235) },
+    above: box(8, 66, 240, 100),
+    radius: 8,
+    sidebar: box(0, 0, 248, 900),
+    rtl: false,
+  };
+  assertEquals(plateFaults(good, boxes), []);
+  // RC13: the step was a margin, the tab's box 12 px in.
+  const stepped = {
+    ...boxes,
+    tabs: boxes.tabs.map((t) => ({ ...t, l: 20 })),
+  };
+  assertEquals(plateFaults(good, stepped).length, 2);
+});
+
+Deno.test("U2: the plate is drawn under the row and every tab", () => {
+  const css = read("hune/chrome/theme/folders.css");
+  assert(
+    /tab-group\[hune-folder\]:not\(\[collapsed\]\) > \.tabbrowser-tab \{\s*margin-inline-start: 0 !important;\s*padding-inline-start: var\(--hune-folder-step\) !important;\s*background-image: linear-gradient\(var\(--hune-folder-plate\), var\(--hune-folder-plate\)\) !important;/
+      .test(css),
+  );
+  assert(
+    css.includes(
+      ".tabbrowser-tab:nth-last-child(1 of .tabbrowser-tab:not([hidden])) {",
+    ),
+  );
+});
+
+const band = [226, 225, 205];
+
+Deno.test("U3: one band under the tile, as wide, rounded at its end", () => {
+  const good = {
+    bg: sand,
+    band,
+    gaps: [band, band, band],
+    edges: [band, band, [250, 247, 240]],
+    outside: [sand, sand],
+    corners: [sand, sand],
+    tile: [200, 215, 190],
+    foldedTile: [201, 215, 190],
+  };
+  assertEquals(bandFaults14(good), []);
+  assertEquals(bandFaults14({ ...good, band: sand }).length, 1);
+  assertEquals(bandFaults14({ ...good, gaps: [band, sand, band] }).length, 1);
+  assertEquals(bandFaults14({ ...good, edges: [band, sand] }).length, 1);
+  assertEquals(bandFaults14({ ...good, outside: [band, sand] }).length, 1);
+  assertEquals(bandFaults14({ ...good, corners: [band, sand] }).length, 1);
+  // RC13: a 20 % tile over the 11 % band read darker than folded.
+  assertEquals(
+    bandFaults14({ ...good, tile: [185, 205, 178] }).length,
+    1,
+  );
+});
+
+// ------------------------------------------------------------ U4
+
+Deno.test("U4: the top bar pushing the page has no look of its own", () => {
+  const good = {
+    win: 1440,
+    toolbox: { l: 0, t: 0, r: 1440, b: 48 },
+    card: { l: 8, t: 52, r: 1432, b: 892 },
+    dpr: 1,
+    bar: {
+      shadow: "none",
+      radius: [0, 0, 0, 0],
+      bg: "rgba(0, 0, 0, 0)",
+      after: "none",
+      opacity: 1,
+    },
+    cardRadius: 16,
+    inset: 4,
+  };
+  assertEquals(pushFaults(good, -4), []);
+  // RC13: a card of its own, inset, with inverse corners, over the page.
+  const rc13 = {
+    ...good,
+    toolbox: { l: 4, t: 4, r: 1436, b: 52 },
+    card: { l: 8, t: 8, r: 1432, b: 892 },
+    bar: {
+      shadow: "rgba(0, 0, 0, 0.1) 0px 0px 0px 1px",
+      radius: [16, 16, 0, 0],
+      bg: "rgb(40, 36, 44)",
+      after: "radial-gradient(...), radial-gradient(...)",
+      opacity: 1,
+    },
+  };
+  assertEquals(pushFaults(rc13, 44).length, 7);
+  const css = read("hune/chrome/theme/compact.css");
+  assert(
+    css.includes(
+      ':root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"], [hune-compact-sidebar="float"]):is([hune-topbar-peek], :has(#navigator-toolbox:focus-within)) {',
+    ),
+  );
+  // The RC11 card look stays, for the floating mode only.
+  const card = [
+    ...css.matchAll(
+      /^:root[^{]*#navigator-toolbox(?::focus-within)?(?:::after)? \{[^}]*(?:radial-gradient|var\(--hune-peek-bg\) !important)/gm,
+    ),
+  ];
+  assertEquals(card.length, 2);
+  for (const m of card) {
+    assert(m[0].includes('[hune-compact-sidebar="float"]'), m[0]);
+  }
+});
+
+// ------------------------------------------------------------ U6
+
+Deno.test("U6: a rule in the panel's pixels is found, words are not", () => {
+  const w = 40, h = 12;
+  const data = new Uint8Array(w * h * 4);
+  for (let i = 0; i < w * h; i++) data.set([30, 27, 33, 255], i * 4);
+  // A rule on row 3; "words" on row 8 (every other pixel lit).
+  for (let x = 0; x < w; x++) data.set([60, 56, 64, 255], (3 * w + x) * 4);
+  for (let x = 0; x < w; x += 2) {
+    data.set([230, 225, 220, 255], (8 * w + x) * 4);
+  }
+  const img = { width: w, height: h, data };
+  assertEquals(ruleRows(img, { l: 0, r: w, top: 0, bottom: h }, [30, 27, 33]), [
+    3,
+  ]);
+  assertEquals(
+    ruleRows(img, { l: 0, r: w, top: 4, bottom: h }, [30, 27, 33]),
+    [],
+  );
+});
+
+Deno.test("U6: Firefox's separator under its hidden header goes too", () => {
+  const css = read("hune/chrome/theme/menus.css");
+  assert(
+    css.includes(
+      ":root[hune-theme] #hune-appmenu-historyView > :is(.panel-header, toolbarseparator) {",
+    ),
+  );
+  assert(css.includes("padding-top: var(--panel-subview-body-padding-block);"));
+});

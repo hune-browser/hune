@@ -60,9 +60,14 @@
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder] .tab-group-label {
   padding-inline: 34px 56px !important;
-  /* RC12 (Thomas): the folder's row takes its colour, not only its icon. */
-  background-color: color-mix(in oklab, var(--hune-folder-ink) 16%, transparent) !important;
+  /* RC12 (Thomas): the folder's row takes its colour, not only its icon.
+     Open, the plate under the row and its tabs takes it (RC14, below). */
+  background-color: var(--hune-folder-plate) !important;
   border-radius: var(--r-sm) !important;
+}
+
+:root[hune-theme] tab-group[hune-folder] {
+  --hune-folder-plate: color-mix(in oklab, var(--hune-folder-ink) 16%, transparent);
 }
 
 :root[hune-theme] tab-group[hune-folder] .hune-folder-count {
@@ -566,19 +571,73 @@
   pointer-events: none;
 }
 
-/* RC13 (B3, Thomas: in icons only a folder's tabs looked loose): the open
-   folder's colour runs on from under its tile down its tabs as one band, a
-   low tint as wide as the pills (the list clips anything wider) with a
-   rounded end; the tile (20 %) stays on top of it, the band starting at its
-   foot so the two tints never overlap. Each tab's piece of the band is
-   drawn behind its pill over its row's full height, so the pieces meet with
-   no seam. */
+/* RC14 (U2, Thomas: the open folder's colour stopped at its row, its tabs
+   outside it): open, the folder is one plate in its colour, rounded, from
+   its row down to its last tab, as wide as the sidebar's rows. Firefox's
+   tab-group has no box of its own (display: contents): the plate is drawn
+   in pieces that meet with no seam, the row's (top corners rounded) and
+   each tab's over its whole box (the last one's bottom corners rounded).
+   A tab's step in is padding now, not margin, so its piece runs under the
+   step too. The selected tab keeps the normal selected pill: drawn over
+   the sidebar's own colour, so the plate does not show through it (RC12:
+   no plate on a plate), with the folder's mark at its start (RC13, B2). */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([collapsed]) .tab-group-label {
+  background-color: transparent !important;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([collapsed], [hune-folder-away]) > .tab-group-label-container {
+  background-image: linear-gradient(var(--hune-folder-plate), var(--hune-folder-plate));
+  border-radius: var(--r-sm) var(--r-sm) 0 0;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab {
+  margin-inline-start: 0 !important;
+  padding-inline-start: var(--hune-folder-step) !important;
+  background-image: linear-gradient(var(--hune-folder-plate), var(--hune-folder-plate)) !important;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab:nth-last-child(1 of .tabbrowser-tab:not([hidden])) {
+  border-end-start-radius: var(--r-sm);
+  border-end-end-radius: var(--r-sm);
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab:is([selected], [multiselected]) .tab-background {
+  background-image: linear-gradient(var(--hune-tab-active), var(--hune-tab-active)) !important;
+  background-color: var(--hune-frame) !important;
+}
+
+/* RC13 (B3, Thomas: in icons only a folder's tabs looked loose), redrawn in
+   RC14 (U3, the band read as a second piece under the tile): the open
+   folder's colour is one band on the icons' column, as wide as the tiles,
+   rounded at both ends, from the tile's top down to its last tab; the tile
+   lies on top of it, drawn over the sidebar's own colour so it looks as it
+   does folded and the band's rounded top sits exactly under it. Each tab's
+   piece of the band is drawn behind its pill over its row's full height,
+   so the pieces meet with no seam. */
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder] {
   --hune-folder-band: color-mix(in oklab, var(--hune-folder-ink) 11%, transparent);
 }
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder]:not([collapsed], [hune-folder-away]) > .tab-group-label-container {
-  background: linear-gradient(var(--hune-folder-band), var(--hune-folder-band)) center bottom / var(--h-md) calc((var(--hune-io-pitch) - var(--h-md)) / 2) no-repeat !important;
+  isolation: isolate;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder]:not([collapsed], [hune-folder-away]) > .tab-group-label-container::after {
+  content: "" !important;
+  display: block !important;
+  position: absolute !important;
+  z-index: -1;
+  inset-block: calc((var(--hune-io-pitch) - var(--h-md)) / 2) 0 !important;
+  inset-inline: calc((var(--hune-io-band) - var(--h-md)) / 2) !important;
+  width: auto !important;
+  background-color: var(--hune-folder-band) !important;
+  border-radius: var(--r-sm) var(--r-sm) 0 0 !important;
+  pointer-events: none;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder]:not([collapsed]) .tab-group-label {
+  background-image: linear-gradient(color-mix(in oklab, var(--hune-folder-ink) 20%, transparent), color-mix(in oklab, var(--hune-folder-ink) 20%, transparent)) !important;
+  background-color: var(--hune-frame) !important;
 }
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab:not([pinned]) .tab-stack {
@@ -596,7 +655,7 @@
   pointer-events: none;
 }
 
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab:not([pinned]):last-of-type .tab-stack::before {
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab:not([pinned]):nth-last-child(1 of .tabbrowser-tab:not([hidden])) .tab-stack::before {
   border-end-start-radius: var(--r-sm);
   border-end-end-radius: var(--r-sm);
 }

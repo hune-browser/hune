@@ -7,16 +7,16 @@
 //                    bar shown or not: the page card stands a gap from the
 //                    window's sides and bottom, and from its top too when
 //                    the top bar hides; the peeking sidebar spans the card's
-//                    height and the peeking top bar comes out of the window's
-//                    top edge (RC10); walking the modes in sequence brings each state
+//                    height and the peeking top bar pushes the page card
+//                    from the window's top edge (RC14, U4); walking the modes in sequence brings each state
 //                    back where it was, and a bookmarks bar shown then
 //                    hidden leaves no strip behind (points 2 and 4).
 //   split-symmetry   a two-page split in each compact mode: the panes fill
 //                    the card edge to edge, are as wide as each other, one
 //                    gap apart and rounded as the single page card (point 3).
 //   folder-corners   an open folder by day and by night (RC11, C1): a
-//                    header row and its tabs one light step in, no plate
-//                    behind them and no guide down the side; icons only
+//                    header row and its tabs one light step in, no guide
+//                    down the side (the plate under them: RC14, U2); icons only
 //                    (C2): the folder's tile the size of a tab's pill, on
 //                    the column of its tabs' pills, open and folded (RC10,
 //                    D1); open, its colour runs on under its tabs as one
@@ -308,24 +308,24 @@ export async function checkCompactMargins(
           const top = await run<Record<string, Box>>(m, PEEK, [
             "hune-topbar-peek",
           ]);
-          // RC10 (C1): out of the window's top edge, as the peeking
-          // sidebar comes out of its side: the peek inset from the top edge
-          // and from both sides of the window.
+          // RC14 (U4): pushing the page (the default), the peeking top bar
+          // sits where the full layout's top bar sits, flush with the
+          // window's top and sides, and the page card stands the full
+          // layout's 4 px under it. (RC10 C1's inset card is the "float"
+          // look, checked by compact-topbar.)
           const gaps = {
             top: top.toolbox.t,
             left: top.toolbox.l,
             right: g.win.w - top.toolbox.r,
+            card: top.card.t - top.toolbox.b,
           };
           if (
-            !near(gaps.top, g.inset) || !near(gaps.left, g.inset) ||
-            !near(gaps.right, g.inset)
+            !near(gaps.top, 0) || !near(gaps.left, 0) ||
+            !near(gaps.right, 0) || !near(gaps.card, 4)
           ) {
             bad(
-              `${combo}: the peeking top bar does not come out of the window's top edge with the peek inset`,
-              {
-                gaps,
-                inset: g.inset,
-              },
+              `${combo}: the peeking top bar does not push the page card from the window's top edge as the full layout's top bar`,
+              { gaps },
             );
           }
         }
@@ -581,17 +581,18 @@ const clear = (c: string) => c === "transparent" || /, 0\)$/.test(c);
 
 /**
  * RC11 (C1): an open folder in the full sidebar is a header row and its
- * tabs a light step in, nothing drawn round them: no box behind the header
- * or the rows (unless the header is hovered), no guide down the side.
+ * tabs a light step in, no guide down the side. RC14 (U2): the folder is
+ * one plate under its row and its tabs, drawn as a background image (the
+ * pixels are checked by folder-plate, hune/qa-rc14.ts); no other fill.
  */
 export function folderFaults(x: Folder, hovered = false): string[] {
   const out: string[] = [];
   if (!hovered && !clear(x.head.bg)) {
-    out.push(`the open folder's header has a plate ${x.head.bg}`);
+    out.push(`the open folder's header has a fill ${x.head.bg}`);
   }
   const steps = new Set<number>();
   for (const t of x.tabs) {
-    if (!clear(t.bg)) out.push(`a folder's row has a plate ${t.bg}`);
+    if (!clear(t.bg)) out.push(`a folder's row has a fill ${t.bg}`);
     if (t.guide && t.guide !== "none" && t.guide !== "normal") {
       out.push(`a folder's row has a guide (${t.guide})`);
     }

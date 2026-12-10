@@ -8,7 +8,8 @@
 //                      offset after the cycle (B14).
 //   icons-only-return  icons only that came with a window resize goes back
 //                      to the full sidebar when the window grows (B15).
-//   compact-topbar     compact "full": the peeking top bar is a rounded
+//   compact-topbar     compact "full", floating (RC14: hune.compact.sidebarMode
+//                      "float"): the peeking top bar is a rounded
 //                      card and the page card does not move (C1); it comes
 //                      out of the window's top edge with the peeking
 //                      sidebar's inset (RC10, C1); its bottom straight with
@@ -309,7 +310,13 @@ export async function checkCompactTopbar(
     );
   await withHune(
     bin,
-    { "hune.compact.enabled": true, "hune.compact.mode": "full" },
+    // RC14 (U4): the floating look; pushing is checked by compact-margins
+    // and topbar-push.
+    {
+      "hune.compact.enabled": true,
+      "hune.compact.mode": "full",
+      "hune.compact.sidebarMode": "float",
+    },
     async ({ m }) => {
       await sleep(1000);
       const before = await run<Layout>(m, LAYOUT);

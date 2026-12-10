@@ -672,10 +672,12 @@ export async function checkCompactRings(
           `Services.prefs.setStringPref("hune.compact.mode", "full");`,
           "#tabbrowser-tabbox",
         ],
+        // RC14 (U4): the top bar pushing the page is flat (no ring of its
+        // own); the page card under it keeps its ring.
         [
-          "top bar peeking",
+          "card under the pushing top bar",
           `document.documentElement.setAttribute("hune-topbar-peek", "");`,
-          "#navigator-toolbox",
+          "#tabbrowser-tabbox",
         ],
         [
           "sidebar pushing",
@@ -688,6 +690,11 @@ export async function checkCompactRings(
           "#sidebar-container",
         ],
         ["card under the floating sidebar", ``, "#tabbrowser-tabbox"],
+        [
+          "top bar floating",
+          `document.documentElement.removeAttribute("hune-sidebar-peek"); document.documentElement.setAttribute("hune-topbar-peek", "");`,
+          "#navigator-toolbox",
+        ],
       ];
       for (const [what, script, selector] of cases) {
         if (script) await run(m, script);
