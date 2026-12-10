@@ -189,6 +189,11 @@
 //               8 px between a field and its neighbour, hover controls
 //               never over a status badge (B7), nothing hidden after its
 //               motion.
+//   rc14-import-icons, rc14-space-wheel, rc14-settings-column  Thomas's
+//               RC13 test, pages (hune/qa-rc14pages.ts): the Icons row in
+//               the import list from the start, controls flush right and the
+//               mark in the checkbox's place; the gradient's colour wheel and
+//               its dots; settings results in the section's column.
 //   packs-download  only with --only packs-download, on a light build
 //               (package.ts --packs): a local server stands in for
 //               hune.packs.baseUrl (--packs-dir, default
@@ -261,6 +266,11 @@ import {
   checkRc13SpaceEditor,
   checkRc13Zoom,
 } from "./qa-rc13pages.ts";
+import {
+  checkRc14ImportIcons,
+  checkRc14SettingsColumn,
+  checkRc14SpaceWheel,
+} from "./qa-rc14pages.ts";
 import {
   checkBookmarks,
   checkEnginesBrands,
@@ -498,7 +508,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   let only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme,sidebar-rc6,space-editor,tabs-rc6,undo-toast,import-icons-budget,import-extensions,logo-plates,urlbar-loader,translations-name,private-favicon,test-page,compact-margins,split-symmetry,folder-corners,import-card-ring,private-surfaces,onboarding-rings,import-names,long-address,split-handles,ext-empty-card,rc10-import,spaces-rc10,private-spaces,urlbar-outline,compact-start,reload-place,icons-motion,extensions-unpinned,bookmark-icons,folder-close-keeps,folder-selected,split-layouts,labels-after-toggle,space-arrow,narrow-sidebar,compact-rings,compact-float,rule-field-gap,rule-hover-status,rule-motion-settles,rc13-import-icons,rc13-field-gaps,rc13-space-editor,rc13-settings-search,rc13-history-menu,rc13-zoom",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme,sidebar-rc6,space-editor,tabs-rc6,undo-toast,import-icons-budget,import-extensions,logo-plates,urlbar-loader,translations-name,private-favicon,test-page,compact-margins,split-symmetry,folder-corners,import-card-ring,private-surfaces,onboarding-rings,import-names,long-address,split-handles,ext-empty-card,rc10-import,spaces-rc10,private-spaces,urlbar-outline,compact-start,reload-place,icons-motion,extensions-unpinned,bookmark-icons,folder-close-keeps,folder-selected,split-layouts,labels-after-toggle,space-arrow,narrow-sidebar,compact-rings,compact-float,rule-field-gap,rule-hover-status,rule-motion-settles,rc13-import-icons,rc13-field-gaps,rc13-space-editor,rc13-settings-search,rc13-history-menu,rc13-zoom,rc14-import-icons,rc14-space-wheel,rc14-settings-column",
   ).split(",");
   const shard = arg("--shard", "");
   if (shard) {
@@ -658,6 +668,12 @@ async function main(): Promise<void> {
   );
   await go("rc13-history-menu", (d, f) => checkRc13HistoryMenu(bin, d, f));
   await go("rc13-zoom", (d, f) => checkRc13Zoom(bin, d, f));
+  await go("rc14-import-icons", (d, f) => checkRc14ImportIcons(bin, d, f));
+  await go("rc14-space-wheel", (d, f) => checkRc14SpaceWheel(bin, d, f));
+  await go(
+    "rc14-settings-column",
+    (d, f) => checkRc14SettingsColumn(bin, d, f),
+  );
   await go(
     "prelaunch",
     (d, f) => checkPrelaunch(bin, Number(arg("--prelaunch-rounds", "4")), d, f),

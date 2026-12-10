@@ -36,6 +36,8 @@ import {
   iconOutcome,
   iconPassPhase,
   iconRequestAllowed,
+  iconRowCount,
+  iconRowPhase,
   iconTargets,
   importHistory,
   installOne,
@@ -1606,6 +1608,40 @@ Deno.test("RC10 A4: the icon pass says it is finishing near the end, and done af
   assertEquals(
     iconPassPhase({ running: false, runs: 1, done: 101, total: 101 }),
     "done",
+  );
+});
+
+Deno.test("RC14 P1: the icon row waits with the others, then counts", () => {
+  const idle = {
+    running: false,
+    runs: 0,
+    found: 0,
+    done: 0,
+    total: 0,
+  };
+  const old = { running: false, runs: 1, found: 40, done: 50, total: 50 };
+  const counting = { running: true, runs: 0, found: 3, done: 9, total: 101 };
+  assertEquals(iconRowPhase(idle, true), "waiting");
+  assertEquals(
+    iconRowPhase(old, true),
+    "waiting",
+    "an older pass is not shown",
+  );
+  assertEquals(iconRowPhase(counting, false), "counting");
+  assertEquals(iconRowCount(old, "waiting"), null);
+  assertEquals(iconRowCount(idle, "idle"), null);
+  assertEquals(iconRowCount(counting, "counting"), { n: 9, total: 101 });
+  assertEquals(iconRowCount(old, "done"), { n: 40, total: 50 }, "found");
+});
+
+Deno.test("RC14 P1: the icon row is in the list from the import's start", () => {
+  const importJs = Deno.readTextFileSync(
+    new URL("./chrome/pages/import.js", import.meta.url),
+  );
+  const run = importJs.slice(importJs.indexOf("async function run()"));
+  assert(
+    run.indexOf("offerIcons(iconsBox") < run.indexOf("await runGecko"),
+    "the row is drawn before the import runs",
   );
 });
 

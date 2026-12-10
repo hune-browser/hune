@@ -178,26 +178,72 @@
   display: none;
 }
 
+/* RC14 (P2): the gradient's colours are round dots on a colour wheel, the
+   add and remove buttons and the selected colour's hex beside it. The
+   wheel is the HSV disc at card.ts WHEEL_VALUE: hue around (red at the
+   top, clockwise), white to the centre, darkened by 1 - WHEEL_VALUE. */
 #hune-space-card .hsc-stops {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--s-2);
+  gap: var(--s-3) var(--s-5);
   margin-bottom: var(--s-3);
 }
 
+#hune-space-card .hsc-wheel {
+  position: relative;
+  flex: none;
+  width: 168px;
+  height: 168px;
+  border-radius: 50%;
+  background:
+    linear-gradient(rgb(0 0 0 / .12), rgb(0 0 0 / .12)),
+    radial-gradient(closest-side, #FFFFFF, rgb(255 255 255 / 0)),
+    conic-gradient(#FF0000, #FFFF00, #00FF00, #00FFFF, #0000FF, #FF00FF, #FF0000);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hune-text) 10%, transparent);
+  touch-action: none;
+}
+
 #hune-space-card .hsc-stop {
-  width: 28px;
-  height: 28px;
+  position: absolute;
+  left: calc(50% + var(--x, 0) * 50%);
+  top: calc(50% + var(--y, 0) * 50%);
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: var(--swatch);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hune-text) 10%, transparent);
-  transition: box-shadow var(--dur-fast) var(--hune-ease-soft);
+  box-shadow: 0 0 0 3px #FFFFFF, 0 2px 6px rgb(0 0 0 / .35);
+  transition: width var(--dur-fast) var(--hune-ease-soft), height var(--dur-fast) var(--hune-ease-soft), margin var(--dur-fast) var(--hune-ease-soft);
 }
 
-#hune-space-card .hsc-stop[aria-checked="true"] {
-  box-shadow: 0 0 0 2px var(--hune-panel), 0 0 0 4px var(--swatch);
+#hune-space-card .hsc-stop[aria-pressed="true"] {
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  box-shadow: 0 0 0 3px #FFFFFF, 0 0 0 4.5px rgb(0 0 0 / .3), 0 3px 8px rgb(0 0 0 / .35);
+}
+
+#hune-space-card .hsc-wheel-side {
+  display: flex;
+  flex: 1 1 140px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
+#hune-space-card .hsc-stop-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+#hune-space-card .hsc-wheel-side .hsc-hex-row {
+  margin-top: 0;
 }
 
 #hune-space-card :is(.hsc-stop, .hsc-stop-add, .hsc-stop-remove)[hidden] {
@@ -223,7 +269,6 @@
 
 #hune-space-card .hsc-stop-remove {
   height: 28px;
-  margin-inline-start: auto;
   padding: 0 var(--s-2);
   border: 0;
   border-radius: var(--r-sm);
@@ -310,9 +355,14 @@
   font: 500 var(--t-sm)/1 var(--font-mono);
 }
 
-#hune-space-card :is(.hsc-stop, .hsc-stop-add, .hsc-stop-remove, .hsc-dial, .hsc-quick > button):focus-visible {
+#hune-space-card :is(.hsc-stop-add, .hsc-stop-remove, .hsc-dial, .hsc-quick > button):focus-visible {
   outline: 2px solid var(--hsc-color);
   outline-offset: 2px;
+}
+
+#hune-space-card .hsc-stop:focus-visible {
+  outline: 2px solid var(--hsc-color);
+  outline-offset: 4px;
 }
 
 /* The preview: the window in small, painted as the frame is above. */

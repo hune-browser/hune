@@ -512,6 +512,23 @@ export function iconPassPhase({ running, runs, done, total }) {
 }
 
 /**
+ * The phase of the icon row of the welcome tour's list (RC14, P1): "waiting"
+ * with the other rows until the bookmarks are in, then the pass's own.
+ */
+export function iconRowPhase(state, waiting) {
+  return waiting ? "waiting" : iconPassPhase(state);
+}
+
+/**
+ * The count the icon row shows for a phase: sites done (found once it has
+ * ended) out of the total, or null when there is nothing to count.
+ */
+export function iconRowCount({ found, done, total }, phase) {
+  if (phase === "waiting" || !total) return null;
+  return { n: phase === "done" ? found : done, total };
+}
+
+/**
  * The state a row of the import shows for a step's report: `ok` is null
  * while it runs, "skipped", true or false.
  */

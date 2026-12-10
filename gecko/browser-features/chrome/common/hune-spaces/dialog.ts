@@ -39,6 +39,8 @@ import {
   THEME_KINDS,
   type ThemeKind,
   themeKind,
+  wheelColor,
+  wheelPoint,
   withTheme,
 } from "./card.ts";
 
@@ -195,25 +197,97 @@ export function openSpaceCard(
       kinds.append(b);
     }
 
-    // A gradient's colours: the swatches below edit the one chosen here.
+    // A gradient's colours (RC14, P2): a colour wheel, hue around and
+    // saturation from the centre, with one round dot per colour. Dragging a
+    // dot recolours its colour; a press on the wheel brings the selected
+    // dot there; the arrow keys move the focused dot. The swatches under the
+    // wheel set the selected colour at once, "+" adds a colour, "Remove"
+    // takes the selected one out.
     const stopNames = ["First colour", "Second colour", "Third colour"];
     const stopsRow = h(doc, "div", "hsc-stops");
-    stopsRow.setAttribute("role", "radiogroup");
-    stopsRow.setAttribute("aria-label", tr("Colour"));
+    const wheel = h(doc, "div", "hsc-wheel");
+    wheel.setAttribute("role", "group");
+    wheel.setAttribute("aria-label", tr("Colour"));
+    const pickStop = (i: number) => {
+      if (stopIndex === i) return;
+      stopIndex = i;
+      hexOpen = false;
+      paint();
+    };
     const stopButtons = stopNames.map((text, i) => {
       const b = h(doc, "button", "hsc-stop");
       b.type = "button";
-      b.setAttribute("role", "radio");
-      b.setAttribute("aria-label", tr(text));
       b.title = tr(text);
       b.dataset.index = String(i);
-      b.addEventListener("click", () => {
-        stopIndex = i;
-        hexOpen = false;
-        paint();
+      b.addEventListener("click", () => pickStop(i));
+      b.addEventListener("focus", () => pickStop(i));
+      b.addEventListener("keydown", (e) => {
+        const step = e.shiftKey ? 0.01 : 0.05;
+        const dx = e.key === "ArrowRight"
+          ? step
+          : e.key === "ArrowLeft"
+          ? -step
+          : 0;
+        const dy = e.key === "ArrowDown"
+          ? step
+          : e.key === "ArrowUp"
+          ? -step
+          : 0;
+        if (!dx && !dy) return;
+        e.preventDefault();
+        pickStop(i);
+        const p = wheelPoint(colorValue(gradientColors(look)[i] ?? look.color));
+        setColor(wheelColor(p.x + dx, p.y + dy));
       });
       return b;
     });
+    wheel.append(...stopButtons);
+    // Where a press on the wheel lands, in radii from its centre; a dot
+    // taken off-centre keeps the pointer where it took it.
+    let grab: { dx: number; dy: number } | null = null;
+    const pointAt = (e: PointerEvent) => {
+      const r = wheel.getBoundingClientRect();
+      const radius = r.width / 2;
+      return {
+        x: (e.clientX + (grab?.dx ?? 0) - (r.left + radius)) / radius,
+        y: (e.clientY + (grab?.dy ?? 0) - (r.top + radius)) / radius,
+      };
+    };
+    wheel.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      const dot = (e.target as Element).closest?.(".hsc-stop") as
+        | HTMLElement
+        | null;
+      if (dot) {
+        pickStop(Number(dot.dataset.index));
+        const d = dot.getBoundingClientRect();
+        grab = {
+          dx: d.left + d.width / 2 - e.clientX,
+          dy: d.top + d.height / 2 - e.clientY,
+        };
+      } else {
+        grab = { dx: 0, dy: 0 };
+        const p = pointAt(e);
+        setColor(wheelColor(p.x, p.y));
+      }
+      stopButtons[stopIndex]?.focus();
+      try {
+        wheel.setPointerCapture(e.pointerId);
+      } catch {
+        // A synthetic pointer cannot be captured; the moves still come.
+      }
+    });
+    wheel.addEventListener("pointermove", (e) => {
+      if (!grab || !(e.buttons & 1)) return;
+      const p = pointAt(e);
+      setColor(wheelColor(p.x, p.y));
+    });
+    const drop = () => {
+      grab = null;
+    };
+    wheel.addEventListener("pointerup", drop);
+    wheel.addEventListener("lostpointercapture", drop);
     const addStopButton = h(doc, "button", "hsc-stop-add");
     addStopButton.type = "button";
     addStopButton.setAttribute("aria-label", tr("Add a colour"));
@@ -231,7 +305,12 @@ export function openSpaceCard(
       stopIndex = Math.min(stopIndex, gradientColors(look).length - 1);
       paint();
     });
-    stopsRow.append(...stopButtons, addStopButton, removeStopButton);
+    // Beside the wheel: add and remove, and the selected colour's hex.
+    const side = h(doc, "div", "hsc-wheel-side");
+    const stopTools = h(doc, "div", "hsc-stop-tools");
+    stopTools.append(addStopButton, removeStopButton);
+    side.append(stopTools);
+    stopsRow.append(wheel, side);
 
     // The gradient's angle: a dial (drag, arrows) and eight directions.
     const angleLabel = h(doc, "p", "hsc-label", tr("Orientation"));
@@ -424,7 +503,14 @@ export function openSpaceCard(
       }
       if (free) custom.style.setProperty("--swatch", editing);
       else custom.style.removeProperty("--swatch");
-      hexRow.hidden = !free && !hexOpen;
+      // A gradient shows the selected colour's hex beside the wheel, where
+      // it moves nothing while a dot is dragged.
+      const gradient = kind === "gradient";
+      if (gradient && hexRow.parentNode !== side) side.append(hexRow);
+      if (!gradient && hexRow.previousElementSibling !== colors) {
+        colors.after(hexRow);
+      }
+      hexRow.hidden = !gradient && !free && !hexOpen;
       hexRow.style.setProperty("--swatch", editing);
       if (doc.activeElement !== hexInput) {
         hexInput.value = editing;
@@ -435,7 +521,6 @@ export function openSpaceCard(
       }
       glow.setAttribute("aria-checked", String(glowOn));
       // The gradient's own rows.
-      const gradient = kind === "gradient";
       stopsRow.hidden = !gradient;
       colorLabel.textContent = gradient
         ? tr(stopNames[stopIndex] ?? "Colour")
@@ -445,9 +530,14 @@ export function openSpaceCard(
       stopButtons.forEach((b, i) => {
         b.hidden = i >= colours.length;
         if (i < colours.length) {
-          b.style.setProperty("--swatch", colorValue(colours[i]));
+          const value = colorValue(colours[i]);
+          const p = wheelPoint(value);
+          b.style.setProperty("--swatch", value);
+          b.style.setProperty("--x", String(p.x));
+          b.style.setProperty("--y", String(p.y));
+          b.setAttribute("aria-label", `${tr(stopNames[i])}, ${value}`);
         }
-        radio(b, i === stopIndex);
+        b.setAttribute("aria-pressed", String(i === stopIndex));
       });
       addStopButton.hidden = colours.length >= MAX_STOPS;
       removeStopButton.hidden = stopIndex === 0 || colours.length <= 2;
