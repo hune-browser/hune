@@ -3050,3 +3050,32 @@ Local: `check.ts`, `deno task test:host`, `strings.ts --check` green. Next CI de
 ## 2026-12-09 to 2026-12-10, RC12 and the RC13 plan
 
 RC11 (798b37b) and its QA fixes (2f316f4) were verified on an installed build; RC12 added: the peeking sidebar pushes the page and is flat (compact.css), the glow follows the first space's colour (hune-spaces sets --hune-first; sidebar.css), the address field takes 80 % of the room in a medium window (hune-theme/topbar.ts placeUrlbar, 1080 px cap), the container label next to the address is hidden, a retry in session-smoke for the discarded browsing context, the QA reminder check judged by Hune's own launch count (#49 restarts count as launches). Warm-profile bench (`bench-browsers.ts --warm`) and the perf round 1 (branch perf-v1: Hune's layer costs nothing against the bare runtime; the JS gap is the fingerprinting protection) are in #89 and docs/light.md. Hand test of RC12 by Thomas: no black window at first launch; findings in docs/prd-rc13.md. RC13 is built from branches rc13-ui and rc13-pages by agents, merged by hand; Firefox 162 (upstream-162, PR #78) stays out until RC13 is validated, a QA run on it showed one real fault (split-symmetry 6 px instead of 8) plus the old expectations fixed on gecko. perf-v2 (two built-in add-ons dropped) waits for a bench A/B. Site: compare page leads with normal-use figures, a blog with two posts, the intro flash fixed (Hero.js renders the start states before releasing the hidden state), live on hunebrowser.app.
+
+## 2026-12-10, RC15 UI (`rc15-ui`): Thomas's hand test of RC14b
+
+- **F1, Ctrl+T with the address in the sidebar.** The results showed with
+  no field above them. The launcher's `filter: blur()` on `#browser` made
+  it the containing block of the floating field, which lives in the
+  sidebar's head: the field was placed and blurred inside the page area,
+  under the page card, while the results (a popover in the top layer)
+  showed alone. The page area's parts now blur one by one and the sidebar
+  rises over the veil like the top bar; in compact mode the hidden
+  sidebar's transform is lifted for the field. The sidebar's 32 px rule
+  also beat the launcher's 48 px on `#urlbar` (a band of page under the
+  field). The selected result is rounded like Hune's menu rows.
+- **F2, folders in the full sidebar.** The selected pill in an open folder
+  is a loose tab's pill (same edges, height, rounding); Firefox's "+n"
+  counter under the selected tab of a folded group is hidden.
+- **F3, sidebar edge and narrow window.** Root cause of icons only stuck
+  on: Firefox folds its launcher under 100 px in the middle of a drag;
+  Hune's icons-only CSS then hid the splitter, so the drag never ended
+  (`launcherDragActive` stayed true) and every resize folded the sidebar
+  again. The full sidebar is now never under 140 px; a drag that ends
+  narrower folds to icons only and keeps the last width; the icons-only
+  edge pulled brings it back. The narrow-window rule folds once per
+  narrowing, honours the user's choice until the window is wide again, and
+  `getUIState()` reports the user's choice while it holds (the session
+  never keeps the rule's state).
+- QA: `hune/qa-rc15.ts` (urlbar-panel, folder-pill, folder-fold,
+  sidebar-drag, narrow-state); CI runs 48640287264, 48644092384,
+  48647360172.
