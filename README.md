@@ -47,9 +47,11 @@ The full list is in [`gecko/FEATURES.md`](gecko/FEATURES.md).
   is measured.
 - Strict tracking protection, no telemetry, uBlock Origin offered on first
   start. The few connections an idle profile makes are listed in
-  [`gecko/docs/connections.md`](gecko/docs/connections.md).
+  [`gecko/docs/connections.md`](gecko/docs/connections.md). Safe Browsing
+  (Google's malware and phishing lists) is off, so Hune does not warn about
+  dangerous sites the way Firefox does.
 - Import of bookmarks, history, passwords and open tabs from Firefox-family
-  and Chromium browsers.
+  browsers, and of bookmarks, history and passwords from Chromium browsers.
 - Firefox extensions run as they are. Mods (CSS for the interface or for
   sites) are managed in Hune's settings.
 - 12 languages. Ten are machine drafts that need a native review.

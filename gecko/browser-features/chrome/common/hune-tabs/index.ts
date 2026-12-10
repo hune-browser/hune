@@ -120,7 +120,7 @@ interface Browser {
   removeTabs(tabs: StripTab[], options?: CloseOptions): void;
   ungroupTab(tab: StripTab): void;
   explicitUnloadTabs?(tabs: TabLike[]): void | Promise<void>;
-  discardBrowser?(tab: TabLike, force: boolean): void;
+  discardBrowser?(tab: TabLike): void;
   setInitialTabTitle?(
     tab: StripTab,
     title: string,
@@ -384,15 +384,17 @@ export default class HuneTabs extends NoraComponentBase {
 
     const putToSleep = (tabs: StripTab[]) => {
       if (!tabs.length) return;
-      // Firefox's own unload first (it asks the pages); what it left awake
-      // is discarded outright, so the memory always comes back.
+      // Firefox's own unload first (it asks the pages). One page that keeps
+      // its unsaved work stops the whole batch: the others are discarded
+      // one by one, never forced, so a page with a beforeunload handler
+      // (unsaved work) stays awake (pre-release review).
       return Promise.resolve(gb.explicitUnloadTabs?.(tabs)).catch((err) => {
         console.error("[HuneTabs] sleep", err);
       }).then(() => {
         for (const tab of tabs) {
           if (tab.selected || tab.hasAttribute("pending")) continue;
           try {
-            gb.discardBrowser?.(tab, true);
+            gb.discardBrowser?.(tab);
           } catch (err) {
             console.error("[HuneTabs] discard", err);
           }

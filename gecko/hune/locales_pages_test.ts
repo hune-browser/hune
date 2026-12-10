@@ -34,6 +34,49 @@ Deno.test("every page locale has every key of fr.js", () => {
   }
 });
 
+/**
+ * The literal keys a page script passes to t() or fmt() (HuneI18n.t and the
+ * pages' `fmt`, which translates its pattern first): t("..."), fmt('...',
+ * ...). A key built at run time is not seen; a call split over lines is.
+ */
+export function literalKeys(src: string): string[] {
+  const call =
+    /(?<![\w$.])(?:t|fmt)\(\s*("(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*')\s*[,)]/g;
+  return [...src.matchAll(call)].map((m) =>
+    JSON.parse(
+      m[1].startsWith("'")
+        ? `"${m[1].slice(1, -1).replace(/\\'/g, "'").replace(/"/g, '\\"')}"`
+        : m[1],
+    )
+  );
+}
+
+Deno.test("literalKeys reads t() and fmt() keys, not other calls", () => {
+  assertEquals(
+    literalKeys(
+      `t("A"); fmt("{n} b", { n }); x.t("no"); edit("no"); t('it\\'s');\n` +
+        `fmt(\n  "C {x}",\n  { x })`,
+    ),
+    ["A", "{n} b", "it's", "C {x}"],
+  );
+});
+
+Deno.test("every literal key the pages translate is in fr.js (and so in every locale)", () => {
+  const fr = loadLocales().fr;
+  const pages = path.join(dir, "..");
+  let seen = 0;
+  for (const entry of Deno.readDirSync(pages)) {
+    if (!entry.name.endsWith(".js")) continue;
+    const keys = literalKeys(
+      Deno.readTextFileSync(path.join(pages, entry.name)),
+    );
+    seen += keys.length;
+    const missing = [...new Set(keys.filter((k) => !Object.hasOwn(fr, k)))];
+    assertEquals(missing, [], `${entry.name}: untranslated keys`);
+  }
+  assertGreater(seen, 100);
+});
+
 Deno.test("CA-02 : a mouse word in a settings shortcut is translated", () => {
   const settings = Deno.readTextFileSync(
     path.join(dir, "..", "settings.js"),

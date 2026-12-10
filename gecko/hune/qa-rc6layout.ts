@@ -25,8 +25,9 @@
 //                      over the page, the page takes its area again (E3).
 //   newtab-icon-plate  at night a dark site icon on the new tab sits on a
 //                      light plate (contrast 4.5:1 or more) (D1).
-//   favicons-auto      sites with no icon get one from the background pass,
-//                      local fixture server, no click (D2).
+//   favicons-auto      bookmarked sites with no icon get one from the
+//                      background pass, local fixture server, no click (D2);
+//                      a site known from the history only is never asked.
 //   popup-hover        while a menu is open the rows under it show no hover;
 //                      the toast layer is the top one (O5).
 //   sites-theme        web pages follow Hune's day and night; the setting
@@ -792,6 +793,18 @@ export async function checkFaviconsAuto(
   );
   const port = (server.addr as Deno.NetAddr).port;
   const pages = [`http://127.0.0.1:${port}/a`, `http://localhost:${port}/b`];
+  // A site in the history only: the background pass must not ask it.
+  let historyHits = 0;
+  const historyServer = Deno.serve(
+    { hostname: "127.0.0.1", port: 0, onListen() {} },
+    () => {
+      historyHits++;
+      return new Response(png, { headers: { "content-type": "image/png" } });
+    },
+  );
+  const historyPage = `http://127.0.0.1:${
+    (historyServer.addr as Deno.NetAddr).port
+  }/h`;
   try {
     await withHune(
       bin,
@@ -810,7 +823,7 @@ export async function checkFaviconsAuto(
           }
         >(
           m,
-          `const pages = arguments[0];
+          `const [pages, historyPage] = arguments;
            const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
            const mod = ChromeUtils.importESModule("resource://hune-modules/HuneFavicons.sys.mjs");
            const ours = (list) => list.map((s) => s.url).filter((u) => pages.some((p) => p.startsWith(new URL(u).origin)));
@@ -818,14 +831,27 @@ export async function checkFaviconsAuto(
              for (const url of pages) {
                await PlacesUtils.bookmarks.insert({ parentGuid: PlacesUtils.bookmarks.unfiledGuid, url, title: "fixture" });
              }
+             await PlacesUtils.history.insert({ url: historyPage, visits: [{ date: new Date() }] });
              const before = ours(await mod.missing());
              const run = await mod.autoFetch({ force: true });
              const after = ours(await mod.missing());
              return { before, after, run };
            })();`,
-          [pages],
+          [pages, historyPage],
         );
         d.result = result;
+        d.historyHits = historyHits;
+        if (historyHits) {
+          f.push(
+            finding(
+              "favicons-auto",
+              "the background pass asked a site known from the history only",
+              JSON.stringify({ historyHits }),
+              "blocks daily use",
+              "hune/chrome/modules/HuneFavicons.sys.mjs",
+            ),
+          );
+        }
         if (result.before.length !== pages.length) {
           f.push(
             finding(
@@ -865,6 +891,7 @@ export async function checkFaviconsAuto(
     );
   } finally {
     await server.shutdown();
+    await historyServer.shutdown();
   }
 }
 

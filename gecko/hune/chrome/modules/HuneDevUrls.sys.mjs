@@ -4,7 +4,9 @@
 // Profiles that ran a build with the dev-server new tab bug (issue 57, finding
 // 1) still carry a dev-server address (port 5186): as the new tab override
 // pref, and as tabs saved in the session. This clears the pref and sends those tabs to
-// about:newtab, once per start, and does nothing for a clean profile.
+// about:newtab, once: only on the start that finds the old pref, never again
+// after, and never on a clean profile (a developer's own localhost:5173 tab
+// is restored as it was).
 
 export const OVERRIDE_PREF = "hune.newtab.overrides.newtaburl";
 export const NEW_TAB = "about:newtab";
@@ -51,15 +53,19 @@ function geckoDeps() {
 
 export const RESTORED = "sessionstore-windows-restored";
 
-/** At startup: the pref now, the tabs once the session is restored. */
+/**
+ * At startup: the pref now and, only when the profile still carried it, the
+ * tabs once the session is restored. Returns the observer, or null.
+ */
 export function register(deps = geckoDeps()) {
+  let carried = false;
   try {
-    if (clearDevOverride(deps.prefs)) {
-      console.log(TAG, "cleared the dev-server new tab override");
-    }
+    carried = clearDevOverride(deps.prefs);
+    if (carried) console.log(TAG, "cleared the dev-server new tab override");
   } catch (e) {
     console.error(TAG, "pref", e);
   }
+  if (!carried) return null;
   const observer = {
     observe() {
       deps.obs.removeObserver(observer, RESTORED);
