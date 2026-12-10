@@ -22,13 +22,13 @@ export class HuneZoomParent extends JSWindowActorParent {
       // The browser drops a change it rounds to the same two decimals: a
       // glide's last frame never landed (the page stayed at 0.9988 for
       // 100 %, 0.904 for 90 %, and the site kept that). The level is set
-      // exactly first.
+      // exactly first (the context holds it as a 32-bit float).
       try {
         const bc = browser.browsingContext;
         if (
           (zm.useFullZoomForBrowser?.(browser) ?? zm.useFullZoom) &&
           !bc.inRDMPane &&
-          bc.fullZoom !== level
+          bc.fullZoom !== Math.fround(level)
         ) bc.fullZoom = level;
       } catch (_) {
         // The browser is going away.
