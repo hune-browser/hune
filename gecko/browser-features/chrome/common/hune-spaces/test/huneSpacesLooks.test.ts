@@ -21,6 +21,9 @@ import {
   setAngle,
   setStop,
   themeKind,
+  WHEEL_VALUE,
+  wheelColor,
+  wheelPoint,
   withTheme,
 } from "../card.ts";
 import {
@@ -157,6 +160,27 @@ function testCardGradient(): void {
   assertEquals(angleAt(0, 1), 180, "down is 180");
 }
 
+function testWheel(): void {
+  assertEquals(wheelColor(0, -1), "#E00000", "red at the top, on the rim");
+  assertEquals(wheelColor(1, 0), "#70E000", "a quarter turn: hue 90");
+  assertEquals(wheelColor(0, 0), "#E0E0E0", "the centre: no saturation");
+  assertEquals(wheelColor(0, -3), wheelColor(0, -1), "outside: the rim");
+  assertEquals(WHEEL_VALUE, 0.88, "the presets' brightness");
+  for (const hex of ["#E0763A", "#4C8CC4", "#8C7BD6", "#6F9A6B"]) {
+    const p = wheelPoint(hex);
+    assert(Math.hypot(p.x, p.y) <= 1, `${hex}: on the wheel`);
+    const back = wheelPoint(wheelColor(p.x, p.y));
+    assert(
+      Math.hypot(back.x - p.x, back.y - p.y) < 0.02,
+      `${hex}: its dot stays where it is once dragged`,
+    );
+  }
+  const at = (hex: string) => JSON.stringify(wheelPoint(hex));
+  assertEquals(at("#808080"), '{"x":0,"y":0}', "grey: the centre");
+  assertEquals(at("#FF0000"), '{"x":0,"y":-1}', "red: top of the rim");
+  assertEquals(at("#00FFFF"), '{"x":0,"y":1}', "cyan: bottom");
+}
+
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
     { name: "purposes point to existing icons and colours", fn: testPurposes },
@@ -175,6 +199,7 @@ export async function runAllTests(): Promise<void> {
       name: "RC10 B1 : up to three colours and an angle",
       fn: testCardGradient,
     },
+    { name: "RC14 P2 : the gradient's colour wheel", fn: testWheel },
   ];
   await runTests("huneSpacesLooks.test.ts", tests);
 }

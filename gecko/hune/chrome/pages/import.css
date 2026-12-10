@@ -472,6 +472,22 @@
 .what .srow[data-state="failed"] .imp-bar::after { transform: rotate(-45deg); }
 .what.running .srow.off { opacity: .45; }
 
+/* The mark takes the place of the row's box (RC14, P1): the box is inert
+   once the import starts and the mark says what became of it. Nothing is
+   kept for a mark at the end of the row, so the count and the controls sit
+   flush right before, during and after the import, and a mark that shows
+   moves nothing. */
+.ob-import .what :is(.srow, .imp-icons-row) { position: relative; }
+.ob-import .what .imp-bar {
+  position: absolute;
+  inset-inline-start: 13px;
+  top: calc(50% - 9px);
+  pointer-events: none;
+}
+.ob-import .what .srow:is([data-state="waiting"], [data-state="running"], [data-state="done"], [data-state="failed"]) input.check {
+  visibility: hidden;
+}
+
 /* The result: one line with what came in, then, in the same card, the offer
    to fetch the icons of the sites. */
 .imp-summary { margin: 12px 0 0; font-size: var(--t-body); color: var(--text-2); }
@@ -558,6 +574,7 @@
 .imp-icons-row .main .d { color: var(--muted); font-size: var(--t-sm); line-height: var(--l-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .imp-icons-row .imp-icons-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
 .imp-icons-row .imp-bar { opacity: 1; }
+.imp-icons-row[data-phase="skipped"] .imp-bar { opacity: 0; }
 .imp-icons-row[data-running="true"] .imp-bar::before {
   content: "";
   position: absolute;

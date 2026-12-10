@@ -11,6 +11,8 @@ import {
   customColor,
   defaultTheme,
   fromFlat,
+  hexToHsv,
+  hsvToHex,
   lookOfStop,
   MAX_STOPS,
   normalizeAngle,
@@ -149,6 +151,32 @@ export function angleOf(look: SpaceLook): number {
 /** The angle a point gives around a centre: 0 above, clockwise, whole degrees. */
 export function angleAt(dx: number, dy: number): number {
   return normalizeAngle(Math.atan2(dx, -dy) * 180 / Math.PI);
+}
+
+/**
+ * The brightness of the card's colour wheel (RC14, P2): the wheel holds
+ * every hue around and every saturation from its centre to its rim, at the
+ * brightness of the preset colours, so a dot dragged on it gives a colour
+ * of the same family as the swatches under it.
+ */
+export const WHEEL_VALUE = 0.88;
+
+/**
+ * Where a colour sits on the wheel, in radii from its centre: x to the
+ * right, y down. Its hue is the angle (red at the top, then clockwise, as
+ * angleAt reads it), its saturation the distance.
+ */
+export function wheelPoint(hex: string): { x: number; y: number } {
+  const [h, s] = hexToHsv(hex);
+  const a = h * Math.PI / 180;
+  const round = (n: number) => Math.round(n * 1000) / 1000 || 0;
+  return { x: round(s * Math.sin(a)), y: round(-s * Math.cos(a)) };
+}
+
+/** The colour at a point of the wheel (radii from its centre; outside, its rim). */
+export function wheelColor(x: number, y: number): string {
+  const s = Math.min(1, Math.hypot(x, y));
+  return hsvToHex([s ? angleAt(x, y) : 0, s, WHEEL_VALUE]);
 }
 
 /** A free colour typed in the card, "#RRGGBB", or null. */

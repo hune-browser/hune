@@ -926,13 +926,19 @@
     return e;
   }
 
+  const iconRows = new WeakMap();
+
   // After an import: imported bookmarks have no icon yet. The import's
   // click starts the icon pass at once (HuneImportIcons.sys.mjs, which keeps
   // it going if this page closes). One count per site, one total; "Try the
   // others again" shows only once a pass has ended with sites left, and
-  // asks every one of them again (RC6, A1 to A3).
-  async function offerIcons(box, { start = true, row = false } = {}) {
+  // asks every one of them again (RC6, A1 to A3). With `after` (the welcome
+  // tour's list, RC14 P1) the row is drawn at once and waits with the other
+  // rows; the pass starts when `after` resolves true (the bookmarks are in).
+  async function offerIcons(box, { start = true, row = false, after = null } = {}) {
     const { HuneImportIcons } = load("resource://hune-modules/HuneImportIcons.sys.mjs");
+    // A new import in the same box: the last row stops drawing into it.
+    iconRows.get(box)?.();
     box.replaceChildren();
     box.classList.toggle("imp-icons-row", row);
     // Counts only, for the checks: what the source's own icons gave.
@@ -965,8 +971,10 @@
     } else {
       box.append(note, bar, actions);
     }
+    let waiting = Boolean(after);
     const draw = (st) => {
-      box.dataset.running = String(st.running);
+      const phase = core.iconRowPhase(st, waiting);
+      box.dataset.running = String(phase !== "waiting" && st.running);
       box.dataset.total = String(st.total);
       box.dataset.found = String(st.found);
       box.dataset.done = String(st.done);
@@ -976,15 +984,20 @@
       fill.style.width = st.total ? `${Math.round((st.done / st.total) * 100)}%` : "0";
       // The bar and the status line keep their place from the first draw to
       // the end, so the box never changes height (RC10, A3).
-      const phase = core.iconPassPhase(st);
       box.dataset.phase = phase;
-      stop.hidden = !st.running;
-      again.hidden = !st.canRetry;
+      stop.hidden = phase === "waiting" || !st.running;
+      again.hidden = phase === "waiting" || !st.canRetry;
       if (count) {
-        const n = phase === "done" ? st.found : st.done;
-        count.textContent = st.total ? `${n.toLocaleString()} / ${st.total.toLocaleString()}` : "";
+        const c = core.iconRowCount(st, phase);
+        count.textContent = phase === "waiting"
+          ? t("Waiting")
+          : c
+          ? `${c.n.toLocaleString()} / ${c.total.toLocaleString()}`
+          : "";
       }
-      if (phase === "finishing") {
+      if (phase === "waiting") {
+        status.textContent = "";
+      } else if (phase === "finishing") {
         status.textContent = fmt("Finishing, {done} of {total} sites. You can continue.", { done: st.done, total: st.total });
       } else if (st.running) {
         status.textContent = fmt("{done} of {total} sites", { done: st.done, total: st.total });
@@ -998,6 +1011,7 @@
       }
     };
     const off = HuneImportIcons.subscribe(draw);
+    iconRows.set(box, off);
     addEventListener("unload", off, { once: true });
     stop.addEventListener("click", () => HuneImportIcons.cancel());
     again.addEventListener("click", () => {
@@ -1006,6 +1020,21 @@
     });
     draw(HuneImportIcons.state());
     if (!start) return;
+    // The row stays where it is to the end: skipped when the bookmarks did
+    // not come in, checked when every site already has its icon.
+    const settle = (phase, text) => {
+      off();
+      box.dataset.running = "false";
+      box.dataset.phase = phase;
+      stop.hidden = true;
+      again.hidden = true;
+      count.textContent = text;
+    };
+    if (after && !(await after)) {
+      if (row) settle("skipped", t("Skipped"));
+      else box.replaceChildren();
+      return;
+    }
     let urls = [];
     try {
       urls = await HuneImportIcons.missing();
@@ -1013,10 +1042,15 @@
       console.error("[HuneImport] icons", e?.name ?? "error");
     }
     if (!urls.length) {
-      off();
-      box.replaceChildren();
+      if (row) settle("done", "");
+      else {
+        off();
+        box.replaceChildren();
+      }
       return;
     }
+    waiting = false;
+    draw(HuneImportIcons.state());
     HuneImportIcons.start(urls).catch((e) => console.error("[HuneImport] icons", e?.name ?? "error"));
   }
 
@@ -1755,6 +1789,12 @@
         if (kinds.includes(kind) && !(kind === "passwords" && row.dataset.state)) setRow(row, "waiting");
         else delete row.dataset.state;
       }
+      // The icons are a row of the list from the start (RC14, P1): waiting
+      // with the others, fetched once the bookmarks are in.
+      let bookmarksIn = () => {};
+      if (kinds.includes("bookmarks")) {
+        offerIcons(iconsBox, { row: true, after: new Promise((ok) => (bookmarksIn = ok)) });
+      }
       const win = window.browsingContext?.isContent ? chromeWindow() : null;
       try {
         if (source.family === "gecko") {
@@ -1778,7 +1818,7 @@
         Services.prefs.setBoolPref("hune.import.done", true);
       }
       showSummary();
-      if (rows.get("bookmarks")?.dataset.state === "done") offerIcons(iconsBox, { row: true });
+      bookmarksIn(rows.get("bookmarks")?.dataset.state === "done");
       state.running = false;
       list.inert = false;
       what.inert = false;
