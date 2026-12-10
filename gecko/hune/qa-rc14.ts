@@ -1165,6 +1165,7 @@ export async function checkFolderDrop(
   // 2. On the CI, real drags with the Windows cursor, in a real window.
   await withHune(bin, {}, async (m) => {
     await run(m, FOLDER_SETUP, [3, false, "#2f8f5b"]);
+    await activate();
     await run(
       m,
       `window.__rc14Drag = { over: 0, drop: 0 };
@@ -1293,7 +1294,13 @@ const HISTORY = `
       if (line || border || shadow) rules.push({ el: el.id || el.className || el.localName, top: b.top, h: b.height, bg: s.backgroundColor });
     }
     const screen = panel.getOuterScreenRect();
-    return { rules, first: first.className || first.localName, firstTop: fr.top - pr.top, backBottom: br.bottom - pr.top,
+    // The panel's surface colour, resolved by a probe in the view.
+    const probe = document.createElementNS("http://www.w3.org/1999/xhtml", "div");
+    probe.style.cssText = "position:absolute;width:1px;height:1px;background-color:var(--arrowpanel-background, var(--panel-background))";
+    view.append(probe);
+    const surface = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return { surface, rules, first: first.className || first.localName, firstTop: fr.top - pr.top, backBottom: br.bottom - pr.top,
       backTop: br.top - pr.top, viewTop: vr.top - pr.top, panel: { x: screen.left, y: screen.top, w: screen.width, h: screen.height }, dpr: devicePixelRatio,
       bg: getComputedStyle(view).backgroundColor,
       headers: [...view.querySelectorAll(":scope > .panel-header, :scope > toolbarseparator")].map((e) => ({ el: e.localName, display: getComputedStyle(e).display })) };
@@ -1306,8 +1313,24 @@ interface History {
   backTop: number;
   backBottom: number;
   viewTop: number;
+  surface: string;
   panel: { x: number; y: number; w: number; h: number };
   dpr: number;
+}
+
+/** Brings the Hune window to the front (CI only: no foreground lock there). */
+async function activate(): Promise<void> {
+  const script = [
+    `Add-Type -Namespace HuneQa14 -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr h); [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, int f, System.IntPtr e);'`,
+    `$w = Get-Process hune -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1`,
+    `if ($w) { [HuneQa14.Win]::keybd_event(0x12, 0, 0, [System.IntPtr]::Zero); [void][HuneQa14.Win]::SetForegroundWindow($w.MainWindowHandle); [HuneQa14.Win]::keybd_event(0x12, 0, 2, [System.IntPtr]::Zero) }`,
+  ].join("; ");
+  await new Deno.Command("powershell", {
+    args: ["-NoProfile", "-NonInteractive", "-Command", script],
+    stdout: "null",
+    stderr: "null",
+  }).output();
+  await sleep(400);
 }
 
 /** Copies a rectangle of the screen (device px) to a PNG. */
@@ -1357,7 +1380,8 @@ export async function checkHistoryRule(
            await new Promise((r) => setTimeout(r, 800)); gBrowser.removeTab(t); return true; })();`,
       );
       await sleep(800);
-      const h = await run<History>(m, HISTORY);
+      if (real) await activate();
+      let h = await run<History>(m, HISTORY);
       d[theme] = h;
       if (h.rules.length) {
         bad(
@@ -1368,18 +1392,42 @@ export async function checkHistoryRule(
       if (real) {
         // The screen as the eye gets it: the panel from its top to its
         // first item, rows that are a rule.
-        const k = h.dpr;
-        const file = await screenPng(
-          Math.round(h.panel.x * k),
-          Math.round(h.panel.y * k),
-          Math.round(h.panel.w * k),
-          Math.round((h.firstTop + 30) * k),
-        );
-        const img = await decodePng(await Deno.readFile(file));
-        // The panel's own colour: just under the back row, start side.
-        const bgAt = (Math.round((h.backBottom + 2) * k) * img.width +
-          Math.round(img.width * 0.5)) * 4;
-        const bg = [img.data[bgAt], img.data[bgAt + 1], img.data[bgAt + 2]];
+        // Read only when the screen shows the panel (its surface under the
+        // back row): the window brought to the front, up to three times.
+        const surface = (/\d+, \d+, \d+/.exec(h.surface)?.[0] ?? "")
+          .split(", ").map(Number);
+        let k = h.dpr, file = "", bg: Px = [0, 0, 0];
+        let img: Image | null = null;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          if (attempt) {
+            await run(m, `PanelUI.hide(); return true;`);
+            await activate();
+            h = await run<History>(m, HISTORY);
+          }
+          k = h.dpr;
+          file = await screenPng(
+            Math.round(h.panel.x * k),
+            Math.round(h.panel.y * k),
+            Math.round(h.panel.w * k),
+            Math.round((h.firstTop + 30) * k),
+          );
+          const shot = await decodePng(await Deno.readFile(file));
+          const at = (Math.round((h.backBottom + 2) * k) * shot.width +
+            Math.round(shot.width * 0.5)) * 4;
+          bg = [shot.data[at], shot.data[at + 1], shot.data[at + 2]];
+          if (surface.length !== 3 || apart(bg, surface) <= 16) {
+            img = shot;
+            break;
+          }
+        }
+        if (!img) {
+          bad(
+            `${theme}: the screen never showed the panel (surface ${h.surface}, read ${bg})`,
+            { file: path.basename(file) },
+          );
+          await run(m, `PanelUI.hide(); return true;`);
+          return;
+        }
         // From inside the view's top edge (under the panel's ring) to the
         // first item, outside the back row's own words.
         const lines = [
