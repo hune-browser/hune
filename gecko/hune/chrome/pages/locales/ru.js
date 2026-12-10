@@ -316,6 +316,14 @@ globalThis.HuneLocales.ru = {
     "использовался сегодня",
   "used yesterday":
     "использовался вчера",
+  "used {n} days ago":
+    "использовался {n} дн. назад",
+  "{n} profiles":
+    "Профилей: {n}",
+  "{n} bookmarks added.":
+    "Добавлено закладок: {n}.",
+  "{added} passwords added, {updated} updated.":
+    "Добавлено паролей: {added}, обновлено: {updated}.",
   "Open tabs":
     "Открытые вкладки",
   "Cookies (stay signed in)":

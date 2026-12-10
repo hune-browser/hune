@@ -315,6 +315,14 @@ globalThis.HuneLocales.fr = {
     "utilisé aujourd'hui",
   "used yesterday":
     "utilisé hier",
+  "used {n} days ago":
+    "utilisé il y a {n} jours",
+  "{n} profiles":
+    "{n} profils",
+  "{n} bookmarks added.":
+    "{n} marque-pages ajoutés.",
+  "{added} passwords added, {updated} updated.":
+    "{added} mots de passe ajoutés, {updated} mis à jour.",
   "Open tabs":
     "Onglets ouverts",
   "Cookies (stay signed in)":

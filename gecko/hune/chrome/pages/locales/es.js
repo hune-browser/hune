@@ -316,6 +316,14 @@ globalThis.HuneLocales.es = {
     "usado hoy",
   "used yesterday":
     "usado ayer",
+  "used {n} days ago":
+    "usado hace {n} días",
+  "{n} profiles":
+    "{n} perfiles",
+  "{n} bookmarks added.":
+    "{n} marcadores añadidos.",
+  "{added} passwords added, {updated} updated.":
+    "{added} contraseñas añadidas, {updated} actualizadas.",
   "Open tabs":
     "Pestañas abiertas",
   "Cookies (stay signed in)":

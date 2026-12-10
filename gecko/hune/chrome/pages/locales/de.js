@@ -316,6 +316,14 @@ globalThis.HuneLocales.de = {
     "heute benutzt",
   "used yesterday":
     "gestern benutzt",
+  "used {n} days ago":
+    "vor {n} Tagen benutzt",
+  "{n} profiles":
+    "{n} Profile",
+  "{n} bookmarks added.":
+    "{n} Lesezeichen hinzugefügt.",
+  "{added} passwords added, {updated} updated.":
+    "{added} Passwörter hinzugefügt, {updated} aktualisiert.",
   "Open tabs":
     "Offene Tabs",
   "Cookies (stay signed in)":

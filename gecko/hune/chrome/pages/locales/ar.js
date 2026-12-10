@@ -316,6 +316,14 @@ globalThis.HuneLocales.ar = {
     "استُخدم اليوم",
   "used yesterday":
     "استُخدم أمس",
+  "used {n} days ago":
+    "استُخدم قبل {n} يوم",
+  "{n} profiles":
+    "ملفات التعريف: {n}",
+  "{n} bookmarks added.":
+    "أُضيفت العلامات: {n}.",
+  "{added} passwords added, {updated} updated.":
+    "أُضيفت كلمات السر: {added}، وحُدّثت: {updated}.",
   "Open tabs":
     "الألسنة المفتوحة",
   "Cookies (stay signed in)":

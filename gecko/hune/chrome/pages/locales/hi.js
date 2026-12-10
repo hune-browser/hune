@@ -316,6 +316,14 @@ globalThis.HuneLocales.hi = {
     "आज उपयोग किया",
   "used yesterday":
     "कल उपयोग किया",
+  "used {n} days ago":
+    "{n} दिन पहले उपयोग किया",
+  "{n} profiles":
+    "{n} प्रोफ़ाइल",
+  "{n} bookmarks added.":
+    "{n} बुकमार्क जोड़े गए।",
+  "{added} passwords added, {updated} updated.":
+    "{added} पासवर्ड जोड़े गए, {updated} अपडेट किए गए।",
   "Open tabs":
     "खुले टैब",
   "Cookies (stay signed in)":

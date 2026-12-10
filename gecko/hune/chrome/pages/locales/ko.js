@@ -315,6 +315,14 @@ globalThis.HuneLocales.ko = {
     "오늘 사용",
   "used yesterday":
     "어제 사용",
+  "used {n} days ago":
+    "{n}일 전 사용",
+  "{n} profiles":
+    "프로필 {n}개",
+  "{n} bookmarks added.":
+    "북마크 {n}개를 추가했습니다.",
+  "{added} passwords added, {updated} updated.":
+    "비밀번호 {added}개를 추가하고 {updated}개를 업데이트했습니다.",
   "Open tabs":
     "열린 탭",
   "Cookies (stay signed in)":

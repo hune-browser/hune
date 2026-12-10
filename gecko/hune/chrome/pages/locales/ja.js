@@ -315,6 +315,14 @@ globalThis.HuneLocales.ja = {
     "今日使用",
   "used yesterday":
     "昨日使用",
+  "used {n} days ago":
+    "{n} 日前に使用",
+  "{n} profiles":
+    "プロファイル {n} 件",
+  "{n} bookmarks added.":
+    "ブックマークを {n} 件追加しました。",
+  "{added} passwords added, {updated} updated.":
+    "パスワードを {added} 件追加し、{updated} 件更新しました。",
   "Open tabs":
     "開いているタブ",
   "Cookies (stay signed in)":

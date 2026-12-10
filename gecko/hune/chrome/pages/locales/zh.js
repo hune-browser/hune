@@ -315,6 +315,14 @@ globalThis.HuneLocales.zh = {
     "今天使用过",
   "used yesterday":
     "昨天使用过",
+  "used {n} days ago":
+    "{n} 天前使用过",
+  "{n} profiles":
+    "{n} 个配置文件",
+  "{n} bookmarks added.":
+    "已添加 {n} 个书签。",
+  "{added} passwords added, {updated} updated.":
+    "已添加 {added} 个密码，已更新 {updated} 个。",
   "Open tabs":
     "打开的标签页",
   "Cookies (stay signed in)":
