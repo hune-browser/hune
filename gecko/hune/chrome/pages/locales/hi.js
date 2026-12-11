@@ -1030,4 +1030,7 @@ globalThis.HuneLocales.hi = {
   "Sites follow Hune's theme": "साइटें Hune की थीम मानें",
   "Sites that have a dark look show it at night in Hune. Off: they follow Windows' mode.": "जिन साइटों का गहरा रूप है वे Hune की रात में उसे दिखाती हैं। बंद: वे Windows का मोड मानती हैं।",
   "Icons": "आइकन",
+  "Change browser": "ब्राउज़र बदलें",
+  "Choose the browser to import from, or continue without importing.": "वह ब्राउज़र चुनें जिससे आयात करना है, या बिना आयात किए जारी रखें।",
+  "Already imported from {names}.": "{names} से पहले ही आयात किया जा चुका है।",
 };

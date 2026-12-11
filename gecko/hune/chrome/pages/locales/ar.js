@@ -1030,4 +1030,7 @@ globalThis.HuneLocales.ar = {
   "Sites follow Hune's theme": "المواقع تتبع سمة Hune",
   "Sites that have a dark look show it at night in Hune. Off: they follow Windows' mode.": "المواقع التي لها مظهر داكن تعرضه ليلًا في Hune. عند الإيقاف: تتبع وضع Windows.",
   "Icons": "الأيقونات",
+  "Change browser": "تغيير المتصفح",
+  "Choose the browser to import from, or continue without importing.": "اختر المتصفح الذي تستورد منه، أو تابع دون استيراد.",
+  "Already imported from {names}.": "تم الاستيراد بالفعل من {names}.",
 };

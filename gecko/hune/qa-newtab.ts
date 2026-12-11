@@ -155,8 +155,9 @@ export async function checkNewTab(
   // The first launch window (T8), day and night: it opens alone, before
   // any browser window, and Hune then opens on one tab. Under Marionette it
   // opens only when asked, and is closed as with its own close button after
-  // a picture of it: the choices stay (uBlock Origin ticked by default is
-  // installed), no space is made. By night Hune is started from a link
+  // a picture of it: as "Open Hune" (RC16), the choices stay, uBlock Origin
+  // ticked by default is installed and the tour's spaces are made. By night
+  // Hune is started from a link
   // (`hune.exe <url>`): the page opens once the window has closed.
   const linkPage = Deno.serve(
     { hostname: "127.0.0.1", port: 0, onListen() {} },
@@ -193,9 +194,18 @@ export async function checkNewTab(
     run.tabsLater = await w.m.executeScript(
       "return [...gBrowser.tabs].map((t) => t.linkedBrowser.currentURI?.spec ?? '');",
     );
-    run.spaces = await w.m.executeScript(
-      "return [...(document.getElementById('hune-spaces')?.querySelectorAll('[aria-label]') ?? [])].map((e) => e.getAttribute('aria-label'));",
+    run.visibleLater = await w.m.executeScript(
+      "return gBrowser.visibleTabs.length;",
     );
+    // RC16: the close does what "Open Hune" does, the tour's spaces too.
+    run.spaces = await poll(
+      () =>
+        w.m.executeScript(
+          "return [...(document.getElementById('hune-spaces')?.querySelectorAll('[aria-label]') ?? [])].map((e) => e.getAttribute('aria-label'));",
+        ),
+      (v: string[]) => Boolean(v?.some((s) => /travail|work/i.test(s))),
+      15,
+    ) ?? [];
     if (!fromLink) {
       run.adblock = await poll(
         () =>
@@ -231,14 +241,16 @@ export async function checkNewTab(
       ? "the welcome opened again in a tab"
       : fromLink && !tabs.includes(link)
       ? "the link Hune was started with did not open"
-      : !fromLink && tabs.length !== 1
+      // RC16: each space made by the close holds its own tab; the space
+      // shown opens on one.
+      : !fromLink && run.visibleLater !== 1
       ? "Hune did not open on one tab"
       : !run.done
       ? "not marked done"
       : !fromLink && !run.adblock?.active
       ? "closed with its button: uBlock Origin (ticked by default) not installed"
-      : (run.spaces as string[]).some((s) => /travail|work/i.test(s))
-      ? "closed with its button: spaces made though their step was not confirmed"
+      : !(run.spaces as string[]).some((s) => /travail|work/i.test(s))
+      ? "closed with its button: the tour's spaces were not made (RC16: a close does what Open Hune does)"
       : "";
     if (why) {
       f.push(finding(

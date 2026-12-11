@@ -1029,4 +1029,7 @@ globalThis.HuneLocales.it = {
   "Sites follow Hune's theme": "I siti seguono il tema di Hune",
   "Sites that have a dark look show it at night in Hune. Off: they follow Windows' mode.": "I siti con un aspetto scuro lo mostrano di notte in Hune. Disattivato: seguono la modalità di Windows.",
   "Icons": "Icone",
+  "Change browser": "Cambia browser",
+  "Choose the browser to import from, or continue without importing.": "Scegli il browser da cui importare, oppure continua senza importare.",
+  "Already imported from {names}.": "Già importato da {names}.",
 };

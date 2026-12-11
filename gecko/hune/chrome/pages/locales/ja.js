@@ -1024,4 +1024,7 @@ globalThis.HuneLocales.ja = {
   "Sites follow Hune's theme": "サイトを Hune のテーマに合わせる",
   "Sites that have a dark look show it at night in Hune. Off: they follow Windows' mode.": "ダーク表示を持つサイトは Hune の夜にそれを表示します。オフ: Windows のモードに従います。",
   "Icons": "アイコン",
+  "Change browser": "ブラウザーを変更",
+  "Choose the browser to import from, or continue without importing.": "インポート元のブラウザーを選ぶか、インポートせずに続けてください。",
+  "Already imported from {names}.": "{names} からインポート済みです。",
 };

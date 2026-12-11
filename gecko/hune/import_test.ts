@@ -40,7 +40,9 @@ import {
   iconRowPhase,
   iconRowState,
   iconTargets,
+  importedNames,
   importHistory,
+  importStepAction,
   installOne,
   installQuietly,
   isAmoUrl,
@@ -1694,5 +1696,25 @@ Deno.test("RC10 A2, A5: the passwords row has no description, and the welcome ke
   );
   assert(importJs.includes("imp-csv-pick"), "the CSV button is on the row");
   const welcome = pages("welcome.js");
-  assert(welcome.includes("!importedDone"), "no second import after Back");
+  assert(
+    welcome.includes('importAction(c) === "import"'),
+    "no second import after Back: Continue asks importStepAction",
+  );
+});
+
+Deno.test("RC16: the tour imports only a chosen browser not yet imported, with something ticked", () => {
+  const base = { sources: 2, chosen: true, done: false, ticked: ["bookmarks"] };
+  assertEquals(importStepAction(base), "import");
+  // Back to an import that ran: Continue goes on (RC10, A5).
+  assertEquals(importStepAction({ ...base, done: true }), "continue");
+  // "Change browser": nothing chosen, nothing imported.
+  assertEquals(importStepAction({ ...base, chosen: false }), "continue");
+  assertEquals(importStepAction({ ...base, ticked: [] }), "continue");
+  assertEquals(importStepAction({ ...base, ticked: ["icons"] }), "continue");
+  assertEquals(importStepAction({ ...base, sources: 0 }), "continue");
+  assertEquals(
+    importedNames(["Firefox", "Zen", "Firefox", ""]),
+    "Firefox, Zen",
+  );
+  assertEquals(importedNames([]), "");
 });

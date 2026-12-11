@@ -1024,4 +1024,7 @@ globalThis.HuneLocales.ko = {
   "Sites follow Hune's theme": "사이트가 Hune 테마를 따름",
   "Sites that have a dark look show it at night in Hune. Off: they follow Windows' mode.": "어두운 모양이 있는 사이트는 Hune의 밤에 그것을 보여줍니다. 끔: Windows 모드를 따릅니다.",
   "Icons": "아이콘",
+  "Change browser": "브라우저 변경",
+  "Choose the browser to import from, or continue without importing.": "가져올 브라우저를 선택하거나 가져오지 않고 계속하세요.",
+  "Already imported from {names}.": "{names}에서 이미 가져왔습니다.",
 };

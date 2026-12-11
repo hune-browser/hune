@@ -551,6 +551,24 @@ export function rowState(ok) {
 }
 
 /**
+ * What the welcome tour's Continue does on the import step (RC16): imports
+ * only a browser that is chosen, not yet imported from in this choice, with
+ * something ticked (the Icons row alone brings nothing). Otherwise it goes
+ * on: after "Change browser", after Back to an import that ran, or with
+ * nothing found.
+ */
+export function importStepAction({ sources, chosen, done, ticked }) {
+  return sources > 0 && chosen && !done && ticked.some((k) => k !== "icons")
+    ? "import"
+    : "continue";
+}
+
+/** The previous imports of the tour, as "Already imported from" names them. */
+export function importedNames(names) {
+  return [...new Set(names.filter(Boolean))].join(", ");
+}
+
+/**
  * The last line of an import, from its rows ({ state, count }): the items
  * that came in (the counted ones), the steps that failed, the steps done,
  * and whether any row is still waiting or running.

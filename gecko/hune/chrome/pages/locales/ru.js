@@ -1031,4 +1031,7 @@ globalThis.HuneLocales.ru = {
   "Sites follow Hune's theme": "Сайты следуют теме Hune",
   "Sites that have a dark look show it at night in Hune. Off: they follow Windows' mode.": "Сайты с тёмным видом показывают его ночью в Hune. Выключено: они следуют режиму Windows.",
   "Icons": "Значки",
+  "Change browser": "Сменить браузер",
+  "Choose the browser to import from, or continue without importing.": "Выберите браузер, из которого импортировать, или продолжите без импорта.",
+  "Already imported from {names}.": "Уже импортировано из {names}.",
 };
