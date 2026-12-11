@@ -230,6 +230,7 @@ const MEASURE = `
   const col = (x, from, to) => ({ x: Math.floor(x), px: vline(x, from, to) });
   return {
     side,
+    box: (() => { const b = document.getElementById("sidebar-container").getBoundingClientRect(); return { l: b.left, r: b.right }; })(),
     collapsed: g.collapsed, x0, rows: rows.map(({ what, t, b, selected }) => ({ what, t, b, selected })),
     plate: at(L + 2, midY), lines, pills,
     start: col(L + 2, head.t + 8, last.b - 8), end: col(R - 3, head.t + 8, last.b - 8),
@@ -295,6 +296,12 @@ export function runAround(px: Px[], ok: (p: Px) => boolean): [number, number] {
 
 export interface WholeRead {
   collapsed: boolean;
+  /**
+   * The sidebar's own box (RC17): a row's pixels outside it are the
+   * window's frame round a floating sidebar, whose glow changes down the
+   * window, not the plate.
+   */
+  box?: { l: number; r: number };
   x0: number;
   rows: { what: string; t: number; b: number; selected: boolean }[];
   /** The sidebar's own pixels on a loose row, one per x from x0. */
@@ -335,7 +342,10 @@ export function wholeFaults(
   const on = (p: Px, xx: number) => apart(p, bgAt(xx)) > lim;
   for (const line of x.lines) {
     const what = `${x.rows[line.row]?.what ?? "a row"} (${line.y} px down)`;
-    const idx = line.px.flatMap((p, i) => on(p, x.x0 + i) ? [i] : []);
+    const inBox = (xx: number) => !x.box || (xx >= x.box.l && xx < x.box.r);
+    const idx = line.px.flatMap((p, i) =>
+      inBox(x.x0 + i) && on(p, x.x0 + i) ? [i] : []
+    );
     if (!idx.length) {
       out.push(`${what}: no plate at all`);
       continue;

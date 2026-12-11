@@ -3164,3 +3164,26 @@ RC11 (798b37b) and its QA fixes (2f316f4) were verified on an installed build; R
   do not show the visual zoom (the page is drawn at 100 %). CI runs
   48749628604, 48753286508, 48756647245 and 48761129593 (full QA: the
   double press still kept its word), then 48765309282 (full QA).
+
+## 2026-12-11, RC17 spacing (`rc17-spacing`): Thomas's hand test of RC16
+
+- **A hair more room in the sidebar** ("the panel is spot on, maybe a
+  little more space between things"). One token, `--hune-row-space`
+  (tokens.css), drives the gap between two loose rows of the full sidebar:
+  4 px (2 before), as the rows' padding. A folder's plate stands as far
+  from its neighbours (2 px of margin outside its top and its last row);
+  inside a plate or a split card the rows keep RC16's 2 px, so a plate is
+  still one piece. "New tab" to the pinned sites 6 px (5), to the first
+  pill 9 px with none (7), a day heading 28 px (26), the space bar 12 px
+  above (8). Pills, type, rounding and icons unchanged; icons only keeps
+  its 40 px pitch. The compact peek is the full sidebar and follows.
+- QA: `hune/qa-rc17spacing.ts` rc17-spacing (three pinned sites, six loose
+  tabs, an open folder of two, a folded folder; night, day, icons only;
+  shots). Committed first: CI 48838789071 read RC16's 2 px and 1 px. Full
+  QA 48839312174: every other check green but folder-whole in compact
+  float, whose rows were read against the sidebar's pixels out to 8 px
+  past the pills, past the floating card's edge (252 px) onto the window's
+  frame, whose glow changes down the window: the rows now 6 px lower drew
+  a different frame colour there, read as plate. folder-whole now reads a
+  row only inside the sidebar's own box (the plate's edge is still checked
+  just past the pill's end, outStart and outEnd). Round 3: 48845819126.
