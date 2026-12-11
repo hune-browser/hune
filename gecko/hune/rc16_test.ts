@@ -165,7 +165,24 @@ Deno.test("zoom-pan-select QA: faults", () => {
 
 Deno.test("zoom pan: every plain press pans; held, no selection or drag starts", () => {
   const js = read("hune/chrome/actors/HuneZoomChild.sys.mjs");
-  assert(!/e\.detail > 1/.test(js), "a second press pans too");
+  assert(
+    !/e\.detail > 1 \|\|/.test(js),
+    "a second press pans too, not left to the page",
+  );
+  // A double or triple press selected its word or paragraph despite the
+  // press being taken (CI run 48749628604): nothing is selectable then.
+  assert(/noSelect: e\.detail > 1,/.test(js));
+  assert(/user-select: none !important/.test(js));
+  assert(
+    /if \(this\.press\?\.noSelect\) this\.sheet\(NO_SELECT_SHEET, false\);/
+      .test(js),
+  );
+  assert(
+    /if \(selectionKey\(win\) !== p\.selection\) dropSelection\(win\);/.test(
+      js,
+    ),
+    "a selection made anyway is dropped as the hand moves",
+  );
   const targets = js.match(/const PRESS_TARGETS = ([^;]+);/)![1];
   for (const kept of ["a[href]", "label", "summary"]) {
     assert(!targets.includes(kept), `${kept} pans`);
@@ -179,4 +196,17 @@ Deno.test("zoom pan: every plain press pans; held, no selection or drag starts",
       .test(js),
   );
   assert(/sel\.removeAllRanges\(\)/.test(js));
+});
+
+Deno.test("zoom-pan-select QA: the RC16 run's double and triple presses fail it", () => {
+  const pan = (what: string, selection: number) => ({
+    ...good.pans[0],
+    what,
+    selection,
+  });
+  const faults = panSelectFaults({
+    ...good,
+    pans: [pan("on text", 0), pan("second", 295), pan("third", 25200)],
+  });
+  assertEquals(faults.length, 2);
 });

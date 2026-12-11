@@ -47,6 +47,13 @@ const PRESS_EVENTS = [
   "selectstart",
   "dragstart",
 ];
+/**
+ * Nothing selectable while a second or third press is held: the page's own
+ * word or paragraph selection on a double or triple press ran despite the
+ * press being taken (CI run 48749628604).
+ */
+const NO_SELECT_SHEET = "data:text/css," +
+  encodeURIComponent("*, *::before, *::after { user-select: none !important; }");
 /** The hand while the page is dragged, above any cursor the page sets. */
 const GRABBING_SHEET = "data:text/css," +
   encodeURIComponent("*, *::before, *::after { cursor: grabbing !important; }");
@@ -547,7 +554,8 @@ export class HuneZoomChild extends JSWindowActorChild {
    * selected the word under it and stretched the selection with the hand;
    * a press on a link or a label dragged it or selected its words. Every
    * press pans now, and while it is held no selection starts and nothing is
-   * dragged; a selection the press made anyway is dropped on release.
+   * dragged; a selection the press made anyway is dropped as the hand
+   * moves and on release.
    */
   onPress(e) {
     if (!e.isTrusted || e.defaultPrevented || e.button !== 0) return;
@@ -566,7 +574,13 @@ export class HuneZoomChild extends JSWindowActorChild {
       top: vv.pageTop,
       panning: false,
       selection: selectionKey(win),
+      noSelect: e.detail > 1,
     };
+    if (this.press.noSelect) {
+      this.sheet(NO_SELECT_SHEET, true);
+      // The page's own handling of the press comes next: styled by then.
+      win.document.documentElement?.getBoundingClientRect();
+    }
     for (const type of PRESS_EVENTS) win.addEventListener(type, this, true);
   }
 
@@ -583,10 +597,11 @@ export class HuneZoomChild extends JSWindowActorChild {
     if (!p.panning) {
       if (!pastPanThreshold(dx, dy)) return;
       p.panning = true;
-      this.grabbing(true);
+      this.sheet(GRABBING_SHEET, true);
     }
     e.preventDefault();
     const win = this.contentWindow;
+    if (selectionKey(win) !== p.selection) dropSelection(win);
     const vv = win?.visualViewport;
     const utils = win?.windowUtils;
     if (!vv || !utils) return;
@@ -626,20 +641,14 @@ export class HuneZoomChild extends JSWindowActorChild {
     // A plain click drops a selection, as the page's own press would have;
     // a pan keeps the one it found and drops any it made.
     const win = this.contentWindow;
-    if (!p.panning || selectionKey(win) !== p.selection) {
-      try {
-        const sel = win?.getSelection();
-        if (sel && !sel.isCollapsed) sel.removeAllRanges();
-      } catch (_) {
-        // The page is going away.
-      }
-    }
+    if (!p.panning || selectionKey(win) !== p.selection) dropSelection(win);
     this.endPress();
   }
 
   endPress() {
     const win = this.contentWindow;
-    if (this.press?.panning) this.grabbing(false);
+    if (this.press?.panning) this.sheet(GRABBING_SHEET, false);
+    if (this.press?.noSelect) this.sheet(NO_SELECT_SHEET, false);
     this.press = null;
     for (const type of PRESS_EVENTS) {
       try {
@@ -650,11 +659,11 @@ export class HuneZoomChild extends JSWindowActorChild {
     }
   }
 
-  grabbing(on) {
+  sheet(uri, on) {
     try {
       const utils = this.contentWindow?.windowUtils;
-      if (on) utils?.loadSheetUsingURIString(GRABBING_SHEET, utils.AGENT_SHEET);
-      else utils?.removeSheetUsingURIString(GRABBING_SHEET, utils.AGENT_SHEET);
+      if (on) utils?.loadSheetUsingURIString(uri, utils.AGENT_SHEET);
+      else utils?.removeSheetUsingURIString(uri, utils.AGENT_SHEET);
     } catch (_) {
       // The page is going away.
     }
@@ -687,6 +696,16 @@ function selectionKey(win) {
     return `${sel.rangeCount}:${r.startOffset}:${r.endOffset}:${sel}`;
   } catch (_) {
     return "";
+  }
+}
+
+/** Drops the page's selection, if it has one. */
+function dropSelection(win) {
+  try {
+    const sel = win?.getSelection();
+    if (sel && !sel.isCollapsed) sel.removeAllRanges();
+  } catch (_) {
+    // The page is going away.
   }
 }
 
