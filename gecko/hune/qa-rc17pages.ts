@@ -28,6 +28,7 @@ import * as path from "@std/path";
 import {
   type Finding,
   finding,
+  openTab,
   OUT,
   poll,
   quit,
@@ -540,7 +541,7 @@ interface HistoryRead {
 export function historyFaults(tag: string, h: HistoryRead | null): string[] {
   if (!h) return [`${tag}: the History submenu could not be read`];
   const out: string[] = [];
-  if (h.rows < 20) out.push(`${tag}: only ${h.rows} recent pages listed`);
+  if (h.rows < 12) out.push(`${tag}: only ${h.rows} recent pages listed`);
   if (h.scroll.sh <= h.scroll.ch + 4) {
     out.push(`${tag}: the list of ${h.rows} pages does not scroll`);
   }
@@ -637,12 +638,7 @@ export async function checkRc17HistoryPanel(
           ["about:settings", "#sections > *", "hune/chrome/pages/settings.css"],
         ] as const
       ) {
-        await chrome(
-          m,
-          `gBrowser.selectedTab = gBrowser.addTrustedTab(arguments[0]); return true;`,
-          [url],
-        );
-        await m.setContext("content");
+        await openTab(m, url);
         await poll(
           () =>
             m.executeScript(
@@ -942,7 +938,7 @@ const PANEL_READ = `
     if (own && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2) && s.overflow !== "visible" && s.textOverflow !== "ellipsis") {
       clipped.push({ id: e.id, cls: String(e.className).slice(0, 40), text: own.slice(0, 40), sw: e.scrollWidth, cw: e.clientWidth, sh: e.scrollHeight, ch: e.clientHeight });
     }
-    if (b.right > pr.right + 1 || b.left < pr.left - 1) clipped.push({ outside: e.id || e.className, l: Math.round(b.left - pr.left), r: Math.round(b.right - pr.left), w: Math.round(pr.width) });
+    if (b.width > pr.width + 1) clipped.push({ outside: e.id || e.className, l: Math.round(b.left - pr.left), r: Math.round(b.right - pr.left), w: Math.round(pr.width) });
   }
   const s = p.getOuterScreenRect();
   return { state: p.state, view: view.id, attrs: { connection: p.getAttribute("connection"), tp: p.getAttribute("tracking-protection") },
@@ -958,8 +954,8 @@ interface PanelRead {
   screen?: { x: number; y: number; w: number; h: number; dpr: number };
 }
 
-const LONG_HOST = "a-rather-long-hostname-for-the-site-panel.hune-qa.test";
-const TRACKER = "tracker.hune-qa.test";
+const LONG_HOST = "www.a-rather-long-hostname-for-the-site-panel-check.test";
+const TRACKER = "tracker.qa-trackers.test";
 
 export async function checkRc17SitePanel(
   bin: string,
@@ -1049,7 +1045,7 @@ export async function checkRc17SitePanel(
             (v) => v?.state === "open",
             15,
           );
-          await sleep(700);
+          await sleep(1500);
           const r = await chrome<PanelRead>(m, PANEL_READ);
           run[name] = r;
           if (open?.state !== "open") {

@@ -336,10 +336,15 @@
      the room the main menu's first row has. */
   padding-top: var(--panel-subview-body-padding-block);
 }
+/* RC17 (shot 80: the list stopped 58 px above the footer): Firefox gives the
+   submenu the main menu's height, so the list takes all the room left down
+   to "Show all history" (three rows at least), and hune-theme/appmenu.ts
+   sizes its rows so that room holds whole ones (--hune-recent-row). */
 :root[hune-theme] .hune-appmenu-recent {
   display: flex;
   flex-direction: column;
-  max-height: calc(var(--h-item) * 8);
+  flex: 1 1 auto;
+  min-height: calc(var(--h-item) * 3);
   overflow-y: auto;
   scrollbar-width: thin;
 }
@@ -349,7 +354,10 @@
   margin: 0;
   border-radius: 3px;
 }
-:root[hune-theme] #hune-appmenu-historyView .hune-appmenu-page { flex: none; }
+:root[hune-theme] #hune-appmenu-historyView .hune-appmenu-page {
+  flex: none;
+  min-height: var(--hune-recent-row, var(--h-item));
+}
 :root[hune-theme] #hune-appmenu-historyView > .hune-appmenu-footer {
   flex: none;
   padding: 6px var(--panel-padding);

@@ -475,12 +475,17 @@
   async function geckoBookmarks(db, browserName) {
     const { PlacesUtils } = load("resource://gre/modules/PlacesUtils.sys.mjs");
     const B = PlacesUtils.bookmarks;
-    const rows = await db.execute(
-      `SELECT b.id, b.type, b.parent, b.position, b.title, b.guid,
-              b.dateAdded, h.url
-         FROM moz_bookmarks b LEFT JOIN moz_places h ON h.id = b.fk
-        ORDER BY b.parent, b.position`,
-    );
+    // lastModified tells Firefox's untouched default bookmarks from the
+    // user's (core.isUntouchedFirefoxDefault); a profile without it is
+    // read without it.
+    const select = (modified) =>
+      db.execute(
+        `SELECT b.id, b.type, b.parent, b.position, b.title, b.guid,
+                b.dateAdded, ${modified ? "b.lastModified" : "NULL"} AS modified, h.url
+           FROM moz_bookmarks b LEFT JOIN moz_places h ON h.id = b.fk
+          ORDER BY b.parent, b.position`,
+      );
+    const rows = await select(true).catch(() => select(false));
     const nodes = rows.map((r) => ({
       id: r.getResultByName("id"),
       type: r.getResultByName("type"),
@@ -488,6 +493,7 @@
       title: r.getResultByName("title") ?? "",
       guid: r.getResultByName("guid"),
       added: r.getResultByName("dateAdded"),
+      modified: r.getResultByName("modified"),
       url: r.getResultByName("url"),
     }));
     const { roots, count } = core.geckoBookmarkTree(nodes, await bookmarkedUrls(), {

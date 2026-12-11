@@ -309,60 +309,124 @@
 /* ------------------------------------------------------------ site panel */
 
 /* The shield's panel (Firefox's trust panel, with Hune's permissions
-   section from hune-site): the site and its connection, one card that says
-   in a word what protects the page (sage when blocking works, rose on a
-   warning, plain when it is off), the permissions the site holds, the
-   protection switch and clearing the site's data. Hune's colours and
-   shapes, no Firefox illustration. */
+   section from hune-site), redrawn in RC17 (Thomas, shot 79: "redo the UI
+   of the site security panel?"). From the top: the site (its name, the
+   connection as a chip, sage when secure, rose when not), one protection
+   card (a shield on its plate, what protects the page, the trackers
+   blocked as a row of the card with "Show all" as a quiet button; sage
+   when blocking works, rose on a warning, plain when it is off), the
+   permissions the site holds, the protection switch on a quiet tile, then
+   the actions as rows with their icons. Hune's colours and shapes, no
+   Firefox illustration; every function and string is Firefox's. */
 :root[hune-theme] #trustpanel-popup {
-  min-width: 340px;
+  --hune-site-gap: 8px;
+  min-width: 352px;
+  max-width: 400px;
   font: 400 var(--t-ui)/var(--l-ui) var(--font-sans);
   color: var(--text);
 }
 
 :root[hune-theme] #trustpanel-header-section {
-  padding: 6px 6px 8px;
+  padding: 8px 8px 10px;
 }
 
+/* The site: its name on the left, the connection chip on the right. */
 :root[hune-theme] #trustpanel-header-row {
   align-items: center;
-  gap: 8px;
-  padding-block: 4px;
-  padding-inline: 10px 4px;
+  gap: 10px;
+  min-height: 44px;
+  padding-block: 2px 6px;
+  padding-inline: 8px 0;
 }
 
 :root[hune-theme] #trustpanel-popup-host-wrapper {
+  flex: 1;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+}
+
+:root[hune-theme] #trustpanel-popup-host-wrapper > image {
+  flex: none;
+  width: 16px;
+  height: 16px;
 }
 
 :root[hune-theme] #trustpanel-popup-host {
-  font: 600 var(--t-body)/var(--l-body) var(--font-sans);
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 15px/20px var(--font-sans);
+  letter-spacing: -.005em;
   color: var(--text);
 }
 
 :root[hune-theme] #trustpanel-popup-connection {
-  min-height: var(--h-sm);
+  --hune-chip-bg: color-mix(in srgb, var(--tint-sage) 100%, transparent);
+  --hune-chip-ink: var(--tint-sage-ink);
+  flex: none;
+  min-height: 28px;
+  max-width: 190px;
   margin: 0;
-  padding: 0 10px;
-  border-radius: var(--r-sm);
-  background: var(--hover);
-  color: var(--text-2);
-  font-size: var(--t-sm);
+  padding-block: 0;
+  padding-inline: 10px 6px;
+  gap: 6px;
+  border-radius: 999px;
+  background: var(--hune-chip-bg);
+  color: var(--hune-chip-ink);
+  font: 500 var(--t-sm)/var(--l-sm) var(--font-sans);
 }
 
-:root[hune-theme] #trustpanel-popup-connection:hover {
-  background: var(--press);
+:root[hune-theme] #trustpanel-popup:not([connection="secure"]) #trustpanel-popup-connection {
+  --hune-chip-bg: var(--tint-rose);
+  --hune-chip-ink: var(--tint-rose-ink);
 }
 
+:root[hune-theme] #trustpanel-popup:is([connection="chrome"], [connection="file"], [connection="extension"], [connection="associated"]) #trustpanel-popup-connection {
+  --hune-chip-bg: var(--hover);
+  --hune-chip-ink: var(--text-2);
+}
+
+:root[hune-theme] #trustpanel-popup-connection:not([disabled]):hover {
+  background: color-mix(in srgb, var(--hune-chip-bg) 100%, var(--hune-chip-ink) 12%);
+}
+
+:root[hune-theme] #trustpanel-popup-connection:not([disabled]):hover:active {
+  background: color-mix(in srgb, var(--hune-chip-bg) 100%, var(--hune-chip-ink) 22%);
+}
+
+:root[hune-theme] #trustpanel-connection-icon {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  -moz-context-properties: fill;
+  fill: currentColor;
+}
+
+:root[hune-theme] #trustpanel-connection-label {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+}
+
+:root[hune-theme] #trustpanel-popup-connection.subviewbutton-nav::after {
+  margin-inline-start: 0;
+  opacity: .8;
+}
+
+/* The protection card. */
 :root[hune-theme] #trustpanel-graphic-section {
   --hune-site-bg: var(--tint-sage);
   --hune-site-ink: var(--tint-sage-ink);
   --hune-site-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l7 3v5.5c0 4.4-3 7.6-7 9.5-4-1.9-7-5.1-7-9.5V6z'/%3E%3Cpath d='M9 12l2.2 2.2L15.5 10'/%3E%3C/svg%3E");
   margin: 0 4px;
-  padding: 14px;
+  padding: 16px;
   border: 0 !important;
-  border-radius: var(--r-tile);
+  border-radius: 20px;
   background: var(--hune-site-bg) !important;
   color: var(--hune-site-ink);
 }
@@ -380,7 +444,7 @@
 }
 
 :root[hune-theme] #trustpanel-graphic-section .trustpanel-card-main {
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
 }
 
@@ -388,18 +452,39 @@
   display: none !important;
 }
 
+/* The shield in the card's ink, on a round plate of that ink, lighter. */
+:root[hune-theme] #trustpanel-graphic-section .trustpanel-card-main {
+  position: relative;
+}
+
+:root[hune-theme] #trustpanel-graphic-section .trustpanel-card-main::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--hune-site-ink) 14%, transparent);
+}
+
 :root[hune-theme] #trustpanel-graphic-image-legacy {
   display: block !important;
+  position: relative;
   flex: none;
-  width: 28px;
-  height: 28px;
-  margin: 0;
+  width: 20px;
+  height: 20px;
+  margin: 8px;
   background: var(--hune-site-ink) !important;
-  mask: var(--hune-site-icon) center / 28px no-repeat;
+  mask: var(--hune-site-icon) center / 20px no-repeat;
+  list-style-image: none !important;
 }
 
 :root[hune-theme] #trustpanel-graphic-section-text {
+  flex: 1;
+  min-width: 0;
   margin: 0;
+  padding-top: 1px;
   gap: 2px;
 }
 
@@ -412,64 +497,146 @@
 :root[hune-theme] #trustpanel-graphic-section :is(#trustpanel-description, #trustpanel-blocker-section label:not(.trustpanel-header)) {
   margin: 0;
   color: var(--hune-site-ink) !important;
-  opacity: .82;
+  opacity: .8;
   font-size: var(--t-sm);
   line-height: var(--l-sm);
 }
 
+/* The trackers blocked: a row of the card under a hairline, not a card of
+   its own; the count in the card's ink, "Show all" a quiet pill. */
 :root[hune-theme] #trustpanel-graphic-section .trustpanel-card-divided {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid color-mix(in srgb, var(--hune-site-ink) 18%, transparent);
+  margin: 14px 0 0;
+  padding: 12px 0 0;
+  border: 0 !important;
+  border-top: 1px solid color-mix(in srgb, var(--hune-site-ink) 18%, transparent) !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+:root[hune-theme] #trustpanel-blocker-section {
+  gap: 4px;
+  margin: 0;
+  padding: 0 !important;
+  border: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+}
+
+:root[hune-theme] #trustpanel-blocker-section .trustpanel-header {
+  font: 600 var(--t-ui)/var(--l-ui) var(--font-sans);
 }
 
 :root[hune-theme] #trustpanel-blocker-see-all {
-  margin-top: 8px;
+  align-self: flex-end;
+  min-height: 28px;
+  margin: 6px 0 0;
+  padding: 0 12px;
+  border: 0 !important;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--hune-site-ink) 12%, transparent) !important;
+  color: var(--hune-site-ink) !important;
+  font: 600 var(--t-sm)/var(--l-sm) var(--font-sans);
+  box-shadow: none !important;
 }
 
+:root[hune-theme] #trustpanel-blocker-see-all:hover {
+  background: color-mix(in srgb, var(--hune-site-ink) 20%, transparent) !important;
+}
+
+:root[hune-theme] #trustpanel-blocker-see-all:hover:active {
+  background: color-mix(in srgb, var(--hune-site-ink) 28%, transparent) !important;
+}
+
+/* The protection switch, on a quiet tile under the card. */
 :root[hune-theme] #trustpanel-toggle-section {
-  padding: 12px 14px 6px;
+  margin: var(--hune-site-gap) 4px 0;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--surface);
 }
 
 :root[hune-theme] #trustpanel-toggle-checkbox-container {
   align-items: center;
+  gap: 12px;
 }
 
 :root[hune-theme] #trustpanel-etp-label {
+  flex: 1;
+  min-width: 0;
   margin: 0;
   font: 600 var(--t-ui)/var(--l-ui) var(--font-sans);
 }
 
 :root[hune-theme] #trustpanel-etp-description {
-  margin: 2px 0 0;
+  margin: 4px 0 0;
   color: var(--muted);
   font-size: var(--t-sm);
   line-height: var(--l-sm);
 }
 
 :root[hune-theme] #trustpanel-popup toolbarseparator {
-  margin: 6px 10px;
+  margin: 6px 12px;
   padding: 0;
   border: 0;
   height: 1px;
   background: var(--hune-popup-line);
 }
 
+/* The actions: rows with an icon, the words, then the arrow at the end. */
 :root[hune-theme] #trustpanel-popup .subviewbutton {
   min-height: var(--h-item);
   margin: 0 4px;
   padding: 0 10px;
+  gap: 10px;
   border-radius: var(--r-sm);
   color: var(--text);
   font-size: var(--t-ui);
 }
 
-:root[hune-theme] #trustpanel-popup .subviewbutton:not([disabled]):is(:hover, [_moz-menuactive]) {
+:root[hune-theme] #trustpanel-popup .subviewbutton:not(#trustpanel-popup-connection) > .toolbarbutton-text {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  text-align: start;
+}
+
+:root[hune-theme] #trustpanel-popup .subviewbutton:not([disabled]):not(#trustpanel-popup-connection):is(:hover, [_moz-menuactive]) {
   background: var(--hover);
 }
 
-:root[hune-theme] #trustpanel-popup .subviewbutton:not([disabled]):hover:active {
+:root[hune-theme] #trustpanel-popup .subviewbutton:not([disabled]):not(#trustpanel-popup-connection):hover:active {
   background: var(--press);
+}
+
+:root[hune-theme] #trustpanel-popup .subviewbutton[disabled] {
+  opacity: .5;
+}
+
+:root[hune-theme] :is(#trustpanel-clear-cookies-button, #hune-forget-site, #trustpanel-privacy-link) > .toolbarbutton-icon {
+  display: none;
+}
+
+:root[hune-theme] :is(#trustpanel-clear-cookies-button, #hune-forget-site, #trustpanel-privacy-link)::before {
+  content: "";
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: var(--icon);
+  mask: var(--hune-site-row-icon) center / 16px no-repeat;
+}
+
+:root[hune-theme] #trustpanel-clear-cookies-button {
+  --hune-site-row-icon: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%2016'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M8%202a6%206%200%201%200%206%206%202%202%200%200%201-2-2%202%202%200%200%201-2-2%202%202%200%200%201-2-2z'/%3E%3Cpath%20d='M5.5%207.5h.01M8%2010.5h.01M10.5%209h.01M6%2010h.01'/%3E%3C/svg%3E");
+}
+
+:root[hune-theme] #hune-forget-site {
+  --hune-site-row-icon: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%2016'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M2.5%204.5h11M6%204.5V3h4v1.5M4%204.5l.7%208.5h6.6l.7-8.5M6.8%207v3.5M9.2%207v3.5'/%3E%3C/svg%3E");
+}
+
+:root[hune-theme] #trustpanel-privacy-link {
+  --hune-site-row-icon: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%2016'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M3%204.5h5M11%204.5h2M3%2011.5h2M8%2011.5h5'/%3E%3Ccircle%20cx='9.5'%20cy='4.5'%20r='1.5'/%3E%3Ccircle%20cx='6.5'%20cy='11.5'%20r='1.5'/%3E%3C/svg%3E");
 }
 
 /* Hune's section (hune-site/index.ts): the permissions the site holds. */

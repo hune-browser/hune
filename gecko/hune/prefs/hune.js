@@ -330,6 +330,15 @@ pref("browser.search.serpEventTelemetryCategorization.enabled", false);
 // ---------------------------------------------------------------------------
 // The bookmarks bar under the address bar, always (Thomas, 2026-12-03).
 pref("browser.toolbars.bookmarks.visibility", "always");
+// No default bookmarks at any start (RC17, shot 81). The policy
+// NoDefaultBookmarks (policies.json) keeps default-bookmarks.html out of a
+// new or rebuilt places.sqlite; these two keep Firefox's startup from
+// replacing the bookmarks with that set or with a bookmarks.html left in
+// the profile (PlacesBrowserStartup). Firefox's own defaults, written here
+// so no later default can turn them on. Firefox's default set in an
+// imported profile is left behind by the importer (HuneImportCore).
+pref("browser.bookmarks.restore_default_bookmarks", false);
+pref("browser.places.importBookmarksHTML", false);
 pref("browser.startup.page", 3);
 pref("browser.tabs.warnOnClose", false);
 pref("browser.shell.checkDefaultBrowser", false);

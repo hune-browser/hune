@@ -83,6 +83,22 @@ export const MENU_ORDER = [
 
 const RECENT_TABS = 3;
 const RECENT_PAGES = 15;
+
+/**
+ * The height of a recent page's row so the list's room holds whole rows
+ * (RC17): null when every row fits at its own height; otherwise the room
+ * shared by as many rows as fit (each a few pixels taller, never shorter).
+ */
+export function recentRowHeight(
+  room: number,
+  row: number,
+  rows: number,
+): number | null {
+  if (row <= 0 || room <= 0 || rows * row <= room + 0.5) return null;
+  const n = Math.floor((room + 0.5) / row);
+  if (n < 1) return null;
+  return Math.floor((room / n) * 100) / 100;
+}
 const TITLE_MAX = 44;
 
 type OpenTab = (url: string) => void;
@@ -480,23 +496,43 @@ ${p.url}`,
     syncTheme();
   };
 
+  // RC17 (shot 80): the submenu has the main menu's height, so the list
+  // takes the room down to "Show all history" (menus.css) in whole rows.
+  const fitRecent = () => {
+    const list = doc.querySelector<HTMLElement>(
+      `#${HISTORY_VIEW} .hune-appmenu-recent`,
+    );
+    if (!list) return;
+    list.style.removeProperty("--hune-recent-row");
+    const first = list.firstElementChild?.getBoundingClientRect().height ?? 0;
+    const row = recentRowHeight(list.clientHeight, first, list.children.length);
+    if (row) list.style.setProperty("--hune-recent-row", `${row}px`);
+  };
   const onShowing = (e: Event) => {
     const id = (e.target as Element | null)?.id;
     if (id === MAIN_VIEW) {
       fill();
       startMemory();
-    } else if (id === HISTORY_VIEW) fillHistory();
+    } else if (id === HISTORY_VIEW) {
+      fillHistory();
+      win.requestAnimationFrame(fitRecent);
+    }
+  };
+  const onShown = (e: Event) => {
+    if ((e.target as Element | null)?.id === HISTORY_VIEW) fitRecent();
   };
   const onHiding = (e: Event) => {
     if ((e.target as Element | null)?.id === MAIN_VIEW) stopMemory();
   };
   doc.addEventListener("ViewShowing", onShowing, true);
+  doc.addEventListener("ViewShown", onShown, true);
   doc.addEventListener("ViewHiding", onHiding, true);
   fill();
 
   return () => {
     stopMemory();
     doc.removeEventListener("ViewShowing", onShowing, true);
+    doc.removeEventListener("ViewShown", onShown, true);
     doc.removeEventListener("ViewHiding", onHiding, true);
     const own = [
       THEME_ITEM,
