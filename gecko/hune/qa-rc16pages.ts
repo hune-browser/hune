@@ -143,8 +143,11 @@ const TOUR_CLICK = `
   const r = e.getBoundingClientRect();
   if (!r.width || !r.height) return false;
   const x = r.left + r.width / 2, y = r.top + r.height / 2;
-  w.windowUtils.sendMouseEvent("mousedown", x, y, 0, 1, 0);
-  w.windowUtils.sendMouseEvent("mouseup", x, y, 0, 1, 0);
+  // Firefox 161 dropped windowUtils.sendMouseEvent (hune/autotest-browser.ts).
+  for (const [type, buttons] of [["mousedown", 1], ["mouseup", 0]]) {
+    w.synthesizeMouseEvent(type, x, y, { button: 0, buttons, clickCount: 1 },
+      { toWindow: true, isAsyncEnabled: false });
+  }
   return true;`;
 const TOUR_STEP = `
   return window.__rc16tour?.document?.querySelector(".step:not([hidden])")?.dataset.step ?? "";`;
