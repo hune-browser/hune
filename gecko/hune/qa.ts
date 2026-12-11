@@ -204,6 +204,12 @@
 //               edge dragged narrow folds to icons only and pulled brings
 //               it back, never stuck; the narrow-window rule an overlay the
 //               user can always leave (F3).
+//   folder-whole  Thomas's RC15 test (RC16, hune/qa-rc16.ts): a folder in
+//               the full sidebar is one plate, open or folded, read from
+//               painted pixels: every row from a loose pill's start edge to
+//               its end edge with no hole, unbroken down both sides, the
+//               selected pill a loose one; the folder made from the panel's
+//               "New folder" and folded by a click, as Thomas did (shot 74).
 //   ctrltab-ring  the Ctrl+Tab panel and the list of all tabs on the CI screen:
 //               one ring line on each side of the panel, none around the
 //               selected tile, clear of the ring, no halo on the words.
@@ -433,6 +439,7 @@ import {
   checkSidebarDrag,
   checkUrlbarPanel,
 } from "./qa-rc15.ts";
+import { checkFolderWhole } from "./qa-rc16.ts";
 import {
   checkRuleFieldGap,
   checkRuleHoverStatus,
@@ -472,6 +479,7 @@ export * from "./qa-rc10c.ts";
 export * from "./qa-rc13.ts";
 export * from "./qa-rc14.ts";
 export * from "./qa-rc15.ts";
+export * from "./qa-rc16.ts";
 export * from "./qa-rules.ts";
 
 /** Runs a command and writes step-<name>.json (CI steps in the report). */
@@ -727,6 +735,7 @@ async function main(): Promise<void> {
   await go("urlbar-panel", (d, f) => checkUrlbarPanel(bin, d, f));
   await go("folder-pill", (d, f) => checkFolderPill(bin, d, f));
   await go("folder-fold", (d, f) => checkFolderFold(bin, d, f));
+  await go("folder-whole", (d, f) => checkFolderWhole(bin, d, f));
   await go("sidebar-drag", (d, f) => checkSidebarDrag(bin, d, f));
   await go("narrow-state", (d, f) => checkNarrowState(bin, d, f));
   await go("rc14-import-icons", (d, f) => checkRc14ImportIcons(bin, d, f));
