@@ -3193,4 +3193,6 @@ RC11 (798b37b) and its QA fixes (2f316f4) were verified on an installed build; R
 - QA: `hune/qa-rc17urlbar.ts` (urlbar-typed, zoom-pill-shown, icon-fade).
   urlbar-typed failed on the RC16 code (CI 48837369562: 36 findings, the
   first result over the field in compact "full", the sidebar field gone in
-  full screen), then passed (48843285287, 48846395328).
+  full screen), then passed (48843285287, 48846395328). Full QA
+  48851666691: only zoom-pill and prelaunch, their first page left blank
+  (#49); zoom-pill passed on the same zoom code in 48843285287.
