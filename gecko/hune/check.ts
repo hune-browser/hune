@@ -113,6 +113,7 @@ const STEPS: [string, string[]][] = [
   ["rc16 tests", ["test", "-A", SLOPPY, "hune/rc16_test.ts"]],
   ["rc16 misc tests", ["test", "-A", SLOPPY, "hune/rc16misc_test.ts"]],
   ["rc16 pages tests", ["test", "-A", SLOPPY, "hune/rc16pages_test.ts"]],
+  ["rc17 pages tests", ["test", "-A", SLOPPY, "hune/rc17pages_test.ts"]],
 ];
 
 let failed = 0;

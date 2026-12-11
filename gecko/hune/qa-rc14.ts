@@ -1552,7 +1552,7 @@ interface History {
 }
 
 /** Brings the Hune window to the front (CI only: no foreground lock there). */
-async function activate(): Promise<void> {
+export async function activate(): Promise<void> {
   const script = [
     `Add-Type -Namespace HuneQa14 -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr h); [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, int f, System.IntPtr e);'`,
     `$w = Get-Process hune -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1`,
@@ -1567,7 +1567,7 @@ async function activate(): Promise<void> {
 }
 
 /** Copies a rectangle of the screen (device px) to a PNG. */
-async function screenPng(x: number, y: number, w: number, h: number) {
+export async function screenPng(x: number, y: number, w: number, h: number) {
   const file = path.join(OUT, "shots", `rc14-screen-${Date.now()}.png`);
   Deno.mkdirSync(path.dirname(file), { recursive: true });
   const script = `Add-Type -AssemblyName System.Drawing; ` +
