@@ -614,6 +614,10 @@
   opacity: .5;
 }
 
+:root[hune-theme] #trustpanel-popup .subviewbutton-nav:not(#trustpanel-popup-connection)::after {
+  margin-inline-start: auto;
+}
+
 :root[hune-theme] :is(#trustpanel-clear-cookies-button, #hune-forget-site, #trustpanel-privacy-link) > .toolbarbutton-icon {
   display: none;
 }

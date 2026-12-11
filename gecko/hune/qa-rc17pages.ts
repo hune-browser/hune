@@ -941,7 +941,13 @@ const PANEL_READ = `
     if (b.width > pr.width + 1) clipped.push({ outside: e.id || e.className, l: Math.round(b.left - pr.left), r: Math.round(b.right - pr.left), w: Math.round(pr.width) });
   }
   const s = p.getOuterScreenRect();
-  return { state: p.state, view: view.id, attrs: { connection: p.getAttribute("connection"), tp: p.getAttribute("tracking-protection") },
+  const anchor = document.getElementById("trustpanel-toggle")?.closest("panel") ? document.getElementById("trust-icon-container") ?? document.getElementById("identity-box") : null;
+  const ws = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { x: Math.round(b.left + mozInnerScreenX), w: Math.round(b.width) }; };
+  const hidden = [...p.querySelectorAll("#trustpanel-graphic-section [id]")].filter((e) => !e.getClientRects().length).map((e) => e.id);
+  const sizes = { popupMin: getComputedStyle(p).minWidth, popupMax: getComputedStyle(p).maxWidth,
+    mv: (() => { const v = p.querySelector("panelmultiview, .panel-viewcontainer"); return v ? getComputedStyle(v).maxWidth + "/" + Math.round(v.getBoundingClientRect().width) : null; })(),
+    anchor: ws(anchor), win: { x: screenX, w: outerWidth }, dir: getComputedStyle(p).direction };
+  return { hidden, sizes, state: p.state, view: view.id, attrs: { connection: p.getAttribute("connection"), tp: p.getAttribute("tracking-protection") },
     w: Math.round(pr.width), h: Math.round(pr.height), parts: parts.slice(0, 80), clipped,
     screen: { x: s.left, y: s.top, w: s.width, h: s.height, dpr: devicePixelRatio } };`;
 
@@ -1008,6 +1014,8 @@ export async function checkRc17SitePanel(
           "urlclassifier.trackingTable.testEntries": TRACKER,
           "urlclassifier.trackingAnnotationTable.testEntries": TRACKER,
           "privacy.trackingprotection.enabled": true,
+          // The http page is the http variant, not HTTPS-Only's error page.
+          "dom.security.https_only_mode": false,
         },
       });
       const { m } = s;
@@ -1062,6 +1070,33 @@ export async function checkRc17SitePanel(
             );
           }
           if (name === "http") {
+            // The trackers' row, shown as two blocked trackers would show
+            // it when the page had none to block (a shot to judge, only).
+            const forced = await chrome<unknown>(
+              m,
+              `const sec = document.getElementById("trustpanel-blocker-section");
+               if (!sec) return "no blocker section";
+               if (sec.getClientRects().length) return "shown";
+               const out = [];
+               for (const e of [sec, ...sec.querySelectorAll("*")]) {
+                 if (e.hidden) { e.hidden = false; out.push(e.id || e.localName); }
+                 const id = e.getAttribute("data-l10n-id");
+                 if (id) document.l10n.setAttributes(e, id, { count: 2, number: 2 });
+               }
+               const card = sec.closest(".trustpanel-card-divided") ?? sec.parentElement;
+               if (card?.hidden) card.hidden = false;
+               return { unhidden: out, html: sec.outerHTML.slice(0, 2500) };`,
+            );
+            run.blockerForced = forced;
+            await sleep(800);
+            const fr = await chrome<PanelRead>(m, PANEL_READ);
+            run.blocker = fr;
+            if (real && fr.screen) {
+              run["blocker-shot"] = await screenShot(
+                fr.screen,
+                `site-blocker-${tag}`,
+              );
+            }
             // The trackers' list ("Show all").
             const went = await chrome<boolean>(
               m,
