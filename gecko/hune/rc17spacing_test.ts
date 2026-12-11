@@ -59,7 +59,7 @@ function layout(space: number): SpacingRead {
   return {
     expanded: true,
     newtab: { t: 50, b: 82, h: 32 },
-    pinned: null,
+    pinned: { t: 88, b: 129, h: 41 },
     loose: [l1, l2, l3, l4, l5, l6],
     open,
     folded,

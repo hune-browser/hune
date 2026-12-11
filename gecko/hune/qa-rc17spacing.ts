@@ -6,8 +6,8 @@
 //                  an open folder of two tabs and a folded folder, night and
 //                  day: two loose pills stand --hune-row-space (4 px) apart,
 //                  a folder's plate as far from the pill next to it, "New
-//                  tab" 8 px from the next pill when no pinned site is
-//                  there; every pill stays 32 px, and inside the open
+//                  tab" 6 px from the pinned sites and 9 px from the next
+//                  pill when there is none (RC16: 5 and 7); every pill stays 32 px, and inside the open
 //                  folder's plate the rows keep RC16's 2 px (one piece).
 //                  Icons only keeps its 40 px pitch (8 px between pills).
 //                  Each pass leaves a window shot and a zoomed shot of the
@@ -37,8 +37,14 @@ const QUIET = {
 export const ROW_SPACE = 4;
 /** Inside a folder's plate: RC16's rhythm, unchanged. */
 export const PLATE_ROW_SPACE = 2;
-/** "New tab" to the first pill under it (no pinned site). */
-export const NEWTAB_SPACE = 8;
+/**
+ * "New tab" to the first pill under it with no pinned site: its 6 px margin
+ * (5 in RC16), the empty pinned box's 1 px and the row's half gap, 2 px (1
+ * in RC16): RC16 read 7 on CI.
+ */
+export const NEWTAB_SPACE = 9;
+/** "New tab" to the pinned sites' box (5 px in RC16). */
+export const NEWTAB_PINNED = 6;
 /** Icons only: one row is a 32 px pill and 8 px. */
 export const IO_SPACE = 8;
 export const PILL = 32;
@@ -219,6 +225,13 @@ export function spacingFaults(x: SpacingRead): string[] {
     }
   }
   if (x.folded.tabs.length) out.push("the folded folder shows a tab");
+  if (x.pinned && !near(x.pinned.t - x.newtab.b, NEWTAB_PINNED)) {
+    out.push(
+      `"New tab" to the pinned sites: ${
+        px(x.pinned.t - x.newtab.b)
+      } px, not ${NEWTAB_PINNED}`,
+    );
+  }
   if (!near(x.folded.head.h, PILL + PLATE_ROW_SPACE)) {
     out.push(
       `the folded folder's row is ${px(x.folded.head.h)} px tall, not ${
