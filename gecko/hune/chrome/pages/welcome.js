@@ -19,6 +19,10 @@
   const firstRun = load("resource://hune-modules/HuneFirstRun.sys.mjs");
   const languages = load("resource://hune-modules/HuneLanguages.sys.mjs");
   const { HuneAdblock, CHOICE_PREF } = load("resource://hune-modules/HuneAdblock.sys.mjs");
+  const importCore = load("resource://hune-modules/HuneImportCore.mjs");
+  // A first launch, not "run it again" from Settings: a close then makes
+  // the spaces of their step, as "Open Hune" would (RC16).
+  const firstLaunch = !Services.prefs.getBoolPref(DONE_PREF, false);
 
   // Its own window (no tab around it) or a page in a tab.
   const inWindow = !window.browsingContext?.isContent;
@@ -29,6 +33,7 @@
   const next = document.getElementById("next");
   const back = document.getElementById("back");
   const skip = document.getElementById("skip");
+  const changeSource = document.getElementById("change-source");
   let index = 0;
 
   // --- theme ------------------------------------------------------------
@@ -119,15 +124,29 @@
 
   // --- import -----------------------------------------------------------
   let importer = null;
-  // Set once the import has run: Back then shows the done state and Continue
-  // goes on, nothing asks for the import a second time (RC10, A5).
+  // Set once an import has run (the list is then kept through a language
+  // change). Back shows its done state and Continue goes on, nothing asks
+  // for that import a second time (RC10, A5); another browser chosen after
+  // it, or "Change browser" then a tile, asks again (RC16).
   let importedDone = false;
   function listBrowsers() {
     importer ??= globalThis.HuneImport?.mountWelcome(
       document.getElementById("browsers"),
+      { onChange: () => updateButtons() },
     ) ?? Promise.resolve(null);
     importer.then(updateButtons);
   }
+  const importAction = (c) =>
+    importCore.importStepAction({
+      sources: c?.sources ?? 0,
+      chosen: Boolean(c?.chosen),
+      done: Boolean(c?.done),
+      ticked: c?.selected?.() ?? [],
+    });
+  changeSource.addEventListener("click", async () => {
+    const c = await importer;
+    if (c?.clear()) updateButtons();
+  });
 
   // --- extensions (RC6, A10) --------------------------------------------
   // A mini step after an import that ran: every extension of the chosen
@@ -612,6 +631,8 @@
     const last = index === steps.length - 1;
     back.hidden = index === 0;
     skip.hidden = last;
+    // Shown once the import step knows a browser is chosen.
+    changeSource.hidden = true;
     next.textContent = t(
       last
         ? (!inWindow && languages.restartNeeded() ? "Restart Hune" : "Open Hune")
@@ -623,7 +644,8 @@
     if (name === "import") {
       importer?.then((c) => {
         if (steps[index].dataset.step !== "import") return;
-        next.textContent = t(c?.sources && !importedDone ? "Import and continue" : "Continue");
+        next.textContent = t(importAction(c) === "import" ? "Import and continue" : "Continue");
+        changeSource.hidden = !c?.chosen || importing;
       });
     }
   }
@@ -650,9 +672,11 @@
     steps[index].querySelector("h1")?.focus?.();
   }
 
-  // The window's own close button (HuneFirstRun.closePlan): the choices made
-  // stay, uBlock Origin follows its box, the spaces wait for their step;
-  // during an import it closes once the import is done, or stops it.
+  // The window's own close button (HuneFirstRun.closePlan): what "Open Hune"
+  // does, at any step (RC16): the choices made stay, uBlock Origin follows
+  // its box, the spaces of their step are made on a first launch; nothing
+  // is imported without its button. During an import it closes once the
+  // import is done, or stops it.
   let importing = false;
   let closing = false;
   let closeAfterImport = false;
@@ -660,7 +684,7 @@
     return firstRun.closePlan({
       importing: stillImporting,
       adblockTicked: adblockBox.checked,
-      spacesConfirmed: false,
+      firstRun: firstLaunch,
     });
   }
   async function closeWith(plan) {
@@ -727,10 +751,11 @@
           .catch((e) => console.error("[HuneWelcome] extensions", e));
       }
     }
-    if (name === "import" && importer && !importedDone) {
+    if (name === "import" && importer) {
       const c = await importer;
-      if (c?.sources && c.selected().length) {
+      if (importAction(c) === "import") {
         next.disabled = true;
+        changeSource.hidden = true;
         importing = true;
         try {
           await c.run();
@@ -740,7 +765,7 @@
             closeWith(planClose(false));
             return;
           }
-          importedDone = Boolean(c.done);
+          if (c.done) importedDone = true;
           // A moment to see what came in. The icons need no wait: their
           // pass goes on by itself.
           await new Promise((r) => setTimeout(r, 700));

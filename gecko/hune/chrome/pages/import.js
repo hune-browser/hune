@@ -1600,7 +1600,12 @@
     passwords: "Passwords",
   };
 
-  async function mountWelcome(box) {
+  // RC16: "Change browser" (the tour's button) drops the choice: no tile
+  // ticked, no list, nothing imported until a browser is picked again and
+  // its button pressed. A new choice after an import asks again; what came
+  // in stays, named under the list. `onChange` tells the tour to redraw its
+  // buttons.
+  async function mountWelcome(box, { onChange } = {}) {
     sweepCopies();
     box.classList.add("hune-import", "ob-import");
     box.replaceChildren(el("p", "imp-wait", t("Looking for browsers…")));
@@ -1622,15 +1627,23 @@
     box.append(list, profileRow, what, passwordBox);
 
     const state = { source: null, profile: null, running: false };
+    const importedFrom = [];
     const controller = {
       get sources() {
         return sources.length;
       },
+      /** Whether a browser is chosen (none after "Change browser"). */
+      get chosen() {
+        return Boolean(state.source);
+      },
+      /** Whether this choice of browser and profile was imported. */
+      done: false,
       /** Kinds ticked for the chosen browser. */
       selected() {
         return [...what.querySelectorAll("input.check:checked")].map((i) => i.value);
       },
       run,
+      clear,
       /** The Extensions step's rows for the chosen browser (RC6, A10). */
       async extensions() {
         return state.source ? await extensionRows(state.source, state.profile) : [];
@@ -1670,10 +1683,21 @@
     // The icons need the bookmarks: the row is greyed and unticked while
     // they are not brought (none in this browser, or unticked), and takes
     // back the user's choice when they are.
-    const iconsRow = iconRow();
-    const iconsInput = iconsRow.querySelector("input.check");
+    let iconsRow, iconsInput;
     let iconsWanted = true;
-    iconsInput.addEventListener("change", () => (iconsWanted = iconsInput.checked));
+    // A choice made after an import gets a new row: the pass of the import
+    // that ran goes on in HuneImportIcons, this list no longer shows it.
+    function freshIconsRow() {
+      if (iconsRow) iconRows.get(iconsRow)?.();
+      iconsRow = iconRow();
+      iconsInput = iconsRow.querySelector("input.check");
+      iconsInput.checked = iconsWanted;
+      iconsInput.addEventListener("change", () => {
+        iconsWanted = iconsInput.checked;
+        onChange?.();
+      });
+    }
+    freshIconsRow();
     function iconsAllowed(marks) {
       iconsInput.disabled = !marks?.checked;
       iconsInput.checked = !iconsInput.disabled && iconsWanted;
@@ -1735,10 +1759,24 @@
       return choose;
     }
 
+    // Under the list after a new choice: what came in before stays in Hune.
+    function showImported(prefix = "") {
+      const names = core.importedNames(importedFrom);
+      summary.textContent = [prefix, names && fmt("Already imported from {names}.", { names })]
+        .filter(Boolean).join(" ");
+      delete summary.dataset.state;
+    }
+
     function drawWhat() {
       what.replaceChildren();
+      what.hidden = false;
       rows.clear();
       passwordBox.replaceChildren();
+      if (controller.done || iconsRow.dataset.state || iconsRow.dataset.phase) {
+        freshIconsRow();
+      }
+      controller.done = false;
+      if (importedFrom.length) showImported();
       const { source, profile } = state;
       for (const kind of WHAT) {
         if (!profile.kinds.includes(kind)) continue;
@@ -1747,6 +1785,7 @@
         input.type = "checkbox";
         input.value = kind;
         input.checked = kind !== "passwords";
+        input.addEventListener("change", () => onChange?.());
         const main = el("span", "main");
         main.append(el("span", "t", t(WHAT_LABELS[kind])));
         row.append(input, main);
@@ -1777,10 +1816,14 @@
       marks?.addEventListener("change", () => iconsAllowed(marks));
       iconsAllowed(marks);
       what.append(iconsRow);
+      onChange?.();
     }
 
     function pick(source, button) {
       if (state.running) return;
+      // The tile already chosen: nothing to redraw (an import that ran
+      // keeps its done state, RC10 A5).
+      if (state.source === source) return;
       state.source = source;
       state.profile = source.profiles[0];
       for (const b of list.querySelectorAll(".browser")) {
@@ -1796,6 +1839,27 @@
         }));
       }
       drawWhat();
+    }
+
+    /** Back to the tiles with none chosen; false while an import runs. */
+    function clear() {
+      if (!sources.length || state.running) return false;
+      state.source = null;
+      state.profile = null;
+      for (const b of list.querySelectorAll(".browser")) {
+        b.setAttribute("aria-checked", "false");
+      }
+      profileRow.replaceChildren();
+      profileRow.hidden = true;
+      what.replaceChildren();
+      what.hidden = true;
+      rows.clear();
+      passwordBox.replaceChildren();
+      controller.done = false;
+      showImported(t("Choose the browser to import from, or continue without importing."));
+      list.querySelector(".browser")?.focus();
+      onChange?.();
+      return true;
     }
 
     for (const source of sources) {
@@ -1880,6 +1944,7 @@
       list.inert = false;
       what.inert = false;
       controller.done = [...rows.values()].some((r) => r.dataset.state === "done");
+      if (controller.done) importedFrom.push(source.name);
       return { passwords: false };
     }
     return controller;

@@ -415,14 +415,17 @@ async function fetchIcon(prePath, local, signal) {
 
 /**
  * What closing the window with its own button does: during an import it
- * waits (or asks to cancel); otherwise it keeps the choices made, with the
- * defaults for the steps not reached (uBlock Origin when its box is ticked,
- * as it is by default). The first spaces are made only once their step was
- * confirmed; theme and language are already applied when chosen.
+ * waits (or asks to cancel); otherwise it does what "Open Hune" does, with
+ * the choices made and the defaults for the steps not reached (RC16, Thomas:
+ * a close at the first step left Hune half set up). uBlock Origin follows
+ * its box, ticked by default; the spaces of their step (Personal and Work
+ * unless changed) are made on a first launch only: run again from Settings,
+ * a close leaves the user's spaces as they are. Theme and language are
+ * applied when chosen; nothing is imported without its button.
  */
-export function closePlan({ importing, adblockTicked, spacesConfirmed }) {
+export function closePlan({ importing, adblockTicked, firstRun }) {
   if (importing) return { ask: true, adblock: false, spaces: false };
-  return { ask: false, adblock: !!adblockTicked, spaces: !!spacesConfirmed };
+  return { ask: false, adblock: !!adblockTicked, spaces: !!firstRun };
 }
 
 /** What happened at the last start, read by the QA run. */

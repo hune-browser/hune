@@ -395,6 +395,8 @@
   border-radius: var(--r-tile);
   box-shadow: inset 0 0 0 1px var(--line);
 }
+/* "Change browser" (RC16): no browser chosen, no list. */
+.ob-import .what[hidden] { display: none; }
 
 .ob-import .what .srow {
   display: flex;

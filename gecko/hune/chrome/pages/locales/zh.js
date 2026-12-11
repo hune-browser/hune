@@ -1022,4 +1022,7 @@ globalThis.HuneLocales.zh = {
   "Sites follow Hune's theme": "网站跟随 Hune 的主题",
   "Sites that have a dark look show it at night in Hune. Off: they follow Windows' mode.": "有深色外观的网站会在 Hune 的夜间显示它。关闭：网站跟随 Windows 的模式。",
   "Icons": "图标",
+  "Change browser": "更换浏览器",
+  "Choose the browser to import from, or continue without importing.": "选择要从中导入的浏览器，或不导入直接继续。",
+  "Already imported from {names}.": "已从 {names} 导入。",
 };

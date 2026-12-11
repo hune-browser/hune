@@ -435,33 +435,29 @@ Deno.test("guard, source text: B8: the uninstaller removes Hune's private browsi
   assert(/another browser's private browsing shortcut kept/.test(smoke));
 });
 
-Deno.test("CA-01 : the close button keeps the choices, uBlock Origin by its box", () => {
-  // Nothing touched: the defaults (box ticked), no spaces.
+Deno.test("RC16: the close button does what Open Hune does, uBlock Origin by its box", () => {
+  // A first launch closed at any step: the defaults (box ticked) and the
+  // spaces of their step, as the last button would.
   assertEquals(
-    closePlan({
-      importing: false,
-      adblockTicked: true,
-      spacesConfirmed: false,
-    }),
-    { ask: false, adblock: true, spaces: false },
-  );
-  assertEquals(
-    closePlan({
-      importing: false,
-      adblockTicked: false,
-      spacesConfirmed: false,
-    }),
-    { ask: false, adblock: false, spaces: false },
-  );
-  assertEquals(
-    closePlan({ importing: false, adblockTicked: true, spacesConfirmed: true }),
+    closePlan({ importing: false, adblockTicked: true, firstRun: true }),
     { ask: false, adblock: true, spaces: true },
+  );
+  assertEquals(
+    closePlan({ importing: false, adblockTicked: false, firstRun: true }),
+    { ask: false, adblock: false, spaces: true },
+  );
+});
+
+Deno.test("RC16: run again from Settings, a close leaves the spaces alone", () => {
+  assertEquals(
+    closePlan({ importing: false, adblockTicked: true, firstRun: false }),
+    { ask: false, adblock: true, spaces: false },
   );
 });
 
 Deno.test("CA-01 : the close button during an import asks instead of closing", () => {
   assertEquals(
-    closePlan({ importing: true, adblockTicked: true, spacesConfirmed: true }),
+    closePlan({ importing: true, adblockTicked: true, firstRun: true }),
     { ask: true, adblock: false, spaces: false },
   );
 });
