@@ -76,7 +76,7 @@ async function shot(m: M, name: string): Promise<void> {
 /** Removes every folder and tab but a blank one, then adds loose tabs. */
 const RESET = `
   const wait = (t) => new Promise((r) => setTimeout(r, t));
-  for (const g of gBrowser.getAllTabGroups()) gBrowser.removeTabGroup(g);
+  for (const g of gBrowser.getAllTabGroups()) g.ungroupTabs();
   await wait(300);
   const keep = gBrowser.addTrustedTab("about:blank");
   gBrowser.selectedTab = keep;
@@ -114,10 +114,10 @@ const UI_FOLDER = `
     await wait(200);
     card.querySelector(".hfe-ok").click();
     await wait(1800);
-    const g = gBrowser.getAllTabGroups()[0];
-    if (!g) return "no folder made";
-    window.__rc16 = { g, before: before[1], inside: [...g.tabs], after: null };
-    return gBrowser.selectedTab.group === g ? "" : "the new tab is not selected";
+    const g = gBrowser.selectedTab.group;
+    if (!g) return "no folder made, or its new tab is not selected";
+    window.__rc16 = { g, before: before[1], inside: [...g.tabs], after: null, plain: before[0] };
+    return gBrowser.getAllTabGroups().length === 1 ? "" : "another folder is left";
   })();`;
 
 /** A folder of n tabs made by Firefox's own call, between loose tabs. */
@@ -134,7 +134,7 @@ const FOLDER = `
     Services.prefs.setStringPref("hune.tabs.folders", JSON.stringify({ [g.id]: { color, icon: "star" } }));
     g.collapsed = false;
     await wait(1200);
-    window.__rc16 = { g, before, inside, after };
+    window.__rc16 = { g, before, inside, after, plain: after };
     return "";
   })();`;
 
@@ -167,7 +167,7 @@ const STATE = `
     return true;
   })();`;
 
-/** A loose selected pill: its painted span and colour (the reference). */
+/** A loose selected pill: its box and colour (the reference). */
 const LOOSE = `
   return (async () => {
     const wait = (t) => new Promise((r) => setTimeout(r, t));
@@ -177,25 +177,20 @@ const LOOSE = `
     await wait(700);
     const p = before.querySelector(".tab-background").getBoundingClientRect();
     const c = document.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
-    const x0 = Math.floor(p.left) - 12, w = Math.ceil(p.width) + 24;
-    c.width = w; c.height = 1;
+    c.width = c.height = 1;
     const k = c.getContext("2d");
-    const y = Math.floor(p.top + 6);
-    k.drawWindow(window, x0, y, w, 1, "rgb(255,0,255)");
-    const d = k.getImageData(0, 0, w, 1).data;
-    const line = [];
-    for (let i = 0; i < w; i++) line.push([d[i * 4], d[i * 4 + 1], d[i * 4 + 2]]);
-    const mid = line[Math.round(p.width / 2) + 12];
+    k.drawWindow(window, Math.floor((p.left + p.right) / 2), Math.floor(p.top + 6), 1, 1, "rgb(255,0,255)");
+    const mid = [...k.getImageData(0, 0, 1, 1).data].slice(0, 3);
     gBrowser.selectedTab = prev;
     if (g.collapsed !== folded) g.collapsed = folded;
     await wait(700);
-    return { x0, line, mid, box: { l: p.left, t: p.top, r: p.right, b: p.bottom } };
+    return { mid, box: { l: p.left, t: p.top, r: p.right, b: p.bottom } };
   })();`;
 
 /** The folder's painted pixels, read in one drawWindow (L, R: the loose pill's edges). */
 const MEASURE = `
   const [L, R] = arguments;
-  const { g } = window.__rc16;
+  const { g, plain } = window.__rc16;
   const r = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
   const head = r(g.querySelector(":scope > .tab-group-label-container"));
   const tabs = [...g.querySelectorAll(":scope > .tabbrowser-tab")].filter((t) => t.getBoundingClientRect().height > 0);
@@ -218,45 +213,60 @@ const MEASURE = `
     const ys = i === 0 ? [row.t + 8, isLast ? row.b - 8 : row.b - 2] : [row.t + 2, row.t + 6, isLast ? row.b - 8 : row.b - 2];
     for (const y of ys) lines.push({ row: i, y: Math.round(y - head.t), px: hline(y) });
   });
-  const pills = rows.filter((row) => row.selected).map((row) => {
+  // A multiselection draws Firefox's ring round the pills: no pill check.
+  const pills = gBrowser.multiSelectedTabsCount > 1 ? [] : rows.filter((row) => row.selected).map((row) => {
     const y = row.pill.t + 6;
     return { what: row.what, line: hline(y), mid: at((row.pill.l + row.pill.r) / 2, y) };
   });
+  // The sidebar itself, column by column: a loose tab's row that is not
+  // selected (its top, above its icon and words).
+  const q = plain.getBoundingClientRect();
+  const k2 = document.createElementNS("http://www.w3.org/1999/xhtml", "canvas").getContext("2d");
+  k2.canvas.width = w; k2.canvas.height = 1;
+  k2.drawWindow(window, x0, Math.floor(q.top + 3), w, 1, "rgb(255,0,255)");
+  const e = k2.getImageData(0, 0, w, 1).data;
+  const side = Array.from({ length: w }, (_, i) => [e[i * 4], e[i * 4 + 1], e[i * 4 + 2]]);
   const midY = (head.t + head.b) / 2;
+  const col = (x, from, to) => ({ x: Math.floor(x), px: vline(x, from, to) });
   return {
+    side,
     collapsed: g.collapsed, x0, rows: rows.map(({ what, t, b, selected }) => ({ what, t, b, selected })),
-    bg: at(L - 4, midY), plate: at(L + 2, midY), lines, pills,
-    start: vline(L + 2, head.t + 8, last.b - 8), end: vline(R - 3, head.t + 8, last.b - 8),
-    outStart: vline(L - 3, head.t, last.b), outEnd: vline(R + 2, head.t, last.b),
-    under: [at(L + 2, last.b + 2), at((L + R) / 2, last.b + 2), at(R - 3, last.b + 2)],
+    plate: at(L + 2, midY), lines, pills,
+    start: col(L + 2, head.t + 8, last.b - 8), end: col(R - 3, head.t + 8, last.b - 8),
+    outStart: col(L - 3, head.t, last.b), outEnd: col(R + 2, head.t, last.b),
+    under: [L + 2, (L + R) / 2, R - 3].map((x) => ({ x: Math.floor(x), px: [at(x, last.b + 2)] })),
   };`;
 
 export interface LooseRead {
-  x0: number;
-  line: Px[];
   mid: Px;
+  box: { l: number; t: number; r: number; b: number };
 }
 
-/** A loose selected pill's painted edges [L, R) and colour. */
+/** A loose selected pill's edges [l, r) in whole px, and its colour. */
 export function looseSpan(x: LooseRead): { l: number; r: number; pill: Px } {
-  const idx = x.line.flatMap((p, i) => apart(p, x.mid) <= 14 ? [i] : []);
-  if (!idx.length) return { l: NaN, r: NaN, pill: x.mid };
-  return { l: x.x0 + idx[0], r: x.x0 + idx[idx.length - 1] + 1, pill: x.mid };
+  return { l: Math.round(x.box.l), r: Math.round(x.box.r), pill: x.mid };
+}
+
+/** A column of pixels at x, top to bottom. */
+export interface Col {
+  x: number;
+  px: Px[];
 }
 
 export interface WholeRead {
   collapsed: boolean;
   x0: number;
   rows: { what: string; t: number; b: number; selected: boolean }[];
-  bg: Px;
+  /** The sidebar's own pixels on a loose row, one per x from x0. */
+  side: Px[];
   plate: Px;
   lines: { row: number; y: number; px: Px[] }[];
   pills: { what: string; line: Px[]; mid: Px }[];
-  start: Px[];
-  end: Px[];
-  outStart: Px[];
-  outEnd: Px[];
-  under: Px[];
+  start: Col;
+  end: Col;
+  outStart: Col;
+  outEnd: Col;
+  under: Col[];
 }
 
 /**
@@ -264,22 +274,28 @@ export interface WholeRead {
  * whose every row is painted from the loose pill's start edge `l` to its
  * end edge `r` with no hole, unbroken down both sides, nothing past it or
  * under it; the selected tab's pill is the loose selected pill `pill`,
- * edge to edge.
+ * edge to edge. "Painted" is told against the sidebar's own pixel in the
+ * same column (`side`), so its gradients and edges do not count.
  */
 export function wholeFaults(
   x: WholeRead,
   ref: { l: number; r: number; pill: Px },
 ): string[] {
   const out: string[] = [];
-  const tint = apart(x.plate, x.bg);
+  const bgAt = (xx: number) =>
+    x.side[Math.min(x.side.length - 1, Math.max(0, Math.floor(xx) - x.x0))];
+  const bg = bgAt(ref.l + 2);
+  const tint = apart(x.plate, bg);
   if (tint < 10) {
-    return [`the folder's row is not tinted (${x.plate} on ${x.bg})`];
+    return [
+      `the folder's row is not tinted at its start (${x.plate} on ${bg})`,
+    ];
   }
-  const lim = Math.max(6, tint / 2);
-  const on = (p: Px) => apart(p, x.bg) > lim;
+  const lim = Math.max(6, Math.min(tint, apart(ref.pill, bg)) / 2);
+  const on = (p: Px, xx: number) => apart(p, bgAt(xx)) > lim;
   for (const line of x.lines) {
     const what = `${x.rows[line.row]?.what ?? "a row"} (${line.y} px down)`;
-    const idx = line.px.flatMap((p, i) => on(p) ? [i] : []);
+    const idx = line.px.flatMap((p, i) => on(p, x.x0 + i) ? [i] : []);
     if (!idx.length) {
       out.push(`${what}: no plate at all`);
       continue;
@@ -291,7 +307,7 @@ export function wholeFaults(
       );
     }
     const hole = line.px.findIndex((p, i) =>
-      i > idx[0] && i < idx[idx.length - 1] && !on(p)
+      i > idx[0] && i < idx[idx.length - 1] && !on(p, x.x0 + i)
     );
     if (hole >= 0) {
       out.push(
@@ -301,8 +317,8 @@ export function wholeFaults(
       );
     }
   }
-  const brk = (col: Px[], side: string) => {
-    const i = col.findIndex((p) => !on(p));
+  const brk = (c: Col, side: string) => {
+    const i = c.px.findIndex((p) => !on(p, c.x));
     if (i >= 0) {
       out.push(
         `the plate breaks down its ${side} side ${i} px under the row's rounding`,
@@ -311,17 +327,19 @@ export function wholeFaults(
   };
   brk(x.start, "left");
   brk(x.end, "right");
-  if (x.outStart.some(on) || x.outEnd.some(on)) {
+  if ([x.outStart, x.outEnd].some((c) => c.px.some((p) => on(p, c.x)))) {
     out.push("something of the plate sticks out past its edges");
   }
-  if (x.under.some(on)) out.push("the plate runs on under its last row");
+  if (x.under.some((c) => c.px.some((p) => on(p, c.x)))) {
+    out.push("the plate runs on under its last row");
+  }
   for (const p of x.pills) {
     if (apart(p.mid, ref.pill) > 12) {
       out.push(
         `${p.what}: the selected pill ${p.mid} is not a loose selected pill ${ref.pill}`,
       );
     }
-    const idx = p.line.flatMap((q, i) => apart(q, p.mid) <= 14 ? [i] : []);
+    const idx = p.line.flatMap((q, i) => apart(q, p.mid) <= 12 ? [i] : []);
     if (idx.length) {
       const a = x.x0 + idx[0], b = x.x0 + idx[idx.length - 1] + 1;
       if (Math.abs(a - ref.l) > 1.5 || Math.abs(b - ref.r) > 1.5) {
@@ -453,7 +471,7 @@ export async function checkFolderWhole(
           ref,
           collapsed: x.collapsed,
           rows: x.rows,
-          bg: x.bg,
+          bg: x.side[Math.floor(ref.l + 2) - x.x0],
           plate: x.plate,
           faults,
         };

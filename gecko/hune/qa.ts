@@ -200,7 +200,7 @@
 //               round the Ctrl+T field and its results, the selected row's
 //               fill even and rounded (F1); the selected pill in an open
 //               folder a loose tab's pill (F2a); a folded folder holding the
-//               selected tab looks folded, every frame (F2b); the sidebar's
+//               selected tab one plate with it, every frame (F2b); the sidebar's
 //               edge dragged narrow folds to icons only and pulled brings
 //               it back, never stuck; the narrow-window rule an overlay the
 //               user can always leave (F3).

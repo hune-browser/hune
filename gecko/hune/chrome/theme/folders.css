@@ -61,8 +61,8 @@
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder] .tab-group-label {
   padding-inline: 34px 56px !important;
   /* RC12 (Thomas): the folder's row takes its colour, not only its icon.
-     Open, the plate under the row and its tabs takes it (RC14, below). */
-  background-color: var(--hune-folder-plate) !important;
+     RC16: the colour is the plate under the whole row (below), never the
+     name's own box, which Firefox sizes to the name. */
   border-radius: var(--r-sm) !important;
   /* RC15 (Thomas: in a narrow sidebar the folder's name ran under its
      count, "EXEMPL1", and its tint past the sidebar): never wider than its
@@ -98,10 +98,6 @@
    at a low strength (below), so there is never a plate on a plate. */
 :root[hune-theme] tab-group[hune-folder] {
   --hune-folder-step: 12px;
-}
-
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder] > .tabbrowser-tab {
-  margin-inline-start: var(--hune-folder-step) !important;
 }
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder] .tab-group-line {
@@ -585,28 +581,35 @@
    A tab's step in is padding now, not margin, so its piece runs under the
    step too. The selected tab keeps the normal selected pill: drawn over
    the sidebar's own colour, so the plate does not show through it (RC12:
-   no plate on a plate), with the folder's mark at its start (RC13, B2). */
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([collapsed]) .tab-group-label {
-  background-color: transparent !important;
-}
-
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([collapsed], [hune-folder-away]) > .tab-group-label-container {
+   no plate on a plate), with the folder's mark at its start (RC13, B2).
+   RC16 (Thomas, RC15 test, shot 74: "the colour of the background is
+   cut"): folded, the folder is drawn the same way. Its plate is the whole
+   row, not the name's box, and the tabs Firefox still shows under a folded
+   folder (the selected one) are pieces of it, so a folded folder holding
+   the selected tab is an open folder of that one tab. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([hune-folder-away]) > .tab-group-label-container {
   background-image: linear-gradient(var(--hune-folder-plate), var(--hune-folder-plate));
   border-radius: var(--r-sm) var(--r-sm) 0 0;
 }
 
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab {
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder][collapsed]:not(:has(> .tabbrowser-tab:is([visuallyselected], [multiselected]))) > .tab-group-label-container {
+  border-radius: var(--r-sm);
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder] > .tabbrowser-tab {
   margin-inline-start: 0 !important;
   padding-inline-start: var(--hune-folder-step) !important;
   background-image: linear-gradient(var(--hune-folder-plate), var(--hune-folder-plate)) !important;
 }
 
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab:nth-last-child(1 of .tabbrowser-tab:not([hidden])) {
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab:nth-last-child(1 of .tabbrowser-tab:not([hidden])),
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder][collapsed] > .tabbrowser-tab:nth-last-child(1 of .tabbrowser-tab:is([visuallyselected], [multiselected])) {
   border-end-start-radius: var(--r-sm);
   border-end-end-radius: var(--r-sm);
 }
 
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab:is([selected], [multiselected]) .tab-background {
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab:is([selected], [multiselected]) .tab-background,
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder][collapsed] > .tabbrowser-tab:is([selected], [multiselected]) .tab-background {
   background-image: linear-gradient(var(--hune-tab-active), var(--hune-tab-active)) !important;
   background-color: var(--hune-frame) !important;
 }
@@ -617,15 +620,13 @@
    sidebar's), 32 px tall, its corners the rows' rounding. Only the words
    and the icon keep the step in (the tab's padding); the pill takes the
    step back. */
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab .tab-background {
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder] > .tabbrowser-tab .tab-background {
   margin-inline-start: calc(-1 * var(--hune-folder-step)) !important;
 }
 
-/* RC15 (Thomas: a folded folder holding the selected tab looked wrong in
-   the full sidebar): folded, the folder is its tinted row and nothing
-   else, whichever tab is selected. Firefox adds a "+n" counter under the
-   selected tab of a folded group with a line in the group's colour; Hune's
-   count is on the folder's row already. */
+/* RC15: Firefox adds a "+n" counter under the selected tab of a folded
+   group with a line in the group's colour; Hune's count is on the folder's
+   row already. */
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder] > .tab-group-overflow-count-container {
   display: none !important;
 }

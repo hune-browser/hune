@@ -15,10 +15,11 @@
 //                  (same edges, height and rounding, even insets in the
 //                  plate), day, night, right to left (F2a).
 //   folder-fold    the full sidebar: a folded folder holding the selected
-//                  tab looks folded (its row tinted and rounded, as tall as
-//                  folded without it, no tint, plate or counter beside or
-//                  under the selected tab), folders of 1, 2 and 4 tabs, and
-//                  every frame of the fold and the unfold (F2b).
+//                  tab (its row tinted, rounded on top, as tall as folded
+//                  without it, no counter; RC16: the plate runs on under
+//                  the selected tab with no break, nothing under it),
+//                  folders of 1, 2 and 4 tabs, and every frame of the fold
+//                  and the unfold (F2b).
 //   sidebar-drag   the sidebar's edge dragged with the mouse to 300, 200,
 //                  150, 120 and 80 px: full above 140 px with no row's words
 //                  past the sidebar and no folder name under its count,
@@ -566,19 +567,22 @@ export function foldFaults(x: FoldRead, ref: FoldRead): string[] {
   if (Math.abs(hh - rh) > 0.6) {
     out.push(`the folder's row is ${hh} px tall, ${rh} px folded`);
   }
-  if (x.corners.some((p) => apart(p, x.tint) < apart(p, x.bg))) {
+  // RC16: with the selected tab under it, the row's foot runs on into the
+  // tab's piece of the plate; only its top is rounded.
+  const corners = x.sel ? x.corners.slice(0, 1) : x.corners;
+  if (corners.some((p) => apart(p, x.tint) < apart(p, x.bg))) {
     out.push("the folder's row has square corners");
   }
   if (x.counter) out.push("a counter shows under the selected tab");
   if (!x.sel) return [...out, "the selected tab is not shown"];
   const plain = (p: Px | null) => !p || apart(p, x.bg) <= 8;
-  if (!x.gap.every(plain)) {
-    out.push(
-      "something is drawn between the folder's row and the selected tab",
-    );
+  // RC16 (Thomas, shot 74): the selected tab is a piece of the plate, not
+  // a pill on the sidebar beside it (hune/qa-rc16.ts measures its edges).
+  if (x.gap.some(plain)) {
+    out.push("the plate breaks between the folder's row and the selected tab");
   }
-  if (!plain(x.step)) {
-    out.push(`a tint beside the selected tab (${x.step}, sidebar ${x.bg})`);
+  if (plain(x.step)) {
+    out.push(`the sidebar shows beside the selected tab (${x.step})`);
   }
   if (!(x.under ?? []).every(plain)) {
     out.push("something is drawn under the selected tab");

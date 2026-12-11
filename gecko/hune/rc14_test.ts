@@ -275,12 +275,12 @@ Deno.test("U2: one plate, rounded, nothing past it", () => {
 Deno.test("U2: the plate is drawn under the row and every tab", () => {
   const css = read("hune/chrome/theme/folders.css");
   assert(
-    /tab-group\[hune-folder\]:not\(\[collapsed\]\) > \.tabbrowser-tab \{\s*margin-inline-start: 0 !important;\s*padding-inline-start: var\(--hune-folder-step\) !important;\s*background-image: linear-gradient\(var\(--hune-folder-plate\), var\(--hune-folder-plate\)\) !important;/
+    /\[expanded\] tab-group\[hune-folder\] > \.tabbrowser-tab \{\s*margin-inline-start: 0 !important;\s*padding-inline-start: var\(--hune-folder-step\) !important;\s*background-image: linear-gradient\(var\(--hune-folder-plate\), var\(--hune-folder-plate\)\) !important;/
       .test(css),
   );
   assert(
     css.includes(
-      ".tabbrowser-tab:nth-last-child(1 of .tabbrowser-tab:not([hidden])) {",
+      ".tabbrowser-tab:nth-last-child(1 of .tabbrowser-tab:not([hidden]))",
     ),
   );
 });

@@ -219,12 +219,12 @@ Deno.test("F2a: the pill in an open folder is a loose tab's pill", () => {
   assertEquals(pillFaults(old).length, 2);
   const folders = read("hune/chrome/theme/folders.css");
   assert(
-    /tab-group\[hune-folder\]:not\(\[collapsed\]\) > \.tabbrowser-tab \.tab-background \{\s*margin-inline-start: calc\(-1 \* var\(--hune-folder-step\)\) !important;/
+    /tab-group\[hune-folder\] > \.tabbrowser-tab \.tab-background \{\s*margin-inline-start: calc\(-1 \* var\(--hune-folder-step\)\) !important;/
       .test(folders),
   );
 });
 
-Deno.test("F2b: a folded folder with the selected tab looks folded", () => {
+Deno.test("F2b: a folded folder with the selected tab is one plate with it (RC16)", () => {
   const bg = [26, 23, 35], tint = [59, 44, 47];
   const b = (l: number, t: number, r: number, bt: number) => ({
     l,
@@ -247,17 +247,21 @@ Deno.test("F2b: a folded folder with the selected tab looks folded", () => {
     under: null,
     outside: [],
   };
+  const pill = [75, 57, 56];
   const good: FoldRead = {
     ...ref,
-    sel: b(20, 134, 250, 168),
-    pill: b(20, 135, 250, 167),
-    gap: [bg],
-    step: bg,
+    corners: [bg, tint],
+    sel: b(8, 134, 250, 168),
+    pill: b(8, 135, 250, 167),
+    gap: [tint],
+    step: pill,
     under: [bg, bg],
     outside: [bg, bg, bg],
   };
   assertEquals(foldFaults(good, ref), []);
-  assertEquals(foldFaults({ ...good, step: tint }, ref).length, 1);
+  // RC15 drew the tab beside the sidebar (shot 74).
+  assertEquals(foldFaults({ ...good, step: bg }, ref).length, 1);
+  assertEquals(foldFaults({ ...good, gap: [bg] }, ref).length, 1);
   assertEquals(
     foldFaults({ ...good, counter: b(20, 168, 60, 190) }, ref).length,
     1,
