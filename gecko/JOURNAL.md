@@ -3100,7 +3100,15 @@ RC11 (798b37b) and its QA fixes (2f316f4) were verified on an installed build; R
   a label dragged it or selected its words. Every plain left press on an
   enlarged page pans now (fields, buttons, media, page-draggable items and
   Shift/Ctrl presses keep theirs); while it is held `selectstart` and
-  `dragstart` are cancelled, and a selection the press made is dropped on
-  release. A plain click still reaches links; at 100 % nothing changes.
+  `dragstart` are cancelled. Gecko selects the word (or paragraph) of a
+  double (or triple) press before the press reaches the actor, despite
+  `preventDefault`: such a press keeps no selection (dropped at once, again
+  after each held event and after the release, in the next animation frame,
+  before a paint), and nothing is selectable while it is held (an agent
+  sheet, `user-select: none`). A plain click still reaches links; at 100 %
+  nothing changes.
 - QA: `hune/qa-rc16.ts` (sidebar-drag-live, zoom-pan-select), real mouse
-  events with the button held, read and shot mid-drag.
+  events with the button held, read and shot mid-drag. Chrome screenshots
+  do not show the visual zoom (the page is drawn at 100 %). CI runs
+  48749628604, 48753286508, 48756647245 and 48761129593 (full QA: the
+  double press still kept its word), then 48765309282 (full QA).
