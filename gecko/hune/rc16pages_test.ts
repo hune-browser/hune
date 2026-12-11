@@ -22,7 +22,7 @@ const after = (over: Partial<AfterClose> = {}): AfterClose => ({
   adblock: "on",
   spaces: ["Personal", "Work"],
   importDone: false,
-  folders: [],
+  marks: [],
   ...over,
 });
 
@@ -41,7 +41,7 @@ Deno.test("RC16 close: set up as Open Hune, nothing imported", () => {
       adblock: "",
       spaces: [],
       importDone: true,
-      folders: ["From Zen"],
+      marks: ["http://127.0.0.1:9/page0"],
     }),
   );
   assertEquals(bad.length, 4);
@@ -67,6 +67,7 @@ const snap = (over: Partial<ImportSnap>): ImportSnap => ({
   summary: "",
   next: "Continue",
   change: false,
+  runs: [],
   ...over,
 });
 
@@ -81,7 +82,7 @@ const GOOD: Record<string, ImportSnap> = {
     summary:
       "Choose the browser to import from, or continue without importing.",
   }),
-  skipped: snap({ step: "search", folders: [], importDone: false }),
+  skipped: snap({ step: "search", importDone: false }),
   backEmpty: snap({}),
   wrong: snap({
     checked: ["Firefox"],
@@ -95,7 +96,7 @@ const GOOD: Record<string, ImportSnap> = {
     next: "Import and continue",
     change: true,
   }),
-  imported: snap({ step: "search", folders: ["From Firefox"] }),
+  imported: snap({ step: "search", runs: ["Firefox"] }),
   backDone: snap({
     checked: ["Firefox"],
     rows: 2,
@@ -104,7 +105,7 @@ const GOOD: Record<string, ImportSnap> = {
   }),
   changed: snap({
     summary: "Choose… Already imported from Firefox.",
-    folders: ["From Firefox"],
+    runs: ["Firefox"],
   }),
   right: snap({
     checked: ["Zen"],
@@ -112,8 +113,8 @@ const GOOD: Record<string, ImportSnap> = {
     next: "Import and continue",
     change: true,
   }),
-  second: snap({ step: "search", folders: ["From Firefox", "From Zen"] }),
-  end: snap({ step: "search", folders: ["From Firefox", "From Zen"] }),
+  second: snap({ step: "search", runs: ["Firefox", "Zen"] }),
+  end: snap({ step: "search", runs: ["Firefox", "Zen"] }),
 };
 
 Deno.test("RC16 import back: the good flow has no fault", () => {
@@ -143,7 +144,7 @@ Deno.test("RC16 import back: each fault Thomas met is named", () => {
       ...GOOD,
       second: snap({
         step: "search",
-        folders: ["From Firefox", "From Firefox", "From Zen"],
+        runs: ["Firefox", "Firefox", "Zen"],
       }),
     }).length,
     1,

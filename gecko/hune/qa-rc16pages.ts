@@ -64,8 +64,8 @@ export interface AfterClose {
   adblock: string;
   spaces: string[];
   importDone: boolean;
-  /** Bookmark folders "From <browser>" made by an import. */
-  folders: string[];
+  /** Bookmarks of the hand-made profiles found in Hune (their addresses). */
+  marks: string[];
 }
 
 /** The step the window was closed on, and what that step changed. */
@@ -100,11 +100,9 @@ export function closeFaults(at: CloseAt, r: AfterClose | null): string[] {
   if (at === "spaces" && !r.spaces.some((s) => /studies/i.test(s))) {
     out.push(`${on}: the space added on the step (Studies) was not made`);
   }
-  if (r.importDone || r.folders.length) {
+  if (r.importDone || r.marks.length) {
     out.push(
-      `${on}: something was imported without its button (${
-        r.folders.join(", ")
-      })`,
+      `${on}: something was imported without its button (${r.marks.length} bookmarks)`,
     );
   }
   return out;
@@ -133,10 +131,14 @@ const TOUR_READY = `
   const d = w?.document;
   const s = d?.querySelector(".step:not([hidden])");
   return !!d && d.readyState === "complete" && !!d.getElementById("next") && !!s && s.getBoundingClientRect().height > 0;`;
-/** A real click (mouse down and up through the window) on what `find` returns. */
+/**
+ * A real click (mouse down and up through the window) on the first element
+ * matching the selector, whose text holds the second argument when given.
+ */
 const TOUR_CLICK = `
+  const [sel, text] = arguments;
   const w = window.__rc16tour;
-  const e = new Function("document", arguments[0])(w.document);
+  const e = [...w.document.querySelectorAll(sel)].find((x) => !text || x.textContent.includes(text));
   if (!e) return false;
   const r = e.getBoundingClientRect();
   if (!r.width || !r.height) return false;
@@ -165,12 +167,13 @@ const TOUR_SHOT = `
 const SPACES = `
   return [...(document.getElementById("hune-spaces")?.querySelectorAll("[aria-label]") ?? [])]
     .map((e) => e.getAttribute("aria-label"));`;
-const FOLDERS = `
+/** Bookmarks of the hand-made profiles (their pages are on 127.0.0.1:9). */
+const MARKS = `
   return (async () => {
     const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
     const tree = await PlacesUtils.promiseBookmarksTree(PlacesUtils.bookmarks.rootGuid);
     const out = [];
-    const walk = (n) => { if (/^From /.test(n.title ?? "")) out.push(n.title); for (const c of n.children ?? []) walk(c); };
+    const walk = (n) => { if ((n.uri ?? "").startsWith("http://127.0.0.1:9/")) out.push(n.uri); for (const c of n.children ?? []) walk(c); };
     walk(tree);
     return out;
   })();`;
@@ -186,8 +189,8 @@ async function tourShot(m: M, name: string): Promise<void> {
   } catch { /* evidence only */ }
 }
 
-async function tourClick(m: M, find: string): Promise<boolean> {
-  const ok = await m.executeScript(TOUR_CLICK, [find]);
+async function tourClick(m: M, sel: string, text = ""): Promise<boolean> {
+  const ok = await m.executeScript(TOUR_CLICK, [sel, text]);
   await sleep(250);
   return Boolean(ok);
 }
@@ -218,8 +221,8 @@ async function readAfter(m: M, spacesLike: RegExp): Promise<AfterClose> {
     const p = Services.prefs;
     return { done: p.getBoolPref("hune.onboarding.done", false), theme: p.getStringPref("hune.theme.mode", ""),
       adblock: p.getStringPref("hune.adblock.choice", ""), importDone: p.getBoolPref("hune.import.done", false) };`);
-  const folders: string[] = await m.executeScript(FOLDERS) ?? [];
-  return { closed, spaces, folders, ...prefs };
+  const marks: string[] = await m.executeScript(MARKS) ?? [];
+  return { closed, spaces, marks, ...prefs };
 }
 
 export async function checkRc16TourClose(
@@ -261,14 +264,14 @@ export async function checkRc16TourClose(
       if (at === "theme") {
         run.clicked = await tourClick(
           m,
-          `return document.querySelector('[data-theme-choice="night"]');`,
+          `[data-theme-choice="night"]`,
         );
       } else {
         // Continue to the step, with the tour's own button.
         for (let i = 0; i < 8; i++) {
           const step = await m.executeScript(TOUR_STEP);
           if (step === at) break;
-          await tourClick(m, `return document.getElementById("next");`);
+          await tourClick(m, "#next");
           await poll(
             () => m.executeScript(TOUR_STEP),
             (v: string) => v !== step,
@@ -291,7 +294,8 @@ export async function checkRc16TourClose(
           );
           run.clicked = await tourClick(
             m,
-            `return [...document.querySelectorAll(".browsers .browser")].find((b) => /^Zen/.test(b.querySelector(".name")?.textContent ?? ""));`,
+            ".browsers .browser",
+            "Zen",
           );
           run.chosen = await m.executeScript(
             `return [...window.__rc16tour.document.querySelectorAll(".browsers .browser[aria-checked='true'] .name")].map((n) => n.textContent);`,
@@ -299,7 +303,7 @@ export async function checkRc16TourClose(
         } else {
           run.clicked = await tourClick(
             m,
-            `return document.getElementById("space-add");`,
+            "#space-add",
           );
         }
       }
@@ -341,9 +345,28 @@ export interface ImportSnap {
   summary: string;
   next: string;
   change: boolean;
-  folders?: string[];
+  /** The browser chosen at each import that started, in order (RUNS). */
+  runs: string[];
   importDone?: boolean;
 }
+
+/**
+ * Content script: records the browser chosen each time an import starts
+ * (its rows turn to waiting), for SNAP to read. The fixture profiles hold
+ * the same addresses, which the importer does not bring twice: the
+ * bookmarks alone cannot tell how many imports ran.
+ */
+export const RUNS = `
+  window.__rc16runs = [];
+  let busy = false;
+  new MutationObserver(() => {
+    const now = !!document.querySelector(".what .srow:is([data-state=waiting], [data-state=running])");
+    if (now && !busy) {
+      window.__rc16runs.push(document.querySelector(".browsers .browser[aria-checked='true'] .name")?.textContent ?? "?");
+    }
+    busy = now;
+  }).observe(document.getElementById("browsers"), { subtree: true, attributes: true, attributeFilter: ["data-state"] });
+  return true;`;
 
 const SNAP = `
   const tiles = [...document.querySelectorAll(".browsers .browser")];
@@ -358,10 +381,8 @@ const SNAP = `
     summary: document.querySelector(".ob-import .imp-summary")?.textContent ?? "",
     next: document.getElementById("next").textContent,
     change: !!change && !change.hidden && change.getBoundingClientRect().width > 0,
+    runs: [...(window.__rc16runs ?? [])],
   };`;
-
-const count = (list: string[] | undefined, name: string) =>
-  (list ?? []).filter((x) => x === `From ${name}`).length;
 
 /**
  * What is wrong along the wrong-browser-then-back flow (RC16). `s` holds
@@ -398,7 +419,7 @@ export function importBackFaults(
   const skipped = need("skipped");
   if (
     skipped &&
-    (skipped.step === "import" || skipped.importDone || skipped.folders?.length)
+    (skipped.step === "import" || skipped.importDone || skipped.runs.length)
   ) {
     out.push(
       "Continue with no browser chosen: it did not go on, or something was imported",
@@ -431,7 +452,7 @@ export function importBackFaults(
   const imported = need("imported");
   if (
     imported &&
-    (imported.step === "import" || count(imported.folders, "Firefox") !== 1)
+    (imported.step === "import" || imported.runs.join() !== "Firefox")
   ) {
     out.push("Import and continue: the wrong browser was not imported once");
   }
@@ -451,7 +472,7 @@ export function importBackFaults(
     changed &&
     (changed.checked.length || changed.next !== "Continue" ||
       !/Firefox/.test(changed.summary) ||
-      count(changed.folders, "Firefox") !== 1)
+      changed.runs.join() !== "Firefox")
   ) {
     out.push(
       "Change browser after an import: a browser stays chosen, nothing says what came in, or it imported again",
@@ -470,15 +491,14 @@ export function importBackFaults(
   const second = need("second");
   if (
     second &&
-    (second.step === "import" || count(second.folders, "Zen") !== 1 ||
-      count(second.folders, "Firefox") !== 1)
+    (second.step === "import" || second.runs.join() !== "Firefox,Zen")
   ) {
     out.push(
       "the right browser: not imported once, or the wrong one imported again",
     );
   }
   const end = need("end");
-  if (end && (end.step === "import" || count(end.folders, "Zen") !== 1)) {
+  if (end && (end.step === "import" || end.runs.join() !== "Firefox,Zen")) {
     out.push(
       "Back then Continue after the second import: it imported again or did not go on",
     );
@@ -544,7 +564,6 @@ export async function checkRc16ImportBack(
     const v = await m.executeScript(SNAP) as ImportSnap;
     if (withData) {
       await m.setContext("chrome");
-      v.folders = await m.executeScript(FOLDERS);
       v.importDone = await m.executeScript(
         `return Services.prefs.getBoolPref("hune.import.done", false);`,
       );
@@ -583,6 +602,7 @@ export async function checkRc16ImportBack(
       30,
     );
     await m.executeScript(`document.activeElement?.blur(); return true;`);
+    await m.executeScript(RUNS);
     await snap("first");
     await shot(m, "import-first");
 

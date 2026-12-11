@@ -194,6 +194,9 @@ export async function checkNewTab(
     run.tabsLater = await w.m.executeScript(
       "return [...gBrowser.tabs].map((t) => t.linkedBrowser.currentURI?.spec ?? '');",
     );
+    run.visibleLater = await w.m.executeScript(
+      "return gBrowser.visibleTabs.length;",
+    );
     // RC16: the close does what "Open Hune" does, the tour's spaces too.
     run.spaces = await poll(
       () =>
@@ -238,7 +241,9 @@ export async function checkNewTab(
       ? "the welcome opened again in a tab"
       : fromLink && !tabs.includes(link)
       ? "the link Hune was started with did not open"
-      : !fromLink && tabs.length !== 1
+      // RC16: each space made by the close holds its own tab; the space
+      // shown opens on one.
+      : !fromLink && run.visibleLater !== 1
       ? "Hune did not open on one tab"
       : !run.done
       ? "not marked done"
