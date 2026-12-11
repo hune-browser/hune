@@ -694,6 +694,9 @@ const MARKS = `
       bookmarksHtml: await IOUtils.exists(PathUtils.join(PathUtils.profileDir, "bookmarks.html")) };
   })();`;
 
+/** The same read, for RC18 (hune/qa-rc18.ts). */
+export const MARKS_SCRIPT = MARKS;
+
 interface Marks {
   items: { type: number; title: string; url: string; parent: string }[];
   distFiles: string[];

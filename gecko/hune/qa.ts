@@ -253,6 +253,14 @@
 //               mode and full screen; the zoom pill drawn at 90, 50 and
 //               30 % and a click on it back to 100 %; icons that come and
 //               go fade, sampled every frame.
+//   rc18-zoom-free, rc18-star-panel, rc18-fades, rc18-default-bookmarks,
+//   rc18-site-panel  Thomas's RC17 test (RC18, hune/qa-rc18.ts), real
+//               Windows input on CI: free zoom above 100 % from every
+//               wheel shape; the star's panel open while the pointer goes
+//               to it; icons that fade in and out, sampled every frame;
+//               no Firefox default bookmark, from a Zen import either,
+//               and the one-off cleanup; the site panel in French on one
+//               line and one column.
 //   zoom-pan    holding the left button pans a page enlarged by Hune's
 //               zoom by the drag's distance; a click stays a click
 //               (hune/qa-rc13pages.ts).
@@ -479,6 +487,13 @@ import { checkFolderWhole } from "./qa-rc16.ts";
 import { checkSidebarDragLive, checkZoomPanSelect } from "./qa-rc16misc.ts";
 import { checkRc17Spacing } from "./qa-rc17spacing.ts";
 import {
+  checkRc18DefaultBookmarks,
+  checkRc18Fades,
+  checkRc18SitePanel,
+  checkRc18StarPanel,
+  checkRc18ZoomFree,
+} from "./qa-rc18.ts";
+import {
   checkIconFade,
   checkUrlbarTyped,
   checkZoomPillShown,
@@ -526,6 +541,7 @@ export * from "./qa-rc16.ts";
 export * from "./qa-rc16misc.ts";
 export * from "./qa-rc17spacing.ts";
 export * from "./qa-rc17urlbar.ts";
+export * from "./qa-rc18.ts";
 export * from "./qa-rules.ts";
 
 /** Runs a command and writes step-<name>.json (CI steps in the report). */
@@ -609,7 +625,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   let only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme,sidebar-rc6,space-editor,tabs-rc6,undo-toast,import-icons-budget,import-extensions,logo-plates,urlbar-loader,translations-name,private-favicon,test-page,compact-margins,split-symmetry,folder-corners,import-card-ring,private-surfaces,onboarding-rings,import-names,long-address,split-handles,ext-empty-card,rc10-import,spaces-rc10,private-spaces,urlbar-outline,compact-start,reload-place,icons-motion,extensions-unpinned,bookmark-icons,folder-close-keeps,folder-selected,split-layouts,labels-after-toggle,space-arrow,narrow-sidebar,compact-rings,compact-float,rule-field-gap,rule-hover-status,rule-motion-settles,rc13-import-icons,rc13-field-gaps,rc13-space-editor,rc13-settings-search,rc13-history-menu,rc13-zoom,labels-reveal,folder-plate,folder-band,topbar-push,folder-drop,history-rule,rc14-import-icons,rc14-space-wheel,rc14-settings-column,icons-peek,ctrltab-ring,zoom-pan,urlbar-panel,folder-pill,folder-fold,folder-whole,sidebar-drag,narrow-state,rc16-tour-close,rc16-import-back,sidebar-drag-live,zoom-pan-select,rc17-spacing,urlbar-typed,zoom-pill-shown,icon-fade,rc17-space-picker,rc17-history-panel,rc17-default-bookmarks,rc17-site-panel",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme,sidebar-rc6,space-editor,tabs-rc6,undo-toast,import-icons-budget,import-extensions,logo-plates,urlbar-loader,translations-name,private-favicon,test-page,compact-margins,split-symmetry,folder-corners,import-card-ring,private-surfaces,onboarding-rings,import-names,long-address,split-handles,ext-empty-card,rc10-import,spaces-rc10,private-spaces,urlbar-outline,compact-start,reload-place,icons-motion,extensions-unpinned,bookmark-icons,folder-close-keeps,folder-selected,split-layouts,labels-after-toggle,space-arrow,narrow-sidebar,compact-rings,compact-float,rule-field-gap,rule-hover-status,rule-motion-settles,rc13-import-icons,rc13-field-gaps,rc13-space-editor,rc13-settings-search,rc13-history-menu,rc13-zoom,labels-reveal,folder-plate,folder-band,topbar-push,folder-drop,history-rule,rc14-import-icons,rc14-space-wheel,rc14-settings-column,icons-peek,ctrltab-ring,zoom-pan,urlbar-panel,folder-pill,folder-fold,folder-whole,sidebar-drag,narrow-state,rc16-tour-close,rc16-import-back,sidebar-drag-live,zoom-pan-select,rc17-spacing,urlbar-typed,zoom-pill-shown,icon-fade,rc17-space-picker,rc17-history-panel,rc17-default-bookmarks,rc17-site-panel,rc18-zoom-free,rc18-star-panel,rc18-fades,rc18-default-bookmarks,rc18-site-panel",
   ).split(",");
   const shard = arg("--shard", "");
   if (shard) {
@@ -805,6 +821,14 @@ async function main(): Promise<void> {
     (d, f) => checkRc17DefaultBookmarks(bin, d, f),
   );
   await go("rc17-site-panel", (d, f) => checkRc17SitePanel(bin, d, f));
+  await go("rc18-zoom-free", (d, f) => checkRc18ZoomFree(bin, d, f));
+  await go("rc18-star-panel", (d, f) => checkRc18StarPanel(bin, d, f));
+  await go("rc18-fades", (d, f) => checkRc18Fades(bin, d, f));
+  await go(
+    "rc18-default-bookmarks",
+    (d, f) => checkRc18DefaultBookmarks(bin, d, f),
+  );
+  await go("rc18-site-panel", (d, f) => checkRc18SitePanel(bin, d, f));
   await go(
     "prelaunch",
     (d, f) => checkPrelaunch(bin, Number(arg("--prelaunch-rounds", "4")), d, f),
