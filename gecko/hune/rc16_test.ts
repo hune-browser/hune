@@ -177,11 +177,12 @@ Deno.test("zoom pan: every plain press pans; held, no selection or drag starts",
     /if \(this\.press\?\.noSelect\) this\.sheet\(NO_SELECT_SHEET, false\);/
       .test(js),
   );
+  // ...and dropped once the page has handled each event, before the next
+  // paint (CI run 48753286508: a double press kept its word as it moved).
+  assert(/this\.keepSelection\(p\);/.test(js), "on every held move");
+  assert(/this\.keepSelection\(this\.press\);/.test(js), "after the press");
   assert(
-    /if \(selectionKey\(win\) !== p\.selection\) dropSelection\(win\);/.test(
-      js,
-    ),
-    "a selection made anyway is dropped as the hand moves",
+    /requestAnimationFrame\(\(\) => \{\s*p\.frame = 0;\s*drop\(\);/.test(js),
   );
   const targets = js.match(/const PRESS_TARGETS = ([^;]+);/)![1];
   for (const kept of ["a[href]", "label", "summary"]) {

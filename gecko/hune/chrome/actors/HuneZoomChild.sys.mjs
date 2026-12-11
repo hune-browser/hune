@@ -581,6 +581,7 @@ export class HuneZoomChild extends JSWindowActorChild {
       // The page's own handling of the press comes next: styled by then.
       win.document.documentElement?.getBoundingClientRect();
     }
+    this.keepSelection(this.press);
     for (const type of PRESS_EVENTS) win.addEventListener(type, this, true);
   }
 
@@ -592,6 +593,7 @@ export class HuneZoomChild extends JSWindowActorChild {
       this.endPress();
       return;
     }
+    this.keepSelection(p);
     const dx = e.screenX - p.x;
     const dy = e.screenY - p.y;
     if (!p.panning) {
@@ -601,7 +603,6 @@ export class HuneZoomChild extends JSWindowActorChild {
     }
     e.preventDefault();
     const win = this.contentWindow;
-    if (selectionKey(win) !== p.selection) dropSelection(win);
     const vv = win?.visualViewport;
     const utils = win?.windowUtils;
     if (!vv || !utils) return;
@@ -643,6 +644,30 @@ export class HuneZoomChild extends JSWindowActorChild {
     const win = this.contentWindow;
     if (!p.panning || selectionKey(win) !== p.selection) dropSelection(win);
     this.endPress();
+  }
+
+  /**
+   * Drops a selection the held press made, now and once the page has
+   * handled the event (before the next paint): a double or triple press
+   * still selected its word as the hand moved (CI run 48753286508).
+   */
+  keepSelection(p) {
+    const win = this.contentWindow;
+    const drop = () => {
+      if (this.press === p && selectionKey(win) !== p.selection) {
+        dropSelection(win);
+      }
+    };
+    drop();
+    if (p.frame) return;
+    try {
+      p.frame = win.requestAnimationFrame(() => {
+        p.frame = 0;
+        drop();
+      });
+    } catch (_) {
+      // The page is going away.
+    }
   }
 
   endPress() {
