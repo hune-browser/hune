@@ -115,8 +115,8 @@ $engineProfile = Join-Path $env:TEMP 'hune-smoke-engine-profile'
 Remove-Item $engineProfile -Recurse -Force -ErrorAction SilentlyContinue
 $engine = Start-Process -FilePath "$Dir\hune.exe" -ArgumentList @('-headless', '-no-remote', '-profile', "`"$engineProfile`"") -PassThru -WindowStyle Hidden
 Start-Sleep -Seconds 15
-Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($Dir, [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force -ErrorAction SilentlyContinue
-for ($i = 0; $i -lt 20 -and (Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($Dir, [StringComparison]::OrdinalIgnoreCase) }); $i++) { Start-Sleep -Milliseconds 500 }
+Get-Process -ErrorAction SilentlyContinue | Where-Object { $p = $_.Path; $p -and $p.StartsWith($Dir, [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force -ErrorAction SilentlyContinue
+for ($i = 0; $i -lt 20 -and (Get-Process -ErrorAction SilentlyContinue | Where-Object { $p = $_.Path; $p -and $p.StartsWith($Dir, [StringComparison]::OrdinalIgnoreCase) }); $i++) { Start-Sleep -Milliseconds 500 }
 Remove-Item $engineProfile -Recurse -Force -ErrorAction SilentlyContinue
 Check ((CountValues 'HKCU:\Software\Ablaze\Floorp') -eq $ablazeBefore) 'a start writes nothing under Software\Ablaze\Floorp'
 Write-Host ("     engine state under Software\Hune\Hune-Web: " + (CountValues 'HKCU:\Software\Hune\Hune-Web') + ' value(s)')
