@@ -3080,7 +3080,6 @@ RC11 (798b37b) and its QA fixes (2f316f4) were verified on an installed build; R
   sidebar-drag, narrow-state); CI runs 48640287264, 48644092384,
   48647360172.
 
-<<<<<<< HEAD
 ## 2026-12-11, RC16 folders (`rc16-folders`): Thomas's hand test of RC15
 
 - **The folder's colour cut (shot 74, fourth report).** Thomas's folder was
@@ -3110,7 +3109,7 @@ RC11 (798b37b) and its QA fixes (2f316f4) were verified on an installed build; R
   CI 48753503879 ran the fix: every folder check green, folder-whole's
   last faults were its own (a pill's rounded edge blending over 1-2 px, a
   1 px line at the sidebar's edge), now tolerated. Full QA: 48756300668.
-=======
+
 ## 2026-12-11, RC16 pages (`rc16-pages`): Thomas's hand test of RC15, the tour
 
 - **Closing the tour.** The window's close button kept theme, language and
@@ -3132,4 +3131,3 @@ RC11 (798b37b) and its QA fixes (2f316f4) were verified on an installed build; R
 - QA: `hune/qa-rc16pages.ts` (rc16-tour-close, rc16-import-back); `newtab`
   now expects the tour's spaces after a close. CI runs 48749960203,
   48753352209, 48756119175 (full: only the known onboarding-spaces flake).
->>>>>>> origin/rc16-pages
