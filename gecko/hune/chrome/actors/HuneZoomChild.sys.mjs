@@ -643,6 +643,19 @@ export class HuneZoomChild extends JSWindowActorChild {
     // a pan keeps the one it found and drops any it made.
     const win = this.contentWindow;
     if (!p.panning || selectionKey(win) !== p.selection) dropSelection(win);
+    // The page's own handling of a double or triple release puts the word
+    // back (CI run 48756647245): dropped again once it is done.
+    if (p.noSelect) {
+      try {
+        win?.requestAnimationFrame(() => {
+          if (!this.press && selectionKey(win) !== p.selection) {
+            dropSelection(win);
+          }
+        });
+      } catch (_) {
+        // The page is going away.
+      }
+    }
     this.endPress();
   }
 

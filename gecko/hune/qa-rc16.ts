@@ -352,6 +352,8 @@ export interface PanSelectRead {
     what: string;
     moved: number;
     selection: number;
+    held?: number;
+    released?: number;
     clicks: number;
     linkClicks: number;
     dragLive: number;
@@ -553,6 +555,8 @@ export async function checkZoomPanSelect(
         moved: Math.hypot(after.left - before.left, after.top - before.top) *
           after.scale,
         selection: Math.max(mid.sel, after.sel),
+        held: mid.sel,
+        released: after.sel,
         clicks: after.clicks - mid.clicks,
         linkClicks: after.linkClicks - mid.linkClicks,
         dragLive: after.dragLive,

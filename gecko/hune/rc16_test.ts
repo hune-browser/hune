@@ -184,6 +184,11 @@ Deno.test("zoom pan: every plain press pans; held, no selection or drag starts",
   assert(
     /requestAnimationFrame\(\(\) => \{\s*p\.frame = 0;\s*drop\(\);/.test(js),
   );
+  // ...and after a double or triple release (CI run 48756647245).
+  assert(
+    /if \(p\.noSelect\) \{[^]*?requestAnimationFrame\(\(\) => \{\s*if \(!this\.press && selectionKey\(win\) !== p\.selection\)/
+      .test(js),
+  );
   const targets = js.match(/const PRESS_TARGETS = ([^;]+);/)![1];
   for (const kept of ["a[href]", "label", "summary"]) {
     assert(!targets.includes(kept), `${kept} pans`);
