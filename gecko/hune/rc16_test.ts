@@ -172,6 +172,9 @@ Deno.test("zoom pan: every plain press pans; held, no selection or drag starts",
   // A double or triple press selected its word or paragraph despite the
   // press being taken (CI run 48749628604): nothing is selectable then.
   assert(/noSelect: e\.detail > 1,/.test(js));
+  // The word is already selected when the press reaches the actor (CI run
+  // 48761129593): a double press keeps no selection at all.
+  assert(/selection: e\.detail > 1 \? "" : selectionKey\(win\),/.test(js));
   assert(/user-select: none !important/.test(js));
   assert(
     /if \(this\.press\?\.noSelect\) this\.sheet\(NO_SELECT_SHEET, false\);/

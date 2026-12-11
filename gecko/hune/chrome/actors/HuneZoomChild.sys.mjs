@@ -573,7 +573,9 @@ export class HuneZoomChild extends JSWindowActorChild {
       left: vv.pageLeft,
       top: vv.pageTop,
       panning: false,
-      selection: selectionKey(win),
+      // A double or triple press has already selected its word by the time
+      // it reaches us (CI run 48761129593): no selection is the press's own.
+      selection: e.detail > 1 ? "" : selectionKey(win),
       noSelect: e.detail > 1,
     };
     if (this.press.noSelect) {
