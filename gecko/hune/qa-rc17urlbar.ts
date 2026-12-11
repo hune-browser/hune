@@ -114,7 +114,12 @@ const KEYS = `
   if (!tip.beginInputTransactionForTests(window)) return false;
   const ctrl = new KeyboardEvent("", { key: "Control", code: "ControlLeft", keyCode: KeyboardEvent.DOM_VK_CONTROL });
   for (const k of keys) {
-    if (k.startsWith("ctrl-")) {
+    if (k === "ctrl-minus" || k === "ctrl-0") {
+      const e = k === "ctrl-0"
+        ? new KeyboardEvent("", { key: "0", code: "Digit0", keyCode: 48 })
+        : new KeyboardEvent("", { key: "-", code: "Minus", keyCode: 173 });
+      tip.keydown(ctrl); tip.keydown(e); tip.keyup(e); tip.keyup(ctrl);
+    } else if (k.startsWith("ctrl-")) {
       const c = k.slice(5);
       const e = new KeyboardEvent("", { key: c, code: "Key" + c.toUpperCase(), keyCode: c.toUpperCase().charCodeAt(0) });
       tip.keydown(ctrl); tip.keydown(e); tip.keyup(e); tip.keyup(ctrl);
@@ -822,6 +827,14 @@ async function siteZoom(
     await check("tab switched");
     await run(m, `gBrowser.reload(); return true;`);
     await check("reloaded");
+    // The keys: Ctrl+0 then Ctrl+- (Firefox's own steps).
+    await run(m, `gBrowser.selectedBrowser.focus(); return true;`);
+    await keys(m, ["ctrl-0"]);
+    await check("Ctrl+0");
+    await keys(m, ["ctrl-minus"]);
+    await check("Ctrl+-");
+    await keys(m, ["ctrl-minus", "ctrl-minus", "ctrl-minus"]);
+    await check("Ctrl+- four times");
   } finally {
     await site.close();
   }
