@@ -3079,3 +3079,25 @@ RC11 (798b37b) and its QA fixes (2f316f4) were verified on an installed build; R
 - QA: `hune/qa-rc15.ts` (urlbar-panel, folder-pill, folder-fold,
   sidebar-drag, narrow-state); CI runs 48640287264, 48644092384,
   48647360172.
+
+## 2026-12-11, RC16 pages (`rc16-pages`): Thomas's hand test of RC15, the tour
+
+- **Closing the tour.** The window's close button kept theme, language and
+  uBlock Origin but made no space, marked the tour done, and nothing said it
+  could be run again: Hune opened half set up. A close at any step now does
+  what "Open Hune" does (`HuneFirstRun.closePlan`, `firstRun`): the choices
+  made, the defaults for the rest, the spaces of their step on a first launch
+  (run again from Settings, a close leaves the user's spaces alone). Nothing
+  is imported without its button; during an import it still asks. The way
+  back stays Settings, "Welcome window".
+- **Wrong browser on the import step.** After an import, Back showed it done
+  and Continue only went on: another browser could not be imported from the
+  tour. A "Change browser" button in the tour's bar drops the choice (no
+  tile, no list, Continue imports nothing); a browser chosen after an import
+  asks again (`HuneImportCore.importStepAction`) and the line under the list
+  names what already came in, which stays. Back to an import that ran still
+  shows it done (RC10 A5). Settings' importer already lets any browser be
+  imported again.
+- QA: `hune/qa-rc16pages.ts` (rc16-tour-close, rc16-import-back); `newtab`
+  now expects the tour's spaces after a close. CI runs 48749960203,
+  48753352209, 48756119175 (full: only the known onboarding-spaces flake).
