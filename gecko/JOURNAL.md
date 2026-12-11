@@ -3104,5 +3104,8 @@ RC11 (798b37b) and its QA fixes (2f316f4) were verified on an installed build; R
   by a click on its row) and by `addTabGroup` (1, 2, 4 tabs, selected in
   or out, multiselected, busy, attention), night, day, right to left,
   compact push and float, with a zoomed shot of each state. It was
-  committed first and failed on the RC15 code (CI 48749650325, the RC15 look in shot 74 reproduced). folder-fold now
-  expects the plate under the selected tab. CI runs: 48753503879 (the fix; only antialiasing at the pills' rounded edges and a 1 px line at the sidebar's edge left, read in the check as noise), then the full QA.
+  committed first and failed on the RC15 code (CI 48749650325: shot 74
+  reproduced). folder-fold now expects the plate under the selected tab.
+  CI 48753503879 ran the fix: every folder check green, folder-whole's
+  last faults were its own (a pill's rounded edge blending over 1-2 px, a
+  1 px line at the sidebar's edge), now tolerated. Full QA: 48756300668.
