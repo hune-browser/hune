@@ -14,13 +14,18 @@
 
 :root[hune-theme] #vertical-tabs .tabbrowser-tab {
   padding-inline: 0 !important;
-  padding-block: 1px !important;
+  padding-block: calc(var(--hune-row-space) / 2) !important;
   min-height: 0 !important;
 }
 
-/* One rhythm in the tab list (mock-up 01): rows of 32px, 2px apart, no
-   lines between them; the selected pill, "New tab" and the folders share
-   their edges, icons one column. */
+/* One rhythm in the tab list (mock-up 01): rows of 32px, --hune-row-space
+   apart (4 px since RC17), no lines between them; the selected pill, "New
+   tab" and the folders share their edges, icons one column. Inside a
+   folder's plate or a split card the rows keep 2 px: one piece. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] :where(tab-group[hune-folder] > .tabbrowser-tab, tab-split-view-wrapper .tabbrowser-tab) {
+  padding-block: 1px !important;
+}
+
 :root[hune-theme] #vertical-tabs .tab-stack,
 :root[hune-theme] #vertical-tabs .tab-background {
   min-height: var(--h-md) !important;
@@ -141,6 +146,12 @@
   color: var(--hune-text-2) !important;
   font-weight: 400 !important;
   gap: 0;
+}
+
+/* RC17: in the full sidebar, 8 px from "New tab" to the next pill (it was
+   6), the next row's own half gap included. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] > #vertical-tabs-newtab-button {
+  margin-block-end: calc(var(--s-2) - var(--hune-row-space) / 2) !important;
 }
 
 :root[hune-theme] #vertical-tabs #vertical-tabs-newtab-button > .toolbarbutton-icon {
@@ -305,7 +316,9 @@
 /* "Today" / "Earlier" above the first tab of each group (set by the
    hune-theme feature from the tabs' last use). */
 :root[hune-theme] #vertical-tabs .tabbrowser-tab[hune-group] {
-  margin-top: 26px !important;
+  /* RC17: 28 px (26 before), the heading a little further from the row
+     above it. */
+  margin-top: 28px !important;
   position: relative;
   overflow: visible !important;
 }
@@ -769,6 +782,12 @@
 
 /* Icons only (sidebar collapsed): the mark alone, under the favicons and
    in their column (CA-21); a click opens the space's menu. */
+/* RC17: in the full sidebar, a little more room between the last row and
+   the space bar (12 px, 8 before). */
+:root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"][expanded]) #hune-spaces {
+  margin-block-start: var(--s-3);
+}
+
 :root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #hune-spaces {
   justify-content: center;
   margin-inline: var(--s-2);

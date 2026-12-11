@@ -7,12 +7,19 @@
 //   deno test -A --unstable-sloppy-imports hune/rc17spacing_test.ts
 
 import { assert, assertEquals } from "@std/assert";
+import * as path from "@std/path";
 import {
   iconsFaults,
   PILL,
   spacingFaults,
   type SpacingRead,
 } from "./qa-rc17spacing.ts";
+
+const ROOT = path.resolve(
+  path.dirname(path.fromFileUrl(import.meta.url)),
+  "..",
+);
+const read = (p: string) => Deno.readTextFileSync(path.join(ROOT, p));
 
 /** A sidebar laid out with `space` between loose rows (RC16: 2, RC17: 4). */
 function layout(space: number): SpacingRead {
@@ -87,4 +94,30 @@ Deno.test("rc17-spacing: icons only keeps 8 px between pills", () => {
   assertEquals(iconsFaults(x), []);
   x.loose[1] = p(42);
   assertEquals(iconsFaults(x).length, 2);
+});
+
+Deno.test("rc17-spacing: one token drives the gap, plates and icons only keep theirs", () => {
+  const tokens = read("hune/chrome/theme/tokens.css");
+  const sidebar = read("hune/chrome/theme/sidebar.css");
+  const folders = read("hune/chrome/theme/folders.css");
+  assert(tokens.includes("--hune-row-space: 4px;"));
+  assert(
+    sidebar.includes(
+      "padding-block: calc(var(--hune-row-space) / 2) !important;",
+    ),
+  );
+  assert(
+    /:where\(tab-group\[hune-folder\] > \.tabbrowser-tab, tab-split-view-wrapper \.tabbrowser-tab\) \{\s*padding-block: 1px !important;/
+      .test(sidebar),
+  );
+  assert(
+    folders.includes(
+      "padding-block: calc((var(--hune-io-pitch) - var(--h-md)) / 2) !important;",
+    ),
+  );
+  assert(
+    folders.includes(
+      "margin-block-end: calc(var(--hune-row-space) / 2) !important;",
+    ),
+  );
 });

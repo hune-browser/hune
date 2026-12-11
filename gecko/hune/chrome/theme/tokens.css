@@ -226,6 +226,11 @@
   --hune-io-band: 40px;      /* the row of a folder's tile */
   --hune-sleep-opacity: .55; /* a sleeping tab's icon, quieter */
   --hune-sleep-filter: grayscale(.85);
+  /* RC17 (Thomas: "a hair more room between things"): the space between
+     two rows of the full sidebar, half above and half below each row; it
+     was 2 px. The rows themselves (32 px pills) do not change, nor the
+     rows inside a folder's plate or a split card. */
+  --hune-row-space: 4px;
 }
 
 :root[hune-theme="night"] {

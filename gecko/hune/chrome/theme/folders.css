@@ -608,6 +608,20 @@
   border-end-end-radius: var(--r-sm);
 }
 
+/* RC17: a plate stands as far from its neighbours as two loose pills from
+   each other (--hune-row-space): half a gap outside its top and its last
+   row, the neighbour's own half gap the other half. Nothing changes inside
+   it. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([hune-folder-away]) > .tab-group-label-container {
+  margin-block-start: calc(var(--hune-row-space) / 2) !important;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder][collapsed]:not([hune-folder-away]):not(:has(> .tabbrowser-tab:is([visuallyselected], [multiselected]))) > .tab-group-label-container,
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab:nth-last-child(1 of .tabbrowser-tab:not([hidden])),
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder][collapsed] > .tabbrowser-tab:nth-last-child(1 of .tabbrowser-tab:is([visuallyselected], [multiselected])) {
+  margin-block-end: calc(var(--hune-row-space) / 2) !important;
+}
+
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder]:not([collapsed]) > .tabbrowser-tab:is([selected], [multiselected]) .tab-background,
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder][collapsed] > .tabbrowser-tab:is([selected], [multiselected]) .tab-background {
   background-image: linear-gradient(var(--hune-tab-active), var(--hune-tab-active)) !important;
