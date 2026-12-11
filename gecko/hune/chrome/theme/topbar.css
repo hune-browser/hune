@@ -528,25 +528,39 @@
   font: 600 var(--t-ui)/var(--l-ui) var(--font-sans);
 }
 
+/* "Show all" is a moz-button: the host stays bare, its inner button
+   (::part(button)) is the quiet pill. */
 :root[hune-theme] #trustpanel-blocker-see-all {
   align-self: flex-end;
-  min-height: 28px;
   margin: 6px 0 0;
-  padding: 0 12px;
+  padding: 0;
   border: 0 !important;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--hune-site-ink) 12%, transparent) !important;
-  color: var(--hune-site-ink) !important;
-  font: 600 var(--t-sm)/var(--l-sm) var(--font-sans);
+  background: none !important;
   box-shadow: none !important;
 }
 
-:root[hune-theme] #trustpanel-blocker-see-all:hover {
-  background: color-mix(in srgb, var(--hune-site-ink) 20%, transparent) !important;
+:root[hune-theme] #trustpanel-blocker-see-all::part(button) {
+  min-height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--hune-site-ink) 14%, transparent);
+  color: var(--hune-site-ink);
+  font: 600 var(--t-sm)/var(--l-sm) var(--font-sans);
+  box-shadow: none;
 }
 
-:root[hune-theme] #trustpanel-blocker-see-all:hover:active {
-  background: color-mix(in srgb, var(--hune-site-ink) 28%, transparent) !important;
+:root[hune-theme] #trustpanel-blocker-see-all:hover::part(button) {
+  background: color-mix(in srgb, var(--hune-site-ink) 22%, transparent);
+}
+
+:root[hune-theme] #trustpanel-blocker-see-all:hover:active::part(button) {
+  background: color-mix(in srgb, var(--hune-site-ink) 30%, transparent);
+}
+
+:root[hune-theme] #trustpanel-blocker-see-all:focus-visible::part(button) {
+  outline: 2px solid var(--hune-site-ink);
+  outline-offset: 2px;
 }
 
 /* The protection switch, on a quiet tile under the card. */

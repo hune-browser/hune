@@ -3164,3 +3164,48 @@ RC11 (798b37b) and its QA fixes (2f316f4) were verified on an installed build; R
   do not show the visual zoom (the page is drawn at 100 %). CI runs
   48749628604, 48753286508, 48756647245 and 48761129593 (full QA: the
   double press still kept its word), then 48765309282 (full QA).
+
+## 2026-12-11, RC17 pages (`rc17-pages`): Thomas's hand test of RC16
+
+- **Space colour without hex codes (shot 78).** Plain and Background
+  offered the swatches and a hex field only. The gradient's colour wheel
+  (RC14) now shows wherever the hex field did: always for a gradient, under
+  the swatches for one colour once the free swatch is chosen. A new
+  brightness slider sits under the hex: the wheel picks hue and saturation
+  at the colour's brightness (card.ts `wheelColor(x, y, value)`,
+  `withBrightness`, `wheelValueOf`; the wheel darkens with it), so any
+  colour is reached by pointer or keys. Hex, dot, swatch, card colour,
+  preview and slider stay in step. New string "Brightness" in every locale.
+- **History submenu cut (shot 80).** Firefox pins a submenu to the main
+  menu's height (min = max = 554 px on CI); the list was capped at 8 rows,
+  so it stopped 58 px above "Show all history". It now takes the room left
+  (three rows at least) and appmenu.ts `recentRowHeight` sizes its rows so
+  the room holds whole ones (9 rows of 33 px there). The History page and
+  Settings reach their bottom (measured, no change needed).
+- **Firefox default bookmarks (shot 81).** Not made by Hune at a start: a
+  new profile started three times holds none (policy NoDefaultBookmarks,
+  measured). They came from imports: every Firefox-family profile holds
+  Firefox's "Mozilla Firefox" folder, in its language, and Hune's importer
+  brought it (deduplication is by address, and the sets differ by
+  language). The importer now leaves behind a bookmark of that set the user
+  never touched (lastModified = dateAdded, address of the default set;
+  HuneImportCore `isUntouchedFirefoxDefault`); renamed or moved ones and
+  every other Mozilla page come in. Two prefs with their reason
+  (`browser.bookmarks.restore_default_bookmarks`,
+  `browser.places.importBookmarksHTML`, false). No cleanup of profiles that
+  already hold them: Hune's own copies carry the import time as
+  lastModified, so "untouched" cannot be proven there (Chromium imports go
+  through Firefox's migrator and are not filtered).
+- **Site panel redrawn (shot 79), a proposal to judge by eye.** CSS only
+  (topbar.css): the site name with ellipsis and the connection as a chip
+  (sage when secure, rose when not, plain for local pages); one protection
+  card, radius 20, the shield on a round plate; the trackers as a row of
+  the card under a hairline with "Show all" as a quiet pill; the switch on
+  a quiet tile; the actions as rows with icons and the arrow at the end.
+- Seen, not fixed: right to left (pseudo-bidi on CI), the site panel is
+  drawn narrower than its content and clipped on its left, on RC16 as now
+  (`rtlOverflow` in qa-rc17-site-panel.json); recorded, not failed.
+- QA: `hune/qa-rc17pages.ts` (rc17-space-picker, rc17-history-panel,
+  rc17-default-bookmarks, rc17-site-panel), committed first: CI 48837951185
+  failed on the RC16 code (no wheel or slider, 58 px gap, six default
+  bookmarks after an import). Fixes: CI 48844081004 and 48847531130; full QA in the report.

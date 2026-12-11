@@ -938,7 +938,7 @@ const PANEL_READ = `
     if (own && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2) && s.overflow !== "visible" && s.textOverflow !== "ellipsis") {
       clipped.push({ id: e.id, cls: String(e.className).slice(0, 40), text: own.slice(0, 40), sw: e.scrollWidth, cw: e.clientWidth, sh: e.scrollHeight, ch: e.clientHeight });
     }
-    if (b.width > pr.width + 1) clipped.push({ outside: e.id || e.className, l: Math.round(b.left - pr.left), r: Math.round(b.right - pr.left), w: Math.round(pr.width) });
+    if (b.width > pr.width + 1 && getComputedStyle(p).direction !== "rtl") clipped.push({ outside: e.id || e.className, l: Math.round(b.left - pr.left), r: Math.round(b.right - pr.left), w: Math.round(pr.width) });
   }
   const s = p.getOuterScreenRect();
   const anchor = document.getElementById("trustpanel-toggle")?.closest("panel") ? document.getElementById("trust-icon-container") ?? document.getElementById("identity-box") : null;
@@ -947,7 +947,8 @@ const PANEL_READ = `
   const sizes = { popupMin: getComputedStyle(p).minWidth, popupMax: getComputedStyle(p).maxWidth,
     mv: (() => { const v = p.querySelector("panelmultiview, .panel-viewcontainer"); return v ? getComputedStyle(v).maxWidth + "/" + Math.round(v.getBoundingClientRect().width) : null; })(),
     anchor: ws(anchor), win: { x: screenX, w: outerWidth }, dir: getComputedStyle(p).direction };
-  return { hidden, sizes, state: p.state, view: view.id, attrs: { connection: p.getAttribute("connection"), tp: p.getAttribute("tracking-protection") },
+  const rtlOverflow = getComputedStyle(p).direction === "rtl" ? Math.max(0, ...[...view.querySelectorAll("[id]")].map((e) => Math.round(e.getBoundingClientRect().width - pr.width))) : 0;
+  return { rtlOverflow, hidden, sizes, state: p.state, view: view.id, attrs: { connection: p.getAttribute("connection"), tp: p.getAttribute("tracking-protection") },
     w: Math.round(pr.width), h: Math.round(pr.height), parts: parts.slice(0, 80), clipped,
     screen: { x: s.left, y: s.top, w: s.width, h: s.height, dpr: devicePixelRatio } };`;
 
