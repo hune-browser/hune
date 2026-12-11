@@ -665,6 +665,52 @@
    animations (download arrow, star burst, tab load burst, spinner sprite)
    are replaced. */
 
+/* RC17 (Thomas: icons that come and go popped in at once). They fade in
+   140 ms with the soft ease: the address field's copy button, star and
+   reload (on hover or focus), the zoom pill, back and forward when they can
+   act, a tab's close button on hover. The close button and the zoom pill
+   (hune-zoom holds its box while it fades) fade out too; the copy button,
+   star and reload take no room at rest, and Gecko cannot hold a display
+   change for a fade, so they go at once as before. Nothing fades on the
+   window's first paint: the fades in start once the window has started
+   (hune-fades, hune-theme/index.ts). Reduced motion: compact.css cuts
+   every transition. */
+:root[hune-theme] #urlbar :is(#hune-copy-button, #star-button-box, #hune-urlbar-reload, #hune-zoom-indicator) {
+  transition: opacity 140ms var(--hune-ease-soft) !important;
+}
+
+:root[hune-theme] #hune-zoom-indicator {
+  animation: none !important;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+:root[hune-theme] #hune-zoom-indicator[hune-leaving] {
+  opacity: 0;
+}
+
+@starting-style {
+  :root[hune-theme][hune-fades] #urlbar :is(#hune-copy-button, #star-button-box, #hune-urlbar-reload, #hune-zoom-indicator) {
+    opacity: 0;
+  }
+
+  :root[hune-theme][hune-fades] #nav-bar :is(#back-button, #forward-button) {
+    opacity: 0;
+  }
+}
+
+:root[hune-theme] #nav-bar :is(#back-button, #forward-button) {
+  transition: opacity 140ms var(--hune-ease-soft);
+}
+
+:root[hune-theme] #vertical-tabs .tabbrowser-tab .tab-close-button {
+  transition: opacity 140ms var(--hune-ease-soft), visibility 140ms var(--hune-ease-soft);
+}
+
+:root[hune-theme] #vertical-tabs .tabbrowser-tab:not([selected], :hover) .tab-close-button {
+  opacity: 0;
+}
+
 /* Loading: a dusk arc turns in place of the favicon, and a gust of light
    runs along the foot of the address field while the selected tab loads. */
 :root[hune-theme] .tab-throbber[busy] {

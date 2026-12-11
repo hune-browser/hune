@@ -3187,3 +3187,35 @@ RC11 (798b37b) and its QA fixes (2f316f4) were verified on an installed build; R
   a different frame colour there, read as plate. folder-whole now reads a
   row only inside the sidebar's own box (the plate's edge is still checked
   just past the pill's end, outStart and outEnd). Round 3: 48845819126.
+
+## 2026-12-11, RC17 urlbar (`rc17-urlbar`): Thomas's hand test of RC16, the address field
+
+- **Typed words hidden in compact mode (shots 76, 77).** With the top bar
+  hidden (compact "full", pushing or floating, also in full screen) the
+  bar came down by a transform. Firefox 161 places the field's results (a
+  popover, `position-anchor: --urlbar-anchor`) on the field ignoring
+  transforms: they sat one bar higher, over the field, so the first result
+  showed where the typed words should be (Ctrl+L, Ctrl+T, a click). The
+  bar now comes down by its offset (`top`), same place, time and ease. In
+  full screen the address field in the sidebar vanished (Firefox collapses
+  every toolbar not marked `fullscreentoolbar`): Hune's sidebar bars are
+  marked.
+- **Zoom pill below 100 %.** Not reproduced as "nothing shown" on CI: the
+  pill shows 90, 50 and 30 % (real Ctrl+wheel, Ctrl+-, a real site after a
+  link, a new tab, a tab switch and a reload, scaled screens 125 and 150 %),
+  focused or not, top bar, sidebar, compact; a real click goes back to
+  100 %. In the sidebar the level wrapped ("80" over "%"): the pill keeps
+  one line and its width.
+- **Fades.** Icons that come and go fade in 140 ms with the soft ease: the
+  field's copy button, star and reload, the zoom pill, back and forward,
+  a tab's close button on hover. The close button and the zoom pill fade
+  out too; the copy button, star and reload take no room at rest and
+  Gecko 161 cannot hold a display change for a transition (measured), so
+  they still go at once. No fade on the window's first paint
+  (`hune-fades` after the delayed startup); reduced motion cuts them.
+- QA: `hune/qa-rc17urlbar.ts` (urlbar-typed, zoom-pill-shown, icon-fade).
+  urlbar-typed failed on the RC16 code (CI 48837369562: 36 findings, the
+  first result over the field in compact "full", the sidebar field gone in
+  full screen), then passed (48843285287, 48846395328). Full QA
+  48851666691: only zoom-pill and prelaunch, their first page left blank
+  (#49); zoom-pill passed on the same zoom code in 48843285287.

@@ -25,6 +25,8 @@ import {
 import { tr } from "../hune-theme/locale.ts";
 
 const XHTML = "http://www.w3.org/1999/xhtml";
+/** The pill's fade (misc.css, "motion"). */
+const FADE_MS = 140;
 
 interface ZoomActor {
   reset(): void;
@@ -118,14 +120,32 @@ export default class HuneZoom extends NoraComponentBase {
     };
     place();
 
+    // RC17: the pill fades out before its box goes (misc.css, "motion");
+    // Gecko cannot hold a display change for a transition.
+    let leaving = 0;
     const show = () => {
       place();
       const browser = win.gBrowser?.selectedBrowser;
       const visual = browser ? scales.get(browser) ?? 1 : 1;
       const text = indicatorLabel(visual, win.ZoomManager?.zoom ?? 1);
       if (!text) {
-        indicator.hidden = true;
+        if (indicator.hidden || leaving) return;
+        if (win.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          indicator.hidden = true;
+          return;
+        }
+        indicator.setAttribute("hune-leaving", "");
+        leaving = win.setTimeout(() => {
+          leaving = 0;
+          indicator.removeAttribute("hune-leaving");
+          indicator.hidden = true;
+        }, FADE_MS);
         return;
+      }
+      if (leaving) {
+        win.clearTimeout(leaving);
+        leaving = 0;
+        indicator.removeAttribute("hune-leaving");
       }
       label.textContent = text;
       const hint = tr("Back to 100 % (Escape)");
@@ -212,6 +232,7 @@ export default class HuneZoom extends NoraComponentBase {
       win.gBrowser?.removeTabsProgressListener(progress);
       win.removeEventListener("aftercustomization", show);
       menu?.removeEventListener("popupshowing", onShowing);
+      if (leaving) win.clearTimeout(leaving);
       item.remove();
       indicator.remove();
     });

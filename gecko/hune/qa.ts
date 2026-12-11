@@ -241,6 +241,12 @@
 //               full sidebar's rows 4 px apart, a folder's plate as far
 //               from its neighbours, the plate's inside and icons only as
 //               they were; night and day shots.
+//   urlbar-typed, zoom-pill-shown, icon-fade  Thomas's RC16 test (RC17,
+//               hune/qa-rc17urlbar.ts): the address field and the words
+//               typed in it painted sharp above their results in compact
+//               mode and full screen; the zoom pill drawn at 90, 50 and
+//               30 % and a click on it back to 100 %; icons that come and
+//               go fade, sampled every frame.
 //   zoom-pan    holding the left button pans a page enlarged by Hune's
 //               zoom by the drag's distance; a click stays a click
 //               (hune/qa-rc13pages.ts).
@@ -461,6 +467,11 @@ import { checkFolderWhole } from "./qa-rc16.ts";
 import { checkSidebarDragLive, checkZoomPanSelect } from "./qa-rc16misc.ts";
 import { checkRc17Spacing } from "./qa-rc17spacing.ts";
 import {
+  checkIconFade,
+  checkUrlbarTyped,
+  checkZoomPillShown,
+} from "./qa-rc17urlbar.ts";
+import {
   checkRuleFieldGap,
   checkRuleHoverStatus,
   checkRuleMotionSettles,
@@ -502,6 +513,7 @@ export * from "./qa-rc15.ts";
 export * from "./qa-rc16.ts";
 export * from "./qa-rc16misc.ts";
 export * from "./qa-rc17spacing.ts";
+export * from "./qa-rc17urlbar.ts";
 export * from "./qa-rules.ts";
 
 /** Runs a command and writes step-<name>.json (CI steps in the report). */
@@ -585,7 +597,7 @@ async function main(): Promise<void> {
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
   let only = arg(
     "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme,sidebar-rc6,space-editor,tabs-rc6,undo-toast,import-icons-budget,import-extensions,logo-plates,urlbar-loader,translations-name,private-favicon,test-page,compact-margins,split-symmetry,folder-corners,import-card-ring,private-surfaces,onboarding-rings,import-names,long-address,split-handles,ext-empty-card,rc10-import,spaces-rc10,private-spaces,urlbar-outline,compact-start,reload-place,icons-motion,extensions-unpinned,bookmark-icons,folder-close-keeps,folder-selected,split-layouts,labels-after-toggle,space-arrow,narrow-sidebar,compact-rings,compact-float,rule-field-gap,rule-hover-status,rule-motion-settles,rc13-import-icons,rc13-field-gaps,rc13-space-editor,rc13-settings-search,rc13-history-menu,rc13-zoom,labels-reveal,folder-plate,folder-band,topbar-push,folder-drop,history-rule,rc14-import-icons,rc14-space-wheel,rc14-settings-column,icons-peek,ctrltab-ring,zoom-pan,urlbar-panel,folder-pill,folder-fold,folder-whole,sidebar-drag,narrow-state,rc16-tour-close,rc16-import-back,sidebar-drag-live,zoom-pan-select,rc17-spacing",
+    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme,sidebar-rc6,space-editor,tabs-rc6,undo-toast,import-icons-budget,import-extensions,logo-plates,urlbar-loader,translations-name,private-favicon,test-page,compact-margins,split-symmetry,folder-corners,import-card-ring,private-surfaces,onboarding-rings,import-names,long-address,split-handles,ext-empty-card,rc10-import,spaces-rc10,private-spaces,urlbar-outline,compact-start,reload-place,icons-motion,extensions-unpinned,bookmark-icons,folder-close-keeps,folder-selected,split-layouts,labels-after-toggle,space-arrow,narrow-sidebar,compact-rings,compact-float,rule-field-gap,rule-hover-status,rule-motion-settles,rc13-import-icons,rc13-field-gaps,rc13-space-editor,rc13-settings-search,rc13-history-menu,rc13-zoom,labels-reveal,folder-plate,folder-band,topbar-push,folder-drop,history-rule,rc14-import-icons,rc14-space-wheel,rc14-settings-column,icons-peek,ctrltab-ring,zoom-pan,urlbar-panel,folder-pill,folder-fold,folder-whole,sidebar-drag,narrow-state,rc16-tour-close,rc16-import-back,sidebar-drag-live,zoom-pan-select,rc17-spacing,urlbar-typed,zoom-pill-shown,icon-fade",
   ).split(",");
   const shard = arg("--shard", "");
   if (shard) {
@@ -763,6 +775,9 @@ async function main(): Promise<void> {
   await go("sidebar-drag-live", (d, f) => checkSidebarDragLive(bin, d, f));
   await go("zoom-pan-select", (d, f) => checkZoomPanSelect(bin, d, f));
   await go("rc17-spacing", (d, f) => checkRc17Spacing(bin, d, f));
+  await go("urlbar-typed", (d, f) => checkUrlbarTyped(bin, d, f));
+  await go("zoom-pill-shown", (d, f) => checkZoomPillShown(bin, d, f));
+  await go("icon-fade", (d, f) => checkIconFade(bin, d, f));
   await go("rc14-import-icons", (d, f) => checkRc14ImportIcons(bin, d, f));
   await go("rc14-space-wheel", (d, f) => checkRc14SpaceWheel(bin, d, f));
   await go(
