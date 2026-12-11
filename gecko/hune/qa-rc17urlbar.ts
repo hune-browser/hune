@@ -38,6 +38,7 @@ import {
   sleep,
   start,
 } from "./qa-core.ts";
+import { serve } from "./qa-onboarding.ts";
 
 const QUIET = {
   "browser.aboutwelcome.enabled": false,
@@ -433,7 +434,7 @@ export async function checkUrlbarTyped(
         "hune.theme.mode": theme,
         ...layout.prefs,
       }, async (m) => {
-        await openTab(m, "data:text/html,<title>Page</title><p>page</p>");
+        await openTab(m, "about:robots");
         await m.setContext("chrome");
         await sleep(1500);
         if (layout.full) {
@@ -746,9 +747,83 @@ export async function checkZoomPillShown(
               bad(`${theme}, top, above 100 %: ${faults.join("; ")}`, up);
             }
           }
+          if (theme === "night" && layout.name === "top") {
+            await siteZoom(m, d, bad);
+          }
         },
       );
     }
+  }
+}
+
+/**
+ * A real site (a host, so its zoom is kept for it): zoomed to 90 %, then a
+ * link followed, a new tab of the site, a tab switch and a reload; the
+ * pill must say the page's level after each.
+ */
+async function siteZoom(
+  m: M,
+  d: Record<string, unknown>,
+  bad: (what: string, got: unknown) => void,
+) {
+  const site = serve((req) => {
+    const p = new URL(req.url).pathname;
+    return new Response(
+      `<!doctype html><meta charset="utf-8"><title>Site ${p}</title><a id="next" href="/b">next</a><p style="height:3000px">site</p>`,
+      { headers: { "content-type": "text/html" } },
+    );
+  });
+  try {
+    const check = async (tag: string) => {
+      await sleep(1800);
+      const z = await run<number>(m, `return ZoomManager.zoom;`);
+      await m.setContext("content");
+      const vv = await m.executeScript(
+        `return visualViewport.scale;`,
+      ) as number;
+      await m.setContext("chrome");
+      const seen = z * vv;
+      const { x, ink } = await readPill(m);
+      const want = Math.abs(seen - 1) < 0.005
+        ? null
+        : `${Math.round(seen * 100)} %`;
+      const faults = want
+        ? zoomPillFaults(x, want, ink)
+        : (x.hidden ? [] : ["the pill shows at 100 %"]);
+      d[`site, ${tag}`] = { zoom: z, vv, read: x, ink, faults };
+      if (faults.length) bad(`site, ${tag}: ${faults.join("; ")}`, x);
+      await shot(m, `zoom-site-${tag.replace(/\W+/g, "-")}`);
+    };
+    await openTab(m, `${site.origin}/a`);
+    await m.setContext("chrome");
+    await sleep(2500);
+    await run(m, `gBrowser.selectedBrowser.focus(); return true;`);
+    await notches(m, -1, 3);
+    await check("enlarged");
+    await notches(m, 1, 6);
+    await check("from enlarged to below 100 %");
+    await run(m, `FullZoom.reset(); return true;`);
+    await sleep(800);
+    await notches(m, 1, 1);
+    await check("zoomed out");
+    await m.setContext("content");
+    await m.executeScript(
+      `document.getElementById("next").click(); return true;`,
+    );
+    await m.setContext("chrome");
+    await check("link followed");
+    await openTab(m, `${site.origin}/c`);
+    await m.setContext("chrome");
+    await check("new tab of the site");
+    await run(
+      m,
+      `gBrowser.selectedTab = gBrowser.tabs[gBrowser.tabs.length - 2]; return true;`,
+    );
+    await check("tab switched");
+    await run(m, `gBrowser.reload(); return true;`);
+    await check("reloaded");
+  } finally {
+    await site.close();
   }
 }
 
