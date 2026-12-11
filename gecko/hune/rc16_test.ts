@@ -7,7 +7,12 @@
 //   deno test -A --unstable-sloppy-imports hune/rc16_test.ts
 
 import { assert, assertEquals } from "@std/assert";
-import { looseSpan, wholeFaults, type WholeRead } from "./qa-rc16.ts";
+import {
+  looseSpan,
+  runAround,
+  wholeFaults,
+  type WholeRead,
+} from "./qa-rc16.ts";
 
 const bg = [30, 24, 28], plate = [64, 45, 41], pill = [75, 57, 56];
 const ref = { l: 28, r: 270, pill };
@@ -89,11 +94,22 @@ Deno.test("RC16: shot 74, the folded row's tint cut after its name", () => {
 
 Deno.test("RC16: a hole in a row, a tint past the edge, a tinted pill", () => {
   const holed = line(28, 270);
-  holed[100] = bg;
+  holed[100] = holed[101] = holed[102] = bg;
   assert(
     wholeFaults(folder({ lines: [{ row: 0, y: 8, px: holed }] }), ref)
       .some((s) => s.includes("cut at x 120")),
   );
+  // A rounded pill's edge blending over a pixel or two is not a hole.
+  const blend = line(28, 270);
+  blend[30] = blend[31] = bg;
+  assertEquals(
+    wholeFaults(folder({ lines: [{ row: 1, y: 36, px: blend }] }), ref),
+    [],
+  );
+  // The pill's run stops at its own edge, not at a lookalike further on.
+  const far = line(28, 270, pill);
+  far[255] = pill;
+  assertEquals(runAround(far, (p) => p === pill), [8, 250]);
   assert(
     wholeFaults(folder({ outStart: { x: 25, px: [bg, plate] } }), ref)
       .some((s) => s.includes("sticks out")),

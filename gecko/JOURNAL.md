@@ -3079,3 +3079,30 @@ RC11 (798b37b) and its QA fixes (2f316f4) were verified on an installed build; R
 - QA: `hune/qa-rc15.ts` (urlbar-panel, folder-pill, folder-fold,
   sidebar-drag, narrow-state); CI runs 48640287264, 48644092384,
   48647360172.
+
+## 2026-12-11, RC16 folders (`rc16-folders`): Thomas's hand test of RC15
+
+- **The folder's colour cut (shot 74, fourth report).** Thomas's folder was
+  folded (its count shown, the chevron to the side) and held the selected
+  tab, which Firefox keeps on show under a folded group. RC15 had drawn
+  that state on purpose as "the tinted row and nothing else": the tint was
+  the `.tab-group-label`'s own background, and Firefox sizes that box to
+  the name (`align-self: start`), so it stopped after "qzdq" with the count
+  and chevron on the sidebar; the selected tab kept the old 12 px margin
+  and sat beside the plate, on the sidebar. folder-fold passed because it
+  asserted exactly that look (no tint beside or under the selected tab),
+  and folder-pill and folder-plate only measured open folders. Now the
+  plate is the row's container in both states, the label is never tinted,
+  and the tabs shown under a folded folder are pieces of the plate like an
+  open folder's (padding step, the pill taking the step back, the last one
+  rounded): a folded folder holding the selected tab is an open folder of
+  that one tab; folded with nothing shown, the row is rounded all round.
+  Icons only is untouched (every rule is under `[expanded]`).
+- QA: `hune/qa-rc16.ts` folder-whole reads the painted pixels of every row
+  and both sides of the folder against a loose selected pill's edges, with
+  the folder made as Thomas did (panel menu, New folder, name, star, folded
+  by a click on its row) and by `addTabGroup` (1, 2, 4 tabs, selected in
+  or out, multiselected, busy, attention), night, day, right to left,
+  compact push and float, with a zoomed shot of each state. It was
+  committed first and failed on the RC15 code (CI 48749650325, the RC15 look in shot 74 reproduced). folder-fold now
+  expects the plate under the selected tab. CI runs: 48753503879 (the fix; only antialiasing at the pills' rounded edges and a 1 px line at the sidebar's edge left, read in the check as noise), then the full QA.

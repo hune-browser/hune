@@ -253,6 +253,46 @@ export interface Col {
   px: Px[];
 }
 
+/**
+ * The first gap of at least `min` pixels in a run (a rounded pill's edge
+ * blends with what is under it over a pixel or two: not a gap), or -1.
+ */
+export function gapAt(
+  px: Px[],
+  off: (p: Px, i: number) => boolean,
+  min = 3,
+): number {
+  let start = -1;
+  for (let i = 0; i < px.length; i++) {
+    if (off(px[i], i)) {
+      if (start < 0) start = i;
+      if (i - start + 1 >= min) return start;
+    } else start = -1;
+  }
+  return -1;
+}
+
+/**
+ * The run [lo, hi) of pixels around the middle of `px` that pass `ok`,
+ * over gaps of up to 2 pixels (its rounded ends blend).
+ */
+export function runAround(px: Px[], ok: (p: Px) => boolean): [number, number] {
+  const mid = Math.floor(px.length / 2);
+  if (!ok(px[mid])) return [mid, mid];
+  const walk = (dir: number) => {
+    let i = mid, last = mid, miss = 0;
+    while (i + dir >= 0 && i + dir < px.length && miss <= 2) {
+      i += dir;
+      if (ok(px[i])) {
+        last = i;
+        miss = 0;
+      } else miss++;
+    }
+    return last;
+  };
+  return [walk(-1), walk(1) + 1];
+}
+
 export interface WholeRead {
   collapsed: boolean;
   x0: number;
@@ -306,19 +346,20 @@ export function wholeFaults(
         `${what}: the plate spans ${a}-${b}, a loose pill ${ref.l}-${ref.r}`,
       );
     }
-    const hole = line.px.findIndex((p, i) =>
-      i > idx[0] && i < idx[idx.length - 1] && !on(p, x.x0 + i)
+    const hole = gapAt(
+      line.px.slice(idx[0], idx[idx.length - 1] + 1),
+      (p, i) => !on(p, x.x0 + idx[0] + i),
     );
     if (hole >= 0) {
       out.push(
         `${what}: the plate is cut at x ${
-          x.x0 + hole
+          x.x0 + idx[0] + hole
         } (the sidebar shows through)`,
       );
     }
   }
   const brk = (c: Col, side: string) => {
-    const i = c.px.findIndex((p) => !on(p, c.x));
+    const i = gapAt(c.px, (p) => !on(p, c.x));
     if (i >= 0) {
       out.push(
         `the plate breaks down its ${side} side ${i} px under the row's rounding`,
@@ -339,9 +380,9 @@ export function wholeFaults(
         `${p.what}: the selected pill ${p.mid} is not a loose selected pill ${ref.pill}`,
       );
     }
-    const idx = p.line.flatMap((q, i) => apart(q, p.mid) <= 12 ? [i] : []);
-    if (idx.length) {
-      const a = x.x0 + idx[0], b = x.x0 + idx[idx.length - 1] + 1;
+    const [lo, hi] = runAround(p.line, (q) => apart(q, p.mid) <= 12);
+    if (hi > lo) {
+      const a = x.x0 + lo, b = x.x0 + hi;
       if (Math.abs(a - ref.l) > 1.5 || Math.abs(b - ref.r) > 1.5) {
         out.push(
           `${p.what}: the selected pill spans ${a}-${b}, a loose one ${ref.l}-${ref.r}`,
