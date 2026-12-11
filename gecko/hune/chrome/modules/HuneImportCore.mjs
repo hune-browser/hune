@@ -24,6 +24,29 @@ const VALID_URL = /^(https?|ftp):/i;
 export const GECKO_BOOKMARK_ROOTS = ["toolbar_____", "menu________", "unfiled_____"];
 
 /**
+ * The pages of Firefox's default bookmarks (its default-bookmarks.html, in
+ * every language and the older sets): "Get Help", "Customize Firefox",
+ * "Get Involved", "About Us", "Getting Started". Paths after an optional
+ * language ("/fr/", "/en-US/"); a query of utm_ fields only.
+ */
+const FIREFOX_DEFAULT_PAGE =
+  /^https?:\/\/(?:www\.|support\.)?mozilla\.org\/(?:[a-z]{2,3}(?:-[A-Za-z]{2,4})?\/)?(?:products\/firefox|kb\/customize-firefox-controls-buttons-and-toolbars|contribute|about|firefox\/(?:central|help|customize|features|about))\/?(?:\?(?:utm_[a-z]+=[^&#]*&?)+)?$/;
+
+/**
+ * True for a bookmark of Firefox's default set that the user never touched
+ * (RC17, shot 81: every Firefox profile imported brought its "Mozilla
+ * Firefox" folder, in each of its languages). Places writes lastModified =
+ * dateAdded when it makes the set; a rename, a move or a new address
+ * changes lastModified, and then the bookmark is the user's. Without a
+ * lastModified (an old or hand-made profile) nothing is skipped.
+ */
+export function isUntouchedFirefoxDefault(node) {
+  return node.type === 1 && typeof node.url === "string" &&
+    FIREFOX_DEFAULT_PAGE.test(node.url) &&
+    typeof node.modified === "number" && node.modified === node.added;
+}
+
+/**
  * The bookmark trees to insert, from the rows of a Firefox-family
  * moz_bookmarks ({ id, type, parent, title, guid, added, url }, ordered by
  * parent and position). Type 1 is a bookmark, 2 a folder; separators are
@@ -31,6 +54,8 @@ export const GECKO_BOOKMARK_ROOTS = ["toolbar_____", "menu________", "unfiled___
  * empty folders. An address Hune already had (`known`, read before the
  * import) is skipped, so importing twice adds nothing; an address the
  * source keeps in two folders stays in both, as the user filed it.
+ * Firefox's untouched default bookmarks are left behind
+ * (isUntouchedFirefoxDefault; `modified` is the row's lastModified).
  * `types` are Places' TYPE_BOOKMARK and TYPE_FOLDER.
  * Returns { roots: [[sourceGuid, children]], count }.
  */
@@ -44,7 +69,10 @@ export function geckoBookmarkTree(rows, known, types) {
   const tree = (node) => {
     const date = node.added ? new Date(Math.floor(node.added / 1000)) : new Date();
     if (node.type === 1) {
-      if (!node.url || !/^(https?|ftp|file):/i.test(node.url) || known.has(node.url)) {
+      if (
+        !node.url || !/^(https?|ftp|file):/i.test(node.url) || known.has(node.url) ||
+        isUntouchedFirefoxDefault(node)
+      ) {
         return null;
       }
       count++;

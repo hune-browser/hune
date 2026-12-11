@@ -173,10 +173,41 @@ export function wheelPoint(hex: string): { x: number; y: number } {
   return { x: round(s * Math.sin(a)), y: round(-s * Math.cos(a)) };
 }
 
-/** The colour at a point of the wheel (radii from its centre; outside, its rim). */
-export function wheelColor(x: number, y: number): string {
+/**
+ * The colour at a point of the wheel (radii from its centre; outside, its
+ * rim), at brightness `value` (RC17: the card's brightness slider).
+ */
+export function wheelColor(x: number, y: number, value = WHEEL_VALUE): string {
   const s = Math.min(1, Math.hypot(x, y));
-  return hsvToHex([s ? angleAt(x, y) : 0, s, WHEEL_VALUE]);
+  return hsvToHex([s ? angleAt(x, y) : 0, s, value]);
+}
+
+/** A colour's brightness (HSV value), 0 to 1. */
+export function brightnessOf(hex: string): number {
+  return hexToHsv(hex)[2];
+}
+
+/**
+ * The brightness the wheel is drawn and picked at for a colour: its own,
+ * or the presets' when it is too dark to show a hue (RC17).
+ */
+export function wheelValueOf(hex: string): number {
+  const v = brightnessOf(hex);
+  return v < 0.08 ? WHEEL_VALUE : v;
+}
+
+/**
+ * `hex` at brightness `value` (0 to 1). A black has no hue left: `hue` and
+ * `sat`, the last ones seen, give it back.
+ */
+export function withBrightness(
+  hex: string,
+  value: number,
+  last: { hue: number; sat: number } = { hue: 0, sat: 0 },
+): string {
+  const [h, s, v] = hexToHsv(hex);
+  const keep = v > 0.004 ? { hue: h, sat: s } : last;
+  return hsvToHex([keep.hue, keep.sat, Math.max(0, Math.min(1, value))]);
 }
 
 /** A free colour typed in the card, "#RRGGBB", or null. */

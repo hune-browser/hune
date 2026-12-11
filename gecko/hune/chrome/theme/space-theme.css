@@ -196,8 +196,10 @@
   width: 168px;
   height: 168px;
   border-radius: 50%;
+  /* RC17: darkened as the brightness slider says (1 - the colour's HSV
+     value; dialog.ts sets it, WHEEL_VALUE by default). */
   background:
-    linear-gradient(rgb(0 0 0 / .12), rgb(0 0 0 / .12)),
+    linear-gradient(rgb(0 0 0 / var(--hsc-dark, .12)), rgb(0 0 0 / var(--hsc-dark, .12))),
     radial-gradient(closest-side, #FFFFFF, rgb(255 255 255 / 0)),
     conic-gradient(#FF0000, #FFFF00, #00FF00, #00FFFF, #0000FF, #FF00FF, #FF0000);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hune-text) 10%, transparent);
@@ -244,6 +246,70 @@
 
 #hune-space-card .hsc-wheel-side .hsc-hex-row {
   margin-top: 0;
+}
+
+#hune-space-card .hsc-stop-tools[hidden] {
+  display: none;
+}
+
+/* RC17: the brightness of the colour edited, under its hex: a track from
+   black to the colour at full brightness, the thumb in the colour itself
+   ringed like the wheel's dots. */
+#hune-space-card .hsc-value-row {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 6px;
+  min-width: 0;
+}
+
+#hune-space-card .hsc-value-label {
+  color: var(--hune-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+#hune-space-card .hsc-value {
+  --hsc-value-dir: to right;
+  appearance: none;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 220px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+
+#hune-space-card .hsc-value:dir(rtl) {
+  --hsc-value-dir: to left;
+}
+
+#hune-space-card .hsc-value::-moz-range-track {
+  height: 10px;
+  border-radius: 5px;
+  background: linear-gradient(var(--hsc-value-dir), #000000, var(--hsc-value-top, #FFFFFF));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hune-text) 12%, transparent);
+}
+
+#hune-space-card .hsc-value::-moz-range-progress {
+  background: transparent;
+}
+
+#hune-space-card .hsc-value::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: 3px solid #FFFFFF;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: 0 1px 4px rgb(0 0 0 / .35);
+}
+
+#hune-space-card .hsc-value:focus-visible {
+  outline: 2px solid var(--hsc-color);
+  outline-offset: 3px;
+  border-radius: 6px;
 }
 
 #hune-space-card :is(.hsc-stop, .hsc-stop-add, .hsc-stop-remove)[hidden] {
