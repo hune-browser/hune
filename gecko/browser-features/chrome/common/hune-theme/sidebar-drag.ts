@@ -14,26 +14,43 @@
 // it again under 100 px: the sidebar button could not bring the full list
 // back. Between 100 and 140 px the rows' words were cut.
 //
-// Now the full sidebar is never narrower than SIDEBAR_MIN_PX (sidebar.css),
-// so Firefox never folds it in a drag and its drag always ends. A drag that
-// ends with the pointer under that width folds the sidebar to icons only,
-// and the full sidebar keeps the width it had before the drag. The icons-only
-// column keeps its edge: pulled ICONS_PULL_PX out, the full sidebar comes
-// back at its last width. A drag that never ended (its button went up
-// elsewhere) is ended when the button goes up.
+// The full sidebar is never narrower than SIDEBAR_MIN_PX (sidebar.css). The
+// icons-only column keeps its edge: pulled ICONS_PULL_PX out, the full
+// sidebar comes back at its last width. A drag that never ended (its button
+// went up elsewhere) is ended when the button goes up.
+//
+// RC16 (Thomas: the sidebar stopped at its least width and folded only on
+// release, so nothing showed the fold was coming): the full sidebar's edge
+// is Hune's to drag, not Firefox's splitter. With the button still down,
+// the pointer under SIDEBAR_MIN_PX folds the sidebar to icons only at once
+// (the usual slide), and back out past the pull distance opens it again at
+// the pointer's width (controller.ts liveDragSwitch). Firefox's own drag
+// would fold and unfold the launcher by itself as its width crosses 100 px
+// in the slide, so it never starts. The release only ends the drag: the
+// full sidebar keeps the width it ends at; folded, the width it had before.
 
 import { isIconsOnly, setIconsOnly } from "./layout.ts";
 import {
   dragWidth,
-  fullDragEnd,
   iconsPullOpens,
+  liveDragSwitch,
   SIDEBAR_MIN_PX,
 } from "./controller.ts";
+
+/** Set on the root while Hune drags the sidebar's edge (sidebar.css). */
+export const EDGE_DRAG_ATTR = "hune-sidebar-edge-drag";
+
+interface SidebarStateLike {
+  launcherDragActive?: boolean;
+  launcherExpanded: boolean;
+  expandedLauncherWidth: number;
+}
 
 interface SidebarLike {
   getUIState(): Record<string, unknown> | null;
   updateUIState(state: Record<string, unknown>): Promise<void>;
-  _state?: { launcherDragActive?: boolean };
+  updatePinnedTabsHeightOnResize?(): void;
+  _state?: SidebarStateLike;
 }
 
 /** Starts watching the sidebar's edge; returns the function that stops it. */
@@ -42,11 +59,12 @@ export function sidebarEdgeDrag(
   compactHides: () => boolean,
 ): () => void {
   const doc = win.document;
+  const root = doc.documentElement;
   const splitter = doc.getElementById("sidebar-launcher-splitter");
   const box = doc.getElementById("sidebar-container");
   const sidebar = (win as unknown as { SidebarController?: SidebarLike })
     .SidebarController;
-  if (!splitter || !box || !sidebar) return () => {};
+  if (!splitter || !box || !sidebar || !root) return () => {};
 
   const onRight = () => {
     const b = box.getBoundingClientRect();
@@ -55,36 +73,26 @@ export function sidebarEdgeDrag(
   let stop = () => {};
 
   const track = (
-    move: (x: number) => boolean | void,
-    up: (x: number) => void,
+    move: (e: MouseEvent) => boolean | void,
+    up: () => void,
   ) => {
     stop();
-    const onMove = (e: MouseEvent) => {
-      if (move(e.clientX)) stop();
-    };
-    const onUp = (e: MouseEvent) => {
+    const end = () => {
       stop();
-      up(e.clientX);
+      up();
+    };
+    const onMove = (e: MouseEvent) => {
+      // The button went up where no event told us.
+      if (!(e.buttons & 1)) end();
+      else if (move(e)) stop();
     };
     win.addEventListener("mousemove", onMove, true);
-    win.addEventListener("mouseup", onUp, true);
+    win.addEventListener("mouseup", end, true);
     stop = () => {
       win.removeEventListener("mousemove", onMove, true);
-      win.removeEventListener("mouseup", onUp, true);
+      win.removeEventListener("mouseup", end, true);
       stop = () => {};
     };
-  };
-
-  const fold = async (width: number) => {
-    // After Firefox's own end of the drag (the splitter's command, fired on
-    // the same mouseup): the full sidebar keeps its width from before.
-    await new Promise((r) => win.setTimeout(r, 0));
-    if (isIconsOnly(doc)) return;
-    await sidebar.updateUIState({
-      ...sidebar.getUIState(),
-      expandedLauncherWidth: width,
-      launcherExpanded: false,
-    });
   };
 
   const onDown = (e: MouseEvent) => {
@@ -98,10 +106,10 @@ export function sidebarEdgeDrag(
       e.stopPropagation();
       const iconsWidth = box.getBoundingClientRect().width;
       track(
-        (x) => {
+        (m) => {
           if (
             !iconsPullOpens(
-              dragWidth(box.getBoundingClientRect(), x, right),
+              dragWidth(box.getBoundingClientRect(), m.clientX, right),
               iconsWidth,
             )
           ) return false;
@@ -114,24 +122,40 @@ export function sidebarEdgeDrag(
       );
       return;
     }
-    const before = Math.max(
-      SIDEBAR_MIN_PX,
-      Math.round(box.getBoundingClientRect().width),
-    );
+    const state = sidebar._state;
+    if (!state) return;
+    e.preventDefault();
+    e.stopPropagation();
     const start = box.getBoundingClientRect();
-    let last = e.clientX;
+    const before = Math.max(SIDEBAR_MIN_PX, Math.round(start.width));
+    const x0 = e.clientX;
+    root.setAttribute(EDGE_DRAG_ATTR, "");
     track(
-      (x) => {
-        last = x;
+      (m) => {
+        const width = Math.round(
+          start.width + (right ? x0 - m.clientX : m.clientX - x0),
+        );
+        const folded = isIconsOnly(doc);
+        const next = liveDragSwitch(folded, width);
+        if (next === "icons") {
+          state.launcherExpanded = false;
+          state.expandedLauncherWidth = before;
+        } else if (next === "full") {
+          state.expandedLauncherWidth = width;
+          state.launcherExpanded = true;
+        } else if (!folded) {
+          state.expandedLauncherWidth = Math.max(SIDEBAR_MIN_PX, width);
+        }
       },
-      (x) => {
-        if (
-          fullDragEnd(dragWidth(start, Number.isFinite(x) ? x : last, right))
-        ) {
-          fold(before).catch((err) =>
-            console.error("[HuneTheme] sidebar edge", err)
+      () => {
+        root.removeAttribute(EDGE_DRAG_ATTR);
+        // What the sidebar shows is what it keeps (its stylesheet caps it).
+        if (!isIconsOnly(doc)) {
+          state.expandedLauncherWidth = Math.round(
+            box.getBoundingClientRect().width,
           );
         }
+        sidebar.updatePinnedTabsHeightOnResize?.();
       },
     );
   };
@@ -153,6 +177,7 @@ export function sidebarEdgeDrag(
   win.addEventListener("mouseup", onAnyUp, true);
   return () => {
     stop();
+    root.removeAttribute(EDGE_DRAG_ATTR);
     win.removeEventListener("mousedown", onDown, true);
     win.removeEventListener("mouseup", onAnyUp, true);
   };

@@ -3131,3 +3131,36 @@ RC11 (798b37b) and its QA fixes (2f316f4) were verified on an installed build; R
 - QA: `hune/qa-rc16pages.ts` (rc16-tour-close, rc16-import-back); `newtab`
   now expects the tour's spaces after a close. CI runs 48749960203,
   48753352209, 48756119175 (full: only the known onboarding-spaces flake).
+
+## 2026-12-11, RC16 misc (`rc16-misc`): Thomas's hand test of RC15
+
+- **Sidebar edge, icons only while held.** RC15 stopped the full sidebar
+  at 140 px and folded it only on release, so nothing showed the fold was
+  coming. The full sidebar's edge is now Hune's to drag (Firefox's splitter
+  never starts: its own drag folds and unfolds the launcher by itself as
+  the width crosses 100 px in the slide). Button still down, the pointer
+  under 140 px folds to icons only at once with the usual slide; folded, it
+  opens again only 32 px past that (172 px), at the pointer's width, so the
+  boundary never flickers. The release only ends the drag: folded, the full
+  sidebar keeps its width from before; open, the width it was let go at.
+  The page takes no pointer events and the resize cursor stays during the
+  drag. RC15's pull on the icons-only edge, the button, Ctrl+B, the menu
+  and the narrow-window rule are unchanged.
+- **Zoom pan, no highlight.** A second press soon after the first (detail
+  2, a quick series of grabs) was left to the page, which selected the word
+  under it and stretched the selection with the hand; a press on a link or
+  a label dragged it or selected its words. Every plain left press on an
+  enlarged page pans now (fields, buttons, media, page-draggable items and
+  Shift/Ctrl presses keep theirs); while it is held `selectstart` and
+  `dragstart` are cancelled. Gecko selects the word (or paragraph) of a
+  double (or triple) press before the press reaches the actor, despite
+  `preventDefault`: such a press keeps no selection (dropped at once, again
+  after each held event and after the release, in the next animation frame,
+  before a paint), and nothing is selectable while it is held (an agent
+  sheet, `user-select: none`). A plain click still reaches links; at 100 %
+  nothing changes.
+- QA: `hune/qa-rc16.ts` (sidebar-drag-live, zoom-pan-select), real mouse
+  events with the button held, read and shot mid-drag. Chrome screenshots
+  do not show the visual zoom (the page is drawn at 100 %). CI runs
+  48749628604, 48753286508, 48756647245 and 48761129593 (full QA: the
+  double press still kept its word), then 48765309282 (full QA).
