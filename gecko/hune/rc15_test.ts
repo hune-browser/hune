@@ -11,9 +11,9 @@ import { assert, assertEquals } from "@std/assert";
 import * as path from "@std/path";
 import {
   dragWidth,
-  fullDragEnd,
   ICONS_PULL_PX,
   iconsPullOpens,
+  liveDragSwitch,
   NARROW_RELEASE_PX,
   NARROW_START,
   narrowOnResize,
@@ -120,9 +120,9 @@ Deno.test("F3: a drag under 140 px folds; a pull of 32 px opens", () => {
   const box = { left: 0, right: 300 };
   assertEquals(dragWidth(box, 120, false), 120);
   assertEquals(dragWidth({ left: 980, right: 1280 }, 1160, true), 120);
-  assertEquals(fullDragEnd(139), "icons");
-  assertEquals(fullDragEnd(140), null);
-  assertEquals(fullDragEnd(300), null);
+  assertEquals(liveDragSwitch(false, 139), "icons");
+  assertEquals(liveDragSwitch(false, 140), null);
+  assertEquals(liveDragSwitch(false, 300), null);
   assert(!iconsPullOpens(79, 48));
   assert(iconsPullOpens(80, 48));
 });
@@ -139,7 +139,11 @@ Deno.test("F3: the full sidebar is never narrower than 140 px; the icons-only ed
     "the splitter is not hidden in icons only",
   );
   const ts = read("browser-features/chrome/common/hune-theme/sidebar-drag.ts");
-  assert(/expandedLauncherWidth: width,\s*launcherExpanded: false/.test(ts));
+  assert(
+    /state\.launcherExpanded = false;\s*state\.expandedLauncherWidth = before;/
+      .test(ts),
+    "folded, the full sidebar keeps its width from before the drag",
+  );
   assert(
     /st\.launcherDragActive = false/.test(ts),
     "a drag never ended is ended",

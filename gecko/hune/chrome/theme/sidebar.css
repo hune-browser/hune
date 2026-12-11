@@ -441,11 +441,23 @@
 }
 
 /* RC15 (Thomas: dragged narrow, the rows' words were cut, "Nouvel on"): the
-   full sidebar is never narrower than its rows can be read at; a drag that
-   ends narrower folds it to icons only (hune-theme/sidebar-drag.ts, which
-   holds the same 140 px). */
+   full sidebar is never narrower than its rows can be read at; a drag
+   narrower folds it to icons only, the button still down (RC16,
+   hune-theme/sidebar-drag.ts, which holds the same 140 px). */
 :root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"][expanded]) #sidebar-container {
   min-width: 140px !important;
+}
+
+/* RC16: while Hune drags the sidebar's edge the resize cursor stays
+   wherever the pointer goes, and the page takes no pointer events (its own
+   cursor, hover or selection), as under Firefox's own splitter. */
+:root[hune-theme][hune-sidebar-edge-drag],
+:root[hune-theme][hune-sidebar-edge-drag] * {
+  cursor: ew-resize !important;
+}
+
+:root[hune-theme][hune-sidebar-edge-drag] #tabbrowser-tabbox {
+  pointer-events: none !important;
 }
 
 /* No resize line at the sidebar's edge, under the pointer or not. */

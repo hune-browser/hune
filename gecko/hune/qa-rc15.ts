@@ -768,7 +768,7 @@ async function drag(m: M, x: number, y: number, dx: number): Promise<void> {
 }
 
 /** The sidebar's state, its edge and its rows' words. */
-const SIDEBAR_READ = `
+export const SIDEBAR_READ = `
   const r = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
   const box = document.getElementById("sidebar-container");
   const tabs = document.getElementById("tabbrowser-tabs");

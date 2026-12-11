@@ -31,10 +31,22 @@ import {
 const GLIDE_FRAMES = 8;
 /** How long a zoom has to hold before the page is trusted to keep it. */
 const HOLD_MS = 300;
-/** What a press keeps for itself: it never starts a pan. */
-const PRESS_TARGETS = "a[href], area[href], input, textarea, select, " +
-  "button, label, option, summary, video, audio, iframe, embed, object, " +
-  "[draggable='true']";
+/**
+ * What a press keeps for itself: it never starts a pan. Links, labels and
+ * images pan (RC16): held and moved they dragged themselves or selected
+ * their words; a click without movement still reaches them.
+ */
+const PRESS_TARGETS = "input, textarea, select, button, option, video, " +
+  "audio, iframe, embed, object, [draggable='true']";
+/** What the window is listened to for while a press is held. */
+const PRESS_EVENTS = [
+  "mousemove",
+  "mouseup",
+  "blur",
+  "pagehide",
+  "selectstart",
+  "dragstart",
+];
 /** The hand while the page is dragged, above any cursor the page sets. */
 const GRABBING_SHEET = "data:text/css," +
   encodeURIComponent("*, *::before, *::after { cursor: grabbing !important; }");
@@ -52,6 +64,11 @@ export class HuneZoomChild extends JSWindowActorChild {
         return this.onDrag(e);
       case "mouseup":
         return this.onRelease(e);
+      case "selectstart":
+      case "dragstart":
+        // A held press is the hand's: no selection, no drag of its own.
+        if (this.press) e.preventDefault();
+        return undefined;
       case "blur":
         // The window's own blur, not a field's.
         if (e.target?.nodeType) return undefined;
@@ -521,19 +538,26 @@ export class HuneZoomChild extends JSWindowActorChild {
    * A press on an enlarged page may become a pan. It comes after the page's
    * own handlers (system group): a page that takes the press for itself
    * (preventDefault: a map, a canvas) keeps it. Shift+press selects text as
-   * usual; links, fields, buttons, media and scroll bars keep their press.
+   * usual; fields, buttons, media and scroll bars keep their press.
    * The press takes no text selection or drag (preventDefault), but a click
    * without movement still reaches the page.
+   *
+   * RC16 (Thomas: panning highlighted text at times): a second press soon
+   * after the first (a double press, detail 2) was left to the page, which
+   * selected the word under it and stretched the selection with the hand;
+   * a press on a link or a label dragged it or selected its words. Every
+   * press pans now, and while it is held no selection starts and nothing is
+   * dragged; a selection the press made anyway is dropped on release.
    */
   onPress(e) {
     if (!e.isTrusted || e.defaultPrevented || e.button !== 0) return;
-    if (e.detail > 1 || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) {
-      return;
-    }
+    if (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
     const win = this.contentWindow;
     const vv = win?.visualViewport;
-    if (!vv || vv.scale <= 1.001 || this.press) return;
+    if (!vv || vv.scale <= 1.001) return;
     if (!pannable(e)) return;
+    // A press whose release no event told us about.
+    if (this.press) this.endPress();
     e.preventDefault();
     this.press = {
       x: e.screenX,
@@ -541,10 +565,9 @@ export class HuneZoomChild extends JSWindowActorChild {
       left: vv.pageLeft,
       top: vv.pageTop,
       panning: false,
+      selection: selectionKey(win),
     };
-    for (const type of ["mousemove", "mouseup", "blur", "pagehide"]) {
-      win.addEventListener(type, this, true);
-    }
+    for (const type of PRESS_EVENTS) win.addEventListener(type, this, true);
   }
 
   onDrag(e) {
@@ -600,6 +623,17 @@ export class HuneZoomChild extends JSWindowActorChild {
       win?.addEventListener("click", swallow, { capture: true, once: true });
       win?.setTimeout(() => win.removeEventListener("click", swallow, true), 0);
     }
+    // A plain click drops a selection, as the page's own press would have;
+    // a pan keeps the one it found and drops any it made.
+    const win = this.contentWindow;
+    if (!p.panning || selectionKey(win) !== p.selection) {
+      try {
+        const sel = win?.getSelection();
+        if (sel && !sel.isCollapsed) sel.removeAllRanges();
+      } catch (_) {
+        // The page is going away.
+      }
+    }
     this.endPress();
   }
 
@@ -607,7 +641,7 @@ export class HuneZoomChild extends JSWindowActorChild {
     const win = this.contentWindow;
     if (this.press?.panning) this.grabbing(false);
     this.press = null;
-    for (const type of ["mousemove", "mouseup", "blur", "pagehide"]) {
+    for (const type of PRESS_EVENTS) {
       try {
         win?.removeEventListener(type, this, true);
       } catch (_) {
@@ -642,6 +676,18 @@ let smallestLines = Infinity;
 function notchLines(e) {
   smallestLines = learnNotch(smallestLines, e.deltaY, e.deltaMode);
   return Number.isFinite(smallestLines) ? smallestLines : 3;
+}
+
+/** The page's selection, as a string that changes when it does. */
+function selectionKey(win) {
+  try {
+    const sel = win?.getSelection();
+    if (!sel || sel.isCollapsed) return "";
+    const r = sel.getRangeAt(0);
+    return `${sel.rangeCount}:${r.startOffset}:${r.endOffset}:${sel}`;
+  } catch (_) {
+    return "";
+  }
 }
 
 /** Whether a press may pan the page: not on what keeps its own press. */

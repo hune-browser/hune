@@ -461,8 +461,8 @@ export function narrowOnSwitch(
 
 /**
  * The full sidebar's least width: under it the rows' words would be cut.
- * A drag that ends narrower folds the sidebar to icons only (Firefox's own
- * threshold, 100 px, let rows clip).
+ * A drag narrower folds the sidebar to icons only (Firefox's own threshold,
+ * 100 px, let rows clip).
  */
 export const SIDEBAR_MIN_PX = 140;
 
@@ -481,9 +481,19 @@ export function dragWidth(
   return Math.round(onRight ? box.right - x : x - box.left);
 }
 
-/** What the end of a drag of the full sidebar's edge does. */
-export function fullDragEnd(width: number): "icons" | null {
-  return width < SIDEBAR_MIN_PX ? "icons" : null;
+/**
+ * What a drag of the full sidebar's edge does while the button is still
+ * down (RC16, Thomas: icons only came only on release, so nothing showed it
+ * was coming). Under SIDEBAR_MIN_PX the sidebar folds at once; folded, it
+ * opens again only ICONS_PULL_PX past that width, so it never flickers at
+ * the boundary.
+ */
+export function liveDragSwitch(
+  iconsOnly: boolean,
+  width: number,
+): "icons" | "full" | null {
+  if (!iconsOnly) return width < SIDEBAR_MIN_PX ? "icons" : null;
+  return width >= SIDEBAR_MIN_PX + ICONS_PULL_PX ? "full" : null;
 }
 
 /** Whether a pull on the icons-only edge brings the full sidebar. */
