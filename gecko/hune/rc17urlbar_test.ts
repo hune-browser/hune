@@ -142,3 +142,51 @@ Deno.test("icon-fade: a steady fade passes, a pop or a stall fails", () => {
   assert(fadeFaults(slow, 1, 1).some((f) => f.includes("to settle")));
   assertEquals(fadeFaults(ramp([0, 0, 0, 0]), 1, 1), ["never appears"]);
 });
+
+const read = (p: string) =>
+  Deno.readTextFileSync(new URL(`../${p}`, import.meta.url));
+
+Deno.test("urlbar-typed: the compact top bar comes down by its offset, never a transform", () => {
+  const css = read("hune/chrome/theme/compact.css");
+  const toolbox = css.split("}").filter((r) =>
+    r.includes("#navigator-toolbox") && !r.includes("::after")
+  ).join("}");
+  assert(!/translateY/.test(toolbox), "no transform moves the top bar");
+  assert(/top: var\(--hune-toolbox-h/.test(toolbox));
+  assert(/transition: top var\(--hune-anim\)/.test(toolbox));
+});
+
+Deno.test("urlbar-typed: the sidebar's bars stay in full screen", () => {
+  const ts = read("browser-features/chrome/common/hune-theme/layout.ts");
+  assert(/bar\.setAttribute\("fullscreentoolbar", "true"\)/.test(ts));
+});
+
+Deno.test("zoom-pill-shown: one line, and it fades out before it goes", () => {
+  const css = read("hune/chrome/theme/misc.css");
+  assert(
+    /#hune-zoom-indicator \{[^}]*white-space: nowrap;[^}]*flex-shrink: 0;/.test(
+      css,
+    ),
+  );
+  assert(/#hune-zoom-indicator\[hune-leaving\] \{\s*opacity: 0;/.test(css));
+  const ts = read("browser-features/chrome/common/hune-zoom/index.ts");
+  assert(/setAttribute\("hune-leaving", ""\)/.test(ts));
+  assert(/prefers-reduced-motion: reduce/.test(ts));
+});
+
+Deno.test("icon-fade: fades in after the window's start only, cut by reduced motion", () => {
+  const css = read("hune/chrome/theme/misc.css");
+  const start = css.slice(css.indexOf("@starting-style"));
+  assert(/:root\[hune-theme\]\[hune-fades\] #urlbar/.test(start));
+  assert(/#back-button, #forward-button/.test(start));
+  assert(
+    /\.tabbrowser-tab:not\(\[selected\], :hover\) \.tab-close-button \{\s*opacity: 0;/
+      .test(css),
+  );
+  const theme = read("browser-features/chrome/common/hune-theme/index.ts");
+  assert(/delayedStartupPromise[\s\S]{0,120}hune-fades/.test(theme));
+  assert(
+    /prefers-reduced-motion: reduce\) \{\s*:root\[hune-theme\] \* \{\s*transition: none !important;/
+      .test(read("hune/chrome/theme/compact.css")),
+  );
+});

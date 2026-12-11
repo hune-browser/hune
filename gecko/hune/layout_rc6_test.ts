@@ -104,8 +104,12 @@ Deno.test("C1 (RC10): the floating compact top bar comes out of the window's top
   // The peeking sidebar's inset from the window's sides, not a pill
   // floating inside the page card.
   assert(rule.includes("margin-inline: var(--hune-peek-inset)"), rule);
+  // RC17: by its offset, not a transform (the field's results ignore
+  // transforms).
   assert(
-    compact.includes("0px))) + var(--hune-peek-inset)))"),
+    compact.includes(
+      "top: calc(var(--hune-toolbox-h, calc(var(--hune-bar) + var(--hune-bookmarks-h, 0px))) + var(--hune-peek-inset));",
+    ),
     "the peek lands the peek inset under the window's top edge",
   );
   assert(!css("tokens.css").includes("--hune-float-inset"));
