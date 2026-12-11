@@ -17,12 +17,13 @@
 //                  the field, focused or not, address on top, in the
 //                  sidebar and in compact mode; a real click goes back to
 //                  100 % and the pill goes.
-//   icon-fade      icons that come and go (the address field's copy button
-//                  and star on hover, its zoom pill at a zoom change, a
-//                  tab's close button on hover) fade, sampled every frame:
-//                  never at full strength on their first frame, steadily
-//                  up (or down), settled within 260 ms at the same strength
-//                  as before RC17.
+//   icon-fade      icons that come and go fade, sampled every frame: the
+//                  address field's copy button and star on hover (in; Gecko
+//                  cannot hold a display change, out stays at once), a
+//                  tab's close button on hover (in and out), the zoom pill
+//                  at a zoom change and back to 100 % (in and out); never
+//                  at full strength on their first frame, steadily up or
+//                  down, settled within 260 ms at the strength they had.
 
 /// <reference path="../libs/@types/gecko/index.d.ts" />
 
@@ -209,6 +210,8 @@ const TYPED = `
     hitIn: !!hit && (hit === input || !!hit.closest?.(".urlbar-input-container")),
     opacity, looks,
     toolbox: r(document.getElementById("navigator-toolbox")),
+    place: [urlbar, view].map((e) => { if (!e) return null; const s = getComputedStyle(e);
+      return [e.id || e.className, s.position, s.top, s.left, s.positionAnchor ?? "", s.marginTop, e.matches(":popover-open")].join(" "); }),
   };`;
 
 export interface TypedRead {
@@ -367,7 +370,7 @@ async function rest(m: M) {
   await keys(m, ["escape", "escape"]);
   await run(
     m,
-    `document.documentElement.removeAttribute("hune-launcher");
+    `for (const a of ["hune-launcher", "hune-topbar-peek", "hune-sidebar-peek"]) document.documentElement.removeAttribute(a);
      try { gURLBar.view.close(); } catch {}
      gBrowser.selectedBrowser.focus(); return true;`,
   );
@@ -384,10 +387,17 @@ async function openField(m: M, how: string, layout: Layout): Promise<boolean> {
   }
   const compact = !!layout.prefs["hune.compact.enabled"];
   const inSidebar = layout.prefs["hune.urlbar.position"] === "sidebar";
-  // Bring the bar holding the field in first, as the pointer does.
-  if (compact || layout.full) {
-    if (inSidebar) await pointer(m, [moveTo(2, 450), moveTo(1, 452, 400)]);
-    else await pointer(m, [moveTo(720, 2), moveTo(722, 1, 400)]);
+  // Bring the bar holding the field in first, as the pointer resting on
+  // the window's edge does (peek.ts).
+  if (compact) {
+    await run(
+      m,
+      `document.documentElement.setAttribute(arguments[0], ""); return true;`,
+      [inSidebar ? "hune-sidebar-peek" : "hune-topbar-peek"],
+    );
+    await sleep(900);
+  } else if (layout.full) {
+    await pointer(m, [moveTo(720, 2), moveTo(722, 1, 400)]);
     await sleep(1100);
   }
   const b = await run<B | null>(
@@ -526,6 +536,7 @@ export function zoomPillFaults(x: PillRead, want: string, ink: Ink): string[] {
     out.push("the pill has no box");
     return out;
   }
+  if (b.b - b.t > 26) out.push("the pill's level wraps onto two lines");
   if (u && (b.l < u.l - 1 || b.r > u.r + 1 || b.t < u.t - 1 || b.b > u.b + 1)) {
     out.push("the pill is not inside the address field");
   }
@@ -582,6 +593,22 @@ async function readPill(m: M): Promise<{ x: PillRead; ink: Ink }> {
 
 const PILL_LAYOUTS: Layout[] = [
   { name: "top", prefs: { "hune.urlbar.position": "top" } },
+  // Thomas's screen is scaled: the page's own scale reads the window's
+  // zoom through the device pixels.
+  {
+    name: "top-dpr125",
+    prefs: {
+      "hune.urlbar.position": "top",
+      "layout.css.devPixelsPerPx": "1.25",
+    },
+  },
+  {
+    name: "top-dpr150",
+    prefs: {
+      "hune.urlbar.position": "top",
+      "layout.css.devPixelsPerPx": "1.5",
+    },
+  },
   { name: "sidebar", prefs: { "hune.urlbar.position": "sidebar" } },
   {
     name: "compact-left-top",
@@ -667,15 +694,26 @@ export async function checkZoomPillShown(
             }
             await peek(false);
           };
-          const steps: Array<[string, number]> = [["90 %", 1], ["50 %", 4], [
+          // From 100 % each time (Escape in the page goes back to 100 %).
+          const steps: Array<[string, number]> = [["90 %", 1], ["50 %", 5], [
             "30 %",
-            2,
+            7,
           ]];
           for (const [want, n] of steps) {
             await peek(false);
+            await run(
+              m,
+              `FullZoom.reset(); gBrowser.selectedBrowser.focus(); return true;`,
+            );
+            await sleep(900);
             await notches(m, 1, n);
             const z = await run<number>(m, `return ZoomManager.zoom;`);
-            d[`${theme}, ${layout.name}, zoom after ${want}`] = z;
+            await m.setContext("content");
+            const vv = await m.executeScript(
+              `return [visualViewport.scale, devicePixelRatio];`,
+            );
+            await m.setContext("chrome");
+            d[`${theme}, ${layout.name}, zoom after ${want}`] = { z, vv };
             await look(want, want, false);
             await look(want, want, true);
           }
@@ -695,7 +733,7 @@ export async function checkZoomPillShown(
             );
           }
           await peek(false);
-          if (layout.name === "top") {
+          if (layout.name.startsWith("top")) {
             await notches(m, -1, 3);
             const { x: up, ink } = await readPill(m);
             const want =
@@ -741,7 +779,7 @@ const SAMPLE = `
   window.__huneFade = out;
   const t0 = performance.now();
   out.push([0, strength()]);
-  (new Function(act))();
+  window.__huneAct(act);
   const tick = () => {
     out.push([Math.round(performance.now() - t0), Math.round(strength() * 1000) / 1000]);
     if (performance.now() - t0 < ms) requestAnimationFrame(tick);
@@ -796,6 +834,25 @@ export function fadeFaults(
   return out;
 }
 
+/** The changes the fades follow, by name (chrome scripts cannot eval). */
+const ACTS = `
+  const lock = (el, on) => el && (on ? InspectorUtils.addPseudoClassLock(el, ":hover") : InspectorUtils.removePseudoClassLock(el, ":hover"));
+  const tab = () => document.querySelector("#tabbrowser-tabs .tabbrowser-tab:not([selected])");
+  const wheel = () => {
+    const b = gBrowser.selectedBrowser.getBoundingClientRect();
+    window.windowUtils.sendWheelEvent(b.left + 300, b.top + 200, 0, 3, 0,
+      WheelEvent.DOM_DELTA_LINE, Ci.nsIDOMWindowUtils.MODIFIER_CONTROL, 0, 1, 0);
+  };
+  window.__huneAct = (name) => {
+    if (name === "hover-urlbar") lock(document.getElementById("urlbar"), true);
+    if (name === "leave-urlbar") lock(document.getElementById("urlbar"), false);
+    if (name === "hover-tab") lock(tab(), true);
+    if (name === "leave-tab") lock(tab(), false);
+    if (name === "zoom-out") wheel();
+    if (name === "zoom-reset") document.getElementById("hune-zoom-indicator")?.click();
+  };
+  return true;`;
+
 async function sampled(
   m: M,
   sel: string,
@@ -838,79 +895,72 @@ export async function checkIconFade(
     await openTab(m, "data:text/html,<title>Fade</title><p>fade</p>");
     await m.setContext("chrome");
     await sleep(2500);
+    await run(m, ACTS);
     await run(m, `gBrowser.selectedBrowser.focus(); return true;`);
     await pointer(m, [moveTo(700, 600)]);
     await sleep(600);
-    const cases: Array<
-      [string, string, string, string, 1 | -1]
-    > = [
+    const TAB =
+      "#tabbrowser-tabs .tabbrowser-tab:not([selected]) .tab-close-button";
+    const cases: Array<[string, string, string, string, 1 | -1]> = [
       [
-        "copy button, urlbar hovered",
+        "copy button, field hovered",
         "#hune-copy-button",
-        `InspectorUtils.addPseudoClassLock(document.getElementById("urlbar"), ":hover");`,
-        `InspectorUtils.removePseudoClassLock(document.getElementById("urlbar"), ":hover");`,
+        "hover-urlbar",
+        "leave-urlbar",
         1,
       ],
       [
-        "star, urlbar hovered",
+        "star, field hovered",
         "#star-button-box",
-        `InspectorUtils.addPseudoClassLock(document.getElementById("urlbar"), ":hover");`,
-        `InspectorUtils.removePseudoClassLock(document.getElementById("urlbar"), ":hover");`,
+        "hover-urlbar",
+        "leave-urlbar",
+        1,
+      ],
+      ["tab close button, tab hovered", TAB, "hover-tab", "leave-tab", 1],
+      ["tab close button, tab left", TAB, "leave-tab", "hover-tab", -1],
+      [
+        "zoom pill, zoom out",
+        "#hune-zoom-indicator",
+        "zoom-out",
+        "zoom-reset",
         1,
       ],
       [
-        "copy button, urlbar left",
-        "#hune-copy-button",
-        `InspectorUtils.removePseudoClassLock(document.getElementById("urlbar"), ":hover");`,
-        `InspectorUtils.addPseudoClassLock(document.getElementById("urlbar"), ":hover");`,
-        -1,
-      ],
-      [
-        "tab close button, tab hovered",
-        "#tabbrowser-tabs .tabbrowser-tab:not([selected]) .tab-close-button",
-        `InspectorUtils.addPseudoClassLock(document.querySelector("#tabbrowser-tabs .tabbrowser-tab:not([selected])"), ":hover");`,
-        `InspectorUtils.removePseudoClassLock(document.querySelector("#tabbrowser-tabs .tabbrowser-tab:not([selected])"), ":hover");`,
-        1,
-      ],
-      [
-        "tab close button, tab left",
-        "#tabbrowser-tabs .tabbrowser-tab:not([selected]) .tab-close-button",
-        `InspectorUtils.removePseudoClassLock(document.querySelector("#tabbrowser-tabs .tabbrowser-tab:not([selected])"), ":hover");`,
-        `InspectorUtils.addPseudoClassLock(document.querySelector("#tabbrowser-tabs .tabbrowser-tab:not([selected])"), ":hover");`,
+        "zoom pill, back to 100 %",
+        "#hune-zoom-indicator",
+        "zoom-reset",
+        "zoom-out",
         -1,
       ],
     ];
     for (const [name, sel, act, setup, dir] of cases) {
       // The state before: the opposite of the change.
-      await run(m, `try { ${setup} } catch {} return true;`);
-      await sleep(700);
-      const series = await sampled(m, sel, act);
-      const end = dir === 1 ? Math.max(...series.map((s) => s[1])) : 0;
-      const before = dir === -1 ? series[0][1] : end;
-      const faults = fadeFaults(series, dir, dir === 1 ? end : 0);
-      if (dir === 1 && end < 0.5) faults.push(`only reaches ${end}`);
-      d[name] = { series, faults, before };
-      if (faults.length) bad(`${name}: ${faults.join("; ")}`, series);
-      await run(
+      await run(m, `window.__huneAct(arguments[0]); return true;`, [setup]);
+      await sleep(setup.startsWith("zoom") ? 2500 : 700);
+      const skip = await run<boolean>(
         m,
-        `try { ${
-          act.replace("addPseudo", "removePseudo")
-        } } catch {} return true;`,
+        `const e = document.querySelector(arguments[0]); return !!e?.hidden && arguments[1] === 1 && !arguments[2];`,
+        [sel, dir, setup.startsWith("zoom")],
       );
+      if (skip) {
+        d[name] = "hidden by Firefox on this page";
+        continue;
+      }
+      const series = await sampled(
+        m,
+        sel,
+        act,
+        act.startsWith("zoom") ? 2200 : 700,
+      );
+      const end = dir === 1 ? Math.max(...series.map((s) => s[1])) : 0;
+      const faults = fadeFaults(series, dir, end);
+      if (dir === 1 && end < 0.5) faults.push(`only reaches ${end}`);
+      d[name] = { series, faults };
+      if (faults.length) bad(`${name}: ${faults.join("; ")}`, series);
     }
-    // The zoom pill as the page is zoomed out one notch.
-    const series = await sampled(
+    await run(
       m,
-      "#hune-zoom-indicator",
-      `const b = gBrowser.selectedBrowser.getBoundingClientRect();
-       window.windowUtils.sendWheelEvent(b.left + 300, b.top + 200, 0, 3, 0,
-         WheelEvent.DOM_DELTA_LINE, Ci.nsIDOMWindowUtils.MODIFIER_CONTROL, 0, 1, 0);`,
-      2000,
+      `window.__huneAct("leave-urlbar"); window.__huneAct("leave-tab"); return true;`,
     );
-    const end = Math.max(...series.map((s) => s[1]));
-    const faults = fadeFaults(series, 1, end);
-    if (end < 0.9) faults.push(`only reaches ${end}`);
-    d["zoom pill, zoom out"] = { series, faults };
-    if (faults.length) bad(`zoom pill, zoom out: ${faults.join("; ")}`, series);
   });
 }

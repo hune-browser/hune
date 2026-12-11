@@ -240,14 +240,19 @@
   position: relative;
   z-index: var(--z-topbar-float, 11);
   margin-top: calc(-1 * var(--hune-toolbox-h, calc(var(--hune-bar) + var(--hune-bookmarks-h, 0px)))) !important;
+  /* RC17 (Thomas, shots 76 and 77): the bar comes down by its offset, not a
+     transform. The address field's results are placed on the field ignoring
+     transforms: under a transformed bar they sat one bar higher, over the
+     field and the words typed in it. */
+  top: 0;
   opacity: 0;
-  transition: transform var(--hune-anim) var(--hune-ease-soft), opacity var(--hune-anim) var(--hune-ease-soft);
+  transition: top var(--hune-anim) var(--hune-ease-soft), opacity var(--hune-anim) var(--hune-ease-soft);
 }
 
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"])[hune-topbar-peek] #navigator-toolbox,
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"]) #navigator-toolbox:focus-within {
   opacity: 1;
-  transition: transform var(--hune-anim) var(--hune-ease-wind), opacity calc(var(--hune-anim) / 2) var(--hune-ease-soft);
+  transition: top var(--hune-anim) var(--hune-ease-wind), opacity calc(var(--hune-anim) / 2) var(--hune-ease-soft);
 }
 
 /* RC14 (U4, Thomas: the top bar pushing the page looked bad with its own
@@ -269,7 +274,7 @@
 
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"], [hune-compact-sidebar="float"])[hune-topbar-peek] #navigator-toolbox,
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"], [hune-compact-sidebar="float"]) #navigator-toolbox:focus-within {
-  transform: translateY(var(--hune-toolbox-h, calc(var(--hune-bar) + var(--hune-bookmarks-h, 0px))));
+  top: var(--hune-toolbox-h, calc(var(--hune-bar) + var(--hune-bookmarks-h, 0px)));
   background-color: transparent !important;
   background-image: none !important;
   box-shadow: none !important;
@@ -302,7 +307,7 @@
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"])[hune-compact-sidebar="float"][hune-topbar-peek] #navigator-toolbox,
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"])[hune-compact-sidebar="float"] #navigator-toolbox:focus-within {
   /* Its own height, plus the inset from the window's top edge. */
-  transform: translateY(calc(var(--hune-toolbox-h, calc(var(--hune-bar) + var(--hune-bookmarks-h, 0px))) + var(--hune-peek-inset)));
+  top: calc(var(--hune-toolbox-h, calc(var(--hune-bar) + var(--hune-bookmarks-h, 0px))) + var(--hune-peek-inset));
   /* Solid while it floats over the page: the frame behind may be see-through. */
   background-color: var(--hune-peek-bg) !important;
   background-image: none !important;

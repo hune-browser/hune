@@ -110,6 +110,13 @@ export default class HuneTheme extends NoraComponentBase {
       console.error("[HuneTheme] could not load the theme sheet", e);
     }
 
+    // RC17: icons that come and go fade in (misc.css, "motion"), never on
+    // the window's first paint.
+    (win as Window & { delayedStartupPromise?: Promise<void> })
+      .delayedStartupPromise?.then(() =>
+        win.setTimeout(() => root.setAttribute("hune-fades", ""), 500)
+      );
+
     // Floorp's pages (settings hub, welcome) in Hune's colours: one user
     // sheet for the whole app, registered by the first window.
     try {

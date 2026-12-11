@@ -641,6 +641,9 @@ export function sidebarHeadLayout(doc: Document): () => void {
     bar.id = id;
     bar.setAttribute("mode", "icons");
     bar.setAttribute("class", "browser-toolbar");
+    // RC17 (Thomas): in full screen Firefox collapses every toolbar not
+    // marked for it, and the address field in the sidebar went with them.
+    bar.setAttribute("fullscreentoolbar", "true");
     return bar;
   };
 
