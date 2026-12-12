@@ -94,7 +94,10 @@ What that means in practice: every change to Hune's own layer changes
 `HUNE-BUILD.txt`, `browser/buildid2` and the few files that changed.
 The `update-popup` QA check measures it on the real package
 (`d.requests.share` in its report): the download is the compressed size of
-those files, never the 175 MB zip. A smaller unit than a whole `omni.ja`
+those files, never the 175 MB zip. Measured on CI 48991079784 (the RC19
+package, omni packed: 59 files, 140.2 MB compressed one by one): a change
+to Hune's layer is 4 requests for 16.4 MB, 11.7 % of the package, almost
+all of it `omni.ja` (52.6 MB, 16.4 MB compressed). A smaller unit than a whole `omni.ja`
 (binary diffs) is not worth its complexity yet: the server would have to
 keep a diff per pair of versions.
 

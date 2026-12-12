@@ -3364,3 +3364,46 @@ problem below reproduced.
   which read moz-button's bare <button>, 13 px, not its pill: the measure
   fixed), 48980163852 (rc19-site-panel, rc19-private-icon and the flakes
   rc14-import-icons, urlbar-typed alone: green).
+
+## 2026-12-12, in-app update card (`update-popup`, issue #91)
+
+Thomas asked for the update modal after v1. What existed: the whole
+updater (signed manifest, replay guard, rollout, per-file download from
+`hune.update.baseUrl`, install script with rollback), a menu dot and entry,
+and a settings row with Check. What was missing was anything people see
+while it happens. Decisions in `docs/auto-update.md`.
+
+- **The card** (`HuneUpdate.sys.mjs` draws it, `HuneUpdateCard.mjs` holds
+  its words in 12 languages, `theme/update.css`): bottom right, 360 px, one
+  ring, the mark on a sand tile; "Downloading Hune X" with the notes and a
+  progress bar in downloaded (compressed) bytes, then "Hune X is ready",
+  "Later" and "Restart to update"; "Update stopped" only for a failure after
+  it showed. No focus taken, no restart by itself, "Later" until the next
+  launch.
+- **Signed notes**: optional `notes` in the manifest body (`validNotes`:
+  English required, 4 lines of 140 characters per language, plain text),
+  from the tag message's `note:` / `note.fr:` lines (`release.ts sign
+  --notes`, `release.yml` passes the tag message along).
+- **Settings**: the row listens to `hune-update-state` instead of polling
+  every 2 s (idle_test changed accordingly), shows the percentage and turns
+  Check into "Restart to update" or "Download".
+- **QA `update-popup`** (`hune/qa-update.ts`): a scratch copy of the build
+  made 1.0.0-qa.1 with a throwaway key (HuneBuild.mjs rewritten inside
+  omni.ja), a new tree of hard links with omni.ja, HUNE-BUILD.txt, buildid2,
+  one added and one removed file, `release.ts files` and `sign` for the
+  server, a throttled local server. Tampered manifest: refused, no card,
+  only the manifest fetched. Tampered file: card, then "Update stopped",
+  nothing staged, Close hides it. Good release: progress 8 % to 91 % seen,
+  4 requests for 16.4 MB (11.7 % of the package, never the zip), the notes
+  in English and French, day and night, the settings row; "Restart to
+  update" clicked in the card: the folder swapped, the new Hune reports
+  1.0.0-qa.2 and "update installed", nothing left in the profile.
+- Unit: `hune/update_ui_test.ts` (notes, tag lines, signature over the
+  notes, the card in every state, every language).
+- CI: 48987619472 (the build module is minified in the package: regex
+  fixed), 48989301668 (everything passed but the console read, which
+  needs the console API storage, and a `\` path in changes.txt; progress
+  showed unpacked bytes, changed to downloaded), 48991079784
+  (update-popup green), full QA 48992479574 (184 checks; update-popup
+  green; red only engines-brands, onboarding (no engine listed, same cause)
+  and rc18-fades), 48995483475 (those three alone: green).
