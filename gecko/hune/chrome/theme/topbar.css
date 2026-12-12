@@ -654,6 +654,9 @@
   border: 0 !important;
   background: none !important;
   box-shadow: none !important;
+  /* RC19: moz-button sizes its words by these, over ::part (13 px on CI). */
+  --button-font-size: var(--t-sm);
+  --button-font-size-small: var(--t-sm);
 }
 
 :root[hune-theme] #trustpanel-blocker-see-all::part(button) {
@@ -665,8 +668,6 @@
   background: color-mix(in srgb, var(--hune-site-ink) 14%, transparent);
   color: var(--hune-site-ink);
   font: 600 var(--t-sm)/var(--l-sm) var(--font-sans);
-  /* RC19: moz-button's own size won over the shorthand (13 px on CI). */
-  font-size: var(--t-sm) !important;
   white-space: nowrap;
   box-shadow: none;
 }

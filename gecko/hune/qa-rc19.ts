@@ -56,6 +56,10 @@ const QUIET = {
 const PRIVATE_ICO = path.fromFileUrl(
   new URL("./branding/icons/private/private.ico", import.meta.url),
 );
+/** The .ico's 32 px image as a PNG: System.Drawing misreads the .ico. */
+const PRIVATE_PNG = path.fromFileUrl(
+  new URL("./branding/icons/private/icon32.png", import.meta.url),
+);
 
 async function chrome<T>(m: M, script: string, args: unknown[] = []) {
   await m.setContext("chrome");
@@ -644,7 +648,10 @@ public static class HuneQa19W {
 $pids = New-Object 'System.Collections.Generic.HashSet[uint32]'
 Get-Process hune -ErrorAction SilentlyContinue | ForEach-Object { [void]$pids.Add([uint32]$_.Id) }
 function Draw($icon) { $b = New-Object System.Drawing.Bitmap 32, 32; $g = [System.Drawing.Graphics]::FromImage($b); $g.DrawIcon($icon, (New-Object System.Drawing.Rectangle 0, 0, 32, 32)); $g.Dispose(); return $b }
-$ref = Draw (New-Object System.Drawing.Icon '${q(PRIVATE_ICO)}', 32, 32)
+$ref = New-Object System.Drawing.Bitmap 32, 32
+$rg = [System.Drawing.Graphics]::FromImage($ref); $rg.DrawImage([System.Drawing.Image]::FromFile('${
+      q(PRIVATE_PNG)
+    }'), (New-Object System.Drawing.Rectangle 0, 0, 32, 32)); $rg.Dispose()
 $out = @(); $i = 0
 foreach ($h in [HuneQa19W]::Windows($pids)) {
   $t = [HuneQa19W]::Title($h)
