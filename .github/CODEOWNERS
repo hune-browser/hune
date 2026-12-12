@@ -1,0 +1,10 @@
+# Who reviews what (GitHub requests the review by itself). One owner today.
+# The release path is listed apart so a second maintainer can be added to it
+# alone later.
+
+*                                   @TomaTV
+
+/.github/workflows/release*.yml     @TomaTV
+/gecko/hune/release*.ts             @TomaTV
+/gecko/hune/release-public-key.txt  @TomaTV
+/gecko/hune/version.json            @TomaTV

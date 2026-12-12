@@ -48,6 +48,10 @@ export interface CheckResult {
   seconds: number;
   details: Record<string, unknown>;
   findings: Finding[];
+  /** Failed, then passed when run again alone: shown as flaky, not red. */
+  flaky?: boolean;
+  /** Failed, run again alone, failed again: a real failure. */
+  retried?: boolean;
 }
 
 /** Hosts Hune may contact on its own when idle (docs/connections.md). */
@@ -96,6 +100,7 @@ export function mergeReport(
   ok: boolean;
   checks: CheckResult[];
   findings: Finding[];
+  flaky: string[];
 } {
   const checks: CheckResult[] = [];
   const now = opts.now ?? Date.now();
@@ -132,7 +137,107 @@ export function mergeReport(
     ok: checks.every((c) => c.ok || c.skipped),
     checks,
     findings,
+    flaky: checks.filter((c) => c.flaky).map((c) => c.check),
   };
+}
+
+/**
+ * The result of a check run a second time alone after it failed: passed
+ * then, it is flaky (ok, marked, the first failure kept in the details);
+ * failed again, it stays a failure, marked as retried.
+ */
+export function afterRetry(
+  first: CheckResult,
+  second: CheckResult,
+): CheckResult {
+  const firstRun = { seconds: first.seconds, findings: first.findings };
+  return {
+    ...second,
+    seconds: first.seconds + second.seconds,
+    details: { ...second.details, firstRun },
+    ...(second.ok ? { flaky: true } : { retried: true }),
+  };
+}
+
+/** The Markdown of a report for the CI job summary: failures, then flakes. */
+export function summaryMarkdown(
+  report: ReturnType<typeof mergeReport>,
+  title = "QA",
+): string {
+  const ran = report.checks.filter((c) => !c.skipped);
+  const failed = report.checks.filter((c) => !c.ok && !c.skipped);
+  const flaky = report.checks.filter((c) => c.flaky);
+  const skipped = report.checks.filter((c) => c.skipped);
+  const out = [
+    `### ${title}: ${
+      failed.length ? `${failed.length} failed` : "all green"
+    }, ${ran.length} ran, ${flaky.length} flaky, ${skipped.length} skipped`,
+    "",
+  ];
+  const cell = (s: string) =>
+    s.replace(/\r?\n/g, " ").replace(/\|/g, "\\|").slice(0, 200);
+  if (failed.length) {
+    out.push(
+      "| Failed | Run again alone | First finding |",
+      "| --- | --- | --- |",
+    );
+    for (const c of failed) {
+      const f = c.findings?.[0];
+      out.push(
+        `| \`${c.check}\` | ${c.retried ? "failed twice" : "no"} | ${
+          f ? cell(f.what) : ""
+        } |`,
+      );
+    }
+    out.push("");
+  }
+  if (flaky.length) {
+    out.push(
+      "Flaky (failed, then passed when run again alone: not red, but look at them):",
+      "",
+      "| Check | First failure |",
+      "| --- | --- |",
+    );
+    for (const c of flaky) {
+      const first = (c.details?.firstRun as { findings?: Finding[] })
+        ?.findings?.[0];
+      out.push(`| \`${c.check}\` | ${first ? cell(first.what) : ""} |`);
+    }
+    out.push("");
+  }
+  const slow = [...ran].sort((a, b) => b.seconds - a.seconds).slice(0, 5);
+  if (slow.length) {
+    out.push(
+      `Slowest: ${
+        slow.map((c) => `\`${c.check}\` ${c.seconds.toFixed(0)} s`).join(", ")
+      }. ${
+        (ran.reduce((s, c) => s + c.seconds, 0) / 60).toFixed(1)
+      } min of checks in all.`,
+      "",
+    );
+  }
+  return out.join("\n");
+}
+
+/**
+ * qa-weights.json from a run: each check's measured seconds (the first
+ * attempt's when it was run again), the old weight for a check that did not
+ * run. Rounded, sorted by name.
+ */
+export function measuredWeights(
+  old: Record<string, number>,
+  checks: CheckResult[],
+  known: string[],
+): Record<string, number> {
+  const next: Record<string, number> = { ...old };
+  for (const c of checks) {
+    if (c.skipped || !known.includes(c.check)) continue;
+    const first = (c.details?.firstRun as { seconds?: number })?.seconds;
+    next[c.check] = Math.round(first ?? c.seconds);
+  }
+  return Object.fromEntries(
+    Object.keys(next).sort().map((k) => [k, next[k]]),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -583,6 +688,7 @@ export async function runCheck(
   fn: (details: Record<string, unknown>, findings: Finding[]) => Promise<
     string | void
   >,
+  previous?: CheckResult,
 ): Promise<CheckResult> {
   const t0 = Date.now();
   let details: Record<string, unknown> = {};
@@ -617,7 +723,7 @@ ${e.stack ?? ""}`
     break;
   }
   if (firstAttempt) details.retriedAfterBlankFirstPage = firstAttempt;
-  const result: CheckResult = {
+  const run: CheckResult = {
     check: name,
     ok: findings.length === 0,
     ...(skipped ? { skipped } : {}),
@@ -625,14 +731,17 @@ ${e.stack ?? ""}`
     details,
     findings,
   };
+  const result = previous ? afterRetry(previous, run) : run;
   Deno.writeTextFileSync(
     path.join(OUT, `qa-${name}.json`),
     JSON.stringify(result, null, 2),
   );
   console.log(
     `[qa] ${result.ok ? "ok  " : skipped ? "skip" : "FAIL"} ${name} (${
-      result.seconds.toFixed(0)
-    } s)${skipped ? `: ${skipped}` : ""}${
+      run.seconds.toFixed(0)
+    } s)${result.flaky ? " flaky: passed when run again alone" : ""}${
+      result.retried ? " (failed again when run alone)" : ""
+    }${skipped ? `: ${skipped}` : ""}${
       findings.length ? `: ${findings.length} finding(s)` : ""
     }`,
   );

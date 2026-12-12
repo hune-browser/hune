@@ -7,14 +7,24 @@
 //
 //   deno run -A hune/qa.ts --bin <Hune folder> [--out _dist/hune-qa]
 //       [--only pages,onboarding,bookmarks,features,offline,reminder,network]
+//       [--preset ui|zoom|import|pages|urlbar|folders|sidebar|private|theme|
+//                 system|smoke|flaky]   the checks of an area (hune/qa-presets.ts),
+//                       with --only too: both
 //       [--shard k/n]   run shard k of n (0-based) of the checks, balanced
 //                       by hune/qa-weights.json
+//       [--no-retry]    keep a failed check's first result (by default it
+//                       runs once more, alone, after the others: passing
+//                       then, it is recorded as flaky and stays green)
 //       [--langs en-US,fr,de] [--themes day,night] [--network-seconds 120]
-//   deno run -A hune/qa.ts report [--out _dist/hune-qa]
-//   deno run -A hune/qa.ts step <name> <severity> [--out dir] -- <command...>
+//   deno run -A hune/qa.ts report [--out _dist/hune-qa] [--summary file.md]
+//   deno run -A hune/qa.ts weights [--out _dist/hune-qa]
+//   deno run -A hune/qa.ts step <name> <severity> [--retry] [--out dir] -- <command...>
 //
 // `report` merges every qa-*.json (and the step-*.json the CI workflow
-// writes for its other steps) into <out>/qa-report.json.
+// writes for its other steps) into <out>/qa-report.json, and appends a
+// Markdown summary (failures, flaky checks, slowest) to the CI job summary.
+// `weights` writes hune/qa-weights.json from the seconds measured in <out>.
+// `step --retry` runs a failed command once more after 15 s.
 //
 // Checks:
 //   pages       Hune's pages and the main about: pages, in each language and
@@ -281,14 +291,16 @@
 // one report holds every step of the CI workflow.
 
 import * as path from "@std/path";
-import { shardChecks } from "./qa-shard.ts";
+import { ALL_CHECKS, selectChecks, shardOf } from "./qa-presets.ts";
 import {
+  afterRetry,
   arg,
   type CheckResult,
   chromeNow,
   closeOtherTabs,
   consoleErrors,
   type Finding,
+  measuredWeights,
   mergeReport,
   openTab,
   OUT,
@@ -299,6 +311,7 @@ import {
   type Severity,
   sleep,
   start,
+  summaryMarkdown,
 } from "./qa-core.ts";
 import {
   checkFeatures,
@@ -555,12 +568,12 @@ export * from "./qa-rc18.ts";
 export * from "./qa-rc19.ts";
 export * from "./qa-rules.ts";
 
-/** Runs a command and writes step-<name>.json (CI steps in the report). */
-async function runStep(
+/** Runs a command once and describes it as a check result. */
+async function stepOnce(
   name: string,
   severity: Severity,
   cmd: string[],
-): Promise<number> {
+): Promise<CheckResult> {
   const t0 = Date.now();
   let code = 1;
   let text = "";
@@ -578,7 +591,7 @@ async function runStep(
   }
   console.log(text);
   const tail = text.split(/\r?\n/).filter((l) => l.trim()).slice(-60);
-  const result: CheckResult = {
+  return {
     check: name,
     ok: code === 0,
     seconds: (Date.now() - t0) / 1000,
@@ -593,11 +606,32 @@ async function runStep(
       severity,
     }],
   };
+}
+
+/**
+ * Runs a command and writes step-<name>.json (CI steps in the report). With
+ * `retry`, a failure is run once more after RETRY_PAUSE_MS: a pass then is
+ * recorded as flaky (green, first failure kept), a second failure stays red.
+ */
+export const RETRY_PAUSE_MS = 15_000;
+
+async function runStep(
+  name: string,
+  severity: Severity,
+  cmd: string[],
+  retry = false,
+): Promise<number> {
+  let result = await stepOnce(name, severity, cmd);
+  if (!result.ok && retry) {
+    console.log(`[qa] step ${name} failed: run again once`);
+    await sleep(RETRY_PAUSE_MS);
+    result = afterRetry(result, await stepOnce(name, severity, cmd));
+  }
   Deno.writeTextFileSync(
     path.join(OUT, `step-${name}.json`),
     JSON.stringify(result, null, 2),
   );
-  return code;
+  return result.ok ? 0 : 1;
 }
 
 // ---------------------------------------------------------------------------
@@ -622,29 +656,52 @@ async function main(): Promise<void> {
         }`,
       );
     }
+    for (const name of report.flaky) {
+      console.log(`  [flaky] ${name}: failed, then passed when run again`);
+    }
+    // The CI job summary (GITHUB_STEP_SUMMARY), or --summary <file>.
+    const summary = arg("--summary", Deno.env.get("GITHUB_STEP_SUMMARY") ?? "");
+    if (summary) {
+      Deno.writeTextFileSync(summary, summaryMarkdown(report) + "\n", {
+        append: true,
+      });
+    }
     Deno.exit(report.ok ? 0 : 1);
+  }
+  if (Deno.args[0] === "weights") {
+    // qa-weights.json from the run in --out (the shard plan of the next run).
+    const file = new URL("./qa-weights.json", import.meta.url);
+    const old = JSON.parse(Deno.readTextFileSync(file));
+    const next = measuredWeights(old, mergeReport(OUT).checks, ALL_CHECKS);
+    Deno.writeTextFileSync(file, JSON.stringify(next));
+    console.log(
+      `[qa] ${path.fromFileUrl(file)}: ${Object.keys(next).length} weights`,
+    );
+    Deno.exit(0);
   }
   if (Deno.args[0] === "step") {
     const dash = Deno.args.indexOf("--");
     const cmd = Deno.args.slice(dash + 1);
     if (dash < 0 || !cmd.length) {
-      throw new Error("step <name> <severity> -- <command...>");
+      throw new Error("step <name> <severity> [--retry] -- <command...>");
     }
-    Deno.exit(await runStep(Deno.args[1], Deno.args[2] as Severity, cmd));
+    const retry = Deno.args.slice(0, dash).includes("--retry");
+    Deno.exit(
+      await runStep(Deno.args[1], Deno.args[2] as Severity, cmd, retry),
+    );
   }
   const bin = path.resolve(arg("--bin", ""));
   if (!Deno.args.includes("--bin")) throw new Error("--bin <Hune folder>");
-  let only = arg(
-    "--only",
-    "pages,onboarding,bookmarks,features,sleeping-titles,routes,offline,reminder,network,prefs,migration,newtab,newtab-url,newtab-page,no-dev-urls,adblock-unpinned,sandbox-dirs,media,prelaunch,urlbar-focus,popup-tint,caption-corner,private,zoom-pill,shortcuts,edge-distance,compact-reveal,icons-only-geometry,sidebar-resize,tab-menu-context,newtab-row,space-menu,menu-hover,extensions-empty,space-colour,mica,loading-clean,global-tint,pages-glow,neterror,folders,onboarding-fit,import-progress,import-favicons,engines-logos,engines-brands,onboarding-spaces,onboarding-language,selects,newtab-background,tab-sleep,spaces-locale,site-panel-http,compact-key,rtl-chrome,chrome-align,sidebar-right,spaces-switcher,space-tint,newtab-links,layout-menu,frame-seamless,startup-theme,bookmarks-layout,budget,folders-rc5,folder-kept,sleep-icon,tab-favicons,launcher-search,overlays,reduce-transparency,ctrlb-cycle,icons-only-return,compact-topbar,sidebar-urlbar,window-default,resize-gaps,rdm-close,newtab-icon-plate,favicons-auto,popup-hover,sites-theme,sidebar-rc6,space-editor,tabs-rc6,undo-toast,import-icons-budget,import-extensions,logo-plates,urlbar-loader,translations-name,private-favicon,test-page,compact-margins,split-symmetry,folder-corners,import-card-ring,private-surfaces,onboarding-rings,import-names,long-address,split-handles,ext-empty-card,rc10-import,spaces-rc10,private-spaces,urlbar-outline,compact-start,reload-place,icons-motion,extensions-unpinned,bookmark-icons,folder-close-keeps,folder-selected,split-layouts,labels-after-toggle,space-arrow,narrow-sidebar,compact-rings,compact-float,rule-field-gap,rule-hover-status,rule-motion-settles,rc13-import-icons,rc13-field-gaps,rc13-space-editor,rc13-settings-search,rc13-history-menu,rc13-zoom,labels-reveal,folder-plate,folder-band,topbar-push,folder-drop,history-rule,rc14-import-icons,rc14-space-wheel,rc14-settings-column,icons-peek,ctrltab-ring,zoom-pan,urlbar-panel,folder-pill,folder-fold,folder-whole,sidebar-drag,narrow-state,rc16-tour-close,rc16-import-back,sidebar-drag-live,zoom-pan-select,rc17-spacing,urlbar-typed,zoom-pill-shown,icon-fade,rc17-space-picker,rc17-history-panel,rc17-default-bookmarks,rc17-site-panel,rc18-zoom-free,rc18-star-panel,rc18-fades,rc18-default-bookmarks,rc18-site-panel,rc19-folder-fold,rc19-site-panel,rc19-private-icon",
-  ).split(",");
+  let only = selectChecks(
+    arg("--only", ""),
+    arg("--preset", ""),
+    ALL_CHECKS,
+    ["packs", "packs-download"],
+  );
   const shard = arg("--shard", "");
   if (shard) {
     const [k, n] = shard.split("/").map(Number);
-    const weights = JSON.parse(
-      Deno.readTextFileSync(new URL("./qa-weights.json", import.meta.url)),
-    );
-    only = shardChecks(only, weights, k, n);
+    only = shardOf(only, k, n);
     console.log(`[qa] shard ${shard}: ${only.join(",")}`);
   }
   const langs = arg("--langs", "en-US,fr,de").split(",");
@@ -652,13 +709,15 @@ async function main(): Promise<void> {
   Deno.mkdirSync(path.join(OUT, "shots"), { recursive: true });
   const realGuard = await startGuard();
   let failed = 0;
-  const go = async (
-    name: string,
-    fn: (d: Record<string, unknown>, f: Finding[]) => Promise<string | void>,
-  ) => {
+  type CheckFn = (
+    d: Record<string, unknown>,
+    f: Finding[],
+  ) => Promise<string | void>;
+  const toRetry: Array<[string, CheckFn, CheckResult]> = [];
+  const go = async (name: string, fn: CheckFn) => {
     if (!only.includes(name)) return;
     const r = await runCheck(name, fn);
-    if (!r.ok && !r.skipped) failed++;
+    if (!r.ok && !r.skipped) toRetry.push([name, fn, r]);
   };
   await go("pages", (d, f) => checkPages(bin, langs, themes, d, f));
   await go("onboarding", (d, f) => checkOnboarding(bin, d, f));
@@ -868,8 +927,22 @@ async function main(): Promise<void> {
         f,
       ),
   );
+  // A failed check runs once more, alone, after every other one: passing
+  // then, it is recorded as flaky (green, first failure kept); failing
+  // again, it stays red. --no-retry keeps the first result.
+  const retry = !Deno.args.includes("--no-retry");
+  for (const [name, fn, first] of toRetry) {
+    if (!retry) {
+      failed++;
+      continue;
+    }
+    console.log(`[qa] ${name} failed: run again alone`);
+    const r = await runCheck(name, fn, first);
+    if (!r.ok && !r.skipped) failed++;
+  }
+  // One result file per shard: the merged artifact holds every shard's.
   const guard = await runCheck(
-    "real-folders",
+    shard ? `real-folders-${shard.split("/")[0]}` : "real-folders",
     (d, f) => checkRealFolders(realGuard, d, f),
   );
   if (!guard.ok) failed++;

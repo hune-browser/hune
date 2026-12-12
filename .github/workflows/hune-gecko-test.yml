@@ -1,31 +1,37 @@
 # Hune on Gecko: full headless test pass on Windows (PLAN-2026-12-04,
-# part 2). Manual only: `gh workflow run hune-gecko-test.yml --ref <branch>`
-# once this file is on the default branch; until then, through the Windows
-# workflow: `gh workflow run hune-gecko-windows.yml --ref <branch> -f test=true`
-# (GitHub dispatches only workflows the default branch knows).
+# part 2; speed-ups in gecko/docs/dev-loop.md, "CI"). Manual:
+# `gh workflow run hune-gecko-test.yml --ref <branch>` (add
+# `-f qa_preset=zoom -f visual=false` for a fast run of one area), also
+# called by hune-gecko-windows.yml (`-f test=true`) and the nightly.
 #
-# Four jobs, to keep a full run near 15 minutes:
-#   build         package, installer, sizes; uploads the installer first.
-#   test          (needs build) installs it and runs every check headless
-#                 except the visual bench. A failing check does not stop the
-#                 others (continue-on-error); each one writes a JSON result
-#                 into gecko/_dist/hune-qa, merged at the end into
-#                 qa-report.json by hune/qa.ts report. The job fails at the
-#                 very end if any check failed.
-#   qa            (needs build) the QA checks of hune/qa.ts as 5 parallel shards,
-#                 balanced by hune/qa-weights.json; `test` keeps the installer,
-#                 session, update and packs steps.
-#   qa-merge      (needs test, qa) joins both into qa-report.json (artifact
-#                 hune-qa) and fails when a check failed.
+#   build         package, installer, sizes; plans the QA shards (as many
+#                 runners as the chosen checks need, at most 8) and uploads
+#                 the installer first.
+#   test          (needs build) installer, HKCU, session, update steps, each
+#                 a result in gecko/_dist/hune-qa (hune/qa.ts step).
+#   qa            (needs build) the QA checks of hune/qa.ts in parallel
+#                 shards, balanced by hune/qa-weights.json. A failed check
+#                 runs once more alone at the end of its shard: passing then,
+#                 it is "flaky" (green, listed in the summary), failing again
+#                 it stays red.
+#   qa-merge      (needs test, qa; Linux) joins everything into
+#                 qa-report.json (artifact hune-qa), writes the job summary
+#                 (failures, flaky checks, slowest) and fails when a check
+#                 failed.
 #   visual        (needs build) the visual bench as 4 parallel shards, one
 #                 per theme and scale (hune/visual.ts --themes --scales).
 #   visual-merge  (needs visual) joins the shards into one `visual`
 #                 artifact (visual.ts --merge): one report, every screen.
-# `visual: false` skips visual and visual-merge (a fast run when the
-# interface is untouched).
+#
+# Inputs: `qa_only` (check names) and `qa_preset` (areas: ui, zoom, import,
+# pages, urlbar, folders, sidebar, private, theme, system, smoke, flaky;
+# hune/qa-presets.ts) choose the checks, both empty = all. `visual: false`
+# skips the bench. The test build's installer is packed fast (zip, not
+# lzma2/ultra64: about two minutes less); the files it installs are the
+# same. Installers to hand-test come from "Hune Gecko: Windows portable",
+# which keeps the shipping packing, like the release.
 # Artifacts: hune-qa (report, screenshots, sizes; 14 days), visual, the
-# portable zip and the installer (14 days). Runs are logged in
-# gecko/JOURNAL.md and their findings in gecko/QA-REPORT.md.
+# portable zip and the installer (14 days).
 
 name: "Hune Gecko: Windows test"
 
@@ -49,7 +55,11 @@ on:
         type: string
         default: "en-US"
       qa_only:
-        description: "Run only these QA checks, comma separated (empty = all); with visual false it is a fast run for one fix"
+        description: "Run only these QA checks, comma separated (with qa_preset: both; both empty = all)"
+        type: string
+        default: ""
+      qa_preset:
+        description: "Run only an area: ui, zoom, import, pages, urlbar, folders, sidebar, private, theme, system, smoke, flaky (comma separated)"
         type: string
         default: ""
   workflow_call:
@@ -69,9 +79,18 @@ on:
       qa_only:
         type: string
         default: ""
+      qa_preset:
+        type: string
+        default: ""
 
 permissions:
   contents: read
+
+# A new run on the same branch cancels the one it replaces. Called from
+# another workflow, the caller's own group applies too.
+concurrency:
+  group: hune-gecko-test-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -86,7 +105,18 @@ jobs:
     outputs:
       exe: ${{ steps.setup.outputs.exe }}
       zip: ${{ steps.setup.outputs.zip }}
+      qa_only: ${{ steps.plan.outputs.only }}
+      qa_shards: ${{ steps.plan.outputs.shards }}
+      qa_count: ${{ steps.plan.outputs.count }}
     steps:
+      # The build job runs no browser check: Defender's real-time scan only
+      # slows the cache restore, the UI build and the installer's packing.
+      - name: Defender real-time scan off (build only)
+        continue-on-error: true
+        shell: pwsh
+        working-directory: .
+        run: Set-MpPreference -DisableRealtimeMonitoring $true
+
       - name: Keep line endings as committed
         working-directory: .
         run: git config --global core.autocrlf false
@@ -101,6 +131,23 @@ jobs:
           deno-version: v2.9.x
           cache: true
           cache-hash: ${{ hashFiles('gecko/deno.lock') }}
+
+      # Before anything long: a typo in qa_only or qa_preset fails here.
+      - name: Plan the QA shards
+        id: plan
+        env:
+          QA_ONLY: ${{ inputs.qa_only }}
+          QA_PRESET: ${{ inputs.qa_preset }}
+        run: |
+          plan="$(deno run -A hune/qa-presets.ts plan --only "$QA_ONLY" --preset "$QA_PRESET" --max 8)"
+          only="$(jq -r .only <<<"$plan")"
+          shards="$(jq -c .shards <<<"$plan")"
+          {
+            echo "only=$only"
+            echo "shards=$shards"
+            echo "count=$(jq '.shards | length' <<<"$plan")"
+          } >> "$GITHUB_OUTPUT"
+          echo "QA: $(tr ',' '\n' <<<"$only" | wc -l) check(s) on $(jq '.shards | length' <<<"$plan") runner(s)" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Cache Firefox runtime and rcedit
         uses: actions/cache@v4
@@ -143,12 +190,13 @@ jobs:
           pwsh -NoProfile -Command "Start-Process -Wait -FilePath _tools/innosetup-6.7.4.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER','/NOICONS','/DIR=\"$(cygpath -w "$PWD/_tools/inno")\"'"
           test -f _tools/inno/ISCC.exe
 
-      - name: Build installer
+      # Packed fast for the test pass (see the top of this file).
+      - name: Build installer (fast packing)
         id: setup
         run: |
           start=$(date +%s)
-          deno run -A hune/installer.ts --iscc "$(cygpath -w "$PWD/_tools/inno/ISCC.exe")"
-          echo "installer build: $(( $(date +%s) - start )) s" | tee "$QA/installer-build.txt"
+          deno run -A hune/installer.ts --iscc "$(cygpath -w "$PWD/_tools/inno/ISCC.exe")" --compression zip --solid no
+          echo "installer build (zip, test packing): $(( $(date +%s) - start )) s" | tee "$QA/installer-build.txt"
           echo "exe=$(cat _dist/hune-package/installer-name.txt)" >> "$GITHUB_OUTPUT"
           echo "zip=$(cat _dist/hune-package/package-name.txt)" >> "$GITHUB_OUTPUT"
 
@@ -172,6 +220,7 @@ jobs:
         run: |
           deno run -A hune/sizes.ts _dist/hune-package/windows/Hune --top 40 --depth 3 --dupes --json "$QA/sizes.json" > "$QA/sizes.txt"
           ls -l _dist/hune-package/*.zip _dist/hune-package/*.exe | tee -a "$QA/sizes.txt"
+          echo "(the installer above is the test packing; the shipped one is lzma2/ultra64)" >> "$QA/sizes.txt"
           if [ -d _dist/hune-package/packs ]; then ls -l _dist/hune-package/packs | tee -a "$QA/sizes.txt"; fi
           head -3 "$QA/sizes.txt"
 
@@ -195,6 +244,13 @@ jobs:
     env:
       QA: _dist/hune-qa
     steps:
+      # Off for the setup only, back on before the first check.
+      - name: Defender real-time scan off (setup)
+        continue-on-error: true
+        shell: pwsh
+        working-directory: .
+        run: Set-MpPreference -DisableRealtimeMonitoring $true
+
       - name: Keep line endings as committed
         working-directory: .
         run: git config --global core.autocrlf false
@@ -239,6 +295,11 @@ jobs:
           name: hune-packs
           path: gecko/_dist/hune-package/packs
 
+      - name: Defender real-time scan on again
+        continue-on-error: true
+        shell: pwsh
+        run: Set-MpPreference -DisableRealtimeMonitoring $false
+
       - name: Checks of Hune's TypeScript
         continue-on-error: true
         run: deno run -A hune/qa.ts step check "visible bug" -- deno run -A hune/check.ts
@@ -250,13 +311,12 @@ jobs:
 
       - name: Installer smoke test (install, registration, upgrade, uninstall)
         continue-on-error: true
-        run: deno run -A hune/qa.ts step installer "blocks daily use" -- pwsh -NoProfile -File hune/installer/smoke.ps1 -Setup "_dist/hune-package/${{ needs.build.outputs.exe }}" -Packs "_dist/hune-package/packs"
+        run: deno run -A hune/qa.ts step installer "blocks daily use" --retry -- pwsh -NoProfile -File hune/installer/smoke.ps1 -Setup "_dist/hune-package/${{ needs.build.outputs.exe }}" -Packs "_dist/hune-package/packs"
 
       - name: HKCU identical after install, upgrade and uninstall
         continue-on-error: true
         run: |
-          pwsh -NoProfile -File hune/installer/hkcu-snapshot.ps1 -Out "$QA/hkcu-after.txt"
-          deno run -A hune/qa.ts step hkcu "visible bug" -- git diff --no-index --stat --exit-code "$QA/hkcu-before.txt" "$QA/hkcu-after.txt"
+          deno run -A hune/qa.ts step hkcu "visible bug" --retry -- pwsh -NoProfile -File hune/ci/hkcu-diff.ps1 -Before "$QA/hkcu-before.txt" -After "$QA/hkcu-after.txt"
           git diff --no-index "$QA/hkcu-before.txt" "$QA/hkcu-after.txt" > "$QA/hkcu-diff.txt" || true
 
       - name: Install for the checks below (silent, per user)
@@ -282,7 +342,7 @@ jobs:
 
       - name: Session smoke on the installed copy
         continue-on-error: true
-        run: deno run -A hune/qa.ts step session-smoke "blocks daily use" -- deno run -A hune/session-smoke.ts --target windows --bin "${{ steps.install.outputs.dir }}"
+        run: deno run -A hune/qa.ts step session-smoke "blocks daily use" --retry -- deno run -A hune/session-smoke.ts --target windows --bin "${{ steps.install.outputs.dir }}"
 
       - name: Updater tests (signature, SHA-256, zip and per-file plans)
         continue-on-error: true
@@ -325,9 +385,9 @@ jobs:
           retention-days: 1
           if-no-files-found: warn
 
-  # The QA checks in parallel shards (balanced by hune/qa-weights.json).
-  # On one runner they took 33 minutes; now each shard installs the build and
-  # runs its share, and qa-merge joins the reports.
+  # The QA checks in parallel shards (balanced by hune/qa-weights.json; as
+  # many as the build job planned). Each shard installs the build and runs
+  # its share; qa-merge joins the reports.
   qa:
     needs: build
     runs-on: windows-latest
@@ -335,7 +395,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4]
+        shard: ${{ fromJSON(needs.build.outputs.qa_shards) }}
     defaults:
       run:
         shell: bash
@@ -343,6 +403,12 @@ jobs:
     env:
       QA: _dist/hune-qa
     steps:
+      - name: Defender real-time scan off (setup)
+        continue-on-error: true
+        shell: pwsh
+        working-directory: .
+        run: Set-MpPreference -DisableRealtimeMonitoring $true
+
       - name: Keep line endings as committed
         working-directory: .
         run: git config --global core.autocrlf false
@@ -382,9 +448,16 @@ jobs:
           if ($p.ExitCode -ne 0 -or -not (Test-Path "$dir\hune.exe")) { throw "install failed: $($p.ExitCode)" }
           "dir=$dir" >> $env:GITHUB_OUTPUT
 
-      - name: QA checks, one shard of five
+      - name: Defender real-time scan on again
         continue-on-error: true
-        run: deno run -A hune/qa.ts --bin "${{ steps.install.outputs.dir }}" --out "$QA" --shard "${{ matrix.shard }}/5" --network-seconds "${{ inputs.network_seconds }}" ${{ inputs.qa_only != '' && format('--only "{0}"', inputs.qa_only) || '' }}
+        shell: pwsh
+        run: Set-MpPreference -DisableRealtimeMonitoring $false
+
+      - name: QA checks, one shard
+        continue-on-error: true
+        env:
+          QA_ONLY: ${{ needs.build.outputs.qa_only }}
+        run: deno run -A hune/qa.ts --bin "${{ steps.install.outputs.dir }}" --out "$QA" --shard "${{ matrix.shard }}/${{ needs.build.outputs.qa_count }}" --network-seconds "${{ inputs.network_seconds }}" --only "$QA_ONLY"
 
       - name: No key under Software Ablaze or named Floorp after every start of the run
         continue-on-error: true
@@ -405,10 +478,12 @@ jobs:
           if-no-files-found: warn
 
   # One report from the steps job and every shard; fails when a check failed.
+  # Linux: it only reads JSON files (a Windows runner spent a minute and a
+  # half restoring Deno's cache for nine seconds of work).
   qa-merge:
     needs: [test, qa]
     if: ${{ !cancelled() && needs.qa.result != 'skipped' }}
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
       run:
@@ -445,6 +520,7 @@ jobs:
           path: gecko/_dist/hune-qa
           merge-multiple: true
 
+      # Also writes the job summary: failures, flaky checks, slowest.
       - name: Report
         id: report
         continue-on-error: true
@@ -461,7 +537,7 @@ jobs:
       - name: Fail when a check failed
         if: ${{ always() && steps.report.outcome != 'success' }}
         run: |
-          echo "at least one check failed: see qa-report.json in the hune-qa artifact"
+          echo "at least one check failed (twice, when run again alone): see the summary and qa-report.json in the hune-qa artifact"
           exit 1
 
   # The visual bench in 4 parallel shards (one per theme and scale); run
@@ -483,6 +559,12 @@ jobs:
         shell: bash
         working-directory: gecko
     steps:
+      - name: Defender real-time scan off (setup)
+        continue-on-error: true
+        shell: pwsh
+        working-directory: .
+        run: Set-MpPreference -DisableRealtimeMonitoring $true
+
       - name: Keep line endings as committed
         working-directory: .
         run: git config --global core.autocrlf false
@@ -519,6 +601,11 @@ jobs:
           $p = Start-Process -FilePath "_dist/hune-package/${{ needs.build.outputs.exe }}" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER' -Wait -PassThru
           if ($p.ExitCode -ne 0 -or -not (Test-Path "$dir\hune.exe")) { throw "install failed: $($p.ExitCode)" }
           "dir=$dir" >> $env:GITHUB_OUTPUT
+
+      - name: Defender real-time scan on again
+        continue-on-error: true
+        shell: pwsh
+        run: Set-MpPreference -DisableRealtimeMonitoring $false
 
       # Menus and panels are captured from the screen of the runner.
       - name: Visual bench (${{ matrix.theme }} ${{ matrix.scale }}x)
