@@ -161,8 +161,13 @@ export class HuneZoomChild extends JSWindowActorChild {
     const scale = this.contentWindow?.visualViewport?.scale ?? 1;
     // A new page has a new actor: its first scale is always sent, or the
     // window would keep the old page's (a "200 %" pill over a page at 100 %).
+    // RC18: a touchpad's last small step (under half a percent) was never
+    // sent, and the pill stayed a percent behind the page ("134 %" at
+    // 135 %): any change that moves the pill's whole percent is sent.
     if (
-      this.lastScale !== undefined && Math.abs(scale - this.lastScale) < 0.005
+      this.lastScale !== undefined &&
+      Math.round(scale * 100) === Math.round(this.lastScale * 100) &&
+      Math.abs(scale - this.lastScale) < 0.005
     ) return;
     this.lastScale = scale;
     try {

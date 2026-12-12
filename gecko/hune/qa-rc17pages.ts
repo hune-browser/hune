@@ -931,6 +931,8 @@ const PANEL_READ = `
     if (!b.width || !b.height) continue;
     const s = getComputedStyle(e);
     if (s.visibility !== "visible" || s.display === "none") continue;
+    // RC18: words kept for screen readers only (1 px, clipped) are not cut text.
+    if (b.width <= 1 && b.height <= 1) continue;
     const own = [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent.trim()).join(" ").trim();
     if (e.id || own || /button|toggle|card/.test(e.localName + " " + e.className)) {
       parts.push({ tag: e.localName, id: e.id, cls: String(e.className).slice(0, 60), l10n: e.getAttribute("data-l10n-id") ?? "",

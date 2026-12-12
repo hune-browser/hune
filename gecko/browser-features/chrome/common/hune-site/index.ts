@@ -234,6 +234,10 @@ export default class HuneSite extends NoraComponentBase {
     // under the row with the site's name then, and redraw it each time.
     const onShowing = (e: Event) => {
       if ((e.target as Element | null)?.id !== TRUST_PANEL_ID) return;
+      // RC18: right to left, the panel opened toward the screen's edge and
+      // Gecko narrowed it to fit, cutting its content on the left (RC17
+      // note); it slides along the edge instead and keeps its width.
+      (e.target as Element).setAttribute("flip", "slide");
       fixConnection();
       watchConnection();
       drawCount();
