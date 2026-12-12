@@ -68,6 +68,9 @@
   /* Motion */
   --ease-wind: cubic-bezier(.16, .9, .24, 1);
   --ease-soft: cubic-bezier(.2, .8, .2, 1);
+  /* Fades of what comes and goes (RC18): spread over the whole fade, so
+     it is seen; --ease-soft gives 90 % in the first 40 ms of 140 ms. */
+  --ease-fade: cubic-bezier(.25, .1, .25, 1);
   --dur-fast: 120ms;   /* hover, press */
   --dur: 200ms;        /* menus, popovers */
   --dur-layout: 240ms; /* sidebar and compact mode; user setting 0 / 160 / 240 / 320 */

@@ -684,7 +684,7 @@
    button while typing). */
 :root[hune-theme] #hune-zoom-indicator {
   max-width: 120px;
-  transition: opacity 140ms var(--hune-ease-soft), max-width 140ms var(--hune-ease-soft) !important;
+  transition: opacity 140ms var(--hune-ease-fade), max-width 140ms var(--hune-ease-fade) !important;
 }
 
 :root[hune-theme] #urlbar[usertyping] #hune-zoom-indicator {
@@ -695,7 +695,7 @@
   overflow: clip;
   opacity: 0;
   visibility: hidden;
-  transition: opacity 140ms var(--hune-ease-soft), max-width 140ms var(--hune-ease-soft),
+  transition: opacity 140ms var(--hune-ease-fade), max-width 140ms var(--hune-ease-fade),
     visibility 0s linear 140ms !important;
 }
 
@@ -722,27 +722,27 @@
 /* Reload and stop take turns while a page loads: the one that comes fades
    in (Firefox drops the other at once). */
 :root[hune-theme] #nav-bar :is(#reload-button, #stop-button) {
-  transition: opacity 140ms var(--hune-ease-soft);
+  transition: opacity 140ms var(--hune-ease-fade);
 }
 
 :root[hune-theme] #urlbar .urlbar-go-button {
-  transition: opacity 140ms var(--hune-ease-soft);
+  transition: opacity 140ms var(--hune-ease-fade);
 }
 
 :root[hune-theme] #nav-bar :is(#back-button, #forward-button) {
-  transition: opacity 140ms var(--hune-ease-soft), max-width 140ms var(--hune-ease-soft),
-    padding 140ms var(--hune-ease-soft), margin 140ms var(--hune-ease-soft),
+  transition: opacity 140ms var(--hune-ease-fade), max-width 140ms var(--hune-ease-fade),
+    padding 140ms var(--hune-ease-fade), margin 140ms var(--hune-ease-fade),
     visibility 0s linear 0s;
 }
 
 :root[hune-theme] #nav-bar :is(#back-button, #forward-button)[disabled="true"] {
-  transition: opacity 140ms var(--hune-ease-soft), max-width 140ms var(--hune-ease-soft),
-    padding 140ms var(--hune-ease-soft), margin 140ms var(--hune-ease-soft),
+  transition: opacity 140ms var(--hune-ease-fade), max-width 140ms var(--hune-ease-fade),
+    padding 140ms var(--hune-ease-fade), margin 140ms var(--hune-ease-fade),
     visibility 0s linear 140ms;
 }
 
 :root[hune-theme] #vertical-tabs .tabbrowser-tab .tab-close-button {
-  transition: opacity 140ms var(--hune-ease-soft), visibility 140ms var(--hune-ease-soft);
+  transition: opacity 140ms var(--hune-ease-fade), visibility 140ms var(--hune-ease-fade);
 }
 
 :root[hune-theme] #vertical-tabs .tabbrowser-tab:not([selected], :hover) .tab-close-button {

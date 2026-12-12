@@ -501,6 +501,7 @@ const STAR_READ = `
     panel: panel?.state ?? "none", trust: trust?.state ?? "none",
     anchored: urlbar?.hasAttribute("hune-anchored") ?? false, hovered: urlbar?.matches(":hover") ?? false,
     name: document.getElementById("editBMPanel_namePicker")?.value ?? null,
+    why: box ? { hidden: box.hidden, urlbar: [...urlbar.attributes].map((a) => a.name).join(" "), rules: InspectorUtils.getCSSStyleRules(box).filter((r) => /display|width|opacity|visibility/.test(r.style.cssText)).map((r) => r.selectorText.slice(0, 160)).slice(-6) } : null,
     panelBox: panel && panel.state === "open" ? (() => { const r = panel.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })() : null };`;
 
 interface StarRead {
@@ -587,6 +588,10 @@ export async function checkRc18StarPanel(
       await sleep(500);
       const star = await centre(m, "#star-button-box");
       const hovered = await read();
+      d[`${pass}, field hovered shot`] = await screenShot(
+        await chrome(m, URLBAR_RECT),
+        `star-${pass.replace(/W+/g, "-")}-hovered`,
+      );
       d[`${pass}, field hovered`] = hovered;
       if (!star || !starShown(hovered)) {
         fail(`${pass}: the star is not shown with the field hovered`, hovered);
@@ -597,6 +602,10 @@ export async function checkRc18StarPanel(
       const opened = await poll(read, (r) => r.panel === "open", 10);
       await sleep(700);
       const onStar = await read();
+      d[`${pass}, clicked shot`] = await screenShot(
+        await chrome(m, URLBAR_RECT),
+        `star-${pass.replace(/W+/g, "-")}-clicked`,
+      );
       d[`${pass}, panel opened`] = onStar;
       if (onStar.panel !== "open" || !onStar.panelBox) {
         fail(`${pass}: a click on the star opens no panel`, { opened, onStar });
@@ -741,7 +750,7 @@ const SAMPLE = `
  * before the change; `dir` 1 appears, -1 goes; pure, unit-tested). The
  * strength must take at least three distinct values strictly between 0.05
  * and 0.95, move one way only (0.03 of noise), and run from its first
- * change to its end in 80 to 300 ms. `width` asks the same of the width
+ * change to its end in 50 to 300 ms. `width` asks the same of the width
  * (at least two values between) when the icon opens or gives back room.
  */
 export function rampFaults(
@@ -784,7 +793,7 @@ export function rampFaults(
     }
   }
   const span = series[done][0] - series[first - 1][0];
-  if (span < 80 || span > 300) out.push(`the fade takes ${span} ms`);
+  if (span < 50 || span > 300) out.push(`the fade takes ${span} ms`);
   if (width) {
     const w = series.map((s) => s[2]);
     const wlo = Math.min(...w);

@@ -279,7 +279,7 @@
    them while an address is typed (Firefox drops their whole row at once). */
 :root[hune-theme] #urlbar :is(#hune-copy-button, #star-button-box, #hune-urlbar-reload) {
   overflow: clip;
-  transition: opacity 140ms var(--hune-ease-soft), width 140ms var(--hune-ease-soft),
+  transition: opacity 140ms var(--hune-ease-fade), width 140ms var(--hune-ease-fade),
     visibility 0s;
 }
 
@@ -292,8 +292,8 @@
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: opacity 140ms var(--hune-ease-soft) 180ms,
-    width 140ms var(--hune-ease-soft) 180ms, visibility 0s linear 320ms;
+  transition: opacity 140ms var(--hune-ease-fade) 180ms,
+    width 140ms var(--hune-ease-fade) 180ms, visibility 0s linear 320ms;
 }
 
 :root[hune-theme] #urlbar[usertyping] :is(#hune-copy-button, #star-button-box, #hune-urlbar-reload) {
