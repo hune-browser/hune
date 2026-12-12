@@ -321,7 +321,9 @@ const SIZES = `
     if (!shown(b) || b.closest("moz-button-group")) continue;
     rows.push({ id: b.id || [...b.classList].slice(0, 2).join("."), back: b.classList.contains("subviewbutton-back"), ...R(b), font: parseFloat(getComputedStyle(b).fontSize) });
   }
-  const inner = (sel) => { const host = view.querySelector(sel); const b = host?.shadowRoot?.querySelector("button"); return b && shown(b) ? { ...R(b), font: parseFloat(getComputedStyle(b).fontSize) } : null; };
+  // moz-button draws its pill and words in its [part="button"] span (inside
+  // its bare <button>, which keeps the panel's 13 px); moz-toggle in its button.
+  const inner = (sel) => { const host = view.querySelector(sel); const b = host?.shadowRoot?.querySelector('[part~="button"]') ?? host?.shadowRoot?.querySelector("button"); const words = b?.querySelector('[part~="moz-button-label"]') ?? b; return b && shown(b) ? { ...R(b), font: parseFloat(getComputedStyle(words).fontSize) } : null; };
   const card = view.querySelector("#trustpanel-graphic-section");
   const cs = card && shown(card) ? getComputedStyle(card) : null;
   const header = view.querySelector(".panel-header");
