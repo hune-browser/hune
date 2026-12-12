@@ -52,7 +52,7 @@ function steps(job: string): string[] {
 }
 
 function concurrencyGroup(text: string): string {
-  return /^concurrency:\n {2}group: (\S+)$/m.exec(text)?.[1] ?? "";
+  return /^concurrency:\n {2}group: (.+)$/m.exec(text)?.[1] ?? "";
 }
 
 Deno.test("release secrets are read only in the environment release", () => {
@@ -77,18 +77,20 @@ Deno.test("release secrets are read only in the environment release", () => {
 
 Deno.test("release: signing, then the N-1 update test, then publishing, in one approved job", () => {
   const all = jobs(read("release.yml"));
+  // The dry run signs too, with a throwaway key and no secret.
   const signing = [...all].filter(([, job]) =>
-    job.includes("hune/release.ts sign")
+    job.includes("hune/release.ts sign") &&
+    job.includes("secrets.HUNE_RELEASE_KEY")
   );
-  assertEquals(signing.length, 1, "one job signs");
+  assertEquals(signing.length, 1, "one job signs with the release key");
   const [id, job] = signing[0];
   assert(/^ {4}environment: release$/m.test(job), `${id} is not approved`);
   const order = [
     "hune/release.ts sign",
     "hune/update-smoke.ts",
-    "aws s3 sync",
+    "release-upload.ts --phase files",
     "--draft=false",
-    '"s3://$R2_BUCKET/updates/hune-release.json"', // the manifest, last
+    "release-upload.ts --phase manifest", // the manifest, last
   ].map((s) => job.indexOf(s));
   assert(order.every((i) => i >= 0), `${id}: ${order}`);
   assertEquals([...order].sort((a, b) => a - b), order, `${id}: order`);
@@ -101,14 +103,21 @@ Deno.test("release: signing, then the N-1 update test, then publishing, in one a
   for (const [other, text] of all) {
     if (other === id) continue;
     assert(!text.includes("update-smoke.ts"), other);
-    assert(!text.includes("release.ts sign"), other);
+    assert(
+      !text.includes("release.ts sign") || other === "dry-run",
+      other,
+    );
   }
 });
 
 Deno.test("rollout: own concurrency group, main or release/* only, approved", () => {
   const rollout = read("release-rollout.yml");
   const release = read("release.yml");
-  assertEquals(concurrencyGroup(release), "release");
+  // A tag's run is in the group "release"; a dry run in its own.
+  assertEquals(
+    concurrencyGroup(release),
+    "release${{ github.event_name == 'workflow_dispatch' && '-dry-run' || '' }}",
+  );
   assertEquals(concurrencyGroup(rollout), "release-rollout");
   assertNotEquals(concurrencyGroup(rollout), concurrencyGroup(release));
   const job = jobs(rollout).get("rollout") ?? "";
@@ -155,7 +164,6 @@ Deno.test("release: HUNE_R2=off publishes on GitHub only, any other value keeps 
     const name of [
       "Files to R2",
       "Manifest to R2 (last)",
-      "Served at dl.hunebrowser.app",
     ]
   ) {
     assert(
@@ -178,8 +186,75 @@ Deno.test("release: HUNE_R2=off publishes on GitHub only, any other value keeps 
   const off = check.indexOf('"$HUNE_R2" = "off"');
   const r2 = check.indexOf('-z "$R2_ACCOUNT_ID"');
   assert(key >= 0 && off > key && r2 > off, "release key, then off, then R2");
+  // The outside check of dl.hunebrowser.app runs only when R2 is used.
+  const verify = jobs(read("release.yml")).get("verify") ?? "";
+  assert(verify.includes("vars.HUNE_R2 != 'off'"), "verify job");
   // Signing and publishing do not depend on R2.
   for (const name of ["Sign the manifest", "Publish the GitHub release"]) {
     assert(!named(name).includes("HUNE_R2"), name);
   }
+});
+
+Deno.test("release: a dispatch is a dry run that publishes nothing", () => {
+  const all = jobs(read("release.yml"));
+  const guard = all.get("guard") ?? "";
+  // A dispatch with dry_run false stops in the first step.
+  const mode = steps(guard)[0];
+  assert(mode.includes("- name: Real release or dry run"), mode);
+  assert(mode.includes('if [ "$DRY_INPUT" != "true" ]; then'), mode);
+  // Every job that writes to GitHub, R2 or the site is skipped in a dry
+  // run; the dry-run job runs only then and reads no secret.
+  for (const id of ["draft", "release", "verify", "site"]) {
+    assert(
+      (all.get(id) ?? "").includes("needs.guard.outputs.dry_run != 'true'"),
+      `${id} must not run in a dry run`,
+    );
+  }
+  const dry = all.get("dry-run") ?? "";
+  assert(dry.includes("needs.guard.outputs.dry_run == 'true'"));
+  assert(!dry.includes("secrets."), "the dry run reads no secret");
+  assert(!/environment:/.test(dry));
+  assert(dry.includes("release.ts keygen"), "a throwaway key");
+  assert(dry.includes("release-verify.ts --serve-dir"), "verified locally");
+  assert(dry.includes("ci-selftest/"));
+  // The tag checks still run for a real release.
+  for (
+    const name of [
+      "Tag is hune/version.json's version",
+      "Commit is on the default branch or a release branch",
+    ]
+  ) {
+    const step = steps(guard).find((s) => s.includes(`- name: ${name}`)) ??
+      "";
+    assert(step.includes("steps.mode.outputs.dry_run != 'true'"), name);
+  }
+});
+
+Deno.test("release: least privilege; the Windows build cannot write", () => {
+  const text = read("release.yml");
+  assert(/^permissions: \{\}$/m.test(text), "nothing at the workflow level");
+  const writers = [...jobs(text)]
+    .filter(([, job]) => /contents: write/.test(job))
+    .map(([id]) => id)
+    .sort();
+  assertEquals(writers, ["draft", "release", "site"]);
+  assert(/^ {6}contents: read$/m.test(jobs(text).get("build") ?? ""));
+});
+
+Deno.test("release: notes warn of an unsigned installer; the live path is verified", () => {
+  const all = jobs(read("release.yml"));
+  const build = all.get("build") ?? "";
+  assert(build.includes('if [ "$SIGNPATH" != "on" ]; then'));
+  assert(
+    build.includes(
+      "This installer is not code-signed yet: Windows SmartScreen will warn; verify SHA-256.",
+    ),
+  );
+  assert(build.includes("sha256sum -- * > SHA256SUMS"));
+  const verify = all.get("verify") ?? "";
+  assert(
+    verify.includes("release-verify.ts --base https://dl.hunebrowser.app/"),
+  );
+  assert(verify.includes('--rollout "$ROLLOUT"'));
+  assert(!verify.includes("secrets."));
 });

@@ -15,6 +15,7 @@ on:
   pull_request:
     branches: [gecko, main]
     paths: ["gecko/**", ".github/**"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -74,3 +75,17 @@ jobs:
 
       - name: Host tests
         run: deno task test:host
+
+  # The workflows themselves: syntax, expressions, job graph, action inputs
+  # (actionlint, pinned). Its shellcheck pass is off: the scripts predate it.
+  actionlint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+
+      - name: actionlint
+        run: docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.7 -color -shellcheck= -pyflakes=
