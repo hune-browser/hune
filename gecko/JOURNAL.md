@@ -3264,3 +3264,69 @@ RC11 (798b37b) and its QA fixes (2f316f4) were verified on an installed build; R
   rc17-default-bookmarks, rc17-site-panel), committed first: CI 48837951185
   failed on the RC16 code (no wheel or slider, 58 px gap, six default
   bookmarks after an import). Fixes: CI 48844081004 and 48847531130; full QA in the report.
+
+## 2026-12-12, RC18 (`rc18-fix`): Thomas's hand test of RC17 (shot 82)
+
+The QA that passed while the window was wrong drove the window with
+synthetic events and pseudo-class locks. `hune/qa-rc18.ts` drives it the
+way a hand does on the CI runner: the cursor moved and clicked with
+user32, Ctrl+wheel sent as WM_MOUSEWHEEL (notches and fine steps), and
+every wheel shape of a Windows mouse and touchpad through the window. It
+was committed first and run on the RC17 code (CI 48901968103): every
+problem below reproduced.
+
+- **No free zoom above 100 %.** Two causes. From 100 % each small step
+  of a touchpad (pixels) or a fine wheel (fractions of a line, also the
+  real WM_MOUSEWHEEL of 10) stayed under the 1.02 snap and the visual
+  zoom never left 100 % (RC15 made a fraction of a line zoom by its
+  fraction); the snap now holds on the way out only. And the check that
+  a zoom held, armed when a notch's glide ended, ran 300 ms later in the
+  glide of the next notch (a notch in, then out a third of a second
+  later) or after a quick Escape: it read a page "not holding" its zoom
+  and switched it to Firefox's stepped zoom for good (110, 120, 133 %).
+  Every wheel, reset and Escape now drops the pending check, and only a
+  scale that fell back to 100 % on its own counts. A 100-120 px pixel
+  notch is one notch, learnt like lines (it was two tenths below 100 %).
+  The pill follows a touchpad's last small step. rc13-zoom and
+  zoom-pill-shown sent 3-line notches 450 ms apart only and read any
+  "N %" above 100 as right: neither shape nor timing was Thomas's.
+- **The star's panel closed.** Firefox marks `#star-button` [starred],
+  not its box: the RC6 rule kept nothing, the star folded as soon as the
+  pointer left the field, on the way to its panel, which closed with its
+  anchor gone. The field's icons stay while a panel opened from the field
+  is open (`hune-anchored`, hune-copy), a saved page keeps its star, and
+  they fold 180 ms after the pointer leaves.
+- **Icons still popped in.** Measured from real cursor moves: their room
+  opened at once (display: none to shown) and their fade gave two frames
+  between 0 and 1 (`--hune-ease-soft` puts 90 % of the change in the
+  first 40 ms of 140). Copy, the star, the field's reload, back and
+  forward now fold to no width and fade both ways over 140 ms with a new
+  `--ease-fade` (tokens.css); folded too while an address is typed
+  (Firefox hid them at once); reload, stop and the go button fade in.
+- **Firefox's default bookmarks.** None in a new profile (three starts,
+  measured again). They came from Thomas's Zen import: Zen changes
+  lastModified (RC17 skipped only "untouched" ones). The importer now
+  leaves a bookmark behind by its address (the default set, any language
+  prefix), its place (a folder titled "Mozilla Firefox", the same in every
+  language, or a folder of nothing else; Getting Started on the toolbar)
+  and its title (Firefox's own in 30 languages, read from Firefox 161's
+  language packs, or never modified): a renamed one and every Mozilla page
+  filed elsewhere come in. Once per profile, `HuneBookmarkDefaults`
+  takes out a held "Mozilla Firefox" folder only when it holds nothing but
+  the default set under Firefox's titles, never visited; anything else in
+  it keeps the whole folder.
+- **Site panel.** One text line 64 px from the edge and one 28 px icon
+  column: the site's name (only it ellipsed), the connection on its own
+  row (never cut), one card (shield plate, title, words; a hairline; the
+  trackers as a number with their words and "Show all" on the row), the
+  switch and the actions as plain 44 px rows; 22, 15 and 13/12 px type.
+  Right to left the panel opened toward the screen's edge and Gecko
+  narrowed it (the RC17 clipping): it slides along the edge now.
+- QA: `hune/qa-rc18.ts` (rc18-zoom-free, rc18-star-panel, rc18-fades,
+  rc18-default-bookmarks, rc18-site-panel), `hune/rc18_test.ts`. CI
+  48901968103 (RC17 code: every problem reproduced), 48904487458,
+  48906845473, 48909046749 and 48911091448 (the five green, the last
+  ones each on what was left); the real
+  cursor checks set ui.key.menuAccessKeyFocuses false: the Alt that
+  brings the window forward showed the menu bar and moved the field
+  under the cursor. Full QA in the report.
