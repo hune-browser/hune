@@ -60,6 +60,10 @@ const QUIET = {
   "browser.aboutwelcome.enabled": false,
   "hune.onboarding.done": true,
   "hune.onboarding.shown": true,
+  // The Alt that brings the window to the front (activate) must not show
+  // the menu bar: it moved the field 40 px down, then back, under the
+  // cursor (CI 48909046749).
+  "ui.key.menuAccessKeyFocuses": false,
 };
 
 async function chrome<T>(m: M, script: string, args: unknown[] = []) {
