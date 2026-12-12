@@ -506,7 +506,7 @@ const STAR_READ = `
     panel: panel?.state ?? "none", trust: trust?.state ?? "none",
     anchored: urlbar?.hasAttribute("hune-anchored") ?? false, hovered: urlbar?.matches(":hover") ?? false,
     name: document.getElementById("editBMPanel_namePicker")?.value ?? null,
-    why: box ? { hidden: box.hidden, urlbar: [...urlbar.attributes].map((a) => a.name).join(" "), rules: (InspectorUtils.getMatchingCSSRules ?? InspectorUtils.getCSSStyleRules)(box).filter((r) => /display|width|opacity|visibility/.test(r.style.cssText)).map((r) => r.selectorText.slice(0, 160)).slice(-6) } : null,
+    why: (() => { try { return box ? { hidden: box.hidden, urlbar: [...urlbar.attributes].map((a) => a.name).join(" "), rules: (InspectorUtils.getMatchingCSSRules ?? InspectorUtils.getCSSStyleRules)(box).filter((r) => /display|width|opacity|visibility/.test(r.style.cssText)).map((r) => r.selectorText.slice(0, 160)).slice(-6) } : null; } catch (e) { return String(e); } })(),
     panelBox: panel && panel.state === "open" ? (() => { const r = panel.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })() : null };`;
 
 interface StarRead {
@@ -604,7 +604,7 @@ export async function checkRc18StarPanel(
       }
       // A real click on the star opens its panel.
       await glide(m, field, star, 4, 30, [pause(120), ...leftClick]);
-      const opened = await poll(read, (r) => r.panel === "open", 10);
+      const opened = await poll(read, (r) => r?.panel === "open", 10);
       await sleep(700);
       const onStar = await read();
       d[`${pass}, clicked shot`] = await screenShot(
@@ -661,7 +661,7 @@ export async function checkRc18StarPanel(
         } else {
           await keys(m, ["escape"]);
         }
-        await poll(read, (r) => r.panel !== "open", 6);
+        await poll(read, (r) => r?.panel !== "open", 6);
         await glide(m, pass === "saved page" ? page : target, page);
         await sleep(900);
         const away = await read();
@@ -691,7 +691,7 @@ export async function checkRc18StarPanel(
     );
     if (shield) {
       await glide(m, page, shield, 8, 30, [pause(120), ...leftClick]);
-      await poll(read, (r) => r.trust === "open", 8);
+      await poll(read, (r) => r?.trust === "open", 8);
       const tb = await chrome<
         { x: number; y: number; w: number; h: number } | null
       >(
@@ -1499,8 +1499,13 @@ const PANEL = `
   add("trackers", q(".hune-tracker-label"));
   add("switch", q("#trustpanel-etp-label"));
   add("switch text", q("#trustpanel-etp-description"));
+  const kids = (n) => { try { return [...InspectorUtils.getChildrenForNode(n, true, false)]; } catch (_) { return [...n.children]; } };
+  const words = (n, out = []) => { for (const k of kids(n)) { if (k.nodeType !== 1) continue; const own = [...k.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim()) || !!k.getAttribute("value"); if (own && shown(k)) out.push(k); words(k, out); } return out; };
   for (const id of ["trustpanel-clear-cookies-button", "hune-forget-site", "trustpanel-privacy-link"]) {
-    const b = q("#" + id); if (shown(b)) add(id, b.querySelector(".toolbarbutton-text") ?? b);
+    const b = q("#" + id);
+    if (!shown(b)) continue;
+    const starts = words(b).map(textStart).filter((v) => v != null);
+    if (starts.length) texts[id] = Math.min(...starts);
   }
   const icons = {};
   const addIcon = (k, e) => { if (shown(e)) icons[k] = iconMid(e); };
