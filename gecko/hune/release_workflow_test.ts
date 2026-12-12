@@ -141,3 +141,45 @@ Deno.test("checkouts keep credentials only in a job that pushes", () => {
     }
   }
 });
+
+Deno.test("release: HUNE_R2=off publishes on GitHub only, any other value keeps the upload", () => {
+  const job = jobs(read("release.yml")).get("release") ?? "";
+  const all = steps(job);
+  const named = (name: string) => {
+    const step = all.find((s) => s.trimStart().startsWith(`- name: ${name}`));
+    assert(step, `no step "${name}"`);
+    return step;
+  };
+  // Every step that touches R2 is skipped only by an explicit "off".
+  for (
+    const name of [
+      "Files to R2",
+      "Manifest to R2 (last)",
+      "Served at dl.hunebrowser.app",
+    ]
+  ) {
+    assert(
+      named(name).includes("if: ${{ vars.HUNE_R2 != 'off' }}"),
+      `${name} must be skipped only when HUNE_R2 is off`,
+    );
+  }
+  for (const s of all) {
+    if (
+      s.includes("secrets.R2_") &&
+      !s.trimStart().startsWith("- name: Secrets of")
+    ) {
+      assert(s.includes("vars.HUNE_R2 != 'off'"), s.split("\n")[0]);
+    }
+  }
+  // The secrets check lets "off" through and still requires the R2 keys
+  // otherwise; the release key is always required.
+  const check = named("Secrets of the environment present");
+  const key = check.indexOf('-z "$HUNE_RELEASE_KEY"');
+  const off = check.indexOf('"$HUNE_R2" = "off"');
+  const r2 = check.indexOf('-z "$R2_ACCOUNT_ID"');
+  assert(key >= 0 && off > key && r2 > off, "release key, then off, then R2");
+  // Signing and publishing do not depend on R2.
+  for (const name of ["Sign the manifest", "Publish the GitHub release"]) {
+    assert(!named(name).includes("HUNE_R2"), name);
+  }
+});

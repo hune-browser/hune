@@ -4,6 +4,13 @@ State of the `gecko` branch for whoever picks it up next. Plan:
 `docs/plans/gecko.md`. History and decisions: `JOURNAL.md`. One line per
 milestone: `PROGRESS.md`. Windows checks for Thomas: `TESTER.md`.
 
+
+## Where it stands (2026-12-12, v1 stable on RC19, cut prepared on `release-prep`)
+
+- **Thomas declared the v1 stable on RC19** (gecko d62fbcb9, CI run 48982060078 holds the installer until 2026-12-26). Decision: an unsigned `v1.0.0` for friends now, a signed `1.0.1` later (SignPath; the application waited for `dl.hunebrowser.app`, which now exists).
+- **Release plumbing**: R2 secrets are set in the environment `release`; `HUNE_SIGNPATH` unset. `release.yml` has the switch `HUNE_R2=off` (GitHub-only release, no R2 steps), tested in `hune/release_workflow_test.ts`.
+- **Prepared, not run**: `docs/v1-issue-audit.md` holds the audit of the 78 open issues (what to close, what moves to a new milestone `v1.0.x`), the triage of the 29 remote branches with the delete commands, and the exact cut sequence (pull request `gecko` into `main` through a local merge branch, version 1.0.0, tag, 1.0.1 signed). No `release/1.x` branch for now.
+- **Waits for Thomas's go**: the merge, the tag, closing issues, deleting branches, the git-crypt resolution of `.private/NOTES.md`. Firefox 162 (PR #78) goes in after v1.0.0 as 1.0.1.
 ## Where it stands (2026-12-10 early, v1 candidate RC13, in the making)
 
 - **RC12 was hand-tested by Thomas** (2026-12-09 night, fresh profile): no black window at first launch any more; his findings are `docs/prd-rc13.md` (issue #109). RC12 = gecko c895fb6 (installer in `Downloads\hune-v09\rc12`). It held: the peeking compact sidebar pushes the page (flat, no ring), the space glow follows the first space's colour, the address field is 80 % of the room in a medium window (1080 px cap), the container label next to the address is hidden, a CI session-smoke retry for the discarded browsing context, a QA `reminder` check that counts by Hune's own launch count.

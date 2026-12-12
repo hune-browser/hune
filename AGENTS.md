@@ -12,20 +12,21 @@ Code, comments, commits and documentation are in English.
 
 ## Status
 
-Pre-alpha, v1 candidate RC13 (in the making). On the `gecko` branch,
+v1 stable, declared by Thomas on RC19 (2026-12-12). On the `gecko` branch,
 `gecko/` holds Floorp v12.21.4 plus Hune's layer, packaged on Floorp's
 prebuilt Firefox 161 runtime with no Gecko compile (milestones G0 to G15 of
 `docs/plans/gecko.md`, results in `gecko/PROGRESS.md`, history in
 `gecko/JOURNAL.md`, state in `gecko/HANDOFF.md`, Windows checks in
 `gecko/TESTER.md`). Build instructions: `docs/building.md`. The redesign of
-`design/refonte/` is done and was hand-tested through RC12; RC13 holds the
-fixes of that test (`gecko/docs/prd-rc13.md`, issue #109), checked by the
-real-window autotest and the 131+ checks of the CI. The tag `v1.0.0` waits for
-Thomas's hand test of RC13 and his go, and ships only signed; the ordered
-steps are in `gecko/docs/release-v1.md`. Firefox stays at 161.0 for RC13:
-Firefox 162 and Floorp v12.21.5 are ready on the branch `upstream-162` (PR #78)
-and go in after RC13 is validated. The site (`site` branch, built by
-Cloudflare) is live with a compare page and a blog.
+`design/refonte/` is done, hand-tested through RC12 and fixed by RC13 to RC19
+(issue #109, `gecko/docs/prd-rc13.md`), checked by the real-window autotest
+and the 130+ checks of the CI. The cut is prepared on the branch `release-prep`
+(`gecko/docs/v1-issue-audit.md`: issue audit, branch triage, exact sequence):
+merge `gecko` into `main` by pull request, tag `v1.0.0` as an unsigned release
+(SmartScreen warns), then a signed `1.0.1` once SignPath approves the project
+and Firefox 162 and Floorp v12.21.5 (branch `upstream-162`, PR #78) go in.
+Nothing is merged to `main` or tagged until Thomas says go. The site (`site`
+branch, built by Cloudflare) is live with a compare page and a blog.
 
 The repository also holds the design direction (`.da/`), research notes
 (`docs/research/`), plans (`docs/plans/`) and the site (`site/`).

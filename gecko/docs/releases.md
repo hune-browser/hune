@@ -510,7 +510,9 @@ never touches a published release.
   `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (`gh secret set <name> --env
   release --repo hune-browser/hune`). The R2 key is an R2 API token with
   "Object Read & Write" on the bucket `hune-dl` only. Variable
-  `R2_BUCKET` if the bucket is not `hune-dl`.
+  `R2_BUCKET` if the bucket is not `hune-dl`. Variable `HUNE_R2` set to `off`
+  makes a release go to GitHub only (no R2 steps, no R2 secrets needed; installed
+  browsers do not see it): an emergency switch, unset in normal use.
 - **Rulesets** (set 2026-12-06, no bypass): "Protect gecko and main",
   "Protect release tags" (tags `v*`: no deletion, no update) and "Protect
   release branches" (`release/*`: no deletion, no force push). A tag that
