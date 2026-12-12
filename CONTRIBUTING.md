@@ -1,6 +1,6 @@
 # Contributing to Hune
 
-Thank you for helping. Hune is pre-alpha and moves quickly, so for anything
+Thank you for helping. Hune is at version 1 and moves quickly, so for anything
 larger than a small fix, open an issue first and say what you want to change.
 
 ## Language

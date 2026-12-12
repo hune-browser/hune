@@ -316,6 +316,14 @@ globalThis.HuneLocales.ar = {
     "استُخدم اليوم",
   "used yesterday":
     "استُخدم أمس",
+  "used {n} days ago":
+    "استُخدم قبل {n} يوم",
+  "{n} profiles":
+    "ملفات التعريف: {n}",
+  "{n} bookmarks added.":
+    "أُضيفت العلامات: {n}.",
+  "{added} passwords added, {updated} updated.":
+    "أُضيفت كلمات السر: {added}، وحُدّثت: {updated}.",
   "Open tabs":
     "الألسنة المفتوحة",
   "Cookies (stay signed in)":
@@ -587,6 +595,8 @@ globalThis.HuneLocales.ar = {
   "Check for updates automatically": "التحقق من التحديثات تلقائيا",
   "Check": "تحقق",
   "Checking…": "جارٍ التحقق…",
+  "Download": "تنزيل",
+  "Restart to update": "أعد التشغيل للتحديث",
   "Choose a login to see it.": "اختر تسجيل دخول لعرضه.",
   "Choose your light": "اختر إضاءتك",
   "Clear history": "مسح السجل",
@@ -1021,4 +1031,8 @@ globalThis.HuneLocales.ar = {
   "Tick the ones to bring. Each one comes from addons.mozilla.org, checked and signed.": "حدّد ما تريد نقله. كل إضافة تأتي من addons.mozilla.org، مفحوصة وموقّعة.",
   "Sites follow Hune's theme": "المواقع تتبع سمة Hune",
   "Sites that have a dark look show it at night in Hune. Off: they follow Windows' mode.": "المواقع التي لها مظهر داكن تعرضه ليلًا في Hune. عند الإيقاف: تتبع وضع Windows.",
+  "Icons": "الأيقونات",
+  "Change browser": "تغيير المتصفح",
+  "Choose the browser to import from, or continue without importing.": "اختر المتصفح الذي تستورد منه، أو تابع دون استيراد.",
+  "Already imported from {names}.": "تم الاستيراد بالفعل من {names}.",
 };

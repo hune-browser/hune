@@ -315,6 +315,14 @@ globalThis.HuneLocales.zh = {
     "今天使用过",
   "used yesterday":
     "昨天使用过",
+  "used {n} days ago":
+    "{n} 天前使用过",
+  "{n} profiles":
+    "{n} 个配置文件",
+  "{n} bookmarks added.":
+    "已添加 {n} 个书签。",
+  "{added} passwords added, {updated} updated.":
+    "已添加 {added} 个密码，已更新 {updated} 个。",
   "Open tabs":
     "打开的标签页",
   "Cookies (stay signed in)":
@@ -579,6 +587,8 @@ globalThis.HuneLocales.zh = {
   "Check for updates automatically": "自动检查更新",
   "Check": "检查",
   "Checking…": "正在检查…",
+  "Download": "下载",
+  "Restart to update": "重启以更新",
   "Choose a login to see it.": "选择一个登录项即可查看。",
   "Choose your light": "选择你的光线",
   "Clear history": "清除历史记录",
@@ -1013,4 +1023,8 @@ globalThis.HuneLocales.zh = {
   "Tick the ones to bring. Each one comes from addons.mozilla.org, checked and signed.": "勾选要带过来的扩展。每个都来自 addons.mozilla.org，经过检查和签名。",
   "Sites follow Hune's theme": "网站跟随 Hune 的主题",
   "Sites that have a dark look show it at night in Hune. Off: they follow Windows' mode.": "有深色外观的网站会在 Hune 的夜间显示它。关闭：网站跟随 Windows 的模式。",
+  "Icons": "图标",
+  "Change browser": "更换浏览器",
+  "Choose the browser to import from, or continue without importing.": "选择要从中导入的浏览器，或不导入直接继续。",
+  "Already imported from {names}.": "已从 {names} 导入。",
 };

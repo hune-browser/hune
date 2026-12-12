@@ -20,9 +20,10 @@
 // Redirects are followed (http to https, apex to www, an icon moved to a
 // CDN are common), each hop checked as the first request is: a hop to
 // anything but a public web host is refused before it is sent, and at most
-// MAX_REDIRECTS hops. The requests are exempt from HTTPS-Only: they carry no
-// cookie, and a site that answers over http only would otherwise never get
-// an icon.
+// MAX_REDIRECTS hops. The requests a user starts are exempt from HTTPS-Only:
+// they carry no cookie, and a site that answers over http only would
+// otherwise never get an icon. The background pass (`httpsOnly`) asks the
+// https forms only, follows https redirects only and is not exempt.
 
 import {
   hostAllowed,
@@ -62,7 +63,7 @@ async function allowed(uri, allowLocal) {
  * At most `max` bytes are read; past that the request is cancelled and
  * `truncated` is set.
  */
-function load(url, { signal, allowLocal }, max) {
+function load(url, { signal, allowLocal, httpsOnly }, max) {
   const { NetUtil } = ChromeUtils.importESModule(
     "resource://gre/modules/NetUtil.sys.mjs",
   );
@@ -80,7 +81,9 @@ function load(url, { signal, allowLocal }, max) {
     }
     channel.loadFlags |= Ci.nsIRequest.LOAD_ANONYMOUS |
       Ci.nsIRequest.LOAD_BACKGROUND;
-    channel.loadInfo.httpsOnlyStatus |= Ci.nsILoadInfo.HTTPS_ONLY_EXEMPT;
+    if (!httpsOnly) {
+      channel.loadInfo.httpsOnlyStatus |= Ci.nsILoadInfo.HTTPS_ONLY_EXEMPT;
+    }
     // A system load sends no referrer.
     if (channel instanceof Ci.nsIHttpChannel) {
       channel.redirectionLimit = MAX_REDIRECTS;
@@ -94,10 +97,13 @@ function load(url, { signal, allowLocal }, max) {
         return this.QueryInterface(iid);
       },
       asyncOnChannelRedirect(_old, next, _flags, callback) {
-        allowed(next.URI, allowLocal).then((ok) => {
+        allowed(next.URI, allowLocal).then((allow) => {
+          const ok = allow && (!httpsOnly || next.URI.scheme === "https");
           if (ok) {
             next.loadFlags |= Ci.nsIRequest.LOAD_ANONYMOUS;
-            next.loadInfo.httpsOnlyStatus |= Ci.nsILoadInfo.HTTPS_ONLY_EXEMPT;
+            if (!httpsOnly) {
+              next.loadInfo.httpsOnlyStatus |= Ci.nsILoadInfo.HTTPS_ONLY_EXEMPT;
+            }
           }
           callback.onRedirectVerifyCallback(
             ok ? Cr.NS_OK : Cr.NS_ERROR_ABORT,
@@ -173,7 +179,7 @@ function load(url, { signal, allowLocal }, max) {
 
 // `trace` records what the site's requests met, for iconOutcome: a request
 // that got an HTTP answer (any status), one cut by its timeout.
-async function get(url, { signal, allowLocal, trace }, max) {
+async function get(url, { signal, allowLocal, httpsOnly, trace }, max) {
   let uri;
   try {
     uri = Services.io.newURI(url);
@@ -198,7 +204,11 @@ async function get(url, { signal, allowLocal, trace }, max) {
       if (limit.signal.aborted) trace.timedOut = true;
       return null;
     }
-    const res = await load(url, { signal: limit.signal, allowLocal }, max);
+    const res = await load(
+      url,
+      { signal: limit.signal, allowLocal, httpsOnly },
+      max,
+    );
     if (signal?.aborted) throw new DOMException("aborted", "AbortError");
     if (res?.status) trace.answered = true;
     else if (limit.signal.aborted) trace.timedOut = true;
@@ -231,14 +241,21 @@ async function tryOrigin(origin, opts) {
  * The icon of the site at `origin` and why there is none:
  * { icon: { iconUrl, bytes, type } | null, outcome }, outcome "found" or
  * one of HuneImportCore ICON_FAILURES (iconOutcome). `signal` cancels (an
- * AbortError is thrown); `allowLocal` is for tests.
+ * AbortError is thrown); `allowLocal` is for tests; `httpsOnly` (the
+ * background pass) asks the https forms of the site only.
  */
-export async function lookUpIcon(origin, { signal, allowLocal = false } = {}) {
+export async function lookUpIcon(
+  origin,
+  { signal, allowLocal = false, httpsOnly = false } = {},
+) {
   const budget = withTimeout(SITE_BUDGET_MS, signal);
   const trace = { answered: false, timedOut: false };
-  const opts = { signal: budget.signal, allowLocal, trace };
+  const opts = { signal: budget.signal, allowLocal, httpsOnly, trace };
+  const forms = iconOrigins(origin).filter((o) =>
+    !httpsOnly || o.startsWith("https:")
+  );
   try {
-    for (const o of iconOrigins(origin)) {
+    for (const o of forms) {
       const found = await tryOrigin(o, opts);
       if (found) return { icon: found, outcome: "found" };
     }

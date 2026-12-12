@@ -134,7 +134,9 @@ without the browser in `HuneUpdateCore.mjs`, tested by
 5. **Alert.** Only then: a dot on the main menu button (sunset orange by
    day, violet by night) and a first entry in the main menu, "Update ready,
    restart to update" (12 languages; English and French written, the
-   others machine-drafted).
+   others machine-drafted). Since 2026-12-12 a card at the bottom right
+   also shows the download's progress and the release's signed notes, then
+   "Restart to update" and "Later" (`docs/auto-update.md`).
 6. **Install, on the user's restart.** The entry asks the open pages if
    Hune may quit; once the quit is certain (`quit-application-granted`) it
    starts `<profile>/hune-update/hune-update.cmd` hidden, and Hune quits.
@@ -191,7 +193,8 @@ an accent; good zip, wrong SHA-256, undeletable `.old`).
 
 Every failure (network, bad shape, bad signature, wrong size or SHA-256,
 unpack, swap) is one `[hune-update]` line in the browser console and shows
-nothing in the window. `hune.update.enabled` = `false` turns it all off.
+nothing in the window, except a failure after the update card showed,
+which turns it into "Update stopped". `hune.update.enabled` = `false` turns it all off.
 Windows only for now; on Linux the updater only says so in the console.
 
 The release workflow fails if the tag's version differs from
@@ -421,16 +424,15 @@ profile break. Tags are `v<version>` on the default branch (`main` from
 v1); a `release/1.x` branch only for a maintenance fix or a rollback (see
 "Rollback"). One stable channel; no beta channel yet.
 
-**One command** (after updating `hune/version.json` and `JOURNAL.md` in a
-commit on the default branch, with its checks green):
+**One command**: `deno task release patch --yes` (next section). It writes
+the tag by itself; by hand it would be `git tag -a v1.0.1 -m "Hune 1.0.1"
+-m "rollout: 100" && git push origin v1.0.1`, after the version bump in a
+green commit on the default branch.
 
-```
-git tag -a v1.0.1 -m "Hune 1.0.1" && git push origin v1.0.1
-```
-
-Add a line `rollout: <0-100>` to the tag's message to choose the first
-share of installs (see "Staged rollout"); without it a patch release goes
-to everyone at once and a minor or major one to 10 %. A **security
+The tag's line `rollout: <0-100>` chooses the first share of installs (see
+"Staged rollout"); `deno task release` always writes one (`--rollout N`,
+else 100 for a patch release and 10 for a minor or major one, the same
+defaults as without the line). A **security
 release** always starts at 100 % (a `rollout:` line under 100 in its tag
 message stops the workflow with a plain message). A release is a security
 release when, since the previous release (`notes.ts securityReasons`):
@@ -461,27 +463,113 @@ release when, since the previous release (`notes.ts securityReasons`):
    `strings.ts --check`, the installer's silent test and the manifest's
    body with its `rollout`, **not signed**. Then a **draft** GitHub
    release with the notes, the installer, the zip and the per-file list.
-3. **Release**, in the GitHub environment `release`, which waits for a
-   reviewer: download the draft, run `TESTER.md`'s short list, then
-   approve the job in the run. Only then is the release key read: the job
+3. **Approve**, only when the release needs it (see "Who approves what"):
+   the job `approve`, in the environment `release-approval` (required
+   reviewer, no secret). Download the draft, run `TESTER.md`'s short list,
+   then approve the job in the run. A patch release skips it.
+   **Release**, in the environment `release` (the secrets, no reviewer),
+   after `approve` or when it was skipped. Only then is the release key
+   read: the job
    (Windows) signs the manifest (`release.ts sign`, which stamps `seq`)
    and checks the signature, then runs the **update test**: the previous
    release's portable zip, unpacked, updates itself to this one from a
    local copy of the update server (`hune/update-smoke.ts`: manifest,
    signature, download or changed files, restart, folder swapped, no
    leftover, "update installed"); not for the first release. It adds the
-   manifest to the draft, copies to the R2 bucket `packs/` (light
-   builds), `updates/files/`, the list and the zip, publishes the GitHub
-   release, and writes `updates/hune-release.json` **last** (a manifest
-   never names a file not there yet), then reads it back from
-   `dl.hunebrowser.app`. A failed update test stops it before anything is
-   published.
-4. **Site**: a pull request on the `site` branch adds the release on top
+   manifest to the draft, copies to the R2 bucket (`hune/release-upload.ts`)
+   `packs/` (light builds), `updates/files/`, the list and the zip, the
+   installer, zip, list and `SHA256SUMS` under `releases/<version>/`,
+   publishes the GitHub release, and writes `updates/hune-release.json`
+   **last** (a manifest never names a file not there yet). A failed update
+   test stops it before anything is published. Its job summary ends with
+   the rollback commands.
+4. **Verify** (Linux, no secret, `hune/release-verify.ts`): downloads
+   `https://dl.hunebrowser.app/updates/hune-release.json` as an install
+   does (waiting up to 5 minutes for the CDN), checks the signature with
+   the committed public key, the version and the rollout share, downloads
+   every file it lists (size and SHA-256), checks that every
+   `files/<sha256>.gz` of the per-file list is there with its size, and
+   that `SHA256SUMS` agrees. Red here: installs may fail to update; see
+   "Rollback".
+5. **Site**: a pull request on the `site` branch adds the release on top
    of the site's release notes (`site/content/roadmap.js`, `notes.ts
    site`), to reword for people before merging.
 
-Nothing runs without such a tag. A re-run replaces its own draft and
-never touches a published release.
+Nothing is published without such a tag. A re-run replaces its own draft
+and never touches a published release. The draft is made by a small Linux
+job; the Windows build runs with a read-only token. When `HUNE_SIGNPATH`
+is not `on`, the notes start with "This installer is not code-signed yet:
+Windows SmartScreen will warn; verify SHA-256", with the installer's
+SHA-256 and how to check it; every release has a `SHA256SUMS` asset.
+
+**Dry run** (no tag, no approval, no secret, nothing published):
+`gh workflow run release.yml --ref <branch>` (or "Run workflow" on the
+Actions page). The same guard, build, installer and smoke tests, then the
+manifest signed with a throwaway key, copied to a local folder under
+`ci-selftest/<run id>/` laid out like the bucket, and checked there by
+`release-verify.ts`. Its summary shows the notes as they would be
+published and the exact `aws` commands of the real upload. A dispatch
+can only be a dry run: `dry_run=false` stops at the first step.
+
+### Who approves what
+
+The guard job compares the tag's version with the latest published release
+and shows the decision in the run's summary (outputs `bump` and
+`needs_approval`):
+
+| Release | Example after 1.0.0 | Approval click |
+| --- | --- | --- |
+| Patch: same major.minor, higher patch, no security reason | 1.0.1 | none |
+| Patch with a security reason (`security: true` in the tag message, a `security:` commit, a new Firefox runtime) | 1.0.1 | one |
+| Minor | 1.1.0 | one |
+| Major, or the first release | 2.0.0 | one |
+
+Anything that does not parse, or is not above the previous release, counts
+as major. The click is the job `approve` (environment `release-approval`,
+required reviewer, no secret). The job `release` (environment `release`,
+the secrets, no reviewer) runs after it, or when it was skipped, and never
+after a rejected, failed or cancelled `approve`. The `verify` job still
+runs after every real release. A dry run needs neither environment.
+
+### How to ship 1.0.1
+
+From `gecko/`, on the default branch, clean and up to date
+(`git switch main && git pull`), when its checks are green:
+
+```
+deno task release patch --dry-run   # what it would do: version, CHANGELOG, tag; changes nothing
+deno task release patch --yes       # do it
+```
+
+`patch` is the last tag + 0.0.1 (`minor`, `major`, or `1.0.1` itself also
+work). The command (`hune/release-cut.ts`):
+
+1. refuses a dirty tree, another branch than the default one or
+   `release/*`, a tip not at the remote, a version not above the last tag,
+   an existing tag, a red or running check on the tip;
+2. writes `hune/version.json`, TESTER.md's version line, a line in
+   `JOURNAL.md` and the version's section at the top of `CHANGELOG.md`
+   (repository root: the commit subjects since the last tag grouped by
+   area, plus the merged pull requests; `--notes <file>` puts your own
+   paragraph first), runs `check.ts` and `test:host`, then commits
+   `release: 1.0.1`; failing tests leave the tree as it was;
+3. pushes it (only with `--yes`), waits for that commit's checks, runs the
+   tests again on it, tags `v1.0.1` (annotated, `rollout: N`; `--rollout
+   50`, or `--security` for 100 and `security: true`) and pushes the tag.
+
+Then the release workflow runs: download the draft from the run, install
+it, `TESTER.md`'s short list, and watch the verify job go green. A plain
+patch needs no approval; a security patch, a minor or a major waits for
+the click in `approve` (environment `release-approval`). To reword the notes, edit `CHANGELOG.md`
+before step 3 (run without `--yes` first: the commit stays local) or in a
+pull request; the workflow publishes CHANGELOG.md's section.
+
+If `main` requires pull requests, the push in step 3 is refused: the
+command prints how to open the pull request with the release commit; once
+merged, `git pull && deno task release 1.0.1 --yes` goes on from the tag.
+Any stop (red check, failing test, timeout) is safe to run again: it picks
+up where it was. Never re-tag: a tag cannot be moved or deleted; fix and
+ship the next number.
 
 ### Setup (once)
 
@@ -493,24 +581,40 @@ never touches a published release.
   HUNE_RELEASE_KEY --repo hune-browser/hune` if one was ever set), the
   public key into `hune/release-public-key.txt`, committed. Keep a copy
   of the private key in the password manager.
-- **Environment `release`**: required reviewer TomaTV, deployments only
-  from tags `v*` and the branches `main` and `release/*` (custom policy,
-  nothing else). Set with:
+- **Environment `release-approval`**: required reviewer TomaTV, no secret,
+  deployments only from tags `v*` and the branches `main` and `release/*`
+  (custom policy, nothing else). The human gate of `release.yml`'s job
+  `approve`. Set with:
   ```
-  gh api -X PUT repos/hune-browser/hune/environments/release --input - <<'EOF'
+  gh api -X PUT repos/hune-browser/hune/environments/release-approval --input - <<'EOF'
   {"reviewers":[{"type":"User","id":<TomaTV's user id: gh api users/TomaTV --jq .id>}],
    "deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}
   EOF
-  gh api -X POST repos/hune-browser/hune/environments/release/deployment-branch-policies -f name='v*' -f type=tag
-  gh api -X POST repos/hune-browser/hune/environments/release/deployment-branch-policies -f name=main -f type=branch
-  gh api -X POST repos/hune-browser/hune/environments/release/deployment-branch-policies -f name='release/*' -f type=branch
-  gh api repos/hune-browser/hune/environments/release/deployment-branch-policies --jq '.branch_policies[] | [.type, .name] | @tsv'
+  gh api -X POST repos/hune-browser/hune/environments/release-approval/deployment-branch-policies -f name='v*' -f type=tag
+  gh api -X POST repos/hune-browser/hune/environments/release-approval/deployment-branch-policies -f name=main -f type=branch
+  gh api -X POST repos/hune-browser/hune/environments/release-approval/deployment-branch-policies -f name='release/*' -f type=branch
+  gh api repos/hune-browser/hune/environments/release-approval/deployment-branch-policies --jq '.branch_policies[] | [.type, .name] | @tsv'
   ```
+- **Environment `release`**: the secrets, **no required reviewer** (the
+  approval is the job `approve` above), deployments only from tags `v*`
+  and the branches `main` and `release/*`. To remove the reviewer of an
+  environment set up with one:
+  ```
+  gh api -X PUT repos/hune-browser/hune/environments/release --input - <<'EOF'
+  {"reviewers":[],"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}
+  EOF
+  gh api repos/hune-browser/hune/environments/release --jq '.protection_rules'
+  ```
+  Branch policies are set as for `release-approval` (same three
+  commands with `release`). Until `release` has no reviewer, a patch
+  release still waits at `release`.
   Its secrets: `HUNE_RELEASE_KEY` (above), `R2_ACCOUNT_ID`,
   `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (`gh secret set <name> --env
   release --repo hune-browser/hune`). The R2 key is an R2 API token with
   "Object Read & Write" on the bucket `hune-dl` only. Variable
-  `R2_BUCKET` if the bucket is not `hune-dl`.
+  `R2_BUCKET` if the bucket is not `hune-dl`. Variable `HUNE_R2` set to `off`
+  makes a release go to GitHub only (no R2 steps, no R2 secrets needed; installed
+  browsers do not see it): an emergency switch, unset in normal use.
 - **Rulesets** (set 2026-12-06, no bypass): "Protect gecko and main",
   "Protect release tags" (tags `v*`: no deletion, no update) and "Protect
   release branches" (`release/*`: no deletion, no force push). A tag that
@@ -540,7 +644,7 @@ gh workflow run release-rollout.yml --ref main -f version=1.1.0 -f rollout=50
 ```
 
 `release-rollout.yml` runs only from `main` or a `release/*` branch, in
-the environment `release` (so it waits for approval), in its own
+the environment `release` (once `release` has no reviewer, it runs without a click: it only widens or stops a share, never publishes a new version), in its own
 concurrency group: a rollout to 0 never waits behind a release workflow
 waiting for its own approval. It reads the manifest from the bucket,
 checks it is that version and signed by the release key, signs it again
@@ -553,7 +657,10 @@ Security releases (see "How a release is made"): 100 % from the start.
 ### Rollback
 
 Hune never installs an older version (`compareVersions`), so going back
-is a new, higher version.
+is a new, higher version. Pointing `updates/hune-release.json` back at the
+previous manifest does not work either: installs that saw the new one
+refuse an older `seq` (replay guard). The release job's summary prints
+the commands below with the version filled in.
 
 1. **Stop the spread**: `gh workflow run release-rollout.yml --ref main
    -f version=<N> -f rollout=0`. Installs that have not taken N yet stop
@@ -584,6 +691,31 @@ release newer than the runtime (`security: Firefox X is out`) or Floorp a
 newer release, and a pull request `upstream: Floorp vX` is opened when
 Floorp published one (`docs/upstream.md`), once per Floorp release: a pull
 request from that branch, open or closed, is never opened again.
+
+### Stable download links
+
+`https://dl.hunebrowser.app/Hune-setup.exe` always downloads the latest
+installer (no version in the address), `/Hune-portable.zip` the latest
+portable zip, and the bare `https://dl.hunebrowser.app/` redirects (302)
+to the installer. The two files are copies of the release's installer and
+zip at the bucket's root, `Cache-Control: no-cache` and
+`Content-Disposition: attachment`; they are written by
+`hune/release-upload.ts` at the end of the `files` phase, so every release
+refreshes them, and the `verify` job fails if `/Hune-setup.exe` does not
+serve the SHA-256 the signed manifest lists (a link that lags is an error).
+
+- A release made before the links existed, or a rollback that must point
+  them at an older installer: `gh workflow run release-latest.yml --ref main
+  -f version=1.0.0` (environment `release`, approval; it downloads that
+  GitHub release's installer and zip, runs `release-upload.ts --phase
+  latest`, then checks what the domain serves).
+- The redirect of `/` is one Cloudflare Redirect Rule on the zone
+  `hunebrowser.app` (ruleset "Hune download redirects", phase
+  `http_request_dynamic_redirect`): if the host is `dl.hunebrowser.app` and
+  the path is exactly `/`, redirect to
+  `https://dl.hunebrowser.app/Hune-setup.exe`, status 302, query string not
+  kept. To recreate it in the dashboard: Rules > Redirect Rules > Create
+  rule, with that expression and target. The bucket has no Worker.
 
 ### Domain setup (once)
 

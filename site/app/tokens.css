@@ -11,7 +11,6 @@
   /* Type */
   --font-sans: "Red Hat Display", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
-  --font-serif: "Instrument Serif", Georgia, serif;
 
   /* Shape */
   --r-control: 12px;
@@ -27,6 +26,8 @@
   --accent: #1F1A17;
   --on-accent: #FBF6EE;
   --dusk: #E0763A;
+  /* Text and focus rings in the dusk colour: a darker orange by day (the plain one is 2.9:1 on sand, too weak for words), the same violet by night. Audit #114: node scripts/contrast.mjs */
+  --dusk-ink: #9E4318;
 
   /* Surfaces and text: light sand */
   --bg: #FBF6EE;
@@ -34,7 +35,7 @@
   --border: #E8D9C4;
   --text: #2B2118;
   --text-2: #4A3B2D;
-  --muted: #7A6A58;
+  --muted: #6F5F4D;
   --glass: rgba(255, 250, 243, .6);
 
   /* Tinted cards */
@@ -73,6 +74,7 @@
   --accent: #F3EADF;
   --on-accent: #15121A;
   --dusk: #A99BE6;
+  --dusk-ink: #A99BE6;
 
   --tint-sand: #251E17;   --tint-sand-ink: #D9B27E;
   --tint-rose: #2A1D1F;   --tint-rose-ink: #E5A497;
@@ -102,6 +104,7 @@
   --accent: #F3EADF;
   --on-accent: #15121A;
   --dusk: #A99BE6;
+  --dusk-ink: #A99BE6;
 
     --tint-sand: #251E17;   --tint-sand-ink: #D9B27E;
     --tint-rose: #2A1D1F;   --tint-rose-ink: #E5A497;

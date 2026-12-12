@@ -17,6 +17,7 @@ import { type ReleaseBody, sign } from "./release.ts";
 
 const SOURCE = new URL("./chrome/modules/HuneUpdate.sys.mjs", import.meta.url);
 const CORE = new URL("./chrome/modules/HuneUpdateCore.mjs", import.meta.url);
+const CARD = new URL("./chrome/modules/HuneUpdateCard.mjs", import.meta.url);
 const PROFILE = "C:\\profile";
 const UPDATE_DIR = `${PROFILE}\\hune-update`;
 const SEQ = 1_800_000_000_000;
@@ -90,6 +91,7 @@ async function loadUpdater(dir: string, publicKey: string): Promise<Updater> {
         toFileUrl(wallpaper).href,
       ],
       ["resource://hune-modules/HuneUpdateCore.mjs", CORE.href],
+      ["resource://hune-modules/HuneUpdateCard.mjs", CARD.href],
     ]
   ) {
     assert(text.includes(`"${from}"`), `HuneUpdate.sys.mjs imports ${from}`);
@@ -127,6 +129,7 @@ function fakeBrowser(manifest: string, prefs: Record<string, string>): Run {
     },
     locale: { appLocaleAsBCP47: "en-US" },
     wm: { getEnumerator: () => [] },
+    obs: { notifyObservers() {}, addObserver() {} },
   };
   g.PathUtils = {
     profileDir: PROFILE,

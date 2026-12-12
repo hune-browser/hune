@@ -40,6 +40,7 @@ import { ICONS_MOTION_ATTR, iconsOnlyMotion } from "./icons-motion.ts";
 import { reloadButton } from "./reload.ts";
 import { darkBookmarkIcons } from "./bookmark-icons.ts";
 import { iconsOnlyAfterResize } from "./narrow.ts";
+import { sidebarEdgeDrag } from "./sidebar-drag.ts";
 import { responsiveModeCleanup } from "./devtools.ts";
 import { popupOpenMark } from "./popups.ts";
 import { huneAppMenu } from "./appmenu.ts";
@@ -67,6 +68,8 @@ import {
   COMPACT_MODE_ATTR,
   COMPACT_MODE_PREF,
   COMPACT_PREF,
+  COMPACT_SIDEBAR_ATTR,
+  COMPACT_SIDEBAR_PREF,
   CONTENT_SCHEME_PREF,
   EARLIER_FOLDED_PREF,
   FOLD_EARLIER_PREF,
@@ -74,6 +77,7 @@ import {
   ONBOARDING_SHOWN_PREF,
   PAGES_SHEET,
   PALETTE_TOGGLE_EVENT,
+  parseCompactSidebar,
   THEME_ATTR,
   THEME_MODE_PREF,
   THEME_SHEET,
@@ -105,6 +109,18 @@ export default class HuneTheme extends NoraComponentBase {
     } catch (e) {
       console.error("[HuneTheme] could not load the theme sheet", e);
     }
+
+    // RC17: icons that come and go fade in (misc.css, "motion"), never on
+    // the window's first paint.
+    // RC18: a window whose start promise was not there yet when the theme
+    // started still gets its fades, on its load.
+    const fades = () =>
+      win.setTimeout(() => root.setAttribute("hune-fades", ""), 500);
+    const started = (win as Window & { delayedStartupPromise?: Promise<void> })
+      .delayedStartupPromise;
+    if (started) started.then(fades);
+    else if (document.readyState === "complete") fades();
+    else win.addEventListener("load", fades, { once: true });
 
     // Floorp's pages (settings hub, welcome) in Hune's colours: one user
     // sheet for the whole app, registered by the first window.
@@ -257,9 +273,20 @@ export default class HuneTheme extends NoraComponentBase {
         });
       }
     };
+    // How the sidebar comes back in compact mode (RC13, B9): pushing the
+    // page card (default) or floating over it (compact.css).
+    const applyCompactSidebar = () => {
+      root.setAttribute(
+        COMPACT_SIDEBAR_ATTR,
+        parseCompactSidebar(
+          Services.prefs.getStringPref(COMPACT_SIDEBAR_PREF, "push"),
+        ),
+      );
+    };
     applyAnimation();
     applyTheme();
     applyCompact();
+    applyCompactSidebar();
     let transparencyBack = () => {};
     try {
       transparencyBack = reduceTransparency(win);
@@ -273,6 +300,8 @@ export default class HuneTheme extends NoraComponentBase {
     Services.prefs.addObserver(THEME_MODE_PREF, themeObserver);
     Services.prefs.addObserver(COMPACT_PREF, compactObserver);
     Services.prefs.addObserver(COMPACT_MODE_PREF, compactObserver);
+    const compactSidebarObserver = { observe: applyCompactSidebar };
+    Services.prefs.addObserver(COMPACT_SIDEBAR_PREF, compactSidebarObserver);
     const animationObserver = { observe: applyAnimation };
     Services.prefs.addObserver(ANIMATION_MS_PREF, animationObserver);
     dark?.addEventListener("change", applyTheme);
@@ -440,6 +469,14 @@ export default class HuneTheme extends NoraComponentBase {
     const reloadBack = reloadButton(document);
     const bookmarkIconsBack = darkBookmarkIcons(document);
     const narrowBack = iconsOnlyAfterResize(win);
+    const edgeBack = sidebarEdgeDrag(
+      win,
+      () =>
+        hidesSidebar(
+          root.getAttribute(COMPACT_ATTR),
+          root.getAttribute(COMPACT_MODE_ATTR),
+        ),
+    );
     const responsiveBack = responsiveModeCleanup(win);
     const popupsBack = popupOpenMark(document);
     const gb = (globalThis as unknown as {
@@ -505,7 +542,8 @@ export default class HuneTheme extends NoraComponentBase {
     // A day can end while the window stays open.
     const dayTimer = win.setInterval(relabel, 10 * 60 * 1000);
 
-    // Sites with no icon get it in the background (RC6, D2), a minute after
+    // Bookmarked sites with no icon get it in the background over https
+    // (RC6, D2; never the history's sites), a minute after
     // the window opens; the module runs it once a day at most.
     const iconTimer = isPrivate ? 0 : win.setTimeout(() => {
       try {
@@ -608,6 +646,7 @@ export default class HuneTheme extends NoraComponentBase {
       reloadBack();
       bookmarkIconsBack();
       narrowBack();
+      edgeBack();
       responsiveBack();
       popupsBack();
       for (const ev of tabEvents) {
@@ -625,6 +664,10 @@ export default class HuneTheme extends NoraComponentBase {
       Services.prefs.removeObserver(SITES_FOLLOW_PREF, themeObserver);
       Services.prefs.removeObserver(COMPACT_PREF, compactObserver);
       Services.prefs.removeObserver(COMPACT_MODE_PREF, compactObserver);
+      Services.prefs.removeObserver(
+        COMPACT_SIDEBAR_PREF,
+        compactSidebarObserver,
+      );
       Services.prefs.removeObserver(ANIMATION_MS_PREF, animationObserver);
       root.style.removeProperty("--hune-anim");
       dark?.removeEventListener("change", applyTheme);

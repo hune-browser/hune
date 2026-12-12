@@ -19,6 +19,7 @@
   --hune-r-panel: 28px;
   --hune-ease-wind: cubic-bezier(.16, .9, .24, 1);
   --hune-ease-soft: cubic-bezier(.2, .8, .2, 1);
+  --hune-ease-fade: cubic-bezier(.25, .1, .25, 1);
   --hune-bar: 44px;
   --hune-gap: 8px;
   /* The page card's distance from what is above it: 4 px under the top

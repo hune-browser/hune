@@ -315,6 +315,14 @@ globalThis.HuneLocales.fr = {
     "utilisé aujourd'hui",
   "used yesterday":
     "utilisé hier",
+  "used {n} days ago":
+    "utilisé il y a {n} jours",
+  "{n} profiles":
+    "{n} profils",
+  "{n} bookmarks added.":
+    "{n} marque-pages ajoutés.",
+  "{added} passwords added, {updated} updated.":
+    "{added} mots de passe ajoutés, {updated} mis à jour.",
   "Open tabs":
     "Onglets ouverts",
   "Cookies (stay signed in)":
@@ -586,6 +594,8 @@ globalThis.HuneLocales.fr = {
   "Check for updates automatically": "Rechercher les mises à jour automatiquement",
   "Check": "Vérifier",
   "Checking…": "Vérification…",
+  "Download": "Télécharger",
+  "Restart to update": "Redémarrer pour mettre à jour",
   "Choose a login to see it.": "Choisissez un identifiant pour le voir.",
   "Choose your light": "Choisissez votre lumière",
   "Clear history": "Effacer l'historique",
@@ -1020,4 +1030,8 @@ globalThis.HuneLocales.fr = {
   "Tick the ones to bring. Each one comes from addons.mozilla.org, checked and signed.": "Cochez celles à reprendre. Chacune vient d’addons.mozilla.org, vérifiée et signée.",
   "Sites follow Hune's theme": "Les sites suivent le thème de Hune",
   "Sites that have a dark look show it at night in Hune. Off: they follow Windows' mode.": "Les sites qui ont un look sombre l’affichent la nuit dans Hune. Désactivé : ils suivent le mode de Windows.",
+  "Icons": "Icônes",
+  "Change browser": "Changer de navigateur",
+  "Choose the browser to import from, or continue without importing.": "Choisissez le navigateur d’où importer, ou continuez sans importer.",
+  "Already imported from {names}.": "Déjà importé depuis {names}.",
 };

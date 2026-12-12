@@ -5,8 +5,8 @@
 //                   an angle, read back on the space and on the window, and
 //                   the glow switches off on its own; B3 with a blue space
 //                   whose gradient ends in sand, the selected "New tab" row
-//                   is blue, not orange; B4 switching space slides the tab
-//                   list from the side of the space it goes to; B2 closing
+//                   is blue, not orange; RC13 B5 switching space leaves the tab
+//                   list still (no slide, no fade); B2 closing
 //                   every tab of a space keeps that space, with a new tab.
 //   private-spaces  B5 a private window (asked by day) is night and shows no
 //                   space control: space bar, space button, "Move to another
@@ -56,15 +56,18 @@ const RGB = `
 export interface Shift {
   t: number;
   x: number;
+  /** The list's opacity in that frame. */
+  o?: number;
 }
 
 /**
- * RC11 (D2): a slide the eye sees: at least 4 frames where the tab list is
- * 4 px or more off its place, one of them 100 ms or more after the click.
+ * RC13 (B5, Thomas: the slide was not wanted): the tab list moved during a
+ * switch: a frame where it is 1 px or more off its place, or faded.
  */
-export function slideVisible(shifts: Shift[] | undefined): boolean {
-  const off = (shifts ?? []).filter((s) => Math.abs(s.x) >= 4);
-  return off.length >= 4 && off.some((s) => s.t >= 100);
+export function listMoved(shifts: Shift[] | undefined): boolean {
+  return (shifts ?? []).some((s) =>
+    Math.abs(s.x) >= 1 || (s.o !== undefined && s.o < 0.99)
+  );
 }
 
 /** Hue in degrees of an RGB colour, or null when it is (nearly) grey. */
@@ -260,48 +263,52 @@ export async function checkSpacesRc10(
       fail("B3", "the New tab row turns orange in a blue space", tint);
     }
 
-    // ---- B4: the slide follows the direction of the switch
+    // ---- RC13 (B5): switching space leaves the tab list where it is, both
+    // ways: no shift, no fade, no animation, frame by frame.
     const slide = await chrome<Record<string, unknown>>(
       m,
       `return (async () => {
          const wait = (t) => new Promise((r) => setTimeout(r, t));
          const root = document.documentElement;
          const box = document.getElementById("tabbrowser-arrowscrollbox");
-         const read = () => ({ attr: root.getAttribute("hune-space-switching"),
-           animation: getComputedStyle(box).animationName });
-         // RC11 (D2): the list's shift, frame by frame, during the switch.
-         const shifts = [];
-         const t0 = performance.now();
-         const sample = () => {
-           const m = new DOMMatrix(getComputedStyle(box).transform);
-           shifts.push({ t: Math.round(performance.now() - t0), x: Math.round(m.m41 * 10) / 10 });
-           if (performance.now() - t0 < 600) requestAnimationFrame(sample);
+         const watch = (shifts, animations) => {
+           const t0 = performance.now();
+           const sample = () => {
+             const m = new DOMMatrix(getComputedStyle(box).transform);
+             shifts.push({ t: Math.round(performance.now() - t0), x: Math.round(m.m41 * 10) / 10,
+               o: Number(getComputedStyle(box).opacity) });
+             for (const a of box.getAnimations()) animations.push(a.animationName || a.id || "web animation");
+             if (root.hasAttribute("hune-space-switching")) animations.push("hune-space-switching");
+             if (performance.now() - t0 < 600) requestAnimationFrame(sample);
+           };
+           requestAnimationFrame(sample);
          };
-         const dots = document.querySelectorAll("#hune-spaces .hune-spaces-dot");
-         dots[1].click();
-         requestAnimationFrame(sample);
-         await wait(30);
-         const next = { ...read(), shifts };
+         const next = { shifts: [], animations: [] };
+         watch(next.shifts, next.animations);
+         document.querySelectorAll("#hune-spaces .hune-spaces-dot")[1].click();
          await wait(700);
+         const prev = { shifts: [], animations: [] };
+         watch(prev.shifts, prev.animations);
          document.querySelectorAll("#hune-spaces .hune-spaces-dot")[0].click();
-         await wait(30);
-         const prev = read();
          await wait(700);
          return { next, prev };
        })();`,
     );
-    d.b4 = slide;
-    const sn = slide.next as Record<string, string>;
-    const sp = slide.prev as Record<string, string>;
-    if (
-      sn.attr !== "next" || sp.attr !== "prev" ||
-      sn.animation !== "hune-space-slide-next" ||
-      sp.animation !== "hune-space-slide-prev"
-    ) {
-      fail("B4", "switching space does not slide by direction", slide);
-    }
-    if (!slideVisible(sn.shifts as unknown as Shift[])) {
-      fail("D2", "the space slide is not visible frame by frame", slide);
+    d.b5 = slide;
+    for (const way of ["next", "prev"]) {
+      const w = slide[way] as { shifts: Shift[]; animations: string[] };
+      if (listMoved(w.shifts) || w.animations.length) {
+        fail(
+          "B5",
+          `switching space (${way}) still moves the tab list`,
+          {
+            shifts: w.shifts.filter((s) =>
+              Math.abs(s.x) >= 1 || (s.o ?? 1) < 0.99
+            ).slice(0, 8),
+            animations: [...new Set(w.animations)],
+          },
+        );
+      }
     }
 
     // ---- B2: every tab of space 1 closed, space 1 stays with a new tab

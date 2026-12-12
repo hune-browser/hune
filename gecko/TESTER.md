@@ -447,7 +447,7 @@ a person can see:
          Choosing Hune there for HTTPS is up to you; if you do, a link
          clicked in another app opens in Hune.
 6. *Paramètres* > *Applications* > *Applications installées*.
-   - [ ] "Hune", "Flukx Studio", version `0.1.0-gecko.N`, Hune's icon.
+   - [ ] "Hune", "Flukx Studio", version `1.0.0`, Hune's icon.
 7. Upgrade: open a few tabs and add a bookmark, close Hune, run the same
    setup again (or a newer one); if the mode is asked, "Installer
    seulement pour moi".

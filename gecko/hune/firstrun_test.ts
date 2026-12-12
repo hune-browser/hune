@@ -25,6 +25,7 @@ import {
   looksFromStore,
   MAX_SPACES,
   MAX_TABS,
+  offScreen,
   openModal,
   remoteAction,
   setupSpaces,
@@ -434,33 +435,29 @@ Deno.test("guard, source text: B8: the uninstaller removes Hune's private browsi
   assert(/another browser's private browsing shortcut kept/.test(smoke));
 });
 
-Deno.test("CA-01 : the close button keeps the choices, uBlock Origin by its box", () => {
-  // Nothing touched: the defaults (box ticked), no spaces.
+Deno.test("RC16: the close button does what Open Hune does, uBlock Origin by its box", () => {
+  // A first launch closed at any step: the defaults (box ticked) and the
+  // spaces of their step, as the last button would.
   assertEquals(
-    closePlan({
-      importing: false,
-      adblockTicked: true,
-      spacesConfirmed: false,
-    }),
-    { ask: false, adblock: true, spaces: false },
-  );
-  assertEquals(
-    closePlan({
-      importing: false,
-      adblockTicked: false,
-      spacesConfirmed: false,
-    }),
-    { ask: false, adblock: false, spaces: false },
-  );
-  assertEquals(
-    closePlan({ importing: false, adblockTicked: true, spacesConfirmed: true }),
+    closePlan({ importing: false, adblockTicked: true, firstRun: true }),
     { ask: false, adblock: true, spaces: true },
+  );
+  assertEquals(
+    closePlan({ importing: false, adblockTicked: false, firstRun: true }),
+    { ask: false, adblock: false, spaces: true },
+  );
+});
+
+Deno.test("RC16: run again from Settings, a close leaves the spaces alone", () => {
+  assertEquals(
+    closePlan({ importing: false, adblockTicked: true, firstRun: false }),
+    { ask: false, adblock: true, spaces: false },
   );
 });
 
 Deno.test("CA-01 : the close button during an import asks instead of closing", () => {
   assertEquals(
-    closePlan({ importing: true, adblockTicked: true, spacesConfirmed: true }),
+    closePlan({ importing: true, adblockTicked: true, firstRun: true }),
     { ask: true, adblock: false, spaces: false },
   );
 });
@@ -942,4 +939,15 @@ Deno.test("RC11 A1: the windows open when the tour opens are recorded for the QA
     qa.includes("run.windowsAtOpen"),
     "the QA fails on a window behind the tour",
   );
+});
+
+Deno.test("2026-12-09: a window off every screen (the graphics sanity test) is not one behind the tour", () => {
+  const screen = { left: 0, top: 0, width: 1440, height: 900 };
+  // SanityTestChecks moves its 160 x 234 window to 1e8, 1e9.
+  assert(offScreen({ x: 1e8, y: 1e9, w: 160, h: 234 }, screen));
+  assert(offScreen({ x: -400, y: 10, w: 160, h: 234 }, screen));
+  // The early blank window, or any window on the screen, even partly.
+  assert(!offScreen({ x: 0, y: 0, w: 1440, h: 900 }, screen));
+  assert(!offScreen({ x: 1400, y: 880, w: 160, h: 234 }, screen));
+  assert(!offScreen({ x: -100, y: -100, w: 160, h: 234 }, screen));
 });

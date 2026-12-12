@@ -475,12 +475,17 @@
   async function geckoBookmarks(db, browserName) {
     const { PlacesUtils } = load("resource://gre/modules/PlacesUtils.sys.mjs");
     const B = PlacesUtils.bookmarks;
-    const rows = await db.execute(
-      `SELECT b.id, b.type, b.parent, b.position, b.title, b.guid,
-              b.dateAdded, h.url
-         FROM moz_bookmarks b LEFT JOIN moz_places h ON h.id = b.fk
-        ORDER BY b.parent, b.position`,
-    );
+    // lastModified helps tell Firefox's default bookmarks from the user's
+    // (core.isFirefoxDefaultBookmark); a profile without it is read
+    // without it.
+    const select = (modified) =>
+      db.execute(
+        `SELECT b.id, b.type, b.parent, b.position, b.title, b.guid,
+                b.dateAdded, ${modified ? "b.lastModified" : "NULL"} AS modified, h.url
+           FROM moz_bookmarks b LEFT JOIN moz_places h ON h.id = b.fk
+          ORDER BY b.parent, b.position`,
+      );
+    const rows = await select(true).catch(() => select(false));
     const nodes = rows.map((r) => ({
       id: r.getResultByName("id"),
       type: r.getResultByName("type"),
@@ -488,6 +493,7 @@
       title: r.getResultByName("title") ?? "",
       guid: r.getResultByName("guid"),
       added: r.getResultByName("dateAdded"),
+      modified: r.getResultByName("modified"),
       url: r.getResultByName("url"),
     }));
     const { roots, count } = core.geckoBookmarkTree(nodes, await bookmarkedUrls(), {
@@ -926,22 +932,11 @@
     return e;
   }
 
-  // After an import: imported bookmarks have no icon yet. The import's
-  // click starts the icon pass at once (HuneImportIcons.sys.mjs, which keeps
-  // it going if this page closes). One count per site, one total; "Try the
-  // others again" shows only once a pass has ended with sites left, and
-  // asks every one of them again (RC6, A1 to A3).
-  async function offerIcons(box, { start = true } = {}) {
-    const { HuneImportIcons } = load("resource://hune-modules/HuneImportIcons.sys.mjs");
-    box.replaceChildren();
-    // Counts only, for the checks: what the source's own icons gave.
-    box.dataset.copied = String(lastCopy?.stored ?? 0);
-    box.dataset.copyFailed = String(lastCopy?.failed ?? 0);
-    const note = el("p", "imp-note", t("Hune asks each site once for its icon, without cookies."));
-    const bar = el("span", "imp-icons-bar");
-    const fill = el("i");
-    bar.append(fill);
-    const stop = el("button", "btn sm ghost", t("Cancel"));
+  const iconRows = new WeakMap();
+
+  /** The icon pass's status line, Cancel and "Try the others again". */
+  function iconControls() {
+    const stop = el("button", "btn sm ghost imp-icons-stop", t("Cancel"));
     stop.type = "button";
     stop.hidden = true;
     const again = el("button", "btn sm ghost imp-icons-again", t("Try the others again"));
@@ -949,11 +944,71 @@
     again.hidden = true;
     const status = el("span", "imp-icons-status");
     status.setAttribute("role", "status");
-    const actions = el("div", "imp-icons-actions");
-    actions.append(status, stop, again);
-    box.append(note, bar, actions);
+    return { stop, again, status };
+  }
+
+  /**
+   * The Icons row of the welcome tour's list (RC14, Thomas's last test): a
+   * row like the others from the start, its box ticked by default, its
+   * label and promise, its count, Cancel while the pass runs and the same
+   * round mark in the box's place (offerIcons draws into it).
+   */
+  function iconRow() {
+    const row = el("label", "imp-icons imp-icons-row");
+    const input = el("input", "check");
+    input.type = "checkbox";
+    input.value = "icons";
+    input.checked = true;
+    const main = el("span", "main");
+    main.append(
+      el("span", "t", t("Icons")),
+      el("span", "d", t("Hune asks each site once for its icon, without cookies.")),
+    );
+    const { stop, again, status } = iconControls();
+    const mark = el("span", "imp-bar");
+    mark.append(el("i"));
+    row.append(input, main, status, el("span", "meta imp-count"), stop, again, mark);
+    return row;
+  }
+
+  // After an import: imported bookmarks have no icon yet. The import's
+  // click starts the icon pass at once (HuneImportIcons.sys.mjs, which keeps
+  // it going if this page closes). One count per site, one total; "Try the
+  // others again" shows only once a pass has ended with sites left, and
+  // asks every one of them again (RC6, A1 to A3). With `row` (the welcome
+  // tour's list) `box` is the Icons row iconRow() drew with the list; with
+  // `after` it waits with the other rows and the pass starts when `after`
+  // resolves true (the bookmarks are in).
+  async function offerIcons(box, { start = true, row = false, after = null } = {}) {
+    const { HuneImportIcons } = load("resource://hune-modules/HuneImportIcons.sys.mjs");
+    // A new import in the same box: the last row stops drawing into it.
+    iconRows.get(box)?.();
+    // Counts only, for the checks: what the source's own icons gave.
+    box.dataset.copied = String(lastCopy?.stored ?? 0);
+    box.dataset.copyFailed = String(lastCopy?.failed ?? 0);
+    let fill, stop, again, status, count = null;
+    if (row) {
+      fill = box.querySelector(".imp-bar > i");
+      stop = box.querySelector(".imp-icons-stop");
+      again = box.querySelector(".imp-icons-again");
+      status = box.querySelector(".imp-icons-status");
+      count = box.querySelector(".imp-count");
+    } else {
+      box.replaceChildren();
+      const note = el("p", "imp-note", t("Hune asks each site once for its icon, without cookies."));
+      const bar = el("span", "imp-icons-bar");
+      fill = el("i");
+      bar.append(fill);
+      ({ stop, again, status } = iconControls());
+      const actions = el("div", "imp-icons-actions");
+      actions.append(status, stop, again);
+      box.append(note, bar, actions);
+    }
+    let waiting = Boolean(after);
     const draw = (st) => {
-      box.dataset.running = String(st.running);
+      const phase = core.iconRowPhase(st, waiting);
+      if (row) box.dataset.state = core.iconRowState(phase, st.running);
+      box.dataset.running = String(phase !== "waiting" && st.running);
       box.dataset.total = String(st.total);
       box.dataset.found = String(st.found);
       box.dataset.done = String(st.done);
@@ -963,11 +1018,20 @@
       fill.style.width = st.total ? `${Math.round((st.done / st.total) * 100)}%` : "0";
       // The bar and the status line keep their place from the first draw to
       // the end, so the box never changes height (RC10, A3).
-      const phase = core.iconPassPhase(st);
       box.dataset.phase = phase;
-      stop.hidden = !st.running;
-      again.hidden = !st.canRetry;
-      if (phase === "finishing") {
+      stop.hidden = phase === "waiting" || !st.running;
+      again.hidden = phase === "waiting" || !st.canRetry;
+      if (count) {
+        const c = core.iconRowCount(st, phase);
+        count.textContent = phase === "waiting"
+          ? t("Waiting")
+          : c
+          ? `${c.n.toLocaleString()} / ${c.total.toLocaleString()}`
+          : "";
+      }
+      if (phase === "waiting") {
+        status.textContent = "";
+      } else if (phase === "finishing") {
         status.textContent = fmt("Finishing, {done} of {total} sites. You can continue.", { done: st.done, total: st.total });
       } else if (st.running) {
         status.textContent = fmt("{done} of {total} sites", { done: st.done, total: st.total });
@@ -981,14 +1045,36 @@
       }
     };
     const off = HuneImportIcons.subscribe(draw);
+    // The row's buttons outlive a pass: the next one drops this one's.
+    const buttons = new AbortController();
+    iconRows.set(box, () => {
+      off();
+      buttons.abort();
+    });
     addEventListener("unload", off, { once: true });
-    stop.addEventListener("click", () => HuneImportIcons.cancel());
+    stop.addEventListener("click", () => HuneImportIcons.cancel(), { signal: buttons.signal });
     again.addEventListener("click", () => {
       again.hidden = true;
       HuneImportIcons.retry().catch((e) => console.error("[HuneImport] icons", e?.name ?? "error"));
-    });
+    }, { signal: buttons.signal });
     draw(HuneImportIcons.state());
     if (!start) return;
+    // The row stays where it is to the end: skipped when the bookmarks did
+    // not come in, checked when every site already has its icon.
+    const settle = (phase, text) => {
+      off();
+      box.dataset.running = "false";
+      box.dataset.phase = phase;
+      box.dataset.state = core.iconRowState(phase, false);
+      stop.hidden = true;
+      again.hidden = true;
+      count.textContent = text;
+    };
+    if (after && !(await after)) {
+      if (row) settle("skipped", t("Skipped"));
+      else box.replaceChildren();
+      return;
+    }
     let urls = [];
     try {
       urls = await HuneImportIcons.missing();
@@ -996,10 +1082,15 @@
       console.error("[HuneImport] icons", e?.name ?? "error");
     }
     if (!urls.length) {
-      off();
-      box.replaceChildren();
+      if (row) settle("done", "0");
+      else {
+        off();
+        box.replaceChildren();
+      }
       return;
     }
+    waiting = false;
+    draw(HuneImportIcons.state());
     HuneImportIcons.start(urls).catch((e) => console.error("[HuneImport] icons", e?.name ?? "error"));
   }
 
@@ -1515,7 +1606,12 @@
     passwords: "Passwords",
   };
 
-  async function mountWelcome(box) {
+  // RC16: "Change browser" (the tour's button) drops the choice: no tile
+  // ticked, no list, nothing imported until a browser is picked again and
+  // its button pressed. A new choice after an import asks again; what came
+  // in stays, named under the list. `onChange` tells the tour to redraw its
+  // buttons.
+  async function mountWelcome(box, { onChange } = {}) {
     sweepCopies();
     box.classList.add("hune-import", "ob-import");
     box.replaceChildren(el("p", "imp-wait", t("Looking for browsers…")));
@@ -1537,15 +1633,23 @@
     box.append(list, profileRow, what, passwordBox);
 
     const state = { source: null, profile: null, running: false };
+    const importedFrom = [];
     const controller = {
       get sources() {
         return sources.length;
       },
+      /** Whether a browser is chosen (none after "Change browser"). */
+      get chosen() {
+        return Boolean(state.source);
+      },
+      /** Whether this choice of browser and profile was imported. */
+      done: false,
       /** Kinds ticked for the chosen browser. */
       selected() {
         return [...what.querySelectorAll("input.check:checked")].map((i) => i.value);
       },
       run,
+      clear,
       /** The Extensions step's rows for the chosen browser (RC6, A10). */
       async extensions() {
         return state.source ? await extensionRows(state.source, state.profile) : [];
@@ -1582,8 +1686,32 @@
     }
     const summary = el("p", "imp-summary");
     summary.setAttribute("role", "status");
-    const iconsBox = el("div", "imp-icons");
-    box.append(summary, iconsBox);
+    // The icons need the bookmarks: the row is greyed and unticked while
+    // they are not brought (none in this browser, or unticked), and takes
+    // back the user's choice when they are.
+    let iconsRow, iconsInput;
+    let iconsWanted = true;
+    // A choice made after an import gets a new row: the pass of the import
+    // that ran goes on in HuneImportIcons, this list no longer shows it.
+    function freshIconsRow() {
+      if (iconsRow) iconRows.get(iconsRow)?.();
+      iconsRow = iconRow();
+      iconsInput = iconsRow.querySelector("input.check");
+      iconsInput.checked = iconsWanted;
+      iconsInput.addEventListener("change", () => {
+        iconsWanted = iconsInput.checked;
+        onChange?.();
+      });
+    }
+    freshIconsRow();
+    function iconsAllowed(marks) {
+      iconsInput.disabled = !marks?.checked;
+      iconsInput.checked = !iconsInput.disabled && iconsWanted;
+      if (!iconsRow.dataset.state) {
+        iconsRow.querySelector(".imp-count").textContent = marks ? "" : (0).toLocaleString();
+      }
+    }
+    box.append(summary);
     function showSummary() {
       const s = core.summarize([...rows.values()].map((r) => ({
         state: r.dataset.state,
@@ -1637,10 +1765,24 @@
       return choose;
     }
 
+    // Under the list after a new choice: what came in before stays in Hune.
+    function showImported(prefix = "") {
+      const names = core.importedNames(importedFrom);
+      summary.textContent = [prefix, names && fmt("Already imported from {names}.", { names })]
+        .filter(Boolean).join(" ");
+      delete summary.dataset.state;
+    }
+
     function drawWhat() {
       what.replaceChildren();
+      what.hidden = false;
       rows.clear();
       passwordBox.replaceChildren();
+      if (controller.done || iconsRow.dataset.state || iconsRow.dataset.phase) {
+        freshIconsRow();
+      }
+      controller.done = false;
+      if (importedFrom.length) showImported();
       const { source, profile } = state;
       for (const kind of WHAT) {
         if (!profile.kinds.includes(kind)) continue;
@@ -1649,6 +1791,7 @@
         input.type = "checkbox";
         input.value = kind;
         input.checked = kind !== "passwords";
+        input.addEventListener("change", () => onChange?.());
         const main = el("span", "main");
         main.append(el("span", "t", t(WHAT_LABELS[kind])));
         row.append(input, main);
@@ -1675,10 +1818,18 @@
         rows.set(kind, row);
         what.append(row);
       }
+      const marks = rows.get("bookmarks")?.querySelector("input.check");
+      marks?.addEventListener("change", () => iconsAllowed(marks));
+      iconsAllowed(marks);
+      what.append(iconsRow);
+      onChange?.();
     }
 
     function pick(source, button) {
       if (state.running) return;
+      // The tile already chosen: nothing to redraw (an import that ran
+      // keeps its done state, RC10 A5).
+      if (state.source === source) return;
       state.source = source;
       state.profile = source.profiles[0];
       for (const b of list.querySelectorAll(".browser")) {
@@ -1694,6 +1845,27 @@
         }));
       }
       drawWhat();
+    }
+
+    /** Back to the tiles with none chosen; false while an import runs. */
+    function clear() {
+      if (!sources.length || state.running) return false;
+      state.source = null;
+      state.profile = null;
+      for (const b of list.querySelectorAll(".browser")) {
+        b.setAttribute("aria-checked", "false");
+      }
+      profileRow.replaceChildren();
+      profileRow.hidden = true;
+      what.replaceChildren();
+      what.hidden = true;
+      rows.clear();
+      passwordBox.replaceChildren();
+      controller.done = false;
+      showImported(t("Choose the browser to import from, or continue without importing."));
+      list.querySelector(".browser")?.focus();
+      onChange?.();
+      return true;
     }
 
     for (const source of sources) {
@@ -1722,7 +1894,8 @@
      * the row (RC10, A2), so { passwords } is always false.
      */
     async function run() {
-      const kinds = controller.selected();
+      const icons = controller.selected().includes("icons");
+      const kinds = controller.selected().filter((k) => k !== "icons");
       const { source, profile } = state;
       if (!kinds.length || !source || state.running) return { passwords: false };
       state.running = true;
@@ -1730,12 +1903,21 @@
       what.inert = true;
       summary.textContent = "";
       delete summary.dataset.state;
-      iconsBox.replaceChildren();
       what.classList.add("running");
       for (const [kind, row] of rows) {
         row.classList.toggle("off", !kinds.includes(kind));
         if (kinds.includes(kind) && !(kind === "passwords" && row.dataset.state)) setRow(row, "waiting");
         else delete row.dataset.state;
+      }
+      // The Icons row, ticked, waits with the others and its pass starts
+      // once the bookmarks are in; unticked, no site is asked for its icon.
+      iconsRow.classList.toggle("off", !icons);
+      let bookmarksIn = () => {};
+      if (icons) {
+        offerIcons(iconsRow, { row: true, after: new Promise((ok) => (bookmarksIn = ok)) });
+      } else {
+        iconRows.get(iconsRow)?.();
+        delete iconsRow.dataset.state;
       }
       const win = window.browsingContext?.isContent ? chromeWindow() : null;
       try {
@@ -1760,11 +1942,15 @@
         Services.prefs.setBoolPref("hune.import.done", true);
       }
       showSummary();
-      if (rows.get("bookmarks")?.dataset.state === "done") offerIcons(iconsBox);
+      // Counts only, for the checks: what the source's own icons gave.
+      iconsRow.dataset.copied = String(lastCopy?.stored ?? 0);
+      iconsRow.dataset.copyFailed = String(lastCopy?.failed ?? 0);
+      bookmarksIn(rows.get("bookmarks")?.dataset.state === "done");
       state.running = false;
       list.inert = false;
       what.inert = false;
       controller.done = [...rows.values()].some((r) => r.dataset.state === "done");
+      if (controller.done) importedFrom.push(source.name);
       return { passwords: false };
     }
     return controller;

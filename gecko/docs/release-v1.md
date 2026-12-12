@@ -1,8 +1,10 @@
 # Cutting v1.0.0
 
-The exact order of the v1.0.0 cut. Nothing here has been run: it waits for
-Thomas's hand test of the installer and his "go" (issue #54). Facts checked
-on 2026-12-08 against `origin`; re-check anything marked "check" right before
+Superseded in its ordering by `v1-issue-audit.md` section C (2026-12-12: RC19
+declared stable, R2 secrets set, an unsigned v1.0.0 first, signed 1.0.1 later,
+no `release/1.x` branch for now, merge through a local branch named without
+`release/`). Read both; this file keeps the detail of each step. Facts below
+were checked on 2026-12-08: re-check anything marked "check" right before
 running it. How a release works in general: `docs/releases.md`.
 
 Placeholders: `$R` is `hune-browser/hune`.
@@ -168,10 +170,22 @@ none is open on 2026-12-08 (`gh pr list`); the older branches stay.
 
 ## 5. Tag and release
 
-On `main`, at the merge commit (green checks, version `1.0.0` in it):
+On `main`, at the merge commit (green checks), with the notes head below
+saved in a file (`releases.md`, "How to ship 1.0.1", for what it does):
 
 ```
 git switch main && git pull --ff-only
+cd gecko
+deno task release 1.0.0 --notes ../notes-1.0.0.md --dry-run   # read it
+deno task release 1.0.0 --notes ../notes-1.0.0.md --yes
+```
+
+It bumps `version.json` (step 2's table: `TESTER.md` too; `AGENTS.md`,
+`signpath-application.md` and the releases doc header stay by hand),
+writes `CHANGELOG.md`, waits for the release commit's checks and tags
+`v1.0.0` with `rollout: 100`. By hand it would be:
+
+```
 jq -r .version gecko/hune/version.json         # 1.0.0
 git tag -a v1.0.0 -m "Hune 1.0.0" -m "rollout: 100"
 git push origin v1.0.0
@@ -200,7 +214,7 @@ replace the head with this, from the closed milestone issues and
 
 > Hune 1.0.0, first public release, Windows x64. A browser built on Gecko with
 > its own interface: vertical tabs with folders, spaces, compact mode, split
-> view, a command palette (Ctrl+K), day and night themes, strict tracking
+> view, a command palette (F2), day and night themes, strict tracking
 > protection with uBlock Origin offered at first start, import from Firefox
 > and Chromium browsers, 12 interface languages, mods, signed updates.
 > Built on Firefox 161.0; Floorp's runtime has no 161.0.1 yet, the update

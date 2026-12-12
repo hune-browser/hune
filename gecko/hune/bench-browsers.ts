@@ -71,6 +71,9 @@ const USAGE =
                       default: hune, zen, firefox, chrome, edge, brave if found)
   --rounds <n>        rounds per browser (default 5, 2 with --quick)
   --quick             2 rounds and shorter waits (a smoke run, not a result)
+  --warm              normal-use figures: each run first starts the browser for 90 s
+                      on its throwaway profile (the one-time first-run job), quits,
+                      then measures on that same profile (issue #75)
   --out <dir>         result folder (default _dist/bench-browsers/<timestamp>)
   --resume <dir>      continue a run: rounds already measured are skipped
   --yes               do not wait 10 s after the warning
@@ -298,6 +301,43 @@ async function stopLeftovers(d: Pick<Driver, "pid" | "profile" | "exeName">) {
   } catch { /* the process list is gone: nothing to stop */ }
 }
 
+const WARM = Deno.args.includes("--warm");
+const WARM_MS = 90_000;
+
+/** Starts the browser once on the profile, lets its first-run job finish, stops it. */
+async function warmUp(f: Found, profile: string): Promise<void> {
+  if (f.engine === "gecko") {
+    const w = await qaStart("", {
+      profile,
+      prefs: { ...(f.id === "hune" ? BASE_PREFS : {}), ...NEUTRAL_PREFS },
+      headed: true,
+      args: ["about:blank"],
+      exe: f.exe!,
+    });
+    await sleep(WARM_MS);
+    await close(w);
+    await stopLeftovers({
+      pid: w.child.pid,
+      profile,
+      exeName: imageName(f.exe!),
+    });
+    return;
+  }
+  const { child } = launchHune(f.exe!, {
+    args: chromiumArgs(profile, "about:blank"),
+  });
+  await sleep(WARM_MS);
+  await stopLeftovers({
+    pid: child.pid,
+    profile,
+    exeName: imageName(f.exe!),
+  });
+  await sleep(2_000);
+  try {
+    Deno.removeSync(path.join(profile, "DevToolsActivePort"));
+  } catch { /* none written */ }
+}
+
 async function launchGecko(
   f: Found,
   reg: PathRegistry,
@@ -306,6 +346,7 @@ async function launchGecko(
   const profile = reg.add(
     Deno.makeTempDirSync({ prefix: "hune-bench-profile-" }),
   );
+  if (WARM) await warmUp(f, profile);
   const s = await qaStart("", {
     profile,
     prefs: { ...(f.id === "hune" ? BASE_PREFS : {}), ...NEUTRAL_PREFS },
@@ -425,6 +466,7 @@ async function launchChromium(
   const profile = reg.add(
     Deno.makeTempDirSync({ prefix: "hune-bench-profile-" }),
   );
+  if (WARM) await warmUp(f, profile);
   const startedAt = Date.now();
   const { child } = launchHune(f.exe!, {
     args: chromiumArgs(profile, startUrl),

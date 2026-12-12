@@ -36,8 +36,13 @@ import {
   iconOutcome,
   iconPassPhase,
   iconRequestAllowed,
+  iconRowCount,
+  iconRowPhase,
+  iconRowState,
   iconTargets,
+  importedNames,
   importHistory,
+  importStepAction,
   installOne,
   installQuietly,
   isAmoUrl,
@@ -1609,6 +1614,78 @@ Deno.test("RC10 A4: the icon pass says it is finishing near the end, and done af
   );
 });
 
+Deno.test("RC14 P1: the icon row waits with the others, then counts", () => {
+  const idle = {
+    running: false,
+    runs: 0,
+    found: 0,
+    done: 0,
+    total: 0,
+  };
+  const old = { running: false, runs: 1, found: 40, done: 50, total: 50 };
+  const counting = { running: true, runs: 0, found: 3, done: 9, total: 101 };
+  assertEquals(iconRowPhase(idle, true), "waiting");
+  assertEquals(
+    iconRowPhase(old, true),
+    "waiting",
+    "an older pass is not shown",
+  );
+  assertEquals(iconRowPhase(counting, false), "counting");
+  assertEquals(iconRowCount(old, "waiting"), null);
+  assertEquals(iconRowCount(idle, "idle"), null);
+  assertEquals(iconRowCount(counting, "counting"), { n: 9, total: 101 });
+  assertEquals(iconRowCount(old, "done"), { n: 40, total: 50 }, "found");
+});
+
+Deno.test("RC14: the icon row takes the other rows' states", () => {
+  assertEquals(iconRowState("idle", false), "", "before the import, its box");
+  assertEquals(iconRowState("waiting", false), "waiting");
+  assertEquals(
+    iconRowState("waiting", true),
+    "waiting",
+    "an older pass still running is not shown",
+  );
+  assertEquals(iconRowState("counting", true), "running");
+  assertEquals(iconRowState("finishing", true), "running");
+  assertEquals(iconRowState("done", false), "done");
+  assertEquals(iconRowState("skipped", false), "skipped");
+});
+
+Deno.test("RC14: the Icons row is a ticked row of the list before the import", () => {
+  const importJs = Deno.readTextFileSync(
+    new URL("./chrome/pages/import.js", import.meta.url),
+  );
+  const row = importJs.slice(
+    importJs.indexOf("function iconRow()"),
+    importJs.indexOf("async function offerIcons"),
+  );
+  assert(row.includes('input.value = "icons"'), "its box is a kind");
+  assert(row.includes("input.checked = true"), "ticked by default");
+  const draw = importJs.slice(
+    importJs.indexOf("function drawWhat()"),
+    importJs.indexOf("function pick("),
+  );
+  assert(draw.includes("what.append(iconsRow)"), "drawn with the list");
+  assert(draw.includes("iconsAllowed(marks)"), "follows the bookmarks row");
+  const run = importJs.slice(importJs.indexOf("async function run()"));
+  assert(
+    run.includes('.filter((k) => k !== "icons")'),
+    "not a kind for the importers",
+  );
+  assert(
+    /if \(icons\) \{\s+offerIcons\(iconsRow/.test(run),
+    "fetched only when ticked",
+  );
+  assert(
+    run.indexOf("offerIcons(iconsRow") < run.indexOf("await runGecko"),
+    "waiting with the others from the start",
+  );
+  assert(
+    run.indexOf("bookmarksIn(") > run.indexOf("await runGecko"),
+    "the pass starts after the bookmarks",
+  );
+});
+
 Deno.test("RC10 A2, A5: the passwords row has no description, and the welcome keeps the import done", () => {
   const pages = (name: string) =>
     Deno.readTextFileSync(new URL(`./chrome/pages/${name}`, import.meta.url));
@@ -1619,5 +1696,25 @@ Deno.test("RC10 A2, A5: the passwords row has no description, and the welcome ke
   );
   assert(importJs.includes("imp-csv-pick"), "the CSV button is on the row");
   const welcome = pages("welcome.js");
-  assert(welcome.includes("!importedDone"), "no second import after Back");
+  assert(
+    welcome.includes('importAction(c) === "import"'),
+    "no second import after Back: Continue asks importStepAction",
+  );
+});
+
+Deno.test("RC16: the tour imports only a chosen browser not yet imported, with something ticked", () => {
+  const base = { sources: 2, chosen: true, done: false, ticked: ["bookmarks"] };
+  assertEquals(importStepAction(base), "import");
+  // Back to an import that ran: Continue goes on (RC10, A5).
+  assertEquals(importStepAction({ ...base, done: true }), "continue");
+  // "Change browser": nothing chosen, nothing imported.
+  assertEquals(importStepAction({ ...base, chosen: false }), "continue");
+  assertEquals(importStepAction({ ...base, ticked: [] }), "continue");
+  assertEquals(importStepAction({ ...base, ticked: ["icons"] }), "continue");
+  assertEquals(importStepAction({ ...base, sources: 0 }), "continue");
+  assertEquals(
+    importedNames(["Firefox", "Zen", "Firefox", ""]),
+    "Firefox, Zen",
+  );
+  assertEquals(importedNames([]), "");
 });

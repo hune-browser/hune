@@ -265,3 +265,37 @@ Deno.test("verifier RC6 2 : the background pass uses the record, keeps it in the
     "cleared with the history",
   );
 });
+
+Deno.test("the background pass asks bookmarked sites only, over https only, with no HTTPS-Only exemption", () => {
+  const src = Deno.readTextFileSync(
+    new URL("./chrome/modules/HuneFavicons.sys.mjs", import.meta.url),
+  );
+  const auto = src.slice(src.indexOf("export function autoFetch"));
+  assert(
+    /await missing\(\{ bookmarksOnly: true \}\)/.test(auto),
+    "never the history's sites",
+  );
+  assert(!/await missing\(\)/.test(auto), "no pass over every known site");
+  assert(
+    /results\.set\(site\.origin, saved\),\s*true,\s*\)/.test(auto),
+    "fetchAll asked with httpsOnly",
+  );
+  const finder = Deno.readTextFileSync(
+    new URL("./chrome/modules/HuneIconFinder.sys.mjs", import.meta.url),
+  );
+  assert(
+    /!httpsOnly \|\| o\.startsWith\("https:"\)/.test(finder),
+    "only the https forms of the site",
+  );
+  assert(
+    /!httpsOnly \|\| next\.URI\.scheme === "https"/.test(finder),
+    "no redirect to http",
+  );
+  const exempt = [...finder.matchAll(/HTTPS_ONLY_EXEMPT/g)].length;
+  const guarded = [
+    ...finder.matchAll(
+      /if \(!httpsOnly\) \{\s*[\w.]+\.httpsOnlyStatus \|=\s*Ci\.nsILoadInfo\.HTTPS_ONLY_EXEMPT/g,
+    ),
+  ].length;
+  assertEquals(guarded, exempt, "every exemption is for a pass a user started");
+});

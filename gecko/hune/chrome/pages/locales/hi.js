@@ -316,6 +316,14 @@ globalThis.HuneLocales.hi = {
     "आज उपयोग किया",
   "used yesterday":
     "कल उपयोग किया",
+  "used {n} days ago":
+    "{n} दिन पहले उपयोग किया",
+  "{n} profiles":
+    "{n} प्रोफ़ाइल",
+  "{n} bookmarks added.":
+    "{n} बुकमार्क जोड़े गए।",
+  "{added} passwords added, {updated} updated.":
+    "{added} पासवर्ड जोड़े गए, {updated} अपडेट किए गए।",
   "Open tabs":
     "खुले टैब",
   "Cookies (stay signed in)":
@@ -587,6 +595,8 @@ globalThis.HuneLocales.hi = {
   "Check for updates automatically": "अपडेट स्वचालित रूप से जाँचें",
   "Check": "जाँचें",
   "Checking…": "जाँच हो रही है…",
+  "Download": "डाउनलोड करें",
+  "Restart to update": "अपडेट के लिए फिर से शुरू करें",
   "Choose a login to see it.": "देखने के लिए एक लॉगिन चुनें।",
   "Choose your light": "अपनी रोशनी चुनें",
   "Clear history": "इतिहास साफ़ करें",
@@ -1021,4 +1031,8 @@ globalThis.HuneLocales.hi = {
   "Tick the ones to bring. Each one comes from addons.mozilla.org, checked and signed.": "जिन्हें लाना है उन्हें चुनें। हर एक addons.mozilla.org से आता है, जाँचा और हस्ताक्षरित।",
   "Sites follow Hune's theme": "साइटें Hune की थीम मानें",
   "Sites that have a dark look show it at night in Hune. Off: they follow Windows' mode.": "जिन साइटों का गहरा रूप है वे Hune की रात में उसे दिखाती हैं। बंद: वे Windows का मोड मानती हैं।",
+  "Icons": "आइकन",
+  "Change browser": "ब्राउज़र बदलें",
+  "Choose the browser to import from, or continue without importing.": "वह ब्राउज़र चुनें जिससे आयात करना है, या बिना आयात किए जारी रखें।",
+  "Already imported from {names}.": "{names} से पहले ही आयात किया जा चुका है।",
 };

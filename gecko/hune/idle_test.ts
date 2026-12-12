@@ -172,17 +172,17 @@ Deno.test("memory page: its timers run only while it is shown", async () => {
   );
 });
 
-Deno.test("settings page: the update state is polled only while shown", async () => {
+Deno.test("settings page: the update state wakes nothing while nothing changes", async () => {
   const src = await page("settings.js");
   const updates = src.slice(src.indexOf("function renderUpdates"));
   const body = updates.slice(0, updates.indexOf("\n  function "));
-  const onVisibility = arrowBody(body, "onVisibility");
-  assert(onVisibility.includes("clearInterval(timer)"));
-  assert(onVisibility.includes('document.visibilityState !== "visible"'));
-  assert(body.includes('addEventListener("visibilitychange", onVisibility)'));
-  // Every poll of the page starts behind a visibility test.
-  for (const m of body.matchAll(/setInterval\(draw/g)) {
-    const before = body.slice(Math.max(0, m.index! - 160), m.index);
-    assert(before.includes("visibilityState"), "poll behind a visibility test");
-  }
+  // No timer: the updater says when its state changes (HuneUpdate.sys.mjs,
+  // "hune-update-state"), and the page stops listening when it goes.
+  assert(!/set(Interval|Timeout)\(/.test(body), "no timer in the update row");
+  assert(
+    body.includes('Services.obs.addObserver(observer, "hune-update-state")'),
+  );
+  assert(
+    body.includes('Services.obs.removeObserver(observer, "hune-update-state")'),
+  );
 });

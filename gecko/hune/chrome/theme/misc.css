@@ -59,11 +59,20 @@
   color: var(--hune-text) !important;
 }
 
+/* RC14 (Thomas: an odd outline around the Ctrl+Tab tiles). The selected
+   tile is one fill, on its inner box only: the button around it filled too,
+   10 px off the inner box (below), drew a second edge. */
 :root[hune-theme] .ctrlTab-preview:focus-visible,
 :root[hune-theme] .ctrlTab-preview:focus,
 :root[hune-theme] .ctrlTab-preview[selected] {
   outline: none !important;
-  background: var(--hune-hover) !important;
+  background: transparent !important;
+}
+
+/* Firefox's dark halo around the words, made for its grey see-through
+   panel, outlined every label on Hune's solid one. */
+:root[hune-theme] :is(.ctrlTab-preview, #ctrlTab-showAll) {
+  text-shadow: none !important;
 }
 
 :root[hune-theme] .ctrlTab-canvas {
@@ -76,13 +85,16 @@
   font-weight: 500 !important;
 }
 
+/* Firefox pulls the tile 10 px up into its panel's 20 px top padding; Hune's
+   panel pads 10 px all round, so the pulled tile met the panel's ring. */
 :root[hune-theme] .ctrlTab-preview-inner {
   border-radius: var(--hune-r-tile) !important;
   outline: none !important;
+  margin-top: 0 !important;
 }
 
 :root[hune-theme] .ctrlTab-preview:is(:focus, [selected]) > .ctrlTab-preview-inner {
-  background: var(--hune-hover) !important;
+  background: var(--hune-menu-hover) !important;
   color: var(--hune-text) !important;
   outline: none !important;
   box-shadow: none !important;
@@ -95,12 +107,18 @@
 }
 
 /* Firefox draws the selected preview and "Show all" with a 2px blue
- * border (#45a1ff, tabbrowser/ctrlTab.css): Hune's detail colour instead
- * (issue #27). */
+ * border (#45a1ff, tabbrowser/ctrlTab.css). Issue #27 made it Hune's detail
+ * colour; RC14 (Thomas: "a weird outline") drops it: the selected tile is
+ * the menus' hover fill (menus.css), as a selected row of any Hune panel,
+ * with no line around it. The border stays, transparent, so nothing moves. */
 :root[hune-theme] .ctrlTab-preview:focus > .ctrlTab-preview-inner,
 :root[hune-theme] .ctrlTab-preview[selected] > .ctrlTab-preview-inner,
 :root[hune-theme] #ctrlTab-showAll:focus {
-  border-color: var(--hune-dusk) !important;
+  border-color: transparent !important;
+}
+
+:root[hune-theme] #ctrlTab-showAll:focus {
+  background-color: var(--hune-menu-hover) !important;
 }
 
 :root[hune-theme] #ctrlTab-showAll {
@@ -148,6 +166,53 @@
 :root[hune-theme][hune-launcher] #navigator-toolbox {
   position: relative;
   z-index: 2147483001 !important;
+}
+
+/* RC15 (F1, Thomas: Ctrl+T with the address field in the sidebar showed
+   the results with no field above them): the filter on #browser made it the
+   floating field's containing block, so the field was placed and blurred
+   inside the page area, under the page card. With the field in the sidebar
+   the page area's parts blur one by one, and the sidebar rises over the
+   veil as the top bar does, its other parts blurred and faded as the top
+   bar's are. */
+:root[hune-theme][hune-launcher][hune-urlbar-position="sidebar"] #browser {
+  filter: none;
+}
+
+:root[hune-theme][hune-launcher][hune-urlbar-position="sidebar"] #browser > :not(#sidebar-container) {
+  filter: blur(7px);
+}
+
+:root[hune-theme][hune-launcher][hune-launcher][hune-urlbar-position="sidebar"] #sidebar-container {
+  z-index: 2147483001 !important;
+}
+
+/* The field takes the launcher's height, not the sidebar row's 32 px: its
+   surface (the urlbar's box) stopped 16 px above its row's foot, and the
+   page showed through as a band above the results. */
+:root[hune-theme][hune-launcher][hune-urlbar-position="sidebar"] #hune-sidebar-urlbar #urlbar:not([breakout-extend]) {
+  height: var(--urlbar-height) !important;
+  min-height: var(--urlbar-height) !important;
+}
+
+:root[hune-theme][hune-launcher][hune-urlbar-position="sidebar"] :is(#sidebar-container > :not(#hune-sidebar-head), #hune-sidebar-head > :not(#hune-sidebar-urlbar), #hune-sidebar-urlbar > :not(#urlbar-container)) {
+  filter: blur(6px);
+  opacity: .45;
+  pointer-events: none;
+}
+
+/* Compact mode keeps the sidebar past the window's edge (a transform, also
+   a containing block): only the field comes out of it. */
+:root[hune-theme][hune-launcher][hune-launcher][hune-urlbar-position="sidebar"][hune-compact="true"]:not([hune-compact-mode="top"]) #sidebar-container {
+  transform: none !important;
+  opacity: 1 !important;
+  transition: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+:root[hune-theme][hune-launcher][hune-urlbar-position="sidebar"][hune-compact="true"]:not([hune-compact-mode="top"]) :is(#sidebar-container > :not(#hune-sidebar-head), #hune-sidebar-head > :not(#hune-sidebar-urlbar), #hune-sidebar-urlbar > :not(#urlbar-container)) {
+  visibility: hidden;
 }
 
 :root[hune-theme][hune-launcher] :is(#nav-bar-customization-target > :not(#urlbar-container), #nav-bar > :not(#nav-bar-customization-target), #PersonalToolbar) {
@@ -600,6 +665,90 @@
    animations (download arrow, star burst, tab load burst, spinner sprite)
    are replaced. */
 
+/* RC17 (Thomas: icons that come and go popped in at once). They fade in
+   140 ms with the soft ease: the address field's copy button, star and
+   reload (on hover or focus), the zoom pill, back and forward when they can
+   act, a tab's close button on hover. The close button and the zoom pill
+   (hune-zoom holds its box while it fades) fade out too; the copy button,
+   star and reload take no room at rest, and Gecko cannot hold a display
+   change for a fade, so they go at once as before. Nothing fades on the
+   window's first paint: the fades in start once the window has started
+   (hune-fades, hune-theme/index.ts). Reduced motion: compact.css cuts
+   every transition. */
+/* RC18 (Thomas: "the icons still appear all at once"): copy, the star,
+   the field's reload, back and forward now fold to no width instead of
+   display: none (topbar.css), so they fade and open or give back their
+   room in 140 ms, in and out; the zoom pill folds the same way while an
+   address is typed. @starting-style stays for what Firefox shows by
+   removing `hidden` (the star on a page that can be saved, the go
+   button while typing). */
+:root[hune-theme] #hune-zoom-indicator {
+  max-width: 120px;
+  transition: opacity 140ms var(--hune-ease-fade), max-width 140ms var(--hune-ease-fade) !important;
+}
+
+:root[hune-theme] #urlbar[usertyping] #hune-zoom-indicator {
+  max-width: 0;
+  min-width: 0;
+  padding-inline: 0;
+  margin-inline: 0;
+  overflow: clip;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 140ms var(--hune-ease-fade), max-width 140ms var(--hune-ease-fade),
+    visibility 0s linear 140ms !important;
+}
+
+:root[hune-theme] #hune-zoom-indicator {
+  animation: none !important;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+:root[hune-theme] #hune-zoom-indicator[hune-leaving] {
+  opacity: 0;
+}
+
+@starting-style {
+  :root[hune-theme][hune-fades] #urlbar :is(#hune-copy-button, #star-button-box, #hune-urlbar-reload, #hune-zoom-indicator, .urlbar-go-button) {
+    opacity: 0;
+  }
+
+  :root[hune-theme][hune-fades] #nav-bar :is(#back-button, #forward-button, #reload-button, #stop-button) {
+    opacity: 0;
+  }
+}
+
+/* Reload and stop take turns while a page loads: the one that comes fades
+   in (Firefox drops the other at once). */
+:root[hune-theme] #nav-bar :is(#reload-button, #stop-button) {
+  transition: opacity 140ms var(--hune-ease-fade);
+}
+
+:root[hune-theme] #urlbar .urlbar-go-button {
+  transition: opacity 140ms var(--hune-ease-fade);
+}
+
+:root[hune-theme] #nav-bar :is(#back-button, #forward-button) {
+  transition: opacity 140ms var(--hune-ease-fade), max-width 140ms var(--hune-ease-fade),
+    padding 140ms var(--hune-ease-fade), margin 140ms var(--hune-ease-fade),
+    visibility 0s linear 0s;
+}
+
+:root[hune-theme] #nav-bar :is(#back-button, #forward-button)[disabled="true"] {
+  transition: opacity 140ms var(--hune-ease-fade), max-width 140ms var(--hune-ease-fade),
+    padding 140ms var(--hune-ease-fade), margin 140ms var(--hune-ease-fade),
+    visibility 0s linear 140ms;
+}
+
+:root[hune-theme] #vertical-tabs .tabbrowser-tab .tab-close-button {
+  transition: opacity 140ms var(--hune-ease-fade), visibility 140ms var(--hune-ease-fade);
+}
+
+:root[hune-theme] #vertical-tabs .tabbrowser-tab:not([selected], :hover) .tab-close-button {
+  opacity: 0;
+}
+
 /* Loading: a dusk arc turns in place of the favicon, and a gust of light
    runs along the foot of the address field while the selected tab loads. */
 :root[hune-theme] .tab-throbber[busy] {
@@ -785,8 +934,8 @@
   from { opacity: 0; transform: scale(.7); }
 }
 
-/* Switching space: the window's colour glides to the new one and the tab
-   list comes in with the wind. */
+/* Switching space: the window's colour glides to the new one; the tab list
+   does not move (RC13, B5, Thomas). */
 @property --hune-space {
   syntax: "<color>";
   inherits: true;
@@ -795,10 +944,6 @@
 
 :root[hune-theme] {
   transition: --hune-space var(--hune-anim) var(--hune-ease-soft);
-}
-
-:root[hune-theme][hune-space-switching] #tabbrowser-arrowscrollbox {
-  animation: hune-tab-in calc(var(--hune-anim) * .8) var(--hune-ease-wind);
 }
 
 /* ------------------------------------------- default browser reminder */

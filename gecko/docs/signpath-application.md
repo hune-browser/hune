@@ -47,24 +47,25 @@ blocks trackers by default (strict tracking protection, uBlock Origin
 installed on first start), restores only the active tab at startup, puts
 inactive tabs to sleep, imports bookmarks, history and passwords from other
 browsers, and makes no background connection beyond a short documented list
-(`gecko/docs/connections.md`). Extensions are WebExtensions. It is pre-alpha
-today; a first public Windows build is the step this application is for.
+(`gecko/docs/connections.md`). Extensions are WebExtensions. Version 1.0.0 is
+published on GitHub as an unsigned Windows installer; code signing is what
+this application is for.
 
 **Publisher / team:** Flukx Studio (sole proprietorship of Thomas Devulder),
 flukxstudio.fr. Maintainer: Thomas Devulder, GitHub `TomaTV`.
 Contributors besides the maintainer: [à compléter].
 
-**Repository:** https://github.com/hune-browser/hune ([à compléter]: the
-repository must be public when the form is sent; it is not confirmed here).
-The Windows browser lives in the `gecko/` directory of the `gecko` branch
-([à compléter]: merged into `main` before the first release).
+**Repository:** https://github.com/hune-browser/hune (public). The
+browser lives in the `gecko/` directory of the `main` branch.
 
 **Licence:** Mozilla Public License 2.0 (`LICENSE` at the root and in
 `gecko/`), an OSI-approved licence. No commercial dual licensing.
 Third-party notices: `THIRD-PARTY-NOTICES.md`.
 
-**Home page and download page:** [à compléter: URL of the live site, with
-the code signing policy and the attribution below].
+**Home page and download page:** https://hunebrowser.app (the download
+button points to the GitHub release; the code signing policy below goes on
+the home page, the download page and the README as soon as the programme
+approves the project and a signed release has been verified).
 
 **How the build is produced:**
 
@@ -74,7 +75,7 @@ the code signing policy and the attribution below].
   installer, started by a manual dispatch, a change to `gecko/ci/RUN` or a
   push that changes packaging on the `gecko` branch)
   and `.github/workflows/release.yml` (started only by pushing a tag
-  `v*`).
+  `v*`, from `main`).
 - Steps, in the order the workflows run them: checkout of `gecko/` (no
   persisted credentials), Deno setup, restore of the pinned runtime cache,
   `deno install`, `deno run -A hune/package.ts --target windows`, then the
@@ -120,7 +121,7 @@ the code signing policy and the attribution below].
   draft, then approves the publishing job (a protected GitHub
   environment). Each signing request is approved manually by
   the maintainer.
-- Versions follow `0.1.0-gecko.N` while pre-alpha; the version is recorded
+- Versions follow semantic versioning (1.0.0, 1.0.1, ...); the version is recorded
   in `gecko/hune/version.json` and in the file properties of the signed
   executables.
 - Only artifacts built from this repository by the workflows above are
@@ -146,30 +147,29 @@ and on SignPath: [à compléter: confirm it is enabled].
 
 ## Before sending (internal)
 
-1. Make the GitHub repository public and merge the `gecko` branch into
-   `main` (or say in the form that releases come from `gecko`).
-2. Put the site online with a download page that describes the browser, and
-   add the code signing policy block above to the home page, the download
-   page and the README, with the exact attribution sentence.
-3. Publish a first release in the form to be signed (a zip or the
-   installer): the programme wants a project "already released".
-4. Turn on multi-factor authentication on the GitHub account and on the
-   SignPath account.
-5. Fill every `[à compléter]` above. Add the `hune-release.json` public key
-   (`gecko/hune/release-public-key.txt` is `NONE-YET` until `keygen` is
-   run) before the first tag.
-6. Open https://signpath.org/apply.html and check the form's fields against
-   this text.
-7. Check the PE metadata of the executables: `hune/apply.ts` and then
-   rcedit (`hune/package.ts`) both set company "Flukx Studio" and product
-   "Hune" on the `.exe` files (rcedit said "Hune" as company before
-   2026-12-03); the installer's own properties come from `hune.iss`
-   (company Flukx Studio, product Hune, description "Hune Setup"). Check
-   what the signed files really say. With the Foundation's certificate the
-   publisher shown by Windows is SignPath Foundation, not Flukx Studio.
-8. Ask whether SignPath can sign during the Inno Setup compile (so the
-   uninstaller `unins000.exe` is signed too) or only the finished
-   `setup.exe` (`gecko/docs/releases.md`, "Signing").
+Done (2026-12-12): the repository is public and `gecko` is merged into
+`main`; the site is live; v1.0.0 is published unsigned on GitHub; the
+release key is committed (`gecko/hune/release-public-key.txt`); the download
+domain `dl.hunebrowser.app` answers.
+
+Still to do by Thomas:
+
+1. Turn on multi-factor authentication on the GitHub account and on the
+   SignPath account, and confirm it in the "Security of the team" answer.
+2. Fill the remaining [à compléter]: contributors, and the public URL of
+   `gecko/docs/connections.md`
+   (https://github.com/hune-browser/hune/blob/main/gecko/docs/connections.md).
+3. Open https://signpath.org/apply.html and check the form's fields against
+   this text; re-read the terms page the same day (it is marked as a draft).
+4. After approval: add the code signing policy block and the attribution
+   sentence to the home page, the download page and the README, set
+   `HUNE_SIGNPATH=on` with its secrets, and ship 1.0.1 signed.
+5. Check what the signed files really say (company, product, version) and
+   ask whether SignPath can sign during the Inno Setup compile (so the
+   uninstaller is signed too) or only the finished `setup.exe`
+   (`gecko/docs/releases.md`, "Signing"). With the Foundation's
+   certificate the publisher shown by Windows is SignPath Foundation, not
+   Flukx Studio.
 
 ## Risks (internal)
 

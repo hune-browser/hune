@@ -29,6 +29,7 @@
    tab panels, redrawn at each frame the page paints): a veil instead. */
 :root[hune-theme][hune-reduce-transparency][hune-launcher] #browser,
 :root[hune-theme][hune-reduce-transparency][hune-launcher] :is(#nav-bar-customization-target > :not(#urlbar-container), #nav-bar > :not(#nav-bar-customization-target), #PersonalToolbar),
+:root[hune-theme][hune-reduce-transparency][hune-launcher][hune-urlbar-position="sidebar"] :is(#browser > :not(#sidebar-container), #sidebar-container > :not(#hune-sidebar-head), #hune-sidebar-head > :not(#hune-sidebar-urlbar), #hune-sidebar-urlbar > :not(#urlbar-container)),
 :root[hune-theme][hune-reduce-transparency][hune-glance] #tabbrowser-tabpanels {
   filter: none !important;
 }

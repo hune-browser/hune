@@ -22,8 +22,15 @@ export function zoomLabel(zoom: number): string {
  * touchpad pinch) times its text zoom (Ctrl +/-), or nothing at 100 %.
  */
 export function indicatorLabel(visual: number, full: number): string | null {
-  const v = Number.isFinite(visual) && visual > 0 ? visual : 1;
-  const f = Number.isFinite(full) && full > 0 ? full : 1;
+  const v =
+    Number.isFinite(visual) && visual > 0 && Math.abs(visual - 1) >= 0.005
+      ? visual
+      : 1;
+  const raw = Number.isFinite(full) && full > 0 ? full : 1;
+  // The window's zoom on its tenth, as the page steps it (normalFull in
+  // hune/chrome/actors/HuneZoomMath.sys.mjs): 0.899 shows 90 %, not 89 %.
+  const tenth = Math.round(raw * 10) / 10;
+  const f = Math.abs(raw - tenth) < 0.025 ? tenth : raw;
   const total = v * f;
   return Math.abs(total - 1) < 0.005 ? null : zoomLabel(total);
 }

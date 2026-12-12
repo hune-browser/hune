@@ -5,10 +5,11 @@ import '../sections.css';
 import '../roadmap/roadmap.css';
 
 export const metadata = {
-  title: 'Release notes',
+  title: { absolute: 'Hune release notes: what has changed so far | Hune' },
+  description: 'What has changed in Hune so far, in plain words, grouped by month: new features, fixes and the work behind each milestone.',
   alternates: { canonical: '/changelog' },
-  openGraph: { title: 'Release notes | Hune', url: '/changelog' },
-  description: 'What has changed in Hune so far, in plain words.',
+  openGraph: { type: 'website', siteName: 'Hune', title: 'Hune release notes: what has changed so far | Hune', description: 'What has changed in Hune so far, in plain words, grouped by month: new features, fixes and the work behind each milestone.', url: '/changelog', locale: 'en', images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'Hune, a calm, private browser' }] },
+  twitter: { card: 'summary_large_image', title: 'Hune release notes: what has changed so far | Hune', description: 'What has changed in Hune so far, in plain words, grouped by month: new features, fixes and the work behind each milestone.', images: ['/twitter-image'] },
 };
 
 const fmt = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -36,13 +37,13 @@ export default function Changelog() {
             <section key={m} className="r-group" aria-labelledby={`m-${m}`}>
               <h2 className="r-group-title" id={`m-${m}`}>{m}</h2>
               {releases.filter((r) => r.milestone === m).map((r) => (
-                <article key={r.sha} className="r-note">
+                <article key={r.title} className="r-note">
                   <time dateTime={r.date}>{fmt(r.date)}</time>
                   <div>
                     <h3>{r.title}</h3>
                     <p>{r.summary}</p>
                     <ul>{r.points.map((pt) => <li key={pt}>{pt}</li>)}</ul>
-                    <a className="r-commit" href={commitUrl(r.sha)}>View on GitHub<Arrow /></a>
+                    {r.sha && <a className="r-commit" href={commitUrl(r.sha)}>View on GitHub<Arrow /></a>}
                   </div>
                 </article>
               ))}

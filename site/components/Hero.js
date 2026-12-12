@@ -9,12 +9,15 @@ import { useGSAP } from '@gsap/react';
 import { Nav } from './Nav';
 import { ridgeMask } from './ridgeMask';
 import { repo } from './links';
+import { tagline } from '../content/site';
 import { DownloadButton } from './Download';
 
 gsap.registerPlugin(useGSAP, DrawSVGPlugin, SplitText, ScrollTrigger);
 
-// The intro plays once per page load: a remount (Strict Mode, Fast Refresh) shows the end state instead of replaying it
-let introPlayed = false;
+// The intro plays once per page load. React can unmount and remount the hero just after the intro has started
+// (Strict Mode in development, a hydration retry): Firefox, which decodes the photo sooner, often starts it before that.
+// A remount picks the intro up where it was, instead of jumping to the end; once it has ended, a remount shows the end state.
+const intro = { started: false, done: false, time: 0 };
 
 function Sky({ className }) {
   return (
@@ -56,6 +59,8 @@ export function Hero() {
           .from(chars, { yPercent: 120, duration: 1.9, stagger: 0.09 }, t + 0.35)
           .from(words, { yPercent: 110, duration: 1.2, stagger: 0.05 }, t + 1)
           .call(() => head.revert(), null, t + 2.6)
+          // The lede rises right behind the headline, short, so the largest paint on a phone is not held back long
+          .from('.lede', { y: 12, autoAlpha: 0, duration: 0.6, ease: 'power2.out' }, t + 1.1)
           .from('.status', { y: 18, autoAlpha: 0, duration: 1.2 }, t + 1.4)
 
           .from('.nav .brand span, .nav .links, .nav .actions', { y: -12, autoAlpha: 0, duration: 1.2, stagger: 0.06 }, t + 0.9)
@@ -69,6 +74,8 @@ export function Hero() {
         // If the head script's fallback already showed the hero (this script came too late), show the end state.
         const html = document.documentElement;
         const late = html.dataset.intro === 'off';
+        // Render the start states now: until the first step the paused timeline has painted nothing, and the end state would show for a moment.
+        if (!late) tl.time(0.001);
         html.dataset.intro = 'run';
 
         // The intro is stepped by hand, at most 1/15 s per frame. The ticker runs without lag smoothing (Lenis needs that),
@@ -76,13 +83,15 @@ export function Hero() {
         // timeline to its end in one frame and the intro would never be seen. A stall now slows it down instead.
         const step = (time, dt) => {
           tl.time(Math.min(tl.duration(), tl.time() + Math.min(dt, 66) / 1000));
-          if (tl.progress() === 1) gsap.ticker.remove(step);
+          intro.time = tl.time();
+          if (tl.progress() === 1) { intro.done = true; gsap.ticker.remove(step); }
         };
 
         // Start once the photo of the current theme is decoded and the fonts are in (at most 2.5 s), on a fresh frame,
         // so nothing pops in halfway through
         let live = true;
-        if (introPlayed || late) { introPlayed = true; tl.progress(1); head.revert(); }
+        if (intro.done || late) { intro.done = true; tl.progress(1); head.revert(); }
+        else if (intro.started) { tl.time(intro.time); gsap.ticker.add(step); }
         else {
           const theme = html.dataset.theme === 'night' ? 'night' : 'day';
           const photo = root.current.querySelector(`.sky.${theme}`);
@@ -90,7 +99,7 @@ export function Hero() {
           Promise.race([ready, new Promise((r) => setTimeout(r, 2500))]).then(() => {
             requestAnimationFrame(() => {
               if (!live) return;
-              introPlayed = true;
+              intro.started = true;
               gsap.ticker.add(step);
             });
           });
@@ -141,8 +150,8 @@ export function Hero() {
           <div className="copy-stage">
             <div className="copy">
               <div className="copy-in">
-                <p className="headline" data-reveal>A browser as light as the wind.</p>
-                <p className="lede" data-reveal>Open source and built on Gecko, the engine behind Firefox. Designed to stay light on memory and private from the first page.</p>
+                <p className="headline" data-reveal>{tagline}</p>
+                <p className="lede" data-reveal>An open-source browser built on Gecko, the engine behind Firefox. Idle tabs sleep, and trackers are blocked from the first page.</p>
                 <div className="status" data-reveal>
                   <div className="ctas">
                     <DownloadButton small />

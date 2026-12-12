@@ -392,15 +392,17 @@ export async function checkIconsMotion(
 ): Promise<void> {
   await withHune(bin, { "hune.ui.animationMs": 320 }, async ({ m }) => {
     for (const icons of [true, false]) {
-      // RC11 (B1): each frame also notes whether a tab's words show while
-      // the width slides (they must wait hidden) and whether Firefox's view
-      // transition, which stretched a snapshot of the labels, runs.
+      // RC11 (B1): each frame also notes whether a tab's words are squeezed
+      // while the width slides, and whether Firefox's view transition, which
+      // stretched a snapshot of the labels, runs. RC14 (U1): the words stay
+      // drawn while the width slides, laid out at their final width (the
+      // sliding edge uncovers them): squeezed is a width that is not that.
       const sampled = await run<{ widths: number[]; squashed: number[] }>(
         m,
         `const icons = arguments[0];
          const box = document.getElementById("sidebar-container");
          const widths = [Math.round(box.getBoundingClientRect().width)];
-         const squashed = [];
+         const words = [];
          const root = document.documentElement;
          const s = SidebarController.getUIState();
          SidebarController.updateUIState({ ...s, launcherExpanded: !icons });
@@ -410,10 +412,14 @@ export async function checkIconsMotion(
              const w = Math.round(box.getBoundingClientRect().width);
              widths.push(w);
              const label = box.querySelector(".tabbrowser-tab:not([hidden]) .tab-label-container");
-             const shown = label && label.getBoundingClientRect().width > 0 && Number(getComputedStyle(label).opacity) > 0.05;
-             if (document.activeViewTransition || (root.hasAttribute("hune-icons-motion") && shown)) squashed.push(w);
+             const lw = label ? Math.round(label.getBoundingClientRect().width) : 0;
+             const shown = lw > 0 && Number(getComputedStyle(label).opacity) > 0.05;
+             words.push({ w, lw, shown, motion: root.hasAttribute("hune-icons-motion"), vt: !!document.activeViewTransition });
              if (performance.now() - t0 < 700) requestAnimationFrame(step);
-             else ok({ widths, squashed });
+             else {
+               const end = words[words.length - 1].lw;
+               ok({ widths, squashed: words.filter((x) => x.vt || (x.motion && x.shown && Math.abs(x.lw - end) > 1)).map((x) => x.w) });
+             }
            };
            requestAnimationFrame(step);
          });`,
@@ -426,7 +432,7 @@ export async function checkIconsMotion(
         f.push(
           finding(
             "icons-motion",
-            `icons only ${tag}: tab words show while the width slides (or Firefox's snapshot transition runs), at ${
+            `icons only ${tag}: tab words are squeezed while the width slides (or Firefox's snapshot transition runs), at ${
               sampled.squashed.join(", ")
             } px`,
             JSON.stringify(sampled),

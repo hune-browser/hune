@@ -15,7 +15,7 @@ release is published.
 
 ## Supported versions
 
-Hune is pre-alpha. Only the latest release (and the `gecko` branch it comes
+Only the latest release (and the `gecko` branch it comes
 from) receives security fixes. Please check that the problem still exists in
 the latest release before reporting it.
 

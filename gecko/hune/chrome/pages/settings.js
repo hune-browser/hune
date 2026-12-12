@@ -2161,14 +2161,26 @@
     const title = el.querySelector(".t");
     const hint = hintOf(el);
     const check = button(t("Check"));
+    // Ready: restart now; available (installed for all users): the page.
+    const act = button("", "btn sm primary");
+    act.hidden = true;
+    act.addEventListener("click", () => {
+      const s = update?.state;
+      if (s?.status === "ready") update.restartToUpdate();
+      else if (s?.status === "available" && s.page) {
+        Services.wm.getMostRecentWindow("navigator:browser")
+          ?.openTrustedLinkIn(s.page, "tab");
+      }
+    });
     const draw = () => {
       const s = update?.state ?? { status: "idle" };
       title.textContent = build?.VERSION
         ? `Hune ${build.VERSION}`
         : t("Hune (development build)");
+      const pct = s.total ? ` ${Math.floor((100 * s.done) / s.total)} %` : "";
       hint.textContent = {
         checking: t("Checking…"),
-        downloading: t("Downloading the update…"),
+        downloading: t("Downloading the update…") + pct,
         available: t("Hune {v} is available.").replace("{v}", s.version ?? ""),
         ready: t("Hune {v} is ready. It installs when you restart.")
           .replace("{v}", s.version ?? ""),
@@ -2176,6 +2188,11 @@
       }[s.status] ?? t("Up to date. Updates are signed.");
       check.disabled = !update || s.status === "checking" ||
         s.status === "downloading";
+      check.hidden = s.status === "ready" || s.status === "available";
+      act.hidden = !check.hidden;
+      act.textContent = s.status === "ready"
+        ? t("Restart to update")
+        : t("Download");
     };
     check.addEventListener("click", async () => {
       try {
@@ -2187,26 +2204,17 @@
       }
       draw();
     });
-    box.append(check);
+    box.append(check, act);
     draw();
-    // The update state is polled only while the settings are shown: a
-    // settings page left in a background tab wakes nothing.
-    let timer = 0;
-    const onVisibility = () => {
-      clearInterval(timer);
-      timer = 0;
-      if (document.visibilityState !== "visible") return;
-      draw();
-      timer = setInterval(draw, 2000);
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-    if (document.visibilityState === "visible") {
-      timer = setInterval(draw, 2000);
+    // The updater says when its state changes (HuneUpdate.sys.mjs, at most
+    // every 200 ms while downloading): no timer.
+    if (update) {
+      const observer = { observe: draw };
+      Services.obs.addObserver(observer, "hune-update-state");
+      addEventListener("unload", () => {
+        Services.obs.removeObserver(observer, "hune-update-state");
+      });
     }
-    addEventListener("unload", () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisibility);
-    });
   }
 
   function renderWebsiteLanguages(box, el) {
@@ -2958,28 +2966,78 @@
   function clearSearch() {
     filter.value = "";
     results.hidden = true;
+    results.replaceChildren();
     nothing.hidden = true;
     sectionsBox.hidden = false;
+    markNav();
+  }
+  // While results show, no section is the current one (RC13, C4).
+  function markNav() {
+    for (const a of toc.querySelectorAll("a")) {
+      if (!results.hidden) a.removeAttribute("aria-current");
+      else if (a.dataset.section === current) a.setAttribute("aria-current", "page");
+    }
+  }
+  // Case and accent insensitive, with each folded character mapped back to
+  // its place in the original text, so a match can be highlighted.
+  function fold(text) {
+    let out = "";
+    const map = [];
+    for (let i = 0; i < text.length; i++) {
+      const f = text[i].normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+      for (const c of f) {
+        out += c;
+        map.push(i);
+      }
+    }
+    return { out, map };
+  }
+  function highlight(node, text, words) {
+    const { out, map } = fold(text);
+    const spans = [];
+    for (const w of words) {
+      for (let at = out.indexOf(w); at >= 0; at = out.indexOf(w, at + w.length)) {
+        spans.push([map[at], map[at + w.length - 1] + 1]);
+      }
+    }
+    spans.sort((x, y) => x[0] - y[0]);
+    let pos = 0;
+    for (const [from, to] of spans) {
+      if (to <= pos) continue;
+      const start = Math.max(from, pos);
+      if (start > pos) node.append(text.slice(pos, start));
+      node.append(make("mark", "", text.slice(start, to)));
+      pos = to;
+    }
+    if (pos < text.length) node.append(text.slice(pos));
+    return node;
   }
   filter.addEventListener("input", () => {
-    const words = filter.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const words = fold(filter.value.trim()).out.split(/\s+/).filter(Boolean);
     results.replaceChildren();
     if (!words.length) return clearSearch();
     sectionsBox.hidden = true;
     results.hidden = false;
+    markNav();
     const list = make("div", "list");
     for (const section of sectionsBox.children) {
-      const sectionText = `${section.id} ${titleOf(section.id)}`.toLowerCase();
       for (const row of section.querySelectorAll(".row[data-search]")) {
-        const hay = `${row.dataset.search} ${sectionText}`;
+        // Only what the row shows: its label and its description.
+        const label = row.querySelector(".main .t")?.textContent.trim() ?? "";
+        const hint = row.querySelector(".main .d, .main .hint")?.textContent.trim() ?? "";
+        if (!label) continue;
+        const hay = fold(`${label} ${hint}`).out;
         if (!words.every((w) => hay.includes(w))) continue;
         const hit = make("button", "row srow hit");
         hit.type = "button";
         const main = make("div", "main");
-        main.append(
-          make("div", "t", row.querySelector(".t")?.textContent ?? ""),
-          make("div", "d", titleOf(section.id)),
-        );
+        const d = make("div", "d");
+        d.append(titleOf(section.id));
+        if (hint) {
+          d.append(" · ");
+          highlight(d, hint, words);
+        }
+        main.append(highlight(make("div", "t"), label, words), d);
         hit.append(main, svg("chevd", "go"));
         hit.addEventListener("click", () => {
           const id = section.id;
@@ -2996,6 +3054,9 @@
   });
   filter.addEventListener("keydown", (e) => {
     if (e.key === "Escape") clearSearch();
+  });
+  filter.addEventListener("search", () => {
+    if (!filter.value) clearSearch();
   });
 
   // Links to about: pages open in a tab of their own.

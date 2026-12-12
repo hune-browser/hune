@@ -6,21 +6,25 @@ export const siteUrl = process.env.SITE_URL || 'https://hunebrowser.app';
 
 export const siteName = 'Hune';
 export const tagline = 'A browser as light as the wind.';
+// Plain line for titles, descriptions and the preview image: nothing in it claims a measurement.
+export const shortLine = 'A calm, private browser.';
 export const description =
-  'Hune is an open-source desktop browser built on Gecko, the engine behind Firefox, with an interface of its own. Designed to be light on memory and private by default. Pre-alpha, built in the open.';
+  'Hune is an open-source desktop browser on Gecko, the engine behind Firefox, with an interface of its own. Private by default. Pre-alpha, built in the open.';
 
 // The download call to action, rendered by components/Download.js wherever it appears (nav, hero, end of the page).
 // One flag switches all of them:
-//   'live'      a Download button to the releases page
-//   'waitlist'  a sign-up button; `waitlist.href` is its target (until a real waitlist exists, it falls back to "Follow on GitHub")
+//   'early'     a Download button, like 'live', that points at the repository until v1 ships; the end of the page says the build is coming
+//   'live'      a Download button to the latest release
+//   'waitlist'  a sign-up button to `waitlist.href`
 //   'disabled'  the button stays visible but greyed out, with `disabled.label`
 export const download = {
-  state: 'disabled',
-  live: { label: 'Download', href: `${repo}/releases` },
+  // On the day v1 is published, switch to 'live'.
+  state: 'early',
+  early: { label: 'Download', href: repo },
+  live: { label: 'Download', href: `${repo}/releases/latest` },
   waitlist: { label: 'Join the waitlist', href: null },
-  disabled: { label: 'Coming soon' },
+  disabled: { label: 'Not available yet' },
 };
 
-// Who makes it, and the line every page carries about Mozilla's trademark
+// Who makes it
 export const maker = { name: 'Flukx Studio', href: 'https://flukxstudio.fr' };
-export const notAffiliated = 'Firefox is a trademark of the Mozilla Foundation. Hune is not affiliated with or endorsed by Mozilla.';

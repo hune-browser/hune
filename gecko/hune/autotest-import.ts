@@ -347,7 +347,7 @@ const RUN_IMPORT = `
   b.click();
   await wait(800);
   for (const input of document.querySelectorAll(".what input.check")) {
-    const want = ["bookmarks", "history", "tabs", "cookies"].includes(input.value);
+    const want = ["bookmarks", "history", "tabs", "cookies", "icons"].includes(input.value);
     if (input.checked !== want) input.click();
   }
   let range = document.querySelector(".history-days")?.value ?? null;

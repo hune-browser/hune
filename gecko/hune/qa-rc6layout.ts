@@ -8,10 +8,12 @@
 //                      offset after the cycle (B14).
 //   icons-only-return  icons only that came with a window resize goes back
 //                      to the full sidebar when the window grows (B15).
-//   compact-topbar     compact "full": the peeking top bar is a rounded
+//   compact-topbar     compact "full", floating (RC14: hune.compact.sidebarMode
+//                      "float"): the peeking top bar is a rounded
 //                      card and the page card does not move (C1); it comes
 //                      out of the window's top edge with the peeking
-//                      sidebar's inset (RC10, C1).
+//                      sidebar's inset (RC10, C1); its bottom straight with
+//                      two inverse corners under it (RC11, B2).
 //   sidebar-urlbar     address in the sidebar with the bookmarks bar shown:
 //                      no band above it, its edges and height are a tab
 //                      row's (C2, C3).
@@ -23,8 +25,9 @@
 //                      over the page, the page takes its area again (E3).
 //   newtab-icon-plate  at night a dark site icon on the new tab sits on a
 //                      light plate (contrast 4.5:1 or more) (D1).
-//   favicons-auto      sites with no icon get one from the background pass,
-//                      local fixture server, no click (D2).
+//   favicons-auto      bookmarked sites with no icon get one from the
+//                      background pass, local fixture server, no click (D2);
+//                      a site known from the history only is never asked.
 //   popup-hover        while a menu is open the rows under it show no hover;
 //                      the toast layer is the top one (O5).
 //   sites-theme        web pages follow Hune's day and night; the setting
@@ -308,7 +311,13 @@ export async function checkCompactTopbar(
     );
   await withHune(
     bin,
-    { "hune.compact.enabled": true, "hune.compact.mode": "full" },
+    // RC14 (U4): the floating look; pushing is checked by compact-margins
+    // and topbar-push.
+    {
+      "hune.compact.enabled": true,
+      "hune.compact.mode": "full",
+      "hune.compact.sidebarMode": "float",
+    },
     async ({ m }) => {
       await sleep(1000);
       const before = await run<Layout>(m, LAYOUT);
@@ -325,6 +334,7 @@ export async function checkCompactTopbar(
         radii: number[];
         bg: string;
         squareKids: string[];
+        under: { content: string; top: string; height: string; bg: string };
       }>(
         m,
         `const t = document.getElementById("navigator-toolbox"); const cs = getComputedStyle(t);
@@ -340,15 +350,34 @@ export async function checkCompactTopbar(
            const corner = (b.left <= tb.left + 1 || b.right >= tb.right - 1) && (b.top <= tb.top + 1 || b.bottom >= tb.bottom - 1);
            return corner && b.width > 0 && b.height > 0 && (parseFloat(c.borderTopLeftRadius) || 0) < 4 && (parseFloat(c.borderBottomRightRadius) || 0) < 4;
          }).map((e) => e.id || e.localName);
-         return { radii, bg: cs.backgroundColor, squareKids };`,
+         const a = getComputedStyle(t, "::after");
+         const under = { content: a.content, top: a.top, height: a.height, bg: a.backgroundImage };
+         return { radii, bg: cs.backgroundColor, squareKids, under };`,
       );
       d.before = before;
       d.peek = peek;
       d.style = style;
-      if (style.radii.length !== 4 || style.radii.some((r) => r < 16)) {
+      // RC11 (B2, 2026-12-09): the bar's rounded bottom corners cut the page
+      // with a notch. Its top corners stay round, its bottom is straight and
+      // the page gets rounded top corners instead: two inverse corners of
+      // 16 px hang under the bar (compact.css). Replaces RC10's "16 px on
+      // all four corners".
+      const [tl, tr, br, bl] = style.radii;
+      if (style.radii.length !== 4 || tl < 16 || tr < 16 || br || bl) {
         bad(
-          "the peeking top bar is not rounded at 16 px on all four corners",
+          "the peeking top bar is not rounded at 16 px on top and straight at the bottom",
           style.radii,
+        );
+      }
+      const u = style.under;
+      if (
+        !u || u.content === "none" || parseFloat(u.height) < 16 ||
+        !/radial-gradient[\s\S]*radial-gradient/.test(u.bg) ||
+        (!!peek.toolbox && Math.abs(parseFloat(u.top) - peek.toolbox.h) > 1)
+      ) {
+        bad(
+          "no inverse corners under the peeking top bar: the page's top corners are square",
+          u,
         );
       }
       if (style.squareKids.length) {
@@ -764,6 +793,18 @@ export async function checkFaviconsAuto(
   );
   const port = (server.addr as Deno.NetAddr).port;
   const pages = [`http://127.0.0.1:${port}/a`, `http://localhost:${port}/b`];
+  // A site in the history only: the background pass must not ask it.
+  let historyHits = 0;
+  const historyServer = Deno.serve(
+    { hostname: "127.0.0.1", port: 0, onListen() {} },
+    () => {
+      historyHits++;
+      return new Response(png, { headers: { "content-type": "image/png" } });
+    },
+  );
+  const historyPage = `http://127.0.0.1:${
+    (historyServer.addr as Deno.NetAddr).port
+  }/h`;
   try {
     await withHune(
       bin,
@@ -782,7 +823,7 @@ export async function checkFaviconsAuto(
           }
         >(
           m,
-          `const pages = arguments[0];
+          `const [pages, historyPage] = arguments;
            const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
            const mod = ChromeUtils.importESModule("resource://hune-modules/HuneFavicons.sys.mjs");
            const ours = (list) => list.map((s) => s.url).filter((u) => pages.some((p) => p.startsWith(new URL(u).origin)));
@@ -790,14 +831,27 @@ export async function checkFaviconsAuto(
              for (const url of pages) {
                await PlacesUtils.bookmarks.insert({ parentGuid: PlacesUtils.bookmarks.unfiledGuid, url, title: "fixture" });
              }
+             await PlacesUtils.history.insert({ url: historyPage, visits: [{ date: new Date() }] });
              const before = ours(await mod.missing());
              const run = await mod.autoFetch({ force: true });
              const after = ours(await mod.missing());
              return { before, after, run };
            })();`,
-          [pages],
+          [pages, historyPage],
         );
         d.result = result;
+        d.historyHits = historyHits;
+        if (historyHits) {
+          f.push(
+            finding(
+              "favicons-auto",
+              "the background pass asked a site known from the history only",
+              JSON.stringify({ historyHits }),
+              "blocks daily use",
+              "hune/chrome/modules/HuneFavicons.sys.mjs",
+            ),
+          );
+        }
         if (result.before.length !== pages.length) {
           f.push(
             finding(
@@ -837,6 +891,7 @@ export async function checkFaviconsAuto(
     );
   } finally {
     await server.shutdown();
+    await historyServer.shutdown();
   }
 }
 

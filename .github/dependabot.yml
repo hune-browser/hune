@@ -1,0 +1,20 @@
+# Keeps the GitHub Actions the workflows use up to date: one grouped pull
+# request a week, versions pinned as they are now (a tag like @v4, or a
+# commit SHA with its version in a comment in the release workflows).
+# Floorp's npm and Deno dependencies follow Floorp's releases
+# (hune/upstream.ts), not Dependabot.
+
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: gecko
+    schedule:
+      interval: weekly
+      day: monday
+    labels: [ci]
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ["*"]

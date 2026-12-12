@@ -403,7 +403,7 @@ html.in-window .ob {
   align-items: center;
   height: var(--h-md);
   padding: 0 10px;
-  margin-inline-start: -10px;
+  margin-inline-start: 2px;
   border-radius: var(--r-sm);
   background: transparent;
   box-shadow: none;

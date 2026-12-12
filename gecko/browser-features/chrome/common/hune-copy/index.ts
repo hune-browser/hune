@@ -124,7 +124,32 @@ export default class HuneCopy extends NoraComponentBase {
     win.gBrowser?.tabContainer.addEventListener("TabSelect", update);
     update();
 
+    // RC18: while a panel opened from the address field is open (the
+    // star's bookmark editor, the site panel, an extension's), the field
+    // keeps its icons shown (topbar.css, hune-anchored): the pointer on its
+    // way to the panel no longer folds the star the panel hangs from, which
+    // closed the panel.
+    const anchored = new Set<EventTarget>();
+    const onPopup = (e: Event) => {
+      const popup = e.target as Element & { anchorNode?: Node | null };
+      if (e.type === "popupshowing") {
+        const urlbar = doc.getElementById("urlbar");
+        const anchor = popup.anchorNode;
+        if (!urlbar || !anchor || !urlbar.contains(anchor)) return;
+        anchored.add(popup);
+      } else if (!anchored.delete(popup)) return;
+      doc.getElementById("urlbar")?.toggleAttribute(
+        "hune-anchored",
+        anchored.size > 0,
+      );
+    };
+    doc.addEventListener("popupshowing", onPopup, true);
+    doc.addEventListener("popuphidden", onPopup, true);
+
     onCleanup(() => {
+      doc.removeEventListener("popupshowing", onPopup, true);
+      doc.removeEventListener("popuphidden", onPopup, true);
+      doc.getElementById("urlbar")?.removeAttribute("hune-anchored");
       win.gBrowser?.removeProgressListener(progress);
       win.gBrowser?.tabContainer.removeEventListener("TabSelect", update);
       button.remove();

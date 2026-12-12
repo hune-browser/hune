@@ -315,6 +315,14 @@ globalThis.HuneLocales.ja = {
     "今日使用",
   "used yesterday":
     "昨日使用",
+  "used {n} days ago":
+    "{n} 日前に使用",
+  "{n} profiles":
+    "プロファイル {n} 件",
+  "{n} bookmarks added.":
+    "ブックマークを {n} 件追加しました。",
+  "{added} passwords added, {updated} updated.":
+    "パスワードを {added} 件追加し、{updated} 件更新しました。",
   "Open tabs":
     "開いているタブ",
   "Cookies (stay signed in)":
@@ -581,6 +589,8 @@ globalThis.HuneLocales.ja = {
   "Check for updates automatically": "更新を自動的に確認",
   "Check": "確認",
   "Checking…": "確認中…",
+  "Download": "ダウンロード",
+  "Restart to update": "再起動して更新",
   "Choose a login to see it.": "表示するにはログインを選択してください。",
   "Choose your light": "明るさを選ぶ",
   "Clear history": "履歴を消去",
@@ -1015,4 +1025,8 @@ globalThis.HuneLocales.ja = {
   "Tick the ones to bring. Each one comes from addons.mozilla.org, checked and signed.": "持ってくるものにチェックを入れてください。どれも addons.mozilla.org から、確認・署名済みで届きます。",
   "Sites follow Hune's theme": "サイトを Hune のテーマに合わせる",
   "Sites that have a dark look show it at night in Hune. Off: they follow Windows' mode.": "ダーク表示を持つサイトは Hune の夜にそれを表示します。オフ: Windows のモードに従います。",
+  "Icons": "アイコン",
+  "Change browser": "ブラウザーを変更",
+  "Choose the browser to import from, or continue without importing.": "インポート元のブラウザーを選ぶか、インポートせずに続けてください。",
+  "Already imported from {names}.": "{names} からインポート済みです。",
 };

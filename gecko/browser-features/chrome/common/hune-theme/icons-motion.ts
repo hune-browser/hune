@@ -8,9 +8,13 @@
 // --hune-icons-w while hune-icons-motion is set: "start" pins it where it
 // was with no transition, "run" lets it slide to where it goes. Nothing
 // moves with a 0 ms setting, reduced motion, or the sidebar hidden by
-// compact mode (it peeks at its new width instead).
+// compact mode (it peeks at its new width instead). The words stay drawn
+// all along (RC14, U1): the rows keep the full width under the moving edge.
 
 export const ICONS_MOTION_ATTR = "hune-icons-motion";
+
+/** How long past the motion the attribute may stay when no frame comes. */
+export const MOTION_SLACK_MS = 160;
 
 /**
  * Starts watching the icons-only switch. `ms` gives the motion's length,
@@ -37,6 +41,7 @@ export function iconsOnlyMotion(
     win.cancelAnimationFrame(frame);
     root.removeAttribute(ICONS_MOTION_ATTR);
     root.style.removeProperty("--hune-icons-w");
+    root.style.removeProperty("--hune-icons-full");
   };
   const sizes = new win.ResizeObserver(() => {
     if (!root.hasAttribute(ICONS_MOTION_ATTR)) last = width();
@@ -58,23 +63,44 @@ export function iconsOnlyMotion(
       last = to;
       return;
     }
+    const finish = () => {
+      end();
+      last = width();
+      settled(last);
+    };
     root.style.setProperty("--hune-icons-w", `${from}px`);
+    // RC14 (U1): the rows keep the full width while the edge slides over
+    // them (compact.css), so the words are never hidden.
+    root.style.setProperty("--hune-icons-full", `${Math.max(from, to)}px`);
     root.setAttribute(ICONS_MOTION_ATTR, "start");
     box.getBoundingClientRect();
+    // RC13 (B1): the end never waits on a frame alone. A window that paints
+    // no frame (hidden, busy) still loses the attribute, and with it the
+    // hidden words, once the motion's time is over.
+    timer = win.setTimeout(finish, duration + MOTION_SLACK_MS);
     frame = win.requestAnimationFrame(() => {
       root.setAttribute(ICONS_MOTION_ATTR, "run");
       root.style.setProperty("--hune-icons-w", `${to}px`);
-      timer = win.setTimeout(() => {
-        end();
-        last = width();
-        settled(last);
-      }, duration + 40);
+      win.clearTimeout(timer);
+      timer = win.setTimeout(finish, duration + 40);
     });
   });
   switched.observe(tabs, { attributes: true, attributeFilter: ["expanded"] });
+  // RC13 (B1): compact mode going on or off, or changing what it hides,
+  // ends a slide at once: the sidebar's place changes under it.
+  const modes = new win.MutationObserver(() => {
+    if (!root.hasAttribute(ICONS_MOTION_ATTR)) return;
+    end();
+    last = width();
+  });
+  modes.observe(root, {
+    attributes: true,
+    attributeFilter: ["hune-compact", "hune-compact-mode"],
+  });
   return () => {
     sizes.disconnect();
     switched.disconnect();
+    modes.disconnect();
     end();
   };
 }

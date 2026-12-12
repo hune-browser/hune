@@ -24,6 +24,171 @@ const VALID_URL = /^(https?|ftp):/i;
 export const GECKO_BOOKMARK_ROOTS = ["toolbar_____", "menu________", "unfiled_____"];
 
 /**
+ * The pages of Firefox's default bookmarks (its default-bookmarks.html, in
+ * every language and the older sets): "Get Help", "Customize Firefox",
+ * "Get Involved", "About Us", "Getting Started". Paths after an optional
+ * language ("/fr/", "/en-US/"); a query of utm_ fields only.
+ */
+const FIREFOX_DEFAULT_PAGE =
+  /^https?:\/\/(?:www\.|support\.)?mozilla\.(?:org|com)\/(?:[a-z]{2,3}(?:-[A-Za-z]{2,4})?\/)?(?:products\/firefox|kb\/customize-firefox-controls-buttons-and-toolbars|contribute|about|firefox\/(?:central|help|customize|features|about))\/?(?:\?(?:utm_[a-z]+=[^&#]*&?)+)?$/;
+
+/**
+ * True for a bookmark of Firefox's default set that the user never touched
+ * (RC17, shot 81: every Firefox profile imported brought its "Mozilla
+ * Firefox" folder, in each of its languages). Places writes lastModified =
+ * dateAdded when it makes the set; a rename, a move or a new address
+ * changes lastModified, and then the bookmark is the user's. Without a
+ * lastModified (an old or hand-made profile) nothing is skipped.
+ */
+export function isUntouchedFirefoxDefault(node) {
+  return node.type === 1 && typeof node.url === "string" &&
+    FIREFOX_DEFAULT_PAGE.test(node.url) &&
+    typeof node.modified === "number" && node.modified === node.added;
+}
+
+/** The title of Firefox's default folder, the same in every language. */
+export const FIREFOX_DEFAULT_FOLDER = "Mozilla Firefox";
+
+/**
+ * The titles Firefox gives its default bookmarks (default-bookmarks.ftl of
+ * Firefox 161's language packs, and the older English set), any language.
+ */
+export const FIREFOX_DEFAULT_TITLES = new Set([
+  // en-US, en-GB, the older sets
+  "Get Help", "Customize Firefox", "Customise Firefox", "Get Involved",
+  "About Us", "Getting Started", "Help and Tutorials",
+  // ar
+  "احصل على مُساعدة", "خصّص Firefox", "كيفية المساهمة", "معلومات عنا",
+  // cs
+  "Získat pomoc", "Přizpůsobení Firefoxu", "Zapojte se", "O nás",
+  // da
+  "Få hjælp", "Tilpas Firefox", "Bliv involveret", "Om os",
+  // de
+  "Hilfe erhalten", "Firefox anpassen", "Mitmachen", "Über uns",
+  // el
+  "Λήψη βοήθειας", "Προσαρμογή του Firefox", "Συμμετοχή", "Σχετικά με εμάς",
+  // es-AR, es-ES, es-MX
+  "Obtené ayuda", "Personalizá Firefox", "Participa", "Sobre nosotros",
+  "Obtener ayuda", "Personalice Firefox", "Involúcrese", "Acerca de nosotros",
+  "Personalizar Firefox", "Involúcrate",
+  // fi
+  "Etsi ohjeita", "Mukauta Firefoxia", "Tule mukaan", "Tietoja meistä",
+  // fr
+  "Obtenir de l’aide", "Obtenir de l'aide", "Personnaliser Firefox",
+  "Participer", "À propos de Mozilla",
+  // hu
+  "Segítség kérése", "Firefox testreszabása", "Csatlakozzon", "Rólunk",
+  // id
+  "Dapatkan Bantuan", "Ubahsuai Firefox", "Mari Berperan", "Tentang Kami",
+  // it
+  "Ricevi assistenza", "Personalizza Firefox", "Collabora con noi",
+  "Informazioni",
+  // ja
+  "Mozilla サポート", "Firefox をカスタマイズ", "コミュニティに参加",
+  "Mozilla について",
+  // ko
+  "도움 받기", "Firefox 사용자 지정", "참여하기", "회사 소개",
+  // nb-NO
+  "Få hjelp", "Tilpass Firefox", "Engasjer deg", "Om oss",
+  // nl
+  "Hulp verkrijgen", "Firefox aanpassen", "Meewerken", "Over ons",
+  // pl
+  "Pomoc", "Dostosuj Firefoksa", "Dołącz do nas", "O nas",
+  // pt-BR, pt-PT
+  "Obter ajuda", "Personalizar o Firefox", "Participe", "Sobre nós",
+  "Participar",
+  // ro
+  "Obține ajutor", "Personalizează Firefox", "Implică-te", "Despre noi",
+  // ru
+  "Получить помощь", "Настроить Firefox", "Присоединиться", "О нас",
+  // sv-SE
+  "Få hjälp", "Anpassa Firefox", "Engagera dig",
+  // tr
+  "Yardım Alın", "Firefox’u Özelleştirin", "Katkıda Bulunun", "Hakkımızda",
+  // uk
+  "Отримати допомогу", "Налаштувати Firefox", "Долучитися", "Про нас",
+  // vi
+  "Nhận trợ giúp", "Tùy biến Firefox", "Tham gia", "Giới thiệu về chúng tôi",
+  // zh-CN, zh-TW
+  "获取帮助", "定制 Firefox", "参与进来", "关于我们",
+  "取得幫助", "自訂 Firefox", "參與我們", "關於我們",
+]);
+
+/** Whether an address is one of Firefox's default bookmarks, any language. */
+export function isFirefoxDefaultPage(url) {
+  return typeof url === "string" && FIREFOX_DEFAULT_PAGE.test(url);
+}
+
+/**
+ * RC18 (Thomas: Firefox's default bookmarks still came in from his Zen
+ * profile). Zen and Firefox change lastModified behind the user's back
+ * (places maintenance, sync, a move of the folder), so "untouched" missed
+ * them. The rule now, for one bookmark of a Firefox-family profile:
+ *
+ *  - its address is of Firefox's default set (isFirefoxDefaultPage: the
+ *    help, customize, contribute and about pages, Getting Started, any
+ *    language prefix, http or https, utm_ fields only), and
+ *  - it sits where Firefox puts the set: in a folder titled "Mozilla
+ *    Firefox" (its title in every language) or a folder that holds nothing
+ *    but that set; or, for Getting Started, on the toolbar itself, and
+ *  - its title is Firefox's own for it, in any language
+ *    (FIREFOX_DEFAULT_TITLES), or it was never modified (a language whose
+ *    titles are not listed).
+ *
+ * Then it is Firefox's and stays behind. Anything else comes in: a Mozilla
+ * page the user bookmarked in their own folder or on the toolbar, a default
+ * the user renamed (a title of their own, modified since), a folder of the
+ * user's that also holds the set's pages among their own bookmarks.
+ * `folder` is the bookmark's parent row and `siblings` its bookmarks.
+ */
+export function isFirefoxDefaultBookmark(node, folder, siblings = []) {
+  if (node?.type !== 1 || !isFirefoxDefaultPage(node.url)) return false;
+  const inDefaultFolder = folder?.type === 2 &&
+    (folder.title === FIREFOX_DEFAULT_FOLDER ||
+      (siblings.length > 0 &&
+        siblings.every((s) => s.type !== 1 || isFirefoxDefaultPage(s.url))));
+  const onToolbar = folder?.guid === "toolbar_____" &&
+    /\/firefox\/central\/?$/.test(node.url.split("?")[0]);
+  if (!inDefaultFolder && !onToolbar) return false;
+  const title = (node.title ?? "").trim();
+  if (FIREFOX_DEFAULT_TITLES.has(title)) return true;
+  return typeof node.modified === "number" && node.modified === node.added;
+}
+
+/**
+ * RC18, once per profile (HuneBookmarkDefaults.sys.mjs): what to take out
+ * of a Hune profile that already holds Firefox's default folder, brought by
+ * an import before RC18 (or made by an old Firefox-family profile). Only the
+ * proven case: a folder titled "Mozilla Firefox" that holds bookmarks and
+ * nothing else, every one of them an address of the default set with
+ * Firefox's own title for it, none ever visited in Hune. Then the folder
+ * and its bookmarks go; any doubt (a subfolder, a page of the user's, a
+ * renamed one, a visit) leaves the whole folder as it is.
+ * `rows`: { guid, type, parent (guid), title, url, visits }.
+ * Returns the guids to remove, bookmarks first, then their folders.
+ */
+export function mozillaDefaultsToRemove(rows) {
+  const kids = new Map();
+  for (const r of rows) {
+    if (!kids.has(r.parent)) kids.set(r.parent, []);
+    kids.get(r.parent).push(r);
+  }
+  const out = { bookmarks: [], folders: [] };
+  for (const folder of rows) {
+    if (folder.type !== 2 || folder.title !== FIREFOX_DEFAULT_FOLDER) continue;
+    const inside = kids.get(folder.guid) ?? [];
+    const proven = inside.length > 0 && inside.every((b) =>
+      b.type === 1 && isFirefoxDefaultPage(b.url) &&
+      FIREFOX_DEFAULT_TITLES.has((b.title ?? "").trim()) && !(b.visits > 0)
+    );
+    if (!proven) continue;
+    out.bookmarks.push(...inside.map((b) => b.guid));
+    out.folders.push(folder.guid);
+  }
+  return out;
+}
+
+/**
  * The bookmark trees to insert, from the rows of a Firefox-family
  * moz_bookmarks ({ id, type, parent, title, guid, added, url }, ordered by
  * parent and position). Type 1 is a bookmark, 2 a folder; separators are
@@ -31,6 +196,8 @@ export const GECKO_BOOKMARK_ROOTS = ["toolbar_____", "menu________", "unfiled___
  * empty folders. An address Hune already had (`known`, read before the
  * import) is skipped, so importing twice adds nothing; an address the
  * source keeps in two folders stays in both, as the user filed it.
+ * Firefox's default bookmarks are left behind (isFirefoxDefaultBookmark;
+ * `modified` is the row's lastModified).
  * `types` are Places' TYPE_BOOKMARK and TYPE_FOLDER.
  * Returns { roots: [[sourceGuid, children]], count }.
  */
@@ -40,11 +207,19 @@ export function geckoBookmarkTree(rows, known, types) {
     if (!children.has(node.parent)) children.set(node.parent, []);
     children.get(node.parent).push(node);
   }
+  const byId = new Map(rows.map((n) => [n.id, n]));
   let count = 0;
   const tree = (node) => {
     const date = node.added ? new Date(Math.floor(node.added / 1000)) : new Date();
     if (node.type === 1) {
-      if (!node.url || !/^(https?|ftp|file):/i.test(node.url) || known.has(node.url)) {
+      if (
+        !node.url || !/^(https?|ftp|file):/i.test(node.url) || known.has(node.url) ||
+        isFirefoxDefaultBookmark(
+          node,
+          byId.get(node.parent),
+          children.get(node.parent) ?? [],
+        )
+      ) {
         return null;
       }
       count++;
@@ -512,6 +687,35 @@ export function iconPassPhase({ running, runs, done, total }) {
 }
 
 /**
+ * The phase of the icon row of the welcome tour's list (RC14, P1): "waiting"
+ * with the other rows until the bookmarks are in, then the pass's own.
+ */
+export function iconRowPhase(state, waiting) {
+  return waiting ? "waiting" : iconPassPhase(state);
+}
+
+/**
+ * The count the icon row shows for a phase: sites done (found once it has
+ * ended) out of the total, or null when there is nothing to count.
+ */
+export function iconRowCount({ found, done, total }, phase) {
+  if (phase === "waiting" || !total) return null;
+  return { n: phase === "done" ? found : done, total };
+}
+
+/**
+ * The state the Icons row shows, the other rows' states (RC14, Thomas's
+ * last test): its mark waits with them, turns while the pass runs, checks
+ * once it has ended; skipped when the bookmarks did not come in; none
+ * before the import (its box shows).
+ */
+export function iconRowState(phase, running) {
+  if (phase === "waiting" || phase === "skipped") return phase;
+  if (running) return "running";
+  return phase === "done" ? "done" : "";
+}
+
+/**
  * The state a row of the import shows for a step's report: `ok` is null
  * while it runs, "skipped", true or false.
  */
@@ -519,6 +723,24 @@ export function rowState(ok) {
   if (ok === null) return "running";
   if (ok === "skipped") return "skipped";
   return ok ? "done" : "failed";
+}
+
+/**
+ * What the welcome tour's Continue does on the import step (RC16): imports
+ * only a browser that is chosen, not yet imported from in this choice, with
+ * something ticked (the Icons row alone brings nothing). Otherwise it goes
+ * on: after "Change browser", after Back to an import that ran, or with
+ * nothing found.
+ */
+export function importStepAction({ sources, chosen, done, ticked }) {
+  return sources > 0 && chosen && !done && ticked.some((k) => k !== "icons")
+    ? "import"
+    : "continue";
+}
+
+/** The previous imports of the tour, as "Already imported from" names them. */
+export function importedNames(names) {
+  return [...new Set(names.filter(Boolean))].join(", ");
 }
 
 /**

@@ -5,6 +5,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SplitText } from 'gsap/SplitText';
 import { useGSAP } from '@gsap/react';
+import { scroller } from '../SmoothScroll';
 
 gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText);
 
@@ -16,6 +17,11 @@ export function Motion({ children }) {
       const mm = gsap.matchMedia();
 
       mm.add('(prefers-reduced-motion: no-preference)', () => {
+        // If the head script's fallback has already shown the sections (this script came too late), the entrances below
+        // are skipped: hiding what is on screen to bring it in again is the flash the CSS start states are there to avoid.
+        // The scroll-linked ones still run, they follow the scroll position.
+        const late = !document.documentElement.classList.contains('anim-pending');
+
         // The nav pill steps aside while the scenes are pinned, so you are inside the desert, then comes back
         const nav = document.querySelector('.nav');
         ScrollTrigger.create({
@@ -32,7 +38,7 @@ export function Motion({ children }) {
         });
 
         // Scenes: the frame peeks in as a wide rectangle, opens once it pins,
-        // then the desert runs from day to dusk to night (entry = 0 to 1, pinned = 1 to 6.2)
+        // then the desert runs from day to dusk to night (entry = 0 to 1, pinned = 1 to 6.2, spread over the section's 330svh)
         const shots = gsap.utils.toArray('.m-frame picture');
         const names = gsap.utils.toArray('.m-word');
         const scenes = gsap.timeline({
@@ -45,8 +51,8 @@ export function Motion({ children }) {
           .fromTo('.m-frame', { clipPath: peek }, { clipPath: 'inset(0% 0% round 28px)', duration: 1.45, ease: 'power1.inOut' }, 0)
           .fromTo('.m-shot', { scale: 1.12 }, { scale: 1, duration: 1.8 }, 0)
           .fromTo('.m-words', { scale: 0.7 }, { scale: 1, duration: 1.45, ease: 'power1.inOut' }, 0);
-        // One unit of the timeline is one screen of scroll (the section is SCENES units tall). A word is held for about
-        // a unit and a half between two changes, so a trackpad flick never skips one; the changes themselves take half a unit.
+        // The timeline is stretched over the whole section, so a unit is about half a screen of scroll. A word is held for about
+        // a unit and a half between two changes, and the changes themselves take half a unit.
         const changes = [2.6, 4.4];
         shots.slice(1).forEach((shot, i) => {
           scenes.to(shot, { opacity: 1, duration: 0.5 }, changes[i]);
@@ -58,29 +64,75 @@ export function Motion({ children }) {
         // The last word stays up to the end of the pin
         scenes.set({}, {}, 6.2);
 
-        // Where it stands: the phases settle in once along the rail
-        gsap.timeline({ scrollTrigger: { trigger: '.m-tl', start: 'top 80%', once: true } })
-          .from('.m-tl li', { autoAlpha: 0, y: 16, duration: 1.1, stagger: 0.1, ease: 'expo.out' }, 0)
-          .from('.m-tl-node', { scale: 0, duration: 0.8, stagger: 0.1, ease: 'back.out(2)' }, 0.2);
+        // Where it stands: the heading and the steps settle in, then the rail fills from step to step up to the one in progress
+        if (!late) {
+          gsap.timeline({ scrollTrigger: { trigger: '.m-road', start: 'top 72%', once: true } })
+            .fromTo('.m-road > :not(ol)', { y: 28, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 1.1, stagger: 0.08, ease: 'expo.out' }, 0)
+            .fromTo('.m-road-step', { y: 28, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 1.2, stagger: 0.08, ease: 'expo.out' }, 0.25);
+        }
+        gsap.fromTo('.m-road-step[data-status="done"] .m-road-fill', { scaleX: 0 }, {
+          scaleX: 1, ease: 'none', stagger: 1,
+          scrollTrigger: { trigger: '.m-road-steps', start: 'top 92%', end: 'top 58%', scrub: true },
+        });
 
         // Dawn: the word rises behind the crest like a sun; the photo itself stays still
         gsap.fromTo('.m-dawn-word span', { yPercent: 110 }, {
           yPercent: 0, ease: 'none',
-          scrollTrigger: { trigger: '.m-dawn', start: 'top bottom', end: 'bottom bottom', scrub: true },
+          scrollTrigger: { trigger: '.m-dawn', start: 'top bottom', end: 'top top', scrub: true, invalidateOnRefresh: true },
         });
-        gsap.from('.m-dawn-copy > *', {
-          y: 24, autoAlpha: 0, duration: 1.2, stagger: 0.1, ease: 'expo.out',
-          scrollTrigger: { trigger: '.m-dawn', start: 'top 35%', once: true },
-        });
+        // Lazy images and fonts shift the page after the triggers are measured: measure again once everything is in
+        window.addEventListener('load', () => ScrollTrigger.refresh(), { once: true });
+        if (!late) {
+          gsap.fromTo('.m-dawn-copy > *', { y: 24, autoAlpha: 0 }, {
+            y: 0, autoAlpha: 1, duration: 1.2, stagger: 0.1, ease: 'expo.out',
+            scrollTrigger: { trigger: '.m-dawn', start: 'top 35%', once: true },
+          });
 
-        // The captures of what it does settle in as each one comes into view
-        gsap.set('.m-feat', { y: 28, autoAlpha: 0 });
-        ScrollTrigger.batch('.m-feat', {
-          start: 'top 90%', once: true,
-          onEnter: (els) => gsap.to(els, { y: 0, autoAlpha: 1, duration: 1.1, stagger: 0.1, ease: 'expo.out' }),
-        });
+          // What it looks like: the heading, the list and the stage settle in as they come into view
+          gsap.set('.m-show-title, .m-show-item, .m-show-stage, .m-show-note', { y: 28, autoAlpha: 0 });
+          ScrollTrigger.batch('.m-show-title, .m-show-item, .m-show-stage, .m-show-note', {
+            start: 'top 90%', once: true,
+            onEnter: (els) => gsap.to(els, { y: 0, autoAlpha: 1, duration: 1.1, stagger: 0.08, ease: 'expo.out' }),
+          });
+        }
+
+        // Every start state is now set by GSAP itself: the CSS ones can go
+        document.documentElement.classList.remove('anim-pending');
 
         return () => { delete nav.dataset.hidden; };
+      });
+
+      // What it looks like, on a wide screen: the stage is pinned (sections.css) and the scroll through it picks the
+      // active feature. Each one has an equal share; its bar in the list fills with the scroll, and its capture takes the stage.
+      mm.add('(prefers-reduced-motion: no-preference) and (min-width: 900px)', () => {
+        const show = document.querySelector('.m-show');
+        const items = gsap.utils.toArray('.m-show-item');
+        const shots = gsap.utils.toArray('.m-show-shot');
+        const n = items.length;
+        let active = -1;
+        const update = (self) => {
+          const at = self.progress * n;
+          const i = Math.min(n - 1, Math.floor(at));
+          items.forEach((el, j) => el.style.setProperty('--p', j < i ? 1 : j > i ? 0 : Math.min(1, at - i)));
+          if (i === active) return;
+          active = i;
+          for (const list of [items, shots]) list.forEach((el, j) => { el.dataset.state = j < i ? 'before' : j === i ? 'on' : 'after'; });
+        };
+        const st = ScrollTrigger.create({ trigger: show, start: 'top top', end: 'bottom bottom', onUpdate: update, onRefresh: update });
+        // A click on a feature scrolls to its share
+        const onClick = (e) => {
+          const item = e.target.closest('.m-show-item');
+          if (!item) return;
+          const y = st.start + ((+item.dataset.i + 0.2) / n) * (st.end - st.start);
+          if (scroller.lenis) scroller.lenis.scrollTo(y, { duration: 1.2 });
+          else scrollTo({ top: y, behavior: 'smooth' });
+        };
+        show.addEventListener('click', onClick);
+        return () => {
+          show.removeEventListener('click', onClick);
+          items.forEach((el, j) => { el.style.removeProperty('--p'); el.dataset.state = j ? 'after' : 'on'; });
+          shots.forEach((el, j) => { el.dataset.state = j ? 'after' : 'on'; });
+        };
       });
 
       document.fonts?.ready.then(() => ScrollTrigger.refresh());

@@ -39,8 +39,13 @@ import {
   THEME_KINDS,
   type ThemeKind,
   themeKind,
+  wheelColor,
+  wheelPoint,
+  wheelValueOf,
+  withBrightness,
   withTheme,
 } from "./card.ts";
+import { hexToHsv, hsvToHex } from "../hune-space-theme/model.ts";
 
 export { freeColor, glowOf, THEME_KINDS, type ThemeKind, themeKind, withTheme };
 
@@ -112,6 +117,8 @@ export function openSpaceCard(
     let hexOpen = false;
     /** The gradient colour the swatches edit; 0 is the space's own. */
     let stopIndex = 0;
+    /** The hue and saturation of the colour edited, kept for a black. */
+    let lastHue = { hue: 0, sat: 0 };
 
     const overlay = h(doc, "div");
     overlay.id = DIALOG_ID;
@@ -195,25 +202,100 @@ export function openSpaceCard(
       kinds.append(b);
     }
 
-    // A gradient's colours: the swatches below edit the one chosen here.
+    // A gradient's colours (RC14, P2): a colour wheel, hue around and
+    // saturation from the centre, with one round dot per colour. Dragging a
+    // dot recolours its colour; a press on the wheel brings the selected
+    // dot there; the arrow keys move the focused dot. The swatches under the
+    // wheel set the selected colour at once, "+" adds a colour, "Remove"
+    // takes the selected one out.
     const stopNames = ["First colour", "Second colour", "Third colour"];
     const stopsRow = h(doc, "div", "hsc-stops");
-    stopsRow.setAttribute("role", "radiogroup");
-    stopsRow.setAttribute("aria-label", tr("Colour"));
+    const wheel = h(doc, "div", "hsc-wheel");
+    wheel.setAttribute("role", "group");
+    wheel.setAttribute("aria-label", tr("Colour"));
+    const pickStop = (i: number) => {
+      if (stopIndex === i) return;
+      stopIndex = i;
+      hexOpen = false;
+      paint();
+    };
     const stopButtons = stopNames.map((text, i) => {
       const b = h(doc, "button", "hsc-stop");
       b.type = "button";
-      b.setAttribute("role", "radio");
-      b.setAttribute("aria-label", tr(text));
       b.title = tr(text);
       b.dataset.index = String(i);
-      b.addEventListener("click", () => {
-        stopIndex = i;
-        hexOpen = false;
-        paint();
+      b.addEventListener("click", () => pickStop(i));
+      b.addEventListener("focus", () => pickStop(i));
+      b.addEventListener("keydown", (e) => {
+        const step = e.shiftKey ? 0.01 : 0.05;
+        const dx = e.key === "ArrowRight"
+          ? step
+          : e.key === "ArrowLeft"
+          ? -step
+          : 0;
+        const dy = e.key === "ArrowDown"
+          ? step
+          : e.key === "ArrowUp"
+          ? -step
+          : 0;
+        if (!dx && !dy) return;
+        e.preventDefault();
+        pickStop(i);
+        const value = colorValue(gradientColors(look)[i] ?? look.color);
+        const p = wheelPoint(value);
+        hexOpen = true;
+        setColor(wheelColor(p.x + dx, p.y + dy, wheelValueOf(value)));
       });
       return b;
     });
+    wheel.append(...stopButtons);
+    // Where a press on the wheel lands, in radii from its centre; a dot
+    // taken off-centre keeps the pointer where it took it.
+    let grab: { dx: number; dy: number } | null = null;
+    const pointAt = (e: PointerEvent) => {
+      const r = wheel.getBoundingClientRect();
+      const radius = r.width / 2;
+      return {
+        x: (e.clientX + (grab?.dx ?? 0) - (r.left + radius)) / radius,
+        y: (e.clientY + (grab?.dy ?? 0) - (r.top + radius)) / radius,
+      };
+    };
+    wheel.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      const dot = (e.target as Element).closest?.(".hsc-stop") as
+        | HTMLElement
+        | null;
+      if (dot) {
+        pickStop(Number(dot.dataset.index));
+        const d = dot.getBoundingClientRect();
+        grab = {
+          dx: d.left + d.width / 2 - e.clientX,
+          dy: d.top + d.height / 2 - e.clientY,
+        };
+      } else {
+        grab = { dx: 0, dy: 0 };
+        const p = pointAt(e);
+        hexOpen = true;
+        setColor(wheelColor(p.x, p.y, wheelValueOf(editingColor())));
+      }
+      stopButtons[stopIndex]?.focus();
+      try {
+        wheel.setPointerCapture(e.pointerId);
+      } catch {
+        // A synthetic pointer cannot be captured; the moves still come.
+      }
+    });
+    wheel.addEventListener("pointermove", (e) => {
+      if (!grab || !(e.buttons & 1)) return;
+      const p = pointAt(e);
+      setColor(wheelColor(p.x, p.y, wheelValueOf(editingColor())));
+    });
+    const drop = () => {
+      grab = null;
+    };
+    wheel.addEventListener("pointerup", drop);
+    wheel.addEventListener("lostpointercapture", drop);
     const addStopButton = h(doc, "button", "hsc-stop-add");
     addStopButton.type = "button";
     addStopButton.setAttribute("aria-label", tr("Add a colour"));
@@ -231,7 +313,33 @@ export function openSpaceCard(
       stopIndex = Math.min(stopIndex, gradientColors(look).length - 1);
       paint();
     });
-    stopsRow.append(...stopButtons, addStopButton, removeStopButton);
+    // RC17 (Thomas: "without knowing hex codes we cannot"): the wheel picks
+    // the hue and the saturation at the colour's brightness, this slider
+    // the brightness, so any colour is reached without typing it.
+    const valueRow = h(doc, "label", "hsc-value-row");
+    const valueInput = h(doc, "input", "hsc-value");
+    valueInput.type = "range";
+    valueInput.min = "0";
+    valueInput.max = "100";
+    valueInput.step = "1";
+    valueInput.setAttribute("aria-label", tr("Brightness"));
+    valueRow.append(
+      h(doc, "span", "hsc-value-label", tr("Brightness")),
+      valueInput,
+    );
+    valueInput.addEventListener("input", () => {
+      hexOpen = true;
+      setColor(
+        withBrightness(editingColor(), Number(valueInput.value) / 100, lastHue),
+      );
+    });
+    // Beside the wheel: add and remove (a gradient), the selected colour's
+    // hex and its brightness.
+    const side = h(doc, "div", "hsc-wheel-side");
+    const stopTools = h(doc, "div", "hsc-stop-tools");
+    stopTools.append(addStopButton, removeStopButton);
+    side.append(stopTools, hexRow, valueRow);
+    stopsRow.append(wheel, side);
 
     // The gradient's angle: a dial (drag, arrows) and eight directions.
     const angleLabel = h(doc, "p", "hsc-label", tr("Orientation"));
@@ -357,7 +465,6 @@ export function openSpaceCard(
       colorLabel,
       stopsRow,
       colors,
-      hexRow,
       angleLabel,
       angleRow,
       preview,
@@ -424,8 +531,37 @@ export function openSpaceCard(
       }
       if (free) custom.style.setProperty("--swatch", editing);
       else custom.style.removeProperty("--swatch");
-      hexRow.hidden = !free && !hexOpen;
+      // The picker (the wheel, the hex and the brightness) shows wherever
+      // the hex field did: always for a gradient, above its swatches; for
+      // one colour once the free swatch is chosen, under them (RC17).
+      const gradient = kind === "gradient";
+      const picking = gradient || free || hexOpen;
+      if (gradient && stopsRow.nextElementSibling !== colors) {
+        colors.before(stopsRow);
+      }
+      if (!gradient && colors.nextElementSibling !== stopsRow) {
+        colors.after(stopsRow);
+      }
+      stopTools.hidden = !gradient;
       hexRow.style.setProperty("--swatch", editing);
+      const [hue, sat, bright] = hexToHsv(editing);
+      if (bright > 0.004) lastHue = { hue, sat };
+      if (doc.activeElement !== valueInput) {
+        valueInput.value = String(Math.round(bright * 100));
+      }
+      valueInput.setAttribute(
+        "aria-valuetext",
+        `${Math.round(bright * 100)} %`,
+      );
+      valueRow.style.setProperty(
+        "--hsc-value-top",
+        hsvToHex([lastHue.hue, lastHue.sat, 1]),
+      );
+      valueRow.style.setProperty("--swatch", editing);
+      wheel.style.setProperty(
+        "--hsc-dark",
+        String(Math.round((1 - wheelValueOf(editing)) * 1000) / 1000),
+      );
       if (doc.activeElement !== hexInput) {
         hexInput.value = editing;
         hexInput.removeAttribute("invalid");
@@ -435,19 +571,30 @@ export function openSpaceCard(
       }
       glow.setAttribute("aria-checked", String(glowOn));
       // The gradient's own rows.
-      const gradient = kind === "gradient";
-      stopsRow.hidden = !gradient;
+      stopsRow.hidden = !picking;
+      colorLabel.textContent = gradient
+        ? tr(stopNames[stopIndex] ?? "Colour")
+        : tr("Colour");
       angleLabel.hidden = !gradient;
       angleRow.hidden = !gradient;
       stopButtons.forEach((b, i) => {
         b.hidden = i >= colours.length;
         if (i < colours.length) {
-          b.style.setProperty("--swatch", colorValue(colours[i]));
+          const value = colorValue(colours[i]);
+          const p = wheelPoint(value);
+          b.style.setProperty("--swatch", value);
+          b.style.setProperty("--x", String(p.x));
+          b.style.setProperty("--y", String(p.y));
+          b.setAttribute(
+            "aria-label",
+            `${tr(gradient ? stopNames[i] : "Colour")}, ${value}`,
+          );
         }
-        radio(b, i === stopIndex);
+        b.setAttribute("aria-pressed", String(i === stopIndex));
       });
-      addStopButton.hidden = colours.length >= MAX_STOPS;
-      removeStopButton.hidden = stopIndex === 0 || colours.length <= 2;
+      addStopButton.hidden = !gradient || colours.length >= MAX_STOPS;
+      removeStopButton.hidden = !gradient || stopIndex === 0 ||
+        colours.length <= 2;
       const angle = angleOf(look);
       dial.style.setProperty("--hsc-angle", `${angle}deg`);
       dial.setAttribute("aria-valuenow", String(angle));
@@ -457,6 +604,10 @@ export function openSpaceCard(
         radio(b, Number((b as HTMLElement).dataset.angle) === angle);
       }
       paintPreview(kind);
+    }
+
+    function editingColor(): string {
+      return colorValue(gradientColors(look)[stopIndex] ?? look.color);
     }
 
     function setColor(color: string): void {

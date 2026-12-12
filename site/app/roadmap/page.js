@@ -6,10 +6,11 @@ import '../sections.css';
 import './roadmap.css';
 
 export const metadata = {
-  title: 'Roadmap',
+  title: { absolute: 'Hune roadmap: the phases to a first public build | Hune' },
+  description: 'The phases of Hune, from the Gecko switch and the redesign to the first public build and daily use, and where each one stands today.',
   alternates: { canonical: '/roadmap' },
-  openGraph: { title: 'Roadmap | Hune', url: '/roadmap' },
-  description: 'The five phases of Hune and where each one stands.',
+  openGraph: { type: 'website', siteName: 'Hune', title: 'Hune roadmap: the phases to a first public build | Hune', description: 'The phases of Hune, from the Gecko switch and the redesign to the first public build and daily use, and where each one stands today.', url: '/roadmap', locale: 'en', images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'Hune, a calm, private browser' }] },
+  twitter: { card: 'summary_large_image', title: 'Hune roadmap: the phases to a first public build | Hune', description: 'The phases of Hune, from the Gecko switch and the redesign to the first public build and daily use, and where each one stands today.', images: ['/twitter-image'] },
 };
 
 const Arrow = () => (
@@ -26,14 +27,14 @@ export default function Roadmap() {
           <p className="m-kicker">Roadmap</p>
           <h1 className="m-title">Where Hune is going.</h1>
           <p className="m-lede">
-            Five phases. Each one ends with something that can be shown in public. The work happens in the open,
+            Four phases. Each one ends with something that can be shown in public. The work happens in the open,
             on <a href={repo}>GitHub</a>.
           </p>
           <p className="r-focus"><span>Current focus</span>{focus}</p>
         </header>
 
         {/* The same rail as "Where it stands" on the home page, with each phase's outcome and what it holds. No dates. */}
-        <ol className="m-tl m-tl-full" aria-label="The five phases">
+        <ol className="m-tl m-tl-full" aria-label="The phases">
           {phases.map((p) => (
             <li key={p.n} data-status={p.status}>
               <span className="m-tl-node" aria-hidden="true" />

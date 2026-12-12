@@ -3079,3 +3079,368 @@ Local: `check.ts`, `deno task test:host`, `strings.ts --check` green. Next CI de
   Mozilla's 162.0 language packs (11 files downloaded, each sha256 equal to
   `SHA256SUMS`, win64 and linux-x86_64 sums equal). The 33 Floorp runtime
   patches applied on daily-1220.
+
+## 2026-12-09 to 2026-12-10, RC12 and the RC13 plan
+
+RC11 (798b37b) and its QA fixes (2f316f4) were verified on an installed build; RC12 added: the peeking sidebar pushes the page and is flat (compact.css), the glow follows the first space's colour (hune-spaces sets --hune-first; sidebar.css), the address field takes 80 % of the room in a medium window (hune-theme/topbar.ts placeUrlbar, 1080 px cap), the container label next to the address is hidden, a retry in session-smoke for the discarded browsing context, the QA reminder check judged by Hune's own launch count (#49 restarts count as launches). Warm-profile bench (`bench-browsers.ts --warm`) and the perf round 1 (branch perf-v1: Hune's layer costs nothing against the bare runtime; the JS gap is the fingerprinting protection) are in #89 and docs/light.md. Hand test of RC12 by Thomas: no black window at first launch; findings in docs/prd-rc13.md. RC13 is built from branches rc13-ui and rc13-pages by agents, merged by hand; Firefox 162 (upstream-162, PR #78) stays out until RC13 is validated, a QA run on it showed one real fault (split-symmetry 6 px instead of 8) plus the old expectations fixed on gecko. perf-v2 (two built-in add-ons dropped) waits for a bench A/B. Site: compare page leads with normal-use figures, a blog with two posts, the intro flash fixed (Hero.js renders the start states before releasing the hidden state), live on hunebrowser.app.
+
+## 2026-12-10, RC15 UI (`rc15-ui`): Thomas's hand test of RC14b
+
+- **F1, Ctrl+T with the address in the sidebar.** The results showed with
+  no field above them. The launcher's `filter: blur()` on `#browser` made
+  it the containing block of the floating field, which lives in the
+  sidebar's head: the field was placed and blurred inside the page area,
+  under the page card, while the results (a popover in the top layer)
+  showed alone. The page area's parts now blur one by one and the sidebar
+  rises over the veil like the top bar; in compact mode the hidden
+  sidebar's transform is lifted for the field. The sidebar's 32 px rule
+  also beat the launcher's 48 px on `#urlbar` (a band of page under the
+  field). The selected result is rounded like Hune's menu rows.
+- **F2, folders in the full sidebar.** The selected pill in an open folder
+  is a loose tab's pill (same edges, height, rounding); Firefox's "+n"
+  counter under the selected tab of a folded group is hidden.
+- **F3, sidebar edge and narrow window.** Root cause of icons only stuck
+  on: Firefox folds its launcher under 100 px in the middle of a drag;
+  Hune's icons-only CSS then hid the splitter, so the drag never ended
+  (`launcherDragActive` stayed true) and every resize folded the sidebar
+  again. The full sidebar is now never under 140 px; a drag that ends
+  narrower folds to icons only and keeps the last width; the icons-only
+  edge pulled brings it back. The narrow-window rule folds once per
+  narrowing, honours the user's choice until the window is wide again, and
+  `getUIState()` reports the user's choice while it holds (the session
+  never keeps the rule's state).
+- QA: `hune/qa-rc15.ts` (urlbar-panel, folder-pill, folder-fold,
+  sidebar-drag, narrow-state); CI runs 48640287264, 48644092384,
+  48647360172.
+
+## 2026-12-11, RC16 folders (`rc16-folders`): Thomas's hand test of RC15
+
+- **The folder's colour cut (shot 74, fourth report).** Thomas's folder was
+  folded (its count shown, the chevron to the side) and held the selected
+  tab, which Firefox keeps on show under a folded group. RC15 had drawn
+  that state on purpose as "the tinted row and nothing else": the tint was
+  the `.tab-group-label`'s own background, and Firefox sizes that box to
+  the name (`align-self: start`), so it stopped after "qzdq" with the count
+  and chevron on the sidebar; the selected tab kept the old 12 px margin
+  and sat beside the plate, on the sidebar. folder-fold passed because it
+  asserted exactly that look (no tint beside or under the selected tab),
+  and folder-pill and folder-plate only measured open folders. Now the
+  plate is the row's container in both states, the label is never tinted,
+  and the tabs shown under a folded folder are pieces of the plate like an
+  open folder's (padding step, the pill taking the step back, the last one
+  rounded): a folded folder holding the selected tab is an open folder of
+  that one tab; folded with nothing shown, the row is rounded all round.
+  Icons only is untouched (every rule is under `[expanded]`).
+- QA: `hune/qa-rc16.ts` folder-whole reads the painted pixels of every row
+  and both sides of the folder against a loose selected pill's edges, with
+  the folder made as Thomas did (panel menu, New folder, name, star, folded
+  by a click on its row) and by `addTabGroup` (1, 2, 4 tabs, selected in
+  or out, multiselected, busy, attention), night, day, right to left,
+  compact push and float, with a zoomed shot of each state. It was
+  committed first and failed on the RC15 code (CI 48749650325: shot 74
+  reproduced). folder-fold now expects the plate under the selected tab.
+  CI 48753503879 ran the fix: every folder check green, folder-whole's
+  last faults were its own (a pill's rounded edge blending over 1-2 px, a
+  1 px line at the sidebar's edge), now tolerated. Full QA: 48756300668.
+
+## 2026-12-11, RC16 pages (`rc16-pages`): Thomas's hand test of RC15, the tour
+
+- **Closing the tour.** The window's close button kept theme, language and
+  uBlock Origin but made no space, marked the tour done, and nothing said it
+  could be run again: Hune opened half set up. A close at any step now does
+  what "Open Hune" does (`HuneFirstRun.closePlan`, `firstRun`): the choices
+  made, the defaults for the rest, the spaces of their step on a first launch
+  (run again from Settings, a close leaves the user's spaces alone). Nothing
+  is imported without its button; during an import it still asks. The way
+  back stays Settings, "Welcome window".
+- **Wrong browser on the import step.** After an import, Back showed it done
+  and Continue only went on: another browser could not be imported from the
+  tour. A "Change browser" button in the tour's bar drops the choice (no
+  tile, no list, Continue imports nothing); a browser chosen after an import
+  asks again (`HuneImportCore.importStepAction`) and the line under the list
+  names what already came in, which stays. Back to an import that ran still
+  shows it done (RC10 A5). Settings' importer already lets any browser be
+  imported again.
+- QA: `hune/qa-rc16pages.ts` (rc16-tour-close, rc16-import-back); `newtab`
+  now expects the tour's spaces after a close. CI runs 48749960203,
+  48753352209, 48756119175 (full: only the known onboarding-spaces flake).
+
+## 2026-12-11, RC16 misc (`rc16-misc`): Thomas's hand test of RC15
+
+- **Sidebar edge, icons only while held.** RC15 stopped the full sidebar
+  at 140 px and folded it only on release, so nothing showed the fold was
+  coming. The full sidebar's edge is now Hune's to drag (Firefox's splitter
+  never starts: its own drag folds and unfolds the launcher by itself as
+  the width crosses 100 px in the slide). Button still down, the pointer
+  under 140 px folds to icons only at once with the usual slide; folded, it
+  opens again only 32 px past that (172 px), at the pointer's width, so the
+  boundary never flickers. The release only ends the drag: folded, the full
+  sidebar keeps its width from before; open, the width it was let go at.
+  The page takes no pointer events and the resize cursor stays during the
+  drag. RC15's pull on the icons-only edge, the button, Ctrl+B, the menu
+  and the narrow-window rule are unchanged.
+- **Zoom pan, no highlight.** A second press soon after the first (detail
+  2, a quick series of grabs) was left to the page, which selected the word
+  under it and stretched the selection with the hand; a press on a link or
+  a label dragged it or selected its words. Every plain left press on an
+  enlarged page pans now (fields, buttons, media, page-draggable items and
+  Shift/Ctrl presses keep theirs); while it is held `selectstart` and
+  `dragstart` are cancelled. Gecko selects the word (or paragraph) of a
+  double (or triple) press before the press reaches the actor, despite
+  `preventDefault`: such a press keeps no selection (dropped at once, again
+  after each held event and after the release, in the next animation frame,
+  before a paint), and nothing is selectable while it is held (an agent
+  sheet, `user-select: none`). A plain click still reaches links; at 100 %
+  nothing changes.
+- QA: `hune/qa-rc16.ts` (sidebar-drag-live, zoom-pan-select), real mouse
+  events with the button held, read and shot mid-drag. Chrome screenshots
+  do not show the visual zoom (the page is drawn at 100 %). CI runs
+  48749628604, 48753286508, 48756647245 and 48761129593 (full QA: the
+  double press still kept its word), then 48765309282 (full QA).
+
+## 2026-12-11, RC17 spacing (`rc17-spacing`): Thomas's hand test of RC16
+
+- **A hair more room in the sidebar** ("the panel is spot on, maybe a
+  little more space between things"). One token, `--hune-row-space`
+  (tokens.css), drives the gap between two loose rows of the full sidebar:
+  4 px (2 before), as the rows' padding. A folder's plate stands as far
+  from its neighbours (2 px of margin outside its top and its last row);
+  inside a plate or a split card the rows keep RC16's 2 px, so a plate is
+  still one piece. "New tab" to the pinned sites 6 px (5), to the first
+  pill 9 px with none (7), a day heading 28 px (26), the space bar 12 px
+  above (8). Pills, type, rounding and icons unchanged; icons only keeps
+  its 40 px pitch. The compact peek is the full sidebar and follows.
+- QA: `hune/qa-rc17spacing.ts` rc17-spacing (three pinned sites, six loose
+  tabs, an open folder of two, a folded folder; night, day, icons only;
+  shots). Committed first: CI 48838789071 read RC16's 2 px and 1 px. Full
+  QA 48839312174: every other check green but folder-whole in compact
+  float, whose rows were read against the sidebar's pixels out to 8 px
+  past the pills, past the floating card's edge (252 px) onto the window's
+  frame, whose glow changes down the window: the rows now 6 px lower drew
+  a different frame colour there, read as plate. folder-whole now reads a
+  row only inside the sidebar's own box (the plate's edge is still checked
+  just past the pill's end, outStart and outEnd). Round 3: 48845819126.
+
+## 2026-12-11, RC17 urlbar (`rc17-urlbar`): Thomas's hand test of RC16, the address field
+
+- **Typed words hidden in compact mode (shots 76, 77).** With the top bar
+  hidden (compact "full", pushing or floating, also in full screen) the
+  bar came down by a transform. Firefox 161 places the field's results (a
+  popover, `position-anchor: --urlbar-anchor`) on the field ignoring
+  transforms: they sat one bar higher, over the field, so the first result
+  showed where the typed words should be (Ctrl+L, Ctrl+T, a click). The
+  bar now comes down by its offset (`top`), same place, time and ease. In
+  full screen the address field in the sidebar vanished (Firefox collapses
+  every toolbar not marked `fullscreentoolbar`): Hune's sidebar bars are
+  marked.
+- **Zoom pill below 100 %.** Not reproduced as "nothing shown" on CI: the
+  pill shows 90, 50 and 30 % (real Ctrl+wheel, Ctrl+-, a real site after a
+  link, a new tab, a tab switch and a reload, scaled screens 125 and 150 %),
+  focused or not, top bar, sidebar, compact; a real click goes back to
+  100 %. In the sidebar the level wrapped ("80" over "%"): the pill keeps
+  one line and its width.
+- **Fades.** Icons that come and go fade in 140 ms with the soft ease: the
+  field's copy button, star and reload, the zoom pill, back and forward,
+  a tab's close button on hover. The close button and the zoom pill fade
+  out too; the copy button, star and reload take no room at rest and
+  Gecko 161 cannot hold a display change for a transition (measured), so
+  they still go at once. No fade on the window's first paint
+  (`hune-fades` after the delayed startup); reduced motion cuts them.
+- QA: `hune/qa-rc17urlbar.ts` (urlbar-typed, zoom-pill-shown, icon-fade).
+  urlbar-typed failed on the RC16 code (CI 48837369562: 36 findings, the
+  first result over the field in compact "full", the sidebar field gone in
+  full screen), then passed (48843285287, 48846395328). Full QA
+  48851666691: only zoom-pill and prelaunch, their first page left blank
+  (#49); zoom-pill passed on the same zoom code in 48843285287.
+
+## 2026-12-11, RC17 pages (`rc17-pages`): Thomas's hand test of RC16
+
+- **Space colour without hex codes (shot 78).** Plain and Background
+  offered the swatches and a hex field only. The gradient's colour wheel
+  (RC14) now shows wherever the hex field did: always for a gradient, under
+  the swatches for one colour once the free swatch is chosen. A new
+  brightness slider sits under the hex: the wheel picks hue and saturation
+  at the colour's brightness (card.ts `wheelColor(x, y, value)`,
+  `withBrightness`, `wheelValueOf`; the wheel darkens with it), so any
+  colour is reached by pointer or keys. Hex, dot, swatch, card colour,
+  preview and slider stay in step. New string "Brightness" in every locale.
+- **History submenu cut (shot 80).** Firefox pins a submenu to the main
+  menu's height (min = max = 554 px on CI); the list was capped at 8 rows,
+  so it stopped 58 px above "Show all history". It now takes the room left
+  (three rows at least) and appmenu.ts `recentRowHeight` sizes its rows so
+  the room holds whole ones (9 rows of 33 px there). The History page and
+  Settings reach their bottom (measured, no change needed).
+- **Firefox default bookmarks (shot 81).** Not made by Hune at a start: a
+  new profile started three times holds none (policy NoDefaultBookmarks,
+  measured). They came from imports: every Firefox-family profile holds
+  Firefox's "Mozilla Firefox" folder, in its language, and Hune's importer
+  brought it (deduplication is by address, and the sets differ by
+  language). The importer now leaves behind a bookmark of that set the user
+  never touched (lastModified = dateAdded, address of the default set;
+  HuneImportCore `isUntouchedFirefoxDefault`); renamed or moved ones and
+  every other Mozilla page come in. Two prefs with their reason
+  (`browser.bookmarks.restore_default_bookmarks`,
+  `browser.places.importBookmarksHTML`, false). No cleanup of profiles that
+  already hold them: Hune's own copies carry the import time as
+  lastModified, so "untouched" cannot be proven there (Chromium imports go
+  through Firefox's migrator and are not filtered).
+- **Site panel redrawn (shot 79), a proposal to judge by eye.** CSS only
+  (topbar.css): the site name with ellipsis and the connection as a chip
+  (sage when secure, rose when not, plain for local pages); one protection
+  card, radius 20, the shield on a round plate; the trackers as a row of
+  the card under a hairline with "Show all" as a quiet pill; the switch on
+  a quiet tile; the actions as rows with icons and the arrow at the end.
+- Seen, not fixed: right to left (pseudo-bidi on CI), the site panel is
+  drawn narrower than its content and clipped on its left, on RC16 as now
+  (`rtlOverflow` in qa-rc17-site-panel.json); recorded, not failed.
+- QA: `hune/qa-rc17pages.ts` (rc17-space-picker, rc17-history-panel,
+  rc17-default-bookmarks, rc17-site-panel), committed first: CI 48837951185
+  failed on the RC16 code (no wheel or slider, 58 px gap, six default
+  bookmarks after an import). Fixes: CI 48844081004 and 48847531130; full QA in the report.
+
+## 2026-12-12, RC18 (`rc18-fix`): Thomas's hand test of RC17 (shot 82)
+
+The QA that passed while the window was wrong drove the window with
+synthetic events and pseudo-class locks. `hune/qa-rc18.ts` drives it the
+way a hand does on the CI runner: the cursor moved and clicked with
+user32, Ctrl+wheel sent as WM_MOUSEWHEEL (notches and fine steps), and
+every wheel shape of a Windows mouse and touchpad through the window. It
+was committed first and run on the RC17 code (CI 48901968103): every
+problem below reproduced.
+
+- **No free zoom above 100 %.** Two causes. From 100 % each small step
+  of a touchpad (pixels) or a fine wheel (fractions of a line, also the
+  real WM_MOUSEWHEEL of 10) stayed under the 1.02 snap and the visual
+  zoom never left 100 % (RC15 made a fraction of a line zoom by its
+  fraction); the snap now holds on the way out only. And the check that
+  a zoom held, armed when a notch's glide ended, ran 300 ms later in the
+  glide of the next notch (a notch in, then out a third of a second
+  later) or after a quick Escape: it read a page "not holding" its zoom
+  and switched it to Firefox's stepped zoom for good (110, 120, 133 %).
+  Every wheel, reset and Escape now drops the pending check, and only a
+  scale that fell back to 100 % on its own counts. A 100-120 px pixel
+  notch is one notch, learnt like lines (it was two tenths below 100 %).
+  The pill follows a touchpad's last small step. rc13-zoom and
+  zoom-pill-shown sent 3-line notches 450 ms apart only and read any
+  "N %" above 100 as right: neither shape nor timing was Thomas's.
+- **The star's panel closed.** Firefox marks `#star-button` [starred],
+  not its box: the RC6 rule kept nothing, the star folded as soon as the
+  pointer left the field, on the way to its panel, which closed with its
+  anchor gone. The field's icons stay while a panel opened from the field
+  is open (`hune-anchored`, hune-copy), a saved page keeps its star, and
+  they fold 180 ms after the pointer leaves.
+- **Icons still popped in.** Measured from real cursor moves: their room
+  opened at once (display: none to shown) and their fade gave two frames
+  between 0 and 1 (`--hune-ease-soft` puts 90 % of the change in the
+  first 40 ms of 140). Copy, the star, the field's reload, back and
+  forward now fold to no width and fade both ways over 140 ms with a new
+  `--ease-fade` (tokens.css); folded too while an address is typed
+  (Firefox hid them at once); reload, stop and the go button fade in.
+- **Firefox's default bookmarks.** None in a new profile (three starts,
+  measured again). They came from Thomas's Zen import: Zen changes
+  lastModified (RC17 skipped only "untouched" ones). The importer now
+  leaves a bookmark behind by its address (the default set, any language
+  prefix), its place (a folder titled "Mozilla Firefox", the same in every
+  language, or a folder of nothing else; Getting Started on the toolbar)
+  and its title (Firefox's own in 30 languages, read from Firefox 161's
+  language packs, or never modified): a renamed one and every Mozilla page
+  filed elsewhere come in. Once per profile, `HuneBookmarkDefaults`
+  takes out a held "Mozilla Firefox" folder only when it holds nothing but
+  the default set under Firefox's titles, never visited; anything else in
+  it keeps the whole folder.
+- **Site panel.** One text line 64 px from the edge and one 28 px icon
+  column: the site's name (only it ellipsed), the connection on its own
+  row (never cut), one card (shield plate, title, words; a hairline; the
+  trackers as a number with their words and "Show all" on the row), the
+  switch and the actions as plain 44 px rows; 22, 15 and 13/12 px type.
+  Right to left the panel opened toward the screen's edge and Gecko
+  narrowed it (the RC17 clipping): it slides along the edge now.
+- QA: `hune/qa-rc18.ts` (rc18-zoom-free, rc18-star-panel, rc18-fades,
+  rc18-default-bookmarks, rc18-site-panel), `hune/rc18_test.ts`. CI
+  48901968103 (RC17 code: every problem reproduced), 48904487458,
+  48906845473, 48909046749 and 48911091448 (the five green, the last
+  ones each on what was left); the real
+  cursor checks set ui.key.menuAccessKeyFocuses false: the Alt that
+  brings the window forward showed the menu bar and moved the field
+  under the cursor. Full QA in the report.
+
+## 2026-12-12, RC19 (`rc19-fix`): Thomas's hand test of RC18 (shots 83 to 86)
+
+`hune/qa-rc19.ts` was committed first and run on the RC18 code (CI
+48973769736): the three checks failed, every problem reproduced.
+
+- **A folded folder in icons only.** Folding a folder whose second tab was
+  selected left Firefox's "+1" counter row under that tab, with its line,
+  cut beside the column: it read as a tab that did not go. RC15 hid it in
+  the full sidebar only; it is hidden in icons only too. rc19-folder-fold
+  (day, night, icons only and full) reads the tabs shown, a "+N" (count,
+  place, cut), the room and the pixels before the next tab.
+- **Site panel too big.** RC18's 44 px rows also took the trackers' view's
+  back button (44 x 44) and rows; the panel was 411 px wide. Now 344 px,
+  36 px rows, 12 px inside the card and rows, a 24 px "Show all" in 12 px
+  type (set through moz-button's own variables), a 32 px back button on the
+  icon column; titles 14 px; RC18's line, column and card kept.
+  rc19-site-panel (French and English, day and night) holds the maxima
+  and RC18's panel assertions.
+- **The private window's icon.** Shot 86 was the taskbar button: Gecko gives
+  a private window hune.exe's icon group 5, and rcedit replaces only the
+  first group, so it kept the runtime's purple mask. `hune/exe-icons.ts`
+  puts Hune's private icon in group 5 (kernel32's resource update) in
+  package.ts. rc19-private-icon reads group 5 of the installed hune.exe,
+  the window's private mark (Hune's, 16 px) and, on CI, the icon Windows
+  holds for the private window (3.8 from Hune's private icon at 32 px,
+  71 before). Left: group 2 (documents) and 32512 still carry the
+  runtime's logo, 1100 to 1107 Firefox's.
+- QA: `hune/qa-rc19.ts`, `hune/rc19_test.ts`. CI 48973769736 (RC18 code),
+  48975379057 (fixes; "Show all" type and the icon reference fixed after),
+  full QA 48977290756 (green but two known flakes and rc19-site-panel,
+  which read moz-button's bare <button>, 13 px, not its pill: the measure
+  fixed), 48980163852 (rc19-site-panel, rc19-private-icon and the flakes
+  rc14-import-icons, urlbar-typed alone: green).
+
+## 2026-12-12, in-app update card (`update-popup`, issue #91)
+
+Thomas asked for the update modal after v1. What existed: the whole
+updater (signed manifest, replay guard, rollout, per-file download from
+`hune.update.baseUrl`, install script with rollback), a menu dot and entry,
+and a settings row with Check. What was missing was anything people see
+while it happens. Decisions in `docs/auto-update.md`.
+
+- **The card** (`HuneUpdate.sys.mjs` draws it, `HuneUpdateCard.mjs` holds
+  its words in 12 languages, `theme/update.css`): bottom right, 360 px, one
+  ring, the mark on a sand tile; "Downloading Hune X" with the notes and a
+  progress bar in downloaded (compressed) bytes, then "Hune X is ready",
+  "Later" and "Restart to update"; "Update stopped" only for a failure after
+  it showed. No focus taken, no restart by itself, "Later" until the next
+  launch.
+- **Signed notes**: optional `notes` in the manifest body (`validNotes`:
+  English required, 4 lines of 140 characters per language, plain text),
+  from the tag message's `note:` / `note.fr:` lines (`release.ts sign
+  --notes`, `release.yml` passes the tag message along).
+- **Settings**: the row listens to `hune-update-state` instead of polling
+  every 2 s (idle_test changed accordingly), shows the percentage and turns
+  Check into "Restart to update" or "Download".
+- **QA `update-popup`** (`hune/qa-update.ts`): a scratch copy of the build
+  made 1.0.0-qa.1 with a throwaway key (HuneBuild.mjs rewritten inside
+  omni.ja), a new tree of hard links with omni.ja, HUNE-BUILD.txt, buildid2,
+  one added and one removed file, `release.ts files` and `sign` for the
+  server, a throttled local server. Tampered manifest: refused, no card,
+  only the manifest fetched. Tampered file: card, then "Update stopped",
+  nothing staged, Close hides it. Good release: progress 8 % to 91 % seen,
+  4 requests for 16.4 MB (11.7 % of the package, never the zip), the notes
+  in English and French, day and night, the settings row; "Restart to
+  update" clicked in the card: the folder swapped, the new Hune reports
+  1.0.0-qa.2 and "update installed", nothing left in the profile.
+- Unit: `hune/update_ui_test.ts` (notes, tag lines, signature over the
+  notes, the card in every state, every language).
+- CI: 48987619472 (the build module is minified in the package: regex
+  fixed), 48989301668 (everything passed but the console read, which
+  needs the console API storage, and a `\` path in changes.txt; progress
+  showed unpacked bytes, changed to downloaded), 48991079784
+  (update-popup green), full QA 48992479574 (184 checks; update-popup
+  green; red only engines-brands, onboarding (no engine listed, same cause)
+  and rc18-fades), 48995483475 (those three alone: green).
+
+## 2026-12-12 20:36 — release: 1.0.0
+
+- `deno task release`: hune/version.json 1.0.0, CHANGELOG.md, tag `v1.0.0` (first rollout 100 %).

@@ -12,17 +12,20 @@ Code, comments, commits and documentation are in English.
 
 ## Status
 
-Pre-alpha, v1 candidate RC8. On the `gecko` branch, `gecko/` holds Floorp
-v12.21.4 plus Hune's layer, packaged on Floorp's prebuilt Firefox 161
-runtime with no Gecko compile (milestones G0 to G15 of
+Hune 1.0.0 is published (2026-12-12), unsigned: GitHub release `v1.0.0` and
+the update server at `dl.hunebrowser.app`. `main` is the default branch and
+holds everything; the `gecko` branch stays a few days, then goes. `gecko/`
+holds Floorp v12.21.4 plus Hune's layer, packaged on Floorp's prebuilt Firefox
+161 runtime with no Gecko compile (milestones G0 to G15 of
 `docs/plans/gecko.md`, results in `gecko/PROGRESS.md`, history in
 `gecko/JOURNAL.md`, state in `gecko/HANDOFF.md`, Windows checks in
-`gecko/TESTER.md`). Build instructions: `docs/building.md`. The redesign of
-`design/refonte/` is done (RC6 to RC8, tested by the real-window autotest
-and 107 of 109 CI checks). The tag `v1.0.0` waits for Thomas's hand test of
-the RC8 installer and his go; the ordered steps are in
-`gecko/docs/release-v1.md`. Firefox stays at 161.0: Floorp has no runtime with
-161.0.1 yet.
+`gecko/TESTER.md`). Build instructions: `docs/building.md`. Releases are made
+with `deno task release <version>` (`gecko/docs/releases.md`: patch releases
+need no click, minor, major and security releases one approval); the next
+ones are a signed `1.0.1` once SignPath approves the project (Thomas applies)
+with Firefox 162 and Floorp v12.21.5 (branch `upstream-162`, PR #78). The
+site (`site` branch, built by Cloudflare; previews of other branches are off)
+is live with a compare page and a blog.
 
 The repository also holds the design direction (`.da/`), research notes
 (`docs/research/`), plans (`docs/plans/`) and the site (`site/`).

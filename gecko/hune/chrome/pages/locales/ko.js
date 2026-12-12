@@ -315,6 +315,14 @@ globalThis.HuneLocales.ko = {
     "오늘 사용",
   "used yesterday":
     "어제 사용",
+  "used {n} days ago":
+    "{n}일 전 사용",
+  "{n} profiles":
+    "프로필 {n}개",
+  "{n} bookmarks added.":
+    "북마크 {n}개를 추가했습니다.",
+  "{added} passwords added, {updated} updated.":
+    "비밀번호 {added}개를 추가하고 {updated}개를 업데이트했습니다.",
   "Open tabs":
     "열린 탭",
   "Cookies (stay signed in)":
@@ -581,6 +589,8 @@ globalThis.HuneLocales.ko = {
   "Check for updates automatically": "업데이트 자동 확인",
   "Check": "확인",
   "Checking…": "확인 중…",
+  "Download": "다운로드",
+  "Restart to update": "다시 시작하여 업데이트",
   "Choose a login to see it.": "보려면 로그인을 선택하세요.",
   "Choose your light": "낮과 밤 중 고르세요",
   "Clear history": "방문 기록 지우기",
@@ -1015,4 +1025,8 @@ globalThis.HuneLocales.ko = {
   "Tick the ones to bring. Each one comes from addons.mozilla.org, checked and signed.": "가져올 항목을 선택하세요. 모두 addons.mozilla.org에서 검증·서명되어 옵니다.",
   "Sites follow Hune's theme": "사이트가 Hune 테마를 따름",
   "Sites that have a dark look show it at night in Hune. Off: they follow Windows' mode.": "어두운 모양이 있는 사이트는 Hune의 밤에 그것을 보여줍니다. 끔: Windows 모드를 따릅니다.",
+  "Icons": "아이콘",
+  "Change browser": "브라우저 변경",
+  "Choose the browser to import from, or continue without importing.": "가져올 브라우저를 선택하거나 가져오지 않고 계속하세요.",
+  "Already imported from {names}.": "{names}에서 이미 가져왔습니다.",
 };

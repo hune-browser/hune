@@ -377,7 +377,126 @@ export function shouldExpandAgain(
   return collapsedAt !== null && width >= collapsedAt + EXPAND_MARGIN_PX;
 }
 
+/**
+ * Under this window width the full sidebar folds to icons only by itself
+ * (RC13, B4; narrow.ts).
+ */
+export const NARROW_WINDOW_PX = 720;
+
+/** Whether the window is too narrow for the full sidebar. */
+export function tooNarrow(width: number): boolean {
+  return width > 0 && width < NARROW_WINDOW_PX;
+}
+
 /** Whether a collapse at `now` follows a resize that ended at `lastResize`. */
 export function collapseFromResize(lastResize: number, now: number): boolean {
   return lastResize > 0 && now - lastResize <= RESIZE_WINDOW_MS;
+}
+
+/**
+ * The narrow-window rule's memory, for one window (RC15, narrow.ts).
+ * `expandAt`: icons only was put on by the window (the rule, or a collapse
+ * that came with a resize), not by the user; the full sidebar comes back
+ * once the window is that wide. `keepFull`: the user brought the full
+ * sidebar back while the window was narrow; the rule leaves it until the
+ * window has been wide again.
+ */
+export interface NarrowState {
+  expandAt: number | null;
+  keepFull: boolean;
+}
+
+export const NARROW_START: NarrowState = { expandAt: null, keepFull: false };
+
+/** The width at which the narrow rule lets go: past it plus a margin. */
+export const NARROW_RELEASE_PX = NARROW_WINDOW_PX + EXPAND_MARGIN_PX;
+
+/** What the window does after a resize to `width`. */
+export function narrowOnResize(
+  s: NarrowState,
+  width: number,
+  iconsOnly: boolean,
+  compactHides: boolean,
+): { state: NarrowState; act: "collapse" | "expand" | null } {
+  if (s.expandAt !== null && width >= s.expandAt) {
+    return { state: NARROW_START, act: iconsOnly ? "expand" : null };
+  }
+  const keepFull = s.keepFull && width < NARROW_RELEASE_PX;
+  if (
+    tooNarrow(width) && !iconsOnly && !compactHides && !keepFull &&
+    s.expandAt === null
+  ) {
+    return {
+      state: {
+        expandAt: Math.max(NARROW_WINDOW_PX, width) + EXPAND_MARGIN_PX,
+        keepFull: false,
+      },
+      act: "collapse",
+    };
+  }
+  return { state: { ...s, keepFull }, act: null };
+}
+
+/**
+ * The state after the sidebar switched by something else than the rule:
+ * the user (button, Ctrl+B, the layout menu, a drag) or Firefox collapsing
+ * it as the window is resized (`fromResize`, RC6 B15).
+ */
+export function narrowOnSwitch(
+  s: NarrowState,
+  iconsOnly: boolean,
+  width: number,
+  fromResize: boolean,
+): NarrowState {
+  if (iconsOnly) {
+    if (!fromResize) return NARROW_START;
+    return s.expandAt === null
+      ? { expandAt: width + EXPAND_MARGIN_PX, keepFull: false }
+      : s;
+  }
+  return { expandAt: null, keepFull: tooNarrow(width) };
+}
+
+// Dragging the sidebar's edge (RC15, sidebar-drag.ts).
+
+/**
+ * The full sidebar's least width: under it the rows' words would be cut.
+ * A drag narrower folds the sidebar to icons only (Firefox's own threshold,
+ * 100 px, let rows clip).
+ */
+export const SIDEBAR_MIN_PX = 140;
+
+/** How far the icons-only edge is pulled before the full sidebar comes. */
+export const ICONS_PULL_PX = 32;
+
+/**
+ * The sidebar's width the pointer asks for, from the sidebar's start edge
+ * (its left, or its right when it stands on the window's right).
+ */
+export function dragWidth(
+  box: { left: number; right: number },
+  x: number,
+  onRight: boolean,
+): number {
+  return Math.round(onRight ? box.right - x : x - box.left);
+}
+
+/**
+ * What a drag of the full sidebar's edge does while the button is still
+ * down (RC16, Thomas: icons only came only on release, so nothing showed it
+ * was coming). Under SIDEBAR_MIN_PX the sidebar folds at once; folded, it
+ * opens again only ICONS_PULL_PX past that width, so it never flickers at
+ * the boundary.
+ */
+export function liveDragSwitch(
+  iconsOnly: boolean,
+  width: number,
+): "icons" | "full" | null {
+  if (!iconsOnly) return width < SIDEBAR_MIN_PX ? "icons" : null;
+  return width >= SIDEBAR_MIN_PX + ICONS_PULL_PX ? "full" : null;
+}
+
+/** Whether a pull on the icons-only edge brings the full sidebar. */
+export function iconsPullOpens(width: number, iconsWidth: number): boolean {
+  return width >= iconsWidth + ICONS_PULL_PX;
 }

@@ -330,6 +330,19 @@ pref("browser.search.serpEventTelemetryCategorization.enabled", false);
 // ---------------------------------------------------------------------------
 // The bookmarks bar under the address bar, always (Thomas, 2026-12-03).
 pref("browser.toolbars.bookmarks.visibility", "always");
+// No default bookmarks at any start (RC17, shot 81). The policy
+// NoDefaultBookmarks (policies.json) keeps default-bookmarks.html out of a
+// new or rebuilt places.sqlite; these two keep Firefox's startup from
+// replacing the bookmarks with that set or with a bookmarks.html left in
+// the profile (PlacesBrowserStartup). Firefox's own defaults, written here
+// so no later default can turn them on. Firefox's default set in an
+// imported profile is left behind by the importer (HuneImportCore).
+pref("browser.bookmarks.restore_default_bookmarks", false);
+pref("browser.places.importBookmarksHTML", false);
+// RC18: Firefox's default folder that an import before RC18 brought in is
+// taken out once, in the one proven case (HuneBookmarkDefaults.sys.mjs);
+// true once done.
+pref("hune.bookmarks.mozillaDefaultsCleaned", false);
 pref("browser.startup.page", 3);
 pref("browser.tabs.warnOnClose", false);
 pref("browser.shell.checkDefaultBrowser", false);
@@ -351,8 +364,10 @@ pref("hune.theme.sitesFollow", true);
 // Responsive design mode: no "reload needed" notice over the page; the
 // mode's notices are removed when it closes (hune-theme/devtools.ts, E3).
 pref("devtools.responsive.reloadNotification.enabled", false);
-// Sites with no icon get it in the background, once a day, a few at a
-// time, no cookies (hune/chrome/modules/HuneFavicons.sys.mjs, RC6 D2).
+// Bookmarked sites with no icon get it in the background, once a day, a few
+// at a time, over https only and with no cookies; the history's sites are
+// never asked unprompted (hune/chrome/modules/HuneFavicons.sys.mjs, RC6 D2,
+// docs/connections.md).
 pref("hune.favicons.auto", true);
 // Empty: Firefox uses the system's language when it is built in
 // (hune/langpacks.ts), English otherwise. Also the language of Hune's own

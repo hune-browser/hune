@@ -174,7 +174,10 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
     '"taskkill"':
       "stops the bench's own browser processes (its pid tree, never others)",
   },
-  "check.ts": { "Deno.execPath()": "runs deno tests" },
+  "check.ts": {
+    "Deno.execPath()": "runs deno tests",
+    '"git"': "lists the changed files (--fast)",
+  },
   "compare.ts": { '"powershell"': "reads a file version" },
   "installer.ts": { "iscc": "Inno Setup compiler" },
   "measure.ts": { '"powershell"': "reads a file version, takes a screenshot" },
@@ -193,18 +196,39 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
   },
   "prefcheck.ts": { '"deno"': "runs deno" },
   "qa-packs.ts": { '"pwsh"': "lists loaded DLLs" },
+  "qa-rc13.ts": {
+    '"powershell"': "moves and clicks the cursor (user32), CI runner only",
+  },
+  "qa-rc14.ts": {
+    '"powershell"':
+      "drags with the cursor (user32) and reads the screen, CI runner only",
+  },
+  "qa-rc18.ts": {
+    '"powershell"':
+      "moves and clicks the cursor, turns the wheel with Ctrl (user32), CI runner only",
+  },
+  "qa-rc19.ts": {
+    '"powershell"':
+      "reads the icons Windows holds for Hune's windows (user32), CI runner only",
+  },
   "qa-sandbox.ts": {
     '"tasklist"': "looks for the user's running browsers",
     '"ps"': "same",
     "exe": "launchHune itself",
   },
   "qa-system.ts": { "Deno.execPath()": "runs prefcheck.ts" },
+  "qa-update.ts": {
+    "cmd": "robocopy and tar: copies the build, rewrites its omni.ja",
+    '"powershell"': "stops the updated Hune of the scratch copy",
+  },
   "qa-theme.ts": {
     '"powershell"':
       "reads the screen under the window, sets the CI runner's desktop colour",
   },
   "qa-sidebar.ts": { '"powershell"': "moves the cursor (CI runner only)" },
   "qa.ts": { "cmd[0]": "`qa.ts step`: CI steps that are not browsers" },
+  "release-cut.ts": { "cmd": "git, gh and deno (`deno task release`)" },
+  "release-upload.ts": { '"aws"': "uploads to the R2 bucket" },
   "residue.ts": { "unpacker()": "tar or unzip, opens omni.ja to count names" },
   "update-smoke.ts": { '"taskkill"': "stops the updated Hune" },
   "upstream.ts": { '"git"': "git" },

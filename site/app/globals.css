@@ -1,15 +1,13 @@
 :root {
   --font-sans: var(--nf-sans), system-ui, sans-serif;
   --font-mono: var(--nf-mono), ui-monospace, monospace;
-  --font-serif: var(--nf-serif), Georgia, serif;
   /* Scenes below the hero are inset frames: this gap from the window edges, and the panel radius */
   --frame-gap: clamp(8px, 1.2vw, 16px);
 }
 
 * { box-sizing: border-box; }
-/* A long in-page jump fades the page out and back in (SmoothScroll.js) */
-html[data-jump] body { transition: opacity .2s var(--ease-soft); }
-html[data-jump="out"] body { opacity: 0; }
+html[data-leave] body { opacity: 0; transition: opacity .22s var(--ease-soft); }
+html[data-leave="now"] body { transition: none; }
 ::selection { background: color-mix(in srgb, var(--dusk) 30%, transparent); color: inherit; }
 html { -webkit-font-smoothing: antialiased; background: var(--bg); }
 body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); }
@@ -26,6 +24,7 @@ button { font: inherit; color: inherit; }
 }
 .btn:hover { transform: translateY(-1px); }
 .btn-small { padding: 9px 16px; font-size: 14.5px; }
+.btn-os { width: .82em; height: .82em; margin-right: .5em; fill: currentColor; flex: none; }
 .btn-disabled { cursor: not-allowed; }
 .btn-disabled:hover { transform: none; }
 

@@ -1,17 +1,8 @@
-// What makes Hune a little different, from gecko/FEATURES.md: only what is built and checked.
-//
-// Each feature has a frame for a capture of the real browser. To fill one, set its `media` to a file under public/media/:
-//   media: '/media/tabs.webp'                                   an image (webp, avif, png, jpg)
-//   media: '/media/tabs.mp4'                                    a video (mp4, webm): muted, looped, plays while on screen
-//   media: { src: '/media/tabs.mp4', poster: '/media/tabs.webp', alt: 'Tabs grouped by day' }   with a poster and a description
-// Leave it null and the frame says "Capture to come".
-// `layout` sets how the feature is laid out, and so the ratio of its frame to export for:
-//   'wide'   one frame across the whole window, 21:9 (2100 x 900)
-//   'pair'   two features side by side, 16:10 each (1600 x 1000); consecutive 'pair' entries share a row
-//   'split'  the text beside a large frame, 4:3 (1600 x 1200)
+// The four steps of the showcase (components/sections/Features.js). Each stage is made of real captures of the browser
+// (content/matrix.json, built from the Windows test run by scripts/matrix.mjs); `first` is the capture shown without JavaScript.
 export const features = [
-  { name: 'Tabs', layout: 'wide', media: null, text: 'A vertical list grouped by day. Hidden tabs are throttled, idle ones sleep and give their memory back, and a page shows what each tab and extension costs.' },
-  { name: 'Spaces', layout: 'pair', media: null, text: 'Each with its own colour, and optionally its own cookies and sign-ins. Essentials are shared by every space.' },
-  { name: 'Glance and split view', layout: 'pair', media: null, text: 'Alt+click a link to open it in a card over the page. Drag a tab onto the page to split the view, up to four panes.' },
-  { name: 'Mods and extensions', layout: 'split', media: null, text: 'CSS files for the interface or for sites, managed in settings. WebExtensions run as they are.' },
+  { name: 'Tabs', kind: 'tabs', first: 'tabs-0', alt: 'The Hune window: a vertical tab list beside the page. Click a tab to open it.', text: 'Your tabs run down the side. Click one to open it, close it, or start a new one. Hidden tabs are throttled and idle ones sleep and give their memory back.' },
+  { name: 'Spaces', kind: 'spaces', first: 'space-0', alt: 'The Hune window in the Personal space. Click a dot at the bottom of the tab list to change space.', text: 'One space for work, one for the rest. Each has its own colour and tabs, and can keep its own cookies and sign-ins. Click a dot to change space.' },
+  { name: 'Compact mode', kind: 'compact', first: 'side-full', alt: 'The Hune window with its full tab list. Use the buttons to fold it to icons or hide it.', text: 'Fold the tab list to icons, or hide it and let the page take the whole window. Ctrl+B does it from the keyboard.' },
+  { name: 'Colour', kind: 'colour', first: 'colour-dusk', alt: 'The Hune window with an orange space. Pick another colour to see the window take it.', text: 'Every space has a colour, and the sidebar and the window frame take it. Day or night follows the page. Mods and extensions run on top: Firefox extensions as they are, mods as CSS files.' },
 ];

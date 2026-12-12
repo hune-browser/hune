@@ -252,6 +252,7 @@ export function parseOptions(argv: string[]): Options {
     "--hune",
     "--rounds",
     "--quick",
+    "--warm",
     "--out",
     "--resume",
     "--yes",

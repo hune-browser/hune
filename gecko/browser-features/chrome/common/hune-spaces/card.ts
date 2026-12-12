@@ -11,6 +11,8 @@ import {
   customColor,
   defaultTheme,
   fromFlat,
+  hexToHsv,
+  hsvToHex,
   lookOfStop,
   MAX_STOPS,
   normalizeAngle,
@@ -149,6 +151,63 @@ export function angleOf(look: SpaceLook): number {
 /** The angle a point gives around a centre: 0 above, clockwise, whole degrees. */
 export function angleAt(dx: number, dy: number): number {
   return normalizeAngle(Math.atan2(dx, -dy) * 180 / Math.PI);
+}
+
+/**
+ * The brightness of the card's colour wheel (RC14, P2): the wheel holds
+ * every hue around and every saturation from its centre to its rim, at the
+ * brightness of the preset colours, so a dot dragged on it gives a colour
+ * of the same family as the swatches under it.
+ */
+export const WHEEL_VALUE = 0.88;
+
+/**
+ * Where a colour sits on the wheel, in radii from its centre: x to the
+ * right, y down. Its hue is the angle (red at the top, then clockwise, as
+ * angleAt reads it), its saturation the distance.
+ */
+export function wheelPoint(hex: string): { x: number; y: number } {
+  const [h, s] = hexToHsv(hex);
+  const a = h * Math.PI / 180;
+  const round = (n: number) => Math.round(n * 1000) / 1000 || 0;
+  return { x: round(s * Math.sin(a)), y: round(-s * Math.cos(a)) };
+}
+
+/**
+ * The colour at a point of the wheel (radii from its centre; outside, its
+ * rim), at brightness `value` (RC17: the card's brightness slider).
+ */
+export function wheelColor(x: number, y: number, value = WHEEL_VALUE): string {
+  const s = Math.min(1, Math.hypot(x, y));
+  return hsvToHex([s ? angleAt(x, y) : 0, s, value]);
+}
+
+/** A colour's brightness (HSV value), 0 to 1. */
+export function brightnessOf(hex: string): number {
+  return hexToHsv(hex)[2];
+}
+
+/**
+ * The brightness the wheel is drawn and picked at for a colour: its own,
+ * or the presets' when it is too dark to show a hue (RC17).
+ */
+export function wheelValueOf(hex: string): number {
+  const v = brightnessOf(hex);
+  return v < 0.08 ? WHEEL_VALUE : v;
+}
+
+/**
+ * `hex` at brightness `value` (0 to 1). A black has no hue left: `hue` and
+ * `sat`, the last ones seen, give it back.
+ */
+export function withBrightness(
+  hex: string,
+  value: number,
+  last: { hue: number; sat: number } = { hue: 0, sat: 0 },
+): string {
+  const [h, s, v] = hexToHsv(hex);
+  const keep = v > 0.004 ? { hue: h, sat: s } : last;
+  return hsvToHex([keep.hue, keep.sat, Math.max(0, Math.min(1, value))]);
 }
 
 /** A free colour typed in the card, "#RRGGBB", or null. */

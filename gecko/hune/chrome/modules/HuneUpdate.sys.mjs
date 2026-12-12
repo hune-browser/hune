@@ -38,9 +38,18 @@
 // available, download the installer" that opens the release page
 // (hune.update.page).
 //
+// The update card (docs/auto-update.md; text in HuneUpdateCard.mjs): once
+// a signed, newer release is being downloaded, a small card at the bottom
+// right of every window says so, with the manifest's signed notes and the
+// progress; ready, it offers "Restart to update" and "Later". It never takes
+// the focus and never restarts Hune by itself; "Later" hides it until the
+// next launch (the dot and the menu entry stay). A failure after the card
+// showed turns it into a quiet "Update stopped"; a failure before (offline,
+// refused manifest) shows nothing.
+//
 // Nothing is offered without a valid signature and a matching file. A
-// failure is written to the browser console ("[hune-update]") and shows
-// nothing in the window. hune.update.enabled = false turns it all off.
+// failure is written to the browser console ("[hune-update]").
+// hune.update.enabled = false turns it all off.
 
 import { PUBLIC_KEY, VERSION } from "resource://hune-modules/HuneBuild.mjs";
 import { readCapped } from "resource://hune-modules/HuneWallpaper.sys.mjs";
@@ -51,10 +60,11 @@ import {
   checkSeq,
   compareVersions,
   hex,
-  inRollout,
   INDEX_MAX_BYTES,
+  inRollout,
   INSTALL_SCRIPT,
   MANIFEST_MAX_BYTES,
+  notesFor,
   parseIndex,
   parseManifest,
   pickFile,
@@ -65,6 +75,7 @@ import {
   updateUrls,
   verifyManifest,
 } from "resource://hune-modules/HuneUpdateCore.mjs";
+import { cardModel } from "resource://hune-modules/HuneUpdateCard.mjs";
 
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
@@ -141,8 +152,25 @@ const state = {
   changed: 0,
   removed: 0,
   bytes: 0,
+  /** the signed notes of the release being offered ({ en: [...], ... }) */
+  notes: undefined,
+  /** bytes downloaded so far and in all (compressed; 0 if unknown) */
+  done: 0,
+  total: 0,
 };
 let started = false;
+/** The check running now, so a second one ("Check" in settings) waits. */
+let running = null;
+/** The card was on screen during this check (a failure is told then only). */
+let cardShown = false;
+/** "Later": no card until the next check. */
+let dismissed = false;
+/** When the card was last repainted for progress (ms). */
+let lastPaint = 0;
+const CARD = "hune-update-card";
+const HTML = "http://www.w3.org/1999/xhtml";
+/** Observers ("hune-update-state"): the settings page follows the state. */
+const TOPIC = "hune-update-state";
 /** True from "Restart to update" until the quit goes on or is cancelled. */
 let restarting = false;
 /** The version the install script was started for (read at next start). */
@@ -165,6 +193,7 @@ function installDir() {
 function fail(message) {
   state.status = "failed";
   console.error(`${TAG} ${message}`);
+  renderAll();
 }
 
 /**
@@ -175,6 +204,7 @@ function fail(message) {
 function unreachable(message) {
   state.status = "idle";
   console.warn(`${TAG} ${message}`);
+  renderAll();
 }
 
 /**
@@ -184,7 +214,13 @@ function unreachable(message) {
 function offerInstaller(version, why) {
   const page = Services.prefs.getStringPref(PREF_PAGE, "");
   if (!allowedUrl(page)) return false;
-  Object.assign(state, { status: "available", version, page });
+  Object.assign(state, {
+    status: "available",
+    version,
+    page,
+    done: 0,
+    total: 0,
+  });
   console.warn(`${TAG} Hune ${version}: ${why}; the release page is offered`);
   renderAll();
   return true;
@@ -210,6 +246,13 @@ async function fetchManifest(url) {
   // Read as it arrives, never more than the limit (no length, or a lie).
   const bytes = await readCapped(res, MANIFEST_MAX_BYTES, "manifest");
   return new TextDecoder().decode(bytes);
+}
+
+/** Counts bytes written into the card's progress (repainted, throttled). */
+function progress(n) {
+  state.done += n;
+  // At most every 200 ms; the end of the download repaints anyway.
+  if (Date.now() - lastPaint >= 200) renderAll();
 }
 
 /** Streams `url` into `target`, never more than the manifest's size. */
@@ -241,6 +284,7 @@ async function download(url, size, target) {
       await reader.cancel();
       throw new Error("larger than the signed manifest says");
     }
+    progress(value.length);
     pending.push(value);
     pendingBytes += value.length;
     if (pendingBytes >= CHUNK) await flush();
@@ -285,6 +329,8 @@ async function downloadGzip(url, compressed, size, target) {
       if (received > compressed) {
         controller.error(new Error("larger than the signed list says"));
       } else {
+        // The card counts what comes over the network (compressed).
+        progress(chunk.length);
         controller.enqueue(chunk);
       }
     },
@@ -495,6 +541,11 @@ async function installFolderReplaceable() {
 }
 
 function render(win) {
+  renderMenu(win);
+  paintCard(win);
+}
+
+function renderMenu(win) {
   const doc = win.document;
   const ready = state.status === "ready" || state.status === "available";
   doc.getElementById(MENU_BUTTON)?.toggleAttribute("hune-update", ready);
@@ -521,10 +572,148 @@ function render(win) {
   }
 }
 
-function renderAll() {
-  for (const win of Services.wm.getEnumerator("navigator:browser")) {
-    render(win);
+/** The card's model now, or null: none after "Later" or when idle. */
+function model() {
+  if (dismissed) return null;
+  return cardModel(
+    {
+      status: state.status,
+      version: state.version,
+      notes: notesFor(state.notes, Services.locale.appLocaleAsBCP47),
+      done: state.done,
+      total: state.total,
+    },
+    Services.locale.appLocaleAsBCP47,
+    cardShown,
+  );
+}
+
+function button(doc, action, text, win) {
+  const b = doc.createElementNS(HTML, "button");
+  b.className = `hune-update-${action}`;
+  b.textContent = text;
+  b.addEventListener("click", () => {
+    if (action === "restart") {
+      HuneUpdate.restartToUpdate();
+    } else if (action === "download") {
+      win.openTrustedLinkIn(state.page, "tab");
+      HuneUpdate.later();
+    } else {
+      HuneUpdate.later();
+    }
+  });
+  return b;
+}
+
+/**
+ * Draws (or updates in place) the card in one window. Not a dialog: it
+ * takes no focus, the user may be typing; Escape inside it is "Later".
+ */
+function paintCard(win) {
+  const doc = win.document;
+  const m = model();
+  let card = doc.getElementById(CARD);
+  if (!m) {
+    card?.remove();
+    return;
   }
+  if (!doc.body) return;
+  cardShown = true;
+  if (!card) {
+    const el = (tag, cls, ...children) => {
+      const e = doc.createElementNS(HTML, tag);
+      if (cls) e.className = cls;
+      e.append(...children);
+      return e;
+    };
+    const mark = el("span", "hune-update-mark");
+    mark.setAttribute("aria-hidden", "true");
+    const title = el("div", "hune-update-title");
+    title.setAttribute("aria-live", "polite");
+    const track = el("div", "hune-update-bar", el("span", ""));
+    track.setAttribute("role", "progressbar");
+    track.setAttribute("aria-valuemin", "0");
+    track.setAttribute("aria-valuemax", "100");
+    card = el(
+      "div",
+      "",
+      el(
+        "div",
+        "hune-update-head",
+        mark,
+        el("div", "hune-update-words", title, el("div", "hune-update-text")),
+      ),
+      el("ul", "hune-update-notes"),
+      el(
+        "div",
+        "hune-update-progress",
+        track,
+        el("span", "hune-update-amount"),
+      ),
+      el("div", "hune-update-actions"),
+    );
+    card.id = CARD;
+    card.setAttribute("role", "region");
+    card.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") HuneUpdate.later();
+    });
+    doc.body.append(card);
+  }
+  card.setAttribute("kind", m.kind);
+  card.setAttribute("aria-label", m.title);
+  // Above the default browser reminder when both are shown.
+  card.toggleAttribute(
+    "above-reminder",
+    !!doc.getElementById("hune-default-reminder"),
+  );
+  card.querySelector(".hune-update-title").textContent = m.title;
+  const text = card.querySelector(".hune-update-text");
+  text.textContent = m.text;
+  text.hidden = !m.text;
+  const notes = card.querySelector(".hune-update-notes");
+  if (notes.dataset.lines !== JSON.stringify(m.notes)) {
+    notes.dataset.lines = JSON.stringify(m.notes);
+    notes.replaceChildren(...m.notes.map((line) => {
+      const li = doc.createElementNS(HTML, "li");
+      li.textContent = line;
+      return li;
+    }));
+  }
+  notes.setAttribute("aria-label", m.notesLabel);
+  notes.hidden = !m.notes.length;
+  const bar = card.querySelector(".hune-update-progress");
+  bar.hidden = !m.progress;
+  if (m.progress) {
+    const pct = Math.round(m.progress.fraction * 100);
+    const track = bar.querySelector(".hune-update-bar");
+    // No total yet (the install folder is being compared): a moving gust.
+    track.toggleAttribute("indeterminate", !m.progress.text);
+    track.setAttribute("aria-valuenow", String(pct));
+    track.firstElementChild.style.inlineSize = `${pct}%`;
+    bar.querySelector(".hune-update-amount").textContent = m.progress.text;
+  }
+  const actions = card.querySelector(".hune-update-actions");
+  const key = JSON.stringify(m.actions);
+  if (actions.dataset.key !== key) {
+    actions.dataset.key = key;
+    actions.replaceChildren(
+      ...m.actions.map(([action, words]) => button(doc, action, words, win)),
+    );
+  }
+}
+
+function renderAll() {
+  lastPaint = Date.now();
+  for (const win of Services.wm.getEnumerator("navigator:browser")) {
+    try {
+      render(win);
+    } catch (e) {
+      console.error(`${TAG} could not draw the update state: ${e}`);
+    }
+  }
+  try {
+    Services.obs.notifyObservers(null, TOPIC);
+  } catch { /* no observer service (unit tests) */ }
 }
 
 function launchScript(script, args) {
@@ -544,13 +733,24 @@ export const HuneUpdate = {
   startup() {
     if (started) return;
     started = true;
+    // A language switched in the settings redraws the card at once.
+    Services.obs.addObserver(
+      { observe: renderAll },
+      "intl:app-locales-changed",
+    );
     this.check().catch((e) => fail(`check failed: ${e}`));
+  },
+
+  /** "Later" (or "Close"): no card until the next check. */
+  later() {
+    dismissed = true;
+    renderAll();
   },
 
   /** "browser-window-delayed-startup" (hune.manifest): every window. */
   initWindow(win) {
     win.document.addEventListener("ViewShowing", (e) => {
-      if (e.target?.id === "appMenu-mainView") render(win);
+      if (e.target?.id === "appMenu-mainView") renderMenu(win);
     }, true);
     render(win);
   },
@@ -559,7 +759,24 @@ export const HuneUpdate = {
     return { ...state };
   },
 
-  async check() {
+  /**
+   * One check at a time: a second call while one runs waits for it. A
+   * release already downloaded and checked stays as it is until the
+   * restart (a newer one is found at the next launch).
+   */
+  check() {
+    if (state.status === "ready") return Promise.resolve();
+    running ??= this._check().finally(() => {
+      running = null;
+      renderAll();
+    });
+    return running;
+  },
+
+  async _check() {
+    dismissed = false;
+    cardShown = false;
+    Object.assign(state, { done: 0, total: 0, notes: undefined });
     if (!Services.prefs.getBoolPref(PREF_ENABLED, true)) {
       console.info(`${TAG} off (${PREF_ENABLED} = false)`);
       return;
@@ -590,7 +807,9 @@ export const HuneUpdate = {
       text = await fetchManifest(url);
     } catch (e) {
       unreachable(
-        `no release manifest at ${url} (${e.message ?? e}); will look again at the next launch`,
+        `no release manifest at ${url} (${
+          e.message ?? e
+        }); will look again at the next launch`,
       );
       return;
     }
@@ -645,6 +864,7 @@ export const HuneUpdate = {
         return;
       }
     }
+    state.notes = body.notes;
     if (
       body.version === Services.prefs.getStringPref(PREF_FAILED, "") &&
       offerInstaller(body.version, "its automatic install failed last time")
@@ -677,6 +897,8 @@ export const HuneUpdate = {
     }
     const dir = updateDir();
     await IOUtils.makeDirectory(dir, { ignoreExisting: true });
+    // From here the card shows (its title needs the version).
+    state.version = body.version;
     const zip = PathUtils.join(dir, file.name);
     let reason = "not downloaded";
     if (await IOUtils.exists(zip)) {
@@ -703,7 +925,12 @@ export const HuneUpdate = {
     Object.assign(state, { mode: "zip", stage: "", changes: "", put: [] });
     if (reason) {
       await clearDownloads(dir);
-      state.status = "downloading";
+      Object.assign(state, {
+        status: "downloading",
+        done: 0,
+        total: file.size,
+      });
+      renderAll();
       const part = `${zip}.part`;
       try {
         await download(new URL(file.name, url).href, file.size, part);
@@ -742,7 +969,8 @@ export const HuneUpdate = {
     // Nothing staged on disk is trusted: the list, the comparison and
     // changes.txt are made again from the signed manifest at every launch.
     // Only staged files whose SHA-256 the new plan needs are kept.
-    state.status = "downloading";
+    Object.assign(state, { status: "downloading", done: 0, total: 0 });
+    renderAll();
     const files = await fetchIndex(
       new URL(index.name, urls.manifest).href,
       index,
@@ -784,11 +1012,14 @@ export const HuneUpdate = {
         await IOUtils.remove(child, { recursive: true });
       }
     }
+    state.total = unique.reduce((n, f) => n + f.compressed, 0);
+    renderAll();
     await eachParallel(unique, PARALLEL, async (f) => {
       const target = PathUtils.join(stage, f.sha256);
       if (
         (await IOUtils.exists(target)) && !(await checkStaged(stage, [f]))
       ) {
+        progress(f.compressed);
         return; // staged by an earlier launch, still the signed bytes
       }
       let reason;

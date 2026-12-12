@@ -316,6 +316,14 @@ globalThis.HuneLocales.ru = {
     "использовался сегодня",
   "used yesterday":
     "использовался вчера",
+  "used {n} days ago":
+    "использовался {n} дн. назад",
+  "{n} profiles":
+    "Профилей: {n}",
+  "{n} bookmarks added.":
+    "Добавлено закладок: {n}.",
+  "{added} passwords added, {updated} updated.":
+    "Добавлено паролей: {added}, обновлено: {updated}.",
   "Open tabs":
     "Открытые вкладки",
   "Cookies (stay signed in)":
@@ -588,6 +596,8 @@ globalThis.HuneLocales.ru = {
   "Check for updates automatically": "Проверять обновления автоматически",
   "Check": "Проверить",
   "Checking…": "Проверка…",
+  "Download": "Скачать",
+  "Restart to update": "Перезапустить и обновить",
   "Choose a login to see it.": "Выберите учётную запись, чтобы её увидеть.",
   "Choose your light": "Выберите свет",
   "Clear history": "Очистить историю",
@@ -1022,4 +1032,8 @@ globalThis.HuneLocales.ru = {
   "Tick the ones to bring. Each one comes from addons.mozilla.org, checked and signed.": "Отметьте, какие перенести. Каждое берётся с addons.mozilla.org, проверенное и подписанное.",
   "Sites follow Hune's theme": "Сайты следуют теме Hune",
   "Sites that have a dark look show it at night in Hune. Off: they follow Windows' mode.": "Сайты с тёмным видом показывают его ночью в Hune. Выключено: они следуют режиму Windows.",
+  "Icons": "Значки",
+  "Change browser": "Сменить браузер",
+  "Choose the browser to import from, or continue without importing.": "Выберите браузер, из которого импортировать, или продолжите без импорта.",
+  "Already imported from {names}.": "Уже импортировано из {names}.",
 };

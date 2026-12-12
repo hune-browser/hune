@@ -7,19 +7,21 @@
 //                    bar shown or not: the page card stands a gap from the
 //                    window's sides and bottom, and from its top too when
 //                    the top bar hides; the peeking sidebar spans the card's
-//                    height and the peeking top bar comes out of the window's
-//                    top edge (RC10); walking the modes in sequence brings each state
+//                    height (icons only: down to the window's foot, RC14)
+//                    and the peeking top bar pushes the page card
+//                    from the window's top edge (RC14, U4); walking the modes in sequence brings each state
 //                    back where it was, and a bookmarks bar shown then
 //                    hidden leaves no strip behind (points 2 and 4).
 //   split-symmetry   a two-page split in each compact mode: the panes fill
 //                    the card edge to edge, are as wide as each other, one
 //                    gap apart and rounded as the single page card (point 3).
 //   folder-corners   an open folder by day and by night (RC11, C1): a
-//                    header row and its tabs one light step in, no plate
-//                    behind them and no guide down the side; icons only
+//                    header row and its tabs one light step in, no guide
+//                    down the side (the plate under them: RC14, U2); icons only
 //                    (C2): the folder's tile the size of a tab's pill, on
-//                    the column of its tabs' pills, no band, open and
-//                    folded (RC10, D1).
+//                    the column of its tabs' pills, open and folded (RC10,
+//                    D1); open, its colour runs on under its tabs as one
+//                    band (RC13, B3).
 
 /// <reference path="../libs/@types/gecko/index.d.ts" />
 
@@ -294,12 +296,18 @@ export async function checkCompactMargins(
         const peek = await run<Record<string, Box>>(m, PEEK, [
           "hune-sidebar-peek",
         ]);
+        // RC14 (Thomas's last test): icons only, the column pushing the page
+        // runs down to the window's foot, as the icons-only sidebar does, so
+        // its glow is not cut a gap above it (icons-peek).
+        const foot = g.expanded ? peek.card.b : g.win.h;
         if (
           !near(peek.sidebar.t, peek.card.t) ||
-          !near(peek.sidebar.b, peek.card.b)
+          !near(peek.sidebar.b, foot)
         ) {
           bad(
-            `${combo}, compact ${state}: the peeking sidebar is not the card's height`,
+            `${combo}, compact ${state}: the peeking sidebar is not the card's height${
+              g.expanded ? "" : " (icons only: down to the window's foot)"
+            }`,
             peek,
           );
         }
@@ -307,24 +315,24 @@ export async function checkCompactMargins(
           const top = await run<Record<string, Box>>(m, PEEK, [
             "hune-topbar-peek",
           ]);
-          // RC10 (C1): out of the window's top edge, as the peeking
-          // sidebar comes out of its side: the peek inset from the top edge
-          // and from both sides of the window.
+          // RC14 (U4): pushing the page (the default), the peeking top bar
+          // sits where the full layout's top bar sits, flush with the
+          // window's top and sides, and the page card stands the full
+          // layout's 4 px under it. (RC10 C1's inset card is the "float"
+          // look, checked by compact-topbar.)
           const gaps = {
             top: top.toolbox.t,
             left: top.toolbox.l,
             right: g.win.w - top.toolbox.r,
+            card: top.card.t - top.toolbox.b,
           };
           if (
-            !near(gaps.top, g.inset) || !near(gaps.left, g.inset) ||
-            !near(gaps.right, g.inset)
+            !near(gaps.top, 0) || !near(gaps.left, 0) ||
+            !near(gaps.right, 0) || !near(gaps.card, 4)
           ) {
             bad(
-              `${combo}: the peeking top bar does not come out of the window's top edge with the peek inset`,
-              {
-                gaps,
-                inset: g.inset,
-              },
+              `${combo}: the peeking top bar does not push the page card from the window's top edge as the full layout's top bar`,
+              { gaps },
             );
           }
         }
@@ -533,21 +541,44 @@ const FOLDER = `
   const g = gBrowser.getAllTabGroups()[0];
   const head = g.querySelector(".tab-group-label-container");
   const tabs = [...g.querySelectorAll(":scope > .tabbrowser-tab")].filter((t) => t.getBoundingClientRect().height > 0);
+  // Drawn pixels (RC13, B3): beside each pill, inside the band, and past it.
+  const read = (x, y) => {
+    const c = document.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
+    c.width = c.height = 1;
+    const ctx = c.getContext("2d");
+    ctx.drawWindow(window, Math.round(x), Math.round(y), 1, 1, "rgb(255,0,255)");
+    return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  };
+  // On the pills' column: the room between two pills (in the band) against
+  // the room above the folder's row (the sidebar).
+  const tile = g.querySelector(".tab-group-label").getBoundingClientRect();
+  const cx = tile.left + tile.width / 2;
+  const above = read(cx, head.getBoundingClientRect().top - 2);
+  const beside = [{ band: read(cx, head.getBoundingClientRect().bottom - 2), out: above }]
+    .concat(tabs.map((t) => ({ band: read(cx, t.getBoundingClientRect().top + 1), out: above })));
   return {
+    beside,
     control: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--r-control")),
     head: { ...r(head), radii: corners(head), bg: getComputedStyle(head).backgroundColor },
     tile: r(g.querySelector(".tab-group-label")),
-    tabs: tabs.map((t) => ({ ...r(t), radii: corners(t), pill: r(t.querySelector(".tab-background")), selected: t.selected,
+    tabs: tabs.map((t) => ({ ...r(t), radii: corners(t), pill: r(t.querySelector(".tab-background")), content: r(t.querySelector(".tab-content")), selected: t.selected,
       bg: getComputedStyle(t).backgroundColor, guide: getComputedStyle(t.querySelector(".tab-stack"), "::after").content })),
   };`;
 
 interface Folder {
   control: number;
+  /**
+   * Pixels on the pills' column (B3): under the tile, then above each tab's
+   * pill, each with the sidebar's pixel above the folder.
+   */
+  beside?: { band: number[]; out: number[] }[];
   head: Box & { radii: number[]; bg: string };
   tile: Box;
   tabs: (Box & {
     radii: number[];
     pill: Box;
+    /** The row's icon and words (RC15: the step in is theirs, F2a). */
+    content?: Box;
     selected: boolean;
     bg: string;
     guide: string;
@@ -559,21 +590,24 @@ const clear = (c: string) => c === "transparent" || /, 0\)$/.test(c);
 
 /**
  * RC11 (C1): an open folder in the full sidebar is a header row and its
- * tabs a light step in, nothing drawn round them: no box behind the header
- * or the rows (unless the header is hovered), no guide down the side.
+ * tabs a light step in, no guide down the side. RC14 (U2): the folder is
+ * one plate under its row and its tabs, drawn as a background image (the
+ * pixels are checked by folder-plate, hune/qa-rc14.ts); no other fill.
  */
 export function folderFaults(x: Folder, hovered = false): string[] {
   const out: string[] = [];
   if (!hovered && !clear(x.head.bg)) {
-    out.push(`the open folder's header has a plate ${x.head.bg}`);
+    out.push(`the open folder's header has a fill ${x.head.bg}`);
   }
   const steps = new Set<number>();
   for (const t of x.tabs) {
-    if (!clear(t.bg)) out.push(`a folder's row has a plate ${t.bg}`);
+    if (!clear(t.bg)) out.push(`a folder's row has a fill ${t.bg}`);
     if (t.guide && t.guide !== "none" && t.guide !== "normal") {
       out.push(`a folder's row has a guide (${t.guide})`);
     }
-    steps.add(Math.round(t.pill.l - x.head.l));
+    // RC15 (F2a): the pill spans the plate like a loose tab's; the step in
+    // is the icon's and the words'.
+    steps.add(Math.round((t.content ?? t.pill).l - x.head.l));
   }
   const [step] = steps;
   if (steps.size > 1 || !(step >= 4 && step <= 20)) {
@@ -592,22 +626,38 @@ export function tileFaults(tile: Box, pill: Box | null | undefined): string[] {
     : [`the folder's tile is ${tw} x ${th} px, a tab's pill ${pw} x ${ph} px`];
 }
 
-/** Icons only: the open folder's tile over its tabs' pills (RC11, C2). */
+/**
+ * Icons only: the open folder's tile over its tabs' pills (RC11, C2), the
+ * folder's colour running on under them as one band (RC13, B3): the tile's
+ * row tinted, and beside every pill a pixel of the band that differs from
+ * the sidebar past it; rows that meet with no gap.
+ */
 export function bandFaults(x: Folder): string[] {
   // RC10 (D1, Thomas): the tile is a tab's pill.
   const out = tileFaults(x.tile, x.tabs[0]?.pill);
-  if (!clear(x.head.bg)) {
-    out.push(`the open tile's row has a band ${x.head.bg}`);
+  const apart = (p?: { band: number[]; out: number[] }) =>
+    p ? p.band.reduce((s, v, k) => s + Math.abs(v - p.out[k]), 0) : 0;
+  if (apart(x.beside?.[0]) < 6) {
+    out.push("the open tile has no band under it");
   }
-  for (const t of x.tabs) {
+  let below = x.head.b;
+  for (const [i, t] of x.tabs.entries()) {
     if (!near((t.pill.l + t.pill.r) / 2, (x.tile.l + x.tile.r) / 2)) {
       out.push(
         `a pill ${t.pill.l}-${t.pill.r} is off the tile's column ${x.tile.l}-${x.tile.r}`,
       );
       break;
     }
-    if (!clear(t.bg)) {
-      out.push(`a folder's tab has a band ${t.bg}`);
+    if (!near(t.t, below)) {
+      out.push(`the band breaks above tab ${i} (${below} to ${t.t})`);
+      break;
+    }
+    below = t.b;
+    const px = x.beside?.[i + 1];
+    if (apart(px) < 6) {
+      out.push(
+        `no band above tab ${i}'s pill (${px?.band} against ${px?.out})`,
+      );
       break;
     }
   }

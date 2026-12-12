@@ -29,6 +29,7 @@ import {
 import { enabled } from "../workspaces/data/config.ts";
 import { tr, trCount } from "../hune-theme/locale.ts";
 import { spaceShortcut } from "../hune-theme/controller.ts";
+import { isIconsOnly as iconsOnlyIn } from "../hune-theme/layout.ts";
 import {
   readLooks,
   saveLook,
@@ -493,9 +494,18 @@ export default class HuneSpaces extends NoraComponentBase {
       deleteCurrent,
       () => spaces().length,
     );
-    // A click on the name: the space's menu, above the name (#57).
+    // A click on the name: the space's menu, above the name (#57). In the
+    // icons-only column with more than one space (RC13, B6), the mark turns
+    // into an arrow on hover, in the same place: a click goes to the next
+    // space, Shift+click to the previous one; the menu stays on a right
+    // click.
     name.setAttribute("aria-haspopup", "menu");
-    name.addEventListener("click", () => {
+    name.addEventListener("click", (e) => {
+      if (iconsOnlyIn(document) && spaces().length > 1) {
+        if (e.shiftKey) ctx()?.changeWorkspaceToPrevious();
+        else ctx()?.changeWorkspaceToNext();
+        return;
+      }
       menu.popup.openPopup(name, "before_start");
     });
 
@@ -533,8 +543,6 @@ export default class HuneSpaces extends NoraComponentBase {
       wheelQuietUntil = now + 250;
     }, { passive: false });
 
-    let lastSpace: string | null = null;
-    let switchTimer = 0;
     const dispose = createRoot((dispose) => {
       createEffect(() => {
         if (enabled() && workspacesDataStore.order.length) {
@@ -551,30 +559,8 @@ export default class HuneSpaces extends NoraComponentBase {
         root.hidden = list.length === 0;
         const html = document.documentElement;
         const current = list.find((s) => s.selected);
-        // A change of space: the tab list slides in from the side of the
-        // space it goes to (RC10, B4; space-theme.css). RC11 (D2): taken
-        // off and flushed first, so a second switch the same way restarts
-        // it, and kept for as long as the slide runs.
-        if (current && lastSpace && current.id !== lastSpace) {
-          const from = list.findIndex((s) => s.id === lastSpace);
-          const to = list.indexOf(current);
-          const box = document.getElementById("tabbrowser-arrowscrollbox");
-          clearTimeout(switchTimer);
-          html.removeAttribute("hune-space-switching");
-          if (box) void getComputedStyle(box)?.animationName;
-          html.setAttribute(
-            "hune-space-switching",
-            from >= 0 && to < from ? "prev" : "next",
-          );
-          const ms = box
-            ? parseFloat(getComputedStyle(box)?.animationDuration ?? "0") * 1000
-            : 0;
-          switchTimer = setTimeout(
-            () => html.removeAttribute("hune-space-switching"),
-            (ms || 0) + 100,
-          );
-        }
-        lastSpace = current?.id ?? null;
+        // RC13 (B5, Thomas): a change of space does not move the tab list;
+        // only the window's colour glides to the new one (misc.css).
         // The window's colour: only spaces that were given a look.
         const chosen = current ? all[current.id] : undefined;
         if (chosen) {
@@ -583,6 +569,15 @@ export default class HuneSpaces extends NoraComponentBase {
         } else {
           html.style.removeProperty("--hune-space");
           html.removeAttribute("hune-space-tinted");
+        }
+        // A space with no look glows in the first space's colour (RC12).
+        const firstLook = list[0] ? all[list[0].id] : undefined;
+        if (!chosen && firstLook) {
+          html.style.setProperty("--hune-first", colorValue(firstLook.color));
+          html.setAttribute("hune-glow-first", "");
+        } else {
+          html.style.removeProperty("--hune-first");
+          html.removeAttribute("hune-glow-first");
         }
         // The glow is a switch of its own, with or without a theme (B1).
         html.toggleAttribute("hune-space-noglow", !!chosen && !glowOf(chosen));
@@ -597,7 +592,10 @@ export default class HuneSpaces extends NoraComponentBase {
           showIcons && current ? lookOf(all, current.id).icon : "layers",
         );
         mark.classList.add("hune-spaces-mark");
-        name.replaceChildren(mark, label);
+        const arrow = iconSvg(document, "plus");
+        arrow.firstElementChild?.setAttribute("d", "M9 6l6 6-6 6");
+        arrow.classList.add("hune-spaces-arrow");
+        name.replaceChildren(mark, arrow, label);
         name.title = current?.name ?? "";
         // The dots and the name share one row: sidebar.css hides the name
         // (kept in the tooltip) when this many dots leave it under 8 letters.
@@ -658,6 +656,8 @@ export default class HuneSpaces extends NoraComponentBase {
       Services.prefs.removeObserver(SPACE_ICONS_PREF, iconsObserver);
       document.documentElement.removeAttribute("hune-space-tinted");
       document.documentElement.removeAttribute("hune-space-noglow");
+      document.documentElement.removeAttribute("hune-glow-first");
+      document.documentElement.style.removeProperty("--hune-first");
       dispose();
       root.remove();
       slot.remove();

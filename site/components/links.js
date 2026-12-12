@@ -1,13 +1,13 @@
 export const repo = 'https://github.com/hune-browser/hune';
 
-// The "follow" action: the fallback of the waitlist state of the download button (content/site.js)
-export const follow = { label: 'Follow on GitHub', href: `${repo}/subscription` };
-
 const all = {
   why: ['Why Hune', '#why'],
   features: ['Features', '#features'],
   roadmap: ['Roadmap', '/roadmap'],
   changelog: ['Changelog', '/changelog'],
+  docs: ['Docs', '/docs'],
+  compare: ['Compare', '/compare'],
+  blog: ['Blog', '/blog'],
   github: ['GitHub', repo],
 };
 
@@ -16,4 +16,4 @@ const resolve = (keys, home) => keys.map((k) => all[k]).map(([label, href]) => [
 
 // The nav keeps the main sections and pages; GitHub is the button next to it, everything is in the footer
 export const navLinks = (home = true) => resolve(['why', 'features', 'roadmap', 'changelog'], home);
-export const footerLinks = (home = true) => resolve(['why', 'features', 'roadmap', 'changelog', 'github'], home);
+export const footerLinks = (home = true) => resolve(['why', 'features', 'roadmap', 'changelog', 'docs', 'compare', 'blog', 'github'], home);

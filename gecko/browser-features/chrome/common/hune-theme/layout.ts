@@ -387,15 +387,19 @@ export function isIconsOnly(doc: Document): boolean {
 
 /**
  * Icons only, or the full sidebar: the same state the top-left sidebar
- * button toggles (Firefox keeps it with the window's session).
+ * button toggles (Firefox keeps it with the window's session). The state
+ * shown is read from the tab list, not from getUIState(), which reports the
+ * user's choice while the narrow-window rule holds icons only (narrow.ts).
  */
 export async function setIconsOnly(win: Window, on: boolean): Promise<void> {
   const sidebar = (win as unknown as {
     SidebarController: SidebarControllerLike;
   }).SidebarController;
-  const state = sidebar.getUIState();
-  if (state.launcherExpanded !== on) return;
-  await sidebar.updateUIState({ ...state, launcherExpanded: !on });
+  if (isIconsOnly(win.document) === on) return;
+  await sidebar.updateUIState({
+    ...sidebar.getUIState(),
+    launcherExpanded: !on,
+  });
 }
 
 /** The menu's id: T1 opens it from the top bar by this id. */
@@ -637,6 +641,9 @@ export function sidebarHeadLayout(doc: Document): () => void {
     bar.id = id;
     bar.setAttribute("mode", "icons");
     bar.setAttribute("class", "browser-toolbar");
+    // RC17 (Thomas): in full screen Firefox collapses every toolbar not
+    // marked for it, and the address field in the sidebar went with them.
+    bar.setAttribute("fullscreentoolbar", "true");
     return bar;
   };
 

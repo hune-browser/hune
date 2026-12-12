@@ -702,6 +702,27 @@ export async function checkImportProgress(
         ));
       }
     }
+    // The Icons row (RC14, Thomas's last test): ticked by default, it waits
+    // with the others, and its pass never runs before the bookmarks are in.
+    const firstIcon = log.findIndex((e) => e[0] === "icons");
+    const iconRun = log.findIndex((e) =>
+      e[0] === "icons" && e[1] === "running"
+    );
+    const marksDone = log.findIndex((e) =>
+      e[0] === "bookmarks" && e[1] === "done"
+    );
+    if (
+      firstIcon < 0 || log[firstIcon][1] !== "waiting" ||
+      (iconRun >= 0 && iconRun < marksDone)
+    ) {
+      f.push(finding(
+        "import-progress",
+        "the Icons row does not wait with the others, or runs before the bookmarks are in",
+        JSON.stringify({ firstIcon, iconRun, marksDone }),
+        "visible bug",
+        "hune/chrome/pages/import.js",
+      ));
+    }
     for (
       const r of final as Array<
         { kind: string; state: string; count: string; bar: string }
@@ -790,10 +811,11 @@ export async function checkImportFavicons(
       (n: number) => n > 0,
       30,
     );
-    // Only the bookmarks. No site is asked before the import's click.
+    // Only the bookmarks and their icons. No site is asked before the
+    // import's click.
     const before = sites.map((x) => x.hits.length);
     await m.executeScript(`
-      for (const i of document.querySelectorAll(".what input.check")) if (i.value !== "bookmarks" && i.checked) i.click();
+      for (const i of document.querySelectorAll(".what input.check")) if (!["bookmarks", "icons"].includes(i.value) && i.checked) i.click();
       const box = document.querySelector("#browsers .imp-icons");
       const seen = [];
       // A1: while the pass runs, "Try the others again" is never shown.
@@ -1065,7 +1087,7 @@ export async function checkImportIconsBudget(
       30,
     );
     await m.executeScript(`
-      for (const i of document.querySelectorAll(".what input.check")) if (i.value !== "bookmarks" && i.checked) i.click();
+      for (const i of document.querySelectorAll(".what input.check")) if (!["bookmarks", "icons"].includes(i.value) && i.checked) i.click();
       document.getElementById("next").click();
     `);
     const t0 = Date.now();

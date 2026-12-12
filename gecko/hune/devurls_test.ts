@@ -232,3 +232,38 @@ Deno.test("C9: at startup the pref is cleared now and the tabs once the session 
   assertEquals(loaded, ["http://localhost:5186/"]);
   assertEquals(removed, [RESTORED]);
 });
+
+Deno.test("a profile without the old override keeps its localhost tabs at every start", () => {
+  const added: string[] = [];
+  const observer = register(
+    {
+      prefs: prefs({}),
+      obs: {
+        addObserver: (_o: unknown, topic: string) => added.push(topic),
+        removeObserver: () => {},
+      },
+      windows: () => {
+        throw new Error("the session is not looked at");
+      },
+      load: () => {
+        throw new Error("no tab is moved");
+      },
+    } as unknown as Parameters<typeof register>[0],
+  );
+  assertEquals(observer, null);
+  assertEquals(added, []);
+  // A user's own new tab page is not a dev server's: it stays too.
+  const own = prefs({ [OVERRIDE_PREF]: "https://my.home.page/" });
+  assertEquals(
+    register(
+      {
+        prefs: own,
+        obs: { addObserver: () => added.push("x"), removeObserver: () => {} },
+        windows: () => [],
+        load: () => {},
+      } as unknown as Parameters<typeof register>[0],
+    ),
+    null,
+  );
+  assertEquals(added, []);
+});

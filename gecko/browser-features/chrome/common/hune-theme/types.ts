@@ -16,6 +16,17 @@ export const COMPACT_ATTR = "hune-compact";
 /** What compact mode hides: "full" (tabs and top bar), "top" or "left". */
 export const COMPACT_MODE_PREF = "hune.compact.mode";
 export const COMPACT_MODE_ATTR = "hune-compact-mode";
+/**
+ * How the sidebar comes back in compact mode (RC13, B9): "push" moves the
+ * page card aside, "float" lays the sidebar over it as a card.
+ */
+export const COMPACT_SIDEBAR_PREF = "hune.compact.sidebarMode";
+export const COMPACT_SIDEBAR_ATTR = "hune-compact-sidebar";
+
+/** The value of hune.compact.sidebarMode, "push" unless it says "float". */
+export function parseCompactSidebar(value: string): "push" | "float" {
+  return value === "float" ? "float" : "push";
+}
 export const CONTENT_SCHEME_PREF =
   "layout.css.prefers-color-scheme.content-override";
 export const PAGES_SHEET = "chrome://hune/content/pages.css";

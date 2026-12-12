@@ -14,13 +14,18 @@
 
 :root[hune-theme] #vertical-tabs .tabbrowser-tab {
   padding-inline: 0 !important;
-  padding-block: 1px !important;
+  padding-block: calc(var(--hune-row-space) / 2) !important;
   min-height: 0 !important;
 }
 
-/* One rhythm in the tab list (mock-up 01): rows of 32px, 2px apart, no
-   lines between them; the selected pill, "New tab" and the folders share
-   their edges, icons one column. */
+/* One rhythm in the tab list (mock-up 01): rows of 32px, --hune-row-space
+   apart (4 px since RC17), no lines between them; the selected pill, "New
+   tab" and the folders share their edges, icons one column. Inside a
+   folder's plate or a split card the rows keep 2 px: one piece. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] :where(tab-group[hune-folder] > .tabbrowser-tab, tab-split-view-wrapper .tabbrowser-tab) {
+  padding-block: 1px !important;
+}
+
 :root[hune-theme] #vertical-tabs .tab-stack,
 :root[hune-theme] #vertical-tabs .tab-background {
   min-height: var(--h-md) !important;
@@ -143,6 +148,12 @@
   gap: 0;
 }
 
+/* RC17: in the full sidebar, 8 px from "New tab" to the next pill (it was
+   6), the next row's own half gap included. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] > #vertical-tabs-newtab-button {
+  margin-block-end: calc(var(--s-2) - var(--hune-row-space) / 2) !important;
+}
+
 :root[hune-theme] #vertical-tabs #vertical-tabs-newtab-button > .toolbarbutton-icon {
   width: 16px !important;
   height: 16px !important;
@@ -193,8 +204,17 @@
   padding-inline: var(--s-2) !important;
 }
 
+/* RC15: the column keeps its edge, which Hune's own pull handles
+   (hune-theme/sidebar-drag.ts): pulled out, the full sidebar comes back.
+   Hiding the edge in the middle of a drag left Firefox's drag never ended
+   and icons only stuck on. The edge lies over the column's last 6 px and
+   takes no room: the page card stays where it was. */
 :root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #sidebar-launcher-splitter {
-  display: none !important;
+  margin-inline: -6px 0 !important;
+}
+
+:root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #sidebar-container[sidebar-positionend] + #sidebar-launcher-splitter {
+  margin-inline: 0 -6px !important;
 }
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) :is(.tabbrowser-tab, #vertical-tabs-newtab-button) {
@@ -296,7 +316,9 @@
 /* "Today" / "Earlier" above the first tab of each group (set by the
    hune-theme feature from the tabs' last use). */
 :root[hune-theme] #vertical-tabs .tabbrowser-tab[hune-group] {
-  margin-top: 26px !important;
+  /* RC17: 28 px (26 before), the heading a little further from the row
+     above it. */
+  margin-top: 28px !important;
   position: relative;
   overflow: visible !important;
 }
@@ -416,6 +438,39 @@
   min-width: 0 !important;
   max-width: none !important;
   align-self: stretch !important;
+}
+
+/* RC13 (B4, Thomas: a wide sidebar in a narrow window cut its rows and
+   their close buttons): the full sidebar takes at most 40 % of the window
+   and always leaves the page card 480 px. Under 720 px hune-theme/narrow.ts
+   folds it to icons only. Compact mode's peek uses the same cap. */
+:root[hune-theme] {
+  --hune-sb-cap: max(var(--hune-io-pitch), min(40vw, calc(100vw - 480px - 3 * var(--hune-gap))));
+}
+
+:root[hune-theme]:not(:has(#tabbrowser-tabs[orient="vertical"]:not([expanded]))) #sidebar-container {
+  max-width: var(--hune-sb-cap) !important;
+  min-width: 0 !important;
+}
+
+/* RC15 (Thomas: dragged narrow, the rows' words were cut, "Nouvel on"): the
+   full sidebar is never narrower than its rows can be read at; a drag
+   narrower folds it to icons only, the button still down (RC16,
+   hune-theme/sidebar-drag.ts, which holds the same 140 px). */
+:root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"][expanded]) #sidebar-container {
+  min-width: 140px !important;
+}
+
+/* RC16: while Hune drags the sidebar's edge the resize cursor stays
+   wherever the pointer goes, and the page takes no pointer events (its own
+   cursor, hover or selection), as under Firefox's own splitter. */
+:root[hune-theme][hune-sidebar-edge-drag],
+:root[hune-theme][hune-sidebar-edge-drag] * {
+  cursor: ew-resize !important;
+}
+
+:root[hune-theme][hune-sidebar-edge-drag] #tabbrowser-tabbox {
+  pointer-events: none !important;
 }
 
 /* No resize line at the sidebar's edge, under the pointer or not. */
@@ -727,6 +782,12 @@
 
 /* Icons only (sidebar collapsed): the mark alone, under the favicons and
    in their column (CA-21); a click opens the space's menu. */
+/* RC17: in the full sidebar, a little more room between the last row and
+   the space bar (12 px, 8 before). */
+:root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"][expanded]) #hune-spaces {
+  margin-block-start: var(--s-3);
+}
+
 :root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #hune-spaces {
   justify-content: center;
   margin-inline: var(--s-2);
@@ -742,6 +803,28 @@
   display: none !important;
 }
 
+/* RC13 (B6, Thomas): in the icons-only column the arrow to the next space
+   takes the mark's place on hover, the same 14 px in the same slot (no
+   second button beside it); a click goes to the next space, Shift+click to
+   the previous one (hune-spaces/index.ts). With one space the mark stays. */
+:root[hune-theme] #hune-spaces .hune-spaces-arrow {
+  display: none;
+}
+
+:root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #hune-spaces:not([data-count="1"]) .hune-spaces-name:is(:hover, :focus-visible) .hune-spaces-mark {
+  display: none;
+}
+
+:root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #hune-spaces:not([data-count="1"]) .hune-spaces-name:is(:hover, :focus-visible) .hune-spaces-arrow {
+  display: block;
+}
+
+/* RC12 (Thomas): the container's name next to the address: the space's
+   theme already says where you are. */
+:root[hune-theme] :is(#userContext-label, #userContext-indicator, #userContext-icons) {
+  display: none !important;
+}
+
 /* The window in the colour of its space: a light tint of the frame, the
    sidebar's glow and a mark on the selected tab. Spaces without a chosen
    look keep the sand (day) or the night. */
@@ -751,6 +834,18 @@
      space-tint). */
   --hune-frame: color-mix(in srgb, var(--hune-space) 24%, #FFFFFF);
   --hune-glow: color-mix(in srgb, var(--hune-space) 26%, transparent);
+}
+
+/* RC12 (Thomas): a space with no look chosen is the default orange (dusk),
+   so its glow is orange at night too, not the night theme's violet. */
+:root[hune-theme="night"]:not([hune-space-tinted], [privatebrowsingmode]) {
+  --hune-glow: rgba(224, 118, 58, .16);
+}
+
+/* RC12 (Thomas): better still, a space with no look glows in the first
+   space's colour (hune-spaces sets --hune-first and hune-glow-first). */
+:root[hune-theme][hune-glow-first]:not([hune-space-tinted], [privatebrowsingmode]) {
+  --hune-glow: color-mix(in srgb, var(--hune-first) 20%, transparent);
 }
 
 :root[hune-theme="night"][hune-space-tinted]:not([privatebrowsingmode]) {

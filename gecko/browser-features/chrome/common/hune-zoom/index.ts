@@ -25,10 +25,13 @@ import {
 import { tr } from "../hune-theme/locale.ts";
 
 const XHTML = "http://www.w3.org/1999/xhtml";
+/** The pill's fade (misc.css, "motion"). */
+const FADE_MS = 140;
 
 interface ZoomActor {
   reset(): void;
   here(): void;
+  full(zoom: number): void;
 }
 type ContentBrowser = XULElement & {
   browsingContext?: {
@@ -64,6 +67,10 @@ function registerActor(): void {
           wheel: { capture: true },
           keydown: { capture: true },
           contextmenu: { capture: true },
+          // After the page's own handlers: a page that takes the press
+          // (a map, a canvas) keeps it; otherwise a held press pans an
+          // enlarged page.
+          mousedown: { mozSystemGroup: true },
           pageshow: {},
         },
       },
@@ -113,14 +120,32 @@ export default class HuneZoom extends NoraComponentBase {
     };
     place();
 
+    // RC17: the pill fades out before its box goes (misc.css, "motion");
+    // Gecko cannot hold a display change for a transition.
+    let leaving = 0;
     const show = () => {
       place();
       const browser = win.gBrowser?.selectedBrowser;
       const visual = browser ? scales.get(browser) ?? 1 : 1;
       const text = indicatorLabel(visual, win.ZoomManager?.zoom ?? 1);
       if (!text) {
-        indicator.hidden = true;
+        if (indicator.hidden || leaving) return;
+        if (win.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          indicator.hidden = true;
+          return;
+        }
+        indicator.setAttribute("hune-leaving", "");
+        leaving = win.setTimeout(() => {
+          leaving = 0;
+          indicator.removeAttribute("hune-leaving");
+          indicator.hidden = true;
+        }, FADE_MS);
         return;
+      }
+      if (leaving) {
+        win.clearTimeout(leaving);
+        leaving = 0;
+        indicator.removeAttribute("hune-leaving");
       }
       label.textContent = text;
       const hint = tr("Back to 100 % (Escape)");
@@ -155,9 +180,15 @@ export default class HuneZoom extends NoraComponentBase {
         if (p.isTopLevel) show();
       },
     };
+    // The page decides between the visual zoom and the window's zoom by the
+    // window's level: it is told each time that level changes.
+    const onFullZoom = () => {
+      show();
+      actorOf(win.gBrowser?.selectedBrowser)?.full(win.ZoomManager?.zoom ?? 1);
+    };
     win.addEventListener(SCALE_EVENT, onScale);
-    win.addEventListener("FullZoomChange", show);
-    win.gBrowser?.tabContainer.addEventListener("TabSelect", show);
+    win.addEventListener("FullZoomChange", onFullZoom);
+    win.gBrowser?.tabContainer.addEventListener("TabSelect", onFullZoom);
     win.gBrowser?.addTabsProgressListener(progress);
     indicator.addEventListener("click", onClick);
     indicator.addEventListener("mousedown", onDown);
@@ -196,11 +227,12 @@ export default class HuneZoom extends NoraComponentBase {
 
     onCleanup(() => {
       win.removeEventListener(SCALE_EVENT, onScale);
-      win.removeEventListener("FullZoomChange", show);
-      win.gBrowser?.tabContainer.removeEventListener("TabSelect", show);
+      win.removeEventListener("FullZoomChange", onFullZoom);
+      win.gBrowser?.tabContainer.removeEventListener("TabSelect", onFullZoom);
       win.gBrowser?.removeTabsProgressListener(progress);
       win.removeEventListener("aftercustomization", show);
       menu?.removeEventListener("popupshowing", onShowing);
+      if (leaving) win.clearTimeout(leaving);
       item.remove();
       indicator.remove();
     });
