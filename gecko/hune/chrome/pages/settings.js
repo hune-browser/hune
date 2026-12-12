@@ -2161,14 +2161,26 @@
     const title = el.querySelector(".t");
     const hint = hintOf(el);
     const check = button(t("Check"));
+    // Ready: restart now; available (installed for all users): the page.
+    const act = button("", "btn sm primary");
+    act.hidden = true;
+    act.addEventListener("click", () => {
+      const s = update?.state;
+      if (s?.status === "ready") update.restartToUpdate();
+      else if (s?.status === "available" && s.page) {
+        Services.wm.getMostRecentWindow("navigator:browser")
+          ?.openTrustedLinkIn(s.page, "tab");
+      }
+    });
     const draw = () => {
       const s = update?.state ?? { status: "idle" };
       title.textContent = build?.VERSION
         ? `Hune ${build.VERSION}`
         : t("Hune (development build)");
+      const pct = s.total ? ` ${Math.floor((100 * s.done) / s.total)} %` : "";
       hint.textContent = {
         checking: t("Checking…"),
-        downloading: t("Downloading the update…"),
+        downloading: t("Downloading the update…") + pct,
         available: t("Hune {v} is available.").replace("{v}", s.version ?? ""),
         ready: t("Hune {v} is ready. It installs when you restart.")
           .replace("{v}", s.version ?? ""),
@@ -2176,6 +2188,11 @@
       }[s.status] ?? t("Up to date. Updates are signed.");
       check.disabled = !update || s.status === "checking" ||
         s.status === "downloading";
+      check.hidden = s.status === "ready" || s.status === "available";
+      act.hidden = !check.hidden;
+      act.textContent = s.status === "ready"
+        ? t("Restart to update")
+        : t("Download");
     };
     check.addEventListener("click", async () => {
       try {
@@ -2187,26 +2204,17 @@
       }
       draw();
     });
-    box.append(check);
+    box.append(check, act);
     draw();
-    // The update state is polled only while the settings are shown: a
-    // settings page left in a background tab wakes nothing.
-    let timer = 0;
-    const onVisibility = () => {
-      clearInterval(timer);
-      timer = 0;
-      if (document.visibilityState !== "visible") return;
-      draw();
-      timer = setInterval(draw, 2000);
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-    if (document.visibilityState === "visible") {
-      timer = setInterval(draw, 2000);
+    // The updater says when its state changes (HuneUpdate.sys.mjs, at most
+    // every 200 ms while downloading): no timer.
+    if (update) {
+      const observer = { observe: draw };
+      Services.obs.addObserver(observer, "hune-update-state");
+      addEventListener("unload", () => {
+        Services.obs.removeObserver(observer, "hune-update-state");
+      });
     }
-    addEventListener("unload", () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisibility);
-    });
   }
 
   function renderWebsiteLanguages(box, el) {

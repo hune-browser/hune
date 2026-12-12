@@ -587,6 +587,8 @@ globalThis.HuneLocales.zh = {
   "Check for updates automatically": "自动检查更新",
   "Check": "检查",
   "Checking…": "正在检查…",
+  "Download": "下载",
+  "Restart to update": "重启以更新",
   "Choose a login to see it.": "选择一个登录项即可查看。",
   "Choose your light": "选择你的光线",
   "Clear history": "清除历史记录",

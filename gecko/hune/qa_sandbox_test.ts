@@ -214,6 +214,10 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
     "exe": "launchHune itself",
   },
   "qa-system.ts": { "Deno.execPath()": "runs prefcheck.ts" },
+  "qa-update.ts": {
+    "cmd": "robocopy and tar: copies the build, rewrites its omni.ja",
+    '"powershell"': "stops the updated Hune of the scratch copy",
+  },
   "qa-theme.ts": {
     '"powershell"':
       "reads the screen under the window, sets the CI runner's desktop colour",

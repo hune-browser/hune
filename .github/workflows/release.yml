@@ -155,7 +155,11 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-notes
-          path: ${{ runner.temp }}/notes.md
+          # The tag message too: its "note:" lines become the signed notes
+          # of the update card (release.ts sign --notes).
+          path: |
+            ${{ runner.temp }}/notes.md
+            ${{ runner.temp }}/tag-message.txt
           retention-days: 30
           if-no-files-found: error
 
@@ -466,7 +470,7 @@ jobs:
         env:
           HUNE_RELEASE_KEY: ${{ secrets.HUNE_RELEASE_KEY }}
         run: |
-          deno run -A hune/release.ts sign _dist/manifest/body.json > _dist/hune-updates/hune-release.json
+          deno run -A hune/release.ts sign _dist/manifest/body.json --notes _dist/notes/tag-message.txt > _dist/hune-updates/hune-release.json
           deno run -A hune/release.ts verify _dist/hune-updates/hune-release.json "$(cat hune/release-public-key.txt)"
           test "$(jq -r .version _dist/hune-updates/hune-release.json | tr -d '\r')" = "$VERSION"
 

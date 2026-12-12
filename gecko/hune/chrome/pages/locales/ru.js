@@ -596,6 +596,8 @@ globalThis.HuneLocales.ru = {
   "Check for updates automatically": "Проверять обновления автоматически",
   "Check": "Проверить",
   "Checking…": "Проверка…",
+  "Download": "Скачать",
+  "Restart to update": "Перезапустить и обновить",
   "Choose a login to see it.": "Выберите учётную запись, чтобы её увидеть.",
   "Choose your light": "Выберите свет",
   "Clear history": "Очистить историю",
