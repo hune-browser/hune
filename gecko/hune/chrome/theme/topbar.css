@@ -59,7 +59,9 @@
   display: none;
 }
 
-:root[hune-theme][hune-reload="urlbar"] #urlbar:is(:hover, [focused]) #hune-urlbar-reload {
+/* Drawn always in the field, folded at rest like copy and the star (below,
+   "Address field: fewer things"). */
+:root[hune-theme][hune-reload="urlbar"] #hune-urlbar-reload {
   display: flex;
 }
 
@@ -223,10 +225,23 @@
   transition: background-color .15s var(--hune-ease-soft);
 }
 
-/* Back and forward only when they can act (the prototype's rule). */
+/* Back and forward only when they can act (the prototype's rule). RC18:
+   they fold to no width rather than vanish (display: none), so they fade
+   and give their room back in 140 ms both ways (misc.css, "motion"). */
+:root[hune-theme] #nav-bar :is(#back-button, #forward-button) {
+  max-width: 64px;
+  overflow: clip;
+}
+
 :root[hune-theme] #back-button[disabled="true"],
 :root[hune-theme] #forward-button[disabled="true"] {
-  display: none !important;
+  max-width: 0 !important;
+  min-width: 0 !important;
+  padding-inline: 0 !important;
+  margin-inline: 0 !important;
+  opacity: 0 !important;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 /* ------------------------------------------------------------ Floorp parts */
@@ -251,18 +266,44 @@
   list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='context-fill' stroke-width='1.4' stroke-linejoin='round'%3E%3Crect x='5.2' y='5.2' width='8.6' height='8.6' rx='2'/%3E%3Cpath d='M10.8 5.2V4a1.8 1.8 0 0 0-1.8-1.8H4A1.8 1.8 0 0 0 2.2 4v5A1.8 1.8 0 0 0 4 10.8h1.2'/%3E%3C/svg%3E");
 }
 
-:root[hune-theme] #urlbar :is(#hune-copy-button, #star-button-box) {
-  transition: opacity .15s var(--hune-ease-soft);
-}
-
-:root[hune-theme] #urlbar:not(:hover, [focused]) :is(#hune-copy-button, #star-button-box:not([starred])) {
-  opacity: 0;
-}
-
 /* The buttons that only show on hover take no room at rest (X1): a long
-   address in a narrow field (the sidebar, a 600 px window) keeps their 56 px. */
-:root[hune-theme] #urlbar:not(:hover, [focused]) :is(#hune-copy-button, #star-button-box:not([starred])) {
-  display: none;
+   address in a narrow field (the sidebar, a 600 px window) keeps their 56 px.
+   RC18 (Thomas: the star hid, and its panel closed, as the pointer went from
+   the star to the panel; the icons still popped in): they fold to no width
+   instead of display: none, so they fade and open their room in 140 ms
+   both ways, and stay a moment (180 ms) after the pointer leaves. They stay
+   while the field has focus, while a panel opened from the field is open
+   (hune-anchored, hune-copy/index.ts; [open] on the button itself), and the
+   star stays on a saved page: Firefox marks #star-button, not its box,
+   [starred], so the RC6 rule on the box never kept it. The same fold hides
+   them while an address is typed (Firefox drops their whole row at once). */
+:root[hune-theme] #urlbar :is(#hune-copy-button, #star-button-box, #hune-urlbar-reload) {
+  overflow: clip;
+  transition: opacity 140ms var(--hune-ease-soft), width 140ms var(--hune-ease-soft),
+    visibility 0s;
+}
+
+:root[hune-theme] #urlbar:not(:hover, [focused], [hune-anchored]) :is(#hune-copy-button, #hune-urlbar-reload, #star-button-box:not(:has(> #star-button[starred]))):not([open]),
+:root[hune-theme] #urlbar[usertyping] :is(#hune-copy-button, #star-button-box, #hune-urlbar-reload) {
+  width: 0 !important;
+  min-width: 0 !important;
+  padding-inline: 0 !important;
+  margin-inline: 0 !important;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 140ms var(--hune-ease-soft) 180ms,
+    width 140ms var(--hune-ease-soft) 180ms, visibility 0s linear 320ms;
+}
+
+:root[hune-theme] #urlbar[usertyping] :is(#hune-copy-button, #star-button-box, #hune-urlbar-reload) {
+  transition-delay: 0s, 0s, 140ms;
+}
+
+/* Typing: the row of the field's icons stays drawn so they can fade out;
+   each one folds (above, and the zoom pill in misc.css). */
+:root[hune-theme] #urlbar[usertyping] > .urlbar-input-container > #page-action-buttons {
+  display: flex !important;
 }
 
 /* The note under the address field after a copy. */
@@ -309,50 +350,72 @@
 /* ------------------------------------------------------------ site panel */
 
 /* The shield's panel (Firefox's trust panel, with Hune's permissions
-   section from hune-site), redrawn in RC17 (Thomas, shot 79: "redo the UI
-   of the site security panel?"). From the top: the site (its name, the
-   connection as a chip, sage when secure, rose when not), one protection
-   card (a shield on its plate, what protects the page, the trackers
-   blocked as a row of the card with "Show all" as a quiet button; sage
-   when blocking works, rose on a warning, plain when it is off), the
-   permissions the site holds, the protection switch on a quiet tile, then
-   the actions as rows with their icons. Hune's colours and shapes, no
-   Firefox illustration; every function and string is Firefox's. */
+   section from hune-site), redrawn in RC18 (Thomas, shot 82: still messy
+   after RC17). One column and one alignment line: every icon, the shield's
+   plate and the tracker count sit in a 28 px column 16 px inside the
+   panel's 8 px gutter; every word starts 12 px after it (64 px from the
+   panel's edge). From the top:
+   - the site: its icon and its name (cut with an ellipsis, only the name);
+   - the connection, a row of its own under the name (never cut: Firefox's
+     words are long in French), its icon tinted sage when secure, rose when
+     not, the arrow to its details at the end;
+   - one protection card, one tint, one rounding (16 px), 16 px inside: the
+     shield on its plate with what protects the page, a hairline, then the
+     trackers blocked as a number (hune-site/index.ts) with its words and
+     "Show all" on the same row;
+   - the protection switch as a plain row, its words in muted small type;
+   - the actions as 44 px rows with their icons, the arrow at the end.
+   Three sizes of type: 22 px for the number, 15 px for the two titles,
+   13 px for the rows (12 px muted for the explanations). Hune's colours
+   and shapes, no Firefox illustration; every function and string is
+   Firefox's (the trackers' sentence is read for its number and kept for
+   screen readers). */
 :root[hune-theme] #trustpanel-popup {
-  --hune-site-gap: 8px;
-  min-width: 352px;
-  max-width: 400px;
+  --hune-site-icon-col: 28px;
+  --hune-site-inset: 16px;
+  --hune-site-text: calc(var(--hune-site-inset) + var(--hune-site-icon-col) + 12px);
+  --menu-panel-width: 384px;
+  --menu-panel-width-wide: 384px;
   font: 400 var(--t-ui)/var(--l-ui) var(--font-sans);
   color: var(--text);
 }
 
-:root[hune-theme] #trustpanel-header-section {
-  padding: 8px 8px 10px;
+:root[hune-theme] #trustpanel-popup panelview {
+  width: 384px;
+  max-width: 384px;
 }
 
-/* The site: its name on the left, the connection chip on the right. */
+:root[hune-theme] #trustpanel-header-section {
+  padding: 8px 0 0;
+}
+
+/* The site, then the connection on its own row. */
 :root[hune-theme] #trustpanel-header-row {
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding-block: 2px 6px;
-  padding-inline: 8px 0;
+  gap: 0;
+  margin: 0 8px;
+  padding: 0;
 }
 
 :root[hune-theme] #trustpanel-popup-host-wrapper {
-  flex: 1;
+  flex: 1 0 100%;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   min-width: 0;
+  min-height: 44px;
+  padding-inline: var(--hune-site-inset) 8px;
 }
 
 :root[hune-theme] #trustpanel-popup-host-wrapper > image {
   flex: none;
   width: 16px;
   height: 16px;
+  margin-inline: 6px;
 }
 
 :root[hune-theme] #trustpanel-popup-host {
+  flex: 1;
   min-width: 0;
   margin: 0;
   overflow: hidden;
@@ -364,70 +427,69 @@
 }
 
 :root[hune-theme] #trustpanel-popup-connection {
-  --hune-chip-bg: color-mix(in srgb, var(--tint-sage) 100%, transparent);
   --hune-chip-ink: var(--tint-sage-ink);
-  flex: none;
-  min-height: 28px;
-  max-width: 190px;
-  margin: 0;
+  flex: 1 0 100%;
+  max-width: none;
+  min-height: 36px;
+  margin: 0 !important;
   padding-block: 0;
-  padding-inline: 10px 6px;
-  gap: 6px;
-  border-radius: 999px;
-  background: var(--hune-chip-bg);
-  color: var(--hune-chip-ink);
-  font: 500 var(--t-sm)/var(--l-sm) var(--font-sans);
+  padding-inline: var(--hune-site-inset) 12px !important;
+  gap: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--text-2);
+  font: 400 var(--t-ui)/var(--l-ui) var(--font-sans);
 }
 
 :root[hune-theme] #trustpanel-popup:not([connection="secure"]) #trustpanel-popup-connection {
-  --hune-chip-bg: var(--tint-rose);
   --hune-chip-ink: var(--tint-rose-ink);
 }
 
 :root[hune-theme] #trustpanel-popup:is([connection="chrome"], [connection="file"], [connection="extension"], [connection="associated"]) #trustpanel-popup-connection {
-  --hune-chip-bg: var(--hover);
   --hune-chip-ink: var(--text-2);
 }
 
 :root[hune-theme] #trustpanel-popup-connection:not([disabled]):hover {
-  background: color-mix(in srgb, var(--hune-chip-bg) 100%, var(--hune-chip-ink) 12%);
+  background: var(--hover);
 }
 
 :root[hune-theme] #trustpanel-popup-connection:not([disabled]):hover:active {
-  background: color-mix(in srgb, var(--hune-chip-bg) 100%, var(--hune-chip-ink) 22%);
+  background: var(--press);
 }
 
 :root[hune-theme] #trustpanel-connection-icon {
-  width: 14px;
-  height: 14px;
-  margin: 0;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0 18px 0 6px;
   -moz-context-properties: fill;
-  fill: currentColor;
+  fill: var(--hune-chip-ink);
 }
 
 :root[hune-theme] #trustpanel-connection-label {
+  flex: 1;
+  min-width: 0;
   margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
   color: inherit;
 }
 
 :root[hune-theme] #trustpanel-popup-connection.subviewbutton-nav::after {
-  margin-inline-start: 0;
-  opacity: .8;
+  margin-inline-start: 8px;
+  opacity: .7;
 }
 
-/* The protection card. */
+/* The protection card: one tint, one rounding, 16 px inside. */
 :root[hune-theme] #trustpanel-graphic-section {
   --hune-site-bg: var(--tint-sage);
   --hune-site-ink: var(--tint-sage-ink);
   --hune-site-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l7 3v5.5c0 4.4-3 7.6-7 9.5-4-1.9-7-5.1-7-9.5V6z'/%3E%3Cpath d='M9 12l2.2 2.2L15.5 10'/%3E%3C/svg%3E");
-  margin: 0 4px;
-  padding: 16px;
+  margin: 8px 8px 0;
+  padding: var(--hune-site-inset);
   border: 0 !important;
-  border-radius: 20px;
+  border-radius: var(--r-tile);
   background: var(--hune-site-bg) !important;
+  box-shadow: none !important;
   color: var(--hune-site-ink);
 }
 
@@ -446,55 +508,59 @@
 :root[hune-theme] #trustpanel-graphic-section .trustpanel-card-main {
   align-items: flex-start;
   gap: 12px;
+  margin: 0;
+  padding: 0;
 }
 
 :root[hune-theme] #trustpanel-graphic-image {
   display: none !important;
 }
 
-/* The shield in the card's ink, on a round plate of that ink, lighter. */
-:root[hune-theme] #trustpanel-graphic-section .trustpanel-card-main {
+/* The shield in the card's ink, on a round plate of that ink, lighter: the
+   column every icon of the panel sits in. */
+:root[hune-theme] #trustpanel-graphic-image-legacy {
+  display: block !important;
+  flex: none;
+  width: var(--hune-site-icon-col);
+  height: var(--hune-site-icon-col);
+  margin: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--hune-site-ink) 16%, var(--hune-site-bg)) !important;
+  list-style-image: none !important;
   position: relative;
 }
 
 :root[hune-theme] #trustpanel-graphic-section .trustpanel-card-main::before {
   content: "";
   position: absolute;
-  inset-inline-start: 0;
-  top: 0;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--hune-site-ink) 14%, transparent);
+  inset-inline-start: 6px;
+  top: 6px;
+  width: 16px;
+  height: 16px;
+  background: var(--hune-site-ink);
+  mask: var(--hune-site-icon) center / 16px no-repeat;
+  z-index: 1;
 }
 
-:root[hune-theme] #trustpanel-graphic-image-legacy {
-  display: block !important;
+:root[hune-theme] #trustpanel-graphic-section .trustpanel-card-main {
   position: relative;
-  flex: none;
-  width: 20px;
-  height: 20px;
-  margin: 8px;
-  background: var(--hune-site-ink) !important;
-  mask: var(--hune-site-icon) center / 20px no-repeat;
-  list-style-image: none !important;
 }
 
 :root[hune-theme] #trustpanel-graphic-section-text {
   flex: 1;
   min-width: 0;
   margin: 0;
-  padding-top: 1px;
+  padding: 4px 0 0;
   gap: 2px;
 }
 
 :root[hune-theme] #trustpanel-graphic-section .trustpanel-header {
   margin: 0;
   color: var(--hune-site-ink) !important;
-  font: 600 var(--t-body)/var(--l-body) var(--font-sans);
+  font: 600 15px/20px var(--font-sans);
 }
 
-:root[hune-theme] #trustpanel-graphic-section :is(#trustpanel-description, #trustpanel-blocker-section label:not(.trustpanel-header)) {
+:root[hune-theme] #trustpanel-graphic-section :is(#trustpanel-description, #trustpanel-graphic-section-text > label:not(.trustpanel-header), #trustpanel-insecure-section > label:not(.trustpanel-header)) {
   margin: 0;
   color: var(--hune-site-ink) !important;
   opacity: .8;
@@ -502,37 +568,77 @@
   line-height: var(--l-sm);
 }
 
-/* The trackers blocked: a row of the card under a hairline, not a card of
-   its own; the count in the card's ink, "Show all" a quiet pill. */
+/* Under a hairline, the parts of the card that follow its head (the
+   trackers, the warning of a page not secure): on the card, not cards. */
 :root[hune-theme] #trustpanel-graphic-section .trustpanel-card-divided {
   margin: 14px 0 0;
   padding: 12px 0 0;
   border: 0 !important;
-  border-top: 1px solid color-mix(in srgb, var(--hune-site-ink) 18%, transparent) !important;
+  border-top: 1px solid color-mix(in srgb, var(--hune-site-ink) 20%, transparent) !important;
   border-radius: 0 !important;
   background: none !important;
   box-shadow: none !important;
   outline: none !important;
 }
 
-:root[hune-theme] #trustpanel-blocker-section {
-  gap: 4px;
-  margin: 0;
-  padding: 0 !important;
-  border: 0 !important;
-  background: none !important;
-  box-shadow: none !important;
+:root[hune-theme] #trustpanel-insecure-section {
+  padding-inline-start: calc(var(--hune-site-icon-col) + 12px) !important;
+  gap: 2px;
 }
 
-:root[hune-theme] #trustpanel-blocker-section .trustpanel-header {
+:root[hune-theme] #trustpanel-insecure-section .trustpanel-header {
   font: 600 var(--t-ui)/var(--l-ui) var(--font-sans);
+}
+
+/* The trackers: the number in the plate's column, its words beside it,
+   "Show all" at the end of the same row. */
+:root[hune-theme] #trustpanel-blocker-section {
+  display: grid !important;
+  grid-template-columns: minmax(var(--hune-site-icon-col), auto) 1fr auto;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 0;
+}
+
+:root[hune-theme] #trustpanel-blocker-section > :is(#trustpanel-blocker-section-header, label:not(.hune-tracker-label)) {
+  /* Read for its number (hune-site), shown by the number and its words. */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  margin: 0;
+}
+
+:root[hune-theme] #trustpanel-blocker-section .hune-tracker-count {
+  grid-column: 1;
+  justify-self: center;
+  margin: 0;
+  color: var(--hune-site-ink);
+  font: 600 var(--t-xl)/var(--l-xl) var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.01em;
+}
+
+:root[hune-theme] #trustpanel-blocker-section .hune-tracker-label {
+  grid-column: 2;
+  min-width: 0;
+  margin: 0;
+  color: var(--hune-site-ink);
+  font: 500 var(--t-ui)/var(--l-ui) var(--font-sans);
+}
+
+:root[hune-theme] #trustpanel-blocker-section > moz-button-group {
+  grid-column: 3;
+  margin: 0;
+  padding: 0;
 }
 
 /* "Show all" is a moz-button: the host stays bare, its inner button
    (::part(button)) is the quiet pill. */
 :root[hune-theme] #trustpanel-blocker-see-all {
-  align-self: flex-end;
-  margin: 6px 0 0;
+  margin: 0;
   padding: 0;
   border: 0 !important;
   background: none !important;
@@ -547,6 +653,7 @@
   background: color-mix(in srgb, var(--hune-site-ink) 14%, transparent);
   color: var(--hune-site-ink);
   font: 600 var(--t-sm)/var(--l-sm) var(--font-sans);
+  white-space: nowrap;
   box-shadow: none;
 }
 
@@ -563,12 +670,12 @@
   outline-offset: 2px;
 }
 
-/* The protection switch, on a quiet tile under the card. */
+/* The protection switch: a plain row, its words on the text line. */
 :root[hune-theme] #trustpanel-toggle-section {
-  margin: var(--hune-site-gap) 4px 0;
-  padding: 12px 14px;
-  border-radius: 16px;
-  background: var(--surface);
+  margin: 8px 8px 0;
+  padding: 10px 12px 10px calc(var(--hune-site-text) - 8px);
+  border-radius: 0;
+  background: none;
 }
 
 :root[hune-theme] #trustpanel-toggle-checkbox-container {
@@ -580,7 +687,8 @@
   flex: 1;
   min-width: 0;
   margin: 0;
-  font: 600 var(--t-ui)/var(--l-ui) var(--font-sans);
+  color: var(--text);
+  font: 500 var(--t-ui)/var(--l-ui) var(--font-sans);
 }
 
 :root[hune-theme] #trustpanel-etp-description {
@@ -591,19 +699,26 @@
 }
 
 :root[hune-theme] #trustpanel-popup toolbarseparator {
-  margin: 6px 12px;
+  margin: 4px 16px;
   padding: 0;
   border: 0;
   height: 1px;
   background: var(--hune-popup-line);
 }
 
-/* The actions: rows with an icon, the words, then the arrow at the end. */
-:root[hune-theme] #trustpanel-popup .subviewbutton {
-  min-height: var(--h-item);
-  margin: 0 4px;
-  padding: 0 10px;
-  gap: 10px;
+:root[hune-theme] #trustpanel-clear-cookies-footer {
+  margin: 0;
+  padding: 0;
+}
+
+/* The actions: 44 px rows, the icon in the column, the words on the text
+   line, the arrow at the end. */
+:root[hune-theme] #trustpanel-popup .subviewbutton:not(#trustpanel-popup-connection) {
+  min-height: 44px;
+  margin: 0 8px;
+  padding-block: 0;
+  padding-inline: var(--hune-site-inset) 12px;
+  gap: 12px;
   border-radius: var(--r-sm);
   color: var(--text);
   font-size: var(--t-ui);
@@ -641,6 +756,7 @@
   flex: none;
   width: 16px;
   height: 16px;
+  margin-inline: 6px;
   background: var(--icon);
   mask: var(--hune-site-row-icon) center / 16px no-repeat;
 }
@@ -657,14 +773,19 @@
   --hune-site-row-icon: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%2016'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M3%204.5h5M11%204.5h2M3%2011.5h2M8%2011.5h5'/%3E%3Ccircle%20cx='9.5'%20cy='4.5'%20r='1.5'/%3E%3Ccircle%20cx='6.5'%20cy='11.5'%20r='1.5'/%3E%3C/svg%3E");
 }
 
-/* Hune's section (hune-site/index.ts): the permissions the site holds. */
+:root[hune-theme] #trustpanel-popup-mainView > :last-child {
+  margin-bottom: 8px;
+}
+
+/* Hune's section (hune-site/index.ts): the permissions the site holds, as
+   rows on the text line, no tile of their own. */
 #hune-site-section {
   display: grid;
-  gap: 2px;
-  margin: 8px 4px 0;
-  padding: 8px 6px;
-  border-radius: var(--r-tile);
-  background: var(--surface);
+  gap: 0;
+  margin: 4px 8px 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
   font: 400 var(--t-ui)/var(--l-ui) var(--font-sans);
   color: var(--text);
 }
@@ -681,7 +802,8 @@
 }
 
 #hune-site-section .hune-site-title {
-  margin: 2px 6px 4px;
+  margin: 4px 0;
+  padding-inline: calc(var(--hune-site-text) - 8px) 12px;
   font: 500 var(--t-xs)/var(--l-xs) var(--font-mono);
   letter-spacing: .06em;
   text-transform: uppercase;
@@ -698,8 +820,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: var(--h-sm);
-  padding: 0 6px;
+  min-height: 36px;
+  padding-inline: calc(var(--hune-site-text) - 8px) 8px;
   border-radius: var(--r-sm);
 }
 

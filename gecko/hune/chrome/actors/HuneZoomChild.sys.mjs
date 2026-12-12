@@ -18,6 +18,7 @@ import {
   clampScale,
   fullStep,
   learnNotch,
+  learnPixelNotch,
   MIN_SCALE,
   normalFull,
   NOTCH_PX,
@@ -123,6 +124,7 @@ export class HuneZoomChild extends JSWindowActorChild {
       const wheeling = this.fullTarget != null;
       this.endFull(false);
       this.stopGlide();
+      this.stopHold();
       this.zoomTo(MIN_SCALE);
       this.wheeledOut = false;
       // A glide's frame may still be on its way to the window, after its
@@ -234,18 +236,33 @@ export class HuneZoomChild extends JSWindowActorChild {
   watchHold(target, at) {
     const win = this.contentWindow;
     if (!win) return;
-    if (this.holdTimer) win.clearTimeout(this.holdTimer);
-    this.holdTimer = 0;
-    if (target <= MIN_SCALE + 0.01) return;
+    this.stopHold();
+    if (target <= MIN_SCALE + 0.05) return;
     this.holdTimer = win.setTimeout(() => {
       this.holdTimer = 0;
+      // RC18: only a scale that fell back to 100 % on its own says the page
+      // cannot hold a visual zoom. A notch out soon after a notch in (the
+      // check of the first one ran mid-glide of the second) switched the
+      // page to Firefox's stepped zoom for good: no free zoom any more.
+      if (this.glide) return;
       const scale = this.contentWindow?.visualViewport?.scale ?? 1;
-      if (scale >= target - 0.05) return;
+      if (scale > MIN_SCALE + 0.01) return;
       this.stepped = true;
       this.stopGlide();
       this.zoomTo(MIN_SCALE);
       this.step(-1, at);
     }, HOLD_MS);
+  }
+
+  /** A newer gesture or a reset: the pending hold check is moot. */
+  stopHold() {
+    if (!this.holdTimer) return;
+    try {
+      this.contentWindow?.clearTimeout(this.holdTimer);
+    } catch (_) {
+      // The page is going away.
+    }
+    this.holdTimer = 0;
   }
 
   /**
@@ -278,6 +295,7 @@ export class HuneZoomChild extends JSWindowActorChild {
     if (!e.deltaY) return;
     e.preventDefault();
     e.stopPropagation();
+    this.stopHold();
     const vv = this.contentWindow?.visualViewport;
     const at = { x: e.clientX, y: e.clientY };
     const dir = Math.sign(e.deltaY);
@@ -310,7 +328,13 @@ export class HuneZoomChild extends JSWindowActorChild {
     // Notches add up while a glide runs: each one starts from where the
     // last one is going.
     const from = this.glide?.to ?? vv.scale;
-    const to = wheelScale(from, e.deltaY, e.deltaMode, notchLines(e));
+    const to = wheelScale(
+      from,
+      e.deltaY,
+      e.deltaMode,
+      notchLines(e),
+      notchPixels(e),
+    );
     if (to <= MIN_SCALE && from > MIN_SCALE) this.stopDir = dir;
     // A touchpad's small pixel steps follow the fingers; a notch (lines,
     // or a big pixel step from a smooth wheel) glides.
@@ -364,7 +388,7 @@ export class HuneZoomChild extends JSWindowActorChild {
     // not half of the next one.
     const { steps, sum } = addNotches(
       idle < HOLD_MS ? this.fullSum ?? 0 : 0,
-      wheelNotches(e.deltaY, e.deltaMode, notchLines(e)),
+      wheelNotches(e.deltaY, e.deltaMode, notchLines(e), notchPixels(e)),
     );
     this.fullSum = sum;
     const from = this.fullTarget ?? this.fullZoom();
@@ -530,6 +554,7 @@ export class HuneZoomChild extends JSWindowActorChild {
       e.stopPropagation();
     }
     this.stopGlide();
+    this.stopHold();
     if (pinched) this.zoomTo(MIN_SCALE);
     // Escape also leaves a zoom out; Ctrl+0 is the window's own.
     else if (e.key === "Escape") {
@@ -713,6 +738,7 @@ export class HuneZoomChild extends JSWindowActorChild {
     this.endPress();
     // A closed tab's glide asks nothing more of the window.
     this.stopGlide();
+    this.stopHold();
     this.stopFullGlide();
   }
 }
@@ -725,6 +751,13 @@ let smallestLines = Infinity;
 function notchLines(e) {
   smallestLines = learnNotch(smallestLines, e.deltaY, e.deltaMode);
   return Number.isFinite(smallestLines) ? smallestLines : 3;
+}
+
+/** The pixels of one wheel notch: the smallest notch-sized pixel step seen. */
+let smallestPixels = Infinity;
+function notchPixels(e) {
+  smallestPixels = learnPixelNotch(smallestPixels, e.deltaY, e.deltaMode);
+  return Number.isFinite(smallestPixels) ? smallestPixels : NOTCH_PX;
 }
 
 /** The page's selection, as a string that changes when it does. */

@@ -184,7 +184,8 @@ Deno.test("icon-fade: fades in after the window's start only, cut by reduced mot
       .test(css),
   );
   const theme = read("browser-features/chrome/common/hune-theme/index.ts");
-  assert(/delayedStartupPromise[\s\S]{0,120}hune-fades/.test(theme));
+  // RC18: set after the delayed startup, or on load without its promise.
+  assert(/"hune-fades"[\s\S]{0,400}delayedStartupPromise/.test(theme));
   assert(
     /prefers-reduced-motion: reduce\) \{\s*:root\[hune-theme\] \* \{\s*transition: none !important;/
       .test(read("hune/chrome/theme/compact.css")),

@@ -11,8 +11,9 @@
 
 import { noraComponent, NoraComponentBase } from "#features-chrome/utils/base";
 import { onCleanup } from "solid-js";
-import { tr } from "../hune-theme/locale.ts";
+import { tr, trCount } from "../hune-theme/locale.ts";
 import {
+  BLOCKER_HEADER_ID,
   CONNECTION_LABEL_ID,
   connectionLabelId,
   connectionState,
@@ -24,6 +25,7 @@ import {
   plainHttp,
   READER_SHEET,
   SECTION_ID,
+  trackerCount,
   TRUST_PANEL_ID,
 } from "./types.ts";
 
@@ -195,12 +197,47 @@ export default class HuneSite extends NoraComponentBase {
       });
     };
 
+    // RC18 (Thomas, shot 82: the trackers were a sentence, not a number):
+    // the number of trackers blocked, big, with its words beside it
+    // (topbar.css, "site panel"). Firefox's sentence stays, read for the
+    // number and kept for screen readers.
+    const count = h(doc, "span", "hune-tracker-count");
+    const countLabel = h(doc, "span", "hune-tracker-label");
+    count.setAttribute("aria-hidden", "true");
+    countLabel.setAttribute("aria-hidden", "true");
+    const drawCount = () => {
+      const header = doc.getElementById(BLOCKER_HEADER_ID);
+      if (!header) return;
+      if (count.parentNode !== header.parentNode) {
+        header.before(count, countLabel);
+      }
+      const n = trackerCount(header.getAttribute("data-l10n-args"));
+      count.textContent = n.toLocaleString(doc.documentElement.lang || "en");
+      countLabel.textContent = trCount(
+        n,
+        "tracker blocked",
+        "trackers blocked",
+      );
+    };
+    let countWatch: MutationObserver | null = null;
+    const watchCount = () => {
+      const header = doc.getElementById(BLOCKER_HEADER_ID);
+      if (countWatch || !header) return;
+      countWatch = new MutationObserver(drawCount);
+      countWatch.observe(header, {
+        attributes: true,
+        attributeFilter: ["data-l10n-args"],
+      });
+    };
+
     // The panel's body is built the first time it opens: place the section
     // under the row with the site's name then, and redraw it each time.
     const onShowing = (e: Event) => {
       if ((e.target as Element | null)?.id !== TRUST_PANEL_ID) return;
       fixConnection();
       watchConnection();
+      drawCount();
+      watchCount();
       const row = doc.getElementById("trustpanel-header-row");
       if (row && section.previousElementSibling !== row) row.after(section);
       try {
@@ -213,6 +250,7 @@ export default class HuneSite extends NoraComponentBase {
       if ((e.target as Element | null)?.id !== TRUST_PANEL_ID) return;
       fixConnection();
       watchConnection();
+      drawCount();
     };
     doc.addEventListener("popupshowing", onShowing, true);
     doc.addEventListener("popupshown", onShown, true);
@@ -221,6 +259,9 @@ export default class HuneSite extends NoraComponentBase {
       doc.removeEventListener("popupshowing", onShowing, true);
       doc.removeEventListener("popupshown", onShown, true);
       watched?.disconnect();
+      countWatch?.disconnect();
+      count.remove();
+      countLabel.remove();
       section.remove();
       // The reader sheet is shared by every window: it stays registered.
     });

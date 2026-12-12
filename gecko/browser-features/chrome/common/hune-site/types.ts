@@ -89,3 +89,19 @@ export function permissionRows(
   }
   return rows.sort((a, b) => a.label.localeCompare(b.label));
 }
+
+/** The header of the trackers' part of the site panel (Firefox's). */
+export const BLOCKER_HEADER_ID = "trustpanel-blocker-section-header";
+
+/**
+ * The number of trackers blocked, from the arguments Firefox gives the
+ * trackers' sentence (data-l10n-args, `{"count": 2}`); 0 when unreadable.
+ */
+export function trackerCount(args: string | null): number {
+  try {
+    const n = Number(JSON.parse(args ?? "{}")?.count);
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  } catch (_) {
+    return 0;
+  }
+}

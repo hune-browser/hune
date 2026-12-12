@@ -675,8 +675,28 @@
    window's first paint: the fades in start once the window has started
    (hune-fades, hune-theme/index.ts). Reduced motion: compact.css cuts
    every transition. */
-:root[hune-theme] #urlbar :is(#hune-copy-button, #star-button-box, #hune-urlbar-reload, #hune-zoom-indicator) {
-  transition: opacity 140ms var(--hune-ease-soft) !important;
+/* RC18 (Thomas: "the icons still appear all at once"): copy, the star,
+   the field's reload, back and forward now fold to no width instead of
+   display: none (topbar.css), so they fade and open or give back their
+   room in 140 ms, in and out; the zoom pill folds the same way while an
+   address is typed. @starting-style stays for what Firefox shows by
+   removing `hidden` (the star on a page that can be saved, the go
+   button while typing). */
+:root[hune-theme] #hune-zoom-indicator {
+  max-width: 120px;
+  transition: opacity 140ms var(--hune-ease-soft), max-width 140ms var(--hune-ease-soft) !important;
+}
+
+:root[hune-theme] #urlbar[usertyping] #hune-zoom-indicator {
+  max-width: 0;
+  min-width: 0;
+  padding-inline: 0;
+  margin-inline: 0;
+  overflow: clip;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 140ms var(--hune-ease-soft), max-width 140ms var(--hune-ease-soft),
+    visibility 0s linear 140ms !important;
 }
 
 :root[hune-theme] #hune-zoom-indicator {
@@ -690,17 +710,35 @@
 }
 
 @starting-style {
-  :root[hune-theme][hune-fades] #urlbar :is(#hune-copy-button, #star-button-box, #hune-urlbar-reload, #hune-zoom-indicator) {
+  :root[hune-theme][hune-fades] #urlbar :is(#hune-copy-button, #star-button-box, #hune-urlbar-reload, #hune-zoom-indicator, .urlbar-go-button) {
     opacity: 0;
   }
 
-  :root[hune-theme][hune-fades] #nav-bar :is(#back-button, #forward-button) {
+  :root[hune-theme][hune-fades] #nav-bar :is(#back-button, #forward-button, #reload-button, #stop-button) {
     opacity: 0;
   }
 }
 
-:root[hune-theme] #nav-bar :is(#back-button, #forward-button) {
+/* Reload and stop take turns while a page loads: the one that comes fades
+   in (Firefox drops the other at once). */
+:root[hune-theme] #nav-bar :is(#reload-button, #stop-button) {
   transition: opacity 140ms var(--hune-ease-soft);
+}
+
+:root[hune-theme] #urlbar .urlbar-go-button {
+  transition: opacity 140ms var(--hune-ease-soft);
+}
+
+:root[hune-theme] #nav-bar :is(#back-button, #forward-button) {
+  transition: opacity 140ms var(--hune-ease-soft), max-width 140ms var(--hune-ease-soft),
+    padding 140ms var(--hune-ease-soft), margin 140ms var(--hune-ease-soft),
+    visibility 0s linear 0s;
+}
+
+:root[hune-theme] #nav-bar :is(#back-button, #forward-button)[disabled="true"] {
+  transition: opacity 140ms var(--hune-ease-soft), max-width 140ms var(--hune-ease-soft),
+    padding 140ms var(--hune-ease-soft), margin 140ms var(--hune-ease-soft),
+    visibility 0s linear 140ms;
 }
 
 :root[hune-theme] #vertical-tabs .tabbrowser-tab .tab-close-button {

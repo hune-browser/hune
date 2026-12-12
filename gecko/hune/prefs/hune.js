@@ -339,6 +339,10 @@ pref("browser.toolbars.bookmarks.visibility", "always");
 // imported profile is left behind by the importer (HuneImportCore).
 pref("browser.bookmarks.restore_default_bookmarks", false);
 pref("browser.places.importBookmarksHTML", false);
+// RC18: Firefox's default folder that an import before RC18 brought in is
+// taken out once, in the one proven case (HuneBookmarkDefaults.sys.mjs);
+// true once done.
+pref("hune.bookmarks.mozillaDefaultsCleaned", false);
 pref("browser.startup.page", 3);
 pref("browser.tabs.warnOnClose", false);
 pref("browser.shell.checkDefaultBrowser", false);

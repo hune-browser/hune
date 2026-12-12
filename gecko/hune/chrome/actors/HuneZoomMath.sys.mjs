@@ -25,10 +25,20 @@ export function clampScale(scale) {
  * @param {number} [deltaMode]
  * @returns {number}
  */
-export function wheelScale(scale, deltaY, deltaMode = 0, notch = 3) {
-  const next = scale * wheelFactor(deltaY, deltaMode, notch);
-  // Close to 1: snap back, so the page is not left at 101 %.
-  return next < 1.02 ? MIN_SCALE : clampScale(next);
+export function wheelScale(
+  scale,
+  deltaY,
+  deltaMode = 0,
+  notch = 3,
+  notchPx = NOTCH_PX,
+) {
+  const next = scale * wheelFactor(deltaY, deltaMode, notch, notchPx);
+  // Close to 1 on the way out: snap back, so the page is not left at
+  // 101 %. Never on the way in (RC18): a touchpad's or a fine wheel's small
+  // steps from 100 % each stayed under the snap and the zoom never left
+  // 100 %.
+  if (deltaY > 0 && next < 1.02) return MIN_SCALE;
+  return clampScale(next);
 }
 
 /**
@@ -42,19 +52,43 @@ export function wheelScale(scale, deltaY, deltaMode = 0, notch = 3) {
  * @param {number} [notch] the lines of one notch (the smallest step seen)
  * @returns {number}
  */
-export function wheelFactor(deltaY, deltaMode = 0, notch = 3) {
-  if (deltaMode !== 0) {
-    const size = deltaMode === 1 && notch > 0 ? notch : 1;
+export function wheelFactor(
+  deltaY,
+  deltaMode = 0,
+  notch = 3,
+  notchPx = NOTCH_PX,
+) {
+  if (deltaMode !== 0 || Math.abs(deltaY) >= NOTCH_PX) {
+    const size = deltaMode === 1
+      ? (notch > 0 ? notch : 3)
+      : deltaMode === 0
+      ? (notchPx >= NOTCH_PX ? notchPx : NOTCH_PX)
+      : 1;
     const n = Math.abs(deltaY) / size;
     // A high-resolution wheel's fraction of a notch zooms by its fraction.
     const notches = n >= 1 ? Math.round(n) : n;
     return Math.pow(1.25, deltaY < 0 ? notches : -notches);
   }
-  return Math.exp(-Math.max(-100, Math.min(100, deltaY)) * 0.0022);
+  return Math.exp(-deltaY * 0.0022);
 }
 
 /** A pixel step this big is a mouse notch, not a touchpad. */
 export const NOTCH_PX = 50;
+
+/**
+ * The pixels of one wheel notch after an event (RC18): the smallest notch-
+ * sized pixel step seen (a smooth wheel sends 100 to 120 px a notch; Gecko
+ * merges faster notches into larger steps). Touchpad steps teach nothing.
+ * @param {number} smallest the notch so far (Infinity: none seen)
+ * @param {number} deltaY
+ * @param {number} deltaMode
+ * @returns {number}
+ */
+export function learnPixelNotch(smallest, deltaY, deltaMode) {
+  const px = Math.abs(deltaY);
+  if (deltaMode !== 0 || px < NOTCH_PX) return smallest;
+  return Math.min(smallest, px);
+}
 
 /**
  * The lines of one wheel notch after an event: the smallest whole line step
@@ -128,9 +162,15 @@ export function fullStep(zoom, steps) {
  * @param {number} [notch]
  * @returns {number}
  */
-export function wheelNotches(deltaY, deltaMode = 0, notch = 3) {
+export function wheelNotches(
+  deltaY,
+  deltaMode = 0,
+  notch = 3,
+  notchPx = NOTCH_PX,
+) {
   if (deltaMode === 2) return Math.sign(deltaY);
-  return deltaY / (deltaMode === 1 ? (notch > 0 ? notch : 3) : NOTCH_PX);
+  if (deltaMode === 1) return deltaY / (notch > 0 ? notch : 3);
+  return deltaY / (notchPx >= NOTCH_PX ? notchPx : NOTCH_PX);
 }
 
 /**

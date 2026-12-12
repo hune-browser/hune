@@ -200,6 +200,10 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
     '"powershell"':
       "drags with the cursor (user32) and reads the screen, CI runner only",
   },
+  "qa-rc18.ts": {
+    '"powershell"':
+      "moves and clicks the cursor, turns the wheel with Ctrl (user32), CI runner only",
+  },
   "qa-sandbox.ts": {
     '"tasklist"': "looks for the user's running browsers",
     '"ps"': "same",

@@ -475,9 +475,9 @@
   async function geckoBookmarks(db, browserName) {
     const { PlacesUtils } = load("resource://gre/modules/PlacesUtils.sys.mjs");
     const B = PlacesUtils.bookmarks;
-    // lastModified tells Firefox's untouched default bookmarks from the
-    // user's (core.isUntouchedFirefoxDefault); a profile without it is
-    // read without it.
+    // lastModified helps tell Firefox's default bookmarks from the user's
+    // (core.isFirefoxDefaultBookmark); a profile without it is read
+    // without it.
     const select = (modified) =>
       db.execute(
         `SELECT b.id, b.type, b.parent, b.position, b.title, b.guid,

@@ -112,10 +112,15 @@ export default class HuneTheme extends NoraComponentBase {
 
     // RC17: icons that come and go fade in (misc.css, "motion"), never on
     // the window's first paint.
-    (win as Window & { delayedStartupPromise?: Promise<void> })
-      .delayedStartupPromise?.then(() =>
-        win.setTimeout(() => root.setAttribute("hune-fades", ""), 500)
-      );
+    // RC18: a window whose start promise was not there yet when the theme
+    // started still gets its fades, on its load.
+    const fades = () =>
+      win.setTimeout(() => root.setAttribute("hune-fades", ""), 500);
+    const started = (win as Window & { delayedStartupPromise?: Promise<void> })
+      .delayedStartupPromise;
+    if (started) started.then(fades);
+    else if (document.readyState === "complete") fades();
+    else win.addEventListener("load", fades, { once: true });
 
     // Floorp's pages (settings hub, welcome) in Hune's colours: one user
     // sheet for the whole app, registered by the first window.
