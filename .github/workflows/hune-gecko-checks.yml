@@ -5,6 +5,9 @@
 
 name: "Hune Gecko: checks"
 
+# Changes outside gecko/ and .github/ (the site, the root README, design/)
+# skip it. gecko/docs stays in: check.ts reads some docs (rename.ts --check,
+# rc13_test.ts, shortcuts_test.ts).
 on:
   push:
     branches: [gecko, main]
@@ -36,6 +39,15 @@ jobs:
         shell: bash
         working-directory: gecko
     steps:
+      # No browser runs here: Defender's scan only slows Deno's cache and
+      # the many short test processes.
+      - name: Defender real-time scan off (Windows)
+        if: ${{ runner.os == 'Windows' }}
+        continue-on-error: true
+        shell: pwsh
+        working-directory: .
+        run: Set-MpPreference -DisableRealtimeMonitoring $true
+
       - name: Keep line endings as committed
         working-directory: .
         run: git config --global core.autocrlf false

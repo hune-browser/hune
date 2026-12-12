@@ -41,6 +41,10 @@ on:
         description: "With test: run only these QA checks, comma separated (empty = all), for a fast run of one fix"
         type: string
         default: ""
+      qa_preset:
+        description: "With test: run only an area (ui, zoom, import, pages, urlbar, folders, sidebar, private, theme, system, smoke, flaky)"
+        type: string
+        default: ""
       installer_bench:
         description: "Time the installer's run (packing variants, Defender on and off, omni.ja, Firefox's installer) and upload installer-bench"
         type: boolean
@@ -57,6 +61,8 @@ on:
       - gecko/hune/installer/**
       - gecko/floorp-runtime.lock.json
       - .github/workflows/hune-gecko-windows.yml
+      # Notes next to the code do not change the package.
+      - "!gecko/hune/**/*.md"
 
 permissions:
   contents: read
@@ -77,6 +83,7 @@ jobs:
       visual: ${{ inputs.visual }}
       lang: ${{ inputs.lang }}
       qa_only: ${{ inputs.qa_only }}
+      qa_preset: ${{ inputs.qa_preset }}
 
   windows-portable:
     if: ${{ github.event_name != 'workflow_dispatch' || !inputs.test }}
@@ -87,6 +94,13 @@ jobs:
         shell: bash
         working-directory: gecko
     steps:
+      # Off for the build, back on before the smoke tests start Hune.
+      - name: Defender real-time scan off (build)
+        continue-on-error: true
+        shell: pwsh
+        working-directory: .
+        run: Set-MpPreference -DisableRealtimeMonitoring $true
+
       - name: Keep line endings as committed
         working-directory: .
         run: git config --global core.autocrlf false
@@ -179,6 +193,11 @@ jobs:
           retention-days: 14
           compression-level: 0
           if-no-files-found: error
+
+      - name: Defender real-time scan on again
+        continue-on-error: true
+        shell: pwsh
+        run: Set-MpPreference -DisableRealtimeMonitoring $false
 
       - name: Smoke test (headless start, profile in %APPDATA%\Hune)
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.smoke }}
