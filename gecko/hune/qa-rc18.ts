@@ -1477,7 +1477,7 @@ export async function checkRc18DefaultBookmarks(
 // ------------------------------------------------------------ site panel
 
 /** The open site panel, measured: lines, columns, boxes, type, clipping. */
-const PANEL = `
+export const PANEL = `
   const p = document.getElementById("trustpanel-popup");
   if (!p || p.state !== "open") return { state: p?.state ?? "none" };
   const pr = p.getBoundingClientRect();
