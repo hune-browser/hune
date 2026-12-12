@@ -640,8 +640,10 @@
 
 /* RC15: Firefox adds a "+n" counter under the selected tab of a folded
    group with a line in the group's colour; Hune's count is on the folder's
-   row already. */
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder] > .tab-group-overflow-count-container {
+   row already. RC19 (Thomas, shot 83): in icons only too, where its "+1"
+   with its line, cut beside the column, read as a tab that did not go;
+   the tile says it is a folder, its tabs come back when it opens. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"] tab-group[hune-folder] > .tab-group-overflow-count-container {
   display: none !important;
 }
 

@@ -38,6 +38,7 @@ import * as path from "@std/path";
 import { existsSync } from "@std/fs";
 import { encodeHex } from "@std/encoding/hex";
 import { applyHune, findEngineNames, type Target } from "./apply.ts";
+import { PRIVATE_ICON_GROUP, replaceIconGroup } from "./exe-icons.ts";
 import { installLangpacks } from "./langpacks.ts";
 import { packOmni } from "./omni.ts";
 import { findDevUrls } from "./devurls.ts";
@@ -529,6 +530,13 @@ async function main(): Promise<void> {
         path.join(ROOT, "hune", "branding", "icons", "private", "private.ico"),
       ]);
     }
+    // RC19 (shot 86): Gecko gives a private window hune.exe's icon group 5
+    // (its taskbar button), which rcedit leaves as the runtime's mask.
+    replaceIconGroup(
+      path.join(binDir, "hune.exe"),
+      PRIVATE_ICON_GROUP,
+      path.join(ROOT, "hune", "branding", "icons", "private", "private.ico"),
+    );
   }
 
   const version = huneVersion();

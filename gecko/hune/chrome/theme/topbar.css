@@ -373,13 +373,20 @@
    13 px for the rows (12 px muted for the explanations). Hune's colours
    and shapes, no Firefox illustration; every function and string is
    Firefox's (the trackers' sentence is read for its number and kept for
-   screen readers). */
+   screen readers).
+   RC19 (Thomas, shots 84 and 85: rows, buttons and the back button far too
+   big): the same column and line, tighter. A 344 px panel, 36 px rows
+   (--hune-site-row), the card and the rows 12 px inside, a 24 px "Show
+   all", the trackers' view with a 32 px back button and 36 px rows; the
+   titles 14 px. */
 :root[hune-theme] #trustpanel-popup {
   --hune-site-icon-col: 28px;
-  --hune-site-inset: 16px;
+  --hune-site-inset: 12px;
+  --hune-site-row: 36px;
   --hune-site-text: calc(var(--hune-site-inset) + var(--hune-site-icon-col) + 12px);
-  --menu-panel-width: 384px;
-  --menu-panel-width-wide: 384px;
+  --menu-panel-width: 344px;
+  --menu-panel-width-wide: 344px;
+  --controlcenter-popup-content-width: 344px;
   font: 400 var(--t-ui)/var(--l-ui) var(--font-sans);
   color: var(--text);
 }
@@ -402,7 +409,7 @@
   align-items: center;
   gap: 12px;
   min-width: 0;
-  min-height: 44px;
+  min-height: 40px;
   position: relative;
   padding-inline: var(--hune-site-text) 8px;
 }
@@ -425,7 +432,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 600 15px/20px var(--font-sans);
+  font: 600 14px/20px var(--font-sans);
   letter-spacing: -.005em;
   color: var(--text);
 }
@@ -434,7 +441,7 @@
   --hune-chip-ink: var(--tint-sage-ink);
   flex: 1 0 100%;
   max-width: none;
-  min-height: 36px;
+  min-height: 32px;
   margin: 0 !important;
   padding-block: 0;
   padding-inline: var(--hune-site-inset) 12px !important;
@@ -484,7 +491,7 @@
   opacity: .7;
 }
 
-/* The protection card: one tint, one rounding, 16 px inside. */
+/* The protection card: one tint, one rounding, 12 px inside. */
 :root[hune-theme] #trustpanel-graphic-section {
   --hune-site-bg: var(--tint-sage);
   --hune-site-ink: var(--tint-sage-ink);
@@ -562,7 +569,7 @@
 :root[hune-theme] #trustpanel-graphic-section .trustpanel-header {
   margin: 0;
   color: var(--hune-site-ink) !important;
-  font: 600 15px/20px var(--font-sans);
+  font: 600 14px/20px var(--font-sans);
 }
 
 :root[hune-theme] #trustpanel-graphic-section :is(#trustpanel-description, #trustpanel-graphic-section-text > label:not(.trustpanel-header), #trustpanel-insecure-section > label:not(.trustpanel-header)) {
@@ -575,8 +582,8 @@
 /* Under a hairline, the parts of the card that follow its head (the
    trackers, the warning of a page not secure): on the card, not cards. */
 :root[hune-theme] #trustpanel-graphic-section .trustpanel-card-divided {
-  margin: 14px 0 0;
-  padding: 12px 0 0;
+  margin: 10px 0 0;
+  padding: 8px 0 0;
   border: 0 !important;
   border-top: 1px solid color-mix(in srgb, var(--hune-site-ink) 20%, transparent) !important;
   border-radius: 0 !important;
@@ -650,8 +657,9 @@
 }
 
 :root[hune-theme] #trustpanel-blocker-see-all::part(button) {
-  min-height: 28px;
-  padding: 0 12px;
+  min-height: 24px;
+  height: 24px;
+  padding: 0 10px;
   border: 0;
   border-radius: 999px;
   background: color-mix(in srgb, var(--hune-site-ink) 14%, transparent);
@@ -676,8 +684,8 @@
 
 /* The protection switch: a plain row, its words on the text line. */
 :root[hune-theme] #trustpanel-toggle-section {
-  margin: 8px 8px 0;
-  padding-block: 10px;
+  margin: 4px 8px 0;
+  padding-block: 8px;
   padding-inline: var(--hune-site-text) 12px;
   border-radius: 0;
   background: none;
@@ -697,14 +705,14 @@
 }
 
 :root[hune-theme] #trustpanel-etp-description {
-  margin: 4px 0 0;
+  margin: 2px 0 0;
   color: var(--muted);
   font-size: var(--t-sm);
   line-height: var(--l-sm);
 }
 
 :root[hune-theme] #trustpanel-popup toolbarseparator {
-  margin: 4px 16px;
+  margin: 4px 12px;
   padding: 0;
   border: 0;
   height: 1px;
@@ -716,10 +724,10 @@
   padding: 0;
 }
 
-/* The actions: 44 px rows, the icon in the column, the words on the text
+/* The actions: 36 px rows, the icon in the column, the words on the text
    line, the arrow at the end. */
 :root[hune-theme] #trustpanel-popup .subviewbutton:not(#trustpanel-popup-connection) {
-  min-height: 44px;
+  min-height: var(--hune-site-row);
   margin: 0 8px;
   padding-block: 0;
   padding-inline: var(--hune-site-inset) 12px;
@@ -776,6 +784,31 @@
 
 :root[hune-theme] #trustpanel-privacy-link {
   --hune-site-row-icon: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%2016'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M3%204.5h5M11%204.5h2M3%2011.5h2M8%2011.5h5'/%3E%3Ccircle%20cx='9.5'%20cy='4.5'%20r='1.5'/%3E%3Ccircle%20cx='6.5'%20cy='11.5'%20r='1.5'/%3E%3C/svg%3E");
+}
+
+/* A subview's head (the trackers' view, shot 85): a 32 px back button on
+   the column, the title in the row's type. */
+:root[hune-theme] #trustpanel-popup .panel-header {
+  min-height: 0;
+  padding: 6px 8px;
+  gap: 8px;
+}
+
+:root[hune-theme] #trustpanel-popup .panel-header > h1 {
+  font: 600 var(--t-ui)/var(--l-ui) var(--font-sans);
+}
+
+:root[hune-theme] #trustpanel-popup .panel-header > .subviewbutton-back:not(#trustpanel-popup-connection) {
+  flex: none;
+  box-sizing: border-box;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  margin: 0;
+  margin-inline-start: calc(var(--hune-site-inset) - 2px);
+  padding: 8px;
+  justify-content: center;
 }
 
 :root[hune-theme] #trustpanel-popup-mainView > :last-child {
