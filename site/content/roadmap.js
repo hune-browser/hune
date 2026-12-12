@@ -24,11 +24,11 @@ export const phases = [
   },
   {
     n: 3,
-    name: 'v0.9, then v1.0',
+    name: 'The v1 candidate, then v1.0',
     outcome: 'The first public build: Windows, signed, with this site pointing at it.',
-    summary: 'v0.9 fixes what the first real-use test found. v1.0 is the first public, signed Windows build. No public build exists yet.',
+    summary: 'The v1 candidate is in its last hand test on Windows. v1.0 is the first public, signed Windows build. No public build exists yet.',
     status: 'now',
-    items: ['v0.9: fixes from real use', 'v1.0: a signed Windows build', 'This site pointing at the release'],
+    items: ['The v1 candidate: last hand test', 'v1.0: a signed Windows build', 'This site pointing at the release'],
   },
   {
     n: 4,
@@ -41,7 +41,7 @@ export const phases = [
 ];
 
 // What is being worked on right now, shown at the top of the roadmap
-export const focus = 'v0.9, the fixes from real use, then v1.0: the first public, signed Windows build.';
+export const focus = 'The v1 candidate, in its last hand test on Windows, then v1.0: the first public, signed Windows build.';
 
 export const statusLabel = { done: 'Done', now: 'In progress', next: 'Up next', later: 'Planned' };
 

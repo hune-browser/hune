@@ -191,7 +191,7 @@
 /* A tick when done, a ring when in progress or next */
 .m-road-items li::before { content: ""; position: absolute; left: 1px; top: 5px; width: 9px; height: 9px; box-sizing: border-box; border-radius: 50%; border: 1.3px solid var(--line-2); }
 .m-road-step[data-status="done"] .m-road-items li::before { left: 3px; top: 3px; width: 5px; height: 9px; border-radius: 0; border: solid var(--text); border-width: 0 1.6px 1.6px 0; rotate: 45deg; }
-.m-road-step[data-status="now"] .m-road-items li::before { border-color: var(--dusk); }
+.m-road-step[data-status="now"] .m-road-items li::before { border-color: var(--dusk-ink); }
 
 .m-road-links { margin: clamp(32px, 4vw, 48px) 0 0; display: flex; flex-wrap: wrap; gap: 12px 32px; }
 .m-road-links a { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
@@ -279,3 +279,22 @@
   .m-manifesto, .m-scenes { height: auto; }
   .m-pin { position: static; height: auto; padding-block: clamp(72px, 9vw, 120px); }
 }
+
+/* Roadmap plates at night (audit #114): the sand plate of the day turned brown, and the "now" plate (accent = sand) stayed
+   a bright cream block on the dark page. At night the done plate is a plain card and the "now" plate a violet-tinted one. */
+[data-theme="night"] .m-road-step[data-status="done"] .m-road-card { background: var(--surface); }
+[data-theme="night"] .m-road-step[data-status="now"] .m-road-card {
+  background: color-mix(in srgb, var(--dusk) 16%, var(--surface));
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dusk) 38%, transparent);
+}
+[data-theme="night"] .m-road-step[data-status="now"] .m-road-out,
+[data-theme="night"] .m-road-step[data-status="now"] .m-road-items li { color: var(--text-2); }
+
+/* The try-it stage (Features.js): always shown, the replica inside it sets its own height */
+.m-show-stage.m-demo-stage { display: block; margin-top: clamp(28px, 4vw, 40px); aspect-ratio: auto; max-height: none; }
+.m-show-item { cursor: pointer; }
+@media (min-width: 900px) and (prefers-reduced-motion: no-preference) {
+  .js .m-show-stage.m-demo-stage { margin-top: 0; aspect-ratio: auto; max-height: none; }
+}
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

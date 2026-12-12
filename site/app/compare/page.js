@@ -3,7 +3,7 @@ import { Footer } from '../../components/sections/Footer';
 import { BrowserLogo } from '../../components/BrowserLogo';
 import { CompareTable } from '../../components/CompareTable';
 import { repo } from '../../components/links';
-import { CHECKED, columns, rows, groups, notShipped, measured, measuredWarm } from '../../content/compare';
+import { CHECKED, columns, rows, groups, notShipped, measured, measuredWarm, verdict } from '../../content/compare';
 import '../sections.css';
 import '../roadmap/roadmap.css';
 import './compare.css';
@@ -30,6 +30,18 @@ export default function Compare() {
             dashed ring where it could not be confirmed on an official page: those are never guessed. Checked on {CHECKED}.
           </p>
         </header>
+
+        <section aria-labelledby="c-verdict-title" className="c-block c-first">
+          <h2 id="c-verdict-title" className="c-h">Where Hune stands</h2>
+          <div className="c-take">
+            {verdict.map(([h, b]) => (
+              <div key={h}>
+                <h3 className="c-sub c-sub-first">{h}</h3>
+                <p className="c-text">{b}</p>
+              </div>
+            ))}
+          </div>
+        </section>
 
         <section aria-labelledby="c-table-title" className="c-block c-first">
           <h2 id="c-table-title" className="sr-only">Feature by feature</h2>

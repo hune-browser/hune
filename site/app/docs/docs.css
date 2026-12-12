@@ -13,7 +13,7 @@
 .d-nav ol { margin: 0; padding: 0; list-style: none; border-left: 1px solid var(--line); }
 .d-nav a { display: block; margin-left: -1px; padding: 7px 14px; border-left: 2px solid transparent; font-size: 14.5px; line-height: 1.35; color: var(--text-2); transition: color .25s, border-color .25s; }
 .d-nav a:hover { color: var(--text); }
-.d-nav a[aria-current="true"] { color: var(--text); font-weight: 500; border-left-color: var(--dusk); }
+.d-nav a[aria-current="true"] { color: var(--text); font-weight: 500; border-left-color: var(--dusk-ink); }
 
 .d-sec { padding-bottom: clamp(48px, 6vw, 80px); scroll-margin-top: 96px; }
 .d-sec + .d-sec { padding-top: clamp(40px, 5vw, 64px); border-top: 1px solid var(--line); }

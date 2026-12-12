@@ -337,3 +337,11 @@ export const measuredWarm = {
     'Zen’s start time still includes its page being loaded through the test driver: close, not identical. DuckDuckGo is only in the first-start table: it cannot be driven this way.',
   ],
 };
+
+// The short, honest reading of the measured tables, shown above the feature table.
+export const verdict = [
+  ['Ahead of Zen', 'Less memory at idle (287 MB against 329 MB) and with ten tabs (337 against 368), a faster start (1.1 s against 1.7 s), fewer processes.'],
+  ['Behind Firefox 133', 'Less memory for Firefox at idle (219 MB against 287 MB), a faster start (0.85 s) and a faster JavaScript test. Hune runs a newer engine, so the builds differ.'],
+  ['Behind Chrome and Edge', 'About two and a half times their memory at idle and about three times slower to start. Hune uses fewer processes with ten tabs and loads the heavy page faster.'],
+  ['How to read it', 'One PC, one method, medians of five rounds, measured on release candidate 11. The figures below are the proof; they will be redone on the final build.'],
+];
