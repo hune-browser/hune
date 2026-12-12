@@ -665,6 +665,8 @@
   background: color-mix(in srgb, var(--hune-site-ink) 14%, transparent);
   color: var(--hune-site-ink);
   font: 600 var(--t-sm)/var(--l-sm) var(--font-sans);
+  /* RC19: moz-button's own size won over the shorthand (13 px on CI). */
+  font-size: var(--t-sm) !important;
   white-space: nowrap;
   box-shadow: none;
 }
