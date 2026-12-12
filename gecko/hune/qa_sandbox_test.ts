@@ -174,7 +174,10 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
     '"taskkill"':
       "stops the bench's own browser processes (its pid tree, never others)",
   },
-  "check.ts": { "Deno.execPath()": "runs deno tests" },
+  "check.ts": {
+    "Deno.execPath()": "runs deno tests",
+    '"git"': "lists the changed files (--fast)",
+  },
   "compare.ts": { '"powershell"': "reads a file version" },
   "installer.ts": { "iscc": "Inno Setup compiler" },
   "measure.ts": { '"powershell"': "reads a file version, takes a screenshot" },

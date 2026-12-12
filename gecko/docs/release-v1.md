@@ -170,10 +170,22 @@ none is open on 2026-12-08 (`gh pr list`); the older branches stay.
 
 ## 5. Tag and release
 
-On `main`, at the merge commit (green checks, version `1.0.0` in it):
+On `main`, at the merge commit (green checks), with the notes head below
+saved in a file (`releases.md`, "How to ship 1.0.1", for what it does):
 
 ```
 git switch main && git pull --ff-only
+cd gecko
+deno task release 1.0.0 --notes ../notes-1.0.0.md --dry-run   # read it
+deno task release 1.0.0 --notes ../notes-1.0.0.md --yes
+```
+
+It bumps `version.json` (step 2's table: `TESTER.md` too; `AGENTS.md`,
+`signpath-application.md` and the releases doc header stay by hand),
+writes `CHANGELOG.md`, waits for the release commit's checks and tags
+`v1.0.0` with `rollout: 100`. By hand it would be:
+
+```
 jq -r .version gecko/hune/version.json         # 1.0.0
 git tag -a v1.0.0 -m "Hune 1.0.0" -m "rollout: 100"
 git push origin v1.0.0

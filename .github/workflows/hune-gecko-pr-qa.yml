@@ -1,0 +1,33 @@
+# One click for the Windows test pass on a pull request: add a label.
+#
+#   qa:full    every QA check and the visual bench (about 17 minutes)
+#   qa:smoke   the smoke preset, no visual bench (about 10 minutes)
+#
+# Only people who can label (maintainers) start it. The pass builds the
+# pull request's merge commit, never signs or publishes anything, and runs
+# with a read-only token (hune-gecko-test.yml). Remove and add the label
+# again to run it on new commits.
+
+name: "Hune Gecko: PR test pass"
+
+on:
+  pull_request:
+    branches: [gecko, main]
+    types: [labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  full:
+    if: ${{ github.event.label.name == 'qa:full' }}
+    uses: ./.github/workflows/hune-gecko-test.yml
+    with:
+      visual: true
+
+  smoke:
+    if: ${{ github.event.label.name == 'qa:smoke' }}
+    uses: ./.github/workflows/hune-gecko-test.yml
+    with:
+      visual: false
+      qa_preset: smoke

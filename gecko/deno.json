@@ -89,6 +89,8 @@
     "autotest": "deno run -A hune/autotest.ts run",
     "autotest:quick": "deno run -A hune/autotest.ts run --quick",
     "release": "deno run -A hune/release-cut.ts",
+    "check:fast": "deno run -A hune/check.ts --fast",
+    "dev:chrome": "deno run -A hune/dev-chrome.ts",
     "test:host": "deno test --allow-read --allow-write tools/src/ tools/design-matrix/",
     "test:docs-pipeline": "deno test --allow-read --allow-write --allow-net=127.0.0.1 tools/docs-pipeline/",
     "test:smoke": "deno run -A tools/src/smoke_runner.ts",

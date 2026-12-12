@@ -5,6 +5,13 @@
 // keeps Floorp's checks (`deno task test:host`). Works on Windows and Linux.
 //
 //   deno run -A hune/check.ts
+//   deno task check:fast        (hune/check.ts --fast [--base <ref>])
+//
+// --fast is for the edit loop, not a gate: format, lint and types of the
+// files changed since <base> (default origin/gecko, plus the uncommitted
+// ones), then only the test steps whose name matches a changed file (a
+// change to qa-rc18.ts runs rc18_test.ts), four at a time. Commits and CI
+// still need the full run.
 
 const FEATURES = [
   "hune-theme",
@@ -132,8 +139,70 @@ const STEPS: [string, string[]][] = [
   ["rc19 tests", ["test", "-A", SLOPPY, "hune/rc19_test.ts"]],
 ];
 
-let failed = 0;
-for (const [name, args] of STEPS) {
+/** Files changed since `base` and not committed, relative to gecko/. */
+function changedFiles(base: string): string[] {
+  const git = (args: string[]) =>
+    new TextDecoder().decode(
+      new Deno.Command("git", { args, stdout: "piped", stderr: "null" })
+        .outputSync().stdout,
+    );
+  const prefix = git(["rev-parse", "--show-prefix"]).trim();
+  const names = [
+    ...git(["diff", "--name-only", `${base}...HEAD`]).split("\n"),
+    ...git(["diff", "--name-only", "HEAD"]).split("\n"),
+    ...git(["ls-files", "--others", "--exclude-standard"]).split("\n")
+      .map((f) => f && `${prefix}${f}`),
+  ];
+  return [...new Set(names.map((f) => f.trim()).filter(Boolean))]
+    .filter((f) => f.startsWith(prefix))
+    .map((f) => f.slice(prefix.length));
+}
+
+/** The fast plan: checks of the changed files, tests that match them. */
+export function fastSteps(
+  changed: string[],
+  steps: [string, string[]][],
+): [string, string[]][] {
+  const ts = changed.filter((f) =>
+    /\.(ts|tsx|mts)$/.test(f) && (f.startsWith("hune/") ||
+      FEATURES.some((d) => f.startsWith(`${d}/`))) &&
+    (() => {
+      try {
+        return Deno.statSync(f).isFile;
+      } catch {
+        return false;
+      }
+    })()
+  );
+  const out: [string, string[]][] = [];
+  if (ts.length) {
+    out.push(["format (changed)", ["fmt", "--check", ...ts]]);
+    out.push(["lint (changed)", ["lint", ...ts]]);
+    out.push(["types (changed)", ["check", SLOPPY, ...ts]]);
+  }
+  const stems = (args: string[]) =>
+    args.filter((a) => a.endsWith("_test.ts")).map((a) =>
+      a.replace(/^hune\//, "").replace(/_test\.ts$/, "")
+    );
+  for (const step of steps) {
+    if (step[1][0] !== "test") continue;
+    const s = stems(step[1]);
+    const hit = changed.some((f) => {
+      const base = f.split("/").pop()!.replace(/\.[^.]+$/, "");
+      return s.some((stem) =>
+        f === `hune/${stem}_test.ts` || base === stem ||
+        base.replace(/^qa-/, "") === stem ||
+        (stem.length > 3 && f.includes(stem))
+      );
+    });
+    if (hit) out.push(step);
+  }
+  return out;
+}
+
+async function runStep(
+  [name, args]: [string, string[]],
+): Promise<boolean> {
   const started = Date.now();
   const out = await new Deno.Command(Deno.execPath(), {
     args,
@@ -143,11 +212,37 @@ for (const [name, args] of STEPS) {
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
   console.log(`${out.success ? "ok  " : "FAIL"} ${name} (${seconds} s)`);
   if (!out.success) {
-    failed++;
     const text = new TextDecoder().decode(out.stdout) +
       new TextDecoder().decode(out.stderr);
     console.log(text.split("\n").slice(-30).join("\n"));
   }
+  return out.success;
 }
-console.log(failed ? `${failed} step(s) failed` : "all checks passed");
-Deno.exit(failed ? 1 : 0);
+
+if (import.meta.main) {
+  let failed = 0;
+  if (Deno.args.includes("--fast")) {
+    const i = Deno.args.indexOf("--base");
+    const base = i >= 0 ? Deno.args[i + 1] : "origin/gecko";
+    const changed = changedFiles(base);
+    const plan = fastSteps(changed, STEPS);
+    console.log(
+      `fast check: ${changed.length} changed file(s) since ${base}, ${plan.length} step(s)`,
+    );
+    const queue = [...plan];
+    await Promise.all(
+      Array.from({ length: 4 }, async () => {
+        while (queue.length) if (!(await runStep(queue.shift()!))) failed++;
+      }),
+    );
+    console.log(
+      failed
+        ? `${failed} step(s) failed`
+        : "fast checks passed (before a commit: deno run -A hune/check.ts)",
+    );
+  } else {
+    for (const step of STEPS) if (!(await runStep(step))) failed++;
+    console.log(failed ? `${failed} step(s) failed` : "all checks passed");
+  }
+  Deno.exit(failed ? 1 : 0);
+}
