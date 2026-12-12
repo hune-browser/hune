@@ -320,51 +320,228 @@
    }
   },
   "colour": {
-   "start": "colour-dusk",
-   "alt": "The Hune window with a coloured space. Pick another colour to see the window take it.",
-   "controlsLabel": "Space colour",
-   "controls": [
-    {
-     "label": "Orange",
-     "swatch": "#E0763A",
-     "to": "colour-dusk"
-    },
-    {
-     "label": "Rose",
-     "swatch": "#D2697D",
-     "to": "colour-rose"
-    },
-    {
-     "label": "Sage",
-     "swatch": "#6F9A6B",
-     "to": "colour-sage"
-    },
-    {
-     "label": "Blue",
-     "swatch": "#4C8CC4",
-     "to": "colour-sky"
-    },
-    {
-     "label": "Violet",
-     "swatch": "#8C7BD6",
-     "to": "colour-violet"
-    }
-   ],
+   "start": "edit-dusk",
+   "alt": "The Hune space card, with the colour palette. Click a colour to see the window take it.",
    "states": {
-    "colour-dusk": {
-     "hot": []
+    "edit-dusk": {
+     "hot": [
+      {
+       "label": "Orange colour",
+       "x": 34.03,
+       "y": 59.33,
+       "w": 1.94,
+       "h": 3.11,
+       "to": "edit-dusk"
+      },
+      {
+       "label": "Rose colour",
+       "x": 36.67,
+       "y": 59.33,
+       "w": 1.94,
+       "h": 3.11,
+       "to": "edit-rose"
+      },
+      {
+       "label": "Sage colour",
+       "x": 41.94,
+       "y": 59.33,
+       "w": 1.94,
+       "h": 3.11,
+       "to": "edit-sage"
+      },
+      {
+       "label": "Blue colour",
+       "x": 47.22,
+       "y": 59.33,
+       "w": 1.94,
+       "h": 3.11,
+       "to": "edit-sky"
+      },
+      {
+       "label": "Violet colour",
+       "x": 49.86,
+       "y": 59.33,
+       "w": 1.94,
+       "h": 3.11,
+       "to": "edit-violet"
+      }
+     ]
     },
-    "colour-rose": {
-     "hot": []
+    "edit-rose": {
+     "hot": [
+      {
+       "label": "Orange colour",
+       "x": 34.03,
+       "y": 59.33,
+       "w": 1.94,
+       "h": 3.11,
+       "to": "edit-dusk"
+      },
+      {
+       "label": "Rose colour",
+       "x": 36.67,
+       "y": 59.33,
+       "w": 1.94,
+       "h": 3.11,
+       "to": "edit-rose"
+      },
+      {
+       "label": "Sage colour",
+       "x": 41.94,
+       "y": 59.33,
+       "w": 1.94,
+       "h": 3.11,
+       "to": "edit-sage"
+      },
+      {
+       "label": "Blue colour",
+       "x": 47.22,
+       "y": 59.33,
+       "w": 1.94,
+       "h": 3.11,
+       "to": "edit-sky"
+      },
+      {
+       "label": "Violet colour",
+       "x": 49.86,
+       "y": 59.33,
+       "w": 1.94,
+       "h": 3.11,
+       "to": "edit-violet"
+      }
+     ]
     },
-    "colour-sage": {
-     "hot": []
+    "edit-sage": {
+     "hot": [
+      {
+       "label": "Orange colour",
+       "x": 34.03,
+       "y": 59.33,
+       "w": 1.94,
+       "h": 3.11,
+       "to": "edit-dusk"
+      },
+      {
+       "label": "Rose colour",
+       "x": 36.67,
+       "y": 59.33,
+       "w": 1.94,
+       "h": 3.11,
+       "to": "edit-rose"
+      },
+      {
+       "label": "Sage colour",
+       "x": 41.94,
+       "y": 59.33,
+       "w": 1.94,
+       "h": 3.11,
+       "to": "edit-sage"
+      },
+      {
+       "label": "Blue colour",
+       "x": 47.22,
+       "y": 59.33,
+       "w": 1.94,
+       "h": 3.11,
+       "to": "edit-sky"
+      },
+      {
+       "label": "Violet colour",
+       "x": 49.86,
+       "y": 59.33,
+       "w": 1.94,
+       "h": 3.11,
+       "to": "edit-violet"
+      }
+     ]
     },
-    "colour-sky": {
-     "hot": []
+    "edit-sky": {
+     "hot": [
+      {
+       "label": "Orange colour",
+       "x": 34.03,
+       "y": 59.33,
+       "w": 1.94,
+       "h": 3.11,
+       "to": "edit-dusk"
+      },
+      {
+       "label": "Rose colour",
+       "x": 36.67,
+       "y": 59.33,
+       "w": 1.94,
+       "h": 3.11,
+       "to": "edit-rose"
+      },
+      {
+       "label": "Sage colour",
+       "x": 41.94,
+       "y": 59.33,
+       "w": 1.94,
+       "h": 3.11,
+       "to": "edit-sage"
+      },
+      {
+       "label": "Blue colour",
+       "x": 47.22,
+       "y": 59.33,
+       "w": 1.94,
+       "h": 3.11,
+       "to": "edit-sky"
+      },
+      {
+       "label": "Violet colour",
+       "x": 49.86,
+       "y": 59.33,
+       "w": 1.94,
+       "h": 3.11,
+       "to": "edit-violet"
+      }
+     ]
     },
-    "colour-violet": {
-     "hot": []
+    "edit-violet": {
+     "hot": [
+      {
+       "label": "Orange colour",
+       "x": 34.03,
+       "y": 59.33,
+       "w": 1.94,
+       "h": 3.11,
+       "to": "edit-dusk"
+      },
+      {
+       "label": "Rose colour",
+       "x": 36.67,
+       "y": 59.33,
+       "w": 1.94,
+       "h": 3.11,
+       "to": "edit-rose"
+      },
+      {
+       "label": "Sage colour",
+       "x": 41.94,
+       "y": 59.33,
+       "w": 1.94,
+       "h": 3.11,
+       "to": "edit-sage"
+      },
+      {
+       "label": "Blue colour",
+       "x": 47.22,
+       "y": 59.33,
+       "w": 1.94,
+       "h": 3.11,
+       "to": "edit-sky"
+      },
+      {
+       "label": "Violet colour",
+       "x": 49.86,
+       "y": 59.33,
+       "w": 1.94,
+       "h": 3.11,
+       "to": "edit-violet"
+      }
+     ]
     }
    }
   }
