@@ -3360,4 +3360,7 @@ problem below reproduced.
   runtime's logo, 1100 to 1107 Firefox's.
 - QA: `hune/qa-rc19.ts`, `hune/rc19_test.ts`. CI 48973769736 (RC18 code),
   48975379057 (fixes; "Show all" type and the icon reference fixed after),
-  full QA 48977290756.
+  full QA 48977290756 (green but two known flakes and rc19-site-panel,
+  which read moz-button's bare <button>, 13 px, not its pill: the measure
+  fixed), 48980163852 (rc19-site-panel, rc19-private-icon and the flakes
+  rc14-import-icons, urlbar-typed alone: green).
