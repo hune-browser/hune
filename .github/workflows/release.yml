@@ -379,11 +379,13 @@ jobs:
         shell: pwsh
         run: Set-MpPreference -DisableRealtimeMonitoring $false
 
+      # Run once more 15 s later if it fails (the first-start flake of #49,
+      # seen in dry run 48991088063): a second failure stops the release.
       - name: Smoke test
-        run: deno run -A hune/smoke.ts --target windows --url about:blank
+        run: deno run -A hune/qa.ts step smoke "blocks daily use" --retry --out _dist/hune-qa -- deno run -A hune/smoke.ts --target windows --url about:blank
 
       - name: Session smoke test
-        run: deno run -A hune/session-smoke.ts --target windows
+        run: deno run -A hune/qa.ts step session-smoke "blocks daily use" --retry --out _dist/hune-qa -- deno run -A hune/session-smoke.ts --target windows
 
       - name: No upstream names in the built package
         run: deno run -A hune/strings.ts --check
