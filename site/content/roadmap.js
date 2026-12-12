@@ -50,6 +50,14 @@ export const statusLabel = { done: 'Done', now: 'In progress', next: 'Up next', 
 // what changed and why it matters, with one link to the change on GitHub.
 export const releases = [
   {
+    milestone: 'Hune 1.0',
+    date: '2026-12-12',
+    title: 'Hune 1.0.0',
+    summary: 'Built on Firefox 161.0, with its security fixes: https://www.mozilla.org/security/known-vulnerabilities/firefox/',
+    points: [],
+    sha: '585adb501d0039a00ad43c608b6a775a4c8c2037',
+  },
+  {
     milestone: 'Redesign',
     date: '2026-12-06',
     title: 'The redesigned interface, in twelve languages',
