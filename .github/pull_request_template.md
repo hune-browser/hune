@@ -12,7 +12,7 @@ From `gecko/`:
 - [ ] `deno task test:host`
 - [ ] Other (package built, `hune/smoke.ts`, `hune/strings.ts --check`):
 
-Windows test pass: add the label `qa:smoke` (smoke preset, about 10 min) or
+Windows test pass: add the label `qa:smoke` (smoke preset, about 13 min) or
 `qa:full` (every check and the visual bench, about 17 min). A check that
 failed once and passed when run again alone is listed as flaky in the run's
 summary: say here if this change could touch it.

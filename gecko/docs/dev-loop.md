@@ -48,8 +48,8 @@ bench on parallel runners that install that same build.
 | Run | Command | Time |
 | --- | --- | --- |
 | Everything (QA and visual bench) | `gh workflow run hune-gecko-test.yml --ref <branch>` | about 17 min (was about 28) |
-| One area, no visual bench | `... -f qa_preset=zoom -f visual=false` | about 9 min (was about 13 to 16) |
-| A few named checks | `... -f qa_only=urlbar-typed,rc18-fades -f visual=false` | about 8 min |
+| One area, no visual bench | `... -f qa_preset=zoom -f visual=false` | about 13 min on 1 QA runner (was about 16 on 5) |
+| A few named checks | `... -f qa_only=urlbar-typed,rc18-fades -f visual=false` | about 12 min |
 | On a pull request | label it `qa:smoke` or `qa:full` | as above |
 | Every night on the default branch | `hune-gecko-nightly.yml` (only when it moved) | about 17 min |
 
@@ -88,7 +88,10 @@ Before: the last 21 runs of the Windows test (2026-12-11 and 12), full runs
 26.9 to 29.1 min (median 28.0), runs of a few checks about 16 min, 14 of 21
 red. After, on `ci-release-automation`: full run 17.2 min, green with one
 flaky check caught (`logo-plates`), run 48988884467; one area without the
-visual bench, see the table above.
+visual bench (`qa_preset=zoom`, 6 checks) 12.7 min on one QA runner
+instead of five, run 48991313618. A fast run is bounded by the build
+(3 min) and the test job's own steps (check.ts, installer, session: 5.5
+min), not by the QA.
 
 | Where the time went (before) | Change | Now |
 | --- | --- | --- |

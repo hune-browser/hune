@@ -1,7 +1,7 @@
 # One click for the Windows test pass on a pull request: add a label.
 #
 #   qa:full    every QA check and the visual bench (about 17 minutes)
-#   qa:smoke   the smoke preset, no visual bench (about 10 minutes)
+#   qa:smoke   the smoke preset, no visual bench (about 13 minutes)
 #
 # Only people who can label (maintainers) start it. The pass builds the
 # pull request's merge commit, never signs or publishes anything, and runs
