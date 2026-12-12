@@ -1,8 +1,10 @@
 # Cutting v1.0.0
 
-The exact order of the v1.0.0 cut. Nothing here has been run: it waits for
-Thomas's hand test of the installer and his "go" (issue #54). Facts checked
-on 2026-12-08 against `origin`; re-check anything marked "check" right before
+Superseded in its ordering by `v1-issue-audit.md` section C (2026-12-12: RC19
+declared stable, R2 secrets set, an unsigned v1.0.0 first, signed 1.0.1 later,
+no `release/1.x` branch for now, merge through a local branch named without
+`release/`). Read both; this file keeps the detail of each step. Facts below
+were checked on 2026-12-08: re-check anything marked "check" right before
 running it. How a release works in general: `docs/releases.md`.
 
 Placeholders: `$R` is `hune-browser/hune`.
@@ -200,7 +202,7 @@ replace the head with this, from the closed milestone issues and
 
 > Hune 1.0.0, first public release, Windows x64. A browser built on Gecko with
 > its own interface: vertical tabs with folders, spaces, compact mode, split
-> view, a command palette (Ctrl+K), day and night themes, strict tracking
+> view, a command palette (F2), day and night themes, strict tracking
 > protection with uBlock Origin offered at first start, import from Firefox
 > and Chromium browsers, 12 interface languages, mods, signed updates.
 > Built on Firefox 161.0; Floorp's runtime has no 161.0.1 yet, the update
