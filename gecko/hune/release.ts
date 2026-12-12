@@ -11,7 +11,7 @@
 //
 //   deno run -A hune/release.ts keygen                 # prints a new key pair
 //   deno run -A hune/release.ts manifest <version> <file>... > body.json
-//   HUNE_RELEASE_KEY=... deno run -A hune/release.ts sign body.json > hune-release.json
+//   HUNE_RELEASE_KEY=... deno run -A hune/release.ts sign body.json [--notes <tag message file>] > hune-release.json
 //   deno run -A hune/release.ts verify hune-release.json <public-key-b64>
 //   deno run -A hune/release.ts files <version> <Hune folder> <out folder>
 //   deno run -A hune/release.ts rollout hune-release.json <0-100> > body.json
@@ -26,6 +26,10 @@
 // `sign` stamps `seq` with the signing time (UTC milliseconds, always above
 // the body's previous seq): the browser refuses a manifest signed before
 // the newest one it has seen, so an old signed manifest cannot be replayed.
+// `sign --notes` adds the release's short notes, shown in the browser's
+// update card (docs/auto-update.md): lines `note: <text>` of the tag's
+// message in English, `note.fr: <text>` in French (any two-letter
+// language), at most 4 per language of at most 140 characters each.
 //
 // `files` writes the per-file set for updates that download only changed
 // files (docs/releases.md): every file of the folder compressed on its own
@@ -40,9 +44,12 @@ import { existsSync } from "@std/fs";
 import { PACK_LIST, parsePackList } from "./chrome/modules/HunePacksCore.mjs";
 import {
   type IndexFile,
+  NOTES_MAX_CHARS,
+  NOTES_MAX_LINES,
   parseIndex,
   type ReleaseIndex,
   safeRelativePath,
+  validNotes,
 } from "./chrome/modules/HuneUpdateCore.mjs";
 import { collect, securityReasons } from "./notes.ts";
 
@@ -65,6 +72,8 @@ export interface ReleaseBody {
    * in a body not signed yet.
    */
   seq?: number;
+  /** What changed, a few short lines per language (notesFromTag). */
+  notes?: Record<string, string[]>;
 }
 
 /**
@@ -281,6 +290,35 @@ export async function writeFileSet(
   return { index, list };
 }
 
+/**
+ * The update card's notes from a tag message: `note: <text>` (English)
+ * and `note.<lang>: <text>` lines, in order. Undefined when there is none;
+ * throws on a line the browser would refuse (validNotes in
+ * HuneUpdateCore.mjs: English required, at most 4 lines of 140 characters
+ * per language, plain text).
+ */
+export function notesFromTag(
+  message: string,
+): Record<string, string[]> | undefined {
+  const notes: Record<string, string[]> = {};
+  for (const line of message.split(/\r?\n/)) {
+    const m = /^note(?:\.([a-z]{2}))?:\s*(.*?)\s*$/i.exec(line);
+    if (!m) continue;
+    const lang = (m[1] ?? "en").toLowerCase();
+    if (!m[2]) throw new Error(`empty "${line.trim()}" in the tag message`);
+    (notes[lang] ??= []).push(m[2]);
+  }
+  if (!Object.keys(notes).length) return undefined;
+  if (!validNotes(notes)) {
+    throw new Error(
+      `release notes refused: ${
+        JSON.stringify(notes)
+      } (an English "note:" line is needed; at most ${NOTES_MAX_LINES} lines of ${NOTES_MAX_CHARS} characters per language, plain text)`,
+    );
+  }
+  return notes;
+}
+
 async function main(args: string[]): Promise<number> {
   const [cmd, ...rest] = args;
   if (cmd === "keygen") {
@@ -334,13 +372,20 @@ async function main(args: string[]): Promise<number> {
     console.log(initialRollout(rest[0], message, security));
     return 0;
   }
-  if (cmd === "sign" && rest.length === 1) {
+  if (
+    cmd === "sign" &&
+    (rest.length === 1 || (rest.length === 3 && rest[1] === "--notes"))
+  ) {
     const secret = Deno.env.get("HUNE_RELEASE_KEY");
     if (!secret) {
       console.error("HUNE_RELEASE_KEY is not set");
       return 2;
     }
     const body = JSON.parse(await Deno.readTextFile(rest[0])) as ReleaseBody;
+    if (rest[2]) {
+      const notes = notesFromTag(await Deno.readTextFile(rest[2]));
+      if (notes) body.notes = notes;
+    }
     console.log(
       JSON.stringify(await sign(stampSeq(body), decodeBase64(secret)), null, 2),
     );
@@ -367,7 +412,7 @@ async function main(args: string[]): Promise<number> {
     return ok ? 0 : 1;
   }
   console.error(
-    "usage: release.ts keygen | manifest <version> [--rollout <0-100>] <file>... | sign <body.json> | verify <release.json> <public-key> | files <version> <Hune folder> <out folder> | rollout <release.json> <0-100> | initial-rollout <version> [tag message file] [<previous tag or -> <ref>]",
+    "usage: release.ts keygen | manifest <version> [--rollout <0-100>] <file>... | sign <body.json> [--notes <tag message file>] | verify <release.json> <public-key> | files <version> <Hune folder> <out folder> | rollout <release.json> <0-100> | initial-rollout <version> [tag message file] [<previous tag or -> <ref>]",
   );
   return 2;
 }

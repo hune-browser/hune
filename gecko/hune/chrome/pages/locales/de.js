@@ -596,6 +596,8 @@ globalThis.HuneLocales.de = {
   "Check for updates automatically": "Automatisch nach Updates suchen",
   "Check": "Prüfen",
   "Checking…": "Prüfung läuft…",
+  "Download": "Herunterladen",
+  "Restart to update": "Zum Aktualisieren neu starten",
   "Choose a login to see it.": "Wählen Sie eine Anmeldung aus, um sie zu sehen.",
   "Choose your light": "Wählen Sie Ihr Licht",
   "Clear history": "Verlauf löschen",

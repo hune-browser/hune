@@ -1,0 +1,193 @@
+/* The update card (hune/chrome/modules/HuneUpdate.sys.mjs,
+   docs/auto-update.md): bottom right of the window, above the default
+   browser reminder when both show. One ring, no focus taken. */
+
+#hune-update-card {
+  position: fixed;
+  z-index: 2147482000;
+  inset-block-end: 20px;
+  inset-inline-end: 20px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(360px, calc(100% - 40px));
+  padding: 16px;
+  border-radius: var(--hune-r-card, 24px);
+  background: var(--hune-panel, Canvas);
+  color: var(--hune-text, CanvasText);
+  box-shadow: 0 18px 48px var(--hune-card-shadow), 0 0 0 1px var(--hune-card-ring);
+  font: 500 13px/1.35 var(--hune-font, "Red Hat Display"), sans-serif;
+  animation: hune-glance-in .22s var(--hune-ease-soft);
+}
+
+#hune-update-card[above-reminder] {
+  inset-block-end: 84px;
+}
+
+#hune-update-card [hidden] {
+  display: none !important;
+}
+
+.hune-update-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.hune-update-mark {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--hune-r-control, 12px);
+  background: var(--hune-tint-sand);
+}
+
+.hune-update-mark::before {
+  content: "";
+  position: absolute;
+  inset: 10px;
+  background: var(--hune-dusk);
+  mask: url("chrome://hune/content/update-mark.svg") center / contain no-repeat;
+}
+
+.hune-update-words {
+  min-width: 0;
+}
+
+.hune-update-title {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -.005em;
+}
+
+.hune-update-text {
+  margin-block-start: 2px;
+  color: var(--hune-muted);
+  font-size: 12.5px;
+}
+
+.hune-update-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 10px 12px;
+  list-style: none;
+  border-radius: var(--hune-r-control, 12px);
+  background: color-mix(in oklab, var(--hune-tint-sand) 60%, transparent);
+  color: var(--hune-text-2);
+  font-size: 12.5px;
+}
+
+.hune-update-notes > li {
+  position: relative;
+  padding-inline-start: 14px;
+}
+
+.hune-update-notes > li::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 2px;
+  inset-block-start: .55em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--hune-dusk);
+}
+
+.hune-update-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hune-update-bar {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--hune-border);
+}
+
+.hune-update-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--hune-dusk);
+  transition: inline-size .3s var(--hune-ease-soft);
+}
+
+/* No total yet (the install folder is being compared): a gust that runs. */
+.hune-update-bar[indeterminate] > span {
+  inline-size: 35% !important;
+  animation: hune-update-gust 1.4s var(--hune-ease-wind) infinite;
+}
+
+@keyframes hune-update-gust {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(300%); }
+}
+
+.hune-update-amount {
+  flex: none;
+  color: var(--hune-muted);
+  font: 400 11px/1 "JetBrains Mono", ui-monospace, monospace;
+}
+
+.hune-update-amount:empty {
+  display: none;
+}
+
+.hune-update-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.hune-update-actions > button {
+  appearance: none;
+  height: 32px;
+  margin: 0;
+  padding-inline: 14px;
+  border: 0;
+  border-radius: var(--hune-r-control, 12px);
+  background: transparent;
+  color: var(--hune-text, CanvasText);
+  font: inherit;
+  white-space: nowrap;
+}
+
+.hune-update-actions > button:hover {
+  background: var(--hune-hover);
+}
+
+.hune-update-actions > :is(.hune-update-restart, .hune-update-download) {
+  background: var(--hune-accent);
+  color: var(--hune-on-accent);
+}
+
+.hune-update-actions > :is(.hune-update-restart, .hune-update-download):hover {
+  background: color-mix(in oklab, var(--hune-accent) 88%, var(--hune-dusk));
+}
+
+.hune-update-actions > button:focus-visible {
+  outline: 2px solid var(--hune-dusk);
+  outline-offset: 2px;
+}
+
+#hune-update-card[kind="failed"] .hune-update-mark::before {
+  background: var(--hune-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #hune-update-card,
+  .hune-update-bar[indeterminate] > span {
+    animation: none;
+  }
+  .hune-update-bar > span {
+    transition: none;
+  }
+}

@@ -595,6 +595,8 @@ globalThis.HuneLocales.ar = {
   "Check for updates automatically": "التحقق من التحديثات تلقائيا",
   "Check": "تحقق",
   "Checking…": "جارٍ التحقق…",
+  "Download": "تنزيل",
+  "Restart to update": "أعد التشغيل للتحديث",
   "Choose a login to see it.": "اختر تسجيل دخول لعرضه.",
   "Choose your light": "اختر إضاءتك",
   "Clear history": "مسح السجل",

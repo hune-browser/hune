@@ -589,6 +589,8 @@ globalThis.HuneLocales.ko = {
   "Check for updates automatically": "업데이트 자동 확인",
   "Check": "확인",
   "Checking…": "확인 중…",
+  "Download": "다운로드",
+  "Restart to update": "다시 시작하여 업데이트",
   "Choose a login to see it.": "보려면 로그인을 선택하세요.",
   "Choose your light": "낮과 밤 중 고르세요",
   "Clear history": "방문 기록 지우기",

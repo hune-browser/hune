@@ -15,7 +15,8 @@ const SHA256 = /^[0-9a-f]{64}$/;
 /** @typedef {{ name: string, size: number, sha256: string }} ReleaseFile */
 /**
  * @typedef {{ product: string, version: string, date: string,
- *   seq: number, files: ReleaseFile[], rollout?: number }} ReleaseBody
+ *   seq: number, files: ReleaseFile[], rollout?: number,
+ *   notes?: Record<string, string[]> }} ReleaseBody
  *   seq: when the manifest was signed (UTC milliseconds), higher at every
  *   signing; the browser refuses one lower than the highest it has seen
  *   (checkSeq), so an older signed manifest cannot be served again
@@ -96,7 +97,53 @@ export function parseManifest(text) {
   if (!Number.isSafeInteger(body.seq) || body.seq <= 0) {
     throw new Error("manifest seq not understood");
   }
+  if (body.notes !== undefined && !validNotes(body.notes)) {
+    throw new Error("manifest notes not understood");
+  }
   return { body, signature };
+}
+
+/** At most this many lines of notes per language, each this long. */
+export const NOTES_MAX_LINES = 4;
+export const NOTES_MAX_CHARS = 140;
+const NOTES_LANG = /^[a-z]{2}$/;
+// Plain text on one line: no control character, no markup.
+const NOTES_TEXT = /^[^\u0000-\u001f\u007f<>]+$/u;
+
+/**
+ * The signed, optional `notes` of a manifest: what changed, a few short
+ * lines per language (`{ en: [...], fr: [...] }`), English required. The
+ * update card shows them as plain text.
+ * @param {unknown} notes
+ * @returns {boolean}
+ */
+export function validNotes(notes) {
+  if (!notes || typeof notes !== "object" || Array.isArray(notes)) {
+    return false;
+  }
+  const entries = Object.entries(notes);
+  if (!entries.length || !Object.hasOwn(notes, "en")) return false;
+  return entries.every(([lang, lines]) =>
+    NOTES_LANG.test(lang) && Array.isArray(lines) && lines.length >= 1 &&
+    lines.length <= NOTES_MAX_LINES &&
+    lines.every((l) =>
+      typeof l === "string" && l.trim() === l && l.length >= 1 &&
+      l.length <= NOTES_MAX_CHARS && NOTES_TEXT.test(l)
+    )
+  );
+}
+
+/**
+ * The notes' lines for a language (`fr`, `fr-FR`), English otherwise; none
+ * when the manifest has no notes.
+ * @param {Record<string, string[]> | undefined} notes
+ * @param {string} locale
+ * @returns {string[]}
+ */
+export function notesFor(notes, locale) {
+  if (!notes) return [];
+  const lang = String(locale).split("-")[0].toLowerCase();
+  return notes[lang] ?? notes.en ?? [];
 }
 
 /**

@@ -594,6 +594,8 @@ globalThis.HuneLocales.pt = {
   "Check for updates automatically": "Procurar atualizações automaticamente",
   "Check": "Verificar",
   "Checking…": "A verificar…",
+  "Download": "Baixar",
+  "Restart to update": "Reiniciar para atualizar",
   "Choose a login to see it.": "Escolha um início de sessão para o ver.",
   "Choose your light": "Escolha a sua luz",
   "Clear history": "Limpar histórico",

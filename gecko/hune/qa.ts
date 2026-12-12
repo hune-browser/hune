@@ -276,6 +276,12 @@
 //               selected tab shows nothing else of it in icons only; the
 //               site panel's rows, buttons and back button small; the
 //               private window's icon (hune.exe's group 5) Hune's own.
+//   update-popup  the in-app update end to end on a scratch copy (Windows,
+//               hune/qa-update.ts): a local update server and a throwaway
+//               key; a tampered manifest and a tampered file refused
+//               quietly; the card's progress, notes and buttons, day and
+//               night, English and French; only the changed files fetched;
+//               "Restart to update" swaps them and the new Hune starts.
 //   zoom-pan    holding the left button pans a page enlarged by Hune's
 //               zoom by the drag's distance; a click stays a click
 //               (hune/qa-rc13pages.ts).
@@ -516,6 +522,7 @@ import {
   checkRc19PrivateIcon,
   checkRc19SitePanel,
 } from "./qa-rc19.ts";
+import { checkUpdatePopup } from "./qa-update.ts";
 import {
   checkIconFade,
   checkUrlbarTyped,
@@ -566,6 +573,7 @@ export * from "./qa-rc17spacing.ts";
 export * from "./qa-rc17urlbar.ts";
 export * from "./qa-rc18.ts";
 export * from "./qa-rc19.ts";
+export * from "./qa-update.ts";
 export * from "./qa-rules.ts";
 
 /** Runs a command once and describes it as a check result. */
@@ -902,6 +910,7 @@ async function main(): Promise<void> {
   await go("rc19-folder-fold", (d, f) => checkRc19FolderFold(bin, d, f));
   await go("rc19-site-panel", (d, f) => checkRc19SitePanel(bin, d, f));
   await go("rc19-private-icon", (d, f) => checkRc19PrivateIcon(bin, d, f));
+  await go("update-popup", (d, f) => checkUpdatePopup(bin, d, f));
   await go(
     "prelaunch",
     (d, f) => checkPrelaunch(bin, Number(arg("--prelaunch-rounds", "4")), d, f),

@@ -589,6 +589,8 @@ globalThis.HuneLocales.ja = {
   "Check for updates automatically": "更新を自動的に確認",
   "Check": "確認",
   "Checking…": "確認中…",
+  "Download": "ダウンロード",
+  "Restart to update": "再起動して更新",
   "Choose a login to see it.": "表示するにはログインを選択してください。",
   "Choose your light": "明るさを選ぶ",
   "Clear history": "履歴を消去",

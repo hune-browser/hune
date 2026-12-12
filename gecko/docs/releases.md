@@ -134,7 +134,9 @@ without the browser in `HuneUpdateCore.mjs`, tested by
 5. **Alert.** Only then: a dot on the main menu button (sunset orange by
    day, violet by night) and a first entry in the main menu, "Update ready,
    restart to update" (12 languages; English and French written, the
-   others machine-drafted).
+   others machine-drafted). Since 2026-12-12 a card at the bottom right
+   also shows the download's progress and the release's signed notes, then
+   "Restart to update" and "Later" (`docs/auto-update.md`).
 6. **Install, on the user's restart.** The entry asks the open pages if
    Hune may quit; once the quit is certain (`quit-application-granted`) it
    starts `<profile>/hune-update/hune-update.cmd` hidden, and Hune quits.
@@ -191,7 +193,8 @@ an accent; good zip, wrong SHA-256, undeletable `.old`).
 
 Every failure (network, bad shape, bad signature, wrong size or SHA-256,
 unpack, swap) is one `[hune-update]` line in the browser console and shows
-nothing in the window. `hune.update.enabled` = `false` turns it all off.
+nothing in the window, except a failure after the update card showed,
+which turns it into "Update stopped". `hune.update.enabled` = `false` turns it all off.
 Windows only for now; on Linux the updater only says so in the console.
 
 The release workflow fails if the tag's version differs from

@@ -595,6 +595,8 @@ globalThis.HuneLocales.hi = {
   "Check for updates automatically": "अपडेट स्वचालित रूप से जाँचें",
   "Check": "जाँचें",
   "Checking…": "जाँच हो रही है…",
+  "Download": "डाउनलोड करें",
+  "Restart to update": "अपडेट के लिए फिर से शुरू करें",
   "Choose a login to see it.": "देखने के लिए एक लॉगिन चुनें।",
   "Choose your light": "अपनी रोशनी चुनें",
   "Clear history": "इतिहास साफ़ करें",
