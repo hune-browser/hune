@@ -3330,3 +3330,34 @@ problem below reproduced.
   cursor checks set ui.key.menuAccessKeyFocuses false: the Alt that
   brings the window forward showed the menu bar and moved the field
   under the cursor. Full QA in the report.
+
+## 2026-12-12, RC19 (`rc19-fix`): Thomas's hand test of RC18 (shots 83 to 86)
+
+`hune/qa-rc19.ts` was committed first and run on the RC18 code (CI
+48973769736): the three checks failed, every problem reproduced.
+
+- **A folded folder in icons only.** Folding a folder whose second tab was
+  selected left Firefox's "+1" counter row under that tab, with its line,
+  cut beside the column: it read as a tab that did not go. RC15 hid it in
+  the full sidebar only; it is hidden in icons only too. rc19-folder-fold
+  (day, night, icons only and full) reads the tabs shown, a "+N" (count,
+  place, cut), the room and the pixels before the next tab.
+- **Site panel too big.** RC18's 44 px rows also took the trackers' view's
+  back button (44 x 44) and rows; the panel was 411 px wide. Now 344 px,
+  36 px rows, 12 px inside the card and rows, a 24 px "Show all" in 12 px
+  type (set through moz-button's own variables), a 32 px back button on the
+  icon column; titles 14 px; RC18's line, column and card kept.
+  rc19-site-panel (French and English, day and night) holds the maxima
+  and RC18's panel assertions.
+- **The private window's icon.** Shot 86 was the taskbar button: Gecko gives
+  a private window hune.exe's icon group 5, and rcedit replaces only the
+  first group, so it kept the runtime's purple mask. `hune/exe-icons.ts`
+  puts Hune's private icon in group 5 (kernel32's resource update) in
+  package.ts. rc19-private-icon reads group 5 of the installed hune.exe,
+  the window's private mark (Hune's, 16 px) and, on CI, the icon Windows
+  holds for the private window (3.8 from Hune's private icon at 32 px,
+  71 before). Left: group 2 (documents) and 32512 still carry the
+  runtime's logo, 1100 to 1107 Firefox's.
+- QA: `hune/qa-rc19.ts`, `hune/rc19_test.ts`. CI 48973769736 (RC18 code),
+  48975379057 (fixes; "Show all" type and the icon reference fixed after),
+  full QA 48977290756.
