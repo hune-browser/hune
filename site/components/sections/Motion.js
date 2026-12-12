@@ -116,7 +116,6 @@ export function Motion({ children }) {
           items.forEach((el, j) => el.style.setProperty('--p', j < i ? 1 : j > i ? 0 : Math.min(1, at - i)));
           if (i === active) return;
           active = i;
-          dispatchEvent(new CustomEvent('hune-demo-step', { detail: i }));
           for (const list of [items, shots]) list.forEach((el, j) => { el.dataset.state = j < i ? 'before' : j === i ? 'on' : 'after'; });
         };
         const st = ScrollTrigger.create({ trigger: show, start: 'top top', end: 'bottom bottom', onUpdate: update, onRefresh: update });
