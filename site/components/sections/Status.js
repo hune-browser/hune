@@ -11,10 +11,10 @@ export function Status() {
   return (
     <section className="m-road m-wrap" aria-labelledby="status-title">
       <p className="m-kicker">Where it stands</p>
-      <h2 className="m-title" id="status-title">Version 1, in its last test.</h2>
+      <h2 className="m-title" id="status-title">Version 1 is out.</h2>
       <p className="m-lede m-road-lede">
-        Hune runs on Gecko with its own interface. The v1 candidate is in its last hand test on Windows,
-        and v1.0 is the first signed build.
+        Hune runs on Gecko with its own interface. The latest release is on GitHub, for Windows.
+        The installer is not code-signed yet: SmartScreen will warn (More info, then Run anyway).
       </p>
 
       <ol className="m-road-steps">

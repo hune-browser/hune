@@ -24,24 +24,24 @@ export const phases = [
   },
   {
     n: 3,
-    name: 'The v1 candidate, then v1.0',
-    outcome: 'The first public build: Windows, signed, with this site pointing at it.',
-    summary: 'The v1 candidate is in its last hand test on Windows. v1.0 is the first public, signed Windows build. No public build exists yet.',
-    status: 'now',
-    items: ['The v1 candidate: last hand test', 'v1.0: a signed Windows build', 'This site pointing at the release'],
+    name: 'Version 1',
+    outcome: 'The first public build: Windows, with this site pointing at the latest release.',
+    summary: 'Version 1 is the first public Windows build. Its installer is not code-signed yet: SmartScreen warns (More info, then Run anyway), and the SHA-256 of each file is in SHA256SUMS on the release page.',
+    status: 'done',
+    items: ['A Windows installer and a portable zip', 'SHA-256 of each file in SHA256SUMS', 'This site pointing at the latest release'],
   },
   {
     n: 4,
     name: 'After v1',
     outcome: 'A browser good enough to switch to for everyday browsing.',
-    summary: 'Signed releases with automatic updates, macOS and Linux, import checked on more real profiles, memory measured, user scripts.',
-    status: 'next',
-    items: ['Signed releases with automatic updates', 'macOS and Linux', 'Import checked on more real profiles', 'Memory measured', 'User scripts'],
+    summary: 'A code-signed installer, automatic updates, macOS and Linux, import checked on more real profiles, memory measured, user scripts.',
+    status: 'now',
+    items: ['A code-signed installer and automatic updates', 'macOS and Linux', 'Import checked on more real profiles', 'Memory measured', 'User scripts'],
   },
 ];
 
 // What is being worked on right now, shown at the top of the roadmap
-export const focus = 'The v1 candidate, in its last hand test on Windows, then v1.0: the first public, signed Windows build.';
+export const focus = 'After version 1: a code-signed installer, automatic updates, and import checked on more real profiles.';
 
 export const statusLabel = { done: 'Done', now: 'In progress', next: 'Up next', later: 'Planned' };
 

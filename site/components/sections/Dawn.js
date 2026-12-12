@@ -5,7 +5,7 @@ import { ridgeMask } from '../ridgeMask';
 // The copy follows the state of the download button (content/site.js)
 const copy = {
   early: ['Soon', 'The first build is close.', 'v1.0 will be the first signed build for Windows. Until it lands, the code and every change are on GitHub.'],
-  live: ['Now', 'Hune 1.0 is here.', 'The first signed build for Windows. Free and open source.'],
+  live: ['Now', 'Hune 1 is here.', 'Free and open source, for Windows. The installer is not code-signed yet: SmartScreen will warn, so choose “More info”, then “Run anyway”. The SHA-256 of each file is in SHA256SUMS on the release page.'],
   waitlist: ['Soon', 'The first build is close.', 'v1.0 will be the first signed build for Windows. Join the list to hear when it lands.'],
   disabled: ['Soon', 'Watch Hune take shape.', 'There is no build to download yet. Follow the repository and you’ll hear when the first one lands.'],
 };

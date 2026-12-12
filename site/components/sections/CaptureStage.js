@@ -10,6 +10,7 @@ import matrix from '../../content/matrix.json';
 const BAR = {
   tabs: 'Click a tab, its cross or New tab',
   spaces: 'Click a dot at the bottom of the tab list',
+  colour: 'Click a colour in the space card',
 };
 
 export function CaptureStage({ step }) {

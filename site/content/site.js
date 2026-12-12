@@ -9,7 +9,7 @@ export const tagline = 'A browser as light as the wind.';
 // Plain line for titles, descriptions and the preview image: nothing in it claims a measurement.
 export const shortLine = 'A calm, private browser.';
 export const description =
-  'Hune is an open-source desktop browser on Gecko, the engine behind Firefox, with an interface of its own. Private by default. Pre-alpha, built in the open.';
+  'Hune is an open-source desktop browser on Gecko, the engine behind Firefox, with an interface of its own. Private by default. Version 1, built in the open.';
 
 // The download call to action, rendered by components/Download.js wherever it appears (nav, hero, end of the page).
 // One flag switches all of them:
@@ -18,8 +18,7 @@ export const description =
 //   'waitlist'  a sign-up button to `waitlist.href`
 //   'disabled'  the button stays visible but greyed out, with `disabled.label`
 export const download = {
-  // On the day v1 is published, switch to 'live'.
-  state: 'early',
+    state: 'live',
   early: { label: 'Download', href: repo },
   live: { label: 'Download', href: `${repo}/releases/latest` },
   waitlist: { label: 'Join the waitlist', href: null },

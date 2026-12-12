@@ -7,7 +7,7 @@ export const CHECKED = '2026-12-08';
 export const columns = [
   {
     id: 'hune', engine: 'Gecko', name: 'Hune', us: true,
-    note: 'From the repository (AGENTS.md, gecko/docs, gecko/HANDOFF.md). No public build exists yet.',
+    note: 'From the repository (AGENTS.md, gecko/docs, gecko/HANDOFF.md). The latest release is on GitHub.',
     sources: [
       ['AGENTS.md', 'https://github.com/hune-browser/hune/blob/main/AGENTS.md'],
       ['Connections', 'https://github.com/hune-browser/hune/blob/gecko/gecko/docs/connections.md'],
@@ -269,7 +269,7 @@ export const rows = [
 
 // Hune's cells that are not shipped yet, said plainly under the table
 export const notShipped = [
-  'A public build. The first signed Windows build is v1.0, the next milestone.',
+  'A code-signed installer. The Windows installer of version 1 is not signed yet: SmartScreen warns (More info, then Run anyway), and the SHA-256 of each file is in SHA256SUMS on the release page.',
   'macOS and Linux. Linux builds exist in CI but are not supported; macOS is not set up. Both come after v1.',
   'Sync between devices. No sync service is planned for now.',
   'User scripts. Mods (CSS) exist; user scripts come later.',

@@ -161,7 +161,7 @@ export default function Docs() {
           <p className="m-lede">
             Notes for people who want to know what is under the hood: how Hune is built, what it does for privacy, how
             it stays light, how it imports, updates and is tested. Every statement comes from the{' '}
-            <a href={repo}>repository</a> and each section names its file. Hune is pre-alpha and no public build exists yet.
+            <a href={repo}>repository</a> and each section names its file. Hune is at version 1: the latest release is on GitHub, and its Windows installer is not code-signed yet.
           </p>
           <p className="d-meta">
             <span>Last updated {UPDATED}, against commit <code>{PIN}</code></span>

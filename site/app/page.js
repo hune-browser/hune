@@ -22,7 +22,7 @@ const jsonLd = {
       url: siteUrl,
       applicationCategory: 'BrowserApplication',
       operatingSystem: 'Windows',
-      softwareVersion: '1.0 release candidate',
+      softwareVersion: '1',
       isAccessibleForFree: true,
       sameAs: [repo],
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },

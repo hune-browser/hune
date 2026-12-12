@@ -58,12 +58,14 @@ steps.compact = {
     'side-compact': { hot: [{ label: 'Show the tab list', ...corner, to: 'side-full' }] },
   },
 };
-const SW = { dusk: ['Orange', '#E0763A'], rose: ['Rose', '#D2697D'], sage: ['Sage', '#6F9A6B'], sky: ['Blue', '#4C8CC4'], violet: ['Violet', '#8C7BD6'] };
-steps.colour = {
-  start: 'colour-dusk', alt: 'The Hune window with a coloured space. Pick another colour to see the window take it.', controlsLabel: 'Space colour',
-  controls: Object.entries(SW).filter(([c]) => has(`colour-${c}`)).map(([c, [label, swatch]]) => ({ label, swatch, to: `colour-${c}` })),
-  states: Object.fromEntries(Object.keys(SW).filter((c) => has(`colour-${c}`)).map((c) => [`colour-${c}`, { hot: [] }])),
-};
+const SW = { dusk: 'Orange', rose: 'Rose', sage: 'Sage', sky: 'Blue', violet: 'Violet' };
+const edit = {};
+for (const c of Object.keys(SW)) {
+  const n = `edit-${c}`;
+  if (!has(n)) continue;
+  edit[n] = { hot: Object.entries(SW).map(([k, label]) => day[n].rects.colours?.[k] && ({ label: `${label} colour`, ...pc(day[n].rects.colours[k]), to: `edit-${k}` })).filter(Boolean) };
+}
+steps.colour = { start: 'edit-dusk', alt: 'The Hune space card, with the colour palette. Click a colour to see the window take it.', states: edit };
 for (const s of Object.values(steps)) for (const n of Object.keys(s.states)) if (!has(n)) delete s.states[n];
 writeFileSync(new URL('../content/matrix.json', import.meta.url), JSON.stringify({ w: W, h: H, steps }, null, 1));
 console.log('states', Object.values(steps).map((s) => Object.keys(s.states).length));
