@@ -130,11 +130,12 @@ function setBuild(root: string, version: string, key: string): void {
     const text = Deno.readTextFileSync(file);
     const next = text
       .replace(
-        /export const VERSION = "[^"]*";/,
+        // Minified in the package (minify.ts) or not.
+        /export const VERSION\s*=\s*"[^"]*";/,
         `export const VERSION = "${version}";`,
       )
       .replace(
-        /export const PUBLIC_KEY = "[^"]*";/,
+        /export const PUBLIC_KEY\s*=\s*"[^"]*";/,
         `export const PUBLIC_KEY = "${key}";`,
       );
     if (!next.includes(version) || !next.includes(key)) {
