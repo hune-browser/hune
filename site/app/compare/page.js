@@ -53,10 +53,10 @@ export default function Compare() {
         </section>
 
         <section aria-labelledby="c-warm-title" className="c-block">
-          <h2 id="c-warm-title" className="c-h">Measured on one PC: normal use</h2>
+          <h2 id="c-warm-title" className="c-h">Measured on a GitHub runner: normal use</h2>
           <p className="c-text">
             The browser has already run once, as it has for anyone using it daily. Same method and same local pages for every browser,
-            five rounds, median shown. {measured.machine}. Measured {measuredWarm.date}.
+            five rounds, median shown. {measuredWarm.machine}. Measured {measuredWarm.date} (<a href={measuredWarm.run}>the run</a>).
           </p>
           <div className="c-perf-wrap">
             <table className="c-perf">
@@ -97,11 +97,10 @@ export default function Compare() {
         </section>
 
         <section aria-labelledby="c-perf-title" className="c-block">
-          <h2 id="c-perf-title" className="c-h">Measured on one PC: first start</h2>
+          <h2 id="c-perf-title" className="c-h">Measured on a GitHub runner: first start</h2>
           <p className="c-text">
             Same method and same local pages for every browser, one brand new throwaway profile each (the first start, with its one-time set-up work), five rounds interleaved,
-            median shown. {measured.machine}. Measured {measured.date}; DuckDuckGo on {measured.ddgDate}, with a method
-            difference explained in the notes below.
+            median shown. {measured.machine}. Measured {measured.date} (<a href={measured.run}>the run</a>).
           </p>
           <div className="c-perf-wrap">
             <table className="c-perf">
