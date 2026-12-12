@@ -60,8 +60,8 @@ import {
   checkSeq,
   compareVersions,
   hex,
-  inRollout,
   INDEX_MAX_BYTES,
+  inRollout,
   INSTALL_SCRIPT,
   MANIFEST_MAX_BYTES,
   notesFor,
@@ -154,7 +154,7 @@ const state = {
   bytes: 0,
   /** the signed notes of the release being offered ({ en: [...], ... }) */
   notes: undefined,
-  /** bytes written so far and in all, while downloading (0 if unknown) */
+  /** bytes downloaded so far and in all (compressed; 0 if unknown) */
   done: 0,
   total: 0,
 };
@@ -214,7 +214,13 @@ function unreachable(message) {
 function offerInstaller(version, why) {
   const page = Services.prefs.getStringPref(PREF_PAGE, "");
   if (!allowedUrl(page)) return false;
-  Object.assign(state, { status: "available", version, page, done: 0, total: 0 });
+  Object.assign(state, {
+    status: "available",
+    version,
+    page,
+    done: 0,
+    total: 0,
+  });
   console.warn(`${TAG} Hune ${version}: ${why}; the release page is offered`);
   renderAll();
   return true;
@@ -323,6 +329,8 @@ async function downloadGzip(url, compressed, size, target) {
       if (received > compressed) {
         controller.error(new Error("larger than the signed list says"));
       } else {
+        // The card counts what comes over the network (compressed).
+        progress(chunk.length);
         controller.enqueue(chunk);
       }
     },
@@ -357,7 +365,6 @@ async function downloadGzip(url, compressed, size, target) {
       await reader.cancel();
       throw new Error("unpacks larger than the signed list says");
     }
-    progress(value.length);
     hash.update(value, value.length);
     pending.push(value);
     pendingBytes += value.length;
@@ -727,7 +734,10 @@ export const HuneUpdate = {
     if (started) return;
     started = true;
     // A language switched in the settings redraws the card at once.
-    Services.obs.addObserver({ observe: renderAll }, "intl:app-locales-changed");
+    Services.obs.addObserver(
+      { observe: renderAll },
+      "intl:app-locales-changed",
+    );
     this.check().catch((e) => fail(`check failed: ${e}`));
   },
 
@@ -797,7 +807,9 @@ export const HuneUpdate = {
       text = await fetchManifest(url);
     } catch (e) {
       unreachable(
-        `no release manifest at ${url} (${e.message ?? e}); will look again at the next launch`,
+        `no release manifest at ${url} (${
+          e.message ?? e
+        }); will look again at the next launch`,
       );
       return;
     }
@@ -913,7 +925,11 @@ export const HuneUpdate = {
     Object.assign(state, { mode: "zip", stage: "", changes: "", put: [] });
     if (reason) {
       await clearDownloads(dir);
-      Object.assign(state, { status: "downloading", done: 0, total: file.size });
+      Object.assign(state, {
+        status: "downloading",
+        done: 0,
+        total: file.size,
+      });
       renderAll();
       const part = `${zip}.part`;
       try {
@@ -996,14 +1012,14 @@ export const HuneUpdate = {
         await IOUtils.remove(child, { recursive: true });
       }
     }
-    state.total = unique.reduce((n, f) => n + f.size, 0);
+    state.total = unique.reduce((n, f) => n + f.compressed, 0);
     renderAll();
     await eachParallel(unique, PARALLEL, async (f) => {
       const target = PathUtils.join(stage, f.sha256);
       if (
         (await IOUtils.exists(target)) && !(await checkStaged(stage, [f]))
       ) {
-        progress(f.size);
+        progress(f.compressed);
         return; // staged by an earlier launch, still the signed bytes
       }
       let reason;

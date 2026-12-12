@@ -38,6 +38,7 @@ import {
   sign,
   writeFileSet,
 } from "./release.ts";
+import { formatSize } from "./chrome/modules/HuneUpdateCard.mjs";
 import {
   type Finding,
   finding,
@@ -428,7 +429,7 @@ export async function checkUpdatePopup(
       bad("a refused manifest still led to downloads", log.map((x) => x.path));
     }
     const lines = await exec<string[]>(
-      `return Services.console.getMessageArray().map(e => e.message || e.errorMessage || "").filter(m => m.includes("[hune-update]"));`,
+      `return [...Services.console.getMessageArray().map(e => e.message || e.errorMessage || ""), ...Cc["@mozilla.org/consoleAPI-storage;1"].getService(Ci.nsIConsoleAPIStorage).getEvents().map(e => (e.arguments || []).map(String).join(" "))].filter(m => m.includes("[hune-update]"));`,
     );
     d.consoleTampered = lines;
     if (!lines.some((l) => l.includes("signature"))) {
@@ -510,7 +511,7 @@ export async function checkUpdatePopup(
     if (s3?.status !== "ready") {
       bad("the signed update was not downloaded", JSON.stringify(s3));
       d.console = await exec<string[]>(
-        `return Services.console.getMessageArray().map(e => e.message || e.errorMessage || "").filter(m => m.includes("[hune-update]"));`,
+        `return [...Services.console.getMessageArray().map(e => e.message || e.errorMessage || ""), ...Cc["@mozilla.org/consoleAPI-storage;1"].getService(Ci.nsIConsoleAPIStorage).getEvents().map(e => (e.arguments || []).map(String).join(" "))].filter(m => m.includes("[hune-update]"));`,
       );
       return;
     }
@@ -567,12 +568,24 @@ export async function checkUpdatePopup(
         `${fetchedBytes} != ${expectedBytes}`,
       );
     }
+    // The card counts what comes over the network, not the unpacked size.
+    const shownTotal = progress.filter((p) => p.amount).at(-1)?.amount ?? "";
+    if (!shownTotal.endsWith(` ${formatSize(expectedBytes, "en-US")}`)) {
+      bad(
+        "the card's total is not the download's size",
+        `${shownTotal} vs ${formatSize(expectedBytes, "en-US")}`,
+        "cosmetic",
+      );
+    }
     const changes = existsSync(path.join(profileUpdate, "files", "changes.txt"))
       ? Deno.readTextFileSync(path.join(profileUpdate, "files", "changes.txt"))
       : "";
     d.changes = changes;
     for (const p of changedPaths) {
-      if (!changes.includes(` ${p}`)) {
+      if (
+        !changes.includes(` ${p}`) &&
+        !changes.includes(` ${p.replaceAll("/", "\\")}`)
+      ) {
         bad(`changes.txt does not put ${p}`, changes);
       }
     }
@@ -755,7 +768,7 @@ export async function checkUpdatePopup(
       const done = await poll(
         () =>
           n.executeScript(
-            `return Services.console.getMessageArray().map(e => e.message || e.errorMessage || "").filter(m => m.includes("[hune-update]"));`,
+            `return [...Services.console.getMessageArray().map(e => e.message || e.errorMessage || ""), ...Cc["@mozilla.org/consoleAPI-storage;1"].getService(Ci.nsIConsoleAPIStorage).getEvents().map(e => (e.arguments || []).map(String).join(" "))].filter(m => m.includes("[hune-update]"));`,
           ) as Promise<string[]>,
         (l) =>
           l.some((x) => x.includes("update installed")) &&

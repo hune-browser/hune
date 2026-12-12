@@ -43,7 +43,8 @@ on top and why.
    tag message: `note: <text>` and `note.fr: <text>` lines
    (`release.ts sign --notes`, `release.yml`). A release without such lines
    has a card without notes.
-3. **Progress**: `state.done` and `state.total` (bytes written, unpacked);
+3. **Progress**: `state.done` and `state.total` (bytes downloaded, as they
+   come over the network: compressed for single files, the zip's size);
    repainted at most every 200 ms, without a timer. The settings row
    listens to `hune-update-state` instead of polling every 2 s, shows the
    percentage, and turns its Check button into "Restart to update" (or
