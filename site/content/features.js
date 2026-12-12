@@ -1,17 +1,8 @@
-// What makes Hune a little different, from gecko/FEATURES.md: only what is built and checked.
-//
-// The home page shows them as one showcase: the list on the left, the capture of the active one on the right
-// (on a phone, each capture above its text). To fill a capture, set `media` to a file under public/media/:
-//   media: '/media/tabs.webp'                                   an image (webp, avif, png, jpg)
-//   media: '/media/tabs.mp4'                                    a video (mp4, webm): muted, looped, plays while on screen
-//   media: { src: '/media/tabs.mp4', poster: '/media/tabs.webp', alt: 'Tabs grouped by day' }   with a poster and a description
-// `srcNight` (images only) swaps in a night version while the site is in night mode.
-// `size` is the image's width and height in pixels, so the page keeps its place before the image has loaded.
-// Captures carry their own rounded corners (transparent webp) and are fitted whole into a 16:10 stage:
-// export at 2000 x 1250 (16:9 and 4:3 fit too, with space on the sides or above and below).
+// The four steps of the showcase (components/sections/Features.js). Each stage is made of real captures of the browser
+// (content/matrix.json, built from the Windows test run by scripts/matrix.mjs); `first` is the capture shown without JavaScript.
 export const features = [
-  { name: 'Tabs', media: { size: [2400, 1350], src: '/media/tabs-day.webp', srcNight: '/media/tabs-night.webp', alt: 'Design mock-up of the Hune window: a vertical tab list with folders and pinned sites beside the page.' }, text: 'Your tabs run down the side, in folders you name. Hidden tabs are throttled, idle ones sleep and give their memory back, and one page shows what each tab and extension costs.' },
-  { name: 'Spaces', media: { size: [2000, 1250], src: '/media/spaces-day.webp', srcNight: '/media/spaces-night.webp', alt: 'Design mock-up of the space panel, where a space gets its own icon, gradient and glow.' }, text: 'One space for work, one for the rest. Each has its own colour, and can keep its own cookies and sign-ins. Essentials stay in every space.' },
-  { name: 'Compact mode', media: { size: [2000, 1250], src: '/media/compact-day.webp', srcNight: '/media/compact-night.webp', alt: 'Design mock-up of compact mode: the tab list is hidden and the page fills the whole window.' }, text: 'Ctrl+B hides the tab list, or the top bar too, and the page takes the whole window. Move the pointer to the edge and the list slides back over the page.' },
-  { name: 'Mods and extensions', media: { size: [2000, 1250], src: '/media/mods-day.webp', srcNight: '/media/mods-night.webp', alt: 'Design mock-up of the extensions page, with one extension expanded to show its options.' }, text: 'Firefox extensions run as they are. Mods restyle the interface or any site with a CSS file, and you manage them in settings.' },
+  { name: 'Tabs', kind: 'tabs', first: 'tabs-0', alt: 'The Hune window: a vertical tab list beside the page. Click a tab to open it.', text: 'Your tabs run down the side. Click one to open it, close it, or start a new one. Hidden tabs are throttled and idle ones sleep and give their memory back.' },
+  { name: 'Spaces', kind: 'spaces', first: 'space-0', alt: 'The Hune window in the Personal space. Click a dot at the bottom of the tab list to change space.', text: 'One space for work, one for the rest. Each has its own colour and tabs, and can keep its own cookies and sign-ins. Click a dot to change space.' },
+  { name: 'Compact mode', kind: 'compact', first: 'side-full', alt: 'The Hune window with its full tab list. Use the buttons to fold it to icons or hide it.', text: 'Fold the tab list to icons, or hide it and let the page take the whole window. Ctrl+B does it from the keyboard.' },
+  { name: 'Colour', kind: 'colour', first: 'colour-dusk', alt: 'The Hune window with an orange space. Pick another colour to see the window take it.', text: 'Every space has a colour, and the sidebar and the window frame take it. Day or night follows the page. Mods and extensions run on top: Firefox extensions as they are, mods as CSS files.' },
 ];

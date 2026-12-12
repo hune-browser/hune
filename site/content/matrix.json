@@ -1,0 +1,372 @@
+{
+ "w": 1440,
+ "h": 900,
+ "steps": {
+  "tabs": {
+   "start": "tabs-0",
+   "alt": "The Hune window: a vertical tab list beside the page. Click a tab to open it.",
+   "states": {
+    "tabs-0": {
+     "hot": [
+      {
+       "label": "Open Field notes",
+       "x": 0.56,
+       "y": 9.33,
+       "w": 16.88,
+       "h": 4,
+       "to": "tabs-0"
+      },
+      {
+       "label": "Open Reading list",
+       "x": 0.56,
+       "y": 13.33,
+       "w": 16.88,
+       "h": 4,
+       "to": "tabs-1"
+      },
+      {
+       "label": "Open Trail map",
+       "x": 0.56,
+       "y": 17.33,
+       "w": 16.88,
+       "h": 4,
+       "to": "tabs-2"
+      },
+      {
+       "label": "New tab",
+       "x": 0.56,
+       "y": 5,
+       "w": 16.88,
+       "h": 3.56,
+       "to": "tabs-new"
+      }
+     ]
+    },
+    "tabs-1": {
+     "hot": [
+      {
+       "label": "Open Field notes",
+       "x": 0.56,
+       "y": 9.33,
+       "w": 16.88,
+       "h": 4,
+       "to": "tabs-0"
+      },
+      {
+       "label": "Open Reading list",
+       "x": 0.56,
+       "y": 13.33,
+       "w": 16.88,
+       "h": 4,
+       "to": "tabs-1"
+      },
+      {
+       "label": "Open Trail map",
+       "x": 0.56,
+       "y": 17.33,
+       "w": 16.88,
+       "h": 4,
+       "to": "tabs-2"
+      },
+      {
+       "label": "New tab",
+       "x": 0.56,
+       "y": 5,
+       "w": 16.88,
+       "h": 3.56,
+       "to": "tabs-new"
+      },
+      {
+       "label": "Close Reading list",
+       "x": 15.56,
+       "y": 14,
+       "w": 1.67,
+       "h": 2.67,
+       "to": "tabs-closed"
+      }
+     ]
+    },
+    "tabs-2": {
+     "hot": [
+      {
+       "label": "Open Field notes",
+       "x": 0.56,
+       "y": 9.33,
+       "w": 16.88,
+       "h": 4,
+       "to": "tabs-0"
+      },
+      {
+       "label": "Open Reading list",
+       "x": 0.56,
+       "y": 13.33,
+       "w": 16.88,
+       "h": 4,
+       "to": "tabs-1"
+      },
+      {
+       "label": "Open Trail map",
+       "x": 0.56,
+       "y": 17.33,
+       "w": 16.88,
+       "h": 4,
+       "to": "tabs-2"
+      },
+      {
+       "label": "New tab",
+       "x": 0.56,
+       "y": 5,
+       "w": 16.88,
+       "h": 3.56,
+       "to": "tabs-new"
+      }
+     ]
+    },
+    "tabs-closed": {
+     "hot": [
+      {
+       "label": "Open Field notes",
+       "x": 0.56,
+       "y": 9.33,
+       "w": 16.88,
+       "h": 4,
+       "to": "tabs-0"
+      },
+      {
+       "label": "Open Trail map",
+       "x": 0.56,
+       "y": 13.33,
+       "w": 16.88,
+       "h": 4,
+       "to": "tabs-2"
+      }
+     ]
+    },
+    "tabs-new": {
+     "hot": [
+      {
+       "label": "Open Field notes",
+       "x": 0.56,
+       "y": 9.33,
+       "w": 16.88,
+       "h": 4,
+       "to": "tabs-0"
+      },
+      {
+       "label": "Open Reading list",
+       "x": 0.56,
+       "y": 13.33,
+       "w": 16.88,
+       "h": 4,
+       "to": "tabs-1"
+      },
+      {
+       "label": "Open Trail map",
+       "x": 0.56,
+       "y": 17.33,
+       "w": 16.88,
+       "h": 4,
+       "to": "tabs-2"
+      }
+     ]
+    }
+   }
+  },
+  "spaces": {
+   "start": "space-0",
+   "alt": "The Hune window in the Personal space. Click a dot at the bottom of the tab list to change space.",
+   "states": {
+    "space-0": {
+     "hot": [
+      {
+       "label": "Personal space",
+       "x": 9.65,
+       "y": 95.78,
+       "w": 2.08,
+       "h": 2.67,
+       "to": "space-0"
+      },
+      {
+       "label": "Work space",
+       "x": 11.74,
+       "y": 95.78,
+       "w": 1.53,
+       "h": 2.67,
+       "to": "space-1"
+      },
+      {
+       "label": "Studies space",
+       "x": 13.26,
+       "y": 95.78,
+       "w": 1.53,
+       "h": 2.67,
+       "to": "space-2"
+      }
+     ]
+    },
+    "space-1": {
+     "hot": [
+      {
+       "label": "Personal space",
+       "x": 9.65,
+       "y": 95.78,
+       "w": 1.53,
+       "h": 2.67,
+       "to": "space-0"
+      },
+      {
+       "label": "Work space",
+       "x": 11.18,
+       "y": 95.78,
+       "w": 2.08,
+       "h": 2.67,
+       "to": "space-1"
+      },
+      {
+       "label": "Studies space",
+       "x": 13.26,
+       "y": 95.78,
+       "w": 1.53,
+       "h": 2.67,
+       "to": "space-2"
+      }
+     ]
+    },
+    "space-2": {
+     "hot": [
+      {
+       "label": "Personal space",
+       "x": 9.65,
+       "y": 95.78,
+       "w": 1.53,
+       "h": 2.67,
+       "to": "space-0"
+      },
+      {
+       "label": "Work space",
+       "x": 11.18,
+       "y": 95.78,
+       "w": 1.53,
+       "h": 2.67,
+       "to": "space-1"
+      },
+      {
+       "label": "Studies space",
+       "x": 12.71,
+       "y": 95.78,
+       "w": 2.08,
+       "h": 2.67,
+       "to": "space-2"
+      }
+     ]
+    }
+   }
+  },
+  "compact": {
+   "start": "side-full",
+   "alt": "The Hune window. Use the buttons to fold the tab list to icons or hide it.",
+   "controlsLabel": "Sidebar view",
+   "controls": [
+    {
+     "label": "Full",
+     "to": "side-full"
+    },
+    {
+     "label": "Icons only",
+     "to": "side-icons"
+    },
+    {
+     "label": "Compact",
+     "to": "side-compact"
+    }
+   ],
+   "states": {
+    "side-full": {
+     "hot": [
+      {
+       "label": "Fold the tab list to icons",
+       "x": 0.56,
+       "y": 0,
+       "w": 2.36,
+       "h": 4.89,
+       "to": "side-icons"
+      }
+     ]
+    },
+    "side-icons": {
+     "hot": [
+      {
+       "label": "Hide the tab list",
+       "x": 0.56,
+       "y": 0,
+       "w": 2.36,
+       "h": 4.89,
+       "to": "side-compact"
+      }
+     ]
+    },
+    "side-compact": {
+     "hot": [
+      {
+       "label": "Show the tab list",
+       "x": 0,
+       "y": 0,
+       "w": 3.2,
+       "h": 5,
+       "to": "side-full"
+      }
+     ]
+    }
+   }
+  },
+  "colour": {
+   "start": "colour-dusk",
+   "alt": "The Hune window with a coloured space. Pick another colour to see the window take it.",
+   "controlsLabel": "Space colour",
+   "controls": [
+    {
+     "label": "Orange",
+     "swatch": "#E0763A",
+     "to": "colour-dusk"
+    },
+    {
+     "label": "Rose",
+     "swatch": "#D2697D",
+     "to": "colour-rose"
+    },
+    {
+     "label": "Sage",
+     "swatch": "#6F9A6B",
+     "to": "colour-sage"
+    },
+    {
+     "label": "Blue",
+     "swatch": "#4C8CC4",
+     "to": "colour-sky"
+    },
+    {
+     "label": "Violet",
+     "swatch": "#8C7BD6",
+     "to": "colour-violet"
+    }
+   ],
+   "states": {
+    "colour-dusk": {
+     "hot": []
+    },
+    "colour-rose": {
+     "hot": []
+    },
+    "colour-sage": {
+     "hot": []
+    },
+    "colour-sky": {
+     "hot": []
+    },
+    "colour-violet": {
+     "hot": []
+    }
+   }
+  }
+ }
+}
