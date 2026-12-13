@@ -159,6 +159,7 @@ Every failed run e-mails Thomas: fail less, never by skipping or loosening
 a check. Full text: [`gecko/docs/ci-rules.md`](gecko/docs/ci-rules.md).
 
 - Before every push (in `gecko/`): `deno run -A hune/check.ts` and `deno task test:host`.
+- The code map picks a PR's QA checks (`deno task qa:affected`, label `qa:smoke`), comments on it (`pr-map.yml`) and gates code health (`deno task health:gate`, baseline `gecko/hune/health-baseline.json`).
 - Push a branch only when its targeted check passes locally; then one
   targeted Windows run (`-f qa_only=<checks>`), one full run at the end, the whole report read.
 - Never rerun a failing check hoping it passes (one retry is automatic);

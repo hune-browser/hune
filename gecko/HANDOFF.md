@@ -5,6 +5,13 @@ State of the `gecko` branch for whoever picks it up next. Plan:
 milestone: `PROGRESS.md`. Windows checks for Thomas: `TESTER.md`.
 
 
+## Where it stands (2026-12-13 night, pause until Wednesday 2026-12-16)
+
+- **Released**: 1.0.0 and 1.0.1 (Firefox 162), unsigned. The SignPath Foundation declined (too little visibility); Thomas asked them for a threshold. Launch week (Reddit, Hacker News, Discords) moves to about 2026-12-20 (#143).
+- **Merged today**: the code map in CI (#146): `qa:affected`, PR comment, health gate with a baseline.
+- **Pushed, not merged**: branch `media-v4` (loops and screenshots recorded in the same window: `qa-media.ts`, `qa-video.ts`, `ci/loops.ts`). The site loops and the favicon (SVG only, #147) are live on `site`.
+- **Wednesday**: merge `media-v4`; make the two `checks` required so the gate blocks; remove the `.mission/wt-*` worktrees; then issues #121 to #147: #125 first, then #133, #132, Arc import #80, Mac #140, #141 trust section, #144 repo tidy, #145 flake results.
+
 ## Where it stands (2026-12-13, 1.0.1 = Firefox 162 prepared)
 
 - **Branch `ff162-main`**: `main` (1.0.0) + Floorp v12.21.5 + Firefox 162.0 runtime (daily-1220), nothing else. Pull request to `main` open, not merged. One fix in Hune's layer: the two-pane split gap (the engine's splitter, `misc.css`). Notes for the tag message: `docs/notes-1.0.1.md`. Details: `JOURNAL.md` 2026-12-13, `docs/upstream.md`.
