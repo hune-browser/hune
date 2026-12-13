@@ -182,6 +182,9 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
   "flaky-ledger.ts": {
     '"gh"': "reads the CI artifacts, opens the issues of flaky checks",
   },
+  "health-gate.ts": {
+    '"git"': "lists the paths of the commit (a sparse checkout)",
+  },
   "installer.ts": { "iscc": "Inno Setup compiler" },
   "measure.ts": { '"powershell"': "reads a file version, takes a screenshot" },
   "migrate-profile.ts": {
@@ -190,6 +193,7 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
   },
   "notes.ts": { '"git"': "git" },
   "omni.ts": { "cmd": "zip or tar" },
+  "qa-affected.ts": { '"git"': "reads the diff and the history" },
   "package.ts": { "cmd": "build tools", '"git"': "git" },
   "perfmon.ts": {
     '"powershell"':

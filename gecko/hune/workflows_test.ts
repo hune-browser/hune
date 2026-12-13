@@ -20,6 +20,7 @@
 
 import { assert, assertEquals } from "@std/assert";
 import { parse } from "@std/yaml";
+import { orphanHostTests } from "./health-gate.ts";
 
 const DIR = new URL("../../.github/workflows/", import.meta.url);
 
@@ -380,10 +381,39 @@ Deno.test("workflows: checks run on every push, heavy runs cancel superseded one
 
 Deno.test("check.ts runs every unit test file of hune/", () => {
   const check = Deno.readTextFileSync(new URL("./check.ts", import.meta.url));
-  const orphans = [...Deno.readDirSync(new URL("./", import.meta.url))]
-    .map((e) => e.name)
-    .filter((n) => n.endsWith("_test.ts"))
-    .filter((n) => !check.includes(`"hune/${n}"`))
-    .sort();
+  const orphans = orphanHostTests(new URL("./", import.meta.url), check);
   assertEquals(orphans, [], "add them to the steps of hune/check.ts");
+});
+
+Deno.test("workflows: the code map shortens only what a pull request asks for", () => {
+  // qa:smoke runs the checks of the change, qa:full everything.
+  const pr = byFile("hune-gecko-pr-qa.yml").doc.jobs;
+  assertEquals(pr.smoke.with.qa_preset, "affected");
+  assertEquals(pr.full.with.qa_preset, undefined);
+  // Nothing a push or a schedule starts asks for `affected`.
+  for (const w of workflows) {
+    if (w.file === "hune-gecko-pr-qa.yml" || w.file === "hune-gecko-test.yml") {
+      continue;
+    }
+    assert(!/qa_preset:\s*affected/.test(w.text), w.file);
+  }
+  // The comment: same-repository pull requests, a read-only checkout, no
+  // secret, pinned actions, one write permission.
+  const map = byFile("pr-map.yml");
+  assertEquals(map.doc.permissions, {
+    contents: "read",
+    "pull-requests": "write",
+  });
+  assert(
+    String(map.doc.jobs.map.if).includes(
+      "head.repo.full_name == github.repository",
+    ),
+  );
+  assert(!map.text.includes("secrets."), "no secret");
+  for (const step of map.doc.jobs.map.steps as Y[]) {
+    if (step.uses) assert(/@[0-9a-f]{40}$/.test(step.uses), step.uses);
+  }
+  // The cheap gate runs the health ratchet.
+  const checks = byFile("hune-gecko-checks.yml").doc.jobs.checks.steps as Y[];
+  assert(checks.some((s) => String(s.run).includes("health:gate")));
 });

@@ -42,14 +42,96 @@ Day-to-day commands: `dev-loop.md`.
 | --- | --- |
 | A push to a branch other than `main` or `release/*` starts no Windows workflow | `hune-gecko-windows.yml` (push: main, release/**), `hune-gecko-test.yml` (dispatch, call), `hune-bench.yml` (dispatch only), `release.yml` (tags) |
 | Every push to `main` (each merge) that touches `gecko/` builds the package and the installer, starts Hune (smoke, session smoke) and installs, upgrades and uninstalls it: a release needs it green | `hune-gecko-windows.yml` (push: main, release/**, paths gecko/**), checked by `workflows_test.ts` |
-| Windows passes on a pull request only when asked, never on a draft | `hune-gecko-pr-qa.yml`: labels `qa:smoke`, `qa:full` |
-| The cheap gate runs on every push to any branch that touches `gecko/` or `.github/` | `hune-gecko-checks.yml`: check.ts and host tests on Windows and Linux, actionlint (about 4 min) |
+| Windows passes on a pull request only when asked, never on a draft | `hune-gecko-pr-qa.yml`: labels `qa:smoke` (the checks of the change, `qa_preset=affected`), `qa:full` (everything) |
+| The cheap gate runs on every push to any branch that touches `gecko/` or `.github/` | `hune-gecko-checks.yml`: the code health gate, check.ts and host tests on Windows and Linux, actionlint (about 4 min) |
+| A change never adds an import cycle, a pref without a default or a reason, a pref defined twice, a stale doc path, a Floorp change outside TOUCHED.md, or a host test check.ts never runs | `deno task health:gate` in the checks job, against `hune/health-baseline.json` (below) |
+| Every pull request says what it touches and which checks cover it | `pr-map.yml`: one comment, updated on each push |
 | A newer run on the same branch cancels the older one | `concurrency` in checks, Windows portable, Windows test |
 | A format, lint or type error stops a Windows test run in its first minutes | build job, "Format, lint and types first" (`check.ts --only format,lint,types`) |
 | Every workflow parses and holds together | `hune/workflows_test.ts` (in check.ts): YAML parse, `": "` or `" #"` in a plain `run:` line, a job reading an artifact's folder it never downloads, `needs` unknown or in a cycle, outputs read from a job or step that does not set them, unsafe caches, the triggers above |
 | A failed job never saves a cache | Deno's cache: `actions/cache/restore`, then `actions/cache/save` with `success()`; setup-deno's own cache (saved even by a failed job) is refused by the test |
 | A flaky check is retried once, alone, and reported | QA checks (`qa.ts`), the installer, HKCU and session steps (`qa.ts step --retry`, now also in the Windows portable): a warning on the run page and a line in the summary |
 | A check flaky in 3 of the last 20 runs gets an issue | `ci-flaky-ledger.yml` (daily, and `gh workflow run ci-flaky-ledger.yml`): `hune/flaky-ledger.ts`, table in the job summary, counts in the `flaky-ledger` artifact, one issue per check (label `ci`) updated while it stays flaky |
+
+## Code map in CI
+
+The code map (`codemap.md`) knows which QA checks reach each file, who
+depends on it and what its health analyses found. Three uses in CI, none
+of which runs less on `main`:
+
+**Affected checks.** `deno task qa:affected [--base origin/main] [--json]`
+prints the QA checks a change needs (`hune/qa-affected.ts`). For each file
+of `git diff --name-only <base>...HEAD`: the checks that exercise it or
+whose QA file imports it, the same for its direct dependents (one level of
+"Used by"), and the preset of its area (`AREA_PRESETS`: never fewer checks
+than the area's preset of `qa-presets.ts`, `ui` for an area without one);
+the smoke preset always (the test job also always runs the installer and
+session smoke steps). A prefs file adds the checks of the prefs on its
+changed lines (their readers and the checks that name them). An image or
+font stands in for the files that name it. **The full list** when any
+changed file is a workflow, the QA runner (`qa.ts`, `qa-core.ts`,
+`qa-shard.ts`, `qa-presets.ts`, a QA helper `qa.ts` imports),
+`qa-weights.json`, `check.ts`, packaging and branding (`package.ts`,
+`apply.ts`, `installer*`, `branding/`, `policies/`, `hune.manifest`,
+`omni`, `minify`, `packs`, `langpacks`, `locales`, `rename`, `version`),
+the runtime or upstream pins, `deno.json`/`deno.lock`, a Floorp file, a
+file the map does not know, a pref only Firefox reads, or when more than
+40 code files changed. Docs, the site and host tests need no QA check.
+
+`qa_preset=affected` in `hune-gecko-test.yml` computes it in the build job
+(the history is fetched without file contents) against the pull request's
+base, or `origin/main` on a dispatch, and writes the reasons in the job
+summary. The label `qa:smoke` uses it; `qa:full`, the nightly and pushes
+to `main` and `release/*` run everything, as before.
+
+`deno run -A hune/qa-affected.ts replay [--count 30] [--code]` replays the
+last merged commits (or, with `--code`, the last commits that changed
+Hune's code) with today's map, and checks every historic QA fix: a commit
+that changed a QA file and the feature it guards must get that check from
+the feature's files alone (`qa-affected_test.ts`, skipped in a shallow
+clone).
+
+**PR comment.** `pr-map.yml` runs on every pull request from this
+repository (read-only checkout, one write permission: the comment; no
+secret): `deno task map --no-issues`, then `hune/pr-map.ts` writes one
+comment (found again by its `<!-- hune-pr-map -->` marker) of at most 40
+lines: areas touched, the changed files with their fan-in, the affected
+checks, prefs touched, Floorp files outside `TOUCHED.md`, the open issues
+that name the files, and the health gate against main's baseline.
+
+**Health gate (ratchet).** `deno task health:gate` (a few seconds, in the
+checks job before check.ts) counts the findings of `codemap-health.ts`
+whose false positives were measured low (report of 2026-12-13: about 10 %
+on A and B after the generator's fixes, these categories at none in the
+second sample) and compares the items with `hune/health-baseline.json`:
+
+| Category (gated) | From |
+| --- | --- |
+| `cycles` | import and load cycles |
+| `pref-undefined` | a `hune.*` pref read or written by code and defined in no prefs file |
+| `pref-no-reason` | a pref without a reason comment in its block |
+| `pref-conflict` | a pref set in two prefs files with different values, or twice in one file |
+| `doc-path` | a path in `gecko/docs` or a README that does not exist |
+| `floorp-untracked` | a Floorp file naming Hune (or a `hune.*` pref) that no `TOUCHED.md` row covers |
+| `touched-stale` | a `TOUCHED.md` row naming a file that does not exist |
+| `host-test-orphan` | a `hune/*_test.ts` that `check.ts` never runs (also in `workflows_test.ts`) |
+
+A new item fails the job with its file and line and how to fix it.
+Listeners without removal, `:has()` selectors and long functions are
+warnings in the job summary only (their findings are leads, not verdicts).
+`--update` lowers the baseline after a fix and refuses to raise it; an item
+that must stay needs `--allow "<category>|<item>" --reason "..." --issue
+<n>` (an `allow` entry, reviewed in the pull request). Paths of a sparse
+checkout are read from `git ls-tree`.
+
+**What it cannot know.** The map reads files with regular expressions
+(`codemap.md`, "Limits"): a check that drives Firefox's own elements, a
+path built at run time or a computed call links nothing, so a change can
+need a check the map does not tie to it. That is why the smoke set and the
+area's preset are always added, why anything unmapped runs everything, and
+why `main` keeps its full runs. The replay uses today's map on old diffs.
+The health gate sees what the analyses see: a pref Firefox reads, a cycle
+through callbacks, or a doc path in a code block escape it.
 
 ## Measuring a flake
 
@@ -145,6 +227,9 @@ Measured durations after: see "Results".
   "actionlint" from "Hune Gecko: checks". They now run on every push, so a
   pull request always has them.
 - Do not require "Hune Gecko: Windows test": it runs on demand.
+- The health gate runs inside "checks (windows)" and "checks (linux)":
+  requiring them makes the ratchet binding. "PR code map" is informative
+  and should not be required.
 - Settings, Actions, General: "Fork pull request workflows from outside
   collaborators: require approval for all outside collaborators".
 - Settings, General: "Automatically delete head branches" on, so merged

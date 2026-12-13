@@ -26,7 +26,8 @@
 #                 artifact (visual.ts --merge): one report, every screen.
 #
 # Inputs: `qa_only` (check names) and `qa_preset` (areas: ui, zoom, import,
-# pages, urlbar, folders, sidebar, private, theme, system, smoke, flaky;
+# pages, urlbar, folders, sidebar, private, theme, system, smoke, flaky,
+# affected: the checks of the change, from the code map;
 # hune/qa-presets.ts) choose the checks, both empty = all. The visual
 # bench runs when asked (`-f visual=true`, the nightly and `qa:full`).
 # `repeat` (copies, at most 8) and `times` (runs per copy) measure a flake:
@@ -67,7 +68,7 @@ on:
         type: string
         default: ""
       qa_preset:
-        description: "Run only an area: ui, zoom, import, pages, urlbar, folders, sidebar, private, theme, system, smoke, flaky (comma separated)"
+        description: "Run only an area: ui, zoom, import, pages, urlbar, folders, sidebar, private, theme, system, smoke, flaky, affected (the checks of the change, hune/qa-affected.ts; comma separated)"
         type: string
         default: ""
       repeat:
@@ -172,15 +173,51 @@ jobs:
           key: deno-${{ runner.os }}-${{ github.job }}-${{ hashFiles('gecko/deno.lock') }}
           restore-keys: deno-${{ runner.os }}-${{ github.job }}-
 
+      # qa_preset=affected reads the diff: the history (commits and trees,
+      # no file contents) of the checkout and of the base branch.
+      - name: History for the affected checks
+        if: ${{ contains(inputs.qa_preset, 'affected') }}
+        working-directory: .
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref || 'main' }}
+        run: git fetch --no-tags --filter=blob:none --unshallow origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+
       # Before anything long: a typo in qa_only or qa_preset fails here.
+      # `affected` becomes the checks of the change (hune/qa-affected.ts):
+      # against the pull request's base, or main; the full list when the
+      # code map cannot place a file (ci-rules.md, "Code map in CI").
       - name: Plan the QA shards
         id: plan
         env:
           QA_ONLY: ${{ inputs.qa_only }}
           QA_PRESET: ${{ inputs.qa_preset }}
           REPEAT: ${{ inputs.repeat }}
+          AFFECTED_BASE: ${{ github.event.pull_request.base.sha || 'origin/main' }}
         run: |
-          plan="$(deno run -A hune/qa-presets.ts plan --only "$QA_ONLY" --preset "$QA_PRESET" --max 8 --repeat "${REPEAT:-1}")"
+          preset="$QA_PRESET"
+          only="$QA_ONLY"
+          if [[ ",$preset," == *",affected,"* ]]; then
+            aff="$(deno run -A hune/qa-affected.ts --base "$AFFECTED_BASE" --json)"
+            {
+              echo "<details><summary>Affected checks against $AFFECTED_BASE</summary>"
+              echo
+              echo '```'
+              deno run -A hune/qa-affected.ts --base "$AFFECTED_BASE"
+              echo '```'
+              echo "</details>"
+            } >> "$GITHUB_STEP_SUMMARY"
+            rest=()
+            IFS=, read -ra presets <<<"$preset"
+            for p in "${presets[@]}"; do [[ "$p" == affected ]] || rest+=("$p"); done
+            if [[ "$(jq -r .full <<<"$aff")" == "true" ]]; then
+              only=""
+              preset=""
+            else
+              only="$(jq -r .only <<<"$aff")${only:+,$only}"
+              preset="$(IFS=,; echo "${rest[*]}")"
+            fi
+          fi
+          plan="$(deno run -A hune/qa-presets.ts plan --only "$only" --preset "$preset" --max 8 --repeat "${REPEAT:-1}")"
           only="$(jq -r .only <<<"$plan")"
           shards="$(jq -c .shards <<<"$plan")"
           {

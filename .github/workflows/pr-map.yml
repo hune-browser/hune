@@ -1,0 +1,85 @@
+# The code map on every pull request from this repository: one comment,
+# kept up to date on each push, with the areas touched, the changed files
+# and their dependents, the QA checks that cover them (what the label
+# qa:smoke runs: qa_preset=affected), the prefs touched, Floorp files
+# changed outside TOUCHED.md, the open issues that name the files, and the
+# code health against main's baseline (gecko/docs/ci-rules.md, "Code map
+# in CI"). It reads only; the comment is the one thing it writes.
+#
+# Same-repository pull requests only: a fork's code never runs with a token
+# that can write. No secret is read.
+
+name: "PR code map"
+
+on:
+  pull_request:
+    branches: [main, "release/**"]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: pr-map-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  map:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: gecko
+    steps:
+      # The whole history (commits and trees; file contents only for the
+      # checked-out paths) for the diff against the base.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: |
+            gecko
+            .github
+          persist-credentials: false
+
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.9.x
+
+      - name: Code map
+        run: deno task map --no-issues --out "$RUNNER_TEMP/map"
+
+      - name: Open issues and main's health baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          gh issue list -R "$REPO" --state open -L 300 --json number,title,body > "$RUNNER_TEMP/issues.json"
+          git show "$BASE_SHA:gecko/hune/health-baseline.json" > "$RUNNER_TEMP/baseline.json" 2>/dev/null \
+            || cp hune/health-baseline.json "$RUNNER_TEMP/baseline.json"
+
+      - name: Write the comment
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          deno run -A hune/pr-map.ts --base "$BASE_SHA" --issues "$RUNNER_TEMP/issues.json" --baseline "$RUNNER_TEMP/baseline.json" > "$RUNNER_TEMP/comment.md"
+          cat "$RUNNER_TEMP/comment.md" >> "$GITHUB_STEP_SUMMARY"
+
+      # One comment, found by its first line (the marker) and its author.
+      - name: Post or update the comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          id="$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- hune-pr-map -->"))) | .id' | head -n 1)"
+          if [[ -n "$id" ]]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F "body=@$RUNNER_TEMP/comment.md" > /dev/null
+          else
+            gh api -X POST "repos/$REPO/issues/$PR/comments" -F "body=@$RUNNER_TEMP/comment.md" > /dev/null
+          fi

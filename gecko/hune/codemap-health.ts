@@ -389,8 +389,11 @@ function tokensOf(text: string): Set<string> {
   return s;
 }
 
-/** Runs the analyses. Pure: everything it reads comes in `input`. */
-export function analyse(input: HealthInput): Health {
+/**
+ * Runs the analyses (all, or the keys of `only`). Pure: everything it reads
+ * comes in `input`.
+ */
+export function analyse(input: HealthInput, only?: Set<string>): Health {
   const map = input.map;
   const c: Ctx = {
     map,
@@ -408,34 +411,43 @@ export function analyse(input: HealthInput): Health {
       s.add(p);
     }
   };
-  for (const f of map.files.values()) {
-    if (f.kind !== "doc") index(f.path, f.text);
-  }
-  for (const [p, t] of input.corpus) index(p, t);
-  const usersOf = (tok: string) => tokenFiles.get(tok) ?? new Set<string>();
+  let indexed = false;
+  const usersOf = (tok: string) => {
+    if (!indexed) {
+      indexed = true;
+      for (const f of map.files.values()) {
+        if (f.kind !== "doc") index(f.path, f.text);
+      }
+      for (const [p, t] of input.corpus) index(p, t);
+    }
+    return tokenFiles.get(tok) ?? new Set<string>();
+  };
 
-  deadFiles(c, usersOf);
-  deadExports(c, usersOf);
-  deadCss(c, usersOf);
-  cssVars(c);
-  prefs(c);
-  cycles(c);
-  hotspots(c);
-  layering(c);
-  drift(c);
-  size(c);
-  duplicates(c);
-  qaBoilerplate(c);
-  listeners(c);
-  timers(c);
-  startup(c);
-  syncIo(c);
-  cssPerf(c);
-  layoutReads(c);
-  consoleLogs(c);
-  lazy(c);
-  coverage(c);
-  docsDrift(c);
+  const run: [string, () => void][] = [
+    ["dead-files", () => deadFiles(c, usersOf)],
+    ["dead-exports", () => deadExports(c, usersOf)],
+    ["dead-css", () => deadCss(c, usersOf)],
+    ["css-vars", () => cssVars(c)],
+    ["prefs", () => prefs(c)],
+    ["cycles", () => cycles(c)],
+    ["hotspots", () => hotspots(c)],
+    ["layering", () => layering(c)],
+    ["drift", () => drift(c)],
+    ["size", () => size(c)],
+    ["duplicates", () => duplicates(c)],
+    ["qa-boilerplate", () => qaBoilerplate(c)],
+    ["listeners", () => listeners(c)],
+    ["timers", () => timers(c)],
+    ["startup", () => startup(c)],
+    ["sync-io", () => syncIo(c)],
+    ["css-perf", () => cssPerf(c)],
+    ["layout-reads", () => layoutReads(c)],
+    ["console", () => consoleLogs(c)],
+    ["lazy", () => lazy(c)],
+    ["coverage", () => coverage(c)],
+    ["docs-drift", () => docsDrift(c)],
+  ];
+  for (const [key, fn] of run) if (!only || only.has(key)) fn();
 
   const order = new Map(ANALYSES.map((a, i) => [a.key, i]));
   c.out.sort((a, b) =>

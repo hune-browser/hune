@@ -88,6 +88,8 @@
     "release": "deno run -A hune/release-cut.ts",
     "map": "deno run --allow-read --allow-write --allow-run=gh hune/codemap.ts",
     "map:health": "deno run --allow-read --allow-write --allow-run=gh,git hune/codemap-health.ts",
+    "qa:affected": "deno run --allow-read --allow-run=git hune/qa-affected.ts",
+    "health:gate": "deno run --allow-read --allow-write --allow-env --allow-run=git hune/health-gate.ts",
     "check:fast": "deno run -A hune/check.ts --fast",
     "dev:chrome": "deno run -A hune/dev-chrome.ts",
     "test:host": "deno test --allow-read --allow-write tools/src/ tools/design-matrix/",

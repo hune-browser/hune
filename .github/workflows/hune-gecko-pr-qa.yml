@@ -1,7 +1,15 @@
 # One click for the Windows test pass on a pull request: add a label.
 #
 #   qa:full    every QA check and the visual bench (about 17 minutes)
-#   qa:smoke   the smoke preset, no visual bench (about 13 minutes)
+#   qa:smoke   the checks of the change (qa_preset=affected,
+#              hune/qa-affected.ts: the code map's checks of the changed
+#              files and of their dependents, the area's preset, the smoke
+#              set; the full list when the map cannot place a file), no
+#              visual bench
+#
+# Pushes to main and release/* still run everything (hune-gecko-windows.yml
+# and the nightly); `affected` only shortens the pass a pull request asks
+# for (gecko/docs/ci-rules.md, "Code map in CI").
 #
 # Only people who can label (maintainers) start it, and only on a pull
 # request marked ready (a draft is skipped). The pass builds the
@@ -31,4 +39,4 @@ jobs:
     uses: ./.github/workflows/hune-gecko-test.yml
     with:
       visual: false
-      qa_preset: smoke
+      qa_preset: affected

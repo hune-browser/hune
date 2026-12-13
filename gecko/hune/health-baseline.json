@@ -1,0 +1,85 @@
+{
+  "note": "Code health ratchet (hune/health-gate.ts, docs/ci-rules.md): the items main holds. Lowered by --update, never raised; a new item needs an `allow` entry with a reason and an issue.",
+  "categories": {
+    "cycles": {
+      "count": 0,
+      "items": []
+    },
+    "pref-undefined": {
+      "count": 23,
+      "items": [
+        "hune.adblock.choice",
+        "hune.adblock.failed",
+        "hune.extensions.unpinnedOnce",
+        "hune.favicons.autoLast",
+        "hune.favicons.dismissed",
+        "hune.firstrun.testCloseMs",
+        "hune.firstrun.testShot",
+        "hune.import.done",
+        "hune.keyboardshortcut.enabled",
+        "hune.newtab.background.version",
+        "hune.newtab.overrides.newtaburl",
+        "hune.newtab.weather.cache",
+        "hune.spaces.looks",
+        "hune.spaces.version",
+        "hune.test.reauth",
+        "hune.usage.givenBackMB",
+        "hune.wallpaper.packChecked",
+        "hune.wallpaper.packError",
+        "hune.wallpaper.packUpdated",
+        "hune.wallpaper.photos.current",
+        "hune.wallpaper.photos.session",
+        "hune.workspaces.backup.config",
+        "hune.workspaces.v4.store"
+      ]
+    },
+    "pref-no-reason": {
+      "count": 0,
+      "items": []
+    },
+    "pref-conflict": {
+      "count": 4,
+      "items": [
+        "browser.tabs.groups.smart.enabled @ hune/prefs/hune.js",
+        "browser.toolbars.bookmarks.visibility",
+        "hune.compact.mode",
+        "hune.tabs.foldEarlier"
+      ]
+    },
+    "doc-path": {
+      "count": 6,
+      "items": [
+        "docs/light.md: .github/patches/upstream/toolkit-xre-nsAppRunner.cpp.patch",
+        "docs/releases.md: hune/modules/HuneBuild.mjs",
+        "docs/rename.md: docs/qa/",
+        "docs/rename.md: tools/qa3/",
+        "docs/upstream.md: docs/qa/",
+        "docs/verification-v09.md: design/refonte/08-newtab.html"
+      ]
+    },
+    "floorp-untracked": {
+      "count": 7,
+      "items": [
+        "bridge/loader-features/loader/index.ts",
+        "bridge/loader-features/loader/nma/state.ts",
+        "bridge/loader-features/loader/test/index.ts",
+        "libs/shared/custom-shortcut-key/index.ts",
+        "libs/shared/dev-ports/defines.ts",
+        "libs/shared/dev-ports/launch_offset.ts",
+        "libs/shared/dev-ports/offset.test.ts"
+      ]
+    },
+    "touched-stale": {
+      "count": 2,
+      "items": [
+        "browser-features/chrome/common/hune-space-theme/panel.ts",
+        "hune/modules/HuneBuild.mjs"
+      ]
+    },
+    "host-test-orphan": {
+      "count": 0,
+      "items": []
+    }
+  },
+  "allow": []
+}

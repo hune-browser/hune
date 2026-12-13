@@ -103,6 +103,11 @@ cannot see; a finding is a lead to read, not a verdict. The report is not
 committed: read it before opening an issue, and name the finding's note in
 the issue.
 
+In CI the map picks the QA checks of a pull request (`deno task
+qa:affected`), comments on it (`pr-map.yml`), and a ratchet of the
+low-noise analyses fails a change that adds a finding (`deno task
+health:gate`): `ci-rules.md`, "Code map in CI".
+
 ## Limits
 
 The map reads files with regular expressions, not a parser. It follows
