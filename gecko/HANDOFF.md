@@ -5,6 +5,11 @@ State of the `gecko` branch for whoever picks it up next. Plan:
 milestone: `PROGRESS.md`. Windows checks for Thomas: `TESTER.md`.
 
 
+## Where it stands (2026-12-13, 1.0.1 = Firefox 162 prepared)
+
+- **Branch `ff162-main`**: `main` (1.0.0) + Floorp v12.21.5 + Firefox 162.0 runtime (daily-1220), nothing else. Pull request to `main` open, not merged. One fix in Hune's layer: the two-pane split gap (the engine's splitter, `misc.css`). Notes for the tag message: `docs/notes-1.0.1.md`. Details: `JOURNAL.md` 2026-12-13, `docs/upstream.md`.
+- **Next**: Thomas hand-tests the installer of the last green CI run, merges, then `deno task release patch --yes`: the runtime changed, so it is a security release (100 %, one approval). Paste the notes into the tag message. Issues #121-#124 wait for the next release.
+
 ## Where it stands (2026-12-13, v1.0.0 published)
 
 - **Hune 1.0.0 is out** (unsigned, SmartScreen warns): GitHub release `v1.0.0`, files and the signed update manifest at `dl.hunebrowser.app` (the verify job read them back). `main` is the default branch (`gecko` merged by PR #119; delete `gecko` after a few days on real installs). The first tag run stopped at "Sign the manifest" (the release job did not download the notes artifact): the tag was deleted by Thomas (ruleset off for a minute) and cut again on the fixed commit.

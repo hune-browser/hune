@@ -3444,3 +3444,32 @@ while it happens. Decisions in `docs/auto-update.md`.
 ## 2026-12-12 20:36 — release: 1.0.0
 
 - `deno task release`: hune/version.json 1.0.0, CHANGELOG.md, tag `v1.0.0` (first rollout 100 %).
+
+## 2026-12-13, Floorp v12.21.5 and Firefox 162.0 on `main` (branch `ff162-main`, for 1.0.1)
+
+- **Merge**: `origin/main` (1.0.0, f0949910) merged into the upgrade of
+  `upstream-162` (b5ab0a43). That branch was cut from the old `gecko`
+  history, rewritten on 2026-12-12; its RC11 commit 798b37b has the same
+  tree as main's c0e61324, so the merge used c0e61324 as its base (a
+  temporary `git replace --graft`, removed after the commit). Only the
+  three upgrade commits met RC12 to RC19, the update card and the release
+  tooling; one conflict, this journal (both entries kept). Protected paths
+  (`.private`, `docs/research`, `docs/plans`) equal `main`'s.
+- Runtime lock: Floorp-Runtime daily-1220, Firefox 162.0; the Windows
+  artifact's sha256 (55aae3fa...) equals GitHub's digest of the release
+  asset. Language packs 162.0. Every `[hune] runtime fix` applied on the
+  162 runtime (package log), none skipped.
+- Local: `strings.ts --check` and `rename.ts --check` clean,
+  `hune/check.ts` all passed, `deno task test:host` 563 passed.
+  (`release_workflow_test.ts` fails when `check.ts` runs from PowerShell:
+  its `bash` is not Git's; green from Git Bash.)
+- CI: portable 49042192204 green (session smoke included). Full QA
+  49042189670: 196 checks, red split-symmetry (4 modes, gap 6 px, not 8)
+  and urlbar-typed (known flake). **Firefox 162 difference**: Floorp
+  12.21.5 keeps the engine's own `.split-view-splitter` for two panes side
+  by side (`data-floorp-native-splitter`) instead of its handle; it was
+  6 px wide. `misc.css` gives it Hune's gap. The first try named the
+  attribute and stopped `package.ts` on the residue ratchet (text 3339 >
+  3336); the rule now matches the splitter without it (49045323313:
+  split-symmetry and urlbar-typed green).
+- Nothing else changed for 1.0.1. Notes: `docs/notes-1.0.1.md`.

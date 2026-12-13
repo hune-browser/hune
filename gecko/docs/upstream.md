@@ -119,6 +119,18 @@ requests", the branch is pushed but the pull request is refused and the run
 fails with that hint; the next run finds the branch without a pull request
 and opens it (a draft) once the setup is fixed.
 
+## State on 2026-12-13: Floorp v12.21.5, Firefox 162.0, for 1.0.1
+
+The update of `upstream-162` is merged with `main` (Hune 1.0.0) on the
+branch `ff162-main`, pull request to `main` open, not merged
+(`JOURNAL.md`, 2026-12-13). Runtime daily-1220 (Firefox 162.0), sha256
+checked against the release asset; language packs 162.0; every runtime
+fix applies. One Firefox 162 difference fixed in Hune's layer: two panes
+side by side keep the engine's splitter (6 px), now Hune's 8 px gap. Full
+Windows QA and the portable build green. It ships as 1.0.1 after
+Thomas's hand test (a runtime change: a security release, 100 %, one
+approval, `docs/releases.md`).
+
 ## State on 2026-12-09: Floorp v12.21.5, Firefox 162.0
 
 Floorp v12.21.5 (commit `b559d2cb`) locks Floorp-Runtime daily-1220
