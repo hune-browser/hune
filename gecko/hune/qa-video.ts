@@ -24,7 +24,20 @@
 //                          edge, Ctrl+B again
 //                 panel    the shield's site panel, protection off and on
 //                 theme    Settings, Appearance: night, then day
-//               Pages are served on localhost. It fails only when a clip's
+//               Then the site's loops, loop-<theme>-<step>.mkv, day and
+//               night, in a fresh window per theme sized as the docs-matrix
+//               stills (a 1440x900 client area, the same spaces, tabs and
+//               address): tabs (Reading list, Trail map, New tab closed,
+//               back to Field notes), compact (the sidebar button to icons
+//               and back, Ctrl+B twice), colour (the space card's five
+//               colours, back to orange, the name selected again), spaces
+//               (Work, Studies, Personal). Each starts and ends on its first
+//               still's state with the cursor resting on the page; from/to
+//               (Unix ms) mark the loop in the clip, box the client area to
+//               pad the crop back to, loop-<theme>-<step>-ref.png the window
+//               at the start (hune/ci/loops.ts makes the web files).
+//               Pages are served on localhost (demoServer, port 80 when it
+//               can be had). It fails only when a clip's
 //               first or last row or column is a border line (the desktop
 //               or the window's frame), read on frames of the clip.
 
@@ -33,7 +46,16 @@
 import * as path from "@std/path";
 import { type Finding, finding, quit, sleep, start } from "./qa-core.ts";
 import { activate } from "./qa-rc14.ts";
-import { chrome, DIR, handler, QUIET } from "./qa-media.ts";
+import {
+  chrome,
+  DEMO_SPACES,
+  DEMO_TABS,
+  demoServer,
+  DIR,
+  OPEN_CARD,
+  QUIET,
+  TABS_SETUP,
+} from "./qa-media.ts";
 
 // 60 was tried: a 1280x800 grab takes about 20 ms on the runner, so it
 // kept 40 fps with uneven gaps of 17 and 33 ms; 30 keeps an even pace.
@@ -376,21 +398,8 @@ export async function checkDocsVideo(
     1440,
     900,
   ], [1366, 768]]);
-  let server: Deno.HttpServer;
-  let base = "http://localhost:8080";
-  try {
-    server = Deno.serve(
-      { hostname: "127.0.0.1", port: 8080, onListen() {} },
-      handler(),
-    );
-  } catch {
-    server = Deno.serve(
-      { hostname: "127.0.0.1", port: 8181, onListen() {} },
-      handler(),
-    );
-    base = "http://localhost:8181";
-  }
-  const s = await start(bin, {
+  const { server, base } = await demoServer(d);
+  let s = await start(bin, {
     headed: true,
     prefs: {
       ...QUIET,
@@ -398,8 +407,8 @@ export async function checkDocsVideo(
       "intl.locale.requested": "en-US",
     },
   });
-  const { m } = s;
-  const g = <T = unknown>(code: string) => chrome<T>(m, code);
+  const g = <T = unknown>(code: string, args: unknown[] = []) =>
+    chrome<T>(s.m, code, args);
   const at = (expr: string) => g<number[] | null>(`${PT} return ${expr};`);
   let input: Input | null = null;
 
@@ -493,37 +502,43 @@ export async function checkDocsVideo(
     };
   };
 
-  try {
-    await sleep(3500);
-    await activate();
-    const screen = await g<{ w: number; h: number }>(
-      `const k = devicePixelRatio; return { w: screen.width * k, h: screen.height * k };`,
-    );
-    d.screen = screen;
-    // A 1280x800 frame (8 px of invisible border left, right and below).
-    const ow = Math.min(1296, screen.w - 40);
-    const oh = Math.min(808, screen.h - 60);
-    await g(
-      `window.moveTo(${
-        Math.round((screen.w - ow) / 2)
-      }, 20); window.resizeTo(${ow}, ${oh}); return true;`,
-    );
-    await sleep(1200);
-    await g(
-      `window.dispatchEvent(new CustomEvent("hune-spaces-setup", { detail: JSON.stringify(["Personal", "Work"]) })); return true;`,
-    );
-    await sleep(3000);
+  let screen = { w: 1920, h: 1080 };
+  /** The window's client area at exactly `iw` x `ih`, centred, 20 px down. */
+  const place = async (iw: number, ih: number) => {
+    let ow = Math.min(iw + 16, screen.w - 40);
+    let oh = Math.min(ih + 8, screen.h - 60);
+    let got: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      await g(
+        `window.moveTo(${
+          Math.round((screen.w - ow) / 2)
+        }, 20); window.resizeTo(${ow}, ${oh}); return true;`,
+      );
+      await sleep(900);
+      got = await g<number[]>(`return [innerWidth, innerHeight];`);
+      if (got[0] === iw && got[1] === ih) break;
+      ow += iw - got[0];
+      oh += ih - got[1];
+    }
+    return got;
+  };
+
+  /**
+   * The crop: the client area inside the visible frame, 1 px in, each side
+   * moved in again while it is a border line (at most 4 px). `box` is the
+   * client area itself, to pad the clip back to it.
+   */
+  const measure = async (around: string) => {
     await activate();
     const bounds = await frameBounds();
-    d.bounds = bounds;
-    d.inner = await g(
+    const inner = await g<number[]>(
       `const k = devicePixelRatio; return [mozInnerScreenX * k, mozInnerScreenY * k, innerWidth * k, innerHeight * k];`,
     );
     if (!bounds) throw new Error("no window bounds");
     const [fl, ft, fr, fb] = bounds.frame;
     // The window and 4 px around it, kept to look at its edges.
-    const around = [fl - 4, ft - 4, (fr - fl + 8) & ~1, (fb - ft + 8) & ~1];
-    const aroundPx = await grab(around);
+    const ar = [fl - 4, ft - 4, (fr - fl + 8) & ~1, (fb - ft + 8) & ~1];
+    const aroundPx = await grab(ar);
     const png = new Deno.Command(ffmpeg, {
       args: [
         "-v",
@@ -534,12 +549,12 @@ export async function checkDocsVideo(
         "-pix_fmt",
         "rgb24",
         "-video_size",
-        `${around[2]}x${around[3]}`,
+        `${ar[2]}x${ar[3]}`,
         "-i",
         "-",
         "-frames:v",
         "1",
-        path.join(DIR, "v-window-around.png"),
+        path.join(DIR, around),
       ],
       stdin: "piped",
       stdout: "null",
@@ -549,9 +564,7 @@ export async function checkDocsVideo(
     await pw.write(aroundPx);
     await pw.close();
     await png.status;
-    // The crop: the client area inside the visible frame, 1 px in, each
-    // side moved in again while it is a border line (at most 4 px).
-    const [ix, iy, iw, ih] = d.inner as number[];
+    const [ix, iy, iw, ih] = inner;
     const box = [
       Math.max(fl, ix),
       Math.max(ft, iy),
@@ -586,36 +599,164 @@ export async function checkDocsVideo(
       if (!bad.length) break;
       for (const side of bad) ins[side]++;
     }
-    d.crop = crop;
-    d.cropProbes = probes;
+    return { bounds, inner, box, crop, probes };
+  };
+
+  /** Records `play` on the crop, lossless, with the cursor's path. */
+  const record = async (
+    name: string,
+    play: () => Promise<void>,
+    crop: number[],
+    extra: Record<string, unknown> = {},
+  ) => {
+    const inp = input!;
+    const file = path.join(DIR, `v-${name}.mkv`);
+    await inp.send("mark");
+    const spawned = Date.now();
+    const child = new Deno.Command(ffmpeg, {
+      args: [
+        "-y",
+        "-nostats",
+        "-loglevel",
+        "info",
+        "-f",
+        "gdigrab",
+        "-framerate",
+        String(FPS),
+        "-draw_mouse",
+        "1",
+        "-offset_x",
+        String(crop[0]),
+        "-offset_y",
+        String(crop[1]),
+        "-video_size",
+        `${crop[2]}x${crop[3]}`,
+        "-i",
+        "desktop",
+        "-fps_mode",
+        "passthrough",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-crf",
+        "0",
+        "-pix_fmt",
+        "yuv444p",
+        file,
+      ],
+      stdin: "piped",
+      stdout: "null",
+      stderr: "piped",
+    }).spawn();
+    await sleep(900);
+    const t0 = Date.now();
+    try {
+      await play();
+    } catch (e) {
+      d[`${name}-error`] = String(e);
+    }
+    const t1 = Date.now();
+    d[`${name}-ms`] = t1 - t0;
+    await sleep(300);
+    const w = child.stdin.getWriter();
+    await w.write(new TextEncoder().encode("q"));
+    await w.close();
+    const done = await child.output();
+    const log = new TextDecoder().decode(done.stderr).trim();
+    // The cursor's path, Unix ms: drawn on the clip from gdigrab's first
+    // frame time (its input's "start", Unix seconds).
+    await Deno.writeTextFile(
+      path.join(DIR, `v-${name}-cursor.txt`),
+      (await inp.send("dump")).replaceAll(";", "\n"),
+    );
+    const result: Record<string, unknown> = {
+      start: Number(/start: ([\d.]+)/.exec(log)?.[1] ?? NaN),
+      spawned,
+      // The scene itself, Unix ms: a loop is cut from `from` to `to`.
+      from: t0,
+      to: t1,
+      crop,
+      ...extra,
+      log: log.slice(-1500),
+    };
+    d[name] = result;
+    try {
+      result.bytes = Deno.statSync(file).size;
+    } catch {
+      return;
+    }
+    result.timing = await timing(file);
+    // The edges, on frames through the clip.
+    const seconds = (result.timing as { seconds?: number }).seconds ?? 0;
+    const bad: unknown[] = [];
+    for (let i = 0; i < 8; i++) {
+      const t = 0.2 + (seconds - 0.4) * i / 7;
+      const px = await frameOf(file, Math.max(0, t));
+      if (px.length !== crop[2] * crop[3] * 3) continue;
+      const e = edgeLines(px, crop[2], crop[3]);
+      if (lined(e).length) bad.push({ t: +t.toFixed(2), edges: e });
+    }
+    result.edgesLined = bad;
+    if (bad.length) {
+      f.push(
+        finding(
+          "docs-video",
+          `${name}: an edge of the clip is a border line`,
+          JSON.stringify(bad).slice(0, 2000),
+          "cosmetic",
+          "gecko/hune/qa-video.ts",
+        ),
+      );
+    }
+  };
+
+  const go = async (expr: string, ms = 650) => {
+    const p = await at(expr);
+    if (!p) throw new Error(`not on screen: ${expr}`);
+    await input!.glide(p, ms);
+  };
+  const waitFor = async (expr: string, seconds = 3) => {
+    const end = Date.now() + seconds * 1000;
+    while (Date.now() < end) {
+      if (await at(expr)) return true;
+      await sleep(80);
+    }
+    return false;
+  };
+  const rest = () =>
+    at(`pt(document.getElementById("tabbrowser-tabbox"), 0.62, 0.55)`);
+
+  try {
+    await sleep(3500);
+    await activate();
+    screen = await g<{ w: number; h: number }>(
+      `const k = devicePixelRatio; return { w: screen.width * k, h: screen.height * k };`,
+    );
+    d.screen = screen;
+    // A 1280x800 client area for the README clips.
+    await place(1280, 800);
+    await g(
+      `window.dispatchEvent(new CustomEvent("hune-spaces-setup", { detail: JSON.stringify(["Personal", "Work"]) })); return true;`,
+    );
+    await sleep(3000);
+    const readme = await measure("v-window-around.png");
+    d.bounds = readme.bounds;
+    d.inner = readme.inner;
+    d.crop = readme.crop;
+    d.cropProbes = readme.probes;
+    const crop = readme.crop;
 
     input = await Input.open(DIR);
     const inp = input;
     // Without a mouse, Windows hides the cursor; MouseKeys shows it.
     d.cursorShown = await inp.send("shown");
     d.mouseKeys = await inp.send("mousekeys");
-    const go = async (expr: string, ms = 650) => {
-      const p = await at(expr);
-      if (!p) throw new Error(`not on screen: ${expr}`);
-      await inp.glide(p, ms);
-    };
-    const waitFor = async (expr: string, seconds = 3) => {
-      const end = Date.now() + seconds * 1000;
-      while (Date.now() < end) {
-        if (await at(expr)) return true;
-        await sleep(80);
-      }
-      return false;
-    };
     const addTab = (p: string, select = true) =>
       g(
         `const t = gBrowser.addTrustedTab(${JSON.stringify(base + p)}); ${
           select ? "gBrowser.selectedTab = t;" : ""
         } return true;`,
-      );
-    const rest = () =>
-      at(
-        `pt(document.getElementById("tabbrowser-tabbox"), 0.62, 0.55)`,
       );
 
     const scenes: Record<string, {
@@ -862,8 +1003,8 @@ export async function checkDocsVideo(
               `const doc = gBrowser.selectedBrowser.contentDocument; if (!doc) return null; return ((document) => { ${js} })(doc);`,
             ).catch(() => null);
             if (!p) {
-              await m.setContext("content");
-              p = await m.executeScript(js, []) as number[] | null;
+              await s.m.setContext("content");
+              p = await s.m.executeScript(js, []) as number[] | null;
             }
             if (!p) return null;
             return await g<number[]>(
@@ -913,100 +1054,212 @@ export async function checkDocsVideo(
       const r0 = await rest();
       if (r0) await inp.glide(r0, 1);
       await sleep(500);
-      const file = path.join(DIR, `v-${name}.mkv`);
-      await inp.send("mark");
-      const spawned = Date.now();
-      const child = new Deno.Command(ffmpeg, {
-        args: [
-          "-y",
-          "-nostats",
-          "-loglevel",
-          "info",
-          "-f",
-          "gdigrab",
-          "-framerate",
-          String(FPS),
-          "-draw_mouse",
-          "1",
-          "-offset_x",
-          String(crop[0]),
-          "-offset_y",
-          String(crop[1]),
-          "-video_size",
-          `${crop[2]}x${crop[3]}`,
-          "-i",
-          "desktop",
-          "-fps_mode",
-          "passthrough",
-          "-c:v",
-          "libx264",
-          "-preset",
-          "ultrafast",
-          "-crf",
-          "0",
-          "-pix_fmt",
-          "yuv444p",
-          file,
-        ],
-        stdin: "piped",
-        stdout: "null",
-        stderr: "piped",
-      }).spawn();
-      await sleep(900);
-      const t0 = Date.now();
-      try {
-        await scene.play();
-      } catch (e) {
-        d[`${name}-error`] = String(e);
-      }
-      d[`${name}-ms`] = Date.now() - t0;
-      await sleep(300);
-      const w = child.stdin.getWriter();
-      await w.write(new TextEncoder().encode("q"));
-      await w.close();
-      const done = await child.output();
-      const log = new TextDecoder().decode(done.stderr).trim();
-      // The cursor's path, Unix ms: drawn on the clip from gdigrab's first
-      // frame time (its input's "start", Unix seconds).
-      await Deno.writeTextFile(
-        path.join(DIR, `v-${name}-cursor.txt`),
-        (await inp.send("dump")).replaceAll(";", "\n"),
+      await record(name, scene.play, crop);
+    }
+    await quit(s);
+
+    // The site's loops: the window of the docs-matrix stills (a 1440x900
+    // client area, the same pages, spaces, tabs and address), day and night.
+    // Each loop starts and ends on the state of its first still, the cursor
+    // resting on the page, so its last frame is its first.
+    for (const theme of ["day", "night"]) {
+      s = await start(bin, {
+        headed: true,
+        prefs: {
+          ...QUIET,
+          "hune.theme.mode": theme,
+          "intl.locale.requested": "en-US",
+          "dom.security.https_only_mode": false,
+        },
+      });
+      await sleep(3500);
+      await activate();
+      d[`loop-${theme}-inner`] = await place(1440, 900);
+      await g(
+        `window.dispatchEvent(new CustomEvent("hune-spaces-setup", { detail: JSON.stringify(arguments[0]) })); return true;`,
+        [DEMO_SPACES],
       );
-      const result: Record<string, unknown> = {
-        start: Number(/start: ([\d.]+)/.exec(log)?.[1] ?? NaN),
-        spawned,
-        crop,
-        log: log.slice(-1500),
-      };
-      d[name] = result;
-      try {
-        result.bytes = Deno.statSync(file).size;
-      } catch {
-        continue;
-      }
-      result.timing = await timing(file);
-      // The edges, on frames through the clip.
-      const seconds = (result.timing as { seconds?: number }).seconds ?? 0;
-      const bad: unknown[] = [];
-      for (let i = 0; i < 8; i++) {
-        const t = 0.2 + (seconds - 0.4) * i / 7;
-        const px = await frameOf(file, Math.max(0, t));
-        if (px.length !== crop[2] * crop[3] * 3) continue;
-        const e = edgeLines(px, crop[2], crop[3]);
-        if (lined(e).length) bad.push({ t: +t.toFixed(2), edges: e });
-      }
-      result.edgesLined = bad;
-      if (bad.length) {
-        f.push(
-          finding(
-            "docs-video",
-            `${name}: an edge of the clip is a border line`,
-            JSON.stringify(bad).slice(0, 2000),
-            "cosmetic",
-            "gecko/hune/qa-video.ts",
-          ),
+      await sleep(3500);
+      const dot = (i: number) =>
+        `pt(document.querySelectorAll("#hune-spaces .hune-spaces-dot")[${i}])`;
+      const toDot = async (i: number) => {
+        await g(
+          `document.querySelectorAll("#hune-spaces .hune-spaces-dot")[arguments[0]].click(); return true;`,
+          [i],
         );
+      };
+      for (let i = 0; i < 3; i++) {
+        await toDot(i);
+        await sleep(4500);
+        await g(TABS_SETUP, [DEMO_TABS[i], base]);
+        await sleep(1500);
       }
+      const reset = async () => {
+        await g(
+          `for (const p of document.querySelectorAll("menupopup, panel")) { try { if (p.state === "open") p.hidePopup(); } catch {} }
+           document.querySelector("#hune-space-card .hsc-cancel")?.click();
+           Services.prefs.clearUserPref("hune.spaces.looks"); Services.prefs.setBoolPref("hune.compact.enabled", false);
+           return (async () => { const st = SidebarController.getUIState(); await SidebarController.updateUIState({ ...st, launcherExpanded: true }); return true; })();`,
+        );
+        await sleep(900);
+        await toDot(0);
+        await sleep(2200);
+        await g(
+          `gBrowser.selectedTab = gBrowser.visibleTabs.find((t) => t.linkedBrowser.currentURI.spec.endsWith("/field-notes")); return true;`,
+        );
+        await sleep(1200);
+      };
+      await reset();
+      const m = await measure(`v-loop-${theme}-around.png`);
+      d[`loop-${theme}`] = m;
+      const vtab = (end: string) =>
+        `gBrowser.visibleTabs.find((t) => t.linkedBrowser.currentURI.spec.endsWith("${end}"))`;
+      let r0: number[] = [];
+      // A point of the page clear of the space card, where the cursor rests.
+      const home = async () => {
+        const p = await at(
+          `pt(document.getElementById("tabbrowser-tabbox"), 0.8, 0.72)`,
+        );
+        if (!p) throw new Error("no resting point");
+        r0 = p;
+        await inp.glide(r0, 1);
+      };
+      const back = async () => {
+        await inp.glide(r0, 800);
+        await sleep(1200);
+      };
+      const color = (c: string) =>
+        `pt(document.querySelector('#hune-space-card:not(.closing) .hsc-colors .hsc-color[data-key="${c}"]'))`;
+      const loops: Record<string, {
+        setup?: () => Promise<void>;
+        play: () => Promise<void>;
+      }> = {
+        tabs: {
+          play: async () => {
+            await sleep(700);
+            await go(`pt(${vtab("/reading-list")}, 0.4)`, 700);
+            await sleep(120);
+            await inp.click();
+            await sleep(1100);
+            await go(`pt(${vtab("/trail-map")}, 0.4)`, 450);
+            await sleep(120);
+            await inp.click();
+            await sleep(1100);
+            await go(
+              `pt(document.getElementById("vertical-tabs-newtab-button"), 0.3)`,
+              500,
+            );
+            await sleep(120);
+            await inp.click();
+            await sleep(1400);
+            const x = await at(
+              `pt(gBrowser.selectedTab.querySelector(".tab-close-button"))`,
+            );
+            if (x) {
+              await inp.glide(x, 600);
+              await sleep(150);
+              await inp.click();
+            } else {
+              await inp.key(0x57, [VK.ctrl]);
+            }
+            await sleep(800);
+            await go(`pt(${vtab("/field-notes")}, 0.4)`, 600);
+            await sleep(120);
+            await inp.click();
+            await sleep(500);
+            await back();
+          },
+        },
+        compact: {
+          play: async () => {
+            const button = `pt(document.getElementById("sidebar-button"))`;
+            await sleep(700);
+            await go(button, 700);
+            await sleep(150);
+            await inp.click();
+            await sleep(1400);
+            await go(button, 120);
+            await inp.click();
+            await sleep(1200);
+            await inp.glide(r0, 700);
+            await sleep(400);
+            await inp.key(0x42, [VK.ctrl]);
+            await sleep(1700);
+            d[`loop-${theme}-compact-on`] = await g(
+              `return Services.prefs.getBoolPref("hune.compact.enabled", false);`,
+            );
+            await inp.key(0x42, [VK.ctrl]);
+            await sleep(1700);
+          },
+        },
+        colour: {
+          setup: async () => {
+            await g(OPEN_CARD);
+            await sleep(800);
+            await g(
+              `document.querySelector('#hune-space-card .hsc-colors .hsc-color[data-key="dusk"]').click(); return true;`,
+            );
+            await sleep(1600);
+          },
+          play: async () => {
+            await sleep(700);
+            for (const c of ["rose", "sage", "sky", "violet", "dusk"]) {
+              await go(color(c), 450);
+              await sleep(100);
+              await inp.click();
+              await sleep(950);
+            }
+            // The name field as the card opened it: focused, all selected.
+            await go(
+              `pt(document.querySelector("#hune-space-card:not(.closing) .hsc-name"), 0.7)`,
+              550,
+            );
+            await sleep(100);
+            await inp.click();
+            await sleep(120);
+            await inp.key(VK.a, [VK.ctrl]);
+            await sleep(300);
+            await back();
+          },
+        },
+        spaces: {
+          play: async () => {
+            await sleep(700);
+            await go(dot(1), 700);
+            await sleep(120);
+            await inp.click();
+            await sleep(1600);
+            await go(dot(2), 450);
+            await sleep(120);
+            await inp.click();
+            await sleep(1600);
+            await go(dot(0), 450);
+            await sleep(120);
+            await inp.click();
+            await sleep(1300);
+            await back();
+          },
+        },
+      };
+      for (const [step, scene] of Object.entries(loops)) {
+        const name = `loop-${theme}-${step}`;
+        try {
+          await reset();
+          await scene.setup?.();
+          await activate();
+          await home();
+          await sleep(600);
+          // The window as the still of the same state is taken (headed).
+          await Deno.writeFile(
+            path.join(DIR, `${name}-ref.png`),
+            await s.m.takeScreenshot({ full: false }),
+          );
+        } catch (e) {
+          d[`${name}-setup-error`] = String(e);
+        }
+        await record(name, scene.play, m.crop, { box: m.box });
+      }
+      await quit(s);
     }
   } finally {
     await input?.close();

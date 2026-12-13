@@ -127,6 +127,91 @@ export function serve(): Deno.HttpServer {
   );
 }
 
+/**
+ * The demo pages on http://localhost, port 80 when it can be had (so the
+ * address reads localhost/field-notes, with no port and no "Not Secure":
+ * localhost counts as secure). On the runner IIS (http.sys) may hold port
+ * 80: it is stopped once, then 8080 and 8181 are the fallbacks. The stills
+ * (docs-matrix) and the loops (docs-video) use the same.
+ */
+export async function demoServer(
+  d: Record<string, unknown>,
+): Promise<{ server: Deno.HttpServer; base: string }> {
+  const bind = (port: number) =>
+    Deno.serve({ hostname: "127.0.0.1", port, onListen() {} }, handler());
+  const tries: string[] = [];
+  for (const port of [80, 80, 8080, 8181]) {
+    try {
+      const server = bind(port);
+      d.demoBase = port === 80
+        ? "http://localhost"
+        : `http://localhost:${port}`;
+      d.demoTries = tries;
+      return { server, base: d.demoBase as string };
+    } catch (e) {
+      tries.push(`${port}: ${e instanceof Error ? e.message : e}`);
+      if (port === 80 && tries.length === 1 && Deno.build.os === "windows") {
+        const ns = await new Deno.Command("netstat", {
+          args: ["-ano", "-p", "tcp"],
+          stdout: "piped",
+          stderr: "null",
+        }).output().catch(() => null);
+        d.port80 = ns
+          ? new TextDecoder().decode(ns.stdout).split(/\r?\n/)
+            .filter((l) => /:80\s/.test(l)).join(" | ").slice(0, 600)
+          : "";
+        for (const svc of ["W3SVC", "WAS"]) {
+          await new Deno.Command("net", {
+            args: ["stop", svc, "/y"],
+            stdout: "null",
+            stderr: "null",
+          }).output().catch(() => {});
+        }
+      }
+    }
+  }
+  const server = serve();
+  d.demoTries = tries;
+  d.demoBase = `http://localhost:${(server.addr as Deno.NetAddr).port}`;
+  return { server, base: d.demoBase as string };
+}
+
+/** The three spaces of the stills and the loops, with their tabs. */
+export const DEMO_SPACES = ["Personal", "Work", "Studies"];
+export const DEMO_TABS = [
+  ["/field-notes", "/reading-list", "/trail-map"],
+  ["/trail-map", "/tide-table"],
+  ["/field-notes", "/reading-list", "/recipes"],
+];
+
+/** Opens `arguments[0]` (paths on `arguments[1]`) as the space's only tabs. */
+export const TABS_SETUP = `return (async () => {
+  const wait = (t) => new Promise((r) => setTimeout(r, t));
+  const made = arguments[0].map((p) => gBrowser.addTrustedTab(arguments[1] + p));
+  gBrowser.selectedTab = made[0];
+  const ws = window.workspacesFuncs.getSelectedWorkspaceID(); gBrowser.removeTabs(gBrowser.tabs.filter((t) => !made.includes(t) && !t.pinned && t.getAttribute("floorpWorkspaceId") === ws));
+  await wait(2500);
+  return gBrowser.tabs.length;
+})();`;
+
+/** Opens the space card ("Edit space") of the current space. */
+export const OPEN_CARD = `return (async () => {
+  const wait = (t) => new Promise((r) => setTimeout(r, t));
+  window.dispatchEvent(new CustomEvent("hune-space-theme-open"));
+  await wait(700);
+  let c = document.querySelector("#hune-space-card:not(.closing) .hsc-card");
+  if (!c) {
+    const menu = document.getElementById("hune-spaces-menu");
+    const shown = new Promise((ok) => menu.addEventListener("popupshown", ok, { once: true }));
+    document.querySelector("#hune-spaces .hune-spaces-name")?.click();
+    await Promise.race([shown, wait(3000)]);
+    document.getElementById("hune-spaces-edit")?.doCommand();
+    menu.hidePopup();
+    await wait(700);
+  }
+  return true;
+})();`;
+
 export async function chrome<T>(m: M, script: string, args: unknown[] = []) {
   await m.setContext("chrome");
   return await m.executeScript(script, args) as T;
@@ -333,25 +418,15 @@ const COLOURS: Array<[string, string]> = [
  * window, day and night, as stills with the rectangles of what is clickable,
  * for the site's feature stages: tabs (each of three selected, one closed, one
  * new), spaces (each of three), the sidebar (full, icons only, compact) and
- * five space colours. Pages are served on a name mapped to this machine
- * (network.dns.localDomains), so the address reads notes.test.
+ * five space colours. Pages are served on localhost (demoServer), as for the
+ * loops of docs-video, so the address is the same in both.
  */
 export async function checkDocsMatrix(
   bin: string,
   d: Record<string, unknown>,
   _f: Finding[],
 ): Promise<void> {
-  let server: Deno.HttpServer;
-  let base = "http://notes.test";
-  try {
-    server = Deno.serve(
-      { hostname: "127.0.0.1", port: 80, onListen() {} },
-      handler(),
-    );
-  } catch {
-    server = serve();
-    base = `http://notes.test:${(server.addr as Deno.NetAddr).port}`;
-  }
+  const { server, base } = await demoServer(d);
   d.base = base;
   const matrix: Record<string, Record<string, unknown>> = {};
   d.matrix = matrix;
@@ -364,7 +439,6 @@ export async function checkDocsMatrix(
           ...QUIET,
           "hune.theme.mode": theme,
           "intl.locale.requested": "en-US",
-          "network.dns.localDomains": "notes.test",
           "dom.security.https_only_mode": false,
         },
       });
@@ -379,18 +453,8 @@ export async function checkDocsMatrix(
         );
         out[name] = { file, rects };
       };
-      const tabsSetup = (_pages: string[]) =>
-        `return (async () => {
-           const wait = (t) => new Promise((r) => setTimeout(r, t));
-           const keep = gBrowser.selectedTab;
-           const made = arguments[0].map((p) => gBrowser.addTrustedTab(arguments[1] + p));
-           gBrowser.selectedTab = made[0];
-           const ws = window.workspacesFuncs.getSelectedWorkspaceID(); gBrowser.removeTabs(gBrowser.tabs.filter((t) => !made.includes(t) && !t.pinned && t.getAttribute("floorpWorkspaceId") === ws));
-           await wait(2500);
-           return gBrowser.tabs.length;
-         })();`;
       const setup = async (pages: string[]) => {
-        await chrome(m, tabsSetup(pages), [pages, base]);
+        await chrome(m, TABS_SETUP, [pages, base]);
         await sleep(1500);
       };
       const select = async (i: number) => {
@@ -405,10 +469,11 @@ export async function checkDocsMatrix(
         await sleep(3000);
         await chrome(
           m,
-          `window.dispatchEvent(new CustomEvent("hune-spaces-setup", { detail: JSON.stringify(["Personal", "Work", "Studies"]) })); return true;`,
+          `window.dispatchEvent(new CustomEvent("hune-spaces-setup", { detail: JSON.stringify(arguments[0]) })); return true;`,
+          [DEMO_SPACES],
         );
         await sleep(3500);
-        const P = ["/field-notes", "/reading-list", "/trail-map"];
+        const P = DEMO_TABS[0];
         // Tabs
         await setup(P);
         for (let i = 0; i < 3; i++) {
@@ -452,25 +517,7 @@ export async function checkDocsMatrix(
         );
         await sleep(1200);
         // Colours: the real space card ("Edit space"), each colour picked
-        await chrome(
-          m,
-          `return (async () => {
-             const wait = (t) => new Promise((r) => setTimeout(r, t));
-             window.dispatchEvent(new CustomEvent("hune-space-theme-open"));
-             await wait(700);
-             let c = document.querySelector("#hune-space-card:not(.closing) .hsc-card");
-             if (!c) {
-               const menu = document.getElementById("hune-spaces-menu");
-               const shown = new Promise((ok) => menu.addEventListener("popupshown", ok, { once: true }));
-               document.querySelector("#hune-spaces .hune-spaces-name")?.click();
-               await Promise.race([shown, wait(3000)]);
-               document.getElementById("hune-spaces-edit")?.doCommand();
-               menu.hidePopup();
-               await wait(700);
-             }
-             return true;
-           })();`,
-        );
+        await chrome(m, OPEN_CARD);
         await sleep(800);
         for (const [c] of COLOURS) {
           await chrome(
@@ -494,11 +541,7 @@ export async function checkDocsMatrix(
         // Spaces: tabs in each of the three
         const dots = (i: number) =>
           `document.querySelectorAll("#hune-spaces .hune-spaces-dot")[${i}].click(); return true;`;
-        const sets = [P, ["/trail-map", "/tide-table"], [
-          "/field-notes",
-          "/reading-list",
-          "/recipes",
-        ]];
+        const sets = DEMO_TABS;
         for (let i = 0; i < 3; i++) {
           await chrome(m, dots(i));
           await sleep(4500);

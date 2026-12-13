@@ -210,6 +210,10 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
     '"powershell"':
       "moves and clicks the cursor, turns the wheel with Ctrl (user32), CI runner only",
   },
+  "qa-media.ts": {
+    '"netstat"': "lists what holds port 80 for the demo pages, CI runner only",
+    '"net"': "stops IIS when it holds port 80, CI runner only",
+  },
   "qa-video.ts": {
     '"where"': "finds ffmpeg",
     '"choco"': "installs ffmpeg on the CI runner when it is missing",
