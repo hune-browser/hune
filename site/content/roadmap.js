@@ -51,6 +51,14 @@ export const statusLabel = { done: 'Done', now: 'In progress', next: 'Up next', 
 export const releases = [
   {
     milestone: 'Hune 1.0',
+    date: '2026-12-13',
+    title: 'Hune 1.0.1',
+    summary: 'Built on Firefox 162.0 (was 161.0), with its security fixes: https://www.mozilla.org/security/known-vulnerabilities/firefox/',
+    points: ['Session-smoke: Marionette opens its own tab and takes its handle (a run failed with \'the new tab has no window handle\'), bounded reopen', 'Session-smoke: Wait for the first-run welcome tab, then work in a tab of its own (the step failed with \'Browsing context has been discarded\')', 'Update-real: Dispatch only (the push trigger was for the branch)', 'Update-real: Runs on a push to update-162fix until it is on main', 'Update-smoke: Read the console API, require a second manifest request; real update workflow with --diag', 'Windows portable: the session smoke step is retried once and reported as flaky, like the other steps', 'Firefox 162.0 and Floorp 12.21.5 (runtime daily-1220, language packs, split-view gap)', 'QA docs-video: pages on localhost, shorter scenes', 'QA docs-video: the demo certificate is a CA with key usages', 'QA docs-video: drop an unused import', 'QA docs-video: HTTPS on notes.test through a trusted local certificate, one Field notes tab', 'QA docs-video: the real window recorded with gdigrab, one clip per feature', 'CI bench: a warm and a first-start job, one runner each', 'Release.yml: the approve step\'s run is a block scalar (a colon in a plain scalar made the file invalid)', 'QA docs-matrix: tabs of each space kept apart', 'QA docs-matrix: close the space card before the spaces states', 'QA docs-matrix: the real space card with each colour picked', 'QA docs-matrix: a .test host (.app is on the HSTS preload list)', 'QA docs-matrix: a matrix of real window states (tabs, spaces, sidebar, colours) with click rectangles', 'QA docs-media: frames by screenshot loop, icons-only scene'],
+    sha: '6a5da626fb242ae3dae408b7543cb40a96456541',
+  },
+  {
+    milestone: 'Hune 1.0',
     date: '2026-12-12',
     title: 'Hune 1.0.0',
     summary: 'Built on Firefox 161.0, with its security fixes: https://www.mozilla.org/security/known-vulnerabilities/firefox/',
