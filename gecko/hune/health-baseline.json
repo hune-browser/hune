@@ -38,13 +38,8 @@
       "items": []
     },
     "pref-conflict": {
-      "count": 4,
-      "items": [
-        "browser.tabs.groups.smart.enabled @ hune/prefs/hune.js",
-        "browser.toolbars.bookmarks.visibility",
-        "hune.compact.mode",
-        "hune.tabs.foldEarlier"
-      ]
+      "count": 0,
+      "items": []
     },
     "doc-path": {
       "count": 6,

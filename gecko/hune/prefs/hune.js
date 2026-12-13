@@ -328,8 +328,6 @@ pref("browser.search.serpEventTelemetryCategorization.enabled", false);
 // ---------------------------------------------------------------------------
 // Interface defaults
 // ---------------------------------------------------------------------------
-// The bookmarks bar under the address bar, always (Thomas, 2026-12-03).
-pref("browser.toolbars.bookmarks.visibility", "always");
 // No default bookmarks at any start (RC17, shot 81). The policy
 // NoDefaultBookmarks (policies.json) keeps default-bookmarks.html out of a
 // new or rebuilt places.sqlite; these two keep Firefox's startup from
@@ -377,8 +375,6 @@ pref("intl.locale.requested", "");
 pref("browser.shell.customIcon.enabled", false);
 pref("hune.theme.mode", "system");
 pref("hune.compact.enabled", false);
-// What compact mode hides: "full" (tabs and top bar), "top" or "left".
-pref("hune.compact.mode", "full");
 // Hune's own shortcuts changed or turned off in Settings > Shortcuts
 // (palette, compact, history): JSON, empty means Firefox's keys
 // (browser-features/chrome/common/hune-theme/shortcuts.ts).
@@ -410,7 +406,6 @@ pref("browser.uidensity", 0);
 pref("browser.ctrlTab.sortByRecentlyUsed", true);
 // Tab folders: Firefox tab groups, shown in the vertical tab list.
 pref("browser.tabs.groups.enabled", true);
-pref("browser.tabs.groups.smart.enabled", false);
 
 // ---------------------------------------------------------------------------
 // Onboarding (G8): about:welcome, opened once on first run.
@@ -460,9 +455,9 @@ pref("hune.newtab.glow", true);
 // Hune's compact modes on Ctrl+B do that job. F2 keeps the command palette.
 pref("hune.keyboardshortcut.config", "{\"schemaVersion\":2,\"enabled\":true,\"shortcuts\":{\"floorp-toggle-command-palette\":{\"key\":\"F2\",\"modifiers\":{\"alt\":false,\"ctrl\":false,\"meta\":false,\"shift\":false},\"action\":\"floorp-toggle-command-palette\"}}}");
 
-// Old sleeping tabs outside folders fold under the "Earlier" heading, closed
-// by default, so a long list stays short (the heading opens it).
-pref("hune.tabs.foldEarlier", true);
+// When old sleeping tabs outside folders fold under the "Earlier" heading
+// (hune.tabs.foldEarlier, off by default: prefs/sidebar.js), the fold starts
+// closed, so a long list stays short (the heading opens it).
 pref("hune.tabs.earlierFolded", true);
 pref("hune.newtab.background", "dunes");
 // Colour: a token name (base, sand, honey, rose, sage) or "#rrggbb".

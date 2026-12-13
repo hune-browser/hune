@@ -21,7 +21,8 @@ pref("hune.ui.reduceTransparency", "auto");
 // above, so it may turn it back on (a hand-made about:config change stays).
 pref("hune.ui.reduceTransparency.micaOff", false);
 // Compact mode hides the sidebar only by default ("left"); "full" hides the
-// top bar too. Ctrl+B and the layout menu (right click on the sidebar).
+// top bar too, "top" the top bar only. Ctrl+B and the layout menu (right
+// click on the sidebar).
 pref("hune.compact.mode", "left");
 // In compact mode the sidebar comes back from the window's edge and pushes
 // the page card aside ("push", RC12, Thomas's choice), or floats over the

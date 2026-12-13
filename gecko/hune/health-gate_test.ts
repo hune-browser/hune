@@ -17,6 +17,7 @@ import {
   lowered,
   orphanHostTests,
 } from "./health-gate.ts";
+import { huneprefs } from "./apply.ts";
 
 const G = ["gecko", ""].join("/");
 const TREE: Record<string, string> = {
@@ -189,4 +190,22 @@ Deno.test("health gate: the committed baseline holds today's tree", async () => 
     ),
     [],
   );
+});
+
+Deno.test("prefs: each pref is defined once across prefs/*.js, with the value that won before", () => {
+  const seen = new Map<string, string>();
+  const twice: string[] = [];
+  for (const l of huneprefs().split("\n")) {
+    const m = /^\s*(?:pref|lockPref)\(\s*"([^"]+)",\s*(.+)\);/.exec(l);
+    if (!m) continue;
+    if (seen.has(m[1])) twice.push(m[1]);
+    seen.set(m[1], m[2].trim());
+  }
+  assertEquals(twice, []);
+  // The four the health report found twice (2026-12-13): the later file had
+  // won; its value is the one left.
+  assertEquals(seen.get("hune.compact.mode"), '"left"');
+  assertEquals(seen.get("browser.toolbars.bookmarks.visibility"), '"never"');
+  assertEquals(seen.get("hune.tabs.foldEarlier"), "false");
+  assertEquals(seen.get("browser.tabs.groups.smart.enabled"), "false");
 });
