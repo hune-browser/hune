@@ -171,5 +171,5 @@ if (import.meta.main) {
     for (const c of CATEGORIES) b.categories[c.key] ??= { count: 0, items: [] };
     health = compare(await currentItems(root, map), b);
   }
-  console.log(render({ map, changed: cs.paths, a, health }));
+  console.log(render({ map, changed: cs.paths, a, health }).trimEnd());
 }

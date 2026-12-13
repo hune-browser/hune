@@ -81,6 +81,7 @@ const NO_CHECKS: RegExp[] = [
   /^(site|docs|design|\.da|sketches)\//,
   /^\.github\/(?!workflows\/)/,
   /^[^/]+$/, // root files (README, LICENSE, .gitignore)
+  /^gecko\/hune\/health-baseline\.json$/, // the health gate's ratchet
 ];
 
 /** Run by the test job's own steps on every pass (smoke, session smoke). */
@@ -294,11 +295,12 @@ export function affected(
       continue;
     }
     if (f.kind === "qa" && ![...map.qa.values()].some((c) => c.file === p)) {
-      // A QA helper: every check that imports it, else the runner itself.
+      // A QA helper: the checks of the QA files that import it (below);
+      // one the runner imports reaches every check. None: a CI tool.
       const importers = dependents(back, p).filter((u) =>
         map.files.get(u)?.kind === "qa"
       );
-      if (!importers.length || importers.includes("gecko/hune/qa.ts")) {
+      if (importers.includes("gecko/hune/qa.ts")) {
         full(p, "a QA helper the runner uses");
         continue;
       }

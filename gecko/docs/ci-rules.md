@@ -147,6 +147,18 @@ why `main` keeps its full runs. The replay uses today's map on old diffs.
 The health gate sees what the analyses see: a pref Firefox reads, a cycle
 through callbacks, or a doc path in a code block escape it.
 
+**On the CI (branch `ci-map`, 13 December 2026).** The checks job runs
+the gate in 1.4 s (Linux) to 2.6 s (Windows), same counts on both
+(49136248827). `PR code map` takes about 20 s and keeps one comment
+(49136271905, 49141069441). Windows test with `qa_preset=affected`:
+against a base where this branch's workflows changed, the full list as
+designed, 172 checks on 8 QA runners, 24 min, green (49141150516, one known
+flaky check, `urlbar-typed`, passed on its retry); against a base whose
+diff touched no product file, the smoke set, 11 checks on 1 QA runner,
+12.5 min, green (49143981003). The build and test jobs take the same 3 to 5
+minutes either way: the saving is in the QA runners (8 to 1) and the
+longest shard.
+
 ## Measuring a flake
 
 ```
