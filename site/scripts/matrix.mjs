@@ -1,6 +1,9 @@
 // Builds the showcase stages from the Windows test run's docs-matrix artifact (hune/qa-media.ts):
 //   node scripts/matrix.mjs <artifact folder>   (the folder holding qa-docs-matrix.json and shots/docs-media)
 // Writes public/media/m/<theme>-<state>.webp and content/matrix.json (states, click rectangles in percent, controls).
+// The space card stills (m-<theme>-edit-*.png) are first replaced by the ones docs-video grabs from the screen, as its loops
+// are (gecko/hune/ci/loops.ts copies them to <out>/stills): a screenshot misses the card's backdrop blur.
+// The loops themselves (public/media/loops/<theme>-<step>.*) come from gecko/hune/ci/loops.ts.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from "sharp";

@@ -7,9 +7,10 @@ import matrix from '../../content/matrix.json';
 // one capture per state, a click on the real pixels of a tab, a space dot or the sidebar button switches to the next capture,
 // with a crossfade. The hotspots are invisible, have a visible focus ring and an aria label. The page's theme picks the day or night set.
 // Without JavaScript, the first capture (day and night) shows.
-// By default the stage loops a real recording of the browser (public/media/loops, day theme only: no night recording exists, the
-// night theme keeps the captures). Any click fades the recording out and the captures take over; "Replay" or 12 s without a click
-// brings the loop back. The loop only plays while the stage is on screen, and never with reduced motion.
+// By default the stage loops a real recording of the browser (public/media/loops/<theme>-<step>, docs-video): the same window,
+// size, pages and address as the captures, so the loop and the captures stack in one box at the same scale. Each loop starts and
+// ends on the stage's first capture. Any click fades the recording out and the captures take over; "Replay" or 12 s without a
+// click brings the loop back from its start. The loop only plays while the stage is on screen, and never with reduced motion.
 const IDLE = 12000;
 const BAR = {
   tabs: 'Click a tab, its cross or New tab',
@@ -47,7 +48,7 @@ export function CaptureStage({ step }) {
     return () => { q.removeEventListener('change', read); io.disconnect(); clearTimeout(idle.current); };
   }, []);
 
-  const loop = !night && !still;
+  const loop = !still;
   useEffect(() => {
     const v = vid.current;
     if (!v) return;
@@ -79,14 +80,12 @@ export function CaptureStage({ step }) {
         <img key={n} className="cs-img" data-on={n === cur || undefined} src={src(n)} width={matrix.w} height={matrix.h}
           alt={n === cur ? cfg.alt : ''} loading="lazy" decoding="async" />
       ))}
-      {!night && (
-        <video ref={vid} className="cs-vid" data-on={loop || undefined} muted loop playsInline preload="metadata" aria-hidden="true" tabIndex={-1}
-          poster={`/media/loops/${step}.webp`} width={1080} height={674}>
-          <source src={`/media/loops/${step}.webm`} type="video/webm" />
-          <source src={`/media/loops/${step}.mp4`} type="video/mp4" />
-        </video>
-      )}
-      {!night && still && <button type="button" className="cs-replay" onClick={back}>Replay</button>}
+      <video key={theme} ref={vid} className="cs-vid" data-on={loop || undefined} muted loop playsInline preload="metadata" aria-hidden="true"
+        tabIndex={-1} poster={`/media/loops/${theme}-${step}.webp`} width={matrix.w} height={matrix.h}>
+        <source src={`/media/loops/${theme}-${step}.webm`} type="video/webm" />
+        <source src={`/media/loops/${theme}-${step}.mp4`} type="video/mp4" />
+      </video>
+      {still && <button type="button" className="cs-replay" onClick={back}>Replay</button>}
       {cfg.states[cur].hot.map((h, i) => (
         <button key={cur + i} type="button" className="cs-hot" aria-label={h.label}
           style={{ left: `${h.x}%`, top: `${h.y}%`, width: `${h.w}%`, height: `${h.h}%` }} onClick={() => go(h.to)} />

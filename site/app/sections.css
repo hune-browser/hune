@@ -343,7 +343,7 @@
 .cs { position: relative; width: 100%; }
 .cs-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s var(--ease-soft); }
 .cs-img[data-on] { opacity: 1; }
-.cs-vid { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s var(--ease-soft); pointer-events: none; }
+.cs-vid { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s var(--ease-soft); pointer-events: none; }
 .cs-vid[data-on] { opacity: 1; }
 .cs-replay { position: absolute; top: 10px; right: 10px; z-index: 2; border: 0; border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 13px; color: var(--text); background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(14px); box-shadow: inset 0 0 0 1px var(--line-2); cursor: pointer; }
 .cs-replay:focus-visible { outline: 2px solid var(--dusk-ink); outline-offset: 2px; }
@@ -357,4 +357,12 @@
 .cs-sw { width: 22px; height: 22px; border: 0; border-radius: 50%; background: var(--c); cursor: pointer; }
 .cs-sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--c); }
 .cs-chip:focus-visible, .cs-sw:focus-visible { outline: 2px solid var(--dusk-ink); outline-offset: 2px; }
+@media (max-width: 560px) {
+  .cs-bar { bottom: 6px; gap: 4px; padding: 3px; font-size: 11px; }
+  .cs-bar > div { gap: 2px; }
+  .cs-hint { padding: 2px 8px; white-space: nowrap; }
+  .cs-chip { padding: 4px 8px; }
+  .cs-sw { width: 18px; height: 18px; }
+  .cs-replay { top: 6px; right: 6px; padding: 4px 10px; font-size: 11px; }
+}
 @media (prefers-reduced-motion: reduce) { .cs-img, .cs-vid { transition: none; } }
