@@ -331,7 +331,7 @@ export default function Docs() {
               <div className="d-prose">
                 <p>
                   The defaults follow LibreWolf’s settings, checked against Firefox 161’s own pref names. They are
-                  defaults, not locks.
+                  defaults, not locks. The plain-words version is the <a href="/privacy">privacy policy</a>.
                 </p>
                 <ul className="c-list">
                   <li><strong>Tracking.</strong> Strict tracking protection, with social and email tracker blocking, fingerprinting protection, cookie partitioning, query-string stripping, Global Privacy Control, trimmed cross-site referrers and HTTPS-only mode.</li>

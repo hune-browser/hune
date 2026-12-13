@@ -20,7 +20,7 @@ export const description =
 export const download = {
     state: 'live',
   early: { label: 'Download', href: repo },
-  live: { label: 'Download', href: `${repo}/releases/latest` },
+  live: { label: 'Download', href: '/download' },
   waitlist: { label: 'Join the waitlist', href: null },
   disabled: { label: 'Not available yet' },
 };
