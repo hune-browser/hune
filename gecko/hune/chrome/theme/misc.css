@@ -342,9 +342,9 @@
   margin-inline: 0 !important;
 }
 
-/* Floorp 12.21.5 keeps Firefox 162's own splitter for two panes side by
-   side (data-floorp-native-splitter); it was 6 px wide. */
-:root[hune-theme] #tabbrowser-tabbox #tabbrowser-tabpanels[data-floorp-native-splitter] > .split-view-splitter {
+/* Since the 162 runtime, two panes side by side keep the engine's own
+   splitter; it was 6 px wide. */
+:root[hune-theme] #tabbrowser-tabbox #tabbrowser-tabpanels > .split-view-splitter {
   width: var(--hune-gap) !important;
   min-width: var(--hune-gap) !important;
   max-width: var(--hune-gap) !important;
