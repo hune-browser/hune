@@ -12,7 +12,8 @@ From `gecko/`:
 - [ ] `deno task test:host`
 - [ ] Other (package built, `hune/smoke.ts`, `hune/strings.ts --check`):
 
-Windows test pass: add the label `qa:smoke` (smoke preset) or `qa:full`
+Windows test pass: add the label `qa:smoke` (the checks of the change, from
+the code map: the `PR code map` comment lists them) or `qa:full`
 (every check and the visual bench) once the pull request is ready (drafts
 are skipped). A check that failed once and passed when run again alone is
 listed as flaky in the run's summary: say here if this change could touch it.

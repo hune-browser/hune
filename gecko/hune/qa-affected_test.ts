@@ -148,6 +148,18 @@ Deno.test("affected: a pref only Firefox reads gives the full list", async () =>
   assertEquals(a.checks, ALL);
 });
 
+Deno.test("affected: a QA file that only names a file is not its dependent", async () => {
+  const a = await checksFor({
+    [`${G}hune/qa-bar.ts`]: TREE[`${G}hune/qa-bar.ts`] +
+      'const see = "../browser-features/chrome/common/hune-foo/util.ts";\n',
+    [`${G}hune/session-smoke.ts`]: "// the session smoke\n",
+  });
+  assertEquals(a.full, false);
+  // bar: its own file changed; foo is not pulled in by the mention, and the
+  // session smoke runs as its own step of every pass.
+  assertEquals(a.checks, ["pages", "bar"]);
+});
+
 Deno.test("affected: docs only run the smoke set", async () => {
   const a = await checksFor({
     "README.md": "# Hune!\n",

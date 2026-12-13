@@ -62,11 +62,14 @@ of which runs less on `main`:
 **Affected checks.** `deno task qa:affected [--base origin/main] [--json]`
 prints the QA checks a change needs (`hune/qa-affected.ts`). For each file
 of `git diff --name-only <base>...HEAD`: the checks that exercise it or
-whose QA file imports it, the same for its direct dependents (one level of
-"Used by"), and the preset of its area (`AREA_PRESETS`: never fewer checks
-than the area's preset of `qa-presets.ts`, `ui` for an area without one);
-the smoke preset always (the test job also always runs the installer and
-session smoke steps). A prefs file adds the checks of the prefs on its
+whose QA file imports or calls it, the same for its direct dependents (one
+level of "Used by", through code: imports, loads, calls, pages opened,
+style sheets matching what it sets; a doc, test or QA file that only names
+it is not a dependent), and the preset of its area (`AREA_PRESETS`: never
+fewer checks than the area's preset of `qa-presets.ts`, `ui` for an area
+without one); the smoke preset always (the test job also always runs the
+installer and session smoke steps, so a change to `smoke.ts` or
+`session-smoke.ts` needs nothing more). A prefs file adds the checks of the prefs on its
 changed lines (their readers and the checks that name them). An image or
 font stands in for the files that name it. **The full list** when any
 changed file is a workflow, the QA runner (`qa.ts`, `qa-core.ts`,
@@ -80,8 +83,8 @@ file the map does not know, a pref only Firefox reads, or when more than
 
 `qa_preset=affected` in `hune-gecko-test.yml` computes it in the build job
 (the history is fetched without file contents) against the pull request's
-base, or `origin/main` on a dispatch, and writes the reasons in the job
-summary. The label `qa:smoke` uses it; `qa:full`, the nightly and pushes
+base, `origin/main` on a dispatch, or the `qa_base` input, and writes
+each file's reason in the job summary. The label `qa:smoke` uses it; `qa:full`, the nightly and pushes
 to `main` and `release/*` run everything, as before.
 
 `deno run -A hune/qa-affected.ts replay [--count 30] [--code]` replays the
@@ -90,6 +93,17 @@ Hune's code) with today's map, and checks every historic QA fix: a commit
 that changed a QA file and the feature it guards must get that check from
 the feature's files alone (`qa-affected_test.ts`, skipped in a shallow
 clone).
+
+Measured on 13 December 2026 (today's map): the last 30 merged commits of
+`main` would have run 3067 of 5160 checks (59 %), 1861 instead of 3094
+runner-minutes of QA by `qa-weights.json`; 17 of them fell back to the
+full list (workflows, the QA runner, `deno.json`, version bumps, the
+Floorp 12.21.5 import), the others are docs and QA-only commits (the smoke
+set). The last 30 commits that changed Hune's code: 2650 of 5160 (51 %),
+14 full. A change to one runtime file alone (176 files): median 59 checks
+(p25 38, p75 105, none full), a median of 34 QA minutes instead of 103.
+Historic QA fixes: 100 the map links, every guard in the list; 11 the map
+cannot link (their QA file reaches none of the files they changed).
 
 **PR comment.** `pr-map.yml` runs on every pull request from this
 repository (read-only checkout, one write permission: the comment; no

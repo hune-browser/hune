@@ -53,7 +53,7 @@ const DEFAULT_PRESETS = ["ui"];
 export const FULL_RULES: [RegExp, string][] = [
   [/^\.github\/workflows\//, "a workflow"],
   [
-    /^gecko\/hune\/(qa|qa-core|qa-shard|qa-presets|qa-affected)\.ts$/,
+    /^gecko\/hune\/(qa|qa-core|qa-shard|qa-presets)\.ts$/,
     "the QA runner",
   ],
   [/^gecko\/hune\/qa-weights\.json$/, "the QA shard weights"],
@@ -83,6 +83,9 @@ const NO_CHECKS: RegExp[] = [
   /^[^/]+$/, // root files (README, LICENSE, .gitignore)
 ];
 
+/** Run by the test job's own steps on every pass (smoke, session smoke). */
+const OWN_STEPS = /^gecko\/hune\/(smoke|session-smoke)\.ts$/;
+
 export interface FileVerdict {
   path: string;
   area: string;
@@ -102,27 +105,46 @@ export interface Affected {
   prefs: string[];
 }
 
-function backEdges(map: CodeMap): Map<string, Set<string>> {
-  const back = new Map<string, Set<string>>();
+type Back = Map<string, Map<string, Set<string>>>;
+
+function backEdges(map: CodeMap): Back {
+  const back: Back = new Map();
   for (const [from, tos] of map.edges) {
-    for (const to of tos.keys()) {
-      let s = back.get(to);
-      if (!s) back.set(to, s = new Set());
-      s.add(from);
+    for (const [to, labels] of tos) {
+      let m = back.get(to);
+      if (!m) back.set(to, m = new Map());
+      m.set(from, labels);
     }
   }
   return back;
 }
 
-/** Checks that reach a file: they exercise it, or their QA file imports it. */
-function checksReaching(
-  map: CodeMap,
-  back: Map<string, Set<string>>,
-  p: string,
-): Set<string> {
+/** Code links (a mention in a text is not a dependency). */
+const CODE_LINKS = new Set(["imports", "loads", "calls", "opens", "styles"]);
+
+/**
+ * The files that depend on p ("Used by"), through code: imports, loads,
+ * calls, pages opened, style sheets matching what it sets. Docs, tests and
+ * QA files that only name it are left out (a QA check that reaches it is
+ * found through its own exercises).
+ */
+function dependents(back: Back, p: string): string[] {
+  return [...back.get(p) ?? []].filter(([from, labels]) =>
+    !from.startsWith("qa:") && [...labels].some((l) => CODE_LINKS.has(l))
+  ).map(([from]) => from);
+}
+
+/**
+ * Checks that reach a file: they exercise it, or their QA file imports or
+ * calls it (helpers the check function reaches through code).
+ */
+function checksReaching(map: CodeMap, back: Back, p: string): Set<string> {
   const out = new Set<string>();
   const qaFiles = new Set(
-    [...back.get(p) ?? []].filter((u) => map.files.get(u)?.kind === "qa"),
+    [...back.get(p) ?? []].filter(([u, labels]) =>
+      map.files.get(u)?.kind === "qa" &&
+      (labels.has("imports") || labels.has("calls"))
+    ).map(([u]) => u),
   );
   if (map.files.get(p)?.kind === "qa") qaFiles.add(p);
   for (const c of map.qa.values()) {
@@ -163,7 +185,7 @@ export function affected(
       path: p,
       area: f?.area ?? "-",
       kind: f?.kind ?? "-",
-      fanIn: [...back.get(p) ?? []].filter((u) => !u.startsWith("qa:")).length,
+      fanIn: dependents(back, p).length,
       checks: list,
       why,
     });
@@ -190,6 +212,10 @@ export function affected(
     }
     if (NO_CHECKS.some((re) => re.test(p))) {
       verdict(p, "no QA check reads it");
+      continue;
+    }
+    if (OWN_STEPS.test(p)) {
+      verdict(p, "run by the test job's own step on every pass");
       continue;
     }
     if (/^gecko\/hune\/prefs\/[^/]+\.js$/.test(p)) {
@@ -269,7 +295,7 @@ export function affected(
     }
     if (f.kind === "qa" && ![...map.qa.values()].some((c) => c.file === p)) {
       // A QA helper: every check that imports it, else the runner itself.
-      const importers = [...back.get(p) ?? []].filter((u) =>
+      const importers = dependents(back, p).filter((u) =>
         map.files.get(u)?.kind === "qa"
       );
       if (!importers.length || importers.includes("gecko/hune/qa.ts")) {
@@ -282,7 +308,7 @@ export function affected(
       continue;
     }
     const checks = checksReaching(map, back, p);
-    const deps = [...back.get(p) ?? []].filter((u) => {
+    const deps = dependents(back, p).filter((u) => {
       const k = map.files.get(u)?.kind;
       return k && !["doc", "test", "workflow"].includes(k);
     });

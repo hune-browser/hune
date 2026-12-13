@@ -83,6 +83,10 @@ on:
         description: "Run a failed check once more alone (false: keep first failures, to measure a flake)"
         type: boolean
         default: true
+      qa_base:
+        description: "With qa_preset=affected: the commit or ref to diff against (empty: the pull request's base, or origin/main)"
+        type: string
+        default: ""
   workflow_call:
     inputs:
       network_seconds:
@@ -112,6 +116,9 @@ on:
       retry:
         type: boolean
         default: true
+      qa_base:
+        type: string
+        default: ""
 
 # Deno's cache folder, out of the checkout (saved by green jobs only).
 env:
@@ -192,7 +199,7 @@ jobs:
           QA_ONLY: ${{ inputs.qa_only }}
           QA_PRESET: ${{ inputs.qa_preset }}
           REPEAT: ${{ inputs.repeat }}
-          AFFECTED_BASE: ${{ github.event.pull_request.base.sha || 'origin/main' }}
+          AFFECTED_BASE: ${{ inputs.qa_base || github.event.pull_request.base.sha || 'origin/main' }}
         run: |
           preset="$QA_PRESET"
           only="$QA_ONLY"
