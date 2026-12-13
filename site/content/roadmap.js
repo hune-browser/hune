@@ -54,7 +54,7 @@ export const releases = [
     date: '2026-12-13',
     title: 'Hune 1.0.1',
     summary: 'Hune now runs on Firefox 162.0, with Mozilla's security fixes since 161.0. Nothing else changes: same interface, same settings, same profile.',
-    points: ['Firefox 162.0 and Floorp 12.21.5', 'The first update to reach Hune 1.0.0 installs: a card at the bottom right offers it, then Restart to update', 'The update path from 1.0.0 to 1.0.1 is tested on every release'],
+    points: ['Firefox 162.0 and Floorp 12.21.5', 'Hune 1.0.0 offers this update itself: a card at the bottom right, then Restart to update', 'The update path from 1.0.0 to 1.0.1 is tested on every release'],
     sha: '6a5da626fb242ae3dae408b7543cb40a96456541',
   },
   {
