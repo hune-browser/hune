@@ -187,6 +187,21 @@ export default class HuneTheme extends NoraComponentBase {
         Services.prefs.setIntPref(CONTENT_SCHEME_PREF, content);
       }
     };
+    // Tabbrowser rasterizes a tab's icon at floor(16 x dpr) device px; a box
+    // of exactly that size is drawn 1:1, never stretched (blurry at 90 %).
+    const applyFaviconSize = () => {
+      const dpr = win.devicePixelRatio;
+      root.style.setProperty(
+        "--hune-favicon",
+        `${Math.floor(16 * dpr) / dpr}px`,
+      );
+      win.matchMedia(`(resolution: ${dpr}dppx)`)?.addEventListener(
+        "change",
+        applyFaviconSize,
+        { once: true },
+      );
+    };
+    applyFaviconSize();
     let animMs = ANIMATION_DEFAULT_MS;
     const applyAnimation = () => {
       let raw: number | undefined;
