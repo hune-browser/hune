@@ -53,23 +53,12 @@
       ]
     },
     "floorp-untracked": {
-      "count": 7,
-      "items": [
-        "bridge/loader-features/loader/index.ts",
-        "bridge/loader-features/loader/nma/state.ts",
-        "bridge/loader-features/loader/test/index.ts",
-        "libs/shared/custom-shortcut-key/index.ts",
-        "libs/shared/dev-ports/defines.ts",
-        "libs/shared/dev-ports/launch_offset.ts",
-        "libs/shared/dev-ports/offset.test.ts"
-      ]
+      "count": 0,
+      "items": []
     },
     "touched-stale": {
-      "count": 2,
-      "items": [
-        "browser-features/chrome/common/hune-space-theme/panel.ts",
-        "hune/modules/HuneBuild.mjs"
-      ]
+      "count": 0,
+      "items": []
     },
     "host-test-orphan": {
       "count": 0,
