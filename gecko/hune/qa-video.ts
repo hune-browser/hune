@@ -29,8 +29,12 @@
 //               stills (a 1440x900 client area, the same spaces, tabs and
 //               address): tabs (Reading list, Trail map, New tab closed,
 //               back to Field notes), compact (the sidebar button to icons
-//               and back, Ctrl+B twice), colour (the space card's five
-//               colours, back to orange, the name selected again), spaces
+//               and back, Ctrl+B three times: sidebar hidden, both bars
+//               hidden, all shown), colour (the space card's five
+//               colours, back to orange, the name selected again; then
+//               m-<theme>-edit-<colour>-grab.png, the five states grabbed
+//               from the screen: the card's backdrop blur is only there),
+//               spaces
 //               (Work, Studies, Personal). Each starts and ends on its first
 //               still's state with the cursor resting on the page; from/to
 //               (Unix ms) mark the loop in the clip, box the client area to
@@ -1098,7 +1102,7 @@ export async function checkDocsVideo(
         await g(
           `for (const p of document.querySelectorAll("menupopup, panel")) { try { if (p.state === "open") p.hidePopup(); } catch {} }
            document.querySelector("#hune-space-card .hsc-cancel")?.click();
-           Services.prefs.clearUserPref("hune.spaces.looks"); Services.prefs.setBoolPref("hune.compact.enabled", false);
+           Services.prefs.setBoolPref("hune.compact.enabled", false);
            return (async () => { const st = SidebarController.getUIState(); await SidebarController.updateUIState({ ...st, launcherExpanded: true }); return true; })();`,
         );
         await sleep(900);
@@ -1130,9 +1134,49 @@ export async function checkDocsVideo(
       };
       const color = (c: string) =>
         `pt(document.querySelector('#hune-space-card:not(.closing) .hsc-colors .hsc-color[data-key="${c}"]'))`;
+      // A still grabbed from the screen as the loops are (the space card's
+      // backdrop blur is drawn by the compositor, not in a screenshot),
+      // padded back to the client area: m-<theme>-<state>-grab.png.
+      const grabStill = async (state: string) => {
+        const [cx, cy, cw, ch] = m.crop;
+        const [bl, bt, br, bb] = m.box;
+        const px = await grab(m.crop);
+        const p = new Deno.Command(ffmpeg, {
+          args: [
+            "-v",
+            "error",
+            "-y",
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "rgb24",
+            "-video_size",
+            `${cw}x${ch}`,
+            "-i",
+            "-",
+            "-vf",
+            `pad=${br - bl}:${bb - bt}:${cx - bl}:${cy - bt},fillborders=left=${
+              cx - bl
+            }:top=${cy - bt}:right=${br - cx - cw}:bottom=${
+              bb - cy - ch
+            }:mode=smear`,
+            "-frames:v",
+            "1",
+            path.join(DIR, `m-${theme}-${state}-grab.png`),
+          ],
+          stdin: "piped",
+          stdout: "null",
+          stderr: "null",
+        }).spawn();
+        const w = p.stdin.getWriter();
+        await w.write(px);
+        await w.close();
+        await p.status;
+      };
       const loops: Record<string, {
         setup?: () => Promise<void>;
         play: () => Promise<void>;
+        after?: () => Promise<void>;
       }> = {
         tabs: {
           play: async () => {
@@ -1183,13 +1227,18 @@ export async function checkDocsVideo(
             await sleep(1200);
             await inp.glide(r0, 700);
             await sleep(400);
-            await inp.key(0x42, [VK.ctrl]);
-            await sleep(1700);
-            d[`loop-${theme}-compact-on`] = await g(
-              `return Services.prefs.getBoolPref("hune.compact.enabled", false);`,
-            );
-            await inp.key(0x42, [VK.ctrl]);
-            await sleep(1700);
+            // Ctrl+B walks: the sidebar hidden, both bars hidden, all shown.
+            const steps: unknown[] = [];
+            for (const ms of [1500, 1500, 1700]) {
+              await inp.key(0x42, [VK.ctrl]);
+              await sleep(ms);
+              steps.push(
+                await g(
+                  `return [Services.prefs.getBoolPref("hune.compact.enabled", false), Services.prefs.getStringPref("hune.compact.mode", "")];`,
+                ),
+              );
+            }
+            d[`loop-${theme}-compact-steps`] = steps;
           },
         },
         colour: {
@@ -1220,6 +1269,16 @@ export async function checkDocsVideo(
             await inp.key(VK.a, [VK.ctrl]);
             await sleep(300);
             await back();
+          },
+          after: async () => {
+            for (const c of ["dusk", "rose", "sage", "sky", "violet"]) {
+              await g(
+                `const b = document.querySelector('#hune-space-card:not(.closing) .hsc-colors .hsc-color[data-key="' + arguments[0] + '"]'); b?.click(); document.querySelector("#hune-space-card:not(.closing) .hsc-name")?.select(); return !!b;`,
+                [c],
+              );
+              await sleep(1600);
+              await grabStill(`edit-${c}`);
+            }
           },
         },
         spaces: {
@@ -1258,6 +1317,11 @@ export async function checkDocsVideo(
           d[`${name}-setup-error`] = String(e);
         }
         await record(name, scene.play, m.crop, { box: m.box });
+        try {
+          await scene.after?.();
+        } catch (e) {
+          d[`${name}-after-error`] = String(e);
+        }
       }
       await quit(s);
     }

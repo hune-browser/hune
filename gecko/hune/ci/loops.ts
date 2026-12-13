@@ -15,6 +15,9 @@
 //              (SSIM and mean difference), and vs the headed window's
 //              own screenshot at the start (ref)
 // and <out>/check/<theme>-<step>.png, the first frame beside its still.
+// The docs-video stills grabbed from the screen (m-<theme>-edit-*-grab.png)
+// are copied to <out>/stills/m-<theme>-edit-*.png: they replace the
+// docs-matrix ones of the same name before site/scripts/matrix.mjs runs.
 // Needs ffmpeg and ffprobe with libx264, libvpx-vp9 and libwebp.
 
 const [ART, OUT_ARG, MATRIX_ARG] = Deno.args;
@@ -328,7 +331,16 @@ for (const theme of ["day", "night"]) {
       wz = rgb(`${base}.mp4`, "last", bw, bh);
     const first = `${OUT}/check/${theme}-${step}-first.png`;
     run(["-i", master, "-frames:v", "1", first]);
-    const still = `${stills}/m-${theme}-${STATE[step]}.png`;
+    // A still grabbed from the screen by docs-video wins (the space card).
+    const grabbed = `${media}/m-${theme}-${STATE[step]}-grab.png`;
+    const still = (() => {
+      try {
+        Deno.statSync(grabbed);
+        return grabbed;
+      } catch {
+        return `${stills}/m-${theme}-${STATE[step]}.png`;
+      }
+    })();
     const ref = `${media}/${name}-ref.png`;
     const cmp: Record<string, unknown> = {};
     for (const [k, f] of [["still", still], ["ref", ref]]) {
@@ -384,5 +396,10 @@ for (const theme of ["day", "night"]) {
     };
     console.log(name, JSON.stringify(results[`${theme}-${step}`]));
   }
+}
+Deno.mkdirSync(`${OUT}/stills`, { recursive: true });
+for (const e of Deno.readDirSync(media)) {
+  const g = /^(m-.+)-grab.png$/.exec(e.name);
+  if (g) Deno.copyFileSync(`${media}/${e.name}`, `${OUT}/stills/${g[1]}.png`);
 }
 Deno.writeTextFileSync(`${OUT}/loops.json`, JSON.stringify(results, null, 1));
