@@ -106,8 +106,8 @@ export default function Privacy() {
             <h2>Code signing</h2>
             <div className="d-prose">
               <p>
-                Free code signing for Hune is provided by SignPath.io, certificate by SignPath Foundation, from the first
-                signed release. The signing process receives only the build artifacts, never user data.
+                Hune&rsquo;s installer is not code-signed yet. Whatever service signs it later receives only the build
+                artifacts, never user data.
               </p>
             </div>
           </section>

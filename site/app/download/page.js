@@ -87,9 +87,11 @@ export default function DownloadPage() {
             <h2>Code signing</h2>
             <div className="d-prose">
               <p>
-                Free code signing for Hune is provided by <a href="https://signpath.io">SignPath.io</a>, certificate by{' '}
-                <a href="https://signpath.org">SignPath Foundation</a>, from the first signed release. The application is in
-                progress; builds published before it is approved are not signed.
+                Hune&rsquo;s Windows installer is not code-signed yet, so Windows SmartScreen warns on first run (see above).
+                Hune applied to the SignPath Foundation&rsquo;s free programme for open source projects; the application was not
+                accepted for now, because the project is still too recent to show the public visibility the programme
+                requires. Another way to sign the installer is being looked at. Until then, the SHA-256 check above is the way
+                to be sure of the file you run.
               </p>
               <p>Author, reviewer and approver: Thomas Devulder.</p>
               <p>What Hune sends and receives is described in the <a href="/privacy">privacy policy</a>.</p>
