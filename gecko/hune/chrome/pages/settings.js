@@ -2378,8 +2378,13 @@
         list.append(make("p", "d", t("No space yet.")));
       }
     };
-    prefs.addObserver(SPACES_STORE_PREF, { observe: draw });
-    prefs.addObserver(LOOKS_PREF, { observe: draw });
+    const observer = { observe: draw };
+    prefs.addObserver(SPACES_STORE_PREF, observer);
+    prefs.addObserver(LOOKS_PREF, observer);
+    addEventListener("unload", () => {
+      prefs.removeObserver(SPACES_STORE_PREF, observer);
+      prefs.removeObserver(LOOKS_PREF, observer);
+    });
     draw();
   }
 
