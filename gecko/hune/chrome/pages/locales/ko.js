@@ -1029,4 +1029,6 @@ globalThis.HuneLocales.ko = {
   "Change browser": "브라우저 변경",
   "Choose the browser to import from, or continue without importing.": "가져올 브라우저를 선택하거나 가져오지 않고 계속하세요.",
   "Already imported from {names}.": "{names}에서 이미 가져왔습니다.",
+  "Spaces and pinned tabs": "스페이스 및 고정된 탭",
+  "Arc is looked for in the Packages folder of your local app data.": "Arc는 로컬 앱 데이터의 Packages 폴더에서 찾습니다.",
 };

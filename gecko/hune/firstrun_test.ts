@@ -39,6 +39,7 @@ import {
   spaceSpecs,
   tabsFromSession,
   tabsFromSessions,
+  tabsInSpaces,
   urlsFromArgs,
   WIDTH,
   WINDOW_URL,
@@ -950,4 +951,20 @@ Deno.test("2026-12-09: a window off every screen (the graphics sanity test) is n
   assert(!offScreen({ x: 0, y: 0, w: 1440, h: 900 }, screen));
   assert(!offScreen({ x: 1400, y: 880, w: 160, h: 234 }, screen));
   assert(!offScreen({ x: -100, y: -100, w: 160, h: 234 }, screen));
+});
+
+Deno.test("Arc: imported tabs find their space by name and wait for spaces not yet made", () => {
+  const store = JSON.stringify({
+    data: [["id-a", { name: "Alpha" }], ["id-b", { name: "Beta" }]],
+  });
+  const tabs = [
+    { url: "https://a.example/", title: "A", space: "Alpha", pinned: true },
+    { url: "https://b.example/", title: "B", space: "Beta", pinned: true },
+    { url: "https://c.example/", title: "C", pinned: true },
+    { url: "https://d.example/", title: "D", space: "Gamma", pinned: true },
+  ];
+  const r = tabsInSpaces(store, tabs);
+  assertEquals(r.placed.map((t) => t.spaceId), ["id-a", "id-b", null]);
+  assertEquals(r.waiting, 1);
+  assertEquals(tabsInSpaces("not json", tabs).waiting, 3);
 });

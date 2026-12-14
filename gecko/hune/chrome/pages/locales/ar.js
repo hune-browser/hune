@@ -1035,4 +1035,6 @@ globalThis.HuneLocales.ar = {
   "Change browser": "تغيير المتصفح",
   "Choose the browser to import from, or continue without importing.": "اختر المتصفح الذي تستورد منه، أو تابع دون استيراد.",
   "Already imported from {names}.": "تم الاستيراد بالفعل من {names}.",
+  "Spaces and pinned tabs": "المساحات والتبويبات المثبّتة",
+  "Arc is looked for in the Packages folder of your local app data.": "يُبحث عن Arc في مجلد Packages ضمن بيانات التطبيقات المحلية.",
 };

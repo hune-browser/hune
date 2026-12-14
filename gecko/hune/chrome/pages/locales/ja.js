@@ -1029,4 +1029,6 @@ globalThis.HuneLocales.ja = {
   "Change browser": "ブラウザーを変更",
   "Choose the browser to import from, or continue without importing.": "インポート元のブラウザーを選ぶか、インポートせずに続けてください。",
   "Already imported from {names}.": "{names} からインポート済みです。",
+  "Spaces and pinned tabs": "スペースとピン留めタブ",
+  "Arc is looked for in the Packages folder of your local app data.": "Arc は、ローカルのアプリデータにある Packages フォルダーで探します。",
 };

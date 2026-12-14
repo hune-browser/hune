@@ -58,3 +58,19 @@ Because `StorableSidebar.json` does not exist on disk in this machine's Arc inst
   - Icon variants: `emoji`, `emoji_v2`, `icon`, `symbol`
   - Theme/colour keys: `primaryColorPalette`, `semanticColorPalette`, `blendedSingleColor`, `blendedGradient`, `baseColors`, `overlayColors`, `basicColor`, `color`
 - However, without a real `StorableSidebar.json` file on disk, the exact nesting and value types (e.g. RGBA floats vs hex, Swift enum wrapping with `_0`) for `iconType` and `windowTheme` are not yet verified against actual output.
+
+## 4. What Hune does with it
+
+- Arc is a Chromium source in `import.js` (`CHROMIUM_NAMES`, `CHROMIUM_DATA`); on Windows its `User Data` folder is found by `arcUserDataCandidates` (`HuneImportCore.mjs`), matching the `TheBrowserCompany.Arc_` prefix.
+- Bookmarks, history and the password CSV step come through Firefox's own Arc migrator and the existing Chromium code.
+- The kind "Spaces and pinned tabs" is offered only when `StorableSidebar.json` sits next to `User Data`. `parseArcSidebar` reads it (bounded to `ARC_SIDEBAR_MAX_BYTES`, never throws, skips unknown item kinds, tabs without an http(s) address and cyclic or broken links); `mapArcSidebar` maps it:
+  - space (name, colour) to a Hune space (name, free colour);
+  - Favorites to pinned tabs of the first space;
+  - pinned tabs to pinned tabs of the matching space, opened asleep.
+- A second import brings only the tabs not already brought (`hune.import.arcTabs`, `unseenArcTabs`); spaces already named the same are not made twice.
+
+## 5. Open points (to check on a real install with signed-in spaces)
+
+- The file was not on this machine, so the encoding of space colours (`customInfo`) and icons is unverified. `arcSpaceColor` takes the first `{red, green, blue}` (0 to 1) or `#rrggbb` it finds and otherwise leaves the colour to Hune; Arc's icons (emoji or symbol) are not mapped.
+- Folders are read and kept nested by the parser and the mapping (`tabs[].folder`), but the browser side opens the tabs flat in their space for now: creating Hune tab folders needs a live window (`hune-tabs`) and is not done.
+- The whole flow (`autotest-import.ts`) has no scenario for Arc yet: it needs a running browser.

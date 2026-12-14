@@ -529,6 +529,10 @@ pref("hune.menus.hidden", "context_reopenInContainer,context-openlinkinuserconte
 // space's tabs, at most five per space, kept in the profile. JSON.
 pref("hune.spaces.snapshots", "");
 
+// Arc import (hune/chrome/pages/import.js): the Arc tabs already brought, as
+// a JSON list of keys, so a second import does not open them again.
+pref("hune.import.arcTabs", "[]");
+
 // Default browser reminder (hune/chrome/modules/HuneDefaultReminder.sys.mjs):
 // one card on the 3rd launch when Hune is not the default. "enabled" false
 // turns it off; "launches" and "done" are the module's own state.

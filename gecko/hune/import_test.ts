@@ -17,8 +17,6 @@ import {
   amoPackageUrl,
   ARC_PACKAGE_PREFIX,
   arcUserDataCandidates,
-  mapArcSidebar,
-  parseArcSidebar,
   bestIcon,
   chromiumExtension,
   chromiumExtensionName,
@@ -54,7 +52,9 @@ import {
   isLoopbackHost,
   isPublicAddress,
   isPublicHost,
+  mapArcSidebar,
   MAX_VISITS_PER_PAGE,
+  parseArcSidebar,
   parseIconLinks,
   readBounded,
   rowState,
@@ -62,6 +62,7 @@ import {
   sniffImage,
   summarize,
   uniqueNames,
+  unseenArcTabs,
 } from "./chrome/modules/HuneImportCore.mjs";
 
 const NOW = Date.UTC(2026, 11, 5, 12);
@@ -1765,25 +1766,102 @@ const arcFixture = () => ({
       { global: {} },
       {
         items: [
-          "fav", { id: "fav", parentID: null, childrenIds: ["t0"], data: { list: {} } },
-          "t0", { id: "t0", parentID: "fav", data: { tab: { savedURL: "https://fav.example/", savedTitle: "Fav" } } },
-          "pinA", { id: "pinA", parentID: null, childrenIds: ["t1", "f1", "t2", "x1"], data: { list: {} } },
-          "t1", { id: "t1", parentID: "pinA", data: { tab: { savedURL: "https://a.example/", savedTitle: "A" } } },
-          "f1", { id: "f1", parentID: "pinA", title: "Work", childrenIds: ["t3", "f2", "loop"], data: { list: {} } },
-          "t2", { id: "t2", parentID: "pinA", data: { tab: { savedURL: "", savedTitle: "No url" } } },
-          "x1", { id: "x1", parentID: "pinA", data: { easel: {} } },
-          "t3", { id: "t3", parentID: "f1", data: { tab: { savedURL: "https://b.example/", savedTitle: "B" } } },
-          "f2", { id: "f2", parentID: "f1", title: "Deep", childrenIds: ["t4"], data: { list: {} } },
-          "t4", { id: "t4", parentID: "f2", data: { tab: { savedURL: "https://c.example/", savedTitle: "C" } } },
-          "loop", { id: "loop", parentID: "f1", title: "Loop", childrenIds: ["f1"], data: { list: {} } },
-          "pinB", { id: "pinB", parentID: null, data: { list: {} } },
-          "t5", { id: "t5", parentID: "pinB", data: { tab: { savedURL: "https://d.example/", savedTitle: "D" } } },
+          "fav",
+          {
+            id: "fav",
+            parentID: null,
+            childrenIds: ["t0"],
+            data: { list: {} },
+          },
+          "t0",
+          {
+            id: "t0",
+            parentID: "fav",
+            data: {
+              tab: { savedURL: "https://fav.example/", savedTitle: "Fav" },
+            },
+          },
+          "pinA",
+          {
+            id: "pinA",
+            parentID: null,
+            childrenIds: ["t1", "f1", "t2", "x1"],
+            data: { list: {} },
+          },
+          "t1",
+          {
+            id: "t1",
+            parentID: "pinA",
+            data: { tab: { savedURL: "https://a.example/", savedTitle: "A" } },
+          },
+          "f1",
+          {
+            id: "f1",
+            parentID: "pinA",
+            title: "Work",
+            childrenIds: ["t3", "f2", "loop"],
+            data: { list: {} },
+          },
+          "t2",
+          {
+            id: "t2",
+            parentID: "pinA",
+            data: { tab: { savedURL: "", savedTitle: "No url" } },
+          },
+          "x1",
+          { id: "x1", parentID: "pinA", data: { easel: {} } },
+          "t3",
+          {
+            id: "t3",
+            parentID: "f1",
+            data: { tab: { savedURL: "https://b.example/", savedTitle: "B" } },
+          },
+          "f2",
+          {
+            id: "f2",
+            parentID: "f1",
+            title: "Deep",
+            childrenIds: ["t4"],
+            data: { list: {} },
+          },
+          "t4",
+          {
+            id: "t4",
+            parentID: "f2",
+            data: { tab: { savedURL: "https://c.example/", savedTitle: "C" } },
+          },
+          "loop",
+          {
+            id: "loop",
+            parentID: "f1",
+            title: "Loop",
+            childrenIds: ["f1"],
+            data: { list: {} },
+          },
+          "pinB",
+          { id: "pinB", parentID: null, data: { list: {} } },
+          "t5",
+          {
+            id: "t5",
+            parentID: "pinB",
+            data: { tab: { savedURL: "https://d.example/", savedTitle: "D" } },
+          },
         ],
         topAppsContainerIDs: [{ default: true }, "fav"],
         spaces: [
-          "sA", { id: "sA", title: "Alpha", containerIDs: ["unpinned", "uA", "pinned", "pinA"], customInfo: { windowTheme: { color: { red: 1, green: 0, blue: 0.5 } } } },
-          "sB", { id: "sB", title: "Beta", containerIDs: ["pinned", "pinB"] },
-          "sC", { id: "sC", title: "  ", containerIDs: [] },
+          "sA",
+          {
+            id: "sA",
+            title: "Alpha",
+            containerIDs: ["unpinned", "uA", "pinned", "pinA"],
+            customInfo: {
+              windowTheme: { color: { red: 1, green: 0, blue: 0.5 } },
+            },
+          },
+          "sB",
+          { id: "sB", title: "Beta", containerIDs: ["pinned", "pinB"] },
+          "sC",
+          { id: "sC", title: "  ", containerIDs: [] },
         ],
       },
     ],
@@ -1810,14 +1888,20 @@ Deno.test("Arc Step B: the sidebar parser reads spaces, nested folders and Favor
 });
 
 Deno.test("Arc Step B: the parser never throws on a wrong shape", () => {
-  for (const bad of [null, 1, "x", [], {}, { sidebar: 3 }, { sidebar: { containers: [{ global: 1 }, 5] } }]) {
+  for (
+    const bad of [null, 1, "x", [], {}, { sidebar: 3 }, {
+      sidebar: { containers: [{ global: 1 }, 5] },
+    }]
+  ) {
     assertEquals(parseArcSidebar(bad), { spaces: [], favorites: [] });
   }
 });
 
 Deno.test("Arc Step B: the mapping puts Favorites in the first space and keeps folder paths", () => {
   const m = mapArcSidebar(parseArcSidebar(arcFixture()));
-  assertEquals(m.spaces, [{ name: "Alpha", color: "#ff0080" }, { name: "Beta" }]);
+  assertEquals(m.spaces, [{ name: "Alpha", color: "#ff0080" }, {
+    name: "Beta",
+  }]);
   assertEquals(m.tabs.map((t) => [t.space, t.folder.join("/"), t.url]), [
     ["Alpha", "", "https://fav.example/"],
     ["Alpha", "", "https://a.example/"],
@@ -1825,5 +1909,31 @@ Deno.test("Arc Step B: the mapping puts Favorites in the first space and keeps f
     ["Alpha", "Work/Deep", "https://c.example/"],
     ["Beta", "", "https://d.example/"],
   ]);
-  assertEquals(mapArcSidebar({ spaces: [], favorites: [{ url: "https://x.example/", title: "" }] }), { spaces: [], tabs: [] });
+  assertEquals(
+    mapArcSidebar({
+      spaces: [],
+      favorites: [{ url: "https://x.example/", title: "" }],
+    }),
+    { spaces: [], tabs: [] },
+  );
+});
+
+Deno.test("Arc Step C: a second import brings only the tabs the first did not", () => {
+  const tabs = [
+    { url: "https://a.example/", title: "A", space: "Alpha", folder: [] },
+    { url: "https://a.example/", title: "A", space: "Alpha", folder: ["Work"] },
+  ];
+  const first = unseenArcTabs(tabs, []);
+  assertEquals(first.fresh.length, 2);
+  const again = unseenArcTabs(tabs, first.keys);
+  assertEquals(again.fresh, []);
+  assertEquals(again.keys, first.keys);
+  const more = unseenArcTabs([...tabs, {
+    url: "https://n.example/",
+    title: "",
+    space: "Alpha",
+    folder: [],
+  }], first.keys);
+  assertEquals(more.fresh.map((t) => t.url), ["https://n.example/"]);
+  assertEquals(unseenArcTabs(tabs, "garbage").fresh.length, 2);
 });

@@ -190,6 +190,8 @@ export function spaceNames(cards) {
 
 /** The first space and five more (CA-14: up to six). */
 export const MAX_SPACES = 6;
+/** The attribute that tells which space a tab is in (workspaces feature). */
+export const WORKSPACE_TAB_ATTRIBUTE = "floorpWorkspaceId";
 export const WORKSPACES_PREF = "hune.workspaces.v4.store";
 export const LOOKS_PREF = "hune.spaces.looks";
 
@@ -298,6 +300,32 @@ export function looksFromStore(storeText, specs, looks) {
     changed++;
   }
   return { looks: next, changed, waiting };
+}
+
+/**
+ * Imported tabs (from Arc) with the id of the space they belong to, read in
+ * the workspaces store by name. `waiting` counts the tabs whose space is not
+ * in the store yet; a tab with no space name goes to the current space.
+ */
+export function tabsInSpaces(storeText, tabs) {
+  let store = {};
+  try {
+    store = JSON.parse(storeText || "{}");
+  } catch (_) { /* nothing in the store yet */ }
+  const byName = new Map();
+  for (const [id, ws] of store.data ?? []) byName.set(ws?.name, id);
+  const placed = [];
+  let waiting = 0;
+  for (const tab of tabs) {
+    if (!tab.space) {
+      placed.push({ ...tab, spaceId: null });
+    } else if (byName.has(tab.space)) {
+      placed.push({ ...tab, spaceId: byName.get(tab.space) });
+    } else {
+      waiting++;
+    }
+  }
+  return { placed, waiting };
 }
 
 /** Tests only (hune.test.allowLocalIcons): this machine's own servers. */
@@ -461,7 +489,7 @@ export function offScreen(
     y + h <= top;
 }
 
-const pending = { tabs: [], spaces: null, watching: false };
+const pending = { tabs: [], spaces: null, spaceTabs: [], watching: false };
 let tourOpen = false;
 
 function browserWindows() {
@@ -696,6 +724,7 @@ export function openTabs(win, tabs) {
         skipAnimation: true,
         inBackground: true,
       });
+      if (tab.spaceId) added.setAttribute(WORKSPACE_TAB_ATTRIBUTE, tab.spaceId);
       if (tab.pinned) win.gBrowser.pinTab(added);
       count++;
     } catch (_) { /* one bad entry does not stop the others */ }
@@ -704,10 +733,10 @@ export function openTabs(win, tabs) {
 }
 
 /** Sends the first spaces once the spaces bar is drawn (up to 10 s). */
-function sendSpaces(win, specs, tries = 0) {
+function sendSpaces(win, specs, tabs = [], tries = 0) {
   if (win.closed) return;
   if (!win.document.getElementById("hune-spaces") && tries < 40) {
-    win.setTimeout(() => sendSpaces(win, specs, tries + 1), 250);
+    win.setTimeout(() => sendSpaces(win, specs, tabs, tries + 1), 250);
     return;
   }
   win.dispatchEvent(
@@ -716,6 +745,17 @@ function sendSpaces(win, specs, tries = 0) {
     }),
   );
   if (specs.some((s) => s.color || s.icon)) keepLooks(win, specs);
+  if (tabs.length) placeSpaceTabs(win, tabs);
+}
+
+/** Opens the imported tabs in their spaces once the spaces are in the store (up to 10 s). */
+function placeSpaceTabs(win, tabs, tries = 0) {
+  const r = tabsInSpaces(Services.prefs.getStringPref(WORKSPACES_PREF, "{}"), tabs);
+  if (r.waiting && tries < 40 && !win.closed) {
+    win.setTimeout(() => placeSpaceTabs(win, tabs, tries + 1), 250);
+    return;
+  }
+  if (!win.closed) openTabs(win, r.placed);
 }
 
 /**
@@ -754,7 +794,8 @@ function applyPending(win) {
   if (tabs.length) openTabs(win, tabs);
   const specs = pending.spaces;
   pending.spaces = null;
-  if (specs?.length) sendSpaces(win, specs);
+  const spaceTabs = pending.spaceTabs.splice(0);
+  if (specs?.length) sendSpaces(win, specs, spaceTabs);
 }
 
 function watch() {
@@ -782,9 +823,10 @@ export function addTabs(tabs) {
 }
 
 /** The first spaces: now, or in the browser window once it opens. */
-export function setupSpaces(spaces) {
+export function setupSpaces(spaces, tabs = []) {
   if (!spaces.length) return;
   pending.spaces = spaces.map((s) => (typeof s === "string" ? { name: s } : s));
+  if (tabs.length) pending.spaceTabs = tabs.slice(0, MAX_TABS);
   deliver();
 }
 

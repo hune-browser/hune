@@ -42,6 +42,7 @@
     ["bookmarks", "Bookmarks"],
     ["history", "History"],
     ["tabs", "Open tabs"],
+    ["spaces", "Spaces and pinned tabs"],
     ["cookies", "Cookies (stay signed in)"],
     ["passwords", "Passwords"],
     ["formdata", "Form data"],
@@ -109,6 +110,7 @@
     "opera-gx": { win: "Opera Software/Opera GX Stable", mac: "com.operasoftware.OperaGX", linux: "opera-gx", roaming: true, flat: true },
   };
   const ROAMING_KEY = "AppData";
+  const ARC_SEEN_PREF = "hune.import.arcTabs";
   async function arcUserDataDir() {
     const local = Services.dirsvc.get("LocalAppData", Ci.nsIFile).path;
     let names = [];
@@ -121,6 +123,34 @@
       if (await exists(dir)) return dir;
     }
     return candidates[candidates.length - 1] ?? null;
+  }
+
+  // Arc's sidebar file sits next to its User Data folder; null when absent.
+  async function arcSidebarFile() {
+    if (OS !== "WINNT") return null;
+    const dir = await arcUserDataDir();
+    if (!dir) return null;
+    const file = PathUtils.join(PathUtils.parent(dir), "StorableSidebar.json");
+    return await exists(file) ? file : null;
+  }
+
+  // Arc's spaces, pinned tabs and Favorites become Hune's spaces and pinned
+  // tabs; what an earlier import already brought is not brought again.
+  async function importArcSpaces() {
+    const file = await arcSidebarFile();
+    if (!file) throw new Error("no sidebar file");
+    const { size } = await IOUtils.stat(file);
+    if (size > core.ARC_SIDEBAR_MAX_BYTES) throw new Error("sidebar file too large");
+    const { spaces, tabs } = core.mapArcSidebar(core.parseArcSidebar(await IOUtils.readJSON(file)));
+    if (!spaces.length) return 0;
+    let seen = [];
+    try {
+      seen = JSON.parse(Services.prefs.getStringPref(ARC_SEEN_PREF, "[]"));
+    } catch (_) { /* nothing kept yet */ }
+    const { fresh, keys } = core.unseenArcTabs(tabs, seen);
+    firstRun.setupSpaces(spaces, fresh.map((t) => ({ url: t.url, title: t.title, space: t.space, pinned: true })));
+    Services.prefs.setStringPref(ARC_SEEN_PREF, JSON.stringify(keys));
+    return fresh.length;
   }
 
   // The folder of a Chromium profile, or null for a browser not listed.
@@ -197,6 +227,7 @@
         for (const p of raw) {
           const bits = await migrator.getMigrateData(p ?? "");
           let kinds = chromiumTypes(MigrationUtils, bits);
+          if (key === "arc" && await arcSidebarFile()) kinds.push("spaces");
           const csv = migrator.showsManualPasswordImport;
           if (csv && !kinds.includes("passwords")) kinds.push("passwords");
           kinds = KINDS.map(([k]) => k).filter((k) => kinds.includes(k));
@@ -725,8 +756,9 @@
       passwords: R.PASSWORDS,
       formdata: R.FORMDATA,
     };
+    if (kinds.includes("spaces")) await step("spaces", report, importArcSpaces);
     let bits = 0;
-    const direct = kinds.filter((k) => !(k === "passwords" && profile.csvPasswords));
+    const direct = kinds.filter((k) => k !== "spaces" && !(k === "passwords" && profile.csvPasswords));
     for (const k of direct) bits |= map[k] ?? 0;
     if (!bits) return;
     const byBit = new Map(direct.map((k) => [map[k], k]));
@@ -1343,6 +1375,7 @@
 
     if (!sources.length) {
       list.append(el("p", "imp-none", t("No other browser found on this computer.")));
+      if (OS === "WINNT") list.append(el("p", "imp-none", t("Arc is looked for in the Packages folder of your local app data.")));
     }
 
     let chosen = null;
@@ -1620,12 +1653,13 @@
   // ticked, a button asks for the exported file once the rest is in.
   // Extensions are offered in Settings, Import, where their install can
   // ask its permissions in a browser window.
-  const WHAT = ["bookmarks", "history", "cookies", "tabs", "passwords"];
+  const WHAT = ["bookmarks", "history", "cookies", "tabs", "spaces", "passwords"];
   const WHAT_LABELS = {
     bookmarks: "Bookmarks",
     history: "History",
     cookies: "Cookies, to stay signed in",
     tabs: "Open tabs",
+    spaces: "Spaces and pinned tabs",
     passwords: "Passwords",
   };
 
@@ -1686,6 +1720,7 @@
     };
     if (!sources.length) {
       list.append(el("p", "imp-none", t("No other browser found on this computer.")));
+      if (OS === "WINNT") list.append(el("p", "imp-none", t("Arc is looked for in the Packages folder of your local app data.")));
       return controller;
     }
 

@@ -1035,4 +1035,6 @@ globalThis.HuneLocales.hi = {
   "Change browser": "ब्राउज़र बदलें",
   "Choose the browser to import from, or continue without importing.": "वह ब्राउज़र चुनें जिससे आयात करना है, या बिना आयात किए जारी रखें।",
   "Already imported from {names}.": "{names} से पहले ही आयात किया जा चुका है।",
+  "Spaces and pinned tabs": "स्पेस और पिन किए गए टैब",
+  "Arc is looked for in the Packages folder of your local app data.": "Arc को स्थानीय ऐप डेटा के Packages फ़ोल्डर में खोजा जाता है।",
 };

@@ -1718,3 +1718,27 @@ export function mapArcSidebar(parsed) {
   }
   return { spaces, tabs };
 }
+
+const ARC_SEEN_MAX = 2000;
+
+/**
+ * The mapped Arc tabs an earlier import did not bring (`seen`: the keys it
+ * kept), and the keys to keep now, newest last, at most ARC_SEEN_MAX.
+ */
+export function unseenArcTabs(tabs, seen) {
+  const known = new Set(
+    Array.isArray(seen) ? seen.filter((k) => typeof k === "string") : [],
+  );
+  const fresh = [];
+  const keys = [...known];
+  for (const tab of tabs) {
+    const key = `${tab.space}
+${tab.folder.join("/")}
+${tab.url}`;
+    if (known.has(key)) continue;
+    known.add(key);
+    keys.push(key);
+    fresh.push(tab);
+  }
+  return { fresh, keys: keys.slice(-ARC_SEEN_MAX) };
+}

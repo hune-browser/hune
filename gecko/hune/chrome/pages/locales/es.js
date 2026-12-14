@@ -1036,4 +1036,6 @@ globalThis.HuneLocales.es = {
   "Change browser": "Cambiar de navegador",
   "Choose the browser to import from, or continue without importing.": "Elige el navegador desde el que importar, o continúa sin importar.",
   "Already imported from {names}.": "Ya importado desde {names}.",
+  "Spaces and pinned tabs": "Espacios y pestañas fijadas",
+  "Arc is looked for in the Packages folder of your local app data.": "Arc se busca en la carpeta Packages de los datos locales de aplicaciones.",
 };
