@@ -167,7 +167,7 @@ Requirements, the installer, checks and CI are in
 - [`gecko/`](gecko): the source tree Hune is built on. Hune's own code is in
   [`gecko/hune/`](gecko/hune); the files changed in the upstream tree are
   listed in [`gecko/hune/TOUCHED.md`](gecko/hune/TOUCHED.md).
-- [`.da/`](.da/README.md): design tokens, logo and brand sheet.
+- [`design/brand/`](design/brand/README.md): design tokens, logo and brand sheet.
 - [`design/`](design): interface mock-ups.
 - [`site/`](site): the website, [hunebrowser.app](https://hunebrowser.app).
 - [`AGENTS.md`](AGENTS.md): product scope, architecture and working rules.

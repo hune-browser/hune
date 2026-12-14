@@ -1,0 +1,10 @@
+{
+  "extraKnownMarketplaces": {
+    "leashr": {
+      "source": { "source": "github", "repo": "Leashr/leashr-skills" }
+    }
+  },
+  "enabledPlugins": {
+    "leashr-ship@leashr": true
+  }
+}

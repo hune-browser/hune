@@ -153,7 +153,7 @@ provable on the runner; Thomas checks it), **not met**.
 - The private icon group inside `hune.exe` (rcedit sets the first group only;
   replacing another group needs a resource tool the repo does not use, and its
   effect on the taskbar cannot be seen on the runner). Kept open on #62.
-- The origin of the three desert pictures (`.da/hero-*.jpg`): generated images
+- The origin of the three desert pictures (`design/brand/hero-*.jpg`): generated images
   whose tool and prompt are not recorded (`THIRD-PARTY-NOTICES.md`). Thomas
   confirms the source before a public release.
 - The build's version is still `0.1.0-gecko.1` (installer

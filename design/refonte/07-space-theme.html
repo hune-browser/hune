@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hune redesign: space theme</title>
-<link rel="stylesheet" href="../../.da/tokens.css">
+<link rel="stylesheet" href="../brand/tokens.css">
 <link rel="stylesheet" href="refonte.css">
 <style>
   body { background: transparent; }
@@ -68,7 +68,7 @@
 <script src="shell.js"></script>
 <script>
   const N = THEME === "night";
-  document.getElementById("desk").style.backgroundImage = `url(../../.da/${N ? "hero-night" : "hero-day"}.jpg)`;
+  document.getElementById("desk").style.backgroundImage = `url(../brand/${N ? "hero-night" : "hero-day"}.jpg)`;
   const THEMES = [
     { space: 0, mode: "grad", angle: 135, opacity: 84, blur: 24, glow: true,
       day: { g1: "#F8DCC0", g2: "#F1B48E", ink: "#B8582A" }, night: { g1: "#3B2418", g2: "#150F1A", ink: "#E8A070" },

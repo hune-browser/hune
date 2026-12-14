@@ -1,6 +1,6 @@
 /* Hune's design tokens for the redesign (design/refonte/PLAN.md, T0).
  *
- * Source: design/refonte/refonte.css and the .da/tokens.css values it builds
+ * Source: design/refonte/refonte.css and the design/brand/tokens.css values it builds
  * on, shown in design/refonte/06-design-system.html. Day is the default;
  * hune-theme="night" on the root switches to night, in the browser window
  * (hune-theme feature) and in Hune's pages (i18n.js).
@@ -80,7 +80,7 @@
   --on-accent: #FBF6EE;
   --dusk: #E0763A;
 
-  /* Text and base surfaces (.da/tokens.css) */
+  /* Text and base surfaces (design/brand/tokens.css) */
   --bg: #FBF6EE;
   --surface: #F3E7D6;
   --border: #E8D9C4;

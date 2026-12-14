@@ -599,6 +599,28 @@ jobs:
               -f description="Review in progress ($MODEL)" -f target_url="$RUN_URL" > /dev/null
           fi
 
+      - name: Labels and milestone from the linked issue
+        if: steps.secret.outputs.ready == 'true' && steps.pr.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          set -euo pipefail
+          # Outside contributors rarely set labels or a milestone: copy them from the issue the pull request names
+          # ("Part of #n", "Fixes #n"). Labels that start a run or a review are never copied; an existing milestone stays.
+          issue=$(jq -r '.body // ""' "$RUNNER_TEMP/pr.json" | tr -d '\r' | grep -oiE '(part of|fixes|closes|refs?) #[0-9]+' | grep -oE '[0-9]+' | head -n1 || true)
+          if [ -z "$issue" ]; then echo "No linked issue."; exit 0; fi
+          gh api "repos/$REPO/issues/$issue" > "$RUNNER_TEMP/issue.json"
+          jq -r '.labels[].name | select(test("^(review:|risk:|qa:|human-review$|merge-ok$|ready to ship$)") | not)' "$RUNNER_TEMP/issue.json" |
+            while IFS= read -r label; do
+              gh api "repos/$REPO/issues/$NUMBER/labels" -f "labels[]=$label" > /dev/null
+            done
+          milestone=$(jq -r '.milestone.number // empty' "$RUNNER_TEMP/issue.json")
+          if [ -n "$milestone" ] && [ "$(jq -r '.milestone.number // empty' "$RUNNER_TEMP/pr.json")" = "" ]; then
+            gh api -X PATCH "repos/$REPO/issues/$NUMBER" -F "milestone=$milestone" > /dev/null
+          fi
+
       # No model review (documentation or low risk): the status is set here, without the publish job.
       - name: Status without a model review
         if: steps.secret.outputs.ready == 'true' && steps.pr.outputs.go == 'true' && steps.risk.outputs.review == 'none'

@@ -177,7 +177,7 @@ Shared files and how to add to them:
   the old `hune.css` as it was (the 29 rule pairs whose order changed were
   checked to style different elements).
 - **Tokens and components.** `tokens.css` holds the values of
-  `refonte.css` (with `.da/tokens.css`'s colours, fonts and radii), day on
+  `refonte.css` (with `design/brand/tokens.css`'s colours, fonts and radii), day on
   `:root` and night on `:root[hune-theme="night"]`, in the window and in
   Hune's pages. `pages/ui.css` holds the components of
   `06-design-system.html`; they apply only inside `class="ui"` (put it on

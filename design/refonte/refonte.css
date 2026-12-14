@@ -1,5 +1,5 @@
 /*
-  Hune redesign: the interface layer on top of .da/tokens.css.
+  Hune redesign: the interface layer on top of design/brand/tokens.css.
   Every mock-up in design/refonte uses only these values (see 06-design-system.html).
   Day is the default; data-theme="night" on <html> switches to night.
 */

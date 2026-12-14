@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hune redesign: design system</title>
-<link rel="stylesheet" href="../../.da/tokens.css">
+<link rel="stylesheet" href="../brand/tokens.css">
 <link rel="stylesheet" href="refonte.css">
 <style>
   body { background: var(--bg); }
@@ -43,7 +43,7 @@
 <section class="notes">
   <h2>6. Design system</h2>
   <h3>Why</h3>
-  <p>Thomas found sizes, fonts, type sizes, buttons, outlines, heights and colours inconsistent between pages (feedback 21). This sheet is the whole vocabulary: <code>refonte.css</code> extends <code>.da/tokens.css</code> with a type scale, heights, two small radii, interface colours and shadows, and every mock-up uses only these. Implementation copies these tokens into one stylesheet shared by the chrome and every <code>hune://</code> page.</p>
+  <p>Thomas found sizes, fonts, type sizes, buttons, outlines, heights and colours inconsistent between pages (feedback 21). This sheet is the whole vocabulary: <code>refonte.css</code> extends <code>design/brand/tokens.css</code> with a type scale, heights, two small radii, interface colours and shadows, and every mock-up uses only these. Implementation copies these tokens into one stylesheet shared by the chrome and every <code>hune://</code> page.</p>
   <h3>What changes from today</h3>
   <ul>
     <li>One UI size: 13 px for everything in the chrome (tabs, menus, address, buttons), 14 px in page rows. Today it varies between 12 and 16 px.</li>
@@ -69,7 +69,7 @@
   const ui = [["--frame", "Cadre"], ["--page", "Page"], ["--raised", "Menus"], ["--field", "Champ"], ["--hover", "Survol"], ["--line", "Trait"], ["--line-strong", "Contour fort"], ["--icon", "Icônes"], ["--text", "Texte"], ["--text-2", "Texte 2"], ["--muted", "Discret"], ["--accent", "Action"], ["--dusk", "Détail, focus"], ["--danger", "Danger"], ["--ok", "Bon"], ["--on-accent", "Sur action"]];
   const spaces = [["sand", "Sable"], ["sage", "Sauge"], ["rose", "Rose"], ["dusk", "Crépuscule"]];
   document.getElementById("sheet").innerHTML = `
-    <header><h1>Système de design de Hune</h1><p>Basé sur <span class="mono">.da/tokens.css</span>, étendu dans <span class="mono">design/refonte/refonte.css</span>. Rien d'autre n'est permis.</p></header>
+    <header><h1>Système de design de Hune</h1><p>Basé sur <span class="mono">design/brand/tokens.css</span>, étendu dans <span class="mono">design/refonte/refonte.css</span>. Rien d'autre n'est permis.</p></header>
 
     <div class="box">
       <h2>Échelle de texte · Red Hat Display</h2>

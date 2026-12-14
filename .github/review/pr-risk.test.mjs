@@ -24,7 +24,7 @@ const CASES = [
   ['gecko/HANDOFF.md\ngecko/hune/TOUCHED.md\ngecko/docs/releases.md', 'low', 'none', []],
   ['site/README.md', 'low', 'none', []],
   // Only Markdown is documentation: any other file gets at least the small model.
-  ['.da/brand.html', 'medium', 'light', []],
+  ['design/brand/brand.html', 'medium', 'light', []],
   ['docs/notes.txt', 'medium', 'light', []],
   ['docs/shots/day.png', 'medium', 'light', []],
   ['design/refonte/mockup.html\ndocs/a.md', 'medium', 'light', []],
@@ -282,6 +282,9 @@ test('workflow: forks reviewed without running their code; secrets only where ne
   assert.match(code, /MAX_PER_DAY: \$\{\{ vars\.PR_REVIEW_MAX_PER_DAY \|\| 3 \}\}/, 'the per-PR cap applies to every pull request, forks included');
   const labelsStep = steps.find((s) => s.includes('name: Risk labels and pending status'));
   assert.doesNotMatch(labelsStep, /CONSUME_OK|review%3Aok/);
+  const copyStep = steps.find((s) => s.includes('name: Labels and milestone from the linked issue'));
+  assert.match(copyStep, /select\(test\("\^\(review:\|risk:\|qa:\|/, 'labels that start a review or a QA run are never copied from an issue');
+  assert.doesNotMatch(copyStep, /\$\{\{ (?!github\.token|github\.repository|steps\.pr\.outputs\.number)/, 'no pull-request text inside the step');
   // Costs: the cap counts this run's budget before the call, a reservation is written, unknown spend = budget.
   const cap = steps.find((s) => s.includes('id: cap\n'));
   assert.match(cap, /exit !\(u \+ b > m\)/);

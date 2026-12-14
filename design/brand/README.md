@@ -1,4 +1,4 @@
-# .da — Hune design direction
+# design/brand: Hune brand sheet
 
 Open `brand.html` for the reference sheet and `landing.html` for the landing
 page. Both read their colours, type and motion from `tokens.css`, and switch
@@ -8,7 +8,7 @@ between day and night with the system (the landing page also has a toggle).
 
 | File | What it is |
 |---|---|
-| `tokens.css` | Source of truth: fonts, radii, motion, day and night colours, the desert scene, the logo animation |
+| `tokens.css` | The brand sheet's base values (2026-11-30, not the live ones, see `../README.md`): fonts, radii, motion, day and night colours, the desert scene, the logo animation |
 | `brand.html` | Brand reference: logo, animation, sizes, palettes, desert, type, shapes, rules |
 | `landing.html` | The landing page as agreed (hero, features, technical section, footer) |
 | `hero-day.jpg`, `hero-night.jpg` | Landing hero images (set as `--hero-image` in `tokens.css`); `hero-night-glow.jpg` is an alternative night with an orange horizon. Current files are 1672 px wide: replace with 4K before launch |
