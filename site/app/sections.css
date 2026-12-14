@@ -257,6 +257,7 @@
 .m-footer-links { display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: 15px; }
 .m-footer-links a { color: var(--text-2); transition: color .3s; }
 .m-footer-links a:hover { color: var(--text); }
+.m-footer-links .m-footer-social { display: inline-flex; align-items: center; }
 .m-footer-meta { position: relative; margin-top: clamp(40px, 5vw, 64px); padding-top: clamp(28px, 3vw, 40px); }
 .m-footer-meta::before {
   content: ""; position: absolute; top: 0; left: clamp(16px, 4vw, 32px); right: clamp(16px, 4vw, 32px);

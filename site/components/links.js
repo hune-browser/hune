@@ -1,4 +1,5 @@
 export const repo = 'https://github.com/hune-browser/hune';
+export const linkedin = 'https://www.linkedin.com/company/hune-browser';
 
 const all = {
   why: ['Why Hune', '#why'],
