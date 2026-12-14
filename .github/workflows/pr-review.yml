@@ -57,9 +57,10 @@
 #     with the Anthropic secrets) has contents: read and nothing else; `publish` writes the comment, labels and
 #     status. The App key is read only by the token steps. Review comments are recognised by their author
 #     (github-actions[bot] or the App) and a marker at the very start of the body. No job has contents: write.
-#   - Cost and abuse: first-time contributors need GitHub's approval of the trigger run; after that, every pull
-#     request, fork or not, is reviewed on each new commit with no label (decision of 2026-12-14: the spend is
-#     capped below and the reviewer has no shell and no secret). Drafts are skipped;
+#   - Cost and abuse: every run of a fork pull request needs a maintainer's approval in GitHub (repository
+#     setting "all outside collaborators", 2026-12-14); once started, every pull request, fork or not, is
+#     reviewed on each new commit with no label (the spend is capped below and the reviewer has no shell and
+#     no secret). Drafts are skipped;
 #     per-PR and per-day caps with the budget reserved before the call; a hard budget per run. Residual: two
 #     PRs checked at the same second can both fit under the daily cap before either reservation is written.
 #   - Residual risk: prompt injection can still bias the verdict or the report text. The verdict is advisory
@@ -601,6 +602,8 @@ jobs:
 
       - name: Labels and milestone from the linked issue
         if: steps.secret.outputs.ready == 'true' && steps.pr.outputs.go == 'true'
+        # Best effort: a wrong issue number in a description must never cost the review.
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -609,9 +612,9 @@ jobs:
           set -euo pipefail
           # Outside contributors rarely set labels or a milestone: copy them from the issue the pull request names
           # ("Part of #n", "Fixes #n"). Labels that start a run or a review are never copied; an existing milestone stays.
-          issue=$(jq -r '.body // ""' "$RUNNER_TEMP/pr.json" | tr -d '\r' | grep -oiE '(part of|fixes|closes|refs?) #[0-9]+' | grep -oE '[0-9]+' | head -n1 || true)
+          issue=$(jq -r '.body // ""' "$RUNNER_TEMP/pr.json" | tr -d '\r' | grep -oiE '\b(part of|fixes|closes|refs?) #[0-9]+' | grep -oE '[0-9]+' | head -n1 || true)
           if [ -z "$issue" ]; then echo "No linked issue."; exit 0; fi
-          gh api "repos/$REPO/issues/$issue" > "$RUNNER_TEMP/issue.json"
+          if ! gh api "repos/$REPO/issues/$issue" > "$RUNNER_TEMP/issue.json"; then echo "::warning::Issue #$issue not found: no labels copied."; exit 0; fi
           jq -r '.labels[].name | select(test("^(review:|risk:|qa:|human-review$|merge-ok$|ready to ship$)") | not)' "$RUNNER_TEMP/issue.json" |
             while IFS= read -r label; do
               gh api "repos/$REPO/issues/$NUMBER/labels" -f "labels[]=$label" > /dev/null

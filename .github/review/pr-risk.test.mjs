@@ -284,6 +284,9 @@ test('workflow: forks reviewed without running their code; secrets only where ne
   assert.doesNotMatch(labelsStep, /CONSUME_OK|review%3Aok/);
   const copyStep = steps.find((s) => s.includes('name: Labels and milestone from the linked issue'));
   assert.match(copyStep, /select\(test\("\^\(review:\|risk:\|qa:\|/, 'labels that start a review or a QA run are never copied from an issue');
+  assert.match(copyStep, /continue-on-error: true/, 'a wrong issue number never costs the review');
+  assert.match(copyStep, /grep -oiE '\\b\(part of\|fixes\|closes\|refs\?\)/, 'the keyword has a word boundary ("prefixes #1" is not "fixes #1")');
+  assert.match(copyStep, /if ! gh api "repos\/\$REPO\/issues\/\$issue"[^\n]*::warning::[^\n]*exit 0; fi/, 'an unknown issue is a warning, not a failure');
   assert.doesNotMatch(copyStep, /\$\{\{ (?!github\.token|github\.repository|steps\.pr\.outputs\.number)/, 'no pull-request text inside the step');
   // Costs: the cap counts this run's budget before the call, a reservation is written, unknown spend = budget.
   const cap = steps.find((s) => s.includes('id: cap\n'));

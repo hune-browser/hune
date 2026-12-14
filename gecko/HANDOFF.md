@@ -497,7 +497,7 @@ Thomas's decisions, 2026-12-04 (laptop session):
 - Servo: remove the code; keep the story that Hune started on it. Done on
   2026-12-05.
 - Merge `gecko` into `main` once Thomas's evening test passes.
-- New tab photos (#6): look for CC0 photos that fit `.da/`, Thomas picks from a
+- New tab photos (#6): look for CC0 photos that fit `design/brand/`, Thomas picks from a
   contact sheet.
 - Release key: not yet. Domain hunebrowser.app: not bought yet; updates stay on
   the GitHub release (full zip).
