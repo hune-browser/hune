@@ -80,7 +80,7 @@ says what to look for in a diff.
 - No "Floorp", "Firefox", "Mozilla" or "Ablaze" visible in the interface,
   except in the credits (`gecko/hune/strings.ts --check`).
 - Colours, type, radii and motion come from the design tokens
-  (`design/brand/tokens.css`); day and night are both handled. A visual change
+  (`gecko/hune/chrome/theme/tokens.css`); day and night are both handled. A visual change
   shows day and night screenshots in the PR.
 
 ## Translations

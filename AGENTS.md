@@ -169,8 +169,8 @@ a pull request (human or agent) sets them before anything else:
   launch only.
 - Link the issue (`Part of #N`, or `Fixes #N` only when it closes it).
 - The AI review (`.github/workflows/pr-review.yml`) runs by itself on every
-  non-draft pull request, forks included. The first run of a first-time
-  contributor waits for a maintainer to approve the workflows (Actions tab or
+  non-draft pull request, forks included. Every run of a fork pull request
+  waits for a maintainer to approve the workflows (Actions tab or
   `gh api -X POST repos/hune-browser/hune/actions/runs/<id>/approve`); do not
   approve the CI of a fork before its diff has been read.
 

@@ -94,7 +94,7 @@ work is not duplicated.
   a feature).
 - An AI reviewer (`.github/workflows/pr-review.yml`) comments on every
   non-draft pull request. It is advice; a maintainer reads and merges.
-- The first run of your workflows waits for a maintainer's approval, for
+- Every run of your workflows waits for a maintainer's approval, for
   every pull request from a fork. This is a safety rule, not a judgement of
   your work: it keeps anyone from using the project's runners for something
   else. It can take a day.
@@ -103,11 +103,13 @@ work is not duplicated.
 
 ## Working with Claude Code (optional)
 
-The repository suggests the `leashr-ship` plugin
-([Leashr/leashr-skills](https://github.com/Leashr/leashr-skills), Apache-2.0):
-`lsh-prd` (an idea into a spec), `lsh-ship`, `lsh-prove` (check it in a
-browser), `lsh-review` and `lsh-pr` (the pull request). Claude Code offers to
-install it when you trust the folder. Nothing in the project needs it.
+The maintainer's own `leashr-ship` plugin
+([Leashr/leashr-skills](https://github.com/Leashr/leashr-skills), Apache-2.0)
+can help: `lsh-prd` (an idea into a spec), `lsh-ship`, `lsh-prove` (check it
+in a browser), `lsh-review` and `lsh-pr` (the pull request). It is not enabled
+by the repository; install it yourself if you want it
+(`claude plugin marketplace add Leashr/leashr-skills`, then
+`claude plugin install leashr-ship@leashr`). Nothing in the project needs it.
 
 ## Conduct and security
 
