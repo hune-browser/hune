@@ -121,7 +121,7 @@ jobs:
         working-directory: .
         run: git config --global core.autocrlf false
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: gecko
           persist-credentials: false
@@ -150,7 +150,7 @@ jobs:
           echo "QA: $(tr ',' '\n' <<<"$only" | wc -l) check(s) on $(jq '.shards | length' <<<"$plan") runner(s)" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Cache Firefox runtime and rcedit
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             gecko/_dist/hune-cache
@@ -174,7 +174,7 @@ jobs:
 
       # The folder to copy into the bucket behind hune.packs.baseUrl; the
       # test job downloads it for the installer smoke test.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ inputs.packs }}
         with:
           name: hune-packs
@@ -201,14 +201,14 @@ jobs:
           echo "zip=$(cat _dist/hune-package/package-name.txt)" >> "$GITHUB_OUTPUT"
 
       # First, so the test and visual jobs start as soon as possible.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.setup.outputs.exe }}
           path: gecko/_dist/hune-package/${{ steps.setup.outputs.exe }}
           retention-days: 14
           compression-level: 0
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.setup.outputs.zip }}
           path: gecko/_dist/hune-package/${{ steps.setup.outputs.zip }}
@@ -225,7 +225,7 @@ jobs:
           head -3 "$QA/sizes.txt"
 
       # Sizes and installer time, merged into the report by the test job.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
           name: qa-build
@@ -255,7 +255,7 @@ jobs:
         working-directory: .
         run: git config --global core.autocrlf false
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # .github: hune/release_workflow_test.ts (in check.ts) reads the
           # workflows.
@@ -278,18 +278,18 @@ jobs:
       - name: Install UI dependencies
         run: deno install
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: ${{ needs.build.outputs.exe }}
           path: gecko/_dist/hune-package
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: qa-build
           path: gecko/_dist/hune-qa
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: ${{ inputs.packs }}
         with:
           name: hune-packs
@@ -377,7 +377,7 @@ jobs:
         shell: pwsh
         run: ./hune/ci/runner-folders.ps1 -Report
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
           name: hune-qa-steps
@@ -413,7 +413,7 @@ jobs:
         working-directory: .
         run: git config --global core.autocrlf false
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: |
             gecko
@@ -434,7 +434,7 @@ jobs:
       - name: Install UI dependencies
         run: deno install
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: ${{ needs.build.outputs.exe }}
           path: gecko/_dist/hune-package
@@ -469,7 +469,7 @@ jobs:
         shell: pwsh
         run: Start-Process -FilePath "${{ steps.install.outputs.dir }}\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
           name: hune-qa-shard-${{ matrix.shard }}
@@ -492,7 +492,7 @@ jobs:
     env:
       QA: _dist/hune-qa
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: |
             gecko
@@ -507,13 +507,13 @@ jobs:
       - name: Install UI dependencies
         run: deno install
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: hune-qa-steps
           path: gecko/_dist/hune-qa
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           pattern: hune-qa-shard-*
@@ -526,7 +526,7 @@ jobs:
         continue-on-error: true
         run: deno run -A hune/qa.ts report --out "$QA"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
           name: hune-qa
@@ -569,7 +569,7 @@ jobs:
         working-directory: .
         run: git config --global core.autocrlf false
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: gecko
           persist-credentials: false
@@ -588,7 +588,7 @@ jobs:
       - name: Install UI dependencies
         run: deno install
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: ${{ needs.build.outputs.exe }}
           path: gecko/_dist/hune-package
@@ -618,7 +618,7 @@ jobs:
         shell: pwsh
         run: ./hune/ci/runner-folders.ps1 -Report
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
           name: visual-shard-${{ matrix.theme }}-${{ matrix.scale }}x
@@ -640,7 +640,7 @@ jobs:
         working-directory: .
         run: git config --global core.autocrlf false
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: gecko
           persist-credentials: false
@@ -654,7 +654,7 @@ jobs:
       - name: Install UI dependencies
         run: deno install
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: visual-shard-*
           path: gecko/_dist/shards
@@ -662,7 +662,7 @@ jobs:
       - name: Merge the shards (one report, every screen)
         run: deno run -A hune/visual.ts --merge _dist/shards/* --out _dist/hune-visual
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
           name: visual
