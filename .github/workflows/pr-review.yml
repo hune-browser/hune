@@ -57,9 +57,9 @@
 #     with the Anthropic secrets) has contents: read and nothing else; `publish` writes the comment, labels and
 #     status. The App key is read only by the token steps. Review comments are recognised by their author
 #     (github-actions[bot] or the App) and a marker at the very start of the body. No job has contents: write.
-#   - Cost and abuse: first-time contributors need GitHub's approval of the trigger run; a fork whose author has
-#     no write access (anything but OWNER, MEMBER, COLLABORATOR) needs the label `review:ok` from a maintainer
-#     for each review, the label being removed by the review it allows, or a manual run. Drafts are skipped;
+#   - Cost and abuse: first-time contributors need GitHub's approval of the trigger run; after that, every pull
+#     request, fork or not, is reviewed on each new commit with no label (decision of 2026-12-14: the spend is
+#     capped below and the reviewer has no shell and no secret). Drafts are skipped;
 #     per-PR and per-day caps with the budget reserved before the call; a hard budget per run. Residual: two
 #     PRs checked at the same second can both fit under the daily cap before either reservation is written.
 #   - Residual risk: prompt injection can still bias the verdict or the report text. The verdict is advisory
@@ -67,7 +67,7 @@
 #
 # TRIGGERS
 #   - Every successful `PR review trigger` run of a pull request (opened, new push, ready for review,
-#     reopened, label review:ok or review:opus added), from the same repository or a fork. Drafts are skipped.
+#     reopened, label review:opus added), from the same repository or a fork. Drafts are skipped.
 #   - A head commit already reviewed is not reviewed again (a label event, for instance), unless the label
 #     `review:opus` asks for the heavy model and the last review used another one.
 #   - Manual, any PR (drafts and first-time contributors included), lifts the per-PR cap; heavy model unless
@@ -229,33 +229,18 @@ jobs:
           head=$(jq -r .head.sha "$RUNNER_TEMP/pr.json")
           head_repo=$(jq -r '.head.repo.full_name // "deleted"' "$RUNNER_TEMP/pr.json")
           draft=$(jq -r .draft "$RUNNER_TEMP/pr.json")
-          association=$(jq -r .author_association "$RUNNER_TEMP/pr.json")
           labels=$(jq -r '[.labels[].name] | join(",")' "$RUNNER_TEMP/pr.json")
           has_label() { [[ ",$labels," == *",$1,"* ]]; }
           fork=false
           if [ "$head_repo" != "$REPO" ]; then fork=true; fi
-          wait=""
-          # A fork whose author has no write access to the repository needs a maintainer's go for EACH commit:
-          # the label review:ok, consumed (removed) by the review it allows, or a manual run.
-          consume_ok=false
-          trusted=false
-          if [[ "$association" =~ ^(OWNER|MEMBER|COLLABORATOR)$ ]]; then trusted=true; fi
           if [ "$state" != open ]; then
             echo "::notice::PR #$number is $state: no review."
           elif [ "$EVENT" != workflow_dispatch ] && [ "$head" != "$RUN_SHA" ]; then
             echo "::notice::PR #$number moved on to $head: the run for that commit reviews it."
           elif [ "$EVENT" != workflow_dispatch ] && [ "$draft" = true ]; then
             echo "::notice::PR #$number is a draft: no review until it is ready."
-          elif [ "$EVENT" != workflow_dispatch ] && [ "$fork" = true ] && [ "$trusted" = false ] && ! has_label review:ok; then
-            wait="Waiting for a maintainer: label review:ok (one review per label) or a manual run"
-            echo "::notice::PR #$number: $wait."
           else
             go=true
-            if [ "$EVENT" != workflow_dispatch ] && [ "$fork" = true ] && [ "$trusted" = false ]; then consume_ok=true; fi
-          fi
-          if [ -n "$wait" ]; then
-            gh api "repos/$REPO/statuses/$head" -f state=pending -f context=pr-review \
-              -f description="${wait:0:139}" -f target_url="$RUN_URL" > /dev/null
           fi
           opus=false
           if { [ "$EVENT" = workflow_dispatch ] && [ "$DISPATCH_HEAVY" != false ]; } || has_label review:opus; then opus=true; fi
@@ -270,7 +255,6 @@ jobs:
             echo "head=$head"
             echo "base=$(jq -r .base.ref "$RUNNER_TEMP/pr.json")"
             echo "fork=$fork"
-            echo "consume_ok=$consume_ok"
             echo "opus=$opus"
             echo "reco=$reco"
           } >> "$GITHUB_OUTPUT"
@@ -597,17 +581,12 @@ jobs:
           HEAD: ${{ steps.pr.outputs.head }}
           LEVEL: ${{ steps.risk.outputs.level }}
           RUN_LLM: ${{ steps.cap.outputs.run_llm }}
-          CONSUME_OK: ${{ steps.pr.outputs.consume_ok }}
           MODEL: ${{ steps.reuse.outputs.model || steps.risk.outputs.model }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          # review:ok allows ONE review of the commit it was given for: removed now, a new push needs it again.
-          if [ "$CONSUME_OK" = true ]; then
-            gh api -X DELETE "repos/$REPO/issues/$NUMBER/labels/review%3Aok" > /dev/null 2>&1 || true
-          fi
           existing=$(gh label list -R "$REPO" --limit 500 --json name --jq '.[].name')
-          for spec in "risk:low|0e8a16" "risk:medium|fbca04" "risk:high|d93f0b" "human-review|b60205" "merge-ok|0e8a16" "review:opus|5319e7" "review:ok|c5def5"; do
+          for spec in "risk:low|0e8a16" "risk:medium|fbca04" "risk:high|d93f0b" "human-review|b60205" "merge-ok|0e8a16" "review:opus|5319e7"; do
             name=${spec%%|*}
             grep -qxF "$name" <<< "$existing" || gh label create "$name" -R "$REPO" --color "${spec##*|}" > /dev/null
           done

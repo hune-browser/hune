@@ -153,6 +153,26 @@ personal data (emails, names, accounts) are never attached or quoted:
 describe them. Close an issue only with the evidence (a commit, a release
 or a check). Details: `gecko/docs/codemap.md`, "Writing an issue".
 
+## Pull requests
+
+Outside contributors rarely set labels, so whoever opens, triages or reviews
+a pull request (human or agent) sets them before anything else:
+
+- Copy the labels and the milestone of the issue it belongs to (`gh issue
+  view <n> --json labels,milestone`). If it has no issue, set a type label
+  (`bug`, `enhancement`, `documentation`), one `area:*`, a priority (`p1` for
+  the next release, `p2` after, `p3` later) and a milestone.
+- Milestones (`gh api repos/hune-browser/hune/milestones`): `v1.0.x` for a
+  patch that changes nothing a user must be told about (no approval click to
+  release), `v1.1` for a feature or a platform, `v1.0 announcement` for the
+  launch only.
+- Link the issue (`Part of #N`, or `Fixes #N` only when it closes it).
+- The AI review (`.github/workflows/pr-review.yml`) runs by itself on every
+  non-draft pull request, forks included. The first run of a first-time
+  contributor waits for a maintainer to approve the workflows (Actions tab or
+  `gh api -X POST repos/hune-browser/hune/actions/runs/<id>/approve`); do not
+  approve the CI of a fork before its diff has been read.
+
 ## CI rules
 
 Every failed run e-mails Thomas: fail less, never by skipping or loosening
