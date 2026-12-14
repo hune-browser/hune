@@ -172,6 +172,8 @@ Requirements, the installer, checks and CI are in
 - [`site/`](site): the website, [hunebrowser.app](https://hunebrowser.app).
 - [`AGENTS.md`](AGENTS.md): product scope, architecture and working rules.
 
+News and releases also go to Hune's [LinkedIn page](https://www.linkedin.com/company/hune-browser).
+
 ## Contributing
 
 Issues and pull requests are welcome. Read [`CONTRIBUTING.md`](CONTRIBUTING.md)
