@@ -275,12 +275,11 @@ test('workflow: forks reviewed without running their code; secrets only where ne
   const sdkStep = steps.find((s) => s.includes('id: sdk\n'));
   assert.doesNotMatch(sdkStep, /ANTHROPIC_API_KEY|secrets\./, 'the reviewer step has no key');
   assert.match(sdkStep, /ANTHROPIC_BASE_URL: \$\{\{ steps\.proxy\.outputs\.url \}\}/);
-  // Forks: only authors with write access are exempt; review:ok is consumed by the review it allows.
+  // Forks are reviewed on every commit with no maintainer label (2026-12-14); the caps below bound the spend.
   const gate = steps.find((s) => s.includes('id: pr\n'));
-  assert.match(gate, /\^\(OWNER\|MEMBER\|COLLABORATOR\)\$/);
-  assert.doesNotMatch(gate, /CONTRIBUTOR/);
+  assert.doesNotMatch(gate, /review:ok|consume_ok|OWNER\|MEMBER/);
   const labelsStep = steps.find((s) => s.includes('name: Risk labels and pending status'));
-  assert.match(labelsStep, /if \[ "\$CONSUME_OK" = true \]; then\n\s+gh api -X DELETE "repos\/\$REPO\/issues\/\$NUMBER\/labels\/review%3Aok"/);
+  assert.doesNotMatch(labelsStep, /CONSUME_OK|review%3Aok/);
   // Costs: the cap counts this run's budget before the call, a reservation is written, unknown spend = budget.
   const cap = steps.find((s) => s.includes('id: cap\n'));
   assert.match(cap, /exit !\(u \+ b > m\)/);
