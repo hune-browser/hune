@@ -74,3 +74,7 @@ Because `StorableSidebar.json` does not exist on disk in this machine's Arc inst
 - The file was not on this machine, so the encoding of space colours (`customInfo`) and icons is unverified. `arcSpaceColor` takes the first `{red, green, blue}` (0 to 1) or `#rrggbb` it finds and otherwise leaves the colour to Hune; Arc's icons (emoji or symbol) are not mapped.
 - Folders are read and kept nested by the parser and the mapping (`tabs[].folder`), but the browser side opens the tabs flat in their space for now: creating Hune tab folders needs a live window (`hune-tabs`) and is not done.
 - The whole flow (`autotest-import.ts`) has no scenario for Arc yet: it needs a running browser.
+
+## 6. Layouts seen in community exporters (no account needed)
+
+`ivnvxd/arc-export` and `iamfitsum/arc-export-windows` read the same file and differ from the runtime's migrator: spaces carry `newContainerIDs` (`[{ "pinned": ... }, id, { "unpinned": ... }, id]`), items can be plain objects with an `id` and a `parentID`, a folder is any titled item that is not a tab, and the container is the one holding `spaces` and the most `items`. `parseArcSidebar` accepts both layouts. Neither exporter reads colours, icons or Favorites, so those stay unverified.

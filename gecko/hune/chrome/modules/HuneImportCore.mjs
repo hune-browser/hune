@@ -1554,6 +1554,22 @@ function arcPairs(list) {
 
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
+/** Items or spaces as [id, value]: alternating pairs, or plain objects with an id. */
+function arcEntries(list) {
+  const out = [];
+  if (!Array.isArray(list)) return out;
+  for (let i = 0; i < list.length; i++) {
+    const v = list[i];
+    if (typeof v === "string" && isObject(list[i + 1])) {
+      out.push([v, list[i + 1]]);
+      i++;
+    } else if (isObject(v)) {
+      out.push([v.id, v]);
+    }
+  }
+  return out;
+}
+
 function arcTabOf(item) {
   const tab = item?.data?.tab;
   if (!isObject(tab)) return null;
@@ -1600,11 +1616,17 @@ export function parseArcSidebar(json) {
   const empty = { spaces: [], favorites: [] };
   try {
     const containers = arcPairs(json?.sidebar?.containers);
-    const global = containers.find(([kind, c]) => kind?.global && isObject(c))?.[1];
+    // The container with the spaces and the most items (community parsers
+    // pick it the same way); the "global" marker is not relied on.
+    let global = null;
+    for (const c of [...containers.flat(), ...(json?.sidebar?.containers ?? [])]) {
+      if (isObject(c) && Array.isArray(c.spaces) && Array.isArray(c.items) &&
+        c.items.length > (global?.items.length ?? -1)) global = c;
+    }
     if (!global) return empty;
 
     const items = new Map();
-    for (const [id, item] of arcPairs(global.items).slice(0, ARC_MAX_ITEMS)) {
+    for (const [id, item] of arcEntries(global.items).slice(0, ARC_MAX_ITEMS)) {
       if (typeof id === "string" && isObject(item)) items.set(id, item);
     }
     const children = new Map();
@@ -1633,7 +1655,7 @@ export function parseArcSidebar(json) {
           if (tab) {
             seen.add(childId);
             out.push(tab);
-          } else if (isObject(child.data?.list)) {
+          } else if (isObject(child.data?.list) || String(child.title ?? "").trim()) {
             const inner = visit(childId, depth + 1);
             if (inner.length) {
               out.push({
@@ -1659,11 +1681,13 @@ export function parseArcSidebar(json) {
     }
 
     const spaces = [];
-    for (const [, space] of arcPairs(global.spaces)) {
+    for (const [, space] of arcEntries(global.spaces)) {
       if (!isObject(space) || spaces.length >= ARC_MAX_SPACES) continue;
       const name = String(space.title ?? "").trim().slice(0, 40);
-      const ids = Array.isArray(space.containerIDs) ? space.containerIDs : [];
-      const at = ids.indexOf("pinned");
+      // newContainerIDs: [{ pinned: ... }, id, { unpinned: ... }, id]; older
+      // files: ["pinned", id, "unpinned", id] in containerIDs.
+      const ids = [space.newContainerIDs, space.containerIDs].find(Array.isArray) ?? [];
+      const at = ids.findIndex((m) => m === "pinned" || (isObject(m) && "pinned" in m));
       const pinnedId = at >= 0 && typeof ids[at + 1] === "string" ? ids[at + 1] : null;
       if (!name && !pinnedId) continue;
       spaces.push({

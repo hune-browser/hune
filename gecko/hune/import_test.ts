@@ -1937,3 +1937,45 @@ Deno.test("Arc Step C: a second import brings only the tabs the first did not", 
   assertEquals(more.fresh.map((t) => t.url), ["https://n.example/"]);
   assertEquals(unseenArcTabs(tabs, "garbage").fresh.length, 2);
 });
+
+Deno.test("Arc Step B: the layout the community exporters read also parses (newContainerIDs, no global marker, titled folders)", () => {
+  const json = {
+    sidebar: {
+      containers: [
+        { other: 1 },
+        {
+          items: [
+            { id: "pin", parentID: "sp", title: null },
+            { id: "f", parentID: "pin", title: "Docs" },
+            {
+              id: "t",
+              parentID: "f",
+              data: {
+                tab: { savedURL: "https://a.example/", savedTitle: "A" },
+              },
+            },
+            {
+              id: "t2",
+              parentID: "pin",
+              title: "Own title",
+              data: {
+                tab: { savedURL: "https://b.example/", savedTitle: "B" },
+              },
+            },
+          ],
+          spaces: [{
+            title: "One",
+            newContainerIDs: [{ unpinned: 1 }, "un", { pinned: 1 }, "pin"],
+          }],
+        },
+      ],
+    },
+  };
+  const p = parseArcSidebar(json);
+  assertEquals(p.spaces[0].name, "One");
+  assertEquals(p.spaces[0].items.length, 2);
+  assertEquals(p.spaces[0].items[0], {
+    folder: "Docs",
+    items: [{ url: "https://a.example/", title: "A" }],
+  });
+});
