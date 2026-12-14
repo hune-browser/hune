@@ -1387,7 +1387,6 @@ const REPO_TOPS = new Set([
   "browser-features",
   "docs",
   ".github",
-  ".da",
   "site",
   "design",
   "libs",

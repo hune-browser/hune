@@ -191,7 +191,7 @@ cannot do these.
 
 - Shown on the new tab page only.
 - Settings > Wallpaper: Hune deserts (default, day and night with the
-  theme), plain colour, gradient (from `.da` tokens), photo collection.
+  theme), plain colour, gradient (from `design/brand` tokens), photo collection.
 - [x] Modes, settings, live change, readability, pack architecture,
       tests (JOURNAL.md 2026-12-03).
 - [ ] Choose the photos and check each licence (Thomas), resize and

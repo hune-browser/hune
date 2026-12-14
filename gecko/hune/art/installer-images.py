@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
 """Render the Windows installer's two wizard pictures from Hune's mark
-(hune/branding/mark-ink.svg) and the colours of `.da/tokens.css`. Original
+(hune/branding/mark-ink.svg) and the colours of `design/brand/tokens.css`. Original
 work, no other asset. Developer tool only; the PNGs it writes are committed.
 
     python hune/art/installer-images.py

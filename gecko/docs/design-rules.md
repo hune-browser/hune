@@ -6,7 +6,7 @@ was broken somewhere. A rule that a measurement can check has a QA check in
 `hune/qa-rules.ts`, run by `hune/qa.ts` and CI; the others are checked by
 eye in the hand test and in review.
 
-The design direction itself (colours, type, shape, motion) is in `.da/`;
+The design direction itself (colours, type, shape, motion) is in `design/brand/`;
 these rules are about how the pieces sit together.
 
 | # | Rule | Checked by |

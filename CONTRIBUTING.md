@@ -7,6 +7,21 @@ larger than a small fix, open an issue first and say what you want to change.
 
 Code, comments, commits, issues and documentation are in English.
 
+## Quick start
+
+1. Fork the repository and clone your fork. Install [Deno](https://deno.com).
+2. Read [`AGENTS.md`](AGENTS.md) (what Hune is and its rules) and
+   [`design/README.md`](design/README.md) if you touch the look.
+3. Find your way around: `deno task map` (in `gecko/`) writes a note per file
+   in `.mission/map`; read the note of a file before changing it.
+4. Make one change on its own branch, run the checks below, open a pull
+   request against `main`.
+
+Where things are: Hune's own code in `gecko/hune/` (branding, prefs, pages,
+scripts), its features in `gecko/browser-features/chrome/common/hune-*`, the
+website in `site/`, the design in `design/`, the docs in `docs/` and
+`gecko/docs/`.
+
 ## Building
 
 See [docs/building.md](docs/building.md). Hune never compiles Gecko: it
@@ -39,7 +54,7 @@ run the packaged browser at least once and attach screenshots.
   obvious.
 - Cite the issue as `(#n)`, or `Fixes #n` in the last commit of the pull
   request.
-- Bring a branch up to date with `git rebase origin/gecko` rather than a
+- Bring a branch up to date with `git rebase origin/main` rather than a
   merge, unless the conflicts are complex. No WIP commits on a shared branch.
 - Examples: `i18n(ko): native review of Hune's Korean pages (#58)`,
   `import: show progress per data type (#57)`.
@@ -53,7 +68,7 @@ run the packaged browser at least once and attach screenshots.
 - No upstream product name ("Firefox" and the base tree's own name) visible in the interface, except in the credits
   (`deno run -A hune/strings.ts --check`).
 - Original work only: no other product's assets, icons or wallpapers.
-- Every screen is designed in day and night; see `.da/README.md`.
+- Every screen is designed in day and night; see `design/README.md`.
 - Every performance claim is measured before it is published.
 - Add a dependency only if it is well maintained, and say why in the pull
   request.
@@ -68,6 +83,31 @@ Depends on, Done when, References); the templates provide it. Labels:
 Issues suited to a first contribution carry **good first issue**; ones where
 help is wanted carry **help wanted**. Comment on an issue before starting so
 work is not duplicated.
+
+## Pull requests
+
+- Fill the template. Link the issue with `Part of #n`, or `Fixes #n` if the
+  pull request closes it.
+- Labels and milestone follow the issue's (a maintainer sets them if you
+  cannot): a type (`bug`, `enhancement`, `documentation`), an `area:*`, a
+  priority `p1` to `p3`, and the milestone (`v1.0.x` for a patch, `v1.1` for
+  a feature).
+- An AI reviewer (`.github/workflows/pr-review.yml`) comments on every
+  non-draft pull request. It is advice; a maintainer reads and merges.
+- The first run of your workflows waits for a maintainer's approval, for
+  every pull request from a fork. This is a safety rule, not a judgement of
+  your work: it keeps anyone from using the project's runners for something
+  else. It can take a day.
+- Pull requests that change `.github/`, packaging, import code or agent files
+  always get a human review.
+
+## Working with Claude Code (optional)
+
+The repository suggests the `leashr-ship` plugin
+([Leashr/leashr-skills](https://github.com/Leashr/leashr-skills), Apache-2.0):
+`lsh-prd` (an idea into a spec), `lsh-ship`, `lsh-prove` (check it in a
+browser), `lsh-review` and `lsh-pr` (the pull request). Claude Code offers to
+install it when you trust the folder. Nothing in the project needs it.
 
 ## Conduct and security
 

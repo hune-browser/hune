@@ -27,7 +27,7 @@ visibility), so a paid certificate or a later reapplication is the way to sign. 
 site (`site` branch, built by Cloudflare; previews of other branches are off)
 is live with a compare page and a blog.
 
-The repository also holds the design direction (`.da/`), research notes
+The repository also holds the design direction (`design/`), research notes
 (`docs/research/`), plans (`docs/plans/`) and the site (`site/`).
 
 ## Principles
@@ -35,7 +35,7 @@ The repository also holds the design direction (`.da/`), research notes
 1. **Fast and frugal.** Low memory, a responsive interface, nothing loaded
    that is not needed. Every performance claim is measured before it is
    published.
-2. **Beautiful.** A designed interface, not a default one. See `.da/`.
+2. **Beautiful.** A designed interface, not a default one. See `design/`.
 3. **Useful.** Features that change daily browsing, not a checklist.
 4. **Private.** Tracking blocked by default; user data stays on the device.
 
@@ -102,9 +102,10 @@ Each phase ends with something that can be shown publicly.
 
 ## Design direction
 
-The reference is [`.da/`](.da/README.md): `tokens.css` is the source of truth
-for colours, type, radii and motion; `brand.html` and `landing.html` show them
-in use.
+The reference is [`design/`](design/README.md). The browser's
+`gecko/hune/chrome/theme/tokens.css` is the source of truth for colours, type,
+radii and motion; `design/brand/` holds the identity (logo, brand sheet,
+pictures) and `design/refonte/` the screen mock-ups.
 
 - **Feeling:** wind over a desert at dusk. Light, fast, fluid, calm.
 - **Colour:** light sand by day, a truly dark desert night with stars. Colour
@@ -114,7 +115,7 @@ in use.
   Instrument Serif italic (a rare signature).
 - **Shape:** soft rounding (12 / 16 / 24 / 28 px), subtle blur and gradients.
 - **Logo:** two mirrored flowing strokes next to the "Hune" wordmark
-  (`.da/logo*.svg`). Check it at 16 and 32 px.
+  (`design/brand/logo*.svg`). Check it at 16 and 32 px.
 - **Motif:** the gust line, used for loading, new tabs and empty states.
   No mascot.
 - **Day and night are equal:** every screen is designed in both.
