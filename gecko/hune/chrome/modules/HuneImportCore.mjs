@@ -1505,3 +1505,216 @@ export function createIconTally() {
     },
   };
 }
+
+// ---------------------------------------------------------- Arc
+
+/** Prefix of Arc's Microsoft Store package folder under LocalAppData\Packages. */
+export const ARC_PACKAGE_PREFIX = "TheBrowserCompany.Arc_";
+
+/**
+ * Candidate Windows `User Data` paths for Arc under `localAppData`: any
+ * package folder matching `TheBrowserCompany.Arc_` (without hard-coding its
+ * publisher hash), followed by the non-packaged `Arc/User Data` location.
+ *
+ * @param {string} localAppData
+ * @param {string[]} [packageNames]
+ * @returns {string[]}
+ */
+export function arcUserDataCandidates(localAppData, packageNames = []) {
+  if (!localAppData) return [];
+  const sep = localAppData.includes("\\") ? "\\" : "/";
+  const join = (...parts) => parts.join(sep);
+  const base = localAppData.replace(/[\\/]+$/, "");
+  const out = [];
+  const prefix = ARC_PACKAGE_PREFIX.toLowerCase();
+  const matched = [...packageNames]
+    .filter((n) => typeof n === "string" && n.toLowerCase().startsWith(prefix))
+    .sort((a, b) => a.localeCompare(b));
+  for (const name of matched) {
+    out.push(join(base, "Packages", name, "LocalCache", "Local", "Arc", "User Data"));
+  }
+  out.push(join(base, "Arc", "User Data"));
+  return out;
+}
+
+// ------------------------------------------------- Arc sidebar (StorableSidebar.json)
+
+export const ARC_SIDEBAR_MAX_BYTES = 64 * 1024 * 1024;
+const ARC_MAX_DEPTH = 12;
+const ARC_MAX_ITEMS = 20000;
+const ARC_MAX_SPACES = 6;
+
+/** Swift dictionaries come as a flat [k0, v0, k1, v1, ...] list. */
+function arcPairs(list) {
+  const out = [];
+  if (!Array.isArray(list)) return out;
+  for (let i = 0; i + 1 < list.length; i += 2) out.push([list[i], list[i + 1]]);
+  return out;
+}
+
+const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+
+function arcTabOf(item) {
+  const tab = item?.data?.tab;
+  if (!isObject(tab)) return null;
+  const url = String(tab.savedURL ?? "").trim();
+  if (!/^https?:\/\//i.test(url)) return null;
+  const title = String(tab.savedTitle ?? item.title ?? "").trim().slice(0, 200);
+  return { url, title };
+}
+
+/** The first colour found in a space's customInfo, "#rrggbb", or null. */
+function arcSpaceColor(info, depth = 0) {
+  if (depth > 6 || info === null || typeof info !== "object") return null;
+  if (typeof info === "string") {
+    return /^#[0-9a-f]{6}$/i.test(info) ? info.toLowerCase() : null;
+  }
+  if (!Array.isArray(info)) {
+    const { red, green, blue } = info;
+    if ([red, green, blue].every((c) => typeof c === "number" && c >= 0 && c <= 1)) {
+      const hex = (c) => Math.round(c * 255).toString(16).padStart(2, "0");
+      return `#${hex(red)}${hex(green)}${hex(blue)}`;
+    }
+  }
+  for (const v of Array.isArray(info) ? info : Object.values(info)) {
+    const found = arcSpaceColor(v, depth + 1);
+    if (found) return found;
+  }
+  return null;
+}
+
+/**
+ * Spaces, pinned tabs, folders and Favorites out of Arc's StorableSidebar.json
+ * (already parsed). Defensive by design: an item of a kind not known, a tab
+ * without an http(s) address, a broken or cyclic link is skipped, and
+ * anything that is not the expected shape gives an empty result. Never throws.
+ *
+ * @param {unknown} json
+ * @returns {{
+ *   spaces: { name: string, color: string | null, items: ArcNode[] }[],
+ *   favorites: { url: string, title: string }[],
+ * }}
+ * where ArcNode is { url, title } for a tab or { folder: string, items: ArcNode[] }.
+ */
+export function parseArcSidebar(json) {
+  const empty = { spaces: [], favorites: [] };
+  try {
+    const containers = arcPairs(json?.sidebar?.containers);
+    const global = containers.find(([kind, c]) => kind?.global && isObject(c))?.[1];
+    if (!global) return empty;
+
+    const items = new Map();
+    for (const [id, item] of arcPairs(global.items).slice(0, ARC_MAX_ITEMS)) {
+      if (typeof id === "string" && isObject(item)) items.set(id, item);
+    }
+    const children = new Map();
+    for (const [id, item] of items) {
+      if (typeof item.parentID === "string") {
+        if (!children.has(item.parentID)) children.set(item.parentID, []);
+        children.get(item.parentID).push(id);
+      }
+    }
+
+    const walk = (rootId) => {
+      const seen = new Set();
+      const visit = (id, depth) => {
+        if (depth > ARC_MAX_DEPTH || seen.has(id)) return [];
+        seen.add(id);
+        const item = items.get(id);
+        if (!item) return [];
+        const ids = Array.isArray(item.childrenIds)
+          ? item.childrenIds.filter((c) => typeof c === "string")
+          : (children.get(id) ?? []);
+        const out = [];
+        for (const childId of ids) {
+          const child = items.get(childId);
+          if (!child || seen.has(childId)) continue;
+          const tab = arcTabOf(child);
+          if (tab) {
+            seen.add(childId);
+            out.push(tab);
+          } else if (isObject(child.data?.list)) {
+            const inner = visit(childId, depth + 1);
+            if (inner.length) {
+              out.push({
+                folder: String(child.title ?? "").trim().slice(0, 80),
+                items: inner,
+              });
+            }
+          } else if (isObject(child.data?.splitView)) {
+            const inner = visit(childId, depth + 1);
+            out.push(...inner.filter((n) => n.url));
+          }
+        }
+        return out;
+      };
+      return visit(rootId, 0);
+    };
+
+    const favorites = [];
+    for (const [, id] of arcPairs(global.topAppsContainerIDs)) {
+      if (typeof id !== "string") continue;
+      const flat = (nodes) => nodes.flatMap((n) => n.url ? [n] : flat(n.items));
+      favorites.push(...flat(walk(id)));
+    }
+
+    const spaces = [];
+    for (const [, space] of arcPairs(global.spaces)) {
+      if (!isObject(space) || spaces.length >= ARC_MAX_SPACES) continue;
+      const name = String(space.title ?? "").trim().slice(0, 40);
+      const ids = Array.isArray(space.containerIDs) ? space.containerIDs : [];
+      const at = ids.indexOf("pinned");
+      const pinnedId = at >= 0 && typeof ids[at + 1] === "string" ? ids[at + 1] : null;
+      if (!name && !pinnedId) continue;
+      spaces.push({
+        name,
+        color: arcSpaceColor(space.customInfo),
+        items: pinnedId ? walk(pinnedId) : [],
+      });
+    }
+    return { spaces, favorites };
+  } catch (_) {
+    return empty;
+  }
+}
+
+/**
+ * Hune's side of the mapping: space specs (name, colour), pinned tabs with
+ * their space and folder path (Favorites go to the first space, ahead of its
+ * own), and the folders to make. Spaces without a name are dropped, and the
+ * Favorites with them when no space is left.
+ *
+ * @returns {{
+ *   spaces: { name: string, color?: string }[],
+ *   tabs: { url: string, title: string, space: string, folder: string[] }[],
+ * }}
+ */
+export function mapArcSidebar(parsed) {
+  const spaces = [];
+  const tabs = [];
+  const seen = new Set();
+  const named = (parsed?.spaces ?? []).filter((s) => s.name);
+  for (const s of named) {
+    if (seen.has(s.name)) continue;
+    seen.add(s.name);
+    spaces.push(s.color ? { name: s.name, color: s.color } : { name: s.name });
+  }
+  const push = (url, title, space, folder) => {
+    if (!tabs.some((t) => t.space === space && t.url === url && t.folder.join("/") === folder.join("/"))) {
+      tabs.push({ url, title, space, folder });
+    }
+  };
+  if (spaces.length) {
+    for (const f of parsed.favorites ?? []) push(f.url, f.title, spaces[0].name, []);
+  }
+  const place = (nodes, space, folder) => {
+    for (const n of nodes) {
+      if (n.url) push(n.url, n.title, space, folder);
+      else place(n.items, space, n.folder ? [...folder, n.folder] : folder);
+    }
+  };
+  for (const s of named) {
+    if (spaces.some((x) => x.name === s.name)) place(s.items, s.name, []);
+  }
+  return { spaces, tabs };
+}

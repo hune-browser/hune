@@ -63,6 +63,7 @@
     opera: "Opera",
     "opera-gx": "Opera GX",
     safari: "Safari",
+    arc: "Arc",
   };
 
   // Where each Chromium browser keeps its password manager, to explain the
@@ -94,6 +95,7 @@
       linux: "BraveSoftware/Brave-Browser",
     },
     vivaldi: { win: "Vivaldi/User Data", mac: "Vivaldi", linux: "vivaldi" },
+    arc: { win: "Arc/User Data", mac: "Arc/User Data" },
   };
 
   // The extensions of a Chromium profile, read from their folders: name,
@@ -107,23 +109,44 @@
     "opera-gx": { win: "Opera Software/Opera GX Stable", mac: "com.operasoftware.OperaGX", linux: "opera-gx", roaming: true, flat: true },
   };
   const ROAMING_KEY = "AppData";
+  async function arcUserDataDir() {
+    const local = Services.dirsvc.get("LocalAppData", Ci.nsIFile).path;
+    let names = [];
+    try {
+      const children = await IOUtils.getChildren(PathUtils.join(local, "Packages"));
+      names = children.map((p) => PathUtils.filename(p));
+    } catch (_) { /* no Packages folder */ }
+    const candidates = core.arcUserDataCandidates(local, names);
+    for (const dir of candidates) {
+      if (await exists(dir)) return dir;
+    }
+    return candidates[candidates.length - 1] ?? null;
+  }
+
   // The folder of a Chromium profile, or null for a browser not listed.
-  function chromiumProfileDir(key, profileId) {
+  async function chromiumProfileDir(key, profileId) {
     const entry = CHROMIUM_EXT_DATA[key];
     if (!entry) return null;
     const platform = OS === "WINNT" ? "win" : OS === "Darwin" ? "mac" : "linux";
-    const root = OS === "WINNT"
-      ? Services.dirsvc.get(entry.roaming ? ROAMING_KEY : "LocalAppData", Ci.nsIFile).path
-      : OS === "Darwin"
-      ? baseDir()
-      : PathUtils.join(baseDir(), ".config");
-    const base = join(root, entry[platform]);
+    if (!entry[platform]) return null;
+    let base;
+    if (key === "arc" && OS === "WINNT") {
+      base = await arcUserDataDir();
+      if (!base) return null;
+    } else {
+      const root = OS === "WINNT"
+        ? Services.dirsvc.get(entry.roaming ? ROAMING_KEY : "LocalAppData", Ci.nsIFile).path
+        : OS === "Darwin"
+        ? baseDir()
+        : PathUtils.join(baseDir(), ".config");
+      base = join(root, entry[platform]);
+    }
     return entry.flat ? base : PathUtils.join(base, profileId || "Default");
   }
 
   async function chromiumExtensionList(key, profileId) {
     try {
-      const profileDir = chromiumProfileDir(key, profileId);
+      const profileDir = await chromiumProfileDir(key, profileId);
       if (!profileDir) return [];
       const dir = PathUtils.join(profileDir, "Extensions");
       const out = [];
@@ -730,7 +753,7 @@
     // profile's own icon database.
     if (!kinds.includes("bookmarks")) return;
     try {
-      const dir = chromiumProfileDir(source.key, profile.id);
+      const dir = await chromiumProfileDir(source.key, profile.id);
       if (dir) {
         await withCopies(dir, ["Favicons"], (tmp) =>
           copySourceIcons(PathUtils.join(tmp, "Favicons"), "chromium"));

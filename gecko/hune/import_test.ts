@@ -15,6 +15,10 @@ import {
   amoApiUrl,
   amoEquivalent,
   amoPackageUrl,
+  ARC_PACKAGE_PREFIX,
+  arcUserDataCandidates,
+  mapArcSidebar,
+  parseArcSidebar,
   bestIcon,
   chromiumExtension,
   chromiumExtensionName,
@@ -1717,4 +1721,109 @@ Deno.test("RC16: the tour imports only a chosen browser not yet imported, with s
     "Firefox, Zen",
   );
   assertEquals(importedNames([]), "");
+});
+
+Deno.test("Arc Step A: Arc is a Chromium source and matches the Packages prefix without a hard-coded hash", () => {
+  const importJs = Deno.readTextFileSync(
+    new URL("./chrome/pages/import.js", import.meta.url),
+  );
+  const namesBlock =
+    importJs.match(/const CHROMIUM_NAMES = \{([^}]*)\}/)?.[1] ??
+      "";
+  assert(/\barc:\s*"Arc"/.test(namesBlock), "arc is in CHROMIUM_NAMES");
+  const dataBlock =
+    importJs.match(/const CHROMIUM_DATA = \{([\s\S]*?)\n {2}\};/)?.[1] ??
+      "";
+  assert(/\barc:\s*\{/.test(dataBlock), "arc is in CHROMIUM_DATA");
+  assert(
+    importJs.includes("arcUserDataCandidates("),
+    "chromiumProfileDir uses arcUserDataCandidates",
+  );
+  assertEquals(ARC_PACKAGE_PREFIX, "TheBrowserCompany.Arc_");
+  assertEquals(
+    arcUserDataCandidates("C:\\Users\\test\\AppData\\Local", [
+      "Microsoft.WindowsTerminal_8wekyb3d8bbwe",
+      "TheBrowserCompany.Arc_examplehash01",
+      "TheBrowserCompany.Arc_examplehash02",
+    ]),
+    [
+      "C:\\Users\\test\\AppData\\Local\\Packages\\TheBrowserCompany.Arc_examplehash01\\LocalCache\\Local\\Arc\\User Data",
+      "C:\\Users\\test\\AppData\\Local\\Packages\\TheBrowserCompany.Arc_examplehash02\\LocalCache\\Local\\Arc\\User Data",
+      "C:\\Users\\test\\AppData\\Local\\Arc\\User Data",
+    ],
+  );
+  assertEquals(
+    arcUserDataCandidates("C:\\Users\\test\\AppData\\Local", []),
+    ["C:\\Users\\test\\AppData\\Local\\Arc\\User Data"],
+  );
+  assertEquals(arcUserDataCandidates("", ["TheBrowserCompany.Arc_x"]), []);
+});
+
+const arcFixture = () => ({
+  sidebar: {
+    containers: [
+      { global: {} },
+      {
+        items: [
+          "fav", { id: "fav", parentID: null, childrenIds: ["t0"], data: { list: {} } },
+          "t0", { id: "t0", parentID: "fav", data: { tab: { savedURL: "https://fav.example/", savedTitle: "Fav" } } },
+          "pinA", { id: "pinA", parentID: null, childrenIds: ["t1", "f1", "t2", "x1"], data: { list: {} } },
+          "t1", { id: "t1", parentID: "pinA", data: { tab: { savedURL: "https://a.example/", savedTitle: "A" } } },
+          "f1", { id: "f1", parentID: "pinA", title: "Work", childrenIds: ["t3", "f2", "loop"], data: { list: {} } },
+          "t2", { id: "t2", parentID: "pinA", data: { tab: { savedURL: "", savedTitle: "No url" } } },
+          "x1", { id: "x1", parentID: "pinA", data: { easel: {} } },
+          "t3", { id: "t3", parentID: "f1", data: { tab: { savedURL: "https://b.example/", savedTitle: "B" } } },
+          "f2", { id: "f2", parentID: "f1", title: "Deep", childrenIds: ["t4"], data: { list: {} } },
+          "t4", { id: "t4", parentID: "f2", data: { tab: { savedURL: "https://c.example/", savedTitle: "C" } } },
+          "loop", { id: "loop", parentID: "f1", title: "Loop", childrenIds: ["f1"], data: { list: {} } },
+          "pinB", { id: "pinB", parentID: null, data: { list: {} } },
+          "t5", { id: "t5", parentID: "pinB", data: { tab: { savedURL: "https://d.example/", savedTitle: "D" } } },
+        ],
+        topAppsContainerIDs: [{ default: true }, "fav"],
+        spaces: [
+          "sA", { id: "sA", title: "Alpha", containerIDs: ["unpinned", "uA", "pinned", "pinA"], customInfo: { windowTheme: { color: { red: 1, green: 0, blue: 0.5 } } } },
+          "sB", { id: "sB", title: "Beta", containerIDs: ["pinned", "pinB"] },
+          "sC", { id: "sC", title: "  ", containerIDs: [] },
+        ],
+      },
+    ],
+  },
+});
+
+Deno.test("Arc Step B: the sidebar parser reads spaces, nested folders and Favorites, skipping what it cannot place", () => {
+  const p = parseArcSidebar(arcFixture());
+  assertEquals(p.favorites, [{ url: "https://fav.example/", title: "Fav" }]);
+  assertEquals(p.spaces.map((s) => s.name), ["Alpha", "Beta"]);
+  assertEquals(p.spaces[0].color, "#ff0080");
+  assertEquals(p.spaces[1].color, null);
+  assertEquals(p.spaces[0].items, [
+    { url: "https://a.example/", title: "A" },
+    {
+      folder: "Work",
+      items: [
+        { url: "https://b.example/", title: "B" },
+        { folder: "Deep", items: [{ url: "https://c.example/", title: "C" }] },
+      ],
+    },
+  ]);
+  assertEquals(p.spaces[1].items, [{ url: "https://d.example/", title: "D" }]);
+});
+
+Deno.test("Arc Step B: the parser never throws on a wrong shape", () => {
+  for (const bad of [null, 1, "x", [], {}, { sidebar: 3 }, { sidebar: { containers: [{ global: 1 }, 5] } }]) {
+    assertEquals(parseArcSidebar(bad), { spaces: [], favorites: [] });
+  }
+});
+
+Deno.test("Arc Step B: the mapping puts Favorites in the first space and keeps folder paths", () => {
+  const m = mapArcSidebar(parseArcSidebar(arcFixture()));
+  assertEquals(m.spaces, [{ name: "Alpha", color: "#ff0080" }, { name: "Beta" }]);
+  assertEquals(m.tabs.map((t) => [t.space, t.folder.join("/"), t.url]), [
+    ["Alpha", "", "https://fav.example/"],
+    ["Alpha", "", "https://a.example/"],
+    ["Alpha", "Work", "https://b.example/"],
+    ["Alpha", "Work/Deep", "https://c.example/"],
+    ["Beta", "", "https://d.example/"],
+  ]);
+  assertEquals(mapArcSidebar({ spaces: [], favorites: [{ url: "https://x.example/", title: "" }] }), { spaces: [], tabs: [] });
 });
