@@ -22,7 +22,7 @@ jobs:
     # Only the review labels start a review; other labels (including those the review sets) do nothing.
     if: >-
       github.event.action != 'labeled' ||
-      github.event.label.name == 'review:ok' || github.event.label.name == 'review:opus'
+      github.event.label.name == 'review:opus'
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

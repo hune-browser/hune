@@ -278,6 +278,8 @@ test('workflow: forks reviewed without running their code; secrets only where ne
   // Forks are reviewed on every commit with no maintainer label (2026-12-14); the caps below bound the spend.
   const gate = steps.find((s) => s.includes('id: pr\n'));
   assert.doesNotMatch(gate, /review:ok|consume_ok|OWNER\|MEMBER/);
+  assert.match(gate, /is a draft: no review until it is ready\."\n\s+else\n\s+go=true\n\s+fi/, 'a fork reaches go=true like any pull request');
+  assert.match(code, /MAX_PER_DAY: \$\{\{ vars\.PR_REVIEW_MAX_PER_DAY \|\| 3 \}\}/, 'the per-PR cap applies to every pull request, forks included');
   const labelsStep = steps.find((s) => s.includes('name: Risk labels and pending status'));
   assert.doesNotMatch(labelsStep, /CONSUME_OK|review%3Aok/);
   // Costs: the cap counts this run's budget before the call, a reservation is written, unknown spend = budget.
@@ -309,5 +311,5 @@ test('workflow: forks reviewed without running their code; secrets only where ne
   assert.match(trigger, /^name: PR review trigger$/m);
   assert.match(trigger, /^permissions: \{\}$/m);
   assert.doesNotMatch(trigger.replace(/^\s*#.*$/gm, ''), /secrets\.|uses:/, 'the trigger has no secret and checks nothing out');
-  assert.match(trigger, /github\.event\.label\.name == 'review:ok' \|\| github\.event\.label\.name == 'review:opus'/, 'labels set by the review itself start nothing');
+  assert.match(trigger, /github\.event\.action != 'labeled' \|\|\n\s+github\.event\.label\.name == 'review:opus'\n/, 'only review:opus starts a review by label; labels set by the review itself start nothing');
 });
