@@ -39,6 +39,11 @@ import { alignTopBar } from "./topbar.ts";
 import { ICONS_MOTION_ATTR, iconsOnlyMotion } from "./icons-motion.ts";
 import { reloadButton } from "./reload.ts";
 import { darkBookmarkIcons } from "./bookmark-icons.ts";
+import {
+  asksForInterface,
+  type FullScreenWindow,
+  leaveFullScreen,
+} from "./fullscreen.ts";
 import { iconsOnlyAfterResize } from "./narrow.ts";
 import { sidebarEdgeDrag } from "./sidebar-drag.ts";
 import { responsiveModeCleanup } from "./devtools.ts";
@@ -321,6 +326,18 @@ export default class HuneTheme extends NoraComponentBase {
     };
     applyNativeFill();
     contrast?.addEventListener("change", applyNativeFill);
+
+    // Full screen: Ctrl+T (the launcher), Ctrl+L (the address field), Ctrl+K
+    // (the palette) and F6 ask for the interface, and the toolbars are
+    // collapsed while a page is in full screen (#137): the window leaves
+    // full screen and the key then does its usual work.
+    const mac = Services.appinfo.OS === "Darwin";
+    const onInterfaceKey = (e: KeyboardEvent) => {
+      if (!asksForInterface(e, mac)) return;
+      if (win.fullScreen !== true && !document.fullscreenElement) return;
+      leaveFullScreen(win as unknown as FullScreenWindow, document);
+    };
+    win.addEventListener("keydown", onInterfaceKey, true);
 
     // Peek: in compact mode, the pointer resting at the window's edge
     // brings the sidebar (or, at the top, the top bar) back over the page
@@ -625,6 +642,7 @@ export default class HuneTheme extends NoraComponentBase {
 
     onCleanup(() => {
       contrast?.removeEventListener("change", applyNativeFill);
+      win.removeEventListener("keydown", onInterfaceKey, true);
       transparencyBack();
       extensionsBack();
       placeholderBack();

@@ -15,6 +15,10 @@
 import { noraComponent, NoraComponentBase } from "#features-chrome/utils/base";
 import { onCleanup } from "solid-js";
 import { isNewTabKey } from "./keys.ts";
+import {
+  type FullScreenWindow,
+  leaveFullScreen,
+} from "../hune-theme/fullscreen.ts";
 import { BACKDROP_ID, LAUNCHER_ATTR, LAUNCHER_PREF } from "./types.ts";
 
 interface UrlbarController {
@@ -97,6 +101,9 @@ export default class HuneLauncher extends NoraComponentBase {
 
     const open = () => {
       if (!win.gURLBar || !win.gBrowser) return;
+      // In full screen the toolbars are collapsed and the field would not
+      // show: the window comes back first (#137).
+      leaveFullScreen(win as unknown as FullScreenWindow, document);
       tabsBefore = win.gBrowser.tabs.length;
       root.setAttribute(LAUNCHER_ATTR, "true");
       win.gURLBar.value = "";

@@ -32,6 +32,7 @@ import {
   placeUrlbar,
 } from "../topbar.ts";
 import { sleepingTitle } from "../sleeping-titles.ts";
+import { asksForInterface } from "../fullscreen.ts";
 import {
   assertEquals,
   runTests,
@@ -437,9 +438,52 @@ function testInlineSpan(): void {
   assertEquals(place.width, 618, "right to left: 80 % of the room (RC12)");
 }
 
+function testAsksForInterface(): void {
+  // #137: Ctrl+T, Ctrl+L, Ctrl+K and F6 ask for the interface in full screen.
+  const key = (k: string, o: Record<string, boolean> = {}) => ({
+    key: k,
+    ...o,
+  });
+  assertEquals(asksForInterface(key("t", { ctrlKey: true })), true, "Ctrl+T");
+  assertEquals(asksForInterface(key("l", { ctrlKey: true })), true, "Ctrl+L");
+  assertEquals(asksForInterface(key("K", { ctrlKey: true })), true, "Ctrl+K");
+  assertEquals(asksForInterface(key("F6")), true, "F6");
+  assertEquals(
+    asksForInterface(key("t", { metaKey: true }), true),
+    true,
+    "Cmd+T",
+  );
+  assertEquals(
+    asksForInterface(key("t", { ctrlKey: true }), true),
+    false,
+    "Ctrl on macOS",
+  );
+  assertEquals(asksForInterface(key("t")), false, "T alone");
+  assertEquals(
+    asksForInterface(key("l", { ctrlKey: true, shiftKey: true })),
+    false,
+    "Ctrl+Shift+L",
+  );
+  assertEquals(
+    asksForInterface(key("t", { ctrlKey: true, altKey: true })),
+    false,
+    "Ctrl+Alt+T",
+  );
+  assertEquals(
+    asksForInterface(key("F6", { shiftKey: true })),
+    false,
+    "Shift+F6",
+  );
+  assertEquals(asksForInterface(key("w", { ctrlKey: true })), false, "Ctrl+W");
+}
+
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
     { name: "inlineSpan (right to left)", fn: testInlineSpan },
+    {
+      name: "keys that ask for the interface in full screen",
+      fn: testAsksForInterface,
+    },
     { name: "parseMode", fn: testParseMode },
     { name: "resolveTheme", fn: testResolveTheme },
     { name: "nextMode", fn: testNextMode },
