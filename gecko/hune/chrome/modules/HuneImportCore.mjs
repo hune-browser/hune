@@ -1562,14 +1562,35 @@ const ARC_MAX_ITEMS = 20000;
 const ARC_MAX_SPACES = 6;
 export const ARC_SEEN_MAX = 2000;
 
-/** The Chromium profile an Arc space or Favorites marker belongs to. */
+/**
+ * The Chromium profile an Arc space or Favorites marker belongs to, as
+ * Firefox's ArcProfileMigrator reads it: the marker's
+ * `custom._0.directoryBasename`, "Default" for anything else (a marker
+ * without it, a plain string, nothing).
+ */
 function arcProfileOf(value) {
-  if (typeof value === "string" && value.trim()) return value.trim();
-  const name = value?.custom?._0?.directoryBasename ??
-    value?.directoryBasename ?? value?.custom?._0 ?? value?._0;
-  return typeof name === "string" && name.trim()
-    ? name.trim()
-    : ARC_DEFAULT_PROFILE;
+  const name = value?.custom?._0?.directoryBasename;
+  return typeof name === "string" && name ? name : ARC_DEFAULT_PROFILE;
+}
+
+/**
+ * Arc's bookmarks are its sidebar (Firefox's Arc migrator turns the spaces
+ * and Favorites into bookmark folders): with the spaces brought in as
+ * spaces, the bookmarks step is skipped, as the same tabs would come in
+ * twice.
+ */
+export function arcBookmarksSkipped(sourceKey, kinds) {
+  return sourceKey === "arc" && Array.isArray(kinds) &&
+    kinds.includes("spaces") && kinds.includes("bookmarks");
+}
+
+/**
+ * The row to untick when `ticked` is ticked on Arc, "" when the two rows do
+ * not exclude each other (another browser, or only one of the two offered).
+ */
+export function arcRowToUntick(sourceKey, kinds, ticked) {
+  if (!arcBookmarksSkipped(sourceKey, kinds)) return "";
+  return ticked === "spaces" ? "bookmarks" : ticked === "bookmarks" ? "spaces" : "";
 }
 
 /** Unambiguous key of a mapped Arc tab, for the seen list. */

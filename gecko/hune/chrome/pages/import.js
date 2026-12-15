@@ -139,22 +139,22 @@
 
   // Arc: its bookmarks are its sidebar (Firefox's Arc migrator turns the
   // spaces and Favorites into bookmark folders). The two rows exclude each
-  // other: ticked together, the bookmarks step is skipped, as the same tabs
-  // would come in twice.
+  // other (core.arcRowToUntick): ticked together, the bookmarks step is
+  // skipped, as the same tabs would come in twice.
   function arcRowsExclusive(source, profile, box, refresh) {
-    if (source.key !== "arc" || !profile.kinds.includes("spaces")) return;
     const marks = box.querySelector('input[value="bookmarks"]');
     const spaces = box.querySelector('input[value="spaces"]');
     if (!marks || !spaces) return;
+    if (!core.arcRowToUntick(source.key, profile.kinds, "spaces")) return;
     spaces.checked = true;
     marks.checked = false;
-    const link = (a, b) =>
-      a.addEventListener("change", () => {
-        if (a.checked) b.checked = false;
+    for (const row of [spaces, marks]) {
+      row.addEventListener("change", () => {
+        const other = core.arcRowToUntick(source.key, profile.kinds, row.value);
+        if (row.checked && other) box.querySelector(`input[value="${other}"]`).checked = false;
         refresh?.();
       });
-    link(spaces, marks);
-    link(marks, spaces);
+    }
   }
 
   // Arc's spaces, pinned tabs and Favorites become Hune's spaces and pinned
@@ -798,10 +798,8 @@
     // Arc's bookmarks are its sidebar (Firefox's Arc migrator turns the
     // spaces and Favorites into bookmark folders): with the spaces brought
     // in as spaces, the same tabs would come in twice.
-    const arcSpaces = source.key === "arc" && kinds.includes("spaces");
-    if (arcSpaces && kinds.includes("bookmarks")) {
-      report("bookmarks", "skipped", t("Skipped"));
-    }
+    const arcSpaces = core.arcBookmarksSkipped(source.key, kinds);
+    if (arcSpaces) report("bookmarks", "skipped", t("Skipped"));
     let bits = 0;
     const direct = kinds.filter((k) =>
       k !== "spaces" &&

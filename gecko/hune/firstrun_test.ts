@@ -56,6 +56,10 @@ import {
   mergeLook,
   parseLooks,
 } from "../browser-features/chrome/common/hune-spaces/looks.ts";
+import {
+  parseSetupEvent,
+  planSpaces,
+} from "../browser-features/chrome/common/hune-spaces/setup.ts";
 
 const HERE = path.dirname(path.fromFileUrl(import.meta.url));
 const read = (rel: string) =>
@@ -487,8 +491,24 @@ Deno.test("RC16: run again from Settings, Open Hune leaves the spaces alone too"
     js.indexOf("async function forward()"),
   );
   assert(
-    /if \(firstLaunch\) applySpaces\(\);/.test(finish),
-    "finish only applies the tour's spaces on a first launch",
+    /if \(planClose\(false\)\.spaces\) applySpaces\(\);/.test(finish),
+    "finish asks closePlan, which makes the tour's spaces on a first launch only",
+  );
+  // The step is not shown either: nothing is asked that would be ignored.
+  const head = js.slice(0, js.indexOf("// --- theme"));
+  assert(
+    /if \(!firstLaunch\) \{[\s\S]*?steps\[at\]\.remove\(\);[\s\S]*?markers\[mark\]\.remove\(\);/
+      .test(head),
+    "the spaces step and its marker are removed when the tour runs again",
+  );
+  assertEquals(
+    closePlan({ importing: false, adblockTicked: true, firstRun: true }).spaces,
+    true,
+  );
+  assertEquals(
+    closePlan({ importing: false, adblockTicked: true, firstRun: false })
+      .spaces,
+    false,
   );
 });
 
@@ -1265,4 +1285,109 @@ Deno.test("Arc: with six spaces already made, an imported space's tabs are not m
   assertEquals(f.events, [], "no space left to add");
   assertEquals(f.added, ["https://keep.example/"]);
   assertEquals(JSON.parse(f.prefs.get(seenPref) ?? "[]"), ["k1"]);
+});
+
+Deno.test("Arc: two imports before the window opened keep both lists of tabs, without repeats", () => {
+  const f = fakeGecko(false, (detail, prefs) => {
+    const raw = JSON.parse(detail);
+    const names: string[] = Array.isArray(raw) ? raw : raw.names;
+    const s = JSON.parse(prefs.get(WORKSPACES_PREF) ?? "{}");
+    const data: [string, { name: string }][] = s.data ?? [];
+    for (const name of names) {
+      if (data.some(([, ws]) => ws.name === name)) continue;
+      data.push([`w${data.length + 1}`, { name }]);
+    }
+    prefs.set(
+      WORKSPACES_PREF,
+      JSON.stringify({ data, order: data.map(([id]) => id) }),
+    );
+  });
+  const seenPref = "hune.test.arcSeen";
+  const tab = (url: string, space: string, key: string) => ({
+    url,
+    title: url,
+    space,
+    pinned: true,
+    key,
+  });
+  setupSpaces([{ name: "Alpha" }], [
+    tab("https://one.example/", "Alpha", "k1"),
+  ], { append: true, seenPref });
+  setupSpaces([{ name: "Beta" }], [
+    tab("https://two.example/", "Beta", "k2"),
+    tab("https://one.example/", "Alpha", "k1"),
+  ], { append: true, seenPref });
+  assertEquals(f.added, [], "nothing before the browser window has started");
+  f.win.gBrowserInit.delayedStartupFinished = true;
+  f.observers.get("browser-delayed-startup-finished")?.(f.win);
+  assertEquals(f.events, [
+    `${SPACES_EVENT} {"append":true,"names":["Alpha","Beta"]}`,
+  ]);
+  assertEquals(f.added, [
+    "https://one.example/",
+    "https://two.example/",
+  ]);
+  assertEquals(JSON.parse(f.prefs.get(seenPref) ?? "[]"), ["k1", "k2"]);
+});
+
+Deno.test("hune-spaces: the plan of the tour's spaces and of appended spaces", () => {
+  const current = [
+    { id: "w1", name: "Personal" },
+    { id: "w2", name: "Work" },
+  ];
+  // The tour: the first space takes the first name, the others are created.
+  assertEquals(planSpaces(["Home", "Work", "Studies"], current, false), {
+    rename: { id: "w1", name: "Home" },
+    create: ["Studies"],
+    select: "w1",
+  });
+  // An import: nothing is renamed, only the missing names are created and
+  // the space in front stays selected.
+  assertEquals(
+    planSpaces(["Personal", "ArcOnly", "Work"], current, true, "w2"),
+    { rename: null, create: ["ArcOnly"], select: "w2" },
+  );
+  assertEquals(planSpaces(["Personal", "Work"], current, true, "w2"), {
+    rename: null,
+    create: [],
+    select: null,
+  });
+  // Six spaces at most, whatever is asked.
+  const six = ["1", "2", "3", "4", "5", "6"].map((id) => ({
+    id: `w${id}`,
+    name: `S${id}`,
+  }));
+  assertEquals(planSpaces(["New", "Other"], six, true, "w3"), {
+    rename: null,
+    create: [],
+    select: null,
+  });
+  assertEquals(planSpaces(["New", "Other"], six, false).create, []);
+  assertEquals(planSpaces(["New", "Other"], six.slice(0, 5), true, "w2"), {
+    rename: null,
+    create: ["New"],
+    select: "w2",
+  });
+  assertEquals(planSpaces([], current, false), {
+    rename: null,
+    create: [],
+    select: null,
+  });
+  // The event: a plain list, or { append: true, names }.
+  assertEquals(parseSetupEvent('["Personal","Work",""]'), {
+    names: ["Personal", "Work"],
+    append: false,
+  });
+  assertEquals(parseSetupEvent('{"append":true,"names":["Arc"]}'), {
+    names: ["Arc"],
+    append: true,
+  });
+  assertEquals(parseSetupEvent('{"names":["Arc"]}')?.append, false);
+  assertEquals(
+    parseSetupEvent('["a","b","c","d","e","f","g"]')?.names.length,
+    6,
+  );
+  assertEquals(parseSetupEvent("not json"), null);
+  assertEquals(parseSetupEvent('{"append":true}'), null);
+  assertEquals(parseSetupEvent("5"), null);
 });

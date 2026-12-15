@@ -17,7 +17,9 @@ import {
   amoPackageUrl,
   ARC_DEFAULT_PROFILE,
   ARC_PACKAGE_PREFIX,
+  arcBookmarksSkipped,
   arcKeyDigest,
+  arcRowToUntick,
   arcSidebarBeside,
   arcTabKey,
   arcUserDataCandidates,
@@ -1759,14 +1761,14 @@ Deno.test("Arc Step A: Arc is a Chromium source and matches the Packages prefix 
   assert(
     /arcRowsExclusive\(source, profile, kindsBox/.test(importJs) &&
       /arcRowsExclusive\(source, profile, what/.test(importJs),
-    "Arc's bookmarks and spaces rows exclude each other in both pages",
+    "Arc's bookmarks and spaces rows are linked in both pages",
   );
   assert(
-    /const arcSpaces = source\.key === "arc" && kinds\.includes\("spaces"\)/
-      .test(
-        importJs,
-      ),
-    "with Arc's spaces ticked, its bookmarks step is skipped",
+    /core\.arcRowToUntick\(source\.key, profile\.kinds, row\.value\)/.test(
+      importJs,
+    ) &&
+      /core\.arcBookmarksSkipped\(source\.key, kinds\)/.test(importJs),
+    "the pages ask the core which row to untick and whether to skip bookmarks",
   );
   assert(
     /await core\.arcKeyDigest\(core\.arcTabKey\(tab\)\)/.test(importJs),
@@ -2214,4 +2216,62 @@ Deno.test("Arc Step B: empty childrenIds fall back to parentID children; an empt
     url: "https://a.example/",
     title: "Item title",
   }]);
+});
+
+Deno.test("Arc Step B: a marker that is not an object with custom._0.directoryBasename belongs to Default", () => {
+  const json = {
+    sidebar: {
+      containers: [
+        {
+          items: [
+            "pin",
+            { id: "pin", childrenIds: ["t"], data: { list: {} } },
+            "t",
+            {
+              id: "t",
+              parentID: "pin",
+              data: {
+                tab: { savedURL: "https://a.example/", savedTitle: "A" },
+              },
+            },
+          ],
+          topAppsContainerIDs: ["default", "pin"],
+          spaces: [
+            {
+              id: "s1",
+              title: "Plain",
+              profile: "default",
+              containerIDs: ["pinned", "pin"],
+            },
+            {
+              id: "s2",
+              title: "Other",
+              profile: { custom: {} },
+              containerIDs: [],
+            },
+          ],
+        },
+      ],
+    },
+  };
+  // Firefox's ArcProfileMigrator reads custom._0.directoryBasename and
+  // falls back to "Default" for anything else, a plain string included.
+  const def = parseArcSidebar(json, "Default");
+  assertEquals(def.spaces.map((s) => s.name), ["Plain", "Other"]);
+  assertEquals(def.favorites.map((f) => f.profile), ["Default"]);
+  assertEquals(parseArcSidebar(json, "default").spaces, []);
+});
+
+Deno.test("Arc Step C: the bookmarks and spaces rows of Arc exclude each other", () => {
+  const both = ["bookmarks", "history", "spaces"];
+  assertEquals(arcBookmarksSkipped("arc", both), true);
+  assertEquals(arcBookmarksSkipped("arc", ["bookmarks", "history"]), false);
+  assertEquals(arcBookmarksSkipped("arc", ["spaces"]), false);
+  assertEquals(arcBookmarksSkipped("chrome", both), false);
+  assertEquals(arcBookmarksSkipped("arc", "spaces"), false);
+  assertEquals(arcRowToUntick("arc", both, "spaces"), "bookmarks");
+  assertEquals(arcRowToUntick("arc", both, "bookmarks"), "spaces");
+  assertEquals(arcRowToUntick("arc", both, "history"), "");
+  assertEquals(arcRowToUntick("arc", ["bookmarks"], "bookmarks"), "");
+  assertEquals(arcRowToUntick("chrome", both, "spaces"), "");
 });

@@ -52,6 +52,7 @@ import {
   PURPOSES,
 } from "./looks.ts";
 import { glowOf, iconSvg, openSpaceCard } from "./dialog.ts";
+import { parseSetupEvent, planSpaces } from "./setup.ts";
 
 function renameSpace(id: string, name: string): void {
   setWorkspacesDataStore("data", (prev) => {
@@ -206,9 +207,10 @@ const EDIT_EVENT = "hune-space-theme-open";
 type SpacesService = NonNullable<ReturnType<typeof Workspaces.getCtx>>;
 
 /**
- * The tour's first spaces: renames the first space and creates the others.
- * Appended spaces (an import): only creates the missing names, up to six,
- * leaves the existing spaces and the selected space as they are.
+ * Applies a plan of setup.ts to the workspaces store: the tour's first
+ * spaces rename the first space and create the others; appended spaces (an
+ * import) only create the missing names, up to six, and leave the existing
+ * spaces, their looks and the selected space as they are.
  */
 function setupSpaces(
   names: string[],
@@ -224,49 +226,30 @@ function setupSpaces(
     );
     return p ? lookForPurpose(p[0]) : null;
   };
-  if (append) {
-    const existing = new Set(spaces().map((s) => s.name));
-    const before = selectedWorkspaceID() ?? workspacesDataStore.order[0] ??
-      null;
-    let count = workspacesDataStore.order.length;
-    let created = false;
-    for (const name of names) {
-      if (existing.has(name) || count >= 6) continue;
-      const id = service.createWorkspace(name);
-      existing.add(name);
-      count++;
-      created = true;
-      const look = lookByName(name);
-      if (look) saveLook(id, look);
-    }
-    if (created && before) service.changeWorkspace(before);
-    return;
-  }
-  const [first, ...rest] = names;
-  const firstId = workspacesDataStore.order[0];
-  if (firstId) {
+  const plan = planSpaces(names, spaces(), append, selectedWorkspaceID());
+  if (plan.rename) {
+    const { id, name } = plan.rename;
     setWorkspacesDataStore("data", (prev) => {
       const map = new Map(prev as unknown as Map<string, { name: string }>);
-      const ws = map.get(firstId);
+      const ws = map.get(id);
       if (!ws) return prev;
-      map.set(firstId, { ...ws, name: first });
+      map.set(id, { ...ws, name });
       return map as unknown as typeof prev;
     });
-  }
-  if (firstId) {
-    const look = lookByName(first);
-    if (look) saveLook(firstId, look);
-  }
-  const existing = new Set(spaces().map((s) => s.name));
-  for (const name of rest) {
-    if (existing.has(name)) continue;
-    const id = service.createWorkspace(name);
-    existing.add(name);
     const look = lookByName(name);
     if (look) saveLook(id, look);
   }
-  // Floorp switches to each new space; start in the first one.
-  if (firstId && rest.length) service.changeWorkspace(firstId);
+  for (const name of plan.create) {
+    const id = service.createWorkspace(name);
+    const look = lookByName(name);
+    if (look) saveLook(id, look);
+  }
+  // The plan keeps the ids as plain strings; the store's are branded.
+  if (plan.select) {
+    service.changeWorkspace(
+      plan.select as Parameters<SpacesService["changeWorkspace"]>[0],
+    );
+  }
 }
 
 function isPrivateWindow(): boolean {
@@ -668,12 +651,11 @@ export default class HuneSpaces extends NoraComponentBase {
     // sends { append: true, names }: add the missing ones only.
     const onSetup = (e: Event) => {
       try {
-        const raw = JSON.parse(String((e as CustomEvent).detail ?? "[]"));
-        const append = !Array.isArray(raw) && raw?.append === true;
-        const list = Array.isArray(raw) ? raw : raw?.names;
-        if (!Array.isArray(list)) return;
-        const names = list.map(String).filter(Boolean).slice(0, 6);
-        setupSpaces(names, ctx(), append);
+        const setup = parseSetupEvent(
+          String((e as CustomEvent).detail ?? "[]"),
+        );
+        if (!setup) return;
+        setupSpaces(setup.names, ctx(), setup.append);
       } catch (err) {
         console.error("[HuneSpaces] setup", err);
       }

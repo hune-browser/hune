@@ -30,6 +30,22 @@
 
   const steps = [...document.querySelectorAll(".step")];
   const markers = [...document.querySelectorAll(".steps li")];
+  // Run again from Settings: the spaces of the tour are the first ones of a
+  // profile, they are not asked again (making them would rename the first
+  // space and replace what the user has).
+  if (!firstLaunch) {
+    const at = steps.findIndex((s) => s.dataset.step === "spaces");
+    if (at >= 0) {
+      steps[at].remove();
+      steps.splice(at, 1);
+      STEP_ORDER.splice(STEP_ORDER.indexOf("spaces"), 1);
+    }
+    const mark = markers.findIndex((li) => li.dataset.for === "spaces");
+    if (mark >= 0) {
+      markers[mark].remove();
+      markers.splice(mark, 1);
+    }
+  }
   const next = document.getElementById("next");
   const back = document.getElementById("back");
   const skip = document.getElementById("skip");
@@ -729,7 +745,7 @@
   async function finish() {
     next.disabled = true;
     closing = true;
-    if (firstLaunch) applySpaces();
+    if (planClose(false).spaces) applySpaces();
     Services.prefs.setBoolPref(DONE_PREF, true);
     await applyAdblock();
     if (inWindow) {

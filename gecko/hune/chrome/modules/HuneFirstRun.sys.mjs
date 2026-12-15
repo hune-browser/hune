@@ -989,10 +989,19 @@ export function setupSpaces(spaces, tabs = [], options = {}) {
     pending.appendSpaces = [];
   }
   if (tabs.length) {
-    pending.spaceTabs = tabs.slice(0, MAX_TABS);
-    pending.spaceSeenPref = typeof options?.seenPref === "string"
-      ? options.seenPref
-      : "";
+    // Two imports of the same source before the window opened (two Arc
+    // profiles in the tour): the second adds to the first's waiting tabs.
+    const seenPref = typeof options?.seenPref === "string" ? options.seenPref : "";
+    const sameList = seenPref && seenPref === pending.spaceSeenPref;
+    const waiting = sameList ? [...pending.spaceTabs, ...tabs] : tabs;
+    const keys = new Set();
+    pending.spaceTabs = waiting.filter((tab) => {
+      if (typeof tab.key !== "string" || !tab.key) return true;
+      if (keys.has(tab.key)) return false;
+      keys.add(tab.key);
+      return true;
+    }).slice(0, MAX_TABS);
+    pending.spaceSeenPref = seenPref;
   }
   deliver();
 }
