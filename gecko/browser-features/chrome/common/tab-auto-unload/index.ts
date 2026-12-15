@@ -10,6 +10,8 @@ import {
   CHECK_INTERVAL_MS,
   DEFAULT_SETTINGS,
   DEFAULT_STATS,
+  FIREFOX_UNLOAD_PREF,
+  firefoxUnloadFloorMs,
   hasSleepCandidate,
   LEGACY_TAB_SLEEP_EXCLUSION_PREF,
   MIN_CHECK_INTERVAL_MS,
@@ -25,6 +27,7 @@ import {
 type BrowserTab = XULElement & {
   undiscardable?: boolean;
   selected?: boolean;
+  pinned?: boolean;
   pictureinpicture?: boolean;
   soundPlaying?: boolean;
   lastAccessed?: number;
@@ -37,7 +40,7 @@ type BrowserTab = XULElement & {
   };
 };
 
-type ExtendedGBrowser = typeof globalThis.gBrowser & {
+export type ExtendedGBrowser = typeof globalThis.gBrowser & {
   addTabsProgressListener: (listener: object) => void;
   removeTabsProgressListener: (listener: object) => void;
   prepareDiscardBrowser: (tab: BrowserTab) => Promise<void>;
@@ -307,6 +310,18 @@ export function shouldExcludeUrl(url: string, patterns: string[]): boolean {
   return patterns.some((pattern) => matchPattern(url, pattern));
 }
 
+/**
+ * Whether a tab must stay awake: a pinned tab, or a site on the never-sleep
+ * list. Marked undiscardable, so Firefox's own low-memory unloader skips it.
+ */
+export function shouldKeepAwake(
+  url: string | null,
+  patterns: string[],
+  pinned: boolean,
+): boolean {
+  return pinned || (url ? shouldExcludeUrl(url, patterns) : false);
+}
+
 export interface LegacyTabSleepExclusionSettings {
   enabled: boolean;
   patterns: string[];
@@ -412,7 +427,7 @@ function isTabStillDiscardable(
   if (!browser?.isConnected) {
     return false;
   }
-  if (tab.undiscardable || tab.selected) {
+  if (tab.undiscardable || tab.selected || tab.pinned) {
     return false;
   }
   if (tab.pictureinpicture || tab.soundPlaying) {
@@ -453,6 +468,7 @@ export default class TabAutoUnload extends NoraComponentBase {
   declare private prefObserver: nsIObserver | null;
   declare private progressListener: object | null;
   declare private tabOpenListener: ((event: Event) => void) | null;
+  declare private tabPinnedListener: ((event: Event) => void) | null;
   declare private checkTimerId: ReturnType<typeof setInterval> | null;
   declare private checking: boolean;
   declare private disposed: boolean;
@@ -463,6 +479,7 @@ export default class TabAutoUnload extends NoraComponentBase {
     this.prefObserver = null;
     this.progressListener = null;
     this.tabOpenListener = null;
+    this.tabPinnedListener = null;
     this.checkTimerId = null;
     this.checking = false;
     this.disposed = false;
@@ -470,6 +487,7 @@ export default class TabAutoUnload extends NoraComponentBase {
     this.migrateLegacyPref();
     this.clearStatsUserPref();
     this.settings = this.loadSettings();
+    this.applyFirefoxUnloadFloor();
     this.setupPrefObserver();
     this.setupTabListeners();
     this.applyToAllTabs();
@@ -595,6 +613,7 @@ export default class TabAutoUnload extends NoraComponentBase {
           return;
         }
         this.settings = this.loadSettings();
+        this.applyFirefoxUnloadFloor();
         this.applyToAllTabs();
         this.setupCheckTimer();
       },
@@ -618,6 +637,16 @@ export default class TabAutoUnload extends NoraComponentBase {
     };
     globalThis.addEventListener("TabOpen", this.tabOpenListener);
 
+    // Pinned tabs never sleep: mark them again when pinned or unpinned (#135).
+    this.tabPinnedListener = (event: Event) => {
+      if (this.disposed) return;
+      const tab = (event as CustomEvent).target as BrowserTab;
+      if (tab) this.updateTabDiscardability(tab);
+    };
+    for (const type of ["TabPinned", "TabUnpinned"]) {
+      gBrowser.tabContainer?.addEventListener(type, this.tabPinnedListener);
+    }
+
     this.progressListener = {
       onLocationChange: (browser: nsIBrowser) => {
         if (this.disposed) {
@@ -634,6 +663,21 @@ export default class TabAutoUnload extends NoraComponentBase {
       },
     };
     gBrowser.addTabsProgressListener(this.progressListener);
+  }
+
+  /** Keeps Firefox's low-memory unloader on the same delay as Hune's rules (#135). */
+  private applyFirefoxUnloadFloor(): void {
+    try {
+      const floor = firefoxUnloadFloorMs(this.settings);
+      if (Services.prefs.getIntPref(FIREFOX_UNLOAD_PREF, -1) !== floor) {
+        Services.prefs.setIntPref(FIREFOX_UNLOAD_PREF, floor);
+      }
+    } catch (error) {
+      console.error(
+        "[TabAutoUnload] Failed to set Firefox's unload floor:",
+        error,
+      );
+    }
   }
 
   /** Starts the per-window check timer while the feature is enabled. */
@@ -669,15 +713,17 @@ export default class TabAutoUnload extends NoraComponentBase {
    */
   private updateTabDiscardability(tab: BrowserTab): void {
     const url = this.getTabUrl(tab);
-    if (!url) {
+    const pinned = tab.pinned === true;
+    if (!url && !pinned) {
       return;
     }
 
-    // Exclusions protect tabs even while automatic unloading is off, because
-    // they also apply to Firefox's own low-memory unloader.
-    const shouldExclude = shouldExcludeUrl(
+    // Exclusions and pinned tabs protect tabs even while automatic unloading
+    // is off, because they also apply to Firefox's own low-memory unloader.
+    const shouldExclude = shouldKeepAwake(
       url,
       this.settings.excludePatterns,
+      pinned,
     );
 
     if (shouldExclude) {
@@ -809,6 +855,8 @@ export default class TabAutoUnload extends NoraComponentBase {
         continue;
       }
       const tab = tabInfo.tab;
+      // A pinned tab stays loaded until the user closes it (#135).
+      if (tab.pinned) continue;
       const inactiveMs = typeof tab.lastAccessed === "number"
         ? Date.now() - tab.lastAccessed
         : 0;
@@ -892,6 +940,14 @@ export default class TabAutoUnload extends NoraComponentBase {
     if (this.tabOpenListener) {
       globalThis.removeEventListener("TabOpen", this.tabOpenListener);
       this.tabOpenListener = null;
+    }
+
+    if (this.tabPinnedListener) {
+      const container = (globalThis.gBrowser as ExtendedGBrowser).tabContainer;
+      for (const type of ["TabPinned", "TabUnpinned"]) {
+        container?.removeEventListener(type, this.tabPinnedListener);
+      }
+      this.tabPinnedListener = null;
     }
 
     if (this.progressListener) {

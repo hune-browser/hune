@@ -4,6 +4,8 @@
 import {
   DEFAULT_SETTINGS,
   DEFAULT_STATS,
+  FIREFOX_UNLOAD_OFF_MS,
+  firefoxUnloadFloorMs,
   LEGACY_TAB_SLEEP_EXCLUSION_PREF,
   MIN_CHECK_INTERVAL_MS,
   MIN_INACTIVE_MINUTES,
@@ -13,6 +15,8 @@ import {
   type TabAutoUnloadSettings,
 } from "../types.ts";
 import {
+  inactivityFloorMs,
+  isUnderPressure,
   legacyPatterns,
   legacySettings,
   matchPattern,
@@ -20,9 +24,8 @@ import {
   normalizeExcludePatterns,
   sanitizeSettings,
   sanitizeStats,
-  inactivityFloorMs,
-  isUnderPressure,
   shouldExcludeUrl,
+  shouldKeepAwake,
   shouldRunCheck,
   shouldSleepTab,
   sleepDelayMs,
@@ -41,17 +44,17 @@ function makeSettings(
   return { ...DEFAULT_SETTINGS, ...overrides, excludePatterns: [] };
 }
 
-/** Defaults stay opt-in and the pref names stay stable. */
+/** Defaults match the shipped pref (prefs/hune.js) and the pref names stay stable. */
 function testDefaultSettingsContract(): void {
-  assertEquals(DEFAULT_SETTINGS.enabled, false, "default must be opt-in");
+  assertEquals(DEFAULT_SETTINGS.enabled, true, "default is on, as the pref");
   assertEquals(
     DEFAULT_SETTINGS.memoryThresholdMB,
-    2048,
+    1536,
     "default memory threshold",
   );
   assertEquals(
     DEFAULT_SETTINGS.minInactiveMinutes,
-    10,
+    30,
     "default inactive time",
   );
   assertEquals(
@@ -449,6 +452,37 @@ function testPressureRuleIsAggressive(): void {
 }
 
 /** Runs every tab auto unload test. */
+function testFirefoxUnloadFloor(): void {
+  // #135: Firefox's low-memory unloader waits Hune's delay, not its own 10
+  // minutes; off, it is out of reach.
+  const on = makeSettings({ enabled: true, minInactiveMinutes: 45 });
+  assertEquals(firefoxUnloadFloorMs(on), 45 * 60_000, "the setting's delay");
+  assertEquals(
+    firefoxUnloadFloorMs(
+      makeSettings({ enabled: false, minInactiveMinutes: 5 }),
+    ),
+    FIREFOX_UNLOAD_OFF_MS,
+    "off: out of reach",
+  );
+  assertEquals(firefoxUnloadFloorMs(DEFAULT_SETTINGS), 30 * 60_000, "30 min");
+}
+
+function testPinnedAndExcludedStayAwake(): void {
+  // #135: pinned tabs never sleep, nor the sites on the never-sleep list.
+  assertEquals(shouldKeepAwake("https://a.example/", [], true), true, "pinned");
+  assertEquals(
+    shouldKeepAwake("https://mail.example.com/", ["example.com"], false),
+    true,
+    "listed site",
+  );
+  assertEquals(
+    shouldKeepAwake("https://a.example/", ["example.com"], false),
+    false,
+  );
+  assertEquals(shouldKeepAwake(null, [], true), true, "pinned without URL");
+  assertEquals(shouldKeepAwake(null, [], false), false, "no URL, not pinned");
+}
+
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
     {
@@ -458,6 +492,14 @@ export async function runAllTests(): Promise<void> {
     {
       name: "settings fall back for non-objects",
       fn: testSanitizeFallsBackForNonObjects,
+    },
+    {
+      name: "Firefox's low-memory unload floor follows the sleep delay",
+      fn: testFirefoxUnloadFloor,
+    },
+    {
+      name: "pinned and excluded tabs stay awake",
+      fn: testPinnedAndExcludedStayAwake,
     },
     {
       name: "settings reject wrong types and clamp floors",

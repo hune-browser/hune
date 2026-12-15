@@ -309,7 +309,10 @@ pref("dom.ipc.processPrelaunch.enabled", true);
 pref("dom.ipc.processPrelaunch.fission.number", 1);
 pref("browser.tabs.unloadOnLowMemory", true);
 pref("browser.low_commit_space_threshold_percent", 20);
-pref("browser.tabs.min_inactive_duration_before_unload", 600000);
+// Firefox's low-memory unloader waits this long before unloading a tab; it
+// follows Hune's sleep delay (tab-auto-unload sets it from the setting, so the
+// two never disagree, #135); this is the shipped default delay (30 min).
+pref("browser.tabs.min_inactive_duration_before_unload", 1800000);
 pref("browser.sessionstore.restore_on_demand", true);
 pref("browser.sessionstore.restore_pinned_tabs_on_demand", true);
 pref("browser.sessionstore.restore_tabs_lazily", true);

@@ -59,9 +59,12 @@ export const TAB_AUTO_UNLOAD_STATS_PREF = "hune.tabs.autoUnload.stats";
 export const LEGACY_TAB_SLEEP_EXCLUSION_PREF = "hune.tabs.sleep.exclusion";
 
 export const DEFAULT_SETTINGS: TabAutoUnloadSettings = {
-  enabled: false,
-  memoryThresholdMB: 2048,
-  minInactiveMinutes: 10,
+  // The shipped pref (prefs/hune.js "hune.tabs.autoUnload"): the settings
+  // page reads the same values as its fallbacks, so an absent or corrupt
+  // pref shows what the feature does (#135).
+  enabled: true,
+  memoryThresholdMB: 1536,
+  minInactiveMinutes: 30,
   excludePatterns: [],
 };
 
@@ -89,21 +92,40 @@ export const MIN_CHECK_INTERVAL_MS = 30_000;
 
 export const BYTES_PER_MB = 1024 * 1024;
 
+/** Firefox's `browser.tabs.min_inactive_duration_before_unload` takes an int. */
+export const FIREFOX_UNLOAD_PREF =
+  "browser.tabs.min_inactive_duration_before_unload";
+export const FIREFOX_UNLOAD_OFF_MS = 2_147_483_647;
+
+/**
+ * What Firefox's own low-memory unloader waits before discarding a tab: the
+ * same delay as Hune's rule while sleeping is on, and out of reach while it
+ * is off. Without this it used its fixed 10 minutes whatever Settings said
+ * (#135).
+ */
+export function firefoxUnloadFloorMs(settings: TabAutoUnloadSettings): number {
+  return settings.enabled
+    ? Math.round(settings.minInactiveMinutes * 60_000)
+    : FIREFOX_UNLOAD_OFF_MS;
+}
+
 /** What a sleep pass reads of a tab to know whether it could sleep. */
 export interface SleepCandidateTab {
   selected?: boolean;
   undiscardable?: boolean;
+  pinned?: boolean;
   lastAccessed?: number;
   linkedBrowser?: { isConnected?: boolean } | null;
 }
 
 /**
  * Whether a pass could put any tab to sleep now: a tab that is not the one in
- * front, not kept awake, loaded, and unused for at least `floorMs` (pass the
- * memory rule's floor, the shortest wait). A superset of what Firefox's
- * TabUnloader lets a pass discard, so skipping the pass when this is false
- * never leaves a tab awake that would have slept; it skips the memory reading
- * of every process the pass starts with (idle and start pass, docs/light.md).
+ * front, not pinned, not kept awake, loaded, and unused for at least
+ * `floorMs` (pass the memory rule's floor, the shortest wait). A superset of
+ * what Firefox's TabUnloader lets a pass discard, so skipping the pass when
+ * this is false never leaves a tab awake that would have slept; it skips the
+ * memory reading of every process the pass starts with (idle and start pass,
+ * docs/light.md).
  */
 export function hasSleepCandidate(
   tabs: Iterable<SleepCandidateTab>,
@@ -111,7 +133,7 @@ export function hasSleepCandidate(
   floorMs: number,
 ): boolean {
   for (const tab of tabs) {
-    if (tab.selected || tab.undiscardable) continue;
+    if (tab.selected || tab.undiscardable || tab.pinned) continue;
     if (!tab.linkedBrowser?.isConnected) continue;
     const last = tab.lastAccessed;
     if (typeof last === "number" && now - last < floorMs) continue;
