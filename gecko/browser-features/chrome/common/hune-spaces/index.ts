@@ -205,9 +205,43 @@ const EDIT_EVENT = "hune-space-theme-open";
 
 type SpacesService = NonNullable<ReturnType<typeof Workspaces.getCtx>>;
 
-/** Renames the first space and creates the others, skipping existing names. */
-function setupSpaces(names: string[], service: SpacesService | null): void {
+/**
+ * The tour's first spaces: renames the first space and creates the others.
+ * Appended spaces (an import): only creates the missing names, up to six,
+ * leaves the existing spaces and the selected space as they are.
+ */
+function setupSpaces(
+  names: string[],
+  service: SpacesService | null,
+  append = false,
+): void {
   if (!service || names.length === 0) return;
+  // Names that match a purpose (Work, Studies...) get its look.
+  const lookByName = (name: string) => {
+    const n = name.trim().toLowerCase();
+    const p = PURPOSES.find(([, label]) =>
+      label.toLowerCase() === n || tr(label).toLowerCase() === n
+    );
+    return p ? lookForPurpose(p[0]) : null;
+  };
+  if (append) {
+    const existing = new Set(spaces().map((s) => s.name));
+    const before = selectedWorkspaceID() ?? workspacesDataStore.order[0] ??
+      null;
+    let count = workspacesDataStore.order.length;
+    let created = false;
+    for (const name of names) {
+      if (existing.has(name) || count >= 6) continue;
+      const id = service.createWorkspace(name);
+      existing.add(name);
+      count++;
+      created = true;
+      const look = lookByName(name);
+      if (look) saveLook(id, look);
+    }
+    if (created && before) service.changeWorkspace(before);
+    return;
+  }
   const [first, ...rest] = names;
   const firstId = workspacesDataStore.order[0];
   if (firstId) {
@@ -219,14 +253,6 @@ function setupSpaces(names: string[], service: SpacesService | null): void {
       return map as unknown as typeof prev;
     });
   }
-  // Names that match a purpose (Work, Studies...) get its look.
-  const lookByName = (name: string) => {
-    const n = name.trim().toLowerCase();
-    const p = PURPOSES.find(([, label]) =>
-      label.toLowerCase() === n || tr(label).toLowerCase() === n
-    );
-    return p ? lookForPurpose(p[0]) : null;
-  };
   if (firstId) {
     const look = lookByName(first);
     if (look) saveLook(firstId, look);
@@ -235,6 +261,7 @@ function setupSpaces(names: string[], service: SpacesService | null): void {
   for (const name of rest) {
     if (existing.has(name)) continue;
     const id = service.createWorkspace(name);
+    existing.add(name);
     const look = lookByName(name);
     if (look) saveLook(id, look);
   }
@@ -637,12 +664,16 @@ export default class HuneSpaces extends NoraComponentBase {
     });
 
     // Onboarding (hune/chrome/pages/welcome.js) sends the names of the
-    // first spaces: rename the current one, create the others.
+    // first spaces: rename the current one, create the others. An import
+    // sends { append: true, names }: add the missing ones only.
     const onSetup = (e: Event) => {
       try {
-        const names = JSON.parse(String((e as CustomEvent).detail ?? "[]"));
-        if (!Array.isArray(names)) return;
-        setupSpaces(names.map(String).filter(Boolean).slice(0, 6), ctx());
+        const raw = JSON.parse(String((e as CustomEvent).detail ?? "[]"));
+        const append = !Array.isArray(raw) && raw?.append === true;
+        const list = Array.isArray(raw) ? raw : raw?.names;
+        if (!Array.isArray(list)) return;
+        const names = list.map(String).filter(Boolean).slice(0, 6);
+        setupSpaces(names, ctx(), append);
       } catch (err) {
         console.error("[HuneSpaces] setup", err);
       }

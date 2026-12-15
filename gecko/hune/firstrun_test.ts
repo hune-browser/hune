@@ -22,9 +22,12 @@ import {
   holdBlankWindow,
   iconLinkFromHtml,
   lastRun,
+  LOOKS_PREF,
   looksFromStore,
   MAX_SPACES,
   MAX_TABS,
+  mergeSpaceSpecs,
+  missingSpaceSpecs,
   offScreen,
   openModal,
   openTabs,
@@ -44,6 +47,7 @@ import {
   urlsFromArgs,
   WIDTH,
   WINDOW_URL,
+  WORKSPACES_PREF,
 } from "./chrome/modules/HuneFirstRun.sys.mjs";
 import {
   COLORS,
@@ -288,19 +292,39 @@ Deno.test("CA-01 : first spaces: ticked names, trimmed, no repeats, six at most"
 type Listener = (subject: unknown) => void;
 
 /** Fake Gecko services: one browser window, started or not. */
-function fakeGecko(started: boolean) {
+function fakeGecko(
+  started: boolean,
+  onSpacesEvent?: (detail: string, prefs: Map<string, string>) => void,
+) {
   const added: string[] = [];
   const events: string[] = [];
   const observers = new Map<string, Listener>();
+  const prefs = new Map<string, string>();
+  const mk = (url: string) => {
+    const attrs: Record<string, string> = {};
+    return {
+      url,
+      attrs,
+      pinned: false,
+      setAttribute: (k: string, v: string) => attrs[k] = v,
+    };
+  };
   const win = {
     closed: false,
     gBrowserInit: { delayedStartupFinished: started },
     gBrowser: {
       addTab: (url: string) => {
         added.push(url);
-        return { url };
+        return mk(url);
       },
-      pinTab: () => {},
+      pinTab: (t: { pinned: boolean }) => {
+        if (t) t.pinned = true;
+      },
+      addTabGroup: (tabs: unknown[], o: { label: string }) => ({
+        label: o.label,
+        n: tabs.length,
+        collapsed: false,
+      }),
     },
     document: {
       getElementById: (id: string) => (id === "hune-spaces" ? {} : null),
@@ -309,8 +333,10 @@ function fakeGecko(started: boolean) {
     CustomEvent: class {
       constructor(public type: string, public init: { detail: string }) {}
     },
-    dispatchEvent: (e: { type: string; init: { detail: string } }) =>
-      events.push(`${e.type} ${e.init.detail}`),
+    dispatchEvent: (e: { type: string; init: { detail: string } }) => {
+      events.push(`${e.type} ${e.init.detail}`);
+      onSpacesEvent?.(e.init.detail, prefs);
+    },
   };
   const g = globalThis as unknown as Record<string, unknown>;
   g.Services = {
@@ -320,8 +346,12 @@ function fakeGecko(started: boolean) {
       removeObserver: (_fn: Listener, topic: string) => observers.delete(topic),
     },
     scriptSecurityManager: { getSystemPrincipal: () => ({}) },
+    prefs: {
+      getStringPref: (n: string, d: string) => prefs.get(n) ?? d,
+      setStringPref: (n: string, v: string) => prefs.set(n, v),
+    },
   };
-  return { win, added, events, observers };
+  return { win, added, events, observers, prefs };
 }
 
 Deno.test("CA-01 : imported tabs and spaces wait for the browser window", () => {
@@ -447,6 +477,18 @@ Deno.test("RC16: the close button does what Open Hune does, uBlock Origin by its
   assertEquals(
     closePlan({ importing: false, adblockTicked: false, firstRun: true }),
     { ask: false, adblock: false, spaces: true },
+  );
+});
+
+Deno.test("RC16: run again from Settings, Open Hune leaves the spaces alone too", () => {
+  const js = read("chrome/pages/welcome.js");
+  const finish = js.slice(
+    js.indexOf("async function finish()"),
+    js.indexOf("async function forward()"),
+  );
+  assert(
+    /if \(firstLaunch\) applySpaces\(\);/.test(finish),
+    "finish only applies the tour's spaces on a first launch",
   );
 });
 
@@ -1033,4 +1075,194 @@ Deno.test("Arc: tabs of a folder become one collapsed tab group per space and fo
   } finally {
     delete g.Services;
   }
+});
+
+Deno.test("Arc: imported spaces and the tour's spaces merge, and the imported tabs still open", () => {
+  const f = fakeGecko(false, (detail, prefs) => {
+    const raw = JSON.parse(detail);
+    const names: string[] = Array.isArray(raw) ? raw : raw.names;
+    const data = names.map((name, i) => [`w${i}`, { name }]);
+    prefs.set(
+      WORKSPACES_PREF,
+      JSON.stringify({ data, order: data.map(([id]) => id) }),
+    );
+  });
+  const seenPref = "hune.test.arcSeen";
+  f.prefs.set(seenPref, JSON.stringify(["k-old"]));
+  setupSpaces(
+    [{ name: "Home", color: "#123456" }],
+    [{
+      url: "https://arc.example/",
+      title: "Arc",
+      space: "Home",
+      pinned: true,
+      key: "k-home",
+    }],
+    { append: true, seenPref },
+  );
+  setupSpaces([{ name: "Personal", color: "dusk" }, {
+    name: "Work",
+    color: "sky",
+  }]);
+  assertEquals(f.added, [], "nothing before the browser window has started");
+  f.win.gBrowserInit.delayedStartupFinished = true;
+  f.observers.get("browser-delayed-startup-finished")?.(f.win);
+  assertEquals(f.events, [
+    `${SPACES_EVENT} ["Home","Personal","Work"]`,
+  ]);
+  assertEquals(f.added, ["https://arc.example/"]);
+  assertEquals(JSON.parse(f.prefs.get(seenPref) ?? "[]"), ["k-old", "k-home"]);
+  assertEquals(
+    mergeSpaceSpecs([{ name: "Home" }], [
+      { name: "Personal" },
+      { name: "Home" },
+      { name: "Work" },
+    ]).map((s: { name: string }) => s.name),
+    ["Home", "Personal", "Work"],
+  );
+  assertEquals(
+    mergeSpaceSpecs(
+      ["a", "b", "c", "d", "e", "f"],
+      ["g"],
+    ).length,
+    MAX_SPACES,
+  );
+});
+
+Deno.test("Arc: importing into existing spaces adds only the missing ones, never renames the first", () => {
+  const store = {
+    data: [["w1", { name: "Personal" }], ["w2", { name: "Work" }]],
+    order: ["w1", "w2"],
+  };
+  const f = fakeGecko(true, (detail, prefs) => {
+    const raw = JSON.parse(detail);
+    const names: string[] = Array.isArray(raw) ? raw : raw.names;
+    const s = JSON.parse(prefs.get(WORKSPACES_PREF) ?? "{}");
+    for (const name of names) {
+      if (
+        s.data.some(([, ws]: [string, { name: string }]) => ws.name === name)
+      ) {
+        continue;
+      }
+      const id = `w${s.data.length + 1}`;
+      s.data.push([id, { name }]);
+      s.order.push(id);
+    }
+    prefs.set(WORKSPACES_PREF, JSON.stringify(s));
+  });
+  f.prefs.set(WORKSPACES_PREF, JSON.stringify(store));
+  const seenPref = "hune.test.arcSeen";
+  setupSpaces([
+    { name: "Personal", color: "#ff0000" },
+    { name: "ArcOnly", color: "#00ff00" },
+    { name: "Work", color: "#0000ff" },
+  ], [
+    {
+      url: "https://a.example/",
+      title: "A",
+      space: "Personal",
+      pinned: true,
+      key: "k-personal",
+    },
+    {
+      url: "https://b.example/",
+      title: "B",
+      space: "ArcOnly",
+      pinned: true,
+      key: "k-arc",
+    },
+  ], { append: true, seenPref });
+  assertEquals(f.events, [
+    `${SPACES_EVENT} {"append":true,"names":["ArcOnly"]}`,
+  ]);
+  const looks = JSON.parse(f.prefs.get(LOOKS_PREF) ?? "{}");
+  assertEquals(looks.w1, undefined, "the existing space keeps its look");
+  assertEquals(looks.w3, { icon: "gust", color: "#00ff00", purpose: "other" });
+  assertEquals(f.added, ["https://a.example/", "https://b.example/"]);
+  assertEquals(
+    JSON.parse(f.prefs.get(seenPref) ?? "[]"),
+    ["k-personal", "k-arc"],
+  );
+  assertEquals(
+    missingSpaceSpecs(
+      JSON.stringify(store),
+      [{ name: "Personal" }, { name: "ArcOnly" }],
+    ).map((s: { name: string }) => s.name),
+    ["ArcOnly"],
+  );
+  const full = JSON.stringify({
+    data: ["1", "2", "3", "4", "5", "6"].map((id) => [id, { name: `S${id}` }]),
+    order: ["1", "2", "3", "4", "5", "6"],
+  });
+  assertEquals(missingSpaceSpecs(full, [{ name: "New" }]), []);
+});
+
+Deno.test("Arc: a tab is only reported placed once it was really opened", () => {
+  const g = globalThis as { Services?: unknown };
+  g.Services = { scriptSecurityManager: { getSystemPrincipal: () => ({}) } };
+  const seen: string[] = [];
+  const win = {
+    gBrowser: {
+      addTab: (url: string) => {
+        if (url.includes("bad")) throw new Error("cannot open");
+        return { setAttribute: () => {}, pinned: false };
+      },
+      pinTab: () => {},
+      addTabGroup: () => ({ collapsed: false }),
+    },
+  };
+  try {
+    const n = openTabs(win, [
+      {
+        url: "https://ok.example/",
+        title: "ok",
+        spaceId: "s",
+        pinned: true,
+        key: "k1",
+      },
+      {
+        url: "https://bad.example/",
+        title: "bad",
+        spaceId: "s",
+        pinned: true,
+        key: "k2",
+      },
+    ], (tab: { key: string }) => seen.push(tab.key));
+    assertEquals(n, 1);
+  } finally {
+    delete g.Services;
+  }
+  assertEquals(seen, ["k1"]);
+});
+
+Deno.test("Arc: with six spaces already made, an imported space's tabs are not marked seen", () => {
+  const f = fakeGecko(true);
+  const data = ["1", "2", "3", "4", "5", "6"].map((id) => [
+    `w${id}`,
+    { name: `Space ${id}` },
+  ]);
+  f.prefs.set(
+    WORKSPACES_PREF,
+    JSON.stringify({ data, order: data.map(([id]) => id) }),
+  );
+  const seenPref = "hune.test.arcSeen";
+  setupSpaces([{ name: "New space" }], [
+    {
+      url: "https://keep.example/",
+      title: "Keep",
+      space: "Space 1",
+      pinned: true,
+      key: "k1",
+    },
+    {
+      url: "https://drop.example/",
+      title: "Drop",
+      space: "New space",
+      pinned: true,
+      key: "k2",
+    },
+  ], { append: true, seenPref });
+  assertEquals(f.events, [], "no space left to add");
+  assertEquals(f.added, ["https://keep.example/"]);
+  assertEquals(JSON.parse(f.prefs.get(seenPref) ?? "[]"), ["k1"]);
 });

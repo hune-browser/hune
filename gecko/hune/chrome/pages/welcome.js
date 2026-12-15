@@ -729,7 +729,7 @@
   async function finish() {
     next.disabled = true;
     closing = true;
-    applySpaces();
+    if (firstLaunch) applySpaces();
     Services.prefs.setBoolPref(DONE_PREF, true);
     await applyAdblock();
     if (inWindow) {

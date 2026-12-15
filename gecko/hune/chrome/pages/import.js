@@ -111,7 +111,11 @@
   };
   const ROAMING_KEY = "AppData";
   const ARC_SEEN_PREF = "hune.import.arcTabs";
+  // Arc on macOS keeps its profile in Application Support/Arc (as Firefox's
+  // own Arc migrator looks for it); on Windows in its Store package.
   async function arcUserDataDir() {
+    if (OS === "Darwin") return PathUtils.join(baseDir(), "Arc", "User Data");
+    if (OS !== "WINNT") return null;
     const local = Services.dirsvc.get("LocalAppData", Ci.nsIFile).path;
     let names = [];
     try {
@@ -127,35 +131,61 @@
 
   // Arc's sidebar file sits next to its User Data folder; null when absent.
   async function arcSidebarFile() {
-    if (OS !== "WINNT") return null;
     const dir = await arcUserDataDir();
     if (!dir) return null;
-    const file = PathUtils.join(PathUtils.parent(dir), "StorableSidebar.json");
-    return await exists(file) ? file : null;
+    const file = core.arcSidebarBeside(dir);
+    return file && await exists(file) ? file : null;
+  }
+
+  // Arc: its bookmarks are its sidebar (Firefox's Arc migrator turns the
+  // spaces and Favorites into bookmark folders). The two rows exclude each
+  // other: ticked together, the bookmarks step is skipped, as the same tabs
+  // would come in twice.
+  function arcRowsExclusive(source, profile, box, refresh) {
+    if (source.key !== "arc" || !profile.kinds.includes("spaces")) return;
+    const marks = box.querySelector('input[value="bookmarks"]');
+    const spaces = box.querySelector('input[value="spaces"]');
+    if (!marks || !spaces) return;
+    spaces.checked = true;
+    marks.checked = false;
+    const link = (a, b) =>
+      a.addEventListener("change", () => {
+        if (a.checked) b.checked = false;
+        refresh?.();
+      });
+    link(spaces, marks);
+    link(marks, spaces);
   }
 
   // Arc's spaces, pinned tabs and Favorites become Hune's spaces and pinned
-  // tabs; what an earlier import already brought is not brought again.
-  async function importArcSpaces() {
+  // tabs; what an earlier import already brought is not brought again. A tab
+  // is only marked as brought once it was really opened, and what is kept
+  // about it is a digest, never its address.
+  async function importArcSpaces(profileId) {
     const file = await arcSidebarFile();
     if (!file) throw new Error("no sidebar file");
     const { size } = await IOUtils.stat(file);
     if (size > core.ARC_SIDEBAR_MAX_BYTES) throw new Error("sidebar file too large");
-    const { spaces, tabs } = core.mapArcSidebar(core.parseArcSidebar(await IOUtils.readJSON(file)));
+    const parsed = core.parseArcSidebar(await IOUtils.readJSON(file), profileId);
+    const { spaces, tabs } = core.mapArcSidebar(parsed, profileId);
     if (!spaces.length) return 0;
     let seen = [];
     try {
       seen = JSON.parse(Services.prefs.getStringPref(ARC_SEEN_PREF, "[]"));
     } catch (_) { /* nothing kept yet */ }
-    const { fresh, keys } = core.unseenArcTabs(tabs, seen);
-    firstRun.setupSpaces(spaces, fresh.map((t) => ({
+    const keyed = [];
+    for (const tab of tabs) {
+      keyed.push({ ...tab, key: await core.arcKeyDigest(core.arcTabKey(tab)) });
+    }
+    const { fresh, freshKeys } = core.unseenArcTabs(keyed, seen);
+    firstRun.setupSpaces(spaces, fresh.map((t, i) => ({
       url: t.url,
       title: t.title,
       space: t.space,
       pinned: !t.folder.length,
       folder: t.folder.join(" / "),
-    })));
-    Services.prefs.setStringPref(ARC_SEEN_PREF, JSON.stringify(keys));
+      key: freshKeys[i],
+    })), { append: true, seenPref: ARC_SEEN_PREF });
     return fresh.length;
   }
 
@@ -762,9 +792,22 @@
       passwords: R.PASSWORDS,
       formdata: R.FORMDATA,
     };
-    if (kinds.includes("spaces")) await step("spaces", report, importArcSpaces);
+    if (kinds.includes("spaces")) {
+      await step("spaces", report, () => importArcSpaces(profile.id));
+    }
+    // Arc's bookmarks are its sidebar (Firefox's Arc migrator turns the
+    // spaces and Favorites into bookmark folders): with the spaces brought
+    // in as spaces, the same tabs would come in twice.
+    const arcSpaces = source.key === "arc" && kinds.includes("spaces");
+    if (arcSpaces && kinds.includes("bookmarks")) {
+      report("bookmarks", "skipped", t("Skipped"));
+    }
     let bits = 0;
-    const direct = kinds.filter((k) => k !== "spaces" && !(k === "passwords" && profile.csvPasswords));
+    const direct = kinds.filter((k) =>
+      k !== "spaces" &&
+      !(k === "passwords" && profile.csvPasswords) &&
+      !(k === "bookmarks" && arcSpaces)
+    );
     for (const k of direct) bits |= map[k] ?? 0;
     if (!bits) return;
     const byBit = new Map(direct.map((k) => [map[k], k]));
@@ -789,7 +832,7 @@
     for (const k of direct) if (!done.has(k)) report(k, true, "");
     // The migrator may bring some icons; the rest come from a copy of the
     // profile's own icon database.
-    if (!kinds.includes("bookmarks")) return;
+    if (!direct.includes("bookmarks")) return;
     try {
       const dir = await chromiumProfileDir(source.key, profile.id);
       if (dir) {
@@ -1505,6 +1548,7 @@
           l.append(input, el("span", "", t(label)));
           kindsBox.append(l);
         }
+        arcRowsExclusive(source, profile, kindsBox, updateNote);
         updateNote();
         drawExtensions();
       }
@@ -1884,6 +1928,10 @@
       }
       const marks = rows.get("bookmarks")?.querySelector("input.check");
       marks?.addEventListener("change", () => iconsAllowed(marks));
+      arcRowsExclusive(source, profile, what, () => {
+        iconsAllowed(marks);
+        onChange?.();
+      });
       iconsAllowed(marks);
       what.append(iconsRow);
       onChange?.();

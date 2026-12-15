@@ -61,19 +61,21 @@ Because `StorableSidebar.json` does not exist on disk in this machine's Arc inst
 
 ## 4. What Hune does with it
 
-- Arc is a Chromium source in `import.js` (`CHROMIUM_NAMES`, `CHROMIUM_DATA`); on Windows its `User Data` folder is found by `arcUserDataCandidates` (`HuneImportCore.mjs`), matching the `TheBrowserCompany.Arc_` prefix.
-- Bookmarks, history and the password CSV step come through Firefox's own Arc migrator and the existing Chromium code.
+- Arc is a Chromium source in `import.js` (`CHROMIUM_NAMES`, `CHROMIUM_DATA`); on Windows its `User Data` folder is found by `arcUserDataCandidates` (`HuneImportCore.mjs`), matching the `TheBrowserCompany.Arc_` prefix; on macOS it is `~/Library/Application Support/Arc/User Data` (the path Firefox's own migrator uses). The sidebar file is `StorableSidebar.json` next to `User Data` (`arcSidebarBeside`) on both. Arc is listed only when Firefox's migrator finds its profile (`Local State` readable in `User Data`), as for the other Chromium browsers.
+- Bookmarks, history and the password CSV step come through Firefox's own Arc migrator and the existing Chromium code. For Arc, the migrator's bookmarks are the sidebar itself (its spaces and Favorites as bookmark folders), so the "Bookmarks" and "Spaces and pinned tabs" rows exclude each other in the interface, and with the spaces ticked the bookmarks step is skipped: the same tabs would otherwise come in twice.
 - The kind "Spaces and pinned tabs" is offered only when `StorableSidebar.json` sits next to `User Data`. `parseArcSidebar` reads it (bounded to `ARC_SIDEBAR_MAX_BYTES`, never throws, skips unknown item kinds, tabs without an http(s) address and cyclic or broken links); `mapArcSidebar` maps it:
+  - each Arc profile's own spaces and Favorites (the sidebar's `profile` field, as Firefox's `ArcProfileMigrator` does);
   - space (name, colour) to a Hune space (name, free colour);
   - Favorites to pinned tabs of the first space;
   - pinned tabs to pinned tabs of the matching space, opened asleep.
-- A second import brings only the tabs not already brought (`hune.import.arcTabs`, `unseenArcTabs`); spaces already named the same are not made twice.
+- Imported spaces are added to the ones Hune already has (missing names only, up to six, never renaming the first space); in the first-launch tour they come first and the tour's spaces follow without repeats.
+- A second import brings only the tabs not already brought (`hune.import.arcTabs`, `unseenArcTabs`); a tab is marked brought only once it was really opened, and spaces already named the same are not made twice. What is kept is the first 128 bits of the SHA-256 of the tab's key (`arcKeyDigest`), at most 2,000 of them: no address, folder or space name of the sites the user had open in Arc sits in `prefs.js` in clear text.
 
 ## 5. Open points (to check on a real install with signed-in spaces)
 
 - The file was not on this machine, so the encoding of space colours (`customInfo`) and icons is unverified. `arcSpaceColor` takes the first `{red, green, blue}` (0 to 1) or `#rrggbb` it finds and otherwise leaves the colour to Hune; Arc's icons (emoji or symbol) are not mapped.
 - Folders: the tabs of an Arc folder open in their space as a collapsed tab group (a Hune folder) named after the folder; a nested folder is named by its path ("Work / Deep"), since tab groups do not nest. Pinned tabs cannot be grouped, so only tabs inside folders leave the pinned row. Not verified in a live window.
-- The whole flow (`autotest-import.ts`) has no scenario for Arc yet: it needs a running browser.
+- The whole flow has no permanent scenario in `autotest-import.ts` yet. It was run once (2026-12-15) in a packaged Windows build on a hand-made sidebar in a sandbox profile: two spaces already made, two Arc spaces, Favorites, a folder and a tab with an `ftp:` address. The spaces were added without renaming the first one and with its look untouched, the tabs opened in their spaces (pinned, the folder as a collapsed group), the `ftp:` tab was left out, only digests were kept, and a second import brought nothing. Not run on a real Arc install with signed-in spaces.
 
 ## 6. Layouts seen in community exporters (no account needed)
 

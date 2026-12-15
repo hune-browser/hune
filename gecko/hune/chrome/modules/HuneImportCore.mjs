@@ -1537,12 +1537,60 @@ export function arcUserDataCandidates(localAppData, packageNames = []) {
   return out;
 }
 
+/**
+ * Arc's sidebar file: `StorableSidebar.json` next to its `User Data` folder
+ * (Windows and macOS), "" when there is no folder.
+ *
+ * @param {string} userDataDir
+ * @returns {string}
+ */
+export function arcSidebarBeside(userDataDir) {
+  if (typeof userDataDir !== "string" || !userDataDir.trim()) return "";
+  const sep = userDataDir.includes("\\") ? "\\" : "/";
+  const parts = userDataDir.trim().replace(/[\\/]+$/, "").split(/[\\/]/);
+  if (parts.length < 2) return "";
+  parts.pop();
+  return [...parts, "StorableSidebar.json"].join(sep);
+}
+
 // ------------------------------------------------- Arc sidebar (StorableSidebar.json)
 
 export const ARC_SIDEBAR_MAX_BYTES = 64 * 1024 * 1024;
+export const ARC_DEFAULT_PROFILE = "Default";
 const ARC_MAX_DEPTH = 12;
 const ARC_MAX_ITEMS = 20000;
 const ARC_MAX_SPACES = 6;
+export const ARC_SEEN_MAX = 2000;
+
+/** The Chromium profile an Arc space or Favorites marker belongs to. */
+function arcProfileOf(value) {
+  if (typeof value === "string" && value.trim()) return value.trim();
+  const name = value?.custom?._0?.directoryBasename ??
+    value?.directoryBasename ?? value?.custom?._0 ?? value?._0;
+  return typeof name === "string" && name.trim()
+    ? name.trim()
+    : ARC_DEFAULT_PROFILE;
+}
+
+/** Unambiguous key of a mapped Arc tab, for the seen list. */
+export function arcTabKey(tab) {
+  return JSON.stringify([tab.space, tab.folder ?? [], tab.url]);
+}
+
+/**
+ * What is kept in the profile about a tab already brought: the first 128
+ * bits of the SHA-256 of its key, as hex. The addresses and names of the
+ * sites the user had open in Arc never sit in prefs.js in clear text.
+ */
+export async function arcKeyDigest(key) {
+  const bytes = new TextEncoder().encode(String(key));
+  const digest = new Uint8Array(
+    await crypto.subtle.digest("SHA-256", bytes),
+  );
+  return Array.from(digest.slice(0, 16))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
 
 /** Swift dictionaries come as a flat [k0, v0, k1, v1, ...] list. */
 function arcPairs(list) {
@@ -1575,7 +1623,7 @@ function arcTabOf(item) {
   if (!isObject(tab)) return null;
   const url = String(tab.savedURL ?? "").trim();
   if (!/^https?:\/\//i.test(url)) return null;
-  const title = String(tab.savedTitle ?? item.title ?? "").trim().slice(0, 200);
+  const title = String(tab.savedTitle || item.title || "").trim().slice(0, 200);
   return { url, title };
 }
 
@@ -1606,14 +1654,16 @@ function arcSpaceColor(info, depth = 0) {
  * anything that is not the expected shape gives an empty result. Never throws.
  *
  * @param {unknown} json
+ * @param {string} [profile] only this Arc profile's spaces and Favorites
  * @returns {{
- *   spaces: { name: string, color: string | null, items: ArcNode[] }[],
- *   favorites: { url: string, title: string }[],
+ *   spaces: { name: string, profile: string, color: string | null, items: ArcNode[] }[],
+ *   favorites: { url: string, title: string, profile: string }[],
  * }}
  * where ArcNode is { url, title } for a tab or { folder: string, items: ArcNode[] }.
  */
-export function parseArcSidebar(json) {
+export function parseArcSidebar(json, profile = "") {
   const empty = { spaces: [], favorites: [] };
+  const wanted = typeof profile === "string" ? profile : "";
   try {
     const containers = arcPairs(json?.sidebar?.containers);
     // The container with the spaces and the most items (community parsers
@@ -1644,9 +1694,10 @@ export function parseArcSidebar(json) {
         seen.add(id);
         const item = items.get(id);
         if (!item) return [];
-        const ids = Array.isArray(item.childrenIds)
+        let ids = Array.isArray(item.childrenIds)
           ? item.childrenIds.filter((c) => typeof c === "string")
-          : (children.get(id) ?? []);
+          : [];
+        if (!ids.length) ids = children.get(id) ?? [];
         const out = [];
         for (const childId of ids) {
           const child = items.get(childId);
@@ -1655,6 +1706,8 @@ export function parseArcSidebar(json) {
           if (tab) {
             seen.add(childId);
             out.push(tab);
+          } else if (isObject(child.data?.splitView)) {
+            out.push(...visit(childId, depth + 1));
           } else if (isObject(child.data?.list) || String(child.title ?? "").trim()) {
             const inner = visit(childId, depth + 1);
             if (inner.length) {
@@ -1663,9 +1716,6 @@ export function parseArcSidebar(json) {
                 items: inner,
               });
             }
-          } else if (isObject(child.data?.splitView)) {
-            const inner = visit(childId, depth + 1);
-            out.push(...inner.filter((n) => n.url));
           }
         }
         return out;
@@ -1674,15 +1724,19 @@ export function parseArcSidebar(json) {
     };
 
     const favorites = [];
-    for (const [, id] of arcPairs(global.topAppsContainerIDs)) {
+    for (const [marker, id] of arcPairs(global.topAppsContainerIDs)) {
       if (typeof id !== "string") continue;
+      const spaceProfile = arcProfileOf(marker);
+      if (wanted && spaceProfile !== wanted) continue;
       const flat = (nodes) => nodes.flatMap((n) => n.url ? [n] : flat(n.items));
-      favorites.push(...flat(walk(id)));
+      favorites.push(...flat(walk(id)).map((f) => ({ ...f, profile: spaceProfile })));
     }
 
     const spaces = [];
     for (const [, space] of arcEntries(global.spaces)) {
       if (!isObject(space) || spaces.length >= ARC_MAX_SPACES) continue;
+      const spaceProfile = arcProfileOf(space.profile);
+      if (wanted && spaceProfile !== wanted) continue;
       const name = String(space.title ?? "").trim().slice(0, 40);
       // newContainerIDs: [{ pinned: ... }, id, { unpinned: ... }, id]; older
       // files: ["pinned", id, "unpinned", id] in containerIDs.
@@ -1692,6 +1746,7 @@ export function parseArcSidebar(json) {
       if (!name && !pinnedId) continue;
       spaces.push({
         name,
+        profile: spaceProfile,
         color: arcSpaceColor(space.customInfo),
         items: pinnedId ? walk(pinnedId) : [],
       });
@@ -1708,28 +1763,40 @@ export function parseArcSidebar(json) {
  * own), and the folders to make. Spaces without a name are dropped, and the
  * Favorites with them when no space is left.
  *
+ * @param {{ spaces?: any[], favorites?: any[] }} parsed
+ * @param {string} [profile] only this Arc profile's spaces and Favorites
  * @returns {{
  *   spaces: { name: string, color?: string }[],
  *   tabs: { url: string, title: string, space: string, folder: string[] }[],
  * }}
  */
-export function mapArcSidebar(parsed) {
+export function mapArcSidebar(parsed, profile = "") {
+  const wanted = typeof profile === "string" ? profile : "";
+  const sameProfile = (p) =>
+    !wanted || (p ?? ARC_DEFAULT_PROFILE) === wanted;
   const spaces = [];
   const tabs = [];
   const seen = new Set();
-  const named = (parsed?.spaces ?? []).filter((s) => s.name);
+  const tabKeys = new Set();
+  const named = (parsed?.spaces ?? []).filter((s) =>
+    s?.name && sameProfile(s.profile)
+  );
   for (const s of named) {
-    if (seen.has(s.name)) continue;
+    if (spaces.length >= ARC_MAX_SPACES || seen.has(s.name)) continue;
     seen.add(s.name);
     spaces.push(s.color ? { name: s.name, color: s.color } : { name: s.name });
   }
   const push = (url, title, space, folder) => {
-    if (!tabs.some((t) => t.space === space && t.url === url && t.folder.join("/") === folder.join("/"))) {
-      tabs.push({ url, title, space, folder });
-    }
+    const tab = { url, title, space, folder };
+    const key = arcTabKey(tab);
+    if (tabKeys.has(key)) return;
+    tabKeys.add(key);
+    tabs.push(tab);
   };
   if (spaces.length) {
-    for (const f of parsed.favorites ?? []) push(f.url, f.title, spaces[0].name, []);
+    for (const f of parsed?.favorites ?? []) {
+      if (sameProfile(f?.profile)) push(f.url, f.title, spaces[0].name, []);
+    }
   }
   const place = (nodes, space, folder) => {
     for (const n of nodes) {
@@ -1743,26 +1810,43 @@ export function mapArcSidebar(parsed) {
   return { spaces, tabs };
 }
 
-const ARC_SEEN_MAX = 2000;
+/** Adds seen keys to the list, newest last, deduplicated, at most ARC_SEEN_MAX. */
+export function mergeArcSeen(seen, keys) {
+  const known = new Set(
+    Array.isArray(seen) ? seen.filter((k) => typeof k === "string") : [],
+  );
+  const out = [...known];
+  for (const key of Array.isArray(keys) ? keys : []) {
+    if (typeof key !== "string" || known.has(key)) continue;
+    known.add(key);
+    out.push(key);
+  }
+  return out.slice(-ARC_SEEN_MAX);
+}
 
 /**
- * The mapped Arc tabs an earlier import did not bring (`seen`: the keys it
- * kept), and the keys to keep now, newest last, at most ARC_SEEN_MAX.
+ * The mapped Arc tabs an earlier import did not bring (`seen`: the digests
+ * it kept), the digests to keep now, and the digest of each fresh tab in
+ * the same order, newest last, at most ARC_SEEN_MAX. A tab given a `key`
+ * (its digest, see arcKeyDigest) is compared on it; without one the key is
+ * the plain one.
  */
 export function unseenArcTabs(tabs, seen) {
   const known = new Set(
     Array.isArray(seen) ? seen.filter((k) => typeof k === "string") : [],
   );
   const fresh = [];
+  const freshKeys = [];
   const keys = [...known];
   for (const tab of tabs) {
-    const key = `${tab.space}
-${tab.folder.join("/")}
-${tab.url}`;
+    const key = typeof tab.key === "string" && tab.key
+      ? tab.key
+      : arcTabKey(tab);
     if (known.has(key)) continue;
     known.add(key);
     keys.push(key);
     fresh.push(tab);
+    freshKeys.push(key);
   }
-  return { fresh, keys: keys.slice(-ARC_SEEN_MAX) };
+  return { fresh, freshKeys, keys: keys.slice(-ARC_SEEN_MAX) };
 }

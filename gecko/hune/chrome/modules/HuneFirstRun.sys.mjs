@@ -28,6 +28,7 @@ import {
   dataUrlOf,
   hostAllowed,
   iconRequestAllowed,
+  mergeArcSeen,
   readBounded,
   withTimeout,
 } from "./HuneImportCore.mjs";
@@ -194,6 +195,56 @@ export const MAX_SPACES = 6;
 export const WORKSPACE_TAB_ATTRIBUTE = "floorpWorkspaceId";
 export const WORKSPACES_PREF = "hune.workspaces.v4.store";
 export const LOOKS_PREF = "hune.spaces.looks";
+
+/**
+ * Two space lists merged in order: the first list wins, names trimmed and
+ * unique, at most MAX_SPACES. An imported space list comes first so its tabs
+ * keep their space when the tour's spaces are added.
+ */
+export function mergeSpaceSpecs(first, second) {
+  const out = [];
+  const seen = new Set();
+  for (const list of [first, second]) {
+    for (const value of list ?? []) {
+      const spec = typeof value === "string" ? { name: value } : value;
+      if (!spec || typeof spec !== "object") continue;
+      const name = String(spec.name ?? "").trim().slice(0, 40);
+      if (!name || seen.has(name) || out.length >= MAX_SPACES) continue;
+      seen.add(name);
+      out.push({ ...spec, name });
+    }
+  }
+  return out;
+}
+
+function readSpaceStore(storeText) {
+  let store = {};
+  try {
+    store = JSON.parse(storeText || "{}");
+  } catch (_) { /* nothing in the store yet */ }
+  const data = Array.isArray(store.data) ? store.data : [];
+  const names = new Set();
+  for (const [, ws] of data) {
+    if (typeof ws?.name === "string") names.add(ws.name);
+  }
+  const count = Array.isArray(store.order) ? store.order.length : data.length;
+  return { names, count };
+}
+
+/** The specs whose space is not in the store yet, as many as six allow. */
+export function missingSpaceSpecs(storeText, specs) {
+  const { names, count } = readSpaceStore(storeText);
+  let room = Math.max(0, MAX_SPACES - count);
+  const out = [];
+  for (const spec of specs) {
+    const name = String(spec?.name ?? "").trim();
+    if (!name || names.has(name) || room <= 0) continue;
+    names.add(name);
+    room--;
+    out.push(spec);
+  }
+  return out;
+}
 
 /**
  * Icons (24 px grid, stroke only) and colours a space can have: the same as
@@ -489,7 +540,14 @@ export function offScreen(
     y + h <= top;
 }
 
-const pending = { tabs: [], spaces: null, spaceTabs: [], watching: false };
+const pending = {
+  tabs: [],
+  spaces: null,
+  appendSpaces: [],
+  spaceTabs: [],
+  spaceSeenPref: "",
+  watching: false,
+};
 let tourOpen = false;
 
 function browserWindows() {
@@ -712,7 +770,7 @@ function readyBrowserWindow() {
 }
 
 /** Imported tabs, sleeping until selected; pinned ones stay pinned. */
-export function openTabs(win, tabs) {
+export function openTabs(win, tabs, onOpened) {
   const principal = Services.scriptSecurityManager.getSystemPrincipal();
   let count = 0;
   const folders = new Map();
@@ -734,6 +792,11 @@ ${tab.folder}`;
         folders.get(key).tabs.push(added);
       }
       count++;
+      if (onOpened) {
+        try {
+          onOpened(tab);
+        } catch (_) { /* the tab is open; the callback has no say */ }
+      }
     } catch (_) { /* one bad entry does not stop the others */ }
   }
   // A folder is a tab group (pinned tabs cannot be grouped); a nested Arc
@@ -747,30 +810,86 @@ ${tab.folder}`;
   return count;
 }
 
-/** Sends the first spaces once the spaces bar is drawn (up to 10 s). */
-function sendSpaces(win, specs, tabs = [], tries = 0) {
+/**
+ * Sends the first spaces once the spaces bar is drawn (up to 10 s).
+ * `append` only adds the missing names, without renaming an existing space;
+ * its looks and tabs are limited to the spaces that exist or are added.
+ */
+function sendSpaces(
+  win,
+  specs,
+  tabs = [],
+  append = false,
+  seenPref = "",
+  tries = 0,
+) {
   if (win.closed) return;
   if (!win.document.getElementById("hune-spaces") && tries < 40) {
-    win.setTimeout(() => sendSpaces(win, specs, tabs, tries + 1), 250);
+    win.setTimeout(
+      () => sendSpaces(win, specs, tabs, append, seenPref, tries + 1),
+      250,
+    );
     return;
   }
-  win.dispatchEvent(
-    new win.CustomEvent(SPACES_EVENT, {
-      detail: JSON.stringify(specs.map((s) => s.name)),
-    }),
+  let toSend = specs;
+  if (append) {
+    const storeText = Services.prefs.getStringPref(WORKSPACES_PREF, "{}");
+    const { names } = readSpaceStore(storeText);
+    toSend = missingSpaceSpecs(storeText, specs);
+    const allowed = new Set(names);
+    for (const spec of toSend) allowed.add(spec.name);
+    if (tabs.length) {
+      tabs = tabs.filter((tab) => !tab.space || allowed.has(tab.space));
+    }
+  }
+  if (toSend.length) {
+    win.dispatchEvent(
+      new win.CustomEvent(SPACES_EVENT, {
+        detail: append
+          ? JSON.stringify({ append: true, names: toSend.map((s) => s.name) })
+          : JSON.stringify(toSend.map((s) => s.name)),
+      }),
+    );
+    if (toSend.some((s) => s.color || s.icon)) keepLooks(win, toSend);
+  }
+  if (tabs.length) placeSpaceTabs(win, tabs, seenPref);
+}
+
+/** Keeps the keys of the tabs really opened in `seenPref` (JSON list). */
+function saveSeenKeys(seenPref, tabs) {
+  const added = tabs.map((t) => t.key).filter((k) => typeof k === "string");
+  if (!added.length) return;
+  let seen = [];
+  try {
+    seen = JSON.parse(Services.prefs.getStringPref(seenPref, "[]"));
+  } catch (_) { /* nothing kept yet */ }
+  Services.prefs.setStringPref(
+    seenPref,
+    JSON.stringify(mergeArcSeen(seen, added)),
   );
-  if (specs.some((s) => s.color || s.icon)) keepLooks(win, specs);
-  if (tabs.length) placeSpaceTabs(win, tabs);
 }
 
 /** Opens the imported tabs in their spaces once the spaces are in the store (up to 10 s). */
-function placeSpaceTabs(win, tabs, tries = 0) {
-  const r = tabsInSpaces(Services.prefs.getStringPref(WORKSPACES_PREF, "{}"), tabs);
+function placeSpaceTabs(win, tabs, seenPref = "", tries = 0) {
+  const r = tabsInSpaces(
+    Services.prefs.getStringPref(WORKSPACES_PREF, "{}"),
+    tabs,
+  );
   if (r.waiting && tries < 40 && !win.closed) {
-    win.setTimeout(() => placeSpaceTabs(win, tabs, tries + 1), 250);
+    win.setTimeout(() => placeSpaceTabs(win, tabs, seenPref, tries + 1), 250);
     return;
   }
-  if (!win.closed) openTabs(win, r.placed);
+  if (!win.closed) {
+    const opened = [];
+    openTabs(win, r.placed, (tab) => opened.push(tab));
+    if (opened.length && seenPref) {
+      try {
+        saveSeenKeys(seenPref, opened);
+      } catch (e) {
+        console.error(TAG, "seen tabs", e);
+      }
+    }
+  }
 }
 
 /**
@@ -807,10 +926,22 @@ function parseLooks(text) {
 function applyPending(win) {
   const tabs = pending.tabs.splice(0);
   if (tabs.length) openTabs(win, tabs);
-  const specs = pending.spaces;
+  const tourSpecs = pending.spaces;
   pending.spaces = null;
+  const extraSpecs = pending.appendSpaces.splice(0);
+  let specs = tourSpecs;
+  let append = false;
+  if (tourSpecs?.length) {
+    // An imported space list comes first, then the tour's spaces.
+    specs = mergeSpaceSpecs(extraSpecs, tourSpecs);
+  } else if (extraSpecs.length) {
+    specs = extraSpecs;
+    append = true;
+  }
   const spaceTabs = pending.spaceTabs.splice(0);
-  if (specs?.length) sendSpaces(win, specs, spaceTabs);
+  const seenPref = pending.spaceSeenPref;
+  pending.spaceSeenPref = "";
+  if (specs?.length) sendSpaces(win, specs, spaceTabs, append, seenPref);
 }
 
 function watch() {
@@ -837,11 +968,32 @@ export function addTabs(tabs) {
   return Math.min(tabs.length, MAX_TABS);
 }
 
-/** The first spaces: now, or in the browser window once it opens. */
-export function setupSpaces(spaces, tabs = []) {
-  if (!spaces.length) return;
-  pending.spaces = spaces.map((s) => (typeof s === "string" ? { name: s } : s));
-  if (tabs.length) pending.spaceTabs = tabs.slice(0, MAX_TABS);
+/**
+ * The first spaces: now, or in the browser window once it opens.
+ * `options.append`: an import's spaces, added without renaming or changing
+ * the existing ones. `options.seenPref`: a pref where the keys of the tabs
+ * really opened are kept once they are placed.
+ */
+export function setupSpaces(spaces, tabs = [], options = {}) {
+  const specs = mergeSpaceSpecs(spaces, []);
+  if (!specs.length) return;
+  const append = options?.append === true;
+  if (append) {
+    if (pending.spaces) {
+      pending.spaces = mergeSpaceSpecs(pending.spaces, specs);
+    } else {
+      pending.appendSpaces = mergeSpaceSpecs(pending.appendSpaces, specs);
+    }
+  } else {
+    pending.spaces = mergeSpaceSpecs(pending.appendSpaces, specs);
+    pending.appendSpaces = [];
+  }
+  if (tabs.length) {
+    pending.spaceTabs = tabs.slice(0, MAX_TABS);
+    pending.spaceSeenPref = typeof options?.seenPref === "string"
+      ? options.seenPref
+      : "";
+  }
   deliver();
 }
 

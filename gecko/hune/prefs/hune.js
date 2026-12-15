@@ -530,7 +530,8 @@ pref("hune.menus.hidden", "context_reopenInContainer,context-openlinkinuserconte
 pref("hune.spaces.snapshots", "");
 
 // Arc import (hune/chrome/pages/import.js): the Arc tabs already brought, as
-// a JSON list of keys, so a second import does not open them again.
+// a JSON list of digests (the first 128 bits of their key's SHA-256, hex), so
+// a second import does not open them again. No address is kept here.
 pref("hune.import.arcTabs", "[]");
 
 // Default browser reminder (hune/chrome/modules/HuneDefaultReminder.sys.mjs):

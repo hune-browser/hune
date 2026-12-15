@@ -15,7 +15,11 @@ import {
   amoApiUrl,
   amoEquivalent,
   amoPackageUrl,
+  ARC_DEFAULT_PROFILE,
   ARC_PACKAGE_PREFIX,
+  arcKeyDigest,
+  arcSidebarBeside,
+  arcTabKey,
   arcUserDataCandidates,
   bestIcon,
   chromiumExtension,
@@ -54,6 +58,7 @@ import {
   isPublicHost,
   mapArcSidebar,
   MAX_VISITS_PER_PAGE,
+  mergeArcSeen,
   parseArcSidebar,
   parseIconLinks,
   readBounded,
@@ -1740,6 +1745,33 @@ Deno.test("Arc Step A: Arc is a Chromium source and matches the Packages prefix 
     importJs.includes("arcUserDataCandidates("),
     "chromiumProfileDir uses arcUserDataCandidates",
   );
+  assert(
+    /setupSpaces\([\s\S]*?\{\s*append:\s*true,\s*seenPref:\s*ARC_SEEN_PREF\s*\}/
+      .test(
+        importJs,
+      ),
+    "imported spaces are appended and seen keys kept after placement",
+  );
+  assert(
+    /importArcSpaces\(profile\.id\)/.test(importJs),
+    "Arc spaces are filtered by profile",
+  );
+  assert(
+    /arcRowsExclusive\(source, profile, kindsBox/.test(importJs) &&
+      /arcRowsExclusive\(source, profile, what/.test(importJs),
+    "Arc's bookmarks and spaces rows exclude each other in both pages",
+  );
+  assert(
+    /const arcSpaces = source\.key === "arc" && kinds\.includes\("spaces"\)/
+      .test(
+        importJs,
+      ),
+    "with Arc's spaces ticked, its bookmarks step is skipped",
+  );
+  assert(
+    /await core\.arcKeyDigest\(core\.arcTabKey\(tab\)\)/.test(importJs),
+    "what is kept about a tab is a digest, not its address",
+  );
   assertEquals(ARC_PACKAGE_PREFIX, "TheBrowserCompany.Arc_");
   assertEquals(
     arcUserDataCandidates("C:\\Users\\test\\AppData\\Local", [
@@ -1758,6 +1790,60 @@ Deno.test("Arc Step A: Arc is a Chromium source and matches the Packages prefix 
     ["C:\\Users\\test\\AppData\\Local\\Arc\\User Data"],
   );
   assertEquals(arcUserDataCandidates("", ["TheBrowserCompany.Arc_x"]), []);
+  // The sidebar sits next to User Data, on Windows as on macOS.
+  assertEquals(
+    arcSidebarBeside(
+      "C:\\Users\\test\\AppData\\Local\\Packages\\TheBrowserCompany.Arc_x\\LocalCache\\Local\\Arc\\User Data",
+    ),
+    "C:\\Users\\test\\AppData\\Local\\Packages\\TheBrowserCompany.Arc_x\\LocalCache\\Local\\Arc\\StorableSidebar.json",
+  );
+  assertEquals(
+    arcSidebarBeside("/Users/test/Library/Application Support/Arc/User Data"),
+    "/Users/test/Library/Application Support/Arc/StorableSidebar.json",
+  );
+  assertEquals(arcSidebarBeside(""), "");
+  assertEquals(arcSidebarBeside("User Data"), "");
+});
+
+Deno.test("Arc Step C: what is kept about a tab already brought is a digest, never its address", async () => {
+  const tab = {
+    url: "https://secret.example/path?q=1",
+    title: "Secret",
+    space: "Alpha",
+    folder: [],
+  };
+  const key = arcTabKey(tab);
+  assert(
+    key.includes("secret.example"),
+    "the plain key is only used in memory",
+  );
+  const digest = await arcKeyDigest(key);
+  assertEquals(digest.length, 32);
+  assert(/^[0-9a-f]{32}$/.test(digest));
+  assert(!digest.includes("secret"));
+  assertEquals(
+    await arcKeyDigest(key),
+    digest,
+    "the same tab gives the same digest",
+  );
+  assertNotEquals(
+    await arcKeyDigest(arcTabKey({ ...tab, url: "https://other.example/" })),
+    digest,
+  );
+  // A second import compares the digests.
+  const first = unseenArcTabs([{ ...tab, key: digest }], []);
+  assertEquals(first.fresh.length, 1);
+  assertEquals(first.freshKeys, [digest]);
+  assertEquals(unseenArcTabs([{ ...tab, key: digest }], first.keys).fresh, []);
+  assertEquals(
+    unseenArcTabs([{
+      ...tab,
+      key: await arcKeyDigest(arcTabKey({ ...tab, folder: ["Work"] })),
+    }], first.keys)
+      .fresh.length,
+    1,
+    "the same address in another folder is another tab",
+  );
 });
 
 const arcFixture = () => ({
@@ -1870,7 +1956,11 @@ const arcFixture = () => ({
 
 Deno.test("Arc Step B: the sidebar parser reads spaces, nested folders and Favorites, skipping what it cannot place", () => {
   const p = parseArcSidebar(arcFixture());
-  assertEquals(p.favorites, [{ url: "https://fav.example/", title: "Fav" }]);
+  assertEquals(p.favorites, [{
+    url: "https://fav.example/",
+    title: "Fav",
+    profile: ARC_DEFAULT_PROFILE,
+  }]);
   assertEquals(p.spaces.map((s) => s.name), ["Alpha", "Beta"]);
   assertEquals(p.spaces[0].color, "#ff0080");
   assertEquals(p.spaces[1].color, null);
@@ -1935,7 +2025,14 @@ Deno.test("Arc Step C: a second import brings only the tabs the first did not", 
     folder: [],
   }], first.keys);
   assertEquals(more.fresh.map((t) => t.url), ["https://n.example/"]);
+  assertEquals(more.freshKeys.length, 1);
+  assertEquals(more.freshKeys[0], more.keys.at(-1));
   assertEquals(unseenArcTabs(tabs, "garbage").fresh.length, 2);
+  assertEquals(
+    mergeArcSeen(["a", "b"], ["b", "c", "a", 3]),
+    ["a", "b", "c"],
+  );
+  assertEquals(mergeArcSeen([], ["x"]), ["x"]);
 });
 
 Deno.test("Arc Step B: the layout the community exporters read also parses (newContainerIDs, no global marker, titled folders)", () => {
@@ -1978,4 +2075,143 @@ Deno.test("Arc Step B: the layout the community exporters read also parses (newC
     folder: "Docs",
     items: [{ url: "https://a.example/", title: "A" }],
   });
+});
+
+Deno.test("Arc Step B: spaces and Favorites are filtered by Arc profile", () => {
+  const json = {
+    sidebar: {
+      containers: [
+        { global: {} },
+        {
+          items: [
+            "tf",
+            {
+              id: "tf",
+              parentID: null,
+              childrenIds: ["fav"],
+              data: { list: {} },
+            },
+            "fav",
+            {
+              id: "fav",
+              parentID: "tf",
+              data: {
+                tab: {
+                  savedURL: "https://fav.example/",
+                  savedTitle: "Fav",
+                },
+              },
+            },
+            "pinD",
+            {
+              id: "pinD",
+              parentID: null,
+              childrenIds: ["td"],
+              data: { list: {} },
+            },
+            "td",
+            {
+              id: "td",
+              parentID: "pinD",
+              data: {
+                tab: { savedURL: "https://d.example/", savedTitle: "D" },
+              },
+            },
+            "pinP",
+            {
+              id: "pinP",
+              parentID: null,
+              childrenIds: ["tp"],
+              data: { list: {} },
+            },
+            "tp",
+            {
+              id: "tp",
+              parentID: "pinP",
+              data: {
+                tab: { savedURL: "https://p.example/", savedTitle: "P" },
+              },
+            },
+          ],
+          topAppsContainerIDs: [
+            { custom: { _0: { directoryBasename: "Profile 1" } } },
+            "tf",
+            { custom: { _0: { directoryBasename: "Default" } } },
+            "tf",
+          ],
+          spaces: [
+            "sP",
+            {
+              id: "sP",
+              title: "Perso",
+              profile: {
+                custom: { _0: { directoryBasename: "Profile 1" } },
+              },
+              containerIDs: ["pinned", "pinP"],
+            },
+            "sD",
+            {
+              id: "sD",
+              title: "Default space",
+              containerIDs: ["pinned", "pinD"],
+            },
+          ],
+        },
+      ],
+    },
+  };
+  const one = parseArcSidebar(json, "Profile 1");
+  assertEquals(one.spaces.map((s) => s.name), ["Perso"]);
+  assertEquals(one.favorites.map((f) => f.profile), ["Profile 1"]);
+  const def = parseArcSidebar(json, "Default");
+  assertEquals(def.spaces.map((s) => s.name), ["Default space"]);
+  assertEquals(def.favorites.map((f) => f.profile), ["Default"]);
+  const mapped = mapArcSidebar(one, "Profile 1");
+  assertEquals(mapped.spaces, [{ name: "Perso" }]);
+  assertEquals(mapped.tabs.map((t) => t.url), [
+    "https://fav.example/",
+    "https://p.example/",
+  ]);
+  assertEquals(
+    mapArcSidebar(parseArcSidebar(json, "Default"), "Default").tabs.map((t) =>
+      t.url
+    ),
+    ["https://fav.example/", "https://d.example/"],
+  );
+  assertEquals(parseArcSidebar(json, "Missing"), {
+    spaces: [],
+    favorites: [],
+  });
+});
+
+Deno.test("Arc Step B: empty childrenIds fall back to parentID children; an empty title takes the other one", () => {
+  const json = {
+    sidebar: {
+      containers: [
+        {
+          items: [
+            "pin",
+            { id: "pin", childrenIds: [], data: { list: {} } },
+            "t",
+            {
+              id: "t",
+              parentID: "pin",
+              title: "Item title",
+              data: { tab: { savedURL: "https://a.example/", savedTitle: "" } },
+            },
+          ],
+          spaces: [{
+            id: "s",
+            title: "S",
+            containerIDs: ["pinned", "pin"],
+          }],
+        },
+      ],
+    },
+  };
+  const p = parseArcSidebar(json);
+  assertEquals(p.spaces[0].items, [{
+    url: "https://a.example/",
+    title: "Item title",
+  }]);
 });
