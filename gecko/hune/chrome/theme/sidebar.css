@@ -49,9 +49,29 @@
   background-color: var(--hune-hover) !important;
 }
 
-/* The close button only on the selected or hovered tab. */
+/* The close button only on the selected or hovered tab; on hover it shows
+   after --hune-close-delay-row (misc.css), so a pointer that comes to click
+   the row never finds the x under it (#138). Hidden, it is not a target. */
 :root[hune-theme] #vertical-tabs .tabbrowser-tab:not([selected], :hover) .tab-close-button {
   visibility: hidden !important;
+}
+
+/* Firefox pulls the x over the row's edge with a negative margin: it keeps
+   clear of the edge here, and sits further in on the selected tab (#138). */
+:root[hune-theme] #vertical-tabs .tabbrowser-tab:not([pinned]) .tab-close-button {
+  margin-inline-end: 6px !important;
+}
+
+:root[hune-theme] #vertical-tabs .tabbrowser-tab[selected]:not([pinned]) .tab-close-button {
+  margin-inline-end: 12px !important;
+}
+
+/* No hover on touch: the x is never shown there, a tap on the row must not
+   close the tab (#138). */
+@media (hover: none) {
+  :root[hune-theme] #vertical-tabs .tabbrowser-tab .tab-close-button {
+    visibility: hidden !important;
+  }
 }
 
 :root[hune-theme] .tabbrowser-tab .tab-background {
