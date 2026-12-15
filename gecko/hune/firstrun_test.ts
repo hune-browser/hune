@@ -27,6 +27,7 @@ import {
   MAX_TABS,
   offScreen,
   openModal,
+  openTabs,
   remoteAction,
   setupSpaces,
   shouldOpen,
@@ -967,4 +968,69 @@ Deno.test("Arc: imported tabs find their space by name and wait for spaces not y
   assertEquals(r.placed.map((t) => t.spaceId), ["id-a", "id-b", null]);
   assertEquals(r.waiting, 1);
   assertEquals(tabsInSpaces("not json", tabs).waiting, 3);
+});
+
+Deno.test("Arc: tabs of a folder become one collapsed tab group per space and folder, the others stay pinned", () => {
+  const g = globalThis as { Services?: unknown };
+  g.Services = { scriptSecurityManager: { getSystemPrincipal: () => ({}) } };
+  const groups: { label: string; n: number; collapsed?: boolean }[] = [];
+  const mk = () => {
+    const attrs: Record<string, string> = {};
+    return {
+      attrs,
+      pinned: false,
+      setAttribute: (k: string, v: string) => attrs[k] = v,
+    };
+  };
+  const win = {
+    gBrowser: {
+      addTab: mk,
+      pinTab: (t: { pinned: boolean }) => t.pinned = true,
+      addTabGroup: (tabs: unknown[], o: { label: string }) => {
+        const grp = { label: o.label, n: tabs.length } as typeof groups[number];
+        groups.push(grp);
+        return grp;
+      },
+    },
+  };
+  try {
+    const n = openTabs(win, [
+      {
+        url: "https://a.example/",
+        title: "A",
+        spaceId: "s1",
+        pinned: true,
+        folder: "",
+      },
+      {
+        url: "https://b.example/",
+        title: "B",
+        spaceId: "s1",
+        pinned: false,
+        folder: "Work",
+      },
+      {
+        url: "https://c.example/",
+        title: "C",
+        spaceId: "s1",
+        pinned: false,
+        folder: "Work",
+      },
+      {
+        url: "https://d.example/",
+        title: "D",
+        spaceId: "s2",
+        pinned: false,
+        folder: "Work",
+      },
+    ]);
+    assertEquals(n, 4);
+    assertEquals(groups.map((x) => [x.label, x.n, x.collapsed]), [[
+      "Work",
+      2,
+      true,
+    ], ["Work", 1, true]]);
+  } finally {
+    delete g.Services;
+  }
 });

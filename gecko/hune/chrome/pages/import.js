@@ -148,7 +148,13 @@
       seen = JSON.parse(Services.prefs.getStringPref(ARC_SEEN_PREF, "[]"));
     } catch (_) { /* nothing kept yet */ }
     const { fresh, keys } = core.unseenArcTabs(tabs, seen);
-    firstRun.setupSpaces(spaces, fresh.map((t) => ({ url: t.url, title: t.title, space: t.space, pinned: true })));
+    firstRun.setupSpaces(spaces, fresh.map((t) => ({
+      url: t.url,
+      title: t.title,
+      space: t.space,
+      pinned: !t.folder.length,
+      folder: t.folder.join(" / "),
+    })));
     Services.prefs.setStringPref(ARC_SEEN_PREF, JSON.stringify(keys));
     return fresh.length;
   }

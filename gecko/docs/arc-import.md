@@ -72,7 +72,7 @@ Because `StorableSidebar.json` does not exist on disk in this machine's Arc inst
 ## 5. Open points (to check on a real install with signed-in spaces)
 
 - The file was not on this machine, so the encoding of space colours (`customInfo`) and icons is unverified. `arcSpaceColor` takes the first `{red, green, blue}` (0 to 1) or `#rrggbb` it finds and otherwise leaves the colour to Hune; Arc's icons (emoji or symbol) are not mapped.
-- Folders are read and kept nested by the parser and the mapping (`tabs[].folder`), but the browser side opens the tabs flat in their space for now: creating Hune tab folders needs a live window (`hune-tabs`) and is not done.
+- Folders: the tabs of an Arc folder open in their space as a collapsed tab group (a Hune folder) named after the folder; a nested folder is named by its path ("Work / Deep"), since tab groups do not nest. Pinned tabs cannot be grouped, so only tabs inside folders leave the pinned row. Not verified in a live window.
 - The whole flow (`autotest-import.ts`) has no scenario for Arc yet: it needs a running browser.
 
 ## 6. Layouts seen in community exporters (no account needed)

@@ -715,6 +715,7 @@ function readyBrowserWindow() {
 export function openTabs(win, tabs) {
   const principal = Services.scriptSecurityManager.getSystemPrincipal();
   let count = 0;
+  const folders = new Map();
   for (const tab of tabs.slice(0, MAX_TABS)) {
     try {
       const added = win.gBrowser.addTab(tab.url, {
@@ -726,8 +727,22 @@ export function openTabs(win, tabs) {
       });
       if (tab.spaceId) added.setAttribute(WORKSPACE_TAB_ATTRIBUTE, tab.spaceId);
       if (tab.pinned) win.gBrowser.pinTab(added);
+      if (tab.folder && !tab.pinned) {
+        const key = `${tab.spaceId ?? ""}
+${tab.folder}`;
+        if (!folders.has(key)) folders.set(key, { label: tab.folder, tabs: [] });
+        folders.get(key).tabs.push(added);
+      }
       count++;
     } catch (_) { /* one bad entry does not stop the others */ }
+  }
+  // A folder is a tab group (pinned tabs cannot be grouped); a nested Arc
+  // folder is named by its path.
+  for (const { label, tabs: members } of folders.values()) {
+    try {
+      const group = win.gBrowser.addTabGroup(members, { label, insertBefore: members[0] });
+      if (group) group.collapsed = true;
+    } catch (_) { /* the tabs stay, ungrouped */ }
   }
   return count;
 }
