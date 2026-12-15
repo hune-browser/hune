@@ -32,6 +32,7 @@ import {
   placeUrlbar,
 } from "../topbar.ts";
 import { sleepingTitle } from "../sleeping-titles.ts";
+import { faviconBox } from "../favicon.ts";
 import {
   EXIT_WAIT_MS,
   inFullScreen,
@@ -579,12 +580,32 @@ function testPaletteKey(): void {
   assertEquals(paletteKey(false, true), "firefox", "palette off, full screen");
 }
 
+function testFaviconBox(): void {
+  // Tabbrowser rasterizes an SVG favicon at floor(16 x dpr) device px: the
+  // box is that size in css px, so the raster is drawn 1:1.
+  assertEquals(faviconBox(1), "16px", "100 %");
+  assertEquals(faviconBox(1.25), "16px", "125 %");
+  assertEquals(faviconBox(1.5), "16px", "150 %");
+  assertEquals(faviconBox(2), "16px", "200 %");
+  assertEquals(faviconBox(0.9), "15.555555555555555px", "90 %");
+  assertEquals(faviconBox(0.875), "16px", "87.5 %");
+  assertEquals(faviconBox(1.1), "15.454545454545453px", "110 %");
+  // The device px are whole numbers whatever the ratio.
+  for (const dpr of [0.9, 1, 1.1, 1.25, 1.5, 1.75, 2]) {
+    const device = parseFloat(faviconBox(dpr)) * dpr;
+    assertEquals(Math.abs(device - Math.round(device)) < 1e-9, true, `${dpr}`);
+  }
+  assertEquals(faviconBox(0), "16px", "no ratio");
+  assertEquals(faviconBox(Number.NaN), "16px", "unknown ratio");
+}
+
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
     { name: "inlineSpan (right to left)", fn: testInlineSpan },
     { name: "leaveFullScreen", fn: testLeaveFullScreen },
     { name: "inFullScreen", fn: testInFullScreen },
     { name: "paletteKey", fn: testPaletteKey },
+    { name: "favicon box at a device pixel ratio", fn: testFaviconBox },
     { name: "parseMode", fn: testParseMode },
     { name: "resolveTheme", fn: testResolveTheme },
     { name: "nextMode", fn: testNextMode },
