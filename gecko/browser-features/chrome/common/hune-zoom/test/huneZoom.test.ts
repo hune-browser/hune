@@ -5,6 +5,7 @@ import {
   anchoredOffset,
   clampScale,
   MAX_SCALE,
+  pageOwnsGesture,
   wheelScale,
 } from "../../../../../hune/chrome/actors/HuneZoomMath.sys.mjs";
 import {
@@ -30,10 +31,21 @@ function testAnchor(): void {
   assertEquals([at.x, at.y].join(), "400,250", "point stays under pointer");
 }
 
+function testPageOwnsGesture(): void {
+  // #172: a site that handled the gesture before Hune and called
+  // preventDefault keeps it; anything else is Hune's.
+  assertEquals(pageOwnsGesture({ defaultPrevented: true }), true, "taken");
+  assertEquals(pageOwnsGesture({ defaultPrevented: false }), false, "free");
+  assertEquals(pageOwnsGesture({}), false, "nothing said");
+  assertEquals(pageOwnsGesture(null), false, "no event");
+  assertEquals(pageOwnsGesture(undefined), false, "no event");
+}
+
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
     { name: "zoom levels", fn: testScale },
     { name: "anchored offset", fn: testAnchor },
+    { name: "a page that takes the gesture keeps it", fn: testPageOwnsGesture },
   ];
   await runTests("huneZoom.test.ts", tests);
 }

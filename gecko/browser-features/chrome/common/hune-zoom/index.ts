@@ -64,9 +64,13 @@ function registerActor(): void {
       child: {
         esModuleURI: ACTOR_CHILD,
         events: {
-          wheel: { capture: true },
-          keydown: { capture: true },
-          contextmenu: { capture: true },
+          // After the page's own handlers (bubble phase): a site that takes
+          // the gesture (preventDefault: a design tool, a map, a canvas with
+          // its own zoom) keeps it, Hune zooms only where the page does
+          // nothing (#172).
+          wheel: {},
+          keydown: {},
+          contextmenu: {},
           // After the page's own handlers: a page that takes the press
           // (a map, a canvas) keeps it; otherwise a held press pans an
           // enlarged page.

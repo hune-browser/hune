@@ -22,6 +22,7 @@ import {
   MIN_SCALE,
   normalFull,
   NOTCH_PX,
+  pageOwnsGesture,
   panOffset,
   pastPanThreshold,
   wheelNotches,
@@ -84,7 +85,10 @@ export class HuneZoomChild extends JSWindowActorChild {
       case "pagehide":
         return this.endPress();
       case "contextmenu":
-        this.menuAt = { x: e.clientX, y: e.clientY };
+        // The page's own menu: nothing to remember for "Zoom here".
+        if (!pageOwnsGesture(e)) {
+          this.menuAt = { x: e.clientX, y: e.clientY };
+        }
         return undefined;
       case "pageshow":
         return this.watch();
@@ -296,6 +300,9 @@ export class HuneZoomChild extends JSWindowActorChild {
   }
 
   onWheel(e) {
+    // A site with its own zoom (a design tool, a map, a canvas) took the
+    // gesture: its handler ran first and called preventDefault (#172).
+    if (pageOwnsGesture(e)) return;
     if (!e.ctrlKey || e.shiftKey || e.metaKey) return;
     if (!e.deltaY) return;
     e.preventDefault();
@@ -539,6 +546,7 @@ export class HuneZoomChild extends JSWindowActorChild {
   }
 
   onKey(e) {
+    if (pageOwnsGesture(e)) return;
     const reset =
       (e.key === "Escape" && !e.ctrlKey && !e.altKey && !e.metaKey) ||
       ((e.ctrlKey || e.metaKey) && e.key === "0");
@@ -588,7 +596,7 @@ export class HuneZoomChild extends JSWindowActorChild {
    * moves and on release.
    */
   onPress(e) {
-    if (!e.isTrusted || e.defaultPrevented || e.button !== 0) return;
+    if (!e.isTrusted || pageOwnsGesture(e) || e.button !== 0) return;
     if (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
     const win = this.contentWindow;
     const vv = win?.visualViewport;
