@@ -1051,7 +1051,7 @@ globalThis.HuneLocales.zh = {
   "Privacy": "隐私",
   "Nothing is sent until you press Send. Your report goes to hunebrowser.app, which creates a public GitHub issue. No GitHub account is needed.": "在你按下“发送”之前不会发送任何内容。报告会发送到 hunebrowser.app，由它创建公开的 GitHub issue。无需 GitHub 账户。",
   "A screenshot stays on hunebrowser.app for 30 days, then it is deleted and no longer shows in the public issue.": "截图会在 hunebrowser.app 上保存 30 天，之后被删除，不再显示在公开 issue 中。",
-  "Your nickname and contact, when you fill them in, are always shown in the public issue.": "您填写的昵称和联系方式始终会显示在公开 issue 中。",
+  "Your nickname and contact, when you fill them in, are always shown in the public issue.": "你填写的昵称和联系方式始终会显示在公开 issue 中。",
   "Information sent with the report (you can edit it):": "随报告发送的信息（可编辑）：",
   "Date": "日期",
   "CPU": "处理器",

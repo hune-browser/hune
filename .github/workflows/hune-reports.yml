@@ -34,6 +34,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: gecko/hune/report-queue.ts
+          persist-credentials: false
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+
       - name: Is the reports App configured?
         id: hasapp
         env:
@@ -92,10 +101,8 @@ jobs:
           gh issue list --repo "$GITHUB_REPOSITORY" \
             --label hune-report --state all --limit 1000 \
             --json title,body > "$work/issues.json"
-          last="$(jq -r '.[].title' "$work/issues.json" \
-            | sed -n 's/^\[Hune report #\([0-9][0-9]*\)\].*/\1/p' \
-            | sort -n | tail -n 1)"
-          next=$(( ${last:-0} + 1 ))
+          deno run --allow-read gecko/hune/report-queue.ts \
+            "$work/queue.json" "$work/issues.json" > "$work/plan.jsonl"
           ack() {
             if ! curl -fsS --retry 3 --retry-all-errors -X POST \
               -H "Authorization: Bearer $HUNE_REPORT_QUEUE_TOKEN" \
@@ -106,29 +113,23 @@ jobs:
           while IFS= read -r item; do
             if [ -z "$item" ]; then continue; fi
             id="$(jq -r '.id' <<<"$item")"
-            title="$(jq -r '.title' <<<"$item")"
-            if jq -e --arg id "$id" 'any(.[]; .body | contains("hune-report: " + $id))' "$work/issues.json" > /dev/null; then
+            if [ "$(jq -r '.skip' <<<"$item")" = "true" ]; then
               echo "Report $id already has an issue; acknowledging it"
               ack "$id"
               continue
             fi
-            jq -r '.body' <<<"$item" > "$work/body.md"
-            {
-              echo "> **Hune report #$next**"
-              echo
-              cat "$work/body.md"
-            } > "$work/body-final.md"
+            title="$(jq -r '.title' <<<"$item")"
+            jq -r '.body' <<<"$item" > "$work/body-final.md"
             labels=()
             while IFS= read -r label; do
               if [ -n "$label" ]; then labels+=(--label "$label"); fi
             done < <(jq -r '.labels[]?' <<<"$item")
-            echo "Opening Hune report #$next ($id): $title"
+            echo "Opening $title ($id)"
             if gh issue create --repo "$GITHUB_REPOSITORY" \
-              --title="[Hune report #$next] $title" \
+              --title="$title" \
               --body-file "$work/body-final.md" "${labels[@]}"; then
-              next=$(( next + 1 ))
               ack "$id"
             else
               echo "::warning::Could not open an issue for report $id; it stays queued"
             fi
-          done < <(jq -c '.[]' "$work/queue.json")
+          done < "$work/plan.jsonl"
