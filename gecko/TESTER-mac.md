@@ -9,9 +9,13 @@ is not polished yet, and reports are what make the next build better.
    **Hune Gecko: macOS package** workflow (Actions tab, artifacts:
    `hune-macos`). Unzip it, drag `Hune.app` to Applications.
 2. If macOS says "Hune cannot be opened because the developer cannot be
-   verified": right-click (or Control-click) `Hune.app`, choose **Open**,
-   then **Open** again. Or, in Terminal:
-   `xattr -dr com.apple.quarantine /Applications/Hune.app`.
+   verified" (normal: the build is ad-hoc signed, not notarised):
+   - macOS 15 Sequoia and later: first try to open `Hune.app`, then go to
+     **System Settings > Privacy & Security**, scroll down to **Security**
+     and click **Open Anyway**, confirm and enter your Mac password (once
+     per app). Right-click > Open no longer bypasses Gatekeeper there.
+   - Or in Terminal: `xattr -dr com.apple.quarantine /Applications/Hune.app`
+     (removes the quarantine flag so Gatekeeper does not check at launch).
 3. The first launch shows the welcome tour. Import from your browser on the
    Import step if you want your bookmarks and history.
 

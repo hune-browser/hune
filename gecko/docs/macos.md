@@ -41,10 +41,15 @@ layout. The app is unsigned.
 
 ## Signing and Gatekeeper
 
-- Unsigned build: testers right-click `Hune.app` > **Open** (or
-  `xattr -dr com.apple.quarantine /Applications/Hune.app`).
+- Unsigned (ad-hoc signed) build: first try to open `Hune.app`, then
+  **System Settings > Privacy & Security > Open Anyway** (macOS 15 Sequoia
+  and later; right-click > Open no longer bypasses Gatekeeper), or
+  `xattr -dr com.apple.quarantine /Applications/Hune.app` in Terminal.
+  Testers need one of these once per app.
 - Later: Apple Developer ID, hardened runtime and notarisation
-  (`codesign`, `notarytool`, `stapler`, 99 USD a year).
+  (`codesign`, `notarytool`, `stapler`, 99 USD a year). No free Developer ID
+  certificate or notarisation exists in 2026; a self-signed certificate does
+  not remove the Gatekeeper warning.
 
 ## What remains / what needs a real Mac
 
