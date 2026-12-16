@@ -738,7 +738,9 @@ async function main(): Promise<void> {
     // The bundle was modified (executable, Info.plist, resources): Apple
     // silicon refuses arm64 binaries without a valid signature. Ad-hoc
     // signing is free; Gatekeeper still asks the tester to confirm the first
-    // open because it is not notarised.
+    // open because it is not notarised. Clear the DMG's Finder metadata
+    // first: codesign refuses bundles with extended attributes.
+    run("xattr", ["-cr", appDir]);
     run("codesign", ["--force", "--deep", "--sign", "-", appDir]);
     log("codesign: ad-hoc signature (not notarised)");
   }
