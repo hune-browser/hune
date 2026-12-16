@@ -13,7 +13,7 @@ import {
   treatNamedProperties,
 } from "./locales.ts";
 import { editVersionInfo, huneVersionValue } from "./apply.ts";
-import { localeLines, targetPath } from "./langpacks.ts";
+import { langpackMinVersion, localeLines, targetPath } from "./langpacks.ts";
 
 const FTL = `# Firefox in a comment stays
 about = About { -brand-short-name } and Firefox
@@ -109,6 +109,11 @@ Deno.test("language pack files land only in their language folders", () => {
   assertEquals(targetPath("fr", "META-INF/mozilla.rsa"), null);
   assertEquals(targetPath("fr", "localization/de/x.ftl"), null);
   assertEquals(targetPath("fr", "localization/fr/../../x.ftl"), null);
+});
+
+Deno.test("language packs of a dot release keep the major release", () => {
+  assertEquals(langpackMinVersion("162.0"), "162.0");
+  assertEquals(langpackMinVersion("162.0.1"), "162.0");
 });
 
 Deno.test("locale lines follow en-US's, for existing folders", () => {
