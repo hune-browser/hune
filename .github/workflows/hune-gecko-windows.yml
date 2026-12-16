@@ -104,7 +104,7 @@ jobs:
         working-directory: .
         run: git config --global core.autocrlf false
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # .github: hune/release_workflow_test.ts (in check.ts) reads the
           # workflows.
@@ -126,14 +126,14 @@ jobs:
       # Deno's cache of this job, saved below only by a green run.
       - name: Restore Deno's cache
         id: deno-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.DENO_DIR }}
           key: deno-${{ runner.os }}-${{ github.job }}-${{ hashFiles('gecko/deno.lock') }}
           restore-keys: deno-${{ runner.os }}-${{ github.job }}-
 
       - name: Cache Firefox runtime and rcedit
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             gecko/_dist/hune-cache
@@ -156,7 +156,7 @@ jobs:
         run: deno run -A hune/package.ts --target windows --rcedit "$(cygpath -w "$PWD/_tools/rcedit-x64.exe")" ${{ inputs.packs && '--packs' || '' }}
 
       # The folder to copy into the bucket behind hune.packs.baseUrl.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ inputs.packs }}
         with:
           name: hune-packs
@@ -169,7 +169,7 @@ jobs:
         id: name
         run: echo "zip=$(cat _dist/hune-package/package-name.txt)" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.name.outputs.zip }}
           path: gecko/_dist/hune-package/${{ steps.name.outputs.zip }}
@@ -192,7 +192,7 @@ jobs:
           deno run -A hune/installer.ts --iscc "$(cygpath -w "$PWD/_tools/inno/ISCC.exe")"
           echo "exe=$(cat _dist/hune-package/installer-name.txt)" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.setup.outputs.exe }}
           path: gecko/_dist/hune-package/${{ steps.setup.outputs.exe }}
@@ -243,7 +243,7 @@ jobs:
           deno run -A hune/package.ts --target windows --skip-ui-build --no-omni --rcedit (Join-Path $PWD '_tools/rcedit-x64.exe')
           ./hune/installer/bench.ps1 -Iscc $iscc -Source (Join-Path $PWD '_dist/hune-package/windows/Hune') -OmniSource $omni -Out _dist/installer-bench
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ inputs.installer_bench }}
         with:
           name: installer-bench
@@ -251,7 +251,7 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
           name: smoke-test
@@ -265,7 +265,7 @@ jobs:
       # After a green job only: a failed one never leaves a partial cache.
       - name: Save Deno's cache
         if: ${{ success() && steps.deno-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ${{ env.DENO_DIR }}
           key: ${{ steps.deno-cache.outputs.cache-primary-key }}

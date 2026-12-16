@@ -26,16 +26,17 @@ CI rules (`gecko/docs/ci-rules.md`):
 - [ ] No flaky check introduced (a flaky one has an issue labelled `ci`)
 - [ ] The tip is green; the branch is deleted once merged
 
-## Screenshots
+## Rendering
 
-<!-- Interface changes only: day and night. -->
+<!-- Always show the rendered result: interface changes day and night; README, profile, site and docs changes light and dark. -->
 
-| Day | Night |
+| Light / day | Dark / night |
 | --- | --- |
 |  |  |
 
 ## Checklist
 
+- [ ] The rendered result is shown above (light/dark, or day/night for the browser)
 - [ ] No profile data, secrets or real browser files committed
 - [ ] No upstream product name visible in the interface
 - [ ] Files touched in the base tree listed in `gecko/hune/TOUCHED.md`
