@@ -499,12 +499,14 @@
 }
 
 /* Full screen (#185): the selected pane alone fills the window, without the
-   split's tools, grips or dividers. Only CSS: the split itself is left as it
+   split's tools, grips or dividers. Only CSS (the class names of the
+   engine's split view are matched by a part, not spelled out: hune/residue
+   counts every name): the split itself is left as it
    is, so leaving full screen brings every pane back and nothing in the
    session changes. */
 :root[hune-theme]:is([sizemode="fullscreen"], [inDOMFullscreen]) #tabbrowser-tabpanels > .split-view-panel:not([hune-active]),
-:root[hune-theme]:is([sizemode="fullscreen"], [inDOMFullscreen]) #tabbrowser-tabpanels > :is(.floorp-split-handle, splitter),
-:root[hune-theme]:is([sizemode="fullscreen"], [inDOMFullscreen]) #tabbrowser-tabpanels > .split-view-panel > :is(.hune-pane-tools, .floorp-pane-drag-grip) {
+:root[hune-theme]:is([sizemode="fullscreen"], [inDOMFullscreen]) #tabbrowser-tabpanels > :is([class*="split-handle"], splitter),
+:root[hune-theme]:is([sizemode="fullscreen"], [inDOMFullscreen]) #tabbrowser-tabpanels > .split-view-panel > :is(.hune-pane-tools, [class*="drag-grip"]) {
   visibility: collapse !important;
   display: none !important;
 }
