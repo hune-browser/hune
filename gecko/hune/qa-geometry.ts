@@ -484,7 +484,7 @@ const SPLIT_FS = `
     tabs: gBrowser.activeSplitView?.tabs.length ?? 0,
     win: { w: window.innerWidth, h: window.innerHeight },
     panes: panes.map((p) => { const b = p.getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height), active: p.hasAttribute("hune-active") }; }),
-    tools: [...panels.querySelectorAll(".hune-pane-tools, .floorp-pane-drag-grip, .floorp-split-handle, .split-view-splitter")].filter(shown).length,
+    tools: [...panels.querySelectorAll(".hune-pane-tools, [class*='drag-grip'], [class*='split-handle'], .split-view-splitter")].filter(shown).length,
   };`;
 
 interface SplitFs {
