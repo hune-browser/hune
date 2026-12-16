@@ -40,8 +40,9 @@ import { ICONS_MOTION_ATTR, iconsOnlyMotion } from "./icons-motion.ts";
 import { reloadButton } from "./reload.ts";
 import { darkBookmarkIcons } from "./bookmark-icons.ts";
 import {
-  asksForInterface,
   type FullScreenWindow,
+  inFullScreen,
+  inPageFullScreen,
   leaveFullScreen,
 } from "./fullscreen.ts";
 import { iconsOnlyAfterResize } from "./narrow.ts";
@@ -327,18 +328,6 @@ export default class HuneTheme extends NoraComponentBase {
     applyNativeFill();
     contrast?.addEventListener("change", applyNativeFill);
 
-    // Full screen: Ctrl+T (the launcher), Ctrl+L (the address field), Ctrl+K
-    // (the palette) and F6 ask for the interface, and the toolbars are
-    // collapsed while a page is in full screen (#137): the window leaves
-    // full screen and the key then does its usual work.
-    const mac = Services.appinfo.OS === "Darwin";
-    const onInterfaceKey = (e: KeyboardEvent) => {
-      if (!asksForInterface(e, mac)) return;
-      if (win.fullScreen !== true && !document.fullscreenElement) return;
-      leaveFullScreen(win as unknown as FullScreenWindow, document);
-    };
-    win.addEventListener("keydown", onInterfaceKey, true);
-
     // Peek: in compact mode, the pointer resting at the window's edge
     // brings the sidebar (or, at the top, the top bar) back over the page
     // card (peek.ts).
@@ -413,8 +402,14 @@ export default class HuneTheme extends NoraComponentBase {
     // Ctrl+B: compact mode, in place of the bookmarks sidebar. Pages have
     // the key first (keys.ts).
     // Both can be changed or turned off in Settings (shortcuts.ts).
-    const togglePalette = () =>
-      win.dispatchEvent(new Event(PALETTE_TOGGLE_EVENT));
+    // In full screen the window comes back first, then the palette opens
+    // (#137): Firefox's key handling gives a page its key first.
+    const fsWin = win as unknown as FullScreenWindow;
+    const togglePalette = () => {
+      const open = () => win.dispatchEvent(new Event(PALETTE_TOGGLE_EVENT));
+      if (!inFullScreen(fsWin, document)) return open();
+      void leaveFullScreen(fsWin, document).then(open);
+    };
     // Ctrl+B: shown -> sidebar hidden -> sidebar and top bar hidden ->
     // shown (RC6, B14). The mode changes while compact mode is off, or
     // compact mode goes off before the mode is read: one layout change.
@@ -443,6 +438,14 @@ export default class HuneTheme extends NoraComponentBase {
       return true;
     };
     const keysBack = takeKeyCommands(win, {
+      // Ctrl+L: a page in full screen hides the toolbars; the window's own
+      // full screen is Firefox's (it shows them when the field takes focus).
+      focusURLBar: () => {
+        if (!inPageFullScreen(fsWin, document)) return false;
+        void leaveFullScreen(fsWin, document).then(() =>
+          (win as unknown as { openLocation(): void }).openLocation()
+        );
+      },
       key_search: togglePalette,
       "hune-key-palette": togglePalette,
       viewBookmarksSidebarKb: toggleCompact,
@@ -642,7 +645,6 @@ export default class HuneTheme extends NoraComponentBase {
 
     onCleanup(() => {
       contrast?.removeEventListener("change", applyNativeFill);
-      win.removeEventListener("keydown", onInterfaceKey, true);
       transparencyBack();
       extensionsBack();
       placeholderBack();

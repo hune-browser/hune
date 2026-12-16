@@ -257,6 +257,10 @@
 //               full sidebar's rows 4 px apart, a folder's plate as far
 //               from its neighbours, the plate's inside and icons only as
 //               they were; night and day shots.
+//   fullscreen-keys  #137: in the window's full screen Ctrl+T and Ctrl+K bring
+//               the window back and then act (the launcher's field is shown
+//               and focused); Ctrl+L stays in full screen with the field
+//               shown (hune/qa-rc17urlbar.ts).
 //   urlbar-typed, zoom-pill-shown, icon-fade  Thomas's RC16 test (RC17,
 //               hune/qa-rc17urlbar.ts): the address field and the words
 //               typed in it painted sharp above their results in compact
@@ -536,6 +540,7 @@ import {
 } from "./qa-rc19.ts";
 import { checkUpdatePopup } from "./qa-update.ts";
 import {
+  checkFullscreenKeys,
   checkIconFade,
   checkUrlbarTyped,
   checkZoomPillShown,
@@ -924,6 +929,7 @@ async function main(): Promise<void> {
     await go("zoom-pan-select", (d, f) => checkZoomPanSelect(bin, d, f));
     await go("rc17-spacing", (d, f) => checkRc17Spacing(bin, d, f));
     await go("urlbar-typed", (d, f) => checkUrlbarTyped(bin, d, f));
+    await go("fullscreen-keys", (d, f) => checkFullscreenKeys(bin, d, f));
     await go("zoom-pill-shown", (d, f) => checkZoomPillShown(bin, d, f));
     await go("icon-fade", (d, f) => checkIconFade(bin, d, f));
     await go("rc14-import-icons", (d, f) => checkRc14ImportIcons(bin, d, f));

@@ -4,61 +4,103 @@
 
 // Full screen and the keys that ask for the interface (#137). While a page
 // is in full screen the toolbars are collapsed: Ctrl+T (the launcher), Ctrl+L
-// (the address field), Ctrl+K (the palette) and F6 showed nothing. The window
-// leaves full screen when one of them is pressed, as other browsers do, and
-// the key then does its usual work in the window that is back.
+// (the address field) and Ctrl+K (the palette) showed nothing. The window
+// leaves full screen first, as other browsers do, and the key then does its
+// usual work once the toolbars are back. Ctrl+L and F6 in the window's own
+// full screen (F11) need nothing: Firefox shows the toolbox when the address
+// field takes focus (`beforefocus`) and on F6 (`FullScreen._keyToggleCallback`).
 
-export interface FullScreenKey {
-  key: string;
-  ctrlKey?: boolean;
-  metaKey?: boolean;
-  altKey?: boolean;
-  shiftKey?: boolean;
-}
-
-/**
- * Whether a key asks for the interface: Ctrl (Cmd on macOS) with T, L or K,
- * or F6 alone. Plain, with Alt or with Shift: no.
- */
-export function asksForInterface(e: FullScreenKey, mac = false): boolean {
-  if (e.altKey || e.shiftKey) return false;
-  if (e.key === "F6") return true;
-  const accel = mac ? e.metaKey === true : e.ctrlKey === true;
-  if (!accel) return false;
-  const key = String(e.key).toLowerCase();
-  return key === "t" || key === "l" || key === "k";
+export interface FullScreenDocument {
+  fullscreenElement?: unknown;
+  exitFullscreen?(): Promise<void> | void;
 }
 
 export interface FullScreenWindow {
   fullScreen?: boolean;
   gBrowser?: {
     selectedBrowser?: {
-      contentDocument?: Document & { fullscreenElement?: Element | null };
+      contentDocument?: FullScreenDocument | null;
     } | null;
   };
+  addEventListener(type: string, listener: () => void): void;
+  removeEventListener(type: string, listener: () => void): void;
+  setTimeout(handler: () => void, ms: number): number;
+  clearTimeout(id: number): void;
+}
+
+/** The longest the window waits for an exit that never reports back. */
+export const EXIT_WAIT_MS = 600;
+
+function pageDocument(win: FullScreenWindow): FullScreenDocument | null {
+  try {
+    return win.gBrowser?.selectedBrowser?.contentDocument ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether a page (requestFullscreen) is in full screen. */
+export function inPageFullScreen(
+  win: FullScreenWindow,
+  doc: FullScreenDocument,
+): boolean {
+  return !!(pageDocument(win)?.fullscreenElement || doc.fullscreenElement);
+}
+
+/** Whether the window or a page is in full screen. */
+export function inFullScreen(
+  win: FullScreenWindow,
+  doc: FullScreenDocument,
+): boolean {
+  return win.fullScreen === true || inPageFullScreen(win, doc);
+}
+
+function settled(
+  win: FullScreenWindow,
+  start: () => Promise<void> | void,
+): Promise<void> {
+  return new Promise((resolve) => {
+    let timer = 0;
+    const done = () => {
+      win.clearTimeout(timer);
+      resolve();
+    };
+    timer = win.setTimeout(done, EXIT_WAIT_MS);
+    try {
+      Promise.resolve(start()).then(done, done);
+    } catch {
+      done();
+    }
+  });
 }
 
 /**
- * Leaves full screen: the page's own (requestFullscreen) first, then the
- * window's. Returns whether the window was in full screen at all.
+ * Leaves full screen and resolves once the toolbars are back: the page's own
+ * full screen first (its `exitFullscreen` promise), then the window's (the
+ * `sizemodechange` event), each bounded by `EXIT_WAIT_MS`.
  */
-export function leaveFullScreen(win: FullScreenWindow, doc: Document): boolean {
-  let was = win.fullScreen === true;
-  try {
-    const content = win.gBrowser?.selectedBrowser?.contentDocument;
-    if (content?.fullscreenElement) {
-      was = true;
-      void content.exitFullscreen?.();
+export async function leaveFullScreen(
+  win: FullScreenWindow,
+  doc: FullScreenDocument,
+): Promise<void> {
+  const exits: FullScreenDocument[] = [];
+  const content = pageDocument(win);
+  if (content?.fullscreenElement) exits.push(content);
+  if (doc.fullscreenElement) exits.push(doc);
+  for (const d of exits) await settled(win, () => d.exitFullscreen?.());
+  if (win.fullScreen !== true) return;
+  await new Promise<void>((resolve) => {
+    const done = () => {
+      win.removeEventListener("sizemodechange", done);
+      win.clearTimeout(timer);
+      resolve();
+    };
+    const timer = win.setTimeout(done, EXIT_WAIT_MS);
+    win.addEventListener("sizemodechange", done);
+    try {
+      win.fullScreen = false;
+    } catch {
+      done();
     }
-  } catch { /* the page is going away */ }
-  try {
-    if (doc.fullscreenElement) {
-      was = true;
-      void doc.exitFullscreen?.();
-    }
-  } catch { /* not allowed */ }
-  try {
-    if (win.fullScreen) win.fullScreen = false;
-  } catch { /* not allowed */ }
-  return was;
+  });
 }
