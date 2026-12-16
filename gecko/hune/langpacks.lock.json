@@ -1,20 +1,20 @@
 {
   "schemaVersion": 1,
-  "firefox": "162.0",
-  "baseUrl": "https://archive.mozilla.org/pub/firefox/releases/162.0/win64/xpi/",
-  "checksums": "https://archive.mozilla.org/pub/firefox/releases/162.0/SHA256SUMS",
+  "firefox": "162.0.1",
+  "baseUrl": "https://archive.mozilla.org/pub/firefox/releases/162.0.1/win64/xpi/",
+  "checksums": "https://archive.mozilla.org/pub/firefox/releases/162.0.1/SHA256SUMS",
   "note": "Mozilla's language packs of the release the runtime is built from (floorp-runtime.lock.json). They are the same files for every platform (win64 and linux-x86_64 sums match). `hune` is the language code of Hune's own pages (hune/chrome/pages/locales/).",
   "locales": [
-    { "locale": "fr", "hune": "fr", "size": 551405, "sha256": "799313a99c29d926e62d09f87be2d58e11a7881e688fe5abf40ae8622c0d3e06" },
-    { "locale": "es-ES", "hune": "es", "size": 536455, "sha256": "c713fe1fae6eefb610f4b56ef89ee6c4e68342f2bca8f657231b986d03fae83d" },
-    { "locale": "de", "hune": "de", "size": 546593, "sha256": "cf640827f1a3bb57a209d7672f8046f225659a6aeb2a64b92637b796f76ff0fc" },
-    { "locale": "it", "hune": "it", "size": 530600, "sha256": "19dfa1eab86f27c8199bd65d38b26299530e4d4d1827e69f4c81c02d6b825027" },
-    { "locale": "pt-BR", "hune": "pt", "size": 529198, "sha256": "1f60429fb5e376f148aca31fffb38645c9e83925dc6f54f40f60069241ec0d23" },
-    { "locale": "ru", "hune": "ru", "size": 638089, "sha256": "d33ff37199b153de0846eb4848504ba0bba65dbcd9ef39d3cf5501e67886a0da" },
-    { "locale": "zh-CN", "hune": "zh", "size": 549918, "sha256": "71f6566e0d91d0cf7b727d219b2235ed9d73a83234b262b1651c4fa16afaacc4" },
-    { "locale": "ja", "hune": "ja", "size": 580089, "sha256": "6542462d31431d3da5b9ada9f322290470c5775c5a4ec55da34bd2e83b7818f4" },
-    { "locale": "ko", "hune": "ko", "size": 562086, "sha256": "118efedef61d46c74d4c025da29ab400f10cae013ea229f5d2a3524c7aa3b59a" },
-    { "locale": "hi-IN", "hune": "hi", "size": 449606, "sha256": "16e7ad4692a112332d040fa3e7228c53084f17b71d0377b73c1d6707b2166fec" },
-    { "locale": "ar", "hune": "ar", "size": 551804, "sha256": "54312b574f8ec72928e9bc177c87709affad095ecbf36a3b58dcf47d4fa49146" }
+    { "locale": "fr", "hune": "fr", "size": 551392, "sha256": "bfe4a8ae39bbe0206753cd2c9b65af91a39edbb0e1fcec4d11ddf19b1d11d978" },
+    { "locale": "es-ES", "hune": "es", "size": 536467, "sha256": "f9bd83fe4579e5ac7924762a86c6a1e30134c6f0c8efdfe32117aaba30b907fb" },
+    { "locale": "de", "hune": "de", "size": 546574, "sha256": "adeaa1568c79e7e75d7ebd1fe652879e330a091ac5ac15cc4d2c8b6fda5d3400" },
+    { "locale": "it", "hune": "it", "size": 530609, "sha256": "cbbdbdc5690ebf26259b7538791a202f9ecf1ce309c49bbfb11ae773f51f8dbc" },
+    { "locale": "pt-BR", "hune": "pt", "size": 529134, "sha256": "6a9987df9dfeb1f43c7a14306c41f1e51b5de9479d010de81cd9c13d026bc1f1" },
+    { "locale": "ru", "hune": "ru", "size": 638097, "sha256": "ff45b4784d888c910b42ad78b679649ca873b8149cf5dba3e35abb10bdd76595" },
+    { "locale": "zh-CN", "hune": "zh", "size": 549901, "sha256": "66c8b8f9047f7970a37774c85672ca934c43c6755930cc5a1a2c2d9d538f671f" },
+    { "locale": "ja", "hune": "ja", "size": 580050, "sha256": "3abf5f57d7a9e4318612e444e1a6ac109f446f7b0f8563d307bf3d6ba0d36f3b" },
+    { "locale": "ko", "hune": "ko", "size": 562034, "sha256": "8696663ab19b54a8bd90e4de82e9d5b61c9c4637b64bc91dafa7a4184e4f4547" },
+    { "locale": "hi-IN", "hune": "hi", "size": 449521, "sha256": "ccb26969d1213d5650f5609567651a0637a497c1650a8a7595ed9d1b298fe376" },
+    { "locale": "ar", "hune": "ar", "size": 551775, "sha256": "08e0c7654b7968a215b053b88a5a027316cc9281601c1da350969dcca140dc95" }
   ]
 }
