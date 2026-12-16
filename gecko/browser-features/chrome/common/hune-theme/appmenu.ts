@@ -25,11 +25,11 @@ const THEME_ITEM = "hune-appmenu-theme";
 const MEMORY_ITEM = "hune-appmenu-memory";
 const SETTINGS_ITEM = "hune-appmenu-settings";
 const HELP_ITEM = "hune-appmenu-help";
+// Report a problem opens Hune's feedback page (about:hune-feedback, #24).
 const REPORT_ITEM = "hune-appmenu-report";
 const UPDATE_ITEM = "hune-appmenu-update";
 const QUIT_ITEM = "appMenu-quit-button2";
 const HELP_PAGE_PREF = "hune.update.page";
-// Report a problem opens Hune's feedback page (about:hune-feedback, #24).
 
 /** Own entries that open one of Hune's pages in a tab. */
 export const PAGE_ITEMS: ReadonlyArray<

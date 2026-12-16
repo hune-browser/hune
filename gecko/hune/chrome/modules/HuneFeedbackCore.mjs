@@ -1,12 +1,28 @@
 // SPDX-License-Identifier: MPL-2.0
-// @ts-nocheck: plain JavaScript for Gecko; tested by hune/feedback_test.ts
+// @ts-nocheck: plain JavaScript for Gecko and the reports Worker; tested by hune/feedback_test.ts
 //
 // The parts of Hune's Report a problem page (hune/chrome/pages/feedback.js)
-// that need no browser: the OS label, active extensions, the text of the
-// report and the pre-filled GitHub issue URL. Hune sends nothing itself.
+// and of the reports Worker (hune/report-worker/worker.js) that need no
+// browser: categories, the OS label, active extensions, the payload sent to
+// the relay and the GitHub issue body it builds. Hune sends nothing until the
+// user presses Send, and the data goes to hunebrowser.app's Worker, not GitHub.
 
-export const ISSUE_BASE = "https://github.com/hune-browser/hune/issues/new";
-const MAX_TITLE = 80;
+export const REPORT_ENDPOINT = "https://report.hunebrowser.app/report";
+export const MAX_TITLE = 120;
+export const MAX_DESCRIPTION = 5000;
+export const MAX_CONTACT = 200;
+export const MAX_FIELD = 300;
+export const MAX_ADDONS = 2000;
+export const MAX_SCREENSHOT = 4 * 1024 * 1024;
+
+/** Bug categories: the chip label on the page and the GitHub labels it opens with. */
+export const CATEGORIES = [
+  { id: "bug", label: "Bug", labels: ["bug"] },
+  { id: "performance", label: "Performance", labels: ["performance"] },
+  { id: "visual", label: "Visual", labels: ["bug", "ui"] },
+  { id: "idea", label: "Idea", labels: ["feature"] },
+  { id: "other", label: "Other", labels: ["question"] },
+];
 
 /** The OS version kept in the user agent, when appinfo.OSVersion is empty. */
 export function platformVersionFromUA(ua) {
@@ -31,7 +47,7 @@ export function platformLabel(os, version) {
   return v ? `${name} ${v}` : name;
 }
 
-/** Enabled extensions the user installed or Hune ships, as "Name 1.2.3". */
+/** Enabled user extensions (built-in ones and themes are left out), as "Name 1.2.3". */
 export function activeAddons(addons) {
   if (!Array.isArray(addons)) return [];
   return addons
@@ -57,69 +73,88 @@ export function addonList(addons) {
   return list.map((line) => String(line).trim()).filter(Boolean);
 }
 
-function oneLine(text) {
-  return String(text ?? "").replace(/\s+/g, " ").trim();
+export function categoryOf(id) {
+  return CATEGORIES.find((c) => c.id === id) ??
+    CATEGORIES[CATEGORIES.length - 1];
 }
 
-/** The first line of what the user wrote, shortened for the issue title. */
-export function issueTitle(what, fallback = "Report a problem") {
-  const line = String(what ?? "").split(/\r?\n/).map((l) => l.trim()).find(
-    Boolean,
-  ) ?? "";
-  const title = oneLine(line) || oneLine(fallback) || "Report a problem";
-  return title.length > MAX_TITLE
-    ? `${title.slice(0, MAX_TITLE - 1).trimEnd()}…`
-    : title;
+function cleanText(value, max, multiline = false) {
+  let text = String(value ?? "").replace(/\r\n?/g, "\n");
+  text = multiline
+    ? text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
+    : text.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ");
+  return text.trim().slice(0, max);
 }
 
 /**
- * The Markdown body of the report, exactly as the page shows it.
- * @param {{ what?: string, version?: string, system?: string,
- *   addons?: string | string[], labels?: Record<string, string> }} opts
+ * What the page sends to the relay: only the visible fields, the optional
+ * contact and the technical information when the user left the box ticked.
+ * Returns null when the title or description is empty.
  */
-export function formatReport(opts = {}) {
-  const { what, version, system, addons, labels = {} } = opts;
-  const L = {
-    what: labels.what ?? "What happened?",
-    details: labels.details ?? "Details in the report",
-    version: labels.version ?? "Hune version",
-    system: labels.system ?? "System version",
-    addons: labels.addons ?? "Active add-ons",
-    none: labels.none ?? "None",
-  };
-  const list = addonList(addons);
-  const lines = [
-    `## ${L.what}`,
-    "",
-    String(what ?? "").trim(),
-    "",
-    `## ${L.details}`,
-    "",
-    `- **${L.version}:** ${oneLine(version)}`,
-    `- **${L.system}:** ${oneLine(system)}`,
-  ];
-  if (list.length) {
-    lines.push(`- **${L.addons}:**`);
-    for (const addon of list) lines.push(`  - ${oneLine(addon)}`);
-  } else {
-    lines.push(`- **${L.addons}:** ${L.none}`);
+export function buildReport(raw = {}) {
+  const title = cleanText(raw.title, MAX_TITLE);
+  const description = cleanText(raw.description, MAX_DESCRIPTION, true);
+  if (!title || !description) return null;
+  const category = categoryOf(raw.category).id;
+  const contact = cleanText(raw.contact, MAX_CONTACT);
+  const includeInfo = raw.includeInfo !== false;
+  let info = null;
+  if (includeInfo && raw.info && typeof raw.info === "object") {
+    info = {
+      version: cleanText(raw.info.version, 80),
+      system: cleanText(raw.info.system, MAX_FIELD),
+      date: cleanText(raw.info.date, 64),
+      cpu: cleanText(raw.info.cpu, MAX_FIELD),
+      gpu: cleanText(raw.info.gpu, MAX_FIELD),
+      screen: cleanText(raw.info.screen, 80),
+      addons: cleanText(raw.info.addons, MAX_ADDONS, true),
+    };
   }
-  return lines.join("\n").trimEnd() + "\n";
+  return { title, category, description, contact, includeInfo, info };
 }
 
-/**
- * The GitHub new-issue URL carrying the title and body; Hune makes no request.
- * @param {{ what?: string, version?: string, system?: string,
- *   addons?: string | string[], labels?: Record<string, string> }} opts
- */
-export function issueUrl(opts = {}) {
-  const { what, version, system, addons, labels = {} } = opts;
-  const url = new URL(ISSUE_BASE);
-  url.searchParams.set("title", issueTitle(what, labels.fallback));
-  url.searchParams.set(
-    "body",
-    formatReport({ what, version, system, addons, labels }),
-  );
-  url.searchParams.set("labels", "bug");
-  return url.href;
+/** The Markdown GitHub issue body for a sanitized report. */
+export function buildIssueBody(report, opts = {}) {
+  const cat = categoryOf(report.category);
+  const out = [
+    "### Reported from Hune",
+    "",
+    report.description,
+    "",
+    "### Details",
+    "",
+    `- **Category:** ${cat.label}`,
+  ];
+  if (report.includeInfo && report.info) {
+    const info = report.info;
+    const rows = [
+      ["Hune version", info.version],
+      ["System version", info.system],
+      ["Date", info.date],
+      ["CPU", info.cpu],
+      ["GPU", info.gpu],
+      ["Screen", info.screen],
+    ];
+    for (const [label, value] of rows) {
+      if (value) out.push(`- **${label}:** ${value}`);
+    }
+    const addons = addonList(info.addons);
+    if (addons.length) {
+      out.push("- **Active add-ons:**");
+      for (const addon of addons) out.push(`  - ${addon}`);
+    } else {
+      out.push("- **Active add-ons:** None");
+    }
+  } else {
+    out.push("- **System information:** not sent");
+  }
+  if (report.contact) out.push(`- **Contact:** ${report.contact}`);
+  else out.push("- **Contact:** anonymous");
+  if (opts.screenshotUrl) {
+    out.push("", `![Screenshot](${opts.screenshotUrl})`);
+  }
+  if (opts.reportId) {
+    out.push("", `<!-- hune-report: ${opts.reportId} -->`);
+  }
+  return out.join("\n").trimEnd() + "\n";
 }

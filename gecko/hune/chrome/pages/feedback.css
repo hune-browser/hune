@@ -1,5 +1,6 @@
 /* hune://feedback (about:hune-feedback): the Report a problem page.
-   Components come from ui.css; this sheet lays out the form. */
+   Components come from ui.css; this sheet lays out the form and its privacy
+   dialog. */
 
 html.ui,
 html.ui body {
@@ -57,7 +58,7 @@ html.ui .fb-inner .hp-head p {
   min-height: 90px;
   line-height: 1.55;
 }
-.fb-field #what {
+.fb-field #description {
   min-height: 170px;
 }
 .fb-field :is(input, textarea)::placeholder {
@@ -68,21 +69,31 @@ html.ui .fb-inner .hp-head p {
   box-shadow: inset 0 0 0 1px var(--focus), 0 0 0 3px color-mix(in srgb,
     var(--focus) 18%, transparent);
 }
-
-.fb-details {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-3);
-  padding: var(--s-4);
-  border-radius: var(--r-tile);
-  background: var(--page);
-  box-shadow: inset 0 0 0 1px var(--line);
+.fb-field input[type="file"][hidden] {
+  display: none;
 }
-.fb-details h2 {
-  margin: 0 0 2px;
-  font: 600 var(--t-body)/var(--l-body) var(--font-sans);
-  letter-spacing: 0;
-  color: var(--text);
+
+.fb-shot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+.fb-shot-prev {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  margin-top: var(--s-2);
+}
+.fb-shot-prev[hidden] {
+  display: none;
+}
+.fb-shot-prev img {
+  max-width: min(100%, 360px);
+  max-height: 200px;
+  border-radius: var(--r-control);
+  box-shadow: inset 0 0 0 1px var(--line);
+  background: var(--field);
 }
 
 .fb-actions {
@@ -90,6 +101,20 @@ html.ui .fb-inner .hp-head p {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s-3);
+}
+.fb-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  color: var(--text-2);
+  font-size: var(--t-ui);
+  cursor: default;
+}
+.fb-check .check {
+  cursor: default;
+}
+.fb-spacer {
+  flex: 1;
 }
 .fb-actions #send:not(:disabled) {
   background: var(--accent);
@@ -105,18 +130,74 @@ html.ui .fb-inner .hp-head p {
   background: color-mix(in srgb, var(--text) 10%, var(--bg));
 }
 .fb-status {
+  margin: 0;
+  min-height: 1.5em;
   color: var(--muted);
   font-size: var(--t-sm);
 }
-.fb-note {
-  margin: 0;
+.fb-status[data-kind="ok"] {
+  color: var(--ok);
+}
+.fb-status[data-kind="error"] {
+  color: var(--danger);
+}
+
+.fb-privacy {
+  width: min(640px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-card);
+  background: var(--page);
+  color: var(--text);
+  box-shadow: var(--shadow-2);
+}
+.fb-privacy::backdrop {
+  background: rgba(0, 0, 0, .45);
+}
+.fb-privacy-box {
+  padding: var(--s-5);
+}
+.fb-privacy-box h2 {
+  margin: 0 0 var(--s-3);
+  font: 600 var(--t-xl)/var(--l-xl) var(--font-sans);
+  letter-spacing: -.01em;
+}
+.fb-privacy-box p {
+  margin: 0 0 var(--s-3);
+  color: var(--text-2);
+}
+.fb-privacy-sub {
+  margin-top: var(--s-4) !important;
+  color: var(--muted) !important;
+  font-size: var(--t-sm);
+}
+.fb-privacy-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-3);
+  overflow-y: auto;
+  max-height: 55vh;
+  padding: 2px;
+}
+.fb-wide {
+  grid-column: 1 / -1;
+}
+.fb-hint {
   color: var(--muted);
   font-size: var(--t-sm);
-  line-height: 1.5;
+}
+.fb-privacy-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--s-4);
 }
 
 @media (max-width: 600px) {
   html.ui main.fb-inner {
     padding: 28px 16px 36px;
+  }
+  .fb-privacy-fields {
+    grid-template-columns: 1fr;
   }
 }

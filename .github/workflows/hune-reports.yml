@@ -1,0 +1,62 @@
+# Reports from Hune's Report a problem form (issue #24): every five minutes
+# the bot opens the reports queued by the Cloudflare Worker (hune-report)
+# through github.token. Users need no GitHub account; the Worker holds the
+# reports and screenshots, this workflow only creates the public issues.
+#
+# Needs the repository variable HUNE_REPORT_URL (the Worker origin) and the
+# secret HUNE_REPORT_QUEUE_TOKEN (the Worker's QUEUE_TOKEN).
+
+name: "Hune: reports"
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: hune-reports
+  cancel-in-progress: false
+
+jobs:
+  reports:
+    name: Open reports
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Open queued reports as GitHub issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HUNE_REPORT_QUEUE_TOKEN: ${{ secrets.HUNE_REPORT_QUEUE_TOKEN }}
+          HUNE_REPORT_URL: ${{ vars.HUNE_REPORT_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${HUNE_REPORT_QUEUE_TOKEN:-}" ] || [ -z "${HUNE_REPORT_URL:-}" ]; then
+            echo "::warning::HUNE_REPORT_QUEUE_TOKEN or HUNE_REPORT_URL is not set; no reports opened"
+            exit 0
+          fi
+          work="$(mktemp -d)"
+          curl -fsS --retry 3 \
+            -H "Authorization: Bearer $HUNE_REPORT_QUEUE_TOKEN" \
+            "$HUNE_REPORT_URL/queue" -o "$work/queue.json"
+          jq -c '.[]' "$work/queue.json" | while IFS= read -r item; do
+            id="$(jq -r '.id' <<<"$item")"
+            title="$(jq -r '.title' <<<"$item")"
+            jq -r '.body' <<<"$item" > "$work/body.md"
+            labels=()
+            while IFS= read -r label; do
+              if [ -n "$label" ]; then labels+=(--label "$label"); fi
+            done < <(jq -r '.labels[]?' <<<"$item")
+            echo "Opening report $id: $title"
+            if gh issue create --repo "$GITHUB_REPOSITORY" \
+              --title="$title" --body-file "$work/body.md" "${labels[@]}"; then
+              curl -fsS -X POST \
+                -H "Authorization: Bearer $HUNE_REPORT_QUEUE_TOKEN" \
+                "$HUNE_REPORT_URL/queue/$id/done" > /dev/null
+            else
+              echo "::warning::Could not open an issue for report $id; it stays queued"
+            fi
+          done

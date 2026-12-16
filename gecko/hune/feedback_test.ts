@@ -1,21 +1,33 @@
 // SPDX-License-Identifier: MPL-2.0
 //
-// Tests of the Report a problem page logic (HuneFeedbackCore.mjs, issue #24):
-// OS label, active add-ons, editable report text and the pre-filled GitHub
-// issue URL. Hune itself makes no request.
+// Tests of the Report a problem form (HuneFeedbackCore.mjs, issue #24): the
+// categories, OS label, active add-ons, the payload, the GitHub issue body
+// and the page wiring. Hune sends to the reports relay, never to GitHub.
 
 import { assert, assertEquals } from "@std/assert";
 import {
   activeAddons,
   addonList,
-  formatReport,
-  ISSUE_BASE,
-  issueTitle,
-  issueUrl,
+  buildIssueBody,
+  buildReport,
+  CATEGORIES,
+  categoryOf,
+  MAX_TITLE,
   platformLabel,
   platformVersionFromUA,
+  REPORT_ENDPOINT,
 } from "./chrome/modules/HuneFeedbackCore.mjs";
 import { HUNE_ROUTES } from "../browser-features/chrome/common/hune-pages/url.ts";
+
+const INFO = {
+  version: "1.0.1",
+  system: "Windows 10.0 build 26100 (x86_64)",
+  date: "2026-12-16T10:00:00.000Z",
+  cpu: "8",
+  gpu: "ANGLE (NVIDIA)",
+  screen: "1920 × 1080 @ 1x",
+  addons: "uBlock Origin 1.62.0\nZed 2.0",
+};
 
 Deno.test("feedback: the system label names the OS and version", () => {
   assertEquals(platformLabel("WINNT", "10.0"), "Windows 10.0");
@@ -57,114 +69,127 @@ Deno.test("feedback: active add-ons lists enabled user extensions only", () => {
   ]);
 });
 
-Deno.test("feedback: the title comes from the first line, shortened at 80", () => {
-  assertEquals(issueTitle("Map is blank\nOn google.com"), "Map is blank");
-  assertEquals(
-    issueTitle("   \n ", "Signaler un problème"),
-    "Signaler un problème",
-  );
-  const long = "x".repeat(120);
-  const title = issueTitle(long);
-  assertEquals(title.length, 80);
-  assert(title.endsWith("…"));
+Deno.test("feedback: categories carry their labels and GitHub labels", () => {
+  assertEquals(CATEGORIES.map((c) => c.id), [
+    "bug",
+    "performance",
+    "visual",
+    "idea",
+    "other",
+  ]);
+  assertEquals(categoryOf("visual").labels, ["bug", "ui"]);
+  assertEquals(categoryOf("idea").labels, ["feature"]);
+  assertEquals(categoryOf("nope").id, "other");
 });
 
-Deno.test("feedback: the report shows what the user sees, nothing hidden", () => {
-  const body = formatReport({
-    what: "  The map stays empty.\nSteps: open the page.  ",
-    version: "1.0.1",
-    system: "Windows 10.0",
-    addons: "uBlock Origin 1.62.0\nZed 2.0",
+Deno.test("feedback: the payload keeps only what the form shows", () => {
+  const report = buildReport({
+    title: "  Map stays empty  ",
+    category: "visual",
+    description: "  Open the page.\nThe map is blank.  ",
+    contact: " me@example.org ",
+    includeInfo: true,
+    info: INFO,
   });
-  assert(
-    body.includes(
-      "## What happened?\n\nThe map stays empty.\nSteps: open the page.",
-    ),
-  );
+  assert(report);
+  assert(report.info);
+  assertEquals(report.title, "Map stays empty");
+  assertEquals(report.category, "visual");
+  assertEquals(report.description, "Open the page.\nThe map is blank.");
+  assertEquals(report.contact, "me@example.org");
+  assertEquals(report.info.version, "1.0.1");
+  assertEquals(buildReport({ title: "", description: "x" }), null);
+  assertEquals(buildReport({ title: "x", description: " " }), null);
+  const short = buildReport({ title: "x".repeat(300), description: "ok" });
+  assert(short);
+  assertEquals(short.title.length, MAX_TITLE);
+  // Unticked: no technical details leave the device.
+  const off = buildReport({
+    title: "No info",
+    category: "idea",
+    description: "Just the text.",
+    includeInfo: false,
+    info: INFO,
+  });
+  assert(off);
+  assertEquals(off.includeInfo, false);
+  assertEquals(off.info, null);
+});
+
+Deno.test("feedback: the issue body shows the report and its details", () => {
+  const report = buildReport({
+    title: "Map stays empty",
+    category: "visual",
+    description: "Open the page.\nThe map is blank.",
+    contact: "me@example.org",
+    includeInfo: true,
+    info: INFO,
+  });
+  const body = buildIssueBody(report, {
+    screenshotUrl: "https://hune-report.test/image/abc",
+    reportId: "abc",
+  });
+  assert(body.includes("### Reported from Hune"));
+  assert(body.includes("Open the page.\nThe map is blank."));
+  assert(body.includes("- **Category:** Visual"));
   assert(body.includes("- **Hune version:** 1.0.1"));
-  assert(body.includes("- **System version:** Windows 10.0"));
+  assert(
+    body.includes("- **System version:** Windows 10.0 build 26100 (x86_64)"),
+  );
   assert(
     body.includes(
       "- **Active add-ons:**\n  - uBlock Origin 1.62.0\n  - Zed 2.0",
     ),
   );
-  const none = formatReport({
-    what: "No add-on",
-    version: "1.0.1",
-    system: "Windows 10.0",
-    addons: "",
-  });
-  assert(none.includes("- **Active add-ons:** None"));
-  // Labels follow the page language.
-  const fr = formatReport({
-    what: "Rien",
-    version: "1.0.1",
-    system: "Windows 10.0",
-    addons: [],
-    labels: {
-      what: "Que s'est-il passé ?",
-      details: "Détails du rapport",
-      version: "Version de Hune",
-      system: "Version du système",
-      addons: "Modules complémentaires actifs",
-      none: "Aucun",
-    },
-  });
-  assert(fr.includes("## Que s'est-il passé ?"));
-  assert(fr.includes("- **Modules complémentaires actifs:** Aucun"));
-  assert(!/Firefox|Floorp|Mozilla/.test(body + none + fr));
-});
+  assert(body.includes("- **Contact:** me@example.org"));
+  assert(body.includes("![Screenshot](https://hune-report.test/image/abc)"));
+  assert(body.includes("<!-- hune-report: abc -->"));
 
-Deno.test("feedback: Send opens a pre-filled GitHub issue URL", () => {
-  const labels = {
-    what: "What happened?",
-    details: "Details in the report",
-    version: "Hune version",
-    system: "System version",
-    addons: "Active add-ons",
-    none: "None",
-    fallback: "Report a problem",
-  };
-  const url = new URL(issueUrl({
-    what: "Video does not play\nOn https://example.org/",
-    version: "1.0.1",
-    system: "Windows 10.0",
-    addons: "uBlock Origin 1.62.0",
-    labels,
-  }));
-  assertEquals(`${url.origin}${url.pathname}`, ISSUE_BASE);
-  assertEquals(url.searchParams.get("title"), "Video does not play");
-  assertEquals(url.searchParams.get("labels"), "bug");
-  const body = url.searchParams.get("body") ?? "";
-  assert(body.includes("On https://example.org/"));
-  assert(body.includes("- **Hune version:** 1.0.1"));
-  assert(body.includes("  - uBlock Origin 1.62.0"));
-  const empty = new URL(issueUrl({ what: " ", labels }));
-  assertEquals(empty.searchParams.get("title"), "Report a problem");
+  const anonymous = buildIssueBody(
+    buildReport({
+      title: "No info",
+      category: "idea",
+      description: "Just text.",
+      includeInfo: false,
+      info: INFO,
+    }),
+  );
+  assert(anonymous.includes("- **System information:** not sent"));
+  assert(anonymous.includes("- **Contact:** anonymous"));
+  assert(!anonymous.includes("Windows 10.0"));
+  assert(!/Firefox|Floorp|Mozilla/.test(body + anonymous));
 });
 
 Deno.test("feedback: the page, route and menu item are wired", async () => {
   assertEquals(HUNE_ROUTES.feedback.about, "about:hune-feedback");
   assertEquals(HUNE_ROUTES.feedback.file, "feedback.html");
+  assertEquals(REPORT_ENDPOINT, "https://report.hunebrowser.app/report");
   const page = await Deno.readTextFile(
     new URL("./chrome/pages/feedback.html", import.meta.url),
   );
   for (
     const id of [
-      'id="what"',
-      'id="version"',
-      'id="system"',
-      'id="addons"',
+      'id="title"',
+      'id="description"',
+      'id="categories"',
+      'id="capture"',
+      'id="shot-file"',
+      'id="shot-preview"',
+      'id="include-info"',
+      'id="privacy-open"',
+      'id="privacy"',
       'id="send"',
-      'id="copy"',
     ]
   ) assert(page.includes(id), id);
+  assert(page.includes("connect-src https://report.hunebrowser.app"));
   const script = await Deno.readTextFile(
     new URL("./chrome/pages/feedback.js", import.meta.url),
   );
   assert(script.includes("HuneFeedbackCore.mjs"));
-  assert(script.includes("openTrustedLinkIn"));
-  assert(!/\bfetch\s*\(|XMLHttpRequest/.test(script));
+  assert(script.includes("FormData"));
+  assert(script.includes("REPORT_ENDPOINT"));
+  assert(!script.includes("openTrustedLinkIn"));
+  assert(!script.includes("github.com"));
   const menu = await Deno.readTextFile(
     new URL(
       "../browser-features/chrome/common/hune-theme/appmenu.ts",

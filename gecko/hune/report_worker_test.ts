@@ -1,0 +1,210 @@
+// SPDX-License-Identifier: MPL-2.0
+//
+// Tests of the Report a problem relay (hune/report-worker/worker.js): submit
+// with and without a screenshot, queue auth, done and image endpoints.
+
+import { assert, assertEquals } from "@std/assert";
+import worker from "./report-worker/worker.js";
+
+interface QueueItem {
+  id: string;
+  title: string;
+  labels: string[];
+  body: string;
+}
+
+class FakeKV {
+  store = new Map<string, string>();
+  get(key: string, type?: string): Promise<unknown> {
+    const value = this.store.get(key);
+    if (value === undefined) return Promise.resolve(null);
+    return Promise.resolve(type === "json" ? JSON.parse(value) : value);
+  }
+  put(key: string, value: string, _opts?: unknown): Promise<void> {
+    this.store.set(key, value);
+    return Promise.resolve();
+  }
+  delete(key: string): Promise<void> {
+    this.store.delete(key);
+    return Promise.resolve();
+  }
+  list({ prefix = "" }: { prefix?: string } = {}): Promise<
+    { keys: { name: string }[] }
+  > {
+    return Promise.resolve({
+      keys: [...this.store.keys()].filter((k) => k.startsWith(prefix)).sort()
+        .map((name) => ({ name })),
+    });
+  }
+}
+
+const ENV = { REPORTS: new FakeKV(), QUEUE_TOKEN: "secret" };
+const BASE = "https://hune-report.test";
+
+function submitBody(
+  report: Record<string, unknown>,
+  screenshot?: { bytes: Uint8Array; name: string; type: string },
+) {
+  const form = new FormData();
+  form.append("report", JSON.stringify(report));
+  if (screenshot) {
+    form.append(
+      "screenshot",
+      new File(
+        [screenshot.bytes.slice().buffer as ArrayBuffer],
+        screenshot.name,
+        { type: screenshot.type },
+      ),
+    );
+  }
+  return form;
+}
+
+const REPORT = {
+  title: "Map stays empty",
+  category: "visual",
+  description: "Open the page, the map is blank.",
+  contact: "me@example.org",
+  includeInfo: true,
+  info: {
+    version: "1.0.1",
+    system: "Windows 10.0 build 26100 (x86_64)",
+    date: "2026-12-16T10:00:00.000Z",
+    cpu: "8",
+    gpu: "ANGLE",
+    screen: "1920 × 1080 @ 1x",
+    addons: "uBlock Origin 1.62.0",
+  },
+};
+
+Deno.test("reports: a form is queued and the queue builds the issue", async () => {
+  const res = await worker.fetch(
+    new Request(`${BASE}/report`, {
+      method: "POST",
+      body: submitBody(REPORT, {
+        bytes: new Uint8Array([137, 80, 78, 71]),
+        name: "page.png",
+        type: "image/png",
+      }),
+    }),
+    ENV,
+  );
+  assertEquals(res.status, 200);
+  const { ok, id } = await res.json() as unknown as {
+    ok: boolean;
+    id: string;
+  };
+  assertEquals(ok, true);
+
+  const denied = await worker.fetch(new Request(`${BASE}/queue`), ENV);
+  assertEquals(denied.status, 401);
+  const listed = await worker.fetch(
+    new Request(`${BASE}/queue`, {
+      headers: { Authorization: "Bearer secret" },
+    }),
+    ENV,
+  );
+  assertEquals(listed.status, 200);
+  const items = await listed.json() as unknown as QueueItem[];
+  assertEquals(items.length, 1);
+  assertEquals(items[0].id, id);
+  assertEquals(items[0].title, "Map stays empty");
+  assertEquals(items[0].labels, ["bug", "ui"]);
+  assert(items[0].body.includes("Open the page, the map is blank."));
+  assert(
+    items[0].body.includes(
+      "- **System version:** Windows 10.0 build 26100 (x86_64)",
+    ),
+  );
+  assert(items[0].body.includes("- **Contact:** me@example.org"));
+  assert(items[0].body.includes(`![Screenshot](${BASE}/image/${id})`));
+
+  const img = await worker.fetch(new Request(`${BASE}/image/${id}`), ENV);
+  assertEquals(img.status, 200);
+  assertEquals(img.headers.get("Content-Type"), "image/png");
+  assertEquals([...new Uint8Array(await img.arrayBuffer())], [137, 80, 78, 71]);
+
+  const done = await worker.fetch(
+    new Request(`${BASE}/queue/${id}/done`, {
+      method: "POST",
+      headers: { Authorization: "Bearer secret" },
+    }),
+    ENV,
+  );
+  assertEquals(done.status, 200);
+  const empty = await worker.fetch(
+    new Request(`${BASE}/queue`, {
+      headers: { Authorization: "Bearer secret" },
+    }),
+    ENV,
+  );
+  assertEquals(await empty.json() as unknown, []);
+});
+
+Deno.test("reports: technical details are dropped when the box is unticked", async () => {
+  const kv = new FakeKV();
+  const env = { REPORTS: kv, QUEUE_TOKEN: "secret" };
+  const res = await worker.fetch(
+    new Request(`${BASE}/report`, {
+      method: "POST",
+      body: submitBody({
+        ...REPORT,
+        title: "Idea without info",
+        category: "idea",
+        contact: "",
+        includeInfo: false,
+        info: REPORT.info,
+      }),
+    }),
+    env,
+  );
+  assertEquals(res.status, 200);
+  const items = await (await worker.fetch(
+    new Request(`${BASE}/queue`, {
+      headers: { Authorization: "Bearer secret" },
+    }),
+    env,
+  )).json() as unknown as QueueItem[];
+  assertEquals(items[0].labels, ["feature"]);
+  assert(items[0].body.includes("- **System information:** not sent"));
+  assert(!items[0].body.includes("Windows 10.0"));
+  assert(items[0].body.includes("- **Contact:** anonymous"));
+});
+
+Deno.test("reports: bad input, bad screenshots and repeated posts are refused", async () => {
+  const kv = new FakeKV();
+  const env = { REPORTS: kv, QUEUE_TOKEN: "secret" };
+  const invalid = await worker.fetch(
+    new Request(`${BASE}/report`, {
+      method: "POST",
+      body: submitBody({ ...REPORT, title: "", description: "" }),
+    }),
+    env,
+  );
+  assertEquals(invalid.status, 400);
+  const badShot = await worker.fetch(
+    new Request(`${BASE}/report`, {
+      method: "POST",
+      body: submitBody(REPORT, {
+        bytes: new Uint8Array([1, 2, 3]),
+        name: "x.txt",
+        type: "text/plain",
+      }),
+    }),
+    env,
+  );
+  assertEquals(badShot.status, 400);
+  const form = submitBody(REPORT);
+  for (let i = 0; i < 8; i++) {
+    const res = await worker.fetch(
+      new Request(`${BASE}/report`, { method: "POST", body: form }),
+      env,
+    );
+    assertEquals(res.status, 200);
+  }
+  const limited = await worker.fetch(
+    new Request(`${BASE}/report`, { method: "POST", body: form }),
+    env,
+  );
+  assertEquals(limited.status, 429);
+});
