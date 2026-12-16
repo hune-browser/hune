@@ -515,6 +515,16 @@ async function testLeaveFullScreen(): Promise<void> {
   await leaveFullScreen(none.win, none.own);
   assertEquals(none.log.length, 0, "nothing to leave, nothing done");
 
+  const refused = fullScreenFakes({ window: true });
+  Object.defineProperty(refused.win, "fullScreen", {
+    get: () => true,
+    set: () => {
+      throw new Error("not allowed");
+    },
+  });
+  await leaveFullScreen(refused.win, refused.own);
+  assertEquals(refused.listeners.size, 0, "a refused exit resolves at once");
+
   const stuck = fullScreenFakes({ page: true, slowExit: true });
   const t1 = performance.now();
   await leaveFullScreen(stuck.win, stuck.own);
