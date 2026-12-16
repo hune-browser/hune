@@ -181,8 +181,8 @@ reports of every failed run; run ids in the second table.
 
 | Workflow | Runs | Failed | Cancelled |
 | --- | --- | --- | --- |
-| Hune Gecko: Windows test | 98 | 60 | 6 |
-| Hune Gecko: Windows portable | 36 | 8 | 9 |
+| Windows test (now "Windows QA (on demand)") | 98 | 60 | 6 |
+| Windows portable (now "Windows package and smoke") | 36 | 8 | 9 |
 | Release | 8 | 3 | 0 |
 | Hune Gecko: checks | 32 | 0 | 2 |
 | Everything else (PR review, bench, upstream, nightly) | 38 | 0 | 1 |
@@ -247,12 +247,75 @@ which `check.ts` 2.4 min); a Windows portable 7 to 10 min.
 
 Measured durations after: see "Results".
 
+## Workflow audit (16 December 2026)
+
+Every file of `.github/workflows/` on `main` (16): what starts it, its last
+run and its mean wall-clock time over its last 30 runs (green and red runs
+only), from `gh run list --workflow <file>`. "Required" is the ruleset
+"Protect gecko and main" (`gh api repos/hune-browser/hune/rulesets/28874272`):
+it requires `checks (linux)` and `checks (windows)`, two jobs of
+`hune-gecko-checks.yml`, and nothing else. The first column is the name shown
+in the Actions tab.
+
+| Workflow (file) | Trigger | Last run | Mean | Required | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| Hune Gecko: checks (`hune-gecko-checks.yml`) | push to any branch touching `gecko/` or `.github/`, pull request, dispatch | 16 Dec | 3.5 min, Windows and Linux | yes: `checks (linux)`, `checks (windows)` | keep; name and job names frozen |
+| Windows package and smoke (`hune-gecko-windows.yml`) | push to `main` and `release/*` touching `gecko/`, dispatch | 16 Dec | 9 min, Windows | no | keep; renamed (was "Hune Gecko: Windows portable") |
+| Windows QA (on demand) (`hune-gecko-test.yml`) | dispatch, called by the three below | 16 Dec | 12.7 min, Windows (up to 8 QA runners) | no | keep; renamed (was "Hune Gecko: Windows test") |
+| Windows QA on a labelled PR (`hune-gecko-pr-qa.yml`) | pull request `labeled` (`qa:smoke`, `qa:full`) | 16 Dec | 30 of its last 30 runs were skipped (another label) | no | keep; renamed (was "Hune Gecko: PR test pass") |
+| Nightly Windows QA (`hune-gecko-nightly.yml`) | schedule 02:17 UTC, dispatch | 16 Dec | 22 min | no | keep; renamed (was "Hune Gecko: nightly") |
+| Browser bench (Hune against others) (`hune-bench.yml`) | dispatch | 12 Dec (2 runs ever, 1 green) | 81 min, Windows | no | keep (the compare page figures come from it); renamed (was "Hune: browser bench") |
+| Real update test (N-1 to N) (`update-real.yml`) | dispatch | 13 Dec (1 run) | 2.3 min | no | keep for now; renamed (was "Hune Gecko: real update test"); its `n_run` default is a December run id |
+| CI: flakiness ledger (`ci-flaky-ledger.yml`) | schedule 05:41 UTC, dispatch | 16 Dec | 1 min, Linux | no | keep |
+| PR code map (`pr-map.yml`) | pull request | 16 Dec | 20 s, Linux | no | keep |
+| PR review trigger (`pr-review-trigger.yml`) | pull request | 16 Dec | seconds | no | keep; its name is read by `pr-review.yml` and `.github/review/pr-risk.test.mjs` |
+| PR review (`pr-review.yml`) | `workflow_run` of the trigger, dispatch | 16 Dec | 1.2 min, Linux | no | keep |
+| PR review: tests (`pr-review-tests.yml`) | push, pull request touching `.github/review/` or `pr-review*.yml` | 16 Dec | 12 s, Linux | no | keep |
+| Release (`release.yml`) | tag `v*`, dispatch (dry run) | 16 Dec | 56 min | no | keep |
+| Release: rollout (`release-rollout.yml`) | dispatch | never | none | no | keep: the rollback tool (`releases.md`, "Rollback"), unused until a release goes wrong |
+| Release: stable download links (`release-latest.yml`) | dispatch | 12 Dec (1 run) | 30 s | no | keep (re-points the links after a rollback) |
+| Upstream watch (`upstream-watch.yml`) | schedule every 6 hours, dispatch | 16 Dec | 25 s, Linux | no | keep |
+| Dependabot Updates (`.github/dependabot.yml`, no workflow file) | weekly, Monday | n/a | n/a | no | keep |
+
+GitHub also lists `hune-gecko-linux.yml` (#160, one run, `action_required`)
+and `hune-gecko-macos.yml` (#180, 18 runs on `feat/macos-start`: 1 green, 9
+red, 8 cancelled) although neither file is on `main`; they are judged with
+their pull requests.
+
+No workflow is dead: every file ran in December or is a documented manual
+tool (`release-rollout.yml`, `release-latest.yml`).
+
+**To validate (none of this is done):**
+
+- Rename `Hune Gecko: checks` ("Checks (Windows and Linux)", for instance).
+  Not done: its jobs carry the required checks, and the review prompt and
+  this page name it. Required contexts are job names, so a workflow rename
+  should not break them, but the ruleset would have to be read again after
+  the first push.
+- Remove the `test` input of `hune-gecko-windows.yml` ("Run the full Windows
+  test pass instead"): it duplicates `hune-gecko-test.yml`, the entry point
+  of the rules above.
+- `hune-gecko-pr-qa.yml` creates one skipped run for every label added to any
+  pull request (30 of 30). A label cannot be filtered in the `on:` block;
+  accept the noise or move the test to a step.
+- Fold `pr-review-tests.yml` (12 s) into the checks job: one workflow less,
+  but it adds a Node step to a required check.
+- macOS: no `checks` matrix. A hosted macOS minute costs ten Linux minutes,
+  the host tests are Deno and already run on Windows and Linux, and a
+  required `checks (macos)` would block every merge while a macOS runner is
+  down. Keep `hune-gecko-macos.yml` as the build and smoke test on the
+  packaging files and on dispatch; reconsider when a macOS build ships. Give
+  `hune-gecko-linux.yml` the same scope (path filter and dispatch).
+
+`hune/workflows_test.ts` checks that every workflow file is named in this
+section, so a new workflow cannot appear without a line here.
+
 ## Repository settings (recommendations; not changed by any script)
 
 - Ruleset on `main`: require "checks (windows)", "checks (linux)" and
   "actionlint" from "Hune Gecko: checks". They now run on every push, so a
   pull request always has them.
-- Do not require "Hune Gecko: Windows test": it runs on demand.
+- Do not require "Windows QA (on demand)": it runs on demand.
 - The health gate runs inside "checks (windows)" and "checks (linux)":
   requiring them makes the ratchet binding. "PR code map" is informative
   and should not be required.

@@ -11,7 +11,7 @@
 # These figures are a GitHub runner's, not a desktop PC's: never mix them
 # with figures measured elsewhere.
 
-name: "Hune: browser bench"
+name: "Browser bench (Hune against others)"
 
 on:
   workflow_dispatch:
