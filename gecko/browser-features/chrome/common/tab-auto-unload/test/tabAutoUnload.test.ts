@@ -5,6 +5,7 @@ import {
   DEFAULT_SETTINGS,
   DEFAULT_STATS,
   FIREFOX_UNLOAD_OFF_MS,
+  FIREFOX_UNLOAD_PREF,
   firefoxUnloadFloorMs,
   LEGACY_TAB_SLEEP_EXCLUSION_PREF,
   MAX_INACTIVE_MINUTES,
@@ -14,6 +15,7 @@ import {
   TAB_AUTO_UNLOAD_PREF,
   TAB_AUTO_UNLOAD_STATS_PREF,
   type TabAutoUnloadSettings,
+  writeFirefoxUnloadFloor,
 } from "../types.ts";
 import {
   inactivityFloorMs,
@@ -467,7 +469,9 @@ function testFirefoxUnloadFloor(): void {
   );
   assertEquals(firefoxUnloadFloorMs(DEFAULT_SETTINGS), 30 * 60_000, "30 min");
   assertEquals(
-    firefoxUnloadFloorMs(makeSettings({ enabled: true, minInactiveMinutes: 40_000 })),
+    firefoxUnloadFloorMs(
+      makeSettings({ enabled: true, minInactiveMinutes: 40_000 }),
+    ),
     FIREFOX_UNLOAD_OFF_MS,
     "a huge delay never overflows the int pref",
   );
@@ -476,6 +480,28 @@ function testFirefoxUnloadFloor(): void {
     MAX_INACTIVE_MINUTES,
     "sanitized to the cap",
   );
+}
+
+function testFloorOnDefaultBranch(): void {
+  // #135: the floor goes on the default branch; the user branch stays unset.
+  const def = new Map<string, number>();
+  const user = new Map<string, number>();
+  const prefs = {
+    getDefaultBranch: () => ({
+      getIntPref: (n: string, d: number) => def.get(n) ?? d,
+      setIntPref: (n: string, v: number) => void def.set(n, v),
+    }),
+    setIntPref: (n: string, v: number) => void user.set(n, v),
+  };
+  writeFirefoxUnloadFloor(
+    prefs,
+    makeSettings({ enabled: true, minInactiveMinutes: 45 }),
+  );
+  assertEquals(def.get(FIREFOX_UNLOAD_PREF), 45 * 60_000, "default branch");
+  assertEquals(user.size, 0, "user branch untouched");
+  writeFirefoxUnloadFloor(prefs, makeSettings({ enabled: false }));
+  assertEquals(def.get(FIREFOX_UNLOAD_PREF), FIREFOX_UNLOAD_OFF_MS, "off");
+  assertEquals(user.size, 0, "still untouched");
 }
 
 function testPinnedAndExcludedStayAwake(): void {
@@ -496,6 +522,10 @@ function testPinnedAndExcludedStayAwake(): void {
 
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
+    {
+      name: "tab auto unload floor goes on the default branch",
+      fn: testFloorOnDefaultBranch,
+    },
     {
       name: "tab auto unload default settings contract",
       fn: testDefaultSettingsContract,

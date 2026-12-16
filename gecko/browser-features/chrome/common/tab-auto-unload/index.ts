@@ -10,8 +10,6 @@ import {
   CHECK_INTERVAL_MS,
   DEFAULT_SETTINGS,
   DEFAULT_STATS,
-  FIREFOX_UNLOAD_PREF,
-  firefoxUnloadFloorMs,
   hasSleepCandidate,
   LEGACY_TAB_SLEEP_EXCLUSION_PREF,
   MAX_INACTIVE_MINUTES,
@@ -23,6 +21,7 @@ import {
   TAB_AUTO_UNLOAD_STATS_PREF,
   type TabAutoUnloadSettings,
   type TabAutoUnloadStats,
+  writeFirefoxUnloadFloor,
 } from "./types.ts";
 
 type BrowserTab = XULElement & {
@@ -675,13 +674,7 @@ export default class TabAutoUnload extends NoraComponentBase {
   /** Keeps Firefox's low-memory unloader on the same delay as Hune's rules (#135). */
   private applyFirefoxUnloadFloor(): void {
     try {
-      // The default branch, like saveStats: nothing lands in prefs.js, and a
-      // reset of the pref falls back to the value in effect.
-      const branch = Services.prefs.getDefaultBranch("");
-      const floor = firefoxUnloadFloorMs(this.settings);
-      if (branch.getIntPref(FIREFOX_UNLOAD_PREF, -1) !== floor) {
-        branch.setIntPref(FIREFOX_UNLOAD_PREF, floor);
-      }
+      writeFirefoxUnloadFloor(Services.prefs, this.settings);
     } catch (error) {
       console.error(
         "[TabAutoUnload] Failed to set Firefox's unload floor:",

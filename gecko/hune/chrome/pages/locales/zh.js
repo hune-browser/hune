@@ -212,6 +212,7 @@ globalThis.HuneLocales.zh = {
   "Folded folders sleep": "折叠的文件夹进入休眠",
   "Folder": "文件夹",
   "Folding a tab folder puts its tabs to sleep; each wakes when you open it.": "折叠标签页文件夹会让其中的标签页休眠；打开时各自唤醒。",
+  "The browser's own low-memory safety net reads this delay only when it starts.": "浏览器自带的低内存保护只在启动时读取此时间。",
   "Frequent": "常用",
   "Frequent sites": "常用网站",
   "Glance": "速览",

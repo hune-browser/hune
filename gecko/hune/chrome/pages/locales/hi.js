@@ -213,6 +213,7 @@ globalThis.HuneLocales.hi = {
   "Folded folders sleep": "मोड़े गए फ़ोल्डर स्लीप में जाते हैं",
   "Folder": "फ़ोल्डर",
   "Folding a tab folder puts its tabs to sleep; each wakes when you open it.": "टैब फ़ोल्डर मोड़ने पर उसके टैब स्लीप में चले जाते हैं; खोलने पर हर टैब जाग जाता है।",
+  "The browser's own low-memory safety net reads this delay only when it starts.": "ब्राउज़र की अपनी कम मेमोरी सुरक्षा इस अवधि को केवल शुरू होते समय पढ़ती है।",
   "Frequent": "अक्सर देखे गए",
   "Frequent sites": "अक्सर देखी गई साइटें",
   "Glance": "झलक",

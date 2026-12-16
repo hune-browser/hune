@@ -150,3 +150,26 @@ export function hasSleepCandidate(
   }
   return false;
 }
+
+/** The part of nsIPrefService the floor needs (a fake in the tests). */
+export interface FloorPrefs {
+  getDefaultBranch(root: string): {
+    getIntPref(name: string, fallback: number): number;
+    setIntPref(name: string, value: number): void;
+  };
+}
+
+/**
+ * Puts the floor on the default branch, like the stats: nothing lands in
+ * prefs.js and a reset of the pref falls back to the value in effect.
+ */
+export function writeFirefoxUnloadFloor(
+  prefs: FloorPrefs,
+  settings: TabAutoUnloadSettings,
+): void {
+  const branch = prefs.getDefaultBranch("");
+  const floor = firefoxUnloadFloorMs(settings);
+  if (branch.getIntPref(FIREFOX_UNLOAD_PREF, -1) !== floor) {
+    branch.setIntPref(FIREFOX_UNLOAD_PREF, floor);
+  }
+}

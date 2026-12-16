@@ -37,11 +37,16 @@ function readBoolean(value: unknown, fallback: boolean): boolean {
 }
 
 /** Returns a finite number clamped to `min`, otherwise the fallback. */
-function readNumber(value: unknown, fallback: number, min: number): number {
+function readNumber(
+  value: unknown,
+  fallback: number,
+  min: number,
+  max = Infinity,
+): number {
   if (typeof value !== "number" || !Number.isFinite(value)) {
     return fallback;
   }
-  return Math.max(min, value);
+  return Math.min(max, Math.max(min, value));
 }
 
 /** Normalizes untrusted pref JSON into the values this page exposes. */
@@ -148,14 +153,15 @@ export interface TabAutoUnloadSettings {
 }
 
 export const DEFAULT_TAB_AUTO_UNLOAD_SETTINGS: TabAutoUnloadSettings = {
-  enabled: false,
-  memoryThresholdMB: 2048,
-  minInactiveMinutes: 10,
+  enabled: true,
+  memoryThresholdMB: 1536,
+  minInactiveMinutes: 30,
   excludePatterns: [],
 };
 
 export const MEMORY_THRESHOLD_MB_MIN = 0;
 export const MIN_INACTIVE_MINUTES_MIN = 1;
+export const MIN_INACTIVE_MINUTES_MAX = 35_791;
 
 /** Builds defaults with a fresh pattern array the caller can mutate. */
 function createDefaultTabAutoUnloadSettings(): TabAutoUnloadSettings {
@@ -213,6 +219,7 @@ export function normalizeTabAutoUnloadSettings(
       source.minInactiveMinutes,
       DEFAULT_TAB_AUTO_UNLOAD_SETTINGS.minInactiveMinutes,
       MIN_INACTIVE_MINUTES_MIN,
+      MIN_INACTIVE_MINUTES_MAX,
     ),
     excludePatterns: normalizeExcludePatterns(source.excludePatterns),
   };
