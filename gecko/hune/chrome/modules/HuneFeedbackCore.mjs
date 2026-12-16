@@ -116,18 +116,37 @@ export function buildReport(raw = {}) {
   return { title, category, description, pseudo, contact, includeInfo, info };
 }
 
+/**
+ * Free text from an anonymous sender, made safe for a public issue: no
+ * mention that pings a GitHub user (a zero-width space breaks the "@"), no
+ * link, image or HTML (brackets and angle brackets escaped) and no "#123"
+ * cross-reference.
+ */
+export function neutralize(value) {
+  return String(value ?? "")
+    .replace(/(^|[^\p{L}\p{N}_])@/gu, "$1@​")
+    .replace(/[\[\]<>]/g, "\\$&")
+    .replace(/#(?=\d)/g, "#​");
+}
+
+function pseudoCode(pseudo) {
+  const name = String(pseudo ?? "").replaceAll("`", "'").replaceAll("@", "@​")
+    .trim();
+  return name ? `\`${name}\`` : "anonymous";
+}
+
 /** The Markdown GitHub issue body for a sanitized report. */
 export function buildIssueBody(report, opts = {}) {
   const cat = categoryOf(report.category);
   const out = [
     "### Reported from Hune",
     "",
-    report.description,
+    neutralize(report.description),
     "",
     "### Details",
     "",
     `- **Category:** ${cat.label}`,
-    `- **Reported by:** ${report.pseudo || "anonymous"}`,
+    `- **Reported by:** ${pseudoCode(report.pseudo)}`,
   ];
   if (report.includeInfo && report.info) {
     const info = report.info;
@@ -140,20 +159,21 @@ export function buildIssueBody(report, opts = {}) {
       ["Screen", info.screen],
     ];
     for (const [label, value] of rows) {
-      if (value) out.push(`- **${label}:** ${value}`);
+      if (value) out.push(`- **${label}:** ${neutralize(value)}`);
     }
     const addons = addonList(info.addons);
     if (addons.length) {
       out.push("- **Active add-ons:**");
-      for (const addon of addons) out.push(`  - ${addon}`);
+      for (const addon of addons) out.push(`  - ${neutralize(addon)}`);
     } else {
       out.push("- **Active add-ons:** None");
     }
   } else {
     out.push("- **System information:** not sent");
   }
-  if (report.contact) out.push(`- **Contact:** ${report.contact}`);
-  else out.push("- **Contact:** anonymous");
+  if (report.contact) {
+    out.push(`- **Contact:** ${neutralize(report.contact)}`);
+  } else out.push("- **Contact:** anonymous");
   if (opts.screenshotUrl) {
     out.push("", `![Screenshot](${opts.screenshotUrl})`);
   }

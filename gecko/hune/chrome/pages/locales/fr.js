@@ -1045,8 +1045,6 @@ globalThis.HuneLocales.fr = {
   "System version": "Version du système",
   "Active add-ons": "Modules complémentaires actifs",
   "Send": "Envoyer",
-  "Copy the report": "Copier le rapport",
-  "Send opens a pre-filled GitHub issue in a new tab. Nothing leaves your device until you submit it there.": "Envoyer ouvre une issue GitHub préremplie dans un nouvel onglet. Rien ne quitte votre appareil tant que vous ne l'envoyez pas là-bas.",
 
   // report a problem (quick form)
   "Tell us what went wrong. Your report becomes a public GitHub issue; no GitHub account is needed.": "Dites-nous ce qui ne va pas. Votre rapport devient une issue GitHub publique ; aucun compte GitHub n'est nécessaire.",
@@ -1062,6 +1060,7 @@ globalThis.HuneLocales.fr = {
   "Send my information (PC, date, OS...)": "Envoyer mes informations (PC, date, OS...)",
   "Privacy": "Confidentialité",
   "Nothing is sent until you press Send. Your report goes to hunebrowser.app, which creates a public GitHub issue. No GitHub account is needed.": "Rien n'est envoyé tant que vous n'appuyez pas sur Envoyer. Votre rapport part vers hunebrowser.app, qui crée une issue GitHub publique. Aucun compte GitHub n'est nécessaire.",
+  "A screenshot stays on hunebrowser.app for 30 days, then it is deleted and no longer shows in the public issue.": "Une capture d'écran reste 30 jours sur hunebrowser.app, puis elle est supprimée et n'apparaît plus dans l'issue publique.",
   "Information sent with the report (you can edit it):": "Informations envoyées avec le rapport (modifiables) :",
   "Date": "Date",
   "CPU": "Processeur",
@@ -1074,6 +1073,6 @@ globalThis.HuneLocales.fr = {
   "Could not capture the page. Add a screenshot instead.": "Impossible de capturer la page. Ajoutez une capture à la place.",
   "Could not use this screenshot.": "Impossible d'utiliser cette capture.",
   "Screenshot is too large. Use an image under 4 MB.": "La capture est trop volumineuse. Utilisez une image de moins de 4 Mo.",
-  "Pseudo (optional)": "Pseudo (facultatif)",
+  "Nickname (optional)": "Pseudo (facultatif)",
   "Shown on the public issue.": "Affiché dans l'issue publique.",
 };

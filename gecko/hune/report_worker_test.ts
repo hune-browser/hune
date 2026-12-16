@@ -60,6 +60,27 @@ function submitBody(
   return form;
 }
 
+async function postReport(
+  form: FormData,
+  env: unknown,
+  headers: Record<string, string> = {},
+) {
+  const res = new Response(form);
+  const bytes = await res.arrayBuffer();
+  return worker.fetch(
+    new Request(`${BASE}/report`, {
+      method: "POST",
+      body: bytes,
+      headers: {
+        "Content-Type": res.headers.get("Content-Type") ?? "",
+        "Content-Length": String(bytes.byteLength),
+        ...headers,
+      },
+    }),
+    env,
+  );
+}
+
 const REPORT = {
   title: "Map stays empty",
   category: "visual",
@@ -79,14 +100,11 @@ const REPORT = {
 };
 
 Deno.test("reports: a form is queued and the queue builds the issue", async () => {
-  const res = await worker.fetch(
-    new Request(`${BASE}/report`, {
-      method: "POST",
-      body: submitBody(REPORT, {
-        bytes: new Uint8Array([137, 80, 78, 71]),
-        name: "page.png",
-        type: "image/png",
-      }),
+  const res = await postReport(
+    submitBody(REPORT, {
+      bytes: new Uint8Array([137, 80, 78, 71]),
+      name: "page.png",
+      type: "image/png",
     }),
     ENV,
   );
@@ -112,7 +130,7 @@ Deno.test("reports: a form is queued and the queue builds the issue", async () =
   assertEquals(items[0].title, "Map stays empty");
   assertEquals(items[0].labels, ["bug", "ui", "hune-report"]);
   assert(items[0].body.includes("Open the page, the map is blank."));
-  assert(items[0].body.includes("- **Reported by:** sand"));
+  assert(items[0].body.includes("- **Reported by:** `sand`"));
   assert(
     items[0].body.includes(
       "- **System version:** Windows 10.0 build 26100 (x86_64)",
@@ -146,18 +164,15 @@ Deno.test("reports: a form is queued and the queue builds the issue", async () =
 Deno.test("reports: technical details are dropped when the box is unticked", async () => {
   const kv = new FakeKV();
   const env = { REPORTS: kv, QUEUE_TOKEN: "secret" };
-  const res = await worker.fetch(
-    new Request(`${BASE}/report`, {
-      method: "POST",
-      body: submitBody({
-        ...REPORT,
-        title: "Idea without info",
-        category: "idea",
-        pseudo: "",
-        contact: "",
-        includeInfo: false,
-        info: REPORT.info,
-      }),
+  const res = await postReport(
+    submitBody({
+      ...REPORT,
+      title: "Idea without info",
+      category: "idea",
+      pseudo: "",
+      contact: "",
+      includeInfo: false,
+      info: REPORT.info,
     }),
     env,
   );
@@ -178,37 +193,87 @@ Deno.test("reports: technical details are dropped when the box is unticked", asy
 Deno.test("reports: bad input, bad screenshots and repeated posts are refused", async () => {
   const kv = new FakeKV();
   const env = { REPORTS: kv, QUEUE_TOKEN: "secret" };
-  const invalid = await worker.fetch(
-    new Request(`${BASE}/report`, {
-      method: "POST",
-      body: submitBody({ ...REPORT, title: "", description: "" }),
-    }),
+  const invalid = await postReport(
+    submitBody({ ...REPORT, title: "", description: "" }),
     env,
   );
   assertEquals(invalid.status, 400);
-  const badShot = await worker.fetch(
-    new Request(`${BASE}/report`, {
-      method: "POST",
-      body: submitBody(REPORT, {
-        bytes: new Uint8Array([1, 2, 3]),
-        name: "x.txt",
-        type: "text/plain",
-      }),
+  const badShot = await postReport(
+    submitBody(REPORT, {
+      bytes: new Uint8Array([1, 2, 3]),
+      name: "x.txt",
+      type: "text/plain",
     }),
     env,
   );
   assertEquals(badShot.status, 400);
   const form = submitBody(REPORT);
   for (let i = 0; i < 8; i++) {
-    const res = await worker.fetch(
-      new Request(`${BASE}/report`, { method: "POST", body: form }),
-      env,
-    );
+    const res = await postReport(form, env);
     assertEquals(res.status, 200);
   }
-  const limited = await worker.fetch(
-    new Request(`${BASE}/report`, { method: "POST", body: form }),
+  const limited = await postReport(form, env);
+  assertEquals(limited.status, 429);
+});
+
+Deno.test("reports: a post without Content-Length is refused", async () => {
+  const kv = new FakeKV();
+  const env = { REPORTS: kv, QUEUE_TOKEN: "secret" };
+  const res = await worker.fetch(
+    new Request(`${BASE}/report`, {
+      method: "POST",
+      body: submitBody(REPORT),
+    }),
     env,
   );
-  assertEquals(limited.status, 429);
+  assertEquals(res.status, 411);
+  assertEquals(kv.store.size, 0);
+});
+
+Deno.test("reports: screenshots expire and the public issue neutralizes mentions and links", async () => {
+  const puts: Record<string, unknown> = {};
+  const kv = new FakeKV();
+  const put = kv.put.bind(kv);
+  kv.put = (key: string, value: string, opts?: unknown) => {
+    puts[key.split(":")[0]] = opts;
+    return put(key, value, opts);
+  };
+  const env = { REPORTS: kv, QUEUE_TOKEN: "secret" };
+  const res = await postReport(
+    submitBody({
+      ...REPORT,
+      title: "Hi @victim [x](https://evil.example)",
+      description: "cc @victim and [Hune team](https://evil.example) #12",
+      pseudo: "@victim [Hune team](https://evil.example)",
+      contact: "me@example.org",
+    }, {
+      bytes: new Uint8Array([137, 80, 78, 71]),
+      name: "page.png",
+      type: "image/png",
+    }),
+    env,
+  );
+  assertEquals(res.status, 200);
+  assert(
+    (puts.shot as { expirationTtl: number }).expirationTtl === 30 * 24 * 3600,
+  );
+  const items = await (await worker.fetch(
+    new Request(`${BASE}/queue`, {
+      headers: { Authorization: "Bearer secret" },
+    }),
+    env,
+  )).json() as unknown as QueueItem[];
+  const text = items[0].title + "\n" + items[0].body.split("\n")
+    .filter((line) => !line.startsWith("- **Reported by:**")).join("\n");
+  assert(!/(^|[^\w])@victim/.test(text));
+  assert(!text.includes("[Hune team]("));
+  assert(!text.includes("[x]("));
+  assert(!text.includes("#12"));
+  assert(
+    items[0].body.includes(
+      "- **Reported by:** `@​victim [Hune team](https://evil.example)`",
+    ),
+  );
+  assert(!/@victim/.test(items[0].body));
+  assert(items[0].body.includes("- **Contact:** me@example.org"));
 });

@@ -4,20 +4,23 @@
 // Receives the quick form from Hune (title, category, description, optional
 // screenshot, optional technical details) and queues it in KV. A GitHub
 // Actions workflow (hune-reports.yml) polls /queue with the QUEUE_TOKEN
-// secret and opens the public issue with the workflow's GITHUB_TOKEN, so
-// users need no GitHub account. The screenshot stays at /image/<id>.
+// secret and opens the public issue as the hune-reports GitHub App, so
+// users need no GitHub account. The screenshot stays at /image/<id> for
+// SHOT_TTL, then Cloudflare deletes it.
 
 import {
   buildIssueBody,
   buildReport,
   categoryOf,
   MAX_SCREENSHOT,
+  neutralize,
   REPORT_LABEL,
 } from "../chrome/modules/HuneFeedbackCore.mjs";
 
 const RATE_LIMIT = 8;
 const RATE_TTL = 3600;
 const PENDING_TTL = 14 * 24 * 3600;
+const SHOT_TTL = 30 * 24 * 3600;
 const MAX_BODY = MAX_SCREENSHOT + 128 * 1024;
 const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
 
@@ -66,8 +69,13 @@ function base64ToBytes(text) {
 }
 
 async function submit(request, env) {
-  const length = Number(request.headers.get("Content-Length") || "0");
-  if (length > MAX_BODY) return json({ ok: false, error: "too-large" }, 413);
+  const header = request.headers.get("Content-Length");
+  if (header === null || !/^\d+$/.test(header)) {
+    return json({ ok: false, error: "length-required" }, 411);
+  }
+  if (Number(header) > MAX_BODY) {
+    return json({ ok: false, error: "too-large" }, 413);
+  }
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
   const rateKey = `rate:${ip}`;
   const count = Number(await env.REPORTS.get(rateKey) || "0");
@@ -108,7 +116,11 @@ async function submit(request, env) {
     JSON.stringify({ ...report, id, receivedAt: new Date().toISOString() }),
     { expirationTtl: PENDING_TTL },
   );
-  if (shot) await env.REPORTS.put(`shot:${id}`, JSON.stringify(shot));
+  if (shot) {
+    await env.REPORTS.put(`shot:${id}`, JSON.stringify(shot), {
+      expirationTtl: SHOT_TTL,
+    });
+  }
   await env.REPORTS.put(rateKey, String(count + 1), {
     expirationTtl: RATE_TTL,
   });
@@ -132,7 +144,7 @@ async function queue(request, env, url) {
     });
     items.push({
       id,
-      title: report.title,
+      title: neutralize(report.title),
       labels: [...categoryOf(report.category).labels, REPORT_LABEL],
       body,
     });
@@ -160,7 +172,7 @@ async function image(env, id) {
   return new Response(base64ToBytes(shot.data), {
     headers: {
       "Content-Type": shot.type || "image/png",
-      "Cache-Control": "public, max-age=31536000, immutable",
+      "Cache-Control": "public, max-age=86400",
       "Access-Control-Allow-Origin": "*",
     },
   });

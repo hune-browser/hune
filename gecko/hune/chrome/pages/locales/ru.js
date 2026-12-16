@@ -1047,8 +1047,6 @@ globalThis.HuneLocales.ru = {
   "System version": "Версия системы",
   "Active add-ons": "Активные дополнения",
   "Send": "Отправить",
-  "Copy the report": "Скопировать отчёт",
-  "Send opens a pre-filled GitHub issue in a new tab. Nothing leaves your device until you submit it there.": "Кнопка «Отправить» откроет заранее заполненную задачу GitHub в новой вкладке. Ничего не покидает устройство, пока вы не отправите её там.",
 
   // report a problem (quick form)
   "Tell us what went wrong. Your report becomes a public GitHub issue; no GitHub account is needed.": "Расскажите, что пошло не так. Ваш отчёт станет публичной задачей GitHub; учётная запись GitHub не нужна.",
@@ -1064,6 +1062,7 @@ globalThis.HuneLocales.ru = {
   "Send my information (PC, date, OS...)": "Отправить мои сведения (ПК, дата, ОС...)",
   "Privacy": "Конфиденциальность",
   "Nothing is sent until you press Send. Your report goes to hunebrowser.app, which creates a public GitHub issue. No GitHub account is needed.": "Ничего не отправляется, пока вы не нажмёте «Отправить». Отчёт уходит на hunebrowser.app, который создаёт публичную задачу GitHub. Учётная запись GitHub не нужна.",
+  "A screenshot stays on hunebrowser.app for 30 days, then it is deleted and no longer shows in the public issue.": "Снимок экрана хранится на hunebrowser.app 30 дней, затем удаляется и перестаёт отображаться в публичной задаче.",
   "Information sent with the report (you can edit it):": "Сведения, отправляемые с отчётом (можно изменить):",
   "Date": "Дата",
   "CPU": "Процессор",
@@ -1076,6 +1075,6 @@ globalThis.HuneLocales.ru = {
   "Could not capture the page. Add a screenshot instead.": "Не удалось сделать снимок страницы. Добавьте снимок экрана вручную.",
   "Could not use this screenshot.": "Не удалось использовать этот снимок экрана.",
   "Screenshot is too large. Use an image under 4 MB.": "Снимок экрана слишком большой. Используйте изображение меньше 4 МБ.",
-  "Pseudo (optional)": "Псевдоним (необязательно)",
+  "Nickname (optional)": "Псевдоним (необязательно)",
   "Shown on the public issue.": "Показывается в публичной задаче.",
 };

@@ -1045,8 +1045,6 @@ globalThis.HuneLocales.pt = {
   "System version": "Versão do sistema",
   "Active add-ons": "Extensões ativas",
   "Send": "Enviar",
-  "Copy the report": "Copiar o relatório",
-  "Send opens a pre-filled GitHub issue in a new tab. Nothing leaves your device until you submit it there.": "Enviar abre uma issue do GitHub preenchida numa nova aba. Nada sai do seu dispositivo até você enviá-la lá.",
 
   // report a problem (quick form)
   "Tell us what went wrong. Your report becomes a public GitHub issue; no GitHub account is needed.": "Conte-nos o que deu errado. Seu relatório vira uma issue pública no GitHub; nenhuma conta GitHub é necessária.",
@@ -1062,6 +1060,7 @@ globalThis.HuneLocales.pt = {
   "Send my information (PC, date, OS...)": "Enviar minhas informações (PC, data, SO...)",
   "Privacy": "Privacidade",
   "Nothing is sent until you press Send. Your report goes to hunebrowser.app, which creates a public GitHub issue. No GitHub account is needed.": "Nada é enviado até você pressionar Enviar. Seu relatório vai para hunebrowser.app, que cria uma issue pública no GitHub. Nenhuma conta GitHub é necessária.",
+  "A screenshot stays on hunebrowser.app for 30 days, then it is deleted and no longer shows in the public issue.": "Uma captura de ecrã fica 30 dias em hunebrowser.app e depois é eliminada, deixando de aparecer na issue pública.",
   "Information sent with the report (you can edit it):": "Informações enviadas com o relatório (você pode editá-las):",
   "Date": "Data",
   "CPU": "Processador",
@@ -1074,6 +1073,6 @@ globalThis.HuneLocales.pt = {
   "Could not capture the page. Add a screenshot instead.": "Não foi possível capturar a página. Adicione uma captura em vez disso.",
   "Could not use this screenshot.": "Não foi possível usar esta captura.",
   "Screenshot is too large. Use an image under 4 MB.": "A captura é demasiado grande. Use uma imagem com menos de 4 MB.",
-  "Pseudo (optional)": "Pseudo (opcional)",
+  "Nickname (optional)": "Pseudo (opcional)",
   "Shown on the public issue.": "Mostrado na issue pública.",
 };

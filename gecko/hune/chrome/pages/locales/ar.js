@@ -1046,8 +1046,6 @@ globalThis.HuneLocales.ar = {
   "System version": "إصدار النظام",
   "Active add-ons": "الإضافات النشطة",
   "Send": "إرسال",
-  "Copy the report": "نسخ التقرير",
-  "Send opens a pre-filled GitHub issue in a new tab. Nothing leaves your device until you submit it there.": "يفتح إرسال بلاغ GitHub معبأ مسبقًا في تبويب جديد. لا شيء يغادر جهازك حتى ترسله هناك.",
 
   // report a problem (quick form)
   "Tell us what went wrong. Your report becomes a public GitHub issue; no GitHub account is needed.": "أخبرنا بما لم يعمل كما ينبغي. يصبح تقريرك بلاغ GitHub عامًا؛ لا حاجة إلى حساب GitHub.",
@@ -1063,6 +1061,7 @@ globalThis.HuneLocales.ar = {
   "Send my information (PC, date, OS...)": "إرسال معلوماتي (الحاسوب، التاريخ، نظام التشغيل...)",
   "Privacy": "الخصوصية",
   "Nothing is sent until you press Send. Your report goes to hunebrowser.app, which creates a public GitHub issue. No GitHub account is needed.": "لا يُرسل أي شيء حتى تضغط إرسال. يذهب تقريرك إلى hunebrowser.app الذي ينشئ بلاغ GitHub عامًا. لا حاجة إلى حساب GitHub.",
+  "A screenshot stays on hunebrowser.app for 30 days, then it is deleted and no longer shows in the public issue.": "تبقى لقطة الشاشة على hunebrowser.app لمدة 30 يومًا ثم تُحذف ولا تظهر بعدها في البلاغ العام.",
   "Information sent with the report (you can edit it):": "المعلومات المرسلة مع التقرير (يمكنك تعديلها):",
   "Date": "التاريخ",
   "CPU": "المعالج",
@@ -1075,6 +1074,6 @@ globalThis.HuneLocales.ar = {
   "Could not capture the page. Add a screenshot instead.": "تعذر التقاط الصفحة. أضف لقطة شاشة بدلاً من ذلك.",
   "Could not use this screenshot.": "تعذر استخدام لقطة الشاشة هذه.",
   "Screenshot is too large. Use an image under 4 MB.": "لقطة الشاشة كبيرة جدًا. استخدم صورة أقل من 4 ميغابايت.",
-  "Pseudo (optional)": "اسم مستعار (اختياري)",
-  "Shown on the public issue.": "يظهر في الـ issue العامة.",
+  "Nickname (optional)": "اسم مستعار (اختياري)",
+  "Shown on the public issue.": "يظهر في البلاغ العام.",
 };

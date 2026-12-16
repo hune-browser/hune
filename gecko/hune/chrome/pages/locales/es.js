@@ -1047,8 +1047,6 @@ globalThis.HuneLocales.es = {
   "System version": "Versión del sistema",
   "Active add-ons": "Complementos activos",
   "Send": "Enviar",
-  "Copy the report": "Copiar el informe",
-  "Send opens a pre-filled GitHub issue in a new tab. Nothing leaves your device until you submit it there.": "Enviar abre una incidencia de GitHub rellenada en una pestaña nueva. Nada sale de tu dispositivo hasta que la envíes allí.",
 
   // report a problem (quick form)
   "Tell us what went wrong. Your report becomes a public GitHub issue; no GitHub account is needed.": "Cuéntanos qué falló. Tu informe se convierte en una incidencia pública de GitHub; no se necesita cuenta de GitHub.",
@@ -1064,6 +1062,7 @@ globalThis.HuneLocales.es = {
   "Send my information (PC, date, OS...)": "Enviar mi información (PC, fecha, SO...)",
   "Privacy": "Privacidad",
   "Nothing is sent until you press Send. Your report goes to hunebrowser.app, which creates a public GitHub issue. No GitHub account is needed.": "No se envía nada hasta que pulses Enviar. Tu informe va a hunebrowser.app, que crea una incidencia pública en GitHub. No se necesita cuenta de GitHub.",
+  "A screenshot stays on hunebrowser.app for 30 days, then it is deleted and no longer shows in the public issue.": "Una captura de pantalla permanece 30 días en hunebrowser.app y luego se elimina; deja de verse en la incidencia pública.",
   "Information sent with the report (you can edit it):": "Información enviada con el informe (puedes editarla):",
   "Date": "Fecha",
   "CPU": "Procesador",
@@ -1076,6 +1075,6 @@ globalThis.HuneLocales.es = {
   "Could not capture the page. Add a screenshot instead.": "No se pudo capturar la página. Añade una captura en su lugar.",
   "Could not use this screenshot.": "No se pudo usar esta captura.",
   "Screenshot is too large. Use an image under 4 MB.": "La captura es demasiado grande. Usa una imagen de menos de 4 MB.",
-  "Pseudo (optional)": "Seudónimo (opcional)",
+  "Nickname (optional)": "Seudónimo (opcional)",
   "Shown on the public issue.": "Se muestra en la incidencia pública.",
 };

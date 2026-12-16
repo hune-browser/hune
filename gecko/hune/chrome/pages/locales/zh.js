@@ -1038,8 +1038,6 @@ globalThis.HuneLocales.zh = {
   "System version": "系统版本",
   "Active add-ons": "已启用的附加组件",
   "Send": "发送",
-  "Copy the report": "复制报告",
-  "Send opens a pre-filled GitHub issue in a new tab. Nothing leaves your device until you submit it there.": "“发送”会在新标签页中打开一个已预填的 GitHub issue。在你于那里提交之前，什么都不会离开你的设备。",
 
   // report a problem (quick form)
   "Tell us what went wrong. Your report becomes a public GitHub issue; no GitHub account is needed.": "告诉我们出了什么问题。你的报告会成为公开的 GitHub issue；无需 GitHub 账户。",
@@ -1055,6 +1053,7 @@ globalThis.HuneLocales.zh = {
   "Send my information (PC, date, OS...)": "发送我的信息（PC、日期、操作系统…）",
   "Privacy": "隐私",
   "Nothing is sent until you press Send. Your report goes to hunebrowser.app, which creates a public GitHub issue. No GitHub account is needed.": "在你按下“发送”之前不会发送任何内容。报告会发送到 hunebrowser.app，由它创建公开的 GitHub issue。无需 GitHub 账户。",
+  "A screenshot stays on hunebrowser.app for 30 days, then it is deleted and no longer shows in the public issue.": "截图会在 hunebrowser.app 上保存 30 天，之后被删除，不再显示在公开 issue 中。",
   "Information sent with the report (you can edit it):": "随报告发送的信息（可编辑）：",
   "Date": "日期",
   "CPU": "处理器",
@@ -1067,6 +1066,6 @@ globalThis.HuneLocales.zh = {
   "Could not capture the page. Add a screenshot instead.": "无法捕获页面。请改为添加截图。",
   "Could not use this screenshot.": "无法使用此截图。",
   "Screenshot is too large. Use an image under 4 MB.": "截图过大。请使用小于 4 MB 的图片。",
-  "Pseudo (optional)": "昵称（可选）",
+  "Nickname (optional)": "昵称（可选）",
   "Shown on the public issue.": "显示在公开 issue 中。",
 };

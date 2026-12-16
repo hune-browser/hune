@@ -1040,8 +1040,6 @@ globalThis.HuneLocales.ja = {
   "System version": "システムのバージョン",
   "Active add-ons": "有効なアドオン",
   "Send": "送信",
-  "Copy the report": "レポートをコピー",
-  "Send opens a pre-filled GitHub issue in a new tab. Nothing leaves your device until you submit it there.": "「送信」を押すと、入力済みの GitHub issue が新しいタブで開きます。そこで送信するまで、何も端末から出ません。",
 
   // report a problem (quick form)
   "Tell us what went wrong. Your report becomes a public GitHub issue; no GitHub account is needed.": "何がうまくいかなかったか教えてください。レポートは公開 GitHub issue になります。GitHub アカウントは不要です。",
@@ -1057,6 +1055,7 @@ globalThis.HuneLocales.ja = {
   "Send my information (PC, date, OS...)": "自分の情報を送信（PC、日付、OS など）",
   "Privacy": "プライバシー",
   "Nothing is sent until you press Send. Your report goes to hunebrowser.app, which creates a public GitHub issue. No GitHub account is needed.": "「送信」を押すまで何も送信されません。レポートは hunebrowser.app に送られ、そこが公開 GitHub issue を作成します。GitHub アカウントは不要です。",
+  "A screenshot stays on hunebrowser.app for 30 days, then it is deleted and no longer shows in the public issue.": "スクリーンショットは hunebrowser.app に30日間保存され、その後削除されて公開 issue には表示されなくなります。",
   "Information sent with the report (you can edit it):": "レポートと一緒に送信される情報（編集可能）：",
   "Date": "日付",
   "CPU": "プロセッサー",
@@ -1069,6 +1068,6 @@ globalThis.HuneLocales.ja = {
   "Could not capture the page. Add a screenshot instead.": "ページをキャプチャできませんでした。代わりにスクリーンショットを追加してください。",
   "Could not use this screenshot.": "このスクリーンショットを使用できませんでした。",
   "Screenshot is too large. Use an image under 4 MB.": "スクリーンショットが大きすぎます。4 MB 未満の画像を使用してください。",
-  "Pseudo (optional)": "ニックネーム（任意）",
+  "Nickname (optional)": "ニックネーム（任意）",
   "Shown on the public issue.": "公開 issue に表示されます。",
 };

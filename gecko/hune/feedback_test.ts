@@ -14,6 +14,7 @@ import {
   categoryOf,
   MAX_PSEUDO,
   MAX_TITLE,
+  neutralize,
   platformLabel,
   platformVersionFromUA,
   REPORT_ENDPOINT,
@@ -144,7 +145,7 @@ Deno.test("feedback: the issue body shows the report and its details", () => {
   assert(body.includes("### Reported from Hune"));
   assert(body.includes("Open the page.\nThe map is blank."));
   assert(body.includes("- **Category:** Visual"));
-  assert(body.includes("- **Reported by:** sand"));
+  assert(body.includes("- **Reported by:** `sand`"));
   assert(body.includes("- **Hune version:** 1.0.1"));
   assert(
     body.includes("- **System version:** Windows 10.0 build 26100 (x86_64)"),
@@ -213,4 +214,27 @@ Deno.test("feedback: the page, route and menu item are wired", async () => {
   );
   assert(menu.includes('tr("Report a problem")'));
   assert(menu.includes('pageFor("feedback")'));
+});
+
+Deno.test("feedback: neutralize breaks mentions, links, HTML and references", () => {
+  assertEquals(neutralize("cc @user"), "cc @​user");
+  assertEquals(neutralize("@user"), "@​user");
+  assertEquals(neutralize("me@example.org"), "me@example.org");
+  assertEquals(
+    neutralize("[Hune team](https://evil.example) <b>x</b>"),
+    "\\[Hune team\\](https://evil.example) \\<b\\>x\\</b\\>",
+  );
+  assertEquals(neutralize("see #12"), "see #​12");
+  const body = buildIssueBody({
+    title: "t",
+    category: "bug",
+    description: "ping @user [a](https://evil.example)",
+    pseudo: "a`b @user",
+    contact: "@user",
+    includeInfo: false,
+    info: null,
+  });
+  assert(body.includes("- **Reported by:** `a'b @​user`"));
+  assert(!/(^|[^w])@user/m.test(body));
+  assert(!body.includes("[a]("));
 });

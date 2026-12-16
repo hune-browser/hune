@@ -1040,8 +1040,6 @@ globalThis.HuneLocales.ko = {
   "System version": "시스템 버전",
   "Active add-ons": "활성 부가 기능",
   "Send": "보내기",
-  "Copy the report": "보고서 복사",
-  "Send opens a pre-filled GitHub issue in a new tab. Nothing leaves your device until you submit it there.": "보내기를 누르면 미리 채워진 GitHub 이슈가 새 탭에서 열립니다. 거기서 제출하기 전까지 아무것도 기기를 떠나지 않습니다.",
 
   // report a problem (quick form)
   "Tell us what went wrong. Your report becomes a public GitHub issue; no GitHub account is needed.": "무엇이 잘못되었는지 알려 주세요. 보고서는 공개 GitHub 이슈가 됩니다. GitHub 계정은 필요 없습니다.",
@@ -1057,6 +1055,7 @@ globalThis.HuneLocales.ko = {
   "Send my information (PC, date, OS...)": "내 정보 보내기 (PC, 날짜, OS...)",
   "Privacy": "개인정보",
   "Nothing is sent until you press Send. Your report goes to hunebrowser.app, which creates a public GitHub issue. No GitHub account is needed.": "보내기를 누르기 전에는 아무것도 전송되지 않습니다. 보고서는 hunebrowser.app으로 전송되어 공개 GitHub 이슈가 생성됩니다. GitHub 계정은 필요 없습니다.",
+  "A screenshot stays on hunebrowser.app for 30 days, then it is deleted and no longer shows in the public issue.": "스크린샷은 hunebrowser.app에 30일 동안 보관된 뒤 삭제되며 공개 이슈에도 더 이상 표시되지 않습니다.",
   "Information sent with the report (you can edit it):": "보고서와 함께 전송되는 정보(수정 가능):",
   "Date": "날짜",
   "CPU": "프로세서",
@@ -1069,6 +1068,6 @@ globalThis.HuneLocales.ko = {
   "Could not capture the page. Add a screenshot instead.": "페이지를 캡처할 수 없습니다. 대신 스크린샷을 추가하세요.",
   "Could not use this screenshot.": "이 스크린샷을 사용할 수 없습니다.",
   "Screenshot is too large. Use an image under 4 MB.": "스크린샷이 너무 큽니다. 4MB 미만의 이미지를 사용하세요.",
-  "Pseudo (optional)": "닉네임(선택)",
-  "Shown on the public issue.": "공개 issue에 표시됩니다.",
+  "Nickname (optional)": "닉네임(선택)",
+  "Shown on the public issue.": "공개 이슈에 표시됩니다.",
 };

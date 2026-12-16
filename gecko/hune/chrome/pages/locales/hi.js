@@ -1046,8 +1046,6 @@ globalThis.HuneLocales.hi = {
   "System version": "सिस्टम संस्करण",
   "Active add-ons": "सक्रिय ऐड-ऑन",
   "Send": "भेजें",
-  "Copy the report": "रिपोर्ट कॉपी करें",
-  "Send opens a pre-filled GitHub issue in a new tab. Nothing leaves your device until you submit it there.": "भेजें एक नए टैब में पहले से भरा हुआ GitHub issue खोलता है। जब तक आप उसे वहाँ सबमिट नहीं करते, कुछ भी आपके डिवाइस से बाहर नहीं जाता।",
 
   // report a problem (quick form)
   "Tell us what went wrong. Your report becomes a public GitHub issue; no GitHub account is needed.": "बताइए क्या गलत हुआ। आपकी रिपोर्ट एक सार्वजनिक GitHub issue बन जाएगी; GitHub खाते की आवश्यकता नहीं है।",
@@ -1063,6 +1061,7 @@ globalThis.HuneLocales.hi = {
   "Send my information (PC, date, OS...)": "मेरी जानकारी भेजें (PC, दिनांक, OS...)",
   "Privacy": "गोपनीयता",
   "Nothing is sent until you press Send. Your report goes to hunebrowser.app, which creates a public GitHub issue. No GitHub account is needed.": "जब तक आप भेजें नहीं दबाते, कुछ भी नहीं भेजा जाता। आपकी रिपोर्ट hunebrowser.app पर जाती है, जो एक सार्वजनिक GitHub issue बनाता है। GitHub खाते की आवश्यकता नहीं है।",
+  "A screenshot stays on hunebrowser.app for 30 days, then it is deleted and no longer shows in the public issue.": "स्क्रीनशॉट hunebrowser.app पर 30 दिन तक रहता है, फिर हटा दिया जाता है और सार्वजनिक issue में नहीं दिखता।",
   "Information sent with the report (you can edit it):": "रिपोर्ट के साथ भेजी जाने वाली जानकारी (आप इसे संपादित कर सकते हैं):",
   "Date": "तिथि",
   "CPU": "प्रोसेसर",
@@ -1075,6 +1074,6 @@ globalThis.HuneLocales.hi = {
   "Could not capture the page. Add a screenshot instead.": "पेज कैप्चर नहीं हो सका। इसके बजाय स्क्रीनशॉट जोड़ें।",
   "Could not use this screenshot.": "इस स्क्रीनशॉट का उपयोग नहीं किया जा सका।",
   "Screenshot is too large. Use an image under 4 MB.": "स्क्रीनशॉट बहुत बड़ा है। 4 MB से छोटी छवि का उपयोग करें।",
-  "Pseudo (optional)": "उपनाम (वैकल्पिक)",
+  "Nickname (optional)": "उपनाम (वैकल्पिक)",
   "Shown on the public issue.": "सार्वजनिक issue में दिखाया जाता है।",
 };

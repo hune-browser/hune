@@ -1045,8 +1045,6 @@ globalThis.HuneLocales.it = {
   "System version": "Versione del sistema",
   "Active add-ons": "Componenti aggiuntivi attivi",
   "Send": "Invia",
-  "Copy the report": "Copia il rapporto",
-  "Send opens a pre-filled GitHub issue in a new tab. Nothing leaves your device until you submit it there.": "Invia apre una segnalazione GitHub precompilata in una nuova scheda. Nulla esce dal tuo dispositivo finché non la invii lì.",
 
   // report a problem (quick form)
   "Tell us what went wrong. Your report becomes a public GitHub issue; no GitHub account is needed.": "Raccontaci cosa non ha funzionato. Il tuo rapporto diventa una segnalazione pubblica su GitHub; non serve un account GitHub.",
@@ -1062,6 +1060,7 @@ globalThis.HuneLocales.it = {
   "Send my information (PC, date, OS...)": "Invia le mie informazioni (PC, data, sistema operativo...)",
   "Privacy": "Riservatezza",
   "Nothing is sent until you press Send. Your report goes to hunebrowser.app, which creates a public GitHub issue. No GitHub account is needed.": "Nulla viene inviato finché non premi Invia. Il tuo rapporto va a hunebrowser.app, che crea una segnalazione pubblica su GitHub. Non serve un account GitHub.",
+  "A screenshot stays on hunebrowser.app for 30 days, then it is deleted and no longer shows in the public issue.": "Uno screenshot resta su hunebrowser.app per 30 giorni, poi viene eliminato e non compare più nella segnalazione pubblica.",
   "Information sent with the report (you can edit it):": "Informazioni inviate con il rapporto (puoi modificarle):",
   "Date": "Data",
   "CPU": "Processore",
@@ -1074,6 +1073,6 @@ globalThis.HuneLocales.it = {
   "Could not capture the page. Add a screenshot instead.": "Impossibile catturare la pagina. Aggiungi invece uno screenshot.",
   "Could not use this screenshot.": "Impossibile usare questo screenshot.",
   "Screenshot is too large. Use an image under 4 MB.": "Lo screenshot è troppo grande. Usa un'immagine sotto i 4 MB.",
-  "Pseudo (optional)": "Pseudonimo (facoltativo)",
-  "Shown on the public issue.": "Mostrato nell'issue pubblica.",
+  "Nickname (optional)": "Pseudonimo (facoltativo)",
+  "Shown on the public issue.": "Mostrato nella segnalazione pubblica.",
 };

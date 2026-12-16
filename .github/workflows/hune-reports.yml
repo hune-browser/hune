@@ -78,16 +78,29 @@ jobs:
           curl -fsS --retry 3 \
             -H "Authorization: Bearer $HUNE_REPORT_QUEUE_TOKEN" \
             "$HUNE_REPORT_URL/queue" -o "$work/queue.json"
-          last="$(gh issue list --repo "$GITHUB_REPOSITORY" \
-            --label hune-report --state all --limit 1000 --json title \
-            --jq '.[].title' 2>/dev/null \
+          gh issue list --repo "$GITHUB_REPOSITORY" \
+            --label hune-report --state all --limit 1000 \
+            --json title,body > "$work/issues.json"
+          last="$(jq -r '.[].title' "$work/issues.json" \
             | sed -n 's/^\[Hune report #\([0-9][0-9]*\)\].*/\1/p' \
-            | sort -n | tail -n 1 || true)"
+            | sort -n | tail -n 1)"
           next=$(( ${last:-0} + 1 ))
+          ack() {
+            if ! curl -fsS --retry 3 --retry-all-errors -X POST \
+              -H "Authorization: Bearer $HUNE_REPORT_QUEUE_TOKEN" \
+              "$HUNE_REPORT_URL/queue/$1/done" > /dev/null; then
+              echo "::warning::Report $1 is open but could not be acknowledged; the next run acknowledges it without opening a duplicate"
+            fi
+          }
           while IFS= read -r item; do
             if [ -z "$item" ]; then continue; fi
             id="$(jq -r '.id' <<<"$item")"
             title="$(jq -r '.title' <<<"$item")"
+            if jq -e --arg id "$id" 'any(.[]; .body | contains("hune-report: " + $id))' "$work/issues.json" > /dev/null; then
+              echo "Report $id already has an issue; acknowledging it"
+              ack "$id"
+              continue
+            fi
             jq -r '.body' <<<"$item" > "$work/body.md"
             {
               echo "> **Hune report #$next**"
@@ -103,9 +116,7 @@ jobs:
               --title="[Hune report #$next] $title" \
               --body-file "$work/body-final.md" "${labels[@]}"; then
               next=$(( next + 1 ))
-              curl -fsS -X POST \
-                -H "Authorization: Bearer $HUNE_REPORT_QUEUE_TOKEN" \
-                "$HUNE_REPORT_URL/queue/$id/done" > /dev/null
+              ack "$id"
             else
               echo "::warning::Could not open an issue for report $id; it stays queued"
             fi

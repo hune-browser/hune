@@ -1047,8 +1047,6 @@ globalThis.HuneLocales.de = {
   "System version": "Systemversion",
   "Active add-ons": "Aktive Erweiterungen",
   "Send": "Senden",
-  "Copy the report": "Bericht kopieren",
-  "Send opens a pre-filled GitHub issue in a new tab. Nothing leaves your device until you submit it there.": "Senden öffnet ein vorausgefülltes GitHub-Issue in einem neuen Tab. Nichts verlässt Ihr Gerät, bis Sie es dort abschicken.",
 
   // report a problem (quick form)
   "Tell us what went wrong. Your report becomes a public GitHub issue; no GitHub account is needed.": "Erzählen Sie uns, was nicht funktioniert hat. Ihr Bericht wird ein öffentliches GitHub-Issue; ein GitHub-Konto ist nicht nötig.",
@@ -1064,6 +1062,7 @@ globalThis.HuneLocales.de = {
   "Send my information (PC, date, OS...)": "Meine Angaben senden (PC, Datum, OS...)",
   "Privacy": "Datenschutz",
   "Nothing is sent until you press Send. Your report goes to hunebrowser.app, which creates a public GitHub issue. No GitHub account is needed.": "Nichts wird gesendet, bis Sie Senden drücken. Ihr Bericht geht an hunebrowser.app, das ein öffentliches GitHub-Issue erstellt. Ein GitHub-Konto ist nicht nötig.",
+  "A screenshot stays on hunebrowser.app for 30 days, then it is deleted and no longer shows in the public issue.": "Ein Screenshot bleibt 30 Tage auf hunebrowser.app und wird dann gelöscht; im öffentlichen Issue ist er danach nicht mehr zu sehen.",
   "Information sent with the report (you can edit it):": "Mit dem Bericht gesendete Angaben (bearbeitbar):",
   "Date": "Datum",
   "CPU": "Prozessor",
@@ -1076,6 +1075,6 @@ globalThis.HuneLocales.de = {
   "Could not capture the page. Add a screenshot instead.": "Die Seite konnte nicht aufgenommen werden. Fügen Sie stattdessen einen Screenshot hinzu.",
   "Could not use this screenshot.": "Dieser Screenshot konnte nicht verwendet werden.",
   "Screenshot is too large. Use an image under 4 MB.": "Der Screenshot ist zu groß. Verwenden Sie ein Bild unter 4 MB.",
-  "Pseudo (optional)": "Pseudonym (optional)",
+  "Nickname (optional)": "Pseudonym (optional)",
   "Shown on the public issue.": "Wird im öffentlichen Issue angezeigt.",
 };
