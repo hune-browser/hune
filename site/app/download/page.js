@@ -35,8 +35,8 @@ export default function DownloadPage() {
           </p>
           <p style={{ display: 'flex', flexWrap: 'wrap', gap: '12px 10px', alignItems: 'center', margin: '8px 0 0' }}>
             <a className="btn" href={setup} aria-label="Download the Hune installer for Windows"><WindowsIcon />Download the installer</a>
-            <a className="btn btn-soft" href={`${repo}/releases`} aria-label="Download Hune for macOS"><AppleIcon />macOS</a>
-            <a className="btn btn-soft" href={`${repo}/releases`} aria-label="Download Hune for Linux"><LinuxIcon />Linux</a>
+            <span className="btn btn-soft btn-disabled" role="link" aria-disabled="true" aria-label="Download Hune for macOS (coming soon)" title="Coming soon"><AppleIcon />macOS</span>
+            <span className="btn btn-soft btn-disabled" role="link" aria-disabled="true" aria-label="Download Hune for Linux (coming soon)" title="Coming soon"><LinuxIcon />Linux</span>
             <a style={{ marginLeft: '10px' }} href={portable}>or the portable zip</a>
           </p>
           <p className="d-meta">
