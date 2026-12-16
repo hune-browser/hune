@@ -77,7 +77,8 @@ function settled(
 /**
  * Leaves full screen and resolves once the toolbars are back: the page's own
  * full screen first (its `exitFullscreen` promise), then the window's (the
- * `sizemodechange` event), each bounded by `EXIT_WAIT_MS`.
+ * `fullscreen` event, which Firefox handles first to bring its toolbars
+ * back), each bounded by `EXIT_WAIT_MS`.
  */
 export async function leaveFullScreen(
   win: FullScreenWindow,
@@ -91,12 +92,12 @@ export async function leaveFullScreen(
   if (win.fullScreen !== true) return;
   await new Promise<void>((resolve) => {
     const done = () => {
-      win.removeEventListener("sizemodechange", done);
+      win.removeEventListener("fullscreen", done);
       win.clearTimeout(timer);
       resolve();
     };
     const timer = win.setTimeout(done, EXIT_WAIT_MS);
-    win.addEventListener("sizemodechange", done);
+    win.addEventListener("fullscreen", done);
     try {
       win.fullScreen = false;
     } catch {

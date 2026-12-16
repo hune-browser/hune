@@ -472,8 +472,8 @@ function fullScreenFakes(opts: {
     set fullScreen(v: boolean) {
       log.push(`window ${v}`);
       full = v;
-      // Gecko reports the new size mode a moment later.
-      setTimeout(() => listeners.get("sizemodechange")?.(), 5);
+      // Gecko reports the change a moment later, after Firefox has shown the toolbars.
+      setTimeout(() => listeners.get("fullscreen")?.(), 5);
     },
     gBrowser: { selectedBrowser: { contentDocument: page } },
     addEventListener: (t: string, l: () => void) => listeners.set(t, l),
@@ -496,7 +496,7 @@ async function testLeaveFullScreen(): Promise<void> {
     "page first, then window",
   );
   assertEquals(both.win.fullScreen, false, "window left");
-  assertEquals(both.listeners.size, 0, "sizemodechange listener removed");
+  assertEquals(both.listeners.size, 0, "fullscreen listener removed");
   assertEquals(
     performance.now() - t0 < 400,
     true,
