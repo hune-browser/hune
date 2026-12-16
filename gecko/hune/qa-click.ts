@@ -69,6 +69,9 @@ for (const t of ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "d
   window.addEventListener(t, (e) => __log.push({ t, on: what(e.target), detail: e.detail,
     button: e.button, trusted: e.isTrusted, ms: Math.round(e.timeStamp) }), true);
 }
+for (const t of ["focus", "blur"]) {
+  window.addEventListener(t, (e) => { if (e.target === window) __log.push({ t, ms: Math.round(e.timeStamp) }); });
+}
 document.addEventListener("fullscreenchange", () => __log.push({ t: "fullscreenchange",
   on: document.fullscreenElement ? what(document.fullscreenElement) : null,
   ms: Math.round(performance.now()) }));
@@ -115,7 +118,7 @@ async function shot(m: M, name: string): Promise<void> {
 }
 
 const USER32 =
-  `Add-Type -Namespace HuneQaClick -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, int d, System.UIntPtr e); [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, int f, System.IntPtr e); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr h); [DllImport("user32.dll")] public static extern bool MoveWindow(System.IntPtr h, int x, int y, int w, int ht, bool r); [DllImport("user32.dll")] public static extern uint GetDoubleClickTime();'`;
+  `Add-Type -Namespace HuneQaClick -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, int d, System.UIntPtr e); [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, int f, System.IntPtr e); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr h); [DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow(); [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern System.IntPtr FindWindow(string c, string t); [DllImport("user32.dll")] public static extern uint GetDoubleClickTime();'`;
 
 /** Runs user32 calls in one PowerShell (the CI runner only). */
 async function user32(lines: string[]): Promise<string> {
@@ -148,14 +151,22 @@ const key = (code: number, down: boolean) =>
 /** One WM_MOUSEWHEEL notch in (120). */
 const wheelIn =
   `[HuneQaClick.U]::mouse_event(0x0800, 0, 0, 120, [System.UIntPtr]::Zero)`;
-/** Notepad to the front, out of the page's way (Alt lets it take focus). */
-const notepadFront = [
-  `$n = Get-Process notepad -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1`,
-  `if ($n) { [void][HuneQaClick.U]::MoveWindow($n.MainWindowHandle, 0, 560, 220, 160, $true); ${
+/** The title of the check's own window, the one clicked away from. */
+const OTHER = "hune-qa-other-window";
+/** A small window of the check's own, at the bottom left, over the sidebar. */
+const OTHER_WINDOW =
+  `Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Forms.Form; $f.Text = '${OTHER}'; $f.StartPosition = 'Manual'; $f.Left = 0; $f.Top = 560; $f.Width = 220; $f.Height = 160; [void]$f.ShowDialog()`;
+/**
+ * That window to the front (Alt lets it take focus); prints "front" when
+ * Windows reports it as the foreground window.
+ */
+const otherFront = [
+  `$h = [HuneQaClick.U]::FindWindow($null, '${OTHER}')`,
+  `if ($h -ne [System.IntPtr]::Zero) { ${
     key(0x12, true)
-  }; [void][HuneQaClick.U]::SetForegroundWindow($n.MainWindowHandle); ${
+  }; [void][HuneQaClick.U]::SetForegroundWindow($h); ${
     key(0x12, false)
-  }; 'front' } else { 'none' }`,
+  }; Start-Sleep -Milliseconds 300; if ([HuneQaClick.U]::GetForegroundWindow() -eq $h) { 'front' } else { 'behind' } } else { 'none' }`,
 ];
 
 /**
@@ -206,10 +217,12 @@ async function fullscreenOf(m: M): Promise<string | null> {
   );
 }
 
+const NOT_MOUSE = ["fullscreenchange", "focus", "blur"];
+
 /** What a series of single clicks on `on` should have given, and what it did. */
 function judgeSingles(log: Logged[], clicks: number, on: string) {
   const count = (t: string) => log.filter((e) => e.t === t).length;
-  const mouse = log.filter((e) => e.t !== "fullscreenchange");
+  const mouse = log.filter((e) => !NOT_MOUSE.includes(e.t));
   const clickEvents = log.filter((e) => e.t === "click");
   return {
     mousedown: count("mousedown"),
@@ -247,11 +260,25 @@ async function singles(
   for (let i = 0; i < clicks; i++) {
     lines.push(...before, cursorTo(...screen), ...leftClick, pause(GAP_MS));
   }
-  await user32(lines);
+  const said = await user32(lines);
   await sleep(500);
   const log = await readLog(m);
   const judged = judgeSingles(log, clicks, on);
-  d[label] = { at: screen, ...judged, log: log.slice(0, 80) };
+  d[label] = { at: screen, said, ...judged, log: log.slice(0, 80) };
+  if (before.length) {
+    // The window really was behind before each click, and came back.
+    const fronts = said.split(/\s+/).filter((w) => w === "front").length;
+    const blurs = log.filter((e) => e.t === "blur").length;
+    if (fronts !== clicks || blurs < clicks) {
+      fail(
+        `${label}: the window was not behind another one before each click`,
+        {
+          said,
+          blurs,
+        },
+      );
+    }
+  }
   if (!judged.ok) {
     fail(
       `${label}: ${clicks} single clicks ${GAP_MS} ms apart were not ${clicks} clicks of detail 1 on the ${on} (dblclick ${judged.dblclick}, full screen changes ${judged.fullscreenchange})`,
@@ -326,23 +353,33 @@ export async function checkVideoClick(
 
     // Each click brings the window back from behind another one (Windows
     // activates it with that same click).
+    const other = new Deno.Command("powershell", {
+      args: ["-NoProfile", "-NonInteractive", "-Command", OTHER_WINDOW],
+      stdin: "null",
+      stdout: "null",
+      stderr: "null",
+    }).spawn();
     try {
-      await user32([`Start-Process notepad`, pause(2000)]);
-      const front = await user32(notepadFront);
-      d.otherWindow = front;
-      if (front !== "front") {
-        fail("no other window to click away from", front);
+      const shown = await poll(
+        () => user32([`[HuneQaClick.U]::FindWindow($null, '${OTHER}')`]),
+        (h) => h !== "" && h !== "0",
+        20,
+      );
+      d.otherWindow = shown;
+      if (!shown || shown === "0") {
+        fail("the other window to click away from did not open", shown);
       } else {
         await singlesOn(m, "pad", "from another window, div", d, fail, {
           clicks: 4,
           front: false,
-          before: [...notepadFront, pause(600)],
+          before: [...otherFront, pause(600)],
         });
       }
     } finally {
-      await user32([
-        `Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force`,
-      ]).catch(() => {});
+      try {
+        other.kill();
+      } catch { /* gone */ }
+      await other.status;
     }
 
     // Compact mode.
