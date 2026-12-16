@@ -151,6 +151,7 @@
   "split-handles": 10,
   "split-layouts": 17,
   "split-symmetry": 16,
+  "split-fullscreen": 25,
   "startup-theme": 25,
   "tab-favicons": 12,
   "tab-menu-context": 16,

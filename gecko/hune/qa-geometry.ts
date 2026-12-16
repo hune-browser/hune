@@ -15,6 +15,10 @@
 //   split-symmetry   a two-page split in each compact mode: the panes fill
 //                    the card edge to edge, are as wide as each other, one
 //                    gap apart and rounded as the single page card (point 3).
+//   split-fullscreen  full screen with a split view: the selected pane alone
+//                    fills the window with no split tools or dividers, the
+//                    split itself kept, and leaving brings the panes back
+//                    (#185).
 //   folder-corners   an open folder by day and by night (RC11, C1): a
 //                    header row and its tabs one light step in, no guide
 //                    down the side (the plate under them: RC14, U2); icons only
@@ -463,6 +467,91 @@ export async function checkSplitSymmetry(
       await shot(m, `split-${state}`);
     }
     await compact(m, "off");
+  });
+}
+
+/** The split's panes and tools that are drawn, and the split's state. */
+const SPLIT_FS = `
+  const panels = document.getElementById("tabbrowser-tabpanels");
+  const shown = (el) => {
+    const b = el.getBoundingClientRect();
+    return b.width > 0 && b.height > 0 && getComputedStyle(el).display !== "none";
+  };
+  const panes = [...panels.querySelectorAll(":scope > .split-view-panel")].filter(shown);
+  return {
+    fullScreen: window.fullScreen,
+    split: !!gBrowser.activeSplitView,
+    tabs: gBrowser.activeSplitView?.tabs.length ?? 0,
+    win: { w: window.innerWidth, h: window.innerHeight },
+    panes: panes.map((p) => { const b = p.getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height), active: p.hasAttribute("hune-active") }; }),
+    tools: [...panels.querySelectorAll(".hune-pane-tools, .floorp-pane-drag-grip, .floorp-split-handle, .split-view-splitter")].filter(shown).length,
+  };`;
+
+interface SplitFs {
+  fullScreen: boolean;
+  split: boolean;
+  tabs: number;
+  win: { w: number; h: number };
+  panes: { w: number; h: number; active: boolean }[];
+  tools: number;
+}
+
+/** #185: in full screen the selected pane alone, the split kept. */
+export async function checkSplitFullscreen(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const bad = (what: string, got: unknown) =>
+    f.push(
+      finding(
+        "split-fullscreen",
+        what,
+        JSON.stringify(got),
+        "visible bug",
+        "hune/chrome/theme/misc.css",
+      ),
+    );
+  await withHune(bin, {}, async (m) => {
+    const made = await run<boolean>(
+      m,
+      `return (async () => {
+         const a = gBrowser.addTrustedTab("data:text/html,<title>A</title>A");
+         const b = gBrowser.addTrustedTab("data:text/html,<title>B</title>B");
+         await new Promise((r) => setTimeout(r, 1200));
+         gBrowser.addTabSplitView([a, b]);
+         gBrowser.selectedTab = b;
+         await new Promise((r) => setTimeout(r, 1500));
+         return !!gBrowser.activeSplitView;
+       })();`,
+    );
+    if (!made) {
+      bad("no split view could be made", made);
+      return;
+    }
+    const before = await run<SplitFs>(m, SPLIT_FS);
+    d.before = before;
+    if (before.panes.length !== 2) bad("the split shows two panes", before);
+    for (const full of [true, false, true]) {
+      await run(m, `window.fullScreen = ${full}; return true;`);
+      await sleep(2500);
+      const s = await run<SplitFs>(m, SPLIT_FS);
+      d[full ? "fullscreen" : "back"] = s;
+      if (!s.split || s.tabs !== 2) {
+        bad(`full screen ${full}: the split is no longer there`, s);
+      }
+      if (full) {
+        const p = s.panes;
+        if (p.length !== 1 || !p[0].active || p[0].w < s.win.w - 2) {
+          bad("full screen: the selected pane alone fills the window", s);
+        }
+        if (s.tools) bad("full screen: split tools or dividers still drawn", s);
+        await shot(m, "split-fullscreen");
+      } else if (s.panes.length !== 2 || !s.tools) {
+        bad("leaving full screen: the split's panes and tools are back", s);
+      }
+    }
+    await run(m, `window.fullScreen = false; return true;`);
   });
 }
 

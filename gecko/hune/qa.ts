@@ -166,6 +166,8 @@
 //               window's width, the gaps at any width, responsive mode
 //               leaving nothing, icon plates at night, icons fetched in the
 //               background, no hover under a menu, pages following the theme.
+//   split-fullscreen  #185: in full screen the selected split pane alone, the
+//               split kept (hune/qa-geometry.ts).
 //   compact-margins, split-symmetry, folder-corners  geometry after the
 //               RC7 test (hune/qa-geometry.ts): the page card a gap from
 //               every side in each compact mode and back where it was after
@@ -439,6 +441,7 @@ import {
 import {
   checkCompactMargins,
   checkFolderCorners,
+  checkSplitFullscreen,
   checkSplitHandles,
   checkSplitSymmetry,
 } from "./qa-geometry.ts";
@@ -875,6 +878,7 @@ async function main(): Promise<void> {
     await go("compact-margins", (d, f) => checkCompactMargins(bin, d, f));
     await go("split-handles", (d, f) => checkSplitHandles(bin, d, f));
     await go("split-symmetry", (d, f) => checkSplitSymmetry(bin, d, f));
+    await go("split-fullscreen", (d, f) => checkSplitFullscreen(bin, d, f));
     await go("folder-corners", (d, f) => checkFolderCorners(bin, d, f));
     await go("urlbar-outline", (d, f) => checkUrlbarOutline(bin, d, f));
     await go("compact-start", (d, f) => checkCompactStart(bin, d, f));

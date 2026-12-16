@@ -498,6 +498,28 @@
   grid-area: 1 / 1 / -1 / -1 !important;
 }
 
+/* Full screen (#185): the selected pane alone fills the window, without the
+   split's tools, grips or dividers. Only CSS: the split itself is left as it
+   is, so leaving full screen brings every pane back and nothing in the
+   session changes. */
+:root[hune-theme]:is([sizemode="fullscreen"], [inDOMFullscreen]) #tabbrowser-tabpanels > .split-view-panel:not([hune-active]),
+:root[hune-theme]:is([sizemode="fullscreen"], [inDOMFullscreen]) #tabbrowser-tabpanels > :is(.floorp-split-handle, splitter),
+:root[hune-theme]:is([sizemode="fullscreen"], [inDOMFullscreen]) #tabbrowser-tabpanels > .split-view-panel > :is(.hune-pane-tools, .floorp-pane-drag-grip) {
+  visibility: collapse !important;
+  display: none !important;
+}
+
+:root[hune-theme]:is([sizemode="fullscreen"], [inDOMFullscreen]) #tabbrowser-tabpanels > .split-view-panel[hune-active] {
+  flex: 1 1 auto !important;
+  width: auto !important;
+  max-width: none !important;
+  height: auto !important;
+  max-height: none !important;
+  grid-area: 1 / 1 / -1 / -1 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
 /* ------------------------------------------------------------ glance */
 
 /* Alt+click a link: the page opens in a card over the current one. */
