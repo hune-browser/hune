@@ -16,7 +16,7 @@
 //                    the card edge to edge, are as wide as each other, one
 //                    gap apart and rounded as the single page card (point 3).
 //   split-fullscreen  full screen with a split view: the selected pane alone
-//                    fills the window with no split tools or dividers, the
+//                    fills the page card with no split tools or dividers, the
 //                    split itself kept, and leaving brings the panes back
 //                    (#185).
 //   folder-corners   an open folder by day and by night (RC11, C1): a
@@ -483,6 +483,7 @@ const SPLIT_FS = `
     split: !!gBrowser.activeSplitView,
     tabs: gBrowser.activeSplitView?.tabs.length ?? 0,
     win: { w: window.innerWidth, h: window.innerHeight },
+    card: { w: Math.round(document.getElementById("tabbrowser-tabbox").getBoundingClientRect().width) },
     panes: panes.map((p) => { const b = p.getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height), active: p.hasAttribute("hune-active") }; }),
     tools: [...panels.querySelectorAll(".hune-pane-tools, [class*='drag-grip'], [class*='split-handle'], .split-view-splitter")].filter(shown).length,
   };`;
@@ -492,6 +493,7 @@ interface SplitFs {
   split: boolean;
   tabs: number;
   win: { w: number; h: number };
+  card: { w: number };
   panes: { w: number; h: number; active: boolean }[];
   tools: number;
 }
@@ -542,8 +544,8 @@ export async function checkSplitFullscreen(
       }
       if (full) {
         const p = s.panes;
-        if (p.length !== 1 || !p[0].active || p[0].w < s.win.w - 2) {
-          bad("full screen: the selected pane alone fills the window", s);
+        if (p.length !== 1 || !p[0].active || p[0].w < s.card.w - 2) {
+          bad("full screen: the selected pane alone fills the page card", s);
         }
         if (s.tools) bad("full screen: split tools or dividers still drawn", s);
         await shot(m, "split-fullscreen");
