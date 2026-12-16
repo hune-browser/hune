@@ -1035,4 +1035,17 @@ globalThis.HuneLocales.hi = {
   "Change browser": "ब्राउज़र बदलें",
   "Choose the browser to import from, or continue without importing.": "वह ब्राउज़र चुनें जिससे आयात करना है, या बिना आयात किए जारी रखें।",
   "Already imported from {names}.": "{names} से पहले ही आयात किया जा चुका है।",
+
+  // report a problem
+  "Report a problem": "समस्या की रिपोर्ट करें",
+  "Tell us what happened. Nothing is sent until you choose Send or Copy: Hune makes no request on its own.": "बताइए क्या हुआ। जब तक आप भेजें या कॉपी करें नहीं चुनते, कुछ भी नहीं भेजा जाता: Hune खुद कोई अनुरोध नहीं करता।",
+  "What happened?": "क्या हुआ?",
+  "What you did, what you expected, what happened instead.": "आपने क्या किया, क्या अपेक्षा थी और उसके बजाय क्या हुआ।",
+  "Details in the report": "रिपोर्ट में विवरण",
+  "Hune version": "Hune संस्करण",
+  "System version": "सिस्टम संस्करण",
+  "Active add-ons": "सक्रिय ऐड-ऑन",
+  "Send": "भेजें",
+  "Copy the report": "रिपोर्ट कॉपी करें",
+  "Send opens a pre-filled GitHub issue in a new tab. Nothing leaves your device until you submit it there.": "भेजें एक नए टैब में पहले से भरा हुआ GitHub issue खोलता है। जब तक आप उसे वहाँ सबमिट नहीं करते, कुछ भी आपके डिवाइस से बाहर नहीं जाता।",
 };

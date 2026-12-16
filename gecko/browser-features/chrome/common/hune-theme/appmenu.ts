@@ -25,9 +25,11 @@ const THEME_ITEM = "hune-appmenu-theme";
 const MEMORY_ITEM = "hune-appmenu-memory";
 const SETTINGS_ITEM = "hune-appmenu-settings";
 const HELP_ITEM = "hune-appmenu-help";
+const REPORT_ITEM = "hune-appmenu-report";
 const UPDATE_ITEM = "hune-appmenu-update";
 const QUIT_ITEM = "appMenu-quit-button2";
 const HELP_PAGE_PREF = "hune.update.page";
+// Report a problem opens Hune's feedback page (about:hune-feedback, #24).
 
 /** Own entries that open one of Hune's pages in a tab. */
 export const PAGE_ITEMS: ReadonlyArray<
@@ -77,6 +79,7 @@ export const MENU_ORDER = [
   MEMORY_ITEM,
   SETTINGS_ITEM,
   HELP_ITEM,
+  REPORT_ITEM,
   "-",
   "appMenu-quit-button2",
 ];
@@ -317,6 +320,11 @@ export function huneAppMenu(doc: Document, openTab: OpenTab): () => void {
       });
       return item;
     }
+    if (id === REPORT_ITEM) {
+      const item = button(doc, id, tr("Report a problem"));
+      item.addEventListener("command", () => openTab(pageFor("feedback")));
+      return item;
+    }
     if (id === HISTORY_ITEM) {
       const item = button(doc, id, tr("History"));
       item.classList.add("subviewbutton-nav");
@@ -539,6 +547,7 @@ ${p.url}`,
       MEMORY_ITEM,
       SETTINGS_ITEM,
       HELP_ITEM,
+      REPORT_ITEM,
       HISTORY_ITEM,
       HISTORY_VIEW,
       ...PAGE_ITEMS.map((p) => p.id),

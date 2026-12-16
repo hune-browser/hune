@@ -147,6 +147,7 @@
     passwords: "about:hune-passwords",
     extensions: "about:hune-extensions",
     memory: "about:usage",
+    feedback: "about:hune-feedback",
     config: "about:config",
     translations: "about:translations",
     test: "about:hune-test",

@@ -92,6 +92,7 @@ const STEPS: [string, string[]][] = [
   ["library page tests", ["test", "-A", "hune/library_test.ts"]],
   ["passwords sign-in tests", ["test", "-A", "hune/passwords_test.ts"]],
   ["memory tests", ["test", "-A", "hune/memory_test.ts"]],
+  ["feedback tests", ["test", "-A", "hune/feedback_test.ts"]],
   ["speed prefs tests", ["test", "-A", "hune/speed_prefs_test.ts"]],
   ["idle tests", ["test", "-A", "hune/idle_test.ts"]],
   ["perfmon tests", ["test", "-A", "hune/perfmon_test.ts"]],

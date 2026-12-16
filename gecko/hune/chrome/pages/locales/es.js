@@ -1036,4 +1036,17 @@ globalThis.HuneLocales.es = {
   "Change browser": "Cambiar de navegador",
   "Choose the browser to import from, or continue without importing.": "Elige el navegador desde el que importar, o continúa sin importar.",
   "Already imported from {names}.": "Ya importado desde {names}.",
+
+  // report a problem
+  "Report a problem": "Informar de un problema",
+  "Tell us what happened. Nothing is sent until you choose Send or Copy: Hune makes no request on its own.": "Cuéntanos qué ocurrió. No se envía nada hasta que elijas Enviar o Copiar: Hune no hace ninguna solicitud por su cuenta.",
+  "What happened?": "¿Qué ocurrió?",
+  "What you did, what you expected, what happened instead.": "Qué hiciste, qué esperabas y qué pasó en su lugar.",
+  "Details in the report": "Datos del informe",
+  "Hune version": "Versión de Hune",
+  "System version": "Versión del sistema",
+  "Active add-ons": "Complementos activos",
+  "Send": "Enviar",
+  "Copy the report": "Copiar el informe",
+  "Send opens a pre-filled GitHub issue in a new tab. Nothing leaves your device until you submit it there.": "Enviar abre una incidencia de GitHub rellenada en una pestaña nueva. Nada sale de tu dispositivo hasta que la envíes allí.",
 };

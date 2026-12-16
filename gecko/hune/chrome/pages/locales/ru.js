@@ -1036,4 +1036,17 @@ globalThis.HuneLocales.ru = {
   "Change browser": "Сменить браузер",
   "Choose the browser to import from, or continue without importing.": "Выберите браузер, из которого импортировать, или продолжите без импорта.",
   "Already imported from {names}.": "Уже импортировано из {names}.",
+
+  // report a problem
+  "Report a problem": "Сообщить о проблеме",
+  "Tell us what happened. Nothing is sent until you choose Send or Copy: Hune makes no request on its own.": "Расскажите, что произошло. Ничего не отправляется, пока вы не выберете «Отправить» или «Копировать»: Hune сам не делает запросов.",
+  "What happened?": "Что произошло?",
+  "What you did, what you expected, what happened instead.": "Что вы сделали, что ожидали и что произошло вместо этого.",
+  "Details in the report": "Сведения в отчёте",
+  "Hune version": "Версия Hune",
+  "System version": "Версия системы",
+  "Active add-ons": "Активные дополнения",
+  "Send": "Отправить",
+  "Copy the report": "Скопировать отчёт",
+  "Send opens a pre-filled GitHub issue in a new tab. Nothing leaves your device until you submit it there.": "Кнопка «Отправить» откроет заранее заполненную задачу GitHub в новой вкладке. Ничего не покидает устройство, пока вы не отправите её там.",
 };

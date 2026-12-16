@@ -1029,4 +1029,17 @@ globalThis.HuneLocales.ja = {
   "Change browser": "ブラウザーを変更",
   "Choose the browser to import from, or continue without importing.": "インポート元のブラウザーを選ぶか、インポートせずに続けてください。",
   "Already imported from {names}.": "{names} からインポート済みです。",
+
+  // report a problem
+  "Report a problem": "問題を報告",
+  "Tell us what happened. Nothing is sent until you choose Send or Copy: Hune makes no request on its own.": "何が起きたかを教えてください。「送信」または「コピー」を選ぶまで何も送信されません。Hune が勝手にリクエストすることはありません。",
+  "What happened?": "何が起きましたか？",
+  "What you did, what you expected, what happened instead.": "行ったこと、期待したこと、代わりに起きたこと。",
+  "Details in the report": "レポートに含まれる詳細",
+  "Hune version": "Hune のバージョン",
+  "System version": "システムのバージョン",
+  "Active add-ons": "有効なアドオン",
+  "Send": "送信",
+  "Copy the report": "レポートをコピー",
+  "Send opens a pre-filled GitHub issue in a new tab. Nothing leaves your device until you submit it there.": "「送信」を押すと、入力済みの GitHub issue が新しいタブで開きます。そこで送信するまで、何も端末から出ません。",
 };

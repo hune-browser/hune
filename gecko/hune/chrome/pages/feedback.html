@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en" class="ui">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy"
+      content="default-src chrome:; img-src chrome: data:; style-src chrome: 'unsafe-inline'">
+    <title>Report a problem</title>
+    <link rel="icon" href="chrome://hune-pages/content/favicon.svg">
+    <link rel="stylesheet" href="chrome://hune-pages/content/base.css">
+    <link rel="stylesheet" href="chrome://hune-pages/content/feedback.css">
+  </head>
+  <body class="fb-page">
+    <main class="hp-inner fb-inner">
+      <div class="hp-head">
+        <div class="titles">
+          <h1>Report a problem</h1>
+          <p>Tell us what happened. Nothing is sent until you choose Send or Copy: Hune makes no request on its own.</p>
+        </div>
+      </div>
+      <div class="fb-form">
+        <label class="fb-field" for="what">
+          <span class="fb-label">What happened?</span>
+          <textarea id="what" rows="8"
+            placeholder="What you did, what you expected, what happened instead."
+            autofocus></textarea>
+        </label>
+        <section class="fb-details">
+          <h2>Details in the report</h2>
+          <label class="fb-field" for="version">
+            <span class="fb-label">Hune version</span>
+            <input id="version" type="text" autocomplete="off">
+          </label>
+          <label class="fb-field" for="system">
+            <span class="fb-label">System version</span>
+            <input id="system" type="text" autocomplete="off">
+          </label>
+          <label class="fb-field" for="addons">
+            <span class="fb-label">Active add-ons</span>
+            <textarea id="addons" rows="3" placeholder="None"></textarea>
+          </label>
+        </section>
+        <div class="fb-actions">
+          <button type="button" class="btn primary lg" id="send">Send</button>
+          <button type="button" class="btn lg"
+            id="copy">Copy the report</button>
+          <span class="fb-status" id="status" role="status"
+            aria-live="polite"></span>
+        </div>
+        <p
+          class="fb-note">Send opens a pre-filled GitHub issue in a new tab. Nothing leaves your device until you submit it there.</p>
+      </div>
+    </main>
+    <script src="chrome://hune-pages/content/i18n.js"></script>
+    <script src="chrome://hune-pages/content/feedback.js"></script>
+  </body>
+</html>

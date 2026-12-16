@@ -1029,4 +1029,17 @@ globalThis.HuneLocales.ko = {
   "Change browser": "브라우저 변경",
   "Choose the browser to import from, or continue without importing.": "가져올 브라우저를 선택하거나 가져오지 않고 계속하세요.",
   "Already imported from {names}.": "{names}에서 이미 가져왔습니다.",
+
+  // report a problem
+  "Report a problem": "문제 신고",
+  "Tell us what happened. Nothing is sent until you choose Send or Copy: Hune makes no request on its own.": "어떤 일이 있었는지 알려 주세요. 보내기 또는 복사를 선택하기 전까지는 아무것도 전송되지 않습니다. Hune은 자체적으로 요청하지 않습니다.",
+  "What happened?": "무슨 일이 있었나요?",
+  "What you did, what you expected, what happened instead.": "한 일, 기대한 일, 대신 일어난 일.",
+  "Details in the report": "보고서에 포함되는 정보",
+  "Hune version": "Hune 버전",
+  "System version": "시스템 버전",
+  "Active add-ons": "활성 부가 기능",
+  "Send": "보내기",
+  "Copy the report": "보고서 복사",
+  "Send opens a pre-filled GitHub issue in a new tab. Nothing leaves your device until you submit it there.": "보내기를 누르면 미리 채워진 GitHub 이슈가 새 탭에서 열립니다. 거기서 제출하기 전까지 아무것도 기기를 떠나지 않습니다.",
 };

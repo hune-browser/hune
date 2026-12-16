@@ -1035,4 +1035,17 @@ globalThis.HuneLocales.ar = {
   "Change browser": "تغيير المتصفح",
   "Choose the browser to import from, or continue without importing.": "اختر المتصفح الذي تستورد منه، أو تابع دون استيراد.",
   "Already imported from {names}.": "تم الاستيراد بالفعل من {names}.",
+
+  // report a problem
+  "Report a problem": "الإبلاغ عن مشكلة",
+  "Tell us what happened. Nothing is sent until you choose Send or Copy: Hune makes no request on its own.": "أخبرنا بما حدث. لا يُرسل أي شيء حتى تختار إرسال أو نسخ: Hune لا يرسل أي طلب من تلقاء نفسه.",
+  "What happened?": "ما الذي حدث؟",
+  "What you did, what you expected, what happened instead.": "ما الذي فعلته وما الذي توقعته وما الذي حدث بدلًا من ذلك.",
+  "Details in the report": "التفاصيل في التقرير",
+  "Hune version": "إصدار Hune",
+  "System version": "إصدار النظام",
+  "Active add-ons": "الإضافات النشطة",
+  "Send": "إرسال",
+  "Copy the report": "نسخ التقرير",
+  "Send opens a pre-filled GitHub issue in a new tab. Nothing leaves your device until you submit it there.": "يفتح إرسال بلاغ GitHub معبأ مسبقًا في تبويب جديد. لا شيء يغادر جهازك حتى ترسله هناك.",
 };

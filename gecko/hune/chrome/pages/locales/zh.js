@@ -1027,4 +1027,17 @@ globalThis.HuneLocales.zh = {
   "Change browser": "更换浏览器",
   "Choose the browser to import from, or continue without importing.": "选择要从中导入的浏览器，或不导入直接继续。",
   "Already imported from {names}.": "已从 {names} 导入。",
+
+  // report a problem
+  "Report a problem": "报告问题",
+  "Tell us what happened. Nothing is sent until you choose Send or Copy: Hune makes no request on its own.": "告诉我们发生了什么。在你选择“发送”或“复制”之前，不会发送任何内容：Hune 自身不会发出任何请求。",
+  "What happened?": "发生了什么？",
+  "What you did, what you expected, what happened instead.": "你做了什么、期望什么、实际发生了什么。",
+  "Details in the report": "报告中的详情",
+  "Hune version": "Hune 版本",
+  "System version": "系统版本",
+  "Active add-ons": "已启用的附加组件",
+  "Send": "发送",
+  "Copy the report": "复制报告",
+  "Send opens a pre-filled GitHub issue in a new tab. Nothing leaves your device until you submit it there.": "“发送”会在新标签页中打开一个已预填的 GitHub issue。在你于那里提交之前，什么都不会离开你的设备。",
 };
