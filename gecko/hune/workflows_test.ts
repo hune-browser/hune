@@ -331,6 +331,7 @@ const HEAVY = [
   "hune-gecko-test.yml",
   "hune-gecko-nightly.yml",
   "hune-gecko-pr-qa.yml",
+  "hune-gecko-macos.yml",
   "hune-bench.yml",
   "release.yml",
 ];
