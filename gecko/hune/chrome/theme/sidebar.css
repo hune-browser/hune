@@ -1381,7 +1381,9 @@
 
 /* Tabbrowser rasterizes the icon at floor(16 x dpr) device px (set as
    --hune-favicon by hune-theme); a box of that size is drawn 1:1 where 16 css
-   px at a fractional scale was stretched and blurred. */
+   px at a fractional scale was stretched and blurred. Pinned tabs get the
+   same box: their icon is centred (no title beside it), so the smaller box
+   needs no margin there. */
 :root[hune-theme] #vertical-tabs .tab-icon-image {
   width: var(--hune-favicon, 16px) !important;
   height: var(--hune-favicon, 16px) !important;

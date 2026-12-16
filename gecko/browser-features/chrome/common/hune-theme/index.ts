@@ -193,8 +193,9 @@ export default class HuneTheme extends NoraComponentBase {
     const applyFaviconSize = () => {
       const dpr = win.devicePixelRatio;
       root.style.setProperty("--hune-favicon", faviconBox(dpr));
-      // The Gecko types say the list may be null; the runtime always has one.
-      win.matchMedia(`(resolution: ${dpr}dppx)`)?.addEventListener(
+      // One listener at a time: it fires once, then the next call re-arms it
+      // on the query for the new ratio.
+      win.matchMedia(`(resolution: ${dpr}dppx)`)!.addEventListener(
         "change",
         applyFaviconSize,
         { once: true },
