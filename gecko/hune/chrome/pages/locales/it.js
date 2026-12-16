@@ -1037,10 +1037,6 @@ globalThis.HuneLocales.it = {
 
   // report a problem
   "Report a problem": "Segnala un problema",
-  "Tell us what happened. Nothing is sent until you choose Send or Copy: Hune makes no request on its own.": "Raccontaci cosa è successo. Nulla viene inviato finché non scegli Invia o Copia: Hune non effettua richieste da solo.",
-  "What happened?": "Cos'è successo?",
-  "What you did, what you expected, what happened instead.": "Cosa hai fatto, cosa ti aspettavi e cosa è successo invece.",
-  "Details in the report": "Dettagli nel rapporto",
   "Hune version": "Versione di Hune",
   "System version": "Versione del sistema",
   "Active add-ons": "Componenti aggiuntivi attivi",
@@ -1057,10 +1053,12 @@ globalThis.HuneLocales.it = {
   "What you did, what you expected, what happened instead.": "Cosa hai fatto, cosa ti aspettavi e cosa è successo invece.",
   "Capture the page": "Cattura la pagina",
   "Add a screenshot": "Aggiungi uno screenshot",
+  "The screenshot will be public on GitHub. Check that it shows nothing personal.": "Lo screenshot sarà pubblico su GitHub. Controlla che non mostri nulla di personale.",
   "Send my information (PC, date, OS...)": "Invia le mie informazioni (PC, data, sistema operativo...)",
   "Privacy": "Riservatezza",
   "Nothing is sent until you press Send. Your report goes to hunebrowser.app, which creates a public GitHub issue. No GitHub account is needed.": "Nulla viene inviato finché non premi Invia. Il tuo rapporto va a hunebrowser.app, che crea una segnalazione pubblica su GitHub. Non serve un account GitHub.",
   "A screenshot stays on hunebrowser.app for 30 days, then it is deleted and no longer shows in the public issue.": "Uno screenshot resta su hunebrowser.app per 30 giorni, poi viene eliminato e non compare più nella segnalazione pubblica.",
+  "Your nickname and contact, when you fill them in, are always shown in the public issue.": "Il tuo pseudonimo e il tuo contatto, se li compili, sono sempre mostrati nella segnalazione pubblica.",
   "Information sent with the report (you can edit it):": "Informazioni inviate con il rapporto (puoi modificarle):",
   "Date": "Data",
   "CPU": "Processore",

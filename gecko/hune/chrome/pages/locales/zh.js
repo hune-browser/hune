@@ -1030,10 +1030,6 @@ globalThis.HuneLocales.zh = {
 
   // report a problem
   "Report a problem": "报告问题",
-  "Tell us what happened. Nothing is sent until you choose Send or Copy: Hune makes no request on its own.": "告诉我们发生了什么。在你选择“发送”或“复制”之前，不会发送任何内容：Hune 自身不会发出任何请求。",
-  "What happened?": "发生了什么？",
-  "What you did, what you expected, what happened instead.": "你做了什么、期望什么、实际发生了什么。",
-  "Details in the report": "报告中的详情",
   "Hune version": "Hune 版本",
   "System version": "系统版本",
   "Active add-ons": "已启用的附加组件",
@@ -1050,10 +1046,12 @@ globalThis.HuneLocales.zh = {
   "What you did, what you expected, what happened instead.": "你做了什么、期望什么、实际发生了什么。",
   "Capture the page": "捕获页面",
   "Add a screenshot": "添加截图",
+  "The screenshot will be public on GitHub. Check that it shows nothing personal.": "截图将在 GitHub 上公开。请确认其中没有个人信息。",
   "Send my information (PC, date, OS...)": "发送我的信息（PC、日期、操作系统…）",
   "Privacy": "隐私",
   "Nothing is sent until you press Send. Your report goes to hunebrowser.app, which creates a public GitHub issue. No GitHub account is needed.": "在你按下“发送”之前不会发送任何内容。报告会发送到 hunebrowser.app，由它创建公开的 GitHub issue。无需 GitHub 账户。",
   "A screenshot stays on hunebrowser.app for 30 days, then it is deleted and no longer shows in the public issue.": "截图会在 hunebrowser.app 上保存 30 天，之后被删除，不再显示在公开 issue 中。",
+  "Your nickname and contact, when you fill them in, are always shown in the public issue.": "您填写的昵称和联系方式始终会显示在公开 issue 中。",
   "Information sent with the report (you can edit it):": "随报告发送的信息（可编辑）：",
   "Date": "日期",
   "CPU": "处理器",

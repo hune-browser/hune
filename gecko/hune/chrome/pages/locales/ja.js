@@ -1032,10 +1032,6 @@ globalThis.HuneLocales.ja = {
 
   // report a problem
   "Report a problem": "問題を報告",
-  "Tell us what happened. Nothing is sent until you choose Send or Copy: Hune makes no request on its own.": "何が起きたかを教えてください。「送信」または「コピー」を選ぶまで何も送信されません。Hune が勝手にリクエストすることはありません。",
-  "What happened?": "何が起きましたか？",
-  "What you did, what you expected, what happened instead.": "行ったこと、期待したこと、代わりに起きたこと。",
-  "Details in the report": "レポートに含まれる詳細",
   "Hune version": "Hune のバージョン",
   "System version": "システムのバージョン",
   "Active add-ons": "有効なアドオン",
@@ -1052,10 +1048,12 @@ globalThis.HuneLocales.ja = {
   "What you did, what you expected, what happened instead.": "行ったこと、期待したこと、代わりに起きたこと。",
   "Capture the page": "ページをキャプチャ",
   "Add a screenshot": "スクリーンショットを追加",
+  "The screenshot will be public on GitHub. Check that it shows nothing personal.": "スクリーンショットは GitHub 上で公開されます。個人情報が写っていないか確認してください。",
   "Send my information (PC, date, OS...)": "自分の情報を送信（PC、日付、OS など）",
   "Privacy": "プライバシー",
   "Nothing is sent until you press Send. Your report goes to hunebrowser.app, which creates a public GitHub issue. No GitHub account is needed.": "「送信」を押すまで何も送信されません。レポートは hunebrowser.app に送られ、そこが公開 GitHub issue を作成します。GitHub アカウントは不要です。",
   "A screenshot stays on hunebrowser.app for 30 days, then it is deleted and no longer shows in the public issue.": "スクリーンショットは hunebrowser.app に30日間保存され、その後削除されて公開 issue には表示されなくなります。",
+  "Your nickname and contact, when you fill them in, are always shown in the public issue.": "ニックネームと連絡先は、入力した場合、常に公開 issue に表示されます。",
   "Information sent with the report (you can edit it):": "レポートと一緒に送信される情報（編集可能）：",
   "Date": "日付",
   "CPU": "プロセッサー",

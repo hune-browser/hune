@@ -28,6 +28,12 @@
           <input id="pseudo" type="text" maxlength="80" autocomplete="off">
           <span class="fb-hint">Shown on the public issue.</span>
         </label>
+        <label class="fb-field" for="contact">
+          <span class="fb-label">Contact (optional)</span>
+          <input id="contact" type="text" maxlength="200" autocomplete="off">
+          <span
+            class="fb-hint">Shown in the public issue so we can reply.</span>
+        </label>
         <div class="fb-field">
           <span class="fb-label" id="category-label">Category</span>
           <div class="chips" role="radiogroup" aria-labelledby="category-label"
@@ -63,6 +69,7 @@
             <button type="button" class="btn sm quiet"
               id="shot-remove">Remove</button>
           </div>
+          <p class="fb-warn" id="shot-warn" hidden>The screenshot will be public on GitHub. Check that it shows nothing personal.</p>
         </div>
         <div class="fb-actions">
           <label class="fb-check">
@@ -83,6 +90,7 @@
         <h2>Privacy</h2>
         <p>Nothing is sent until you press Send. Your report goes to hunebrowser.app, which creates a public GitHub issue. No GitHub account is needed.</p>
         <p>A screenshot stays on hunebrowser.app for 30 days, then it is deleted and no longer shows in the public issue.</p>
+        <p>Your nickname and contact, when you fill them in, are always shown in the public issue.</p>
         <p
           class="fb-privacy-sub">Information sent with the report (you can edit it):</p>
         <div class="fb-privacy-fields">
@@ -113,13 +121,6 @@
           <label class="fb-field fb-wide" for="info-addons">
             <span class="fb-label">Active add-ons</span>
             <textarea id="info-addons" rows="3" placeholder="None"></textarea>
-          </label>
-          <label class="fb-field fb-wide" for="info-contact">
-            <span class="fb-label">Contact (optional)</span>
-            <input id="info-contact" type="text" maxlength="200"
-              autocomplete="off">
-            <span
-              class="fb-hint">Shown in the public issue so we can reply.</span>
           </label>
         </div>
         <div class="fb-privacy-foot">

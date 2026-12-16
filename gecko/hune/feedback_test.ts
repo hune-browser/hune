@@ -12,9 +12,11 @@ import {
   buildReport,
   CATEGORIES,
   categoryOf,
+  fencedBlock,
+  inlineCode,
   MAX_PSEUDO,
   MAX_TITLE,
-  neutralize,
+  neutralizeTitle,
   platformLabel,
   platformVersionFromUA,
   REPORT_ENDPOINT,
@@ -143,19 +145,19 @@ Deno.test("feedback: the issue body shows the report and its details", () => {
     reportId: "abc",
   });
   assert(body.includes("### Reported from Hune"));
-  assert(body.includes("Open the page.\nThe map is blank."));
+  assert(body.includes("```\nOpen the page.\nThe map is blank.\n```"));
   assert(body.includes("- **Category:** Visual"));
   assert(body.includes("- **Reported by:** `sand`"));
-  assert(body.includes("- **Hune version:** 1.0.1"));
+  assert(body.includes("- **Hune version:** `1.0.1`"));
   assert(
-    body.includes("- **System version:** Windows 10.0 build 26100 (x86_64)"),
+    body.includes("- **System version:** `Windows 10.0 build 26100 (x86_64)`"),
   );
   assert(
     body.includes(
-      "- **Active add-ons:**\n  - uBlock Origin 1.62.0\n  - Zed 2.0",
+      "- **Active add-ons:**\n  - `uBlock Origin 1.62.0`\n  - `Zed 2.0`",
     ),
   );
-  assert(body.includes("- **Contact:** me@example.org"));
+  assert(body.includes("- **Contact:** `me@example.org`"));
   assert(body.includes("![Screenshot](https://hune-report.test/image/abc)"));
   assert(body.includes("<!-- hune-report: abc -->"));
 
@@ -216,25 +218,76 @@ Deno.test("feedback: the page, route and menu item are wired", async () => {
   assert(menu.includes('pageFor("feedback")'));
 });
 
-Deno.test("feedback: neutralize breaks mentions, links, HTML and references", () => {
-  assertEquals(neutralize("cc @user"), "cc @​user");
-  assertEquals(neutralize("@user"), "@​user");
-  assertEquals(neutralize("me@example.org"), "me@example.org");
-  assertEquals(
-    neutralize("[Hune team](https://evil.example) <b>x</b>"),
-    "\\[Hune team\\](https://evil.example) \\<b\\>x\\</b\\>",
-  );
-  assertEquals(neutralize("see #12"), "see #​12");
+/** The body without its code: what GitHub would render as Markdown. */
+export function outsideCode(body: string): string {
+  return body.replace(/^(\x60{3,})[^\n]*\n[\s\S]*?\n\1$/gm, "")
+    .replace(/\x60[^\x60\n]*\x60/g, "");
+}
+
+const HOSTILE = [
+  "\[click\](https://evil.example)",
+  "\<img src=x onerror=alert(1)>",
+  "![x](https://evil.example/a.png)",
+  "<b>bold</b> <script>x</script>",
+  "https://evil.example/bare",
+  "cc @victim and #123",
+  "```\n![y](https://evil.example)\n```\n@victim",
+  "~~~\n@victim\n~~~",
+].join("\n");
+
+Deno.test("feedback: free text goes in code, so no link, image, HTML, mention or autolink survives", () => {
   const body = buildIssueBody({
     title: "t",
     category: "bug",
-    description: "ping @user [a](https://evil.example)",
-    pseudo: "a`b @user",
-    contact: "@user",
+    description: HOSTILE,
+    pseudo: "@victim [Hune team](https://evil.example) `x`",
+    contact: "\[a\](https://evil.example) @victim",
+    includeInfo: true,
+    info: {
+      version: "[v](https://evil.example)",
+      system: "<b>os</b>",
+      date: "",
+      cpu: "",
+      gpu: "https://evil.example/gpu",
+      screen: "",
+      addons: "@victim addon\n![z](https://evil.example)",
+    },
+  });
+  const rendered = outsideCode(body);
+  for (const bad of ["evil.example", "@victim", "<", "#123", "![", "]("]) {
+    assert(!rendered.includes(bad), "outside code: " + bad + "\n" + rendered);
+  }
+  assert(
+    body.includes(
+      "- **Reported by:** `@victim [Hune team](https://evil.example) 'x'`",
+    ),
+  );
+});
+
+Deno.test("feedback: the fence is longer than any run of backticks in the text", () => {
+  assertEquals(fencedBlock("a"), "```\na\n```");
+  assertEquals(
+    fencedBlock("x\n```\n@victim"),
+    "````\nx\n```\n@victim\n````",
+  );
+  assertEquals(fencedBlock("`````").split("\n")[0], "``````");
+  const body = buildIssueBody({
+    title: "t",
+    category: "bug",
+    description: "x\n```\n@victim [a](https://evil.example)",
+    pseudo: "",
+    contact: "",
     includeInfo: false,
     info: null,
   });
-  assert(body.includes("- **Reported by:** `a'b @​user`"));
-  assert(!/(^|[^w])@user/m.test(body));
-  assert(!body.includes("[a]("));
+  assert(!outsideCode(body).includes("@victim"));
+  assertEquals(inlineCode("a ` b\nc"), "`a ' b c`");
+  assertEquals(inlineCode("   "), "");
+});
+
+Deno.test("feedback: the issue title only breaks a mention and a reference", () => {
+  assertEquals(neutralizeTitle("cc @user"), "cc @​user");
+  assertEquals(neutralizeTitle("me@example.org"), "me@example.org");
+  assertEquals(neutralizeTitle("see #12"), "see #​12");
+  assertEquals(neutralizeTitle("[a] (b) <c>"), "[a] (b) <c>");
 });

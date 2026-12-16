@@ -1038,10 +1038,6 @@ globalThis.HuneLocales.ar = {
 
   // report a problem
   "Report a problem": "الإبلاغ عن مشكلة",
-  "Tell us what happened. Nothing is sent until you choose Send or Copy: Hune makes no request on its own.": "أخبرنا بما حدث. لا يُرسل أي شيء حتى تختار إرسال أو نسخ: Hune لا يرسل أي طلب من تلقاء نفسه.",
-  "What happened?": "ما الذي حدث؟",
-  "What you did, what you expected, what happened instead.": "ما الذي فعلته وما الذي توقعته وما الذي حدث بدلًا من ذلك.",
-  "Details in the report": "التفاصيل في التقرير",
   "Hune version": "إصدار Hune",
   "System version": "إصدار النظام",
   "Active add-ons": "الإضافات النشطة",
@@ -1058,10 +1054,12 @@ globalThis.HuneLocales.ar = {
   "What you did, what you expected, what happened instead.": "ما الذي فعلته وما الذي توقعته وما الذي حدث بدلًا من ذلك.",
   "Capture the page": "التقاط الصفحة",
   "Add a screenshot": "إضافة لقطة شاشة",
+  "The screenshot will be public on GitHub. Check that it shows nothing personal.": "ستكون لقطة الشاشة عامة على GitHub. تحقق من أنها لا تُظهر أي معلومات شخصية.",
   "Send my information (PC, date, OS...)": "إرسال معلوماتي (الحاسوب، التاريخ، نظام التشغيل...)",
   "Privacy": "الخصوصية",
   "Nothing is sent until you press Send. Your report goes to hunebrowser.app, which creates a public GitHub issue. No GitHub account is needed.": "لا يُرسل أي شيء حتى تضغط إرسال. يذهب تقريرك إلى hunebrowser.app الذي ينشئ بلاغ GitHub عامًا. لا حاجة إلى حساب GitHub.",
   "A screenshot stays on hunebrowser.app for 30 days, then it is deleted and no longer shows in the public issue.": "تبقى لقطة الشاشة على hunebrowser.app لمدة 30 يومًا ثم تُحذف ولا تظهر بعدها في البلاغ العام.",
+  "Your nickname and contact, when you fill them in, are always shown in the public issue.": "يظهر اسمك المستعار ووسيلة الاتصال، عند ملئهما، دائمًا في البلاغ العام.",
   "Information sent with the report (you can edit it):": "المعلومات المرسلة مع التقرير (يمكنك تعديلها):",
   "Date": "التاريخ",
   "CPU": "المعالج",

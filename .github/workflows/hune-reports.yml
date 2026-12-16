@@ -75,9 +75,20 @@ jobs:
             --color "1D9BF0" --description "Report sent from Hune" --force \
             > /dev/null 2>&1 || true
           work="$(mktemp -d)"
-          curl -fsS --retry 3 \
+          code="$(curl -sS --retry 3 -o "$work/queue.json" -w '%{http_code}' \
             -H "Authorization: Bearer $HUNE_REPORT_QUEUE_TOKEN" \
-            "$HUNE_REPORT_URL/queue" -o "$work/queue.json"
+            "$HUNE_REPORT_URL/queue" || true)"
+          case "$code" in
+            200) ;;
+            401|403)
+              echo "::error::The reports Worker refused HUNE_REPORT_QUEUE_TOKEN ($code)"
+              exit 1
+              ;;
+            *)
+              echo "::warning::The reports Worker could not be read (HTTP $code); retrying at the next run"
+              exit 0
+              ;;
+          esac
           gh issue list --repo "$GITHUB_REPOSITORY" \
             --label hune-report --state all --limit 1000 \
             --json title,body > "$work/issues.json"

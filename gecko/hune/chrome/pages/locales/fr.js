@@ -1037,10 +1037,6 @@ globalThis.HuneLocales.fr = {
 
   // report a problem
   "Report a problem": "Signaler un problème",
-  "Tell us what happened. Nothing is sent until you choose Send or Copy: Hune makes no request on its own.": "Dites-nous ce qui s'est passé. Rien n'est envoyé tant que vous n'avez pas choisi Envoyer ou Copier : Hune ne fait aucune requête de lui-même.",
-  "What happened?": "Que s'est-il passé ?",
-  "What you did, what you expected, what happened instead.": "Ce que vous avez fait, ce que vous attendiez, ce qui s'est passé à la place.",
-  "Details in the report": "Détails du rapport",
   "Hune version": "Version de Hune",
   "System version": "Version du système",
   "Active add-ons": "Modules complémentaires actifs",
@@ -1057,10 +1053,12 @@ globalThis.HuneLocales.fr = {
   "What you did, what you expected, what happened instead.": "Ce que vous avez fait, ce que vous attendiez, ce qui s'est passé à la place.",
   "Capture the page": "Capturer la page",
   "Add a screenshot": "Ajouter une capture",
+  "The screenshot will be public on GitHub. Check that it shows nothing personal.": "La capture sera publique sur GitHub. Vérifiez qu'elle ne montre rien de personnel.",
   "Send my information (PC, date, OS...)": "Envoyer mes informations (PC, date, OS...)",
   "Privacy": "Confidentialité",
   "Nothing is sent until you press Send. Your report goes to hunebrowser.app, which creates a public GitHub issue. No GitHub account is needed.": "Rien n'est envoyé tant que vous n'appuyez pas sur Envoyer. Votre rapport part vers hunebrowser.app, qui crée une issue GitHub publique. Aucun compte GitHub n'est nécessaire.",
   "A screenshot stays on hunebrowser.app for 30 days, then it is deleted and no longer shows in the public issue.": "Une capture d'écran reste 30 jours sur hunebrowser.app, puis elle est supprimée et n'apparaît plus dans l'issue publique.",
+  "Your nickname and contact, when you fill them in, are always shown in the public issue.": "Votre pseudo et votre contact, si vous les remplissez, sont toujours affichés dans l'issue publique.",
   "Information sent with the report (you can edit it):": "Informations envoyées avec le rapport (modifiables) :",
   "Date": "Date",
   "CPU": "Processeur",

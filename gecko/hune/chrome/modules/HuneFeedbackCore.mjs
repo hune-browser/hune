@@ -117,22 +117,34 @@ export function buildReport(raw = {}) {
 }
 
 /**
- * Free text from an anonymous sender, made safe for a public issue: no
- * mention that pings a GitHub user (a zero-width space breaks the "@"), no
- * link, image or HTML (brackets and angle brackets escaped) and no "#123"
- * cross-reference.
+ * The title of the public issue is plain text (GitHub renders no Markdown in
+ * it): only a mention and a "#123" reference are broken, with a zero-width
+ * space.
  */
-export function neutralize(value) {
+export function neutralizeTitle(value) {
   return String(value ?? "")
     .replace(/(^|[^\p{L}\p{N}_])@/gu, "$1@​")
-    .replace(/[\[\]<>]/g, "\\$&")
     .replace(/#(?=\d)/g, "#​");
 }
 
-function pseudoCode(pseudo) {
-  const name = String(pseudo ?? "").replaceAll("`", "'").replaceAll("@", "@​")
+/**
+ * Free text from an anonymous sender goes into code, where GitHub renders
+ * no link, image, HTML or mention and links no bare URL; nothing is
+ * escaped, so no backslash trick can undo it. Inline: one line in a code
+ * span (backticks cannot close it). Block: a fenced block whose fence is
+ * longer than any run of backticks in the text.
+ */
+export function inlineCode(value) {
+  const text = String(value ?? "").replace(/\s+/g, " ").replaceAll("`", "'")
     .trim();
-  return name ? `\`${name}\`` : "anonymous";
+  return text ? "`" + text + "`" : "";
+}
+
+export function fencedBlock(value) {
+  const text = String(value ?? "");
+  const runs = text.match(/`+/g) ?? [];
+  const fence = "`".repeat(Math.max(3, ...runs.map((r) => r.length + 1)));
+  return fence + "\n" + text + "\n" + fence;
 }
 
 /** The Markdown GitHub issue body for a sanitized report. */
@@ -141,12 +153,12 @@ export function buildIssueBody(report, opts = {}) {
   const out = [
     "### Reported from Hune",
     "",
-    neutralize(report.description),
+    fencedBlock(report.description),
     "",
     "### Details",
     "",
-    `- **Category:** ${cat.label}`,
-    `- **Reported by:** ${pseudoCode(report.pseudo)}`,
+    "- **Category:** " + cat.label,
+    "- **Reported by:** " + (inlineCode(report.pseudo) || "anonymous"),
   ];
   if (report.includeInfo && report.info) {
     const info = report.info;
@@ -159,26 +171,26 @@ export function buildIssueBody(report, opts = {}) {
       ["Screen", info.screen],
     ];
     for (const [label, value] of rows) {
-      if (value) out.push(`- **${label}:** ${neutralize(value)}`);
+      if (inlineCode(value)) {
+        out.push("- **" + label + ":** " + inlineCode(value));
+      }
     }
-    const addons = addonList(info.addons);
+    const addons = addonList(info.addons).map(inlineCode).filter(Boolean);
     if (addons.length) {
       out.push("- **Active add-ons:**");
-      for (const addon of addons) out.push(`  - ${neutralize(addon)}`);
+      for (const addon of addons) out.push("  - " + addon);
     } else {
       out.push("- **Active add-ons:** None");
     }
   } else {
     out.push("- **System information:** not sent");
   }
-  if (report.contact) {
-    out.push(`- **Contact:** ${neutralize(report.contact)}`);
-  } else out.push("- **Contact:** anonymous");
+  out.push("- **Contact:** " + (inlineCode(report.contact) || "anonymous"));
   if (opts.screenshotUrl) {
-    out.push("", `![Screenshot](${opts.screenshotUrl})`);
+    out.push("", "![Screenshot](" + opts.screenshotUrl + ")");
   }
   if (opts.reportId) {
-    out.push("", `<!-- hune-report: ${opts.reportId} -->`);
+    out.push("", "<!-- hune-report: " + opts.reportId + " -->");
   }
   return out.join("\n").trimEnd() + "\n";
 }

@@ -1039,10 +1039,6 @@ globalThis.HuneLocales.de = {
 
   // report a problem
   "Report a problem": "Problem melden",
-  "Tell us what happened. Nothing is sent until you choose Send or Copy: Hune makes no request on its own.": "Erzählen Sie uns, was passiert ist. Nichts wird gesendet, bis Sie Senden oder Kopieren wählen: Hune stellt von sich aus keine Anfrage.",
-  "What happened?": "Was ist passiert?",
-  "What you did, what you expected, what happened instead.": "Was Sie getan haben, was Sie erwartet haben und was stattdessen passiert ist.",
-  "Details in the report": "Angaben im Bericht",
   "Hune version": "Hune-Version",
   "System version": "Systemversion",
   "Active add-ons": "Aktive Erweiterungen",
@@ -1059,10 +1055,12 @@ globalThis.HuneLocales.de = {
   "What you did, what you expected, what happened instead.": "Was Sie getan haben, was Sie erwartet haben und was stattdessen passiert ist.",
   "Capture the page": "Seite aufnehmen",
   "Add a screenshot": "Screenshot hinzufügen",
+  "The screenshot will be public on GitHub. Check that it shows nothing personal.": "Der Screenshot wird auf GitHub öffentlich sein. Prüfe, dass er nichts Persönliches zeigt.",
   "Send my information (PC, date, OS...)": "Meine Angaben senden (PC, Datum, OS...)",
   "Privacy": "Datenschutz",
   "Nothing is sent until you press Send. Your report goes to hunebrowser.app, which creates a public GitHub issue. No GitHub account is needed.": "Nichts wird gesendet, bis Sie Senden drücken. Ihr Bericht geht an hunebrowser.app, das ein öffentliches GitHub-Issue erstellt. Ein GitHub-Konto ist nicht nötig.",
   "A screenshot stays on hunebrowser.app for 30 days, then it is deleted and no longer shows in the public issue.": "Ein Screenshot bleibt 30 Tage auf hunebrowser.app und wird dann gelöscht; im öffentlichen Issue ist er danach nicht mehr zu sehen.",
+  "Your nickname and contact, when you fill them in, are always shown in the public issue.": "Dein Spitzname und deine Kontaktangabe werden, wenn du sie ausfüllst, immer im öffentlichen Issue angezeigt.",
   "Information sent with the report (you can edit it):": "Mit dem Bericht gesendete Angaben (bearbeitbar):",
   "Date": "Datum",
   "CPU": "Prozessor",

@@ -1032,10 +1032,6 @@ globalThis.HuneLocales.ko = {
 
   // report a problem
   "Report a problem": "문제 신고",
-  "Tell us what happened. Nothing is sent until you choose Send or Copy: Hune makes no request on its own.": "어떤 일이 있었는지 알려 주세요. 보내기 또는 복사를 선택하기 전까지는 아무것도 전송되지 않습니다. Hune은 자체적으로 요청하지 않습니다.",
-  "What happened?": "무슨 일이 있었나요?",
-  "What you did, what you expected, what happened instead.": "한 일, 기대한 일, 대신 일어난 일.",
-  "Details in the report": "보고서에 포함되는 정보",
   "Hune version": "Hune 버전",
   "System version": "시스템 버전",
   "Active add-ons": "활성 부가 기능",
@@ -1052,10 +1048,12 @@ globalThis.HuneLocales.ko = {
   "What you did, what you expected, what happened instead.": "한 일, 기대한 일, 대신 일어난 일.",
   "Capture the page": "페이지 캡처",
   "Add a screenshot": "스크린샷 추가",
+  "The screenshot will be public on GitHub. Check that it shows nothing personal.": "스크린샷은 GitHub에 공개됩니다. 개인 정보가 보이지 않는지 확인하세요.",
   "Send my information (PC, date, OS...)": "내 정보 보내기 (PC, 날짜, OS...)",
   "Privacy": "개인정보",
   "Nothing is sent until you press Send. Your report goes to hunebrowser.app, which creates a public GitHub issue. No GitHub account is needed.": "보내기를 누르기 전에는 아무것도 전송되지 않습니다. 보고서는 hunebrowser.app으로 전송되어 공개 GitHub 이슈가 생성됩니다. GitHub 계정은 필요 없습니다.",
   "A screenshot stays on hunebrowser.app for 30 days, then it is deleted and no longer shows in the public issue.": "스크린샷은 hunebrowser.app에 30일 동안 보관된 뒤 삭제되며 공개 이슈에도 더 이상 표시되지 않습니다.",
+  "Your nickname and contact, when you fill them in, are always shown in the public issue.": "닉네임과 연락처는 입력한 경우 항상 공개 이슈에 표시됩니다.",
   "Information sent with the report (you can edit it):": "보고서와 함께 전송되는 정보(수정 가능):",
   "Date": "날짜",
   "CPU": "프로세서",

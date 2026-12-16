@@ -88,6 +88,14 @@ html.ui .fb-inner .hp-head p {
 .fb-shot-prev[hidden] {
   display: none;
 }
+.fb-warn {
+  margin: var(--s-2) 0 0;
+  color: var(--danger);
+  font-size: var(--t-sm);
+}
+.fb-warn[hidden] {
+  display: none;
+}
 .fb-shot-prev img {
   max-width: min(100%, 360px);
   max-height: 200px;

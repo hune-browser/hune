@@ -1039,10 +1039,6 @@ globalThis.HuneLocales.ru = {
 
   // report a problem
   "Report a problem": "Сообщить о проблеме",
-  "Tell us what happened. Nothing is sent until you choose Send or Copy: Hune makes no request on its own.": "Расскажите, что произошло. Ничего не отправляется, пока вы не выберете «Отправить» или «Копировать»: Hune сам не делает запросов.",
-  "What happened?": "Что произошло?",
-  "What you did, what you expected, what happened instead.": "Что вы сделали, что ожидали и что произошло вместо этого.",
-  "Details in the report": "Сведения в отчёте",
   "Hune version": "Версия Hune",
   "System version": "Версия системы",
   "Active add-ons": "Активные дополнения",
@@ -1059,10 +1055,12 @@ globalThis.HuneLocales.ru = {
   "What you did, what you expected, what happened instead.": "Что вы сделали, что ожидали и что произошло вместо этого.",
   "Capture the page": "Сделать снимок страницы",
   "Add a screenshot": "Добавить снимок экрана",
+  "The screenshot will be public on GitHub. Check that it shows nothing personal.": "Снимок экрана станет публичным на GitHub. Проверьте, что на нём нет личных данных.",
   "Send my information (PC, date, OS...)": "Отправить мои сведения (ПК, дата, ОС...)",
   "Privacy": "Конфиденциальность",
   "Nothing is sent until you press Send. Your report goes to hunebrowser.app, which creates a public GitHub issue. No GitHub account is needed.": "Ничего не отправляется, пока вы не нажмёте «Отправить». Отчёт уходит на hunebrowser.app, который создаёт публичную задачу GitHub. Учётная запись GitHub не нужна.",
   "A screenshot stays on hunebrowser.app for 30 days, then it is deleted and no longer shows in the public issue.": "Снимок экрана хранится на hunebrowser.app 30 дней, затем удаляется и перестаёт отображаться в публичной задаче.",
+  "Your nickname and contact, when you fill them in, are always shown in the public issue.": "Ваш псевдоним и контакт, если вы их указали, всегда показываются в публичной задаче.",
   "Information sent with the report (you can edit it):": "Сведения, отправляемые с отчётом (можно изменить):",
   "Date": "Дата",
   "CPU": "Процессор",

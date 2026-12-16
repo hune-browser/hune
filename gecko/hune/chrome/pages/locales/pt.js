@@ -1037,10 +1037,6 @@ globalThis.HuneLocales.pt = {
 
   // report a problem
   "Report a problem": "Comunicar um problema",
-  "Tell us what happened. Nothing is sent until you choose Send or Copy: Hune makes no request on its own.": "Conte-nos o que aconteceu. Nada é enviado até você escolher Enviar ou Copiar: o Hune não faz nenhum pedido por conta própria.",
-  "What happened?": "O que aconteceu?",
-  "What you did, what you expected, what happened instead.": "O que você fez, o que esperava e o que aconteceu em vez disso.",
-  "Details in the report": "Dados no relatório",
   "Hune version": "Versão do Hune",
   "System version": "Versão do sistema",
   "Active add-ons": "Extensões ativas",
@@ -1057,10 +1053,12 @@ globalThis.HuneLocales.pt = {
   "What you did, what you expected, what happened instead.": "O que você fez, o que esperava e o que aconteceu em vez disso.",
   "Capture the page": "Capturar a página",
   "Add a screenshot": "Adicionar uma captura",
+  "The screenshot will be public on GitHub. Check that it shows nothing personal.": "A captura será pública no GitHub. Verifique que não mostra nada pessoal.",
   "Send my information (PC, date, OS...)": "Enviar minhas informações (PC, data, SO...)",
   "Privacy": "Privacidade",
   "Nothing is sent until you press Send. Your report goes to hunebrowser.app, which creates a public GitHub issue. No GitHub account is needed.": "Nada é enviado até você pressionar Enviar. Seu relatório vai para hunebrowser.app, que cria uma issue pública no GitHub. Nenhuma conta GitHub é necessária.",
   "A screenshot stays on hunebrowser.app for 30 days, then it is deleted and no longer shows in the public issue.": "Uma captura de ecrã fica 30 dias em hunebrowser.app e depois é eliminada, deixando de aparecer na issue pública.",
+  "Your nickname and contact, when you fill them in, are always shown in the public issue.": "O seu pseudónimo e o seu contacto, se os preencher, aparecem sempre na issue pública.",
   "Information sent with the report (you can edit it):": "Informações enviadas com o relatório (você pode editá-las):",
   "Date": "Data",
   "CPU": "Processador",

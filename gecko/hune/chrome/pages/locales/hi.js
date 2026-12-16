@@ -1038,10 +1038,6 @@ globalThis.HuneLocales.hi = {
 
   // report a problem
   "Report a problem": "समस्या की रिपोर्ट करें",
-  "Tell us what happened. Nothing is sent until you choose Send or Copy: Hune makes no request on its own.": "बताइए क्या हुआ। जब तक आप भेजें या कॉपी करें नहीं चुनते, कुछ भी नहीं भेजा जाता: Hune खुद कोई अनुरोध नहीं करता।",
-  "What happened?": "क्या हुआ?",
-  "What you did, what you expected, what happened instead.": "आपने क्या किया, क्या अपेक्षा थी और उसके बजाय क्या हुआ।",
-  "Details in the report": "रिपोर्ट में विवरण",
   "Hune version": "Hune संस्करण",
   "System version": "सिस्टम संस्करण",
   "Active add-ons": "सक्रिय ऐड-ऑन",
@@ -1058,10 +1054,12 @@ globalThis.HuneLocales.hi = {
   "What you did, what you expected, what happened instead.": "आपने क्या किया, क्या अपेक्षा थी और उसके बजाय क्या हुआ।",
   "Capture the page": "पेज कैप्चर करें",
   "Add a screenshot": "स्क्रीनशॉट जोड़ें",
+  "The screenshot will be public on GitHub. Check that it shows nothing personal.": "स्क्रीनशॉट GitHub पर सार्वजनिक होगा। जाँच लें कि उसमें कोई निजी जानकारी न दिखे।",
   "Send my information (PC, date, OS...)": "मेरी जानकारी भेजें (PC, दिनांक, OS...)",
   "Privacy": "गोपनीयता",
   "Nothing is sent until you press Send. Your report goes to hunebrowser.app, which creates a public GitHub issue. No GitHub account is needed.": "जब तक आप भेजें नहीं दबाते, कुछ भी नहीं भेजा जाता। आपकी रिपोर्ट hunebrowser.app पर जाती है, जो एक सार्वजनिक GitHub issue बनाता है। GitHub खाते की आवश्यकता नहीं है।",
   "A screenshot stays on hunebrowser.app for 30 days, then it is deleted and no longer shows in the public issue.": "स्क्रीनशॉट hunebrowser.app पर 30 दिन तक रहता है, फिर हटा दिया जाता है और सार्वजनिक issue में नहीं दिखता।",
+  "Your nickname and contact, when you fill them in, are always shown in the public issue.": "आपका उपनाम और संपर्क, भरने पर, हमेशा सार्वजनिक issue में दिखाए जाते हैं।",
   "Information sent with the report (you can edit it):": "रिपोर्ट के साथ भेजी जाने वाली जानकारी (आप इसे संपादित कर सकते हैं):",
   "Date": "तिथि",
   "CPU": "प्रोसेसर",

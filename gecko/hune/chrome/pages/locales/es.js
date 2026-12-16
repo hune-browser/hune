@@ -1039,10 +1039,6 @@ globalThis.HuneLocales.es = {
 
   // report a problem
   "Report a problem": "Informar de un problema",
-  "Tell us what happened. Nothing is sent until you choose Send or Copy: Hune makes no request on its own.": "Cuéntanos qué ocurrió. No se envía nada hasta que elijas Enviar o Copiar: Hune no hace ninguna solicitud por su cuenta.",
-  "What happened?": "¿Qué ocurrió?",
-  "What you did, what you expected, what happened instead.": "Qué hiciste, qué esperabas y qué pasó en su lugar.",
-  "Details in the report": "Datos del informe",
   "Hune version": "Versión de Hune",
   "System version": "Versión del sistema",
   "Active add-ons": "Complementos activos",
@@ -1059,10 +1055,12 @@ globalThis.HuneLocales.es = {
   "What you did, what you expected, what happened instead.": "Qué hiciste, qué esperabas y qué pasó en su lugar.",
   "Capture the page": "Capturar la página",
   "Add a screenshot": "Añadir una captura",
+  "The screenshot will be public on GitHub. Check that it shows nothing personal.": "La captura será pública en GitHub. Comprueba que no muestre nada personal.",
   "Send my information (PC, date, OS...)": "Enviar mi información (PC, fecha, SO...)",
   "Privacy": "Privacidad",
   "Nothing is sent until you press Send. Your report goes to hunebrowser.app, which creates a public GitHub issue. No GitHub account is needed.": "No se envía nada hasta que pulses Enviar. Tu informe va a hunebrowser.app, que crea una incidencia pública en GitHub. No se necesita cuenta de GitHub.",
   "A screenshot stays on hunebrowser.app for 30 days, then it is deleted and no longer shows in the public issue.": "Una captura de pantalla permanece 30 días en hunebrowser.app y luego se elimina; deja de verse en la incidencia pública.",
+  "Your nickname and contact, when you fill them in, are always shown in the public issue.": "Tu seudónimo y tu contacto, si los rellenas, siempre se muestran en la incidencia pública.",
   "Information sent with the report (you can edit it):": "Información enviada con el informe (puedes editarla):",
   "Date": "Fecha",
   "CPU": "Procesador",

@@ -122,6 +122,7 @@
     shotUrl = "";
     shotImg.removeAttribute("src");
     preview.hidden = true;
+    $("shot-warn").hidden = true;
     fileInput.value = "";
   }
   function setShot(blob, name) {
@@ -142,6 +143,7 @@
     shotUrl = URL.createObjectURL(blob);
     shotImg.src = shotUrl;
     preview.hidden = false;
+    $("shot-warn").hidden = false;
     setStatus("", "");
   }
 
@@ -240,7 +242,7 @@
       category,
       description: $("description").value,
       pseudo: $("pseudo").value,
-      contact: $("info-contact").value,
+      contact: $("contact").value,
       includeInfo,
       info: {
         version: $("info-version").value,

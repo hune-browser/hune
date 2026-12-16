@@ -13,7 +13,7 @@ import {
   buildReport,
   categoryOf,
   MAX_SCREENSHOT,
-  neutralize,
+  neutralizeTitle,
   REPORT_LABEL,
 } from "../chrome/modules/HuneFeedbackCore.mjs";
 
@@ -21,6 +21,7 @@ const RATE_LIMIT = 8;
 const RATE_TTL = 3600;
 const PENDING_TTL = 14 * 24 * 3600;
 const SHOT_TTL = 30 * 24 * 3600;
+const DAILY_LIMIT = 200;
 const MAX_BODY = MAX_SCREENSHOT + 128 * 1024;
 const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
 
@@ -81,6 +82,12 @@ async function submit(request, env) {
   const count = Number(await env.REPORTS.get(rateKey) || "0");
   if (count >= RATE_LIMIT) return json({ ok: false, error: "rate" }, 429);
 
+  const dayKey = "day:" + new Date().toISOString().slice(0, 10);
+  const dayCount = Number(await env.REPORTS.get(dayKey) || "0");
+  if (dayCount >= DAILY_LIMIT) {
+    return json({ ok: false, error: "daily-limit" }, 429);
+  }
+
   let form;
   try {
     form = await request.formData();
@@ -121,6 +128,9 @@ async function submit(request, env) {
       expirationTtl: SHOT_TTL,
     });
   }
+  await env.REPORTS.put(dayKey, String(dayCount + 1), {
+    expirationTtl: 2 * 24 * 3600,
+  });
   await env.REPORTS.put(rateKey, String(count + 1), {
     expirationTtl: RATE_TTL,
   });
@@ -144,7 +154,7 @@ async function queue(request, env, url) {
     });
     items.push({
       id,
-      title: neutralize(report.title),
+      title: neutralizeTitle(report.title),
       labels: [...categoryOf(report.category).labels, REPORT_LABEL],
       body,
     });

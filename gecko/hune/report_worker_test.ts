@@ -6,6 +6,12 @@
 import { assert, assertEquals } from "@std/assert";
 import worker from "./report-worker/worker.js";
 
+/** The body without its code: what GitHub would render as Markdown. */
+function outsideCode(body: string): string {
+  return body.replace(/^(\x60{3,})[^\n]*\n[\s\S]*?\n\1$/gm, "")
+    .replace(/\x60[^\x60\n]*\x60/g, "");
+}
+
 interface QueueItem {
   id: string;
   title: string;
@@ -129,14 +135,16 @@ Deno.test("reports: a form is queued and the queue builds the issue", async () =
   assertEquals(items[0].id, id);
   assertEquals(items[0].title, "Map stays empty");
   assertEquals(items[0].labels, ["bug", "ui", "hune-report"]);
-  assert(items[0].body.includes("Open the page, the map is blank."));
+  assert(
+    items[0].body.includes("```\nOpen the page, the map is blank.\n```"),
+  );
   assert(items[0].body.includes("- **Reported by:** `sand`"));
   assert(
     items[0].body.includes(
-      "- **System version:** Windows 10.0 build 26100 (x86_64)",
+      "- **System version:** `Windows 10.0 build 26100 (x86_64)`",
     ),
   );
-  assert(items[0].body.includes("- **Contact:** me@example.org"));
+  assert(items[0].body.includes("- **Contact:** `me@example.org`"));
   assert(items[0].body.includes(`![Screenshot](${BASE}/image/${id})`));
 
   const img = await worker.fetch(new Request(`${BASE}/image/${id}`), ENV);
@@ -263,17 +271,37 @@ Deno.test("reports: screenshots expire and the public issue neutralizes mentions
     }),
     env,
   )).json() as unknown as QueueItem[];
-  const text = items[0].title + "\n" + items[0].body.split("\n")
-    .filter((line) => !line.startsWith("- **Reported by:**")).join("\n");
-  assert(!/(^|[^\w])@victim/.test(text));
-  assert(!text.includes("[Hune team]("));
-  assert(!text.includes("[x]("));
-  assert(!text.includes("#12"));
+  assertEquals(items[0].title, "Hi @​victim [x](https://evil.example)");
+  const rendered = outsideCode(items[0].body);
+  for (const bad of ["@victim", "evil.example", "#12"]) {
+    assert(!rendered.includes(bad), bad);
+  }
   assert(
     items[0].body.includes(
-      "- **Reported by:** `@​victim [Hune team](https://evil.example)`",
+      "- **Reported by:** `@victim [Hune team](https://evil.example)`",
     ),
   );
-  assert(!/@victim/.test(items[0].body));
-  assert(items[0].body.includes("- **Contact:** me@example.org"));
+  assert(items[0].body.includes("- **Contact:** `me@example.org`"));
+});
+
+Deno.test("reports: past the daily limit the relay answers 429", async () => {
+  const kv = new FakeKV();
+  const day = new Date().toISOString().slice(0, 10);
+  kv.store.set("day:" + day, "200");
+  const res = await postReport(submitBody(REPORT), {
+    REPORTS: kv,
+    QUEUE_TOKEN: "secret",
+  });
+  assertEquals(res.status, 429);
+  assertEquals(
+    ((await res.json()) as unknown as { error: string }).error,
+    "daily-limit",
+  );
+  kv.store.set("day:" + day, "199");
+  const ok = await postReport(submitBody(REPORT), {
+    REPORTS: kv,
+    QUEUE_TOKEN: "secret",
+  });
+  assertEquals(ok.status, 200);
+  assertEquals(kv.store.get("day:" + day), "200");
 });
