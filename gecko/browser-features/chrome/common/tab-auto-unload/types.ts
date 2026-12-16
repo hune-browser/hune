@@ -79,6 +79,12 @@ export const MIN_MEMORY_THRESHOLD_MB = 0;
 export const MIN_INACTIVE_MINUTES = 1;
 
 /**
+ * The longest delay Settings accepts: its milliseconds must fit the int pref
+ * Firefox's unloader reads (a larger value wraps to a negative number there).
+ */
+export const MAX_INACTIVE_MINUTES = 35_791;
+
+/**
  * Under memory pressure a tab only has to have been unused this long to be a
  * candidate for the memory rule (the delay still sleeps tabs on its own).
  */
@@ -105,7 +111,10 @@ export const FIREFOX_UNLOAD_OFF_MS = 2_147_483_647;
  */
 export function firefoxUnloadFloorMs(settings: TabAutoUnloadSettings): number {
   return settings.enabled
-    ? Math.round(settings.minInactiveMinutes * 60_000)
+    ? Math.min(
+      Math.round(settings.minInactiveMinutes * 60_000),
+      FIREFOX_UNLOAD_OFF_MS,
+    )
     : FIREFOX_UNLOAD_OFF_MS;
 }
 

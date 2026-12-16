@@ -7,6 +7,7 @@ import {
   FIREFOX_UNLOAD_OFF_MS,
   firefoxUnloadFloorMs,
   LEGACY_TAB_SLEEP_EXCLUSION_PREF,
+  MAX_INACTIVE_MINUTES,
   MIN_CHECK_INTERVAL_MS,
   MIN_INACTIVE_MINUTES,
   PRESSURE_MIN_INACTIVE_MS,
@@ -465,6 +466,16 @@ function testFirefoxUnloadFloor(): void {
     "off: out of reach",
   );
   assertEquals(firefoxUnloadFloorMs(DEFAULT_SETTINGS), 30 * 60_000, "30 min");
+  assertEquals(
+    firefoxUnloadFloorMs(makeSettings({ enabled: true, minInactiveMinutes: 40_000 })),
+    FIREFOX_UNLOAD_OFF_MS,
+    "a huge delay never overflows the int pref",
+  );
+  assertEquals(
+    sanitizeSettings({ minInactiveMinutes: 999_999 }).minInactiveMinutes,
+    MAX_INACTIVE_MINUTES,
+    "sanitized to the cap",
+  );
 }
 
 function testPinnedAndExcludedStayAwake(): void {

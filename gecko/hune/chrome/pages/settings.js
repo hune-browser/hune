@@ -1511,6 +1511,7 @@
     input.type = "number";
     input.className = "field number";
     input.min = "1";
+    input.max = String(core.MAX_SLEEP_MINUTES);
     input.step = "1";
     input.setAttribute("list", "hune-sleep-presets");
     input.setAttribute("aria-label", t("After"));

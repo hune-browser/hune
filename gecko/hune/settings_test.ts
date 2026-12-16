@@ -429,6 +429,8 @@ Deno.test("CA-01 : tab sleep on or off and its delay keep the other sleep settin
   assertEquals(readSleepEnabled(p), false);
   assert(setSleepMinutes(p, 60));
   assertEquals(readSleepMinutes(p), 60);
+  assert(setSleepMinutes(p, 999999));
+  assertEquals(readSleepMinutes(p), 35791, "capped for the int pref");
   assertEquals(setSleepMinutes(p, 0), false);
   assertEquals(setSleepMinutes(p, "x"), false);
   const saved = json(p, UNLOAD_PREF);

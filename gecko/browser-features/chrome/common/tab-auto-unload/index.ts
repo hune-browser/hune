@@ -14,6 +14,7 @@ import {
   firefoxUnloadFloorMs,
   hasSleepCandidate,
   LEGACY_TAB_SLEEP_EXCLUSION_PREF,
+  MAX_INACTIVE_MINUTES,
   MIN_CHECK_INTERVAL_MS,
   MIN_INACTIVE_MINUTES,
   MIN_MEMORY_THRESHOLD_MB,
@@ -71,13 +72,18 @@ function readBoolean(value: unknown, fallback: boolean): boolean {
 }
 
 /**
- * Returns a finite number clamped to `min`, otherwise the fallback.
+ * Returns a finite number clamped to `min` and `max`, otherwise the fallback.
  */
-function readNumber(value: unknown, fallback: number, min: number): number {
+function readNumber(
+  value: unknown,
+  fallback: number,
+  min: number,
+  max = Infinity,
+): number {
   if (typeof value !== "number" || !Number.isFinite(value)) {
     return fallback;
   }
-  return Math.max(min, value);
+  return Math.min(max, Math.max(min, value));
 }
 
 /**
@@ -123,6 +129,7 @@ export function sanitizeSettings(raw: unknown): TabAutoUnloadSettings {
       source.minInactiveMinutes,
       DEFAULT_SETTINGS.minInactiveMinutes,
       MIN_INACTIVE_MINUTES,
+      MAX_INACTIVE_MINUTES,
     ),
     excludePatterns: normalizeExcludePatterns(source.excludePatterns),
   };
@@ -668,9 +675,12 @@ export default class TabAutoUnload extends NoraComponentBase {
   /** Keeps Firefox's low-memory unloader on the same delay as Hune's rules (#135). */
   private applyFirefoxUnloadFloor(): void {
     try {
+      // The default branch, like saveStats: nothing lands in prefs.js, and a
+      // reset of the pref falls back to the value in effect.
+      const branch = Services.prefs.getDefaultBranch("");
       const floor = firefoxUnloadFloorMs(this.settings);
-      if (Services.prefs.getIntPref(FIREFOX_UNLOAD_PREF, -1) !== floor) {
-        Services.prefs.setIntPref(FIREFOX_UNLOAD_PREF, floor);
+      if (branch.getIntPref(FIREFOX_UNLOAD_PREF, -1) !== floor) {
+        branch.setIntPref(FIREFOX_UNLOAD_PREF, floor);
       }
     } catch (error) {
       console.error(
