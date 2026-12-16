@@ -26,6 +26,10 @@ layout. The app is unsigned.
      renamed `Contents/MacOS/<floorp> -> hune`;
    - zips `Hune.app` with `ditto -c -k --keepParent` (executable bit and
      symlinks kept) and writes `package-name.txt`.
+   - runs `codesign --force --deep --sign - Hune.app` (ad-hoc, free) before
+     the zip: the bundle was modified, and Apple silicon refuses arm64 code
+     without a valid signature. It stays un-notarised, so Gatekeeper still
+     asks the tester to confirm the first open.
 2. `hune/apply.ts`: the `macos` target patches the launcher in
    `Contents/MacOS` (name read from `Info.plist`), removes `updater.app`
    and the runtime's `.icns` names, and keeps the common `Runtime Fixes`.

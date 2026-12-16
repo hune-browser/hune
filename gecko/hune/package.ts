@@ -668,6 +668,14 @@ async function main(): Promise<void> {
     // packed folder, the one the zip and the installer hold.
     log(assertResidue(finalDir, target).line);
   }
+  if (target === "macos") {
+    // The bundle was modified (executable, Info.plist, resources): Apple
+    // silicon refuses arm64 binaries without a valid signature. Ad-hoc
+    // signing is free; Gatekeeper still asks the tester to confirm the first
+    // open because it is not notarised.
+    run("codesign", ["--force", "--deep", "--sign", "-", appDir]);
+    log("codesign: ad-hoc signature (not notarised)");
+  }
   let zip: string;
   if (target === "macos") {
     zip = path.join(OUT, macPackageName(version));
