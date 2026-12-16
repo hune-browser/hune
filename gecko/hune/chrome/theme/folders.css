@@ -813,11 +813,11 @@
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background-color: var(--hune-frame) !important;
-  background-size: 7px !important;
+  background-color: color-mix(in srgb, var(--hune-frame), var(--hune-text) 8%) !important;
+  background-size: 8px !important;
   background-position: center !important;
   background-repeat: no-repeat !important;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--hune-text) 10%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--hune-text) 16%, transparent);
   -moz-context-properties: fill !important;
   fill: var(--hune-text) !important;
   opacity: 0;
@@ -853,7 +853,7 @@
     margin: auto !important;
     width: 22px;
     height: 22px;
-    background-size: 12px !important;
+    background-size: 10px !important;
     background-color: transparent !important;
     box-shadow: none;
     opacity: 0;

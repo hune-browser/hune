@@ -45,6 +45,7 @@ const PROBE = `
   const [key] = arguments;
   return (async () => {
     const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    if (key !== "front") { gBrowser.selectedTab = window.__close.front; await wait(400); }
     const tab = window.__close[key];
     const chip = tab.querySelector(".tab-close-button");
     const img = tab.querySelector(".tab-icon-image");
