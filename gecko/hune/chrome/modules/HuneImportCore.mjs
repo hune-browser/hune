@@ -1563,34 +1563,157 @@ const ARC_MAX_SPACES = 6;
 export const ARC_SEEN_MAX = 2000;
 
 /**
- * The Chromium profile an Arc space or Favorites marker belongs to, as
- * Firefox's ArcProfileMigrator reads it: the marker's
- * `custom._0.directoryBasename`, "Default" for anything else (a marker
- * without it, a plain string, nothing).
+ * The Chromium profile an Arc space or Favorites marker belongs to.
+ *
+ * Firefox's ArcProfileMigrator reads `custom._0.directoryBasename` and takes
+ * "Default" for anything else; that is the only layout seen (no real
+ * StorableSidebar.json was available, gecko/docs/arc-import.md). Swift
+ * enums with an associated value may also be encoded without the `_0`
+ * wrapper, or flat, so `custom.directoryBasename` and `directoryBasename`
+ * are read too. A plain string marker (`"default"` in older files) and
+ * anything else stay "Default": no file seen names another profile that
+ * way, and guessing would send spaces to the wrong profile.
  */
 function arcProfileOf(value) {
-  const name = value?.custom?._0?.directoryBasename;
-  return typeof name === "string" && name ? name : ARC_DEFAULT_PROFILE;
+  for (const name of [
+    value?.custom?._0?.directoryBasename,
+    value?.custom?.directoryBasename,
+    value?.directoryBasename,
+  ]) {
+    if (typeof name === "string" && name.trim()) return name.trim();
+  }
+  return ARC_DEFAULT_PROFILE;
 }
 
 /**
- * Arc's bookmarks are its sidebar (Firefox's Arc migrator turns the spaces
- * and Favorites into bookmark folders): with the spaces brought in as
- * spaces, the bookmarks step is skipped, as the same tabs would come in
- * twice.
+ * The row the "Spaces and pinned tabs" row replaces, per browser: the same
+ * tabs would otherwise come in twice. Arc's bookmarks are its sidebar
+ * (Firefox's Arc migrator turns the spaces and Favorites into bookmark
+ * folders); Zen's open tabs are the tabs of its spaces.
  */
+export const SPACES_REPLACE = { arc: "bookmarks", zen: "tabs" };
+
+/** The kind skipped because the spaces bring it, "" when none. */
+export function skippedForSpaces(sourceKey, kinds) {
+  const other = Object.hasOwn(SPACES_REPLACE, sourceKey) ? SPACES_REPLACE[sourceKey] : "";
+  return other && Array.isArray(kinds) && kinds.includes("spaces") &&
+      kinds.includes(other)
+    ? other
+    : "";
+}
+
+/**
+ * The row to untick when `ticked` is ticked, "" when the two rows do not
+ * exclude each other (another browser, or only one of the two offered).
+ */
+export function rowToUntick(sourceKey, kinds, ticked) {
+  const other = skippedForSpaces(sourceKey, kinds);
+  if (!other) return "";
+  return ticked === "spaces" ? other : ticked === other ? "spaces" : "";
+}
+
+/** Arc: with the spaces brought in as spaces, the bookmarks step is skipped. */
 export function arcBookmarksSkipped(sourceKey, kinds) {
-  return sourceKey === "arc" && Array.isArray(kinds) &&
-    kinds.includes("spaces") && kinds.includes("bookmarks");
+  return sourceKey === "arc" && skippedForSpaces(sourceKey, kinds) === "bookmarks";
+}
+
+/** Arc only: see rowToUntick. */
+export function arcRowToUntick(sourceKey, kinds, ticked) {
+  return sourceKey === "arc" ? rowToUntick(sourceKey, kinds, ticked) : "";
 }
 
 /**
- * The row to untick when `ticked` is ticked on Arc, "" when the two rows do
- * not exclude each other (another browser, or only one of the two offered).
+ * One level of tab folders: Hune's folders are tab groups, which do not
+ * nest, and nesting is not planned (decision on #169). A tab in a nested
+ * folder goes into its top-level folder; "" for no folder.
  */
-export function arcRowToUntick(sourceKey, kinds, ticked) {
-  if (!arcBookmarksSkipped(sourceKey, kinds)) return "";
-  return ticked === "spaces" ? "bookmarks" : ticked === "bookmarks" ? "spaces" : "";
+export function topFolder(path) {
+  const first = Array.isArray(path) ? path[0] : path;
+  return typeof first === "string" ? first.trim().slice(0, 80) : "";
+}
+
+// ---------------------------------------------------------- which browsers first
+
+/**
+ * A browser not used for this many days is not shown at first ("Show all
+ * browsers" brings it back): an old Chrome, an Edge Windows installed and
+ * nobody opened. 90 days, the history the import brings by default.
+ */
+export const RECENT_USE_DAYS = 90;
+
+/**
+ * The importer's key of the browser behind a Windows ProgId (the https
+ * handler of HKCU\...\UrlAssociations\https\UserChoice), "" when unknown.
+ * Store apps have an "AppX..." ProgId: their AppUserModelID (read from the
+ * ProgId's Application key) names the package.
+ */
+export function browserKeyOfProgId(progId, appUserModelId = "") {
+  const id = String(progId ?? "").trim();
+  const aumid = String(appUserModelId ?? "").trim().toLowerCase();
+  if (aumid.startsWith("thebrowsercompany.arc")) return "arc";
+  if (aumid.startsWith("mozilla.firefox")) return "firefox";
+  const exact = {
+    ChromeHTML: "chrome",
+    ChromeBHTML: "chrome-beta",
+    ChromeDHTML: "chrome-dev",
+    ChromeSSHTM: "canary",
+    ChromiumHTM: "chromium",
+    MSEdgeHTM: "chromium-edge",
+    MSEdgeBHTML: "chromium-edge-beta",
+    BraveHTML: "brave",
+    OperaStable: "opera",
+    "Opera GXStable": "opera-gx",
+  };
+  if (Object.hasOwn(exact, id)) return exact[id];
+  if (/^VivaldiHTM\b/i.test(id)) return "vivaldi";
+  if (/^ChromiumHTM\b/i.test(id)) return "chromium";
+  // Firefox and its family: "FirefoxURL-<hash>", "ZenURL-<hash>"...
+  const gecko = /^(firefox|zen|librewolf|waterfox)(URL|HTML)\b/i.exec(id);
+  if (gecko) return gecko[1].toLowerCase();
+  return "";
+}
+
+/** When a source was last used: its most recent profile (ms, 0 unknown). */
+export function sourceUsed(source) {
+  let used = 0;
+  for (const p of source?.profiles ?? []) {
+    if (Number.isFinite(p?.used) && p.used > used) used = p.used;
+  }
+  return used;
+}
+
+/**
+ * The browsers in the order to offer them: the system's default browser
+ * first, then the most recently used. `shown` holds the default and those
+ * used within `days`; `hidden` the others (an unknown date counts as not
+ * recent). When nothing would be shown, everything is: the list is never
+ * empty while a browser was found. Profiles are sorted the same way.
+ */
+export function rankSources(
+  sources,
+  { defaultKey = "", now = Date.now(), days = RECENT_USE_DAYS } = {},
+) {
+  const since = now - days * 864e5;
+  const sorted = (sources ?? []).map((s, i) => ({
+    source: {
+      ...s,
+      profiles: [...(s.profiles ?? [])].sort((a, b) => (b.used ?? 0) - (a.used ?? 0)),
+      isDefault: Boolean(defaultKey) && s.key === defaultKey,
+    },
+    used: sourceUsed(s),
+    i,
+  })).sort((a, b) =>
+    Number(b.source.isDefault) - Number(a.source.isDefault) ||
+    b.used - a.used ||
+    a.i - b.i
+  );
+  const shown = [];
+  const hidden = [];
+  for (const { source, used } of sorted) {
+    (source.isDefault || used > since ? shown : hidden).push(source);
+  }
+  if (!shown.length) return { shown: hidden, hidden: [] };
+  return { shown, hidden };
 }
 
 /** Unambiguous key of a mapped Arc tab, for the seen list. */

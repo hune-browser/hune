@@ -137,24 +137,81 @@
     return file && await exists(file) ? file : null;
   }
 
-  // Arc: its bookmarks are its sidebar (Firefox's Arc migrator turns the
-  // spaces and Favorites into bookmark folders). The two rows exclude each
-  // other (core.arcRowToUntick): ticked together, the bookmarks step is
-  // skipped, as the same tabs would come in twice.
-  function arcRowsExclusive(source, profile, box, refresh) {
-    const marks = box.querySelector('input[value="bookmarks"]');
+  // The "Spaces and pinned tabs" row and the row it replaces exclude each
+  // other (core.rowToUntick): Arc's bookmarks are its sidebar, Zen's open
+  // tabs are the tabs of its spaces. Ticked together, the other step is
+  // skipped, as the same tabs would come in twice. The spaces start ticked.
+  function spacesRowsExclusive(source, profile, box, refresh) {
+    const replaced = core.skippedForSpaces(source.key, profile.kinds);
+    if (!replaced) return;
+    const other = box.querySelector(`input[value="${replaced}"]`);
     const spaces = box.querySelector('input[value="spaces"]');
-    if (!marks || !spaces) return;
-    if (!core.arcRowToUntick(source.key, profile.kinds, "spaces")) return;
+    if (!other || !spaces) return;
     spaces.checked = true;
-    marks.checked = false;
-    for (const row of [spaces, marks]) {
+    other.checked = false;
+    for (const row of [spaces, other]) {
       row.addEventListener("change", () => {
-        const other = core.arcRowToUntick(source.key, profile.kinds, row.value);
-        if (row.checked && other) box.querySelector(`input[value="${other}"]`).checked = false;
+        const untick = core.rowToUntick(source.key, profile.kinds, row.value);
+        if (row.checked && untick) box.querySelector(`input[value="${untick}"]`).checked = false;
         refresh?.();
       });
     }
+  }
+
+  // ------------------------------------------------- the default browser
+
+  // The browser Windows opens web links with (its https handler), read from
+  // the registry; "" elsewhere or when it cannot be read. Newer Windows 11
+  // builds keep the choice under UserChoiceLatest.
+  function defaultBrowserKey() {
+    if (OS !== "WINNT") return "";
+    const read = (root, path, name) => {
+      const key = Cc["@mozilla.org/windows-registry-key;1"].createInstance(Ci.nsIWindowsRegKey);
+      try {
+        key.open(root, path, Ci.nsIWindowsRegKey.ACCESS_READ);
+        return key.hasValue(name) ? key.readStringValue(name) : "";
+      } catch (_) {
+        return "";
+      } finally {
+        try {
+          key.close();
+        } catch (_) { /* not open */ }
+      }
+    };
+    const HKCU = Ci.nsIWindowsRegKey.ROOT_KEY_CURRENT_USER;
+    const HKCR = Ci.nsIWindowsRegKey.ROOT_KEY_CLASSES_ROOT;
+    const base = "Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\https\\";
+    try {
+      const progId = read(HKCU, base + "UserChoiceLatest", "ProgId") ||
+        read(HKCU, base + "UserChoice", "ProgId");
+      if (!progId) return "";
+      const aumid = /^AppX/i.test(progId) ? read(HKCR, `${progId}\\Application`, "AppUserModelID") : "";
+      return core.browserKeyOfProgId(progId, aumid);
+    } catch (_) {
+      return "";
+    }
+  }
+
+  // When a Chromium profile was last used: the newest date of the files a
+  // visit or a bookmark changes (their dates only, never their content).
+  async function chromiumUsed(key, profileId) {
+    try {
+      const dir = await chromiumProfileDir(key, profileId);
+      if (!dir) return 0;
+      const dates = await Promise.all(
+        ["History", "Bookmarks", "Cookies", "Network/Cookies", "Preferences"].map((f) => mtime(join(dir, f))),
+      );
+      return Math.max(0, ...dates);
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  // Every browser found, the default and the recently used first, the
+  // others behind "Show all browsers" (core.rankSources).
+  async function rankedSources() {
+    const [gecko, chromium] = await Promise.all([geckoSources(), chromiumSources()]);
+    return core.rankSources([...gecko, ...chromium], { defaultKey: defaultBrowserKey() });
   }
 
   // Arc's spaces, pinned tabs and Favorites become Hune's spaces and pinned
@@ -183,7 +240,7 @@
       title: t.title,
       space: t.space,
       pinned: !t.folder.length,
-      folder: t.folder.join(" / "),
+      folder: core.topFolder(t.folder),
       key: freshKeys[i],
     })), { append: true, seenPref: ARC_SEEN_PREF });
     return fresh.length;
@@ -263,7 +320,12 @@
         for (const p of raw) {
           const bits = await migrator.getMigrateData(p ?? "");
           let kinds = chromiumTypes(MigrationUtils, bits);
-          if (key === "arc" && await arcSidebarFile()) kinds.push("spaces");
+          const sidebar = key === "arc" ? await arcSidebarFile() : null;
+          if (sidebar) kinds.push("spaces");
+          const used = Math.max(
+            await chromiumUsed(key, p?.id),
+            sidebar ? await mtime(sidebar) : 0,
+          );
           const csv = migrator.showsManualPasswordImport;
           if (csv && !kinds.includes("passwords")) kinds.push("passwords");
           kinds = KINDS.map(([k]) => k).filter((k) => kinds.includes(k));
@@ -275,6 +337,7 @@
             id: p?.id ?? "",
             name: p?.name ?? "",
             raw: p ?? "",
+            used,
             kinds,
             csvPasswords: csv || !(bits & MigrationUtils.resourceTypes.PASSWORDS),
           });
@@ -459,6 +522,9 @@
           const kinds = ["bookmarks", "history"];
           const session = await sessionFiles(dir);
           if (session) kinds.push("tabs");
+          // Zen's spaces live in its own session file; read at import time
+          // (spacesFromSessions), the open tabs row stands in if it has none.
+          if (browser.key === "zen" && session?.zen) kinds.push("spaces");
           if (await exists(PathUtils.join(dir, "cookies.sqlite"))) kinds.push("cookies");
           if (
             await exists(PathUtils.join(dir, "logins.json")) ||
@@ -469,8 +535,13 @@
             name: s.values.Name ?? PathUtils.filename(dir),
             dir,
             session,
-            used: await mtime(places),
-            kinds,
+            // The newest date of the files browsing changes (dates only).
+            used: Math.max(
+              await mtime(places),
+              await mtime(places + "-wal"),
+              ...(await Promise.all([...(session?.firefox ?? []), session?.zen].filter(Boolean).map(mtime))),
+            ),
+            kinds: KINDS.map(([k]) => k).filter((k) => kinds.includes(k)),
             extensions: await geckoExtensions(dir),
             csvPasswords: true,
           });
@@ -696,12 +767,43 @@
   }
 
   // The tabs that were open, as sleeping tabs (they load when selected),
-  // pinned ones pinned: in this window, or, from the first launch window,
+  // pinned ones pinned, those of a tab group or a Zen folder in a collapsed
+  // folder of that name: in this window, or, from the first launch window,
   // in the browser window once it has opened.
   async function geckoTabs(files, win) {
     const tabs = await sessionTabs(files);
     if (!tabs.length) return 0;
     return win?.gBrowser ? firstRun.openTabs(win, tabs) : firstRun.addTabs(tabs);
+  }
+
+  // Zen's spaces become Hune's (added to the ones Hune has, missing names
+  // only), their tabs open in them: essentials and pinned tabs pinned,
+  // folders as collapsed folders (top level only). A session without
+  // spaces brings its tabs as the open tabs row does.
+  async function zenSpaces(files, win) {
+    if (!files) return 0;
+    const read = (p) => IOUtils.readJSON(p, { decompress: true }).catch(() => null);
+    const firefox = (await Promise.all(files.firefox.map(read))).filter(Boolean);
+    const zen = files.zen ? await read(files.zen) : null;
+    const { spaces, tabs } = firstRun.spacesFromSessions({ firefox, zen }, MAX_TABS);
+    if (!spaces.length) return geckoTabs(files, win);
+    firstRun.setupSpaces(spaces, tabs, { append: true });
+    return tabs.length;
+  }
+
+  // Places ranks the address bar's suggestions and autofill by frecency,
+  // which it recomputes in small chunks every few minutes: after an import
+  // of thousands of pages, typing "m" would not offer the site the user
+  // opens every day for a long while (#127). Recomputed at once here, for
+  // the pages and the sites.
+  async function refreshFrecency() {
+    try {
+      const recalculator = Cc["@mozilla.org/places/frecency-recalculator;1"]
+        .getService(Ci.nsIObserver).wrappedJSObject;
+      await recalculator.recalculateAnyOutdatedFrecencies();
+    } catch (e) {
+      console.error("[HuneImport] frecency", e?.name ?? "error");
+    }
   }
 
   // The icons the source browser already holds, given to the bookmarks that
@@ -765,7 +867,14 @@
         }
       }
     });
-    if (kinds.includes("tabs")) {
+    if (kinds.includes("bookmarks") || kinds.includes("history")) await refreshFrecency();
+    const tabsSkipped = core.skippedForSpaces(source.key, kinds) === "tabs";
+    if (kinds.includes("spaces")) {
+      await step("spaces", report, async () =>
+        zenSpaces(await sessionFiles(profile.dir) ?? profile.session, win));
+    }
+    if (tabsSkipped) report("tabs", "skipped", t("Skipped"));
+    if (kinds.includes("tabs") && !tabsSkipped) {
       await step("tabs", report, async () =>
         geckoTabs(await sessionFiles(profile.dir) ?? profile.session, win));
     }
@@ -828,6 +937,7 @@
       for (const k of direct) done.add(k);
     }
     for (const k of direct) if (!done.has(k)) report(k, true, "");
+    if (direct.includes("bookmarks") || direct.includes("history")) await refreshFrecency();
     // The migrator may bring some icons; the rest come from a copy of the
     // profile's own icon database.
     if (!direct.includes("bookmarks")) return;
@@ -1406,9 +1516,9 @@
     box.classList.add("hune-import");
     box.replaceChildren(el("p", "imp-wait", t("Looking for browsers…")));
     let sources = [];
+    let older = [];
     try {
-      const [gecko, chromium] = await Promise.all([geckoSources(), chromiumSources()]);
-      sources = [...gecko, ...chromium];
+      ({ shown: sources, hidden: older } = await rankedSources());
     } catch (e) {
       console.error("[HuneImport] list", e);
     }
@@ -1433,11 +1543,12 @@
       }
       drawDetail(source);
     };
-    sources.forEach((source, i) => {
+    const addSource = (source, i, before = null) => {
       const b = el("button", "imp-source");
       b.type = "button";
       b.setAttribute("role", "radio");
       b.dataset.family = source.family;
+      b.dataset.key = source.key;
       const avatar = el("span", "imp-avatar");
       avatar.dataset.tone = String(i % 3);
       avatar.append(neutralMark(source.name));
@@ -1448,14 +1559,30 @@
       text.append(el(
         "span",
         "imp-sub",
-        source.profiles.length > 1
+        source.isDefault
+          ? t("Default browser")
+          : source.profiles.length > 1
           ? fmt("{n} profiles", { n: source.profiles.length })
           : ago(p.used) || t("Found on this computer"),
       ));
       b.append(avatar, text);
       b.addEventListener("click", () => pick(source, b));
-      list.append(b);
-    });
+      list.insertBefore(b, before);
+    };
+    sources.forEach((source, i) => addSource(source, i));
+    // Browsers not used for a while (core.RECENT_USE_DAYS) wait behind a
+    // button: nothing is out of reach.
+    if (older.length) {
+      const more = el("button", "imp-link imp-more", t("Show all browsers"));
+      more.type = "button";
+      more.addEventListener("click", () => {
+        older.forEach((source, i) => addSource(source, sources.length + i, more));
+        sources = [...sources, ...older];
+        older = [];
+        more.remove();
+      });
+      list.append(more);
+    }
 
     // From files, for browsers elsewhere or exports.
     const files = el("div", "imp-files");
@@ -1546,7 +1673,7 @@
           l.append(input, el("span", "", t(label)));
           kindsBox.append(l);
         }
-        arcRowsExclusive(source, profile, kindsBox, updateNote);
+        spacesRowsExclusive(source, profile, kindsBox, updateNote);
         updateNote();
         drawExtensions();
       }
@@ -1721,9 +1848,9 @@
     box.classList.add("hune-import", "ob-import");
     box.replaceChildren(el("p", "imp-wait", t("Looking for browsers…")));
     let sources = [];
+    let older = [];
     try {
-      const [gecko, chromium] = await Promise.all([geckoSources(), chromiumSources()]);
-      sources = [...gecko, ...chromium];
+      ({ shown: sources, hidden: older } = await rankedSources());
     } catch (e) {
       console.error("[HuneImport] list", e);
     }
@@ -1926,7 +2053,7 @@
       }
       const marks = rows.get("bookmarks")?.querySelector("input.check");
       marks?.addEventListener("change", () => iconsAllowed(marks));
-      arcRowsExclusive(source, profile, what, () => {
+      spacesRowsExclusive(source, profile, what, () => {
         iconsAllowed(marks);
         onChange?.();
       });
@@ -1978,25 +2105,43 @@
       return true;
     }
 
-    for (const source of sources) {
+    const addTile = (source, before = null) => {
       const b = el("button", "browser");
       b.type = "button";
       b.setAttribute("role", "radio");
       b.dataset.family = source.family;
+      b.dataset.key = source.key;
       const logo = el("span", "logo lg");
       logo.append(neutralMark(source.name));
       browserIcon(source.key).then((url) => showLogo(logo, url, source.key, source.name));
       b.append(
         logo,
         el("span", "name", source.name),
-        el("span", "s", source.profiles.length > 1
+        el("span", "s", source.isDefault
+          ? t("Default browser")
+          : source.profiles.length > 1
           ? fmt("{n} profiles", { n: source.profiles.length })
           : t("Main profile")),
       );
       b.addEventListener("click", () => pick(source, b));
-      list.append(b);
+      list.insertBefore(b, before);
+    };
+    for (const source of sources) addTile(source);
+    // Browsers not used for a while (core.RECENT_USE_DAYS) wait behind a
+    // card of their own: nothing is out of reach.
+    if (older.length) {
+      const more = el("button", "browser-more", t("Show all browsers"));
+      more.type = "button";
+      more.addEventListener("click", () => {
+        for (const source of older) addTile(source, more);
+        sources = [...sources, ...older];
+        older = [];
+        more.remove();
+        onChange?.();
+      });
+      list.append(more);
     }
-    // The browser used last is the likely one.
+    // The default browser, else the one used last, is the likely one.
     pick(sources[0], list.querySelector(".browser"));
 
     /**

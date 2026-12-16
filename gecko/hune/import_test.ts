@@ -24,6 +24,7 @@ import {
   arcTabKey,
   arcUserDataCandidates,
   bestIcon,
+  browserKeyOfProgId,
   chromiumExtension,
   chromiumExtensionName,
   createIconTally,
@@ -63,11 +64,16 @@ import {
   mergeArcSeen,
   parseArcSidebar,
   parseIconLinks,
+  rankSources,
   readBounded,
+  RECENT_USE_DAYS,
   rowState,
+  rowToUntick,
   sameSiteRedirect,
+  skippedForSpaces,
   sniffImage,
   summarize,
+  topFolder,
   uniqueNames,
   unseenArcTabs,
 } from "./chrome/modules/HuneImportCore.mjs";
@@ -1759,12 +1765,12 @@ Deno.test("Arc Step A: Arc is a Chromium source and matches the Packages prefix 
     "Arc spaces are filtered by profile",
   );
   assert(
-    /arcRowsExclusive\(source, profile, kindsBox/.test(importJs) &&
-      /arcRowsExclusive\(source, profile, what/.test(importJs),
+    /spacesRowsExclusive\(source, profile, kindsBox/.test(importJs) &&
+      /spacesRowsExclusive\(source, profile, what/.test(importJs),
     "Arc's bookmarks and spaces rows are linked in both pages",
   );
   assert(
-    /core\.arcRowToUntick\(source\.key, profile\.kinds, row\.value\)/.test(
+    /core\.rowToUntick\(source\.key, profile\.kinds, row\.value\)/.test(
       importJs,
     ) &&
       /core\.arcBookmarksSkipped\(source\.key, kinds\)/.test(importJs),
@@ -2274,4 +2280,217 @@ Deno.test("Arc Step C: the bookmarks and spaces rows of Arc exclude each other",
   assertEquals(arcRowToUntick("arc", both, "history"), "");
   assertEquals(arcRowToUntick("arc", ["bookmarks"], "bookmarks"), "");
   assertEquals(arcRowToUntick("chrome", both, "spaces"), "");
+});
+
+Deno.test("Arc Step B: one level of folders, a nested folder goes into its top-level folder (#169)", () => {
+  const m = mapArcSidebar(parseArcSidebar(arcFixture()));
+  assertEquals(m.tabs.map((t) => [t.url, topFolder(t.folder)]), [
+    ["https://fav.example/", ""],
+    ["https://a.example/", ""],
+    ["https://b.example/", "Work"],
+    ["https://c.example/", "Work"],
+    ["https://d.example/", ""],
+  ]);
+  assertEquals(topFolder(["  Work ", "Deep"]), "Work");
+  assertEquals(topFolder([]), "");
+  assertEquals(topFolder("Solo"), "Solo");
+  assertEquals(topFolder(undefined), "");
+  assertEquals(topFolder([3]), "");
+});
+
+Deno.test("Arc Step B: profile markers in other Swift encodings, and what stays Default", () => {
+  const sidebar = (profiles: unknown[]) => ({
+    sidebar: {
+      containers: [{
+        items: profiles.flatMap((_, i) => [
+          `p${i}`,
+          { id: `p${i}`, childrenIds: [`t${i}`], data: { list: {} } },
+          `t${i}`,
+          {
+            id: `t${i}`,
+            parentID: `p${i}`,
+            data: {
+              tab: { savedURL: `https://s${i}.example/`, savedTitle: "" },
+            },
+          },
+        ]),
+        spaces: profiles.map((profile, i) => ({
+          id: `s${i}`,
+          title: `S${i}`,
+          profile,
+          containerIDs: ["pinned", `p${i}`],
+        })),
+      }],
+    },
+  });
+  const json = sidebar([
+    { custom: { _0: { directoryBasename: "Profile 1" } } },
+    { custom: { directoryBasename: "Profile 2" } },
+    { directoryBasename: " Profile 3 " },
+    "Profile 4",
+    { custom: { _0: { directoryBasename: "" } } },
+    null,
+  ]);
+  assertEquals(parseArcSidebar(json, "Profile 1").spaces.map((s) => s.name), [
+    "S0",
+  ]);
+  assertEquals(parseArcSidebar(json, "Profile 2").spaces.map((s) => s.name), [
+    "S1",
+  ]);
+  assertEquals(parseArcSidebar(json, "Profile 3").spaces.map((s) => s.name), [
+    "S2",
+  ]);
+  // A plain string, an empty name or nothing: Default (as Firefox reads it).
+  assertEquals(parseArcSidebar(json, "Default").spaces.map((s) => s.name), [
+    "S3",
+    "S4",
+    "S5",
+  ]);
+  assertEquals(parseArcSidebar(json, "Profile 4").spaces, []);
+});
+
+Deno.test("Arc Step B: fields missing or of another type never stop the parser", () => {
+  const base = arcFixture();
+  const container = base.sidebar.containers[1] as Record<string, unknown>;
+  const variants: unknown[] = [
+    {
+      sidebar: {
+        containers: [{}, { ...container, topAppsContainerIDs: undefined }],
+      },
+    },
+    {
+      sidebar: { containers: [{}, { ...container, topAppsContainerIDs: "x" }] },
+    },
+    {
+      sidebar: {
+        containers: [{}, {
+          ...container,
+          spaces: [null, 3, "sX", { title: 5 }],
+        }],
+      },
+    },
+    {
+      sidebar: {
+        containers: [{}, { ...container, items: ["a", null, 7, { id: 3 }] }],
+      },
+    },
+    {
+      sidebar: {
+        containers: [{}, {
+          ...container,
+          spaces: [{ title: "T", containerIDs: "pinned" }],
+        }],
+      },
+    },
+    { version: 99, sidebar: { containers: [{ ...container }] } },
+  ];
+  for (const v of variants) {
+    const p = parseArcSidebar(v);
+    assert(Array.isArray(p.spaces) && Array.isArray(p.favorites));
+    mapArcSidebar(p);
+  }
+  // No Favorites list: the spaces still come.
+  assertEquals(parseArcSidebar(variants[0]).spaces.map((s) => s.name), [
+    "Alpha",
+    "Beta",
+  ]);
+  // A space without containers keeps its name, with no tab.
+  assertEquals(parseArcSidebar(variants[4]).spaces, [{
+    name: "T",
+    profile: "Default",
+    color: null,
+    items: [],
+  }]);
+});
+
+Deno.test("import: the spaces row replaces Arc's bookmarks and Zen's open tabs", () => {
+  const zen = ["bookmarks", "history", "tabs", "spaces"];
+  assertEquals(skippedForSpaces("zen", zen), "tabs");
+  assertEquals(skippedForSpaces("zen", ["tabs"]), "");
+  assertEquals(skippedForSpaces("arc", ["bookmarks", "spaces"]), "bookmarks");
+  assertEquals(skippedForSpaces("firefox", zen), "");
+  assertEquals(skippedForSpaces("toString", zen), "");
+  assertEquals(rowToUntick("zen", zen, "spaces"), "tabs");
+  assertEquals(rowToUntick("zen", zen, "tabs"), "spaces");
+  assertEquals(rowToUntick("zen", zen, "bookmarks"), "");
+  // Arc's own helpers keep their meaning.
+  assertEquals(arcRowToUntick("zen", zen, "spaces"), "");
+  assertEquals(arcBookmarksSkipped("zen", zen), false);
+});
+
+Deno.test("import: the default browser from its Windows ProgId", () => {
+  assertEquals(browserKeyOfProgId("ChromeHTML"), "chrome");
+  assertEquals(browserKeyOfProgId("MSEdgeHTM"), "chromium-edge");
+  assertEquals(browserKeyOfProgId("BraveHTML"), "brave");
+  assertEquals(browserKeyOfProgId("VivaldiHTM.ABCDEF"), "vivaldi");
+  assertEquals(browserKeyOfProgId("OperaStable"), "opera");
+  assertEquals(browserKeyOfProgId("Opera GXStable"), "opera-gx");
+  assertEquals(browserKeyOfProgId("FirefoxURL-308046B0AF4A39CB"), "firefox");
+  assertEquals(browserKeyOfProgId("zenURL-F0DC299D809B9700"), "zen");
+  assertEquals(browserKeyOfProgId("LibreWolfHTML-1234"), "librewolf");
+  assertEquals(
+    browserKeyOfProgId("AppXabc123", "TheBrowserCompany.Arc_ttt1ap7aakyb4!Arc"),
+    "arc",
+  );
+  assertEquals(browserKeyOfProgId("AppXabc123", "Something.Else!App"), "");
+  assertEquals(browserKeyOfProgId("HuneURL-1"), "");
+  assertEquals(browserKeyOfProgId(""), "");
+  assertEquals(browserKeyOfProgId(undefined), "");
+});
+
+Deno.test("import: the default browser first, then the recent ones; the others behind Show all", () => {
+  const now = Date.UTC(2026, 11, 16);
+  const day = 864e5;
+  const src = (key: string, ...used: number[]) => ({
+    key,
+    name: key,
+    profiles: used.map((u, i) => ({ id: `p${i}`, used: u })),
+  });
+  // Thomas's onboarding (2026-12-16): Zen his main browser, Firefox just
+  // installed, an old Chrome, an Edge never opened.
+  const sources = [
+    src("firefox", now - 1 * day),
+    src("zen", now - 2 * 3600e3),
+    src("chrome", now - 400 * day),
+    src("chromium-edge", 0),
+  ];
+  const r = rankSources(sources, { defaultKey: "zen", now });
+  assertEquals(r.shown.map((s) => s.key), ["zen", "firefox"]);
+  assertEquals(r.hidden.map((s) => s.key), ["chrome", "chromium-edge"]);
+  assertEquals(r.shown[0].isDefault, true);
+  // No default known: the most recent first.
+  assertEquals(rankSources(sources, { now }).shown.map((s) => s.key), [
+    "zen",
+    "firefox",
+  ]);
+  // An old default stays in front.
+  assertEquals(
+    rankSources(sources, { defaultKey: "chrome", now }).shown.map((s) => s.key),
+    ["chrome", "zen", "firefox"],
+  );
+  // Nothing recent: everything shown, newest first, never an empty list.
+  const old = rankSources([
+    src("a", now - 200 * day),
+    src("b", now - 100 * day),
+  ], { now });
+  assertEquals(old.shown.map((s) => s.key), ["b", "a"]);
+  assertEquals(old.hidden, []);
+  // The threshold, and a source's date is its newest profile's, profiles newest first.
+  const edge = rankSources([
+    src("x", now - (RECENT_USE_DAYS - 1) * day),
+    src("y", now - (RECENT_USE_DAYS + 1) * day),
+  ], { now });
+  assertEquals([edge.shown.map((s) => s.key), edge.hidden.map((s) => s.key)], [[
+    "x",
+  ], ["y"]]);
+  const multi = rankSources([src("m", now - 300 * day, now - day)], { now });
+  assertEquals(multi.shown[0].profiles.map((p: { id: string }) => p.id), [
+    "p1",
+    "p0",
+  ]);
+  assertEquals(rankSources([], { now }), { shown: [], hidden: [] });
+  assertEquals(rankSources(undefined as unknown as [], { now }), {
+    shown: [],
+    hidden: [],
+  });
 });

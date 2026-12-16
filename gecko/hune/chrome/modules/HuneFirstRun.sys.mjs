@@ -107,28 +107,80 @@ export function urlsFromArgs(args, max = 20) {
   return urls;
 }
 
+const asList = (v) => (Array.isArray(v) ? v : []);
+
+/**
+ * The folder name of a tab group id in a session: Firefox's tab groups
+ * (`groups`: id, name) and Zen's folders (`folders`: id, name, parentId;
+ * Zen also lists them in `groups`). One level of folders (decision on
+ * #169): a folder inside a folder resolves to its top-level folder. Zen's
+ * split views are groups too (`splitView`), not folders: "".
+ */
+function folderOf(groups, folders) {
+  const names = new Map();
+  const parents = new Map();
+  const split = new Set();
+  for (const g of groups) {
+    if (g?.id == null) continue;
+    if (g.splitView) split.add(String(g.id));
+    else names.set(String(g.id), String(g.name ?? "").trim());
+  }
+  for (const f of folders) {
+    if (f?.id == null) continue;
+    names.set(String(f.id), String(f.name ?? "").trim());
+    if (f.parentId != null) parents.set(String(f.id), String(f.parentId));
+  }
+  return (groupId) => {
+    if (groupId == null) return "";
+    let id = String(groupId);
+    if (split.has(id) || !names.has(id)) return "";
+    const seen = new Set([id]);
+    while (parents.has(id) && names.has(parents.get(id)) && !seen.has(parents.get(id))) {
+      id = parents.get(id);
+      seen.add(id);
+    }
+    return (names.get(id) || names.get(String(groupId)) || "").slice(0, 80);
+  };
+}
+
 /**
  * The tabs a Firefox-family session held, at most `max`, web pages only:
  * every non-private window's tabs, and the top-level `tabs` of Zen's own
- * zen-sessions.jsonlz4. Zen's essentials come in pinned; its glance
- * (peek) tabs are left out.
+ * zen-sessions.jsonlz4. Each tab: { url, title, pinned, folder, space,
+ * essential }. `folder` is its tab group or Zen folder (top level only,
+ * see folderOf), `space` the name of its Zen space ("" if none). A tab in
+ * a folder is not pinned (Hune's folders are tab groups, which pinned tabs
+ * cannot join). Zen's essentials come in pinned; its glance (peek) tabs
+ * are left out.
  */
 export function tabsFromSession(state, max = MAX_TABS) {
   const tabs = [];
+  const windows = asList(state?.windows).filter((w) => !w?.isPrivate);
+  const spaceNames = new Map();
+  for (const s of [...asList(state?.spaces), ...windows.flatMap((w) => asList(w?.spaces))]) {
+    if (s?.uuid != null && typeof s.name === "string" && !spaceNames.has(String(s.uuid))) {
+      spaceNames.set(String(s.uuid), s.name.trim().slice(0, 40));
+    }
+  }
   const lists = [
-    ...(state?.windows ?? []).filter((w) => !w?.isPrivate).map((w) => w.tabs),
-    state?.tabs,
+    ...windows.map((w) => ({ tabs: w.tabs, groups: w.groups, folders: w.folders })),
+    { tabs: state?.tabs, groups: state?.groups, folders: state?.folders },
   ];
   for (const list of lists) {
-    for (const tab of Array.isArray(list) ? list : []) {
-      if (tab?.zenIsGlance) continue;
-      const entries = tab?.entries ?? [];
+    const folder = folderOf(asList(list.groups), asList(list.folders));
+    for (const tab of asList(list.tabs)) {
+      if (!tab || tab.zenIsGlance) continue;
+      const entries = asList(tab.entries);
       const entry = entries[(tab.index ?? entries.length) - 1];
       if (!entry?.url || !/^(https?|ftp|file):/i.test(entry.url)) continue;
+      const inFolder = folder(tab.groupId);
       tabs.push({
         url: entry.url,
         title: entry.title || entry.url,
-        pinned: !!(tab.pinned || tab.zenEssential),
+        pinned: !inFolder && !!(tab.pinned || tab.zenEssential),
+        folder: inFolder,
+        space: tab.zenWorkspace != null ? spaceNames.get(String(tab.zenWorkspace)) ?? "" : "",
+        essential: !!tab.zenEssential,
       });
       if (tabs.length >= max) return tabs;
     }
@@ -167,12 +219,64 @@ export function tabsFromSessions(
     const known = byUrl.get(tab.url);
     if (known) {
       known.pinned ||= tab.pinned;
+      known.folder ||= tab.folder;
+      known.space ||= tab.space;
+      known.essential ||= tab.essential;
+      if (known.folder) known.pinned = false;
       continue;
     }
     if (out.length >= max) break;
     out.push(tab);
   }
   return out;
+}
+
+/**
+ * Zen's spaces and their tabs, for the "Spaces and pinned tabs" row:
+ * { spaces: [{ name }], tabs: [{ url, title, space, pinned, folder }] }.
+ * The spaces come from zen-sessions.jsonlz4 (`spaces`: uuid, name,
+ * position), else from the newest session file's windows, in Zen's order.
+ * Hune shows six spaces: the tabs of a seventh and later space go into a
+ * folder named after it, in the first space, so nothing is lost. Essentials
+ * and tabs without a space go to the first space, pinned as they were.
+ * No spaces found: { spaces: [], tabs: [] } (the open tabs row still works).
+ *
+ * @param {{ firefox?: any[], zen?: any }} files
+ * @param {number} [max]
+ */
+export function spacesFromSessions({ firefox = [], zen = null } = {}, max = MAX_TABS) {
+  let newest = null;
+  for (const s of firefox) {
+    if (!Array.isArray(s?.windows)) continue;
+    if (!newest || (s.session?.lastUpdate ?? 0) > (newest.session?.lastUpdate ?? 0)) newest = s;
+  }
+  const raw = asList(zen?.spaces).length
+    ? asList(zen.spaces)
+    : asList(newest?.spaces).length
+    ? asList(newest.spaces)
+    : asList(newest?.windows).flatMap((w) => asList(w?.spaces));
+  const ordered = raw
+    .map((s, i) => ({ s, i, at: Number.isFinite(s?.position) ? s.position : i }))
+    .sort((a, b) => a.at - b.at || a.i - b.i);
+  const names = [];
+  for (const { s } of ordered) {
+    const name = typeof s?.name === "string" ? s.name.trim().slice(0, 40) : "";
+    if (name && !names.includes(name)) names.push(name);
+  }
+  if (!names.length) return { spaces: [], tabs: [] };
+  const kept = names.slice(0, MAX_SPACES);
+  const tabs = tabsFromSessions({ firefox, zen }, max).map((t) => {
+    let { space, folder, pinned } = t;
+    if (space && !kept.includes(space)) {
+      folder = space;
+      pinned = false;
+      space = kept[0];
+    } else if (t.essential || !space) {
+      space = kept[0];
+    }
+    return { url: t.url, title: t.title, space, pinned, folder };
+  });
+  return { spaces: kept.map((name) => ({ name })), tabs };
 }
 
 /**
@@ -229,6 +333,19 @@ function readSpaceStore(storeText) {
   }
   const count = Array.isArray(store.order) ? store.order.length : data.length;
   return { names, count };
+}
+
+/**
+ * Imported tabs whose space could not be made (six spaces at most) go into
+ * the space in front, in a folder named after their space, rather than
+ * being dropped.
+ */
+export function tabsForRoom(tabs, allowed) {
+  return tabs.map((tab) =>
+    !tab.space || allowed.has(tab.space)
+      ? tab
+      : { ...tab, space: "", folder: tab.space, pinned: false }
+  );
 }
 
 /** The specs whose space is not in the store yet, as many as six allow. */
@@ -799,8 +916,8 @@ ${tab.folder}`;
       }
     } catch (_) { /* one bad entry does not stop the others */ }
   }
-  // A folder is a tab group (pinned tabs cannot be grouped); a nested Arc
-  // folder is named by its path.
+  // A folder is a tab group (pinned tabs cannot be grouped); folders do not
+  // nest, the importers give the top-level folder only (#169).
   for (const { label, tabs: members } of folders.values()) {
     try {
       const group = win.gBrowser.addTabGroup(members, { label, insertBefore: members[0] });
@@ -838,9 +955,7 @@ function sendSpaces(
     toSend = missingSpaceSpecs(storeText, specs);
     const allowed = new Set(names);
     for (const spec of toSend) allowed.add(spec.name);
-    if (tabs.length) {
-      tabs = tabs.filter((tab) => !tab.space || allowed.has(tab.space));
-    }
+    if (tabs.length) tabs = tabsForRoom(tabs, allowed);
   }
   if (toSend.length) {
     win.dispatchEvent(

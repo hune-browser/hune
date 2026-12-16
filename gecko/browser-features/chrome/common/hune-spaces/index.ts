@@ -52,7 +52,7 @@ import {
   PURPOSES,
 } from "./looks.ts";
 import { glowOf, iconSvg, openSpaceCard } from "./dialog.ts";
-import { parseSetupEvent, planSpaces } from "./setup.ts";
+import { applySpacesPlan, parseSetupEvent, planSpaces } from "./setup.ts";
 
 function renameSpace(id: string, name: string): void {
   setWorkspacesDataStore("data", (prev) => {
@@ -227,29 +227,24 @@ function setupSpaces(
     return p ? lookForPurpose(p[0]) : null;
   };
   const plan = planSpaces(names, spaces(), append, selectedWorkspaceID());
-  if (plan.rename) {
-    const { id, name } = plan.rename;
-    setWorkspacesDataStore("data", (prev) => {
-      const map = new Map(prev as unknown as Map<string, { name: string }>);
-      const ws = map.get(id);
-      if (!ws) return prev;
-      map.set(id, { ...ws, name });
-      return map as unknown as typeof prev;
-    });
-    const look = lookByName(name);
-    if (look) saveLook(id, look);
-  }
-  for (const name of plan.create) {
-    const id = service.createWorkspace(name);
-    const look = lookByName(name);
-    if (look) saveLook(id, look);
-  }
-  // The plan keeps the ids as plain strings; the store's are branded.
-  if (plan.select) {
-    service.changeWorkspace(
-      plan.select as Parameters<SpacesService["changeWorkspace"]>[0],
-    );
-  }
+  applySpacesPlan(plan, {
+    rename: (id, name) =>
+      setWorkspacesDataStore("data", (prev) => {
+        const map = new Map(prev as unknown as Map<string, { name: string }>);
+        const ws = map.get(id);
+        if (!ws) return prev;
+        map.set(id, { ...ws, name });
+        return map as unknown as typeof prev;
+      }),
+    create: (name) => service.createWorkspace(name),
+    // The plan keeps the ids as plain strings; the store's are branded.
+    select: (id) =>
+      service.changeWorkspace(
+        id as Parameters<SpacesService["changeWorkspace"]>[0],
+      ),
+    lookFor: lookByName,
+    saveLook,
+  });
 }
 
 function isPrivateWindow(): boolean {

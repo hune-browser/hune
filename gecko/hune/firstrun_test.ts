@@ -40,7 +40,9 @@ import {
   spaceColorValue,
   spaceNames,
   SPACES_EVENT,
+  spacesFromSessions,
   spaceSpecs,
+  tabsForRoom,
   tabsFromSession,
   tabsFromSessions,
   tabsInSpaces,
@@ -57,6 +59,7 @@ import {
   parseLooks,
 } from "../browser-features/chrome/common/hune-spaces/looks.ts";
 import {
+  applySpacesPlan,
   parseSetupEvent,
   planSpaces,
 } from "../browser-features/chrome/common/hune-spaces/setup.ts";
@@ -137,6 +140,10 @@ Deno.test("guard, source text: the window comes before the browser window", () =
   );
 });
 
+// The fields these older checks are about.
+const basic = (tabs: Array<{ url: string; title: string; pinned: boolean }>) =>
+  tabs.map(({ url, title, pinned }) => ({ url, title, pinned }));
+
 Deno.test("CA-01 : open tabs of a Firefox-family session, at most 300", () => {
   const state = {
     windows: [{
@@ -155,7 +162,7 @@ Deno.test("CA-01 : open tabs of a Firefox-family session, at most 300", () => {
       ],
     }],
   };
-  assertEquals(tabsFromSession(state), [
+  assertEquals(basic(tabsFromSession(state)), [
     { url: "https://b.example/", title: "B", pinned: true },
     { url: "https://c.example/", title: "https://c.example/", pinned: false },
   ]);
@@ -203,7 +210,7 @@ Deno.test("zen import: tabs of every window, no private window, essentials pinne
       tab("https://c.example/"),
     ],
   };
-  assertEquals(tabsFromSession(zen), [
+  assertEquals(basic(tabsFromSession(zen)), [
     { url: "https://e.example/", title: "https://e.example/", pinned: true },
     { url: "https://c.example/", title: "https://c.example/", pinned: false },
   ]);
@@ -233,7 +240,7 @@ Deno.test("zen import: the newest Firefox session, merged with Zen's, without re
       recovery,
     ]]
   ) {
-    assertEquals(tabsFromSessions({ firefox, zen }), [
+    assertEquals(basic(tabsFromSessions({ firefox, zen })), [
       { url: "https://a.example/", title: "https://a.example/", pinned: true },
       { url: "https://b.example/", title: "https://b.example/", pinned: false },
       { url: "https://c.example/", title: "https://c.example/", pinned: false },
@@ -257,6 +264,147 @@ Deno.test("zen import: the newest Firefox session, merged with Zen's, without re
     ...Array.from({ length: MAX_TABS - 1 }, (_, i) => `https://x.example/${i}`),
   );
   assertEquals(tabsFromSessions({ firefox: [many], zen }).length, MAX_TABS);
+});
+
+// zen-sessions.jsonlz4 as Zen writes it (ZenSessionManager.sys.mjs and
+// ZenFolders.mjs of zen-browser/desktop, read 2026-12-16): top-level
+// spaces { uuid, name, position }, folders { id, name, parentId,
+// workspaceId }, groups { id, name, splitView, pinned }, and tabs with
+// zenWorkspace, zenEssential, pinned and groupId. Hand-made values.
+const zenSidebar = () => ({
+  lastCollected: 1,
+  spaces: [
+    { uuid: "{w2}", name: "Work", position: 2000 },
+    { uuid: "{w1}", name: "Home", position: 1000 },
+  ],
+  folders: [
+    { id: "f1", name: "Dev", parentId: null, workspaceId: "{w2}" },
+    { id: "f2", name: "Deep", parentId: "f1", workspaceId: "{w2}" },
+    { id: "f3", name: "Orphan child", parentId: "gone", workspaceId: "{w1}" },
+  ],
+  groups: [
+    { id: "f1", name: "Dev", pinned: true },
+    { id: "f2", name: "Deep", pinned: true },
+    { id: "sv", name: "", splitView: true },
+  ],
+  tabs: [
+    tab("https://mail.example/", {
+      zenEssential: true,
+      pinned: true,
+      zenWorkspace: "{w1}",
+    }),
+    tab("https://home.example/", { pinned: true, zenWorkspace: "{w1}" }),
+    tab("https://repo.example/", {
+      pinned: true,
+      zenWorkspace: "{w2}",
+      groupId: "f1",
+    }),
+    tab("https://docs.example/", {
+      pinned: true,
+      zenWorkspace: "{w2}",
+      groupId: "f2",
+    }),
+    tab("https://split.example/", { zenWorkspace: "{w2}", groupId: "sv" }),
+    tab("https://lost.example/", { zenWorkspace: "{w1}", groupId: "f3" }),
+    tab("https://nospace.example/"),
+    tab("about:blank", { zenIsEmpty: true, groupId: "f1" }),
+  ],
+});
+
+Deno.test("zen import: folders (one level), split views and spaces of a session", () => {
+  const tabs = tabsFromSession(zenSidebar());
+  const by = (u: string) => tabs.find((t) => t.url === u)!;
+  assertEquals(by("https://repo.example/").folder, "Dev");
+  // A folder inside a folder goes into its top-level folder (#169: no nesting).
+  assertEquals(by("https://docs.example/").folder, "Dev");
+  assertEquals(
+    by("https://docs.example/").pinned,
+    false,
+    "a tab in a folder is not pinned",
+  );
+  assertEquals(
+    by("https://split.example/").folder,
+    "",
+    "a split view is not a folder",
+  );
+  assertEquals(
+    by("https://lost.example/").folder,
+    "Orphan child",
+    "a broken parent keeps the folder",
+  );
+  assertEquals(by("https://mail.example/").space, "Home");
+  assertEquals(by("https://mail.example/").pinned, true);
+  assertEquals(by("https://nospace.example/").space, "");
+  assertEquals(tabs.length, 7, "the empty folder tab is left out");
+  // Firefox's own tab groups: windows[].groups and tabs' groupId.
+  const firefox = {
+    windows: [{
+      groups: [{ id: "g1", name: "Trip", color: "blue", collapsed: false }],
+      tabs: [
+        tab("https://a.example/", { groupId: "g1" }),
+        tab("https://b.example/", { pinned: true }),
+      ],
+    }],
+  };
+  assertEquals(
+    tabsFromSession(firefox).map((t) => [t.url, t.folder, t.pinned]),
+    [["https://a.example/", "Trip", false], ["https://b.example/", "", true]],
+  );
+});
+
+Deno.test("zen import: spaces in Zen's order, essentials and spaceless tabs in the first, a seventh space as a folder", () => {
+  const { spaces, tabs } = spacesFromSessions({ zen: zenSidebar() });
+  assertEquals(spaces, [{ name: "Home" }, { name: "Work" }]);
+  const by = (u: string) => tabs.find((t) => t.url === u)!;
+  assertEquals(by("https://mail.example/"), {
+    url: "https://mail.example/",
+    title: "https://mail.example/",
+    space: "Home",
+    pinned: true,
+    folder: "",
+  });
+  assertEquals(by("https://repo.example/").space, "Work");
+  assertEquals(by("https://docs.example/").folder, "Dev");
+  assertEquals(by("https://nospace.example/").space, "Home");
+  // Eight spaces: Hune keeps six; the tabs of the others land in a folder
+  // named after their space, in the first space.
+  const many = {
+    spaces: Array.from(
+      { length: 8 },
+      (_, i) => ({ uuid: `{s${i}}`, name: `S${i}` }),
+    ),
+    tabs: [
+      tab("https://seven.example/", { zenWorkspace: "{s7}", pinned: true }),
+    ],
+  };
+  const r = spacesFromSessions({ zen: many });
+  assertEquals(r.spaces.length, MAX_SPACES);
+  assertEquals(r.tabs, [{
+    url: "https://seven.example/",
+    title: "https://seven.example/",
+    space: "S0",
+    pinned: false,
+    folder: "S7",
+  }]);
+  // Spaces in the newest session file when Zen's own file has none (older Zen).
+  const old = {
+    session: { lastUpdate: 5 },
+    windows: [{
+      spaces: [{ uuid: "{a}", name: "A" }],
+      tabs: [tab("https://a.example/", { zenWorkspace: "{a}" })],
+    }],
+  };
+  assertEquals(spacesFromSessions({ firefox: [old] }).spaces, [{ name: "A" }]);
+  // No space: nothing here (the open tabs row still brings the tabs).
+  assertEquals(
+    spacesFromSessions({ zen: { tabs: [tab("https://x.example/")] } }),
+    { spaces: [], tabs: [] },
+  );
+  assertEquals(spacesFromSessions({}), { spaces: [], tabs: [] });
+  assertEquals(
+    spacesFromSessions({ zen: { spaces: "nope", tabs: 3 } as unknown }),
+    { spaces: [], tabs: [] },
+  );
 });
 
 Deno.test("zen import: the importer reads every session file of a profile", () => {
@@ -494,13 +642,8 @@ Deno.test("RC16: run again from Settings, Open Hune leaves the spaces alone too"
     /if \(planClose\(false\)\.spaces\) applySpaces\(\);/.test(finish),
     "finish asks closePlan, which makes the tour's spaces on a first launch only",
   );
-  // The step is not shown either: nothing is asked that would be ignored.
-  const head = js.slice(0, js.indexOf("// --- theme"));
-  assert(
-    /if \(!firstLaunch\) \{[\s\S]*?steps\[at\]\.remove\(\);[\s\S]*?markers\[mark\]\.remove\(\);/
-      .test(head),
-    "the spaces step and its marker are removed when the tour runs again",
-  );
+  // The step is not shown either (the page loaded for real: "welcome: run
+  // again from Settings..." below).
   assertEquals(
     closePlan({ importing: false, adblockTicked: true, firstRun: true }).spaces,
     true,
@@ -1255,7 +1398,7 @@ Deno.test("Arc: a tab is only reported placed once it was really opened", () => 
   assertEquals(seen, ["k1"]);
 });
 
-Deno.test("Arc: with six spaces already made, an imported space's tabs are not marked seen", () => {
+Deno.test("Arc: with six spaces already made, a space that cannot be made brings its tabs into a folder of the space in front", () => {
   const f = fakeGecko(true);
   const data = ["1", "2", "3", "4", "5", "6"].map((id) => [
     `w${id}`,
@@ -1283,8 +1426,12 @@ Deno.test("Arc: with six spaces already made, an imported space's tabs are not m
     },
   ], { append: true, seenPref });
   assertEquals(f.events, [], "no space left to add");
-  assertEquals(f.added, ["https://keep.example/"]);
-  assertEquals(JSON.parse(f.prefs.get(seenPref) ?? "[]"), ["k1"]);
+  assertEquals(
+    f.added,
+    ["https://keep.example/", "https://drop.example/"],
+    "nothing dropped",
+  );
+  assertEquals(JSON.parse(f.prefs.get(seenPref) ?? "[]"), ["k1", "k2"]);
 });
 
 Deno.test("Arc: two imports before the window opened keep both lists of tabs, without repeats", () => {
@@ -1390,4 +1537,306 @@ Deno.test("hune-spaces: the plan of the tour's spaces and of appended spaces", (
   assertEquals(parseSetupEvent("not json"), null);
   assertEquals(parseSetupEvent('{"append":true}'), null);
   assertEquals(parseSetupEvent("5"), null);
+});
+
+Deno.test("hune-spaces: the tour frees the first space's old name (Personal removed, then added back)", () => {
+  // First launch: one space, already called "Personal". The tour's cards
+  // end as Work, Personal: the first space becomes Work and Personal is
+  // made again, not skipped.
+  assertEquals(
+    planSpaces(["Work", "Personal"], [{ id: "w1", name: "Personal" }], false),
+    {
+      rename: { id: "w1", name: "Work" },
+      create: ["Personal"],
+      select: "w1",
+    },
+  );
+  // A name another space already has is still not made twice.
+  assertEquals(
+    planSpaces(["Work", "Personal", "Studies"], [
+      { id: "w1", name: "Personal" },
+      { id: "w2", name: "Studies" },
+    ], false).create,
+    ["Personal"],
+  );
+});
+
+Deno.test("hune-spaces: applying a plan renames, creates with looks, then selects", () => {
+  const store = new Map<string, string>([["w1", "Personal"]]);
+  const looks: Array<[string, string]> = [];
+  const log: string[] = [];
+  let selected = "w1";
+  let next = 2;
+  const fake = {
+    rename: (id: string, name: string) => {
+      log.push(`rename ${id} ${name}`);
+      store.set(id, name);
+    },
+    create: (name: string) => {
+      const id = `w${next++}`;
+      store.set(id, name);
+      // Floorp switches to every space it makes.
+      selected = id;
+      log.push(`create ${name}`);
+      return id;
+    },
+    select: (id: string) => {
+      log.push(`select ${id}`);
+      selected = id;
+    },
+    lookFor: (name: string) => (name === "Work" ? "briefcase" : null),
+    saveLook: (id: string, look: string) => looks.push([id, look]),
+  };
+  const current = [...store].map(([id, name]) => ({ id, name }));
+  applySpacesPlan(
+    planSpaces(["Work", "Personal", "Studies"], current, false),
+    fake,
+  );
+  assertEquals([...store.values()], ["Work", "Personal", "Studies"]);
+  assertEquals(looks, [["w1", "briefcase"]]);
+  assertEquals(selected, "w1", "the first space is in front at the end");
+  assertEquals(log.at(-1), "select w1");
+
+  // An import appends: nothing renamed, the space in front stays in front.
+  log.length = 0;
+  selected = "w2";
+  const now = [...store].map(([id, name]) => ({ id, name }));
+  applySpacesPlan(planSpaces(["Work", "Arc space"], now, true, selected), fake);
+  assertEquals(log, ["create Arc space", "select w2"]);
+  assertEquals(store.get("w1"), "Work");
+  assertEquals(selected, "w2");
+
+  // Nothing to make: nothing touched, the selection left alone.
+  log.length = 0;
+  applySpacesPlan(
+    planSpaces(
+      ["Work"],
+      [...store].map(([id, name]) => ({ id, name })),
+      true,
+      "w3",
+    ),
+    fake,
+  );
+  assertEquals(log, []);
+});
+
+// The welcome page itself (welcome.html + welcome.js), loaded in a DOM with
+// the real HuneFirstRun and HuneImportCore modules and fake Gecko services:
+// a first launch, and the tour run again from Settings.
+async function loadWelcome(onboardingDone: boolean) {
+  const { parseHTML } = await import("linkedom");
+  const pages = path.join(
+    path.dirname(path.fromFileUrl(import.meta.url)),
+    "chrome",
+    "pages",
+  );
+  const html = Deno.readTextFileSync(path.join(pages, "welcome.html"))
+    .replace(/<script[\s\S]*?<\/script>/g, "");
+  // deno-lint-ignore no-explicit-any
+  const { window, document } = parseHTML(html) as any;
+  const firstRunModule = await import("./chrome/modules/HuneFirstRun.sys.mjs");
+  const core = await import("./chrome/modules/HuneImportCore.mjs");
+  const made: unknown[][] = [];
+  const prefs = new Map<string, unknown>([[
+    "hune.onboarding.done",
+    onboardingDone,
+  ]]);
+  const errors: unknown[] = [];
+  const g = globalThis as Record<string, unknown>;
+  const keys = [
+    "document",
+    "window",
+    "addEventListener",
+    "location",
+    "matchMedia",
+    "Services",
+    "Cc",
+    "Ci",
+    "ChromeUtils",
+    "Image",
+    "innerWidth",
+    "innerHeight",
+    "HuneImport",
+    "HuneI18n",
+  ];
+  const saved = Object.fromEntries(keys.map((k) => [k, g[k]]));
+  const firstRun = {
+    ...firstRunModule,
+    setupSpaces: (specs: unknown[]) => made.push(specs),
+  };
+  Object.assign(g, {
+    document,
+    window: Object.assign(window, {
+      browsingContext: { isContent: true },
+      close() {},
+    }),
+    addEventListener: () => {},
+    location: { search: "?step=adblock", href: "about:welcome" },
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    Image: class {},
+    innerWidth: 1080,
+    innerHeight: 700,
+    HuneImport: undefined,
+    HuneI18n: undefined,
+    Ci: { mozIOSPreferences: {} },
+    Cc: {
+      "@mozilla.org/intl/ospreferences;1": {
+        getService: () => ({ systemLocales: ["en-US"] }),
+      },
+    },
+    Services: {
+      prefs: {
+        getBoolPref: (
+          k: string,
+          d: boolean,
+        ) => (prefs.has(k) ? prefs.get(k) : d),
+        getStringPref: (
+          k: string,
+          d: string,
+        ) => (prefs.has(k) ? prefs.get(k) : d),
+        setBoolPref: (k: string, v: boolean) => prefs.set(k, v),
+        setStringPref: (k: string, v: string) => prefs.set(k, v),
+        addObserver() {},
+        removeObserver() {},
+      },
+    },
+    ChromeUtils: {
+      importESModule: (uri: string) => {
+        if (uri.includes("HuneFirstRun")) return firstRun;
+        if (uri.includes("HuneImportCore")) return core;
+        if (uri.includes("HuneLanguages")) {
+          return {
+            localeOf: () => null,
+            restartNeeded: () => false,
+            requestLanguage() {},
+          };
+        }
+        if (uri.includes("HuneAdblock")) {
+          return {
+            CHOICE_PREF: "hune.adblock.choice",
+            HuneAdblock: {
+              state: () => Promise.resolve("missing"),
+              failed: () => false,
+              set: () => Promise.resolve(),
+            },
+          };
+        }
+        throw new Error(`not stubbed: ${uri}`);
+      },
+    },
+  });
+  try {
+    new Function(Deno.readTextFileSync(path.join(pages, "welcome.js")))();
+  } catch (e) {
+    errors.push(e);
+  }
+  await new Promise((r) => setTimeout(r, 0));
+  return {
+    document,
+    errors,
+    made,
+    prefs,
+    restore: () => Object.assign(g, saved),
+  };
+}
+
+Deno.test("welcome: run again from Settings, the page loads without the spaces step and Open Hune makes no space", async () => {
+  const page = await loadWelcome(true);
+  try {
+    assertEquals(
+      page.errors.map(String),
+      [],
+      "welcome.js loads without an error",
+    );
+    const steps = [...page.document.querySelectorAll(".step")] as Array<
+      { dataset: { step: string }; hidden: boolean }
+    >;
+    const spaces = steps.find((s) => s.dataset.step === "spaces");
+    assert(!spaces || spaces.hidden, "the spaces step is never shown");
+    assertEquals(
+      [...page.document.querySelectorAll(".steps li")].filter((li) =>
+        (li as unknown as { dataset: { for: string } }).dataset.for === "spaces"
+      ).length,
+      0,
+      "no Spaces marker",
+    );
+    // ?step=adblock: the last step shown; its button opens Hune.
+    const shown = steps.filter((s) => !s.hidden).map((s) => s.dataset.step);
+    assertEquals(shown, ["adblock"]);
+    const next = page.document.getElementById("next") as unknown as {
+      textContent: string;
+      click(): void;
+    };
+    assertEquals(next.textContent, "Open Hune");
+    next.click();
+    await new Promise((r) => setTimeout(r, 0));
+    assertEquals(page.made, [], "no space made or renamed");
+    assertEquals(page.prefs.get("hune.onboarding.done"), true);
+  } finally {
+    page.restore();
+  }
+});
+
+Deno.test("welcome: on a first launch the spaces step is there with its two cards", async () => {
+  const page = await loadWelcome(false);
+  try {
+    assertEquals(page.errors.map(String), []);
+    const spaces = page.document.querySelector('.step[data-step="spaces"]');
+    assert(spaces, "the spaces step is in the page");
+    assertEquals(page.document.querySelectorAll("#spaces .sprow").length, 2);
+  } finally {
+    page.restore();
+  }
+});
+
+Deno.test("import: a tab whose space could not be made goes into a folder of the space in front", () => {
+  const allowed = new Set(["Home"]);
+  assertEquals(
+    tabsForRoom([
+      {
+        url: "https://a.example/",
+        title: "A",
+        space: "Home",
+        pinned: true,
+        folder: "",
+      },
+      {
+        url: "https://b.example/",
+        title: "B",
+        space: "Seventh",
+        pinned: true,
+        folder: "Dev",
+      },
+      {
+        url: "https://c.example/",
+        title: "C",
+        space: "",
+        pinned: false,
+        folder: "",
+      },
+    ], allowed),
+    [
+      {
+        url: "https://a.example/",
+        title: "A",
+        space: "Home",
+        pinned: true,
+        folder: "",
+      },
+      {
+        url: "https://b.example/",
+        title: "B",
+        space: "",
+        pinned: false,
+        folder: "Seventh",
+      },
+      {
+        url: "https://c.example/",
+        title: "C",
+        space: "",
+        pinned: false,
+        folder: "",
+      },
+    ],
+  );
 });

@@ -32,11 +32,13 @@
   const markers = [...document.querySelectorAll(".steps li")];
   // Run again from Settings: the spaces of the tour are the first ones of a
   // profile, they are not asked again (making them would rename the first
-  // space and replace what the user has).
+  // space and replace what the user has). The step stays in the page,
+  // hidden and out of the steps, so its list and button still exist for the
+  // code below.
   if (!firstLaunch) {
     const at = steps.findIndex((s) => s.dataset.step === "spaces");
     if (at >= 0) {
-      steps[at].remove();
+      steps[at].hidden = true;
       steps.splice(at, 1);
       STEP_ORDER.splice(STEP_ORDER.indexOf("spaces"), 1);
     }

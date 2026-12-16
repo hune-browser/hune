@@ -1037,5 +1037,6 @@ globalThis.HuneLocales.ru = {
   "Choose the browser to import from, or continue without importing.": "Выберите браузер, из которого импортировать, или продолжите без импорта.",
   "Already imported from {names}.": "Уже импортировано из {names}.",
   "Spaces and pinned tabs": "Пространства и закреплённые вкладки",
+  "Show all browsers": "Показать все браузеры",
   "Arc is looked for in the Packages folder of your local app data.": "Arc ищется в папке Packages локальных данных приложений.",
 };

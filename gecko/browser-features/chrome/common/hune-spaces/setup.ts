@@ -64,7 +64,13 @@ export function planSpaces(
   }
   const [first, ...rest] = list;
   const firstId = current[0]?.id ?? null;
-  if (firstId) taken.add(first);
+  // The first space takes the first name: its old name is free again (the
+  // tour can remove "Personal" and add it back after "Work").
+  if (firstId) {
+    taken.clear();
+    for (const s of current.slice(1)) taken.add(s.name);
+    taken.add(first);
+  }
   let count = current.length;
   for (const name of rest) {
     if (taken.has(name) || count >= MAX_SPACES) continue;
@@ -78,6 +84,39 @@ export function planSpaces(
     // Floorp switches to each new space; start in the first one.
     select: firstId && create.length ? firstId : null,
   };
+}
+
+/** What applying a plan needs from the workspaces store (index.ts). */
+export interface PlanStore<Look> {
+  rename(id: string, name: string): void;
+  /** Creates a space and returns its id. */
+  create(name: string): string;
+  select(id: string): void;
+  /** The look a name matching a purpose gets, or null. */
+  lookFor(name: string): Look | null;
+  saveLook(id: string, look: Look): void;
+}
+
+/**
+ * Applies a plan to the store, in order: the rename, the creations (each
+ * with the look its name calls for), then the selection.
+ */
+export function applySpacesPlan<Look>(
+  plan: SetupPlan,
+  store: PlanStore<Look>,
+): void {
+  if (plan.rename) {
+    const { id, name } = plan.rename;
+    store.rename(id, name);
+    const look = store.lookFor(name);
+    if (look) store.saveLook(id, look);
+  }
+  for (const name of plan.create) {
+    const id = store.create(name);
+    const look = store.lookFor(name);
+    if (look) store.saveLook(id, look);
+  }
+  if (plan.select) store.select(plan.select);
 }
 
 /**

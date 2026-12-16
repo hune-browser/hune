@@ -64,7 +64,7 @@ Because `StorableSidebar.json` does not exist on disk in this machine's Arc inst
 - Arc is a Chromium source in `import.js` (`CHROMIUM_NAMES`, `CHROMIUM_DATA`); on Windows its `User Data` folder is found by `arcUserDataCandidates` (`HuneImportCore.mjs`), matching the `TheBrowserCompany.Arc_` prefix; on macOS it is `~/Library/Application Support/Arc/User Data` (the path Firefox's own migrator uses). The sidebar file is `StorableSidebar.json` next to `User Data` (`arcSidebarBeside`) on both. Arc is listed only when Firefox's migrator finds its profile (`Local State` readable in `User Data`), as for the other Chromium browsers.
 - Bookmarks, history and the password CSV step come through Firefox's own Arc migrator and the existing Chromium code. For Arc, the migrator's bookmarks are the sidebar itself (its spaces and Favorites as bookmark folders), so the "Bookmarks" and "Spaces and pinned tabs" rows exclude each other in the interface, and with the spaces ticked the bookmarks step is skipped: the same tabs would otherwise come in twice.
 - The kind "Spaces and pinned tabs" is offered only when `StorableSidebar.json` sits next to `User Data`. `parseArcSidebar` reads it (bounded to `ARC_SIDEBAR_MAX_BYTES`, never throws, skips unknown item kinds, tabs without an http(s) address and cyclic or broken links); `mapArcSidebar` maps it:
-  - each Arc profile's own spaces and Favorites (the sidebar's `profile` field, as Firefox's `ArcProfileMigrator` does);
+  - each Arc profile's own spaces and Favorites (the sidebar's `profile` field, as Firefox's `ArcProfileMigrator` does: `custom._0.directoryBasename`; `custom.directoryBasename` and a flat `directoryBasename` are read too, in case Swift encodes the enum without its `_0` wrapper; a plain string such as `"default"` or anything else is "Default", never a guessed profile);
   - space (name, colour) to a Hune space (name, free colour);
   - Favorites to pinned tabs of the first space;
   - pinned tabs to pinned tabs of the matching space, opened asleep.
@@ -74,9 +74,26 @@ Because `StorableSidebar.json` does not exist on disk in this machine's Arc inst
 ## 5. Open points (to check on a real install with signed-in spaces)
 
 - The file was not on this machine, so the encoding of space colours (`customInfo`) and icons is unverified. `arcSpaceColor` takes the first `{red, green, blue}` (0 to 1) or `#rrggbb` it finds and otherwise leaves the colour to Hune; Arc's icons (emoji or symbol) are not mapped.
-- Folders: the tabs of an Arc folder open in their space as a collapsed tab group (a Hune folder) named after the folder; a nested folder is named by its path ("Work / Deep"), since tab groups do not nest. Pinned tabs cannot be grouped, so only tabs inside folders leave the pinned row. Not verified in a live window.
+- Folders: the tabs of an Arc folder open in their space as a collapsed tab group (a Hune folder) named after the folder. One level only (decision on #169: folders do not nest): the tabs of a folder inside a folder go into its top-level folder (`topFolder`). Pinned tabs cannot be grouped, so only tabs inside folders leave the pinned row. Not verified in a live window.
 - The whole flow has no permanent scenario in `autotest-import.ts` yet. It was run once (2026-12-15) in a packaged Windows build on a hand-made sidebar in a sandbox profile: two spaces already made, two Arc spaces, Favorites, a folder and a tab with an `ftp:` address. The spaces were added without renaming the first one and with its look untouched, the tabs opened in their spaces (pinned, the folder as a collapsed group), the `ftp:` tab was left out, only digests were kept, and a second import brought nothing. Not run on a real Arc install with signed-in spaces.
 
 ## 6. Layouts seen in community exporters (no account needed)
 
 `ivnvxd/arc-export` and `iamfitsum/arc-export-windows` read the same file and differ from the runtime's migrator: spaces carry `newContainerIDs` (`[{ "pinned": ... }, id, { "unpinned": ... }, id]`), items can be plain objects with an `id` and a `parentID`, a folder is any titled item that is not a tab, and the container is the one holding `spaces` and the most `items`. `parseArcSidebar` accepts both layouts. Neither exporter reads colours, icons or Favorites, so those stay unverified.
+
+## 7. The other browsers (#171)
+
+What each browser keeps and what Hune brings, as of 2026-12-16. "Tested" means a unit test on a hand-made fixture and, where named, a Windows QA check on a hand-made profile; nothing here was read from a real profile.
+
+| Browser | Where (Windows) | Hune brings | Tests |
+| --- | --- | --- | --- |
+| Arc | `StorableSidebar.json` beside `User Data` | spaces, Favorites (pinned, first space), pinned tabs, folders (one level), bookmarks and history through Firefox's Arc migrator | unit tests on fixtures built from Firefox's migrator and two exporters; **no real file seen** |
+| Zen | `zen-sessions.jsonlz4` (`spaces`, `folders`, `groups`, `tabs` with `zenWorkspace`, `zenEssential`, `groupId`), read from Zen's source (`ZenSessionManager.sys.mjs`, `ZenFolders.mjs`) | spaces (Zen's order, six at most; a seventh space's tabs go into a folder of that name in the first space), essentials and pinned tabs pinned, folders one level and collapsed, split views as plain tabs; bookmarks, history, cookies | unit tests; QA `import-zen-spaces` |
+| Firefox, LibreWolf, Waterfox | `sessionstore` files (`windows[].groups`, tabs' `groupId`) | open tabs, pinned tabs, tab groups as collapsed folders; bookmarks with their folders (Places nests them), history, cookies | unit tests |
+| Chrome, Edge, Brave, Vivaldi, Opera | `Bookmarks`, `History` (Firefox's Chromium migrator) | bookmarks with their folders (bar and other bookmarks), history; passwords through a CSV export | none new |
+
+Not brought (yet): Chromium tab groups and open tabs (kept in the binary `Sessions/` files), Edge workspaces and collections, Vivaldi stacks and workspaces, Opera workspaces, Firefox containers. Zen spaces kept only in an old `places.sqlite` table (`zen_workspaces`, before Zen moved them to its session file) are not read: the open tabs come, without spaces.
+
+Which browsers are offered first (`rankSources`): the system's default browser (the https handler in `HKCU...UrlAssociationshttpsUserChoice` or `UserChoiceLatest`, `browserKeyOfProgId`), then the most recently used, by the dates of the files browsing changes (`places.sqlite`, session files, Chromium's `History`, `Bookmarks`, `Cookies`, `Preferences`, Arc's sidebar), never their content. A browser not used for `RECENT_USE_DAYS` (90) waits behind "Show all browsers", unless it is the default; when none is recent, all are shown. The first one is chosen.
+
+After an import, Places recomputes frecency at once (`refreshFrecency`, #127): it otherwise does it 50 pages every one or two minutes, and the address bar would not autofill the sites the user typed most (origin frecency counts typed visits only) for a long while. QA `import-autofill`.
