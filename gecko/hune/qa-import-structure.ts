@@ -17,7 +17,7 @@
 
 /// <reference path="../libs/@types/gecko/index.d.ts" />
 
-import { type Finding, finding, poll, quit, sleep, start } from "./qa-core.ts";
+import { type Finding, finding, poll, quit, start } from "./qa-core.ts";
 import { FIREFOX, openWelcome, plant, unplant } from "./qa-onboarding.ts";
 
 type M = Awaited<ReturnType<typeof start>>["m"];
@@ -114,6 +114,17 @@ export async function checkImportAutofill(
     });
     await openWelcome(m, "import");
     d.summary = await importOnly(m, ["bookmarks", "history"]);
+    // The tour moves on 0.7 s after an import and focuses its next step's
+    // title: wait for that, or it takes the focus from the address bar
+    // while "m" is typed (the first run of 2026-12-16, retried green).
+    d.stepAfter = await poll(
+      () =>
+        m.executeScript(
+          "return document.querySelector('.step:not([hidden])')?.dataset.step ?? '';",
+        ),
+      (step: string) => step !== "" && step !== "import",
+      30,
+    );
     await m.setContext("chrome");
     const fr = await m.executeScript(FRECENCY, [
       MAIL,
@@ -134,10 +145,18 @@ export async function checkImportAutofill(
       bad("the imported page or its site has no frecency", fr);
     }
     // The address bar: "m" autofills the site visited most.
+    // In a tab of its own, away from the tour's page.
     await m.executeScript(
-      "gURLBar.focus(); gURLBar.select(); gURLBar.value = ''; return true;",
+      "gBrowser.selectedTab = gBrowser.addTrustedTab('about:blank'); return true;",
     );
-    await sleep(300);
+    d.focused = await poll(
+      () =>
+        m.executeScript(
+          "gURLBar.focus(); gURLBar.select(); return gURLBar.focused && gURLBar.value === '';",
+        ),
+      Boolean,
+      10,
+    );
     await m.executeScript(KEYS, [["m"]]);
     const typed = await poll(
       () =>
