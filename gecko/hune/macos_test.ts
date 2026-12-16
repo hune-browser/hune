@@ -16,6 +16,7 @@ import {
   rewriteMacApplicationIni,
   rewriteMacBundle,
   rewriteMacInfoPlist,
+  rewriteMacInfoPlistStrings,
   setPlistString,
 } from "./macos.ts";
 
@@ -162,6 +163,12 @@ URL=https://example.org/update/
   assert(out.includes("Version=12.21.5"));
 });
 
+Deno.test("macOS: en.lproj/InfoPlist.strings takes Hune's name", () => {
+  const text = 'CFBundleName = "Floorp";\nCFBundleDisplayName = "Floorp";\n';
+  const out = rewriteMacInfoPlistStrings(text);
+  assertEquals(out, 'CFBundleName = "Hune";\nCFBundleDisplayName = "Hune";\n');
+});
+
 Deno.test("macOS: a fake Floorp.app bundle is rewritten in place", () => {
   const root = Deno.makeTempDirSync({ prefix: "hune-mac-test-" });
   try {
@@ -175,6 +182,12 @@ Deno.test("macOS: a fake Floorp.app bundle is rewritten in place", () => {
       layout.applicationIni,
       "Name=Floorp\nRemotingName=floorp\nProfile=Floorp\n",
     );
+    const lproj = path.join(layout.resources, "en.lproj");
+    Deno.mkdirSync(lproj, { recursive: true });
+    Deno.writeTextFileSync(
+      path.join(lproj, "InfoPlist.strings"),
+      'CFBundleName = "Floorp";\n',
+    );
     const old = rewriteMacBundle(app, { version: "1.0.1" });
     assertEquals(old, "floorp");
     assertEquals(existsSyncPath(path.join(layout.macos, "floorp")), false);
@@ -183,6 +196,10 @@ Deno.test("macOS: a fake Floorp.app bundle is rewritten in place", () => {
     assertEquals(plistString(info, "CFBundleIdentifier"), MACOS_BUNDLE_ID);
     const ini = Deno.readTextFileSync(layout.applicationIni);
     assert(ini.includes("Profile=Hune"));
+    assertEquals(
+      Deno.readTextFileSync(path.join(lproj, "InfoPlist.strings")),
+      'CFBundleName = "Hune";\n',
+    );
     // Running it again is stable (the executable is already hune).
     assertEquals(rewriteMacBundle(app, { version: "1.0.1" }), "hune");
     assertThrows(

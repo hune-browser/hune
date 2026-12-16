@@ -22,6 +22,17 @@ export const MACOS_EXECUTABLE = "hune";
 export const MACOS_BUNDLE_ID = "app.hunebrowser.hune";
 export const MACOS_ICON_FILE = "hune";
 
+/**
+ * The runtime dmg ships a packaged app: its browser files live in two
+ * omni.ja archives (Resources/omni.ja and Resources/browser/omni.ja), unlike
+ * the loose Windows/Linux artifacts. Packaging unpacks them into Resources
+ * before patching and repacks them at the end.
+ */
+export const MAC_OMNI_ARCHIVES = ["omni.ja", path.join("browser", "omni.ja")];
+
+/** Native Resources/res folders that stay loose (not packed into omni.ja). */
+export const MAC_LOOSE_RES = ["cursors", "MainMenu.nib"];
+
 export interface MacBundleLayout {
   contents: string;
   macos: string;
@@ -152,6 +163,14 @@ export function rewriteMacInfoPlist(
   return next;
 }
 
+/** en.lproj/InfoPlist.strings under Hune's names. */
+export function rewriteMacInfoPlistStrings(text: string): string {
+  return text.replace(
+    /^(CFBundleName|CFBundleDisplayName)(\s*=\s*)"[^"]*";/gm,
+    (_, key, eq) => `${key}${eq}"${MACOS_APP_NAME}";`,
+  );
+}
+
 /** application.ini under Hune's names (Vendor, Name, RemotingName, Profile). */
 export function rewriteMacApplicationIni(text: string): string {
   const set: Record<string, string> = {
@@ -210,6 +229,17 @@ export function rewriteMacBundle(
       rewriteMacApplicationIni(
         Deno.readTextFileSync(layout.applicationIni),
       ),
+    );
+  }
+  const infoStrings = path.join(
+    layout.resources,
+    "en.lproj",
+    "InfoPlist.strings",
+  );
+  if (existsSync(infoStrings)) {
+    Deno.writeTextFileSync(
+      infoStrings,
+      rewriteMacInfoPlistStrings(Deno.readTextFileSync(infoStrings)),
     );
   }
   return oldExecutable;

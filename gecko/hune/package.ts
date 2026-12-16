@@ -50,6 +50,8 @@ import {
   hdiutilAttachArgs,
   hdiutilDetachArgs,
   MAC_ICONSET,
+  MAC_LOOSE_RES,
+  MAC_OMNI_ARCHIVES,
   macBundleLayout,
   MACOS_ICON_FILE,
   macPackageName,
@@ -180,6 +182,34 @@ function extractMacApp(archive: string, destApp: string): void {
     }
   } finally {
     if (existsSync(mount)) Deno.removeSync(mount, { recursive: true });
+  }
+}
+
+/**
+ * Unpacks the macOS runtime's two omni.ja archives into Contents/Resources,
+ * giving the loose folder the patches, UI copy and packaging steps expect.
+ * The archives are removed so packOmni can build Hune's own at the end.
+ */
+function unpackMacOmni(appDir: string): void {
+  const layout = macBundleLayout(appDir);
+  for (const rel of MAC_OMNI_ARCHIVES) {
+    const archive = path.join(layout.resources, rel);
+    if (!existsSync(archive)) {
+      throw new Error(`macOS runtime archive not found: ${archive}`);
+    }
+    // unzip exits 1 on omni.ja's zip warnings with every file extracted.
+    const out = new Deno.Command("unzip", {
+      args: ["-q", "-o", archive, "-d", layout.resources],
+      stdout: "null",
+      stderr: "piped",
+    }).outputSync();
+    if (!out.success && out.code !== 1) {
+      throw new Error(
+        `cannot unpack ${archive}: ${new TextDecoder().decode(out.stderr)}`,
+      );
+    }
+    Deno.removeSync(archive);
+    log(`unpacked ${rel}`);
   }
 }
 
@@ -517,7 +547,9 @@ async function main(): Promise<void> {
   if (target === "macos") {
     appDir = path.join(stage, "Hune.app");
     extractMacApp(archive, appDir);
-    binDir = macBundleLayout(appDir).resources;
+    const layout = macBundleLayout(appDir);
+    binDir = layout.resources;
+    unpackMacOmni(appDir);
   } else {
     extract(archive, artifact.format, stage);
     binDir = path.join(stage, "floorp");
@@ -663,7 +695,31 @@ async function main(): Promise<void> {
       "--runtime",
       finalDir,
     ]);
-    for (const f of packOmni(finalDir)) log(`omni: ${f}`);
+    // macOS keeps its native cursors and menu nib loose in Resources/res;
+    // everything else under res/ is toolkit resources and goes in omni.ja.
+    const resBackup = target === "macos"
+      ? Deno.makeTempDirSync({ prefix: "hune-mac-res-" })
+      : "";
+    const keptRes: Array<[string, string]> = [];
+    if (resBackup) {
+      for (const name of MAC_LOOSE_RES) {
+        const src = path.join(finalDir, "res", name);
+        if (!existsSync(src)) continue;
+        const dst = path.join(resBackup, name);
+        run("ditto", [src, dst]);
+        Deno.removeSync(src, { recursive: true });
+        keptRes.push([src, dst]);
+      }
+    }
+    try {
+      for (const f of packOmni(finalDir)) log(`omni: ${f}`);
+      if (resBackup) {
+        Deno.mkdirSync(path.join(finalDir, "res"), { recursive: true });
+        for (const [dst, src] of keptRes) run("ditto", [src, dst]);
+      }
+    } finally {
+      if (resBackup) Deno.removeSync(resBackup, { recursive: true });
+    }
     // The count can only go down (docs/branding-residue.md): measured on the
     // packed folder, the one the zip and the installer hold.
     log(assertResidue(finalDir, target).line);

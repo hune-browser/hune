@@ -13,26 +13,31 @@ layout. The app is unsigned.
      (`floorp-macOS-universal-moz-artifact.dmg`), `hdiutil attach` read-only,
      finds the `.app`, copies it to `_dist/hune-package/macos/Hune.app` with
      `ditto`, detaches;
+   - unpacks the bundle's two `omni.ja` archives (`Contents/Resources/omni.ja`
+     and `Contents/Resources/browser/omni.ja`): the dmg ships the packaged
+     app, unlike the loose Windows/Linux runtime folders;
    - applies the common runtime patches, prefs override, UI copy, language
-     packs, `applyHune()` with `target: "macos"` on
-     `Hune.app/Contents/Resources` (same layout as the Linux/Windows
-     runtime folder), minify, omni, checks;
+     packs, `applyHune()` with `target: "macos"` on the loose
+     `Hune.app/Contents/Resources` folder, minify, strings check, omni
+     repack (the native `res/cursors` and `res/MainMenu.nib` stay loose),
+     residue check;
    - builds `Contents/Resources/hune.icns` from
      `hune/branding/icons/icon*.png` with `sips` + `iconutil` (512 and 1024
      sizes are upscaled from `icon256.png` for now);
    - `rewriteMacBundle()`: `Info.plist` (names, executable `hune`, bundle id
-     `app.hunebrowser.hune`, icon `hune.icns`, version), `application.ini`
-     (Vendor, Name, RemotingName, Profile, update URL removed), executable
-     renamed `Contents/MacOS/<floorp> -> hune`;
+     `app.hunebrowser.hune`, icon `hune.icns`, version), `en.lproj/InfoPlist.strings`,
+     `application.ini` (Vendor, Name, RemotingName, Profile, update URL
+     removed), executable renamed `Contents/MacOS/<floorp> -> hune`;
    - zips `Hune.app` with `ditto -c -k --keepParent` (executable bit and
      symlinks kept) and writes `package-name.txt`.
    - runs `codesign --force --deep --sign - Hune.app` (ad-hoc, free) before
      the zip: the bundle was modified, and Apple silicon refuses arm64 code
      without a valid signature. It stays un-notarised, so Gatekeeper still
      asks the tester to confirm the first open.
-2. `hune/apply.ts`: the `macos` target patches the launcher in
-   `Contents/MacOS` (name read from `Info.plist`), removes `updater.app`
-   and the runtime's `.icns` names, and keeps the common `Runtime Fixes`.
+2. `hune/apply.ts`: the `macos` target patches the universal launcher in
+   `Contents/MacOS` (name read from `Info.plist`; one copy of each app-data
+   string per architecture slice), removes `updater.app`, `pingsender` and
+   the runtime's `.icns` names, and keeps the common `Runtime Fixes`.
    `rebrandLauncher` patches `Ablaze`/`Floorp`/`floorp` app-data strings in
    the Mach-O executable, as on Windows/Linux.
 3. `hune/smoke.ts --target macos`: starts `Hune.app/Contents/MacOS/hune`

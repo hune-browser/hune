@@ -563,9 +563,13 @@ function rebrandLauncher(binDir: string, options: ApplyOptions): void {
     ]]
   ) {
     const n = patchCString(bytes, old, value);
-    if (n !== 1) {
+    // A universal Mach-O launcher holds one copy of each string per slice.
+    const ok = options.target === "macos" ? n >= 1 : n === 1;
+    if (!ok) {
       throw new Error(
-        `launcher ${from}: expected 1 "${old}" app-data string, found ${n}`,
+        options.target === "macos"
+          ? `launcher ${from}: no "${old}" app-data string`
+          : `launcher ${from}: expected 1 "${old}" app-data string, found ${n}`,
       );
     }
   }
@@ -1025,6 +1029,16 @@ function cleanInstallFolder(binDir: string, options: ApplyOptions): void {
     if (existsSync(file)) {
       Deno.removeSync(file);
       removed++;
+    }
+  }
+  if (options.target === "macos") {
+    // These live next to the executable in Contents/MacOS, not in Resources.
+    for (const name of ["updater.app", "pingsender"]) {
+      const file = path.join(binDir, "..", "MacOS", name);
+      if (existsSync(file)) {
+        Deno.removeSync(file, { recursive: true });
+        removed++;
+      }
     }
   }
   const uninstallDir = path.join(binDir, "uninstall");
