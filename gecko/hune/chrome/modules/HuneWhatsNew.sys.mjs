@@ -29,6 +29,7 @@ export const HuneWhatsNew = {
       const seen = Services.prefs.getStringPref(SEEN_PREF, "");
       const stored = Services.prefs.getStringPref(NOTES_PREF, "");
       const plan = whatsNewPlan({
+        enabled: Services.prefs.getBoolPref(ENABLED_PREF, true),
         version: VERSION,
         seenVersion: seen,
         storedText: stored,
@@ -36,12 +37,6 @@ export const HuneWhatsNew = {
       });
       if (plan.updateSeen) {
         Services.prefs.setStringPref(SEEN_PREF, plan.seenVersion);
-      }
-      if (!Services.prefs.getBoolPref(ENABLED_PREF, true)) {
-        if (Services.prefs.prefHasUserValue(NOTES_PREF)) {
-          Services.prefs.clearUserPref(NOTES_PREF);
-        }
-        return;
       }
       if (!plan.show) {
         // A downgrade's or a stale stored notes object has no page to read it.

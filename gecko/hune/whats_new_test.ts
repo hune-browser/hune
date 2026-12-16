@@ -5,6 +5,7 @@
 import { assert, assertEquals } from "@std/assert";
 import {
   ENABLED_PREF,
+  mayClearNotes,
   NOTES_PREF,
   parseStoredNotes,
   SEEN_PREF,
@@ -129,16 +130,45 @@ Deno.test("what's new: an unreadable seenVersion is repaired, no page, no throw"
   assertEquals(plan.clearNotes, true);
 });
 
-Deno.test("what's new: hune.whatsNew.enabled is a documented pref the startup respects", async () => {
+Deno.test("what's new: turned off, nothing opens, the version is recorded, the notes go", () => {
+  const plan = whatsNewPlan({
+    enabled: false,
+    version: "1.0.2",
+    seenVersion: "1.0.1",
+    storedText: JSON.stringify(NOTES),
+  });
+  assertEquals(plan.show, false);
+  assertEquals(plan.updateSeen, true);
+  assertEquals(plan.seenVersion, "1.0.2");
+  assertEquals(plan.clearNotes, true);
+  assertEquals(plan.notes, []);
+  const on = whatsNewPlan({
+    version: "1.0.2",
+    seenVersion: "1.0.1",
+    storedText: JSON.stringify(NOTES),
+  });
+  assertEquals(on.show, true);
+});
+
+Deno.test("what's new: Continue clears only the notes of its own version", () => {
+  assertEquals(mayClearNotes(JSON.stringify(NOTES), "1.0.2"), true);
+  assertEquals(mayClearNotes(JSON.stringify(NOTES), "1.0.3"), false);
+  assertEquals(mayClearNotes("", "1.0.2"), false);
+  assertEquals(mayClearNotes("not json", "1.0.2"), false);
+});
+
+Deno.test("what's new: the switch is a documented pref the startup and the updater pass on", async () => {
   assertEquals(ENABLED_PREF, "hune.whatsNew.enabled");
-  const prefs = await Deno.readTextFile(
-    new URL("./prefs/hune.js", import.meta.url),
-  );
-  assert(prefs.includes('pref("hune.whatsNew.enabled", true)'));
-  const startup = await Deno.readTextFile(
-    new URL("./chrome/modules/HuneWhatsNew.sys.mjs", import.meta.url),
-  );
-  assert(startup.includes("getBoolPref(ENABLED_PREF, true)"));
+  const read = (f: string) => Deno.readTextFile(new URL(f, import.meta.url));
+  assert((await read("./prefs/hune.js")).includes(
+    'pref("hune.whatsNew.enabled", true)',
+  ));
+  assert((await read("./chrome/modules/HuneWhatsNew.sys.mjs")).includes(
+    "enabled: Services.prefs.getBoolPref(ENABLED_PREF, true)",
+  ));
+  assert((await read("./chrome/modules/HuneUpdate.sys.mjs")).includes(
+    "getBoolPref(PREF_WHATS_NEW, true)",
+  ));
 });
 
 Deno.test("what's new: the notes are cleared at Continue, not when the page opens", async () => {
@@ -148,6 +178,7 @@ Deno.test("what's new: the notes are cleared at Continue, not when the page open
   const click = script.indexOf('addEventListener("click"');
   const clear = script.indexOf("clearUserPref");
   assert(click > 0 && clear > click);
+  assert(script.includes("mayClearNotes("));
   assertEquals(script.split("clearUserPref").length - 1, 1);
 });
 

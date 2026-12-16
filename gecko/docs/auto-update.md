@@ -75,9 +75,11 @@ on top and why.
    version is recorded and nothing opens), and the page shows the signed
    notes saved in `hune.update.notes` when `HuneUpdate` offered the release
    (the user's language, English fallback; a manual update without saved
-   notes still gets the page with its new version). The page clears the
-   notes and "Continue" closes its tab; the version is recorded so the page
-   never opens again for that version.
+   notes still gets the page with its new version). "Continue" clears those
+   notes (only this version's) and closes its tab; the version is recorded so
+   the page never opens again for that version. `hune.whatsNew.enabled`
+   (default true) turns the page off: the version is still recorded and no
+   notes are saved.
 
 ## Quiet by design
 

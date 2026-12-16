@@ -77,7 +77,13 @@
   button.textContent = t("Continue");
   button.addEventListener("click", () => {
     // The notes are kept until the user has seen them.
-    if (Services.prefs.prefHasUserValue(core.NOTES_PREF)) {
+    // Only this version's: a newer offer may have replaced them meanwhile.
+    if (
+      core.mayClearNotes(
+        Services.prefs.getStringPref(core.NOTES_PREF, ""),
+        VERSION,
+      )
+    ) {
       Services.prefs.clearUserPref(core.NOTES_PREF);
     }
     const win = chromeWindow();

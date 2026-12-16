@@ -47,12 +47,28 @@ export function parseStoredNotes(text) {
  */
 /**
  * @param {{ version: string, seenVersion?: string, storedText?: string,
- *   locale?: string }} opts
+ *   locale?: string, enabled?: boolean }} opts
  */
 export function whatsNewPlan(opts) {
-  const { version, seenVersion = "", storedText = "", locale = "en" } = opts;
+  const {
+    version,
+    seenVersion = "",
+    storedText = "",
+    locale = "en",
+    enabled = true,
+  } = opts;
   const current = String(version ?? "");
   const seen = String(seenVersion ?? "");
+  if (!enabled) {
+    return {
+      show: false,
+      version: current,
+      notes: [],
+      seenVersion: current,
+      updateSeen: true,
+      clearNotes: true,
+    };
+  }
   if (!seen) {
     return {
       show: false,
@@ -102,6 +118,14 @@ export function whatsNewPlan(opts) {
     updateSeen: true,
     clearNotes: true,
   };
+}
+
+/**
+ * Whether Continue may clear the saved notes: only the ones of this very
+ * version. A newer offer that overwrote the pref meanwhile is left alone.
+ */
+export function mayClearNotes(storedText, version) {
+  return parseStoredNotes(storedText)?.version === version;
 }
 
 /** The notes the page shows for `version`, in the user's language. */
