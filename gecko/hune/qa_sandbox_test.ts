@@ -194,7 +194,11 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
   "notes.ts": { '"git"': "git" },
   "omni.ts": { "cmd": "zip or tar" },
   "qa-affected.ts": { '"git"': "reads the diff and the history" },
-  "package.ts": { "cmd": "build tools", '"git"': "git" },
+  "package.ts": {
+    "cmd": "build tools",
+    '"git"': "git",
+    '"unzip"': "unpacks the macOS runtime omni.ja archives",
+  },
   "perfmon.ts": {
     '"powershell"':
       "measures processes, and starts the bench browsers in their own temporary APPDATA, LOCALAPPDATA and USERPROFILE (isolatedEnv)",

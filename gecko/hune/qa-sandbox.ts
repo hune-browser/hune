@@ -42,6 +42,8 @@ export function isolatedEnv(
     TMP: temp,
     TMPDIR: temp,
     HOME: root,
+    // macOS' NSHomeDirectory() ignores HOME but reads CFFIXED_USER_HOME.
+    CFFIXED_USER_HOME: root,
     XDG_CONFIG_HOME: path.join(root, ".config"),
     XDG_CACHE_HOME: path.join(root, ".cache"),
   };
