@@ -61,7 +61,7 @@ jobs:
         working-directory: .
         run: git config --global core.autocrlf false
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: gecko
           persist-credentials: false
@@ -73,7 +73,7 @@ jobs:
       # Deno's cache of this job, saved below only by a green run.
       - name: Restore Deno's cache
         id: deno-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.DENO_DIR }}
           key: deno-${{ runner.os }}-${{ github.job }}-${{ hashFiles('gecko/deno.lock') }}
@@ -172,7 +172,7 @@ jobs:
           if (Test-Path _dist/bench/results.md) { Get-Content _dist/bench/results.md | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY }
           @{ hune = $env:HUNE_TAG; firefox = $env:FIREFOX_VERSION; zen = $env:ZEN_VERSION; start = $env:START; runner = "$cpu, $cores logical cores, $ram GB" } | ConvertTo-Json | Out-File -Encoding utf8 _dist/bench/versions.json
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
           name: hune-bench-${{ matrix.start }}
@@ -182,7 +182,7 @@ jobs:
       # After a green job only: a failed one never leaves a partial cache.
       - name: Save Deno's cache
         if: ${{ success() && steps.deno-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ${{ env.DENO_DIR }}
           key: ${{ steps.deno-cache.outputs.cache-primary-key }}
