@@ -54,8 +54,18 @@ const CONTENT_READ = `
   return { own: window.__own ?? null, scale: visualViewport.scale,
     left: Math.round(visualViewport.pageLeft), top: Math.round(visualViewport.pageTop) };`;
 
-const RIGHT_CLICK = (x: number, y: number) =>
-  `document.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: ${x}, clientY: ${y}, button: 2 })); return true;`;
+// Firefox 161 dropped windowUtils.sendMouseEvent: the window's own synthesizer.
+const RIGHT_CLICK = `
+  const [x, y] = arguments;
+  const b = gBrowser.selectedBrowser.getBoundingClientRect();
+  return (async () => {
+    window.synthesizeMouseEvent("contextmenu", b.left + x, b.top + y,
+      { button: 2, clickCount: 1 }, { toWindow: true, isAsyncEnabled: false });
+    await new Promise((r) => setTimeout(r, 500));
+    document.getElementById("contentAreaContextMenu")?.hidePopup();
+    await new Promise((r) => setTimeout(r, 300));
+    return true;
+  })();`;
 
 export async function checkZoomSiteOwns(
   bin: string,
@@ -120,9 +130,9 @@ export async function checkZoomSiteOwns(
     await openTab(m, `${site.origin}/menu`);
     await m.setContext("chrome");
     await sleep(2500);
-    await content(RIGHT_CLICK(400, 150));
+    await chrome(RIGHT_CLICK, [400, 150]);
     await content(`window.__stop = true; return true;`);
-    await content(RIGHT_CLICK(100, 300));
+    await chrome(RIGHT_CLICK, [100, 300]);
     await chrome(
       `gBrowser.selectedBrowser.browsingContext.currentWindowGlobal.getActor("HuneZoom").here(); return true;`,
     );
