@@ -1,5 +1,5 @@
 import { download } from '../../content/site';
-import { DownloadButton } from '../Download';
+import { PlatformButtons } from '../Download';
 import { ridgeMask } from '../ridgeMask';
 
 // The copy follows the state of the download button (content/site.js)
@@ -33,7 +33,7 @@ export function Dawn() {
         <h2 className="m-title" id="dawn-title">{title}</h2>
         <p className="m-lede">{lede}</p>
         <div className="m-dawn-ctas">
-          <DownloadButton />
+          <PlatformButtons />
         </div>
       </div>
     </section>

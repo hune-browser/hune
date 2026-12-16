@@ -1,5 +1,6 @@
 import { Nav } from '../../components/Nav';
 import { Footer } from '../../components/sections/Footer';
+import { AppleIcon, LinuxIcon, WindowsIcon } from '../../components/OsIcons';
 import { repo } from '../../components/links';
 import '../sections.css';
 import '../roadmap/roadmap.css';
@@ -20,12 +21,6 @@ export const metadata = {
 const setup = 'https://dl.hunebrowser.app/Hune-setup.exe';
 const portable = 'https://dl.hunebrowser.app/Hune-portable.zip';
 
-const Windows = () => (
-  <svg className="btn-os" viewBox="0 0 16 16" aria-hidden="true">
-    <path d="M1 1h6.5v6.5H1zM8.5 1H15v6.5H8.5zM1 8.5h6.5V15H1zM8.5 8.5H15V15H8.5z" />
-  </svg>
-);
-
 export default function DownloadPage() {
   return (
     <div className="m-sheet r-page" id="top">
@@ -38,9 +33,11 @@ export default function DownloadPage() {
           <p className="m-lede">
             Hune 1.0.1 for Windows. Free and open source.
           </p>
-          <p style={{ display: 'flex', flexWrap: 'wrap', gap: '12px 20px', alignItems: 'center', margin: '8px 0 0' }}>
-            <a className="btn" href={setup} aria-label="Download the Hune installer for Windows"><Windows />Download the installer</a>
-            <a href={portable}>or the portable zip</a>
+          <p style={{ display: 'flex', flexWrap: 'wrap', gap: '12px 10px', alignItems: 'center', margin: '8px 0 0' }}>
+            <a className="btn" href={setup} aria-label="Download the Hune installer for Windows"><WindowsIcon />Download the installer</a>
+            <a className="btn btn-soft" href={`${repo}/releases`} aria-label="Download Hune for macOS"><AppleIcon />macOS</a>
+            <a className="btn btn-soft" href={`${repo}/releases`} aria-label="Download Hune for Linux"><LinuxIcon />Linux</a>
+            <a style={{ marginLeft: '10px' }} href={portable}>or the portable zip</a>
           </p>
           <p className="d-meta">
             <span>Windows 10 and 11, x86_64</span>

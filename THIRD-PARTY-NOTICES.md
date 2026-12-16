@@ -146,6 +146,11 @@ page's text colour) and belong to their owners.
 The paths are in `site/content/logos.js`. simple-icons' CC0 dedication covers
 the files, not the trademarks they depict.
 
+The download buttons on the home and download pages also use simple-icons'
+`apple` and `linux` paths (v16.40.0, CC0 1.0) for nominative use only, in
+`site/components/OsIcons.js`; the marks belong to their owners. The Windows
+button draws four plain panes, not a logo.
+
 The blog post on Arc's closing (`site/app/blog`) shows Arc's own logo, in its
 colours, for the same nominative use: to name Arc. Its coloured shapes are
 taken from the file below as they are; only the white outline and black base
