@@ -4,6 +4,7 @@
 
 import { assert, assertEquals } from "@std/assert";
 import {
+  ENABLED_PREF,
   NOTES_PREF,
   parseStoredNotes,
   SEEN_PREF,
@@ -114,6 +115,40 @@ Deno.test("what's new: stored notes are validated", () => {
     NOTES.notes.fr,
   );
   assertEquals(whatsNewNotes(JSON.stringify(NOTES), "1.0.1", "fr"), []);
+});
+
+Deno.test("what's new: an unreadable seenVersion is repaired, no page, no throw", () => {
+  const plan = whatsNewPlan({
+    version: "1.0.2",
+    seenVersion: "not a version",
+    storedText: JSON.stringify(NOTES),
+  });
+  assertEquals(plan.show, false);
+  assertEquals(plan.updateSeen, true);
+  assertEquals(plan.seenVersion, "1.0.2");
+  assertEquals(plan.clearNotes, true);
+});
+
+Deno.test("what's new: hune.whatsNew.enabled is a documented pref the startup respects", async () => {
+  assertEquals(ENABLED_PREF, "hune.whatsNew.enabled");
+  const prefs = await Deno.readTextFile(
+    new URL("./prefs/hune.js", import.meta.url),
+  );
+  assert(prefs.includes('pref("hune.whatsNew.enabled", true)'));
+  const startup = await Deno.readTextFile(
+    new URL("./chrome/modules/HuneWhatsNew.sys.mjs", import.meta.url),
+  );
+  assert(startup.includes("getBoolPref(ENABLED_PREF, true)"));
+});
+
+Deno.test("what's new: the notes are cleared at Continue, not when the page opens", async () => {
+  const script = await Deno.readTextFile(
+    new URL("./chrome/pages/whatsnew.js", import.meta.url),
+  );
+  const click = script.indexOf('addEventListener("click"');
+  const clear = script.indexOf("clearUserPref");
+  assert(click > 0 && clear > click);
+  assertEquals(script.split("clearUserPref").length - 1, 1);
 });
 
 Deno.test("what's new: the page, route, manifest and prefs are wired", async () => {

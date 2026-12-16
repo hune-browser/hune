@@ -76,6 +76,10 @@
   const button = document.getElementById("wn-continue");
   button.textContent = t("Continue");
   button.addEventListener("click", () => {
+    // The notes are kept until the user has seen them.
+    if (Services.prefs.prefHasUserValue(core.NOTES_PREF)) {
+      Services.prefs.clearUserPref(core.NOTES_PREF);
+    }
     const win = chromeWindow();
     const gb = win?.gBrowser;
     if (gb && gb.selectedTab) {
@@ -85,9 +89,4 @@
     location.href = "about:newtab";
   });
   button.focus();
-
-  // The notes were read for this launch; do not keep them around.
-  if (stored && Services.prefs.prefHasUserValue(core.NOTES_PREF)) {
-    Services.prefs.clearUserPref(core.NOTES_PREF);
-  }
 })();

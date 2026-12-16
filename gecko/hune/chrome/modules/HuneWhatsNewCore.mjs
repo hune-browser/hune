@@ -12,6 +12,8 @@ export const SEEN_PREF = "hune.whatsNew.seenVersion";
 /** The signed notes saved by HuneUpdate when it offers a release, as
  * `{ "version": "1.0.2", "notes": { "en": [...], ... } }`. */
 export const NOTES_PREF = "hune.update.notes";
+/** False turns the page off; the version is still recorded. */
+export const ENABLED_PREF = "hune.whatsNew.enabled";
 
 /**
  * Reads the stored notes object. Returns `{ version, notes }` (notes may
@@ -71,7 +73,14 @@ export function whatsNewPlan(opts) {
       clearNotes: false,
     };
   }
-  if (compareVersions(current, seen) <= 0) {
+  let newer = false;
+  try {
+    newer = compareVersions(current, seen) > 0;
+  } catch {
+    // A seenVersion nobody can compare (edited by hand): repair it with the
+    // current version instead of failing at every launch.
+  }
+  if (!newer) {
     return {
       show: false,
       version: current,

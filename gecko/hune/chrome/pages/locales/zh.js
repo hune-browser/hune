@@ -1031,5 +1031,4 @@ globalThis.HuneLocales.zh = {
   // what's new
   "What's new in Hune {version}": "Hune {version} 新功能",
   "You're now on Hune {version}.": "你现在使用的是 Hune {version}。",
-  "Continue": "继续",
 };

@@ -10,6 +10,7 @@
 
 import { VERSION } from "resource://hune-modules/HuneBuild.mjs";
 import {
+  ENABLED_PREF,
   NOTES_PREF,
   SEEN_PREF,
   whatsNewPlan,
@@ -35,6 +36,12 @@ export const HuneWhatsNew = {
       });
       if (plan.updateSeen) {
         Services.prefs.setStringPref(SEEN_PREF, plan.seenVersion);
+      }
+      if (!Services.prefs.getBoolPref(ENABLED_PREF, true)) {
+        if (Services.prefs.prefHasUserValue(NOTES_PREF)) {
+          Services.prefs.clearUserPref(NOTES_PREF);
+        }
+        return;
       }
       if (!plan.show) {
         // A downgrade's or a stale stored notes object has no page to read it.

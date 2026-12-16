@@ -1039,5 +1039,4 @@ globalThis.HuneLocales.ar = {
   // what's new
   "What's new in Hune {version}": "ما الجديد في Hune {version}",
   "You're now on Hune {version}.": "أنت الآن على Hune {version}.",
-  "Continue": "متابعة",
 };

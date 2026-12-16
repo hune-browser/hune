@@ -1038,5 +1038,4 @@ globalThis.HuneLocales.it = {
   // what's new
   "What's new in Hune {version}": "Novità di Hune {version}",
   "You're now on Hune {version}.": "Ora hai Hune {version}.",
-  "Continue": "Continua",
 };

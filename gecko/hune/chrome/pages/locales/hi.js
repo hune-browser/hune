@@ -1039,5 +1039,4 @@ globalThis.HuneLocales.hi = {
   // what's new
   "What's new in Hune {version}": "Hune {version} में नया क्या है",
   "You're now on Hune {version}.": "अब आप Hune {version} पर हैं।",
-  "Continue": "जारी रखें",
 };

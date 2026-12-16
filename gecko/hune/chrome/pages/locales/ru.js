@@ -1040,5 +1040,4 @@ globalThis.HuneLocales.ru = {
   // what's new
   "What's new in Hune {version}": "Что нового в Hune {version}",
   "You're now on Hune {version}.": "Теперь у вас Hune {version}.",
-  "Continue": "Продолжить",
 };

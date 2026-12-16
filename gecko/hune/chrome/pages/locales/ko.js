@@ -1033,5 +1033,4 @@ globalThis.HuneLocales.ko = {
   // what's new
   "What's new in Hune {version}": "Hune {version}의 새로운 기능",
   "You're now on Hune {version}.": "이제 Hune {version}을 사용합니다.",
-  "Continue": "계속",
 };
