@@ -70,7 +70,9 @@ function registerActor(): void {
           // nothing (#172).
           wheel: {},
           keydown: {},
-          contextmenu: {},
+          // Capture: only the point is read, so a page that stops the
+          // event cannot leave a stale one for "Zoom here".
+          contextmenu: { capture: true },
           // After the page's own handlers: a page that takes the press
           // (a map, a canvas) keeps it; otherwise a held press pans an
           // enlarged page.

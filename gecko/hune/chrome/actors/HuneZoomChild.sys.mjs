@@ -85,10 +85,11 @@ export class HuneZoomChild extends JSWindowActorChild {
       case "pagehide":
         return this.endPress();
       case "contextmenu":
-        // The page's own menu: nothing to remember for "Zoom here".
-        if (!pageOwnsGesture(e)) {
-          this.menuAt = { x: e.clientX, y: e.clientY };
-        }
+        // Seen in the capture phase, before the page: a site that stops the
+        // event or takes the menu cannot leave an older point behind for
+        // "Zoom here", which the browser menu offers only when the page left
+        // the menu to it.
+        this.menuAt = { x: e.clientX, y: e.clientY };
         return undefined;
       case "pageshow":
         return this.watch();

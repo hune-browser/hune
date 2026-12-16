@@ -41,11 +41,34 @@ function testPageOwnsGesture(): void {
   assertEquals(pageOwnsGesture(undefined), false, "no event");
 }
 
+async function testContextMenuSeenFirst(): Promise<void> {
+  // #172: "Zoom here" zooms at the last right click. A bubble listener never
+  // sees a click whose page handler calls stopPropagation(), so the point
+  // would be the one of an older click: the actor reads it in the capture
+  // phase, the wheel, key and press listeners stay after the page.
+  const src = await Deno.readTextFile(
+    new URL("../index.ts", import.meta.url),
+  );
+  const events = src.slice(
+    src.indexOf("events: {"),
+    src.indexOf("safeForUntrustedWebProcess"),
+  );
+  const squeezed = events.replace(/\s+/g, "");
+  assert(squeezed.includes("contextmenu:{capture:true}"), "capture");
+  for (const type of ["wheel", "keydown"]) {
+    assert(squeezed.includes(`${type}:{}`), `${type} stays after the page`);
+  }
+}
+
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
     { name: "zoom levels", fn: testScale },
     { name: "anchored offset", fn: testAnchor },
     { name: "a page that takes the gesture keeps it", fn: testPageOwnsGesture },
+    {
+      name: "the right click point is read first",
+      fn: testContextMenuSeenFirst,
+    },
   ];
   await runTests("huneZoom.test.ts", tests);
 }
