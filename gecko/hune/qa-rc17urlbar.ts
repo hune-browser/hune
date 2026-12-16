@@ -406,24 +406,24 @@ async function openField(m: M, how: string, layout: Layout): Promise<boolean> {
     await pointer(m, [moveTo(720, 2), moveTo(722, 1, 400)]);
     await sleep(1100);
   }
-  const b = await run<B | null>(
-    m,
-    `const e = document.getElementById("urlbar-input"); const b = e.getBoundingClientRect();
-     return b.width ? { l: b.left, t: b.top, r: b.right, b: b.bottom } : null;`,
-  );
-  if (!b || b.t < 0 || b.b > 900) return false;
-  // The bar slides in over a moment: wait until the field is what sits under
-  // its own centre, then click (still clicks if it never is, so the fault shows).
+  // The bar slides in over a moment: read the field again until its centre and
+  // its left words (the point the typed check tests) both sit under the field,
+  // then click where it is now. It still clicks if it never settles, so the
+  // fault shows.
+  let b: B | null = null;
   for (let i = 0; i < 20; i++) {
-    const hit = await run<boolean>(
+    const r = await run<{ b: B | null; ok: boolean }>(
       m,
       `const e = document.getElementById("urlbar-input"); const b = e.getBoundingClientRect();
-       const h = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
-       return !!h && (h === e || !!h.closest?.(".urlbar-input-container"));`,
+       if (!b.width) return { b: null, ok: false };
+       const under = (x) => { const h = document.elementFromPoint(x, b.top + b.height / 2); return !!h && (h === e || !!h.closest?.(".urlbar-input-container")); };
+       return { b: { l: b.left, t: b.top, r: b.right, b: b.bottom }, ok: under(b.left + b.width / 2) && under(b.left + Math.min(10, b.width / 2)) };`,
     );
-    if (hit) break;
+    b = r.b;
+    if (r.ok) break;
     await sleep(150);
   }
+  if (!b || b.t < 0 || b.b > 900) return false;
   await clickAt(m, (b.l + b.r) / 2, (b.t + b.b) / 2);
   await sleep(700);
   return true;
