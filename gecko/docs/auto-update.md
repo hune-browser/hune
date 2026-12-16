@@ -68,8 +68,16 @@ on top and why.
 4. "Restart to update" (card, menu entry or settings): the pages are asked
    if Hune may quit ("Leave page?" can cancel it), Hune quits, the install
    script swaps the files and starts Hune again with the same profile.
-5. The next start reports the result in the console and removes what was
-   downloaded.
+5. The next start reports the result in the console, removes what was
+   downloaded, and opens **What's new** once (`about:whatsnew`, page
+   `whatsnew.html`): `HuneWhatsNew.sys.mjs` compares `HuneBuild.mjs`'s
+   version with `hune.whatsNew.seenVersion` (empty on a fresh profile: the
+   version is recorded and nothing opens), and the page shows the signed
+   notes saved in `hune.update.notes` when `HuneUpdate` offered the release
+   (the user's language, English fallback; a manual update without saved
+   notes still gets the page with its new version). The page clears the
+   notes and "Continue" closes its tab; the version is recorded so the page
+   never opens again for that version.
 
 ## Quiet by design
 

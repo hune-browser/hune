@@ -1035,4 +1035,9 @@ globalThis.HuneLocales.ar = {
   "Change browser": "تغيير المتصفح",
   "Choose the browser to import from, or continue without importing.": "اختر المتصفح الذي تستورد منه، أو تابع دون استيراد.",
   "Already imported from {names}.": "تم الاستيراد بالفعل من {names}.",
+
+  // what's new
+  "What's new in Hune {version}": "ما الجديد في Hune {version}",
+  "You're now on Hune {version}.": "أنت الآن على Hune {version}.",
+  "Continue": "متابعة",
 };

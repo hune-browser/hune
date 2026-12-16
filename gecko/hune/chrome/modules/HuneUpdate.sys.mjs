@@ -76,6 +76,9 @@ import {
   verifyManifest,
 } from "resource://hune-modules/HuneUpdateCore.mjs";
 import { cardModel } from "resource://hune-modules/HuneUpdateCard.mjs";
+import {
+  NOTES_PREF as PREF_NOTES,
+} from "resource://hune-modules/HuneWhatsNewCore.mjs";
 
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
@@ -865,6 +868,18 @@ export const HuneUpdate = {
       }
     }
     state.notes = body.notes;
+    // Saved for the What's new page after the update restarts (#182).
+    try {
+      Services.prefs.setStringPref(
+        PREF_NOTES,
+        JSON.stringify({
+          version: body.version,
+          ...(body.notes ? { notes: body.notes } : {}),
+        }),
+      );
+    } catch (e) {
+      console.warn(`${TAG} could not save the release notes: ${e}`);
+    }
     if (
       body.version === Services.prefs.getStringPref(PREF_FAILED, "") &&
       offerInstaller(body.version, "its automatic install failed last time")

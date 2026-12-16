@@ -92,6 +92,10 @@ async function loadUpdater(dir: string, publicKey: string): Promise<Updater> {
       ],
       ["resource://hune-modules/HuneUpdateCore.mjs", CORE.href],
       ["resource://hune-modules/HuneUpdateCard.mjs", CARD.href],
+      [
+        "resource://hune-modules/HuneWhatsNewCore.mjs",
+        new URL("./chrome/modules/HuneWhatsNewCore.mjs", import.meta.url).href,
+      ],
     ]
   ) {
     assert(text.includes(`"${from}"`), `HuneUpdate.sys.mjs imports ${from}`);

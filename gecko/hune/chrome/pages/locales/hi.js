@@ -1035,4 +1035,9 @@ globalThis.HuneLocales.hi = {
   "Change browser": "ब्राउज़र बदलें",
   "Choose the browser to import from, or continue without importing.": "वह ब्राउज़र चुनें जिससे आयात करना है, या बिना आयात किए जारी रखें।",
   "Already imported from {names}.": "{names} से पहले ही आयात किया जा चुका है।",
+
+  // what's new
+  "What's new in Hune {version}": "Hune {version} में नया क्या है",
+  "You're now on Hune {version}.": "अब आप Hune {version} पर हैं।",
+  "Continue": "जारी रखें",
 };

@@ -1029,4 +1029,9 @@ globalThis.HuneLocales.ja = {
   "Change browser": "ブラウザーを変更",
   "Choose the browser to import from, or continue without importing.": "インポート元のブラウザーを選ぶか、インポートせずに続けてください。",
   "Already imported from {names}.": "{names} からインポート済みです。",
+
+  // what's new
+  "What's new in Hune {version}": "Hune {version} の新機能",
+  "You're now on Hune {version}.": "Hune {version} になりました。",
+  "Continue": "続ける",
 };
