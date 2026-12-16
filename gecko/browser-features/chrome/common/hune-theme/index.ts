@@ -437,15 +437,18 @@ export default class HuneTheme extends NoraComponentBase {
       ctx.changeWorkspace(order[i]);
       return true;
     };
+    const focusFromPageFullScreen = () => {
+      if (!inPageFullScreen(fsWin, document)) return false;
+      void leaveFullScreen(fsWin, document).then(() =>
+        (win as unknown as { openLocation(): void }).openLocation()
+      );
+    };
     const keysBack = takeKeyCommands(win, {
-      // Ctrl+L: a page in full screen hides the toolbars; the window's own
-      // full screen is Firefox's (it shows them when the field takes focus).
-      focusURLBar: () => {
-        if (!inPageFullScreen(fsWin, document)) return false;
-        void leaveFullScreen(fsWin, document).then(() =>
-          (win as unknown as { openLocation(): void }).openLocation()
-        );
-      },
+      // Ctrl+L and Alt+D: a page in full screen hides the toolbars; the
+      // window's own full screen is Firefox's (it shows them when the field
+      // takes focus).
+      focusURLBar: focusFromPageFullScreen,
+      focusURLBar2: focusFromPageFullScreen,
       key_search: togglePalette,
       "hune-key-palette": togglePalette,
       viewBookmarksSidebarKb: toggleCompact,
