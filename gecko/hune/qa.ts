@@ -294,9 +294,10 @@
 //   video-click  one click is one click (issue #196, hune/qa-click.ts), real
 //               Windows clicks on CI: single clicks on a div and a playing
 //               video, each toggling full screen on dblclick as YouTube
-//               does, give one click of detail 1 each and no dblclick, in
-//               the sidebar layout, compact mode and full screen; a YouTube
-//               embed's answer to the same clicks recorded.
+//               does, give one click of detail 1 each and no dblclick: in
+//               the sidebar layout, each click bringing the window back
+//               from behind another one, in compact mode, on a page
+//               enlarged by Hune's zoom, and in full screen.
 //   update-popup  the in-app update end to end on a scratch copy (Windows,
 //               hune/qa-update.ts): a local update server and a throwaway
 //               key; a tampered manifest and a tampered file refused
