@@ -2,7 +2,7 @@
 
 State: **packaging path written, not yet run on a Mac**. The workflow
 `.github/workflows/hune-gecko-macos.yml` builds `Hune-<version>-macos-universal.zip`
-on a `macos-14` GitHub runner; its first green run is what proves the
+on a `macos-15` GitHub runner; its first green run is what proves the
 layout. The app is unsigned.
 
 ## How it is built
