@@ -97,6 +97,20 @@ Deno.test("macOS: runtime artifact lookup ignores other platforms and formats", 
   );
 });
 
+Deno.test("macOS: the iconset plan uses Hune's PNG icons at every size", async () => {
+  const { MAC_ICONSET } = await import("./macos.ts");
+  const iconsDir = new URL("./branding/icons/", import.meta.url);
+  assertEquals(MAC_ICONSET.length, 10);
+  for (const entry of MAC_ICONSET) {
+    assert(entry.size >= 16 && entry.size <= 1024, entry.file);
+    const src = new URL(entry.source, iconsDir);
+    assert(
+      Deno.statSync(src).isFile,
+      `${entry.file}: ${entry.source} missing`,
+    );
+  }
+});
+
 Deno.test("macOS: Info.plist takes Hune's names, keeping the other keys", () => {
   const out = rewriteMacInfoPlist(PLIST, "1.0.1");
   assertEquals(plistString(out, "CFBundleName"), "Hune");

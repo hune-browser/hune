@@ -118,6 +118,9 @@ const HOME_DIRS = [
   ".mozilla/firefox",
   ".floorp",
   ".librewolf",
+  "Library/Application Support/Hune",
+  "Library/Application Support/Floorp",
+  "Library/Application Support/Firefox",
 ];
 const LIST_FILES = ["profiles.ini", "installs.ini", "Local State"];
 

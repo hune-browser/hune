@@ -1,58 +1,59 @@
 # Hune on macOS (experimental, issue #140)
 
-State: **first packaging helpers only**. There is no working Hune.app yet:
-`hune/package.ts --target macos` does not exist, no workflow builds it, and
-nothing in this folder has run on a Mac.
+State: **packaging path written, not yet run on a Mac**. The workflow
+`.github/workflows/hune-gecko-macos.yml` builds `Hune-<version>-macos-universal.zip`
+on a `macos-14` GitHub runner; its first green run is what proves the
+layout. The app is unsigned.
 
-## What is in place
+## How it is built
 
-- `gecko/floorp-runtime.lock.json` holds the universal runtime
-  (`floorp-macOS-universal-moz-artifact.dmg`, policy `dmg-floorp-app`).
-- `gecko/hune/macos.ts` (tested on any host by `hune/macos_test.ts`):
-  - the Hune.app bundle layout (`Contents/MacOS`, `Contents/Resources`,
-    `Info.plist`, `application.ini`);
-  - `hdiutil` attach/detach arguments for the runtime dmg;
-  - the `Info.plist` rewrite (bundle name, display name, executable
-    `hune`, bundle id `app.hunebrowser.hune`, icon `hune.icns`, version);
-  - the `application.ini` rewrite (Vendor, Name, RemotingName, Profile) and
-    the removal of Floorp's update URL;
-  - `rewriteMacBundle()`, which renames `Contents/MacOS/<old executable>`
-    to `hune` and rewrites the two files in place, keeping the rest of the
-    bundle;
-  - the runtime artifact lookup (`macRuntimeArtifact`) and the zip name
-    (`Hune-<version>-macos-universal.zip`).
-- Floorp's runtime patches are all common `.patch` files (none is
-  Windows- or Linux-only for now), so `applyFloorpPatches` can run on
-  `Contents/Resources` once the bundle is mounted and renamed.
+1. `hune/package.ts --target macos` (on macOS only: `hdiutil`, `ditto`,
+   `sips`, `iconutil`):
+   - downloads/checks the locked universal runtime
+     (`floorp-macOS-universal-moz-artifact.dmg`), `hdiutil attach` read-only,
+     finds the `.app`, copies it to `_dist/hune-package/macos/Hune.app` with
+     `ditto`, detaches;
+   - applies the common runtime patches, prefs override, UI copy, language
+     packs, `applyHune()` with `target: "macos"` on
+     `Hune.app/Contents/Resources` (same layout as the Linux/Windows
+     runtime folder), minify, omni, checks;
+   - builds `Contents/Resources/hune.icns` from
+     `hune/branding/icons/icon*.png` with `sips` + `iconutil` (512 and 1024
+     sizes are upscaled from `icon256.png` for now);
+   - `rewriteMacBundle()`: `Info.plist` (names, executable `hune`, bundle id
+     `app.hunebrowser.hune`, icon `hune.icns`, version), `application.ini`
+     (Vendor, Name, RemotingName, Profile, update URL removed), executable
+     renamed `Contents/MacOS/<floorp> -> hune`;
+   - zips `Hune.app` with `ditto -c -k --keepParent` (executable bit and
+     symlinks kept) and writes `package-name.txt`.
+2. `hune/apply.ts`: the `macos` target patches the launcher in
+   `Contents/MacOS` (name read from `Info.plist`), removes `updater.app`
+   and the runtime's `.icns` names, and keeps the common `Runtime Fixes`.
+   `rebrandLauncher` patches `Ablaze`/`Floorp`/`floorp` app-data strings in
+   the Mach-O executable, as on Windows/Linux.
+3. `hune/smoke.ts --target macos`: starts `Hune.app/Contents/MacOS/hune`
+   headless, takes a screenshot, and checks the profile went to
+   `~/Library/Application Support/Hune` and never to Floorp's folder.
 
-## What remains
+## Signing and Gatekeeper
 
-1. `hune/package.ts --target macos` on a GitHub `macos` runner:
-   - `hdiutil attach` the locked dmg read-only, copy `Floorp.app` to
-     `Hune.app`, `hdiutil detach`;
-   - `rewriteMacBundle()` (above), build `hune.icns` from
-     `hune/branding/icons/icon*.png` with `iconutil` and copy it to
-     `Contents/Resources/hune.icns`;
-   - run the common steps on `Contents/Resources` (patches, prefs, UI,
-     langpacks, `applyHune` with `target: "macos"`, minify, omni). `apply.ts`
-     needs a `macos` branch for the launcher (the executable is
-     `Contents/MacOS/hune`, not `hune-bin` in the resource folder) and the
-     cleanup list (`.app` bundle contents);
-   - zip `Hune.app` (keeping executable bits and symlinks: `ditto -c -k
-     --keepParent`) as `Hune-<version>-macos-universal.zip`.
-2. Gatekeeper and signing:
-   - unsigned: testers right-click the app and choose **Open**, or run
-     `xattr -dr com.apple.quarantine /Applications/Hune.app`;
-   - later: Apple Developer ID, hardened runtime and notarisation
-     (`codesign`, `notarytool`, `stapler`).
-3. Updates: the signed update manifest check is portable (WebCrypto), but
-   `HuneUpdate`'s swap step is Windows-only; until a macOS swap exists, Mac
-   testers download the new zip by hand.
-4. CI: a `macos` runner smoke test (launch, Marionette, one page, console
-   clean), plus the checks that need no Windows input.
-5. What cannot be checked here (needs a real Mac): window chrome and theme,
-   spaces, split view, tab folders, keyboard shortcuts (Cmd), media, drag and
-   drop, menu bar, full screen, Dock icon, default browser registration.
+- Unsigned build: testers right-click `Hune.app` > **Open** (or
+  `xattr -dr com.apple.quarantine /Applications/Hune.app`).
+- Later: Apple Developer ID, hardened runtime and notarisation
+  (`codesign`, `notarytool`, `stapler`, 99 USD a year).
+
+## What remains / what needs a real Mac
+
+- The first workflow run: it may fail on the exact `Floorp.app` executable
+  name, `Info.plist` keys, Mach-O launcher strings, or a resource path that
+  differs from the Linux/Windows runtime folder. Each failure names the
+  step; fix on the runner.
+- `HuneUpdate` still has only the Windows swap step: Mac testers download
+  the new zip by hand until a macOS swap exists.
+- What cannot be checked from a Mac runner headless: window chrome and
+  theme, spaces, split view, tab folders, keyboard shortcuts (Cmd), media,
+  drag and drop, menu bar, full screen, Dock icon, default browser
+  registration. The testers checklist covers them.
 
 ## Tester checklist
 

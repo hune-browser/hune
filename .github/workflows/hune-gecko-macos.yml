@@ -1,0 +1,77 @@
+# Hune on Gecko: experimental macOS Hune.app (issue #140).
+#
+# Manual only (`gh workflow run hune-gecko-macos.yml --ref <branch>`), plus
+# pushes to main that touch the macOS packaging files. It mounts the locked
+# universal Floorp dmg with hdiutil, packages Hune.app with
+# hune/package.ts --target macos (iconutil, ditto) and smoke-tests the app
+# headless. The app is unsigned: testers open it with right-click > Open (or
+# xattr -dr com.apple.quarantine); see gecko/TESTER-mac.md.
+
+name: "Hune Gecko: macOS package"
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - gecko/hune/macos.ts
+      - gecko/hune/package.ts
+      - gecko/hune/apply.ts
+      - gecko/hune/smoke.ts
+      - gecko/floorp-runtime.lock.json
+      - .github/workflows/hune-gecko-macos.yml
+
+env:
+  DENO_DIR: ${{ github.workspace }}/../deno-dir
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hune-gecko-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: Hune.app
+    runs-on: macos-14
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: gecko
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            gecko
+            .github
+          persist-credentials: false
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+
+      - name: Install UI dependencies
+        run: deno install
+
+      - name: Format, lint and types first
+        run: deno run -A hune/check.ts --only format,lint,types
+
+      - name: Build UI and package Hune.app
+        run: deno run -A hune/package.ts --target macos
+
+      - name: Smoke test (headless start, profile in Application Support/Hune)
+        run: deno run -A hune/smoke.ts --target macos --url about:blank
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: hune-macos
+          path: |
+            gecko/_dist/hune-package/Hune-*-macos-universal.zip
+            gecko/_dist/hune-package/package-name.txt
+            gecko/_dist/hune-smoke
+          retention-days: 14
+          compression-level: 0
+          if-no-files-found: ignore

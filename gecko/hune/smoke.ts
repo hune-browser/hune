@@ -2,9 +2,10 @@
 //
 // Smoke test of a packaged Hune (hune/package.ts output): start it headless,
 // take a screenshot, and check that the profile went to Hune's own folder
-// (%APPDATA%\Hune on Windows, ~/.hune on Linux) and never to Floorp's.
+// (%APPDATA%\Hune on Windows, ~/.hune on Linux, ~/Library/Application
+// Support/Hune on macOS) and never to Floorp's.
 //
-//   deno run -A hune/smoke.ts [--target windows|linux] [--url https://example.org]
+//   deno run -A hune/smoke.ts [--target windows|linux|macos] [--url https://example.org]
 //
 // Writes _dist/hune-smoke/{shot.png,stdout.txt,result.json}. Exit code 1 on
 // failure.
@@ -26,11 +27,22 @@ function arg(name: string, fallback: string): string {
 
 const target = arg(
   "--target",
-  Deno.build.os === "windows" ? "windows" : "linux",
+  Deno.build.os === "windows"
+    ? "windows"
+    : Deno.build.os === "darwin"
+    ? "macos"
+    : "linux",
 );
 const url = arg("--url", "https://example.org/");
-const binDir = path.join(ROOT, "_dist", "hune-package", target, "Hune");
-const exe = path.join(binDir, target === "windows" ? "hune.exe" : "hune-bin");
+const macApp = path.join(ROOT, "_dist", "hune-package", "macos", "Hune.app");
+const binDir = target === "macos"
+  ? path.join(macApp, "Contents", "Resources")
+  : path.join(ROOT, "_dist", "hune-package", target, "Hune");
+const exe = target === "windows"
+  ? path.join(binDir, "hune.exe")
+  : target === "macos"
+  ? path.join(macApp, "Contents", "MacOS", "hune")
+  : path.join(binDir, "hune-bin");
 
 Deno.mkdirSync(OUT, { recursive: true });
 const env: Record<string, string> = { MOZ_CRASHREPORTER_DISABLE: "1" };
@@ -42,6 +54,19 @@ let floorpRoot: string;
 if (target === "windows") {
   profileRoot = path.join(sandbox.APPDATA, "Hune");
   floorpRoot = path.join(sandbox.APPDATA, "Floorp");
+} else if (target === "macos") {
+  profileRoot = path.join(
+    sandbox.HOME,
+    "Library",
+    "Application Support",
+    "Hune",
+  );
+  floorpRoot = path.join(
+    sandbox.HOME,
+    "Library",
+    "Application Support",
+    "Floorp",
+  );
 } else {
   profileRoot = path.join(sandbox.HOME, ".hune");
   floorpRoot = path.join(sandbox.HOME, ".floorp");

@@ -5,8 +5,9 @@ is not polished yet, and reports are what make the next build better.
 
 ## Installing an unsigned build
 
-1. Unzip `Hune-<version>-macos-universal.zip`, drag `Hune.app` to
-   Applications.
+1. Download `Hune-<version>-macos-universal.zip` from the latest run of the
+   **Hune Gecko: macOS package** workflow (Actions tab, artifacts:
+   `hune-macos`). Unzip it, drag `Hune.app` to Applications.
 2. If macOS says "Hune cannot be opened because the developer cannot be
    verified": right-click (or Control-click) `Hune.app`, choose **Open**,
    then **Open** again. Or, in Terminal:

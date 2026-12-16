@@ -46,6 +46,16 @@ import { minifyScripts } from "./minify.ts";
 import { takeOutPacks } from "./packs.ts";
 import { loadTable, rewriteRuntime } from "./rename.ts";
 import { assertResidue } from "./residue.ts";
+import {
+  hdiutilAttachArgs,
+  hdiutilDetachArgs,
+  MAC_ICONSET,
+  macBundleLayout,
+  MACOS_ICON_FILE,
+  macPackageName,
+  macRuntimeArtifact,
+  rewriteMacBundle,
+} from "./macos.ts";
 
 const ROOT = path.resolve(
   path.dirname(path.fromFileUrl(import.meta.url)),
@@ -149,6 +159,61 @@ function extract(archive: string, format: string, dest: string): void {
   }
 }
 
+/** Mounts the macOS runtime dmg read-only, copies its .app, unmounts it. */
+function extractMacApp(archive: string, destApp: string): void {
+  if (Deno.build.os !== "darwin") {
+    throw new Error("--target macos must run on macOS (hdiutil, ditto)");
+  }
+  const mount = Deno.makeTempDirSync({ prefix: "hune-mac-dmg-" });
+  try {
+    run("hdiutil", hdiutilAttachArgs(archive, mount));
+    try {
+      const app = [...Deno.readDirSync(mount)].find((e) =>
+        e.isDirectory && e.name.endsWith(".app")
+      );
+      if (!app) throw new Error(`no .app in the macOS runtime dmg: ${mount}`);
+      if (existsSync(destApp)) Deno.removeSync(destApp, { recursive: true });
+      run("ditto", [path.join(mount, app.name), destApp]);
+      log(`runtime app: ${app.name} -> ${path.basename(destApp)}`);
+    } finally {
+      run("hdiutil", hdiutilDetachArgs(mount));
+    }
+  } finally {
+    if (existsSync(mount)) Deno.removeSync(mount, { recursive: true });
+  }
+}
+
+/** Builds Contents/Resources/hune.icns with iconutil from Hune's PNG icons. */
+function buildMacIcon(binDir: string): void {
+  const iconsDir = path.join(ROOT, "hune", "branding", "icons");
+  const iconset = Deno.makeTempDirSync({ prefix: "hune-iconset-" });
+  try {
+    for (const entry of MAC_ICONSET) {
+      const src = path.join(iconsDir, entry.source);
+      const out = path.join(iconset, entry.file);
+      run("sips", [
+        "-z",
+        String(entry.size),
+        String(entry.size),
+        src,
+        "--out",
+        out,
+      ]);
+    }
+    const icns = path.join(binDir, `${MACOS_ICON_FILE}.icns`);
+    run("iconutil", ["-c", "icns", iconset, "-o", icns]);
+    // The runtime's own icon files would fail the Floorp name check.
+    for (const e of Deno.readDirSync(binDir)) {
+      if (/^(floorp|firefox).*\.icns$/i.test(e.name)) {
+        Deno.removeSync(path.join(binDir, e.name));
+      }
+    }
+    log(`icon: ${icns}`);
+  } finally {
+    if (existsSync(iconset)) Deno.removeSync(iconset, { recursive: true });
+  }
+}
+
 function applyFloorpPatches(binDir: string, target: Target): void {
   const dir = path.join(ROOT, "tools", "patches");
   const patches = [...Deno.readDirSync(dir)]
@@ -156,7 +221,8 @@ function applyFloorpPatches(binDir: string, target: Target): void {
     .filter((n) => n.endsWith(".patch"))
     .filter((n) => {
       const m = n.match(/\.(darwin|linux|windows)\.patch$/);
-      return !m || m[1] === target;
+      const platform = target === "macos" ? "darwin" : target;
+      return !m || m[1] === platform;
     })
     .sort();
   // The runtime sits inside the hune checkout: stop git from finding that
@@ -421,8 +487,12 @@ async function main(): Promise<void> {
     return;
   }
   const target = (arg("--target") ??
-    (Deno.build.os === "windows" ? "windows" : "linux")) as Target;
-  if (target !== "windows" && target !== "linux") {
+    (Deno.build.os === "windows"
+      ? "windows"
+      : Deno.build.os === "darwin"
+      ? "macos"
+      : "linux")) as Target;
+  if (target !== "windows" && target !== "linux" && target !== "macos") {
     throw new Error(`bad --target ${target}`);
   }
   const started = Date.now();
@@ -430,21 +500,32 @@ async function main(): Promise<void> {
   const lock = JSON.parse(
     Deno.readTextFileSync(path.join(ROOT, "floorp-runtime.lock.json")),
   );
-  const artifact = (lock.artifacts as LockArtifact[]).find(
-    (a) => a.platform === target && a.architecture === "x86_64",
-  );
-  if (!artifact) throw new Error(`no locked runtime for ${target}/x86_64`);
+  const artifact = target === "macos"
+    ? macRuntimeArtifact(lock.artifacts as LockArtifact[])
+    : (lock.artifacts as LockArtifact[]).find(
+      (a) => a.platform === target && a.architecture === "x86_64",
+    );
+  if (!artifact) throw new Error(`no locked runtime for ${target}`);
   log(
     `runtime: Firefox ${artifact.version} (${artifact.buildId}), ${artifact.asset.name}`,
   );
 
   const archive = await download(lock, artifact);
   const stage = path.join(OUT, target);
-  extract(archive, artifact.format, stage);
-  const binDir = path.join(stage, "floorp");
-  if (!existsSync(binDir)) {
-    throw new Error(`unexpected runtime layout in ${stage}`);
+  let appDir = "";
+  let binDir: string;
+  if (target === "macos") {
+    appDir = path.join(stage, "Hune.app");
+    extractMacApp(archive, appDir);
+    binDir = macBundleLayout(appDir).resources;
+  } else {
+    extract(archive, artifact.format, stage);
+    binDir = path.join(stage, "floorp");
+    if (!existsSync(binDir)) {
+      throw new Error(`unexpected runtime layout in ${stage}`);
+    }
   }
+  const version = huneVersion();
 
   if (!Deno.args.includes("--skip-ui-build")) {
     run("deno", ["task", "feles-build", "build", "--phase", "before-mach"]);
@@ -465,6 +546,10 @@ async function main(): Promise<void> {
     log: (m) => log(m),
     testPage: Deno.args.includes("--test-page"),
   });
+  if (target === "macos") {
+    buildMacIcon(binDir);
+    rewriteMacBundle(appDir, { version, log: (m) => log(m) });
+  }
   if (Deno.args.includes("--no-minify")) {
     log("scripts left as they are (--no-minify)");
   } else {
@@ -539,16 +624,28 @@ async function main(): Promise<void> {
     );
   }
 
-  const version = huneVersion();
-  const finalDir = path.join(stage, "Hune");
-  if (existsSync(finalDir)) Deno.removeSync(finalDir, { recursive: true });
-  Deno.renameSync(binDir, finalDir);
+  if (target === "macos" && !Deno.args.includes("--no-omni")) {
+    // The bundle's Info.plist lives next to Resources, not inside it.
+    const layout = macBundleLayout(appDir);
+    if (existsSync(layout.infoPlist)) {
+      const info = Deno.readTextFileSync(layout.infoPlist);
+      if (!info.includes("app.hunebrowser.hune")) {
+        throw new Error("Hune.app Info.plist was not rewritten");
+      }
+    }
+  }
+
+  const finalDir = target === "macos" ? binDir : path.join(stage, "Hune");
+  if (target !== "macos") {
+    if (existsSync(finalDir)) Deno.removeSync(finalDir, { recursive: true });
+    Deno.renameSync(binDir, finalDir);
+  }
   Deno.writeTextFileSync(
     path.join(finalDir, "HUNE-BUILD.txt"),
     [
       // The same folder goes into the zip and the installer: the line does
       // not say which (Settings > About showed "portable" when installed).
-      `Hune ${version} (${target} x86_64)`,
+      `Hune ${version} (${target} ${artifact.architecture})`,
       `Runtime: Firefox ${artifact.version}, build ${artifact.buildId}, ${lock.source.repository}@${lock.source.ref}`,
       `Built: ${new Date().toISOString()}`,
       "Licences: MPL-2.0. Hune is built on Floorp (Ablaze) and Mozilla Firefox.",
@@ -571,14 +668,21 @@ async function main(): Promise<void> {
     // packed folder, the one the zip and the installer hold.
     log(assertResidue(finalDir, target).line);
   }
-  const zipName = `Hune-${version}-${target}-x86_64-portable.zip`;
-  const zip = path.join(OUT, zipName);
-  if (existsSync(zip)) Deno.removeSync(zip);
-  if (Deno.build.os === "windows") {
-    // bsdtar (tar.exe, shipped with Windows 10+) writes zip with -a.
-    run(winTar(), ["-a", "-c", "-f", zip, "Hune"], stage);
+  let zip: string;
+  if (target === "macos") {
+    zip = path.join(OUT, macPackageName(version));
+    if (existsSync(zip)) Deno.removeSync(zip);
+    run("ditto", ["-c", "-k", "--keepParent", appDir, zip]);
   } else {
-    run("zip", ["-q", "-r", "-9", zip, "Hune"], stage);
+    const zipName = `Hune-${version}-${target}-x86_64-portable.zip`;
+    zip = path.join(OUT, zipName);
+    if (existsSync(zip)) Deno.removeSync(zip);
+    if (Deno.build.os === "windows") {
+      // bsdtar (tar.exe, shipped with Windows 10+) writes zip with -a.
+      run(winTar(), ["-a", "-c", "-f", zip, "Hune"], stage);
+    } else {
+      run("zip", ["-q", "-r", "-9", zip, "Hune"], stage);
+    }
   }
   const size = Deno.statSync(zip).size;
   log(
@@ -586,7 +690,10 @@ async function main(): Promise<void> {
       ((Date.now() - started) / 1000).toFixed(0)
     } s`,
   );
-  Deno.writeTextFileSync(path.join(OUT, "package-name.txt"), zipName);
+  Deno.writeTextFileSync(
+    path.join(OUT, "package-name.txt"),
+    path.basename(zip),
+  );
 }
 
 if (import.meta.main) {

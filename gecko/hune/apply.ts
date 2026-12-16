@@ -11,13 +11,14 @@
 import * as path from "@std/path";
 import { copySync, existsSync } from "@std/fs";
 import { applyLocaleBranding } from "./locales.ts";
+import { macBundleLayout, plistString } from "./macos.ts";
 import {
   PACK_LIST,
   type PackFile,
   parsePackList,
 } from "./chrome/modules/HunePacksCore.mjs";
 
-export type Target = "windows" | "linux";
+export type Target = "windows" | "linux" | "macos";
 
 const HUNE_DIR = path.dirname(path.fromFileUrl(import.meta.url));
 const PREF_BEGIN = "// --- Hune prefs begin (hune/prefs/*.js) ---";
@@ -530,10 +531,23 @@ function applyBranding(binDir: string, options: ApplyOptions): void {
  */
 function rebrandLauncher(binDir: string, options: ApplyOptions): void {
   const log = options.log ?? console.log;
-  const from = options.target === "windows" ? "floorp.exe" : "floorp-bin";
-  const to = options.target === "windows" ? "hune.exe" : "hune-bin";
-  const src = path.join(binDir, from);
-  const dst = path.join(binDir, to);
+  let dir = binDir;
+  let from = options.target === "windows" ? "floorp.exe" : "floorp-bin";
+  let to = options.target === "windows" ? "hune.exe" : "hune-bin";
+  if (options.target === "macos") {
+    // The app bundle: the executable sits in Contents/MacOS, its name in
+    // the Info.plist (Floorp.app ships floorp; Firefox's layout is firefox).
+    const appDir = path.resolve(binDir, "..", "..");
+    const layout = macBundleLayout(appDir);
+    const info = existsSync(layout.infoPlist)
+      ? Deno.readTextFileSync(layout.infoPlist)
+      : "";
+    from = plistString(info, "CFBundleExecutable") ?? "floorp";
+    to = "hune";
+    dir = layout.macos;
+  }
+  const src = path.join(dir, from);
+  const dst = path.join(dir, to);
   if (!existsSync(src)) {
     if (existsSync(dst)) {
       log(`[hune] launcher already rebranded (${to})`);
@@ -956,6 +970,7 @@ export const UNUSED_FILES: Record<string, string> = {
   "updater.exe":
     "Mozilla's MAR updater (UpdateService.sys.mjs): off by the DisableAppUpdate policy; Hune updates itself (HuneUpdate.sys.mjs)",
   "updater": "Linux build of the same updater",
+  "updater.app": "Mozilla's MAR updater app (macOS build of the same)",
   "updater.ini": "read by updater.exe only",
   "update-settings.ini": "MAR channel ids, read by updater.exe only",
   "precomplete": "file list of a complete MAR update, read by the updater",
@@ -1143,9 +1158,11 @@ if (import.meta.main) {
     );
     Deno.exit(2);
   }
-  const target: Target = existsSync(path.join(binDir, "floorp.exe")) ||
-      existsSync(path.join(binDir, "hune.exe"))
+  const target: Target = existsSync(path.join(binDir, "hune.exe")) ||
+      existsSync(path.join(binDir, "floorp.exe"))
     ? "windows"
+    : existsSync(path.join(binDir, "..", "Info.plist"))
+    ? "macos"
     : "linux";
   applyHune(path.resolve(binDir), {
     target,
