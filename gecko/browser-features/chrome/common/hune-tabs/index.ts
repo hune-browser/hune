@@ -39,6 +39,7 @@ import { onCleanup } from "solid-js";
 import { tr } from "../hune-theme/locale.ts";
 import { iconSvg } from "../hune-spaces/dialog.ts";
 import { tabsToSleep } from "./sleep.ts";
+import { closeClickTooEarly, cssMs } from "./closeguard.ts";
 import { closedKept, parseKept } from "./kept.ts";
 import { closedByUser, folderAway } from "./folders.ts";
 import { folderDropTarget } from "./drop.ts";
@@ -456,6 +457,47 @@ export default class HuneTabs extends NoraComponentBase {
     };
     strip.addEventListener("click", onRowClick);
 
+    // Icons only: a tab that is not in front (or any tab of a folder) has a
+    // close chip in the corner of its tile. A click within --hune-close-delay
+    // of the pointer reaching the chip was aimed at the tab: it selects it
+    // (#138). The tab in front shows an x in place of its favicon after the
+    // same rest, so it needs no guard.
+    const chipEnteredAt = new WeakMap<Element, number>();
+    const onChipEnter = (e: Event) => {
+      const chip = (e.target as Element).closest?.(".tab-close-button");
+      const from = (e as MouseEvent).relatedTarget as Node | null;
+      if (chip && !(from && chip.contains(from))) {
+        chipEnteredAt.set(chip, performance.now());
+      }
+    };
+    const onChipClick = (e: Event) => {
+      const chip = (e.target as Element).closest?.(".tab-close-button");
+      if (!chip || strip.hasAttribute("expanded")) return;
+      const tab = chip.closest("tab") as
+        | (XULElement & { selected?: boolean })
+        | null;
+      if (
+        !tab || (tab.selected && tab.parentElement?.localName !== "tab-group")
+      ) {
+        return;
+      }
+      const guard = cssMs(
+        getComputedStyle(doc.documentElement).getPropertyValue(
+          "--hune-close-delay",
+        ),
+      );
+      if (
+        !closeClickTooEarly(chipEnteredAt.get(chip), performance.now(), guard)
+      ) {
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      gb.selectedTab = tab;
+    };
+    strip.addEventListener("mouseover", onChipEnter, true);
+    strip.addEventListener("click", onChipClick, true);
+
     // An open folder takes a tab dropped anywhere on its plate (RC14, U5).
     const stopFolderDrop = folderDropTarget(strip);
 
@@ -793,6 +835,8 @@ export default class HuneTabs extends NoraComponentBase {
       strip.removeEventListener("TabGroupCollapse", onCollapse);
       strip.removeEventListener("TabGroupExpand", onExpand);
       strip.removeEventListener("click", onRowClick);
+      strip.removeEventListener("mouseover", onChipEnter, true);
+      strip.removeEventListener("click", onChipClick, true);
       stopFolderDrop();
       for (const t of sleepTimers.values()) clearTimeout(t);
       Services.prefs.removeObserver(SHOW_TAB_PREF, buttonsObserver);

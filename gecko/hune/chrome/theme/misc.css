@@ -759,8 +759,8 @@
 /* Hovered: the x shows after --hune-close-delay-row, so a click meant for
    the row cannot land on it (#138). */
 :root[hune-theme] #vertical-tabs .tabbrowser-tab:hover .tab-close-button {
-  transition: opacity 140ms var(--hune-ease-fade) var(--hune-close-delay-row, 150ms),
-    visibility 0s linear var(--hune-close-delay-row, 150ms);
+  transition: opacity 140ms var(--hune-ease-fade) var(--hune-close-delay-row),
+    visibility 0s linear var(--hune-close-delay-row);
 }
 
 :root[hune-theme] #vertical-tabs .tabbrowser-tab:not([selected], :hover) .tab-close-button {

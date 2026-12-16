@@ -482,6 +482,7 @@ import {
   checkTabsRc6,
   checkUndoToast,
 } from "./qa-rc6sidebar.ts";
+import { checkTabCloseDelay } from "./qa-close-delay.ts";
 import { checkBudget } from "./qa-budget.ts";
 import { checkPrivateSurfaces } from "./qa-private.ts";
 import { checkPrivateSpaces, checkSpacesRc10 } from "./qa-rc10spaces.ts";
@@ -907,6 +908,7 @@ async function main(): Promise<void> {
     await go("rc13-zoom", (d, f) => checkRc13Zoom(bin, d, f));
     await go("zoom-pan", (d, f) => checkZoomPan(bin, d, f));
     await go("labels-reveal", (d, f) => checkLabelsReveal(bin, d, f));
+    await go("tab-close-delay", (d, f) => checkTabCloseDelay(bin, d, f));
     await go("folder-plate", (d, f) => checkFolderPlate(bin, d, f));
     await go("folder-band", (d, f) => checkFolderBand(bin, d, f));
     await go("topbar-push", (d, f) => checkTopbarPush(bin, d, f));

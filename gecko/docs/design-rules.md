@@ -18,6 +18,7 @@ these rules are about how the pieces sit together.
 | 5 | A card has **one border**: one 1 px ring, on all four sides. | `compact-rings` |
 | 6 | A list inside a panel has no extra rule above its **first item**. | `history-rule` |
 | 7 | A panel that opens from a button opens **on click**, not on hover. | hand test |
+| 8 | On a tab tile (icons only), **status badges** (sleep, sound) sit at the top right of the favicon and the **close chip** at its top left; a click on the chip within `--hune-close-delay` of the pointer reaching it selects the tab. A new tile icon takes a free corner (the bottom ones), never these two. | `tab-close-delay`, `rule-hover-status` |
 
 ## 1. 8 px between a field and its neighbour
 

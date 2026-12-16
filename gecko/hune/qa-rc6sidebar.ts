@@ -323,7 +323,7 @@ export async function checkSidebarRc6(
       `return (async () => {
          const p = document.getElementById("tab-preview-panel");
          const thumb = p?.querySelector(".tab-preview-thumbnail-container");
-         const tab = [...document.querySelectorAll("#tabbrowser-tabs .tabbrowser-tab:not([pinned]):not([hidden])")].pop();
+         const tab = document.querySelector("#tabbrowser-tabs .tabbrowser-tab[selected]:not([pinned])") ?? [...document.querySelectorAll("#tabbrowser-tabs .tabbrowser-tab:not([pinned]):not([hidden])")].pop();
          const close = tab.querySelector(".tab-close-button");
          const idle = getComputedStyle(close).transitionDelay;
          InspectorUtils.addPseudoClassLock(tab, ":hover");

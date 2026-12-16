@@ -785,36 +785,106 @@
   z-index: 4;
 }
 
-/* Icons only: the close button takes the favicon's place on hover instead
-   of sitting over it, and is not there otherwise. */
+/* Icons only, where a tab's close button goes (#138). Two places, one rule:
+   status badges (sleep, sound) sit at the top right of the favicon, the
+   close chip at its top left, so a control that comes on hover never covers
+   a status (design rule 2). The chip speaks the sound badge's language:
+   13 px round, the frame's colour, a 1 px ring of the text colour at 10 %,
+   the text colour's ink.
+   - A tab that is not in front, or any tab of a folder: the chip is faint
+     while the tile is hovered and takes its full look under the pointer; the
+     favicon is never replaced and the centre of the tile never shows an x.
+     A click on the chip within --hune-close-delay of the pointer reaching it
+     selects the tab (hune-tabs/closeguard.ts).
+   - The tab in front, outside a folder: the favicon turns into an x after
+     --hune-close-delay of rest, since clicking the tab you are on is nearly
+     always meant to close it.
+   Not on touch: a tap sets :hover, and a second tap would close the tab. */
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]) .tab-close-button {
   display: flex !important;
-  visibility: hidden !important;
+  visibility: visible !important;
   position: absolute;
-  inset: 0;
-  margin: auto !important;
-  width: 22px;
-  height: 22px;
+  inset: 1px auto auto 1px;
+  margin: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box;
+  width: 13px;
+  height: 13px;
   align-items: center;
   justify-content: center;
-  transition: visibility 0s linear 0s !important;
+  border-radius: 50%;
+  background-color: var(--hune-frame) !important;
+  background-size: 7px !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--hune-text) 10%, transparent);
+  -moz-context-properties: fill !important;
+  fill: var(--hune-text) !important;
+  opacity: 0;
+  z-index: 3;
+  transition: opacity 140ms var(--hune-ease-fade) !important;
 }
 
-/* RC6 (O3): the close button comes only after the pointer has rested on
-   the tile for --hune-close-delay, so a quick pass or a click meant for
-   the tab never lands on it. */
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]):hover .tab-close-button {
-  visibility: visible !important;
-  transition: visibility 0s linear var(--hune-close-delay, 450ms) !important;
+/* A larger target than the 13 px it draws. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]) .tab-close-button::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
 }
 
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]) .tab-icon-stack {
-  transition: visibility 0s linear 0s;
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned])[selected] .tab-close-button {
+  background-color: color-mix(in srgb, var(--hune-tab-active), var(--hune-frame)) !important;
 }
 
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]):hover .tab-icon-stack {
-  visibility: hidden;
-  transition: visibility 0s linear var(--hune-close-delay, 450ms);
+@media (hover: hover) {
+  :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]):hover .tab-close-button {
+    opacity: .65;
+  }
+
+  :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]) .tab-close-button:hover {
+    opacity: 1;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--hune-text) 24%, transparent);
+  }
+
+  /* The tab in front: the favicon fades into an x in the middle. */
+  :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab[selected]:not([pinned]):not(tab-group > .tabbrowser-tab) .tab-close-button {
+    visibility: hidden !important;
+    inset: 0;
+    margin: auto !important;
+    width: 22px;
+    height: 22px;
+    background-size: 12px !important;
+    background-color: transparent !important;
+    box-shadow: none;
+    opacity: 0;
+    transition: opacity 140ms var(--hune-ease-fade), visibility 0s linear 0s !important;
+  }
+
+  :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab[selected]:not([pinned]):not(tab-group > .tabbrowser-tab) .tab-close-button::before {
+    content: none;
+  }
+
+  :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab[selected]:not([pinned]):not(tab-group > .tabbrowser-tab):hover .tab-close-button {
+    visibility: visible !important;
+    opacity: 1;
+    transition: opacity 140ms var(--hune-ease-fade) var(--hune-close-delay),
+      visibility 0s linear var(--hune-close-delay) !important;
+  }
+
+  :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab[selected]:not([pinned]):not(tab-group > .tabbrowser-tab) .tab-icon-stack > :is(.tab-icon-image, .tab-throbber, .tab-icon-pending) {
+    transition: opacity 140ms var(--hune-ease-fade);
+  }
+
+  :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab[selected]:not([pinned]):not(tab-group > .tabbrowser-tab):hover .tab-icon-stack > :is(.tab-icon-image, .tab-throbber, .tab-icon-pending) {
+    opacity: 0 !important;
+    transition: opacity 140ms var(--hune-ease-fade) var(--hune-close-delay);
+  }
+}
+
+@media (hover: none) {
+  :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]) .tab-close-button {
+    visibility: hidden !important;
+  }
 }
 
 /* RC13 (B7, Thomas): the close button takes the favicon's place, never the
