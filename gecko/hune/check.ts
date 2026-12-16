@@ -94,6 +94,7 @@ const STEPS: [string, string[]][] = [
   ["memory tests", ["test", "-A", "hune/memory_test.ts"]],
   ["speed prefs tests", ["test", "-A", "hune/speed_prefs_test.ts"]],
   ["idle tests", ["test", "-A", "hune/idle_test.ts"]],
+  ["macos tests", ["test", "-A", "hune/macos_test.ts"]],
   ["perfmon tests", ["test", "-A", "hune/perfmon_test.ts"]],
   ["migration tests", ["test", "-A", "hune/migrate-profile_test.ts"]],
   ["wallpaper tests", ["test", "-A", "hune/wallpaper_test.ts"]],
