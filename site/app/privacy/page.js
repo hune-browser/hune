@@ -32,7 +32,7 @@ export default function Privacy() {
             Hune sends no telemetry and no data about you to us. This page says what it does connect to, and what the
             website and the downloads server record.
           </p>
-          <p className="d-meta"><span>Last updated 2026-12-13</span></p>
+          <p className="d-meta"><span>Last updated 2026-12-16</span></p>
         </header>
 
         <div className="d-main" style={{ marginTop: 'clamp(40px, 6vw, 72px)' }}>
@@ -74,6 +74,7 @@ export default function Privacy() {
               <ul className="c-list">
                 <li><strong>uBlock Origin.</strong> Offered, and ticked by default, at the end of the welcome tour; it is also a switch in Settings. When kept, Hune fetches it from addons.mozilla.org. uBlock Origin then updates its own filter lists from the hosts its settings choose.</li>
                 <li><strong>Translation.</strong> The first translation of a language pair downloads the engine and model once from Mozilla. The page text is translated on your device and never leaves it.</li>
+                <li><strong>Report a problem.</strong> From Hune&rsquo;s menu, only when you press <em>Send</em>. The title, category, description, optional pseudo and contact, optional screenshot and, if <em>Send my information</em> is left ticked, the Hune version, system version/build/architecture, date, CPU count, GPU description, screen size and scale and active add-ons go to <code>report.hunebrowser.app</code>, a Cloudflare Worker that keeps them until they are published as a public GitHub issue by the <code>hune-reports</code> GitHub App (usually within a few minutes). The public issue shows the pseudo (or anonymous), the contact if given, the description, screenshot and the technical details sent, and the screenshot is served from the Worker to display it in the issue. Untick the box to send no technical details; leave pseudo and contact empty to stay anonymous. Nothing is sent in the background.</li>
                 <li><strong>Weather on the new tab page.</strong> Off. If you turn it on and type a city, the city name and then its coordinates are sent to open-meteo.com. No key, no cookie.</li>
                 <li><strong>Search suggestions.</strong> Off. Turning them on sends what you type in the address bar to your search engine.</li>
                 <li><strong>DNS over HTTPS.</strong> Off. The provider is your choice.</li>
