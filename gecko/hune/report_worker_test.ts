@@ -64,6 +64,7 @@ const REPORT = {
   title: "Map stays empty",
   category: "visual",
   description: "Open the page, the map is blank.",
+  pseudo: "sand",
   contact: "me@example.org",
   includeInfo: true,
   info: {
@@ -109,8 +110,9 @@ Deno.test("reports: a form is queued and the queue builds the issue", async () =
   assertEquals(items.length, 1);
   assertEquals(items[0].id, id);
   assertEquals(items[0].title, "Map stays empty");
-  assertEquals(items[0].labels, ["bug", "ui"]);
+  assertEquals(items[0].labels, ["bug", "ui", "hune-report"]);
   assert(items[0].body.includes("Open the page, the map is blank."));
+  assert(items[0].body.includes("- **Reported by:** sand"));
   assert(
     items[0].body.includes(
       "- **System version:** Windows 10.0 build 26100 (x86_64)",
@@ -151,6 +153,7 @@ Deno.test("reports: technical details are dropped when the box is unticked", asy
         ...REPORT,
         title: "Idea without info",
         category: "idea",
+        pseudo: "",
         contact: "",
         includeInfo: false,
         info: REPORT.info,
@@ -165,9 +168,10 @@ Deno.test("reports: technical details are dropped when the box is unticked", asy
     }),
     env,
   )).json() as unknown as QueueItem[];
-  assertEquals(items[0].labels, ["feature"]);
+  assertEquals(items[0].labels, ["feature", "hune-report"]);
   assert(items[0].body.includes("- **System information:** not sent"));
   assert(!items[0].body.includes("Windows 10.0"));
+  assert(items[0].body.includes("- **Reported by:** anonymous"));
   assert(items[0].body.includes("- **Contact:** anonymous"));
 });
 

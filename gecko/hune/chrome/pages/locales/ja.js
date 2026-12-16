@@ -1069,4 +1069,6 @@ globalThis.HuneLocales.ja = {
   "Could not capture the page. Add a screenshot instead.": "ページをキャプチャできませんでした。代わりにスクリーンショットを追加してください。",
   "Could not use this screenshot.": "このスクリーンショットを使用できませんでした。",
   "Screenshot is too large. Use an image under 4 MB.": "スクリーンショットが大きすぎます。4 MB 未満の画像を使用してください。",
+  "Pseudo (optional)": "ニックネーム（任意）",
+  "Shown on the public issue.": "公開 issue に表示されます。",
 };

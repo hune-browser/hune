@@ -1076,4 +1076,6 @@ globalThis.HuneLocales.ru = {
   "Could not capture the page. Add a screenshot instead.": "Не удалось сделать снимок страницы. Добавьте снимок экрана вручную.",
   "Could not use this screenshot.": "Не удалось использовать этот снимок экрана.",
   "Screenshot is too large. Use an image under 4 MB.": "Снимок экрана слишком большой. Используйте изображение меньше 4 МБ.",
+  "Pseudo (optional)": "Псевдоним (необязательно)",
+  "Shown on the public issue.": "Показывается в публичной задаче.",
 };

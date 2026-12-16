@@ -1069,4 +1069,6 @@ globalThis.HuneLocales.ko = {
   "Could not capture the page. Add a screenshot instead.": "페이지를 캡처할 수 없습니다. 대신 스크린샷을 추가하세요.",
   "Could not use this screenshot.": "이 스크린샷을 사용할 수 없습니다.",
   "Screenshot is too large. Use an image under 4 MB.": "스크린샷이 너무 큽니다. 4MB 미만의 이미지를 사용하세요.",
+  "Pseudo (optional)": "닉네임(선택)",
+  "Shown on the public issue.": "공개 issue에 표시됩니다.",
 };

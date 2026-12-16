@@ -12,6 +12,7 @@ import {
   buildReport,
   categoryOf,
   MAX_SCREENSHOT,
+  REPORT_LABEL,
 } from "../chrome/modules/HuneFeedbackCore.mjs";
 
 const RATE_LIMIT = 8;
@@ -132,7 +133,7 @@ async function queue(request, env, url) {
     items.push({
       id,
       title: report.title,
-      labels: categoryOf(report.category).labels,
+      labels: [...categoryOf(report.category).labels, REPORT_LABEL],
       body,
     });
   }

@@ -1075,4 +1075,6 @@ globalThis.HuneLocales.ar = {
   "Could not capture the page. Add a screenshot instead.": "تعذر التقاط الصفحة. أضف لقطة شاشة بدلاً من ذلك.",
   "Could not use this screenshot.": "تعذر استخدام لقطة الشاشة هذه.",
   "Screenshot is too large. Use an image under 4 MB.": "لقطة الشاشة كبيرة جدًا. استخدم صورة أقل من 4 ميغابايت.",
+  "Pseudo (optional)": "اسم مستعار (اختياري)",
+  "Shown on the public issue.": "يظهر في الـ issue العامة.",
 };

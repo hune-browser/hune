@@ -1074,4 +1074,6 @@ globalThis.HuneLocales.pt = {
   "Could not capture the page. Add a screenshot instead.": "Não foi possível capturar a página. Adicione uma captura em vez disso.",
   "Could not use this screenshot.": "Não foi possível usar esta captura.",
   "Screenshot is too large. Use an image under 4 MB.": "A captura é demasiado grande. Use uma imagem com menos de 4 MB.",
+  "Pseudo (optional)": "Pseudo (opcional)",
+  "Shown on the public issue.": "Mostrado na issue pública.",
 };

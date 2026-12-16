@@ -10,7 +10,9 @@
 export const REPORT_ENDPOINT = "https://report.hunebrowser.app/report";
 export const MAX_TITLE = 120;
 export const MAX_DESCRIPTION = 5000;
+export const MAX_PSEUDO = 80;
 export const MAX_CONTACT = 200;
+export const REPORT_LABEL = "hune-report";
 export const MAX_FIELD = 300;
 export const MAX_ADDONS = 2000;
 export const MAX_SCREENSHOT = 4 * 1024 * 1024;
@@ -96,6 +98,7 @@ export function buildReport(raw = {}) {
   const description = cleanText(raw.description, MAX_DESCRIPTION, true);
   if (!title || !description) return null;
   const category = categoryOf(raw.category).id;
+  const pseudo = cleanText(raw.pseudo, MAX_PSEUDO);
   const contact = cleanText(raw.contact, MAX_CONTACT);
   const includeInfo = raw.includeInfo !== false;
   let info = null;
@@ -110,7 +113,7 @@ export function buildReport(raw = {}) {
       addons: cleanText(raw.info.addons, MAX_ADDONS, true),
     };
   }
-  return { title, category, description, contact, includeInfo, info };
+  return { title, category, description, pseudo, contact, includeInfo, info };
 }
 
 /** The Markdown GitHub issue body for a sanitized report. */
@@ -124,6 +127,7 @@ export function buildIssueBody(report, opts = {}) {
     "### Details",
     "",
     `- **Category:** ${cat.label}`,
+    `- **Reported by:** ${report.pseudo || "anonymous"}`,
   ];
   if (report.includeInfo && report.info) {
     const info = report.info;

@@ -1,10 +1,17 @@
 # Reports from Hune's Report a problem form (issue #24): every five minutes
-# the bot opens the reports queued by the Cloudflare Worker (hune-report)
-# through github.token. Users need no GitHub account; the Worker holds the
+# the hune-reports GitHub App opens the reports queued by the Cloudflare
+# Worker (hune-report). Users need no GitHub account; the Worker holds the
 # reports and screenshots, this workflow only creates the public issues.
+# Every issue carries the hune-report label and a sequential Hune report
+# number in its title, so reports can be counted apart from the repo's own
+# issues.
 #
-# Needs the repository variable HUNE_REPORT_URL (the Worker origin) and the
-# secret HUNE_REPORT_QUEUE_TOKEN (the Worker's QUEUE_TOKEN).
+# Needs the repository variable HUNE_REPORT_URL (the Worker origin), the
+# secret HUNE_REPORT_QUEUE_TOKEN (the Worker's QUEUE_TOKEN), and for the
+# hune-reports identity the secrets HUNE_REPORTS_APP_ID and
+# HUNE_REPORTS_APP_KEY (the App's private key). Without the App secrets the
+# workflow falls back to github.token and warns; issues then show
+# github-actions[bot].
 
 name: "Hune: reports"
 
@@ -27,36 +34,79 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Is the reports App configured?
+        id: hasapp
+        env:
+          HAS_APP: ${{ secrets.HUNE_REPORTS_APP_ID != '' && secrets.HUNE_REPORTS_APP_KEY != '' }}
+        run: echo "ok=$HAS_APP" >> "$GITHUB_OUTPUT"
+
+      - name: Reports App token
+        id: app
+        if: steps.hasapp.outputs.ok == 'true'
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.HUNE_REPORTS_APP_ID }}
+          private-key: ${{ secrets.HUNE_REPORTS_APP_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-issues: write
+
       - name: Open queued reports as GitHub issues
         env:
-          GH_TOKEN: ${{ github.token }}
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+          DEFAULT_TOKEN: ${{ github.token }}
+          HAS_APP: ${{ steps.hasapp.outputs.ok }}
+          APP_OUTCOME: ${{ steps.app.outcome }}
           HUNE_REPORT_QUEUE_TOKEN: ${{ secrets.HUNE_REPORT_QUEUE_TOKEN }}
           HUNE_REPORT_URL: ${{ vars.HUNE_REPORT_URL }}
         run: |
           set -euo pipefail
+          export GH_TOKEN="${APP_TOKEN:-$DEFAULT_TOKEN}"
           if [ -z "${HUNE_REPORT_QUEUE_TOKEN:-}" ] || [ -z "${HUNE_REPORT_URL:-}" ]; then
             echo "::warning::HUNE_REPORT_QUEUE_TOKEN or HUNE_REPORT_URL is not set; no reports opened"
             exit 0
           fi
+          if [ "${HAS_APP:-}" != "true" ]; then
+            echo "::warning::HUNE_REPORTS_APP_ID / HUNE_REPORTS_APP_KEY are not set; reports open as github-actions[bot]"
+          elif [ "${APP_OUTCOME:-}" != "success" ]; then
+            echo "::warning::The hune-reports App token could not be created; reports open as github-actions[bot]"
+          fi
+          gh label create hune-report --repo "$GITHUB_REPOSITORY" \
+            --color "1D9BF0" --description "Report sent from Hune" --force \
+            > /dev/null 2>&1 || true
           work="$(mktemp -d)"
           curl -fsS --retry 3 \
             -H "Authorization: Bearer $HUNE_REPORT_QUEUE_TOKEN" \
             "$HUNE_REPORT_URL/queue" -o "$work/queue.json"
-          jq -c '.[]' "$work/queue.json" | while IFS= read -r item; do
+          last="$(gh issue list --repo "$GITHUB_REPOSITORY" \
+            --label hune-report --state all --limit 1000 --json title \
+            --jq '.[].title' 2>/dev/null \
+            | sed -n 's/^\[Hune report #\([0-9][0-9]*\)\].*/\1/p' \
+            | sort -n | tail -n 1 || true)"
+          next=$(( ${last:-0} + 1 ))
+          while IFS= read -r item; do
+            if [ -z "$item" ]; then continue; fi
             id="$(jq -r '.id' <<<"$item")"
             title="$(jq -r '.title' <<<"$item")"
             jq -r '.body' <<<"$item" > "$work/body.md"
+            {
+              echo "> **Hune report #$next**"
+              echo
+              cat "$work/body.md"
+            } > "$work/body-final.md"
             labels=()
             while IFS= read -r label; do
               if [ -n "$label" ]; then labels+=(--label "$label"); fi
             done < <(jq -r '.labels[]?' <<<"$item")
-            echo "Opening report $id: $title"
+            echo "Opening Hune report #$next ($id): $title"
             if gh issue create --repo "$GITHUB_REPOSITORY" \
-              --title="$title" --body-file "$work/body.md" "${labels[@]}"; then
+              --title="[Hune report #$next] $title" \
+              --body-file "$work/body-final.md" "${labels[@]}"; then
+              next=$(( next + 1 ))
               curl -fsS -X POST \
                 -H "Authorization: Bearer $HUNE_REPORT_QUEUE_TOKEN" \
                 "$HUNE_REPORT_URL/queue/$id/done" > /dev/null
             else
               echo "::warning::Could not open an issue for report $id; it stays queued"
             fi
-          done
+          done < <(jq -c '.[]' "$work/queue.json")

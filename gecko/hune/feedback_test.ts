@@ -12,6 +12,7 @@ import {
   buildReport,
   CATEGORIES,
   categoryOf,
+  MAX_PSEUDO,
   MAX_TITLE,
   platformLabel,
   platformVersionFromUA,
@@ -87,6 +88,7 @@ Deno.test("feedback: the payload keeps only what the form shows", () => {
     title: "  Map stays empty  ",
     category: "visual",
     description: "  Open the page.\nThe map is blank.  ",
+    pseudo: "  sand  ",
     contact: " me@example.org ",
     includeInfo: true,
     info: INFO,
@@ -96,13 +98,22 @@ Deno.test("feedback: the payload keeps only what the form shows", () => {
   assertEquals(report.title, "Map stays empty");
   assertEquals(report.category, "visual");
   assertEquals(report.description, "Open the page.\nThe map is blank.");
+  assertEquals(report.pseudo, "sand");
   assertEquals(report.contact, "me@example.org");
   assertEquals(report.info.version, "1.0.1");
   assertEquals(buildReport({ title: "", description: "x" }), null);
   assertEquals(buildReport({ title: "x", description: " " }), null);
-  const short = buildReport({ title: "x".repeat(300), description: "ok" });
+  const short = buildReport({
+    title: "x".repeat(300),
+    description: "ok",
+    pseudo: "p".repeat(200),
+  });
   assert(short);
   assertEquals(short.title.length, MAX_TITLE);
+  assertEquals(short.pseudo.length, MAX_PSEUDO);
+  const unnamed = buildReport({ title: "x", description: "ok" });
+  assert(unnamed);
+  assertEquals(unnamed.pseudo, "");
   // Unticked: no technical details leave the device.
   const off = buildReport({
     title: "No info",
@@ -121,6 +132,7 @@ Deno.test("feedback: the issue body shows the report and its details", () => {
     title: "Map stays empty",
     category: "visual",
     description: "Open the page.\nThe map is blank.",
+    pseudo: "sand",
     contact: "me@example.org",
     includeInfo: true,
     info: INFO,
@@ -132,6 +144,7 @@ Deno.test("feedback: the issue body shows the report and its details", () => {
   assert(body.includes("### Reported from Hune"));
   assert(body.includes("Open the page.\nThe map is blank."));
   assert(body.includes("- **Category:** Visual"));
+  assert(body.includes("- **Reported by:** sand"));
   assert(body.includes("- **Hune version:** 1.0.1"));
   assert(
     body.includes("- **System version:** Windows 10.0 build 26100 (x86_64)"),
@@ -155,6 +168,7 @@ Deno.test("feedback: the issue body shows the report and its details", () => {
     }),
   );
   assert(anonymous.includes("- **System information:** not sent"));
+  assert(anonymous.includes("- **Reported by:** anonymous"));
   assert(anonymous.includes("- **Contact:** anonymous"));
   assert(!anonymous.includes("Windows 10.0"));
   assert(!/Firefox|Floorp|Mozilla/.test(body + anonymous));
@@ -170,6 +184,7 @@ Deno.test("feedback: the page, route and menu item are wired", async () => {
   for (
     const id of [
       'id="title"',
+      'id="pseudo"',
       'id="description"',
       'id="categories"',
       'id="capture"',

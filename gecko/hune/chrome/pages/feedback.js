@@ -239,6 +239,7 @@
       title: $("title").value,
       category,
       description: $("description").value,
+      pseudo: $("pseudo").value,
       contact: $("info-contact").value,
       includeInfo,
       info: {

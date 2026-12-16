@@ -1067,4 +1067,6 @@ globalThis.HuneLocales.zh = {
   "Could not capture the page. Add a screenshot instead.": "无法捕获页面。请改为添加截图。",
   "Could not use this screenshot.": "无法使用此截图。",
   "Screenshot is too large. Use an image under 4 MB.": "截图过大。请使用小于 4 MB 的图片。",
+  "Pseudo (optional)": "昵称（可选）",
+  "Shown on the public issue.": "显示在公开 issue 中。",
 };

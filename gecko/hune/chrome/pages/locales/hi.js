@@ -1075,4 +1075,6 @@ globalThis.HuneLocales.hi = {
   "Could not capture the page. Add a screenshot instead.": "पेज कैप्चर नहीं हो सका। इसके बजाय स्क्रीनशॉट जोड़ें।",
   "Could not use this screenshot.": "इस स्क्रीनशॉट का उपयोग नहीं किया जा सका।",
   "Screenshot is too large. Use an image under 4 MB.": "स्क्रीनशॉट बहुत बड़ा है। 4 MB से छोटी छवि का उपयोग करें।",
+  "Pseudo (optional)": "उपनाम (वैकल्पिक)",
+  "Shown on the public issue.": "सार्वजनिक issue में दिखाया जाता है।",
 };
