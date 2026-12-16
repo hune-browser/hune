@@ -197,9 +197,13 @@ function unpackMacOmni(appDir: string): void {
     if (!existsSync(archive)) {
       throw new Error(`macOS runtime archive not found: ${archive}`);
     }
+    // Each archive unpacks into its own folder: Resources/omni.ja holds the
+    // GRE files (chrome/, modules/), Resources/browser/omni.ja the browser
+    // files (browser/chrome/, browser/modules/).
+    const dest = path.join(layout.resources, path.dirname(rel));
     // unzip exits 1 on omni.ja's zip warnings with every file extracted.
     const out = new Deno.Command("unzip", {
-      args: ["-q", "-o", archive, "-d", layout.resources],
+      args: ["-q", "-o", archive, "-d", dest],
       stdout: "null",
       stderr: "piped",
     }).outputSync();
@@ -207,6 +211,9 @@ function unpackMacOmni(appDir: string): void {
       throw new Error(
         `cannot unpack ${archive}: ${new TextDecoder().decode(out.stderr)}`,
       );
+    }
+    if (!existsSync(path.join(dest, "chrome", "chrome.manifest"))) {
+      throw new Error(`unzip extracted nothing from ${archive}`);
     }
     Deno.removeSync(archive);
     log(`unpacked ${rel}`);
