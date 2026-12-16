@@ -223,7 +223,10 @@ function unpackMacOmni(appDir: string): void {
 /** Builds Contents/Resources/hune.icns with iconutil from Hune's PNG icons. */
 function buildMacIcon(binDir: string): void {
   const iconsDir = path.join(ROOT, "hune", "branding", "icons");
-  const iconset = Deno.makeTempDirSync({ prefix: "hune-iconset-" });
+  const temp = Deno.makeTempDirSync({ prefix: "hune-iconset-" });
+  // iconutil requires an .iconset suffix on the folder.
+  const iconset = path.join(temp, "hune.iconset");
+  Deno.mkdirSync(iconset);
   try {
     for (const entry of MAC_ICONSET) {
       const src = path.join(iconsDir, entry.source);
@@ -247,7 +250,7 @@ function buildMacIcon(binDir: string): void {
     }
     log(`icon: ${icns}`);
   } finally {
-    if (existsSync(iconset)) Deno.removeSync(iconset, { recursive: true });
+    if (existsSync(temp)) Deno.removeSync(temp, { recursive: true });
   }
 }
 
