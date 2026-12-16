@@ -898,6 +898,14 @@
   z-index: 4 !important;
 }
 
+/* Hovered, the tile's tint is the badge's own colour: the sound badge steps
+   one shade darker so it stays a disc and does not melt into the tile. */
+@media (hover: hover) {
+  :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned], [selected]):hover .tab-icon-overlay {
+    background-color: color-mix(in srgb, var(--hune-frame), var(--hune-text) 8%) !important;
+  }
+}
+
 /* ------------------------------------------------------------ RC6: previews */
 
 /* A folded folder's list of tabs on hover (Firefox's group preview): long
