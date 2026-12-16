@@ -11,6 +11,15 @@ name: "Hune Gecko: macOS package"
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - gecko/hune/macos.ts
+      - gecko/hune/package.ts
+      - gecko/hune/apply.ts
+      - gecko/hune/smoke.ts
+      - gecko/floorp-runtime.lock.json
+      - .github/workflows/hune-gecko-macos.yml
   push:
     branches: [main]
     paths:
