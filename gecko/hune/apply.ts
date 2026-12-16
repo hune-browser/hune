@@ -957,7 +957,11 @@ function applyRuntimeFixes(binDir: string, options: ApplyOptions): void {
     const file = path.join(binDir, fix.file);
     const text = existsSync(file) ? Deno.readTextFileSync(file) : "";
     if (text.includes(fix.from)) {
-      Deno.writeTextFileSync(file, text.replace(fix.from, fix.to));
+      // A universal macOS build repeats the section once per architecture.
+      Deno.writeTextFileSync(
+        file,
+        text.replaceAll(fix.from, fix.to),
+      );
       log(`[hune] runtime fix: ${fix.file}`);
     } else if (!text.includes(fix.to)) {
       log(`[hune] runtime fix skipped, text not found: ${fix.file}`);
