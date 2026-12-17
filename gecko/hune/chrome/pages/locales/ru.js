@@ -1049,4 +1049,7 @@ globalThis.HuneLocales.ru = {
   "Cannot come in: {list}.": "Нельзя импортировать: {list}.",
   "Passwords come in through a file you export from the browser.": "Пароли переносятся через файл, который вы экспортируете из браузера.",
   "Folders keep only their top level.": "Папки сохраняют только верхний уровень.",
+  "Pages without visits are not imported.": "Страницы без посещений не импортируются.",
+  "Only valid cookies of the default container come in.": "Импортируются только действующие cookie из контейнера по умолчанию.",
+  "The browser's own default bookmarks are not imported.": "Закладки браузера по умолчанию не импортируются.",
 };

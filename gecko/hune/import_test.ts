@@ -28,6 +28,7 @@ import {
   browserKeyOfProgId,
   chromiumExtension,
   chromiumExtensionName,
+  chromiumPasswordsViaCsv,
   createIconTally,
   createPasswordStep,
   dataUrlOf,
@@ -68,6 +69,7 @@ import {
   MAX_VISITS_PER_PAGE,
   mergeArcSeen,
   newArcSalt,
+  normalizePasswordCsv,
   parseArcSidebar,
   parseIconLinks,
   rankSources,
@@ -2775,6 +2777,7 @@ Deno.test("import: every browser the importer can list has a capability entry, a
       can: ["bookmarks", "history", "passwords"],
       cannot: ["tabs", "cookies"],
       csv: true,
+      notes: ["visits"],
     },
   );
   // Arc: experimental, one level of folders.
@@ -2802,6 +2805,9 @@ Deno.test("import: every browser the importer can list has a capability entry, a
 
 Deno.test("import: the capability note strings are in every language", () => {
   const keys = [
+    "Pages without visits are not imported.",
+    "Only valid cookies of the default container come in.",
+    "The browser's own default bookmarks are not imported.",
     "Experimental.",
     "Can come in: {list}.",
     "Cannot come in: {list}.",
@@ -2828,4 +2834,48 @@ Deno.test("import: the capability note strings are in every language", () => {
     );
     for (const k of keys) assert(text.includes(`"${k}": "`), `${l}: ${k}`);
   }
+});
+
+Deno.test("import: on Windows every Chromium-family browser gives its passwords through a file, never the migrator", () => {
+  // Chrome and Edge 127+ use app-bound encryption: the migrator imports none
+  // and still says it succeeded.
+  assertEquals(chromiumPasswordsViaCsv("WINNT", false), true);
+  assertEquals(chromiumPasswordsViaCsv("WINNT", true), true);
+  assertEquals(chromiumPasswordsViaCsv("Darwin", false), false);
+  assertEquals(chromiumPasswordsViaCsv("Darwin", true), true);
+  const src = Deno.readTextFileSync(
+    new URL("./chrome/pages/import.js", import.meta.url),
+  );
+  assert(
+    src.includes(
+      "core.chromiumPasswordsViaCsv(OS, migrator.showsManualPasswordImport)",
+    ),
+  );
+  // A passwords row on the file path is never sent to the migrator.
+  assert(src.includes('!(k === "passwords" && profile.csvPasswords)'));
+});
+
+Deno.test("import: a passwords file with a byte-order mark or semicolons is put in the form LoginCSVImport reads (fake data)", () => {
+  const comma =
+    "name,url,username,password,note\r\nex,https://ex.example/,ann,s3cret,\r\n";
+  const same = normalizePasswordCsv(comma);
+  assertEquals([same.changed, same.rows, same.text], [false, 1, comma]);
+  const bom = normalizePasswordCsv("﻿" + comma);
+  assertEquals([bom.changed, bom.text, bom.rows], [true, comma, 1]);
+  const semi = normalizePasswordCsv(
+    '﻿name;url;username;password;note\r\nex;https://ex.example/;ann;pa,ss;\r\nq;https://q.example/;bo;"a;b""c";mémo\r\n',
+  );
+  assertEquals(semi.rows, 2);
+  assertEquals(
+    semi.text,
+    'name,url,username,password,note\r\nex,https://ex.example/,ann,"pa,ss",\r\nq,https://q.example/,bo,"a;b""c",mémo\r\n',
+  );
+  // A site marked "never save" has no password: not an entry.
+  const never = normalizePasswordCsv(
+    "name,url,username,password\nnever,https://never.example/,,\nok,https://ok.example/,u,p\n",
+  );
+  assertEquals(never.rows, 1);
+  assertEquals(never.text.includes("never.example"), false);
+  assertEquals(normalizePasswordCsv("").rows, 0);
+  assertEquals(normalizePasswordCsv(undefined).changed, false);
 });

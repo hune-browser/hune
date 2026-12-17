@@ -77,6 +77,9 @@
     if (c.cannot.length) parts.push(fmt("Cannot come in: {list}.", { list: c.cannot.map(label).join(", ") }));
     if (c.csv) parts.push(t("Passwords come in through a file you export from the browser."));
     if (c.topFolders) parts.push(t("Folders keep only their top level."));
+    if (c.notes.includes("visits")) parts.push(t("Pages without visits are not imported."));
+    if (c.notes.includes("cookies")) parts.push(t("Only valid cookies of the default container come in."));
+    if (c.notes.includes("defaultBookmarks")) parts.push(t("The browser's own default bookmarks are not imported."));
     return parts.join(" ");
   }
 
@@ -346,7 +349,7 @@
           const used = dated === null && !sidebar
             ? undefined
             : Math.max(dated ?? 0, sidebar ? await mtime(sidebar) : 0);
-          const csv = migrator.showsManualPasswordImport;
+          const csv = core.chromiumPasswordsViaCsv(OS, migrator.showsManualPasswordImport);
           if (csv && !kinds.includes("passwords")) kinds.push("passwords");
           kinds = KINDS.map(([k]) => k).filter((k) => kinds.includes(k));
           const chromiumExtensions = await chromiumExtensionList(key, p?.id);
@@ -1022,7 +1025,23 @@
 
   async function importPasswordPath(path) {
     const { LoginCSVImport } = load("resource://gre/modules/LoginCSVImport.sys.mjs");
-    const summary = await LoginCSVImport.importFromCSV(path);
+    // The file is read here: a byte-order mark or semicolons (French-locale
+    // exports) and rows without a password are put right in a temporary copy,
+    // deleted at once. Nothing of its content is logged.
+    let file = path;
+    let tmp = null;
+    const fixed = core.normalizePasswordCsv(await IOUtils.readUTF8(path));
+    if (fixed.changed) {
+      tmp = PathUtils.join(PathUtils.tempDir, `hune-passwords-${Date.now()}.csv`);
+      await IOUtils.writeUTF8(tmp, fixed.text);
+      file = tmp;
+    }
+    let summary;
+    try {
+      summary = await LoginCSVImport.importFromCSV(file);
+    } finally {
+      if (tmp) await IOUtils.remove(tmp, { ignoreAbsent: true }).catch(() => {});
+    }
     let added = 0;
     let updated = 0;
     for (const entry of summary) {

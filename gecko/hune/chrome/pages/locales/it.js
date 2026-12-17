@@ -1047,4 +1047,7 @@ globalThis.HuneLocales.it = {
   "Cannot come in: {list}.": "Non si può importare: {list}.",
   "Passwords come in through a file you export from the browser.": "Le password arrivano da un file che esporti dal browser.",
   "Folders keep only their top level.": "Le cartelle mantengono solo il primo livello.",
+  "Pages without visits are not imported.": "Le pagine senza visite non vengono importate.",
+  "Only valid cookies of the default container come in.": "Vengono importati solo i cookie validi del contenitore predefinito.",
+  "The browser's own default bookmarks are not imported.": "I segnalibri predefiniti del browser non vengono importati.",
 };

@@ -1048,4 +1048,7 @@ globalThis.HuneLocales.hi = {
   "Cannot come in: {list}.": "आयात नहीं किया जा सकता: {list}।",
   "Passwords come in through a file you export from the browser.": "पासवर्ड उस फ़ाइल से आते हैं जिसे आप ब्राउज़र से निर्यात करते हैं।",
   "Folders keep only their top level.": "फ़ोल्डर केवल अपना शीर्ष स्तर रखते हैं।",
+  "Pages without visits are not imported.": "बिना विज़िट वाले पेज आयात नहीं किए जाते।",
+  "Only valid cookies of the default container come in.": "केवल डिफ़ॉल्ट कंटेनर की मान्य कुकीज़ आयात होती हैं।",
+  "The browser's own default bookmarks are not imported.": "ब्राउज़र के अपने डिफ़ॉल्ट बुकमार्क आयात नहीं किए जाते।",
 };

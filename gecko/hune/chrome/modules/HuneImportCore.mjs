@@ -1633,6 +1633,8 @@ export const IMPORT_KIND_ORDER = [
 ];
 
 const CHROMIUM_CANNOT = ["cookies", "tabs"];
+const CHROMIUM = { cannot: CHROMIUM_CANNOT, notes: ["visits"] };
+const GECKO_NOTES = ["cookies", "defaultBookmarks"];
 
 /**
  * What each browser's import cannot bring, and what to say about it: what
@@ -1643,24 +1645,24 @@ const CHROMIUM_CANNOT = ["cookies", "tabs"];
  * can list has an entry (a test keeps it so).
  */
 export const IMPORT_CAPABILITIES = {
-  firefox: { cannot: [] },
-  librewolf: { cannot: [] },
-  waterfox: { cannot: [] },
-  zen: { cannot: [] },
-  chrome: { cannot: CHROMIUM_CANNOT },
-  "chrome-beta": { cannot: CHROMIUM_CANNOT },
-  "chrome-dev": { cannot: CHROMIUM_CANNOT },
-  canary: { cannot: CHROMIUM_CANNOT },
-  chromium: { cannot: CHROMIUM_CANNOT },
-  "chromium-edge": { cannot: CHROMIUM_CANNOT },
-  "chromium-edge-beta": { cannot: CHROMIUM_CANNOT },
-  "chromium-360se": { cannot: CHROMIUM_CANNOT },
-  brave: { cannot: CHROMIUM_CANNOT },
-  vivaldi: { cannot: CHROMIUM_CANNOT },
-  opera: { cannot: CHROMIUM_CANNOT },
-  "opera-gx": { cannot: CHROMIUM_CANNOT },
-  safari: { cannot: CHROMIUM_CANNOT },
-  arc: { cannot: CHROMIUM_CANNOT, experimental: true, topFolders: true },
+  firefox: { cannot: [], notes: GECKO_NOTES },
+  librewolf: { cannot: [], notes: GECKO_NOTES },
+  waterfox: { cannot: [], notes: GECKO_NOTES },
+  zen: { cannot: [], notes: GECKO_NOTES },
+  chrome: CHROMIUM,
+  "chrome-beta": CHROMIUM,
+  "chrome-dev": CHROMIUM,
+  canary: CHROMIUM,
+  chromium: CHROMIUM,
+  "chromium-edge": CHROMIUM,
+  "chromium-edge-beta": CHROMIUM,
+  "chromium-360se": CHROMIUM,
+  brave: CHROMIUM,
+  vivaldi: CHROMIUM,
+  opera: CHROMIUM,
+  "opera-gx": CHROMIUM,
+  safari: CHROMIUM,
+  arc: { ...CHROMIUM, experimental: true, topFolders: true },
 };
 
 /**
@@ -1675,6 +1677,7 @@ export function importCapabilities(key, kinds, csvPasswords) {
   const offered = Array.isArray(kinds) ? kinds : [];
   return {
     experimental: entry.experimental === true,
+    notes: entry.notes ?? [],
     topFolders: entry.topFolders === true,
     can: IMPORT_KIND_ORDER.filter((k) => offered.includes(k)),
     cannot: IMPORT_KIND_ORDER.filter((k) =>
@@ -2164,4 +2167,78 @@ export function linkSpacesRows(sourceKey, kinds, rows, onChange) {
     });
   }
   return true;
+}
+
+
+/**
+ * Whether a Chromium-family browser's passwords come through an exported
+ * file. On Windows always: Chrome and Edge 127+ lock them with app-bound
+ * encryption, so the migrator imports none and still reports success, and the
+ * other browsers of the family are no safer. Elsewhere, as the migrator says.
+ */
+export function chromiumPasswordsViaCsv(os, migratorSaysManual) {
+  return os === "WINNT" || Boolean(migratorSaysManual);
+}
+
+function parseCsv(text, delimiter) {
+  const rows = [];
+  let row = [];
+  let field = "";
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else quoted = false;
+      } else field += c;
+    } else if (c === '"') quoted = true;
+    else if (c === delimiter) {
+      row.push(field);
+      field = "";
+    } else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(field);
+      field = "";
+      rows.push(row);
+      row = [];
+    } else field += c;
+  }
+  if (field !== "" || row.length) {
+    row.push(field);
+    rows.push(row);
+  }
+  return rows;
+}
+
+const csvField = (v) =>
+  /[",\n\r]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v;
+
+/**
+ * A passwords file in the form LoginCSVImport reads: no byte-order mark,
+ * commas between fields (French-locale exporters and spreadsheets write
+ * semicolons), and no row without a password (a site marked "never save" is
+ * not a password). Returns { text, rows, changed }; `rows` counts the
+ * entries kept. The file's content is never logged.
+ */
+export function normalizePasswordCsv(input) {
+  const original = String(input ?? "");
+  const text = original.replace(/^﻿/, "");
+  const firstLine = text.split(/\r?\n/, 1)[0] ?? "";
+  const outside = firstLine.replace(/"[^"]*"/g, "");
+  const semi = (outside.match(/;/g) ?? []).length;
+  const comma = (outside.match(/,/g) ?? []).length;
+  const delimiter = semi > comma ? ";" : ",";
+  const table = parseCsv(text, delimiter).filter((r) => r.some((v) => v !== ""));
+  if (!table.length) return { text: original, rows: 0, changed: false };
+  const header = table[0].map((h) => h.trim().toLowerCase());
+  const pw = header.indexOf("password");
+  const body = pw < 0
+    ? table.slice(1)
+    : table.slice(1).filter((r) => (r[pw] ?? "") !== "");
+  const out = [table[0], ...body].map((r) => r.map(csvField).join(","))
+    .join("\r\n") + "\r\n";
+  return { text: out, rows: body.length, changed: out !== original };
 }

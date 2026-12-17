@@ -1047,4 +1047,7 @@ globalThis.HuneLocales.fr = {
   "Cannot come in: {list}.": "Ne peut pas être importé : {list}.",
   "Passwords come in through a file you export from the browser.": "Les mots de passe passent par un fichier que vous exportez depuis le navigateur.",
   "Folders keep only their top level.": "Les dossiers ne gardent que leur premier niveau.",
+  "Pages without visits are not imported.": "Les pages sans visite ne sont pas importées.",
+  "Only valid cookies of the default container come in.": "Seuls les cookies valides du conteneur par défaut sont importés.",
+  "The browser's own default bookmarks are not imported.": "Les marque-pages par défaut du navigateur ne sont pas importés.",
 };

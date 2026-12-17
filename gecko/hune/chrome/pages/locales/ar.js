@@ -1048,4 +1048,7 @@ globalThis.HuneLocales.ar = {
   "Cannot come in: {list}.": "لا يمكن استيراد: {list}.",
   "Passwords come in through a file you export from the browser.": "تأتي كلمات المرور عبر ملف تصدّره من المتصفح.",
   "Folders keep only their top level.": "تحتفظ المجلدات بمستواها الأعلى فقط.",
+  "Pages without visits are not imported.": "لا يتم استيراد الصفحات التي لا زيارات لها.",
+  "Only valid cookies of the default container come in.": "تُستورد فقط ملفات تعريف الارتباط الصالحة من الحاوية الافتراضية.",
+  "The browser's own default bookmarks are not imported.": "لا تُستورد الإشارات المرجعية الافتراضية للمتصفح.",
 };
