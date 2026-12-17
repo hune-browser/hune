@@ -38,7 +38,7 @@
 
 import * as path from "@std/path";
 import { compareVersions } from "./chrome/modules/HuneUpdateCore.mjs";
-import { initialRollout } from "./release.ts";
+import { embeddedNotesModule, initialRollout } from "./release.ts";
 import { collect, renderMarkdown } from "./notes.ts";
 
 export const VERSION_RE = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;
@@ -451,6 +451,16 @@ export async function release(o: Options, d: Deps): Promise<number> {
     const files: Record<string, string> = {
       [versionFile]: `{ "version": "${version}" }\n`,
       [changelogPath]: insertChangelog(existing, section, version),
+      [
+        path.join(
+          d.root,
+          "gecko",
+          "hune",
+          "chrome",
+          "modules",
+          "HuneReleaseNotes.mjs",
+        )
+      ]: embeddedNotesModule(version, date, intro, slug, last),
     };
     const tester = path.join(d.root, "gecko", "TESTER.md");
     const journal = path.join(d.root, "gecko", "JOURNAL.md");
@@ -492,6 +502,7 @@ export async function release(o: Options, d: Deps): Promise<number> {
       } catch {
         before.set(f, null);
       }
+      Deno.mkdirSync(path.dirname(f), { recursive: true });
       Deno.writeTextFileSync(f, files[f]);
     }
     try {

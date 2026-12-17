@@ -3,11 +3,16 @@
 import { assert, assertEquals, assertThrows } from "@std/assert";
 import { encodeBase64 } from "@std/encoding/base64";
 import { fromFileUrl } from "@std/path";
-import { parseManifest } from "./chrome/modules/HuneUpdateCore.mjs";
+import {
+  parseManifest,
+  validChanges,
+} from "./chrome/modules/HuneUpdateCore.mjs";
 import {
   canonical,
   initialRollout,
   type ReleaseBody,
+  releaseLinks,
+  releaseNotesFromTag,
   sign,
   type SignedRelease,
   stampSeq,
@@ -173,4 +178,151 @@ Deno.test("release.ts sign stamps seq; signed again, it is higher", async () => 
   } finally {
     await Deno.remove(dir, { recursive: true });
   }
+});
+
+const TAG = [
+  "Hune 1.0.2",
+  "",
+  "rollout: 100",
+  "note: fixed: A tab in a folder closes (#217)",
+  "note: security: A signed fix",
+  "note: added: A new page (#186)",
+  "note: changed: Import is clearer (#170)",
+  "note: fixed: Another fix",
+  "note: removed: An old switch",
+  "note.fr: added: Une page (#186)",
+].join("\n");
+
+Deno.test("release.ts: typed note lines become changes, and the card's notes stay plain", () => {
+  const links = releaseLinks("hune-browser/hune", "1.0.2", "v1.0.1", "99");
+  assertEquals(links, {
+    release: "https://github.com/hune-browser/hune/releases/tag/v1.0.2",
+    run: "https://github.com/hune-browser/hune/actions/runs/99",
+    compare: "https://github.com/hune-browser/hune/compare/v1.0.1...v1.0.2",
+  });
+  assertEquals(releaseLinks("a/b", "1.0.2", "-"), {
+    release: "https://github.com/a/b/releases/tag/v1.0.2",
+  });
+  const { notes, changes } = releaseNotesFromTag(TAG, links);
+  assertEquals(changes!.lines!.en[0], {
+    type: "fixed",
+    text: "A tab in a folder closes",
+    issue: 217,
+  });
+  assertEquals(changes!.lines!.en[1], {
+    type: "security",
+    text: "A signed fix",
+  });
+  assertEquals(changes!.links, links);
+  // Hune 1.0.1 refuses notes that are not at most 4 plain lines.
+  assertEquals(notes!.en, [
+    "A signed fix",
+    "A new page",
+    "Import is clearer",
+    "A tab in a folder closes",
+  ]);
+  assertEquals(notes!.fr, ["Une page"]);
+  assert(validChanges(changes));
+});
+
+Deno.test("release.ts: plain note lines stay as they were; links alone are a change", () => {
+  const plain = releaseNotesFromTag("note: Firefox 162 security fixes");
+  assertEquals(plain, { notes: { en: ["Firefox 162 security fixes"] } });
+  const links = releaseLinks("hune-browser/hune", "1.0.2", "v1.0.1");
+  assertEquals(releaseNotesFromTag("Hune 1.0.2\n", links), {
+    changes: { links },
+  });
+  assertEquals(releaseNotesFromTag(""), {});
+  assertThrows(
+    () => releaseNotesFromTag("note.fr: fixed: Sans anglais (#1)"),
+    Error,
+    "English",
+  );
+  assertThrows(() => releaseNotesFromTag(`note: fixed: ${"x".repeat(401)}`));
+  assertThrows(() => releaseNotesFromTag("note: fixed:"), Error);
+});
+
+Deno.test("manifest changes: only lines and github links of the right shape are read", () => {
+  const ok = {
+    links: {
+      release: "https://github.com/hune-browser/hune/releases/tag/v1.0.2",
+    },
+    lines: { en: [{ type: "fixed", text: "A fix", issue: 3 }] },
+  };
+  assert(validChanges(ok));
+  for (
+    const bad of [
+      {},
+      [],
+      { other: 1 },
+      { links: { release: "https://evil.example/releases/tag/v1.0.2" } },
+      { links: { run: "https://github.com/a/b/actions/runs/x" } },
+      { links: { site: "https://github.com/a/b" } },
+      { lines: { fr: [{ type: "fixed", text: "x" }] } },
+      { lines: { en: [] } },
+      { lines: { en: [{ type: "huge", text: "x" }] } },
+      { lines: { en: [{ type: "fixed", text: "<b>x</b>" }] } },
+      { lines: { en: [{ type: "fixed", text: "x", issue: 0 }] } },
+      { lines: { en: [{ type: "fixed", text: "x", extra: 1 }] } },
+      { lines: { en: ["plain"] } },
+    ]
+  ) assert(!validChanges(bad), JSON.stringify(bad));
+});
+
+Deno.test("release.ts sign adds the notes and the three links to the signed body", async () => {
+  const k = await pair();
+  const dir = await Deno.makeTempDir({ prefix: "hune-release-test-" });
+  try {
+    await Deno.writeTextFile(
+      `${dir}/body.json`,
+      JSON.stringify({
+        ...body,
+        version: "1.0.2",
+        files: [{ name: "Hune.zip", size: 3, sha256: "a".repeat(64) }],
+      }),
+    );
+    await Deno.writeTextFile(`${dir}/tag.txt`, TAG);
+    const out = await cli(
+      [
+        "sign",
+        `${dir}/body.json`,
+        "--notes",
+        `${dir}/tag.txt`,
+        "--previous",
+        "v1.0.1",
+        "--run",
+        "99",
+        "--repo",
+        "hune-browser/hune",
+      ],
+      encodeBase64(k.priv),
+    );
+    assertEquals(out.code, 0, out.stderr);
+    const signed = JSON.parse(out.stdout) as SignedRelease;
+    assert(await verify(signed, k.pub));
+    const { body: read } = parseManifest(out.stdout);
+    assertEquals(
+      read.changes!.links!.run,
+      "https://github.com/hune-browser/hune/actions/runs/99",
+    );
+    assertEquals(read.notes!.en.length, 4);
+    // Changing a signed link breaks the signature.
+    signed.changes!.links!.run =
+      "https://github.com/hune-browser/hune/actions/runs/1";
+    assert(!(await verify(signed, k.pub)));
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("release.ts: a detailed line keeps its text on the page and only its first sentence on the card", () => {
+  const { notes, changes } = releaseNotesFromTag(
+    "note: added: First sentence. And what changed, in full. (#7)",
+  );
+  assertEquals(notes!.en, ["First sentence"]);
+  assertEquals(changes!.lines!.en, [{
+    type: "added",
+    text: "First sentence. And what changed, in full.",
+    issue: 7,
+  }]);
 });

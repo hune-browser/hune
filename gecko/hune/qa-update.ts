@@ -25,7 +25,7 @@
 //   swaps the changed files, the new Hune starts, reports version qa.2 and
 //   "update installed", and leaves nothing behind;
 // - that new Hune opens about:whatsnew once with the signed notes (#182),
-//   keeps them until Continue, and Continue closes the page and clears them.
+//   as a list of typed rows with three links and no button, and keeps them.
 //
 // Windows only (the install script is a cmd script).
 
@@ -37,6 +37,7 @@ import {
   describe,
   gzip,
   type ReleaseBody,
+  releaseLinks,
   sign,
   writeFileSet,
 } from "./release.ts";
@@ -62,6 +63,38 @@ const NOTES = {
     "Les dossiers gardent leur couleur",
     "Démarrage plus rapide sur les gros profils",
   ],
+};
+// What the release page shows (typed lines and the three signed links).
+const CHANGES = {
+  links: releaseLinks("hune-browser/hune", NEW, "v1.0.0", "1234567890"),
+  lines: {
+    en: [
+      {
+        type: "added",
+        text:
+          "Folders keep their colour. Before, every folder took the colour of its space.",
+        issue: 12,
+      },
+      {
+        type: "fixed",
+        text:
+          "Faster start on large profiles. Before, a profile with thousands of bookmarks waited several seconds.",
+      },
+    ],
+    fr: [
+      {
+        type: "added",
+        text:
+          "Les dossiers gardent leur couleur. Avant, chaque dossier prenait la couleur de son espace.",
+        issue: 12,
+      },
+      {
+        type: "fixed",
+        text:
+          "Démarrage plus rapide sur les gros profils. Avant, un profil avec des milliers de signets attendait plusieurs secondes.",
+      },
+    ],
+  },
 };
 const UPDATE =
   'ChromeUtils.importESModule("resource://hune-modules/HuneUpdate.sys.mjs").HuneUpdate';
@@ -306,6 +339,7 @@ export async function checkUpdatePopup(
     seq: Date.now(),
     files: [zip, await describe(index)],
     notes: NOTES,
+    changes: CHANGES,
   };
   const good = JSON.stringify(await sign(releaseBody, pkcs8));
   const tampered = JSON.stringify({
@@ -780,7 +814,7 @@ export async function checkUpdatePopup(
       d.restartedConsole = done;
       d.restartedCard = await n.executeScript(CARD);
       // What's new (#182): the page opens once after the update, shows the
-      // signed notes, keeps them until Continue, and Continue clears them.
+      // signed notes (typed rows, three links) and keeps them.
       const tabs = () =>
         n.executeScript(
           "return gBrowser.tabs.map((t) => t.linkedBrowser.currentURI.spec);",
@@ -815,13 +849,35 @@ export async function checkUpdatePopup(
         const page = await poll(
           () =>
             n.executeScript(
-              'return { url: location.href, notes: [...document.querySelectorAll("#wn-notes li")].map((l) => l.textContent), title: document.getElementById("wn-title")?.textContent ?? "" };',
-            ) as Promise<{ url: string; notes: string[]; title: string }>,
+              'return { url: location.href, notes: [...document.querySelectorAll(".wn-lines li")].map((l) => l.textContent), types: [...document.querySelectorAll(".wn-type")].map((l) => l.textContent), links: [...document.querySelectorAll("#wn-links a")].map((a) => a.href), title: document.getElementById("wn-title")?.textContent ?? "" };',
+            ) as Promise<
+              {
+                url: string;
+                notes: string[];
+                types: string[];
+                links: string[];
+                title: string;
+              }
+            >,
           (v) => !!v?.title,
           20,
         );
         d.whatsNewPage = page;
-        if (JSON.stringify(page?.notes) !== JSON.stringify(NOTES.en)) {
+        if (
+          JSON.stringify(page?.notes) !==
+            JSON.stringify([
+              "Faster start on large profiles. Before, a profile with thousands of bookmarks waited several seconds.",
+              "Folders keep their colour. Before, every folder took the colour of its space. (#12)",
+            ]) ||
+          JSON.stringify(page?.types) !== JSON.stringify(["Fixed", "Added"]) ||
+          JSON.stringify(page?.links) !==
+            JSON.stringify([
+              CHANGES.links.release,
+              CHANGES.links.run,
+              CHANGES.links.compare,
+            ]) ||
+          page?.title !== `v${NEW}`
+        ) {
           bad(
             "the What's new page does not show the signed notes",
             JSON.stringify(page),
@@ -830,7 +886,7 @@ export async function checkUpdatePopup(
         }
         if (!stored.includes(NEW)) {
           bad(
-            "the notes were cleared before Continue was pressed",
+            "the saved notes were cleared by showing the page",
             stored,
             "visible bug",
           );
@@ -847,23 +903,6 @@ export async function checkUpdatePopup(
             path.join(shots, `whatsnew-${theme}-en.png`),
             await n.takeScreenshot({ full: false }),
           ).catch(() => {});
-        }
-        await n.executeScript(
-          'document.getElementById("wn-continue").click(); return true;',
-        );
-        await n.setContext("chrome");
-        const closed = await poll(
-          tabs,
-          (l) => !l.includes("about:whatsnew"),
-          20,
-        );
-        const after = await n.executeScript(
-          'return Services.prefs.getStringPref("hune.update.notes", "");',
-        ) as string;
-        d.whatsNewAfterContinue = { closed: !!closed, notes: after };
-        if (!closed) bad("Continue did not close What's new", "tab open");
-        if (after) {
-          bad("Continue left the saved notes behind", after, "cosmetic");
         }
       }
       try {

@@ -377,3 +377,41 @@ Deno.test("release: a red check on the release commit stops before the tag", asy
     cleanup(f);
   }
 });
+
+Deno.test("release: --notes writes the build's own notes (lines and links) next to version.json", async () => {
+  const f = setup();
+  try {
+    const notes = path.join(path.dirname(f.root), "notes.md");
+    Deno.writeTextFileSync(
+      notes,
+      "Intro.\n\nnote: fixed: A tab closes again (#217)\nnote: added: A new page (#186)\n",
+    );
+    assertEquals(
+      await release(opts(["patch", "--notes", notes]), f.deps),
+      0,
+    );
+    const text = Deno.readTextFileSync(
+      path.join(
+        f.root,
+        "gecko",
+        "hune",
+        "chrome",
+        "modules",
+        "HuneReleaseNotes.mjs",
+      ),
+    );
+    assert(text.includes('"version": "1.0.1"'));
+    assert(text.includes('"text": "A tab closes again"'));
+    assert(text.includes('"issue": 186'));
+    assert(text.includes("/releases/tag/v1.0.1"));
+    assert(text.includes("/compare/v1.0.0...v1.0.1"));
+    assertEquals(
+      git(f.root, "show", "--stat", "--format=", "HEAD").includes(
+        "HuneReleaseNotes.mjs",
+      ),
+      true,
+    );
+  } finally {
+    cleanup(f);
+  }
+});

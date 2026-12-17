@@ -20,9 +20,35 @@ const TAG = "[hune-whats-new]";
 const PAGE_URL = "about:whatsnew";
 let started = false;
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Created before today: not a fresh install (QA and first runs are new). */
+async function profileIsOld() {
+  try {
+    const { ProfileAge } = ChromeUtils.importESModule(
+      "resource://gre/modules/ProfileAge.sys.mjs",
+    );
+    return Date.now() - (await new ProfileAge().created) > DAY_MS;
+  } catch (_) {
+    return false;
+  }
+}
+
+/** This build carries the notes of its own version (HuneReleaseNotes.mjs). */
+async function hasBuildNotes() {
+  try {
+    const { RELEASE_NOTES } = ChromeUtils.importESModule(
+      "resource://hune-modules/HuneReleaseNotes.mjs",
+    );
+    return RELEASE_NOTES?.version === VERSION;
+  } catch (_) {
+    return false;
+  }
+}
+
 export const HuneWhatsNew = {
   /** "browser-idle-startup" (hune.manifest): once per launch. */
-  startup() {
+  async startup() {
     if (started) return;
     started = true;
     try {
@@ -34,6 +60,8 @@ export const HuneWhatsNew = {
         seenVersion: seen,
         storedText: stored,
         locale: Services.locale.appLocaleAsBCP47,
+        existingProfile: seen ? false : await profileIsOld(),
+        buildNotes: seen ? false : await hasBuildNotes(),
       });
       if (plan.updateSeen) {
         Services.prefs.setStringPref(SEEN_PREF, plan.seenVersion);
@@ -52,7 +80,7 @@ export const HuneWhatsNew = {
       }
       win.openTrustedLinkIn(PAGE_URL, "tab", { inBackground: false });
       console.info(
-        `${TAG} What's new for Hune ${plan.version}: ${plan.notes.length} note(s)`,
+        `${TAG} What's new for Hune ${plan.version}`,
       );
     } catch (error) {
       console.error(`${TAG} startup failed: ${error}`);

@@ -3,13 +3,13 @@
 // Tests of the local What's new page logic (HuneWhatsNewCore.mjs, #182).
 
 import { assert, assertEquals } from "@std/assert";
+import { validChanges } from "./chrome/modules/HuneUpdateCore.mjs";
 import {
   ENABLED_PREF,
-  mayClearNotes,
   NOTES_PREF,
   parseStoredNotes,
   SEEN_PREF,
-  whatsNewNotes,
+  whatsNewPage,
   whatsNewPlan,
 } from "./chrome/modules/HuneWhatsNewCore.mjs";
 
@@ -111,11 +111,6 @@ Deno.test("what's new: stored notes are validated", () => {
     "notes without English are refused",
   );
   assertEquals(parseStoredNotes(JSON.stringify(NOTES)), NOTES);
-  assertEquals(
-    whatsNewNotes(JSON.stringify(NOTES), "1.0.2", "fr"),
-    NOTES.notes.fr,
-  );
-  assertEquals(whatsNewNotes(JSON.stringify(NOTES), "1.0.1", "fr"), []);
 });
 
 Deno.test("what's new: an unreadable seenVersion is repaired, no page, no throw", () => {
@@ -150,13 +145,6 @@ Deno.test("what's new: turned off, nothing opens, the version is recorded, the n
   assertEquals(on.show, true);
 });
 
-Deno.test("what's new: Continue clears only the notes of its own version", () => {
-  assertEquals(mayClearNotes(JSON.stringify(NOTES), "1.0.2"), true);
-  assertEquals(mayClearNotes(JSON.stringify(NOTES), "1.0.3"), false);
-  assertEquals(mayClearNotes("", "1.0.2"), false);
-  assertEquals(mayClearNotes("not json", "1.0.2"), false);
-});
-
 Deno.test("what's new: the switch is a documented pref the startup and the updater pass on", async () => {
   assertEquals(ENABLED_PREF, "hune.whatsNew.enabled");
   const read = (f: string) => Deno.readTextFile(new URL(f, import.meta.url));
@@ -169,17 +157,6 @@ Deno.test("what's new: the switch is a documented pref the startup and the updat
   assert((await read("./chrome/modules/HuneUpdate.sys.mjs")).includes(
     "getBoolPref(PREF_WHATS_NEW, true)",
   ));
-});
-
-Deno.test("what's new: the notes are cleared at Continue, not when the page opens", async () => {
-  const script = await Deno.readTextFile(
-    new URL("./chrome/pages/whatsnew.js", import.meta.url),
-  );
-  const click = script.indexOf('addEventListener("click"');
-  const clear = script.indexOf("clearUserPref");
-  assert(click > 0 && clear > click);
-  assert(script.includes("mayClearNotes("));
-  assertEquals(script.split("clearUserPref").length - 1, 1);
 });
 
 Deno.test("what's new: the page, route, manifest and prefs are wired", async () => {
@@ -196,7 +173,7 @@ Deno.test("what's new: the page, route, manifest and prefs are wired", async () 
   const script = await Deno.readTextFile(
     new URL("./chrome/pages/whatsnew.js", import.meta.url),
   );
-  assert(script.includes("whatsNewNotes(") && script.includes("clearUserPref"));
+  assert(script.includes("whatsNewPage("));
   const routes = await Deno.readTextFile(
     new URL(
       "../browser-features/chrome/common/hune-pages/url.ts",
@@ -209,4 +186,155 @@ Deno.test("what's new: the page, route, manifest and prefs are wired", async () 
   );
   assert(prefs.includes('pref("hune.whatsNew.seenVersion", "")'));
   assert(prefs.includes('pref("hune.update.notes", "")'));
+});
+
+const LINKS = {
+  release: "https://github.com/hune-browser/hune/releases/tag/v1.0.2",
+  run: "https://github.com/hune-browser/hune/actions/runs/123456",
+  compare: "https://github.com/hune-browser/hune/compare/v1.0.1...v1.0.2",
+};
+const CHANGES = {
+  links: LINKS,
+  lines: {
+    en: [
+      { type: "fixed", text: "A tab in a folder closes", issue: 217 },
+      { type: "security", text: "A signed fix" },
+      { type: "added", text: "A new page", issue: 186 },
+      { type: "fixed", text: "Another fix" },
+    ],
+    fr: [{ type: "added", text: "Une page" }],
+  },
+};
+
+Deno.test("release page: typed lines are grouped in the page's order, with the signed links", () => {
+  const page = whatsNewPage(
+    JSON.stringify({
+      version: "1.0.2",
+      date: "2026-12-17T10:00:00.000Z",
+      notes: { en: ["short"] },
+      changes: CHANGES,
+    }),
+    "1.0.2",
+    "en-US",
+  );
+  assertEquals(page.groups.map((g) => g.type), ["security", "fixed", "added"]);
+  assertEquals(page.groups[1].lines.map((l) => l.issue), [217, undefined]);
+  assertEquals(page.count, 4);
+  assertEquals(page.links, LINKS);
+  assertEquals(page.repo, "https://github.com/hune-browser/hune");
+  assertEquals(page.date, "2026-12-17T10:00:00.000Z");
+  assertEquals(
+    whatsNewPage(
+      JSON.stringify({ version: "1.0.2", changes: CHANGES }),
+      "1.0.2",
+      "fr",
+    )
+      .groups.map((g) => g.lines[0].text),
+    ["Une page"],
+  );
+});
+
+Deno.test("release page: old plain string notes show as Changed", () => {
+  const page = whatsNewPage(JSON.stringify(NOTES), "1.0.2", "fr-FR");
+  assertEquals(page.groups, [{
+    type: "changed",
+    lines: NOTES.notes.fr.map((text) => ({ type: "changed", text })),
+  }]);
+  assertEquals(page.links, {});
+  assertEquals(page.repo, "https://github.com/hune-browser/hune");
+});
+
+Deno.test("release page: the notes built into the build fill in when none were saved", () => {
+  const embedded = {
+    version: "1.0.2",
+    date: "2026-12-17T00:00:00.000Z",
+    changes: { links: { release: LINKS.release }, lines: CHANGES.lines },
+  };
+  const none = whatsNewPage("", "1.0.2", "en", embedded);
+  assertEquals(none.count, 4);
+  assertEquals(none.links, { release: LINKS.release });
+  // The saved signed ones win and add the run link.
+  const saved = whatsNewPage(
+    JSON.stringify({ version: "1.0.2", changes: CHANGES }),
+    "1.0.2",
+    "en",
+    embedded,
+  );
+  assertEquals(saved.links, LINKS);
+  // Notes of another version are never shown.
+  assertEquals(whatsNewPage("", "1.0.3", "en", embedded).count, 0);
+  assertEquals(
+    whatsNewPage(
+      JSON.stringify({ version: "1.0.1", changes: CHANGES }),
+      "1.0.2",
+    )
+      .count,
+    0,
+  );
+});
+
+Deno.test("release page: a stored object with changes nobody signed for is not read", () => {
+  const bad = {
+    version: "1.0.2",
+    changes: { links: { release: "https://evil.example/x" } },
+  };
+  assertEquals(parseStoredNotes(JSON.stringify(bad)), null);
+  assertEquals(whatsNewPage(JSON.stringify(bad), "1.0.2").count, 0);
+});
+
+Deno.test("release page: the page draws rows, three links, the date and the report sentence", async () => {
+  const script = await Deno.readTextFile(
+    new URL("./chrome/pages/whatsnew.js", import.meta.url),
+  );
+  for (
+    const s of [
+      "GitHub Release",
+      "Workflow run",
+      "Compare changes",
+      "If you encounter any issues, please report them on {link}.",
+      "the Report a problem page",
+      "about:hune-feedback",
+    ]
+  ) assert(script.includes(s), s);
+  // No Continue button: the page is the list, nothing to clear or leave.
+  assert(!script.includes("wn-continue") && !script.includes("clearUserPref"));
+});
+
+Deno.test("release page: the build's own notes are valid, and are the lines of docs/notes-<version>.md", async () => {
+  const { RELEASE_NOTES } = await import(
+    "./chrome/modules/HuneReleaseNotes.mjs"
+  );
+  assert(validChanges(RELEASE_NOTES.changes));
+  // A release with lines has its notes file: a missing one is a failure.
+  if (!RELEASE_NOTES.changes.lines) return;
+  const message = await Deno.readTextFile(
+    new URL(`../docs/notes-${RELEASE_NOTES.version}.md`, import.meta.url),
+  );
+  const { releaseNotesFromTag } = await import("./release.ts");
+  const { notes, changes } = releaseNotesFromTag(message);
+  assertEquals(RELEASE_NOTES.notes, notes);
+  assertEquals(RELEASE_NOTES.changes.lines, changes?.lines);
+});
+
+Deno.test("release page: an older profile with no seenVersion (updated from a build before the page) opens it once with the build's notes; a fresh one never", () => {
+  const base = { version: "1.0.2", seenVersion: "", storedText: "" };
+  const updated = whatsNewPlan({
+    ...base,
+    existingProfile: true,
+    buildNotes: true,
+  });
+  assertEquals(updated.show, true);
+  assertEquals(updated.seenVersion, "1.0.2");
+  assertEquals(updated.updateSeen, true);
+  assertEquals(whatsNewPlan({ ...base, buildNotes: true }).show, false);
+  assertEquals(whatsNewPlan({ ...base, existingProfile: true }).show, false);
+  assertEquals(
+    whatsNewPlan({
+      ...base,
+      existingProfile: true,
+      buildNotes: true,
+      enabled: false,
+    }).show,
+    false,
+  );
 });
