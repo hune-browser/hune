@@ -1396,10 +1396,11 @@
    it, so the favicons centre on the same column as the other tabs'. */
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-split-view-wrapper {
   margin-inline: 0 !important;
+  border-radius: 14px !important;
 }
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-split-view-wrapper .tabbrowser-tab {
-  margin-inline: -3px !important;
+  margin-inline: calc(-1 * var(--split-view-wrapper-padding, 3px)) !important;
   padding-inline: 0 !important;
 }
 
