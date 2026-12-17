@@ -504,6 +504,7 @@ import {
   checkUndoToast,
 } from "./qa-rc6sidebar.ts";
 import { checkZoomSiteOwns } from "./qa-zoom-site.ts";
+import { checkZoomDefault } from "./qa-zoom-default.ts";
 import { checkBudget } from "./qa-budget.ts";
 import { checkPrivateSurfaces } from "./qa-private.ts";
 import {
@@ -981,6 +982,7 @@ async function main(): Promise<void> {
     await go("rc17-site-panel", (d, f) => checkRc17SitePanel(bin, d, f));
     await go("rc18-zoom-free", (d, f) => checkRc18ZoomFree(bin, d, f));
     await go("zoom-site-owns", (d, f) => checkZoomSiteOwns(bin, d, f));
+    await go("zoom-default", (d, f) => checkZoomDefault(bin, d, f));
     await go("rc18-star-panel", (d, f) => checkRc18StarPanel(bin, d, f));
     await go("rc18-fades", (d, f) => checkRc18Fades(bin, d, f));
     await go(

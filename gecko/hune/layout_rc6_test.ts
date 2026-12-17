@@ -276,6 +276,15 @@ Deno.test("E1: Ctrl+wheel pinches, the field shows the level, no menu row", () =
   assertEquals(indicatorLabel(2, 1), "200 %");
   assertEquals(indicatorLabel(1, 1.1), "110 %");
   assertEquals(indicatorLabel(Number.NaN, 0), null);
+  // #226: the default zoom of Settings is the page's normal state.
+  assertEquals(indicatorLabel(1, 2, 2), null, "nothing at the default 200 %");
+  assertEquals(indicatorLabel(1, 1.9988, 2), null, "rounding noise");
+  assertEquals(indicatorLabel(1, 2.4, 2), "240 %", "above the default");
+  assertEquals(indicatorLabel(1, 1, 2), "100 %", "below the default");
+  assertEquals(indicatorLabel(1.25, 2, 2), "250 %", "pinched at the default");
+  assertEquals(indicatorLabel(1, 1.33, 1.33), null, "an odd default");
+  assertEquals(indicatorLabel(1, 2, 1), "200 %", "default 100 % unchanged");
+  assertEquals(indicatorLabel(1, 1, Number.NaN), null, "no usable default");
   assertEquals(zoomLabel(1.5), "150 %");
   assert(!MENU_ORDER.includes("appMenu-zoom-controls"), "no zoom row");
   const child = Deno.readTextFileSync(
