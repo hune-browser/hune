@@ -76,6 +76,7 @@ globalThis.HuneLocales.ko = {
   "Only the active tab loads; the others wait until you open them.":
     "활성 탭만 불러오며, 나머지 탭은 열 때까지 기다립니다.",
   "Default browser": "기본 브라우저",
+  "Default": "기본",
   "Make default": "기본으로 설정",
   "Hune is your default browser": "Hune이 기본 브라우저입니다",
   "Pick Hune in Windows' default apps.":

@@ -256,7 +256,10 @@ export async function checkImportZenSpaces(
       "hune/chrome/pages/import.js",
     ));
   const s = await start(bin, {
-    prefs: { "browser.aboutwelcome.enabled": false },
+    prefs: {
+      "browser.aboutwelcome.enabled": false,
+      "hune.import.defaultBrowser": "zen",
+    },
   });
   const { m } = s;
   let base: string | undefined;
@@ -277,29 +280,45 @@ export async function checkImportZenSpaces(
       return {
         tiles: [...document.querySelectorAll(".browsers .browser")].map((b) => ({
           key: b.dataset.key, checked: b.getAttribute("aria-checked"),
-          sub: b.querySelector(".s")?.textContent ?? "" })),
+          sub: b.querySelector(".s")?.textContent ?? "",
+          isDefault: b.dataset.default ?? null,
+          tag: b.querySelector(".tag")?.textContent ?? null })),
         more: !!document.querySelector(".browsers .browser-more"),
         rows: [...document.querySelectorAll(".what input.check")].map((i) => [i.value, i.checked]),
       };`) as {
-      tiles: Array<{ key: string; checked: string; sub: string }>;
+      tiles: Array<{
+        key: string;
+        checked: string;
+        sub: string;
+        isDefault: string | null;
+        tag: string | null;
+      }>;
       more: boolean;
       rows: Array<[string, boolean]>;
     };
     d.list = list;
-    const defaultTile = list.tiles.find((t) => t.sub === "Default browser");
-    d.defaultBrowser = defaultTile?.key ?? null;
-    // The runner's own default browser (not planted) changes nothing here;
-    // one of the planted ones as default would, so it is only recorded.
-    if (!defaultTile || !["firefox", "zen"].includes(defaultTile.key)) {
-      if (list.tiles[0]?.key !== "zen" || list.tiles[0]?.checked !== "true") {
-        bad("Zen, used today, is not first and chosen", list);
-      }
-      if (list.tiles.some((t) => t.key === "firefox") || !list.more) {
-        bad(
-          "a Firefox not used for 200 days is not behind Show all browsers",
-          list,
-        );
-      }
+    // Zen is named the default browser: its tile alone carries the tag,
+    // and it is first and chosen.
+    const tagged = list.tiles.filter((t) => t.isDefault === "true");
+    d.defaultBrowser = tagged[0]?.key ?? null;
+    if (
+      tagged.length !== 1 || tagged[0].key !== "zen" ||
+      tagged[0].tag !== "Default" ||
+      list.tiles.some((t) => t.key !== "zen" && t.tag)
+    ) {
+      bad(
+        "only the default browser's tile (Zen) carries the Default tag",
+        list,
+      );
+    }
+    if (list.tiles[0]?.key !== "zen" || list.tiles[0]?.checked !== "true") {
+      bad("Zen, the default browser, is not first and chosen", list);
+    }
+    if (list.tiles.some((t) => t.key === "firefox") || !list.more) {
+      bad(
+        "a Firefox not used for 200 days is not behind Show all browsers",
+        list,
+      );
     }
     const rows = Object.fromEntries(list.rows);
     if (rows.spaces !== true || rows.tabs !== false) {
@@ -321,7 +340,48 @@ export async function checkImportZenSpaces(
       if (!after.keys.includes("firefox") || after.more) {
         bad("Show all browsers does not bring the other browsers", after);
       }
-      // Zen stays the chosen one.
+      // The outline means "chosen" only. Zen, default and chosen: tag and
+      // outline. Firefox chosen, Zen default: the outline moves to Firefox,
+      // Zen keeps the tag alone, Firefox has no tag.
+      const state = `
+        const look = (k) => {
+          const b = document.querySelector('.browsers .browser[data-key="' + k + '"]');
+          return { checked: b.getAttribute("aria-checked"), tag: b.querySelector(".tag")?.textContent ?? null,
+            shadow: getComputedStyle(b).boxShadow };
+        };
+        return { zen: look("zen"), firefox: look("firefox") };`;
+      type Look = { checked: string; tag: string | null; shadow: string };
+      type State = { zen: Look; firefox: Look };
+      const first = await m.executeScript(state) as State;
+      await m.executeScript(
+        `document.querySelector('.browsers .browser[data-key="firefox"]').click(); return true;`,
+      );
+      // The box-shadow eases (--dur-fast): read it once it has settled.
+      await new Promise((r) => setTimeout(r, 600));
+      const second = await m.executeScript(state) as State;
+      d.outline = { first, second };
+      // A tile that is neither chosen nor default is the plain look.
+      const plain = first.firefox.shadow;
+      if (
+        first.zen.checked !== "true" || first.zen.tag !== "Default" ||
+        first.zen.shadow === plain || first.firefox.checked === "true" ||
+        first.firefox.tag !== null
+      ) {
+        bad(
+          "default and chosen: Zen has the outline and the tag, Firefox neither",
+          first,
+        );
+      }
+      if (
+        second.firefox.checked !== "true" || second.firefox.tag !== null ||
+        second.firefox.shadow === plain || second.zen.checked === "true" ||
+        second.zen.tag !== "Default" || second.zen.shadow !== plain
+      ) {
+        bad(
+          "Firefox chosen: it has the outline and no tag; Zen keeps the tag alone, no outline",
+          second,
+        );
+      }
       await m.executeScript(
         `document.querySelector('.browsers .browser[data-key="zen"]')?.click(); return true;`,
       );

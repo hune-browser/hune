@@ -77,6 +77,7 @@ globalThis.HuneLocales.hi = {
   "Only the active tab loads; the others wait until you open them.":
     "केवल सक्रिय टैब लोड होता है; बाकी तब तक रुकते हैं जब तक आप उन्हें नहीं खोलते।",
   "Default browser": "डिफ़ॉल्ट ब्राउज़र",
+  "Default": "डिफ़ॉल्ट",
   "Make default": "डिफ़ॉल्ट बनाएँ",
   "Hune is your default browser": "Hune आपका डिफ़ॉल्ट ब्राउज़र है",
   "Pick Hune in Windows' default apps.":

@@ -76,6 +76,7 @@ globalThis.HuneLocales.ja = {
   "Only the active tab loads; the others wait until you open them.":
     "読み込むのはアクティブなタブだけです。他のタブは開いたときに読み込まれます。",
   "Default browser": "既定のブラウザー",
+  "Default": "既定",
   "Make default": "既定にする",
   "Hune is your default browser": "Hune は既定のブラウザーです",
   "Pick Hune in Windows' default apps.":

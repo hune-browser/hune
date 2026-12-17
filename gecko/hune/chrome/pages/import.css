@@ -26,6 +26,7 @@
 }
 
 .imp-source {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -79,6 +80,27 @@
 .imp-name {
   font-size: 15px;
   font-weight: 600;
+}
+
+/* The tag is a label on the tile's top edge: centred, half over the line,
+   filled with --dusk, the colour of the chosen tile's outline. The outline
+   itself means "chosen" only: the default browser has the tag, nothing else. Dark ink on it: 6.0:1 on the day orange, 7.5:1 on the night
+   violet. */
+.imp-tag, .ob-import .browser .tag {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  margin-inline: auto;
+  width: max-content;
+  transform: translateY(-50%);
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--dusk);
+  color: #15121A;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  pointer-events: none;
 }
 
 /* Two lines before the ellipsis: "Trouvé sur cet ordinateur" was cut
@@ -338,7 +360,10 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
-  margin-bottom: 10px;
+  /* Room above the first row for the Default tag, half of which sits over the
+     top outline: the step's scroll area (.content) would clip it. */
+  padding-top: 10px;
+  margin: -3px 0 10px;
 }
 
 .ob-import .browser {
@@ -348,7 +373,7 @@
   justify-items: center;
   row-gap: 2px;
   min-width: 0;
-  padding: 8px 6px;
+  padding: 12px 6px 8px;
   border: 0;
   border-radius: var(--r-tile);
   background: transparent;
@@ -379,6 +404,7 @@
    night (fix-v2, Thomas on his Zen card). A hovered card takes a little of it. */
 .ob-import .browser { transition: box-shadow var(--dur-fast) var(--ease-soft); }
 .ob-import .browser:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dusk) 45%, var(--line)); }
+.ob-import .browser { position: relative; }
 .ob-import .browser[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--dusk); }
 .ob-import .browser:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .ob-import .browser .name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

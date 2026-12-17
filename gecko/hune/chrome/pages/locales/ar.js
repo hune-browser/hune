@@ -77,6 +77,7 @@ globalThis.HuneLocales.ar = {
   "Only the active tab loads; the others wait until you open them.":
     "يُحمَّل اللسان النشط فقط؛ وتنتظر الألسنة الأخرى حتى تفتحها.",
   "Default browser": "المتصفح المبدئي",
+  "Default": "افتراضي",
   "Make default": "اجعله المبدئي",
   "Hune is your default browser": "Hune هو متصفحك المبدئي",
   "Pick Hune in Windows' default apps.":

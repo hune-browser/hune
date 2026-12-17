@@ -76,6 +76,7 @@ globalThis.HuneLocales.fr = {
   "Only the active tab loads; the others wait until you open them.":
     "Seul l'onglet actif se charge ; les autres attendent que vous les ouvriez.",
   "Default browser": "Navigateur par défaut",
+  "Default": "Par défaut",
   "Make default": "Choisir par défaut",
   "Hune is your default browser": "Hune est votre navigateur par défaut",
   "Pick Hune in Windows' default apps.":

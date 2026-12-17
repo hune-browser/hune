@@ -555,6 +555,10 @@ pref("hune.import.arcTabs", "[]");
 // The salt of those digests: random, made at the first Arc import, never
 // logged. It stops a table of digests worked out in advance from matching.
 pref("hune.import.arcSalt", "");
+// A browser key (firefox, zen, chrome...) shown as the default browser in the
+// import step instead of the one Windows reports. Empty: read Windows. Only
+// QA sets it: the runner's own default browser is not one of the planted ones.
+pref("hune.import.defaultBrowser", "");
 
 // Default browser reminder (hune/chrome/modules/HuneDefaultReminder.sys.mjs):
 // one card on the 3rd launch when Hune is not the default. "enabled" false
