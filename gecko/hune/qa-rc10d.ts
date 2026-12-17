@@ -209,15 +209,28 @@ export async function checkFolderTabClose(
          const shown = new Promise((ok) => menu.addEventListener("popupshown", ok, { once: true }));
          menu.openPopup(a, "after_start", 0, 0, true);
          await Promise.race([shown, wait(3000)]);
-         document.getElementById("hune-folder-tab-delete")?.doCommand();
+         const item = document.getElementById("hune-folder-tab-delete");
+         const label = item?.getAttribute("label") ?? "";
+         item?.doCommand();
          menu.hidePopup();
          await wait(1500);
          gBrowser.removeTab(b, { animate: false });
+         const loose = gBrowser.addTrustedTab("data:text/html,<title>Loose</title>x");
          await wait(1500);
-         return { deleted: !a.isConnected, code: !b.isConnected, folder: g.isConnected };
+         gBrowser.selectedTab = loose;
+         await wait(600);
+         BrowserCommands.closeTabOrWindow();
+         await wait(1500);
+         return { label, deleted: !a.isConnected, code: !b.isConnected,
+           loose: !loose.isConnected, folder: g.isConnected };
        })();`,
     );
     d.more = more;
+    if (more.label !== "Delete tab") {
+      fail('the tab menu has no "Delete tab"', more);
+    }
+    if (!more.folder) fail("closing folder tabs took the folder", more);
+    if (!more.loose) fail("a loose tab no longer closes with Ctrl+W", more);
     if (!more.deleted) fail('"Delete tab" did not close a folder tab', more);
     if (!more.code) {
       fail("a close made in code did not close a folder tab", more);
