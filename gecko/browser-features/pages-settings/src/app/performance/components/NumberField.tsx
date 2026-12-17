@@ -252,11 +252,9 @@ export function NumberField({
             }}
           />
         </NumberInput.Input>
-        {
-          /* Zag derives trigger presses from the pinned controlled value, so
+        {/* Zag derives trigger presses from the pinned controlled value, so
             its triggers are not used; these plain buttons step from the draft
-            and keep the recipe styling via data-part. */
-        }
+            and keep the recipe styling via data-part. */}
         <NumberInput.Control>
           <button
             type="button"

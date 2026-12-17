@@ -312,7 +312,7 @@ pref("browser.low_commit_space_threshold_percent", 20);
 // Firefox's low-memory unloader waits this long before unloading a tab (30
 // min shipped). It reads the pref once, when it loads, so it keeps this delay
 // whatever the Settings delay says; Hune's own sleep follows the setting.
-// Making the unloader follow it is a separate issue (#135).
+// Hune writes nothing here: whether its module loads before Hune could write is not certain.
 pref("browser.tabs.min_inactive_duration_before_unload", 1800000);
 pref("browser.sessionstore.restore_on_demand", true);
 pref("browser.sessionstore.restore_pinned_tabs_on_demand", true);

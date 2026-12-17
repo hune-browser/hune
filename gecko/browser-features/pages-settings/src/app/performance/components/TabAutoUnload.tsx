@@ -65,9 +65,8 @@ export function TabAutoUnload() {
    */
   const save = useCallback(
     async (
-      update: (
-        current: TabAutoUnloadSettings,
-      ) => Partial<TabAutoUnloadSettings>,
+      update: (current: TabAutoUnloadSettings) =>
+        Partial<TabAutoUnloadSettings>,
     ) => {
       try {
         setSettings(await updateTabAutoUnloadSettings(update));

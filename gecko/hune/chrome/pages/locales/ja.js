@@ -123,6 +123,7 @@ globalThis.HuneLocales.ja = {
   "Put inactive tabs to sleep": "使っていないタブをスリープさせる",
   "Sleeping tabs give their memory back and keep their scroll position.":
     "スリープ中のタブはメモリーを解放し、スクロール位置を保持します。",
+  "Sleep follows this delay. The browser's low-memory safety net keeps its own delay of 30 minutes.": "スリープはこの時間に従います。ブラウザーのメモリ不足時の保護は、独自の30分のままです。",
   "15 min": "15 分",
   "30 min": "30 分",
   "1 hour": "1 時間",
@@ -212,7 +213,6 @@ globalThis.HuneLocales.ja = {
   "Folded folders sleep": "折りたたんだフォルダーをスリープ",
   "Folder": "フォルダー",
   "Folding a tab folder puts its tabs to sleep; each wakes when you open it.": "タブフォルダーを折りたたむと中のタブがスリープし、開くとそれぞれ復帰します。",
-  "Sleep follows this delay. The browser's low-memory safety net keeps its own delay of 30 minutes.": "スリープはこの時間に従います。ブラウザーのメモリ不足時の保護は、独自の30分のままです。",
   "Frequent": "よく見る",
   "Frequent sites": "よく見るサイト",
   "Glance": "クイックビュー",

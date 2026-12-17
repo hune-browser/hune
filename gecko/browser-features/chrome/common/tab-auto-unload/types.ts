@@ -98,26 +98,6 @@ export const MIN_CHECK_INTERVAL_MS = 30_000;
 
 export const BYTES_PER_MB = 1024 * 1024;
 
-/** Firefox's `browser.tabs.min_inactive_duration_before_unload` takes an int. */
-export const FIREFOX_UNLOAD_PREF =
-  "browser.tabs.min_inactive_duration_before_unload";
-export const FIREFOX_UNLOAD_OFF_MS = 2_147_483_647;
-
-/**
- * What Firefox's own low-memory unloader waits before discarding a tab: the
- * same delay as Hune's rule while sleeping is on, and out of reach while it
- * is off. Without this it used its fixed 10 minutes whatever Settings said
- * (#135).
- */
-export function firefoxUnloadFloorMs(settings: TabAutoUnloadSettings): number {
-  return settings.enabled
-    ? Math.min(
-      Math.round(settings.minInactiveMinutes * 60_000),
-      FIREFOX_UNLOAD_OFF_MS,
-    )
-    : FIREFOX_UNLOAD_OFF_MS;
-}
-
 /** What a sleep pass reads of a tab to know whether it could sleep. */
 export interface SleepCandidateTab {
   selected?: boolean;
@@ -149,27 +129,4 @@ export function hasSleepCandidate(
     return true;
   }
   return false;
-}
-
-/** The part of nsIPrefService the floor needs (a fake in the tests). */
-export interface FloorPrefs {
-  getDefaultBranch(root: string): {
-    getIntPref(name: string, fallback: number): number;
-    setIntPref(name: string, value: number): void;
-  };
-}
-
-/**
- * Puts the floor on the default branch, like the stats: nothing lands in
- * prefs.js and a reset of the pref falls back to the value in effect.
- */
-export function writeFirefoxUnloadFloor(
-  prefs: FloorPrefs,
-  settings: TabAutoUnloadSettings,
-): void {
-  const branch = prefs.getDefaultBranch("");
-  const floor = firefoxUnloadFloorMs(settings);
-  if (branch.getIntPref(FIREFOX_UNLOAD_PREF, -1) !== floor) {
-    branch.setIntPref(FIREFOX_UNLOAD_PREF, floor);
-  }
 }

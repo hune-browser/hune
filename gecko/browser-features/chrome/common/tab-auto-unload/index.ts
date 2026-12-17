@@ -21,7 +21,6 @@ import {
   TAB_AUTO_UNLOAD_STATS_PREF,
   type TabAutoUnloadSettings,
   type TabAutoUnloadStats,
-  writeFirefoxUnloadFloor,
 } from "./types.ts";
 
 type BrowserTab = XULElement & {
@@ -556,7 +555,6 @@ export default class TabAutoUnload extends NoraComponentBase {
     this.migrateLegacyPref();
     this.clearStatsUserPref();
     this.settings = this.loadSettings();
-    this.applyFirefoxUnloadFloor();
     this.setupPrefObserver();
     this.setupTabListeners();
     this.applyToAllTabs();
@@ -682,7 +680,6 @@ export default class TabAutoUnload extends NoraComponentBase {
           return;
         }
         this.settings = this.loadSettings();
-        this.applyFirefoxUnloadFloor();
         this.applyToAllTabs();
         this.setupCheckTimer();
       },
@@ -733,18 +730,6 @@ export default class TabAutoUnload extends NoraComponentBase {
       },
     };
     gBrowser.addTabsProgressListener(this.progressListener);
-  }
-
-  /** Keeps Firefox's low-memory unloader on the same delay as Hune's rules (#135). */
-  private applyFirefoxUnloadFloor(): void {
-    try {
-      writeFirefoxUnloadFloor(Services.prefs, this.settings);
-    } catch (error) {
-      console.error(
-        "[TabAutoUnload] Failed to set Firefox's unload floor:",
-        error,
-      );
-    }
   }
 
   /** Starts the per-window check timer while the feature is enabled. */

@@ -124,6 +124,7 @@ globalThis.HuneLocales.es = {
   "Put inactive tabs to sleep": "Suspender las pestañas inactivas",
   "Sleeping tabs give their memory back and keep their scroll position.":
     "Las pestañas suspendidas liberan su memoria y conservan su posición de desplazamiento.",
+  "Sleep follows this delay. The browser's low-memory safety net keeps its own delay of 30 minutes.": "El reposo sigue este plazo. La red de seguridad del navegador para poca memoria conserva su propio plazo de 30 minutos.",
   "15 min": "15 min",
   "30 min": "30 min",
   "1 hour": "1 hora",
@@ -213,7 +214,6 @@ globalThis.HuneLocales.es = {
   "Folded folders sleep": "Las carpetas plegadas pasan a reposo",
   "Folder": "Carpeta",
   "Folding a tab folder puts its tabs to sleep; each wakes when you open it.": "Plegar una carpeta de pestañas pone sus pestañas en reposo; cada una se reactiva al abrirla.",
-  "Sleep follows this delay. The browser's low-memory safety net keeps its own delay of 30 minutes.": "El reposo sigue este plazo. La red de seguridad del navegador para poca memoria conserva su propio plazo de 30 minutos.",
   "Frequent": "Frecuentes",
   "Frequent sites": "Sitios frecuentes",
   "Glance": "Vistazo",

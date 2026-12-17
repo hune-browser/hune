@@ -124,6 +124,7 @@ globalThis.HuneLocales.ar = {
   "Put inactive tabs to sleep": "نوّم الألسنة غير النشطة",
   "Sleeping tabs give their memory back and keep their scroll position.":
     "تُعيد الألسنة النائمة ذاكرتها وتحتفظ بموضع التمرير.",
+  "Sleep follows this delay. The browser's low-memory safety net keeps its own delay of 30 minutes.": "يتبع السكون هذه المدة. أما شبكة الأمان الخاصة بالمتصفح عند انخفاض الذاكرة فتحتفظ بمدتها الخاصة وهي 30 دقيقة.",
   "15 min": "15 دقيقة",
   "30 min": "30 دقيقة",
   "1 hour": "ساعة واحدة",
@@ -213,7 +214,6 @@ globalThis.HuneLocales.ar = {
   "Folded folders sleep": "المجلدات المطوية تدخل وضع السكون",
   "Folder": "مجلد",
   "Folding a tab folder puts its tabs to sleep; each wakes when you open it.": "طيّ مجلد علامات التبويب يُدخل علاماته في وضع السكون، وتستيقظ كل واحدة منها عند فتحها.",
-  "Sleep follows this delay. The browser's low-memory safety net keeps its own delay of 30 minutes.": "يتبع السكون هذه المدة. أما شبكة الأمان الخاصة بالمتصفح عند انخفاض الذاكرة فتحتفظ بمدتها الخاصة وهي 30 دقيقة.",
   "Frequent": "الأكثر زيارة",
   "Frequent sites": "المواقع الأكثر زيارة",
   "Glance": "لمحة",
