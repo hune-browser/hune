@@ -64,6 +64,13 @@ const PROBE = `
     const c = box(chip);
     out.chip = c;
     out.corner = [c[0] - Math.round(tb.left), c[1] - Math.round(tb.top)];
+    const stack = tab.querySelector(".tab-icon-stack");
+    const sb = stack.getBoundingClientRect();
+    const moonCs = getComputedStyle(stack, "::after");
+    const moonOn = moonCs.content !== "none" && parseFloat(moonCs.width) > 0;
+    out.moon = moonOn ? [sb.left + parseFloat(moonCs.left), sb.top + parseFloat(moonCs.top), parseFloat(moonCs.width), parseFloat(moonCs.height)].map(Math.round) : null;
+    out.chipAbs = [c[0], c[1], c[2], c[3]];
+    out.dir = getComputedStyle(tab).direction;
     const badge = tab.querySelector(".tab-icon-overlay");
     out.badge = badge && getComputedStyle(badge).display !== "none" ? box(badge) : null;
     out.tab = box(tab);
@@ -144,6 +151,9 @@ interface Probe {
   chip: number[];
   corner: number[];
   badge: number[] | null;
+  moon: number[] | null;
+  chipAbs: number[];
+  dir: string;
   tab: number[];
 }
 
@@ -251,8 +261,10 @@ export async function checkTabCloseDelay(
       for (const key of ["sleeper", "sound"]) {
         const r = await probe(key);
         d[`${mode}-${key}`] = r;
-        if (r.badge && r.corner[0] + r.chip[2] > r.badge[0] - r.tab[0]) {
-          bad(`${mode}: ${key}: the chip reaches the badge`, r);
+        const clash = badgeClash(r);
+        if (clash) bad(`${mode}: ${key}: the chip covers the ${clash}`, r);
+        if (key === "sleeper" && !r.moon) {
+          bad(`${mode}: the sleeping tab shows no moon to measure`, r);
         }
         await m.executeScript(
           `InspectorUtils.addPseudoClassLock(window.__close[arguments[0]], ":hover"); return true;`,
@@ -266,10 +278,49 @@ export async function checkTabCloseDelay(
         );
       }
       await shot(m, `close-${mode}-rest`);
+      if (mode === "day") {
+        // Right to left (Arabic ships): the chip and the badges keep their
+        // corners, so they still never meet.
+        await m.executeScript(
+          `document.documentElement.style.direction = "rtl"; return true;`,
+        );
+        await sleep(800);
+        for (const key of ["sleeper", "sound"]) {
+          const r = await probe(key);
+          d[`rtl-${key}`] = r;
+          if (r.dir !== "rtl") bad("the window did not go right to left", r);
+          const clash = badgeClash(r);
+          if (clash) bad(`rtl: ${key}: the chip covers the ${clash}`, r);
+          await m.executeScript(
+            `InspectorUtils.addPseudoClassLock(window.__close[arguments[0]], ":hover"); return true;`,
+            [key],
+          );
+          await sleep(500);
+          await shot(m, `close-rtl-${key}-hover`);
+          await m.executeScript(
+            `InspectorUtils.removePseudoClassLock(window.__close[arguments[0]], ":hover"); return true;`,
+            [key],
+          );
+        }
+        await m.executeScript(
+          `document.documentElement.style.direction = ""; return true;`,
+        );
+      }
     } finally {
       await quit(s);
     }
   }
+}
+
+const meets = (a: number[], b: number[]) =>
+  a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] &&
+  b[1] < a[1] + a[3];
+
+/** "moon" or "badge" when the chip meets it (absolute boxes), else null. */
+function badgeClash(r: Probe): string | null {
+  if (r.moon && meets(r.chipAbs, r.moon)) return "moon";
+  if (r.badge && meets(r.chipAbs, r.badge)) return "badge";
+  return null;
 }
 
 async function shot(

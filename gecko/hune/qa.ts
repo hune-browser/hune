@@ -195,12 +195,17 @@
 //               1 px ring on every compact card (B8); the compact sidebar
 //               pushing or floating (B9).
 //   labels-reveal, folder-plate, folder-band, topbar-push, folder-drop,
-//   history-rule, tab-close-delay  Thomas's RC13 test (RC14, hune/qa-rc14.ts): the words
+//   history-rule  Thomas's RC13 test (RC14, hune/qa-rc14.ts): the words
 //               drawn every frame as soon as the sidebar has its width (U1);
 //               an open folder one plate in the full sidebar (U2) and one
 //               band in icons only (U3); the top bar pushing the page card
 //               flat (U4); a tab dropped on an open folder goes in (U5); no
 //               rule above the History submenu's first item (U6).
+//   tab-close-delay  #138 (hune/qa-close-delay.ts): icons only, the front
+//               tab's favicon turns into an x after --hune-close-delay, the
+//               others get a close chip in the corner (a click too soon
+//               selects the tab), clear of the sleep and sound badges, left
+//               to right and right to left; the full list's 150 ms wait.
 //   icons-peek  Thomas's RC14 test (hune/qa-rc14.ts): icons only in compact
 //               mode, the column pushing the page is the icons-only
 //               sidebar's box (width, edge, page card, pills) with the same

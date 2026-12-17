@@ -770,7 +770,9 @@
   content: "";
   position: absolute;
   top: -5px;
-  inset-inline-end: -5px;
+  /* Physical, like the close chip's corner and the sound badge's place: in
+     a right-to-left window they must not swap with each other. */
+  right: -5px;
   width: 10px;
   height: 10px;
   background-color: var(--hune-text-2);
@@ -789,7 +791,7 @@
    status badges (sleep, sound) sit at the top right of the favicon, the
    close chip at its top left, so a control that comes on hover never covers
    a status (design rule 2). The chip speaks the sound badge's language:
-   13 px round, the frame's colour, a 1 px ring of the text colour at 10 %,
+   13 px round, the frame's colour (a shade darker), a 1 px ring of the text colour at 16 %,
    the text colour's ink.
    - A tab that is not in front, or any tab of a folder: the chip is faint
      while the tile is hovered and takes its full look under the pointer; the
@@ -887,8 +889,8 @@
   }
 }
 
-/* RC13 (B7, Thomas): the close button takes the favicon's place, never the
-   sound or sleep badge's: the badges stay drawn, above the close button. */
+/* RC13 (B7, Thomas): the badges stay drawn above the close button (the
+   front tab's x in the middle, a chip in the corner for the others). */
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]) .tab-icon-stack::after {
   visibility: visible;
   z-index: 4;

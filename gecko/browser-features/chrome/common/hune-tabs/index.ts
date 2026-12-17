@@ -472,7 +472,12 @@ export default class HuneTabs extends NoraComponentBase {
     };
     const onChipClick = (e: Event) => {
       const chip = (e.target as Element).closest?.(".tab-close-button");
-      if (!chip || strip.hasAttribute("expanded")) return;
+      // Only the icons-only column has the chip (not the full list, nor a
+      // horizontal strip if the layout switches).
+      if (
+        !chip || strip.hasAttribute("expanded") ||
+        strip.getAttribute("orient") !== "vertical"
+      ) return;
       const tab = chip.closest("tab") as
         | (XULElement & { selected?: boolean })
         | null;
