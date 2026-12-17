@@ -2230,7 +2230,8 @@ export function normalizePasswordCsv(input) {
   const outside = firstLine.replace(/"[^"]*"/g, "");
   const semi = (outside.match(/;/g) ?? []).length;
   const comma = (outside.match(/,/g) ?? []).length;
-  const delimiter = semi > comma ? ";" : ",";
+  const tab = (outside.match(/\t/g) ?? []).length;
+  const delimiter = tab > comma && tab > semi ? "\t" : semi > comma ? ";" : ",";
   const table = parseCsv(text, delimiter).filter((r) => r.some((v) => v !== ""));
   if (!table.length) return { text: original, rows: 0, changed: false };
   const header = table[0].map((h) => h.trim().toLowerCase());

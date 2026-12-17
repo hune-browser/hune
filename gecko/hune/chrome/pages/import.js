@@ -1032,15 +1032,20 @@
     let tmp = null;
     const fixed = core.normalizePasswordCsv(await IOUtils.readUTF8(path));
     if (fixed.changed) {
-      tmp = PathUtils.join(PathUtils.tempDir, `hune-passwords-${Date.now()}.csv`);
-      await IOUtils.writeUTF8(tmp, fixed.text);
-      file = tmp;
+      // In a folder of its own, private to the user, removed at once.
+      tmp = PathUtils.join(
+        PathUtils.tempDir,
+        `${TMP_PREFIX}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`,
+      );
+      await IOUtils.makeDirectory(tmp, { permissions: 0o700 });
+      file = PathUtils.join(tmp, "passwords.csv");
+      await IOUtils.writeUTF8(file, fixed.text, { mode: "create" });
     }
     let summary;
     try {
       summary = await LoginCSVImport.importFromCSV(file);
     } finally {
-      if (tmp) await IOUtils.remove(tmp, { ignoreAbsent: true }).catch(() => {});
+      if (tmp) await IOUtils.remove(tmp, { recursive: true, ignoreAbsent: true }).catch(() => {});
     }
     let added = 0;
     let updated = 0;

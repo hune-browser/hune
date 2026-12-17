@@ -2876,6 +2876,14 @@ Deno.test("import: a passwords file with a byte-order mark or semicolons is put 
   );
   assertEquals(never.rows, 1);
   assertEquals(never.text.includes("never.example"), false);
+  // Tab-separated, LF endings.
+  const tabs = normalizePasswordCsv(
+    "name\turl\tusername\tpassword\nex\thttps://ex.example/\tann\tpw\n",
+  );
+  assertEquals(
+    tabs.text,
+    "name,url,username,password\r\nex,https://ex.example/,ann,pw\r\n",
+  );
   assertEquals(normalizePasswordCsv("").rows, 0);
   assertEquals(normalizePasswordCsv(undefined).changed, false);
 });
