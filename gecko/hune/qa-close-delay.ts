@@ -258,6 +258,18 @@ export async function checkTabCloseDelay(
           );
         }
       }
+      for (const key of ["front", "back", "inside"]) {
+        await m.executeScript(
+          `InspectorUtils.addPseudoClassLock(window.__close[arguments[0]], ":hover"); return true;`,
+          [key],
+        );
+        await sleep(600);
+        await shot(m, `close-${mode}-${key}-hover`);
+        await m.executeScript(
+          `InspectorUtils.removePseudoClassLock(window.__close[arguments[0]], ":hover"); return true;`,
+          [key],
+        );
+      }
       for (const key of ["sleeper", "sound"]) {
         const r = await probe(key);
         d[`${mode}-${key}`] = r;
