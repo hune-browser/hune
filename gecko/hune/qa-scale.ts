@@ -44,7 +44,7 @@ export interface Config {
   scale: number;
 }
 
-/** Window in device pixels, display scale. The first is the baseline. */
+/** Window in device pixels (set in CSS px: WebDriver counts those), display scale. The first is the baseline. */
 export const MATRIX: Config[] = [
   { name: "hd-100", w: 1920, h: 1080, scale: 1 },
   { name: "hd-125", w: 1920, h: 1080, scale: 1.25 },
@@ -177,8 +177,8 @@ export async function checkInterfaceScale(
       try {
         await s.m.setContext("chrome");
         await s.m.send("WebDriver:SetWindowRect", {
-          width: cfg.w,
-          height: cfg.h,
+          width: Math.round(cfg.w / cfg.scale),
+          height: Math.round(cfg.h / cfg.scale),
         });
         await sleep(3000);
         const got = await measure(s.m);
