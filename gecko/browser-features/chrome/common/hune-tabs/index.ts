@@ -129,6 +129,7 @@ interface Browser {
   removeTabGroup(group: Folder): Promise<void>;
   removeTab(tab: StripTab, options?: CloseOptions): void;
   ungroupTab(tab: StripTab): void;
+  _tabAttrModified?(tab: StripTab, changed: string[]): void;
   explicitUnloadTabs?(tabs: TabLike[]): void | Promise<void>;
   discardBrowser?(tab: TabLike): void;
   setInitialTabTitle?(
@@ -209,6 +210,8 @@ export default class HuneTabs extends NoraComponentBase {
       for (const tab of tabs) {
         if (on) tab.setAttribute(NEVER_SLEEP_ATTR, "true");
         else tab.removeAttribute(NEVER_SLEEP_ATTR);
+        // The session saves a tab again only when told an attribute changed.
+        gb._tabAttrModified?.(tab, [NEVER_SLEEP_ATTR]);
       }
       sendAwake();
     };
