@@ -116,11 +116,6 @@ export function buildReport(raw = {}) {
   return { title, category, description, pseudo, contact, includeInfo, info };
 }
 
-/**
- * The title of the public issue is plain text (GitHub renders no Markdown in
- * it): only a mention and a "#123" reference are broken, with a zero-width
- * space.
- */
 /** The tab to capture: the one the user came from (the opener recorded when
  * the menu opened the page) while it is still open and visible, else the
  * nearest visible tab to the left of the form, else the first visible one.
@@ -133,6 +128,11 @@ export function pickCaptureTab(tabs, selfTab, opener) {
   return tabs.find(usable) ?? null;
 }
 
+/**
+ * The title of the public issue is plain text (GitHub renders no Markdown in
+ * it): only a mention and a "#123" reference are broken, with a zero-width
+ * space.
+ */
 export function neutralizeTitle(value) {
   return String(value ?? "")
     .replace(/(^|[^\p{L}\p{N}_])@/gu, "$1@​")

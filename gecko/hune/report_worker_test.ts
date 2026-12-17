@@ -225,12 +225,14 @@ Deno.test("reports: bad input, bad screenshots and repeated posts are refused", 
   );
   assertEquals(badShot.status, 400);
   const form = submitBody(REPORT);
+  const from = { "CF-Connecting-IP": "203.0.113.7" };
   for (let i = 0; i < 5; i++) {
-    const res = await postReport(form, env);
+    const res = await postReport(form, env, from);
     assertEquals(res.status, 200);
   }
-  const limited = await postReport(form, env);
+  const limited = await postReport(form, env, from);
   assertEquals(limited.status, 429);
+  assert([...kv.store.keys()].every((k) => !k.includes("203.0.113.7")));
   assertEquals(
     ((await limited.json()) as unknown as { error: string }).error,
     "ip-limit",
