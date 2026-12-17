@@ -500,20 +500,37 @@ async function plantImportFixture(c: Ctx): Promise<void> {
      }
      // A Chrome and an Arc (Store package), hand-made: a Local State and the
      // empty files Firefox's migrators look for, so the tour lists them.
-     const chromiumLike = async (userData, files) => {
+     const { Sqlite } = ChromeUtils.importESModule("resource://gre/modules/Sqlite.sys.mjs");
+     const chromiumLike = async (userData, bookmarks) => {
        await IOUtils.makeDirectory(PathUtils.join(userData, "Default"), { createAncestors: true });
        await IOUtils.writeJSON(PathUtils.join(userData, "Local State"), {
          profile: { info_cache: { Default: { name: "Hand-made" } } },
        });
-       for (const f of files) {
-         await IOUtils.write(PathUtils.join(userData, "Default", f), new Uint8Array());
+       // A History the migrator can count: one page.
+       const db = await Sqlite.openConnection({ path: PathUtils.join(userData, "Default", "History") });
+       await db.execute("CREATE TABLE urls (id INTEGER PRIMARY KEY, url TEXT, title TEXT, visit_count INTEGER, hidden INTEGER, last_visit_time INTEGER)");
+       await db.execute("INSERT INTO urls (url, title, visit_count, hidden, last_visit_time) VALUES ('https://example.com/', 'Example', 1, 0, 13300000000000000)");
+       await db.close();
+       if (bookmarks) {
+         const roots = { bookmark_bar: { type: "folder", name: "Bookmarks bar", children: [
+           { type: "url", name: "Example", url: "https://example.com/" }] },
+           other: { type: "folder", name: "Other", children: [] },
+           synced: { type: "folder", name: "Mobile", children: [] } };
+         await IOUtils.writeJSON(PathUtils.join(userData, "Default", "Bookmarks"), { roots, version: 1 });
        }
      };
-     await chromiumLike(PathUtils.join(local, "Google", "Chrome", "User Data"),
-       ["Bookmarks", "History", "Login Data"]);
-     await chromiumLike(
-       PathUtils.join(local, "Packages", "TheBrowserCompany.Arc_hand", "LocalCache", "Local", "Arc", "User Data"),
-       ["History"]);
+     await chromiumLike(PathUtils.join(local, "Google", "Chrome", "User Data"), true);
+     const arcRoot = PathUtils.join(local, "Packages", "TheBrowserCompany.Arc_hand", "LocalCache", "Local", "Arc");
+     await chromiumLike(PathUtils.join(arcRoot, "User Data"), false);
+     await IOUtils.writeJSON(PathUtils.join(arcRoot, "StorableSidebar.json"), { sidebar: { containers: [
+       { global: {} },
+       { items: [
+           "pinA", { id: "pinA", parentID: null, childrenIds: ["t1"], data: { list: {} } },
+           "t1", { id: "t1", parentID: "pinA", data: { tab: { savedURL: "https://a.example/", savedTitle: "A" } } },
+         ],
+         topAppsContainerIDs: [{ default: true }],
+         spaces: ["sA", { id: "sA", title: "Alpha", containerIDs: ["unpinned", "uA", "pinned", "pinA"] }] },
+     ] } });
      await IOUtils.writeJSON(PathUtils.join(dir, "extensions.json"), {
        schemaVersion: 36,
        addons: [
@@ -2564,15 +2581,19 @@ async function runSession(
              const r = [...document.querySelectorAll('#sections .row')].find((r) => r.dataset.search.includes('import from another browser'));
              if (r) {
                location.hash = r.closest('section').id;
-               r.querySelector('button')?.click();
-               setTimeout(() => r.scrollIntoView({ block: 'start' }), 400);
-               if (key) {
-                 const timer = setInterval(() => {
-                   const tile = r.querySelector('.imp-source[data-key="' + key + '"]');
-                   if (tile) { tile.click(); clearInterval(timer); }
-                   else r.querySelector('.imp-more')?.click();
-                 }, 300);
-               }
+               // The section is drawn again on the hash change: find the row again.
+               setTimeout(() => {
+                 const row = [...document.querySelectorAll('#sections .row')].find((x) => x.dataset.search.includes('import from another browser'));
+                 row.querySelector('button')?.click();
+                 row.scrollIntoView({ block: 'start' });
+                 if (key) {
+                   const timer = setInterval(() => {
+                     const tile = row.querySelector('.imp-source[data-key="' + key + '"]');
+                     if (tile) { tile.click(); clearInterval(timer); }
+                     else row.querySelector('.imp-more')?.click();
+                   }, 300);
+                 }
+               }, 700);
              }`,
             key,
           ]),

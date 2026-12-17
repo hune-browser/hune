@@ -77,9 +77,9 @@
     if (c.cannot.length) parts.push(fmt("Cannot come in: {list}.", { list: c.cannot.map(label).join(", ") }));
     if (c.csv) parts.push(t("Passwords come in through a file you export from the browser."));
     if (c.topFolders) parts.push(t("Folders keep only their top level."));
-    if (c.notes.includes("visits")) parts.push(t("Pages without visits are not imported."));
-    if (c.notes.includes("cookies")) parts.push(t("Only valid cookies of the default container come in."));
-    if (c.notes.includes("defaultBookmarks")) parts.push(t("The browser's own default bookmarks are not imported."));
+    if (c.notes.includes("visits") && c.can.includes("history")) parts.push(t("Pages without visits are not imported."));
+    if (c.notes.includes("cookies") && c.can.includes("cookies")) parts.push(t("Only valid cookies of the default container come in."));
+    if (c.notes.includes("defaultBookmarks") && c.can.includes("bookmarks")) parts.push(t("The browser's own default bookmarks are not imported."));
     return parts.join(" ");
   }
 
