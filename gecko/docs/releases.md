@@ -594,6 +594,12 @@ become the signed notes of the manifest:
   built from the version, `--previous`, `--run` and the repository, never
   typed by hand. A link that is not a github.com address of those three
   shapes makes the browser refuse the manifest.
+- Write the notes in every interface language (`ar de en es fr hi it ja ko
+  pt ru zh`), the same lines in the same order. The manifest carries them
+  all; the browser saves only English and the user's language in
+  `hune.update.notes` (`savedNotesFor`, HuneUpdateCore.mjs) to keep that
+  string pref short. A tag such as `pt-BR` or `zh-CN` picks `pt` or `zh`;
+  an unknown language shows English.
 - Hune 1.0.1 and earlier refuse a manifest whose `notes` are not at most
   4 plain lines of 140 characters, so `notes` is always written too, from
   the typed lines (security, added, changed, then fixed): the update card

@@ -72,6 +72,7 @@ import {
   planUpdate,
   rolloutDraw,
   safeScriptArgument,
+  savedNotesFor,
   updateUrls,
   verifyManifest,
 } from "resource://hune-modules/HuneUpdateCore.mjs";
@@ -864,8 +865,7 @@ export const HuneUpdate = {
           PREF_NOTES,
           JSON.stringify({
             version: body.version,
-            ...(body.notes ? { notes: body.notes } : {}),
-            ...(body.changes ? { changes: body.changes } : {}),
+            ...savedNotesFor(body, Services.locale.appLocaleAsBCP47),
             date: body.date,
           }),
         );

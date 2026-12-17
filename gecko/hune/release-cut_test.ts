@@ -57,6 +57,18 @@ Deno.test("release: only green checks let a commit ship", () => {
   assertEquals(checksVerdict([run("completed", "cancelled")]).state, "red");
 });
 
+Deno.test("release: the changelog section keeps the English note lines only", () => {
+  const s = changelogSection(
+    "1.0.2",
+    "2026-12-17",
+    "### Tabs\n\n- Two",
+    [],
+    "Intro.\n\nnote: fixed: A (#1)\nnote.fr: fixed: B (#1)\nnote.pt: fixed: C (#1)",
+  );
+  assert(s.includes("note: fixed: A (#1)"));
+  assert(!s.includes("note.fr") && !s.includes("note.pt"));
+});
+
 Deno.test("release: CHANGELOG.md gets the new section first, once", () => {
   const s1 = changelogSection(
     "1.0.0",
