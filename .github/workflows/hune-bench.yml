@@ -20,6 +20,10 @@ on:
         description: "Hune release to measure"
         type: string
         default: "v1.0.0"
+      aged:
+        description: "Aged profiles (issue 203) instead of the browser bench"
+        type: boolean
+        default: false
       rounds:
         description: "Rounds per browser"
         type: string
@@ -38,6 +42,7 @@ concurrency:
 
 jobs:
   bench:
+    if: ${{ !inputs.aged }}
     runs-on: windows-latest
     timeout-minutes: 180
     strategy:
@@ -186,3 +191,71 @@ jobs:
         with:
           path: ${{ env.DENO_DIR }}
           key: ${{ steps.deno-cache.outputs.cache-primary-key }}
+
+  # Aged profiles (issue #203): the same browser on synthetic profiles of
+  # growing history, bookmarks, icons and tabs. Dispatch with aged = true;
+  # the bench above is then skipped. Method: gecko/docs/perf/aged-profile.md.
+  aged:
+    if: ${{ inputs.aged }}
+    runs-on: windows-latest
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: gecko
+    env:
+      HUNE_TAG: ${{ inputs.hune_tag || 'v1.0.0' }}
+      ROUNDS: ${{ inputs.rounds || '3' }}
+      BENCH: C:\bench
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Keep line endings as committed
+        working-directory: .
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: gecko
+          persist-credentials: false
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+
+      - name: Install dependencies
+        run: deno install
+
+      - name: Get Hune
+        run: |
+          New-Item -ItemType Directory -Force "$env:BENCH\dl\hune", "$env:BENCH\hune" | Out-Null
+          gh release download $env:HUNE_TAG -R ${{ github.repository }} -p '*portable.zip' -D "$env:BENCH\dl\hune"
+          $zip = Get-ChildItem "$env:BENCH\dl\hune\*portable.zip" | Select-Object -First 1
+          Expand-Archive $zip.FullName "$env:BENCH\hune"
+          $exe = Get-ChildItem "$env:BENCH\hune" -Recurse -Filter hune.exe | Select-Object -First 1
+          if (-not $exe) { throw "hune.exe not in $($zip.Name)" }
+          "HUNE_DIR=$($exe.DirectoryName)" >> $env:GITHUB_ENV
+
+      - name: Get the latest Firefox
+        run: |
+          $v = (Invoke-RestMethod https://product-details.mozilla.org/1.0/firefox_versions.json).LATEST_FIREFOX_VERSION
+          $setup = "$env:BENCH\dl\firefox-setup.exe"
+          Invoke-WebRequest "https://download.mozilla.org/?product=firefox-$v-SSL&os=win64&lang=en-US" -OutFile $setup
+          $sig = Get-AuthenticodeSignature $setup
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Mozilla') { throw "Firefox installer signature: $($sig.Status)" }
+          $p = Start-Process $setup -ArgumentList '/S', "/InstallDirectoryPath=$env:BENCH\firefox" -Wait -PassThru
+          if ($p.ExitCode) { throw "Firefox installer exit $($p.ExitCode)" }
+          "FIREFOX_EXE=$env:BENCH\firefox\firefox.exe" >> $env:GITHUB_ENV
+          "FIREFOX_VERSION=$v" >> $env:GITHUB_ENV
+
+      - name: Aged profiles
+        run: |
+          deno run -A hune/perf-aged-profile.ts --hune $env:HUNE_DIR --exe "firefox=$env:FIREFOX_EXE" --rounds $env:ROUNDS --out _dist/aged
+          "## Aged profiles, Hune $env:HUNE_TAG and Firefox $env:FIREFOX_VERSION, GitHub Windows runner, medians of $env:ROUNDS rounds" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          Get-Content _dist/aged/results.md | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: hune-perf-aged
+          path: gecko/_dist/aged/
+          if-no-files-found: warn
