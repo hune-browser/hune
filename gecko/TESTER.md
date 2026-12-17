@@ -45,7 +45,7 @@ Everything a script can see was checked on 2026-12-05
 **Option A: the CI build (recommended).**
 
 1. Open https://github.com/hune-browser/hune/actions and the workflow
-   "Hune Gecko: Windows portable": the last successful run on the `gecko`
+   "Windows package and smoke": the last successful run on the `gecko`
    branch. Sign in to GitHub: artifacts download only for a signed-in
    account. Artifacts are kept 14 days (3 before run 8).
 2. At the bottom, under *Artifacts*: download

@@ -18,7 +18,7 @@
 //     (and a temporary APPDATA and LOCALAPPDATA), opens the same sites,
 //     samples four phases (idle, 1 tab, N tabs, after tab sleep) and writes
 //     docs/perf/<date>.md and .json. Without --hune, the latest green
-//     "Hune Gecko: Windows portable" run on `gecko` is downloaded with gh.
+//     "Windows package and smoke" run on `gecko` is downloaded with gh.
 //     Only the processes it started are closed. Run it at low priority:
 //       cmd /c start /belownormal /b /wait deno run -A hune/perfmon.ts bench
 

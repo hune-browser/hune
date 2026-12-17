@@ -41,7 +41,7 @@ startup cache. Prefs in `hune/prefs/hune.js` and policies are written by
 
 ## On CI
 
-"Hune Gecko: Windows test" (`hune-gecko-test.yml`) builds the package and
+"Windows QA (on demand)" (`hune-gecko-test.yml`) builds the package and
 the installer once, then runs the test steps, the QA checks and the visual
 bench on parallel runners that install that same build.
 
@@ -134,7 +134,7 @@ min), not by the QA.
   then prints the pull request steps).
 - **Require a pull request** on `main` once a second person works on Hune;
   alone, the checks above are enough.
-- **Do not** require "Hune Gecko: Windows test": it runs on demand, a
+- **Do not** require "Windows QA (on demand)": it runs on demand, a
   required check that never runs blocks every merge.
 - **Labels** used by the workflows and the template: `qa:full`,
   `qa:smoke` (start the Windows test on a pull request), `ready to ship`

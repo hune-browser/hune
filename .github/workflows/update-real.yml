@@ -9,7 +9,7 @@
 #
 #   gh workflow run update-real.yml --ref <branch> [-f n_run=<run id>] [-f previous=v1.0.0]
 
-name: "Hune Gecko: real update test"
+name: "Real update test (N-1 to N)"
 
 on:
   workflow_dispatch:
