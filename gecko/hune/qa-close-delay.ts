@@ -146,6 +146,38 @@ const ROWS = `
     return out;
   })();`;
 
+// The full list, a tab that sleeps and makes sound, hovered: the sound badge
+// on the icon, the sleep disc and the x at the end of the row, same disc
+// size, none over another.
+const ROWBADGES_ON = `
+  return (async () => {
+    const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    document.getElementById("hune-layout-compact-off")?.doCommand();
+    await wait(1500);
+    gBrowser.selectedTab = window.__close.front;
+    await wait(300);
+    const tab = window.__close.both;
+    InspectorUtils.addPseudoClassLock(tab, ":hover");
+    await wait(600);
+    const abs = (el) => { const b = el.getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map(Math.round); };
+    const moonCs = getComputedStyle(tab.querySelector(".tab-content"), "::after");
+    const content = tab.querySelector(".tab-content");
+    const cb = abs(content);
+    const sound = tab.querySelector(".tab-icon-overlay");
+    const x = tab.querySelector(".tab-close-button");
+    return { expanded: document.getElementById("tabbrowser-tabs").hasAttribute("expanded"),
+      moonOn: moonCs.content !== "none", moonW: parseFloat(moonCs.width), moonH: parseFloat(moonCs.height),
+      sound: abs(sound), x: abs(x), content: cb, soundBg: getComputedStyle(sound).backgroundColor,
+      moonBg: moonCs.backgroundColor };
+  })();`;
+const ROWBADGES_OFF = `
+  return (async () => {
+    InspectorUtils.removePseudoClassLock(window.__close.both, ":hover");
+    document.getElementById("hune-layout-compact-icons")?.doCommand();
+    await new Promise((ok) => setTimeout(ok, 1500));
+    return true;
+  })();`;
+
 interface RowsProbe {
   expanded: boolean;
   delay: number;
@@ -322,6 +354,31 @@ export async function checkTabCloseDelay(
           `InspectorUtils.removePseudoClassLock(window.__close[arguments[0]], ":hover"); return true;`,
           [key],
         );
+      }
+      // Full list: the sleeping tab with sound, hovered (day and night).
+      {
+        const rb = await m.executeScript(ROWBADGES_ON) as {
+          expanded: boolean;
+          moonOn: boolean;
+          moonW: number;
+          moonH: number;
+          sound: number[];
+          x: number[];
+        };
+        d[`${mode}-row-badges`] = rb;
+        if (!rb.expanded) bad(`${mode}: the full list did not open`, rb);
+        if (!rb.moonOn) bad(`${mode}: full list: no sleep badge`, rb);
+        if (Math.abs(rb.moonW - 13) > 1 || Math.abs(rb.moonH - 13) > 1) {
+          bad(`${mode}: full list: the sleep badge is not 13x13`, rb);
+        }
+        if (Math.abs(rb.sound[2] - 13) > 1 || Math.abs(rb.sound[3] - 13) > 1) {
+          bad(`${mode}: full list: the sound badge is not 13x13`, rb);
+        }
+        if (meets(rb.sound, rb.x)) {
+          bad(`${mode}: full list: the sound badge and the x overlap`, rb);
+        }
+        await shot(m, `close-${mode}-rows-both`);
+        await m.executeScript(ROWBADGES_OFF);
       }
       for (const key of ["sleeper", "sound", "both"]) {
         const r = await probe(key);
