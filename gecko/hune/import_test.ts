@@ -20,7 +20,6 @@ import {
   arcBookmarksSkipped,
   arcImportPlan,
   arcKeyDigest,
-  arcRowToUntick,
   arcSidebarBeside,
   arcTabKey,
   arcUserDataCandidates,
@@ -53,6 +52,7 @@ import {
   importedNames,
   importHistory,
   importStepAction,
+  inBackground,
   installOne,
   installQuietly,
   isAmoUrl,
@@ -2250,11 +2250,6 @@ Deno.test("Arc Step C: the bookmarks and spaces rows of Arc exclude each other",
   assertEquals(arcBookmarksSkipped("arc", ["spaces"]), false);
   assertEquals(arcBookmarksSkipped("chrome", both), false);
   assertEquals(arcBookmarksSkipped("arc", "spaces"), false);
-  assertEquals(arcRowToUntick("arc", both, "spaces"), "bookmarks");
-  assertEquals(arcRowToUntick("arc", both, "bookmarks"), "spaces");
-  assertEquals(arcRowToUntick("arc", both, "history"), "");
-  assertEquals(arcRowToUntick("arc", ["bookmarks"], "bookmarks"), "");
-  assertEquals(arcRowToUntick("chrome", both, "spaces"), "");
 });
 
 Deno.test("Arc Step B: one level of folders, a nested folder goes into its top-level folder (#169)", () => {
@@ -2388,8 +2383,6 @@ Deno.test("import: the spaces row replaces Arc's bookmarks and Zen's open tabs",
   assertEquals(rowToUntick("zen", zen, "spaces"), "tabs");
   assertEquals(rowToUntick("zen", zen, "tabs"), "spaces");
   assertEquals(rowToUntick("zen", zen, "bookmarks"), "");
-  // Arc's own helpers keep their meaning.
-  assertEquals(arcRowToUntick("zen", zen, "spaces"), "");
   assertEquals(arcBookmarksSkipped("zen", zen), false);
 });
 
@@ -2463,6 +2456,23 @@ Deno.test("import: the default browser first, then the recent ones; the others b
     "p1",
     "p0",
   ]);
+  // No date to read (Safari, Chrome Beta...): unknown, so shown, after the dated ones.
+  const unknown = rankSources([
+    src("old", now - 400 * day),
+    { key: "safari", name: "safari", profiles: [{ id: "p0" }] },
+    {
+      key: "chrome-beta",
+      name: "chrome-beta",
+      profiles: [{ id: "p0", used: undefined }],
+    },
+    src("recent", now - day),
+  ], { now });
+  assertEquals(unknown.shown.map((s) => s.key), [
+    "recent",
+    "safari",
+    "chrome-beta",
+  ]);
+  assertEquals(unknown.hidden.map((s) => s.key), ["old"]);
   assertEquals(rankSources([], { now }), { shown: [], hidden: [] });
   assertEquals(rankSources(undefined as unknown as [], { now }), {
     shown: [],
@@ -2613,4 +2623,27 @@ Deno.test("import rows: the spaces row and the row it replaces untick each other
     linkSpacesRows("arc", ["bookmarks", "history"], { bookmarks: box(true) }),
     false,
   );
+});
+
+Deno.test("import: a slow frecency recompute runs in the background, its errors are logged", async () => {
+  let release = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  let finished = false;
+  const errors: unknown[] = [];
+  const p = inBackground(async () => {
+    await gate;
+    finished = true;
+  }, (e: unknown) => errors.push(e));
+  assertEquals(finished, false, "the caller is not made to wait");
+  release();
+  await p;
+  assertEquals([finished, errors.length], [true, 0]);
+  const failing = inBackground(() => {
+    throw new Error("places busy");
+  }, (e: unknown) => errors.push((e as Error).message));
+  await failing;
+  assertEquals(errors, ["places busy"]);
+  await inBackground(() => Promise.reject(new Error("x")), () => {
+    throw new Error("log failed");
+  });
 });

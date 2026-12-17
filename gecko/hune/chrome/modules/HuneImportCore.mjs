@@ -1620,10 +1620,6 @@ export function arcBookmarksSkipped(sourceKey, kinds) {
   return sourceKey === "arc" && skippedForSpaces(sourceKey, kinds) === "bookmarks";
 }
 
-/** Arc only: see rowToUntick. */
-export function arcRowToUntick(sourceKey, kinds, ticked) {
-  return sourceKey === "arc" ? rowToUntick(sourceKey, kinds, ticked) : "";
-}
 
 /**
  * One level of tab folders: Hune's folders are tab groups, which do not
@@ -1676,6 +1672,24 @@ export function browserKeyOfProgId(progId, appUserModelId = "") {
   return "";
 }
 
+/**
+ * Starts a slow task without waiting for it: the caller goes on at once, a
+ * failure (thrown or rejected) goes to `onError`. Returns the task's promise
+ * (always fulfilled) for the checks that must wait for it.
+ */
+export function inBackground(task, onError) {
+  return Promise.resolve().then(task).catch((e) => {
+    try {
+      onError?.(e);
+    } catch (_) { /* the log has no say */ }
+  });
+}
+
+/** True when a profile of the source carries a date (0 included). */
+export function usedKnown(source) {
+  return (source?.profiles ?? []).some((p) => Number.isFinite(p?.used));
+}
+
 /** When a source was last used: its most recent profile (ms, 0 unknown). */
 export function sourceUsed(source) {
   let used = 0;
@@ -1688,7 +1702,8 @@ export function sourceUsed(source) {
 /**
  * The browsers in the order to offer them: the system's default browser
  * first, then the most recently used. `shown` holds the default and those
- * used within `days`; `hidden` the others (an unknown date counts as not
+ * used within `days`, or whose date cannot be known (no data path: Safari,
+ * Chrome Beta...); `hidden` the others (a date of 0 counts as not
  * recent). When nothing would be shown, everything is: the list is never
  * empty while a browser was found. Profiles are sorted the same way.
  */
@@ -1713,7 +1728,7 @@ export function rankSources(
   const shown = [];
   const hidden = [];
   for (const { source, used } of sorted) {
-    (source.isDefault || used > since ? shown : hidden).push(source);
+    (source.isDefault || used > since || !usedKnown(source) ? shown : hidden).push(source);
   }
   if (!shown.length) return { shown: hidden, hidden: [] };
   return { shown, hidden };

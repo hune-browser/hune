@@ -182,17 +182,17 @@
   }
 
   // When a Chromium profile was last used: the newest date of the files a
-  // visit or a bookmark changes (their dates only, never their content).
+  // visit or a bookmark changes (dates only); null when its folder is unknown.
   async function chromiumUsed(key, profileId) {
     try {
       const dir = await chromiumProfileDir(key, profileId);
-      if (!dir) return 0;
+      if (!dir) return null;
       const dates = await Promise.all(
         ["History", "Bookmarks", "Cookies", "Network/Cookies", "Preferences"].map((f) => mtime(join(dir, f))),
       );
       return Math.max(0, ...dates);
     } catch (_) {
-      return 0;
+      return null;
     }
   }
 
@@ -298,10 +298,11 @@
           let kinds = chromiumTypes(MigrationUtils, bits);
           const sidebar = key === "arc" ? await arcSidebarFile() : null;
           if (sidebar) kinds.push("spaces");
-          const used = Math.max(
-            await chromiumUsed(key, p?.id),
-            sidebar ? await mtime(sidebar) : 0,
-          );
+          // No date for a browser whose folder is unknown: it stays shown.
+          const dated = await chromiumUsed(key, p?.id);
+          const used = dated === null && !sidebar
+            ? undefined
+            : Math.max(dated ?? 0, sidebar ? await mtime(sidebar) : 0);
           const csv = migrator.showsManualPasswordImport;
           if (csv && !kinds.includes("passwords")) kinds.push("passwords");
           kinds = KINDS.map(([k]) => k).filter((k) => kinds.includes(k));
@@ -772,14 +773,20 @@
   // of thousands of pages, typing "m" would not offer the site the user
   // opens every day for a long while (#127). Recomputed at once here, for
   // the pages and the sites.
-  async function refreshFrecency() {
-    try {
+  // Run after the import is reported done, in the background: thousands of
+  // pages take a while, and the window must not wait for it.
+  let frecencyDue = false;
+  function refreshFrecency() {
+    frecencyDue = true;
+  }
+  function recalculateFrecencyInBackground() {
+    if (!frecencyDue) return;
+    frecencyDue = false;
+    core.inBackground(async () => {
       const recalculator = Cc["@mozilla.org/places/frecency-recalculator;1"]
         .getService(Ci.nsIObserver).wrappedJSObject;
       await recalculator.recalculateAnyOutdatedFrecencies();
-    } catch (e) {
-      console.error("[HuneImport] frecency", e?.name ?? "error");
-    }
+    }, (e) => console.error("[HuneImport] frecency", e?.name ?? "error"));
   }
 
   // The icons the source browser already holds, given to the bookmarks that
@@ -843,7 +850,7 @@
         }
       }
     });
-    if (kinds.includes("bookmarks") || kinds.includes("history")) await refreshFrecency();
+    if (kinds.includes("bookmarks") || kinds.includes("history")) refreshFrecency();
     const tabsSkipped = core.skippedForSpaces(source.key, kinds) === "tabs";
     if (kinds.includes("spaces")) {
       await step("spaces", report, async () =>
@@ -913,7 +920,7 @@
       for (const k of direct) done.add(k);
     }
     for (const k of direct) if (!done.has(k)) report(k, true, "");
-    if (direct.includes("bookmarks") || direct.includes("history")) await refreshFrecency();
+    if (direct.includes("bookmarks") || direct.includes("history")) refreshFrecency();
     // The migrator may bring some icons; the rest come from a copy of the
     // profile's own icon database.
     if (!direct.includes("bookmarks")) return;
@@ -2177,6 +2184,7 @@
       iconsRow.dataset.copied = String(lastCopy?.stored ?? 0);
       iconsRow.dataset.copyFailed = String(lastCopy?.failed ?? 0);
       bookmarksIn(rows.get("bookmarks")?.dataset.state === "done");
+      recalculateFrecencyInBackground();
       state.running = false;
       list.inert = false;
       what.inert = false;

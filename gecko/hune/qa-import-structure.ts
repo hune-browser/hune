@@ -126,10 +126,13 @@ export async function checkImportAutofill(
       30,
     );
     await m.setContext("chrome");
-    const fr = await m.executeScript(FRECENCY, [
-      MAIL,
-      "mail.qa-autofill.example",
-    ]) as {
+    // The recompute runs in the background once the import is reported done.
+    const fr = await poll(
+      () => m.executeScript(FRECENCY, [MAIL, "mail.qa-autofill.example"]),
+      (r: { pending: number; originsPending: number }) =>
+        r.pending === 0 && r.originsPending === 0,
+      60,
+    ) as {
       pending: number;
       originsPending: number;
       page: number | null;
