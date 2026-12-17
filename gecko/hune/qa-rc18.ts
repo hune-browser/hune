@@ -723,9 +723,17 @@ export async function checkRc18StarPanel(
 // ------------------------------------------------------------ fades
 
 /**
- * Samples every frame for `ms`: how strongly `sel` is drawn (its opacity
- * times its parents', 0 when not displayed or hidden) and its width. The
- * samples are left on window.__hune18.
+ * Samples how strongly `sel` is drawn (its opacity times its parents', 0
+ * when not displayed or hidden) and its width, as [ms, strength, width]
+ * rows left on window.__hune18, and a promise of them on window.__hune18Wait.
+ *
+ * Once an opacity transition of the element or of a parent starts, the
+ * transitions around it are paused and walked through their own timeline in
+ * 16 ms steps, so the series shows the fade the CSS defines whatever the
+ * load of the machine (a loaded runner paints 2 or 3 frames of a 150 ms
+ * fade, which says nothing about the fade). When no transition ever starts,
+ * the series is what every frame showed for `ms`: a pop still shows as a
+ * jump.
  */
 const SAMPLE = `
   const [sel, ms] = arguments;
@@ -743,15 +751,43 @@ const SAMPLE = `
     if (s.visibility !== "visible" || !b.width || !b.height) return [0, Math.round(b.width * 10) / 10];
     return [Math.round(o * 1000) / 1000, Math.round(b.width * 10) / 10];
   };
+  const chain = () => {
+    const list = [];
+    for (let e = document.querySelector(sel); e && e.nodeType === 1; e = e.parentElement ?? e.getRootNode()?.host) list.push(e);
+    return list;
+  };
   const out = [];
   window.__hune18 = out;
-  const t0 = performance.now();
-  out.push([0, ...read()]);
-  const tick = () => {
-    out.push([Math.round(performance.now() - t0), ...read()]);
-    if (performance.now() - t0 < ms) requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
+  window.__hune18Wait = new Promise((resolve) => {
+    const t0 = performance.now();
+    out.push([0, ...read()]);
+    const seek = () => {
+      const found = new Set(document.getAnimations());
+      for (const e of chain()) for (const a of e.getAnimations({ subtree: true })) found.add(a);
+      const anims = [...found].filter((a) => a instanceof CSSTransition && a.effect);
+      const endOf = (a) => a.effect.getComputedTiming().endTime;
+      let end = 0;
+      for (const a of anims) {
+        a.pause();
+        end = Math.max(end, endOf(a));
+      }
+      out.length = 1;
+      for (let t = 0; t <= end + 32; t += 16) {
+        for (const a of anims) a.currentTime = Math.min(t, endOf(a));
+        out.push([t + 16, ...read()]);
+      }
+      for (const a of anims) a.finish();
+      resolve(out);
+    };
+    const tick = () => {
+      const caught = chain().some((e) => e.getAnimations().some((a) => a instanceof CSSTransition && a.transitionProperty === "opacity"));
+      if (caught) return seek();
+      out.push([Math.round(performance.now() - t0), ...read()]);
+      if (performance.now() - t0 < ms) requestAnimationFrame(tick);
+      else resolve(out);
+    };
+    requestAnimationFrame(tick);
+  });
   return true;`;
 
 /**
@@ -830,8 +866,7 @@ async function sampled(
 ): Promise<number[][]> {
   await chrome(m, SAMPLE, [sel, ms]);
   await act();
-  await sleep(ms + 300);
-  return await chrome<number[][]>(m, `return window.__hune18;`);
+  return await chrome<number[][]>(m, `return window.__hune18Wait;`);
 }
 
 /**
