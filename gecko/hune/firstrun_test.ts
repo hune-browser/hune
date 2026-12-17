@@ -1272,7 +1272,7 @@ Deno.test("Arc: imported spaces and the tour's spaces merge, and the imported ta
   f.win.gBrowserInit.delayedStartupFinished = true;
   f.observers.get("browser-delayed-startup-finished")?.(f.win);
   assertEquals(f.events, [
-    `${SPACES_EVENT} ["Home","Personal","Work"]`,
+    `${SPACES_EVENT} ["Personal","Work","Home"]`,
   ]);
   assertEquals(f.added, ["https://arc.example/"]);
   assertEquals(JSON.parse(f.prefs.get(seenPref) ?? "[]"), ["k-old", "k-home"]);
@@ -1915,5 +1915,50 @@ Deno.test("import: a tab whose space could not be made goes into a folder of the
         folder: "",
       },
     ],
+  );
+});
+
+Deno.test("import: two imports over six spaces, then the tour's spaces: every tab opens, the tour's names win", () => {
+  const f = fakeGecko(false, (detail, prefs) => {
+    const raw = JSON.parse(detail);
+    const names: string[] = Array.isArray(raw) ? raw : raw.names;
+    const data = names.map((name, i) => [`w${i}`, { name }]);
+    prefs.set(
+      WORKSPACES_PREF,
+      JSON.stringify({ data, order: data.map(([id]) => id) }),
+    );
+  });
+  const tab = (space: string, n: number) => ({
+    url: `https://${space.toLowerCase()}${n}.example/`,
+    title: `${space}${n}`,
+    space,
+    pinned: true,
+    key: `${space}${n}`,
+  });
+  setupSpaces(
+    [{ name: "A1" }, { name: "A2" }, { name: "A3" }, { name: "A4" }],
+    [tab("A1", 1), tab("A4", 1)],
+    { append: true, seenPref: "hune.test.seenA" },
+  );
+  setupSpaces(
+    [{ name: "B1" }, { name: "B2" }, { name: "B3" }],
+    [tab("B1", 1), tab("B3", 1)],
+    { append: true, seenPref: "hune.test.seenB" },
+  );
+  setupSpaces([{ name: "Mine" }, { name: "Work" }]);
+  f.win.gBrowserInit.delayedStartupFinished = true;
+  f.observers.get("browser-delayed-startup-finished")?.(f.win);
+  assertEquals(f.events.length, 1);
+  const names = JSON.parse(f.events[0].slice(f.events[0].indexOf(" ") + 1));
+  assertEquals(names, ["Mine", "Work", "A1", "A2", "A3", "A4"]);
+  assertEquals(
+    f.added.sort(),
+    [
+      "https://a11.example/",
+      "https://a41.example/",
+      "https://b11.example/",
+      "https://b31.example/",
+    ].sort(),
+    "tabs of spaces that were not made are opened too",
   );
 });

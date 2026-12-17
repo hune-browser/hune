@@ -335,6 +335,12 @@ export async function checkRc13FieldGaps(
       }
     }
   } finally {
+    try {
+      await m.setContext("chrome");
+      await m.executeScript(
+        'Services.prefs.setBoolPref("hune.onboarding.done", true); return true;',
+      );
+    } catch (_) { /* the browser is closing anyway */ }
     await quit(s);
   }
 }

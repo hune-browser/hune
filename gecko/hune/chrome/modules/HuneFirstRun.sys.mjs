@@ -302,8 +302,8 @@ export const LOOKS_PREF = "hune.spaces.looks";
 
 /**
  * Two space lists merged in order: the first list wins, names trimmed and
- * unique, at most MAX_SPACES. An imported space list comes first so its tabs
- * keep their space when the tour's spaces are added.
+ * unique, at most MAX_SPACES. The caller puts first the list that must win
+ * (the user's own tour spaces over imported ones).
  */
 export function mergeSpaceSpecs(first, second) {
   const out = [];
@@ -954,6 +954,8 @@ function sendSpaces(
     const allowed = new Set(names);
     for (const spec of toSend) allowed.add(spec.name);
     if (tabs.length) tabs = tabsForRoom(tabs, allowed);
+  } else if (tabs.length) {
+    tabs = tabsForRoom(tabs, new Set(specs.map((s) => s.name)));
   }
   if (toSend.length) {
     win.dispatchEvent(
@@ -1055,8 +1057,8 @@ function applyPending(win) {
   let specs = tourSpecs;
   let append = false;
   if (tourSpecs?.length) {
-    // An imported space list comes first, then the tour's spaces.
-    specs = mergeSpaceSpecs(extraSpecs, tourSpecs);
+    // The user's tour spaces come first and keep their names; imported ones fill the slots left.
+    specs = mergeSpaceSpecs(tourSpecs, extraSpecs);
   } else if (extraSpecs.length) {
     specs = extraSpecs;
     append = true;
@@ -1127,7 +1129,7 @@ export function setupSpaces(spaces, tabs = [], options = {}) {
       pending.appendSpaces = mergeSpaceSpecs(pending.appendSpaces, specs);
     }
   } else {
-    pending.spaces = mergeSpaceSpecs(pending.appendSpaces, specs);
+    pending.spaces = mergeSpaceSpecs(specs, pending.appendSpaces);
     pending.appendSpaces = [];
   }
   if (tabs.length) {
