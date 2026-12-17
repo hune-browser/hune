@@ -162,7 +162,8 @@ export interface FolderMenuHooks {
 
 /**
  * The folder's own menu (right click on a folder): edit, a new tab in it,
- * delete it and keep its tabs, delete it and close its tabs. Returns the
+ * "Never sleep" (a checkbox), delete it and keep its tabs, delete it and
+ * close its tabs. Returns the
  * menu; `hooks` is read when an entry is chosen.
  */
 export function folderMenu(

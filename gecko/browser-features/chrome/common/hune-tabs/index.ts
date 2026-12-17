@@ -615,6 +615,7 @@ export default class HuneTabs extends NoraComponentBase {
       const name = group.label;
       const look = folderLookOf(readLooks(), group.id);
       const collapsed = group.collapsed;
+      const awake = awakeIds.has(group.id);
       const states = group.tabs.map((t) => {
         try {
           return win.SessionStore?.getTabState(t) ?? null;
@@ -672,6 +673,7 @@ export default class HuneTabs extends NoraComponentBase {
         });
         if (!back) return;
         saveLook(back.id, look);
+        if (awake) setFolderAwake(back, true);
         draw(back, look);
         back.collapsed = collapsed;
       };
