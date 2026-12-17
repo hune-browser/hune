@@ -47,6 +47,7 @@ import {
   leaveFullScreen,
   paletteKey,
 } from "./fullscreen.ts";
+import { faviconBox } from "./favicon.ts";
 import { iconsOnlyAfterResize } from "./narrow.ts";
 import { sidebarEdgeDrag } from "./sidebar-drag.ts";
 import { responsiveModeCleanup } from "./devtools.ts";
@@ -187,6 +188,20 @@ export default class HuneTheme extends NoraComponentBase {
         Services.prefs.setIntPref(CONTENT_SCHEME_PREF, content);
       }
     };
+    // Tabbrowser rasterizes a tab's icon at floor(16 x dpr) device px; a box
+    // of exactly that size is drawn 1:1, never stretched (blurry at 90 %).
+    const applyFaviconSize = () => {
+      const dpr = win.devicePixelRatio;
+      root.style.setProperty("--hune-favicon", faviconBox(dpr));
+      // One listener at a time: it fires once, then the next call re-arms it
+      // on the query for the new ratio.
+      win.matchMedia(`(resolution: ${dpr}dppx)`)!.addEventListener(
+        "change",
+        applyFaviconSize,
+        { once: true },
+      );
+    };
+    applyFaviconSize();
     let animMs = ANIMATION_DEFAULT_MS;
     const applyAnimation = () => {
       let raw: number | undefined;
