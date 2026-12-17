@@ -1398,6 +1398,8 @@
   position: relative;
   margin: 4px 0 !important; /* a loose icon tab stands 4 px from the next */
   border-radius: var(--r-sm) !important; /* the loose tab tile, just taller */
+  padding-block: 0 !important;
+  gap: 6px !important; /* rows 1 px in: 8 px between the two tiles */
   background-color: color-mix(in srgb, var(--hune-text) 7%, transparent) !important;
 }
 
@@ -1406,8 +1408,8 @@
   content: "";
   position: absolute;
   inset-inline-start: 15.25px;
-  top: -15px;
-  height: 19px;
+  top: -12px;
+  height: 16px;
   width: 1.5px;
   border-radius: 1px;
   background: color-mix(in srgb, var(--hune-muted) 55%, transparent);
@@ -1416,6 +1418,7 @@
 }
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-split-view-wrapper .tabbrowser-tab {
+  padding-block: 1px !important; /* the tile hugs the card: 1 px, like the rows of the full list */
   margin-inline: calc(-1 * var(--split-view-wrapper-padding, 3px)) !important;
   padding-inline: 0 !important;
 }

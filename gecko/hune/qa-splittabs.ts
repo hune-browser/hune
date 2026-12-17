@@ -112,6 +112,7 @@ export function splitTabsFaults(
   s: SplitTabs,
   compact = false,
   fullRadius: number | null = null,
+  iconsOnly = false,
 ): string[] {
   const out: string[] = [];
   if (!s.wrapper || s.split.length !== 2 || !s.loose) {
@@ -186,6 +187,15 @@ export function splitTabsFaults(
     if (s.sidebar.l < -0.5 || w.r > s.sidebar.r + 0.5) {
       out.push(
         `the sidebar is not fully in view (${s.sidebar.l}..${s.sidebar.r}, card ${w.l}..${w.r})`,
+      );
+    }
+  }
+  if (iconsOnly) {
+    const top = s.split[0].row.t - w.t;
+    const bottom = w.b - s.split[1].row.b;
+    if (top > 2.5 || bottom > 2.5) {
+      out.push(
+        `the split card is too tall around its two tiles: ${top} px above, ${bottom} px below (a tile hugs it within 2 px)`,
       );
     }
   }
@@ -306,6 +316,7 @@ export async function checkSplitTabs(
           x,
           name === "compact",
           name === "icons only" ? null : fullRadius,
+          name === "icons only",
         );
         if (faults.length) {
           f.push(
