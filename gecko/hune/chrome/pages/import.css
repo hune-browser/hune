@@ -26,6 +26,7 @@
 }
 
 .imp-source {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -84,18 +85,20 @@
 }
 
 .imp-name {
-  display: flex;
-  align-items: center;
-  gap: 6px;
   font-size: 15px;
   font-weight: 600;
 }
 
+/* The tag sits on the tile's top edge, half over the line: its background is
+   opaque (the tile's own, tinted) so the line stops cleanly behind it. */
+.imp-tag { inset-inline-end: 12px; background: color-mix(in srgb, var(--dusk) 22%, var(--field)); }
+.ob-import .browser .tag { inset-inline-end: 8px; background: color-mix(in srgb, var(--dusk) 22%, var(--page)); }
 .imp-tag, .ob-import .browser .tag {
-  flex: none;
+  position: absolute;
+  inset-block-start: 0;
+  transform: translateY(-50%);
   padding: 1px 7px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--dusk) 22%, transparent);
   color: var(--text);
   font-size: 10px;
   font-weight: 600;
@@ -402,7 +405,6 @@
 .ob-import .browser:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dusk) 45%, var(--line)); }
 .ob-import .browser { position: relative; }
 .ob-import .browser[data-default] { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--dusk) 70%, var(--line)); }
-.ob-import .browser .tag { position: absolute; inset-block-start: 6px; inset-inline-end: 6px; }
 .ob-import .browser[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--dusk); }
 .ob-import .browser:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .ob-import .browser .name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

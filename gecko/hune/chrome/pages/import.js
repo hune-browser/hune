@@ -1627,12 +1627,7 @@
       avatar.append(neutralMark(source.name));
       browserIcon(source.key).then((url) => showLogo(avatar, url, source.key, source.name));
       const text = el("span", "imp-text");
-      const name = el("span", "imp-name", source.name);
-      if (source.isDefault) {
-        b.dataset.default = "true";
-        name.append(el("span", "imp-tag", t("Default")));
-      }
-      text.append(name);
+      text.append(el("span", "imp-name", source.name));
       const p = source.profiles[0];
       text.append(el(
         "span",
@@ -1642,6 +1637,10 @@
           : ago(p.used) || t("Found on this computer"),
       ));
       b.append(avatar, text);
+      if (source.isDefault) {
+        b.dataset.default = "true";
+        b.append(el("span", "imp-tag", t("Default")));
+      }
       b.addEventListener("click", () => pick(source, b));
       list.insertBefore(b, before);
     };
