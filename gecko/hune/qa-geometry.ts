@@ -360,7 +360,6 @@ const SPLIT = `
     card: r(card), cardRadius: parseFloat(getComputedStyle(card).borderTopLeftRadius),
     singleRadius: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hune-r-control")),
     gap: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hune-gap")),
-    page: Math.round(gBrowser.selectedBrowser.getBoundingClientRect().width),
     panes: panes.map((p) => ({ ...r(p), radius: parseFloat(getComputedStyle(p).borderTopLeftRadius) })),
   };`;
 
@@ -486,6 +485,7 @@ const SPLIT_FS = `
     tabs: gBrowser.activeSplitView?.tabs.length ?? 0,
     win: { w: window.innerWidth, h: window.innerHeight },
     card: { w: Math.round(document.getElementById("tabbrowser-tabbox").getBoundingClientRect().width) },
+    page: Math.round(gBrowser.selectedBrowser.getBoundingClientRect().width),
     panes: panes.map((p) => { const b = p.getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height), active: p.hasAttribute("hune-active") }; }),
     tools: [...panels.querySelectorAll(".hune-pane-tools, [class*='drag-grip'], [class*='split-handle'], .split-view-splitter, splitter")].filter(shown).length,
   };`;
