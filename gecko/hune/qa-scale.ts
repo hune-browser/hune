@@ -107,8 +107,8 @@ const MIN_TYPE = 13;
 
 /**
  * Faults of a pass. CSS sizes equal the baseline's (same apparent size at the
- * same scale on every screen), the ratio is the scale, edges on whole device
- * pixels, type readable.
+ * same scale on every screen), the ratio is the scale,
+ * type readable.
  */
 export function scaleFaults(cfg: Config, base: Sizes, got: Sizes): string[] {
   const out: string[] = [];
