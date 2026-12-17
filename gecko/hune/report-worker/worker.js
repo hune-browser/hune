@@ -90,6 +90,16 @@ function base64ToBytes(text) {
   return bytes;
 }
 
+/** The per-IP key holds a salted hash, never the address (kept 2 days). The
+ * salt is the IP_SALT secret, else the queue token. */
+async function ipDigest(env, ip) {
+  const salt = String(env.IP_SALT || env.QUEUE_TOKEN || "");
+  const data = new TextEncoder().encode(`${salt}:${ip}`);
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+  return [...hash.subarray(0, 16)].map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
 async function submit(request, env) {
   const header = request.headers.get("Content-Length");
   if (header === null || !/^\d+$/.test(header)) {
@@ -100,7 +110,7 @@ async function submit(request, env) {
   }
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
   const today = new Date().toISOString().slice(0, 10);
-  const ipKey = `ipday:${today}:${ip}`;
+  const ipKey = `ipday:${today}:${await ipDigest(env, ip)}`;
   const ipCount = Number(await env.REPORTS.get(ipKey) || "0");
   if (ipCount >= IP_DAILY_LIMIT) {
     return json({ ok: false, error: "ip-limit" }, 429);

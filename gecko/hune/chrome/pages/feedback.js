@@ -160,10 +160,7 @@
     const embedder = globalThis.browsingContext?.top?.embedderElement;
     const selfTab = embedder ? gb.getTabForBrowser(embedder) : gb.selectedTab;
     const tabs = [...gb.tabs];
-    const index = selfTab ? tabs.indexOf(selfTab) : -1;
-    const tab = (index > 0 ? tabs[index - 1] : null) ??
-      tabs.find((t) => t !== selfTab && !t.hidden && !t.closed) ??
-      tabs.find((t) => t !== selfTab);
+    const tab = core.pickCaptureTab(tabs, selfTab, win.huneFeedbackOpener);
     const browser = tab?.linkedBrowser;
     const global = browser?.browsingContext?.currentWindowGlobal;
     if (!global) throw new Error("no page to capture");

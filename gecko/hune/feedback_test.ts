@@ -17,6 +17,7 @@ import {
   MAX_PSEUDO,
   MAX_TITLE,
   neutralizeTitle,
+  pickCaptureTab,
   platformLabel,
   platformVersionFromUA,
   REPORT_ENDPOINT,
@@ -290,4 +291,22 @@ Deno.test("feedback: the issue title only breaks a mention and a reference", () 
   assertEquals(neutralizeTitle("me@example.org"), "me@example.org");
   assertEquals(neutralizeTitle("see #12"), "see #​12");
   assertEquals(neutralizeTitle("[a] (b) <c>"), "[a] (b) <c>");
+});
+
+Deno.test("capture: the opener tab is taken, never a hidden or closed tab or the form itself", () => {
+  const a = { id: "a" };
+  const b = { id: "b", hidden: true };
+  const c = { id: "c" };
+  const self = { id: "self" };
+  const tabs = [a, b, c, self];
+  assertEquals(pickCaptureTab(tabs, self, a), a);
+  assertEquals(pickCaptureTab(tabs, self, b), c);
+  assertEquals(pickCaptureTab(tabs, self, { id: "gone" }), c);
+  assertEquals(pickCaptureTab(tabs, self, self), c);
+  assertEquals(pickCaptureTab([b, self, c], self, undefined), c);
+  assertEquals(pickCaptureTab([b, self], self, undefined), null);
+  assertEquals(
+    pickCaptureTab([{ id: "x", closed: true }, self], self, a),
+    null,
+  );
 });

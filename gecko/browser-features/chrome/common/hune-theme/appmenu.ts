@@ -322,7 +322,15 @@ export function huneAppMenu(doc: Document, openTab: OpenTab): () => void {
     }
     if (id === REPORT_ITEM) {
       const item = button(doc, id, tr("Report a problem"));
-      item.addEventListener("command", () => openTab(pageFor("feedback")));
+      item.addEventListener("command", () => {
+        // The page captures the tab the user came from, not the last tab.
+        const win = doc.defaultView as unknown as {
+          huneFeedbackOpener?: unknown;
+          gBrowser?: { selectedTab?: unknown };
+        };
+        win.huneFeedbackOpener = win.gBrowser?.selectedTab;
+        openTab(pageFor("feedback"));
+      });
       return item;
     }
     if (id === HISTORY_ITEM) {

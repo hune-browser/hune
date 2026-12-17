@@ -101,6 +101,7 @@ export function pageList(pdfUrl: string): PageSpec[] {
     { name: "bookmarks", url: "about:bookmarks", ready: body },
     { name: "config", url: "about:config", ready: body },
     { name: "memory", url: "about:memory", ready: body },
+    { name: "feedback", url: "about:hune-feedback", ready: body },
     { name: "downloads", url: "about:downloads", ready: body },
     {
       name: "passwords",

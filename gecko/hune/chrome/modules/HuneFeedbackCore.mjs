@@ -121,6 +121,18 @@ export function buildReport(raw = {}) {
  * it): only a mention and a "#123" reference are broken, with a zero-width
  * space.
  */
+/** The tab to capture: the one the user came from (the opener recorded when
+ * the menu opened the page) while it is still open and visible, else the
+ * nearest visible tab to the left of the form, else the first visible one.
+ * Hidden tabs (other workspaces) and the form's own tab are never taken. */
+export function pickCaptureTab(tabs, selfTab, opener) {
+  const usable = (tab) => tab && tab !== selfTab && !tab.hidden && !tab.closed;
+  if (usable(opener) && tabs.includes(opener)) return opener;
+  const index = tabs.indexOf(selfTab);
+  for (let i = index - 1; i >= 0; i--) if (usable(tabs[i])) return tabs[i];
+  return tabs.find(usable) ?? null;
+}
+
 export function neutralizeTitle(value) {
   return String(value ?? "")
     .replace(/(^|[^\p{L}\p{N}_])@/gu, "$1@​")
