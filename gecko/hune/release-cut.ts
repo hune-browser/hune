@@ -101,7 +101,13 @@ export function changelogSection(
   intro = "",
 ): string {
   const out = [`## ${version} (${date})`, ""];
-  if (intro.trim()) out.push(intro.trim(), "");
+  // Only the English "note:" lines: the other languages live in the signed
+  // manifest and HuneReleaseNotes.mjs, not in the changelog.
+  const english = intro.split(/\r?\n/).filter((l) =>
+    !/^note\.[a-z]{2}:/i.test(l)
+  )
+    .join("\n").trim();
+  if (english) out.push(english, "");
   // notes.ts headings are "###": one level under the version.
   out.push(notes.trim(), "");
   if (prs.length) {
