@@ -2556,6 +2556,26 @@ async function runSession(
             "const r = [...document.querySelectorAll('#sections .row')].find((r) => r.dataset.search.includes(arguments[0])); if (r) { location.hash = r.closest('section').id; setTimeout(() => r.scrollIntoView({ block: 'center' }), 300); }",
             text,
           ]),
+          // The import panel of the settings, opened: the first browser
+          // picked by itself, then Chrome (hand-made profile) picked.
+          ...["", "chrome"].map((key): [string, string, string] => [
+            key ? "general-import-" + key : "general-import",
+            `const [key] = arguments;
+             const r = [...document.querySelectorAll('#sections .row')].find((r) => r.dataset.search.includes('import from another browser'));
+             if (r) {
+               location.hash = r.closest('section').id;
+               r.querySelector('button')?.click();
+               setTimeout(() => r.scrollIntoView({ block: 'start' }), 400);
+               if (key) {
+                 const timer = setInterval(() => {
+                   const tile = r.querySelector('.imp-source[data-key="' + key + '"]');
+                   if (tile) { tile.click(); clearInterval(timer); }
+                   else r.querySelector('.imp-more')?.click();
+                 }, 300);
+               }
+             }`,
+            key,
+          ]),
         ];
         for (const [id, scroll, arg] of targets) {
           const sid = `settings-${id}`;
@@ -2565,7 +2585,7 @@ async function runSession(
           try {
             await m.setContext("content");
             await m.executeScript(scroll, [arg]);
-            await sleep(700);
+            await sleep(id.includes("-import") ? 4000 : 700);
             await maskProfiles(c);
             await Deno.writeFile(
               path.join(out, "shots", name),
