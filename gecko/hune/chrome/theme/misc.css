@@ -757,7 +757,9 @@
 }
 
 :root[hune-theme] #vertical-tabs .tabbrowser-tab .tab-close-button {
-  transition: opacity 140ms var(--hune-ease-fade), visibility 0s linear 0s;
+  /* Leaving the row: the x fades out, then stops being a target (sidebar.css
+     hides it with visibility, which must wait for the fade). */
+  transition: opacity 140ms var(--hune-ease-fade), visibility 0s linear 140ms;
 }
 
 /* Hovered: the x shows after --hune-close-delay-row, so a click meant for
