@@ -288,7 +288,7 @@ function testCloseGuard(): void {
   assertEquals(cssMs(" 0.25s "), 250, "seconds");
   assertEquals(cssMs(""), 0, "no token: no guard");
   assertEquals(closeClickTooEarly(1000, 1100, 250), true, "100 ms: selects");
-  assertEquals(closeClickTooEarly(1000, 1300, 250), false, "300 ms: closes");
+  assertEquals(closeClickTooEarly(1000, 1350, 250), false, "350 ms: closes");
   assertEquals(closeClickTooEarly(undefined, 1100, 250), false, "unseen");
 }
 

@@ -75,14 +75,61 @@ const CLICK = `
   const [key, waitMs] = arguments;
   return (async () => {
     const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    // The tab must not be the one in front: the guard is for the others.
+    gBrowser.selectedTab = window.__close.front;
+    await wait(300);
     const tab = window.__close[key];
     const chip = tab.querySelector(".tab-close-button");
+    const front = gBrowser.selectedTab === tab;
     chip.dispatchEvent(new MouseEvent("mouseover", { bubbles: true, relatedTarget: tab }));
     await wait(waitMs);
     chip.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
     await wait(600);
-    return { open: tab.isConnected && !tab.closing, selected: gBrowser.selectedTab === tab };
+    return { open: tab.isConnected && !tab.closing, selected: gBrowser.selectedTab === tab, front };
   })();`;
+
+const ROWS = `
+  return (async () => {
+    const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    document.getElementById("hune-layout-compact-off")?.doCommand();
+    await wait(1500);
+    const tabs = document.getElementById("tabbrowser-tabs");
+    const token = getComputedStyle(document.documentElement).getPropertyValue("--hune-close-delay-row").trim();
+    const delay = parseFloat(token) * (token.endsWith("ms") ? 1 : 1000);
+    gBrowser.selectedTab = window.__close.front;
+    await wait(300);
+    const out = { expanded: tabs.hasAttribute("expanded"), delay, rows: {} };
+    for (const key of ["front", "sound"]) {
+      const tab = window.__close[key];
+      const close = tab.querySelector(".tab-close-button");
+      const read = () => { const c = getComputedStyle(close); return { visibility: c.visibility, margin: c.marginInlineEnd }; };
+      const rest = read();
+      InspectorUtils.addPseudoClassLock(tab, ":hover");
+      await wait(30);
+      const at0 = read();
+      await wait(delay + 300);
+      const after = read();
+      InspectorUtils.removePseudoClassLock(tab, ":hover");
+      out.rows[key] = { selected: tab.selected, rest, at0, after };
+    }
+    document.getElementById("hune-layout-compact-icons")?.doCommand();
+    await wait(1500);
+    return out;
+  })();`;
+
+interface RowsProbe {
+  expanded: boolean;
+  delay: number;
+  rows: Record<
+    string,
+    {
+      selected: boolean;
+      rest: { visibility: string; margin: string };
+      at0: { visibility: string; margin: string };
+      after: { visibility: string; margin: string };
+    }
+  >;
+}
 
 interface Read {
   seen: boolean;
@@ -156,17 +203,51 @@ export async function checkTabCloseDelay(
         string,
         boolean
       >;
-      if (!early.open || !early.selected) {
+      if (early.front || !early.open || !early.selected) {
         bad(`${mode}: a click 100 ms after the chip was reached`, early);
       }
       const late = await m.executeScript(CLICK, ["back", 350]) as Record<
         string,
         boolean
       >;
-      if (late.open) {
+      if (late.front || late.open) {
         bad(`${mode}: a click 350 ms after the chip was reached`, late);
       }
       d[`${mode}-clicks`] = { early, late };
+      if (mode === "day") {
+        // The full list keeps what the PR set: the x of a hovered row waits
+        // --hune-close-delay-row, and stays clear of the edge (6 px, 12 px on
+        // the tab in front).
+        const rows = await m.executeScript(ROWS) as RowsProbe;
+        d.rows = rows;
+        if (!rows.expanded) bad("the full list did not open", rows);
+        if (rows.delay !== 150) {
+          bad(`--hune-close-delay-row is ${rows.delay}, not 150`, rows);
+        }
+        const back = rows.rows.sound;
+        if (back.at0.visibility !== "hidden") {
+          bad("full list: the x of a hovered row is a target at once", back);
+        }
+        if (back.after.visibility !== "visible") {
+          bad("full list: the x never shows after the delay", back);
+        }
+        if (back.after.margin !== "6px") {
+          bad(
+            `full list: the x's margin is ${back.after.margin}, not 6px`,
+            back,
+          );
+        }
+        const front = rows.rows.front;
+        if (front.rest.visibility !== "visible") {
+          bad("full list: the tab in front has no x at rest", front);
+        }
+        if (front.after.margin !== "12px") {
+          bad(
+            `full list: the front tab's margin is ${front.after.margin}, not 12px`,
+            front,
+          );
+        }
+      }
       for (const key of ["sleeper", "sound"]) {
         const r = await probe(key);
         d[`${mode}-${key}`] = r;

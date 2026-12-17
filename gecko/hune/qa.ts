@@ -195,7 +195,7 @@
 //               1 px ring on every compact card (B8); the compact sidebar
 //               pushing or floating (B9).
 //   labels-reveal, folder-plate, folder-band, topbar-push, folder-drop,
-//   history-rule  Thomas's RC13 test (RC14, hune/qa-rc14.ts): the words
+//   history-rule, tab-close-delay  Thomas's RC13 test (RC14, hune/qa-rc14.ts): the words
 //               drawn every frame as soon as the sidebar has its width (U1);
 //               an open folder one plate in the full sidebar (U2) and one
 //               band in icons only (U3); the top bar pushing the page card
