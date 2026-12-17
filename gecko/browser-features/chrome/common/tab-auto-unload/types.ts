@@ -131,3 +131,26 @@ export function hasSleepCandidate(
   }
   return false;
 }
+
+/**
+ * The mark of "Never sleep" (#223): on a tab, or on a folder (tab group) to
+ * cover every tab in it, tabs added later included. The tab's own mark is an
+ * attribute kept in the session by hune-tabs (a custom tab value); a
+ * folder's mark is kept by hune-tabs in `hune.tabs.awakeFolders`.
+ */
+export const NEVER_SLEEP_ATTR = "hune-never-sleep";
+
+/** Sent on the window when a mark changes, so the sleep pass reads it again. */
+export const NEVER_SLEEP_EVENT = "HuneNeverSleepChanged";
+
+/** A tab as far as "Never sleep" reads it. */
+export interface NeverSleepTab {
+  getAttribute(name: string): string | null;
+  group?: { getAttribute(name: string): string | null } | null;
+}
+
+/** Whether the tab, or the folder it is in, is marked "Never sleep". */
+export function isNeverSleep(tab: NeverSleepTab): boolean {
+  return tab.getAttribute(NEVER_SLEEP_ATTR) === "true" ||
+    tab.group?.getAttribute(NEVER_SLEEP_ATTR) === "true";
+}

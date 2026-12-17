@@ -1338,6 +1338,25 @@
   opacity: .62;
 }
 
+/* "Never sleep" (#223): a small dot in the day's sunset orange (violet at
+   night) at the bottom right of the favicon, on a marked tab and on the tabs
+   of a marked folder. The sound badge keeps the top right. */
+:root[hune-theme] #vertical-tabs :is(.tabbrowser-tab[hune-never-sleep], tab-group[hune-never-sleep] > .tabbrowser-tab):not([pinned]) .tab-icon-stack {
+  position: relative;
+}
+
+:root[hune-theme] #vertical-tabs :is(.tabbrowser-tab[hune-never-sleep], tab-group[hune-never-sleep] > .tabbrowser-tab):not([pinned]) .tab-icon-stack::after {
+  content: "";
+  position: absolute;
+  inset: auto -2px -2px auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--hune-dusk);
+  box-shadow: 0 0 0 1.5px var(--hune-frame);
+  pointer-events: none;
+}
+
 /* Firefox narrows the favicon's space when its sound overlay shows; the
    badge sits over the favicon, so the title stays where it was. */
 :root[hune-theme] #vertical-tabs .tabbrowser-tab:not([pinned]) .tab-icon-image {

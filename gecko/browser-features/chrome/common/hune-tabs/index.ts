@@ -41,6 +41,16 @@ import { onCleanup } from "solid-js";
 import { tr } from "../hune-theme/locale.ts";
 import { iconSvg } from "../hune-spaces/dialog.ts";
 import { tabsToSleep } from "./sleep.ts";
+import {
+  AWAKE_FOLDERS_PREF,
+  awakeEntry,
+  parseAwake,
+  withAwake,
+} from "./awake.ts";
+import {
+  NEVER_SLEEP_ATTR,
+  NEVER_SLEEP_EVENT,
+} from "../tab-auto-unload/types.ts";
 import { closedKept, parseKept } from "./kept.ts";
 import { closedByButton, folderAway } from "./folders.ts";
 import { folderDropTarget } from "./drop.ts";
@@ -51,6 +61,7 @@ import {
   openFolderEditor,
 } from "./editor.ts";
 import {
+  awakeTabMenu,
   type FolderEntry,
   folderMenu,
   folderTabMenu,
@@ -139,6 +150,9 @@ interface BrowserWindow {
   TabContextMenu?: { contextTab: StripTab | null; contextTabs?: StripTab[] };
   closing?: boolean;
   SessionStore?: {
+    setCustomTabValue?(tab: object, key: string, value: string): void;
+    getCustomTabValue?(tab: object, key: string): string;
+    deleteCustomTabValue?(tab: object, key: string): void;
     getTabState(tab: object): string;
     setTabState(tab: object, state: string): void;
   };
@@ -172,6 +186,51 @@ export default class HuneTabs extends NoraComponentBase {
         JSON.stringify(withoutLook(readLooks(), id)),
       );
     const folders = () => gb.getAllTabGroups();
+
+    // ---- "Never sleep" (#223): a tab's mark is an attribute, kept by the
+    // session as a custom tab value and put back when the tab is restored; a
+    // folder's is a pref (its id), drawn back on the folder as an attribute
+
+    let awakeIds = new Set(
+      parseAwake(Services.prefs.getStringPref(AWAKE_FOLDERS_PREF, "[]")),
+    );
+    const sendAwake = () => win.dispatchEvent(new Event(NEVER_SLEEP_EVENT));
+    const setFolderAwake = (group: Folder, on: boolean) => {
+      Services.prefs.setStringPref(
+        AWAKE_FOLDERS_PREF,
+        JSON.stringify(
+          withAwake(
+            parseAwake(Services.prefs.getStringPref(AWAKE_FOLDERS_PREF, "[]")),
+            group.id,
+            on,
+          ),
+        ),
+      );
+    };
+    const setTabsAwake = (tabs: StripTab[], on: boolean) => {
+      for (const tab of tabs) {
+        if (on) {
+          tab.setAttribute(NEVER_SLEEP_ATTR, "true");
+          win.SessionStore?.setCustomTabValue?.(tab, NEVER_SLEEP_ATTR, "true");
+        } else {
+          tab.removeAttribute(NEVER_SLEEP_ATTR);
+          win.SessionStore?.deleteCustomTabValue?.(tab, NEVER_SLEEP_ATTR);
+        }
+      }
+      sendAwake();
+    };
+    const restoreMark = (tab: StripTab) => {
+      if (tab.hasAttribute(NEVER_SLEEP_ATTR)) return;
+      if (
+        win.SessionStore?.getCustomTabValue?.(tab, NEVER_SLEEP_ATTR) === "true"
+      ) tab.setAttribute(NEVER_SLEEP_ATTR, "true");
+    };
+    for (const tab of gb.tabs) restoreMark(tab);
+    const onRestoring = (e: Event) => {
+      restoreMark(e.target as StripTab);
+      sendAwake();
+    };
+    strip.addEventListener("SSTabRestoring", onRestoring);
     const withIcon = () => Services.prefs.getBoolPref(FOLDER_ICON_PREF, true);
     const newTabUrl = () => win.BROWSER_NEW_TAB_URL ?? "about:newtab";
 
@@ -179,6 +238,8 @@ export default class HuneTabs extends NoraComponentBase {
 
     const draw = (group: Folder, look: FolderLook) => {
       group.setAttribute(FOLDER_ATTR, look.icon);
+      if (awakeIds.has(group.id)) group.setAttribute(NEVER_SLEEP_ATTR, "true");
+      else group.removeAttribute(NEVER_SLEEP_ATTR);
       group.style.setProperty("--hune-folder", look.color);
       const box = group.querySelector(".tab-group-label-container");
       if (!box) return;
@@ -210,6 +271,9 @@ export default class HuneTabs extends NoraComponentBase {
     };
     const drawAll = () => {
       const looks = readLooks();
+      awakeIds = new Set(
+        parseAwake(Services.prefs.getStringPref(AWAKE_FOLDERS_PREF, "[]")),
+      );
       for (const group of folders()) draw(group, folderLookOf(looks, group.id));
     };
 
@@ -256,6 +320,14 @@ export default class HuneTabs extends NoraComponentBase {
     drawAll();
     const prefObserver = { observe: drawAll };
     Services.prefs.addObserver(FOLDERS_PREF, prefObserver);
+    const awakeObserver = {
+      observe: () => {
+        drawAll();
+        sendAwake();
+      },
+    };
+    Services.prefs.addObserver(AWAKE_FOLDERS_PREF, awakeObserver);
+    sendAwake();
 
     // A folder Hune or Firefox makes, or one the session restores.
     const onCreate = (e: Event) => {
@@ -543,6 +615,7 @@ export default class HuneTabs extends NoraComponentBase {
       const name = group.label;
       const look = folderLookOf(readLooks(), group.id);
       const collapsed = group.collapsed;
+      const awake = awakeIds.has(group.id);
       const states = group.tabs.map((t) => {
         try {
           return win.SessionStore?.getTabState(t) ?? null;
@@ -600,6 +673,7 @@ export default class HuneTabs extends NoraComponentBase {
         });
         if (!back) return;
         saveLook(back.id, look);
+        if (awake) setFolderAwake(back, true);
         draw(back, look);
         back.collapsed = collapsed;
       };
@@ -611,6 +685,8 @@ export default class HuneTabs extends NoraComponentBase {
     const menu = folderMenu(doc, () => {
       const group = menuGroup!;
       return {
+        neverSleep: () => awakeIds.has(group.id),
+        setNeverSleep: (on) => setFolderAwake(group, on),
         edit: () => void edit(group),
         newTab: () => {
           const tab = newTab();
@@ -621,13 +697,17 @@ export default class HuneTabs extends NoraComponentBase {
         ungroup: () => {
           group.ungroupTabs();
           forgetLook(group.id);
+          setFolderAwake(group, false);
         },
         remove: () => {
           const id = group.id;
           deleting.add(id);
           const done = undo.folderClosed(group.label, folderRestorer(group));
           void gb.removeTabGroup(group).then(() => {
-            if (!group.isConnected) forgetLook(id);
+            if (!group.isConnected) {
+              forgetLook(id);
+              setFolderAwake(group, false);
+            }
           }).finally(() => {
             deleting.delete(id);
             done();
@@ -721,6 +801,17 @@ export default class HuneTabs extends NoraComponentBase {
       },
     });
 
+    const removeAwakeItem = awakeTabMenu(doc, {
+      state: () =>
+        awakeEntry(
+          contextTabs().map((t) => ({
+            pinned: t.pinned,
+            marked: t.hasAttribute(NEVER_SLEEP_ATTR),
+          })),
+        ),
+      set: (on) => setTabsAwake(contextTabs().filter((t) => !t.pinned), on),
+    });
+
     // ---- the panel's right-click menu: New tab and New folder first (B2)
 
     const removePanelEntries = panelMenuEntries(doc, {
@@ -752,6 +843,9 @@ export default class HuneTabs extends NoraComponentBase {
       doc.getElementById(EDITOR_ID)?.remove();
       removePanelEntries();
       removeSleepItem();
+      removeAwakeItem();
+      strip.removeEventListener("SSTabRestoring", onRestoring);
+      Services.prefs.removeObserver(AWAKE_FOLDERS_PREF, awakeObserver);
       undo.stop();
       stopDarkIcons();
       removeTabMenu();
