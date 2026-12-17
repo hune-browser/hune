@@ -15,10 +15,12 @@
 // - a manifest whose notes were changed after signing is refused at the
 //   start: no card, nothing fetched past the manifest;
 // - a changed file served with other bytes: the card shows, then turns into
-//   "Update stopped", nothing staged; its Close button hides it;
+//   "Update stopped" with its calm line, "Close" and "Try again", nothing
+//   staged; screenshots day and night; Close hides it;
 // - the good release: the card shows the progress (the server is throttled
-//   so the download lasts a few seconds), then "ready" with the notes,
-//   "Later" and "Restart to update"; only the changed files are fetched
+//   so the download lasts a few seconds; no "Later" then, screenshots day
+//   and night), then "ready" with "Later" and "Restart to update", small, at
+//   the bottom right, no release notes in it; only the changed files are fetched
 //   (requests and bytes counted, never the zip); screenshots day and night,
 //   English and French; the settings row says the same;
 // - "Restart to update" clicked in the card: Hune quits, the install script
@@ -73,7 +75,8 @@ interface Card {
   kind: string;
   title: string;
   text: string;
-  notes: string[];
+  hasNotes: boolean;
+  closeMark: boolean;
   amount: string;
   value: string;
   buttons: string[];
@@ -94,7 +97,8 @@ const CARD = `
     kind: c.getAttribute("kind"),
     title: q(".hune-update-title").textContent,
     text: shown(q(".hune-update-text")) ? q(".hune-update-text").textContent : "",
-    notes: shown(q(".hune-update-notes")) ? [...c.querySelectorAll(".hune-update-notes li")].map(l => l.textContent) : [],
+    hasNotes: !!c.querySelector(".hune-update-notes, .hune-update-mark"),
+    closeMark: shown(q(".hune-update-x")),
     amount: shown(q(".hune-update-progress")) ? q(".hune-update-amount").textContent : "",
     value: shown(q(".hune-update-progress")) ? q(".hune-update-bar").getAttribute("aria-valuenow") : "",
     buttons: [...c.querySelectorAll(".hune-update-actions button")].map(b => b.className + ":" + b.textContent),
@@ -473,8 +477,34 @@ export async function checkUpdatePopup(
       );
     }
     if (staged.length) bad("a refused update left files staged", staged);
-    if (c2) await shoot("update-failed-day-en");
-    // Its Close button ("Later"): gone.
+    if (c2) {
+      await shoot("update-failed-day-en");
+      await exec(
+        `Services.prefs.setStringPref("hune.theme.mode", "night"); return true;`,
+      );
+      await sleep(600);
+      await shoot("update-failed-night-en");
+      await exec(
+        `Services.prefs.setStringPref("hune.theme.mode", "day"); return true;`,
+      );
+      await sleep(300);
+      if (
+        c2.text !== "Hune will try again the next time it starts." ||
+        c2.buttons.length !== 2 || !c2.buttons[0].includes("later:Close") ||
+        !c2.buttons[1].includes("retry:Try again")
+      ) {
+        bad(
+          'the failed card is not "Close" and "Try again" with its calm line',
+          JSON.stringify([c2.text, c2.buttons]),
+          "visible bug",
+        );
+      }
+      const r2 = c2.rect;
+      if (r2.x + r2.w < c2.view.w - 40 || r2.y + r2.h < c2.view.h - 40) {
+        bad("the failed card is not at the bottom right", JSON.stringify(r2));
+      }
+    }
+    // Its Close button: gone.
     await exec(
       `document.querySelector("#hune-update-card .hune-update-later")?.click(); return true;`,
     );
@@ -499,6 +529,28 @@ export async function checkUpdatePopup(
         if (!shotDownloading && c.amount && v > 5 && v < 90) {
           shotDownloading = true;
           await shoot("update-downloading-day-en");
+          if (c.buttons.length) {
+            bad(
+              "the downloading card still has buttons (no Later: accepted)",
+              c.buttons.join(" | "),
+              "visible bug",
+            );
+          }
+          if (!c.closeMark || c.hasNotes) {
+            bad(
+              "the downloading card has no close mark, or shows notes",
+              JSON.stringify([c.closeMark, c.hasNotes]),
+              "visible bug",
+            );
+          }
+          await exec(
+            `Services.prefs.setStringPref("hune.theme.mode", "night"); return true;`,
+          );
+          await sleep(500);
+          await shoot("update-downloading-night-en");
+          await exec(
+            `Services.prefs.setStringPref("hune.theme.mode", "day"); return true;`,
+          );
         }
       }
       s3 = await state().catch(() => undefined);
@@ -627,11 +679,10 @@ export async function checkUpdatePopup(
         );
         continue;
       }
-      const notes = lang === "fr" ? NOTES.fr : NOTES.en;
-      if (JSON.stringify(c.notes) !== JSON.stringify(notes)) {
+      if (c.hasNotes) {
         bad(
-          `${tag}: the signed notes are not shown`,
-          JSON.stringify(c.notes),
+          `${tag}: the card shows a notes list or a logo tile`,
+          "present",
           "visible bug",
         );
       }
@@ -647,8 +698,9 @@ export async function checkUpdatePopup(
       }
       const r = c.rect;
       if (
-        r.x + r.w > c.view.w - 8 || r.y + r.h > c.view.h - 8 || r.w > 400 ||
-        r.w < 260
+        r.x + r.w > c.view.w - 8 || r.y + r.h > c.view.h - 8 || r.w > 320 ||
+        r.w < 240 || r.h > 130 || r.x + r.w < c.view.w - 40 ||
+        r.y + r.h < c.view.h - 40
       ) {
         bad(
           `${tag}: the card is not a small card at the bottom right`,

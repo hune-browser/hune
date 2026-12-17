@@ -27,25 +27,29 @@ on top and why.
 ## What was added
 
 1. **The card** (`HuneUpdate.sys.mjs` draws it, `HuneUpdateCard.mjs` says
-   what, `theme/update.css`). Bottom right of every window, 360 px, one
-   ring, Hune's tokens day and night, the mark on a sand tile. States:
-   - *Downloading Hune X*: the notes, a progress bar with "6.2 MB of
-     12.4 MB" (a running gust while the install folder is compared and the
-     total is not known yet), "Later".
-   - *Hune X is ready*: "It installs when you restart Hune.", the notes,
-     "Later" and "Restart to update".
+   what, `theme/update.css`). Bottom right of every window, 300 px, one
+   ring, Hune's neutral card surface and ink (sand at night) action day and
+   night, no logo tile and no notes: the question is only update or not (the
+   notes are on the release page and in What's new). States:
+   - *Downloading Hune X*: a progress bar with "6.2 MB of 12.4 MB" (a
+     running gust while the install folder is compared and the total is not
+     known yet). No "Later": the user has accepted. A small close mark
+     stays, for people who cannot press Escape in a card that takes no focus.
+   - *Hune X is ready*: "It installs when you restart Hune.", "Later" and
+     "Restart to update".
    - *Hune X is available* (an install Hune cannot replace): "Later",
      "Download" (the release page).
    - *Update stopped*: only when a failure comes after the card showed
      (a file that does not match the signed list, a download cut off);
-     "Close".
+     "Hune will try again the next time it starts.", "Close" and "Try again"
+     (a new check now).
 2. **Signed notes.** The manifest may carry `notes: { en: [...], fr: [...] }`,
    at most 4 lines of 140 characters per language, plain text, English
    required (`validNotes`). They are inside the signed body, so nobody
    between the server and the browser can change them. They come from the
    tag message: `note: <text>` and `note.fr: <text>` lines
    (`release.ts sign --notes`, `release.yml`). A release without such lines
-   has a card without notes.
+   has a What's new page without notes (the card never shows them).
 3. **Progress**: `state.done` and `state.total` (bytes downloaded, as they
    come over the network: compressed for single files, the zip's size);
    repainted at most every 200 ms, without a timer. The settings row
@@ -150,7 +154,7 @@ keep a diff per pair of versions.
 ## Checked
 
 - `hune/update_ui_test.ts`: notes (shape, from the tag, signed with the
-  rest), the card's model in every state, 12 languages.
+  rest), the card's model in every state (no notes, no "Later" while downloading, "Try again" on a failure), 12 languages.
 - QA `update-popup` (`hune/qa-update.ts`, CI, Windows): a scratch copy of
   the build under test with a throwaway key, a local server, a tampered
   manifest and a tampered file refused quietly, the card's progress and
