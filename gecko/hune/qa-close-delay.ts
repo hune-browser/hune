@@ -256,7 +256,18 @@ export async function checkTabCloseDelay(
       if (late.front || late.open) {
         bad(`${mode}: a click 350 ms after the chip was reached`, late);
       }
-      d[`${mode}-clicks`] = { early, late };
+      // A tab of a folder is not exempt: its chip guards the click too.
+      const inEarly = await m.executeScript(CLICK, ["inside", 100]) as Record<
+        string,
+        boolean
+      >;
+      if (inEarly.front || !inEarly.open || !inEarly.selected) {
+        bad(
+          `${mode}: a click 100 ms after a folder tab's chip was reached`,
+          inEarly,
+        );
+      }
+      d[`${mode}-clicks`] = { early, late, inEarly };
       if (mode === "day") {
         // The full list keeps what the PR set: the x of a hovered row waits
         // --hune-close-delay-row, and stays clear of the edge (6 px, 12 px on
@@ -267,17 +278,17 @@ export async function checkTabCloseDelay(
         if (rows.delay !== 150) {
           bad(`--hune-close-delay-row is ${rows.delay}, not 150`, rows);
         }
-        const back = rows.rows.sound;
-        if (back.at0.visibility !== "hidden") {
-          bad("full list: the x of a hovered row is a target at once", back);
+        const sound = rows.rows.sound;
+        if (sound.at0.visibility !== "hidden") {
+          bad("full list: the x of a hovered row is a target at once", sound);
         }
-        if (back.after.visibility !== "visible") {
-          bad("full list: the x never shows after the delay", back);
+        if (sound.after.visibility !== "visible") {
+          bad("full list: the x never shows after the delay", sound);
         }
-        if (back.after.margin !== "6px") {
+        if (sound.after.margin !== "6px") {
           bad(
-            `full list: the x's margin is ${back.after.margin}, not 6px`,
-            back,
+            `full list: the x's margin is ${sound.after.margin}, not 6px`,
+            sound,
           );
         }
         const front = rows.rows.front;

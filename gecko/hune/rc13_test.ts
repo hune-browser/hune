@@ -103,7 +103,8 @@ Deno.test("A2 rule 2 (B7): a badge under the close button is a fault", () => {
       .length,
     1,
   );
-  // Icons only: the close chip sits in the top left corner, clear of the badge.
+  // Icons only: a close box over the favicon area is not a fault here (the
+  // chip's corner is measured by tab-close-delay).
   assertEquals(
     badgeFaults(
       rest,
