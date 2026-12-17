@@ -1027,4 +1027,8 @@ globalThis.HuneLocales.zh = {
   "Change browser": "更换浏览器",
   "Choose the browser to import from, or continue without importing.": "选择要从中导入的浏览器，或不导入直接继续。",
   "Already imported from {names}.": "已从 {names} 导入。",
+
+  // what's new
+  "What's new in Hune {version}": "Hune {version} 新功能",
+  "You're now on Hune {version}.": "你现在使用的是 Hune {version}。",
 };

@@ -23,7 +23,9 @@
 //   English and French; the settings row says the same;
 // - "Restart to update" clicked in the card: Hune quits, the install script
 //   swaps the changed files, the new Hune starts, reports version qa.2 and
-//   "update installed", and leaves nothing behind.
+//   "update installed", and leaves nothing behind;
+// - that new Hune opens about:whatsnew once with the signed notes (#182),
+//   keeps them until Continue, and Continue closes the page and clears them.
 //
 // Windows only (the install script is a cmd script).
 
@@ -777,6 +779,93 @@ export async function checkUpdatePopup(
       );
       d.restartedConsole = done;
       d.restartedCard = await n.executeScript(CARD);
+      // What's new (#182): the page opens once after the update, shows the
+      // signed notes, keeps them until Continue, and Continue clears them.
+      const tabs = () =>
+        n.executeScript(
+          "return gBrowser.tabs.map((t) => t.linkedBrowser.currentURI.spec);",
+        ) as Promise<string[]>;
+      const wn = await poll(tabs, (l) => l.includes("about:whatsnew"), 60);
+      d.whatsNewTabs = wn;
+      if (!wn) {
+        bad("about:whatsnew did not open after the update", "no tab");
+      } else {
+        const stored = await n.executeScript(
+          'return Services.prefs.getStringPref("hune.update.notes", "");',
+        ) as string;
+        const seen = await n.executeScript(
+          'return Services.prefs.getStringPref("hune.whatsNew.seenVersion", "");',
+        );
+        if (seen !== NEW) {
+          bad("the What's new version is not recorded", String(seen));
+        }
+        if (wn.filter((u) => u === "about:whatsnew").length !== 1) {
+          bad("about:whatsnew opened more than once", wn.join(" "));
+        }
+        const id = String(
+          await n.executeScript(
+            "return gBrowser.selectedBrowser.browsingContext?.id ?? '';",
+          ),
+        );
+        const handles: string[] = await n.send("WebDriver:GetWindowHandles");
+        await n.send("WebDriver:SwitchToWindow", {
+          handle: handles.includes(id) ? id : handles[handles.length - 1],
+        });
+        await n.setContext("content");
+        const page = await poll(
+          () =>
+            n.executeScript(
+              'return { url: location.href, notes: [...document.querySelectorAll("#wn-notes li")].map((l) => l.textContent), title: document.getElementById("wn-title")?.textContent ?? "" };',
+            ) as Promise<{ url: string; notes: string[]; title: string }>,
+          (v) => !!v?.title,
+          20,
+        );
+        d.whatsNewPage = page;
+        if (JSON.stringify(page?.notes) !== JSON.stringify(NOTES.en)) {
+          bad(
+            "the What's new page does not show the signed notes",
+            JSON.stringify(page),
+            "visible bug",
+          );
+        }
+        if (!stored.includes(NEW)) {
+          bad(
+            "the notes were cleared before Continue was pressed",
+            stored,
+            "visible bug",
+          );
+        }
+        for (const theme of ["day", "night"]) {
+          await n.setContext("chrome");
+          await n.executeScript(
+            'Services.prefs.setStringPref("hune.theme.mode", arguments[0]); return true;',
+            [theme],
+          );
+          await n.setContext("content");
+          await sleep(600);
+          await Deno.writeFile(
+            path.join(shots, `whatsnew-${theme}-en.png`),
+            await n.takeScreenshot({ full: false }),
+          ).catch(() => {});
+        }
+        await n.executeScript(
+          'document.getElementById("wn-continue").click(); return true;',
+        );
+        await n.setContext("chrome");
+        const closed = await poll(
+          tabs,
+          (l) => !l.includes("about:whatsnew"),
+          20,
+        );
+        const after = await n.executeScript(
+          'return Services.prefs.getStringPref("hune.update.notes", "");',
+        ) as string;
+        d.whatsNewAfterContinue = { closed: !!closed, notes: after };
+        if (!closed) bad("Continue did not close What's new", "tab open");
+        if (after) {
+          bad("Continue left the saved notes behind", after, "cosmetic");
+        }
+      }
       try {
         await n.send("Marionette:Quit", { flags: ["eAttemptQuit"] });
       } catch { /* closes as it quits */ }

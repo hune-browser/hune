@@ -1036,4 +1036,8 @@ globalThis.HuneLocales.es = {
   "Change browser": "Cambiar de navegador",
   "Choose the browser to import from, or continue without importing.": "Elige el navegador desde el que importar, o continúa sin importar.",
   "Already imported from {names}.": "Ya importado desde {names}.",
+
+  // what's new
+  "What's new in Hune {version}": "Novedades de Hune {version}",
+  "You're now on Hune {version}.": "Ya tienes Hune {version}.",
 };

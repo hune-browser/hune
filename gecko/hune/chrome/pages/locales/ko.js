@@ -1029,4 +1029,8 @@ globalThis.HuneLocales.ko = {
   "Change browser": "브라우저 변경",
   "Choose the browser to import from, or continue without importing.": "가져올 브라우저를 선택하거나 가져오지 않고 계속하세요.",
   "Already imported from {names}.": "{names}에서 이미 가져왔습니다.",
+
+  // what's new
+  "What's new in Hune {version}": "Hune {version}의 새로운 기능",
+  "You're now on Hune {version}.": "이제 Hune {version}을 사용합니다.",
 };

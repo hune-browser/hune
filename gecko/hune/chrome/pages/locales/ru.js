@@ -1036,4 +1036,8 @@ globalThis.HuneLocales.ru = {
   "Change browser": "Сменить браузер",
   "Choose the browser to import from, or continue without importing.": "Выберите браузер, из которого импортировать, или продолжите без импорта.",
   "Already imported from {names}.": "Уже импортировано из {names}.",
+
+  // what's new
+  "What's new in Hune {version}": "Что нового в Hune {version}",
+  "You're now on Hune {version}.": "Теперь у вас Hune {version}.",
 };
