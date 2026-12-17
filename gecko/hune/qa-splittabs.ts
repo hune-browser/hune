@@ -302,7 +302,11 @@ export async function checkSplitTabs(
         d[`${theme} ${name}`] = x;
         await shot(m, `${theme}-${name.replace(/ /g, "-")}`);
         if (name === "full sidebar") fullRadius = x.radius;
-        const faults = splitTabsFaults(x, name === "compact", fullRadius);
+        const faults = splitTabsFaults(
+          x,
+          name === "compact",
+          name === "icons only" ? null : fullRadius,
+        );
         if (faults.length) {
           f.push(
             finding(

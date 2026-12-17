@@ -1397,7 +1397,7 @@
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-split-view-wrapper {
   position: relative;
   margin: 4px 0 !important; /* a loose icon tab stands 4 px from the next */
-  border-radius: 14px !important;
+  border-radius: var(--r-sm) !important; /* the loose tab tile, just taller */
   background-color: color-mix(in srgb, var(--hune-text) 7%, transparent) !important;
 }
 
