@@ -124,6 +124,7 @@ globalThis.HuneLocales.ru = {
   "Put inactive tabs to sleep": "Усыплять неактивные вкладки",
   "Sleeping tabs give their memory back and keep their scroll position.":
     "Спящие вкладки освобождают память и сохраняют позицию прокрутки.",
+  "Sleep follows this delay. The browser's low-memory safety net keeps its own delay of 30 minutes.": "Сон следует этому времени. Защита браузера от нехватки памяти сохраняет собственные 30 минут.",
   "15 min": "15 мин",
   "30 min": "30 мин",
   "1 hour": "1 час",

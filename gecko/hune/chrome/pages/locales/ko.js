@@ -123,6 +123,7 @@ globalThis.HuneLocales.ko = {
   "Put inactive tabs to sleep": "비활성 탭 절전",
   "Sleeping tabs give their memory back and keep their scroll position.":
     "절전 중인 탭은 메모리를 반환하고 스크롤 위치를 유지합니다.",
+  "Sleep follows this delay. The browser's low-memory safety net keeps its own delay of 30 minutes.": "절전은 이 시간을 따릅니다. 브라우저의 메모리 부족 보호 기능은 자체 30분을 유지합니다.",
   "15 min": "15분",
   "30 min": "30분",
   "1 hour": "1시간",

@@ -124,6 +124,7 @@ globalThis.HuneLocales.it = {
   "Put inactive tabs to sleep": "Sospendi le schede inattive",
   "Sleeping tabs give their memory back and keep their scroll position.":
     "Le schede sospese liberano memoria e mantengono la posizione di scorrimento.",
+  "Sleep follows this delay. The browser's low-memory safety net keeps its own delay of 30 minutes.": "La sospensione segue questo intervallo. La rete di sicurezza del browser per la memoria insufficiente mantiene il suo intervallo di 30 minuti.",
   "15 min": "15 min",
   "30 min": "30 min",
   "1 hour": "1 ora",

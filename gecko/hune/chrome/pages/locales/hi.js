@@ -124,6 +124,7 @@ globalThis.HuneLocales.hi = {
   "Put inactive tabs to sleep": "निष्क्रिय टैब को स्लीप मोड में डालें",
   "Sleeping tabs give their memory back and keep their scroll position.":
     "स्लीप मोड वाले टैब अपनी मेमोरी लौटा देते हैं और अपनी स्क्रॉल स्थिति बनाए रखते हैं।",
+  "Sleep follows this delay. The browser's low-memory safety net keeps its own delay of 30 minutes.": "स्लीप इस अवधि का पालन करता है। ब्राउज़र की कम मेमोरी सुरक्षा अपनी 30 मिनट की अवधि रखती है।",
   "15 min": "15 मिनट",
   "30 min": "30 मिनट",
   "1 hour": "1 घंटा",

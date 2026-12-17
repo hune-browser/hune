@@ -123,6 +123,7 @@ globalThis.HuneLocales.zh = {
   "Put inactive tabs to sleep": "让不活动的标签页休眠",
   "Sleeping tabs give their memory back and keep their scroll position.":
     "休眠的标签页会释放内存，并保留滚动位置。",
+  "Sleep follows this delay. The browser's low-memory safety net keeps its own delay of 30 minutes.": "休眠遵循此时间。浏览器的低内存保护保持自己的 30 分钟。",
   "15 min": "15 分钟",
   "30 min": "30 分钟",
   "1 hour": "1 小时",

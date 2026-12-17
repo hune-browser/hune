@@ -124,6 +124,7 @@ globalThis.HuneLocales.pt = {
   "Put inactive tabs to sleep": "Suspender abas inativas",
   "Sleeping tabs give their memory back and keep their scroll position.":
     "Abas suspensas liberam memória e mantêm a posição de rolagem.",
+  "Sleep follows this delay. The browser's low-memory safety net keeps its own delay of 30 minutes.": "A suspensão segue este tempo. A proteção do navegador contra pouca memória mantém o seu próprio tempo de 30 minutos.",
   "15 min": "15 min",
   "30 min": "30 min",
   "1 hour": "1 hora",

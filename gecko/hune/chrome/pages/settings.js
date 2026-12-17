@@ -561,6 +561,7 @@
               kind: "custom",
               sub: true,
               label: "After",
+              hint: "Sleep follows this delay. The browser's low-memory safety net keeps its own delay of 30 minutes.",
               render: renderSleepMinutes,
               enabled: () => core.readSleepEnabled(prefs),
               watch: [UNLOAD_PREF],
@@ -1511,6 +1512,7 @@
     input.type = "number";
     input.className = "field number";
     input.min = "1";
+    input.max = String(core.MAX_SLEEP_MINUTES);
     input.step = "1";
     input.setAttribute("list", "hune-sleep-presets");
     input.setAttribute("aria-label", t("After"));

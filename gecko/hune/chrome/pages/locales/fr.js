@@ -123,6 +123,7 @@ globalThis.HuneLocales.fr = {
   "Put inactive tabs to sleep": "Mettre en veille les onglets inactifs",
   "Sleeping tabs give their memory back and keep their scroll position.":
     "Les onglets en veille rendent leur mémoire et gardent leur position.",
+  "Sleep follows this delay. The browser's low-memory safety net keeps its own delay of 30 minutes.": "La mise en veille suit ce délai. Le filet de sécurité du navigateur contre le manque de mémoire garde son propre délai de 30 minutes.",
   "15 min": "15 min",
   "30 min": "30 min",
   "1 hour": "1 heure",

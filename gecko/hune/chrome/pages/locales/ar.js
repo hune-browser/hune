@@ -124,6 +124,7 @@ globalThis.HuneLocales.ar = {
   "Put inactive tabs to sleep": "نوّم الألسنة غير النشطة",
   "Sleeping tabs give their memory back and keep their scroll position.":
     "تُعيد الألسنة النائمة ذاكرتها وتحتفظ بموضع التمرير.",
+  "Sleep follows this delay. The browser's low-memory safety net keeps its own delay of 30 minutes.": "يتبع السكون هذه المدة. أما شبكة الأمان الخاصة بالمتصفح عند انخفاض الذاكرة فتحتفظ بمدتها الخاصة وهي 30 دقيقة.",
   "15 min": "15 دقيقة",
   "30 min": "30 دقيقة",
   "1 hour": "ساعة واحدة",
