@@ -302,6 +302,11 @@ export async function checkTabCloseDelay(
           );
         }
       }
+      // The clicks above selected other tabs: the tab in front is "front".
+      await m.executeScript(
+        `gBrowser.selectedTab = window.__close.front; return true;`,
+      );
+      await sleep(500);
       for (const key of ["front", "back", "inside"]) {
         await m.executeScript(
           `InspectorUtils.addPseudoClassLock(window.__close[arguments[0]], ":hover"); return true;`,
