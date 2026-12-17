@@ -20,6 +20,10 @@ on:
         description: "Hune release to measure"
         type: string
         default: "v1.0.0"
+      hune_run:
+        description: "With aged: take Hune from this Windows build run (id) instead of the release"
+        type: string
+        default: ""
       aged:
         description: "Aged profiles (issue 203) instead of the browser bench"
         type: boolean
@@ -206,6 +210,7 @@ jobs:
     env:
       HUNE_TAG: ${{ inputs.hune_tag || 'v1.0.0' }}
       ROUNDS: ${{ inputs.rounds || '3' }}
+      HUNE_RUN: ${{ inputs.hune_run }}
       BENCH: C:\bench
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -228,8 +233,12 @@ jobs:
       - name: Get Hune
         run: |
           New-Item -ItemType Directory -Force "$env:BENCH\dl\hune", "$env:BENCH\hune" | Out-Null
-          gh release download $env:HUNE_TAG -R ${{ github.repository }} -p '*portable.zip' -D "$env:BENCH\dl\hune"
-          $zip = Get-ChildItem "$env:BENCH\dl\hune\*portable.zip" | Select-Object -First 1
+          if ($env:HUNE_RUN) {
+            gh run download $env:HUNE_RUN -R ${{ github.repository }} -p '*portable*' -D "$env:BENCH\dl\hune"
+          } else {
+            gh release download $env:HUNE_TAG -R ${{ github.repository }} -p '*portable.zip' -D "$env:BENCH\dl\hune"
+          }
+          $zip = Get-ChildItem "$env:BENCH\dl\hune" -Recurse -Filter *portable*.zip | Select-Object -First 1
           Expand-Archive $zip.FullName "$env:BENCH\hune"
           $exe = Get-ChildItem "$env:BENCH\hune" -Recurse -Filter hune.exe | Select-Object -First 1
           if (-not $exe) { throw "hune.exe not in $($zip.Name)" }

@@ -240,6 +240,8 @@ export const COUNTS = `return (async () => {
     bookmarks: await one("SELECT count(*) FROM moz_bookmarks WHERE type = 1"),
     stale,
     tabs: gBrowser.tabs.length,
+    sleeping: [...gBrowser.tabs].filter((t) => t.hasAttribute("pending")).length,
+    processes: ChromeUtils.getAllDOMProcesses().length,
   };
 })();`;
 
