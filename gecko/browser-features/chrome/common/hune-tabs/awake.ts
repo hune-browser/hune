@@ -3,7 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 // "Never sleep" (#223). A tab's mark is an attribute the session keeps
-// (SessionStore.persistTabAttribute); a folder's mark is its id in the
+// (kept by SessionStore as a custom tab value); a folder's mark is its id in the
 // AWAKE_FOLDERS_PREF list, drawn back on the folder as the same attribute so
 // the sleep pass (tab-auto-unload) reads one thing on the tab or its folder.
 // No browser global here: tested under Deno.

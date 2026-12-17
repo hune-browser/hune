@@ -306,7 +306,7 @@ export async function checkNeverSleep(
          try { await SessionStore.flushAllWindowsAsync?.(); } catch (e) {}
          const t = window.__neverSleep.marked;
          return JSON.stringify({ attr: t.getAttribute("hune-never-sleep"),
-           state: JSON.parse(SessionStore.getTabState(t)).attributes ?? null });
+           state: JSON.parse(SessionStore.getTabState(t)).extData ?? null });
        })();`,
     ).catch((e) => String(e));
     await sleep(3000);
@@ -348,7 +348,7 @@ export async function checkNeverSleep(
       m,
       `return gBrowser.tabs.map((t) => ({ url: t.linkedBrowser?.currentURI?.spec,
          pending: t.hasAttribute("pending"), attr: t.getAttribute("hune-never-sleep"),
-         state: (() => { try { return JSON.parse(SessionStore.getTabState(t)).attributes ?? null; } catch (e) { return String(e); } })() }));`,
+         state: (() => { try { return JSON.parse(SessionStore.getTabState(t)).extData ?? null; } catch (e) { return String(e); } })() }));`,
     ).catch((e) => String(e));
     if (!back?.tab) {
       fail("the tab's Never sleep mark is gone after a restart", back);

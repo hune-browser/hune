@@ -129,7 +129,6 @@ interface Browser {
   removeTabGroup(group: Folder): Promise<void>;
   removeTab(tab: StripTab, options?: CloseOptions): void;
   ungroupTab(tab: StripTab): void;
-  _tabAttrModified?(tab: StripTab, changed: string[]): void;
   explicitUnloadTabs?(tabs: TabLike[]): void | Promise<void>;
   discardBrowser?(tab: TabLike): void;
   setInitialTabTitle?(
@@ -151,7 +150,9 @@ interface BrowserWindow {
   TabContextMenu?: { contextTab: StripTab | null; contextTabs?: StripTab[] };
   closing?: boolean;
   SessionStore?: {
-    persistTabAttribute?(name: string): void;
+    setCustomTabValue?(tab: object, key: string, value: string): void;
+    getCustomTabValue?(tab: object, key: string): string;
+    deleteCustomTabValue?(tab: object, key: string): void;
     getTabState(tab: object): string;
     setTabState(tab: object, state: string): void;
   };
@@ -186,10 +187,10 @@ export default class HuneTabs extends NoraComponentBase {
       );
     const folders = () => gb.getAllTabGroups();
 
-    // ---- "Never sleep" (#223): a tab's mark is kept by the session, a
-    // folder's by a pref (its id), drawn back on the folder as an attribute
+    // ---- "Never sleep" (#223): a tab's mark is an attribute, kept by the
+    // session as a custom tab value and put back when the tab is restored; a
+    // folder's is a pref (its id), drawn back on the folder as an attribute
 
-    win.SessionStore?.persistTabAttribute?.(NEVER_SLEEP_ATTR);
     let awakeIds = new Set(
       parseAwake(Services.prefs.getStringPref(AWAKE_FOLDERS_PREF, "[]")),
     );
@@ -208,13 +209,28 @@ export default class HuneTabs extends NoraComponentBase {
     };
     const setTabsAwake = (tabs: StripTab[], on: boolean) => {
       for (const tab of tabs) {
-        if (on) tab.setAttribute(NEVER_SLEEP_ATTR, "true");
-        else tab.removeAttribute(NEVER_SLEEP_ATTR);
-        // The session saves a tab again only when told an attribute changed.
-        gb._tabAttrModified?.(tab, [NEVER_SLEEP_ATTR]);
+        if (on) {
+          tab.setAttribute(NEVER_SLEEP_ATTR, "true");
+          win.SessionStore?.setCustomTabValue?.(tab, NEVER_SLEEP_ATTR, "true");
+        } else {
+          tab.removeAttribute(NEVER_SLEEP_ATTR);
+          win.SessionStore?.deleteCustomTabValue?.(tab, NEVER_SLEEP_ATTR);
+        }
       }
       sendAwake();
     };
+    const restoreMark = (tab: StripTab) => {
+      if (tab.hasAttribute(NEVER_SLEEP_ATTR)) return;
+      if (
+        win.SessionStore?.getCustomTabValue?.(tab, NEVER_SLEEP_ATTR) === "true"
+      ) tab.setAttribute(NEVER_SLEEP_ATTR, "true");
+    };
+    for (const tab of gb.tabs) restoreMark(tab);
+    const onRestoring = (e: Event) => {
+      restoreMark(e.target as StripTab);
+      sendAwake();
+    };
+    strip.addEventListener("SSTabRestoring", onRestoring);
     const withIcon = () => Services.prefs.getBoolPref(FOLDER_ICON_PREF, true);
     const newTabUrl = () => win.BROWSER_NEW_TAB_URL ?? "about:newtab";
 
@@ -826,6 +842,7 @@ export default class HuneTabs extends NoraComponentBase {
       removePanelEntries();
       removeSleepItem();
       removeAwakeItem();
+      strip.removeEventListener("SSTabRestoring", onRestoring);
       Services.prefs.removeObserver(AWAKE_FOLDERS_PREF, awakeObserver);
       undo.stop();
       stopDarkIcons();
