@@ -58,6 +58,9 @@ export interface SplitTabs {
   wrapper: Box | null;
   loose: { row: Box; icon: Box } | null;
   split: { row: Box; icon: Box }[];
+  gaps: { loose: number | null; above: number | null; below: number | null };
+  cardBg: string;
+  link: { content: string; w: number; h: number; bg: string } | null;
   radius: number;
   looseRadius: number;
   sidebar: Box;
@@ -70,7 +73,27 @@ export const MEASURE = `
   const row = (t) => ({ row: r(t.querySelector(".tab-background")), icon: r(t.querySelector(".tab-icon-image")) });
   const wrapper = strip.querySelector("tab-split-view-wrapper");
   const loose = gBrowser.tabs.find((t) => t.label === "Loose");
+  // The rows of the list, top to bottom, loose tabs and the split card.
+  const bg = (t) => r(t.querySelector(".tab-background"));
+  const rows = [...strip.querySelectorAll(":scope tab-split-view-wrapper, :scope .tabbrowser-tab")]
+    .filter((el) => !el.closest("tab-split-view-wrapper") || el.localName === "tab-split-view-wrapper")
+    .filter((el) => el.getBoundingClientRect().height > 0 && !el.pinned)
+    .map((el) => el.localName === "tab-split-view-wrapper" ? { split: true, ...r(el) } : { split: false, ...bg(el) })
+    .sort((a, b) => a.t - b.t);
+  const gaps = { loose: null, above: null, below: null };
+  for (let i = 1; i < rows.length; i++) {
+    const g = rows[i].t - rows[i - 1].b;
+    if (!rows[i].split && !rows[i - 1].split && gaps.loose === null) gaps.loose = g;
+    if (rows[i].split && !rows[i - 1].split) gaps.above = g;
+    if (!rows[i].split && rows[i - 1].split) gaps.below = g;
+  }
+  const second = wrapper ? wrapper.querySelectorAll(".tabbrowser-tab")[1] : null;
+  const link = second ? getComputedStyle(second.querySelector(".tab-stack"), "::before") : null;
+  const cardBg = wrapper ? getComputedStyle(wrapper).backgroundColor : "";
   return {
+    gaps,
+    cardBg,
+    link: link ? { content: link.content, w: parseFloat(link.width) || 0, h: parseFloat(link.height) || 0, bg: link.backgroundColor } : null,
     list: r(document.getElementById("tabbrowser-arrowscrollbox") || strip),
     wrapper: wrapper ? r(wrapper) : null,
     loose: loose ? row(loose) : null,
@@ -106,6 +129,43 @@ export function splitTabsFaults(
     out.push(
       `the split card (${w.l}..${w.r}) is not as wide as a loose tab's pill (${s.loose.row.l}..${s.loose.row.r})`,
     );
+  }
+  // The split card stands off the loose tabs by the gap between loose tabs.
+  if (s.gaps.loose === null) {
+    out.push(
+      `no two loose tabs to take the tab gap from: ${JSON.stringify(s.gaps)}`,
+    );
+  } else {
+    for (const side of ["above", "below"] as const) {
+      const g = s.gaps[side];
+      if (g !== null && !near(g, s.gaps.loose, 0.5)) {
+        out.push(
+          `the split card is ${g} px ${
+            side === "above" ? "under the tab above" : "above the tab below"
+          } it, loose tabs are ${s.gaps.loose} px apart`,
+        );
+      }
+    }
+    if (s.gaps.above === null && s.gaps.below === null) {
+      out.push("the split card has no loose tab beside it to take a gap from");
+    }
+  }
+  // Still one piece: a tinted card behind the tabs and a link between them.
+  const alpha = (c: string) => {
+    const slash = c.match(/\/\s*([\d.]+%?)/);
+    if (slash) {
+      return slash[1].endsWith("%")
+        ? parseFloat(slash[1]) / 100
+        : parseFloat(slash[1]);
+    }
+    const m = c.match(/rgba\(([^)]*)\)/);
+    return m ? parseFloat(m[1].split(",")[3]) : c ? 1 : 0;
+  };
+  if (alpha(s.cardBg) < 0.03) {
+    out.push(`the split card has no tint behind its tabs (${s.cardBg})`);
+  }
+  if (!s.link || s.link.content === "none" || s.link.w < 1 || s.link.h < 6) {
+    out.push(`no link between the two split tabs: ${JSON.stringify(s.link)}`);
   }
   if (s.radius < 8 || s.radius < s.looseRadius - 0.5) {
     out.push(
@@ -204,7 +264,7 @@ export async function checkSplitTabs(
         m,
         `return (async () => {
            const page = (n) => gBrowser.addTrustedTab("data:text/html,<title>" + n + "</title>" + n);
-           const a = page("Split A"), b = page("Split B"), c = page("Loose");
+           const a = page("Split A"), b = page("Split B"), c = page("Loose"), d = page("Loose 2");
            await new Promise((r) => setTimeout(r, 1500));
            gBrowser.addTabSplitView([a, b]);
            gBrowser.selectedTab = c;
