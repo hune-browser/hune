@@ -11,9 +11,8 @@
 //                  the card's gap to the window's right and bottom edges
 //                  keep their CSS size (so they keep the same apparent size
 //                  on every screen at the same scale); the smallest type of
-//                  the sidebar stays readable; the card's four edges sit on
-//                  whole device pixels (no blurred or uneven edge at 125 or
-//                  175 %). A real shot per pass, and a live pref change in
+//                  the sidebar stays readable; the card's gaps to the right and
+//                  bottom edges stay equal in device pixels. A real shot per pass, and a live pref change in
 //                  an open window.
 
 /// <reference path="../libs/@types/gecko/index.d.ts" />

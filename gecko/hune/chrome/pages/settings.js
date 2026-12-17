@@ -160,19 +160,32 @@
   };
 
   const DEV_PX = "layout.css.devPixelsPerPx";
-  // The window's scale is Windows' display scale times the choice; -1 is
-  // Gecko's own "follow the display".
-  const displayScale = () =>
-    window.windowUtils?.screenPixelsPerCSSPixelNoOverride || 1;
+  const SIZE_PREF = "hune.ui.interfaceSize";
+  // devPixelsPerPx is the display's scale times the choice (-1 is Gecko's
+  // own "follow the display"). The choice is kept in its own pref so the
+  // display's scale is the pref's value divided by it, never read back from
+  // a window that already applies it.
+  function displayScale() {
+    const v = parseFloat(prefs.getStringPref(DEV_PX, "-1"));
+    const pct = Number(prefs.getStringPref(SIZE_PREF, "auto")) || 100;
+    return v > 0 ? v / (pct / 100) : window.devicePixelRatio;
+  }
   function interfaceSize() {
     const v = parseFloat(prefs.getStringPref(DEV_PX, "-1"));
-    return v > 0 ? String(Math.round((v / displayScale()) * 100)) : "auto";
+    if (!(v > 0)) return "auto";
+    return prefs.getStringPref(SIZE_PREF, "auto") === "auto"
+      ? String(v)
+      : prefs.getStringPref(SIZE_PREF, "auto");
   }
   function setInterfaceSize(v) {
-    if (v === "auto") prefs.clearUserPref(DEV_PX);
-    else {
-      prefs.setStringPref(DEV_PX, (displayScale() * Number(v) / 100).toFixed(3));
+    if (v === "auto") {
+      prefs.clearUserPref(DEV_PX);
+      prefs.clearUserPref(SIZE_PREF);
+      return;
     }
+    const base = displayScale();
+    prefs.setStringPref(SIZE_PREF, v);
+    prefs.setStringPref(DEV_PX, (base * Number(v) / 100).toFixed(3));
   }
 
   const SPACES_STORE_PREF = "hune.workspaces.v4.store";

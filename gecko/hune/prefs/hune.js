@@ -387,6 +387,9 @@ pref("intl.locale.requested", "");
 // The taskbar icon picker (Windows) offers Floorp's and Firefox's icons.
 pref("browser.shell.customIcon.enabled", false);
 pref("hune.theme.mode", "system");
+// Settings > Appearance > Size: "auto" follows the display's scale, a number is
+// the percent of it written to layout.css.devPixelsPerPx (#225).
+pref("hune.ui.interfaceSize", "auto");
 pref("hune.compact.enabled", false);
 // Hune's own shortcuts changed or turned off in Settings > Shortcuts
 // (palette, compact, history): JSON, empty means Firefox's keys
