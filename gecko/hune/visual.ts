@@ -489,7 +489,7 @@ async function plantImportFixture(c: Ctx): Promise<void> {
        ["Mozilla/Firefox", "Firefox", true],
        ["Waterfox", "Waterfox", true],
      ]) {
-       const bdir = PathUtils.join(PathUtils.join(base, "Roaming"), folder);
+       const bdir = PathUtils.join(PathUtils.join(base, "Roaming"), ...folder.split("/"));
        const pdir = PathUtils.join(bdir, "Profiles", "hand.fixture");
        await IOUtils.makeDirectory(pdir, { createAncestors: true });
        await IOUtils.writeUTF8(PathUtils.join(bdir, "profiles.ini"),
