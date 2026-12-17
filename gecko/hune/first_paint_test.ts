@@ -7,12 +7,14 @@
 
 import { assert, assertEquals } from "@std/assert";
 import {
+  applyEarlyLayout,
   FIRST_PAINT_DAY,
   FIRST_PAINT_NIGHT,
   firstPaintCss,
   NATIVE_FILL_PREFS,
   registerFirstPaint,
   syncNativeFill,
+  watchEarlyLayout,
 } from "../browser-features/chrome/common/hune-theme/early.ts";
 import { huneprefs } from "./apply.ts";
 
@@ -144,4 +146,89 @@ Deno.test("first paint: the start-up skeleton is off", () => {
   assert(
     /pref\("browser\.startup\.preXulSkeletonUI", false\);/.test(huneprefs()),
   );
+});
+
+Deno.test("first paint: a compact window has no sidebar before the theme runs (#125)", () => {
+  const css = firstPaintCss("day");
+  assert(
+    css.includes(
+      `[hune-compact="true"]:not([hune-compact-mode="top"]) #sidebar-container{display:none!important}`,
+    ),
+  );
+  const root = new Map<string, string>();
+  applyEarlyLayout(
+    { setAttribute: (k, v) => root.set(k, v) },
+    {
+      getBoolPref: (name) => name === "hune.compact.enabled",
+      getStringPref: () => "full",
+    },
+  );
+  assertEquals(root.get("hune-compact"), "true");
+  assertEquals(root.get("hune-compact-mode"), "full");
+});
+
+Deno.test("first paint: Firefox's own bars are hidden, then shown anyway after 4 s (#125)", () => {
+  const css = firstPaintCss("night");
+  assert(css.includes("#navigator-toolbox"));
+  assert(css.includes("opacity:0;"));
+  assert(css.includes('chromehidden~="toolbar"'));
+  assert(css.includes("animation:hune-reveal 0s 4s forwards"));
+  const attrs = new Map<string, string>();
+  applyEarlyLayout(
+    { setAttribute: (k, v) => attrs.set(k, v) },
+    {
+      getBoolPref: () => false,
+      getStringPref: (name) =>
+        ({
+          "hune.urlbar.position": "sidebar",
+          "hune.topbar.mode": "hidden",
+          "hune.compact.sidebarMode": "float",
+        })[name] ?? "left",
+    },
+  );
+  assertEquals(attrs.get("hune-urlbar-position"), "sidebar");
+  assertEquals(attrs.get("hune-topbar-mode"), "hidden");
+  assertEquals(attrs.get("hune-compact-sidebar"), "float");
+  assertEquals(attrs.get("sidebar-positionend"), "true");
+  assertEquals(attrs.has("hune-early-layout"), true);
+});
+
+Deno.test("first paint: the compact sidebar comes back after 4 s without the theme (#125)", () => {
+  assert(
+    firstPaintCss("night").includes(
+      `:not([hune-early-expired])[hune-compact="true"]`,
+    ),
+  );
+  const run = (themed: boolean) => {
+    const attrs = new Map<string, string>([[
+      "windowtype",
+      "navigator:browser",
+    ]]);
+    if (themed) attrs.set("hune-theme", "night");
+    const root = {
+      getAttribute: (k: string) => attrs.get(k) ?? null,
+      setAttribute: (k: string, v: string) => attrs.set(k, v),
+      hasAttribute: (k: string) => attrs.has(k),
+    };
+    let loaded = () => {};
+    let timer: [() => void, number] | null = null;
+    const win = {
+      document: { documentElement: root },
+      addEventListener: (_: string, fn: () => void) => (loaded = fn),
+      setTimeout: (fn: () => void, ms: number) => (timer = [fn, ms]),
+    };
+    let observer: { observe(s: unknown, t: string): void } | null = null;
+    watchEarlyLayout(
+      { registerNotification: (o) => (observer = o) },
+      { getBoolPref: () => true, getStringPref: () => "left" },
+    );
+    observer!.observe(win, "domwindowopened");
+    loaded();
+    assertEquals(attrs.has("hune-early-expired"), false);
+    assertEquals(timer![1], 4000);
+    timer![0]();
+    return attrs.has("hune-early-expired");
+  };
+  assertEquals(run(false), true);
+  assertEquals(run(true), false);
 });

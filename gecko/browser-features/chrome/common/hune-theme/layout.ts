@@ -24,8 +24,11 @@ import {
   FOLD_EARLIER_PREF,
   LAYOUT_PREF,
   LAYOUT_VERSION,
+  SIDEBAR_START_PREF,
   SPACES_BUTTON,
   SPACES_BUTTON_PREF,
+  TOPBAR_MODE_PREF,
+  URLBAR_POSITION_PREF,
 } from "./types.ts";
 
 const { CustomizableUI } = ChromeUtils.importESModule(
@@ -363,9 +366,9 @@ export function plainPlaceholder(doc: Document): () => void {
 export const LAYOUT_PREFS = {
   compact: "hune.compact.enabled",
   compactMode: "hune.compact.mode",
-  sideStart: "sidebar.position_start",
-  urlbar: "hune.urlbar.position",
-  topbar: "hune.topbar.mode",
+  sideStart: SIDEBAR_START_PREF,
+  urlbar: URLBAR_POSITION_PREF,
+  topbar: TOPBAR_MODE_PREF,
 } as const;
 
 interface SidebarUIState {
@@ -618,7 +621,7 @@ export function layoutMenu(
 
 /** The sidebar's head: the top bar's buttons, then the address field. */
 export const SIDEBAR_HEAD_ID = "hune-sidebar-head";
-const SIDEBAR_SIDE = "sidebar.position_start";
+const SIDEBAR_SIDE = SIDEBAR_START_PREF;
 
 /**
  * Moves the address field (hune.urlbar.position = "sidebar") and, with the
@@ -674,7 +677,7 @@ export function sidebarHeadLayout(doc: Document): () => void {
     if (!button || !field || !parent || field.parentNode !== parent) return;
     const after = (field.compareDocumentPosition(button) &
       Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-    const atStart = Services.prefs.getBoolPref("sidebar.position_start", true);
+    const atStart = Services.prefs.getBoolPref(SIDEBAR_START_PREF, true);
     if (atStart && after) parent.insertBefore(button, parent.firstChild);
     else if (!atStart && !after) parent.insertBefore(button, field.nextSibling);
   };

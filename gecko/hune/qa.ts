@@ -172,7 +172,7 @@
 //               a walk through the modes, no strip left by a hidden
 //               bookmarks bar, split panes as symmetric cards,
 //               an open folder's rounded box and its icons-only tile.
-//   urlbar-outline, compact-start, reload-place, icons-motion,
+//   urlbar-outline, compact-start, compact-restore, reload-place, icons-motion,
 //   extensions-unpinned, bookmark-icons  the top bar, compact layout,
 //               extensions and favicons after the RC9 test (RC10, agent C,
 //               hune/qa-rc10c.ts): one outline round the address results
@@ -492,6 +492,7 @@ import { checkPrivateSurfaces } from "./qa-private.ts";
 import { checkPrivateSpaces, checkSpacesRc10 } from "./qa-rc10spaces.ts";
 import {
   checkBookmarkIcons,
+  checkCompactRestore,
   checkCompactStart,
   checkExtensionsUnpinned,
   checkIconsMotion,
@@ -878,6 +879,7 @@ async function main(): Promise<void> {
     await go("folder-corners", (d, f) => checkFolderCorners(bin, d, f));
     await go("urlbar-outline", (d, f) => checkUrlbarOutline(bin, d, f));
     await go("compact-start", (d, f) => checkCompactStart(bin, d, f));
+    await go("compact-restore", (d, f) => checkCompactRestore(bin, d, f));
     await go("reload-place", (d, f) => checkReloadPlace(bin, d, f));
     await go("icons-motion", (d, f) => checkIconsMotion(bin, d, f));
     await go(
