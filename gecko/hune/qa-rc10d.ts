@@ -63,11 +63,10 @@ const MAKE = `return (async () => {
   const wait = (t) => new Promise((r) => setTimeout(r, t));
   const page = (n) => gBrowser.addTrustedTab("data:text/html,<title>Keep " + n + "</title>" + n);
   const tabs = [page(1), page(2), page(3), gBrowser.addTrustedTab(BROWSER_NEW_TAB_URL)];
-  const loose = page("loose");
   await wait(2000);
   const g = gBrowser.addTabGroup(tabs, { label: "Keep", insertBefore: tabs[0] });
   await wait(800);
-  window.__qaKeep = { g, tabs, loose };
+  window.__qaKeep = { g, tabs };
   return !!g;
 })();`;
 
@@ -191,6 +190,36 @@ export async function checkFolderTabClose(
     d.restore = back;
     if (!back.back || back.count !== 3) {
       fail("Ctrl+Shift+T did not bring the tab back into its folder", back);
+    }
+
+    // "Delete tab" in the tab menu and a close made in code close it too.
+    const more = await chrome<Record<string, unknown>>(
+      m,
+      `return (async () => {
+         const wait = (t) => new Promise((r) => setTimeout(r, t));
+         const { g } = window.__qaKeep;
+         const [a, b] = g.tabs.slice(1);
+         gBrowser.clearMultiSelectedTabs?.();
+         gBrowser.selectedTab = g.tabs[0];
+         await wait(600);
+         TabContextMenu.contextTab = a;
+         gBrowser.translateTabContextMenu?.();
+         const menu = document.getElementById("tabContextMenu");
+         const shown = new Promise((ok) => menu.addEventListener("popupshown", ok, { once: true }));
+         menu.openPopup(a, "after_start", 0, 0, true);
+         await Promise.race([shown, wait(3000)]);
+         document.getElementById("hune-folder-tab-delete")?.doCommand();
+         menu.hidePopup();
+         await wait(1500);
+         gBrowser.removeTab(b, { animate: false });
+         await wait(1500);
+         return { deleted: !a.isConnected, code: !b.isConnected, folder: g.isConnected };
+       })();`,
+    );
+    d.more = more;
+    if (!more.deleted) fail('"Delete tab" did not close a folder tab', more);
+    if (!more.code) {
+      fail("a close made in code did not close a folder tab", more);
     }
 
     // The last tab of the folder closed: it goes, the folder stays with a
