@@ -485,7 +485,7 @@
    is, so leaving full screen brings every pane back and nothing in the
    session changes. */
 :root[hune-theme]:is([sizemode="fullscreen"], [inDOMFullscreen]) #tabbrowser-tabpanels > .split-view-panel:not([hune-active]),
-:root[hune-theme]:is([sizemode="fullscreen"], [inDOMFullscreen]) #tabbrowser-tabpanels > :is([class*="split-handle"], splitter),
+:root[hune-theme]:is([sizemode="fullscreen"], [inDOMFullscreen]) #tabbrowser-tabpanels > :is([class*="split-handle"], [class*="grid-handle"], splitter),
 :root[hune-theme]:is([sizemode="fullscreen"], [inDOMFullscreen]) #tabbrowser-tabpanels > .split-view-panel > :is(.hune-pane-tools, [class*="drag-grip"]) {
   visibility: collapse !important;
   display: none !important;
