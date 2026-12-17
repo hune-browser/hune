@@ -1070,6 +1070,7 @@ globalThis.HuneLocales.ru = {
   "Shown in the public issue so we can reply.": "Отображается в публичной задаче, чтобы мы могли ответить.",
   "Report sent. It will appear as a GitHub issue shortly.": "Отчёт отправлен. Он скоро появится как задача GitHub.",
   "Could not send the report. Check your connection and try again.": "Не удалось отправить отчёт. Проверьте подключение и попробуйте снова.",
+  "Too many reports were sent today. Please try again tomorrow.": "Сегодня отправлено слишком много отчётов. Попробуйте снова завтра.",
   "Could not capture the page. Add a screenshot instead.": "Не удалось сделать снимок страницы. Добавьте снимок экрана вручную.",
   "Could not use this screenshot.": "Не удалось использовать этот снимок экрана.",
   "Screenshot is too large. Use an image under 4 MB.": "Снимок экрана слишком большой. Используйте изображение меньше 4 МБ.",

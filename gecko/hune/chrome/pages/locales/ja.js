@@ -1063,6 +1063,7 @@ globalThis.HuneLocales.ja = {
   "Shown in the public issue so we can reply.": "公開 issue に表示され、返信に使われます。",
   "Report sent. It will appear as a GitHub issue shortly.": "レポートを送信しました。まもなく GitHub issue として表示されます。",
   "Could not send the report. Check your connection and try again.": "レポートを送信できませんでした。接続を確認して再試行してください。",
+  "Too many reports were sent today. Please try again tomorrow.": "本日は送信されたレポートが多すぎます。明日もう一度お試しください。",
   "Could not capture the page. Add a screenshot instead.": "ページをキャプチャできませんでした。代わりにスクリーンショットを追加してください。",
   "Could not use this screenshot.": "このスクリーンショットを使用できませんでした。",
   "Screenshot is too large. Use an image under 4 MB.": "スクリーンショットが大きすぎます。4 MB 未満の画像を使用してください。",

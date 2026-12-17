@@ -34,12 +34,21 @@ class FakeKV {
     this.store.delete(key);
     return Promise.resolve();
   }
-  list({ prefix = "" }: { prefix?: string } = {}): Promise<
-    { keys: { name: string }[] }
+  /** Pages of 2 keys, like KV's list_complete and cursor. */
+  list(
+    { prefix = "", cursor }: { prefix?: string; cursor?: string } = {},
+  ): Promise<
+    { keys: { name: string }[]; list_complete: boolean; cursor?: string }
   > {
+    const all = [...this.store.keys()].filter((k) => k.startsWith(prefix))
+      .sort();
+    const from = cursor ? Number(cursor) : 0;
+    const keys = all.slice(from, from + 2).map((name) => ({ name }));
+    const complete = from + 2 >= all.length;
     return Promise.resolve({
-      keys: [...this.store.keys()].filter((k) => k.startsWith(prefix)).sort()
-        .map((name) => ({ name })),
+      keys,
+      list_complete: complete,
+      cursor: complete ? undefined : String(from + 2),
     });
   }
 }
@@ -216,12 +225,16 @@ Deno.test("reports: bad input, bad screenshots and repeated posts are refused", 
   );
   assertEquals(badShot.status, 400);
   const form = submitBody(REPORT);
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 5; i++) {
     const res = await postReport(form, env);
     assertEquals(res.status, 200);
   }
   const limited = await postReport(form, env);
   assertEquals(limited.status, 429);
+  assertEquals(
+    ((await limited.json()) as unknown as { error: string }).error,
+    "ip-limit",
+  );
 });
 
 Deno.test("reports: a post without Content-Length is refused", async () => {
@@ -287,7 +300,7 @@ Deno.test("reports: screenshots expire and the public issue neutralizes mentions
 Deno.test("reports: past the daily limit the relay answers 429", async () => {
   const kv = new FakeKV();
   const day = new Date().toISOString().slice(0, 10);
-  kv.store.set("day:" + day, "200");
+  kv.store.set("day:" + day, "30");
   const res = await postReport(submitBody(REPORT), {
     REPORTS: kv,
     QUEUE_TOKEN: "secret",
@@ -297,11 +310,67 @@ Deno.test("reports: past the daily limit the relay answers 429", async () => {
     ((await res.json()) as unknown as { error: string }).error,
     "daily-limit",
   );
-  kv.store.set("day:" + day, "199");
+  kv.store.set("day:" + day, "29");
   const ok = await postReport(submitBody(REPORT), {
     REPORTS: kv,
     QUEUE_TOKEN: "secret",
   });
   assertEquals(ok.status, 200);
-  assertEquals(kv.store.get("day:" + day), "200");
+  assertEquals(kv.store.get("day:" + day), "30");
+});
+
+Deno.test("reports: a full queue answers 429 and the queue endpoint follows every page", async () => {
+  const kv = new FakeKV();
+  const env = { REPORTS: kv, QUEUE_TOKEN: "secret" };
+  for (let i = 0; i < 5; i++) {
+    const id = `0000000${i}-0000-0000-0000-000000000000`;
+    kv.store.set(
+      `pending:${id}`,
+      JSON.stringify({
+        ...REPORT,
+        id,
+        receivedAt: `2026-12-0${i + 1}T00:00:00Z`,
+      }),
+    );
+  }
+  const items = await (await worker.fetch(
+    new Request(`${BASE}/queue`, {
+      headers: { Authorization: "Bearer secret" },
+    }),
+    env,
+  )).json() as unknown as QueueItem[];
+  assertEquals(items.length, 5);
+  assertEquals(kv.store.get("pending-count"), "5");
+  kv.store.set("pending-count", "60");
+  const res = await postReport(submitBody(REPORT), env);
+  assertEquals(res.status, 429);
+  assertEquals(
+    ((await res.json()) as unknown as { error: string }).error,
+    "queue-full",
+  );
+});
+
+Deno.test("reports: a screenshot whose bytes do not match its type is refused and images are served nosniff", async () => {
+  const kv = new FakeKV();
+  const env = { REPORTS: kv, QUEUE_TOKEN: "secret" };
+  const fake = await postReport(
+    submitBody(REPORT, {
+      bytes: new TextEncoder().encode("<html>"),
+      name: "x.png",
+      type: "image/png",
+    }),
+    env,
+  );
+  assertEquals(fake.status, 400);
+  const ok = await postReport(
+    submitBody(REPORT, {
+      bytes: new Uint8Array([137, 80, 78, 71]),
+      name: "x.png",
+      type: "image/png",
+    }),
+    env,
+  );
+  const { id } = await ok.json() as unknown as { id: string };
+  const img = await worker.fetch(new Request(`${BASE}/image/${id}`), env);
+  assertEquals(img.headers.get("X-Content-Type-Options"), "nosniff");
 });

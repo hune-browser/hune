@@ -1070,6 +1070,7 @@ globalThis.HuneLocales.de = {
   "Shown in the public issue so we can reply.": "Wird im öffentlichen Issue angezeigt, damit wir antworten können.",
   "Report sent. It will appear as a GitHub issue shortly.": "Bericht gesendet. Er erscheint in Kürze als GitHub-Issue.",
   "Could not send the report. Check your connection and try again.": "Der Bericht konnte nicht gesendet werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+  "Too many reports were sent today. Please try again tomorrow.": "Heute wurden zu viele Berichte gesendet. Bitte versuchen Sie es morgen erneut.",
   "Could not capture the page. Add a screenshot instead.": "Die Seite konnte nicht aufgenommen werden. Fügen Sie stattdessen einen Screenshot hinzu.",
   "Could not use this screenshot.": "Dieser Screenshot konnte nicht verwendet werden.",
   "Screenshot is too large. Use an image under 4 MB.": "Der Screenshot ist zu groß. Verwenden Sie ein Bild unter 4 MB.",

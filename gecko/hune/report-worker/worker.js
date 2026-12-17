@@ -18,15 +18,33 @@ import {
 } from "../chrome/modules/HuneFeedbackCore.mjs";
 
 // Soft limits only: KV is read then written, not atomic, so parallel posts
-// can pass them. The hard cap is in hune-reports.yml (hune/report-queue.ts:
-// at most 5 issues per run and 30 per day).
-const RATE_LIMIT = 8;
-const RATE_TTL = 3600;
+// can pass them. The workflow opens at most 30 issues a day
+// (hune/report-queue.ts MAX_PER_DAY): DAILY_LIMIT matches it, and PENDING_MAX
+// stops reports piling up (and expiring unseen after PENDING_TTL) if the
+// workflow is down. Past a cap the Worker answers 429 so the form tells the
+// user instead of losing the report.
+const IP_DAILY_LIMIT = 5;
+const DAILY_LIMIT = 30;
+const PENDING_MAX = 60;
 const PENDING_TTL = 14 * 24 * 3600;
 const SHOT_TTL = 30 * 24 * 3600;
-const DAILY_LIMIT = 200;
+const DAY_TTL = 2 * 24 * 3600;
 const MAX_BODY = MAX_SCREENSHOT + 128 * 1024;
 const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+
+function startsWith(bytes, at, values) {
+  return values.every((v, i) => bytes[at + i] === v);
+}
+
+function matchesType(type, bytes) {
+  if (type === "image/png") return startsWith(bytes, 0, [137, 80, 78, 71]);
+  if (type === "image/jpeg") return startsWith(bytes, 0, [255, 216, 255]);
+  if (type === "image/webp") {
+    return startsWith(bytes, 0, [82, 73, 70, 70]) &&
+      startsWith(bytes, 8, [87, 69, 66, 80]);
+  }
+  return false;
+}
 
 function cors() {
   return {
@@ -81,14 +99,21 @@ async function submit(request, env) {
     return json({ ok: false, error: "too-large" }, 413);
   }
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-  const rateKey = `rate:${ip}`;
-  const count = Number(await env.REPORTS.get(rateKey) || "0");
-  if (count >= RATE_LIMIT) return json({ ok: false, error: "rate" }, 429);
+  const today = new Date().toISOString().slice(0, 10);
+  const ipKey = `ipday:${today}:${ip}`;
+  const ipCount = Number(await env.REPORTS.get(ipKey) || "0");
+  if (ipCount >= IP_DAILY_LIMIT) {
+    return json({ ok: false, error: "ip-limit" }, 429);
+  }
 
-  const dayKey = "day:" + new Date().toISOString().slice(0, 10);
+  const dayKey = "day:" + today;
   const dayCount = Number(await env.REPORTS.get(dayKey) || "0");
   if (dayCount >= DAILY_LIMIT) {
     return json({ ok: false, error: "daily-limit" }, 429);
+  }
+  const pendingCount = Number(await env.REPORTS.get("pending-count") || "0");
+  if (pendingCount >= PENDING_MAX) {
+    return json({ ok: false, error: "queue-full" }, 429);
   }
 
   let form;
@@ -117,6 +142,9 @@ async function submit(request, env) {
       return json({ ok: false, error: "screenshot" }, 400);
     }
     const bytes = new Uint8Array(await file.arrayBuffer());
+    if (!matchesType(file.type, bytes)) {
+      return json({ ok: false, error: "screenshot" }, 400);
+    }
     shot = { type: file.type, data: bytesToBase64(bytes) };
   }
 
@@ -132,10 +160,13 @@ async function submit(request, env) {
     });
   }
   await env.REPORTS.put(dayKey, String(dayCount + 1), {
-    expirationTtl: 2 * 24 * 3600,
+    expirationTtl: DAY_TTL,
   });
-  await env.REPORTS.put(rateKey, String(count + 1), {
-    expirationTtl: RATE_TTL,
+  await env.REPORTS.put(ipKey, String(ipCount + 1), {
+    expirationTtl: DAY_TTL,
+  });
+  await env.REPORTS.put("pending-count", String(pendingCount + 1), {
+    expirationTtl: PENDING_TTL,
   });
   return json({ ok: true, id });
 }
@@ -144,9 +175,15 @@ async function queue(request, env, url) {
   if (!authorized(request, env)) {
     return json({ ok: false, error: "unauthorized" }, 401);
   }
-  const list = await env.REPORTS.list({ prefix: "pending:" });
+  const keys = [];
+  let cursor;
+  do {
+    const page = await env.REPORTS.list({ prefix: "pending:", cursor });
+    keys.push(...page.keys);
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
   const items = [];
-  for (const key of list.keys) {
+  for (const key of keys) {
     const report = await env.REPORTS.get(key.name, "json");
     if (!report) continue;
     const id = String(report.id || key.name.slice("pending:".length));
@@ -164,6 +201,9 @@ async function queue(request, env, url) {
     });
   }
   items.sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
+  await env.REPORTS.put("pending-count", String(items.length), {
+    expirationTtl: PENDING_TTL,
+  });
   return json(items);
 }
 
@@ -188,6 +228,7 @@ async function image(env, id) {
     headers: {
       "Content-Type": shot.type || "image/png",
       "Cache-Control": "public, max-age=86400",
+      "X-Content-Type-Options": "nosniff",
       "Access-Control-Allow-Origin": "*",
     },
   });

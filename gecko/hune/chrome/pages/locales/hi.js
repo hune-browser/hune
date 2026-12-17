@@ -1069,6 +1069,7 @@ globalThis.HuneLocales.hi = {
   "Shown in the public issue so we can reply.": "सार्वजनिक issue में दिखाया जाता है ताकि हम उत्तर दे सकें।",
   "Report sent. It will appear as a GitHub issue shortly.": "रिपोर्ट भेजी गई। यह जल्द ही GitHub issue के रूप में दिखेगी।",
   "Could not send the report. Check your connection and try again.": "रिपोर्ट भेजी नहीं जा सकी। कनेक्शन जाँचें और फिर प्रयास करें।",
+  "Too many reports were sent today. Please try again tomorrow.": "आज बहुत ज़्यादा रिपोर्ट भेजी जा चुकी हैं। कृपया कल फिर कोशिश करें।",
   "Could not capture the page. Add a screenshot instead.": "पेज कैप्चर नहीं हो सका। इसके बजाय स्क्रीनशॉट जोड़ें।",
   "Could not use this screenshot.": "इस स्क्रीनशॉट का उपयोग नहीं किया जा सका।",
   "Screenshot is too large. Use an image under 4 MB.": "स्क्रीनशॉट बहुत बड़ा है। 4 MB से छोटी छवि का उपयोग करें।",

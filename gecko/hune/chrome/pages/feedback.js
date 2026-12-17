@@ -268,6 +268,15 @@
         credentials: "omit",
         referrerPolicy: "no-referrer",
       });
+      if (res.status === 429) {
+        sending = false;
+        syncSend();
+        setStatus(
+          t("Too many reports were sent today. Please try again tomorrow."),
+          "error",
+        );
+        return;
+      }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       if (!data?.ok) throw new Error(data?.error || "refused");

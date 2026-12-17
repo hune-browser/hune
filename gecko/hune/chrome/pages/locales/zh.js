@@ -1061,6 +1061,7 @@ globalThis.HuneLocales.zh = {
   "Shown in the public issue so we can reply.": "显示在公开 issue 中，以便我们回复。",
   "Report sent. It will appear as a GitHub issue shortly.": "报告已发送。它很快就会显示为 GitHub issue。",
   "Could not send the report. Check your connection and try again.": "无法发送报告。请检查连接后重试。",
+  "Too many reports were sent today. Please try again tomorrow.": "今天已发送过多报告，请明天再试。",
   "Could not capture the page. Add a screenshot instead.": "无法捕获页面。请改为添加截图。",
   "Could not use this screenshot.": "无法使用此截图。",
   "Screenshot is too large. Use an image under 4 MB.": "截图过大。请使用小于 4 MB 的图片。",

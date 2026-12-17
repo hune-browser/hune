@@ -1069,6 +1069,7 @@ globalThis.HuneLocales.ar = {
   "Shown in the public issue so we can reply.": "يظهر في البلاغ العام حتى نتمكن من الرد.",
   "Report sent. It will appear as a GitHub issue shortly.": "تم إرسال التقرير. سيظهر كبلاغ GitHub قريبًا.",
   "Could not send the report. Check your connection and try again.": "تعذر إرسال التقرير. تحقق من اتصالك وحاول مرة أخرى.",
+  "Too many reports were sent today. Please try again tomorrow.": "تم إرسال عدد كبير من التقارير اليوم. يرجى المحاولة مرة أخرى غدًا.",
   "Could not capture the page. Add a screenshot instead.": "تعذر التقاط الصفحة. أضف لقطة شاشة بدلاً من ذلك.",
   "Could not use this screenshot.": "تعذر استخدام لقطة الشاشة هذه.",
   "Screenshot is too large. Use an image under 4 MB.": "لقطة الشاشة كبيرة جدًا. استخدم صورة أقل من 4 ميغابايت.",

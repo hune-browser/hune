@@ -1063,6 +1063,7 @@ globalThis.HuneLocales.ko = {
   "Shown in the public issue so we can reply.": "공개 이슈에 표시되어 답변을 드릴 수 있습니다.",
   "Report sent. It will appear as a GitHub issue shortly.": "보고서를 보냈습니다. 곧 GitHub 이슈로 나타납니다.",
   "Could not send the report. Check your connection and try again.": "보고서를 보낼 수 없습니다. 연결을 확인하고 다시 시도하세요.",
+  "Too many reports were sent today. Please try again tomorrow.": "오늘 너무 많은 신고가 접수되었습니다. 내일 다시 시도해 주세요.",
   "Could not capture the page. Add a screenshot instead.": "페이지를 캡처할 수 없습니다. 대신 스크린샷을 추가하세요.",
   "Could not use this screenshot.": "이 스크린샷을 사용할 수 없습니다.",
   "Screenshot is too large. Use an image under 4 MB.": "스크린샷이 너무 큽니다. 4MB 미만의 이미지를 사용하세요.",
