@@ -482,23 +482,6 @@
   margin-inline-start: 6px;
 }
 
-/* One pane fills the split; the others and the dividers wait (in full
-   screen the selected pane decides, below). */
-:root[hune-theme]:not([sizemode="fullscreen"], [inDOMFullscreen]) #tabbrowser-tabpanels[hune-pane-maximized] > .split-view-panel:not([hune-max]),
-:root[hune-theme]:not([sizemode="fullscreen"], [inDOMFullscreen]) #tabbrowser-tabpanels[hune-pane-maximized] > :is(.floorp-split-handle, splitter) {
-  visibility: collapse !important;
-  display: none !important;
-}
-
-:root[hune-theme] #tabbrowser-tabpanels[hune-pane-maximized] > .split-view-panel[hune-max] {
-  flex: 1 1 auto !important;
-  width: auto !important;
-  max-width: none !important;
-  height: auto !important;
-  max-height: none !important;
-  grid-area: 1 / 1 / -1 / -1 !important;
-}
-
 /* Full screen (#185): the selected pane alone fills the window, without the
    split's tools, grips or dividers. Only CSS (the class names of the
    engine's split view are matched by a part, not spelled out: hune/residue

@@ -17,7 +17,8 @@
 //                    gap apart and rounded as the single page card (point 3).
 //   split-fullscreen  full screen with a split view: the selected pane alone
 //                    fills the page card with no split tools or dividers, the
-//                    split itself kept, and leaving brings the panes back
+//                    split itself kept, and leaving brings the panes back;
+//                    "Fill the split" dissolves it into two plain tabs
 //                    (#185).
 //   folder-corners   an open folder by day and by night (RC11, C1): a
 //                    header row and its tabs one light step in, no guide
@@ -498,7 +499,10 @@ interface SplitFs {
   tools: number;
 }
 
-/** #185: in full screen the selected pane alone, the split kept. */
+/**
+ * #185: in full screen the selected pane alone, the split kept; "Fill the
+ * split" dissolves the split into two plain tabs.
+ */
 export async function checkSplitFullscreen(
   bin: string,
   d: Record<string, unknown>,
@@ -569,35 +573,67 @@ export async function checkSplitFullscreen(
         }
       }
       await run(m, `window.fullScreen = false; return true;`);
-      // A pane filled with "Fill the split", then another tab selected: the
-      // selected pane (not the filled one) must fill the window in full
-      // screen, never a blank card.
+      // "Fill the split" leaves the split: the two tabs are plain tabs again,
+      // side by side, and the selected one fills the page card (also in
+      // full screen), never a blank card or a pane out of reach.
+      const tabsOf = `
+        const [a, b] = window.__huneTabs;
+        const all = [...gBrowser.tabs];
+        return {
+          split: !!gBrowser.activeSplitView,
+          panels: document.querySelectorAll("#tabbrowser-tabpanels > .split-view-panel").length,
+          adjacent: Math.abs(all.indexOf(a) - all.indexOf(b)) === 1,
+          sameGroup: (a.group?.id ?? "") === (b.group?.id ?? ""),
+          open: !a.closing && !b.closing && gBrowser.tabs.includes(a) && gBrowser.tabs.includes(b),
+          selectedIsA: gBrowser.selectedTab === a,
+        };`;
       await run(
         m,
         `return (async () => {
            const panels = document.getElementById("tabbrowser-tabpanels");
-           gBrowser.selectedTab = gBrowser.activeSplitView.tabs[0];
+           window.__huneTabs = [...gBrowser.activeSplitView.tabs];
+           gBrowser.selectedTab = window.__huneTabs[0];
            await new Promise((r) => setTimeout(r, 600));
            panels.querySelector(":scope > .split-view-panel[hune-active] .hune-pane-fill").click();
-           await new Promise((r) => setTimeout(r, 600));
-           gBrowser.selectedTab = gBrowser.activeSplitView.tabs[1];
-           await new Promise((r) => setTimeout(r, 800));
+           await new Promise((r) => setTimeout(r, 1200));
            return true;
          })();`,
       );
+      const after = await run<
+        {
+          split: boolean;
+          panels: number;
+          adjacent: boolean;
+          sameGroup: boolean;
+          open: boolean;
+          selectedIsA: boolean;
+        }
+      >(m, tabsOf);
+      d[`${theme}FillTabs`] = after;
+      if (
+        after.split || after.panels > 0 || !after.open ||
+        !after.adjacent || !after.sameGroup || !after.selectedIsA
+      ) {
+        bad(
+          `${theme}, Fill the split: the two tabs are plain tabs again, next to each other, the filled one selected`,
+          after,
+        );
+      }
       const filled = await run<SplitFs>(m, SPLIT_FS);
       d[`${theme}Filled`] = filled;
+      const fillsCard = (s: SplitFs) =>
+        s.panes.length === 1 && s.panes[0].w >= s.card.w - 2 && !s.tools;
+      if (filled.split || !fillsCard(filled)) {
+        bad(`${theme}, after Fill: the tab alone fills the page card`, filled);
+      }
       await shot(m, `split-${theme}-fill`);
       await run(m, `window.fullScreen = true; return true;`);
       await sleep(2500);
       const ff = await run<SplitFs>(m, SPLIT_FS);
       d[`${theme}FilledFullscreen`] = ff;
-      if (
-        ff.panes.length !== 1 || !ff.panes[0].active ||
-        ff.panes[0].w < ff.card.w - 2
-      ) {
+      if (ff.split || !fillsCard(ff)) {
         bad(
-          `${theme}, full screen with a filled pane: the selected pane alone fills the page card`,
+          `${theme}, full screen after Fill: the tab alone fills the page card`,
           ff,
         );
       }

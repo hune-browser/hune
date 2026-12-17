@@ -167,7 +167,7 @@
 //               leaving nothing, icon plates at night, icons fetched in the
 //               background, no hover under a menu, pages following the theme.
 //   split-fullscreen  #185: in full screen the selected split pane alone, the
-//               split kept (hune/qa-geometry.ts).
+//               split kept; "Fill the split" leaves it (hune/qa-geometry.ts).
 //   compact-margins, split-symmetry, folder-corners  geometry after the
 //               RC7 test (hune/qa-geometry.ts): the page card a gap from
 //               every side in each compact mode and back where it was after
