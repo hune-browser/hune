@@ -43,7 +43,8 @@ on top and why.
    at most 4 lines of 140 characters per language, plain text, English
    required (`validNotes`). They are inside the signed body, so nobody
    between the server and the browser can change them. They come from the
-   tag message: `note: <text>` and `note.fr: <text>` lines
+   tag message: `note: <text>` and `note.fr: <text>` lines (see "Release
+   notes" in releases.md for the typed form, `note: fixed: <text> (#123)`)
    (`release.ts sign --notes`, `release.yml`). A release without such lines
    has a card without notes.
 3. **Progress**: `state.done` and `state.total` (bytes downloaded, as they
@@ -72,14 +73,25 @@ on top and why.
    downloaded, and opens **What's new** once (`about:whatsnew`, page
    `whatsnew.html`): `HuneWhatsNew.sys.mjs` compares `HuneBuild.mjs`'s
    version with `hune.whatsNew.seenVersion` (empty on a fresh profile: the
-   version is recorded and nothing opens), and the page shows the signed
-   notes saved in `hune.update.notes` when `HuneUpdate` offered the release
-   (the user's language, English fallback; a manual update without saved
-   notes still gets the page with its new version). "Continue" clears those
-   notes (only this version's) and closes its tab; the version is recorded so
-   the page never opens again for that version. `hune.whatsNew.enabled`
-   (default true) turns the page off: the version is still recorded and no
-   notes are saved.
+   version is recorded and nothing opens, unless the profile is older than a
+   day and the build has its own notes: an update from a build before this
+   page, which saved none, opens it once). The page is a local release page,
+   drawn at once with no network: a header with `v<version>`, the three
+   signed links (GitHub Release, Workflow run, Compare changes) and the
+   date, a line pointing to the Report a problem page, then one row per
+   kind of change (Security, Fixed, Added, Changed, Removed) with one
+   sentence per line and, when there is one, its issue number as a link.
+   It reads the signed `changes` saved in `hune.update.notes` when
+   `HuneUpdate` offered the release (the user's language, English
+   fallback); older manifests that only carry plain `notes` show them as
+   "Changed". When nothing was saved (an update from a version that did not
+   save the notes, a manual install) it uses the notes built into this
+   version (`HuneReleaseNotes.mjs`, written by `deno task release`; no
+   workflow run link), else just the new version. "Continue" clears the
+   saved notes (only this version's) and goes to the new tab; the version
+   is recorded so the page never opens again for that version.
+   `hune.whatsNew.enabled` (default true) turns the page off: the version
+   is still recorded and no notes are saved.
 
 ## Quiet by design
 

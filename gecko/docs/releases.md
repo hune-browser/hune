@@ -572,6 +572,37 @@ Any stop (red check, failing test, timeout) is safe to run again: it picks
 up where it was. Never re-tag: a tag cannot be moved or deleted; fix and
 ship the next number.
 
+### Release notes
+
+The notes of a release are written once, in a file passed to the command:
+`deno task release 1.0.2 --notes docs/notes-1.0.2.md` (the file also
+opens CHANGELOG.md's section and the GitHub release). The file must be
+`gecko/docs/notes-<version>.md`, committed: a unit test (`whats_new_test.ts`)
+reads it and fails if it is missing or differs from `HuneReleaseNotes.mjs`. Its `note:` lines
+become the signed notes of the manifest:
+
+- `note: fixed: A tab in a folder closes again (#217)`, in English, and
+  `note.fr: fixed: ...` in French (any two-letter language; English is
+  required). The type is one of `security`, `fixed`, `added`,
+  `changed`, `removed`; the issue or pull request number is optional and
+  becomes a link. At most 30 lines per language, 400 characters each,
+  plain text, no `<` or `>`. A line with no type (`note: Firefox 162
+  security fixes`) is a plain line, shown as "Changed".
+- These lines go into the signed `changes.lines` (what the What's new page
+  groups by type). `release.ts sign` also signs `changes.links`: the GitHub
+  release, the workflow run and the comparison with the previous release,
+  built from the version, `--previous`, `--run` and the repository, never
+  typed by hand. A link that is not a github.com address of those three
+  shapes makes the browser refuse the manifest.
+- Hune 1.0.1 and earlier refuse a manifest whose `notes` are not at most
+  4 plain lines of 140 characters, so `notes` is always written too, from
+  the typed lines (security, added, changed, then fixed): the update card
+  shows them, and those versions ignore `changes`.
+- `deno task release` also writes `gecko/hune/chrome/modules/
+  HuneReleaseNotes.mjs` (the same lines and the release and comparison
+  links, no run link) so the page still has its notes after an update from
+  a version that did not save the signed ones. Do not edit it by hand.
+
 ### Setup (once)
 
 - **Release key** (done 2026-12-06). `deno run -A hune/release.ts

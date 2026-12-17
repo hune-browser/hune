@@ -878,6 +878,8 @@ export const HuneUpdate = {
           JSON.stringify({
             version: body.version,
             ...(body.notes ? { notes: body.notes } : {}),
+            ...(body.changes ? { changes: body.changes } : {}),
+            date: body.date,
           }),
         );
       } else {

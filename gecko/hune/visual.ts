@@ -40,6 +40,7 @@ import * as path from "@std/path";
 import { sessionKit } from "./qa.ts";
 import { endGuard, startGuard } from "./qa-sandbox.ts";
 import { diffPngs, encodePng, MIN_CHANGED_PIXELS } from "./visual-diff.ts";
+import { releaseNotesFromTag } from "./release.ts";
 
 const { start, quit, poll, sleep, openTab, closeOtherTabs, consoleErrors } =
   sessionKit;
@@ -579,6 +580,58 @@ function pageScreen(
     },
   };
 }
+
+/**
+ * A release page with a long, detailed list: the real notes of docs/notes-1.0.2.md
+ * plus two hand-made security lines and a removed one (invented, only for the
+ * capture), saved where the updater saves the signed notes; cleared after the
+ * capture.
+ */
+const releasePageLines = () => {
+  const real = releaseNotesFromTag(
+    Deno.readTextFileSync(new URL("../docs/notes-1.0.2.md", import.meta.url)),
+  ).changes!.lines!.en;
+  return [
+    {
+      type: "security",
+      text:
+        "A page that asks for a password is no longer offered to the search suggestions. Before, its address could be sent to your search engine while you typed.",
+      issue: 301,
+    },
+    {
+      type: "security",
+      text:
+        "A download started by a page you already left no longer opens in the window that replaced it.",
+      issue: 302,
+    },
+    ...real,
+    {
+      type: "removed",
+      text:
+        "The experimental sidebar width slider. The drag handle on the sidebar's edge does the same.",
+      issue: 288,
+    },
+  ];
+};
+
+const seedReleaseNotes = (c: Ctx) =>
+  c.chrome(
+    `const { VERSION } = ChromeUtils.importESModule("resource://hune-modules/HuneBuild.mjs");
+     const base = "https://github.com/hune-browser/hune";
+     Services.prefs.setStringPref("hune.update.notes", JSON.stringify({
+       version: VERSION,
+       date: "2026-12-17T09:30:00.000Z",
+       changes: {
+         links: {
+           release: base + "/releases/tag/v" + VERSION,
+           run: base + "/actions/runs/1234567890",
+           compare: base + "/compare/v1.0.0...v" + VERSION,
+         },
+         lines: { en: ${JSON.stringify(releasePageLines())} },
+       },
+     }));
+     return true;`,
+  );
 
 /**
  * Handmade content for the library pages (history, bookmarks, passwords,
@@ -1170,6 +1223,62 @@ export const SCREENS: Screen[] = [
   pageScreen("bookmarks", "Bookmarks", "about:bookmarks", LISTED, seedLibrary, {
     selector: ".crumb",
   }),
+  {
+    id: "whatsnew",
+    title: "What's new (release page)",
+    group: "pages",
+    expect: { selector: ".wn-row" },
+    async prep(c) {
+      await seedReleaseNotes(c);
+      await c.open("about:whatsnew", DRAWN);
+    },
+    async after(c) {
+      await c.chrome(
+        'Services.prefs.clearUserPref("hune.update.notes"); return true;',
+      );
+    },
+  },
+  ...[
+    ["top", 0],
+    ["middle", 0.5],
+    ["bottom", 1],
+  ].map(([part, at]): Screen => ({
+    id: `whatsnew-${part}`,
+    title: `What's new, the ${part} of the long page`,
+    group: "pages",
+    expect: { selector: ".wn-row" },
+    async prep(c) {
+      await seedReleaseNotes(c);
+      await c.open("about:whatsnew", DRAWN);
+      await c.m.setContext("content");
+      await c.m.executeScript(
+        "const el = document.scrollingElement; el.scrollTo(0, (el.scrollHeight - innerHeight) * arguments[0]); return true;",
+        [at],
+      );
+    },
+    async after(c) {
+      await c.chrome(
+        'Services.prefs.clearUserPref("hune.update.notes"); return true;',
+      );
+    },
+  })),
+  {
+    id: "whatsnew-narrow",
+    title: "What's new at a narrow width (300 % zoom)",
+    group: "pages",
+    expect: { selector: ".wn-row" },
+    async prep(c) {
+      await seedReleaseNotes(c);
+      await c.open("about:whatsnew", DRAWN);
+      await c.chrome("ZoomManager.zoom = 3; return true;");
+      await sleep(800);
+    },
+    async after(c) {
+      await c.chrome(
+        'ZoomManager.zoom = 1; Services.prefs.clearUserPref("hune.update.notes"); return true;',
+      );
+    },
+  },
   pageScreen("memory", "Memory (hune://memory)", "about:usage"),
   pageScreen("config", "hune://config", "about:config"),
   pageScreen(

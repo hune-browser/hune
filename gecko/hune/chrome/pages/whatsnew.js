@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 //
-// Hune's What's new page (about:whatsnew, issue #182): shown once after an
-// update by HuneWhatsNew.sys.mjs, with the signed release notes saved by
-// HuneUpdate (or just the installed version when there are none).
+// Hune's release page (about:whatsnew, issue #182): shown once after an
+// update by HuneWhatsNew.sys.mjs. Everything is local and drawn at once: the
+// signed notes saved by HuneUpdate (typed lines and links), else the notes
+// built into this version (HuneReleaseNotes.mjs), else just the version.
 
 "use strict";
 
@@ -31,40 +32,21 @@
   const core = ChromeUtils.importESModule(
     "resource://hune-modules/HuneWhatsNewCore.mjs",
   );
-  const stored = Services.prefs.getStringPref(core.NOTES_PREF, "");
-  const notes = core.whatsNewNotes(
-    stored,
-    VERSION,
-    Services.locale.appLocaleAsBCP47,
-  );
-
-  const title = document.getElementById("wn-title");
-  title.textContent = t("What's new in Hune {version}").replace(
-    "{version}",
-    VERSION,
-  );
-  document.title = title.textContent;
-
-  const list = document.getElementById("wn-notes");
-  const generic = document.getElementById("wn-generic");
-  if (notes.length) {
-    list.replaceChildren(
-      ...notes.map((line) => {
-        const li = document.createElement("li");
-        li.textContent = line;
-        return li;
-      }),
-    );
-    list.hidden = false;
-    generic.hidden = true;
-  } else {
-    list.hidden = true;
-    generic.textContent = t("You're now on Hune {version}.").replace(
-      "{version}",
-      VERSION,
-    );
-    generic.hidden = false;
+  let embedded;
+  try {
+    embedded = ChromeUtils.importESModule(
+      "resource://hune-modules/HuneReleaseNotes.mjs",
+    ).RELEASE_NOTES;
+  } catch (_) {
+    embedded = undefined;
   }
+  const locale = Services.locale.appLocaleAsBCP47;
+  const page = core.whatsNewPage(
+    Services.prefs.getStringPref(core.NOTES_PREF, ""),
+    VERSION,
+    locale,
+    embedded,
+  );
 
   const chromeWindow = () => {
     try {
@@ -73,6 +55,113 @@
       return null;
     }
   };
+  // A link opens in a tab of the window: this page cannot navigate itself
+  // to a web address.
+  function link(href, text) {
+    const a = document.createElement("a");
+    a.href = href;
+    a.textContent = text;
+    a.addEventListener("click", (event) => {
+      const win = chromeWindow();
+      if (!win?.openTrustedLinkIn) return;
+      event.preventDefault();
+      win.openTrustedLinkIn(href, "tab");
+    });
+    return a;
+  }
+
+  const title = document.getElementById("wn-title");
+  title.textContent = `v${VERSION}`;
+  document.title = t("What's new in Hune {version}").replace(
+    "{version}",
+    VERSION,
+  );
+
+  const names = {
+    release: t("GitHub Release"),
+    run: t("Workflow run"),
+    compare: t("Compare changes"),
+  };
+  const nav = document.getElementById("wn-links");
+  for (const key of ["release", "run", "compare"]) {
+    if (page.links[key]) nav.append(link(page.links[key], names[key]));
+  }
+  nav.hidden = !nav.childElementCount;
+
+  const date = document.getElementById("wn-date");
+  const when = page.date ? new Date(page.date) : null;
+  if (when && !Number.isNaN(when.getTime())) {
+    date.textContent = new Intl.DateTimeFormat(locale, {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      timeZone: "UTC",
+    }).format(when);
+    date.dateTime = when.toISOString().slice(0, 10);
+    date.hidden = false;
+  }
+
+  const [before, after = ""] = t(
+    "If you encounter any issues, please report them on {link}.",
+  ).split("{link}");
+  document.getElementById("wn-report").append(
+    before,
+    link("about:hune-feedback", t("the Report a problem page")),
+    after,
+  );
+
+  const labels = {
+    security: t("Security"),
+    fixed: t("Fixed"),
+    // Its own key: "Added" elsewhere says "already there" in some languages.
+    added: t("Added (changes)") === "Added (changes)"
+      ? "Added"
+      : t("Added (changes)"),
+    changed: t("Changed"),
+    removed: t("Removed"),
+  };
+  const rows = document.getElementById("wn-rows");
+  const generic = document.getElementById("wn-generic");
+  if (page.count) {
+    rows.replaceChildren(
+      ...page.groups.map((group) => {
+        const row = document.createElement("section");
+        row.className = "wn-row";
+        const label = document.createElement("span");
+        label.className = "wn-type";
+        label.dataset.type = group.type;
+        label.textContent = labels[group.type];
+        const list = document.createElement("ul");
+        list.className = "wn-lines";
+        list.append(
+          ...group.lines.map((line) => {
+            const li = document.createElement("li");
+            li.append(line.text);
+            if (line.issue) {
+              li.append(
+                " (",
+                link(`${page.repo}/issues/${line.issue}`, `#${line.issue}`),
+                ")",
+              );
+            }
+            return li;
+          }),
+        );
+        row.append(label, list);
+        return row;
+      }),
+    );
+    rows.hidden = false;
+    generic.hidden = true;
+  } else {
+    rows.hidden = true;
+    generic.textContent = t("You're now on Hune {version}.").replace(
+      "{version}",
+      VERSION,
+    );
+    generic.hidden = false;
+  }
+
   const button = document.getElementById("wn-continue");
   button.textContent = t("Continue");
   button.addEventListener("click", () => {
@@ -86,13 +175,7 @@
     ) {
       Services.prefs.clearUserPref(core.NOTES_PREF);
     }
-    const win = chromeWindow();
-    const gb = win?.gBrowser;
-    if (gb && gb.selectedTab) {
-      gb.removeTab(gb.selectedTab);
-      return;
-    }
     location.href = "about:newtab";
   });
-  button.focus();
+  button.focus({ preventScroll: true });
 })();
