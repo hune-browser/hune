@@ -8,7 +8,18 @@
 // saves the Windows start-up skeleton, from browser.theme.toolbar-theme: left
 // on "system" it showed night on a dark system while Hune's own theme was day.
 
-import { parseMode, SITES_FOLLOW_PREF, sitesScheme } from "./controller.ts";
+import {
+  parseCompactMode,
+  parseMode,
+  SITES_FOLLOW_PREF,
+  sitesScheme,
+} from "./controller.ts";
+import {
+  COMPACT_ATTR,
+  COMPACT_MODE_ATTR,
+  COMPACT_MODE_PREF,
+  COMPACT_PREF,
+} from "./types.ts";
 
 export const TOOLBAR_THEME_PREF = "browser.theme.toolbar-theme";
 export const CONTENT_THEME_PREF = "browser.theme.content-theme";
@@ -62,10 +73,73 @@ export function firstPaintCss(mode: unknown = "system"): string {
   const m = parseMode(mode);
   const priv = `${root}[privatebrowsingmode]`;
   const night = paint(FIRST_PAINT_NIGHT, priv);
-  if (m === "day") return paint(FIRST_PAINT_DAY) + night;
-  if (m === "night") return paint(FIRST_PAINT_NIGHT);
+  // Compact mode that hides the sidebar: the first frame has no sidebar
+  // either (the attributes come from watchEarlyLayout), not Firefox's own
+  // until the theme feature lays Hune's out (#125).
+  const compact =
+    `${root}[${COMPACT_ATTR}="true"]:not([${COMPACT_MODE_ATTR}="top"]) #sidebar-container{display:none!important}`;
+  if (m === "day") return paint(FIRST_PAINT_DAY) + night + compact;
+  if (m === "night") return paint(FIRST_PAINT_NIGHT) + compact;
   return paint(FIRST_PAINT_DAY) +
-    `@media (prefers-color-scheme:dark){${paint(FIRST_PAINT_NIGHT)}}` + night;
+    `@media (prefers-color-scheme:dark){${paint(FIRST_PAINT_NIGHT)}}` + night +
+    compact;
+}
+
+/**
+ * Writes the saved compact choice on a browser window's root as soon as its
+ * document is parsed, before the theme feature (which sets the same
+ * attributes again, with no motion on a window's first call) and before the
+ * first frame.
+ */
+export function applyEarlyLayout(
+  root: { setAttribute(name: string, value: string): void },
+  prefs: {
+    getBoolPref(name: string, fallback: boolean): boolean;
+    getStringPref(name: string, fallback: string): string;
+  },
+): void {
+  root.setAttribute(
+    COMPACT_ATTR,
+    String(prefs.getBoolPref(COMPACT_PREF, false)),
+  );
+  root.setAttribute(
+    COMPACT_MODE_ATTR,
+    parseCompactMode(prefs.getStringPref(COMPACT_MODE_PREF, "left")),
+  );
+}
+
+/** Starts the early layout for every browser window opened from now on. */
+export function watchEarlyLayout(
+  ww: {
+    registerNotification(observer: {
+      observe(subject: unknown, topic: string): void;
+    }): void;
+  },
+  prefs: Parameters<typeof applyEarlyLayout>[1],
+): void {
+  ww.registerNotification({
+    observe(subject, topic) {
+      if (topic !== "domwindowopened") return;
+      const win = subject as {
+        document: {
+          documentElement: {
+            getAttribute(name: string): string | null;
+            setAttribute(name: string, value: string): void;
+          } | null;
+        } | null;
+        addEventListener(type: string, fn: () => void, opts: object): void;
+      };
+      win.addEventListener("DOMContentLoaded", () => {
+        const root = win.document?.documentElement;
+        if (root?.getAttribute("windowtype") !== "navigator:browser") return;
+        try {
+          applyEarlyLayout(root, prefs);
+        } catch (error) {
+          console.error("[Hune] early layout not set:", error);
+        }
+      }, { once: true });
+    },
+  });
 }
 
 /**

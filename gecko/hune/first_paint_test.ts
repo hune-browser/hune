@@ -7,6 +7,7 @@
 
 import { assert, assertEquals } from "@std/assert";
 import {
+  applyEarlyLayout,
   FIRST_PAINT_DAY,
   FIRST_PAINT_NIGHT,
   firstPaintCss,
@@ -144,4 +145,23 @@ Deno.test("first paint: the start-up skeleton is off", () => {
   assert(
     /pref\("browser\.startup\.preXulSkeletonUI", false\);/.test(huneprefs()),
   );
+});
+
+Deno.test("first paint: a compact window has no sidebar before the theme runs (#125)", () => {
+  const css = firstPaintCss("day");
+  assert(
+    css.includes(
+      `[hune-compact="true"]:not([hune-compact-mode="top"]) #sidebar-container{display:none!important}`,
+    ),
+  );
+  const root = new Map<string, string>();
+  applyEarlyLayout(
+    { setAttribute: (k, v) => root.set(k, v) },
+    {
+      getBoolPref: (name) => name === "hune.compact.enabled",
+      getStringPref: () => "full",
+    },
+  );
+  assertEquals(root.get("hune-compact"), "true");
+  assertEquals(root.get("hune-compact-mode"), "full");
 });

@@ -7,6 +7,7 @@
 //                      results (same edges, colour, rounding), no focus
 //                      ring cut where the results begin (C4); Ctrl+T's field
 //                      42 % wide, 48 px high (C4).
+//   compact-restore    the saved compact mode is on a window from its first frame (#125).
 //   compact-start      off, icons only and sidebar hidden: the first bookmark
 //                      starts at the page card; with the sidebar hidden no
 //                      sidebar button and the bar's first button at the
@@ -609,4 +610,102 @@ export async function checkBookmarkIcons(
       }
     },
   );
+}
+
+interface FirstFrame {
+  atLoad: {
+    compact: string | null;
+    mode: string | null;
+    themed: boolean;
+    sidebar: string;
+  };
+  after: { compact: string | null; mode: string | null; sidebar: number };
+}
+
+/**
+ * #125: the saved compact choice is on a window from its first frame, not
+ * only once the theme feature has run. A real restart (compact set, quit,
+ * same profile), then a new window whose root is read as its document loads
+ * and again once the theme is set.
+ */
+export async function checkCompactRestore(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  let s = await start(bin, { prefs: QUIET });
+  const profile = s.profile;
+  try {
+    await s.m.setContext("chrome");
+    await sleep(3000);
+    await run(
+      s.m,
+      `Services.prefs.setStringPref("hune.compact.mode", "left");
+       Services.prefs.setBoolPref("hune.compact.enabled", true);
+       return true;`,
+    );
+    await sleep(1000);
+  } finally {
+    await quit(s);
+  }
+  s = await start(bin, { profile, prefs: QUIET });
+  try {
+    await s.m.setContext("chrome");
+    await sleep(3000);
+    const got = await run<FirstFrame>(
+      s.m,
+      `return (async () => {
+         let atLoad = null;
+         const obs = { observe(win, topic) {
+           if (topic !== "domwindowopened") return;
+           win.addEventListener("DOMContentLoaded", () => {
+             const r = win.document.documentElement;
+             if (r.getAttribute("windowtype") !== "navigator:browser") return;
+             atLoad = { compact: r.getAttribute("hune-compact"), mode: r.getAttribute("hune-compact-mode"),
+               themed: r.hasAttribute("hune-theme"),
+               sidebar: win.getComputedStyle(win.document.getElementById("sidebar-container")).display };
+           }, { once: true });
+         } };
+         Services.ww.registerNotification(obs);
+         const win = OpenBrowserWindow();
+         await new Promise((ok) => win.addEventListener("load", ok, { once: true }));
+         const until = Date.now() + 15000;
+         while (!win.document.documentElement.hasAttribute("hune-theme") && Date.now() < until) {
+           await new Promise((ok) => setTimeout(ok, 100));
+         }
+         await new Promise((ok) => setTimeout(ok, 1500));
+         Services.ww.unregisterNotification(obs);
+         const r = win.document.documentElement;
+         const sb = win.document.getElementById("sidebar-container").getBoundingClientRect();
+         const after = { compact: r.getAttribute("hune-compact"), mode: r.getAttribute("hune-compact-mode"), sidebar: sb.right };
+         win.close();
+         return { atLoad, after };
+       })();`,
+    );
+    d.firstFrame = got;
+    const bad = (what: string) =>
+      f.push(
+        finding(
+          "compact-restore",
+          what,
+          JSON.stringify(got),
+          "visible bug",
+          `${THEME}/early.ts`,
+        ),
+      );
+    if (!got.atLoad) {
+      bad("the new window's first load was not seen");
+    } else if (got.atLoad.compact !== "true" || got.atLoad.mode !== "left") {
+      bad(
+        "a window opens without the saved compact mode and shows the normal layout first",
+      );
+    } else if (got.atLoad.sidebar !== "none") {
+      bad("the sidebar shows in the first frame of a compact window");
+    }
+    if (got.after?.compact !== "true") {
+      bad("the saved compact mode is gone once the window has loaded");
+    }
+  } finally {
+    await quit(s);
+  }
 }

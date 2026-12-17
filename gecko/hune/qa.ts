@@ -492,6 +492,7 @@ import { checkPrivateSurfaces } from "./qa-private.ts";
 import { checkPrivateSpaces, checkSpacesRc10 } from "./qa-rc10spaces.ts";
 import {
   checkBookmarkIcons,
+  checkCompactRestore,
   checkCompactStart,
   checkExtensionsUnpinned,
   checkIconsMotion,
@@ -878,6 +879,7 @@ async function main(): Promise<void> {
     await go("folder-corners", (d, f) => checkFolderCorners(bin, d, f));
     await go("urlbar-outline", (d, f) => checkUrlbarOutline(bin, d, f));
     await go("compact-start", (d, f) => checkCompactStart(bin, d, f));
+    await go("compact-restore", (d, f) => checkCompactRestore(bin, d, f));
     await go("reload-place", (d, f) => checkReloadPlace(bin, d, f));
     await go("icons-motion", (d, f) => checkIconsMotion(bin, d, f));
     await go(

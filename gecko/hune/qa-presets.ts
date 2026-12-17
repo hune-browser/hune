@@ -128,6 +128,7 @@ export const ALL_CHECKS = [
   "private-spaces",
   "urlbar-outline",
   "compact-start",
+  "compact-restore",
   "reload-place",
   "icons-motion",
   "extensions-unpinned",
