@@ -360,6 +360,7 @@ const SPLIT = `
     card: r(card), cardRadius: parseFloat(getComputedStyle(card).borderTopLeftRadius),
     singleRadius: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hune-r-control")),
     gap: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hune-gap")),
+    page: Math.round(gBrowser.selectedBrowser.getBoundingClientRect().width),
     panes: panes.map((p) => ({ ...r(p), radius: parseFloat(getComputedStyle(p).borderTopLeftRadius) })),
   };`;
 
@@ -495,6 +496,7 @@ interface SplitFs {
   tabs: number;
   win: { w: number; h: number };
   card: { w: number };
+  page: number;
   panes: { w: number; h: number; active: boolean }[];
   tools: number;
 }
@@ -622,7 +624,7 @@ export async function checkSplitFullscreen(
       const filled = await run<SplitFs>(m, SPLIT_FS);
       d[`${theme}Filled`] = filled;
       const fillsCard = (s: SplitFs) =>
-        s.panes.length === 1 && s.panes[0].w >= s.card.w - 2 && !s.tools;
+        s.panes.length === 0 && s.page >= s.card.w - 2 && !s.tools;
       if (filled.split || !fillsCard(filled)) {
         bad(`${theme}, after Fill: the tab alone fills the page card`, filled);
       }
