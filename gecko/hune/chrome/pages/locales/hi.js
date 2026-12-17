@@ -1036,6 +1036,9 @@ globalThis.HuneLocales.hi = {
   "Change browser": "ब्राउज़र बदलें",
   "Choose the browser to import from, or continue without importing.": "वह ब्राउज़र चुनें जिससे आयात करना है, या बिना आयात किए जारी रखें।",
   "Already imported from {names}.": "{names} से पहले ही आयात किया जा चुका है।",
+  "Spaces and pinned tabs": "स्पेस और पिन किए गए टैब",
+  "Show all browsers": "सभी ब्राउज़र दिखाएँ",
+  "Arc is looked for in the Packages folder of your local app data.": "Arc को स्थानीय ऐप डेटा के Packages फ़ोल्डर में खोजा जाता है।",
 
   // report a problem
   "Report a problem": "समस्या की रिपोर्ट करें",
@@ -1081,4 +1084,13 @@ globalThis.HuneLocales.hi = {
   // what's new
   "What's new in Hune {version}": "Hune {version} में नया क्या है",
   "You're now on Hune {version}.": "अब आप Hune {version} पर हैं।",
+  "Nothing to import: Arc has no spaces for this profile.": "आयात करने के लिए कुछ नहीं: इस प्रोफ़ाइल के लिए Arc में कोई स्पेस नहीं है।",
+  "Experimental.": "प्रायोगिक।",
+  "Can come in: {list}.": "आयात किया जा सकता है: {list}।",
+  "Cannot come in: {list}.": "आयात नहीं किया जा सकता: {list}।",
+  "Passwords come in through a file you export from the browser.": "पासवर्ड उस फ़ाइल से आते हैं जिसे आप ब्राउज़र से निर्यात करते हैं।",
+  "Folders keep only their top level.": "फ़ोल्डर केवल अपना शीर्ष स्तर रखते हैं।",
+  "Pages without visits are not imported.": "बिना विज़िट वाले पेज आयात नहीं किए जाते।",
+  "Only valid cookies of the default container come in.": "केवल डिफ़ॉल्ट कंटेनर की मान्य कुकीज़ आयात होती हैं।",
+  "The browser's own default bookmarks are not imported.": "ब्राउज़र के अपने डिफ़ॉल्ट बुकमार्क आयात नहीं किए जाते।",
 };

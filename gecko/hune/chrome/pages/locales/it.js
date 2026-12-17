@@ -1035,6 +1035,9 @@ globalThis.HuneLocales.it = {
   "Change browser": "Cambia browser",
   "Choose the browser to import from, or continue without importing.": "Scegli il browser da cui importare, oppure continua senza importare.",
   "Already imported from {names}.": "Già importato da {names}.",
+  "Spaces and pinned tabs": "Spazi e schede fissate",
+  "Show all browsers": "Mostra tutti i browser",
+  "Arc is looked for in the Packages folder of your local app data.": "Arc viene cercato nella cartella Packages dei dati locali delle app.",
 
   // report a problem
   "Report a problem": "Segnala un problema",
@@ -1080,4 +1083,13 @@ globalThis.HuneLocales.it = {
   // what's new
   "What's new in Hune {version}": "Novità di Hune {version}",
   "You're now on Hune {version}.": "Ora hai Hune {version}.",
+  "Nothing to import: Arc has no spaces for this profile.": "Niente da importare: Arc non ha spazi per questo profilo.",
+  "Experimental.": "Sperimentale.",
+  "Can come in: {list}.": "Si può importare: {list}.",
+  "Cannot come in: {list}.": "Non si può importare: {list}.",
+  "Passwords come in through a file you export from the browser.": "Le password arrivano da un file che esporti dal browser.",
+  "Folders keep only their top level.": "Le cartelle mantengono solo il primo livello.",
+  "Pages without visits are not imported.": "Le pagine senza visite non vengono importate.",
+  "Only valid cookies of the default container come in.": "Vengono importati solo i cookie validi del contenitore predefinito.",
+  "The browser's own default bookmarks are not imported.": "I segnalibri predefiniti del browser non vengono importati.",
 };

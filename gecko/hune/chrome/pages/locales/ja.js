@@ -1030,6 +1030,9 @@ globalThis.HuneLocales.ja = {
   "Change browser": "ブラウザーを変更",
   "Choose the browser to import from, or continue without importing.": "インポート元のブラウザーを選ぶか、インポートせずに続けてください。",
   "Already imported from {names}.": "{names} からインポート済みです。",
+  "Spaces and pinned tabs": "スペースとピン留めタブ",
+  "Show all browsers": "すべてのブラウザを表示",
+  "Arc is looked for in the Packages folder of your local app data.": "Arc は、ローカルのアプリデータにある Packages フォルダーで探します。",
 
   // report a problem
   "Report a problem": "問題を報告",
@@ -1075,4 +1078,13 @@ globalThis.HuneLocales.ja = {
   // what's new
   "What's new in Hune {version}": "Hune {version} の新機能",
   "You're now on Hune {version}.": "Hune {version} になりました。",
+  "Nothing to import: Arc has no spaces for this profile.": "インポートするものがありません。このプロファイルのArcにはスペースがありません。",
+  "Experimental.": "試験的な機能です。",
+  "Can come in: {list}.": "インポートできるもの: {list}。",
+  "Cannot come in: {list}.": "インポートできないもの: {list}。",
+  "Passwords come in through a file you export from the browser.": "パスワードは、ブラウザーから書き出したファイルを通して取り込みます。",
+  "Folders keep only their top level.": "フォルダーは最上位の階層のみ引き継がれます。",
+  "Pages without visits are not imported.": "訪問のないページはインポートされません。",
+  "Only valid cookies of the default container come in.": "既定のコンテナーにある有効なCookieだけがインポートされます。",
+  "The browser's own default bookmarks are not imported.": "ブラウザー既定のブックマークはインポートされません。",
 };

@@ -62,6 +62,8 @@ export const ALL_CHECKS = [
   "folders",
   "onboarding-fit",
   "import-progress",
+  "import-autofill",
+  "import-zen-spaces",
   "import-favicons",
   "engines-logos",
   "engines-brands",

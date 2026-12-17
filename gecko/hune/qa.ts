@@ -31,6 +31,10 @@
 //               theme: loaded, 0 console errors from Hune, a screenshot.
 //   onboarding  welcome's language follows the system; "nl" falls back to
 //               English pages; the first space is named in the language.
+//   import-autofill, import-zen-spaces  #127, #171: after an import "m"
+//               autofills the site typed most; Zen spaces, folders (one
+//               level) and essentials come in; old browsers wait behind
+//               "Show all browsers" (qa-import-structure.ts).
 //   onboarding-fit, import-progress, import-favicons, engines-logos, engines-brands,
 //   onboarding-spaces, onboarding-language   the first launch tour and the
 //               importer (v0.9 P1): every step fits with no scroll, no
@@ -413,6 +417,10 @@ import {
   checkOnboardingRings,
   checkOnboardingSpaces,
 } from "./qa-onboarding.ts";
+import {
+  checkImportAutofill,
+  checkImportZenSpaces,
+} from "./qa-import-structure.ts";
 import { checkPacks, checkPacksDownload } from "./qa-packs.ts";
 import {
   checkPrivateFavicon,
@@ -781,6 +789,8 @@ async function main(): Promise<void> {
     await go("onboarding", (d, f) => checkOnboarding(bin, d, f));
     await go("onboarding-fit", (d, f) => checkOnboardingFit(bin, d, f));
     await go("import-progress", (d, f) => checkImportProgress(bin, d, f));
+    await go("import-autofill", (d, f) => checkImportAutofill(bin, d, f));
+    await go("import-zen-spaces", (d, f) => checkImportZenSpaces(bin, d, f));
     await go("import-favicons", (d, f) => checkImportFavicons(bin, d, f));
     await go("rc10-import", (d, f) => checkRc10Import(bin, d, f));
     await go(

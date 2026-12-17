@@ -1028,6 +1028,9 @@ globalThis.HuneLocales.zh = {
   "Change browser": "更换浏览器",
   "Choose the browser to import from, or continue without importing.": "选择要从中导入的浏览器，或不导入直接继续。",
   "Already imported from {names}.": "已从 {names} 导入。",
+  "Spaces and pinned tabs": "空间和固定标签页",
+  "Show all browsers": "显示所有浏览器",
+  "Arc is looked for in the Packages folder of your local app data.": "Arc 会在本地应用数据的 Packages 文件夹中查找。",
 
   // report a problem
   "Report a problem": "报告问题",
@@ -1073,4 +1076,13 @@ globalThis.HuneLocales.zh = {
   // what's new
   "What's new in Hune {version}": "Hune {version} 新功能",
   "You're now on Hune {version}.": "你现在使用的是 Hune {version}。",
+  "Nothing to import: Arc has no spaces for this profile.": "没有可导入的内容：Arc 中此配置文件没有空间。",
+  "Experimental.": "实验性功能。",
+  "Can come in: {list}.": "可以导入：{list}。",
+  "Cannot come in: {list}.": "无法导入：{list}。",
+  "Passwords come in through a file you export from the browser.": "密码通过你从浏览器导出的文件导入。",
+  "Folders keep only their top level.": "文件夹只保留最上层。",
+  "Pages without visits are not imported.": "没有访问记录的页面不会导入。",
+  "Only valid cookies of the default container come in.": "只导入默认容器中有效的 Cookie。",
+  "The browser's own default bookmarks are not imported.": "浏览器自带的默认书签不会导入。",
 };

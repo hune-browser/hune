@@ -1037,6 +1037,9 @@ globalThis.HuneLocales.ru = {
   "Change browser": "Сменить браузер",
   "Choose the browser to import from, or continue without importing.": "Выберите браузер, из которого импортировать, или продолжите без импорта.",
   "Already imported from {names}.": "Уже импортировано из {names}.",
+  "Spaces and pinned tabs": "Пространства и закреплённые вкладки",
+  "Show all browsers": "Показать все браузеры",
+  "Arc is looked for in the Packages folder of your local app data.": "Arc ищется в папке Packages локальных данных приложений.",
 
   // report a problem
   "Report a problem": "Сообщить о проблеме",
@@ -1082,4 +1085,13 @@ globalThis.HuneLocales.ru = {
   // what's new
   "What's new in Hune {version}": "Что нового в Hune {version}",
   "You're now on Hune {version}.": "Теперь у вас Hune {version}.",
+  "Nothing to import: Arc has no spaces for this profile.": "Нечего импортировать: у Arc нет пространств для этого профиля.",
+  "Experimental.": "Экспериментально.",
+  "Can come in: {list}.": "Можно импортировать: {list}.",
+  "Cannot come in: {list}.": "Нельзя импортировать: {list}.",
+  "Passwords come in through a file you export from the browser.": "Пароли переносятся через файл, который вы экспортируете из браузера.",
+  "Folders keep only their top level.": "Папки сохраняют только верхний уровень.",
+  "Pages without visits are not imported.": "Страницы без посещений не импортируются.",
+  "Only valid cookies of the default container come in.": "Импортируются только действующие cookie из контейнера по умолчанию.",
+  "The browser's own default bookmarks are not imported.": "Закладки браузера по умолчанию не импортируются.",
 };

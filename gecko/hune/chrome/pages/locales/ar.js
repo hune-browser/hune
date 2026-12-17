@@ -1036,6 +1036,9 @@ globalThis.HuneLocales.ar = {
   "Change browser": "تغيير المتصفح",
   "Choose the browser to import from, or continue without importing.": "اختر المتصفح الذي تستورد منه، أو تابع دون استيراد.",
   "Already imported from {names}.": "تم الاستيراد بالفعل من {names}.",
+  "Spaces and pinned tabs": "المساحات والتبويبات المثبّتة",
+  "Show all browsers": "إظهار كل المتصفحات",
+  "Arc is looked for in the Packages folder of your local app data.": "يُبحث عن Arc في مجلد Packages ضمن بيانات التطبيقات المحلية.",
 
   // report a problem
   "Report a problem": "الإبلاغ عن مشكلة",
@@ -1081,4 +1084,13 @@ globalThis.HuneLocales.ar = {
   // what's new
   "What's new in Hune {version}": "ما الجديد في Hune {version}",
   "You're now on Hune {version}.": "أنت الآن على Hune {version}.",
+  "Nothing to import: Arc has no spaces for this profile.": "لا شيء للاستيراد: لا توجد مساحات في Arc لهذا الملف الشخصي.",
+  "Experimental.": "تجريبي.",
+  "Can come in: {list}.": "يمكن استيراد: {list}.",
+  "Cannot come in: {list}.": "لا يمكن استيراد: {list}.",
+  "Passwords come in through a file you export from the browser.": "تأتي كلمات المرور عبر ملف تصدّره من المتصفح.",
+  "Folders keep only their top level.": "تحتفظ المجلدات بمستواها الأعلى فقط.",
+  "Pages without visits are not imported.": "لا يتم استيراد الصفحات التي لا زيارات لها.",
+  "Only valid cookies of the default container come in.": "تُستورد فقط ملفات تعريف الارتباط الصالحة من الحاوية الافتراضية.",
+  "The browser's own default bookmarks are not imported.": "لا تُستورد الإشارات المرجعية الافتراضية للمتصفح.",
 };

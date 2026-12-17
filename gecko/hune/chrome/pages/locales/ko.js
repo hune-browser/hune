@@ -1030,6 +1030,9 @@ globalThis.HuneLocales.ko = {
   "Change browser": "브라우저 변경",
   "Choose the browser to import from, or continue without importing.": "가져올 브라우저를 선택하거나 가져오지 않고 계속하세요.",
   "Already imported from {names}.": "{names}에서 이미 가져왔습니다.",
+  "Spaces and pinned tabs": "스페이스 및 고정된 탭",
+  "Show all browsers": "모든 브라우저 보기",
+  "Arc is looked for in the Packages folder of your local app data.": "Arc는 로컬 앱 데이터의 Packages 폴더에서 찾습니다.",
 
   // report a problem
   "Report a problem": "문제 신고",
@@ -1075,4 +1078,13 @@ globalThis.HuneLocales.ko = {
   // what's new
   "What's new in Hune {version}": "Hune {version}의 새로운 기능",
   "You're now on Hune {version}.": "이제 Hune {version}을 사용합니다.",
+  "Nothing to import: Arc has no spaces for this profile.": "가져올 항목이 없습니다. 이 프로필에는 Arc 스페이스가 없습니다.",
+  "Experimental.": "실험적 기능입니다.",
+  "Can come in: {list}.": "가져올 수 있는 항목: {list}.",
+  "Cannot come in: {list}.": "가져올 수 없는 항목: {list}.",
+  "Passwords come in through a file you export from the browser.": "비밀번호는 브라우저에서 내보낸 파일로 가져옵니다.",
+  "Folders keep only their top level.": "폴더는 최상위 단계만 유지됩니다.",
+  "Pages without visits are not imported.": "방문 기록이 없는 페이지는 가져오지 않습니다.",
+  "Only valid cookies of the default container come in.": "기본 컨테이너의 유효한 쿠키만 가져옵니다.",
+  "The browser's own default bookmarks are not imported.": "브라우저 기본 북마크는 가져오지 않습니다.",
 };
