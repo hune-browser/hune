@@ -241,7 +241,8 @@
   /* Opaque: the blurred page and greeting must not read through the field
      at night (v0.9 RC2 test, shot 31; QA chrome-align). */
   background: var(--hune-panel) !important;
-  box-shadow: 0 24px 64px var(--hune-card-shadow), 0 2px 8px var(--hune-card-shadow) !important;
+  box-shadow: 0 24px 64px var(--hune-card-shadow), 0 2px 8px
+    var(--hune-card-shadow) !important;
 }
 
 /* RC10 (C4): the field alone holds the focus here; the popups' quiet line
@@ -259,7 +260,8 @@
 
 :root[hune-theme][hune-launcher] #urlbar[open] .urlbarView-background {
   background: var(--hune-panel) !important;
-  box-shadow: 0 24px 64px var(--hune-card-shadow), 0 2px 8px var(--hune-card-shadow) !important;
+  box-shadow: 0 24px 64px var(--hune-card-shadow), 0 2px 8px
+    var(--hune-card-shadow) !important;
 }
 
 :root[hune-theme][hune-launcher] #urlbar-input {
@@ -285,8 +287,12 @@
 }
 
 @keyframes hune-launcher-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -326,7 +332,8 @@
   margin: 0 !important;
   border-radius: var(--hune-r-control) !important;
   overflow: clip !important;
-  box-shadow: 0 0 0 1px var(--hune-card-ring), 0 6px 24px -8px var(--hune-card-shadow) !important;
+  box-shadow: 0 0 0 1px var(--hune-card-ring), 0 6px 24px -8px
+    var(--hune-card-shadow) !important;
   background: var(--hune-bg);
 }
 
@@ -418,7 +425,8 @@
   padding: 2px;
   border-radius: 10px;
   background: color-mix(in srgb, var(--hune-panel) 92%, transparent);
-  box-shadow: 0 2px 8px var(--hune-card-shadow), 0 0 0 1px var(--hune-card-ring);
+  box-shadow: 0 2px 8px var(--hune-card-shadow), 0 0 0 1px
+    var(--hune-card-ring);
 }
 
 :root[hune-theme] .split-view-panel[hune-active] > .hune-pane-tools {
@@ -482,9 +490,10 @@
   margin-inline-start: 6px;
 }
 
-/* One pane fills the split; the others and the dividers wait. */
-:root[hune-theme] #tabbrowser-tabpanels[hune-pane-maximized] > .split-view-panel:not([hune-max]),
-:root[hune-theme] #tabbrowser-tabpanels[hune-pane-maximized] > :is(.floorp-split-handle, splitter) {
+/* One pane fills the split; the others and the dividers wait (in full
+   screen the selected pane decides, below). */
+:root[hune-theme]:not([sizemode="fullscreen"], [inDOMFullscreen]) #tabbrowser-tabpanels[hune-pane-maximized] > .split-view-panel:not([hune-max]),
+:root[hune-theme]:not([sizemode="fullscreen"], [inDOMFullscreen]) #tabbrowser-tabpanels[hune-pane-maximized] > :is(.floorp-split-handle, splitter) {
   visibility: collapse !important;
   display: none !important;
 }
@@ -548,7 +557,8 @@
   border-radius: var(--hune-r-tile, 24px);
   overflow: hidden;
   background: var(--hune-panel);
-  box-shadow: 0 28px 80px var(--hune-card-shadow), 0 0 0 1px var(--hune-card-ring);
+  box-shadow: 0 28px 80px var(--hune-card-shadow), 0 0 0 1px
+    var(--hune-card-ring);
   animation: hune-glance-in .22s var(--hune-ease-soft);
 }
 
@@ -604,7 +614,8 @@
   height: 14px;
   margin: auto;
   background: var(--hune-text);
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M4 4l8 8M12 4l-8 8'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M4 4l8 8M12 4l-8 8'/%3E%3C/svg%3E")
+    center / contain no-repeat;
 }
 
 :root[hune-theme] .hune-glance-browser {
@@ -613,8 +624,14 @@
 }
 
 @keyframes hune-glance-in {
-  from { opacity: 0; transform: translateY(8px) scale(.985); }
-  to { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -686,7 +703,8 @@
   height: 12px;
   background-color: currentColor;
   opacity: .7;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6a3.5 3.5 0 1 0 1-2.5'/%3E%3Cpath d='M2.5 1.8v2.2h2.2'/%3E%3C/svg%3E") center / 12px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6a3.5 3.5 0 1 0 1-2.5'/%3E%3Cpath d='M2.5 1.8v2.2h2.2'/%3E%3C/svg%3E")
+    center / 12px no-repeat;
 }
 
 #hune-zoom-indicator:hover > .hune-zoom-reset {
@@ -719,7 +737,8 @@
    button while typing). */
 :root[hune-theme] #hune-zoom-indicator {
   max-width: 120px;
-  transition: opacity 140ms var(--hune-ease-fade), max-width 140ms var(--hune-ease-fade) !important;
+  transition: opacity 140ms var(--hune-ease-fade), max-width 140ms
+    var(--hune-ease-fade) !important;
 }
 
 :root[hune-theme] #urlbar[usertyping] #hune-zoom-indicator {
@@ -730,7 +749,8 @@
   overflow: clip;
   opacity: 0;
   visibility: hidden;
-  transition: opacity 140ms var(--hune-ease-fade), max-width 140ms var(--hune-ease-fade),
+  transition: opacity 140ms var(--hune-ease-fade), max-width 140ms
+    var(--hune-ease-fade),
     visibility 0s linear 140ms !important;
 }
 
@@ -765,19 +785,22 @@
 }
 
 :root[hune-theme] #nav-bar :is(#back-button, #forward-button) {
-  transition: opacity 140ms var(--hune-ease-fade), max-width 140ms var(--hune-ease-fade),
+  transition: opacity 140ms var(--hune-ease-fade), max-width 140ms
+    var(--hune-ease-fade),
     padding 140ms var(--hune-ease-fade), margin 140ms var(--hune-ease-fade),
     visibility 0s linear 0s;
 }
 
 :root[hune-theme] #nav-bar :is(#back-button, #forward-button)[disabled="true"] {
-  transition: opacity 140ms var(--hune-ease-fade), max-width 140ms var(--hune-ease-fade),
+  transition: opacity 140ms var(--hune-ease-fade), max-width 140ms
+    var(--hune-ease-fade),
     padding 140ms var(--hune-ease-fade), margin 140ms var(--hune-ease-fade),
     visibility 0s linear 140ms;
 }
 
 :root[hune-theme] #vertical-tabs .tabbrowser-tab .tab-close-button {
-  transition: opacity 140ms var(--hune-ease-fade), visibility 140ms var(--hune-ease-fade);
+  transition: opacity 140ms var(--hune-ease-fade), visibility 140ms
+    var(--hune-ease-fade);
 }
 
 :root[hune-theme] #vertical-tabs .tabbrowser-tab:not([selected], :hover) .tab-close-button {
@@ -796,13 +819,18 @@
   width: 16px !important;
   height: 16px !important;
   background: var(--hune-dusk) !important;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2a6 6 0 0 1 6 6'/%3E%3C/svg%3E") center / 16px no-repeat !important;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2a6 6 0 0 1 6 6'/%3E%3C/svg%3E")
+    center / 16px no-repeat !important;
   animation: hune-spin .8s linear infinite !important;
   opacity: 1 !important;
   transform: none;
 }
 
-@keyframes hune-spin { to { transform: rotate(360deg); } }
+@keyframes hune-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 
 :root[hune-theme] .tab-loading-burst[bursting]::before {
   animation: none !important;
@@ -821,7 +849,8 @@
   position: absolute;
   inset: 0;
   border-radius: var(--hune-r-control);
-  background: linear-gradient(90deg, transparent, var(--hune-dusk), transparent) no-repeat;
+  background: linear-gradient(90deg, transparent, var(--hune-dusk), transparent)
+    no-repeat;
   background-size: 35% 2px;
   background-position: -40% 100%;
   opacity: 0;
@@ -836,8 +865,12 @@
 }
 
 @keyframes hune-gust-run {
-  from { background-position: -40% 100%; }
-  to { background-position: 140% 100%; }
+  from {
+    background-position: -40% 100%;
+  }
+  to {
+    background-position: 140% 100%;
+  }
 }
 
 /* Downloads: Hune's arrow, a dusk progress ring, the arrow dips when a
@@ -852,7 +885,8 @@
   width: 16px !important;
   height: 16px !important;
   background: var(--hune-text-2);
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2.5v8M4.8 7.6 8 10.8l3.2-3.2M3 13.5h10'/%3E%3C/svg%3E") center / 16px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2.5v8M4.8 7.6 8 10.8l3.2-3.2M3 13.5h10'/%3E%3C/svg%3E")
+    center / 16px no-repeat;
 }
 
 :root[hune-theme] #downloads-button[attention="success"] #downloads-indicator-icon {
@@ -878,19 +912,36 @@
 }
 
 @keyframes hune-dl-start {
-  0% { transform: translateY(-9px); opacity: 0; }
-  55% { transform: translateY(2px); opacity: 1; }
-  100% { transform: none; }
+  0% {
+    transform: translateY(-9px);
+    opacity: 0;
+  }
+  55% {
+    transform: translateY(2px);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
 }
 
 @keyframes hune-dl-done {
-  0% { transform: scale(.4); opacity: 0; }
-  60% { transform: scale(1.15); opacity: 1; }
-  100% { transform: none; }
+  0% {
+    transform: scale(.4);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
 }
 
 :root[hune-theme] #downloads-indicator-progress-outer {
-  background: conic-gradient(color-mix(in srgb, var(--hune-text) 14%, transparent) 0 100%) !important;
+  background: conic-gradient(color-mix(in srgb, var(--hune-text) 14%,
+    transparent) 0 100%) !important;
   border-radius: 50%;
   width: 18px !important;
   height: 18px !important;
@@ -900,7 +951,8 @@
 :root[hune-theme] #downloads-indicator-progress-inner {
   width: 18px !important;
   height: 18px !important;
-  background: conic-gradient(var(--hune-dusk) var(--download-progress-pcent), transparent var(--download-progress-pcent)) !important;
+  background: conic-gradient(var(--hune-dusk) var(--download-progress-pcent),
+    transparent var(--download-progress-pcent)) !important;
   transition: --download-progress-pcent .3s linear;
 }
 
@@ -925,7 +977,8 @@
   height: 18px !important;
   list-style-image: none !important;
   background: var(--hune-dusk) !important;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.6 8.4l2.8 2.7 6-6.2'/%3E%3C/svg%3E") center / 18px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.6 8.4l2.8 2.7 6-6.2'/%3E%3C/svg%3E")
+    center / 18px no-repeat;
   animation: none !important;
 }
 
@@ -962,11 +1015,17 @@
 }
 
 @keyframes hune-tab-in {
-  from { opacity: 0; transform: translateX(-10px); }
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
 }
 
 @keyframes hune-pop-in {
-  from { opacity: 0; transform: scale(.7); }
+  from {
+    opacity: 0;
+    transform: scale(.7);
+  }
 }
 
 /* Switching space: the window's colour glides to the new one; the tab list
@@ -998,7 +1057,8 @@
   border-radius: var(--hune-r-tile, 16px);
   background: var(--hune-panel, Canvas);
   color: var(--hune-text, CanvasText);
-  box-shadow: 0 18px 48px var(--hune-card-shadow), 0 0 0 1px var(--hune-card-ring);
+  box-shadow: 0 18px 48px var(--hune-card-shadow), 0 0 0 1px
+    var(--hune-card-ring);
   font: 500 13px/1.3 var(--hune-font, "Red Hat Display"), sans-serif;
   animation: hune-glance-in .22s var(--hune-ease-soft);
 }
