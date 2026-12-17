@@ -163,7 +163,11 @@ export function iconRowFaults(
   if (first.state) {
     out.push(`the Icons row shows a mark before the import (${first.state})`);
   }
-  if (!first.last) out.push("the Icons row is not the list's last row");
+  if (!first.last) {
+    out.push(
+      "the Icons row is not the list's last row (only the browser's capability note, the card's footer, may follow it)",
+    );
+  }
   if (!first.selected.includes("icons")) {
     out.push("the ticked Icons row is not picked with the others");
   }
@@ -237,7 +241,8 @@ export async function checkRc14ImportIcons(
       return row ? { label: row.querySelector(".t")?.textContent ?? "", note: row.querySelector(".d")?.textContent ?? "",
         value: box?.value ?? null, checked: !!box?.checked, disabled: !!box?.disabled, boxShown: !!box && getComputedStyle(box).visibility !== "hidden",
         state: row.dataset.state ?? "", opacity: Number(getComputedStyle(row).opacity),
-        last: row === [...document.querySelectorAll(".what > *")].at(-1),
+        last: row === [...document.querySelectorAll(".what > :not(.imp-caps)")].at(-1) &&
+          row.nextElementSibling?.classList.contains("imp-caps") !== false,
         selected: [...document.querySelectorAll(".what input.check:checked")].map((i) => i.value) } : null;`;
     const iconsAtFirst = await m.executeScript(ICON_ROW) as IconRow | null;
     const toggle = async (kind: string) => {
