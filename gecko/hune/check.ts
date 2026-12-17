@@ -92,8 +92,12 @@ const STEPS: [string, string[]][] = [
   ["library page tests", ["test", "-A", "hune/library_test.ts"]],
   ["passwords sign-in tests", ["test", "-A", "hune/passwords_test.ts"]],
   ["memory tests", ["test", "-A", "hune/memory_test.ts"]],
+  ["feedback tests", ["test", "-A", "hune/feedback_test.ts"]],
+  ["report relay tests", ["test", "-A", "hune/report_worker_test.ts"]],
+  ["report queue tests", ["test", "-A", "hune/report_queue_test.ts"]],
   ["speed prefs tests", ["test", "-A", "hune/speed_prefs_test.ts"]],
   ["idle tests", ["test", "-A", "hune/idle_test.ts"]],
+  ["what's new tests", ["test", "-A", "hune/whats_new_test.ts"]],
   ["perfmon tests", ["test", "-A", "hune/perfmon_test.ts"]],
   ["migration tests", ["test", "-A", "hune/migrate-profile_test.ts"]],
   ["wallpaper tests", ["test", "-A", "hune/wallpaper_test.ts"]],
@@ -157,6 +161,7 @@ const STEPS: [string, string[]][] = [
   ["rc17 pages tests", ["test", "-A", SLOPPY, "hune/rc17pages_test.ts"]],
   ["rc18 tests", ["test", "-A", SLOPPY, "hune/rc18_test.ts"]],
   ["rc19 tests", ["test", "-A", SLOPPY, "hune/rc19_test.ts"]],
+  ["scale tests", ["test", "-A", SLOPPY, "hune/scale_test.ts"]],
 ];
 
 /** Files changed since `base` and not committed, relative to gecko/. */

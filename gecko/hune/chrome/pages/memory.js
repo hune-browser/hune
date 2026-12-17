@@ -174,9 +174,14 @@
   function tabRow(r, awakeList, me) {
     const url = r.tab.linkedBrowser?.currentURI?.spec ?? "";
     const host = hostOf(url);
-    // Kept awake by a site in the list (the exact host or a parent).
-    const kept = r.tab.getAttribute("floorp-auto-unload-excluded") === "true" ||
-      (host && awakeList.some((p) => host === p || host.endsWith(`.${p}`)));
+    // A pinned tab never sleeps; otherwise a site in the list keeps it awake.
+    const why = core.awakeReason({
+      pinned: r.tab.pinned === true,
+      host,
+      list: awakeList,
+      marked: r.tab.getAttribute("floorp-auto-unload-excluded") === "true",
+    });
+    const kept = why !== null;
     const row = el("div", "row" + (r.asleep ? " asleep" : ""));
     const fav = el("span", "fav");
     if (/^https?:/.test(url)) {
@@ -201,7 +206,7 @@
     });
     row.append(fav, main);
     const acts = el("span", "acts");
-    if (host && !r.asleep) {
+    if (host && !r.asleep && why !== "pinned") {
       acts.append(
         kept
           ? iconButton(SUN, t("Let this site sleep"), () => setAwake(host, false))

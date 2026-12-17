@@ -1379,13 +1379,15 @@
   grid-template-columns: 1fr !important;
   gap: 2px !important;
   position: relative;
+  margin: calc(var(--hune-row-space) / 2) 0 !important;
   background-color: color-mix(in srgb, var(--hune-text) 5%, transparent) !important;
   border-radius: 14px !important;
 }
 
-/* Favicons in line with the other tabs' (the card's inset is taken back). */
+/* The card spans the same width as a loose tab's pill, and its favicons
+   stand on the loose tabs' column (the card's 3px padding plus 5px). */
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-split-view-wrapper .tab-content {
-  padding-inline-start: 10px !important;
+  padding-inline-start: 5px !important;
 }
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-split-view-wrapper .tabbrowser-tab {
@@ -1400,7 +1402,7 @@
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-split-view-wrapper .tabbrowser-tab + .tabbrowser-tab > .tab-stack::before {
   content: "";
   position: absolute;
-  inset-inline-start: 17.25px;
+  inset-inline-start: 12.25px;
   top: -9px;
   height: 12px;
   width: 1.5px;
@@ -1410,10 +1412,40 @@
   pointer-events: none;
 }
 
-/* Favicons only: Firefox centres the split's favicons in a narrow card;
-   move them onto the column of the other favicons. */
+/* Favicons only: the card is as wide as a loose tab's pill and its tabs fill
+   it, so the favicons centre on the same column as the other tabs'. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-split-view-wrapper {
+  position: relative;
+  margin: 4px 0 !important; /* a loose icon tab stands 4 px from the next */
+  border-radius: var(--r-sm) !important; /* the loose tab tile, just taller */
+  padding-block: 0 !important;
+  gap: 6px !important; /* rows 1 px in: 8 px between the two tiles */
+  background-color: color-mix(in srgb, var(--hune-text) 7%, transparent) !important;
+}
+
+/* The link between the two favicons, as in the full list. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-split-view-wrapper .tabbrowser-tab + .tabbrowser-tab > .tab-stack::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 15.25px;
+  top: -12px;
+  height: 16px;
+  width: 1.5px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--hune-muted) 55%, transparent);
+  z-index: 2;
+  pointer-events: none;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-split-view-wrapper .tabbrowser-tab:not([pinned]) {
+  padding-block: 1px !important; /* the tile hugs the card: 1 px, like the rows of the full list */
+  margin-block: 0 !important;
+  margin-inline: calc(-1 * var(--split-view-wrapper-padding, 3px)) !important;
+  padding-inline: 0 !important;
+}
+
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-split-view-wrapper .tab-icon-stack {
-  margin-inline-start: 6px !important;
+  margin-inline: 0 !important;
 }
 
 /* ------------------------------------------------------------ folders */

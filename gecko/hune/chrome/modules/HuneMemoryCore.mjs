@@ -97,3 +97,16 @@ export function buildReport({ total, tabs, spaces, defaultId }) {
     other: Math.max(0, total - tabsMemory),
   };
 }
+
+/**
+ * Why a tab never sleeps, for the Memory page's row: a pinned tab never does
+ * (whatever its site), otherwise a site of the "never sleep" list (the exact
+ * host or a parent) or the exclusion mark Hune puts on such a tab.
+ * Returns "pinned", "listed" or null.
+ */
+export function awakeReason({ pinned, host, list, marked }) {
+  if (pinned) return "pinned";
+  const hostListed = !!host &&
+    list.some((p) => host === p || host.endsWith(`.${p}`));
+  return hostListed || marked ? "listed" : null;
+}

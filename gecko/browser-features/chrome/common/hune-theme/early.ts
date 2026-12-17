@@ -8,7 +8,26 @@
 // saves the Windows start-up skeleton, from browser.theme.toolbar-theme: left
 // on "system" it showed night on a dark system while Hune's own theme was day.
 
-import { parseMode, SITES_FOLLOW_PREF, sitesScheme } from "./controller.ts";
+import {
+  parseCompactMode,
+  parseMode,
+  parseTopbarMode,
+  parseUrlbarPosition,
+  SITES_FOLLOW_PREF,
+  sitesScheme,
+} from "./controller.ts";
+import {
+  COMPACT_ATTR,
+  COMPACT_MODE_ATTR,
+  COMPACT_MODE_PREF,
+  COMPACT_PREF,
+  COMPACT_SIDEBAR_ATTR,
+  COMPACT_SIDEBAR_PREF,
+  parseCompactSidebar,
+  SIDEBAR_START_PREF,
+  TOPBAR_MODE_PREF,
+  URLBAR_POSITION_PREF,
+} from "./types.ts";
 
 export const TOOLBAR_THEME_PREF = "browser.theme.toolbar-theme";
 export const CONTENT_THEME_PREF = "browser.theme.content-theme";
@@ -62,10 +81,114 @@ export function firstPaintCss(mode: unknown = "system"): string {
   const m = parseMode(mode);
   const priv = `${root}[privatebrowsingmode]`;
   const night = paint(FIRST_PAINT_NIGHT, priv);
-  if (m === "day") return paint(FIRST_PAINT_DAY) + night;
-  if (m === "night") return paint(FIRST_PAINT_NIGHT);
+  // Compact mode that hides the sidebar: the first frame has no sidebar
+  // either (the attributes come from watchEarlyLayout), not Firefox's own
+  // until the theme feature lays Hune's out (#125).
+  // The default layout (Firefox's sidebar and toolbars) is never shown: the
+  // first frames are the frame's colour, then Hune's layout in the saved
+  // state. Transparent, not hidden: the address field keeps the focus Firefox
+  // gives it at start (Ctrl+N). Pop-ups with no toolbar are left alone. A
+  // window whose theme feature fails shows its bars after 4 s.
+  const hide =
+    `${root}:not([chromehidden~="toolbar"]) :is(#navigator-toolbox,#sidebar-container,#sidebar-launcher-splitter){opacity:0;animation:hune-reveal 0s 4s forwards}@keyframes hune-reveal{to{opacity:1}}`;
+  const compact =
+    `${root}:not([hune-early-expired])[${COMPACT_ATTR}="true"]:not([${COMPACT_MODE_ATTR}="top"]) #sidebar-container{display:none!important}`;
+  if (m === "day") return paint(FIRST_PAINT_DAY) + night + compact + hide;
+  if (m === "night") return paint(FIRST_PAINT_NIGHT) + compact + hide;
   return paint(FIRST_PAINT_DAY) +
-    `@media (prefers-color-scheme:dark){${paint(FIRST_PAINT_NIGHT)}}` + night;
+    `@media (prefers-color-scheme:dark){${paint(FIRST_PAINT_NIGHT)}}` + night +
+    compact + hide;
+}
+
+/**
+ * Writes the saved compact choice on a browser window's root as soon as its
+ * document is parsed, before the theme feature (which sets the same
+ * attributes again, with no motion on a window's first call) and before the
+ * first frame.
+ */
+export function applyEarlyLayout(
+  root: { setAttribute(name: string, value: string): void },
+  prefs: {
+    getBoolPref(name: string, fallback: boolean): boolean;
+    getStringPref(name: string, fallback: string): string;
+  },
+): void {
+  root.setAttribute(
+    COMPACT_ATTR,
+    String(prefs.getBoolPref(COMPACT_PREF, false)),
+  );
+  root.setAttribute(
+    COMPACT_MODE_ATTR,
+    parseCompactMode(prefs.getStringPref(COMPACT_MODE_PREF, "left")),
+  );
+  root.setAttribute(
+    COMPACT_SIDEBAR_ATTR,
+    parseCompactSidebar(prefs.getStringPref(COMPACT_SIDEBAR_PREF, "push")),
+  );
+  root.setAttribute(
+    "hune-urlbar-position",
+    parseUrlbarPosition(prefs.getStringPref(URLBAR_POSITION_PREF, "top")),
+  );
+  root.setAttribute(
+    "hune-topbar-mode",
+    parseTopbarMode(prefs.getStringPref(TOPBAR_MODE_PREF, "normal")),
+  );
+  // Firefox sets this itself once the sidebar starts; Hune's rules key on it.
+  if (!prefs.getBoolPref(SIDEBAR_START_PREF, true)) {
+    root.setAttribute("sidebar-positionend", "true");
+  }
+  // Proof that the early path ran on this window (the QA check reads it).
+  root.setAttribute("hune-early-layout", "");
+}
+
+/** How long the first-frame rules hold without the theme feature (the CSS animation uses the same 4 s). */
+const REVEAL_MS = 4000;
+
+/** Held for the session: the window watcher does not keep an observer alive. */
+const watchers: unknown[] = [];
+
+/** Starts the early layout for every browser window opened from now on. */
+export function watchEarlyLayout(
+  ww: {
+    registerNotification(observer: {
+      observe(subject: unknown, topic: string): void;
+    }): void;
+  },
+  prefs: Parameters<typeof applyEarlyLayout>[1],
+): void {
+  const observer = {
+    observe(subject: unknown, topic: string) {
+      if (topic !== "domwindowopened") return;
+      const win = subject as {
+        document: {
+          documentElement: {
+            getAttribute(name: string): string | null;
+            setAttribute(name: string, value: string): void;
+            hasAttribute(name: string): boolean;
+          } | null;
+        } | null;
+        addEventListener(type: string, fn: () => void, opts: object): void;
+        setTimeout(fn: () => void, ms: number): void;
+      };
+      win.addEventListener("DOMContentLoaded", () => {
+        const root = win.document?.documentElement;
+        if (root?.getAttribute("windowtype") !== "navigator:browser") return;
+        // The theme feature never ran: the sidebar of a compact window comes back.
+        win.setTimeout(() => {
+          if (!root.hasAttribute("hune-theme")) {
+            root.setAttribute("hune-early-expired", "");
+          }
+        }, REVEAL_MS);
+        try {
+          applyEarlyLayout(root, prefs);
+        } catch (error) {
+          console.error("[Hune] early layout not set:", error);
+        }
+      }, { once: true });
+    },
+  };
+  watchers.push(observer);
+  ww.registerNotification(observer);
 }
 
 /**

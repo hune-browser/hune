@@ -232,15 +232,23 @@ export function setSleepEnabled(prefs, on) {
 
 export const SLEEP_MINUTES = [15, 30, 60];
 
+// 2147483647 ms (a signed 32-bit int, about 24.8 days) in whole minutes; same as MAX_INACTIVE_MINUTES in tab-auto-unload/types.ts.
+export const MAX_SLEEP_MINUTES = 35791;
+
 export function readSleepMinutes(prefs) {
   const m = readJson(prefs, UNLOAD_PREF).minInactiveMinutes;
-  return Number.isFinite(m) && m > 0 ? m : 30;
+  return Number.isFinite(m) && m > 0 ? Math.min(m, MAX_SLEEP_MINUTES) : 30;
 }
 
 export function setSleepMinutes(prefs, minutes) {
   const n = Math.round(Number(minutes));
   if (!Number.isFinite(n) || n < 1) return false;
-  writeField(prefs, UNLOAD_PREF, "minInactiveMinutes", n);
+  writeField(
+    prefs,
+    UNLOAD_PREF,
+    "minInactiveMinutes",
+    Math.min(n, MAX_SLEEP_MINUTES),
+  );
   return true;
 }
 

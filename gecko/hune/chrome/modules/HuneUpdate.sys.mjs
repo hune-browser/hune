@@ -76,6 +76,10 @@ import {
   verifyManifest,
 } from "resource://hune-modules/HuneUpdateCore.mjs";
 import { cardModel } from "resource://hune-modules/HuneUpdateCard.mjs";
+import {
+  ENABLED_PREF as PREF_WHATS_NEW,
+  NOTES_PREF as PREF_NOTES,
+} from "resource://hune-modules/HuneWhatsNewCore.mjs";
 
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
@@ -865,6 +869,23 @@ export const HuneUpdate = {
       }
     }
     state.notes = body.notes;
+    // Saved for the What's new page after the update restarts (#182); not
+    // when the user turned that page off.
+    try {
+      if (Services.prefs.getBoolPref(PREF_WHATS_NEW, true)) {
+        Services.prefs.setStringPref(
+          PREF_NOTES,
+          JSON.stringify({
+            version: body.version,
+            ...(body.notes ? { notes: body.notes } : {}),
+          }),
+        );
+      } else {
+        Services.prefs.clearUserPref(PREF_NOTES);
+      }
+    } catch (e) {
+      console.warn(`${TAG} could not save the release notes: ${e}`);
+    }
     if (
       body.version === Services.prefs.getStringPref(PREF_FAILED, "") &&
       offerInstaller(body.version, "its automatic install failed last time")

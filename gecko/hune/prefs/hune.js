@@ -69,6 +69,19 @@ pref("hune.update.rolloutDraw", "");
 // Set by Hune: the highest signed `seq` of a release manifest seen; one
 // signed earlier is refused (an old manifest served again). Local only.
 pref("hune.update.seq", "");
+// The signed notes of the release HuneUpdate is offering, as JSON
+// ({ "version": "1.0.2", "notes": { "en": [...] } }), kept for the local
+// What's new page shown once after the restart (#182); read and cleared by
+// that page. Empty: none.
+pref("hune.update.notes", "");
+// The version whose What's new page was last shown or skipped (#182): the
+// page opens once after Hune moves to a newer version, never on a fresh
+// profile or again at the next launch.
+pref("hune.whatsNew.seenVersion", "");
+// Whether the What's new page opens after an update (#182). On by default:
+// it is the only place a user reads what an update changed; false skips the
+// page (the version is still recorded) for people who want updates silent.
+pref("hune.whatsNew.enabled", true);
 // Optional packs (docs/light.md "Optional packs"): files a light package
 // (package.ts --packs) leaves out, fetched once at the first start from
 // <baseUrl><sha256>.dll and checked against the SHA-256 written into the
@@ -296,7 +309,11 @@ pref("dom.ipc.processPrelaunch.enabled", true);
 pref("dom.ipc.processPrelaunch.fission.number", 1);
 pref("browser.tabs.unloadOnLowMemory", true);
 pref("browser.low_commit_space_threshold_percent", 20);
-pref("browser.tabs.min_inactive_duration_before_unload", 600000);
+// Firefox's low-memory unloader waits this long before unloading a tab (30
+// min shipped). It reads the pref once, when it loads, so it keeps this delay
+// whatever the Settings delay says; Hune's own sleep follows the setting.
+// Hune writes nothing here: whether its module loads before Hune could write is not certain.
+pref("browser.tabs.min_inactive_duration_before_unload", 1800000);
 pref("browser.sessionstore.restore_on_demand", true);
 pref("browser.sessionstore.restore_pinned_tabs_on_demand", true);
 pref("browser.sessionstore.restore_tabs_lazily", true);
@@ -528,6 +545,16 @@ pref("hune.menus.hidden", "context_reopenInContainer,context-openlinkinuserconte
 // Space snapshots (right click the space's name): addresses and titles of a
 // space's tabs, at most five per space, kept in the profile. JSON.
 pref("hune.spaces.snapshots", "");
+
+// Arc import (hune/chrome/pages/import.js): the Arc tabs already brought, as
+// a JSON list of digests (the first 128 bits of the SHA-256 of the salt below
+// and the tab's space, folder and address, hex), so a second import does not
+// open them again. No address is kept in clear text; someone holding the whole
+// profile (salt included) can still test an address they guess.
+pref("hune.import.arcTabs", "[]");
+// The salt of those digests: random, made at the first Arc import, never
+// logged. It stops a table of digests worked out in advance from matching.
+pref("hune.import.arcSalt", "");
 
 // Default browser reminder (hune/chrome/modules/HuneDefaultReminder.sys.mjs):
 // one card on the 3rd launch when Hune is not the default. "enabled" false

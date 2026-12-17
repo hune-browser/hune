@@ -38,6 +38,7 @@ Deno.test("tab sleep: kept awake, not loaded or just used is no candidate", () =
   const none = [
     tab({ selected: true }),
     tab({ undiscardable: true }),
+    tab({ pinned: true }),
     tab({ linkedBrowser: { isConnected: false } }),
     tab({ linkedBrowser: null }),
     tab({ lastAccessed: NOW - PRESSURE_MIN_INACTIVE_MS + 1 }),
@@ -64,6 +65,23 @@ Deno.test("tab sleep: a loaded background tab unused for the floor is one", () =
       PRESSURE_MIN_INACTIVE_MS,
     ),
   );
+});
+
+Deno.test("tab sleep: the settings page and the feature read the same defaults", async () => {
+  const { DEFAULT_SETTINGS } = await import(
+    "../browser-features/chrome/common/tab-auto-unload/types.ts"
+  );
+  const prefs = await Deno.readTextFile(
+    new URL("./prefs/hune.js", import.meta.url),
+  );
+  const m = /pref\("hune\.tabs\.autoUnload", '([^']+)'\)/.exec(prefs);
+  assert(m, "the shipped hune.tabs.autoUnload pref");
+  assertEquals(JSON.parse(m[1]), DEFAULT_SETTINGS);
+  const floor =
+    /pref\("browser\.tabs\.min_inactive_duration_before_unload", (\d+)\)/
+      .exec(prefs);
+  assert(floor, "the shipped low-memory unload floor");
+  assertEquals(Number(floor[1]), DEFAULT_SETTINGS.minInactiveMinutes * 60_000);
 });
 
 Deno.test("tab sleep: the pass reads memory only after the candidate check", async () => {

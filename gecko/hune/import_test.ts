@@ -15,9 +15,20 @@ import {
   amoApiUrl,
   amoEquivalent,
   amoPackageUrl,
+  ARC_DEFAULT_PROFILE,
+  ARC_PACKAGE_PREFIX,
+  arcBookmarksSkipped,
+  arcImportPlan,
+  arcKeyDigest,
+  arcSidebarBeside,
+  arcSpacesOutcome,
+  arcTabKey,
+  arcUserDataCandidates,
   bestIcon,
+  browserKeyOfProgId,
   chromiumExtension,
   chromiumExtensionName,
+  chromiumPasswordsViaCsv,
   createIconTally,
   createPasswordStep,
   dataUrlOf,
@@ -40,9 +51,12 @@ import {
   iconRowPhase,
   iconRowState,
   iconTargets,
+  IMPORT_CAPABILITIES,
+  importCapabilities,
   importedNames,
   importHistory,
   importStepAction,
+  inBackground,
   installOne,
   installQuietly,
   isAmoUrl,
@@ -50,14 +64,26 @@ import {
   isLoopbackHost,
   isPublicAddress,
   isPublicHost,
+  linkSpacesRows,
+  mapArcSidebar,
   MAX_VISITS_PER_PAGE,
+  mergeArcSeen,
+  newArcSalt,
+  normalizePasswordCsv,
+  parseArcSidebar,
   parseIconLinks,
+  rankSources,
   readBounded,
+  RECENT_USE_DAYS,
   rowState,
+  rowToUntick,
   sameSiteRedirect,
+  skippedForSpaces,
   sniffImage,
   summarize,
+  topFolder,
   uniqueNames,
+  unseenArcTabs,
 } from "./chrome/modules/HuneImportCore.mjs";
 
 const NOW = Date.UTC(2026, 11, 5, 12);
@@ -1717,4 +1743,1147 @@ Deno.test("RC16: the tour imports only a chosen browser not yet imported, with s
     "Firefox, Zen",
   );
   assertEquals(importedNames([]), "");
+});
+
+Deno.test("Arc Step A: Arc is a Chromium source and matches the Packages prefix without a hard-coded hash", () => {
+  const importJs = Deno.readTextFileSync(
+    new URL("./chrome/pages/import.js", import.meta.url),
+  );
+  const namesBlock =
+    importJs.match(/const CHROMIUM_NAMES = \{([^}]*)\}/)?.[1] ??
+      "";
+  assert(/\barc:\s*"Arc"/.test(namesBlock), "arc is in CHROMIUM_NAMES");
+  const dataBlock =
+    importJs.match(/const CHROMIUM_DATA = \{([\s\S]*?)\n {2}\};/)?.[1] ??
+      "";
+  assert(/\barc:\s*\{/.test(dataBlock), "arc is in CHROMIUM_DATA");
+  assert(
+    importJs.includes("arcUserDataCandidates("),
+    "chromiumProfileDir uses arcUserDataCandidates",
+  );
+  assertEquals(ARC_PACKAGE_PREFIX, "TheBrowserCompany.Arc_");
+  assertEquals(
+    arcUserDataCandidates("C:\\Users\\test\\AppData\\Local", [
+      "Microsoft.WindowsTerminal_8wekyb3d8bbwe",
+      "TheBrowserCompany.Arc_examplehash01",
+      "TheBrowserCompany.Arc_examplehash02",
+    ]),
+    [
+      "C:\\Users\\test\\AppData\\Local\\Packages\\TheBrowserCompany.Arc_examplehash01\\LocalCache\\Local\\Arc\\User Data",
+      "C:\\Users\\test\\AppData\\Local\\Packages\\TheBrowserCompany.Arc_examplehash02\\LocalCache\\Local\\Arc\\User Data",
+      "C:\\Users\\test\\AppData\\Local\\Arc\\User Data",
+    ],
+  );
+  assertEquals(
+    arcUserDataCandidates("C:\\Users\\test\\AppData\\Local", []),
+    ["C:\\Users\\test\\AppData\\Local\\Arc\\User Data"],
+  );
+  assertEquals(arcUserDataCandidates("", ["TheBrowserCompany.Arc_x"]), []);
+  // The sidebar sits next to User Data, on Windows as on macOS.
+  assertEquals(
+    arcSidebarBeside(
+      "C:\\Users\\test\\AppData\\Local\\Packages\\TheBrowserCompany.Arc_x\\LocalCache\\Local\\Arc\\User Data",
+    ),
+    "C:\\Users\\test\\AppData\\Local\\Packages\\TheBrowserCompany.Arc_x\\LocalCache\\Local\\Arc\\StorableSidebar.json",
+  );
+  assertEquals(
+    arcSidebarBeside("/Users/test/Library/Application Support/Arc/User Data"),
+    "/Users/test/Library/Application Support/Arc/StorableSidebar.json",
+  );
+  assertEquals(arcSidebarBeside(""), "");
+  assertEquals(arcSidebarBeside("User Data"), "");
+});
+
+Deno.test("Arc Step C: what is kept about a tab already brought is a digest, never its address", async () => {
+  const tab = {
+    url: "https://secret.example/path?q=1",
+    title: "Secret",
+    space: "Alpha",
+    folder: [],
+  };
+  const key = arcTabKey(tab);
+  assert(
+    key.includes("secret.example"),
+    "the plain key is only used in memory",
+  );
+  const digest = await arcKeyDigest(key);
+  assertEquals(digest.length, 32);
+  assert(/^[0-9a-f]{32}$/.test(digest));
+  assert(!digest.includes("secret"));
+  assertEquals(
+    await arcKeyDigest(key),
+    digest,
+    "the same tab gives the same digest",
+  );
+  assertNotEquals(
+    await arcKeyDigest(arcTabKey({ ...tab, url: "https://other.example/" })),
+    digest,
+  );
+  // A second import compares the digests.
+  const first = unseenArcTabs([{ ...tab, key: digest }], []);
+  assertEquals(first.fresh.length, 1);
+  assertEquals(first.freshKeys, [digest]);
+  assertEquals(unseenArcTabs([{ ...tab, key: digest }], first.keys).fresh, []);
+  assertEquals(
+    unseenArcTabs([{
+      ...tab,
+      key: await arcKeyDigest(arcTabKey({ ...tab, folder: ["Work"] })),
+    }], first.keys)
+      .fresh.length,
+    1,
+    "the same address in another folder is another tab",
+  );
+});
+
+const arcFixture = () => ({
+  sidebar: {
+    containers: [
+      { global: {} },
+      {
+        items: [
+          "fav",
+          {
+            id: "fav",
+            parentID: null,
+            childrenIds: ["t0"],
+            data: { list: {} },
+          },
+          "t0",
+          {
+            id: "t0",
+            parentID: "fav",
+            data: {
+              tab: { savedURL: "https://fav.example/", savedTitle: "Fav" },
+            },
+          },
+          "pinA",
+          {
+            id: "pinA",
+            parentID: null,
+            childrenIds: ["t1", "f1", "t2", "x1"],
+            data: { list: {} },
+          },
+          "t1",
+          {
+            id: "t1",
+            parentID: "pinA",
+            data: { tab: { savedURL: "https://a.example/", savedTitle: "A" } },
+          },
+          "f1",
+          {
+            id: "f1",
+            parentID: "pinA",
+            title: "Work",
+            childrenIds: ["t3", "f2", "loop"],
+            data: { list: {} },
+          },
+          "t2",
+          {
+            id: "t2",
+            parentID: "pinA",
+            data: { tab: { savedURL: "", savedTitle: "No url" } },
+          },
+          "x1",
+          { id: "x1", parentID: "pinA", data: { easel: {} } },
+          "t3",
+          {
+            id: "t3",
+            parentID: "f1",
+            data: { tab: { savedURL: "https://b.example/", savedTitle: "B" } },
+          },
+          "f2",
+          {
+            id: "f2",
+            parentID: "f1",
+            title: "Deep",
+            childrenIds: ["t4"],
+            data: { list: {} },
+          },
+          "t4",
+          {
+            id: "t4",
+            parentID: "f2",
+            data: { tab: { savedURL: "https://c.example/", savedTitle: "C" } },
+          },
+          "loop",
+          {
+            id: "loop",
+            parentID: "f1",
+            title: "Loop",
+            childrenIds: ["f1"],
+            data: { list: {} },
+          },
+          "pinB",
+          { id: "pinB", parentID: null, data: { list: {} } },
+          "t5",
+          {
+            id: "t5",
+            parentID: "pinB",
+            data: { tab: { savedURL: "https://d.example/", savedTitle: "D" } },
+          },
+        ],
+        topAppsContainerIDs: [{ default: true }, "fav"],
+        spaces: [
+          "sA",
+          {
+            id: "sA",
+            title: "Alpha",
+            containerIDs: ["unpinned", "uA", "pinned", "pinA"],
+            customInfo: {
+              windowTheme: { color: { red: 1, green: 0, blue: 0.5 } },
+            },
+          },
+          "sB",
+          { id: "sB", title: "Beta", containerIDs: ["pinned", "pinB"] },
+          "sC",
+          { id: "sC", title: "  ", containerIDs: [] },
+        ],
+      },
+    ],
+  },
+});
+
+Deno.test("Arc Step B: the sidebar parser reads spaces, nested folders and Favorites, skipping what it cannot place", () => {
+  const p = parseArcSidebar(arcFixture());
+  assertEquals(p.favorites, [{
+    url: "https://fav.example/",
+    title: "Fav",
+    profile: ARC_DEFAULT_PROFILE,
+  }]);
+  assertEquals(p.spaces.map((s) => s.name), ["Alpha", "Beta"]);
+  assertEquals(p.spaces[0].color, "#ff0080");
+  assertEquals(p.spaces[1].color, null);
+  assertEquals(p.spaces[0].items, [
+    { url: "https://a.example/", title: "A" },
+    {
+      folder: "Work",
+      items: [
+        { url: "https://b.example/", title: "B" },
+        { folder: "Deep", items: [{ url: "https://c.example/", title: "C" }] },
+      ],
+    },
+  ]);
+  assertEquals(p.spaces[1].items, [{ url: "https://d.example/", title: "D" }]);
+});
+
+Deno.test("Arc Step B: the parser never throws on a wrong shape", () => {
+  for (
+    const bad of [null, 1, "x", [], {}, { sidebar: 3 }, {
+      sidebar: { containers: [{ global: 1 }, 5] },
+    }]
+  ) {
+    assertEquals(parseArcSidebar(bad), { spaces: [], favorites: [] });
+  }
+});
+
+Deno.test("Arc Step B: the mapping puts Favorites in the first space and keeps folder paths", () => {
+  const m = mapArcSidebar(parseArcSidebar(arcFixture()));
+  assertEquals(m.spaces, [{ name: "Alpha", color: "#ff0080" }, {
+    name: "Beta",
+  }]);
+  assertEquals(m.tabs.map((t) => [t.space, t.folder.join("/"), t.url]), [
+    ["Alpha", "", "https://fav.example/"],
+    ["Alpha", "", "https://a.example/"],
+    ["Alpha", "Work", "https://b.example/"],
+    ["Alpha", "Work/Deep", "https://c.example/"],
+    ["Beta", "", "https://d.example/"],
+  ]);
+  assertEquals(
+    mapArcSidebar({
+      spaces: [],
+      favorites: [{ url: "https://x.example/", title: "" }],
+    }),
+    { spaces: [], tabs: [] },
+  );
+});
+
+Deno.test("Arc Step C: a second import brings only the tabs the first did not", () => {
+  const tabs = [
+    { url: "https://a.example/", title: "A", space: "Alpha", folder: [] },
+    { url: "https://a.example/", title: "A", space: "Alpha", folder: ["Work"] },
+  ];
+  const first = unseenArcTabs(tabs, []);
+  assertEquals(first.fresh.length, 2);
+  const again = unseenArcTabs(tabs, first.keys);
+  assertEquals(again.fresh, []);
+  assertEquals(again.keys, first.keys);
+  const more = unseenArcTabs([...tabs, {
+    url: "https://n.example/",
+    title: "",
+    space: "Alpha",
+    folder: [],
+  }], first.keys);
+  assertEquals(more.fresh.map((t) => t.url), ["https://n.example/"]);
+  assertEquals(more.freshKeys.length, 1);
+  assertEquals(more.freshKeys[0], more.keys.at(-1));
+  assertEquals(unseenArcTabs(tabs, "garbage").fresh.length, 2);
+  assertEquals(
+    mergeArcSeen(["a", "b"], ["b", "c", "a", 3]),
+    ["a", "b", "c"],
+  );
+  assertEquals(mergeArcSeen([], ["x"]), ["x"]);
+});
+
+Deno.test("Arc Step B: the layout the community exporters read also parses (newContainerIDs, no global marker, titled folders)", () => {
+  const json = {
+    sidebar: {
+      containers: [
+        { other: 1 },
+        {
+          items: [
+            { id: "pin", parentID: "sp", title: null },
+            { id: "f", parentID: "pin", title: "Docs" },
+            {
+              id: "t",
+              parentID: "f",
+              data: {
+                tab: { savedURL: "https://a.example/", savedTitle: "A" },
+              },
+            },
+            {
+              id: "t2",
+              parentID: "pin",
+              title: "Own title",
+              data: {
+                tab: { savedURL: "https://b.example/", savedTitle: "B" },
+              },
+            },
+          ],
+          spaces: [{
+            title: "One",
+            newContainerIDs: [{ unpinned: 1 }, "un", { pinned: 1 }, "pin"],
+          }],
+        },
+      ],
+    },
+  };
+  const p = parseArcSidebar(json);
+  assertEquals(p.spaces[0].name, "One");
+  assertEquals(p.spaces[0].items.length, 2);
+  assertEquals(p.spaces[0].items[0], {
+    folder: "Docs",
+    items: [{ url: "https://a.example/", title: "A" }],
+  });
+});
+
+Deno.test("Arc Step B: spaces and Favorites are filtered by Arc profile", () => {
+  const json = {
+    sidebar: {
+      containers: [
+        { global: {} },
+        {
+          items: [
+            "tf",
+            {
+              id: "tf",
+              parentID: null,
+              childrenIds: ["fav"],
+              data: { list: {} },
+            },
+            "fav",
+            {
+              id: "fav",
+              parentID: "tf",
+              data: {
+                tab: {
+                  savedURL: "https://fav.example/",
+                  savedTitle: "Fav",
+                },
+              },
+            },
+            "pinD",
+            {
+              id: "pinD",
+              parentID: null,
+              childrenIds: ["td"],
+              data: { list: {} },
+            },
+            "td",
+            {
+              id: "td",
+              parentID: "pinD",
+              data: {
+                tab: { savedURL: "https://d.example/", savedTitle: "D" },
+              },
+            },
+            "pinP",
+            {
+              id: "pinP",
+              parentID: null,
+              childrenIds: ["tp"],
+              data: { list: {} },
+            },
+            "tp",
+            {
+              id: "tp",
+              parentID: "pinP",
+              data: {
+                tab: { savedURL: "https://p.example/", savedTitle: "P" },
+              },
+            },
+          ],
+          topAppsContainerIDs: [
+            { custom: { _0: { directoryBasename: "Profile 1" } } },
+            "tf",
+            { custom: { _0: { directoryBasename: "Default" } } },
+            "tf",
+          ],
+          spaces: [
+            "sP",
+            {
+              id: "sP",
+              title: "Perso",
+              profile: {
+                custom: { _0: { directoryBasename: "Profile 1" } },
+              },
+              containerIDs: ["pinned", "pinP"],
+            },
+            "sD",
+            {
+              id: "sD",
+              title: "Default space",
+              containerIDs: ["pinned", "pinD"],
+            },
+          ],
+        },
+      ],
+    },
+  };
+  const one = parseArcSidebar(json, "Profile 1");
+  assertEquals(one.spaces.map((s) => s.name), ["Perso"]);
+  assertEquals(one.favorites.map((f) => f.profile), ["Profile 1"]);
+  const def = parseArcSidebar(json, "Default");
+  assertEquals(def.spaces.map((s) => s.name), ["Default space"]);
+  assertEquals(def.favorites.map((f) => f.profile), ["Default"]);
+  const mapped = mapArcSidebar(one, "Profile 1");
+  assertEquals(mapped.spaces, [{ name: "Perso" }]);
+  assertEquals(mapped.tabs.map((t) => t.url), [
+    "https://fav.example/",
+    "https://p.example/",
+  ]);
+  assertEquals(
+    mapArcSidebar(parseArcSidebar(json, "Default"), "Default").tabs.map((t) =>
+      t.url
+    ),
+    ["https://fav.example/", "https://d.example/"],
+  );
+  assertEquals(parseArcSidebar(json, "Missing"), {
+    spaces: [],
+    favorites: [],
+  });
+});
+
+Deno.test("Arc Step B: empty childrenIds fall back to parentID children; an empty title takes the other one", () => {
+  const json = {
+    sidebar: {
+      containers: [
+        {
+          items: [
+            "pin",
+            { id: "pin", childrenIds: [], data: { list: {} } },
+            "t",
+            {
+              id: "t",
+              parentID: "pin",
+              title: "Item title",
+              data: { tab: { savedURL: "https://a.example/", savedTitle: "" } },
+            },
+          ],
+          spaces: [{
+            id: "s",
+            title: "S",
+            containerIDs: ["pinned", "pin"],
+          }],
+        },
+      ],
+    },
+  };
+  const p = parseArcSidebar(json);
+  assertEquals(p.spaces[0].items, [{
+    url: "https://a.example/",
+    title: "Item title",
+  }]);
+});
+
+Deno.test("Arc Step B: a marker that is not an object with custom._0.directoryBasename belongs to Default", () => {
+  const json = {
+    sidebar: {
+      containers: [
+        {
+          items: [
+            "pin",
+            { id: "pin", childrenIds: ["t"], data: { list: {} } },
+            "t",
+            {
+              id: "t",
+              parentID: "pin",
+              data: {
+                tab: { savedURL: "https://a.example/", savedTitle: "A" },
+              },
+            },
+          ],
+          topAppsContainerIDs: ["default", "pin"],
+          spaces: [
+            {
+              id: "s1",
+              title: "Plain",
+              profile: "default",
+              containerIDs: ["pinned", "pin"],
+            },
+            {
+              id: "s2",
+              title: "Other",
+              profile: { custom: {} },
+              containerIDs: [],
+            },
+          ],
+        },
+      ],
+    },
+  };
+  // Firefox's ArcProfileMigrator reads custom._0.directoryBasename and
+  // falls back to "Default" for anything else, a plain string included.
+  const def = parseArcSidebar(json, "Default");
+  assertEquals(def.spaces.map((s) => s.name), ["Plain", "Other"]);
+  assertEquals(def.favorites.map((f) => f.profile), ["Default"]);
+  assertEquals(parseArcSidebar(json, "default").spaces, []);
+});
+
+Deno.test("Arc Step C: the bookmarks and spaces rows of Arc exclude each other", () => {
+  const both = ["bookmarks", "history", "spaces"];
+  assertEquals(arcBookmarksSkipped("arc", both), true);
+  assertEquals(arcBookmarksSkipped("arc", ["bookmarks", "history"]), false);
+  assertEquals(arcBookmarksSkipped("arc", ["spaces"]), false);
+  assertEquals(arcBookmarksSkipped("chrome", both), false);
+  assertEquals(arcBookmarksSkipped("arc", "spaces"), false);
+});
+
+Deno.test("Arc Step B: one level of folders, a nested folder goes into its top-level folder (#169)", () => {
+  const m = mapArcSidebar(parseArcSidebar(arcFixture()));
+  assertEquals(m.tabs.map((t) => [t.url, topFolder(t.folder)]), [
+    ["https://fav.example/", ""],
+    ["https://a.example/", ""],
+    ["https://b.example/", "Work"],
+    ["https://c.example/", "Work"],
+    ["https://d.example/", ""],
+  ]);
+  assertEquals(topFolder(["  Work ", "Deep"]), "Work");
+  assertEquals(topFolder([]), "");
+  assertEquals(topFolder("Solo"), "Solo");
+  assertEquals(topFolder(undefined), "");
+  assertEquals(topFolder([3]), "");
+});
+
+Deno.test("Arc Step B: profile markers in other Swift encodings, and what stays Default", () => {
+  const sidebar = (profiles: unknown[]) => ({
+    sidebar: {
+      containers: [{
+        items: profiles.flatMap((_, i) => [
+          `p${i}`,
+          { id: `p${i}`, childrenIds: [`t${i}`], data: { list: {} } },
+          `t${i}`,
+          {
+            id: `t${i}`,
+            parentID: `p${i}`,
+            data: {
+              tab: { savedURL: `https://s${i}.example/`, savedTitle: "" },
+            },
+          },
+        ]),
+        spaces: profiles.map((profile, i) => ({
+          id: `s${i}`,
+          title: `S${i}`,
+          profile,
+          containerIDs: ["pinned", `p${i}`],
+        })),
+      }],
+    },
+  });
+  const json = sidebar([
+    { custom: { _0: { directoryBasename: "Profile 1" } } },
+    { custom: { directoryBasename: "Profile 2" } },
+    { directoryBasename: " Profile 3 " },
+    "Profile 4",
+    { custom: { _0: { directoryBasename: "" } } },
+    null,
+  ]);
+  assertEquals(parseArcSidebar(json, "Profile 1").spaces.map((s) => s.name), [
+    "S0",
+  ]);
+  assertEquals(parseArcSidebar(json, "Profile 2").spaces.map((s) => s.name), [
+    "S1",
+  ]);
+  assertEquals(parseArcSidebar(json, "Profile 3").spaces.map((s) => s.name), [
+    "S2",
+  ]);
+  // A plain string, an empty name or nothing: Default (as Firefox reads it).
+  assertEquals(parseArcSidebar(json, "Default").spaces.map((s) => s.name), [
+    "S3",
+    "S4",
+    "S5",
+  ]);
+  assertEquals(parseArcSidebar(json, "Profile 4").spaces, []);
+});
+
+Deno.test("Arc Step B: fields missing or of another type never stop the parser", () => {
+  const base = arcFixture();
+  const container = base.sidebar.containers[1] as Record<string, unknown>;
+  const variants: unknown[] = [
+    {
+      sidebar: {
+        containers: [{}, { ...container, topAppsContainerIDs: undefined }],
+      },
+    },
+    {
+      sidebar: { containers: [{}, { ...container, topAppsContainerIDs: "x" }] },
+    },
+    {
+      sidebar: {
+        containers: [{}, {
+          ...container,
+          spaces: [null, 3, "sX", { title: 5 }],
+        }],
+      },
+    },
+    {
+      sidebar: {
+        containers: [{}, { ...container, items: ["a", null, 7, { id: 3 }] }],
+      },
+    },
+    {
+      sidebar: {
+        containers: [{}, {
+          ...container,
+          spaces: [{ title: "T", containerIDs: "pinned" }],
+        }],
+      },
+    },
+    { version: 99, sidebar: { containers: [{ ...container }] } },
+  ];
+  for (const v of variants) {
+    const p = parseArcSidebar(v);
+    assert(Array.isArray(p.spaces) && Array.isArray(p.favorites));
+    mapArcSidebar(p);
+  }
+  // No Favorites list: the spaces still come.
+  assertEquals(parseArcSidebar(variants[0]).spaces.map((s) => s.name), [
+    "Alpha",
+    "Beta",
+  ]);
+  // A space without containers keeps its name, with no tab.
+  assertEquals(parseArcSidebar(variants[4]).spaces, [{
+    name: "T",
+    profile: "Default",
+    color: null,
+    items: [],
+  }]);
+});
+
+Deno.test("import: the spaces row replaces Arc's bookmarks and Zen's open tabs", () => {
+  const zen = ["bookmarks", "history", "tabs", "spaces"];
+  assertEquals(skippedForSpaces("zen", zen), "tabs");
+  assertEquals(skippedForSpaces("zen", ["tabs"]), "");
+  assertEquals(skippedForSpaces("arc", ["bookmarks", "spaces"]), "bookmarks");
+  assertEquals(skippedForSpaces("firefox", zen), "");
+  assertEquals(skippedForSpaces("toString", zen), "");
+  assertEquals(rowToUntick("zen", zen, "spaces"), "tabs");
+  assertEquals(rowToUntick("zen", zen, "tabs"), "spaces");
+  assertEquals(rowToUntick("zen", zen, "bookmarks"), "");
+  assertEquals(arcBookmarksSkipped("zen", zen), false);
+});
+
+Deno.test("import: the default browser from its Windows ProgId", () => {
+  assertEquals(browserKeyOfProgId("ChromeHTML"), "chrome");
+  assertEquals(browserKeyOfProgId("MSEdgeHTM"), "chromium-edge");
+  assertEquals(browserKeyOfProgId("BraveHTML"), "brave");
+  assertEquals(browserKeyOfProgId("VivaldiHTM.ABCDEF"), "vivaldi");
+  assertEquals(browserKeyOfProgId("OperaStable"), "opera");
+  assertEquals(browserKeyOfProgId("Opera GXStable"), "opera-gx");
+  assertEquals(browserKeyOfProgId("FirefoxURL-308046B0AF4A39CB"), "firefox");
+  assertEquals(browserKeyOfProgId("zenURL-F0DC299D809B9700"), "zen");
+  assertEquals(browserKeyOfProgId("LibreWolfHTML-1234"), "librewolf");
+  assertEquals(
+    browserKeyOfProgId("AppXabc123", "TheBrowserCompany.Arc_ttt1ap7aakyb4!Arc"),
+    "arc",
+  );
+  assertEquals(browserKeyOfProgId("AppXabc123", "Something.Else!App"), "");
+  assertEquals(browserKeyOfProgId("HuneURL-1"), "");
+  assertEquals(browserKeyOfProgId(""), "");
+  assertEquals(browserKeyOfProgId(undefined), "");
+});
+
+Deno.test("import: the default browser first, then the recent ones; the others behind Show all", () => {
+  const now = Date.UTC(2026, 11, 16);
+  const day = 864e5;
+  const src = (key: string, ...used: number[]) => ({
+    key,
+    name: key,
+    profiles: used.map((u, i) => ({ id: `p${i}`, used: u })),
+  });
+  // Thomas's onboarding (2026-12-16): Zen his main browser, Firefox just
+  // installed, an old Chrome, an Edge never opened.
+  const sources = [
+    src("firefox", now - 1 * day),
+    src("zen", now - 2 * 3600e3),
+    src("chrome", now - 400 * day),
+    src("chromium-edge", 0),
+  ];
+  const r = rankSources(sources, { defaultKey: "zen", now });
+  assertEquals(r.shown.map((s) => s.key), ["zen", "firefox"]);
+  assertEquals(r.hidden.map((s) => s.key), ["chrome", "chromium-edge"]);
+  assertEquals(r.shown[0].isDefault, true);
+  // No default known: the most recent first.
+  assertEquals(rankSources(sources, { now }).shown.map((s) => s.key), [
+    "zen",
+    "firefox",
+  ]);
+  // An old default stays in front.
+  assertEquals(
+    rankSources(sources, { defaultKey: "chrome", now }).shown.map((s) => s.key),
+    ["chrome", "zen", "firefox"],
+  );
+  // Nothing recent: everything shown, newest first, never an empty list.
+  const old = rankSources([
+    src("a", now - 200 * day),
+    src("b", now - 100 * day),
+  ], { now });
+  assertEquals(old.shown.map((s) => s.key), ["b", "a"]);
+  assertEquals(old.hidden, []);
+  // The threshold, and a source's date is its newest profile's, profiles newest first.
+  const edge = rankSources([
+    src("x", now - (RECENT_USE_DAYS - 1) * day),
+    src("y", now - (RECENT_USE_DAYS + 1) * day),
+  ], { now });
+  assertEquals([edge.shown.map((s) => s.key), edge.hidden.map((s) => s.key)], [[
+    "x",
+  ], ["y"]]);
+  const multi = rankSources([src("m", now - 300 * day, now - day)], { now });
+  assertEquals(multi.shown[0].profiles.map((p: { id: string }) => p.id), [
+    "p1",
+    "p0",
+  ]);
+  // No date to read (Safari, Chrome Beta...): unknown, so shown, after the dated ones.
+  const unknown = rankSources([
+    src("old", now - 400 * day),
+    { key: "safari", name: "safari", profiles: [{ id: "p0" }] },
+    {
+      key: "chrome-beta",
+      name: "chrome-beta",
+      profiles: [{ id: "p0", used: undefined }],
+    },
+    src("recent", now - day),
+  ], { now });
+  assertEquals(unknown.shown.map((s) => s.key), [
+    "recent",
+    "safari",
+    "chrome-beta",
+  ]);
+  assertEquals(unknown.hidden.map((s) => s.key), ["old"]);
+  assertEquals(rankSources([], { now }), { shown: [], hidden: [] });
+  assertEquals(rankSources(undefined as unknown as [], { now }), {
+    shown: [],
+    hidden: [],
+  });
+});
+
+Deno.test("Arc Step B: eight spaces, the tabs of the seventh and eighth land in folders of the first space", () => {
+  const n = 8;
+  const json = {
+    sidebar: {
+      containers: [{
+        items: Array.from({ length: n }, (_, i) => [
+          `p${i}`,
+          { id: `p${i}`, childrenIds: [`t${i}`, `f${i}`], data: { list: {} } },
+          `t${i}`,
+          {
+            id: `t${i}`,
+            parentID: `p${i}`,
+            data: {
+              tab: { savedURL: `https://s${i}.example/`, savedTitle: "" },
+            },
+          },
+          `f${i}`,
+          {
+            id: `f${i}`,
+            parentID: `p${i}`,
+            title: "Inner",
+            childrenIds: [`u${i}`],
+            data: { list: {} },
+          },
+          `u${i}`,
+          {
+            id: `u${i}`,
+            parentID: `f${i}`,
+            data: {
+              tab: { savedURL: `https://in${i}.example/`, savedTitle: "" },
+            },
+          },
+        ]).flat(),
+        spaces: Array.from({ length: n }, (_, i) => ({
+          id: `s${i}`,
+          title: `S${i}`,
+          containerIDs: ["pinned", `p${i}`],
+        })),
+      }],
+    },
+  };
+  const parsed = parseArcSidebar(json);
+  assertEquals(parsed.spaces.length, 8, "every space is read");
+  const m = mapArcSidebar(parsed);
+  assertEquals(m.spaces.map((s) => s.name), [
+    "S0",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+  ]);
+  const where = (url: string) => {
+    const t = m.tabs.find((x) => x.url === url)!;
+    return [t.space, topFolder(t.folder)];
+  };
+  assertEquals(where("https://s5.example/"), ["S5", ""]);
+  assertEquals(where("https://s6.example/"), ["S0", "S6"]);
+  assertEquals(
+    where("https://in7.example/"),
+    ["S0", "S7"],
+    "its own folder flattens into the space's",
+  );
+  assertEquals(m.tabs.length, 16, "no tab dropped");
+});
+
+Deno.test("Arc import plan: this profile's spaces, top-level folders, digests only, nothing brought twice", async () => {
+  const first = await arcImportPlan(arcFixture(), "Default");
+  assertEquals(first.spaces.map((x) => x.name), ["Alpha", "Beta"]);
+  assertEquals(first.tabs.map((t) => [t.url, t.space, t.pinned, t.folder]), [
+    ["https://fav.example/", "Alpha", true, ""],
+    ["https://a.example/", "Alpha", true, ""],
+    ["https://b.example/", "Alpha", false, "Work"],
+    ["https://c.example/", "Alpha", false, "Work"],
+    ["https://d.example/", "Beta", true, ""],
+  ]);
+  for (const t of first.tabs) {
+    assert(/^[0-9a-f]{32}$/.test(t.key), "a 128-bit digest");
+    assert(!t.key.includes("example"), "never the address");
+  }
+  // The keys kept after a first import: a second brings nothing, a new tab only.
+  const kept = JSON.stringify(first.tabs.map((t) => t.key));
+  assertEquals((await arcImportPlan(arcFixture(), "Default", kept)).tabs, []);
+  // Another profile: none of Default's spaces.
+  assertEquals(await arcImportPlan(arcFixture(), "Profile 9"), {
+    spaces: [],
+    tabs: [],
+  });
+  // A broken seen list counts as none.
+  assertEquals(
+    (await arcImportPlan(arcFixture(), "Default", "{oops")).tabs.length,
+    5,
+  );
+});
+
+Deno.test("import rows: the spaces row and the row it replaces untick each other, in both pages", () => {
+  const box = (checked: boolean) => {
+    const listeners: Array<() => void> = [];
+    return {
+      checked,
+      addEventListener: (_: string, f: () => void) => listeners.push(f),
+      tick(on: boolean) {
+        this.checked = on;
+        for (const f of listeners) f();
+      },
+    };
+  };
+  for (
+    const [key, kinds, other] of [
+      ["arc", ["bookmarks", "history", "spaces"], "bookmarks"],
+      ["zen", ["bookmarks", "tabs", "spaces", "cookies"], "tabs"],
+    ] as const
+  ) {
+    const rows: Record<string, ReturnType<typeof box>> = {};
+    for (const k of kinds) rows[k] = box(true);
+    let changes = 0;
+    assertEquals(linkSpacesRows(key, [...kinds], rows, () => changes++), true);
+    assertEquals(
+      [rows.spaces.checked, rows[other].checked],
+      [true, false],
+      `${key}: spaces first`,
+    );
+    rows[other].tick(true);
+    assertEquals([rows.spaces.checked, rows[other].checked], [false, true]);
+    rows.spaces.tick(true);
+    assertEquals([rows.spaces.checked, rows[other].checked], [true, false]);
+    rows.spaces.tick(false);
+    assertEquals(rows[other].checked, false, "unticking never ticks the other");
+    assertEquals(changes, 3);
+    assertEquals(
+      rows.history?.checked ?? rows.cookies.checked,
+      true,
+      "other rows untouched",
+    );
+  }
+  // Firefox, or Arc without its sidebar: nothing linked.
+  const plain = { bookmarks: box(true), tabs: box(true) };
+  assertEquals(linkSpacesRows("firefox", ["bookmarks", "tabs"], plain), false);
+  assertEquals([plain.bookmarks.checked, plain.tabs.checked], [true, true]);
+  assertEquals(
+    linkSpacesRows("arc", ["bookmarks", "history"], { bookmarks: box(true) }),
+    false,
+  );
+});
+
+Deno.test("import: a slow frecency recompute runs in the background, its errors are logged", async () => {
+  let release = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  let finished = false;
+  const errors: unknown[] = [];
+  const p = inBackground(async () => {
+    await gate;
+    finished = true;
+  }, (e: unknown) => errors.push(e));
+  assertEquals(finished, false, "the caller is not made to wait");
+  release();
+  await p;
+  assertEquals([finished, errors.length], [true, 0]);
+  const failing = inBackground(() => {
+    throw new Error("places busy");
+  }, (e: unknown) => errors.push((e as Error).message));
+  await failing;
+  assertEquals(errors, ["places busy"]);
+  await inBackground(() => Promise.reject(new Error("x")), () => {
+    throw new Error("log failed");
+  });
+});
+
+Deno.test("import: both import pages start the frecency recompute after the import, never waiting for it", () => {
+  const importJs = Deno.readTextFileSync(
+    new URL("./chrome/pages/import.js", import.meta.url),
+  );
+  assertEquals(importJs.includes("await refreshFrecency"), false);
+  assertEquals(importJs.includes("await recalculator"), true);
+  // Settings (go handler) and the tour (run): one call each.
+  assertEquals(
+    importJs.split("recalculateFrecencyInBackground();").length - 1,
+    2,
+  );
+});
+
+Deno.test("Arc: digests are salted per profile, still match from one import to the next", async () => {
+  const salt = newArcSalt();
+  assert(/^[0-9a-f]{32}$/.test(salt));
+  assertNotEquals(salt, newArcSalt());
+  const key = arcTabKey({
+    space: "Home",
+    folder: [],
+    url: "https://mail.example/",
+  });
+  const plain = await arcKeyDigest(key);
+  const salted = await arcKeyDigest(key, salt);
+  assertNotEquals(salted, plain, "a table of plain digests does not match");
+  assertNotEquals(salted, await arcKeyDigest(key, newArcSalt()));
+  assertEquals(salted, await arcKeyDigest(key, salt));
+  assert(/^[0-9a-f]{32}$/.test(salted));
+  const first = await arcImportPlan(arcFixture(), "Default", "[]", salt);
+  assert(first.tabs.length > 0);
+  const kept = JSON.stringify(first.tabs.map((t) => t.key));
+  assertEquals(
+    (await arcImportPlan(arcFixture(), "Default", kept, salt)).tabs,
+    [],
+  );
+  assertEquals(
+    (await arcImportPlan(arcFixture(), "Default", kept, newArcSalt())).tabs
+      .length,
+    first.tabs.length,
+    "another salt does not recognise the kept digests",
+  );
+});
+
+Deno.test("Arc: no space for the profile falls back to the bookmarks, or says there is nothing, never done with 0", async () => {
+  const none = await arcImportPlan(arcFixture(), "Profile 9");
+  assertEquals(none.spaces, []);
+  const spaces = ["spaces", "history"];
+  // The sidebar has no space and the migrator finds bookmarks: they come in.
+  assertEquals(
+    arcSpacesOutcome(null, ["bookmarks", "history", "spaces"], spaces),
+    {
+      row: "skipped",
+      kinds: ["history", "bookmarks"],
+    },
+  );
+  assertEquals(
+    arcSpacesOutcome(null, ["bookmarks"], ["spaces", "bookmarks"]).kinds,
+    ["bookmarks"],
+  );
+  // Nothing else to bring: the row says so.
+  assertEquals(arcSpacesOutcome(null, ["history"], spaces), {
+    row: "nothing",
+    kinds: spaces,
+  });
+  assertEquals(arcSpacesOutcome(null, undefined, spaces).row, "nothing");
+  // Spaces found, or the step failed.
+  assertEquals(arcSpacesOutcome(0, ["bookmarks"], spaces), {
+    row: "done",
+    kinds: spaces,
+  });
+  assertEquals(arcSpacesOutcome(3, [], spaces).row, "done");
+  assertEquals(arcSpacesOutcome(undefined, [], spaces).row, "failed");
+});
+
+Deno.test("Arc: the no-spaces message is in every language", () => {
+  const key = "Nothing to import: Arc has no spaces for this profile.";
+  for (
+    const l of [
+      "ar",
+      "de",
+      "es",
+      "fr",
+      "hi",
+      "it",
+      "ja",
+      "ko",
+      "pt",
+      "ru",
+      "zh",
+    ]
+  ) {
+    const text = Deno.readTextFileSync(
+      new URL(`./chrome/pages/locales/${l}.js`, import.meta.url),
+    );
+    assert(text.includes(`"${key}": "`), l);
+  }
+});
+
+Deno.test("import: every browser the importer can list has a capability entry, and the note says what is true", () => {
+  const src = Deno.readTextFileSync(
+    new URL("./chrome/pages/import.js", import.meta.url),
+  );
+  const chromium = /const CHROMIUM_NAMES = {([^}]*)}/.exec(src)![1];
+  const keys = [
+    ...[...chromium.matchAll(/^\s*"?([\w-]+)"?:/gm)].map((m) => m[1]),
+    ...[...src.matchAll(/^\s{6}key: "([\w-]+)",/gm)].map((m) => m[1]),
+  ];
+  assert(keys.length >= 18, keys.join());
+  for (const k of keys) {
+    assert(
+      Object.hasOwn(IMPORT_CAPABILITIES, k),
+      `no capability entry for ${k}`,
+    );
+  }
+  // Chromium: bookmarks, history and a password file; no cookies, no open tabs.
+  assertEquals(
+    importCapabilities("chrome", ["bookmarks", "history", "passwords"], true),
+    {
+      experimental: false,
+      topFolders: false,
+      can: ["bookmarks", "history", "passwords"],
+      cannot: ["tabs", "cookies"],
+      csv: true,
+      notes: ["visits"],
+    },
+  );
+  // Arc: experimental, one level of folders.
+  const arc = importCapabilities("arc", ["spaces", "history"], false);
+  assertEquals([arc.experimental, arc.topFolders, arc.csv], [
+    true,
+    true,
+    false,
+  ]);
+  // Zen and Firefox: nothing they hold is left out.
+  const zen = importCapabilities("zen", [
+    "bookmarks",
+    "history",
+    "tabs",
+    "spaces",
+    "cookies",
+    "passwords",
+  ], true);
+  assertEquals(zen.cannot, []);
+  assertEquals(zen.can.includes("spaces"), true);
+  assertEquals(importCapabilities("firefox", ["bookmarks"], true).csv, false);
+  // An unknown key says nothing is left out rather than throwing.
+  assertEquals(importCapabilities("toString", ["bookmarks"], false).cannot, []);
+});
+
+Deno.test("import: the capability note strings are in every language", () => {
+  const keys = [
+    "Pages without visits are not imported.",
+    "Only valid cookies of the default container come in.",
+    "The browser's own default bookmarks are not imported.",
+    "Experimental.",
+    "Can come in: {list}.",
+    "Cannot come in: {list}.",
+    "Passwords come in through a file you export from the browser.",
+    "Folders keep only their top level.",
+  ];
+  for (
+    const l of [
+      "ar",
+      "de",
+      "es",
+      "fr",
+      "hi",
+      "it",
+      "ja",
+      "ko",
+      "pt",
+      "ru",
+      "zh",
+    ]
+  ) {
+    const text = Deno.readTextFileSync(
+      new URL(`./chrome/pages/locales/${l}.js`, import.meta.url),
+    );
+    for (const k of keys) assert(text.includes(`"${k}": "`), `${l}: ${k}`);
+  }
+});
+
+Deno.test("import: on Windows every Chromium-family browser gives its passwords through a file, never the migrator", () => {
+  // Chrome and Edge 127+ use app-bound encryption: the migrator imports none
+  // and still says it succeeded.
+  assertEquals(chromiumPasswordsViaCsv("WINNT", false), true);
+  assertEquals(chromiumPasswordsViaCsv("WINNT", true), true);
+  assertEquals(chromiumPasswordsViaCsv("Darwin", false), false);
+  assertEquals(chromiumPasswordsViaCsv("Darwin", true), true);
+  const src = Deno.readTextFileSync(
+    new URL("./chrome/pages/import.js", import.meta.url),
+  );
+  assert(
+    src.includes(
+      "core.chromiumPasswordsViaCsv(OS, migrator.showsManualPasswordImport)",
+    ),
+  );
+  // A passwords row on the file path is never sent to the migrator.
+  assert(src.includes('!(k === "passwords" && profile.csvPasswords)'));
+});
+
+Deno.test("import: a passwords file with a byte-order mark or semicolons is put in the form LoginCSVImport reads (fake data)", () => {
+  const comma =
+    "name,url,username,password,note\r\nex,https://ex.example/,ann,s3cret,\r\n";
+  const same = normalizePasswordCsv(comma);
+  assertEquals([same.changed, same.rows, same.text], [false, 1, comma]);
+  const bom = normalizePasswordCsv("﻿" + comma);
+  assertEquals([bom.changed, bom.text, bom.rows], [true, comma, 1]);
+  const semi = normalizePasswordCsv(
+    '﻿name;url;username;password;note\r\nex;https://ex.example/;ann;pa,ss;\r\nq;https://q.example/;bo;"a;b""c";mémo\r\n',
+  );
+  assertEquals(semi.rows, 2);
+  assertEquals(
+    semi.text,
+    'name,url,username,password,note\r\nex,https://ex.example/,ann,"pa,ss",\r\nq,https://q.example/,bo,"a;b""c",mémo\r\n',
+  );
+  // A site marked "never save" has no password: not an entry.
+  const never = normalizePasswordCsv(
+    "name,url,username,password\nnever,https://never.example/,,\nok,https://ok.example/,u,p\n",
+  );
+  assertEquals(never.rows, 1);
+  assertEquals(never.text.includes("never.example"), false);
+  // Tab-separated, LF endings.
+  const tabs = normalizePasswordCsv(
+    "name\turl\tusername\tpassword\nex\thttps://ex.example/\tann\tpw\n",
+  );
+  assertEquals(
+    tabs.text,
+    "name,url,username,password\r\nex,https://ex.example/,ann,pw\r\n",
+  );
+  assertEquals(normalizePasswordCsv("").rows, 0);
+  assertEquals(normalizePasswordCsv(undefined).changed, false);
 });
