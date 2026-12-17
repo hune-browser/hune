@@ -17,6 +17,9 @@ import {
   REPORT_LABEL,
 } from "../chrome/modules/HuneFeedbackCore.mjs";
 
+// Soft limits only: KV is read then written, not atomic, so parallel posts
+// can pass them. The hard cap is in hune-reports.yml (hune/report-queue.ts:
+// at most 5 issues per run and 30 per day).
 const RATE_LIMIT = 8;
 const RATE_TTL = 3600;
 const PENDING_TTL = 14 * 24 * 3600;
@@ -154,11 +157,13 @@ async function queue(request, env, url) {
     });
     items.push({
       id,
+      receivedAt: String(report.receivedAt || ""),
       title: neutralizeTitle(report.title),
       labels: [...categoryOf(report.category).labels, REPORT_LABEL],
       body,
     });
   }
+  items.sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
   return json(items);
 }
 

@@ -34,12 +34,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           sparse-checkout: gecko/hune/report-queue.ts
           persist-credentials: false
 
-      - uses: denoland/setup-deno@v2
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
         with:
           deno-version: v2.9.x
 
@@ -100,7 +100,7 @@ jobs:
           esac
           gh issue list --repo "$GITHUB_REPOSITORY" \
             --label hune-report --state all --limit 1000 \
-            --json title,body > "$work/issues.json"
+            --json title,body,createdAt > "$work/issues.json"
           deno run --allow-read gecko/hune/report-queue.ts \
             "$work/queue.json" "$work/issues.json" > "$work/plan.jsonl"
           ack() {
@@ -113,6 +113,10 @@ jobs:
           while IFS= read -r item; do
             if [ -z "$item" ]; then continue; fi
             id="$(jq -r '.id' <<<"$item")"
+            if [ "$(jq -r '.deferred' <<<"$item")" = "true" ]; then
+              echo "::warning::Report $id waits in the queue: the cap of reports opened per run or per day is reached"
+              continue
+            fi
             if [ "$(jq -r '.skip' <<<"$item")" = "true" ]; then
               echo "Report $id already has an issue; acknowledging it"
               ack "$id"
