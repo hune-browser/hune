@@ -1,0 +1,52 @@
+[
+  {
+    "version": "1.0.2",
+    "date": "2026-12-17",
+    "summary": "Hune 1.0.2 brings a Report a problem page, the Arc import, an Interface size setting, and a round of fixes to tabs, split view and full screen.",
+    "links": { "release": "https://github.com/hune-browser/hune/releases/tag/v1.0.2", "run": null, "compare": "https://github.com/hune-browser/hune/compare/v1.0.1...v1.0.2" },
+    "lines": [
+      { "type": "added", "text": "A Report a problem page. Open it from the menu, describe what went wrong, add a screenshot if you like, and send it: no GitHub account is needed and nothing leaves your computer until you press Send. The report becomes a public issue a few minutes later.", "issue": 186 },
+      { "type": "added", "text": "Import from Arc (experimental). Hune reads Arc's history, spaces, pinned tabs, Favorites and folders from its install on this computer; a folder inside a folder is moved into its top-level folder, and Arc's passwords come through a CSV export. Check the result before you remove Arc.", "issue": 170 },
+      { "type": "added", "text": "An Interface size setting in Settings, under Appearance. Choose Like Windows, the default, or a fixed 100, 125, 150, 175 or 200 %, applied at once. A fixed size does not follow Windows and also scales pages; Default zoom stays separate. Before, Hune only followed the Windows scale.", "issue": 228 },
+      { "type": "added", "text": "Never sleep for a tab or a folder. Tick it in the tab or folder menu to keep that tab awake; a small dot marks it.", "issue": 224 },
+      { "type": "changed", "text": "Import lists your default browser and the ones you used most recently first, so the browser you really use is at the top.", "issue": 170 },
+      { "type": "changed", "text": "From Chromium browsers Hune imports bookmarks and history. Passwords only come through the CSV export your browser can write, and cookies cannot be imported, so you sign in to your sites again.", "issue": 170 },
+      { "type": "changed", "text": "Fill on a split pane now leaves the split. The tabs stay open, next to each other in the same space, as plain tabs, and the one you filled takes the whole window. Before, Fill kept the split and hid the other panes, so the other one was out of reach.", "issue": 208 },
+      { "type": "fixed", "text": "Compact mode and the rest of your saved layout are on the window from its first frame. Before, Hune opened with the default layout for a moment after a restart, then switched.", "issue": 213 },
+      { "type": "fixed", "text": "Ctrl+K reaches the browser's own search when the command palette is off. Before, it did nothing in full screen and was swallowed in a normal window.", "issue": 214 },
+      { "type": "fixed", "text": "A split view's tabs line up with the other tabs in the sidebar. Before, their icons sat 10 pixels to the right, and were clipped in the icons-only sidebar.", "issue": 215 },
+      { "type": "fixed", "text": "A click meant to select a tab no longer closes it. The close button now shows after a short rest on the row; before, it appeared as soon as the pointer arrived and could take the click.", "issue": 177 },
+      { "type": "fixed", "text": "Hune's tab sleeping follows the delay and the exceptions set in Settings, and pinned tabs never sleep. Before, tabs could sleep at another moment than Settings said. The browser's own low-memory unloading still uses a fixed 30 minutes.", "issue": 179 },
+      { "type": "fixed", "text": "A tab inside a folder can be closed again. Before, it could not be closed.", "issue": 218 },
+      { "type": "fixed", "text": "Picking a tab from another space in tab search switches to that space. Before, Hune stayed in the space you were in.", "issue": 220 },
+      { "type": "fixed", "text": "In full screen, a split view shows the selected pane alone, filling the window. Before, both panes and their tools stayed on screen.", "issue": 208 },
+      { "type": "fixed", "text": "The zoom button in the address bar compares pages with your default zoom. Before, with a default of 200 %, every page showed 200 %.", "issue": 227 }
+    ]
+  },
+  {
+    "version": "1.0.1",
+    "date": "2026-12-13",
+    "summary": "Hune 1.0.1 moves Hune to Firefox 162.0 and Floorp 12.21.5. Nothing else changes: same interface, same settings, same profile. The installer is not code-signed yet: Windows SmartScreen warns, and the SHA-256 of each file is on the release page.",
+    "links": { "release": "https://github.com/hune-browser/hune/releases/tag/v1.0.1", "run": "https://github.com/hune-browser/hune/actions/runs/49105801167", "compare": "https://github.com/hune-browser/hune/compare/v1.0.0...v1.0.1" },
+    "lines": [
+      { "type": "security", "text": "Firefox 162.0 carries Mozilla's security fixes since Firefox 161.0." },
+      { "type": "changed", "text": "Floorp 12.21.5: its runtime fixes on top of Firefox 162 (split view, containers, workspaces)." },
+      { "type": "changed", "text": "Language packs follow Firefox 162.0." }
+    ]
+  },
+  {
+    "version": "1.0.0",
+    "date": "2026-12-12",
+    "summary": "The first public release: a Gecko browser with its own interface. The installer is not code-signed yet: Windows SmartScreen warns, and the SHA-256 of each file is on the release page. Known limit: the history count of a Chromium import is approximate.",
+    "links": { "release": "https://github.com/hune-browser/hune/releases/tag/v1.0.0", "run": "https://github.com/hune-browser/hune/actions/runs/49029061358", "compare": null },
+    "lines": [
+      { "type": "added", "text": "Vertical tabs, spaces with their own colours, and folders to group tabs." },
+      { "type": "added", "text": "Compact modes, and day and night themes." },
+      { "type": "added", "text": "Tracking blocked by default." },
+      { "type": "added", "text": "An import from other browsers." },
+      { "type": "added", "text": "The command palette, on F2." },
+      { "type": "added", "text": "Updates: a card tells you when a new version is ready, and only the changed files are downloaded." },
+      { "type": "changed", "text": "Runs on Firefox 161.0." }
+    ]
+  }
+]
