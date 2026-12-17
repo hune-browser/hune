@@ -181,9 +181,9 @@
 //               hidden; Settings' reload button place; icons only sliding in
 //               and out; no extension pinned; nameless bookmarks square and
 //               a plate only under dark icons at night.
-//   folder-close-keeps, folder-selected, split-layouts  Thomas's RC9 test
-//               (RC10, agent D, hune/qa-rc10d.ts): a folder's tab closed by
-//               the user stays in it asleep, "Delete tab" closes it; one
+//   folder-tab-close, folder-selected, split-layouts  Thomas's RC9 test
+//               (RC10, agent D, hune/qa-rc10d.ts): a folder's tab closes
+//               like any tab (#217); one
 //               selected pill in the folder's hue; the split's columns,
 //               rows and grid chooser.
 //   labels-after-toggle, space-arrow, narrow-sidebar, compact-rings,
@@ -443,8 +443,8 @@ import {
   checkSplitSymmetry,
 } from "./qa-geometry.ts";
 import {
-  checkFolderCloseKeeps,
   checkFolderSelected,
+  checkFolderTabClose,
   checkSplitLayouts,
 } from "./qa-rc10d.ts";
 import { startGuard } from "./qa-sandbox.ts";
@@ -885,7 +885,7 @@ async function main(): Promise<void> {
       (d, f) => checkExtensionsUnpinned(bin, d, f),
     );
     await go("bookmark-icons", (d, f) => checkBookmarkIcons(bin, d, f));
-    await go("folder-close-keeps", (d, f) => checkFolderCloseKeeps(bin, d, f));
+    await go("folder-tab-close", (d, f) => checkFolderTabClose(bin, d, f));
     await go("folder-selected", (d, f) => checkFolderSelected(bin, d, f));
     await go("split-layouts", (d, f) => checkSplitLayouts(bin, d, f));
     await go(
