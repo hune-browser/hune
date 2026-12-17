@@ -744,7 +744,7 @@ globalThis.HuneLocales.ar = {
   "Text size on pages": "حجم النص في الصفحات",
   "Size": "الحجم",
   "Interface size": "حجم الواجهة",
-  "Makes the whole window bigger or smaller. Like Windows follows your display scaling.": "يكبّر النافذة كلها أو يصغّرها. «مثل ويندوز» يتبع مقياس العرض في ويندوز.",
+  "Sets one fixed scale for the whole window, whatever Windows uses. Like Windows follows the display scaling.": "يضبط مقياسًا ثابتًا واحدًا للنافذة كلها مهما كان مقياس ويندوز. «مثل ويندوز» يتبع مقياس العرض.",
   "Text": "النص",
   "That did not work: the file may have been moved or deleted": "لم ينجح: ربما نُقل الملف أو حُذف",
   "That file could not be read as a list of passwords": "تعذرت قراءة هذا الملف كقائمة كلمات مرور",

@@ -736,7 +736,7 @@ globalThis.HuneLocales.zh = {
   "Text size on pages": "网页文字大小",
   "Size": "大小",
   "Interface size": "界面大小",
-  "Makes the whole window bigger or smaller. Like Windows follows your display scaling.": "放大或缩小整个窗口。“与 Windows 相同”会跟随 Windows 的显示缩放。",
+  "Sets one fixed scale for the whole window, whatever Windows uses. Like Windows follows the display scaling.": "为整个窗口设置固定缩放，不受 Windows 影响。“与 Windows 相同”会跟随显示缩放。",
   "Text": "文本",
   "That did not work: the file may have been moved or deleted": "操作失败：文件可能已被移动或删除",
   "That file could not be read as a list of passwords": "无法将该文件读取为密码列表",

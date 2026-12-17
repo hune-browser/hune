@@ -11,7 +11,7 @@ const BASE: Sizes = {
   radius: 12,
   gapRight: 8,
   gapBottom: 8,
-  minType: 12,
+  minType: 13,
   edgeOff: 0,
 };
 

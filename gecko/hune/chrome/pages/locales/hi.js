@@ -744,7 +744,7 @@ globalThis.HuneLocales.hi = {
   "Text size on pages": "पेजों पर टेक्स्ट का आकार",
   "Size": "आकार",
   "Interface size": "इंटरफ़ेस का आकार",
-  "Makes the whole window bigger or smaller. Like Windows follows your display scaling.": "पूरी विंडो को बड़ा या छोटा करता है। «Windows की तरह» Windows के डिस्प्ले स्केल को मानता है।",
+  "Sets one fixed scale for the whole window, whatever Windows uses. Like Windows follows the display scaling.": "Windows जो भी हो, पूरी विंडो के लिए एक तय स्केल रखता है। «Windows की तरह» डिस्प्ले स्केल को मानता है।",
   "Text": "टेक्स्ट",
   "That did not work: the file may have been moved or deleted": "काम नहीं हुआ: फ़ाइल शायद स्थानांतरित या हटाई गई है",
   "That file could not be read as a list of passwords": "यह फ़ाइल पासवर्ड की सूची के रूप में नहीं पढ़ी जा सकी",

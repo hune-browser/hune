@@ -103,7 +103,7 @@ async function measure(m: Session["m"]): Promise<Sizes> {
   return await m.executeScript(MEASURE) as Sizes;
 }
 
-const MIN_TYPE = 11;
+const MIN_TYPE = 13;
 
 /**
  * Faults of a pass. CSS sizes equal the baseline's (same apparent size at the

@@ -738,7 +738,7 @@ globalThis.HuneLocales.ko = {
   "Text size on pages": "페이지 글꼴 크기",
   "Size": "크기",
   "Interface size": "인터페이스 크기",
-  "Makes the whole window bigger or smaller. Like Windows follows your display scaling.": "창 전체를 크게 또는 작게 합니다. 'Windows 설정 따르기'는 Windows 디스플레이 배율을 따릅니다.",
+  "Sets one fixed scale for the whole window, whatever Windows uses. Like Windows follows the display scaling.": "Windows 설정과 관계없이 창 전체에 고정 배율을 적용합니다. 'Windows 설정 따르기'는 디스플레이 배율을 따릅니다.",
   "Text": "텍스트",
   "That did not work: the file may have been moved or deleted": "실패했습니다. 파일이 이동되었거나 삭제되었을 수 있습니다",
   "That file could not be read as a list of passwords": "이 파일을 비밀번호 목록으로 읽을 수 없습니다",

@@ -738,7 +738,7 @@ globalThis.HuneLocales.ja = {
   "Text size on pages": "ページの文字サイズ",
   "Size": "サイズ",
   "Interface size": "インターフェイスのサイズ",
-  "Makes the whole window bigger or smaller. Like Windows follows your display scaling.": "ウィンドウ全体を大きくまたは小さくします。「Windows と同じ」は Windows の表示スケールに従います。",
+  "Sets one fixed scale for the whole window, whatever Windows uses. Like Windows follows the display scaling.": "Windows の設定にかかわらず、ウィンドウ全体に固定の倍率を設定します。「Windows と同じ」は表示スケールに従います。",
   "Text": "テキスト",
   "That did not work: the file may have been moved or deleted": "失敗しました。ファイルが移動または削除された可能性があります",
   "That file could not be read as a list of passwords": "このファイルはパスワード一覧として読み込めませんでした",

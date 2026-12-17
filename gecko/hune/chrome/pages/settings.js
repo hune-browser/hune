@@ -160,32 +160,15 @@
   };
 
   const DEV_PX = "layout.css.devPixelsPerPx";
-  const SIZE_PREF = "hune.ui.interfaceSize";
-  // devPixelsPerPx is the display's scale times the choice (-1 is Gecko's
-  // own "follow the display"). The choice is kept in its own pref so the
-  // display's scale is the pref's value divided by it, never read back from
-  // a window that already applies it.
-  function displayScale() {
-    const v = parseFloat(prefs.getStringPref(DEV_PX, "-1"));
-    const pct = Number(prefs.getStringPref(SIZE_PREF, "auto")) || 100;
-    return v > 0 ? v / (pct / 100) : window.devicePixelRatio;
-  }
+  // -1 (unset) is Gecko's own "follow the display's scale"; a number pins
+  // the scale of every window, as a fraction (1.25 is 125 %).
   function interfaceSize() {
     const v = parseFloat(prefs.getStringPref(DEV_PX, "-1"));
-    if (!(v > 0)) return "auto";
-    return prefs.getStringPref(SIZE_PREF, "auto") === "auto"
-      ? String(v)
-      : prefs.getStringPref(SIZE_PREF, "auto");
+    return v > 0 ? String(Math.round(v * 100)) : "auto";
   }
   function setInterfaceSize(v) {
-    if (v === "auto") {
-      prefs.clearUserPref(DEV_PX);
-      prefs.clearUserPref(SIZE_PREF);
-      return;
-    }
-    const base = displayScale();
-    prefs.setStringPref(SIZE_PREF, v);
-    prefs.setStringPref(DEV_PX, (base * Number(v) / 100).toFixed(3));
+    if (v === "auto") prefs.clearUserPref(DEV_PX);
+    else prefs.setStringPref(DEV_PX, (Number(v) / 100).toFixed(2));
   }
 
   const SPACES_STORE_PREF = "hune.workspaces.v4.store";
@@ -547,14 +530,15 @@
             {
               kind: "select",
               label: "Interface size",
-              hint: "Makes the whole window bigger or smaller. Like Windows follows your display scaling.",
+              hint: "Sets one fixed scale for the whole window, whatever Windows uses. Like Windows follows the display scaling.",
               type: "custom",
               options: [
                 ["auto", "Like Windows"],
-                ["90", "90 %"],
-                ["110", "110 %"],
+                ["100", "100 %"],
                 ["125", "125 %"],
                 ["150", "150 %"],
+                ["175", "175 %"],
+                ["200", "200 %"],
               ],
               get: interfaceSize,
               set: setInterfaceSize,

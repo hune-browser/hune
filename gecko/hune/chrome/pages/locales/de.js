@@ -745,7 +745,7 @@ globalThis.HuneLocales.de = {
   "Text size on pages": "Textgröße auf Seiten",
   "Size": "Größe",
   "Interface size": "Größe der Oberfläche",
-  "Makes the whole window bigger or smaller. Like Windows follows your display scaling.": "Macht das ganze Fenster größer oder kleiner. „Wie Windows“ folgt der Skalierung von Windows.",
+  "Sets one fixed scale for the whole window, whatever Windows uses. Like Windows follows the display scaling.": "Legt eine feste Skalierung für das ganze Fenster fest, unabhängig von Windows. „Wie Windows“ folgt der Anzeigeskalierung.",
   "Text": "Text",
   "That did not work: the file may have been moved or deleted": "Das hat nicht funktioniert: Die Datei wurde möglicherweise verschoben oder gelöscht",
   "That file could not be read as a list of passwords": "Diese Datei konnte nicht als Passwortliste gelesen werden",

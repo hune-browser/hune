@@ -745,7 +745,7 @@ globalThis.HuneLocales.ru = {
   "Text size on pages": "Размер текста на страницах",
   "Size": "Размер",
   "Interface size": "Размер интерфейса",
-  "Makes the whole window bigger or smaller. Like Windows follows your display scaling.": "Увеличивает или уменьшает всё окно. «Как в Windows» следует масштабу экрана в Windows.",
+  "Sets one fixed scale for the whole window, whatever Windows uses. Like Windows follows the display scaling.": "Задаёт один фиксированный масштаб для всего окна, независимо от Windows. «Как в Windows» следует масштабу экрана.",
   "Text": "Текст",
   "That did not work: the file may have been moved or deleted": "Не получилось: возможно, файл перемещён или удалён",
   "That file could not be read as a list of passwords": "Не удалось прочитать файл как список паролей",
