@@ -237,7 +237,7 @@ export const MAX_SLEEP_MINUTES = 35791;
 
 export function readSleepMinutes(prefs) {
   const m = readJson(prefs, UNLOAD_PREF).minInactiveMinutes;
-  return Number.isFinite(m) && m > 0 ? m : 30;
+  return Number.isFinite(m) && m > 0 ? Math.min(m, MAX_SLEEP_MINUTES) : 30;
 }
 
 export function setSleepMinutes(prefs, minutes) {

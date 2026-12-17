@@ -213,7 +213,7 @@ globalThis.HuneLocales.de = {
   "Folded folders sleep": "Eingeklappte Ordner schlafen",
   "Folder": "Ordner",
   "Folding a tab folder puts its tabs to sleep; each wakes when you open it.": "Beim Einklappen eines Tab-Ordners schlafen seine Tabs ein; jeder wacht auf, wenn Sie ihn öffnen.",
-  "The browser's own low-memory safety net reads this delay only when it starts.": "Der eigene Speichernotfall-Schutz des Browsers liest diese Dauer nur beim Start.",
+  "Sleep follows this delay. The browser's low-memory safety net keeps its own delay of 30 minutes.": "Der Ruhezustand folgt dieser Dauer. Der Speichernotfall-Schutz des Browsers behält seine eigene Dauer von 30 Minuten.",
   "Frequent": "Häufig",
   "Frequent sites": "Häufig besuchte Seiten",
   "Glance": "Schnellansicht",

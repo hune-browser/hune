@@ -213,7 +213,7 @@ globalThis.HuneLocales.es = {
   "Folded folders sleep": "Las carpetas plegadas pasan a reposo",
   "Folder": "Carpeta",
   "Folding a tab folder puts its tabs to sleep; each wakes when you open it.": "Plegar una carpeta de pestañas pone sus pestañas en reposo; cada una se reactiva al abrirla.",
-  "The browser's own low-memory safety net reads this delay only when it starts.": "La red de seguridad del propio navegador para poca memoria solo lee este plazo al iniciarse.",
+  "Sleep follows this delay. The browser's low-memory safety net keeps its own delay of 30 minutes.": "El reposo sigue este plazo. La red de seguridad del navegador para poca memoria conserva su propio plazo de 30 minutos.",
   "Frequent": "Frecuentes",
   "Frequent sites": "Sitios frecuentes",
   "Glance": "Vistazo",

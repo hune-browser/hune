@@ -561,7 +561,7 @@
               kind: "custom",
               sub: true,
               label: "After",
-              hint: "The browser's own low-memory safety net reads this delay only when it starts.",
+              hint: "Sleep follows this delay. The browser's low-memory safety net keeps its own delay of 30 minutes.",
               render: renderSleepMinutes,
               enabled: () => core.readSleepEnabled(prefs),
               watch: [UNLOAD_PREF],

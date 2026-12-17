@@ -213,7 +213,7 @@ globalThis.HuneLocales.it = {
   "Folded folders sleep": "Le cartelle chiuse vanno in sospensione",
   "Folder": "Cartella",
   "Folding a tab folder puts its tabs to sleep; each wakes when you open it.": "Chiudere una cartella di schede mette in sospensione le sue schede; ognuna si riattiva quando la apri.",
-  "The browser's own low-memory safety net reads this delay only when it starts.": "La rete di sicurezza del browser per la memoria insufficiente legge questo intervallo solo all'avvio.",
+  "Sleep follows this delay. The browser's low-memory safety net keeps its own delay of 30 minutes.": "La sospensione segue questo intervallo. La rete di sicurezza del browser per la memoria insufficiente mantiene il suo intervallo di 30 minuti.",
   "Frequent": "Frequenti",
   "Frequent sites": "Siti frequenti",
   "Glance": "Occhiata",

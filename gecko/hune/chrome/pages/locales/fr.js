@@ -212,7 +212,7 @@ globalThis.HuneLocales.fr = {
   "Folded folders sleep": "Les dossiers repliés se mettent en veille",
   "Folder": "Dossier",
   "Folding a tab folder puts its tabs to sleep; each wakes when you open it.": "Replier un dossier d'onglets met ses onglets en veille ; chacun se réveille quand vous l'ouvrez.",
-  "The browser's own low-memory safety net reads this delay only when it starts.": "Le filet de sécurité du navigateur contre le manque de mémoire ne lit ce délai qu'au démarrage.",
+  "Sleep follows this delay. The browser's low-memory safety net keeps its own delay of 30 minutes.": "La mise en veille suit ce délai. Le filet de sécurité du navigateur contre le manque de mémoire garde son propre délai de 30 minutes.",
   "Frequent": "Fréquents",
   "Frequent sites": "Sites fréquents",
   "Glance": "Aperçu",

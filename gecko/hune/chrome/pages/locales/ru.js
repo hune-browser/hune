@@ -213,7 +213,7 @@ globalThis.HuneLocales.ru = {
   "Folded folders sleep": "Свёрнутые папки засыпают",
   "Folder": "Папка",
   "Folding a tab folder puts its tabs to sleep; each wakes when you open it.": "Сворачивание папки вкладок усыпляет её вкладки; каждая просыпается, когда вы её открываете.",
-  "The browser's own low-memory safety net reads this delay only when it starts.": "Собственная защита браузера от нехватки памяти читает это время только при запуске.",
+  "Sleep follows this delay. The browser's low-memory safety net keeps its own delay of 30 minutes.": "Сон следует этому времени. Защита браузера от нехватки памяти сохраняет собственные 30 минут.",
   "Frequent": "Часто посещаемые",
   "Frequent sites": "Часто посещаемые сайты",
   "Glance": "Быстрый просмотр",

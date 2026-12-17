@@ -212,7 +212,7 @@ globalThis.HuneLocales.ko = {
   "Folded folders sleep": "접힌 폴더는 절전",
   "Folder": "폴더",
   "Folding a tab folder puts its tabs to sleep; each wakes when you open it.": "탭 폴더를 접으면 그 안의 탭이 절전되며, 열면 각각 절전이 풀립니다.",
-  "The browser's own low-memory safety net reads this delay only when it starts.": "브라우저 자체의 메모리 부족 보호 기능은 이 시간을 시작할 때만 읽습니다.",
+  "Sleep follows this delay. The browser's low-memory safety net keeps its own delay of 30 minutes.": "절전은 이 시간을 따릅니다. 브라우저의 메모리 부족 보호 기능은 자체 30분을 유지합니다.",
   "Frequent": "자주 방문",
   "Frequent sites": "자주 방문한 사이트",
   "Glance": "훑어보기",

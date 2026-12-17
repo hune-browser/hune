@@ -213,7 +213,7 @@ globalThis.HuneLocales.pt = {
   "Folded folders sleep": "Pastas recolhidas entram em repouso",
   "Folder": "Pasta",
   "Folding a tab folder puts its tabs to sleep; each wakes when you open it.": "Recolher uma pasta de abas coloca as abas em repouso; cada uma desperta quando você a abre.",
-  "The browser's own low-memory safety net reads this delay only when it starts.": "A proteção do próprio navegador contra pouca memória só lê este tempo ao iniciar.",
+  "Sleep follows this delay. The browser's low-memory safety net keeps its own delay of 30 minutes.": "A suspensão segue este tempo. A proteção do navegador contra pouca memória mantém o seu próprio tempo de 30 minutos.",
   "Frequent": "Frequentes",
   "Frequent sites": "Sites frequentes",
   "Glance": "Espiada",

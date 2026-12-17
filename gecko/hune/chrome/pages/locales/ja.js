@@ -212,7 +212,7 @@ globalThis.HuneLocales.ja = {
   "Folded folders sleep": "折りたたんだフォルダーをスリープ",
   "Folder": "フォルダー",
   "Folding a tab folder puts its tabs to sleep; each wakes when you open it.": "タブフォルダーを折りたたむと中のタブがスリープし、開くとそれぞれ復帰します。",
-  "The browser's own low-memory safety net reads this delay only when it starts.": "ブラウザー自身のメモリ不足時の保護は、この時間を起動時にしか読み込みません。",
+  "Sleep follows this delay. The browser's low-memory safety net keeps its own delay of 30 minutes.": "スリープはこの時間に従います。ブラウザーのメモリ不足時の保護は、独自の30分のままです。",
   "Frequent": "よく見る",
   "Frequent sites": "よく見るサイト",
   "Glance": "クイックビュー",
