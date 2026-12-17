@@ -1559,7 +1559,10 @@ export const ARC_SIDEBAR_MAX_BYTES = 64 * 1024 * 1024;
 export const ARC_DEFAULT_PROFILE = "Default";
 const ARC_MAX_DEPTH = 12;
 const ARC_MAX_ITEMS = 20000;
+/** Spaces Hune makes from Arc's (its own limit, the first and five more). */
 const ARC_MAX_SPACES = 6;
+/** Spaces read from the file at most: a bound on a malformed file only. */
+const ARC_MAX_PARSED_SPACES = 100;
 export const ARC_SEEN_MAX = 2000;
 
 /**
@@ -1878,7 +1881,7 @@ export function parseArcSidebar(json, profile = "") {
 
     const spaces = [];
     for (const [, space] of arcEntries(global.spaces)) {
-      if (!isObject(space) || spaces.length >= ARC_MAX_SPACES) continue;
+      if (!isObject(space) || spaces.length >= ARC_MAX_PARSED_SPACES) continue;
       const spaceProfile = arcProfileOf(space.profile);
       if (wanted && spaceProfile !== wanted) continue;
       const name = String(space.title ?? "").trim().slice(0, 40);
@@ -1905,7 +1908,9 @@ export function parseArcSidebar(json, profile = "") {
  * Hune's side of the mapping: space specs (name, colour), pinned tabs with
  * their space and folder path (Favorites go to the first space, ahead of its
  * own), and the folders to make. Spaces without a name are dropped, and the
- * Favorites with them when no space is left.
+ * Favorites with them when no space is left. Hune makes six spaces: the tabs
+ * of a seventh and later space go into a folder named after it in the first
+ * space (as Zen's, HuneFirstRun.spacesFromSessions), never dropped.
  *
  * @param {{ spaces?: any[], favorites?: any[] }} parsed
  * @param {string} [profile] only this Arc profile's spaces and Favorites
@@ -1950,6 +1955,7 @@ export function mapArcSidebar(parsed, profile = "") {
   };
   for (const s of named) {
     if (spaces.some((x) => x.name === s.name)) place(s.items, s.name, []);
+    else if (spaces.length) place(s.items, spaces[0].name, [s.name]);
   }
   return { spaces, tabs };
 }
@@ -1993,4 +1999,59 @@ export function unseenArcTabs(tabs, seen) {
     freshKeys.push(key);
   }
   return { fresh, freshKeys, keys: keys.slice(-ARC_SEEN_MAX) };
+}
+
+/**
+ * What an Arc import opens, from the sidebar file's JSON: this profile's
+ * spaces and the tabs not brought by an earlier import (`seenText`: the
+ * JSON list of digests kept so far). Each tab: { url, title, space,
+ * pinned, folder (top level), key (its digest, kept once it is opened) }.
+ * Tabs inside a folder are not pinned (a folder is a tab group).
+ */
+export async function arcImportPlan(json, profile, seenText = "[]") {
+  const parsed = parseArcSidebar(json, profile);
+  const { spaces, tabs } = mapArcSidebar(parsed, profile);
+  if (!spaces.length) return { spaces: [], tabs: [] };
+  let seen = [];
+  try {
+    seen = JSON.parse(seenText);
+  } catch (_) { /* nothing kept yet */ }
+  const keyed = [];
+  for (const tab of tabs) keyed.push({ ...tab, key: await arcKeyDigest(arcTabKey(tab)) });
+  const { fresh, freshKeys } = unseenArcTabs(keyed, seen);
+  return {
+    spaces,
+    tabs: fresh.map((t, i) => ({
+      url: t.url,
+      title: t.title,
+      space: t.space,
+      pinned: !t.folder.length,
+      folder: topFolder(t.folder),
+      key: freshKeys[i],
+    })),
+  };
+}
+
+/**
+ * Links the "Spaces and pinned tabs" row to the row it replaces
+ * (skippedForSpaces) in an import list: the spaces start ticked and the
+ * other unticked, and ticking one unticks the other. `rows` maps a kind to
+ * its checkbox ({ checked, addEventListener }); `onChange` runs after a
+ * change. Returns whether the rows were linked.
+ */
+export function linkSpacesRows(sourceKey, kinds, rows, onChange) {
+  const replaced = skippedForSpaces(sourceKey, kinds);
+  const spaces = rows?.spaces;
+  const other = replaced ? rows?.[replaced] : null;
+  if (!spaces || !other) return false;
+  spaces.checked = true;
+  other.checked = false;
+  for (const [kind, box] of [["spaces", spaces], [replaced, other]]) {
+    box.addEventListener("change", () => {
+      const untick = rowToUntick(sourceKey, kinds, kind);
+      if (box.checked && untick) rows[untick].checked = false;
+      onChange?.();
+    });
+  }
+  return true;
 }

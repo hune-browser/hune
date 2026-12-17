@@ -249,13 +249,29 @@ export async function checkRc13FieldGaps(
     const tour: Record<string, unknown> = {};
     for (const step of steps) {
       try {
+        // The Spaces step is a first launch's only (#170: run again from
+        // Settings, the tour hides it): the page is opened as a first
+        // launch for it, then the profile is marked done again.
+        if (step === "spaces") {
+          await m.setContext("chrome");
+          await m.executeScript(
+            'Services.prefs.setBoolPref("hune.onboarding.done", false); return true;',
+          );
+        }
         await openWelcome(m, step);
         await sleep(600);
+        if (step === "spaces") {
+          await m.setContext("chrome");
+          await m.executeScript(
+            'Services.prefs.setBoolPref("hune.onboarding.done", true); return true;',
+          );
+          await m.setContext("content");
+        }
         tour[step] = await m.executeScript(GAP_SCAN, [8]);
         if (step === "spaces") {
           tour.name = await m.executeScript(`
-            const r = document.querySelector(".sprow");
-            if (!r) return null;
+            const r = document.querySelector('.step[data-step="spaces"]:not([hidden]) .sprow');
+            if (!r) return { shown: false };
             const n = r.querySelector(".spname").getBoundingClientRect();
             const b = r.querySelector(".spbadge").getBoundingClientRect();
             return { gap: Math.round(Math.abs(n.left - b.right)) };`);
@@ -275,8 +291,14 @@ export async function checkRc13FieldGaps(
         );
       }
     }
-    const name = tour.name as { gap: number } | null;
-    if (name && name.gap < 12) {
+    const name = tour.name as { gap?: number; shown?: boolean } | null;
+    if (name?.shown === false) {
+      fail(
+        "the tour's Spaces step is not shown on a first launch",
+        name,
+        "hune/chrome/pages/welcome.js",
+      );
+    } else if (name && (name.gap ?? 0) < 12) {
       fail(
         "the space name field is under 12 px from its badge",
         name,

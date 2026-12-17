@@ -18,6 +18,7 @@ import {
   ARC_DEFAULT_PROFILE,
   ARC_PACKAGE_PREFIX,
   arcBookmarksSkipped,
+  arcImportPlan,
   arcKeyDigest,
   arcRowToUntick,
   arcSidebarBeside,
@@ -59,6 +60,7 @@ import {
   isLoopbackHost,
   isPublicAddress,
   isPublicHost,
+  linkSpacesRows,
   mapArcSidebar,
   MAX_VISITS_PER_PAGE,
   mergeArcSeen,
@@ -1753,33 +1755,6 @@ Deno.test("Arc Step A: Arc is a Chromium source and matches the Packages prefix 
     importJs.includes("arcUserDataCandidates("),
     "chromiumProfileDir uses arcUserDataCandidates",
   );
-  assert(
-    /setupSpaces\([\s\S]*?\{\s*append:\s*true,\s*seenPref:\s*ARC_SEEN_PREF\s*\}/
-      .test(
-        importJs,
-      ),
-    "imported spaces are appended and seen keys kept after placement",
-  );
-  assert(
-    /importArcSpaces\(profile\.id\)/.test(importJs),
-    "Arc spaces are filtered by profile",
-  );
-  assert(
-    /spacesRowsExclusive\(source, profile, kindsBox/.test(importJs) &&
-      /spacesRowsExclusive\(source, profile, what/.test(importJs),
-    "Arc's bookmarks and spaces rows are linked in both pages",
-  );
-  assert(
-    /core\.rowToUntick\(source\.key, profile\.kinds, row\.value\)/.test(
-      importJs,
-    ) &&
-      /core\.arcBookmarksSkipped\(source\.key, kinds\)/.test(importJs),
-    "the pages ask the core which row to untick and whether to skip bookmarks",
-  );
-  assert(
-    /await core\.arcKeyDigest\(core\.arcTabKey\(tab\)\)/.test(importJs),
-    "what is kept about a tab is a digest, not its address",
-  );
   assertEquals(ARC_PACKAGE_PREFIX, "TheBrowserCompany.Arc_");
   assertEquals(
     arcUserDataCandidates("C:\\Users\\test\\AppData\\Local", [
@@ -2493,4 +2468,149 @@ Deno.test("import: the default browser first, then the recent ones; the others b
     shown: [],
     hidden: [],
   });
+});
+
+Deno.test("Arc Step B: eight spaces, the tabs of the seventh and eighth land in folders of the first space", () => {
+  const n = 8;
+  const json = {
+    sidebar: {
+      containers: [{
+        items: Array.from({ length: n }, (_, i) => [
+          `p${i}`,
+          { id: `p${i}`, childrenIds: [`t${i}`, `f${i}`], data: { list: {} } },
+          `t${i}`,
+          {
+            id: `t${i}`,
+            parentID: `p${i}`,
+            data: {
+              tab: { savedURL: `https://s${i}.example/`, savedTitle: "" },
+            },
+          },
+          `f${i}`,
+          {
+            id: `f${i}`,
+            parentID: `p${i}`,
+            title: "Inner",
+            childrenIds: [`u${i}`],
+            data: { list: {} },
+          },
+          `u${i}`,
+          {
+            id: `u${i}`,
+            parentID: `f${i}`,
+            data: {
+              tab: { savedURL: `https://in${i}.example/`, savedTitle: "" },
+            },
+          },
+        ]).flat(),
+        spaces: Array.from({ length: n }, (_, i) => ({
+          id: `s${i}`,
+          title: `S${i}`,
+          containerIDs: ["pinned", `p${i}`],
+        })),
+      }],
+    },
+  };
+  const parsed = parseArcSidebar(json);
+  assertEquals(parsed.spaces.length, 8, "every space is read");
+  const m = mapArcSidebar(parsed);
+  assertEquals(m.spaces.map((s) => s.name), [
+    "S0",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+  ]);
+  const where = (url: string) => {
+    const t = m.tabs.find((x) => x.url === url)!;
+    return [t.space, topFolder(t.folder)];
+  };
+  assertEquals(where("https://s5.example/"), ["S5", ""]);
+  assertEquals(where("https://s6.example/"), ["S0", "S6"]);
+  assertEquals(
+    where("https://in7.example/"),
+    ["S0", "S7"],
+    "its own folder flattens into the space's",
+  );
+  assertEquals(m.tabs.length, 16, "no tab dropped");
+});
+
+Deno.test("Arc import plan: this profile's spaces, top-level folders, digests only, nothing brought twice", async () => {
+  const first = await arcImportPlan(arcFixture(), "Default");
+  assertEquals(first.spaces.map((x) => x.name), ["Alpha", "Beta"]);
+  assertEquals(first.tabs.map((t) => [t.url, t.space, t.pinned, t.folder]), [
+    ["https://fav.example/", "Alpha", true, ""],
+    ["https://a.example/", "Alpha", true, ""],
+    ["https://b.example/", "Alpha", false, "Work"],
+    ["https://c.example/", "Alpha", false, "Work"],
+    ["https://d.example/", "Beta", true, ""],
+  ]);
+  for (const t of first.tabs) {
+    assert(/^[0-9a-f]{32}$/.test(t.key), "a 128-bit digest");
+    assert(!t.key.includes("example"), "never the address");
+  }
+  // The keys kept after a first import: a second brings nothing, a new tab only.
+  const kept = JSON.stringify(first.tabs.map((t) => t.key));
+  assertEquals((await arcImportPlan(arcFixture(), "Default", kept)).tabs, []);
+  // Another profile: none of Default's spaces.
+  assertEquals(await arcImportPlan(arcFixture(), "Profile 9"), {
+    spaces: [],
+    tabs: [],
+  });
+  // A broken seen list counts as none.
+  assertEquals(
+    (await arcImportPlan(arcFixture(), "Default", "{oops")).tabs.length,
+    5,
+  );
+});
+
+Deno.test("import rows: the spaces row and the row it replaces untick each other, in both pages", () => {
+  const box = (checked: boolean) => {
+    const listeners: Array<() => void> = [];
+    return {
+      checked,
+      addEventListener: (_: string, f: () => void) => listeners.push(f),
+      tick(on: boolean) {
+        this.checked = on;
+        for (const f of listeners) f();
+      },
+    };
+  };
+  for (
+    const [key, kinds, other] of [
+      ["arc", ["bookmarks", "history", "spaces"], "bookmarks"],
+      ["zen", ["bookmarks", "tabs", "spaces", "cookies"], "tabs"],
+    ] as const
+  ) {
+    const rows: Record<string, ReturnType<typeof box>> = {};
+    for (const k of kinds) rows[k] = box(true);
+    let changes = 0;
+    assertEquals(linkSpacesRows(key, [...kinds], rows, () => changes++), true);
+    assertEquals(
+      [rows.spaces.checked, rows[other].checked],
+      [true, false],
+      `${key}: spaces first`,
+    );
+    rows[other].tick(true);
+    assertEquals([rows.spaces.checked, rows[other].checked], [false, true]);
+    rows.spaces.tick(true);
+    assertEquals([rows.spaces.checked, rows[other].checked], [true, false]);
+    rows.spaces.tick(false);
+    assertEquals(rows[other].checked, false, "unticking never ticks the other");
+    assertEquals(changes, 3);
+    assertEquals(
+      rows.history?.checked ?? rows.cookies.checked,
+      true,
+      "other rows untouched",
+    );
+  }
+  // Firefox, or Arc without its sidebar: nothing linked.
+  const plain = { bookmarks: box(true), tabs: box(true) };
+  assertEquals(linkSpacesRows("firefox", ["bookmarks", "tabs"], plain), false);
+  assertEquals([plain.bookmarks.checked, plain.tabs.checked], [true, true]);
+  assertEquals(
+    linkSpacesRows("arc", ["bookmarks", "history"], { bookmarks: box(true) }),
+    false,
+  );
 });

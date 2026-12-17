@@ -47,6 +47,7 @@ import {
   tabsFromSessions,
   tabsInSpaces,
   urlsFromArgs,
+  waitingSpaceTabs,
   WIDTH,
   WINDOW_URL,
   WORKSPACES_PREF,
@@ -1432,6 +1433,82 @@ Deno.test("Arc: with six spaces already made, a space that cannot be made brings
     "nothing dropped",
   );
   assertEquals(JSON.parse(f.prefs.get(seenPref) ?? "[]"), ["k1", "k2"]);
+});
+
+Deno.test("import: Arc then Zen then a second Zen profile, before the window opened: every tab comes, once, in order", () => {
+  const f = fakeGecko(false, (detail, prefs) => {
+    const raw = JSON.parse(detail);
+    const names: string[] = Array.isArray(raw) ? raw : raw.names;
+    const s = JSON.parse(prefs.get(WORKSPACES_PREF) ?? "{}");
+    const data: [string, { name: string }][] = s.data ?? [];
+    for (const name of names) {
+      if (data.some(([, ws]) => ws.name === name)) continue;
+      data.push([`w${data.length + 1}`, { name }]);
+    }
+    prefs.set(
+      WORKSPACES_PREF,
+      JSON.stringify({ data, order: data.map(([id]) => id) }),
+    );
+  });
+  const arcPref = "hune.test.arcSeen";
+  const tab = (url: string, space: string, extra = {}) => ({
+    url,
+    title: url,
+    space,
+    pinned: true,
+    ...extra,
+  });
+  setupSpaces([{ name: "Alpha" }], [
+    tab("https://arc.example/", "Alpha", { key: "a1" }),
+  ], { append: true, seenPref: arcPref });
+  setupSpaces([{ name: "Home" }, { name: "Alpha" }], [
+    tab("https://zen.example/", "Home"),
+    tab("https://shared.example/", "Alpha"),
+  ], { append: true });
+  // A second Zen profile: one tab already waiting, one new.
+  setupSpaces([{ name: "Home" }], [
+    tab("https://zen.example/", "Home"),
+    tab("https://zen2.example/", "Home"),
+  ], { append: true });
+  assertEquals(f.added, [], "nothing before the browser window has started");
+  f.win.gBrowserInit.delayedStartupFinished = true;
+  f.observers.get("browser-delayed-startup-finished")?.(f.win);
+  assertEquals(f.events, [
+    `${SPACES_EVENT} {"append":true,"names":["Alpha","Home"]}`,
+  ]);
+  assertEquals(f.added, [
+    "https://arc.example/",
+    "https://zen.example/",
+    "https://shared.example/",
+    "https://zen2.example/",
+  ]);
+  // Arc's digest is kept in Arc's pref; Zen keeps none.
+  assertEquals(JSON.parse(f.prefs.get(arcPref) ?? "[]"), ["a1"]);
+});
+
+Deno.test("import: the waiting list keeps keys per pref and never holds a tab twice", () => {
+  const a = {
+    url: "https://a.example/",
+    title: "",
+    space: "S",
+    pinned: true,
+    key: "k",
+  };
+  const list = waitingSpaceTabs(
+    waitingSpaceTabs([], [a], "hune.test.one"),
+    [a, { ...a, key: undefined }, { ...a, key: undefined }],
+    "hune.test.two",
+  );
+  assertEquals(list.map((t) => [t.key ?? null, t.seenPref]), [
+    ["k", "hune.test.one"],
+    ["k", "hune.test.two"],
+    [null, "hune.test.two"],
+  ]);
+  const many = Array.from(
+    { length: MAX_TABS + 5 },
+    (_, i) => ({ ...a, key: `k${i}` }),
+  );
+  assertEquals(waitingSpaceTabs([], many).length, MAX_TABS);
 });
 
 Deno.test("Arc: two imports before the window opened keep both lists of tabs, without repeats", () => {

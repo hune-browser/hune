@@ -662,7 +662,6 @@ const pending = {
   spaces: null,
   appendSpaces: [],
   spaceTabs: [],
-  spaceSeenPref: "",
   watching: false,
 };
 let tourOpen = false;
@@ -937,13 +936,12 @@ function sendSpaces(
   specs,
   tabs = [],
   append = false,
-  seenPref = "",
   tries = 0,
 ) {
   if (win.closed) return;
   if (!win.document.getElementById("hune-spaces") && tries < 40) {
     win.setTimeout(
-      () => sendSpaces(win, specs, tabs, append, seenPref, tries + 1),
+      () => sendSpaces(win, specs, tabs, append, tries + 1),
       250,
     );
     return;
@@ -967,7 +965,7 @@ function sendSpaces(
     );
     if (toSend.some((s) => s.color || s.icon)) keepLooks(win, toSend);
   }
-  if (tabs.length) placeSpaceTabs(win, tabs, seenPref);
+  if (tabs.length) placeSpaceTabs(win, tabs);
 }
 
 /** Keeps the keys of the tabs really opened in `seenPref` (JSON list). */
@@ -984,22 +982,32 @@ function saveSeenKeys(seenPref, tabs) {
   );
 }
 
-/** Opens the imported tabs in their spaces once the spaces are in the store (up to 10 s). */
-function placeSpaceTabs(win, tabs, seenPref = "", tries = 0) {
+/**
+ * Opens the imported tabs in their spaces once the spaces are in the store
+ * (up to 10 s). The keys of the tabs really opened go to the pref each tab
+ * names (`seenPref`, see setupSpaces).
+ */
+function placeSpaceTabs(win, tabs, tries = 0) {
   const r = tabsInSpaces(
     Services.prefs.getStringPref(WORKSPACES_PREF, "{}"),
     tabs,
   );
   if (r.waiting && tries < 40 && !win.closed) {
-    win.setTimeout(() => placeSpaceTabs(win, tabs, seenPref, tries + 1), 250);
+    win.setTimeout(() => placeSpaceTabs(win, tabs, tries + 1), 250);
     return;
   }
   if (!win.closed) {
     const opened = [];
     openTabs(win, r.placed, (tab) => opened.push(tab));
-    if (opened.length && seenPref) {
+    const byPref = new Map();
+    for (const tab of opened) {
+      if (!tab.seenPref) continue;
+      if (!byPref.has(tab.seenPref)) byPref.set(tab.seenPref, []);
+      byPref.get(tab.seenPref).push(tab);
+    }
+    for (const [pref, list] of byPref) {
       try {
-        saveSeenKeys(seenPref, opened);
+        saveSeenKeys(pref, list);
       } catch (e) {
         console.error(TAG, "seen tabs", e);
       }
@@ -1054,9 +1062,7 @@ function applyPending(win) {
     append = true;
   }
   const spaceTabs = pending.spaceTabs.splice(0);
-  const seenPref = pending.spaceSeenPref;
-  pending.spaceSeenPref = "";
-  if (specs?.length) sendSpaces(win, specs, spaceTabs, append, seenPref);
+  if (specs?.length) sendSpaces(win, specs, spaceTabs, append);
 }
 
 function watch() {
@@ -1084,6 +1090,27 @@ export function addTabs(tabs) {
 }
 
 /**
+ * The imported tabs waiting for the window: `waiting` then `tabs` (each
+ * given `seenPref`), without a tab twice: the same key for the same pref,
+ * or for tabs without a key the same space, folder, address and pinning.
+ * At most MAX_TABS.
+ */
+export function waitingSpaceTabs(waiting, tabs, seenPref = "") {
+  const out = [];
+  const seen = new Set();
+  for (const tab of [...waiting, ...tabs.map((t) => ({ ...t, seenPref }))]) {
+    const id = typeof tab.key === "string" && tab.key
+      ? JSON.stringify(["key", tab.seenPref ?? "", tab.key])
+      : JSON.stringify(["tab", tab.space ?? "", tab.folder ?? "", tab.url, !!tab.pinned]);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push(tab);
+    if (out.length >= MAX_TABS) break;
+  }
+  return out;
+}
+
+/**
  * The first spaces: now, or in the browser window once it opens.
  * `options.append`: an import's spaces, added without renaming or changing
  * the existing ones. `options.seenPref`: a pref where the keys of the tabs
@@ -1104,19 +1131,11 @@ export function setupSpaces(spaces, tabs = [], options = {}) {
     pending.appendSpaces = [];
   }
   if (tabs.length) {
-    // Two imports of the same source before the window opened (two Arc
-    // profiles in the tour): the second adds to the first's waiting tabs.
+    // Several imports before the window opened (Arc then Zen, two Zen
+    // profiles in the tour): each adds to the tabs already waiting, in
+    // order, and each tab keeps the pref its keys go to.
     const seenPref = typeof options?.seenPref === "string" ? options.seenPref : "";
-    const sameList = seenPref && seenPref === pending.spaceSeenPref;
-    const waiting = sameList ? [...pending.spaceTabs, ...tabs] : tabs;
-    const keys = new Set();
-    pending.spaceTabs = waiting.filter((tab) => {
-      if (typeof tab.key !== "string" || !tab.key) return true;
-      if (keys.has(tab.key)) return false;
-      keys.add(tab.key);
-      return true;
-    }).slice(0, MAX_TABS);
-    pending.spaceSeenPref = seenPref;
+    pending.spaceTabs = waitingSpaceTabs(pending.spaceTabs, tabs, seenPref);
   }
   deliver();
 }

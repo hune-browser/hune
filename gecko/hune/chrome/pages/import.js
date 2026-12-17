@@ -138,24 +138,13 @@
   }
 
   // The "Spaces and pinned tabs" row and the row it replaces exclude each
-  // other (core.rowToUntick): Arc's bookmarks are its sidebar, Zen's open
+  // other (core.linkSpacesRows): Arc's bookmarks are its sidebar, Zen's open
   // tabs are the tabs of its spaces. Ticked together, the other step is
   // skipped, as the same tabs would come in twice. The spaces start ticked.
   function spacesRowsExclusive(source, profile, box, refresh) {
-    const replaced = core.skippedForSpaces(source.key, profile.kinds);
-    if (!replaced) return;
-    const other = box.querySelector(`input[value="${replaced}"]`);
-    const spaces = box.querySelector('input[value="spaces"]');
-    if (!other || !spaces) return;
-    spaces.checked = true;
-    other.checked = false;
-    for (const row of [spaces, other]) {
-      row.addEventListener("change", () => {
-        const untick = core.rowToUntick(source.key, profile.kinds, row.value);
-        if (row.checked && untick) box.querySelector(`input[value="${untick}"]`).checked = false;
-        refresh?.();
-      });
-    }
+    const rows = {};
+    for (const input of box.querySelectorAll("input[value]")) rows[input.value] = input;
+    core.linkSpacesRows(source.key, profile.kinds, rows, refresh);
   }
 
   // ------------------------------------------------- the default browser
@@ -223,27 +212,14 @@
     if (!file) throw new Error("no sidebar file");
     const { size } = await IOUtils.stat(file);
     if (size > core.ARC_SIDEBAR_MAX_BYTES) throw new Error("sidebar file too large");
-    const parsed = core.parseArcSidebar(await IOUtils.readJSON(file), profileId);
-    const { spaces, tabs } = core.mapArcSidebar(parsed, profileId);
+    const { spaces, tabs } = await core.arcImportPlan(
+      await IOUtils.readJSON(file),
+      profileId,
+      Services.prefs.getStringPref(ARC_SEEN_PREF, "[]"),
+    );
     if (!spaces.length) return 0;
-    let seen = [];
-    try {
-      seen = JSON.parse(Services.prefs.getStringPref(ARC_SEEN_PREF, "[]"));
-    } catch (_) { /* nothing kept yet */ }
-    const keyed = [];
-    for (const tab of tabs) {
-      keyed.push({ ...tab, key: await core.arcKeyDigest(core.arcTabKey(tab)) });
-    }
-    const { fresh, freshKeys } = core.unseenArcTabs(keyed, seen);
-    firstRun.setupSpaces(spaces, fresh.map((t, i) => ({
-      url: t.url,
-      title: t.title,
-      space: t.space,
-      pinned: !t.folder.length,
-      folder: core.topFolder(t.folder),
-      key: freshKeys[i],
-    })), { append: true, seenPref: ARC_SEEN_PREF });
-    return fresh.length;
+    firstRun.setupSpaces(spaces, tabs, { append: true, seenPref: ARC_SEEN_PREF });
+    return tabs.length;
   }
 
   // The folder of a Chromium profile, or null for a browser not listed.
