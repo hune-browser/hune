@@ -4,7 +4,7 @@
 # A red nightly is the early warning of a flaky check turning into a real
 # one: its job summary lists the flaky checks (gecko/docs/dev-loop.md).
 
-name: "Hune Gecko: nightly"
+name: "Nightly Windows QA"
 
 on:
   schedule:

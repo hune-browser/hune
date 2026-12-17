@@ -44,5 +44,8 @@ pref("browser.toolbars.bookmarks.visibility", "never");
 // id, hune-tabs/looks.ts); Firefox's groups keep only a name and nine
 // colour names.
 pref("hune.tabs.folders", "{}");
+// #223: the folders marked "Never sleep" (JSON list of tab group ids,
+// hune-tabs/awake.ts); a tab's own mark is a session attribute.
+pref("hune.tabs.awakeFolders", "[]");
 // A tab dragged onto another and held makes a folder of both (#57, CA-30).
 pref("browser.tabs.dragDrop.createGroup.enabled", true);

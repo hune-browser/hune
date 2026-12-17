@@ -11,11 +11,13 @@ import {
   DEFAULT_SETTINGS,
   DEFAULT_STATS,
   hasSleepCandidate,
+  isNeverSleep,
   LEGACY_TAB_SLEEP_EXCLUSION_PREF,
   MAX_INACTIVE_MINUTES,
   MIN_CHECK_INTERVAL_MS,
   MIN_INACTIVE_MINUTES,
   MIN_MEMORY_THRESHOLD_MB,
+  NEVER_SLEEP_EVENT,
   PRESSURE_MIN_INACTIVE_MS,
   TAB_AUTO_UNLOAD_PREF,
   TAB_AUTO_UNLOAD_STATS_PREF,
@@ -27,6 +29,8 @@ type BrowserTab = XULElement & {
   undiscardable?: boolean;
   selected?: boolean;
   pinned?: boolean;
+  group?: { getAttribute(name: string): string | null } | null;
+  getAttribute(name: string): string | null;
   pictureinpicture?: boolean;
   soundPlaying?: boolean;
   lastAccessed?: number;
@@ -316,15 +320,17 @@ export function shouldExcludeUrl(url: string, patterns: string[]): boolean {
 }
 
 /**
- * Whether a tab must stay awake: a pinned tab, or a site on the never-sleep
- * list. Marked undiscardable, so Firefox's own low-memory unloader skips it.
+ * Whether a tab must stay awake: a pinned tab, a tab or folder marked "Never
+ * sleep" (#223), or a site on the never-sleep list. Marked undiscardable, so
+ * Firefox's own low-memory unloader skips it.
  */
 export function shouldKeepAwake(
   url: string | null,
   patterns: string[],
   pinned: boolean,
+  marked = false,
 ): boolean {
-  return pinned || (url ? shouldExcludeUrl(url, patterns) : false);
+  return pinned || marked || (url ? shouldExcludeUrl(url, patterns) : false);
 }
 
 export interface LegacyTabSleepExclusionSettings {
@@ -432,7 +438,9 @@ function isTabStillDiscardable(
   if (!browser?.isConnected) {
     return false;
   }
-  if (tab.undiscardable || tab.selected || tab.pinned) {
+  if (
+    tab.undiscardable || tab.selected || tab.pinned || isNeverSleep(tab)
+  ) {
     return false;
   }
   if (tab.pictureinpicture || tab.soundPlaying) {
@@ -466,6 +474,7 @@ function isTabStillDiscardable(
 /** The minimum a tab needs for Hune's mark (a fake in the tests). */
 export interface MarkableTab {
   pinned?: boolean;
+  group?: { getAttribute(name: string): string | null } | null;
   undiscardable?: boolean;
   setAttribute(name: string, value: string): void;
   getAttribute(name: string): string | null;
@@ -483,8 +492,9 @@ export function markTab(
   excludePatterns: string[],
 ): void {
   const pinned = tab.pinned === true;
-  if (!url && !pinned) return;
-  if (shouldKeepAwake(url, excludePatterns, pinned)) {
+  const marked = isNeverSleep(tab);
+  if (!url && !pinned && !marked) return;
+  if (shouldKeepAwake(url, excludePatterns, pinned, marked)) {
     tab.undiscardable = true;
     tab.setAttribute("floorp-auto-unload-excluded", "true");
   } else if (tab.getAttribute("floorp-auto-unload-excluded") === "true") {
@@ -535,6 +545,8 @@ export default class TabAutoUnload extends NoraComponentBase {
   declare private progressListener: object | null;
   declare private tabOpenListener: ((event: Event) => void) | null;
   declare private tabPinnedListener: ((event: Event) => void) | null;
+  declare private neverSleepListener: ((event: Event) => void) | null;
+  declare private neverSleepEvents: string[];
   declare private stopWatchingPins: (() => void) | null;
   declare private checkTimerId: ReturnType<typeof setInterval> | null;
   declare private checking: boolean;
@@ -547,6 +559,8 @@ export default class TabAutoUnload extends NoraComponentBase {
     this.progressListener = null;
     this.tabOpenListener = null;
     this.tabPinnedListener = null;
+    this.neverSleepListener = null;
+    this.neverSleepEvents = [];
     this.stopWatchingPins = null;
     this.checkTimerId = null;
     this.checking = false;
@@ -713,6 +727,33 @@ export default class TabAutoUnload extends NoraComponentBase {
       gBrowser.tabContainer,
       this.tabPinnedListener,
     );
+
+    // "Never sleep" (#223): a tab marked, a folder marked or a tab moved into
+    // or out of one, and a tab the session restores with its mark.
+    this.neverSleepEvents = [
+      NEVER_SLEEP_EVENT,
+      "TabGrouped",
+      "TabUngrouped",
+      "TabMove",
+      "SSTabRestoring",
+    ];
+    this.neverSleepListener = (event: Event) => {
+      if (this.disposed) return;
+      if (event.type === NEVER_SLEEP_EVENT) {
+        this.applyToAllTabs();
+        return;
+      }
+      const tab = (event as CustomEvent).target as BrowserTab;
+      if (!tab) return;
+      // A tab leaving a folder still reports it while the event runs.
+      setTimeout(() => {
+        if (!this.disposed) this.updateTabDiscardability(tab);
+      }, 0);
+    };
+    for (const type of this.neverSleepEvents) {
+      (type === NEVER_SLEEP_EVENT ? globalThis : gBrowser.tabContainer)
+        .addEventListener(type, this.neverSleepListener);
+    }
 
     this.progressListener = {
       onLocationChange: (browser: nsIBrowser) => {
@@ -887,8 +928,9 @@ export default class TabAutoUnload extends NoraComponentBase {
         continue;
       }
       const tab = tabInfo.tab;
-      // A pinned tab stays loaded until the user closes it (#135).
-      if (tab.pinned) continue;
+      // A pinned tab stays loaded until the user closes it (#135); so does a
+      // tab or folder marked "Never sleep" (#223).
+      if (tab.pinned || isNeverSleep(tab)) continue;
       const inactiveMs = typeof tab.lastAccessed === "number"
         ? Date.now() - tab.lastAccessed
         : 0;
@@ -978,6 +1020,20 @@ export default class TabAutoUnload extends NoraComponentBase {
       this.stopWatchingPins?.();
       this.stopWatchingPins = null;
       this.tabPinnedListener = null;
+    }
+
+    if (this.neverSleepListener) {
+      for (const type of this.neverSleepEvents) {
+        try {
+          (type === NEVER_SLEEP_EVENT
+            ? globalThis
+            : (globalThis.gBrowser as ExtendedGBrowser).tabContainer)
+            .removeEventListener(type, this.neverSleepListener);
+        } catch {
+          // The window is closing.
+        }
+      }
+      this.neverSleepListener = null;
     }
 
     if (this.progressListener) {

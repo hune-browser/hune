@@ -417,3 +417,17 @@ Deno.test("workflows: the code map shortens only what a pull request asks for", 
   const checks = byFile("hune-gecko-checks.yml").doc.jobs.checks.steps as Y[];
   assert(checks.some((s) => String(s.run).includes("health:gate")));
 });
+
+Deno.test("workflows: every workflow file is in the audit of ci-rules.md", () => {
+  const rules = Deno.readTextFileSync(
+    new URL("../docs/ci-rules.md", import.meta.url),
+  );
+  const audit = rules.slice(rules.indexOf("## Workflow audit"));
+  const missing = workflows.map((w) => w.file).filter((f) =>
+    !audit.includes("`" + f + "`")
+  );
+  assertEquals(missing, [], "add a row to the workflow audit in ci-rules.md");
+  // The ruleset's required checks are jobs of the checks workflow: keep them.
+  const jobs = byFile("hune-gecko-checks.yml").doc.jobs;
+  assertEquals(jobs.checks.name, "checks (${{ matrix.name }})");
+});

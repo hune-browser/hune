@@ -515,10 +515,37 @@ function testPinWiring(): void {
   assertEquals(plain.undiscardable, false, "stopped: no more marking");
 }
 
+function testNeverSleepMark(): void {
+  // #223: a tab marked "Never sleep", or in a folder marked so, is kept
+  // awake like a pinned tab, and the mark comes off with the mark.
+  assertEquals(shouldKeepAwake(null, [], false, true), true, "marked");
+  assertEquals(shouldKeepAwake("https://a.example/", [], false), false);
+
+  const own = fakeTab();
+  own.setAttribute("hune-never-sleep", "true");
+  markTab(own, null, []);
+  assertEquals(own.undiscardable, true, "own mark, even before a URL");
+  own.removeAttribute("hune-never-sleep");
+  markTab(own, "https://a.example/", []);
+  assertEquals(own.undiscardable, false, "mark taken off");
+
+  const folderMark = new Map([["hune-never-sleep", "true"]]);
+  const grouped = {
+    ...fakeTab(),
+    group: { getAttribute: (n: string) => folderMark.get(n) ?? null },
+  };
+  markTab(grouped, "https://a.example/", []);
+  assertEquals(grouped.undiscardable, true, "folder mark, a tab added later");
+  folderMark.clear();
+  markTab(grouped, "https://a.example/", []);
+  assertEquals(grouped.undiscardable, false, "folder mark taken off");
+}
+
 /** Runs every tab auto unload test. */
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
     { name: "tab auto unload pinning wiring", fn: testPinWiring },
+    { name: "never sleep marks keep tabs awake", fn: testNeverSleepMark },
     {
       name: "tab auto unload default settings contract",
       fn: testDefaultSettingsContract,

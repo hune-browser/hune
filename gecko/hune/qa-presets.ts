@@ -72,6 +72,7 @@ export const ALL_CHECKS = [
   "selects",
   "newtab-background",
   "tab-sleep",
+  "never-sleep",
   "spaces-locale",
   "site-panel-http",
   "compact-key",
@@ -190,6 +191,7 @@ export const ALL_CHECKS = [
   "rc17-site-panel",
   "rc18-zoom-free",
   "zoom-site-owns",
+  "zoom-default",
   "rc18-star-panel",
   "rc18-fades",
   "rc18-default-bookmarks",
@@ -197,6 +199,7 @@ export const ALL_CHECKS = [
   "rc19-folder-fold",
   "rc19-site-panel",
   "rc19-private-icon",
+  "video-click",
   "update-popup",
   "docs-media",
   "docs-matrix",
@@ -237,7 +240,7 @@ export const PRESETS: Record<string, RegExp[]> = {
     /tint|^mica$|glow|seamless|theme|caption|^frame|^overlays$|^popup-|^menu-hover$|transparency|fades|^icon-fade$|^interface-scale$|^rule-|^rtl-chrome$|^chrome-align$|^edge-distance$|gaps|spacing|^window-default$|^loading-clean$/,
   ],
   system: [
-    /^(network|prefs|offline|reminder|prelaunch|sandbox-dirs|migration|no-dev-urls|adblock-unpinned|budget|media|tab-sleep|startup-theme)$/,
+    /^(network|prefs|offline|reminder|prelaunch|sandbox-dirs|migration|no-dev-urls|adblock-unpinned|budget|media|video-click|tab-sleep|never-sleep|startup-theme)$/,
   ],
   // The checks seen failing once and passing on a re-run (issue #49 and the
   // RC17 to RC19 runs): a quick way to see whether they are still flaky.
