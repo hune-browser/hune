@@ -40,6 +40,16 @@ export const RELEASE_NOTES = {
           "issue": 170
         },
         {
+          "type": "added",
+          "text": "An Interface size setting in Settings, under Appearance. Choose Like Windows, the default, or a fixed 100, 125, 150, 175 or 200 %, applied at once. A fixed size does not follow Windows and also scales pages; Default zoom stays separate. Before, Hune only followed the Windows scale.",
+          "issue": 228
+        },
+        {
+          "type": "added",
+          "text": "Never sleep for a tab or a folder. Tick it in the tab or folder menu to keep that tab awake; a small dot marks it.",
+          "issue": 224
+        },
+        {
           "type": "changed",
           "text": "Import lists your default browser and the ones you used most recently first, so the browser you really use is at the top.",
           "issue": 170
@@ -48,6 +58,11 @@ export const RELEASE_NOTES = {
           "type": "changed",
           "text": "From Chromium browsers Hune imports bookmarks and history. Passwords only come through the CSV export your browser can write, and cookies cannot be imported, so you sign in to your sites again.",
           "issue": 170
+        },
+        {
+          "type": "changed",
+          "text": "Fill on a split pane now leaves the split. The tabs stay open, next to each other in the same space, as plain tabs, and the one you filled takes the whole window. Before, Fill kept the split and hid the other panes, so the other one was out of reach.",
+          "issue": 208
         },
         {
           "type": "fixed",
@@ -77,17 +92,22 @@ export const RELEASE_NOTES = {
         {
           "type": "fixed",
           "text": "A tab inside a folder can be closed again. Before, it could not be closed.",
-          "issue": 217
+          "issue": 218
         },
         {
           "type": "fixed",
           "text": "Picking a tab from another space in tab search switches to that space. Before, Hune stayed in the space you were in.",
-          "issue": 219
+          "issue": 220
         },
         {
           "type": "fixed",
           "text": "In full screen, a split view shows the selected pane alone, filling the window. Before, both panes and their tools stayed on screen.",
           "issue": 208
+        },
+        {
+          "type": "fixed",
+          "text": "The zoom button in the address bar compares pages with your default zoom. Before, with a default of 200 %, every page showed 200 %.",
+          "issue": 227
         }
       ],
       "fr": [
@@ -102,6 +122,16 @@ export const RELEASE_NOTES = {
           "issue": 170
         },
         {
+          "type": "added",
+          "text": "Un réglage Taille de l'interface dans Réglages, section Apparence. Choisissez Comme Windows, par défaut, ou une taille fixe de 100, 125, 150, 175 ou 200 %, appliquée aussitôt. Une taille fixe ne suit pas Windows et agrandit aussi les pages ; le Zoom par défaut reste séparé. Avant, Hune suivait seulement l'échelle de Windows.",
+          "issue": 228
+        },
+        {
+          "type": "added",
+          "text": "Ne jamais endormir un onglet ou un dossier. Cochez-le dans le menu de l'onglet ou du dossier pour le garder éveillé ; un petit point le signale.",
+          "issue": 224
+        },
+        {
           "type": "changed",
           "text": "L'import liste d'abord votre navigateur par défaut et les plus récents, pour que celui que vous utilisez vraiment soit en haut.",
           "issue": 170
@@ -110,6 +140,11 @@ export const RELEASE_NOTES = {
           "type": "changed",
           "text": "Depuis les navigateurs Chromium, Hune importe les signets et l'historique. Les mots de passe passent seulement par l'export CSV que votre navigateur sait écrire, et les cookies ne s'importent pas : vous vous reconnectez à vos sites.",
           "issue": 170
+        },
+        {
+          "type": "changed",
+          "text": "Remplir un volet d'une vue scindée quitte maintenant la vue. Les onglets restent ouverts, côte à côte dans le même espace, comme des onglets ordinaires, et celui que vous avez rempli prend toute la fenêtre. Avant, Remplir gardait la vue et masquait les autres volets, donc l'autre était hors d'atteinte.",
+          "issue": 208
         },
         {
           "type": "fixed",
@@ -139,17 +174,22 @@ export const RELEASE_NOTES = {
         {
           "type": "fixed",
           "text": "Un onglet placé dans un dossier peut de nouveau être fermé. Avant, il ne pouvait pas l'être.",
-          "issue": 217
+          "issue": 218
         },
         {
           "type": "fixed",
           "text": "Choisir un onglet d'un autre espace dans la recherche d'onglets bascule vers cet espace. Avant, Hune restait dans l'espace où vous étiez.",
-          "issue": 219
+          "issue": 220
         },
         {
           "type": "fixed",
           "text": "En plein écran, une vue scindée affiche seul le volet sélectionné, qui remplit la fenêtre. Avant, les deux volets et leurs outils restaient affichés.",
           "issue": 208
+        },
+        {
+          "type": "fixed",
+          "text": "Le bouton de zoom de la barre d'adresse compare les pages à votre zoom par défaut. Avant, avec un défaut de 200 %, chaque page affichait 200 %.",
+          "issue": 227
         }
       ]
     }
