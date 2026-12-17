@@ -249,7 +249,7 @@ Measured durations after: see "Results".
 
 ## Workflow audit (16 December 2026)
 
-Every file of `.github/workflows/` on `main` (16): what starts it, its last
+Every file of `.github/workflows/` on `main` (17): what starts it, its last
 run and its mean wall-clock time over its last 30 runs (green and red runs
 only), from `gh run list --workflow <file>`. "Required" is the ruleset
 "Protect gecko and main" (`gh api repos/hune-browser/hune/rulesets/28874272`):
@@ -274,6 +274,7 @@ in the Actions tab.
 | Release (`release.yml`) | tag `v*`, dispatch (dry run) | 16 Dec | 56 min | no | keep |
 | Release: rollout (`release-rollout.yml`) | dispatch | never | none | no | keep: the rollback tool (`releases.md`, "Rollback"), unused until a release goes wrong |
 | Release: stable download links (`release-latest.yml`) | dispatch | 12 Dec (1 run) | 30 s | no | keep (re-points the links after a rollback) |
+| Hune: reports (`hune-reports.yml`) | schedule every 5 minutes, dispatch | not measured here | not measured here | no | keep (opens the issues of the Report a problem form, #24); not named in the audit of 16 Dec, added when the file reached `main` |
 | Upstream watch (`upstream-watch.yml`) | schedule every 6 hours, dispatch | 16 Dec | 25 s, Linux | no | keep |
 | Dependabot Updates (`.github/dependabot.yml`, no workflow file) | weekly, Monday | n/a | n/a | no | keep |
 
