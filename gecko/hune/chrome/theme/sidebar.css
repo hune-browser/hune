@@ -1417,7 +1417,7 @@
   pointer-events: none;
 }
 
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-split-view-wrapper .tabbrowser-tab {
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-split-view-wrapper .tabbrowser-tab:not([pinned]) {
   padding-block: 1px !important; /* the tile hugs the card: 1 px, like the rows of the full list */
   margin-block: 0 !important;
   margin-inline: calc(-1 * var(--split-view-wrapper-padding, 3px)) !important;
