@@ -19,6 +19,7 @@ import {
   LEGACY_TAB_SLEEP_EXCLUSION_PREF,
   MEMORY_THRESHOLD_MB_MIN,
   mergeTabAutoUnloadSettings,
+  MIN_INACTIVE_MINUTES_MAX,
   MIN_INACTIVE_MINUTES_MIN,
   normalizeTabAutoUnloadSettings,
   TAB_AUTO_UNLOAD_PREF,
@@ -58,17 +59,17 @@ function clearPref(name: string): void {
 function testDefaults(): void {
   assertEquals(
     DEFAULT_TAB_AUTO_UNLOAD_SETTINGS.enabled,
-    false,
-    "default must be opt-in",
+    true,
+    "default matches hune.tabs.autoUnload",
   );
   assertEquals(
     DEFAULT_TAB_AUTO_UNLOAD_SETTINGS.memoryThresholdMB,
-    2048,
+    1536,
     "default memory threshold",
   );
   assertEquals(
     DEFAULT_TAB_AUTO_UNLOAD_SETTINGS.minInactiveMinutes,
-    10,
+    30,
     "default inactive time",
   );
   assertEquals(
@@ -81,9 +82,9 @@ function testDefaults(): void {
 /** Non-object pref JSON falls back to the defaults. */
 function testNormalizeFallsBackForNonObjects(): void {
   const result = normalizeTabAutoUnloadSettings("nope");
-  assertEquals(result.enabled, false, "enabled fallback");
-  assertEquals(result.memoryThresholdMB, 2048, "threshold fallback");
-  assertEquals(result.minInactiveMinutes, 10, "inactive fallback");
+  assertEquals(result.enabled, true, "enabled fallback");
+  assertEquals(result.memoryThresholdMB, 1536, "threshold fallback");
+  assertEquals(result.minInactiveMinutes, 30, "inactive fallback");
   assertEquals(result.excludePatterns.length, 0, "patterns fallback");
 }
 
@@ -96,8 +97,8 @@ function testNormalizeRejectsWrongTypesAndClamps(): void {
     excludePatterns: ["  example.com  ", "", "example.com", 42, "*.test"],
   });
 
-  assertEquals(result.enabled, false, "wrong bool type");
-  assertEquals(result.memoryThresholdMB, 2048, "wrong number type");
+  assertEquals(result.enabled, true, "wrong bool type");
+  assertEquals(result.memoryThresholdMB, 1536, "wrong number type");
   assertEquals(
     result.minInactiveMinutes,
     MIN_INACTIVE_MINUTES_MIN,
@@ -107,6 +108,18 @@ function testNormalizeRejectsWrongTypesAndClamps(): void {
     result.excludePatterns.join(","),
     "example.com,*.test",
     "patterns must be trimmed, deduplicated, and type-checked",
+  );
+}
+
+/** The delay is capped at what Firefox's unloader can hold. */
+function testNormalizeCapsInactiveMinutes(): void {
+  const result = normalizeTabAutoUnloadSettings({
+    minInactiveMinutes: MIN_INACTIVE_MINUTES_MAX + 1000,
+  });
+  assertEquals(
+    result.minInactiveMinutes,
+    MIN_INACTIVE_MINUTES_MAX,
+    "inactive time must be capped",
   );
 }
 
@@ -180,7 +193,11 @@ async function testLegacyFallback(): Promise<void> {
       "*legacy.example*",
       "legacy patterns should be wrapped to keep unanchored matching",
     );
-    assertEquals(loaded.enabled, false, "legacy enabled state is not migrated");
+    assertEquals(
+      loaded.enabled,
+      true,
+      "legacy enabled state is not migrated: the default applies",
+    );
   } finally {
     if (originalNew) {
       Services.prefs.setStringPref(TAB_AUTO_UNLOAD_PREF, originalNew);
@@ -363,6 +380,10 @@ export async function runAllTests(): Promise<void> {
     {
       name: "normalization clamps the memory floor",
       fn: testNormalizeClampsMemoryFloor,
+    },
+    {
+      name: "normalization caps the inactive time",
+      fn: testNormalizeCapsInactiveMinutes,
     },
     {
       name: "merge keeps unknown keys",

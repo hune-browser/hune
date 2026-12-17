@@ -84,6 +84,59 @@ Deno.test("tab sleep: the settings page and the feature read the same defaults",
   assertEquals(Number(floor[1]), firefoxUnloadFloorMs(DEFAULT_SETTINGS));
 });
 
+Deno.test("tab sleep: Firefox's low-memory floor follows the delay, on the default branch", async () => {
+  const {
+    DEFAULT_SETTINGS,
+    FIREFOX_UNLOAD_OFF_MS,
+    FIREFOX_UNLOAD_PREF,
+    MAX_INACTIVE_MINUTES,
+    firefoxUnloadFloorMs,
+    writeFirefoxUnloadFloor,
+  } = await import(
+    "../browser-features/chrome/common/tab-auto-unload/types.ts"
+  );
+  const on = { ...DEFAULT_SETTINGS, enabled: true, minInactiveMinutes: 45 };
+  const off = { ...DEFAULT_SETTINGS, enabled: false, minInactiveMinutes: 5 };
+  assertEquals(firefoxUnloadFloorMs(on), 45 * 60_000);
+  assertEquals(firefoxUnloadFloorMs(off), FIREFOX_UNLOAD_OFF_MS);
+  assertEquals(
+    firefoxUnloadFloorMs({ ...on, minInactiveMinutes: 40_000 }),
+    FIREFOX_UNLOAD_OFF_MS,
+    "a huge delay never overflows the int pref",
+  );
+  assertEquals(MAX_INACTIVE_MINUTES, 35_791);
+
+  const def = new Map<string, number>();
+  const sets: string[] = [];
+  const prefs = {
+    getDefaultBranch: () => ({
+      getIntPref: (n: string, d: number) => def.get(n) ?? d,
+      setIntPref: (n: string, v: number) => {
+        sets.push(n);
+        def.set(n, v);
+      },
+    }),
+  };
+  writeFirefoxUnloadFloor(prefs, on);
+  assertEquals(def.get(FIREFOX_UNLOAD_PREF), 45 * 60_000);
+  writeFirefoxUnloadFloor(prefs, on);
+  assertEquals(sets.length, 1, "an unchanged floor is not written again");
+  writeFirefoxUnloadFloor(prefs, off);
+  assertEquals(def.get(FIREFOX_UNLOAD_PREF), FIREFOX_UNLOAD_OFF_MS);
+});
+
+Deno.test("tab sleep: pinned tabs are marked undiscardable and re-checked on pin and unpin", async () => {
+  const src = await Deno.readTextFile(
+    new URL(
+      "../browser-features/chrome/common/tab-auto-unload/index.ts",
+      import.meta.url,
+    ),
+  );
+  assert(src.includes('"TabPinned"') && src.includes('"TabUnpinned"'));
+  assert(src.includes("undiscardable"));
+  assert(src.includes("floorp-auto-unload-excluded"));
+});
+
 Deno.test("tab sleep: the pass reads memory only after the candidate check", async () => {
   const src = await Deno.readTextFile(
     new URL(
