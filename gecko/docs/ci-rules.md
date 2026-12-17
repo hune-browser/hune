@@ -265,4 +265,33 @@ Measured durations after: see "Results".
 
 ## Results
 
-(Filled in from the CI runs of the `ci-stability` branch.)
+Measured on 16 December 2026 on `main` (18fe243e) with the repeat matrix,
+`-f repeat=8 -f times=3 -f retry=false`: 8 runners times 3 runs, 24 first
+attempts per check, no retry. Counts from the `hune-qa` report of each run
+(`qa-report.json`, entries `<check>@r<runner>.<n>`). One dispatch per
+run: runs of one ref cancel each other (a first dispatch of the second run,
+49920526318, was cancelled by that rule and counted nothing).
+
+| Check | Passes in 24 | Rate | Run |
+| --- | --- | --- | --- |
+| `onboarding-spaces` | 24 | 100 % | [49922444022](https://github.com/hune-browser/hune/actions/runs/49922444022) |
+| `engines-brands` | 24 | 100 % | [49922444022](https://github.com/hune-browser/hune/actions/runs/49922444022) |
+| `rc14-import-icons` | 24 | 100 % | [49920532070](https://github.com/hune-browser/hune/actions/runs/49920532070) |
+| `logo-plates` | 24 | 100 % | [49920532070](https://github.com/hune-browser/hune/actions/runs/49920532070) |
+| `import-extensions` | 24 | 100 % | [49920532070](https://github.com/hune-browser/hune/actions/runs/49920532070) |
+| `rc18-fades` | 20 | 83 % (4 failures: r0.1, r3.1, r4.1, r7.1) | [49923636912](https://github.com/hune-browser/hune/actions/runs/49923636912) |
+| `urlbar-typed` | not measured here | 5 of 5 copies green after the fix of #198 (PR #199, `repeat=5`, one run per copy) | [49908144897](https://github.com/hune-browser/hune/actions/runs/49908144897) |
+
+Before the fixes, from the issue: `onboarding-spaces` 23 of 24,
+`engines-brands` 21 of 24. Both are now 24 of 24: the welcome-tab fix
+holds, with the same inputs.
+
+- `urlbar-typed`: #198 is fixed (PR #199, green measure above). It was not
+  re-run with 24 copies in this pass: the run budget of the issue (4 runs)
+  went to the other six checks. Run `-f qa_only=urlbar-typed -f repeat=8
+  -f times=3 -f retry=false` to complete the row.
+- `rc18-fades` stays open as #167 (4 flakes in 20 earlier, 4 in 24 now). The
+  cause found there: gaps of more than 100 ms in the frame-by-frame
+  sampling of `qa-rc18.ts` (lines 730 to 823). The fix is planned after
+  1.0.2 and is not part of this change; the check is not loosened.
+- Every other measured check is at 100 %, so no new issue is needed.
