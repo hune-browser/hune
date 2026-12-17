@@ -816,6 +816,9 @@
   justify-content: center;
   border-radius: 50%;
   background-color: color-mix(in srgb, var(--hune-frame), var(--hune-text) 8%) !important;
+  /* The x is the button's list-style-image: Firefox's own background layers
+     (a solid colour 10 px wide) would draw a rectangle behind it. */
+  background-image: none !important;
   background-size: 8px !important;
   background-position: center !important;
   background-repeat: no-repeat !important;

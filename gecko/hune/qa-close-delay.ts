@@ -92,6 +92,7 @@ const PROBE = `
     const walk2 = (sr) => { for (const el of sr.querySelectorAll("*")) { const c = getComputedStyle(el); paints.push({ el: "shadow:" + el.localName + "." + String(el.className).slice(0, 30), bg: c.backgroundColor, img: c.backgroundImage.slice(0, 50), box: box(el), op: c.opacity }); } };
     walk(tab);
     out.paints = paints;
+    out.chipBgImage = getComputedStyle(chip).backgroundImage;
     InspectorUtils.removePseudoClassLock(tab, ":hover");
     return out;
   })();`;
@@ -173,6 +174,7 @@ interface Probe {
   chipAbs: number[];
   dir: string;
   tab: number[];
+  chipBgImage: string;
 }
 
 export async function checkTabCloseDelay(
@@ -217,6 +219,19 @@ export async function checkTabCloseDelay(
       }
       if (front.delay !== 250) {
         bad(`${mode}: --hune-close-delay is ${front.delay}, not 250`, front);
+      }
+      for (
+        const [name, r] of [["front", front], ["back", back], [
+          "inside",
+          inside,
+        ]] as const
+      ) {
+        // The x is the button's list-style-image. A background layer of its
+        // own draws a rectangle behind it (a solid 10 px column, seen in the
+        // proof screenshots): none is allowed.
+        if (r.chipBgImage !== "none") {
+          bad(`${mode}: ${name}: the close button has a background image`, r);
+        }
       }
       for (const [name, r] of [["back", back], ["inside", inside]] as const) {
         if (!r.after.seen) bad(`${mode}: ${name}: no chip under hover`, r);
@@ -308,33 +323,6 @@ export async function checkTabCloseDelay(
         );
       }
       await shot(m, `close-${mode}-rest`);
-      if (mode === "day") {
-        // Diagnostic: which background layer of the front tab's x draws the
-        // rectangle. Each variant is shot hovered, then undone.
-        const variants: Record<string, string> = {
-          plain: "",
-          none: "background-image: none !important;",
-          sizeA: "background-size: 10px 10px, 0 0 !important;",
-          sizeB: "background-size: 0 0, 10px 10px !important;",
-        };
-        for (const [name, css] of Object.entries(variants)) {
-          const info = await m.executeScript(
-            `return (async () => { const t = window.__close.front; const c = t.querySelector(".tab-close-button");
-             gBrowser.selectedTab = t;
-             c.style.cssText = arguments[0];
-             InspectorUtils.addPseudoClassLock(t, ":hover");
-             await new Promise((r) => setTimeout(r, 700));
-             const cs = getComputedStyle(c);
-             return { size: cs.backgroundSize, repeat: cs.backgroundRepeat, pos: cs.backgroundPosition, clip: cs.backgroundClip, origin: cs.backgroundOrigin, color: cs.backgroundColor, img: cs.backgroundImage, mask: cs.maskImage, cm: cs.contentVisibility, li: cs.listStyleImage }; })();`,
-            [css],
-          );
-          d[`diag-${name}`] = info;
-          await shot(m, `diag-${name}`);
-          await m.executeScript(
-            `const t = window.__close.front; t.querySelector(".tab-close-button").style.cssText = ""; InspectorUtils.removePseudoClassLock(t, ":hover"); return true;`,
-          );
-        }
-      }
       if (mode === "day") {
         // Right to left (Arabic ships): the chip and the badges keep their
         // corners, so they still never meet.
