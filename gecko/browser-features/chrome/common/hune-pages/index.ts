@@ -47,6 +47,12 @@ interface XULBrowserLike {
   loadURI?(uri: { spec: string } | null, params?: LoadParams): void;
 }
 
+/** A tab, as far as these hooks go: reading `linkedBrowser` of a sleeping (pending) tab builds its browser and starts its process. */
+interface SleepingTabLike {
+  hasAttribute(name: string): boolean;
+  linkedBrowser?: XULBrowserLike;
+}
+
 type TabsListener = Record<string, (...args: never[]) => void>;
 
 interface BrowserWindow {
@@ -68,7 +74,7 @@ interface BrowserWindow {
   setTimeout?: (fn: () => void, ms: number) => number;
   gBrowser?: {
     selectedBrowser?: { focus(): void };
-    browsers?: XULBrowserLike[];
+    tabs?: SleepingTabLike[];
     addTabsProgressListener?(listener: TabsListener): void;
     removeTabsProgressListener?(listener: TabsListener): void;
   };
@@ -215,11 +221,19 @@ export default class HunePages extends NoraComponentBase {
         wasLoad: load,
       };
     };
-    for (const browser of win.gBrowser?.browsers ?? []) hookBrowser(browser);
-    const onBrowserInserted = (e: Event) =>
-      hookBrowser(
-        (e.target as { linkedBrowser?: Hookable } | null)?.linkedBrowser,
-      );
+    // A sleeping tab is hooked when its browser is inserted (TabBrowserInserted,
+    // below), not here: reading its linkedBrowser would build the browser and
+    // start a content process for every tab the session restores (#203).
+    for (const tab of win.gBrowser?.tabs ?? []) {
+      if (!tab.hasAttribute("pending")) hookBrowser(tab.linkedBrowser);
+    }
+    const onBrowserInserted = (e: Event) => {
+      const tab = e.target as
+        | { hasAttribute?(name: string): boolean; linkedBrowser?: Hookable }
+        | null;
+      if (e.type === "TabOpen" && tab?.hasAttribute?.("pending")) return;
+      hookBrowser(tab?.linkedBrowser);
+    };
     // Both bubble from the tab, wherever it sits (a folder, a split view).
     globalThis.addEventListener("TabBrowserInserted", onBrowserInserted, true);
     globalThis.addEventListener("TabOpen", onBrowserInserted, true);
@@ -363,8 +377,10 @@ export default class HunePages extends NoraComponentBase {
         true,
       );
       globalThis.removeEventListener("TabOpen", onBrowserInserted, true);
-      for (const browser of win.gBrowser?.browsers ?? []) {
-        const b = browser as Hookable;
+      for (const tab of win.gBrowser?.tabs ?? []) {
+        if (tab.hasAttribute("pending")) continue;
+        const b = tab.linkedBrowser as Hookable | undefined;
+        if (!b) continue;
         const mine = b[HOOKED];
         if (!mine) continue;
         if (b.fixupAndLoadURIString === mine.fixup) {
