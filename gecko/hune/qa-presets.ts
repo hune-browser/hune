@@ -157,6 +157,7 @@ export const ALL_CHECKS = [
   "rc13-history-menu",
   "rc13-zoom",
   "labels-reveal",
+  "tab-close-delay",
   "folder-plate",
   "folder-band",
   "topbar-push",

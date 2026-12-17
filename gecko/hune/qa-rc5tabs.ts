@@ -429,8 +429,8 @@ export async function checkSleepIcon(
         compact,
       );
     }
-    // Hovered (pseudo-class locked: no pointer needed): the close button
-    // takes the icon's place.
+    // Hovered (pseudo-class locked: no pointer needed): the icon stays and
+    // the close chip sits in the top left corner of the tile (#138).
     const hover = await chrome<Record<string, unknown>>(
       m,
       `return (async () => {
@@ -439,8 +439,10 @@ export async function checkSleepIcon(
          await new Promise((x) => setTimeout(x, 500));
          const close = t.querySelector(".tab-close-button");
          const stack = t.querySelector(".tab-icon-stack");
+         const tr = t.getBoundingClientRect(), cr = close.getBoundingClientRect();
          const out = { hovered: t.matches(":hover"),
-           close: getComputedStyle(close).display, stack: getComputedStyle(stack).visibility };
+           close: getComputedStyle(close).display, stack: getComputedStyle(stack).visibility,
+           chipTopLeft: cr.width > 0 && cr.left + cr.width / 2 < tr.left + tr.width / 2 && cr.top + cr.height / 2 < tr.top + tr.height / 2 };
          InspectorUtils.removePseudoClassLock(t, ":hover");
          return out;
        })();`,
@@ -450,9 +452,12 @@ export async function checkSleepIcon(
       if (hover.close === "none") {
         fail("hovered in icons only, a tab shows no close button", hover);
       }
-      if (hover.stack !== "hidden") {
+      if (hover.stack !== "visible") {
+        fail("hovered in icons only, the sleeping tab hides its icon", hover);
+      }
+      if (!hover.chipTopLeft) {
         fail(
-          "hovered in icons only, the close button sits over the icon",
+          "hovered in icons only, the close chip is not in the top left corner",
           hover,
         );
       }

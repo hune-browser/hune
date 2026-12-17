@@ -17,6 +17,7 @@ import {
   withoutLook,
 } from "../looks.ts";
 import { moveTargets, sleepable } from "../menus.ts";
+import { closeClickTooEarly, cssMs } from "../closeguard.ts";
 import { savedPage, undoLabel } from "../undo.ts";
 import { DARK_ICON, iconLightness } from "../icons.ts";
 import { closedKept, keepableUrl, parseKept, withoutKept } from "../kept.ts";
@@ -279,6 +280,16 @@ function testClosedByButton() {
   assertEquals(closedByButton(undefined), false, "no options");
 }
 
+function testCloseGuard(): void {
+  assertEquals(cssMs("250ms"), 250, "ms");
+  assertEquals(cssMs(" 0.25s "), 250, "seconds");
+  assertEquals(cssMs(""), 0, "no token: no guard");
+  assertEquals(closeClickTooEarly(1000, 1100, 250), true, "100 ms: selects");
+  assertEquals(closeClickTooEarly(1000, 1350, 250), false, "350 ms: closes");
+  assertEquals(closeClickTooEarly(undefined, 1100, 250), false, "unseen");
+  assertEquals(closeClickTooEarly(1000, 1100, 0), false, "no guard");
+}
+
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
     { name: "tabs to sleep", fn: testTabsToSleep },
@@ -294,6 +305,7 @@ export async function runAllTests(): Promise<void> {
     { name: "RC6 : the undo toast's words", fn: testUndoLabel },
     { name: "RC6 : dark favicons at night", fn: testDarkIcon },
     { name: "RC6 : an undone folder's tab keeps its page", fn: testSavedPage },
+    { name: "#138 : a click too soon on the close chip", fn: testCloseGuard },
   ];
   await runTests("huneTabs.test.ts", tests);
 }
