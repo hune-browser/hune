@@ -77,6 +77,7 @@ globalThis.HuneLocales.ru = {
   "Only the active tab loads; the others wait until you open them.":
     "Загружается только активная вкладка; остальные ждут, пока вы их откроете.",
   "Default browser": "Браузер по умолчанию",
+  "Default": "По умолчанию",
   "Make default": "Сделать по умолчанию",
   "Hune is your default browser": "Hune — ваш браузер по умолчанию",
   "Pick Hune in Windows' default apps.":

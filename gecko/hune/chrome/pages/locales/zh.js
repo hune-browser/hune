@@ -76,6 +76,7 @@ globalThis.HuneLocales.zh = {
   "Only the active tab loads; the others wait until you open them.":
     "只加载当前标签页；其他标签页会等到您打开时再加载。",
   "Default browser": "默认浏览器",
+  "Default": "默认",
   "Make default": "设为默认",
   "Hune is your default browser": "Hune 是您的默认浏览器",
   "Pick Hune in Windows' default apps.":

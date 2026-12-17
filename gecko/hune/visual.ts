@@ -955,7 +955,7 @@ export const SCREENS: Screen[] = [
   {
     id: "welcome-import-browsers",
     title:
-      "Welcome, import step, the browser list (the default browser's subtitle drawn on the first tile)",
+      "Welcome, import step, the browser list (Zen is the default browser: outline and Default tag)",
     group: "pages",
     expect: { selector: ".browsers .browser", absent: "select" },
     async prep(c) {
@@ -964,14 +964,6 @@ export const SCREENS: Screen[] = [
         "return document.querySelectorAll('.browsers .browser').length > 1;",
       );
       await c.m.setContext("content");
-      // The runner's own default browser is not one of the planted ones:
-      // the subtitle the importer gives its default browser is set on the
-      // first tile to show its place (the logic is the QA check
-      // import-structure).
-      await c.m.executeScript(
-        `const s = document.querySelector(".browsers .browser .s");
-         if (s) s.textContent = "Default browser";`,
-      );
     },
   },
   ...(["firefox", "zen", "chrome", "arc"] as const).map((key): Screen => ({
@@ -1017,8 +1009,6 @@ export const SCREENS: Screen[] = [
         () =>
           c.m.executeScript(
             `document.querySelector(".browsers .browser-more")?.click();
-             const s = document.querySelector(".browsers .browser .s");
-             if (s) s.textContent = "Default browser";
              return !document.querySelector(".browsers .browser-more") &&
                document.querySelectorAll(".browsers .browser").length > 2;`,
           ),
@@ -2508,6 +2498,9 @@ async function runSession(
     await plantImportFixture(c).catch((e) =>
       console.log(`[visual] import fixture not planted: ${e}`)
     );
+    // The runner's own default browser is not a planted one: Zen is named
+    // the default, so the import lists show its outline and Default tag.
+    await setPref(c, "hune.import.defaultBrowser", "zen");
     await closeOverlays(c);
   };
   // After a Marionette read timeout the client answers out of step for the

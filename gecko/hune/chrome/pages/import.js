@@ -170,6 +170,10 @@
   // the registry; "" elsewhere or when it cannot be read. Newer Windows 11
   // builds keep the choice under UserChoiceLatest.
   function defaultBrowserKey() {
+    // Tests name the default themselves: a runner's own browser is not one
+    // of the planted ones.
+    const forced = Services.prefs.getStringPref("hune.import.defaultBrowser", "");
+    if (forced) return forced;
     if (OS !== "WINNT") return "";
     const read = (root, path, name) => {
       const key = Cc["@mozilla.org/windows-registry-key;1"].createInstance(Ci.nsIWindowsRegKey);
@@ -1623,14 +1627,17 @@
       avatar.append(neutralMark(source.name));
       browserIcon(source.key).then((url) => showLogo(avatar, url, source.key, source.name));
       const text = el("span", "imp-text");
-      text.append(el("span", "imp-name", source.name));
+      const name = el("span", "imp-name", source.name);
+      if (source.isDefault) {
+        b.dataset.default = "true";
+        name.append(el("span", "imp-tag", t("Default")));
+      }
+      text.append(name);
       const p = source.profiles[0];
       text.append(el(
         "span",
         "imp-sub",
-        source.isDefault
-          ? t("Default browser")
-          : source.profiles.length > 1
+        source.profiles.length > 1
           ? fmt("{n} profiles", { n: source.profiles.length })
           : ago(p.used) || t("Found on this computer"),
       ));
@@ -2190,12 +2197,14 @@
       b.append(
         logo,
         el("span", "name", source.name),
-        el("span", "s", source.isDefault
-          ? t("Default browser")
-          : source.profiles.length > 1
+        el("span", "s", source.profiles.length > 1
           ? fmt("{n} profiles", { n: source.profiles.length })
           : t("Main profile")),
       );
+      if (source.isDefault) {
+        b.dataset.default = "true";
+        b.append(el("span", "tag", t("Default")));
+      }
       b.addEventListener("click", () => pick(source, b));
       list.insertBefore(b, before);
     };

@@ -256,7 +256,10 @@ export async function checkImportZenSpaces(
       "hune/chrome/pages/import.js",
     ));
   const s = await start(bin, {
-    prefs: { "browser.aboutwelcome.enabled": false },
+    prefs: {
+      "browser.aboutwelcome.enabled": false,
+      "hune.import.defaultBrowser": "zen",
+    },
   });
   const { m } = s;
   let base: string | undefined;
@@ -277,29 +280,45 @@ export async function checkImportZenSpaces(
       return {
         tiles: [...document.querySelectorAll(".browsers .browser")].map((b) => ({
           key: b.dataset.key, checked: b.getAttribute("aria-checked"),
-          sub: b.querySelector(".s")?.textContent ?? "" })),
+          sub: b.querySelector(".s")?.textContent ?? "",
+          isDefault: b.dataset.default ?? null,
+          tag: b.querySelector(".tag")?.textContent ?? null })),
         more: !!document.querySelector(".browsers .browser-more"),
         rows: [...document.querySelectorAll(".what input.check")].map((i) => [i.value, i.checked]),
       };`) as {
-      tiles: Array<{ key: string; checked: string; sub: string }>;
+      tiles: Array<{
+        key: string;
+        checked: string;
+        sub: string;
+        isDefault: string | null;
+        tag: string | null;
+      }>;
       more: boolean;
       rows: Array<[string, boolean]>;
     };
     d.list = list;
-    const defaultTile = list.tiles.find((t) => t.sub === "Default browser");
-    d.defaultBrowser = defaultTile?.key ?? null;
-    // The runner's own default browser (not planted) changes nothing here;
-    // one of the planted ones as default would, so it is only recorded.
-    if (!defaultTile || !["firefox", "zen"].includes(defaultTile.key)) {
-      if (list.tiles[0]?.key !== "zen" || list.tiles[0]?.checked !== "true") {
-        bad("Zen, used today, is not first and chosen", list);
-      }
-      if (list.tiles.some((t) => t.key === "firefox") || !list.more) {
-        bad(
-          "a Firefox not used for 200 days is not behind Show all browsers",
-          list,
-        );
-      }
+    // Zen is named the default browser: its tile alone carries the tag,
+    // and it is first and chosen.
+    const tagged = list.tiles.filter((t) => t.isDefault === "true");
+    d.defaultBrowser = tagged[0]?.key ?? null;
+    if (
+      tagged.length !== 1 || tagged[0].key !== "zen" ||
+      tagged[0].tag !== "Default" ||
+      list.tiles.some((t) => t.key !== "zen" && t.tag)
+    ) {
+      bad(
+        "only the default browser's tile (Zen) carries the Default tag",
+        list,
+      );
+    }
+    if (list.tiles[0]?.key !== "zen" || list.tiles[0]?.checked !== "true") {
+      bad("Zen, the default browser, is not first and chosen", list);
+    }
+    if (list.tiles.some((t) => t.key === "firefox") || !list.more) {
+      bad(
+        "a Firefox not used for 200 days is not behind Show all browsers",
+        list,
+      );
     }
     const rows = Object.fromEntries(list.rows);
     if (rows.spaces !== true || rows.tabs !== false) {
