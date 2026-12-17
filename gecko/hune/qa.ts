@@ -144,6 +144,9 @@
 //               far below the threshold; the tab in front and a tab used a
 //               moment ago stay awake (v0.9 behaviour test, defect 3,
 //               hune/qa-sleep.ts).
+//   never-sleep a tab and a folder marked "Never sleep" from their menus stay
+//               loaded while an unmarked tab sleeps; the marks and the checked
+//               entry survive a restart (#223, hune/qa-never-sleep.ts).
 //   spaces-locale  hot language changes in two spaces keep every tab in its
 //               own space (v0.9 behaviour test, defect 4, hune/qa-spaces.ts).
 //   newtab-links five pages visited once each, with no bookmark, all show as
@@ -491,6 +494,7 @@ import {
 } from "./qa-startup.ts";
 import { checkFolders } from "./qa-folders.ts";
 import { checkTabSleep } from "./qa-sleep.ts";
+import { checkNeverSleep } from "./qa-never-sleep.ts";
 import {
   checkFoldersRc5,
   checkLauncherSearch,
@@ -603,6 +607,7 @@ export * from "./qa-sidebar.ts";
 export * from "./qa-chrome.ts";
 export * from "./qa-folders.ts";
 export * from "./qa-sleep.ts";
+export * from "./qa-never-sleep.ts";
 export * from "./qa-rc5tabs.ts";
 export * from "./qa-rc6sidebar.ts";
 export * from "./qa-spaces.ts";
@@ -880,6 +885,7 @@ async function main(): Promise<void> {
     await go("extensions-empty", (d, f) => checkExtensionsEmpty(bin, d, f));
     await go("folders", (d, f) => checkFolders(bin, d, f));
     await go("tab-sleep", (d, f) => checkTabSleep(bin, d, f));
+    await go("never-sleep", (d, f) => checkNeverSleep(bin, d, f));
     await go("folders-rc5", (d, f) => checkFoldersRc5(bin, d, f));
     await go("folder-kept", (d, f) => checkFolderStays(bin, d, f));
     await go("sidebar-rc6", (d, f) => checkSidebarRc6(bin, d, f));
