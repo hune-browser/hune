@@ -191,7 +191,7 @@ export async function checkNeverSleep(
              await new Promise((r) => setTimeout(r, 250));
            await new Promise((r) => setTimeout(r, 500));
          })();`,
-        [`${base}/${name}`],
+        [`${base}/${name}`, name],
       );
     }
 
