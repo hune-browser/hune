@@ -201,9 +201,9 @@ export async function checkFolderTabClose(
          const { g } = window.__qaKeep;
          const [a, b] = g.tabs.slice(1);
          gBrowser.clearMultiSelectedTabs?.();
-         gBrowser.selectedTab = g.tabs[0];
+         gBrowser.selectedTab = a;
          await wait(600);
-         TabContextMenu.contextTab = a;
+
          gBrowser.translateTabContextMenu?.();
          const menu = document.getElementById("tabContextMenu");
          const shown = new Promise((ok) => menu.addEventListener("popupshown", ok, { once: true }));
