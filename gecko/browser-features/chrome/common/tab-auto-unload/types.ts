@@ -79,8 +79,9 @@ export const MIN_MEMORY_THRESHOLD_MB = 0;
 export const MIN_INACTIVE_MINUTES = 1;
 
 /**
- * The longest delay Settings accepts: its milliseconds must fit the int pref
- * Firefox's unloader reads (a larger value wraps to a negative number there).
+ * The longest delay Settings accepts: its milliseconds must fit a signed
+ * 32-bit int (about 24.8 days), what timers and Firefox int prefs hold (a
+ * larger value wraps to a negative number).
  */
 export const MAX_INACTIVE_MINUTES = 35_791;
 

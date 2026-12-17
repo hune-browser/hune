@@ -39,7 +39,7 @@ type BrowserTab = XULElement & {
   };
 };
 
-export type ExtendedGBrowser = typeof globalThis.gBrowser & {
+type ExtendedGBrowser = typeof globalThis.gBrowser & {
   addTabsProgressListener: (listener: object) => void;
   removeTabsProgressListener: (listener: object) => void;
   prepareDiscardBrowser: (tab: BrowserTab) => Promise<void>;

@@ -232,7 +232,7 @@ export function setSleepEnabled(prefs, on) {
 
 export const SLEEP_MINUTES = [15, 30, 60];
 
-// 2147483647 ms (Firefox int pref) in whole minutes; same as MAX_INACTIVE_MINUTES in tab-auto-unload/types.ts.
+// 2147483647 ms (a signed 32-bit int, about 24.8 days) in whole minutes; same as MAX_INACTIVE_MINUTES in tab-auto-unload/types.ts.
 export const MAX_SLEEP_MINUTES = 35791;
 
 export function readSleepMinutes(prefs) {
