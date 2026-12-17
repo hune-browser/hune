@@ -1793,6 +1793,7 @@
           list.inert = false;
           go.textContent = t("Import again");
         }
+        recalculateFrecencyInBackground();
       });
     }
 

@@ -2647,3 +2647,16 @@ Deno.test("import: a slow frecency recompute runs in the background, its errors 
     throw new Error("log failed");
   });
 });
+
+Deno.test("import: both import pages start the frecency recompute after the import, never waiting for it", () => {
+  const importJs = Deno.readTextFileSync(
+    new URL("./chrome/pages/import.js", import.meta.url),
+  );
+  assertEquals(importJs.includes("await refreshFrecency"), false);
+  assertEquals(importJs.includes("await recalculator"), true);
+  // Settings (go handler) and the tour (run): one call each.
+  assertEquals(
+    importJs.split("recalculateFrecencyInBackground();").length - 1,
+    2,
+  );
+});
