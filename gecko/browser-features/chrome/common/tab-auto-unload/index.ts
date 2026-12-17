@@ -734,6 +734,7 @@ export default class TabAutoUnload extends NoraComponentBase {
       NEVER_SLEEP_EVENT,
       "TabGrouped",
       "TabUngrouped",
+      "TabMove",
       "SSTabRestoring",
     ];
     this.neverSleepListener = (event: Event) => {

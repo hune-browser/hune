@@ -304,6 +304,7 @@ export async function checkNeverSleep(
       inFolder: boolean;
       attr: string | null;
       undiscardable: boolean | null;
+      excluded: string | null;
     }>(
       m,
       `return (async () => {
@@ -311,7 +312,8 @@ export async function checkNeverSleep(
          gBrowser.ungroupTab(t);
          await new Promise((r) => setTimeout(r, 1200));
          return { inFolder: !!t.group, attr: t.getAttribute("hune-never-sleep"),
-           undiscardable: t.undiscardable ?? null };
+           undiscardable: t.undiscardable ?? null,
+           excluded: t.getAttribute("floorp-auto-unload-excluded") };
        })();`,
     );
     d.movedOut = moved;
