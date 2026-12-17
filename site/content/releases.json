@@ -1,5 +1,122 @@
 [
   {
+    "version": "1.0.2",
+    "date": "2026-12-17",
+    "summary": "Hune 1.0.2 brings a Report a problem page, the Arc import, an Interface size setting, and a round of fixes to tabs, split view and full screen.",
+    "links": {
+      "release": "https://github.com/hune-browser/hune/releases/tag/v1.0.2",
+      "run": "https://github.com/hune-browser/hune/actions/runs/50177667198",
+      "compare": "https://github.com/hune-browser/hune/compare/v1.0.1...v1.0.2"
+    },
+    "lines": [
+      {
+        "type": "added",
+        "text": "A Report a problem page. Open it from the menu, describe what went wrong, add a screenshot if you like, and send it: no GitHub account is needed and nothing leaves your computer until you press Send. The report becomes a public issue a few minutes later.",
+        "issue": 186
+      },
+      {
+        "type": "added",
+        "text": "Import from Arc (experimental). Hune reads Arc's history, spaces, pinned tabs, Favorites and folders from its install on this computer; a folder inside a folder is moved into its top-level folder, and Arc's passwords come through a CSV export. Check the result before you remove Arc.",
+        "issue": 170
+      },
+      {
+        "type": "added",
+        "text": "An Interface size setting in Settings, under Appearance. Choose Like Windows, the default, or a fixed 100, 125, 150, 175 or 200 %, applied at once. A fixed size does not follow Windows and also scales pages; Default zoom stays separate. Before, Hune only followed the Windows scale.",
+        "issue": 228
+      },
+      {
+        "type": "added",
+        "text": "Never sleep for a tab or a folder. Tick it in the tab or folder menu to keep that tab awake; a small dot marks it.",
+        "issue": 224
+      },
+      {
+        "type": "added",
+        "text": "Import from Zen (experimental) keeps its spaces, pinned tabs and folders, and tab groups from Firefox, LibreWolf and Waterfox come in as folders. Folders are one level deep, and tab groups of Chromium browsers are not imported.",
+        "issue": 170
+      },
+      {
+        "type": "changed",
+        "text": "Import lists your default browser and the ones you used most recently first, so the browser you really use is at the top.",
+        "issue": 170
+      },
+      {
+        "type": "changed",
+        "text": "From Chromium browsers Hune imports bookmarks and history. Passwords only come through the CSV export your browser can write, and cookies cannot be imported, so you sign in to your sites again.",
+        "issue": 170
+      },
+      {
+        "type": "changed",
+        "text": "Fill on a split pane now leaves the split. The tabs stay open, next to each other in the same space, as plain tabs, and the one you filled takes the whole window. Before, Fill kept the split and hid the other panes, so the other one was out of reach.",
+        "issue": 208
+      },
+      {
+        "type": "fixed",
+        "text": "Compact mode and the rest of your saved layout are on the window from its first frame. Before, Hune opened with the default layout for a moment after a restart, then switched.",
+        "issue": 213
+      },
+      {
+        "type": "fixed",
+        "text": "Ctrl+K reaches the browser's own search when the command palette is off. Before, it did nothing in full screen and was swallowed in a normal window.",
+        "issue": 214
+      },
+      {
+        "type": "fixed",
+        "text": "A split view's tabs line up with the other tabs in the sidebar. Before, their icons sat 10 pixels to the right, and were clipped in the icons-only sidebar.",
+        "issue": 215
+      },
+      {
+        "type": "fixed",
+        "text": "A click meant to select a tab no longer closes it. In the full sidebar the close button shows after a short rest on the row. In the icons-only sidebar the tab in front shows a close mark after a rest, and other tabs get a small close disc in a corner, like the sleep and sound discs. Before, the button could take the click.",
+        "issue": 177
+      },
+      {
+        "type": "fixed",
+        "text": "Hune's tab sleeping follows the delay and the exceptions set in Settings, and pinned tabs never sleep. Before, tabs could sleep at another moment than Settings said. The browser's own low-memory unloading does not follow the delay and keeps a fixed 30 minutes.",
+        "issue": 179
+      },
+      {
+        "type": "fixed",
+        "text": "A tab inside a folder can be closed again. The x on the tab still puts it to sleep in its folder; Close Tab and Ctrl+W close it, and Ctrl+Shift+T brings it back into the folder. Before, nothing could close it.",
+        "issue": 218
+      },
+      {
+        "type": "fixed",
+        "text": "Picking a tab from another space in tab search switches to that space. Before, Hune stayed in the space you were in.",
+        "issue": 220
+      },
+      {
+        "type": "fixed",
+        "text": "In full screen (F11), a split view shows the selected pane alone, filling the window, and leaving full screen brings the split back. Before, both panes and their tools stayed on screen.",
+        "issue": 208
+      },
+      {
+        "type": "fixed",
+        "text": "The zoom button in the address bar compares pages with your default zoom. Before, with a default of 200 %, every page showed 200 %.",
+        "issue": 227
+      },
+      {
+        "type": "changed",
+        "text": "The update card is smaller and calmer, still at the bottom right: no notes preview, no Later while the download runs, and a failed update says Hune will try again at the next start, with a Try again button.",
+        "issue": 236
+      },
+      {
+        "type": "changed",
+        "text": "In Import, the default browser's tile carries a Default tag, and the outline only marks the browser you have chosen.",
+        "issue": 233
+      },
+      {
+        "type": "fixed",
+        "text": "Tab icons are sharp at fractional interface scales such as 90 %. Before, they were drawn stretched and looked blurry.",
+        "issue": 150
+      },
+      {
+        "type": "fixed",
+        "text": "Right after an import, the address bar completes the sites you type most. Before, it could take a long while to learn them.",
+        "issue": 170
+      }
+    ]
+  },
+  {
     "version": "1.0.1",
     "date": "2026-12-13",
     "summary": "Hune 1.0.1 moves Hune to Firefox 162.0 and Floorp 12.21.5. Nothing else changes: same interface, same settings, same profile. The installer is not code-signed yet: Windows SmartScreen warns, and the SHA-256 of each file is on the release page.",
