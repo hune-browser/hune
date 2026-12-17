@@ -18,6 +18,7 @@ import {
   registerFirstPaint,
   seedWindowSize,
   syncChromeScheme,
+  watchEarlyLayout,
 } from "../../chrome/common/hune-theme/early.ts";
 
 interface ScreenLike {

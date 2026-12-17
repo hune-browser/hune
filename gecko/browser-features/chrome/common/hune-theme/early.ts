@@ -130,6 +130,9 @@ export function applyEarlyLayout(
   );
 }
 
+/** Held for the session: the window watcher does not keep an observer alive. */
+const watchers: unknown[] = [];
+
 /** Starts the early layout for every browser window opened from now on. */
 export function watchEarlyLayout(
   ww: {
@@ -139,8 +142,8 @@ export function watchEarlyLayout(
   },
   prefs: Parameters<typeof applyEarlyLayout>[1],
 ): void {
-  ww.registerNotification({
-    observe(subject, topic) {
+  const observer = {
+    observe(subject: unknown, topic: string) {
       if (topic !== "domwindowopened") return;
       const win = subject as {
         document: {
@@ -161,7 +164,9 @@ export function watchEarlyLayout(
         }
       }, { once: true });
     },
-  });
+  };
+  watchers.push(observer);
+  ww.registerNotification(observer);
 }
 
 /**
