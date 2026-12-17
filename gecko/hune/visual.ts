@@ -947,10 +947,19 @@ export const SCREENS: Screen[] = [
         "return !!document.querySelector('.browsers .browser-more');",
       );
       await c.m.setContext("content");
-      await c.m.executeScript(
-        `document.querySelector(".browsers .browser-more").click();
-         const s = document.querySelector(".browsers .browser .s");
-         if (s) s.textContent = "Default browser";`,
+      // The list is drawn again while the step enters: click when the
+      // card is there, until the tiles of the other browsers show.
+      await poll(
+        () =>
+          c.m.executeScript(
+            `document.querySelector(".browsers .browser-more")?.click();
+             const s = document.querySelector(".browsers .browser .s");
+             if (s) s.textContent = "Default browser";
+             return !document.querySelector(".browsers .browser-more") &&
+               document.querySelectorAll(".browsers .browser").length > 2;`,
+          ),
+        Boolean,
+        10,
       );
     },
   },
