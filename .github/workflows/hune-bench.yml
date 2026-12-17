@@ -238,7 +238,7 @@ jobs:
           } else {
             gh release download $env:HUNE_TAG -R ${{ github.repository }} -p '*portable.zip' -D "$env:BENCH\dl\hune"
           }
-          $zip = Get-ChildItem "$env:BENCH\dl\hune" -Recurse -Filter *portable*.zip | Select-Object -First 1
+          $zip = Get-ChildItem "$env:BENCH\dl\hune" -Recurse -File -Filter *portable*.zip | Select-Object -First 1
           Expand-Archive $zip.FullName "$env:BENCH\hune"
           $exe = Get-ChildItem "$env:BENCH\hune" -Recurse -Filter hune.exe | Select-Object -First 1
           if (-not $exe) { throw "hune.exe not in $($zip.Name)" }
