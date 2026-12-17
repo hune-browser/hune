@@ -18,8 +18,8 @@ import {
   ACTOR_CHILD,
   ACTOR_NAME,
   ACTOR_PARENT,
-  INDICATOR_ID,
   defaultZoom,
+  INDICATOR_ID,
   indicatorLabel,
   MENU_ITEM_ID,
   SCALE_EVENT,
@@ -220,6 +220,11 @@ export default class HuneZoom extends NoraComponentBase {
         if (subject === win.gBrowser?.selectedBrowser) {
           readBase();
           show();
+          // A new document has a new actor: it learns the default here.
+          actorOf(win.gBrowser?.selectedBrowser)?.full(
+            win.ZoomManager?.zoom ?? 1,
+            base,
+          );
         }
       },
     };

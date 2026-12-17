@@ -35,6 +35,7 @@ export class HuneZoomParent extends JSWindowActorParent {
       }
       if (message.data?.keep) win.FullZoom?.setZoom(level, browser);
       else zm.setZoomForBrowser(browser, level);
+      // No default here: the page keeps the one it was last told.
       this.full(zm.getZoomForBrowser(browser));
       return;
     }

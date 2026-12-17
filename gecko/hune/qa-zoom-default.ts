@@ -138,6 +138,14 @@ export async function checkZoomDefault(
     d.zoomInByCommand = true;
     await chrome(`goDoCommand("cmd_fullZoomEnlarge"); return true;`);
   };
+  // One notch of Ctrl+wheel out, as the wheel sends it.
+  const wheelOut = () =>
+    chrome(
+      `const b = gBrowser.selectedBrowser.getBoundingClientRect();
+      window.windowUtils.sendWheelEvent(b.left + 300, b.top + 200, 0, 3, 0,
+        WheelEvent.DOM_DELTA_LINE, Ci.nsIDOMWindowUtils.MODIFIER_CONTROL, 0, 1, 0);
+      return true;`,
+    );
   const shot = async (name: string) => {
     try {
       Deno.mkdirSync(path.join(OUT, "shots"), { recursive: true });
@@ -180,6 +188,18 @@ export async function checkZoomDefault(
       // A page opened later still sits at the default.
       await open(`${site.origin}/p${++n}`);
       await read(`${percent}:next`, { zoom: base, hidden: true });
+      // A zoom out by the wheel, on a document loaded at the default:
+      // Escape goes back to the default.
+      await wheelOut();
+      const out = await read(`${percent}:wheel`, {
+        zoom: base - 0.1,
+        hidden: false,
+      });
+      if (out.zoom >= base - 0.01) {
+        bad(`${percent}:wheel did not zoom out`, out);
+      }
+      await key("Escape", "Escape", "ESCAPE");
+      await read(`${percent}:escape`, { zoom: base, hidden: true });
       if (percent === 200) {
         for (const theme of ["day", "night"]) {
           await chrome(
