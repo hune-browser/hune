@@ -279,12 +279,14 @@ async function singles(
   const judged = judgeSingles(log, clicks, on);
   d[label] = { at: screen, raised, ...judged, log: log.slice(0, 80) };
   if (fromOther) {
-    // The window really was behind before each click, and came back.
-    const blurs = log.filter((e) => e.t === "blur").length;
-    if (raised.some((r) => r !== "front") || blurs < clicks) {
+    // The window really was behind before each click, and each click
+    // brought it back: the page gets its focus back once per click (the
+    // first blur may come before the log is cleared, run 49939470652).
+    const focuses = log.filter((e) => e.t === "focus").length;
+    if (raised.some((r) => r !== "front") || focuses < clicks) {
       fail(
         `${label}: the window was not behind another one before each click`,
-        { raised, blurs },
+        { raised, focuses },
       );
     }
   }
