@@ -60,6 +60,7 @@ export interface SplitTabs {
   split: { row: Box; icon: Box }[];
   gaps: { loose: number | null; above: number | null; below: number | null };
   cardBg: string;
+  dbg?: unknown;
   link: { content: string; w: number; h: number; bg: string } | null;
   radius: number;
   looseRadius: number;
@@ -93,6 +94,7 @@ export const MEASURE = `
   return {
     gaps,
     cardBg,
+    dbg: wrapper ? (() => { const a = wrapper.querySelector(".tabbrowser-tab"); const c = getComputedStyle(a), w = getComputedStyle(wrapper); const h = a.getBoundingClientRect().height; return { tabPad: c.paddingTop + "/" + c.paddingBottom, tabMargin: c.marginTop + "/" + c.marginBottom, tabH: h, wrapPad: w.paddingTop + "/" + w.paddingBottom, gap: w.rowGap, display: w.display }; })() : null,
     link: link ? { content: link.content, w: parseFloat(link.width) || 0, h: parseFloat(link.height) || 0, bg: link.backgroundColor } : null,
     list: r(document.getElementById("tabbrowser-arrowscrollbox") || strip),
     wrapper: wrapper ? r(wrapper) : null,

@@ -1419,6 +1419,7 @@
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-split-view-wrapper .tabbrowser-tab {
   padding-block: 1px !important; /* the tile hugs the card: 1 px, like the rows of the full list */
+  margin-block: 0 !important;
   margin-inline: calc(-1 * var(--split-view-wrapper-padding, 3px)) !important;
   padding-inline: 0 !important;
 }
