@@ -7,7 +7,7 @@
 //                      results (same edges, colour, rounding), no focus
 //                      ring cut where the results begin (C4); Ctrl+T's field
 //                      42 % wide, 48 px high (C4).
-//   compact-restore    the saved compact mode is on a window from its first frame (#125).
+//   compact-restore    the saved layout (compact, address position, top bar, night, icons only) is on a window from its first frame, never the default one (#125).
 //   compact-start      off, icons only and sidebar hidden: the first bookmark
 //                      starts at the page card; with the sidebar hidden no
 //                      sidebar button and the bar's first button at the
@@ -612,21 +612,44 @@ export async function checkBookmarkIcons(
   );
 }
 
-interface FirstFrame {
-  atLoad: {
-    compact: string | null;
-    mode: string | null;
-    themed: boolean;
-    sidebar: string;
-  };
-  after: { compact: string | null; mode: string | null; sidebar: number };
+interface Frame {
+  compact: string | null;
+  mode: string | null;
+  sidebarMode: string | null;
+  urlbar: string | null;
+  topbar: string | null;
+  themed: boolean;
+  theme: string | null;
+  bg: string;
+  toolbox: string;
+  sidebar: string;
+  iconsOnly: boolean;
 }
 
+interface FirstFrame {
+  atLoad: Frame | null;
+  after: Frame;
+}
+
+const FRAME = `
+  const r = win.document.documentElement;
+  const tabs = win.document.getElementById("tabbrowser-tabs");
+  const vis = (id) => win.getComputedStyle(win.document.getElementById(id)).visibility;
+  return { compact: r.getAttribute("hune-compact"), mode: r.getAttribute("hune-compact-mode"),
+    sidebarMode: r.getAttribute("hune-compact-sidebar"), urlbar: r.getAttribute("hune-urlbar-position"),
+    topbar: r.getAttribute("hune-topbar-mode"), themed: r.hasAttribute("hune-theme"),
+    theme: r.getAttribute("hune-theme"), bg: win.getComputedStyle(r).backgroundColor,
+    toolbox: vis("navigator-toolbox"), sidebar: vis("sidebar-container"),
+    iconsOnly: tabs?.getAttribute("orient") === "vertical" && !tabs.hasAttribute("expanded") };
+`;
+
 /**
- * #125: the saved compact choice is on a window from its first frame, not
- * only once the theme feature has run. A real restart (compact set, quit,
- * same profile), then a new window whose root is read as its document loads
- * and again once the theme is set.
+ * #125: the saved layout is on a window from its first frame, not only once
+ * the theme feature has run, and Firefox's default layout is never shown
+ * first. A real restart (compact, address in the sidebar, reduced top bar,
+ * night, icons only; quit; same profile), then a new window whose root is
+ * read as its document loads (before the theme feature) and again once the
+ * theme is set.
  */
 export async function checkCompactRestore(
   bin: string,
@@ -640,11 +663,19 @@ export async function checkCompactRestore(
     await sleep(3000);
     await run(
       s.m,
-      `Services.prefs.setStringPref("hune.compact.mode", "left");
-       Services.prefs.setBoolPref("hune.compact.enabled", true);
-       return true;`,
+      `return (async () => {
+         const p = Services.prefs;
+         p.setStringPref("hune.theme.mode", "night");
+         p.setStringPref("hune.urlbar.position", "sidebar");
+         p.setStringPref("hune.topbar.mode", "reduced");
+         p.setStringPref("hune.compact.mode", "left");
+         p.setBoolPref("hune.compact.enabled", true);
+         const st = SidebarController.getUIState();
+         await SidebarController.updateUIState({ ...st, launcherExpanded: false });
+         return true;
+       })();`,
     );
-    await sleep(1000);
+    await sleep(2000);
   } finally {
     await quit(s);
   }
@@ -655,15 +686,14 @@ export async function checkCompactRestore(
     const got = await run<FirstFrame>(
       s.m,
       `return (async () => {
+         const read = (win) => { ${FRAME} };
          let atLoad = null;
          const obs = { observe(win, topic) {
            if (topic !== "domwindowopened") return;
            win.addEventListener("DOMContentLoaded", () => {
-             const r = win.document.documentElement;
-             if (r.getAttribute("windowtype") !== "navigator:browser") return;
-             atLoad = { compact: r.getAttribute("hune-compact"), mode: r.getAttribute("hune-compact-mode"),
-               themed: r.hasAttribute("hune-theme"),
-               sidebar: win.getComputedStyle(win.document.getElementById("sidebar-container")).display };
+             if (win.document.documentElement.getAttribute("windowtype") !== "navigator:browser") return;
+             // After the other DOMContentLoaded listeners (Hune's own).
+             win.setTimeout(() => { atLoad = read(win); }, 0);
            }, { once: true });
          } };
          Services.ww.registerNotification(obs);
@@ -673,11 +703,9 @@ export async function checkCompactRestore(
          while (!win.document.documentElement.hasAttribute("hune-theme") && Date.now() < until) {
            await new Promise((ok) => setTimeout(ok, 100));
          }
-         await new Promise((ok) => setTimeout(ok, 1500));
+         await new Promise((ok) => setTimeout(ok, 2000));
          Services.ww.unregisterNotification(obs);
-         const r = win.document.documentElement;
-         const sb = win.document.getElementById("sidebar-container").getBoundingClientRect();
-         const after = { compact: r.getAttribute("hune-compact"), mode: r.getAttribute("hune-compact-mode"), sidebar: sb.right };
+         const after = read(win);
          win.close();
          return { atLoad, after };
        })();`,
@@ -693,17 +721,39 @@ export async function checkCompactRestore(
           `${THEME}/early.ts`,
         ),
       );
-    if (!got.atLoad) {
+    const at = got.atLoad;
+    if (!at) {
       bad("the new window's first load was not seen");
-    } else if (got.atLoad.compact !== "true" || got.atLoad.mode !== "left") {
-      bad(
-        "a window opens without the saved compact mode and shows the normal layout first",
-      );
-    } else if (got.atLoad.sidebar !== "none") {
-      bad("the sidebar shows in the first frame of a compact window");
+    } else {
+      const want: [string, unknown, unknown][] = [
+        ["compact", at.compact, "true"],
+        ["compact mode", at.mode, "left"],
+        ["address position", at.urlbar, "sidebar"],
+        ["top bar mode", at.topbar, "reduced"],
+      ];
+      for (const [name, have, expected] of want) {
+        if (have !== expected) {
+          bad(
+            `the first frame has no saved ${name} (${have}), so the default layout shows first`,
+          );
+        }
+      }
+      if (!at.themed && (at.toolbox !== "hidden" || at.sidebar !== "hidden")) {
+        bad(
+          "Firefox's default toolbars and sidebar show in the first frame, before Hune's layout",
+        );
+      }
+      if (!at.themed && at.bg !== "rgb(18, 16, 22)") {
+        bad(`the night window's first frame is not the night frame (${at.bg})`);
+      }
     }
-    if (got.after?.compact !== "true") {
-      bad("the saved compact mode is gone once the window has loaded");
+    const a = got.after;
+    if (
+      a.compact !== "true" || a.urlbar !== "sidebar" ||
+      a.topbar !== "reduced" ||
+      a.theme !== "night" || !a.iconsOnly
+    ) {
+      bad("a saved layout setting is gone once the window has loaded");
     }
   } finally {
     await quit(s);

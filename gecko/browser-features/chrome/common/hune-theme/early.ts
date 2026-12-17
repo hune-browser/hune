@@ -11,6 +11,8 @@
 import {
   parseCompactMode,
   parseMode,
+  parseTopbarMode,
+  parseUrlbarPosition,
   SITES_FOLLOW_PREF,
   sitesScheme,
 } from "./controller.ts";
@@ -19,6 +21,9 @@ import {
   COMPACT_MODE_ATTR,
   COMPACT_MODE_PREF,
   COMPACT_PREF,
+  COMPACT_SIDEBAR_ATTR,
+  COMPACT_SIDEBAR_PREF,
+  parseCompactSidebar,
 } from "./types.ts";
 
 export const TOOLBAR_THEME_PREF = "browser.theme.toolbar-theme";
@@ -76,13 +81,18 @@ export function firstPaintCss(mode: unknown = "system"): string {
   // Compact mode that hides the sidebar: the first frame has no sidebar
   // either (the attributes come from watchEarlyLayout), not Firefox's own
   // until the theme feature lays Hune's out (#125).
+  // The default layout (Firefox's sidebar and toolbars) is never shown: the
+  // first frames are the frame's colour, then Hune's layout in the saved
+  // state. A window whose theme feature fails shows its bars after 4 s.
+  const hide =
+    `${root} :is(#navigator-toolbox,#sidebar-container,#sidebar-launcher-splitter){visibility:hidden;animation:hune-reveal 0s 4s forwards}@keyframes hune-reveal{to{visibility:visible}}`;
   const compact =
     `${root}[${COMPACT_ATTR}="true"]:not([${COMPACT_MODE_ATTR}="top"]) #sidebar-container{display:none!important}`;
-  if (m === "day") return paint(FIRST_PAINT_DAY) + night + compact;
-  if (m === "night") return paint(FIRST_PAINT_NIGHT) + compact;
+  if (m === "day") return paint(FIRST_PAINT_DAY) + night + compact + hide;
+  if (m === "night") return paint(FIRST_PAINT_NIGHT) + compact + hide;
   return paint(FIRST_PAINT_DAY) +
     `@media (prefers-color-scheme:dark){${paint(FIRST_PAINT_NIGHT)}}` + night +
-    compact;
+    compact + hide;
 }
 
 /**
@@ -105,6 +115,18 @@ export function applyEarlyLayout(
   root.setAttribute(
     COMPACT_MODE_ATTR,
     parseCompactMode(prefs.getStringPref(COMPACT_MODE_PREF, "left")),
+  );
+  root.setAttribute(
+    COMPACT_SIDEBAR_ATTR,
+    parseCompactSidebar(prefs.getStringPref(COMPACT_SIDEBAR_PREF, "push")),
+  );
+  root.setAttribute(
+    "hune-urlbar-position",
+    parseUrlbarPosition(prefs.getStringPref("hune.urlbar.position", "top")),
+  );
+  root.setAttribute(
+    "hune-topbar-mode",
+    parseTopbarMode(prefs.getStringPref("hune.topbar.mode", "normal")),
   );
 }
 
