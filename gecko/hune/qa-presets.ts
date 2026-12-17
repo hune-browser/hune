@@ -182,6 +182,7 @@ export const ALL_CHECKS = [
   "fullscreen-keys",
   "zoom-pill-shown",
   "icon-fade",
+  "interface-scale",
   "rc17-space-picker",
   "rc17-history-panel",
   "rc17-default-bookmarks",
@@ -232,7 +233,7 @@ export const PRESETS: Record<string, RegExp[]> = {
   ],
   private: [/private/],
   theme: [
-    /tint|^mica$|glow|seamless|theme|caption|^frame|^overlays$|^popup-|^menu-hover$|transparency|fades|^icon-fade$|^rule-|^rtl-chrome$|^chrome-align$|^edge-distance$|gaps|spacing|^window-default$|^loading-clean$/,
+    /tint|^mica$|glow|seamless|theme|caption|^frame|^overlays$|^popup-|^menu-hover$|transparency|fades|^icon-fade$|^interface-scale$|^rule-|^rtl-chrome$|^chrome-align$|^edge-distance$|gaps|spacing|^window-default$|^loading-clean$/,
   ],
   system: [
     /^(network|prefs|offline|reminder|prelaunch|sandbox-dirs|migration|no-dev-urls|adblock-unpinned|budget|media|tab-sleep|startup-theme)$/,

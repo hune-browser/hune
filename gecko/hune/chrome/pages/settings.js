@@ -159,6 +159,18 @@
     close: '<path d="M4 4l8 8M12 4l-8 8"/>',
   };
 
+  const DEV_PX = "layout.css.devPixelsPerPx";
+  // -1 (unset) is Gecko's own "follow the display's scale"; a number pins
+  // the scale of every window, as a fraction (1.25 is 125 %).
+  function interfaceSize() {
+    const v = parseFloat(prefs.getStringPref(DEV_PX, "-1"));
+    return v > 0 ? String(Math.round(v * 100)) : "auto";
+  }
+  function setInterfaceSize(v) {
+    if (v === "auto") prefs.clearUserPref(DEV_PX);
+    else prefs.setStringPref(DEV_PX, (Number(v) / 100).toFixed(2));
+  }
+
   const SPACES_STORE_PREF = "hune.workspaces.v4.store";
   const onTop = () =>
     prefs.getStringPref("hune.urlbar.position", "top") !== "sidebar";
@@ -509,6 +521,29 @@
               pref: "hune.newtab.tasks",
               fallback: true,
               keywords: "new tab tasks todo to-do list button",
+            },
+          ],
+        },
+        {
+          title: "Size",
+          rows: [
+            {
+              kind: "select",
+              label: "Interface size",
+              hint: "Sets one fixed scale for the whole window, whatever Windows uses. Like Windows follows the display scaling.",
+              type: "custom",
+              options: [
+                ["auto", "Like Windows"],
+                ["100", "100 %"],
+                ["125", "125 %"],
+                ["150", "150 %"],
+                ["175", "175 %"],
+                ["200", "200 %"],
+              ],
+              get: interfaceSize,
+              set: setInterfaceSize,
+              watch: [DEV_PX],
+              keywords: "interface size scale zoom dpi small big 4k 2k display window",
             },
           ],
         },
