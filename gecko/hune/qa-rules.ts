@@ -236,7 +236,7 @@ const BADGE = `
     const noClose = document.createElementNS("http://www.w3.org/1999/xhtml", "style");
     noClose.textContent = ":root:root:root:root #vertical-tabs .tab-close-button { opacity: 0 !important; transition: none !important; }";
     document.documentElement.append(noClose);
-    await pause(80);
+    await pause(180);
     const without = draw();
     noClose.remove();
     let cn = 0;
