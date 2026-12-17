@@ -74,6 +74,24 @@ const PROBE = `
     const badge = tab.querySelector(".tab-icon-overlay");
     out.badge = badge && getComputedStyle(badge).display !== "none" ? box(badge) : null;
     out.tab = box(tab);
+    // Everything that paints a background in the tab, for the proof log.
+    const paints = [];
+    const walk = (root) => {
+      for (const el of [root, ...root.querySelectorAll("*")]) {
+        for (const ps of [null, "::before", "::after"]) {
+          const c = getComputedStyle(el, ps);
+          const clear = c.backgroundColor === "rgba(0, 0, 0, 0)" || c.backgroundColor === "transparent";
+          if (clear && c.backgroundImage === "none") continue;
+          if (ps && c.content === "none") continue;
+          paints.push({ el: el.localName + "." + String(el.className?.baseVal ?? el.className).slice(0, 40) + (ps ?? ""),
+            bg: c.backgroundColor, img: c.backgroundImage.slice(0, 50), box: box(el), w: c.width, h: c.height, op: c.opacity, vis: c.visibility });
+        }
+        if (el.shadowRoot) walk2(el.shadowRoot);
+      }
+    };
+    const walk2 = (sr) => { for (const el of sr.querySelectorAll("*")) { const c = getComputedStyle(el); paints.push({ el: "shadow:" + el.localName + "." + String(el.className).slice(0, 30), bg: c.backgroundColor, img: c.backgroundImage.slice(0, 50), box: box(el), op: c.opacity }); } };
+    walk(tab);
+    out.paints = paints;
     InspectorUtils.removePseudoClassLock(tab, ":hover");
     return out;
   })();`;

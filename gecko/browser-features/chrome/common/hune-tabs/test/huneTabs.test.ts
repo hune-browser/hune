@@ -290,6 +290,7 @@ function testCloseGuard(): void {
   assertEquals(closeClickTooEarly(1000, 1100, 250), true, "100 ms: selects");
   assertEquals(closeClickTooEarly(1000, 1350, 250), false, "350 ms: closes");
   assertEquals(closeClickTooEarly(undefined, 1100, 250), false, "unseen");
+  assertEquals(closeClickTooEarly(1000, 1100, 0), false, "no guard");
 }
 
 export async function runAllTests(): Promise<void> {
