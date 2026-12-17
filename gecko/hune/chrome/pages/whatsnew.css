@@ -73,8 +73,7 @@ body.wn-page {
   text-decoration-color: currentColor;
 }
 
-.wn-page a:focus-visible,
-.wn-button:focus-visible {
+.wn-page a:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
@@ -93,6 +92,9 @@ body.wn-page {
 
 .wn-rows {
   display: grid;
+  /* The label column is as wide as the longest label, the bullets follow. */
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 20px;
 }
 
 .wn-rows[hidden],
@@ -104,8 +106,9 @@ body.wn-page {
 
 .wn-row {
   display: grid;
-  grid-template-columns: 116px minmax(0, 1fr);
-  gap: 8px 24px;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  gap: 8px 20px;
   padding: 24px 0;
   border-bottom: 1px solid var(--border);
 }
@@ -174,27 +177,8 @@ body.wn-page {
   font-size: 17px;
 }
 
-.wn-actions {
-  display: flex;
-  margin-top: 28px;
-}
-
-.wn-button {
-  appearance: none;
-  border: 0;
-  border-radius: 999px;
-  padding: 10px 22px;
-  background: var(--text);
-  color: var(--bg);
-  font: 600 14px/1 "Red Hat Display", system-ui, sans-serif;
-  cursor: pointer;
-}
-
-.wn-button:hover {
-  opacity: .88;
-}
-
 @media (max-width: 560px) {
+  .wn-rows,
   .wn-row {
     grid-template-columns: minmax(0, 1fr);
   }

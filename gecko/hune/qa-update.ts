@@ -25,7 +25,7 @@
 //   swaps the changed files, the new Hune starts, reports version qa.2 and
 //   "update installed", and leaves nothing behind;
 // - that new Hune opens about:whatsnew once with the signed notes (#182),
-//   keeps them until Continue, and Continue closes the page and clears them.
+//   as a list of typed rows with three links and no button, and keeps them.
 //
 // Windows only (the install script is a cmd script).
 
@@ -814,7 +814,7 @@ export async function checkUpdatePopup(
       d.restartedConsole = done;
       d.restartedCard = await n.executeScript(CARD);
       // What's new (#182): the page opens once after the update, shows the
-      // signed notes (typed rows, three links), keeps them until Continue, and Continue clears them and goes to the new tab.
+      // signed notes (typed rows, three links) and keeps them.
       const tabs = () =>
         n.executeScript(
           "return gBrowser.tabs.map((t) => t.linkedBrowser.currentURI.spec);",
@@ -886,7 +886,7 @@ export async function checkUpdatePopup(
         }
         if (!stored.includes(NEW)) {
           bad(
-            "the notes were cleared before Continue was pressed",
+            "the saved notes were cleared by showing the page",
             stored,
             "visible bug",
           );
@@ -903,25 +903,6 @@ export async function checkUpdatePopup(
             path.join(shots, `whatsnew-${theme}-en.png`),
             await n.takeScreenshot({ full: false }),
           ).catch(() => {});
-        }
-        await n.executeScript(
-          'document.getElementById("wn-continue").click(); return true;',
-        );
-        await n.setContext("chrome");
-        const closed = await poll(
-          tabs,
-          (l) => !l.includes("about:whatsnew"),
-          20,
-        );
-        const after = await n.executeScript(
-          'return Services.prefs.getStringPref("hune.update.notes", "");',
-        ) as string;
-        d.whatsNewAfterContinue = { closed: !!closed, notes: after };
-        if (!closed) {
-          bad("Continue did not leave What's new for the new tab", "tab open");
-        }
-        if (after) {
-          bad("Continue left the saved notes behind", after, "cosmetic");
         }
       }
       try {

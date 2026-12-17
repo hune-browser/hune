@@ -87,9 +87,11 @@ on top and why.
    "Changed". When nothing was saved (an update from a version that did not
    save the notes, a manual install) it uses the notes built into this
    version (`HuneReleaseNotes.mjs`, written by `deno task release`; no
-   workflow run link), else just the new version. "Continue" clears the
-   saved notes (only this version's) and goes to the new tab; the version
-   is recorded so the page never opens again for that version.
+   workflow run link), else just the new version. The page is only the
+   list (no button): the saved notes stay until the next release replaces
+   them, and the version is recorded so the page never opens again for that
+   version. Its rows come from one `{ links, lines }` object per release, so
+   the same data can later feed a site page of every release.
    `hune.whatsNew.enabled` (default true) turns the page off: the version
    is still recorded and no notes are saved.
 

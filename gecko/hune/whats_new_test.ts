@@ -6,7 +6,6 @@ import { assert, assertEquals } from "@std/assert";
 import { validChanges } from "./chrome/modules/HuneUpdateCore.mjs";
 import {
   ENABLED_PREF,
-  mayClearNotes,
   NOTES_PREF,
   parseStoredNotes,
   SEEN_PREF,
@@ -146,13 +145,6 @@ Deno.test("what's new: turned off, nothing opens, the version is recorded, the n
   assertEquals(on.show, true);
 });
 
-Deno.test("what's new: Continue clears only the notes of its own version", () => {
-  assertEquals(mayClearNotes(JSON.stringify(NOTES), "1.0.2"), true);
-  assertEquals(mayClearNotes(JSON.stringify(NOTES), "1.0.3"), false);
-  assertEquals(mayClearNotes("", "1.0.2"), false);
-  assertEquals(mayClearNotes("not json", "1.0.2"), false);
-});
-
 Deno.test("what's new: the switch is a documented pref the startup and the updater pass on", async () => {
   assertEquals(ENABLED_PREF, "hune.whatsNew.enabled");
   const read = (f: string) => Deno.readTextFile(new URL(f, import.meta.url));
@@ -165,17 +157,6 @@ Deno.test("what's new: the switch is a documented pref the startup and the updat
   assert((await read("./chrome/modules/HuneUpdate.sys.mjs")).includes(
     "getBoolPref(PREF_WHATS_NEW, true)",
   ));
-});
-
-Deno.test("what's new: the notes are cleared at Continue, not when the page opens", async () => {
-  const script = await Deno.readTextFile(
-    new URL("./chrome/pages/whatsnew.js", import.meta.url),
-  );
-  const click = script.indexOf('addEventListener("click"');
-  const clear = script.indexOf("clearUserPref");
-  assert(click > 0 && clear > click);
-  assert(script.includes("mayClearNotes("));
-  assertEquals(script.split("clearUserPref").length - 1, 1);
 });
 
 Deno.test("what's new: the page, route, manifest and prefs are wired", async () => {
@@ -192,7 +173,7 @@ Deno.test("what's new: the page, route, manifest and prefs are wired", async () 
   const script = await Deno.readTextFile(
     new URL("./chrome/pages/whatsnew.js", import.meta.url),
   );
-  assert(script.includes("whatsNewPage(") && script.includes("clearUserPref"));
+  assert(script.includes("whatsNewPage("));
   const routes = await Deno.readTextFile(
     new URL(
       "../browser-features/chrome/common/hune-pages/url.ts",
@@ -313,10 +294,10 @@ Deno.test("release page: the page draws rows, three links, the date and the repo
       "If you encounter any issues, please report them on {link}.",
       "the Report a problem page",
       "about:hune-feedback",
-      'location.href = "about:newtab"',
     ]
   ) assert(script.includes(s), s);
-  assert(!script.includes("removeTab"));
+  // No Continue button: the page is the list, nothing to clear or leave.
+  assert(!script.includes("wn-continue") && !script.includes("clearUserPref"));
 });
 
 Deno.test("release page: the build's own notes are valid, and are the lines of docs/notes-<version>.md", async () => {

@@ -145,14 +145,6 @@ export function whatsNewPlan(opts) {
   };
 }
 
-/**
- * Whether Continue may clear the saved notes: only the ones of this very
- * version. A newer offer that overwrote the pref meanwhile is left alone.
- */
-export function mayClearNotes(storedText, version) {
-  return parseStoredNotes(storedText)?.version === version;
-}
-
 const DEFAULT_REPO = "https://github.com/hune-browser/hune";
 
 /**

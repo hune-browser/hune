@@ -161,21 +161,4 @@
     );
     generic.hidden = false;
   }
-
-  const button = document.getElementById("wn-continue");
-  button.textContent = t("Continue");
-  button.addEventListener("click", () => {
-    // The notes are kept until the user has seen them.
-    // Only this version's: a newer offer may have replaced them meanwhile.
-    if (
-      core.mayClearNotes(
-        Services.prefs.getStringPref(core.NOTES_PREF, ""),
-        VERSION,
-      )
-    ) {
-      Services.prefs.clearUserPref(core.NOTES_PREF);
-    }
-    location.href = "about:newtab";
-  });
-  button.focus({ preventScroll: true });
 })();
