@@ -186,6 +186,8 @@
 //               the user stays in it asleep, "Delete tab" closes it; one
 //               selected pill in the folder's hue; the split's columns,
 //               rows and grid chooser.
+//   split-tabs  a split's tabs in the tab list (hune/qa-splittabs.ts, #161):
+//               favicons on the loose tabs' column, card inside the list.
 //   labels-after-toggle, space-arrow, narrow-sidebar, compact-rings,
 //   compact-float  Thomas's RC12 test (RC13, hune/qa-rc13.ts): the
 //               sidebar's words and icons drawn within 500 ms of every
@@ -447,6 +449,7 @@ import {
   checkFolderSelected,
   checkSplitLayouts,
 } from "./qa-rc10d.ts";
+import { checkSplitTabs } from "./qa-splittabs.ts";
 import { startGuard } from "./qa-sandbox.ts";
 import {
   checkCompactReveal,
@@ -888,6 +891,7 @@ async function main(): Promise<void> {
     await go("folder-close-keeps", (d, f) => checkFolderCloseKeeps(bin, d, f));
     await go("folder-selected", (d, f) => checkFolderSelected(bin, d, f));
     await go("split-layouts", (d, f) => checkSplitLayouts(bin, d, f));
+    await go("split-tabs", (d, f) => checkSplitTabs(bin, d, f));
     await go(
       "labels-after-toggle",
       (d, f) => checkLabelsAfterToggle(bin, d, f),
