@@ -40,6 +40,7 @@ const OPENS: Record<string, string> = {
   config: "about:config",
   translations: "about:translations",
   test: "about:hune-test",
+  whatsnew: "about:whatsnew",
   newtab: "about:newtab",
   welcome: "about:welcome",
   hub: "about:settings",
@@ -196,6 +197,7 @@ Deno.test("CA-02 : every Hune page file exists and is registered at startup", ()
     usage: "memory.html",
     "hune-feedback": "feedback.html",
     "hune-test": "hune-test.html",
+    whatsnew: "whatsnew.html",
   });
   for (const file of new Set(Object.values(pages))) {
     const html = read(`hune/chrome/pages/${file}`);

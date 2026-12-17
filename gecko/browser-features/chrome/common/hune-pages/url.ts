@@ -62,6 +62,7 @@ export const HUNE_ROUTES: Record<string, HuneRoute> = {
   // hune://translations, never as about:translations.
   translations: { about: "about:translations" },
   test: { about: "about:hune-test", file: "hune-test.html" },
+  whatsnew: { about: "about:whatsnew", file: "whatsnew.html", hidden: true },
   newtab: { about: "about:newtab", hidden: true },
   welcome: { about: "about:welcome", hidden: true },
 };

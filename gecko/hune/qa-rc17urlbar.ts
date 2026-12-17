@@ -406,11 +406,23 @@ async function openField(m: M, how: string, layout: Layout): Promise<boolean> {
     await pointer(m, [moveTo(720, 2), moveTo(722, 1, 400)]);
     await sleep(1100);
   }
-  const b = await run<B | null>(
-    m,
-    `const e = document.getElementById("urlbar-input"); const b = e.getBoundingClientRect();
-     return b.width ? { l: b.left, t: b.top, r: b.right, b: b.bottom } : null;`,
-  );
+  // The bar slides in over a moment: read the field again until its centre and
+  // its left words (the point the typed check tests) both sit under the field,
+  // then click where it is now. It still clicks if it never settles, so the
+  // fault shows.
+  let b: B | null = null;
+  for (let i = 0; i < 20; i++) {
+    const r = await run<{ b: B | null; ok: boolean }>(
+      m,
+      `const e = document.getElementById("urlbar-input"); const b = e.getBoundingClientRect();
+       if (!b.width) return { b: null, ok: false };
+       const under = (x) => { const h = document.elementFromPoint(x, b.top + b.height / 2); return !!h && (h === e || !!h.closest?.(".urlbar-input-container")); };
+       return { b: { l: b.left, t: b.top, r: b.right, b: b.bottom }, ok: under(b.left + b.width / 2) && under(b.left + Math.min(10, b.width / 2)) };`,
+    );
+    b = r.b;
+    if (r.ok) break;
+    await sleep(150);
+  }
   if (!b || b.t < 0 || b.b > 900) return false;
   await clickAt(m, (b.l + b.r) / 2, (b.t + b.b) / 2);
   await sleep(700);
@@ -485,6 +497,74 @@ export async function checkUrlbarTyped(
       });
     }
   }
+}
+
+// ------------------------------------------------------------ fullscreen-keys
+
+/** What the window shows once a key has been pressed in full screen. */
+const FS_STATE = `
+  const u = document.getElementById("urlbar-input").getBoundingClientRect();
+  return {
+    fullScreen: window.fullScreen,
+    focused: gURLBar.focused,
+    field: u.width > 0 && u.top >= 0 && u.bottom <= innerHeight,
+    launcher: document.documentElement.hasAttribute("hune-launcher"),
+  };`;
+
+/**
+ * #137: in the window's full screen, Ctrl+T and Ctrl+K bring the window back
+ * and then do their work (the launcher's field takes focus); Ctrl+L stays in
+ * full screen, where Firefox shows the toolbars when the field takes focus.
+ */
+export async function checkFullscreenKeys(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const bad = (what: string, got: unknown) =>
+    f.push(
+      finding(
+        "fullscreen-keys",
+        what,
+        JSON.stringify(got).slice(0, 2000),
+        "visible bug",
+        "gecko/browser-features/chrome/common/hune-theme/fullscreen.ts",
+      ),
+    );
+  await withHune(bin, { "hune.urlbar.position": "top" }, async (m) => {
+    await openTab(m, "about:robots");
+    await m.setContext("chrome");
+    await sleep(1500);
+    for (const key of ["ctrl-t", "ctrl-k", "ctrl-l"]) {
+      await run(m, `window.fullScreen = true; return true;`);
+      await sleep(2000);
+      await keys(m, [key]);
+      await sleep(1800);
+      const x = await run<
+        { fullScreen: boolean; focused: boolean; field: boolean }
+      >(m, FS_STATE);
+      d[key] = x;
+      if (key === "ctrl-l") {
+        if (!x.fullScreen || !x.field || !x.focused) {
+          bad(
+            "Ctrl+L in the window's full screen: the field is not shown and focused",
+            x,
+          );
+        }
+      } else if (x.fullScreen) {
+        bad(`${key} in full screen did not leave full screen`, x);
+      } else if (key === "ctrl-t" && (!x.field || !x.focused)) {
+        bad(
+          "Ctrl+T in full screen: the field is not shown and focused after the exit",
+          x,
+        );
+      }
+      await shot(m, `fullscreen-${key}`);
+      await run(m, `window.fullScreen = false; return true;`);
+      await sleep(1200);
+      await rest(m);
+    }
+  });
 }
 
 // ------------------------------------------------------------ zoom-pill-shown

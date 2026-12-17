@@ -1066,4 +1066,8 @@ globalThis.HuneLocales.zh = {
   "Screenshot is too large. Use an image under 4 MB.": "截图过大。请使用小于 4 MB 的图片。",
   "Nickname (optional)": "昵称（可选）",
   "Shown on the public issue.": "显示在公开 issue 中。",
+
+  // what's new
+  "What's new in Hune {version}": "Hune {version} 新功能",
+  "You're now on Hune {version}.": "你现在使用的是 Hune {version}。",
 };

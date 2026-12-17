@@ -1075,4 +1075,8 @@ globalThis.HuneLocales.ru = {
   "Screenshot is too large. Use an image under 4 MB.": "Снимок экрана слишком большой. Используйте изображение меньше 4 МБ.",
   "Nickname (optional)": "Псевдоним (необязательно)",
   "Shown on the public issue.": "Показывается в публичной задаче.",
+
+  // what's new
+  "What's new in Hune {version}": "Что нового в Hune {version}",
+  "You're now on Hune {version}.": "Теперь у вас Hune {version}.",
 };

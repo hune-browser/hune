@@ -1068,4 +1068,8 @@ globalThis.HuneLocales.ja = {
   "Screenshot is too large. Use an image under 4 MB.": "スクリーンショットが大きすぎます。4 MB 未満の画像を使用してください。",
   "Nickname (optional)": "ニックネーム（任意）",
   "Shown on the public issue.": "公開 issue に表示されます。",
+
+  // what's new
+  "What's new in Hune {version}": "Hune {version} の新機能",
+  "You're now on Hune {version}.": "Hune {version} になりました。",
 };

@@ -33,6 +33,12 @@ import {
 } from "../topbar.ts";
 import { sleepingTitle } from "../sleeping-titles.ts";
 import {
+  EXIT_WAIT_MS,
+  inFullScreen,
+  inPageFullScreen,
+  leaveFullScreen,
+} from "../fullscreen.ts";
+import {
   assertEquals,
   runTests,
   type TestCase,
@@ -437,9 +443,135 @@ function testInlineSpan(): void {
   assertEquals(place.width, 618, "right to left: 80 % of the room (RC12)");
 }
 
+// A window and documents that record what leaveFullScreen does to them.
+function fullScreenFakes(opts: {
+  window?: boolean;
+  page?: boolean;
+  own?: boolean;
+  slowExit?: boolean;
+}) {
+  const log: string[] = [];
+  const listeners = new Map<string, () => void>();
+  const exitDoc = (name: string, d: { fullscreenElement: unknown }) => ({
+    get fullscreenElement() {
+      return d.fullscreenElement;
+    },
+    exitFullscreen: () => {
+      log.push(`${name} exit`);
+      d.fullscreenElement = null;
+      return opts.slowExit ? new Promise<void>(() => {}) : Promise.resolve();
+    },
+  });
+  const page = exitDoc("page", { fullscreenElement: opts.page ? {} : null });
+  const own = exitDoc("own", { fullscreenElement: opts.own ? {} : null });
+  let full = opts.window === true;
+  const win = {
+    get fullScreen() {
+      return full;
+    },
+    set fullScreen(v: boolean) {
+      log.push(`window ${v}`);
+      full = v;
+      // Gecko reports the change a moment later, after Firefox has shown the toolbars.
+      setTimeout(() => listeners.get("fullscreen")?.(), 5);
+    },
+    gBrowser: { selectedBrowser: { contentDocument: page } },
+    addEventListener: (t: string, l: () => void) => listeners.set(t, l),
+    removeEventListener: (t: string) => listeners.delete(t),
+    setTimeout: (h: () => void, ms: number) =>
+      setTimeout(h, ms) as unknown as number,
+    clearTimeout: (id: number) => clearTimeout(id),
+  };
+  return { win, own, log, listeners };
+}
+
+async function testLeaveFullScreen(): Promise<void> {
+  // #137: the page's full screen first, then the window's, each awaited.
+  const both = fullScreenFakes({ window: true, page: true });
+  const t0 = performance.now();
+  await leaveFullScreen(both.win, both.own);
+  assertEquals(
+    both.log.join(","),
+    "page exit,window false",
+    "page first, then window",
+  );
+  assertEquals(both.win.fullScreen, false, "window left");
+  assertEquals(both.listeners.size, 0, "fullscreen listener removed");
+  assertEquals(
+    performance.now() - t0 < 400,
+    true,
+    "did not wait for the timeout",
+  );
+
+  const own = fullScreenFakes({ own: true });
+  await leaveFullScreen(own.win, own.own);
+  assertEquals(
+    own.log.join(","),
+    "own exit",
+    "the chrome document's own full screen",
+  );
+
+  const none = fullScreenFakes({});
+  await leaveFullScreen(none.win, none.own);
+  assertEquals(none.log.length, 0, "nothing to leave, nothing done");
+
+  const refused = fullScreenFakes({ window: true });
+  Object.defineProperty(refused.win, "fullScreen", {
+    get: () => true,
+    set: () => {
+      throw new Error("not allowed");
+    },
+  });
+  await leaveFullScreen(refused.win, refused.own);
+  assertEquals(refused.listeners.size, 0, "a refused exit resolves at once");
+
+  const stuck = fullScreenFakes({ page: true, slowExit: true });
+  const t1 = performance.now();
+  await leaveFullScreen(stuck.win, stuck.own);
+  assertEquals(
+    performance.now() - t1 >= EXIT_WAIT_MS - 50,
+    true,
+    "an exit that never answers is waited for at most EXIT_WAIT_MS",
+  );
+}
+
+function testInFullScreen(): void {
+  const doc = (p: boolean) => fullScreenFakes({ page: p });
+  const a = doc(true);
+  assertEquals(
+    inPageFullScreen(a.win, a.own),
+    true,
+    "page",
+  );
+  assertEquals(
+    inFullScreen(a.win, a.own),
+    true,
+    "page counts",
+  );
+  const w = fullScreenFakes({ window: true });
+  assertEquals(
+    inPageFullScreen(w.win, w.own),
+    false,
+    "window only",
+  );
+  assertEquals(
+    inFullScreen(w.win, w.own),
+    true,
+    "window counts",
+  );
+  const n = fullScreenFakes({});
+  assertEquals(
+    inFullScreen(n.win, n.own),
+    false,
+    "neither",
+  );
+}
+
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
     { name: "inlineSpan (right to left)", fn: testInlineSpan },
+    { name: "leaveFullScreen", fn: testLeaveFullScreen },
+    { name: "inFullScreen", fn: testInFullScreen },
     { name: "parseMode", fn: testParseMode },
     { name: "resolveTheme", fn: testResolveTheme },
     { name: "nextMode", fn: testNextMode },

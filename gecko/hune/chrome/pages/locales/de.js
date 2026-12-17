@@ -1075,4 +1075,8 @@ globalThis.HuneLocales.de = {
   "Screenshot is too large. Use an image under 4 MB.": "Der Screenshot ist zu groß. Verwenden Sie ein Bild unter 4 MB.",
   "Nickname (optional)": "Pseudonym (optional)",
   "Shown on the public issue.": "Wird im öffentlichen Issue angezeigt.",
+
+  // what's new
+  "What's new in Hune {version}": "Neu in Hune {version}",
+  "You're now on Hune {version}.": "Du nutzt jetzt Hune {version}.",
 };

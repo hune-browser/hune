@@ -1074,4 +1074,8 @@ globalThis.HuneLocales.hi = {
   "Screenshot is too large. Use an image under 4 MB.": "स्क्रीनशॉट बहुत बड़ा है। 4 MB से छोटी छवि का उपयोग करें।",
   "Nickname (optional)": "उपनाम (वैकल्पिक)",
   "Shown on the public issue.": "सार्वजनिक issue में दिखाया जाता है।",
+
+  // what's new
+  "What's new in Hune {version}": "Hune {version} में नया क्या है",
+  "You're now on Hune {version}.": "अब आप Hune {version} पर हैं।",
 };

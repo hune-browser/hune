@@ -1074,4 +1074,8 @@ globalThis.HuneLocales.ar = {
   "Screenshot is too large. Use an image under 4 MB.": "لقطة الشاشة كبيرة جدًا. استخدم صورة أقل من 4 ميغابايت.",
   "Nickname (optional)": "اسم مستعار (اختياري)",
   "Shown on the public issue.": "يظهر في البلاغ العام.",
+
+  // what's new
+  "What's new in Hune {version}": "ما الجديد في Hune {version}",
+  "You're now on Hune {version}.": "أنت الآن على Hune {version}.",
 };

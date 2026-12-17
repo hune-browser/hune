@@ -1068,4 +1068,8 @@ globalThis.HuneLocales.ko = {
   "Screenshot is too large. Use an image under 4 MB.": "스크린샷이 너무 큽니다. 4MB 미만의 이미지를 사용하세요.",
   "Nickname (optional)": "닉네임(선택)",
   "Shown on the public issue.": "공개 이슈에 표시됩니다.",
+
+  // what's new
+  "What's new in Hune {version}": "Hune {version}의 새로운 기능",
+  "You're now on Hune {version}.": "이제 Hune {version}을 사용합니다.",
 };
