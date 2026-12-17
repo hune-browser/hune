@@ -126,6 +126,7 @@ export const ALL_CHECKS = [
   "rc10-import",
   "spaces-rc10",
   "private-spaces",
+  "tab-search-space",
   "urlbar-outline",
   "compact-start",
   "reload-place",

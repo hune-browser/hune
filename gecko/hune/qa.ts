@@ -55,6 +55,9 @@
 //               included; every surface of a private window (address field
 //               and results, tab row, menus, find bar, status line, dialogs,
 //               DevTools) dark by day and by night (hune/qa-private.ts).
+//   tab-search-space  #219: a tab picked from another space through the
+//               address bar "switch to tab" path is selected and its space
+//               shown (normal, pinned and folder tabs; hune/qa-rc10spaces.ts).
 //   spaces-rc10, private-spaces   RC10 spaces (docs/prd-rc10.md, B): the
 //               space card's three colours and angle kept on the space, the
 //               glow on its own switch, the New tab row in a blue space's
@@ -489,7 +492,11 @@ import {
 import { checkZoomSiteOwns } from "./qa-zoom-site.ts";
 import { checkBudget } from "./qa-budget.ts";
 import { checkPrivateSurfaces } from "./qa-private.ts";
-import { checkPrivateSpaces, checkSpacesRc10 } from "./qa-rc10spaces.ts";
+import {
+  checkPrivateSpaces,
+  checkSpacesRc10,
+  checkTabSearchSpace,
+} from "./qa-rc10spaces.ts";
 import {
   checkBookmarkIcons,
   checkCompactStart,
@@ -825,6 +832,7 @@ async function main(): Promise<void> {
     await go("private-surfaces", (d, f) => checkPrivateSurfaces(bin, d, f));
     await go("spaces-rc10", (d, f) => checkSpacesRc10(bin, d, f));
     await go("private-spaces", (d, f) => checkPrivateSpaces(bin, d, f));
+    await go("tab-search-space", (d, f) => checkTabSearchSpace(bin, d, f));
     await go("zoom-pill", (d, f) => checkZoomPill(bin, d, f));
     await go("shortcuts", (d, f) => checkShortcuts(bin, d, f));
     await go("compact-key", (d, f) => checkCompactKey(bin, d, f));
