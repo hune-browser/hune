@@ -33,6 +33,7 @@ import { tr } from "./locale.ts";
 import { syncChromeScheme, syncNativeFill } from "./early.ts";
 import { isUntouched } from "../hune-launcher/keys.ts";
 import { sleepingTitles } from "./sleeping-titles.ts";
+import { isEnabled as paletteEnabled } from "../command-palette/config.ts";
 import { takeKeyCommands } from "./keys.ts";
 import { applyShortcuts } from "./shortcuts.ts";
 import { alignTopBar } from "./topbar.ts";
@@ -44,6 +45,7 @@ import {
   inFullScreen,
   inPageFullScreen,
   leaveFullScreen,
+  paletteKey,
 } from "./fullscreen.ts";
 import { iconsOnlyAfterResize } from "./narrow.ts";
 import { sidebarEdgeDrag } from "./sidebar-drag.ts";
@@ -398,7 +400,8 @@ export default class HuneTheme extends NoraComponentBase {
     );
 
     // Ctrl+K: Floorp's command palette (also on F2), in place of
-    // Firefox's "web search" (the address bar, which the palette covers).
+    // Firefox's "web search" (the address bar, which the palette covers);
+    // with the palette off the key stays Firefox's.
     // Ctrl+B: compact mode, in place of the bookmarks sidebar. Pages have
     // the key first (keys.ts).
     // Both can be changed or turned off in Settings (shortcuts.ts).
@@ -407,7 +410,13 @@ export default class HuneTheme extends NoraComponentBase {
     const fsWin = win as unknown as FullScreenWindow;
     const togglePalette = () => {
       const open = () => win.dispatchEvent(new Event(PALETTE_TOGGLE_EVENT));
-      if (!inFullScreen(fsWin, document)) return open();
+      // Palette off: nothing to open, the key is Firefox's.
+      const what = paletteKey(
+        paletteEnabled(),
+        inFullScreen(fsWin, document),
+      );
+      if (what === "firefox") return false;
+      if (what === "open") return open();
       void leaveFullScreen(fsWin, document).then(open);
     };
     // Ctrl+B: shown -> sidebar hidden -> sidebar and top bar hidden ->

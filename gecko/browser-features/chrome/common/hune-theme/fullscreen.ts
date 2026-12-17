@@ -105,3 +105,18 @@ export async function leaveFullScreen(
     }
   });
 }
+
+export type PaletteKey = "open" | "leave-then-open" | "firefox";
+
+/**
+ * What Ctrl+K does: with the palette off the key is Firefox's, in any
+ * window; with it on, the palette opens, after the window has left full
+ * screen when it is in it.
+ */
+export function paletteKey(
+  paletteEnabled: boolean,
+  fullScreen: boolean,
+): PaletteKey {
+  if (!paletteEnabled) return "firefox";
+  return fullScreen ? "leave-then-open" : "open";
+}

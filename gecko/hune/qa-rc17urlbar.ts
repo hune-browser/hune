@@ -565,6 +565,92 @@ export async function checkFullscreenKeys(
       await rest(m);
     }
   });
+  await checkPaletteKey(bin, d, f);
+}
+
+/** The palette and the address field after Ctrl+K. */
+const PALETTE_STATE = `
+  return {
+    fullScreen: window.fullScreen,
+    palette: !!document.getElementById("command-palette-overlay"),
+    focused: gURLBar.focused,
+  };`;
+
+/**
+ * #137: Ctrl+K with the command palette on opens it (in full screen, after
+ * the window has left full screen); with it off the key is Firefox's: no
+ * palette, the address field takes focus. Day and night, a shot of each.
+ */
+async function checkPaletteKey(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const bad = (what: string, got: unknown) =>
+    f.push(
+      finding(
+        "fullscreen-keys",
+        what,
+        JSON.stringify(got).slice(0, 2000),
+        "visible bug",
+        "gecko/browser-features/chrome/common/hune-theme/fullscreen.ts",
+      ),
+    );
+  for (const theme of ["night", "day"]) {
+    for (const on of [true, false]) {
+      await withHune(
+        bin,
+        {
+          "hune.urlbar.position": "top",
+          "hune.theme.mode": theme,
+          "hune.commandPalette.enabled": on,
+        },
+        async (m) => {
+          await openTab(m, "about:robots");
+          await m.setContext("chrome");
+          await sleep(1500);
+          for (const fs of [false, true]) {
+            const tag = `palette-${on ? "on" : "off"}-${
+              fs ? "fullscreen" : "window"
+            }-${theme}`;
+            if (fs) {
+              await run(m, `window.fullScreen = true; return true;`);
+              await sleep(2000);
+            }
+            await keys(m, ["ctrl-k"]);
+            await sleep(2200);
+            const x = await run<
+              { fullScreen: boolean; palette: boolean; focused: boolean }
+            >(m, PALETTE_STATE);
+            d[tag] = x;
+            if (on && !x.palette) {
+              bad(`${tag}: Ctrl+K did not open the palette`, x);
+            }
+            if (on && x.fullScreen) bad(`${tag}: still in full screen`, x);
+            if (!on && x.palette) {
+              bad(`${tag}: the palette opened though it is off`, x);
+            }
+            if (!on && !x.focused) {
+              bad(
+                `${tag}: Firefox did not take the key (field not focused)`,
+                x,
+              );
+            }
+            await shot(m, tag);
+            if (x.palette) {
+              await run(
+                m,
+                `window.dispatchEvent(new Event("floorp-command-palette-toggle")); return true;`,
+              );
+            }
+            await run(m, `window.fullScreen = false; return true;`);
+            await sleep(1200);
+            await rest(m);
+          }
+        },
+      );
+    }
+  }
 }
 
 // ------------------------------------------------------------ zoom-pill-shown

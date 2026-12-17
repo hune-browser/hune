@@ -37,6 +37,7 @@ import {
   inFullScreen,
   inPageFullScreen,
   leaveFullScreen,
+  paletteKey,
 } from "../fullscreen.ts";
 import {
   assertEquals,
@@ -567,11 +568,23 @@ function testInFullScreen(): void {
   );
 }
 
+function testPaletteKey(): void {
+  assertEquals(paletteKey(true, false), "open", "palette on, window");
+  assertEquals(
+    paletteKey(true, true),
+    "leave-then-open",
+    "palette on, full screen",
+  );
+  assertEquals(paletteKey(false, false), "firefox", "palette off, window");
+  assertEquals(paletteKey(false, true), "firefox", "palette off, full screen");
+}
+
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
     { name: "inlineSpan (right to left)", fn: testInlineSpan },
     { name: "leaveFullScreen", fn: testLeaveFullScreen },
     { name: "inFullScreen", fn: testInFullScreen },
+    { name: "paletteKey", fn: testPaletteKey },
     { name: "parseMode", fn: testParseMode },
     { name: "resolveTheme", fn: testResolveTheme },
     { name: "nextMode", fn: testNextMode },
