@@ -112,21 +112,21 @@ export async function checkZoomDefault(
         { handleCompletion: () => r(true), handleError: () => r(false) }));`,
       [percent / 100],
     );
-  const key = (k: string, code: string, vk: string) =>
+  const key = (k: string, code: string, vk: string, ctrl = true) =>
     chrome(
-      `const [k, code, vk] = arguments;
+      `const [k, code, vk, ctrl] = arguments;
       window.focus();
       gBrowser.selectedBrowser.focus();
       const tip = Cc["@mozilla.org/text-input-processor;1"].createInstance(Ci.nsITextInputProcessor);
       if (!tip.beginInputTransactionForTests(window)) return false;
       const mk = (a, c, v) => new KeyboardEvent("", { key: a, code: c, keyCode: KeyboardEvent["DOM_VK_" + v] });
       const c = mk("Control", "ControlLeft", "CONTROL");
-      tip.keydown(c);
+      if (ctrl) tip.keydown(c);
       const e = mk(k, code, vk);
       tip.keydown(e); tip.keyup(e);
-      tip.keyup(c);
+      if (ctrl) tip.keyup(c);
       return true;`,
-      [k, code, vk],
+      [k, code, vk, ctrl],
     );
   // Ctrl+Plus; the command itself when this keyboard layout has no such key.
   const zoomIn = async () => {
@@ -198,7 +198,7 @@ export async function checkZoomDefault(
       if (out.zoom >= base - 0.01) {
         bad(`${percent}:wheel did not zoom out`, out);
       }
-      await key("Escape", "Escape", "ESCAPE");
+      await key("Escape", "Escape", "ESCAPE", false);
       await read(`${percent}:escape`, { zoom: base, hidden: true });
       if (percent === 200) {
         for (const theme of ["day", "night"]) {
