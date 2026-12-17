@@ -309,6 +309,33 @@ export async function checkTabCloseDelay(
       }
       await shot(m, `close-${mode}-rest`);
       if (mode === "day") {
+        // Diagnostic: which background layer of the front tab's x draws the
+        // rectangle. Each variant is shot hovered, then undone.
+        const variants: Record<string, string> = {
+          plain: "",
+          none: "background-image: none !important;",
+          sizeA: "background-size: 10px 10px, 0 0 !important;",
+          sizeB: "background-size: 0 0, 10px 10px !important;",
+        };
+        for (const [name, css] of Object.entries(variants)) {
+          const info = await m.executeScript(
+            `return (async () => { const t = window.__close.front; const c = t.querySelector(".tab-close-button");
+             gBrowser.selectedTab = t;
+             c.style.cssText = arguments[0];
+             InspectorUtils.addPseudoClassLock(t, ":hover");
+             await new Promise((r) => setTimeout(r, 700));
+             const cs = getComputedStyle(c);
+             return { size: cs.backgroundSize, repeat: cs.backgroundRepeat, pos: cs.backgroundPosition, clip: cs.backgroundClip, origin: cs.backgroundOrigin, color: cs.backgroundColor, img: cs.backgroundImage, mask: cs.maskImage, cm: cs.contentVisibility, li: cs.listStyleImage }; })();`,
+            [css],
+          );
+          d[`diag-${name}`] = info;
+          await shot(m, `diag-${name}`);
+          await m.executeScript(
+            `const t = window.__close.front; t.querySelector(".tab-close-button").style.cssText = ""; InspectorUtils.removePseudoClassLock(t, ":hover"); return true;`,
+          );
+        }
+      }
+      if (mode === "day") {
         // Right to left (Arabic ships): the chip and the badges keep their
         // corners, so they still never meet.
         await m.executeScript(
