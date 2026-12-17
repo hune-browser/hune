@@ -740,11 +740,16 @@
   content: "";
   position: absolute;
   inset-inline-end: 10px;
-  top: calc(50% - 7px);
-  width: 14px;
-  height: 14px;
-  background-color: var(--hune-muted);
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'/%3E%3C/svg%3E") center / 14px no-repeat;
+  top: calc(50% - 6.5px);
+  width: 13px;
+  height: 13px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  /* The sound badge's disc, the moon inside. */
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='context-fill' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'/%3E%3C/svg%3E") center / 9px no-repeat, var(--hune-frame);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--hune-text) 10%, transparent);
+  -moz-context-properties: fill;
+  fill: var(--hune-text-2);
   pointer-events: none;
 }
 
@@ -769,16 +774,28 @@
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:is([pending], [hune-closed]):not([pinned]) .tab-icon-stack::after {
   content: "";
   position: absolute;
-  top: -5px;
+  top: -6px;
   /* Physical, like the close chip's corner and the sound badge's place: in
      a right-to-left window they must not swap with each other. */
-  right: -5px;
-  width: 10px;
-  height: 10px;
-  background-color: var(--hune-text-2);
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'/%3E%3C/svg%3E") center / 10px no-repeat;
+  right: -6px;
+  width: 13px;
+  height: 13px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  /* The sound badge's disc, the moon inside. */
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='context-fill' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'/%3E%3C/svg%3E") center / 9px no-repeat, var(--hune-frame);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--hune-text) 10%, transparent);
+  -moz-context-properties: fill;
+  fill: var(--hune-text-2);
   pointer-events: none;
   z-index: 2;
+}
+
+/* Asleep and making sound: the sound badge keeps the top right, the sleep
+   badge drops to the bottom right, same size, so they never meet. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:is([pending], [hune-closed]):is([soundplaying], [muted], [activemedia-blocked]):not([pinned]) .tab-icon-stack::after {
+  top: auto;
+  bottom: -6px;
 }
 
 /* RC13 (B7): hovered in icons only, the moon stays above the close button
@@ -808,7 +825,7 @@
   position: absolute;
   inset: 1px auto auto 1px;
   margin: 0 !important;
-  padding: 0 !important;
+  padding: 1.5px !important;
   box-sizing: border-box;
   width: 13px;
   height: 13px;
@@ -822,11 +839,11 @@
   background-size: 8px !important;
   background-position: center !important;
   background-repeat: no-repeat !important;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--hune-text) 16%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--hune-text) 10%, transparent);
   -moz-context-properties: fill !important;
   fill: var(--hune-text) !important;
   opacity: 0;
-  z-index: 3;
+  z-index: 6;
   transition: opacity 140ms var(--hune-ease-fade) !important;
 }
 
@@ -843,7 +860,7 @@
 
 @media (hover: hover) {
   :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]):hover .tab-close-button {
-    opacity: .65;
+    opacity: 1;
   }
 
   :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]) .tab-close-button:hover {

@@ -30,13 +30,15 @@ const SETUP = `
     document.getElementById("hune-layout-compact-icons")?.doCommand();
     await wait(1500);
     const mk = (t) => gBrowser.addTrustedTab("data:text/html,<title>" + t + "</title>" + t);
-    const tabs = { front: mk("front"), back: mk("back"), sleeper: mk("sleeper"), sound: mk("sound"), inside: mk("inside") };
+    const tabs = { front: mk("front"), back: mk("back"), sleeper: mk("sleeper"), sound: mk("sound"), both: mk("both"), inside: mk("inside") };
     await wait(1500);
     gBrowser.addTabGroup([tabs.inside], { label: "QA folder" });
     gBrowser.selectedTab = tabs.front;
     await wait(500);
     gBrowser.discardBrowser(tabs.sleeper, { forceDiscard: true });
+    gBrowser.discardBrowser(tabs.both, { forceDiscard: true });
     tabs.sound.setAttribute("soundplaying", "true");
+    tabs.both.setAttribute("soundplaying", "true");
     window.__close = tabs;
     return document.getElementById("tabbrowser-tabs").hasAttribute("expanded");
   })();`;
@@ -73,6 +75,7 @@ const PROBE = `
     out.dir = getComputedStyle(tab).direction;
     const badge = tab.querySelector(".tab-icon-overlay");
     out.badge = badge && getComputedStyle(badge).display !== "none" ? box(badge) : null;
+    out.z = { chip: cs().zIndex, moon: moonCs.zIndex, badge: badge ? getComputedStyle(badge).zIndex : "auto" };
     out.tab = box(tab);
     // Everything that paints a background in the tab, for the proof log.
     const paints = [];
@@ -175,6 +178,7 @@ interface Probe {
   dir: string;
   tab: number[];
   chipBgImage: string;
+  z: { chip: string; moon: string; badge: string };
 }
 
 export async function checkTabCloseDelay(
@@ -319,11 +323,45 @@ export async function checkTabCloseDelay(
           [key],
         );
       }
-      for (const key of ["sleeper", "sound"]) {
+      for (const key of ["sleeper", "sound", "both"]) {
         const r = await probe(key);
         d[`${mode}-${key}`] = r;
         const clash = badgeClash(r);
         if (clash) bad(`${mode}: ${key}: the chip covers the ${clash}`, r);
+        // The chip, the sleep badge and the sound badge are one disc size,
+        // never overlap each other, and the chip is drawn above the others.
+        const discs: [string, number[]][] = [["chip", r.chipAbs]];
+        if (r.moon) discs.push(["moon", r.moon]);
+        if (r.badge) discs.push(["sound", r.badge]);
+        for (const [dn, b] of discs) {
+          if (Math.abs(b[2] - 13) > 1 || Math.abs(b[3] - 13) > 1) {
+            bad(
+              `${mode}: ${key}: the ${dn} badge is ${b[2]}x${b[3]}, not 13x13`,
+              r,
+            );
+          }
+        }
+        for (let i = 0; i < discs.length; i++) {
+          for (let j = i + 1; j < discs.length; j++) {
+            if (meets(discs[i][1], discs[j][1])) {
+              bad(
+                `${mode}: ${key}: the ${discs[i][0]} and ${
+                  discs[j][0]
+                } badges overlap`,
+                r,
+              );
+            }
+          }
+        }
+        if (
+          Number(r.z.chip) <=
+            Math.max(Number(r.z.moon) || 0, Number(r.z.badge) || 0)
+        ) {
+          bad(`${mode}: ${key}: the chip is not drawn above the badges`, r);
+        }
+        if (key === "both" && (!r.moon || !r.badge)) {
+          bad(`${mode}: both: the sleeping tab with sound lacks a badge`, r);
+        }
         if (key === "sleeper" && !r.moon) {
           bad(`${mode}: the sleeping tab shows no moon to measure`, r);
         }
@@ -346,7 +384,7 @@ export async function checkTabCloseDelay(
           `document.documentElement.style.direction = "rtl"; return true;`,
         );
         await sleep(800);
-        for (const key of ["sleeper", "sound"]) {
+        for (const key of ["sleeper", "sound", "both"]) {
           const r = await probe(key);
           d[`rtl-${key}`] = r;
           if (r.dir !== "rtl") bad("the window did not go right to left", r);
