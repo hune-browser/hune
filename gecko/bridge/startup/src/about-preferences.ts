@@ -86,6 +86,7 @@ type FloorpHubWarningTexts = {
 type I18NextLike = {
   isInitialized: boolean;
   on(event: string, callback: () => void): void;
+  off(event: string, callback: () => void): void;
   t(key: string, options?: Record<string, unknown>): string | string[];
 };
 
@@ -168,6 +169,7 @@ let i18nUtilsInstance:
   | {
     getPrimaryBrowserLocaleMapped(): string;
     addLocaleChangeListener(callback: (locale: string) => void): void;
+    removeLocaleChangeListener(callback: (locale: string) => void): void;
   }
   | null
   | undefined;
@@ -197,7 +199,7 @@ let globalI18nInitializedObserverBound = false;
 function bindGlobalI18nInitializedObserver(): void {
   if (globalI18nInitializedObserverBound) return;
   try {
-    Services.obs.addObserver((...args: Array<unknown>) => {
+    const onInitialized = (...args: Array<unknown>) => {
       try {
         const topic = args[1] as string | undefined;
         if (topic !== "noraneko-i18n-initialized") return;
@@ -217,7 +219,12 @@ function bindGlobalI18nInitializedObserver(): void {
           // swallow any errors thrown while attempting to log
         }
       }
-    }, "noraneko-i18n-initialized");
+    };
+    const topic = "noraneko-i18n-initialized";
+    Services.obs.addObserver(onInitialized, topic);
+    doc.defaultView?.addEventListener("unload", () => {
+      Services.obs.removeObserver(onInitialized, topic);
+    }, { once: true });
     globalI18nInitializedObserverBound = true;
     logFloorpHub("Bound global i18n initialized observer.");
   } catch {
@@ -344,9 +351,19 @@ function bindI18nHandlersForWarning(): void {
 
   try {
     // Prefer event binding if available
+<<<<<<< hune
     if (typeof instance.on === "function") {
       instance.on("initialized", () => applyFloorpStartWarningTexts());
       instance.on("languageChanged", () => applyFloorpStartWarningTexts());
+=======
+    if (typeof instance.on === "function" && typeof instance.off === "function") {
+      instance.on("initialized", applyFloorpHubWarningTexts);
+      instance.on("languageChanged", applyFloorpHubWarningTexts);
+      doc.defaultView?.addEventListener("unload", () => {
+        instance.off("initialized", applyFloorpHubWarningTexts);
+        instance.off("languageChanged", applyFloorpHubWarningTexts);
+      }, { once: true });
+>>>>>>> upstream
       warningI18nHandlersBound = true;
       logFloorpHub("Bound i18next event handlers for warning banner.");
       // If already initialized, apply immediately
@@ -399,12 +416,21 @@ function bindLocaleObserverForWarning(): void {
   }
 
   try {
-    utils.addLocaleChangeListener(() => {
+    const onLocaleChange = () => {
       logFloorpHub(
         "Locale change detected via I18nUtils; updating warning texts.",
       );
+<<<<<<< hune
       applyFloorpStartWarningTexts();
     });
+=======
+      applyFloorpHubWarningTexts();
+    };
+    utils.addLocaleChangeListener(onLocaleChange);
+    doc.defaultView?.addEventListener("unload", () => {
+      utils.removeLocaleChangeListener(onLocaleChange);
+    }, { once: true });
+>>>>>>> upstream
     localeObserverBound = true;
     logFloorpHub("Bound locale change observer for warning banner.");
   } catch (error) {
@@ -605,6 +631,7 @@ function applyFloorpStartWarningTexts(): void {
 function getI18nUtils(): {
   getPrimaryBrowserLocaleMapped(): string;
   addLocaleChangeListener(callback: (locale: string) => void): void;
+  removeLocaleChangeListener(callback: (locale: string) => void): void;
   // Optional translation provider APIs added to I18nUtils
   getTranslationProvider?: () => {
     t?: (key: string, opts?: Record<string, unknown>) => string | string[];
@@ -628,6 +655,7 @@ function getI18nUtils(): {
       I18nUtils: {
         getPrimaryBrowserLocaleMapped(): string;
         addLocaleChangeListener(callback: (locale: string) => void): void;
+        removeLocaleChangeListener(callback: (locale: string) => void): void;
       };
     };
     i18nUtilsInstance = module.I18nUtils;
@@ -798,6 +826,11 @@ function initHideNewTabPage(): void {
   // Legacy UI relies on this notification; harmless under the redesign.
   try {
     Services.obs.addObserver(hideNewTabPage, "home-pane-loaded");
+    doc.defaultView?.addEventListener("unload", () => {
+      Services.obs.removeObserver(hideNewTabPage, "home-pane-loaded");
+      floorpStartObserver?.disconnect();
+      floorpStartObserver = null;
+    }, { once: true });
   } catch (error) {
     console.error(
       "[Hune Hub]",

@@ -10,6 +10,7 @@ import {
   effectiveReleaseNotesMode,
   RELEASE_NOTES_PREFS,
   releaseNotesAudience,
+  releaseNotesUrl,
   shouldShowReleaseNotesChoice,
 } from "../common/release-notes.ts";
 import { huneAboutPages } from "../../chrome/common/hune-pages/url.ts";
@@ -166,8 +167,15 @@ function getComponentRegistrar(): nsIComponentRegistrar | null {
 }
 
 const executedFunctions = new Set<string>();
+<<<<<<< hune
 // Hune: no release notes page yet (Floorp's blog is not Hune's).
 const RELEASE_NOTES_URL = "";
+=======
+const RELEASE_NOTES_URL = releaseNotesUrl(
+  AppConstants.MOZ_UPDATE_CHANNEL,
+  NoranekoConstants.version2,
+);
+>>>>>>> upstream
 
 export function executeOnce(id: string, callback: () => void): boolean {
   if (executedFunctions.has(id)) {
@@ -297,6 +305,7 @@ export function onFinalUIStartup(): void {
 }
 
 async function openReleaseNotesInRecentWindow(): Promise<void> {
+  if (RELEASE_NOTES_URL === null) return;
   const { SessionStore } = await ChromeUtils.importESModule(
     "moz-src:///browser/components/sessionstore/SessionStore.sys.mjs",
   );
@@ -376,6 +385,7 @@ async function openReleaseNotesInRecentWindow(): Promise<void> {
 }
 
 function showReleaseNotesChoice(): void {
+  if (RELEASE_NOTES_URL === null) return;
   if (
     !shouldShowReleaseNotesChoice(
       Services.prefs.getStringPref(RELEASE_NOTES_PREFS.audience, "existing"),
