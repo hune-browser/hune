@@ -367,7 +367,10 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
-  margin-bottom: 10px;
+  /* Room above the first row for the Default tag, half of which sits over the
+     top outline: the step's scroll area (.content) would clip it. */
+  padding-top: 10px;
+  margin: -3px 0 10px;
 }
 
 .ob-import .browser {
