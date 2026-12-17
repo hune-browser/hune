@@ -135,7 +135,7 @@ export const ALL_CHECKS = [
   "icons-motion",
   "extensions-unpinned",
   "bookmark-icons",
-  "folder-close-keeps",
+  "folder-tab-close",
   "folder-selected",
   "split-layouts",
   "split-tabs",
