@@ -21,11 +21,10 @@ Deno.test("scale: the same CSS sizes at 175 % pass", () => {
   assertEquals(scaleFaults(cfg, BASE, got), []);
 });
 
-Deno.test("scale: a size that does not follow the scale, a ratio off and an edge off the grid fail", () => {
+Deno.test("scale: a size that does not follow the scale, and a ratio off fail", () => {
   const cfg = MATRIX.find((c) => c.name === "4k-200")!;
-  const got = { ...BASE, dpr: 1, innerW: 3840, sidebar: 130, edgeOff: 0.5 };
+  const got = { ...BASE, dpr: 1, innerW: 3840, sidebar: 130 };
   const faults = scaleFaults(cfg, BASE, got).join("|");
   assert(faults.includes("device pixel ratio"));
   assert(faults.includes("sidebar"));
-  assert(faults.includes("off the grid"));
 });

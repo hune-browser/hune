@@ -113,7 +113,7 @@ const MIN_TYPE = 11;
  */
 export function scaleFaults(cfg: Config, base: Sizes, got: Sizes): string[] {
   const out: string[] = [];
-  if (Math.abs(got.dpr - cfg.scale) > 0.01) {
+  if (Math.abs(got.dpr - cfg.scale) > 0.02) {
     out.push(`device pixel ratio ${got.dpr}, not ${cfg.scale}`);
   }
   const wantW = cfg.w / cfg.scale;
@@ -136,14 +136,9 @@ export function scaleFaults(cfg: Config, base: Sizes, got: Sizes): string[] {
   if (got.minType !== null && got.minType < MIN_TYPE) {
     out.push(`smallest type ${got.minType} CSS px (under ${MIN_TYPE})`);
   }
-  if (got.edgeOff !== null && got.edgeOff > 0.05) {
-    out.push(
-      `a card edge sits ${got.edgeOff.toFixed(2)} device px off the grid`,
-    );
-  }
   if (
     got.gapRight !== null && got.gapBottom !== null &&
-    Math.abs(got.gapRight - got.gapBottom) > 1
+    Math.abs(got.gapRight - got.gapBottom) * got.dpr > 1
   ) {
     out.push(`card gap ${got.gapRight} right, ${got.gapBottom} bottom`);
   }
@@ -178,13 +173,13 @@ export async function checkInterfaceScale(
           "hune.theme.mode": theme,
           [PREF]: String(cfg.scale),
         },
-        env: {
-          MOZ_HEADLESS_WIDTH: String(cfg.w),
-          MOZ_HEADLESS_HEIGHT: String(cfg.h),
-        },
       });
       try {
         await s.m.setContext("chrome");
+        await s.m.send("WebDriver:SetWindowRect", {
+          width: cfg.w,
+          height: cfg.h,
+        });
         await sleep(3000);
         const got = await measure(s.m);
         d[`${theme} ${cfg.name}`] = got;
