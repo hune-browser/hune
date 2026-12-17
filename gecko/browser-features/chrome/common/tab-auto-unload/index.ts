@@ -743,7 +743,11 @@ export default class TabAutoUnload extends NoraComponentBase {
         return;
       }
       const tab = (event as CustomEvent).target as BrowserTab;
-      if (tab) this.updateTabDiscardability(tab);
+      if (!tab) return;
+      // A tab leaving a folder still reports it while the event runs.
+      setTimeout(() => {
+        if (!this.disposed) this.updateTabDiscardability(tab);
+      }, 0);
     };
     for (const type of this.neverSleepEvents) {
       (type === NEVER_SLEEP_EVENT ? globalThis : gBrowser.tabContainer)
