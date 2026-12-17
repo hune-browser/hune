@@ -1044,4 +1044,9 @@ globalThis.HuneLocales.ru = {
   "What's new in Hune {version}": "Что нового в Hune {version}",
   "You're now on Hune {version}.": "Теперь у вас Hune {version}.",
   "Nothing to import: Arc has no spaces for this profile.": "Нечего импортировать: у Arc нет пространств для этого профиля.",
+  "Experimental.": "Экспериментально.",
+  "Can come in: {list}.": "Можно импортировать: {list}.",
+  "Cannot come in: {list}.": "Нельзя импортировать: {list}.",
+  "Passwords come in through a file you export from the browser.": "Пароли переносятся через файл, который вы экспортируете из браузера.",
+  "Folders keep only their top level.": "Папки сохраняют только верхний уровень.",
 };

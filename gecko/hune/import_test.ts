@@ -50,6 +50,8 @@ import {
   iconRowPhase,
   iconRowState,
   iconTargets,
+  IMPORT_CAPABILITIES,
+  importCapabilities,
   importedNames,
   importHistory,
   importStepAction,
@@ -2745,5 +2747,85 @@ Deno.test("Arc: the no-spaces message is in every language", () => {
       new URL(`./chrome/pages/locales/${l}.js`, import.meta.url),
     );
     assert(text.includes(`"${key}": "`), l);
+  }
+});
+
+Deno.test("import: every browser the importer can list has a capability entry, and the note says what is true", () => {
+  const src = Deno.readTextFileSync(
+    new URL("./chrome/pages/import.js", import.meta.url),
+  );
+  const chromium = /const CHROMIUM_NAMES = {([^}]*)}/.exec(src)![1];
+  const keys = [
+    ...[...chromium.matchAll(/^\s*"?([\w-]+)"?:/gm)].map((m) => m[1]),
+    ...[...src.matchAll(/^\s{6}key: "([\w-]+)",/gm)].map((m) => m[1]),
+  ];
+  assert(keys.length >= 18, keys.join());
+  for (const k of keys) {
+    assert(
+      Object.hasOwn(IMPORT_CAPABILITIES, k),
+      `no capability entry for ${k}`,
+    );
+  }
+  // Chromium: bookmarks, history and a password file; no cookies, no open tabs.
+  assertEquals(
+    importCapabilities("chrome", ["bookmarks", "history", "passwords"], true),
+    {
+      experimental: false,
+      topFolders: false,
+      can: ["bookmarks", "history", "passwords"],
+      cannot: ["tabs", "cookies"],
+      csv: true,
+    },
+  );
+  // Arc: experimental, one level of folders.
+  const arc = importCapabilities("arc", ["spaces", "history"], false);
+  assertEquals([arc.experimental, arc.topFolders, arc.csv], [
+    true,
+    true,
+    false,
+  ]);
+  // Zen and Firefox: nothing they hold is left out.
+  const zen = importCapabilities("zen", [
+    "bookmarks",
+    "history",
+    "tabs",
+    "spaces",
+    "cookies",
+    "passwords",
+  ], true);
+  assertEquals(zen.cannot, []);
+  assertEquals(zen.can.includes("spaces"), true);
+  assertEquals(importCapabilities("firefox", ["bookmarks"], true).csv, false);
+  // An unknown key says nothing is left out rather than throwing.
+  assertEquals(importCapabilities("toString", ["bookmarks"], false).cannot, []);
+});
+
+Deno.test("import: the capability note strings are in every language", () => {
+  const keys = [
+    "Experimental.",
+    "Can come in: {list}.",
+    "Cannot come in: {list}.",
+    "Passwords come in through a file you export from the browser.",
+    "Folders keep only their top level.",
+  ];
+  for (
+    const l of [
+      "ar",
+      "de",
+      "es",
+      "fr",
+      "hi",
+      "it",
+      "ja",
+      "ko",
+      "pt",
+      "ru",
+      "zh",
+    ]
+  ) {
+    const text = Deno.readTextFileSync(
+      new URL(`./chrome/pages/locales/${l}.js`, import.meta.url),
+    );
+    for (const k of keys) assert(text.includes(`"${k}": "`), `${l}: ${k}`);
   }
 });

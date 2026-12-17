@@ -1043,4 +1043,9 @@ globalThis.HuneLocales.hi = {
   "What's new in Hune {version}": "Hune {version} में नया क्या है",
   "You're now on Hune {version}.": "अब आप Hune {version} पर हैं।",
   "Nothing to import: Arc has no spaces for this profile.": "आयात करने के लिए कुछ नहीं: इस प्रोफ़ाइल के लिए Arc में कोई स्पेस नहीं है।",
+  "Experimental.": "प्रायोगिक।",
+  "Can come in: {list}.": "आयात किया जा सकता है: {list}।",
+  "Cannot come in: {list}.": "आयात नहीं किया जा सकता: {list}।",
+  "Passwords come in through a file you export from the browser.": "पासवर्ड उस फ़ाइल से आते हैं जिसे आप ब्राउज़र से निर्यात करते हैं।",
+  "Folders keep only their top level.": "फ़ोल्डर केवल अपना शीर्ष स्तर रखते हैं।",
 };

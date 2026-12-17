@@ -1621,6 +1621,69 @@ export function arcBookmarksSkipped(sourceKey, kinds) {
 }
 
 
+/** The kinds of data an import can bring, in the order they are listed. */
+export const IMPORT_KIND_ORDER = [
+  "bookmarks",
+  "history",
+  "tabs",
+  "spaces",
+  "cookies",
+  "passwords",
+  "formdata",
+];
+
+const CHROMIUM_CANNOT = ["cookies", "tabs"];
+
+/**
+ * What each browser's import cannot bring, and what to say about it: what
+ * the code really does (Firefox-family browsers: the files of the profile;
+ * Chromium browsers: Firefox's own migrators, which read bookmarks, history,
+ * passwords and form data, never cookies or open tabs; Arc: its sidebar as
+ * spaces, pinned tabs and one level of folders). Every browser the importer
+ * can list has an entry (a test keeps it so).
+ */
+export const IMPORT_CAPABILITIES = {
+  firefox: { cannot: [] },
+  librewolf: { cannot: [] },
+  waterfox: { cannot: [] },
+  zen: { cannot: [] },
+  chrome: { cannot: CHROMIUM_CANNOT },
+  "chrome-beta": { cannot: CHROMIUM_CANNOT },
+  "chrome-dev": { cannot: CHROMIUM_CANNOT },
+  canary: { cannot: CHROMIUM_CANNOT },
+  chromium: { cannot: CHROMIUM_CANNOT },
+  "chromium-edge": { cannot: CHROMIUM_CANNOT },
+  "chromium-edge-beta": { cannot: CHROMIUM_CANNOT },
+  "chromium-360se": { cannot: CHROMIUM_CANNOT },
+  brave: { cannot: CHROMIUM_CANNOT },
+  vivaldi: { cannot: CHROMIUM_CANNOT },
+  opera: { cannot: CHROMIUM_CANNOT },
+  "opera-gx": { cannot: CHROMIUM_CANNOT },
+  safari: { cannot: CHROMIUM_CANNOT },
+  arc: { cannot: CHROMIUM_CANNOT, experimental: true, topFolders: true },
+};
+
+/**
+ * The note shown when a browser is picked: `can` the kinds this profile
+ * offers (in list order), `cannot` the kinds it never brings, `csv` when
+ * the passwords come through an exported file.
+ */
+export function importCapabilities(key, kinds, csvPasswords) {
+  const entry = Object.hasOwn(IMPORT_CAPABILITIES, key)
+    ? IMPORT_CAPABILITIES[key]
+    : { cannot: [] };
+  const offered = Array.isArray(kinds) ? kinds : [];
+  return {
+    experimental: entry.experimental === true,
+    topFolders: entry.topFolders === true,
+    can: IMPORT_KIND_ORDER.filter((k) => offered.includes(k)),
+    cannot: IMPORT_KIND_ORDER.filter((k) =>
+      entry.cannot.includes(k) && !offered.includes(k)
+    ),
+    csv: Boolean(csvPasswords) && offered.includes("passwords"),
+  };
+}
+
 /**
  * What an Arc import does after the spaces step. `brought`: the tabs brought,
  * null when the sidebar holds no space for the profile, undefined when the

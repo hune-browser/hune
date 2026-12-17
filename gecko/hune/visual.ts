@@ -498,6 +498,22 @@ async function plantImportFixture(c: Ctx): Promise<void> {
        await IOUtils.write(places, new Uint8Array());
        if (old) await IOUtils.setModificationTime(places, Date.now() - 300 * 864e5);
      }
+     // A Chrome and an Arc (Store package), hand-made: a Local State and the
+     // empty files Firefox's migrators look for, so the tour lists them.
+     const chromiumLike = async (userData, files) => {
+       await IOUtils.makeDirectory(PathUtils.join(userData, "Default"), { createAncestors: true });
+       await IOUtils.writeJSON(PathUtils.join(userData, "Local State"), {
+         profile: { info_cache: { Default: { name: "Hand-made" } } },
+       });
+       for (const f of files) {
+         await IOUtils.write(PathUtils.join(userData, "Default", f), new Uint8Array());
+       }
+     };
+     await chromiumLike(PathUtils.join(local, "Google", "Chrome", "User Data"),
+       ["Bookmarks", "History", "Login Data"]);
+     await chromiumLike(
+       PathUtils.join(local, "Packages", "TheBrowserCompany.Arc_hand", "LocalCache", "Local", "Arc", "User Data"),
+       ["History"]);
      await IOUtils.writeJSON(PathUtils.join(dir, "extensions.json"), {
        schemaVersion: 36,
        addons: [
@@ -936,6 +952,32 @@ export const SCREENS: Screen[] = [
       );
     },
   },
+  ...(["firefox", "zen", "chrome", "arc"] as const).map((key): Screen => ({
+    id: `welcome-import-note-${key}`,
+    title: `Welcome, import step, what can and cannot come in from ${key}`,
+    group: "pages",
+    expect: { selector: ".what .imp-caps", absent: "select" },
+    async prep(c) {
+      await c.open(
+        "about:welcome?step=import",
+        "return document.querySelectorAll('.browsers .browser').length > 1;",
+      );
+      await c.m.setContext("content");
+      await poll(
+        () =>
+          c.m.executeScript(
+            `const [key] = arguments;
+             document.querySelector(".browsers .browser-more")?.click();
+             const tile = document.querySelector('.browsers .browser[data-key="' + key + '"]');
+             if (tile) tile.click();
+             return !!document.querySelector(".what .imp-caps");`,
+            [key],
+          ),
+        Boolean,
+        10,
+      );
+    },
+  })),
   {
     id: "welcome-import-browsers-all",
     title: "Welcome, import step, after Show all browsers",

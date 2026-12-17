@@ -1042,4 +1042,9 @@ globalThis.HuneLocales.fr = {
   "What's new in Hune {version}": "Nouveautés de Hune {version}",
   "You're now on Hune {version}.": "Vous êtes maintenant sur Hune {version}.",
   "Nothing to import: Arc has no spaces for this profile.": "Rien à importer : Arc n'a pas d'espaces pour ce profil.",
+  "Experimental.": "Expérimental.",
+  "Can come in: {list}.": "Peut être importé : {list}.",
+  "Cannot come in: {list}.": "Ne peut pas être importé : {list}.",
+  "Passwords come in through a file you export from the browser.": "Les mots de passe passent par un fichier que vous exportez depuis le navigateur.",
+  "Folders keep only their top level.": "Les dossiers ne gardent que leur premier niveau.",
 };

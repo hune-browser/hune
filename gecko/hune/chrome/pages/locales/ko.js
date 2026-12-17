@@ -1037,4 +1037,9 @@ globalThis.HuneLocales.ko = {
   "What's new in Hune {version}": "Hune {version}의 새로운 기능",
   "You're now on Hune {version}.": "이제 Hune {version}을 사용합니다.",
   "Nothing to import: Arc has no spaces for this profile.": "가져올 항목이 없습니다. 이 프로필에는 Arc 스페이스가 없습니다.",
+  "Experimental.": "실험적 기능입니다.",
+  "Can come in: {list}.": "가져올 수 있는 항목: {list}.",
+  "Cannot come in: {list}.": "가져올 수 없는 항목: {list}.",
+  "Passwords come in through a file you export from the browser.": "비밀번호는 브라우저에서 내보낸 파일로 가져옵니다.",
+  "Folders keep only their top level.": "폴더는 최상위 단계만 유지됩니다.",
 };

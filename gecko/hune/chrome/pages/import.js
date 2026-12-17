@@ -67,6 +67,19 @@
     arc: "Arc",
   };
 
+  // What can and cannot come in from the browser picked (core.importCapabilities).
+  function capabilityText(source, profile) {
+    const c = core.importCapabilities(source.key, profile.kinds, profile.csvPasswords);
+    const label = (k) => t(KINDS.find(([x]) => x === k)[1]);
+    const parts = [];
+    if (c.experimental) parts.push(t("Experimental."));
+    if (c.can.length) parts.push(fmt("Can come in: {list}.", { list: c.can.map(label).join(", ") }));
+    if (c.cannot.length) parts.push(fmt("Cannot come in: {list}.", { list: c.cannot.map(label).join(", ") }));
+    if (c.csv) parts.push(t("Passwords come in through a file you export from the browser."));
+    if (c.topFolders) parts.push(t("Folders keep only their top level."));
+    return parts.join(" ");
+  }
+
   // Where each Chromium browser keeps its password manager, to explain the
   // CSV export.
   const EXPORT_STEPS = {
@@ -1667,13 +1680,14 @@
       );
       historyRow.append(historySelect);
       const note = el("p", "imp-note");
+      const caps = el("p", "imp-note imp-caps");
       const go = el("button", "imp-go", fmt("Import from {name}", { name: source.name }));
       go.type = "button";
       const progress = el("ul", "imp-progress");
       const extBox = el("div", "imp-ext");
       const passwordBox = el("div", "imp-password");
       const iconsBox = el("div", "imp-icons");
-      detail.append(kindsBox, historyRow, extBox, note, go, progress, passwordBox, iconsBox);
+      detail.append(caps, kindsBox, historyRow, extBox, note, go, progress, passwordBox, iconsBox);
 
       function selected() {
         return [...kindsBox.querySelectorAll("input:checked")].map((i) => i.value);
@@ -1691,6 +1705,7 @@
       }
       function drawKinds() {
         kindsBox.replaceChildren();
+        caps.textContent = capabilityText(source, profile);
         for (const [kind, label] of KINDS) {
           if (!profile.kinds.includes(kind)) continue;
           const l = el("label", "imp-kind");
@@ -2090,6 +2105,7 @@
       });
       iconsAllowed(marks);
       what.append(iconsRow);
+      what.append(el("p", "imp-note imp-caps", capabilityText(source, profile)));
       onChange?.();
     }
 

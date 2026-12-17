@@ -1035,4 +1035,9 @@ globalThis.HuneLocales.zh = {
   "What's new in Hune {version}": "Hune {version} 新功能",
   "You're now on Hune {version}.": "你现在使用的是 Hune {version}。",
   "Nothing to import: Arc has no spaces for this profile.": "没有可导入的内容：Arc 中此配置文件没有空间。",
+  "Experimental.": "实验性功能。",
+  "Can come in: {list}.": "可以导入：{list}。",
+  "Cannot come in: {list}.": "无法导入：{list}。",
+  "Passwords come in through a file you export from the browser.": "密码通过你从浏览器导出的文件导入。",
+  "Folders keep only their top level.": "文件夹只保留最上层。",
 };
