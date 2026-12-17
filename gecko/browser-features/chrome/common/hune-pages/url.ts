@@ -56,6 +56,7 @@ export const HUNE_ROUTES: Record<string, HuneRoute> = {
     redirects: ["about:addons"],
   },
   memory: { about: "about:usage", file: "memory.html" },
+  feedback: { about: "about:hune-feedback", file: "feedback.html" },
   config: { about: "about:config" },
   // The page translator (RC6, E2): Firefox's own page, shown as
   // hune://translations, never as about:translations.

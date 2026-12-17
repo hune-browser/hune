@@ -1012,6 +1012,11 @@ export const SCREENS: Screen[] = [
   pageScreen("memory", "Memory (hune://memory)", "about:usage"),
   pageScreen("config", "hune://config", "about:config"),
   pageScreen(
+    "feedback",
+    "Report a problem (hune://feedback)",
+    "about:hune-feedback",
+  ),
+  pageScreen(
     "error-cert",
     "Error page, certificate",
     "about:certerror?e=nssBadCert&u=https%3A//expired.example.org/&c=UTF-8&d=%20",

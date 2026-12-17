@@ -1,0 +1,10 @@
+name = "hune-report"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+routes = [
+  { pattern = "report.hunebrowser.app", custom_domain = true },
+]
+
+[[kv_namespaces]]
+binding = "REPORTS"
+id = "1c3b524acf6a42a986e9b89f09c4f74c"

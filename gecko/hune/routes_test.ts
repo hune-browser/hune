@@ -36,6 +36,7 @@ const OPENS: Record<string, string> = {
   passwords: "about:hune-passwords",
   extensions: "about:hune-extensions",
   memory: "about:usage",
+  feedback: "about:hune-feedback",
   config: "about:config",
   translations: "about:translations",
   test: "about:hune-test",
@@ -194,6 +195,7 @@ Deno.test("CA-02 : every Hune page file exists and is registered at startup", ()
     "hune-extensions": "extensions.html",
     addons: "extensions.html",
     usage: "memory.html",
+    "hune-feedback": "feedback.html",
     "hune-test": "hune-test.html",
     whatsnew: "whatsnew.html",
   });
