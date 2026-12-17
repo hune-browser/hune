@@ -136,6 +136,7 @@ export const ALL_CHECKS = [
   "folder-close-keeps",
   "folder-selected",
   "split-layouts",
+  "split-tabs",
   "labels-after-toggle",
   "space-arrow",
   "narrow-sidebar",
