@@ -22,7 +22,8 @@
 //      (full package by default: PACKS_BY_DEFAULT)
 //   9. zip it: _dist/hune-package/Hune-<version>-<target>-x86_64-portable.zip
 //      (the Windows installer is built from the same folder by
-//      hune/installer.ts)
+//      hune/installer.ts; the Linux tarball and the Flatpak sources by
+//      hune/linux.ts)
 //
 // The target can differ from the host: the Windows zip can be assembled on
 // Linux (only the launcher icon needs rcedit, run when --rcedit is given).
@@ -40,7 +41,7 @@ import { encodeHex } from "@std/encoding/hex";
 import { applyHune, findEngineNames, type Target } from "./apply.ts";
 import { PRIVATE_ICON_GROUP, replaceIconGroup } from "./exe-icons.ts";
 import { installLangpacks } from "./langpacks.ts";
-import { packOmni } from "./omni.ts";
+import { LINUX_LOOSE, packOmni } from "./omni.ts";
 import { findDevUrls } from "./devurls.ts";
 import { minifyScripts } from "./minify.ts";
 import { takeOutPacks } from "./packs.ts";
@@ -566,7 +567,8 @@ async function main(): Promise<void> {
       "--runtime",
       finalDir,
     ]);
-    for (const f of packOmni(finalDir)) log(`omni: ${f}`);
+    const loose = target === "linux" ? LINUX_LOOSE : [];
+    for (const f of packOmni(finalDir, loose)) log(`omni: ${f}`);
     // The count can only go down (docs/branding-residue.md): measured on the
     // packed folder, the one the zip and the installer hold.
     log(assertResidue(finalDir, target).line);

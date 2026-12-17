@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<!-- The release line is written by hune/linux.ts from hune/version.json. -->
+<component type="desktop-application">
+  <id>app.hunebrowser.Hune</id>
+  <name>Hune</name>
+  <summary>A light, private browser with spaces and vertical tabs</summary>
+  <summary xml:lang="fr">Un navigateur léger et privé, avec des espaces et des onglets verticaux</summary>
+  <developer id="app.hunebrowser">
+    <name>Flukx Studio</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MPL-2.0</project_license>
+  <url type="homepage">https://hunebrowser.app</url>
+  <url type="bugtracker">https://github.com/hune-browser/hune/issues</url>
+  <url type="vcs-browser">https://github.com/hune-browser/hune</url>
+  <launchable type="desktop-id">app.hunebrowser.Hune.desktop</launchable>
+  <description>
+    <p>
+      Hune is an open-source desktop browser built on Gecko, with an interface
+      of its own.
+    </p>
+    <p xml:lang="fr">
+      Hune est un navigateur de bureau open source construit sur Gecko, avec sa
+      propre interface.
+    </p>
+    <ul>
+      <li>Vertical tabs, folders and a compact mode</li>
+      <li xml:lang="fr">Onglets verticaux, dossiers et mode compact</li>
+      <li>Spaces, each with its own colour</li>
+      <li xml:lang="fr">Des espaces, chacun avec sa couleur</li>
+      <li>Day and night themes</li>
+      <li xml:lang="fr">Thèmes jour et nuit</li>
+      <li>Tracking blocked by default</li>
+      <li xml:lang="fr">Pistage bloqué par défaut</li>
+      <li>Inactive tabs sleep and give their memory back</li>
+      <li xml:lang="fr">Les onglets inactifs dorment et rendent leur mémoire</li>
+    </ul>
+  </description>
+  <categories>
+    <category>Network</category>
+    <category>WebBrowser</category>
+  </categories>
+  <branding>
+    <color type="primary" scheme_preference="light">#FBF6EE</color>
+    <color type="primary" scheme_preference="dark">#0E0C11</color>
+  </branding>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

@@ -42,11 +42,12 @@ Day-to-day commands: `dev-loop.md`.
 | --- | --- |
 | A push to a branch other than `main` or `release/*` starts no Windows workflow | `hune-gecko-windows.yml` (push: main, release/**), `hune-gecko-test.yml` (dispatch, call), `hune-bench.yml` (dispatch only), `release.yml` (tags) |
 | Every push to `main` (each merge) that touches `gecko/` builds the package and the installer, starts Hune (smoke, session smoke) and installs, upgrades and uninstalls it: a release needs it green | `hune-gecko-windows.yml` (push: main, release/**, paths gecko/**), checked by `workflows_test.ts` |
+| The Linux tarball and the Flatpak are built and started on pushes to `main` and `release/*` that touch the Linux packaging, and on pull requests (not drafts) that touch the Linux files | `hune-gecko-linux.yml` (`linux.md`); a push to another branch starts nothing |
 | Windows passes on a pull request only when asked, never on a draft | `hune-gecko-pr-qa.yml`: labels `qa:smoke` (the checks of the change, `qa_preset=affected`), `qa:full` (everything) |
 | The cheap gate runs on every push to any branch that touches `gecko/` or `.github/` | `hune-gecko-checks.yml`: the code health gate, check.ts and host tests on Windows and Linux, actionlint (about 4 min) |
 | A change never adds an import cycle, a pref without a default or a reason, a pref defined twice, a stale doc path, a Floorp change outside TOUCHED.md, or a host test check.ts never runs | `deno task health:gate` in the checks job, against `hune/health-baseline.json` (below) |
 | Every pull request says what it touches and which checks cover it | `pr-map.yml`: one comment, updated on each push |
-| A newer run on the same branch cancels the older one | `concurrency` in checks, Windows portable, Windows test |
+| A newer run on the same branch cancels the older one | `concurrency` in checks, Windows portable, Linux, Windows test |
 | A format, lint or type error stops a Windows test run in its first minutes | build job, "Format, lint and types first" (`check.ts --only format,lint,types`) |
 | Every workflow parses and holds together | `hune/workflows_test.ts` (in check.ts): YAML parse, `": "` or `" #"` in a plain `run:` line, a job reading an artifact's folder it never downloads, `needs` unknown or in a cycle, outputs read from a job or step that does not set them, unsafe caches, the triggers above |
 | A failed job never saves a cache | Deno's cache: `actions/cache/restore`, then `actions/cache/save` with `success()`; setup-deno's own cache (saved even by a failed job) is refused by the test |

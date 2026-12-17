@@ -99,17 +99,26 @@ function pack(
 }
 
 /**
- * Packs a finished Hune folder in place; returns the two archives. Throws,
- * touching nothing, when either archive is already there.
+ * Files of the application directory that stay loose next to browser/omni.ja
+ * on Linux, as in Mozilla's packages: GTK reads the window icons
+ * (browser/chrome/icons/default/default<size>.png) from the disk, never from
+ * the archive. Without them an X11 window has no icon.
  */
-export function packOmni(dir: string): string[] {
+export const LINUX_LOOSE = ["chrome/icons"];
+
+/**
+ * Packs a finished Hune folder in place; returns the two archives. Throws,
+ * touching nothing, when either archive is already there. `loose`: paths
+ * under browser/ kept as files (LINUX_LOOSE on Linux).
+ */
+export function packOmni(dir: string, loose: string[] = []): string[] {
   for (
     const f of [path.join(dir, "omni.ja"), path.join(dir, "browser", "omni.ja")]
   ) {
     if (existsSync(f)) throw new Error(`${f} exists: already packed`);
   }
-  const loose = path.join(dir, "chrome.manifest");
-  const kept = existsSync(loose) ? Deno.readTextFileSync(loose) : "";
+  const top = path.join(dir, "chrome.manifest");
+  const kept = existsSync(top) ? Deno.readTextFileSync(top) : "";
   const manifests = [
     "chrome/chrome.manifest",
     "components/components.manifest",
@@ -123,10 +132,23 @@ export function packOmni(dir: string): string[] {
   pack(dir, GRE_ITEMS, manifests, gre);
   const browser = path.join(dir, "browser");
   const app = path.join(browser, "omni.ja");
+  // Set aside while the archive is made, then put back where they were.
+  const aside = path.join(dir, ".loose");
+  const moved = loose.filter((rel) => existsSync(path.join(browser, rel)));
+  moved.forEach((rel, i) => {
+    Deno.mkdirSync(aside, { recursive: true });
+    Deno.renameSync(path.join(browser, rel), path.join(aside, String(i)));
+  });
   pack(browser, APP_ITEMS, [
     "chrome/chrome.manifest",
     "components/components.manifest",
   ], app);
+  moved.forEach((rel, i) => {
+    const back = path.join(browser, rel);
+    Deno.mkdirSync(path.dirname(back), { recursive: true });
+    Deno.renameSync(path.join(aside, String(i)), back);
+  });
+  if (moved.length) Deno.removeSync(aside);
   return [gre, app];
 }
 
@@ -136,7 +158,9 @@ if (import.meta.main) {
     console.error("usage: omni.ts <Hune folder>");
     Deno.exit(2);
   }
-  for (const f of packOmni(path.resolve(dir))) {
+  const folder = path.resolve(dir);
+  const linux = existsSync(path.join(folder, "hune-bin"));
+  for (const f of packOmni(folder, linux ? LINUX_LOOSE : [])) {
     console.log(`[omni] ${f} (${(Deno.statSync(f).size / 1e6).toFixed(1)} MB)`);
   }
 }

@@ -247,6 +247,7 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
   "qa-sidebar.ts": { '"powershell"': "moves the cursor (CI runner only)" },
   "qa.ts": { "cmd[0]": "`qa.ts step`: CI steps that are not browsers" },
   "codemap.ts": { '"gh"': "lists open issues for the code map" },
+  "linux.ts": { "cmd": "tar: packs the Linux folder" },
   "codemap-health.ts": {
     '"gh"': "lists open issues for the code map",
     '"git"': "reads which commits changed the files of TOUCHED.md",

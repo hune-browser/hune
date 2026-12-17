@@ -1,0 +1,160 @@
+# Hune on Gecko: Linux x86_64 tarball and Flatpak bundle.
+#
+# Runs on manual dispatch, on pushes to main and release/* that touch what
+# the Linux package is made of, and on pull requests (not drafts) that touch
+# the Linux files themselves. A push to any other branch never starts it
+# (gecko/docs/ci-rules.md). Runs superseded by a newer push are cancelled.
+#
+# Nothing is compiled. The first job packages Floorp's prebuilt Linux
+# runtime with gecko/hune/package.ts, starts the result headless (smoke,
+# session smoke), then makes the tarball and the Flatpak sources with
+# gecko/hune/linux.ts. The second builds the Flatpak from those sources
+# (gecko/docs/linux.md).
+
+name: "Hune Gecko: Linux"
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "release/**"]
+    paths:
+      - gecko/hune/linux/**
+      - gecko/hune/linux.ts
+      - gecko/hune/package.ts
+      - gecko/hune/apply.ts
+      - gecko/hune/omni.ts
+      - gecko/floorp-runtime.lock.json
+      - .github/workflows/hune-gecko-linux.yml
+  pull_request:
+    branches: [main, "release/**"]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - gecko/hune/linux/**
+      - gecko/hune/linux.ts
+      - .github/workflows/hune-gecko-linux.yml
+
+# Deno's cache folder, out of the checkout (saved by green jobs only).
+env:
+  DENO_DIR: ${{ github.workspace }}/../deno-dir
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hune-gecko-linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: tarball
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: gecko
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            gecko
+            .github
+          persist-credentials: false
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+
+      # Deno's cache of this job, saved below only by a green run.
+      - name: Restore Deno's cache
+        id: deno-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.DENO_DIR }}
+          key: deno-${{ runner.os }}-${{ github.job }}-${{ hashFiles('gecko/deno.lock') }}
+          restore-keys: deno-${{ runner.os }}-${{ github.job }}-
+
+      - name: Cache Firefox runtime
+        uses: actions/cache@v4
+        with:
+          path: gecko/_dist/hune-cache
+          key: hune-runtime-linux-${{ hashFiles('gecko/floorp-runtime.lock.json', 'gecko/hune/langpacks.lock.json') }}
+
+      - name: Install UI dependencies
+        run: deno install
+
+      # A format, lint or type error stops the run before the build.
+      - name: Format, lint and types first
+        run: deno run -A hune/check.ts --only format,lint,types
+
+      - name: Build UI and package
+        run: deno run -A hune/package.ts --target linux
+
+      - name: Smoke test (headless start, profile in ~/.hune)
+        run: deno run -A hune/smoke.ts --target linux --url about:blank
+
+      # Run once more after a failure, the second result kept and a pass
+      # then marked flaky (warning and summary), like the QA checks.
+      - name: Session smoke test (page, settings, console, clean quit)
+        run: deno run -A hune/qa.ts step session-smoke "blocks daily use" --retry --out _dist/hune-qa -- deno run -A hune/session-smoke.ts --target linux
+
+      - name: Tarball and Flatpak sources
+        id: name
+        run: |
+          deno run -A hune/linux.ts
+          echo "tarball=$(cat _dist/hune-package/linux-package-name.txt)" >> "$GITHUB_OUTPUT"
+
+      # One artifact, the layout kept: the Flatpak manifest reads the
+      # tarball in the folder above it.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hune-linux
+          path: |
+            gecko/_dist/hune-package/${{ steps.name.outputs.tarball }}
+            gecko/_dist/hune-package/${{ steps.name.outputs.tarball }}.sha256
+            gecko/_dist/hune-package/flatpak
+          retention-days: 14
+          compression-level: 0
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: smoke-test-linux
+          path: |
+            gecko/_dist/hune-smoke
+            gecko/_dist/hune-session-smoke
+            gecko/_dist/hune-qa
+          retention-days: 3
+          if-no-files-found: ignore
+
+      # After a green job only: a failed one never leaves a partial cache.
+      - name: Save Deno's cache
+        if: ${{ success() && steps.deno-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.DENO_DIR }}
+          key: ${{ steps.deno-cache.outputs.cache-primary-key }}
+
+  # flatpak-builder in Flathub's own image (the runtime 25.08 and its SDK
+  # are in it; the BaseApp comes from Flathub). The bundle is the artifact
+  # Hune.flatpak-x86_64, installed with `flatpak install --user Hune.flatpak`.
+  flatpak:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-25.08
+      options: --privileged
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: hune-linux
+          path: hune-linux
+
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          bundle: Hune.flatpak
+          manifest-path: hune-linux/flatpak/app.hunebrowser.Hune.yml
+          cache: false

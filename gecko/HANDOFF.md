@@ -5,6 +5,14 @@ State of the `gecko` branch for whoever picks it up next. Plan:
 milestone: `PROGRESS.md`. Windows checks for Thomas: `TESTER.md`.
 
 
+## Linux base and Flatpak (2026-12-14, branch `dev/linux-flatpak` on Erwan's fork, part of #36)
+
+- **What is there**: `hune/linux.ts` makes `Hune-<version>-linux-x86_64.tar.xz` (executable bits, a `hune` link to `hune-bin`) and the Flatpak sources from `hune/linux/` (manifest `app.hunebrowser.Hune.yml` on the freedesktop 25.08 runtime and Firefox's BaseApp, desktop entry, AppStream data, command). Workflow `hune-gecko-linux.yml` (tarball with both smoke tests, then `flatpak-builder`). Everything, with what is proven: `docs/linux.md`.
+- **Two Linux faults fixed on the way**: the `hune` launcher copy was overwritten by Hune's resource folder of the same name (`apply.ts`); the window icons went into `browser/omni.ja`, where GTK cannot read them (`omni.ts`, `LINUX_LOOSE`).
+- **Seen by hand** (Erwan, Fedora 44, Wayland): the tarball starts; the Flatpak builds with `flatpak-builder`, installs and runs; icon and name, a link from another program, default browser, a download, video with sound.
+- **Left of #36**: add the tarball to the release workflow (the issue is done when a Linux package is attached to a release), the macOS decision.
+- **Not proven**: the workflow has never run, X11, media keys, the file chooser and a camera were not tried, nothing is published (the release workflow does not know the tarball; Flathub needs PNG screenshots). Order in `docs/linux.md`, "Checked, and not".
+
 ## Where it stands (2026-12-13 night, pause until Wednesday 2026-12-16)
 
 - **Released**: 1.0.0 and 1.0.1 (Firefox 162), unsigned. The SignPath Foundation declined (too little visibility); Thomas asked them for a threshold. Launch week (Reddit, Hacker News, Discords) moves to about 2026-12-20 (#143).
