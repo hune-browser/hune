@@ -228,7 +228,7 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
   },
   "qa-click.ts": {
     '"powershell"':
-      "moves and clicks the cursor, turns the wheel with Ctrl, opens a small window of its own to click away from (user32, Windows Forms), CI runner only",
+      "moves and clicks the cursor, turns the wheel with Ctrl, reads the double-click time (user32), CI runner only",
   },
   "qa-sandbox.ts": {
     '"tasklist"': "looks for the user's running browsers",

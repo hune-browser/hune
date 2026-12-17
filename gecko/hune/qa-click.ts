@@ -118,7 +118,7 @@ async function shot(m: M, name: string): Promise<void> {
 }
 
 const USER32 =
-  `Add-Type -Namespace HuneQaClick -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, int d, System.UIntPtr e); [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, int f, System.IntPtr e); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr h); [DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow(); [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern System.IntPtr FindWindow(string c, string t); [DllImport("user32.dll")] public static extern uint GetDoubleClickTime();'`;
+  `Add-Type -Namespace HuneQaClick -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, int d, System.UIntPtr e); [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, int f, System.IntPtr e); [DllImport("user32.dll")] public static extern uint GetDoubleClickTime();'`;
 
 /** Runs user32 calls in one PowerShell (the CI runner only). */
 async function user32(lines: string[]): Promise<string> {
@@ -151,23 +151,27 @@ const key = (code: number, down: boolean) =>
 /** One WM_MOUSEWHEEL notch in (120). */
 const wheelIn =
   `[HuneQaClick.U]::mouse_event(0x0800, 0, 0, 120, [System.UIntPtr]::Zero)`;
-/** The title of the check's own window, the one clicked away from. */
-const OTHER = "hune-qa-other-window";
-/** A small window of the check's own, at the bottom left, over the sidebar. */
-const OTHER_WINDOW =
-  `Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Forms.Form; $f.Text = '${OTHER}'; $f.StartPosition = 'Manual'; $f.Left = 0; $f.Top = 560; $f.Width = 220; $f.Height = 160; [void]$f.ShowDialog()`;
 /**
- * That window to the front (Alt lets it take focus); prints "front" when
- * Windows reports it as the foreground window.
+ * A second Hune window, moved below the screen's lower part (only its top
+ * strip shows, far from the page's div): the window clicked away from.
  */
-const otherFront = [
-  `$h = [HuneQaClick.U]::FindWindow($null, '${OTHER}')`,
-  `if ($h -ne [System.IntPtr]::Zero) { ${
-    key(0x12, true)
-  }; [void][HuneQaClick.U]::SetForegroundWindow($h); ${
-    key(0x12, false)
-  }; Start-Sleep -Milliseconds 300; if ([HuneQaClick.U]::GetForegroundWindow() -eq $h) { 'front' } else { 'behind' } } else { 'none' }`,
-];
+const OPEN_OTHER = `
+  const w = OpenBrowserWindow();
+  return new Promise((done) => w.addEventListener("load", () => w.setTimeout(() => {
+    w.moveTo(0, screen.availTop + screen.availHeight - 80);
+    done({ x: w.screenX, y: w.screenY, w: w.outerWidth, h: w.outerHeight });
+  }, 1000), { once: true }));`;
+/** The second window to the front; true when the first lost its focus. */
+const RAISE_OTHER = `
+  const w = [...Services.wm.getEnumerator("navigator:browser")].find((x) => x !== window);
+  if (!w) return "none";
+  w.focus();
+  return new Promise((done) => {
+    const t0 = Date.now();
+    const look = () => Services.focus.activeWindow === w ? done("front")
+      : Date.now() - t0 > 3000 ? done("behind") : setTimeout(look, 50);
+    look();
+  });`;
 
 /**
  * The screen point (device px) of the centre of a page element, and the
@@ -242,8 +246,9 @@ function judgeSingles(log: Logged[], clicks: number, on: string) {
 }
 
 /**
- * Single real clicks, GAP_MS apart, at a screen point over `on`; `before`
- * runs before each click (with its own pause).
+ * Single real clicks, GAP_MS apart, at a screen point over `on`. With
+ * `fromOther`, a second window is raised before each click, so that the
+ * click is also the one that brings this window back.
  */
 async function singles(
   m: M,
@@ -252,30 +257,34 @@ async function singles(
   label: string,
   d: Record<string, unknown>,
   fail: (what: string, got: unknown) => void,
-  { clicks = CLICKS, before = [] as string[], front = true } = {},
+  { clicks = CLICKS, front = true, fromOther = false } = {},
 ): Promise<void> {
   if (front) await activate();
   await clearLog(m);
-  const lines = [cursorTo(...screen), pause(400)];
-  for (let i = 0; i < clicks; i++) {
-    lines.push(...before, cursorTo(...screen), ...leftClick, pause(GAP_MS));
+  const raised: string[] = [];
+  if (fromOther) {
+    for (let i = 0; i < clicks; i++) {
+      raised.push(await chrome<string>(m, RAISE_OTHER));
+      await sleep(700);
+      await user32([cursorTo(...screen), pause(200), ...leftClick]);
+      await sleep(GAP_MS);
+    }
+  } else {
+    const lines = [cursorTo(...screen), pause(400)];
+    for (let i = 0; i < clicks; i++) lines.push(...leftClick, pause(GAP_MS));
+    await user32(lines);
   }
-  const said = await user32(lines);
   await sleep(500);
   const log = await readLog(m);
   const judged = judgeSingles(log, clicks, on);
-  d[label] = { at: screen, said, ...judged, log: log.slice(0, 80) };
-  if (before.length) {
+  d[label] = { at: screen, raised, ...judged, log: log.slice(0, 80) };
+  if (fromOther) {
     // The window really was behind before each click, and came back.
-    const fronts = said.split(/\s+/).filter((w) => w === "front").length;
     const blurs = log.filter((e) => e.t === "blur").length;
-    if (fronts !== clicks || blurs < clicks) {
+    if (raised.some((r) => r !== "front") || blurs < clicks) {
       fail(
         `${label}: the window was not behind another one before each click`,
-        {
-          said,
-          blurs,
-        },
+        { raised, blurs },
       );
     }
   }
@@ -294,7 +303,7 @@ async function singlesOn(
   label: string,
   d: Record<string, unknown>,
   fail: (what: string, got: unknown) => void,
-  opts: { clicks?: number; before?: string[]; front?: boolean } = {},
+  opts: { clicks?: number; front?: boolean; fromOther?: boolean } = {},
 ): Promise<void> {
   const t = await target(m, id);
   if (!t || t.hit !== id) {
@@ -353,34 +362,20 @@ export async function checkVideoClick(
 
     // Each click brings the window back from behind another one (Windows
     // activates it with that same click).
-    const other = new Deno.Command("powershell", {
-      args: ["-NoProfile", "-NonInteractive", "-Command", OTHER_WINDOW],
-      stdin: "null",
-      stdout: "null",
-      stderr: "null",
-    }).spawn();
+    d.otherWindow = await chrome(m, OPEN_OTHER);
     try {
-      const shown = await poll(
-        () => user32([`[HuneQaClick.U]::FindWindow($null, '${OTHER}')`]),
-        (h) => h !== "" && h !== "0",
-        20,
-      );
-      d.otherWindow = shown;
-      if (!shown || shown === "0") {
-        fail("the other window to click away from did not open", shown);
-      } else {
-        await singlesOn(m, "pad", "from another window, div", d, fail, {
-          clicks: 4,
-          front: false,
-          before: [...otherFront, pause(600)],
-        });
-      }
+      await singlesOn(m, "pad", "from another window, div", d, fail, {
+        clicks: 4,
+        front: false,
+        fromOther: true,
+      });
     } finally {
-      try {
-        other.kill();
-      } catch { /* gone */ }
-      await other.status;
+      await chrome(
+        m,
+        `for (const w of Services.wm.getEnumerator("navigator:browser")) if (w !== window) w.close(); return true;`,
+      );
     }
+    await sleep(1000);
 
     // Compact mode.
     await chrome(
