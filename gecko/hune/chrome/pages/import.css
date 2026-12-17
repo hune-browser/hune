@@ -46,8 +46,8 @@
 /* The default browser: an outline of its own and a tag, kept when another
    tile is chosen; the chosen tile still has the thicker line and the glow. */
 .imp-source[data-default] {
-  border-color: color-mix(in srgb, var(--dusk) 70%, var(--border));
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--dusk) 70%, var(--border));
+  border-color: var(--dusk);
+  box-shadow: 0 0 0 1px var(--dusk);
 }
 
 .imp-source[aria-checked="true"] {
@@ -89,20 +89,25 @@
   font-weight: 600;
 }
 
-/* The tag sits on the tile's top edge, half over the line: its background is
-   opaque (the tile's own, tinted) so the line stops cleanly behind it. */
-.imp-tag { inset-inline-end: 12px; background: color-mix(in srgb, var(--dusk) 22%, var(--field)); }
-.ob-import .browser .tag { inset-inline-end: 8px; background: color-mix(in srgb, var(--dusk) 22%, var(--page)); }
+/* The tag is a label on the tile's top outline: centred, half over the line,
+   filled with the outline's own colour (--dusk) so it reads as part of the
+   contour. Dark ink on it: 6.0:1 on the day orange, 7.5:1 on the night
+   violet. */
 .imp-tag, .ob-import .browser .tag {
   position: absolute;
   inset-block-start: 0;
+  inset-inline: 0;
+  margin-inline: auto;
+  width: max-content;
   transform: translateY(-50%);
-  padding: 1px 7px;
+  padding: 1px 8px;
   border-radius: 999px;
-  color: var(--text);
-  font-size: 10px;
+  background: var(--dusk);
+  color: #15121A;
+  font-size: 11px;
   font-weight: 600;
   line-height: 1.5;
+  pointer-events: none;
 }
 
 /* Two lines before the ellipsis: "Trouvé sur cet ordinateur" was cut
@@ -372,7 +377,7 @@
   justify-items: center;
   row-gap: 2px;
   min-width: 0;
-  padding: 8px 6px;
+  padding: 12px 6px 8px;
   border: 0;
   border-radius: var(--r-tile);
   background: transparent;
@@ -404,7 +409,7 @@
 .ob-import .browser { transition: box-shadow var(--dur-fast) var(--ease-soft); }
 .ob-import .browser:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dusk) 45%, var(--line)); }
 .ob-import .browser { position: relative; }
-.ob-import .browser[data-default] { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--dusk) 70%, var(--line)); }
+.ob-import .browser[data-default] { box-shadow: inset 0 0 0 1.5px var(--dusk); }
 .ob-import .browser[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--dusk); }
 .ob-import .browser:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .ob-import .browser .name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
