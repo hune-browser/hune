@@ -38,10 +38,14 @@ interface Read {
 /** What is wrong with a read against the level the page should sit at. */
 export function zoomDefaultFaults(
   read: Read,
-  want: { zoom: number; hidden: boolean },
+  want: { zoom: number; hidden: boolean; above?: boolean },
 ): string[] {
   const out: string[] = [];
-  if (Math.abs(read.zoom - want.zoom) > 0.011) {
+  if (want.above) {
+    if (read.zoom < want.zoom + 0.05) {
+      out.push(`zoom ${read.zoom}, want above ${want.zoom}`);
+    }
+  } else if (Math.abs(read.zoom - want.zoom) > 0.011) {
     out.push(`zoom ${read.zoom}, want ${want.zoom}`);
   }
   if (read.hidden !== want.hidden) {
@@ -86,7 +90,7 @@ export async function checkZoomDefault(
   };
   const read = async (
     label: string,
-    want: { zoom: number; hidden: boolean },
+    want: { zoom: number; hidden: boolean; above?: boolean },
   ) => {
     await sleep(1300);
     const r = await chrome<Read>(`
@@ -158,14 +162,17 @@ export async function checkZoomDefault(
       await read(`${percent}:open`, { zoom: base, hidden: true });
       // Ctrl+Plus: one step above the default, the button shown.
       await zoomIn();
-      const up = await read(`${percent}:plus`, { zoom: base, hidden: false });
-      if (up.zoom <= base + 0.01) bad(`${percent}:plus did not zoom in`, up);
+      await read(`${percent}:plus`, { zoom: base, hidden: false, above: true });
       // Ctrl+0: back to the default, not to 100 %.
       await key("0", "Digit0", "0");
       await read(`${percent}:ctrl0`, { zoom: base, hidden: true });
       // The button: the same way back.
       await zoomIn();
-      await read(`${percent}:plus2`, { zoom: base, hidden: false });
+      await read(`${percent}:plus2`, {
+        zoom: base,
+        hidden: false,
+        above: true,
+      });
       await chrome(
         `document.getElementById("hune-zoom-indicator").click(); return true;`,
       );
