@@ -27,6 +27,7 @@ import {
   workspacesDataStore,
 } from "../workspaces/data/data.ts";
 import { enabled } from "../workspaces/data/config.ts";
+import { WORKSPACE_TAB_ATTRIBUTION_ID } from "../workspaces/utils/workspaces-static-names.ts";
 import { tr, trCount } from "../hune-theme/locale.ts";
 import { spaceShortcut } from "../hune-theme/controller.ts";
 import { isIconsOnly as iconsOnlyIn } from "../hune-theme/layout.ts";
@@ -649,7 +650,29 @@ export default class HuneSpaces extends NoraComponentBase {
     };
     globalThis.addEventListener(SPACES_SETUP_EVENT, onSetup);
 
+    // A tab picked from another space (the address bar's "switch to tab"
+    // results, a link, a shortcut) brings its space with it (#219). Looked
+    // at one microtask later: changeWorkspace selects tabs itself before it
+    // names the new space.
+    const onTabSelect = () => {
+      queueMicrotask(() => {
+        const service = ctx();
+        const tab = (window as unknown as {
+          gBrowser?: { selectedTab?: Element };
+        }).gBrowser?.selectedTab;
+        const id = tab?.getAttribute(WORKSPACE_TAB_ATTRIBUTION_ID);
+        if (
+          service && enabled() && id && id !== selectedWorkspaceID() &&
+          service.isWorkspaceID(id)
+        ) {
+          service.changeWorkspace(id);
+        }
+      });
+    };
+    globalThis.addEventListener("TabSelect", onTabSelect);
+
     onCleanup(() => {
+      globalThis.removeEventListener("TabSelect", onTabSelect);
       globalThis.removeEventListener(SPACES_SETUP_EVENT, onSetup);
       globalThis.removeEventListener(EDIT_EVENT, onEditRequest);
       Services.prefs.removeObserver(LOOKS_PREF, looksObserver);

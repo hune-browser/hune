@@ -439,3 +439,98 @@ export async function checkPrivateSpaces(
     await quit(s);
   }
 }
+
+/**
+ * #219: a tab picked from another space through the address bar's "switch to
+ * tab" path (switchToTabHavingURI) is selected and its space becomes the
+ * current one, for a normal tab, a pinned tab and a tab inside a folder.
+ */
+export async function checkTabSearchSpace(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const s: Session = await start(bin, { prefs: PREFS });
+  const m = s.m;
+  try {
+    await sleep(3500);
+    await chrome(
+      m,
+      `window.dispatchEvent(new CustomEvent("hune-spaces-setup",
+         { detail: JSON.stringify(["Personal", "Work"]) }));`,
+    );
+    await sleep(2500);
+    const out = await chrome<Record<string, unknown>>(
+      m,
+      `return (async () => {
+         const wait = (t) => new Promise((r) => setTimeout(r, t));
+         const fns = window.workspacesFuncs;
+         const first = fns.getSelectedWorkspaceID();
+         const dots = document.querySelectorAll("#hune-spaces .hune-spaces-dot");
+         if (dots.length < 2) return { error: "no second space", dots: dots.length };
+         [...dots].find((x) => x.getAttribute("aria-current") !== "true").click();
+         await wait(800);
+         const second = fns.getSelectedWorkspaceID();
+         if (second === first) return { error: "dot did not switch" };
+         const make = (kind) => {
+           const url = "data:text/html,<title>" + kind + "</title>" + kind;
+           const tab = window.gBrowser.addTab(url, {
+             skipAnimation: true, inBackground: true,
+             triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
+           });
+           if (kind === "pinned") window.gBrowser.pinTab(tab);
+           if (kind === "folder") window.gBrowser.addTabGroup([tab], { label: "F" });
+           return { url, tab };
+         };
+         const made = ["normal", "pinned", "folder"].map((k) => [k, make(k)]);
+         await wait(1000);
+         const res = { first, second };
+         for (const [kind, { url, tab }] of made) {
+           fns.changeWorkspace(first);
+           await wait(800);
+           const before = fns.getSelectedWorkspaceID();
+           window.switchToTabHavingURI(url, false);
+           await wait(800);
+           res[kind] = {
+             before,
+             selected: window.gBrowser.selectedTab === tab,
+             space: fns.getSelectedWorkspaceID(),
+             tabSpace: tab.getAttribute("floorpWorkspaceId"),
+             hidden: tab.hasAttribute("hidden"),
+           };
+         }
+         return res;
+       })();`,
+    );
+    d.pick = out;
+    if (out.error) {
+      f.push(
+        finding(
+          "tab-search-space",
+          "two spaces were not made",
+          JSON.stringify(out),
+          "blocks daily use",
+        ),
+      );
+      return;
+    }
+    for (const kind of ["normal", "pinned", "folder"]) {
+      const r = out[kind] as Record<string, unknown>;
+      if (
+        r.before !== out.first || !r.selected || r.space !== out.second ||
+        r.hidden
+      ) {
+        f.push(
+          finding(
+            "tab-search-space",
+            `${kind} tab of another space: not selected or its space not shown`,
+            JSON.stringify({ ...r, first: out.first, second: out.second }),
+            "visible bug",
+          ),
+        );
+      }
+    }
+  } finally {
+    await quit(s);
+  }
+}
