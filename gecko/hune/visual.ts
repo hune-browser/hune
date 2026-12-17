@@ -518,6 +518,10 @@ async function plantImportFixture(c: Ctx): Promise<void> {
            synced: { type: "folder", name: "Mobile", children: [] } };
          await IOUtils.writeJSON(PathUtils.join(userData, "Default", "Bookmarks"), { roots, version: 1 });
        }
+       // Used two days ago: Zen and LibreWolf stay the first tiles.
+       for (const f of ["History", "Bookmarks"]) {
+         await IOUtils.setModificationTime(PathUtils.join(userData, "Default", f), Date.now() - 2 * 864e5).catch(() => {});
+       }
      };
      await chromiumLike(PathUtils.join(local, "Google", "Chrome", "User Data"), true);
      const arcRoot = PathUtils.join(local, "Packages", "TheBrowserCompany.Arc_hand", "LocalCache", "Local", "Arc");
@@ -531,6 +535,7 @@ async function plantImportFixture(c: Ctx): Promise<void> {
          topAppsContainerIDs: [{ default: true }],
          spaces: ["sA", { id: "sA", title: "Alpha", containerIDs: ["unpinned", "uA", "pinned", "pinA"] }] },
      ] } });
+     await IOUtils.setModificationTime(PathUtils.join(arcRoot, "StorableSidebar.json"), Date.now() - 2 * 864e5);
      await IOUtils.writeJSON(PathUtils.join(dir, "extensions.json"), {
        schemaVersion: 36,
        addons: [
