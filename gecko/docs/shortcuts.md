@@ -143,7 +143,7 @@ previews (`browser.ctrlTab.sortByRecentlyUsed`). A page that uses Ctrl+H
 | Right click on the sidebar (not on a tab) | Layout menu: compact mode, sidebar left or right, address on top or in the sidebar, top bar mode |
 | Alt+click a link (setting: Ctrl+Alt+click or off) | Glance: the link in a card over the page |
 | Drag a tab onto the page | Split view, with a preview of where it goes (up to 4 panes) |
-| Fill / × on the selected pane of a split | Fill the split (again to go back) / take the tab out of the split |
+| Fill / × on the selected pane of a split | Leave the split, the tabs stay open side by side and this one fills the page / take only this tab out of the split |
 
 ## hune:// addresses
 

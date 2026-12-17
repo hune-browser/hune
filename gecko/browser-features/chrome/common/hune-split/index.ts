@@ -6,7 +6,8 @@
 // four panes, layouts, dropping a tab on the page with a preview of where
 // it goes, dragging panes to reorder, the tab menu). Hune adds two buttons
 // on the pane of the selected tab:
-// - Fill: that pane takes the whole split, the others wait; again to go back.
+// - Fill: the split is dissolved and that pane's tab fills the page card; the
+//   other tabs stay open next to it, as plain tabs.
 // - Take out: the tab leaves the split and stays open as a plain tab.
 // And before them a small layout chooser (RC10, E2, Thomas): columns, rows,
 // grid (2 x 2 with four panes, one large and two with three; off with two).
@@ -27,12 +28,7 @@ import {
   getActiveSplitViewGroupId,
   setPersistedGroupLayout,
 } from "../split-view/patches/session-restore.ts";
-import {
-  ACTIVE_PANE_ATTR,
-  MAX_PANE_ATTR,
-  MAXIMIZED_ATTR,
-  TOOLS_CLASS,
-} from "./types.ts";
+import { ACTIVE_PANE_ATTR, TOOLS_CLASS } from "./types.ts";
 import { tr } from "../hune-theme/locale.ts";
 
 const HTML = "http://www.w3.org/1999/xhtml";
@@ -64,26 +60,22 @@ export default class HuneSplit extends NoraComponentBase {
     const tabOf = (panel: Element): Tab | undefined =>
       gb.activeSplitView?.tabs.find((t) => t.linkedPanel === panel.id);
 
-    const restore = () => {
-      panels.removeAttribute(MAXIMIZED_ATTR);
-      for (const p of panels.querySelectorAll(`[${MAX_PANE_ATTR}]`)) {
-        p.removeAttribute(MAX_PANE_ATTR);
-      }
-    };
-
     const fill = (panel: Element) => {
-      if (panel.hasAttribute(MAX_PANE_ATTR)) return restore();
-      restore();
-      panel.setAttribute(MAX_PANE_ATTR, "true");
-      panels.setAttribute(MAXIMIZED_ATTR, "true");
-      update();
+      const split = gb.activeSplitView;
+      const tab = tabOf(panel);
+      if (!split || !tab) return;
+      try {
+        split.unsplitTabs();
+        gb.selectedTab = tab;
+      } catch (e) {
+        console.error("[HuneSplit] fill", e);
+      }
     };
 
     const takeOut = (panel: Element) => {
       const split = gb.activeSplitView;
       const tab = tabOf(panel);
       if (!split || !tab) return;
-      restore();
       const rest = remainingPanes(split.tabs, tab);
       try {
         split.unsplitTabs();
@@ -107,7 +99,6 @@ export default class HuneSplit extends NoraComponentBase {
       const split = gb.activeSplitView;
       const layout = split && layoutFor(choice, split.tabs.length);
       if (!layout) return;
-      restore();
       try {
         const group = getActiveSplitViewGroupId();
         if (group) setPersistedGroupLayout(group, layout);
@@ -146,7 +137,7 @@ export default class HuneSplit extends NoraComponentBase {
       return box;
     };
 
-    const label = (box: Element, filled: boolean) => {
+    const label = (box: Element) => {
       const panes = gb.activeSplitView?.tabs.length ?? 0;
       const shown = choiceOf(panels.getAttribute("split-view-layout"));
       for (const choice of PANE_LAYOUTS) {
@@ -160,10 +151,8 @@ export default class HuneSplit extends NoraComponentBase {
       }
       const f = box.querySelector(".hune-pane-fill")!;
       const o = box.querySelector(".hune-pane-out")!;
-      const fillText = filled ? tr("Back to the split") : tr("Fill the split");
-      f.setAttribute("title", fillText);
-      f.setAttribute("aria-label", fillText);
-      f.toggleAttribute("aria-pressed", filled);
+      f.setAttribute("title", tr("Fill the split"));
+      f.setAttribute("aria-label", tr("Fill the split"));
       o.setAttribute("title", tr("Take out of the split"));
       o.setAttribute("aria-label", tr("Take out of the split"));
     };
@@ -173,21 +162,19 @@ export default class HuneSplit extends NoraComponentBase {
       queued = false;
       const split = gb?.activeSplitView;
       const ids = new Set(split?.tabs.map((t) => t.linkedPanel) ?? []);
-      if (!split) restore();
       for (const panel of panels!.children) {
         const inSplit = ids.has(panel.id);
         let box = panel.querySelector(`:scope > .${TOOLS_CLASS}`);
         if (!inSplit) {
           box?.remove();
           panel.removeAttribute(ACTIVE_PANE_ATTR);
-          panel.removeAttribute(MAX_PANE_ATTR);
           continue;
         }
         if (!box) {
           box = tools();
           panel.append(box);
         }
-        label(box, panel.hasAttribute(MAX_PANE_ATTR));
+        label(box);
         panel.toggleAttribute(
           ACTIVE_PANE_ATTR,
           panel.id === gb?.selectedTab.linkedPanel,
@@ -212,7 +199,6 @@ export default class HuneSplit extends NoraComponentBase {
     onCleanup(() => {
       observer.disconnect();
       gb.tabContainer.removeEventListener("TabSelect", schedule);
-      restore();
       for (const box of panels.querySelectorAll(`.${TOOLS_CLASS}`)) {
         box.remove();
       }

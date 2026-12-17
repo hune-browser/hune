@@ -115,6 +115,7 @@ export const ALL_CHECKS = [
   "test-page",
   "compact-margins",
   "split-symmetry",
+  "split-fullscreen",
   "folder-corners",
   "import-card-ring",
   "private-surfaces",
