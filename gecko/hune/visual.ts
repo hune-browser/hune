@@ -1039,11 +1039,22 @@ export const SCREENS: Screen[] = [
         "return !!document.querySelector('.what .srow');",
       );
       await c.m.setContext("content");
-      await c.m.executeScript(
-        `const row = document.querySelector(".what .srow");
-         row.dataset.state = "skipped";
-         row.querySelector(".imp-count").textContent =
-           "Nothing to import: Arc has no spaces for this profile.";`,
+      // Arc picked, its spaces row left as the importer leaves it when the
+      // sidebar holds no space for the profile.
+      await poll(
+        () =>
+          c.m.executeScript(
+            `document.querySelector(".browsers .browser-more")?.click();
+             document.querySelector('.browsers .browser[data-key="arc"]')?.click();
+             const row = document.querySelector('.what input[value="spaces"]')?.closest(".srow");
+             if (!row) return false;
+             row.dataset.state = "skipped";
+             row.querySelector(".imp-count").textContent =
+               "Nothing to import: Arc has no spaces for this profile.";
+             return true;`,
+          ),
+        Boolean,
+        10,
       );
     },
   },
@@ -2582,24 +2593,7 @@ async function runSession(
           // picked by itself, then Chrome (hand-made profile) picked.
           ...["", "chrome"].map((key): [string, string, string] => [
             key ? "general-import-" + key : "general-import",
-            `const [key] = arguments;
-             const r = [...document.querySelectorAll('#sections .row')].find((r) => r.dataset.search.includes('import from another browser'));
-             if (r) {
-               location.hash = r.closest('section').id;
-               // The section is drawn again on the hash change: find the row again.
-               setTimeout(() => {
-                 const row = [...document.querySelectorAll('#sections .row')].find((x) => x.dataset.search.includes('import from another browser'));
-                 row.querySelector('button')?.click();
-                 row.scrollIntoView({ block: 'start' });
-                 if (key) {
-                   const timer = setInterval(() => {
-                     const tile = row.querySelector('.imp-source[data-key="' + key + '"]');
-                     if (tile) { tile.click(); clearInterval(timer); }
-                     else row.querySelector('.imp-more')?.click();
-                   }, 300);
-                 }
-               }, 700);
-             }`,
+            "const r = [...document.querySelectorAll('#sections .row')].find((r) => r.dataset.search.includes('import from another browser')); if (r) location.hash = r.closest('section').id;",
             key,
           ]),
         ];
@@ -2611,7 +2605,30 @@ async function runSession(
           try {
             await m.setContext("content");
             await m.executeScript(scroll, [arg]);
-            await sleep(id.includes("-import") ? 4000 : 700);
+            if (id.includes("-import")) {
+              // The section is drawn again on the hash change: open the
+              // import panel once it is, then pick the browser asked for.
+              await sleep(900);
+              await poll(
+                () =>
+                  m.executeScript(
+                    `const row = [...document.querySelectorAll('#sections .row')].find((x) => x.dataset.search.includes('import from another browser'));
+                     if (!row) return false;
+                     if (!row.querySelector('.imp-sources')) row.querySelector('button')?.click();
+                     row.scrollIntoView({ block: 'start' });
+                     const key = arguments[0];
+                     if (!key) return !!row.querySelector('.imp-detail, .imp-kinds');
+                     const tile = row.querySelector('.imp-source[data-key="' + key + '"]');
+                     if (tile) { tile.click(); return !!row.querySelector('.imp-caps'); }
+                     row.querySelector('.imp-more')?.click();
+                     return false;`,
+                    [arg],
+                  ),
+                Boolean,
+                15,
+              );
+            }
+            await sleep(id.includes("-import") ? 1500 : 700);
             await maskProfiles(c);
             await Deno.writeFile(
               path.join(out, "shots", name),
