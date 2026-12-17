@@ -481,6 +481,23 @@ async function plantImportFixture(c: Ctx): Promise<void> {
      await IOUtils.write(PathUtils.join(dir, "places.sqlite"), new Uint8Array());
      const addon = (id, name) => ({ id, type: "extension", location: "app-profile",
        defaultLocale: { name } });
+     // More browsers, so the tour's list has several tiles: LibreWolf used
+     // today, Firefox and Waterfox not used for 300 days (behind "Show all
+     // browsers"). Hand-made and empty, like the Zen one.
+     for (const [folder, name, old] of [
+       ["librewolf", "LibreWolf", false],
+       ["Mozilla/Firefox", "Firefox", true],
+       ["Waterfox", "Waterfox", true],
+     ]) {
+       const bdir = PathUtils.join(PathUtils.join(base, "Roaming"), folder);
+       const pdir = PathUtils.join(bdir, "Profiles", "hand.fixture");
+       await IOUtils.makeDirectory(pdir, { createAncestors: true });
+       await IOUtils.writeUTF8(PathUtils.join(bdir, "profiles.ini"),
+         ["[Profile0]", "Name=" + name, "IsRelative=1", "Path=Profiles/hand.fixture", "Default=1", ""].join(String.fromCharCode(10)));
+       const places = PathUtils.join(pdir, "places.sqlite");
+       await IOUtils.write(places, new Uint8Array());
+       if (old) await IOUtils.setModificationTime(places, Date.now() - 300 * 864e5);
+     }
      await IOUtils.writeJSON(PathUtils.join(dir, "extensions.json"), {
        schemaVersion: 36,
        addons: [
@@ -894,6 +911,66 @@ export const SCREENS: Screen[] = [
       await c.m.setContext("content");
       await c.m.executeScript(
         "document.querySelector('.what .history-days > .select').click();",
+      );
+    },
+  },
+  {
+    id: "welcome-import-browsers",
+    title:
+      "Welcome, import step, the browser list (the default browser's subtitle drawn on the first tile)",
+    group: "pages",
+    expect: { selector: ".browsers .browser", absent: "select" },
+    async prep(c) {
+      await c.open(
+        "about:welcome?step=import",
+        "return document.querySelectorAll('.browsers .browser').length > 1;",
+      );
+      await c.m.setContext("content");
+      // The runner's own default browser is not one of the planted ones:
+      // the subtitle the importer gives its default browser is set on the
+      // first tile to show its place (the logic is the QA check
+      // import-structure).
+      await c.m.executeScript(
+        `const s = document.querySelector(".browsers .browser .s");
+         if (s) s.textContent = "Default browser";`,
+      );
+    },
+  },
+  {
+    id: "welcome-import-browsers-all",
+    title: "Welcome, import step, after Show all browsers",
+    group: "pages",
+    expect: { selector: ".browsers .browser", absent: "select" },
+    async prep(c) {
+      await c.open(
+        "about:welcome?step=import",
+        "return !!document.querySelector('.browsers .browser-more');",
+      );
+      await c.m.setContext("content");
+      await c.m.executeScript(
+        `document.querySelector(".browsers .browser-more").click();
+         const s = document.querySelector(".browsers .browser .s");
+         if (s) s.textContent = "Default browser";`,
+      );
+    },
+  },
+  {
+    id: "welcome-import-arc-empty",
+    title:
+      "Welcome, import step, the row of an Arc with no spaces and no bookmarks",
+    group: "pages",
+    expect: { selector: '.what .srow[data-state="skipped"]', absent: "select" },
+    async prep(c) {
+      await c.open(
+        "about:welcome?step=import",
+        "return !!document.querySelector('.what .srow');",
+      );
+      await c.m.setContext("content");
+      await c.m.executeScript(
+        `const row = document.querySelector(".what .srow");
+         row.dataset.state = "skipped";
+         row.querySelector(".imp-count").textContent =
+           "Nothing to import: Arc has no spaces for this profile.";`,
       );
     },
   },
