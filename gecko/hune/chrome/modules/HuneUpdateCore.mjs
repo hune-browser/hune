@@ -244,6 +244,34 @@ export function changesFor(changes, locale) {
 }
 
 /**
+ * What the What's new page keeps of a manifest's notes (the pref
+ * hune.update.notes): English and the user's language only, because the
+ * manifest carries every language and Gecko warns about a long string
+ * pref. The plain `notes` are dropped when typed `changes.lines` exist (the
+ * page prefers the lines). Both keep `en`, which the validators require.
+ * @param {{ notes?: Record<string, string[]>, changes?: ReleaseChanges }} body
+ * @param {string} locale
+ * @returns {{ notes?: Record<string, string[]>, changes?: ReleaseChanges }}
+ */
+export function savedNotesFor(body, locale) {
+  const lang = String(locale).split("-")[0].toLowerCase();
+  const pick = (/** @type {Record<string, any>} */ all) => {
+    /** @type {Record<string, any>} */
+    const out = { en: all.en };
+    if (lang !== "en" && all[lang]) out[lang] = all[lang];
+    return out;
+  };
+  const { notes, changes } = body;
+  const lines = changes?.lines;
+  return {
+    ...(notes && !lines ? { notes: pick(notes) } : {}),
+    ...(changes
+      ? { changes: { ...changes, ...(lines ? { lines: pick(lines) } : {}) } }
+      : {}),
+  };
+}
+
+/**
  * Replay guard: a signed manifest whose `seq` is lower than the highest
  * this install has seen is an older manifest served again (a rollout
  * stopped at 0, then the earlier manifest at 100). Equal is the same

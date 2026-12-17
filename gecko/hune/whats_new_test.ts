@@ -3,7 +3,11 @@
 // Tests of the local What's new page logic (HuneWhatsNewCore.mjs, #182).
 
 import { assert, assertEquals } from "@std/assert";
-import { validChanges } from "./chrome/modules/HuneUpdateCore.mjs";
+import {
+  savedNotesFor,
+  validChanges,
+  validNotes,
+} from "./chrome/modules/HuneUpdateCore.mjs";
 import {
   ENABLED_PREF,
   NOTES_PREF,
@@ -337,4 +341,98 @@ Deno.test("release page: an older profile with no seenVersion (updated from a bu
     }).show,
     false,
   );
+});
+
+const UI_LOCALES = [
+  "ar",
+  "de",
+  "en",
+  "es",
+  "fr",
+  "hi",
+  "it",
+  "ja",
+  "ko",
+  "pt",
+  "ru",
+  "zh",
+];
+
+Deno.test("release page: the build's notes cover every interface language, with the same lines in each", async () => {
+  const { RELEASE_NOTES } = await import(
+    "./chrome/modules/HuneReleaseNotes.mjs"
+  );
+  const lines: Record<string, { type: string; issue?: number }[]> =
+    RELEASE_NOTES.changes.lines;
+  assertEquals(Object.keys(lines).sort(), UI_LOCALES);
+  for (const lang of UI_LOCALES) {
+    assertEquals(
+      lines[lang].map((l) => `${l.type}#${l.issue}`),
+      lines.en.map((l) => `${l.type}#${l.issue}`),
+      lang,
+    );
+  }
+});
+
+Deno.test("release page: every locale tag picks its own language, English otherwise", async () => {
+  const { RELEASE_NOTES } = await import(
+    "./chrome/modules/HuneReleaseNotes.mjs"
+  );
+  const text = (locale: string) =>
+    whatsNewPage("", "1.0.2", locale, RELEASE_NOTES).groups[0].lines[0].text;
+  const lines = RELEASE_NOTES.changes.lines;
+  const first = (lang: string) =>
+    whatsNewPage("", "1.0.2", lang, RELEASE_NOTES).groups.flatMap((g) =>
+      g.lines
+    )[0].text;
+  for (const lang of UI_LOCALES) assert(first(lang), lang);
+  assertEquals(text("pt-BR"), text("pt"));
+  assertEquals(text("zh-CN"), text("zh"));
+  assertEquals(text("zh-TW"), text("zh"));
+  assertEquals(text("de-AT"), text("de"));
+  assertEquals(text("nl"), text("en"));
+  assert(text("ja") !== text("en") && lines.ja.length === lines.en.length);
+});
+
+Deno.test("release update: the saved notes keep English and the user's language only, and stay valid and small", async () => {
+  const { RELEASE_NOTES } = await import(
+    "./chrome/modules/HuneReleaseNotes.mjs"
+  );
+  type Lines = Record<string, { text: string }[]>;
+  const all: Lines = RELEASE_NOTES.changes.lines;
+  const body = {
+    version: RELEASE_NOTES.version,
+    notes: RELEASE_NOTES.notes,
+    changes: RELEASE_NOTES.changes,
+    date: RELEASE_NOTES.date,
+  };
+  const full = JSON.stringify(body).length;
+  for (const locale of ["en", "en-US", "fr", "pt-BR", "zh-CN", "ar", "nl"]) {
+    const saved = savedNotesFor(body, locale);
+    const lang = locale.split("-")[0];
+    const wanted = lang === "en" || !(lang in all) ? ["en"] : ["en", lang];
+    assertEquals(Object.keys(saved.changes?.lines ?? {}).sort(), wanted.sort());
+    assert(validChanges(saved.changes), locale);
+    // The plain notes are only for a manifest with no typed lines.
+    assertEquals(saved.notes, undefined);
+    assertEquals(saved.changes?.links, body.changes.links);
+    const text = JSON.stringify({
+      version: body.version,
+      ...saved,
+      date: body.date,
+    });
+    assert(text.length < full / 3, `${locale}: ${text.length} of ${full}`);
+    const page = whatsNewPage(text, body.version, locale);
+    assertEquals(page.count, all.en.length);
+    assertEquals(
+      page.groups.flatMap((g) => g.lines).map((l) => l.text).sort(),
+      all[lang in all ? lang : "en"].map((l) => l.text).sort(),
+    );
+  }
+  // A manifest with plain notes only keeps those two languages.
+  const plain = savedNotesFor({
+    notes: { en: ["a"], fr: ["b"], de: ["c"] },
+  }, "fr-FR");
+  assertEquals(plain, { notes: { en: ["a"], fr: ["b"] } });
+  assert(validNotes(plain.notes));
 });
