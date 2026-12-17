@@ -400,7 +400,8 @@ export default class HuneTheme extends NoraComponentBase {
     );
 
     // Ctrl+K: Floorp's command palette (also on F2), in place of
-    // Firefox's "web search" (the address bar, which the palette covers).
+    // Firefox's "web search" (the address bar, which the palette covers);
+    // with the palette off the key stays Firefox's.
     // Ctrl+B: compact mode, in place of the bookmarks sidebar. Pages have
     // the key first (keys.ts).
     // Both can be changed or turned off in Settings (shortcuts.ts).
