@@ -299,6 +299,59 @@ export async function checkNeverSleep(
       if (end[name]) fail(`${what} went to sleep`, end);
     }
 
+    // A tab moved out of the marked folder loses the mark it took from it.
+    const moved = await chrome<{
+      inFolder: boolean;
+      attr: string | null;
+      undiscardable: boolean | null;
+    }>(
+      m,
+      `return (async () => {
+         const t = window.__neverSleep.later;
+         gBrowser.ungroupTab(t);
+         await new Promise((r) => setTimeout(r, 1200));
+         return { inFolder: !!t.group, attr: t.getAttribute("hune-never-sleep"),
+           undiscardable: t.undiscardable ?? null };
+       })();`,
+    );
+    d.movedOut = moved;
+    if (moved.inFolder || moved.attr !== null || moved.undiscardable) {
+      fail("a tab moved out of a Never sleep folder keeps its mark", moved);
+    }
+
+    // Deleting the folder and undoing brings it back with its mark.
+    const undone = await chrome<{
+      toast: boolean;
+      back: boolean;
+      attr: string | null;
+      inPref: boolean;
+    }>(
+      m,
+      `return (async () => {
+         ${FOLDER_MENU}
+         Services.prefs.setBoolPref("hune.tabs.undoClose", true);
+         const g = gBrowser.getAllTabGroups().find((x) => x.label === "Awake");
+         await openFolderMenu(g);
+         document.getElementById("hune-folder-delete")?.doCommand();
+         menu.hidePopup();
+         await wait(1200);
+         const toast = [...document.querySelectorAll("#hune-undo-toast")]
+           .find((e) => e.getBoundingClientRect().width > 0);
+         toast?.querySelector(".hune-undo-button")?.click();
+         await wait(2000);
+         const back = gBrowser.getAllTabGroups().find((x) => x.label === "Awake");
+         const ids = JSON.parse(Services.prefs.getStringPref("hune.tabs.awakeFolders", "[]"));
+         return { toast: !!toast, back: !!back, attr: back?.getAttribute("hune-never-sleep") ?? null,
+           inPref: !!back && ids.includes(back.id) };
+       })();`,
+    );
+    d.undone = undone;
+    if (!undone.toast || !undone.back) {
+      fail("deleting a folder and undoing does not bring it back", undone);
+    } else if (undone.attr !== "true" || !undone.inPref) {
+      fail("a folder brought back by undo lost its Never sleep mark", undone);
+    }
+
     // What the session holds of the marked tab (evidence for a failure).
     d.savedState = await chrome<string>(
       m,
