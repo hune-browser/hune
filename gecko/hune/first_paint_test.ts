@@ -169,7 +169,8 @@ Deno.test("first paint: a compact window has no sidebar before the theme runs (#
 Deno.test("first paint: Firefox's own bars are hidden, then shown anyway after 4 s (#125)", () => {
   const css = firstPaintCss("night");
   assert(css.includes("#navigator-toolbox"));
-  assert(css.includes("visibility:hidden"));
+  assert(css.includes("opacity:0;"));
+  assert(css.includes('chromehidden~="toolbar"'));
   assert(css.includes("animation:hune-reveal 0s 4s forwards"));
   const attrs = new Map<string, string>();
   applyEarlyLayout(
@@ -187,4 +188,6 @@ Deno.test("first paint: Firefox's own bars are hidden, then shown anyway after 4
   assertEquals(attrs.get("hune-urlbar-position"), "sidebar");
   assertEquals(attrs.get("hune-topbar-mode"), "hidden");
   assertEquals(attrs.get("hune-compact-sidebar"), "float");
+  assertEquals(attrs.get("sidebar-positionend"), "true");
+  assertEquals(attrs.has("hune-early-layout"), true);
 });

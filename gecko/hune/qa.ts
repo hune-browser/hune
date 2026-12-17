@@ -172,7 +172,7 @@
 //               a walk through the modes, no strip left by a hidden
 //               bookmarks bar, split panes as symmetric cards,
 //               an open folder's rounded box and its icons-only tile.
-//   urlbar-outline, compact-start, reload-place, icons-motion,
+//   urlbar-outline, compact-start, compact-restore, reload-place, icons-motion,
 //   extensions-unpinned, bookmark-icons  the top bar, compact layout,
 //               extensions and favicons after the RC9 test (RC10, agent C,
 //               hune/qa-rc10c.ts): one outline round the address results

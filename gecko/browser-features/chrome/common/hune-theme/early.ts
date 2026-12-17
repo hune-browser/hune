@@ -83,9 +83,11 @@ export function firstPaintCss(mode: unknown = "system"): string {
   // until the theme feature lays Hune's out (#125).
   // The default layout (Firefox's sidebar and toolbars) is never shown: the
   // first frames are the frame's colour, then Hune's layout in the saved
-  // state. A window whose theme feature fails shows its bars after 4 s.
+  // state. Transparent, not hidden: the address field keeps the focus Firefox
+  // gives it at start (Ctrl+N). Pop-ups with no toolbar are left alone. A
+  // window whose theme feature fails shows its bars after 4 s.
   const hide =
-    `${root} :is(#navigator-toolbox,#sidebar-container,#sidebar-launcher-splitter){visibility:hidden;animation:hune-reveal 0s 4s forwards}@keyframes hune-reveal{to{visibility:visible}}`;
+    `${root}:not([chromehidden~="toolbar"]) :is(#navigator-toolbox,#sidebar-container,#sidebar-launcher-splitter){opacity:0;animation:hune-reveal 0s 4s forwards}@keyframes hune-reveal{to{opacity:1}}`;
   const compact =
     `${root}[${COMPACT_ATTR}="true"]:not([${COMPACT_MODE_ATTR}="top"]) #sidebar-container{display:none!important}`;
   if (m === "day") return paint(FIRST_PAINT_DAY) + night + compact + hide;
@@ -128,6 +130,12 @@ export function applyEarlyLayout(
     "hune-topbar-mode",
     parseTopbarMode(prefs.getStringPref("hune.topbar.mode", "normal")),
   );
+  // Firefox sets this itself once the sidebar starts; Hune's rules key on it.
+  if (!prefs.getBoolPref("sidebar.position_start", true)) {
+    root.setAttribute("sidebar-positionend", "true");
+  }
+  // Proof that the early path ran on this window (the QA check reads it).
+  root.setAttribute("hune-early-layout", "");
 }
 
 /** Held for the session: the window watcher does not keep an observer alive. */

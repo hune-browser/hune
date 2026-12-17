@@ -7,7 +7,11 @@
 //                      results (same edges, colour, rounding), no focus
 //                      ring cut where the results begin (C4); Ctrl+T's field
 //                      42 % wide, 48 px high (C4).
-//   compact-restore    the saved layout (compact, address position, top bar, night, icons only) is on a window from its first frame, never the default one (#125).
+//   compact-restore    the saved layout (compact, address position, top bar,
+//                      sidebar side, night, icons only) is on a window from
+//                      its first frame, never the default one; the address
+//                      field takes the focus at once; the launch window got
+//                      the same early layout (#125).
 //   compact-start      off, icons only and sidebar hidden: the first bookmark
 //                      starts at the page card; with the sidebar hidden no
 //                      sidebar button and the bar's first button at the
@@ -624,9 +628,13 @@ interface Frame {
   toolbox: string;
   sidebar: string;
   iconsOnly: boolean;
+  early: boolean;
+  sideEnd: boolean;
+  focusable: boolean;
 }
 
 interface FirstFrame {
+  launch: Frame;
   atLoad: Frame | null;
   after: Frame;
 }
@@ -634,12 +642,15 @@ interface FirstFrame {
 const FRAME = `
   const r = win.document.documentElement;
   const tabs = win.document.getElementById("tabbrowser-tabs");
-  const vis = (id) => win.getComputedStyle(win.document.getElementById(id)).visibility;
+  const vis = (id) => win.getComputedStyle(win.document.getElementById(id)).opacity;
+  const inp = win.document.getElementById("urlbar-input");
   return { compact: r.getAttribute("hune-compact"), mode: r.getAttribute("hune-compact-mode"),
     sidebarMode: r.getAttribute("hune-compact-sidebar"), urlbar: r.getAttribute("hune-urlbar-position"),
     topbar: r.getAttribute("hune-topbar-mode"), themed: r.hasAttribute("hune-theme"),
     theme: r.getAttribute("hune-theme"), bg: win.getComputedStyle(r).backgroundColor,
     toolbox: vis("navigator-toolbox"), sidebar: vis("sidebar-container"),
+    early: r.hasAttribute("hune-early-layout"), sideEnd: r.hasAttribute("sidebar-positionend"),
+    focusable: !!inp && (inp.focus(), win.document.activeElement === inp),
     iconsOnly: tabs?.getAttribute("orient") === "vertical" && !tabs.hasAttribute("expanded") };
 `;
 
@@ -668,6 +679,7 @@ export async function checkCompactRestore(
          p.setStringPref("hune.theme.mode", "night");
          p.setStringPref("hune.urlbar.position", "sidebar");
          p.setStringPref("hune.topbar.mode", "reduced");
+         p.setBoolPref("sidebar.position_start", false);
          p.setStringPref("hune.compact.mode", "left");
          p.setBoolPref("hune.compact.enabled", true);
          const st = SidebarController.getUIState();
@@ -687,6 +699,7 @@ export async function checkCompactRestore(
       s.m,
       `return (async () => {
          const read = (win) => { ${FRAME} };
+         const launch = read(Services.wm.getMostRecentWindow("navigator:browser"));
          let atLoad = null;
          const obs = { observe(win, topic) {
            if (topic !== "domwindowopened") return;
@@ -707,7 +720,7 @@ export async function checkCompactRestore(
          Services.ww.unregisterNotification(obs);
          const after = read(win);
          win.close();
-         return { atLoad, after };
+         return { launch, atLoad, after };
        })();`,
     );
     d.firstFrame = got;
@@ -738,14 +751,27 @@ export async function checkCompactRestore(
           );
         }
       }
-      if (!at.themed && (at.toolbox !== "hidden" || at.sidebar !== "hidden")) {
+      if (!at.themed && (at.toolbox !== "0" || at.sidebar !== "0")) {
         bad(
           "Firefox's default toolbars and sidebar show in the first frame, before Hune's layout",
+        );
+      }
+      if (!at.early || !at.sideEnd) {
+        bad("the first frame has no early layout marker or sidebar side");
+      }
+      if (!at.focusable) {
+        bad(
+          "the address field cannot take the focus in the first frame (Ctrl+N)",
         );
       }
       if (!at.themed && at.bg !== "rgb(18, 16, 22)") {
         bad(`the night window's first frame is not the night frame (${at.bg})`);
       }
+    }
+    if (
+      !got.launch.early || got.launch.compact !== "true" || !got.launch.sideEnd
+    ) {
+      bad("the launch window did not get the early layout");
     }
     const a = got.after;
     if (
