@@ -111,6 +111,7 @@
   };
   const ROAMING_KEY = "AppData";
   const ARC_SEEN_PREF = "hune.import.arcTabs";
+  const ARC_SALT_PREF = "hune.import.arcSalt";
   // Arc on macOS keeps its profile in Application Support/Arc (as Firefox's
   // own Arc migrator looks for it); on Windows in its Store package.
   async function arcUserDataDir() {
@@ -207,17 +208,44 @@
   // tabs; what an earlier import already brought is not brought again. A tab
   // is only marked as brought once it was really opened, and what is kept
   // about it is a digest, never its address.
-  async function importArcSpaces(profileId) {
+  // The salt of the digests: made once per profile, kept in a pref of its
+  // own, never logged.
+  function arcSalt() {
+    let salt = Services.prefs.getStringPref(ARC_SALT_PREF, "");
+    if (!/^[0-9a-f]{32}$/.test(salt)) {
+      salt = core.newArcSalt();
+      Services.prefs.setStringPref(ARC_SALT_PREF, salt);
+    }
+    return salt;
+  }
+
+  async function arcPlan(profileId, seenText, salt) {
     const file = await arcSidebarFile();
     if (!file) throw new Error("no sidebar file");
     const { size } = await IOUtils.stat(file);
     if (size > core.ARC_SIDEBAR_MAX_BYTES) throw new Error("sidebar file too large");
-    const { spaces, tabs } = await core.arcImportPlan(
-      await IOUtils.readJSON(file),
+    return core.arcImportPlan(await IOUtils.readJSON(file), profileId, seenText, salt);
+  }
+
+  // Whether Arc's sidebar holds spaces for this profile: without any, the
+  // spaces row is not offered and the bookmarks row stays as it is.
+  async function arcHasSpaces(profileId) {
+    try {
+      return (await arcPlan(profileId, "[]", "")).spaces.length > 0;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // Returns the number of tabs brought, or null when the sidebar holds no
+  // space for this profile (the caller falls back to the bookmarks).
+  async function importArcSpaces(profileId) {
+    const { spaces, tabs } = await arcPlan(
       profileId,
       Services.prefs.getStringPref(ARC_SEEN_PREF, "[]"),
+      arcSalt(),
     );
-    if (!spaces.length) return 0;
+    if (!spaces.length) return null;
     firstRun.setupSpaces(spaces, tabs, { append: true, seenPref: ARC_SEEN_PREF });
     return tabs.length;
   }
@@ -297,7 +325,7 @@
           const bits = await migrator.getMigrateData(p ?? "");
           let kinds = chromiumTypes(MigrationUtils, bits);
           const sidebar = key === "arc" ? await arcSidebarFile() : null;
-          if (sidebar) kinds.push("spaces");
+          if (sidebar && await arcHasSpaces(p?.id)) kinds.push("spaces");
           // No date for a browser whose folder is unknown: it stays shown.
           const dated = await chromiumUsed(key, p?.id);
           const used = dated === null && !sidebar
@@ -885,7 +913,24 @@
       formdata: R.FORMDATA,
     };
     if (kinds.includes("spaces")) {
-      await step("spaces", report, () => importArcSpaces(profile.id));
+      report("spaces", null);
+      let brought;
+      try {
+        brought = await importArcSpaces(profile.id);
+      } catch (e) {
+        console.error("[HuneImport] spaces", e?.name ?? "error");
+        report("spaces", false, t("Something went wrong."));
+      }
+      // No space in the sidebar for this profile: the bookmarks the migrator
+      // finds come in instead, and if there are none the row says so rather
+      // than reporting an import of nothing.
+      const outcome = core.arcSpacesOutcome(brought, profile.kinds, kinds);
+      kinds = outcome.kinds;
+      if (outcome.row === "done") report("spaces", true, brought);
+      else if (outcome.row === "skipped") report("spaces", "skipped", t("Skipped"));
+      else if (outcome.row === "nothing") {
+        report("spaces", false, t("Nothing to import: Arc has no spaces for this profile."));
+      }
     }
     // Arc's bookmarks are its sidebar (Firefox's Arc migrator turns the
     // spaces and Favorites into bookmark folders): with the spaces brought

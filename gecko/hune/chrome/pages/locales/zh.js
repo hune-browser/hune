@@ -1034,4 +1034,5 @@ globalThis.HuneLocales.zh = {
   // what's new
   "What's new in Hune {version}": "Hune {version} 新功能",
   "You're now on Hune {version}.": "你现在使用的是 Hune {version}。",
+  "Nothing to import: Arc has no spaces for this profile.": "没有可导入的内容：Arc 中此配置文件没有空间。",
 };

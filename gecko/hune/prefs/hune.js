@@ -543,9 +543,14 @@ pref("hune.menus.hidden", "context_reopenInContainer,context-openlinkinuserconte
 pref("hune.spaces.snapshots", "");
 
 // Arc import (hune/chrome/pages/import.js): the Arc tabs already brought, as
-// a JSON list of digests (the first 128 bits of their key's SHA-256, hex), so
-// a second import does not open them again. No address is kept here.
+// a JSON list of digests (the first 128 bits of the SHA-256 of the salt below
+// and the tab's space, folder and address, hex), so a second import does not
+// open them again. No address is kept in clear text; someone holding the whole
+// profile (salt included) can still test an address they guess.
 pref("hune.import.arcTabs", "[]");
+// The salt of those digests: random, made at the first Arc import, never
+// logged. It stops a table of digests worked out in advance from matching.
+pref("hune.import.arcSalt", "");
 
 // Default browser reminder (hune/chrome/modules/HuneDefaultReminder.sys.mjs):
 // one card on the 3rd launch when Hune is not the default. "enabled" false

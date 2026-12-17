@@ -1036,4 +1036,5 @@ globalThis.HuneLocales.ja = {
   // what's new
   "What's new in Hune {version}": "Hune {version} の新機能",
   "You're now on Hune {version}.": "Hune {version} になりました。",
+  "Nothing to import: Arc has no spaces for this profile.": "インポートするものがありません。このプロファイルのArcにはスペースがありません。",
 };

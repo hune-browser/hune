@@ -1042,4 +1042,5 @@ globalThis.HuneLocales.hi = {
   // what's new
   "What's new in Hune {version}": "Hune {version} में नया क्या है",
   "You're now on Hune {version}.": "अब आप Hune {version} पर हैं।",
+  "Nothing to import: Arc has no spaces for this profile.": "आयात करने के लिए कुछ नहीं: इस प्रोफ़ाइल के लिए Arc में कोई स्पेस नहीं है।",
 };

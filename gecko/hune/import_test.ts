@@ -21,6 +21,7 @@ import {
   arcImportPlan,
   arcKeyDigest,
   arcSidebarBeside,
+  arcSpacesOutcome,
   arcTabKey,
   arcUserDataCandidates,
   bestIcon,
@@ -64,6 +65,7 @@ import {
   mapArcSidebar,
   MAX_VISITS_PER_PAGE,
   mergeArcSeen,
+  newArcSalt,
   parseArcSidebar,
   parseIconLinks,
   rankSources,
@@ -2659,4 +2661,89 @@ Deno.test("import: both import pages start the frecency recompute after the impo
     importJs.split("recalculateFrecencyInBackground();").length - 1,
     2,
   );
+});
+
+Deno.test("Arc: digests are salted per profile, still match from one import to the next", async () => {
+  const salt = newArcSalt();
+  assert(/^[0-9a-f]{32}$/.test(salt));
+  assertNotEquals(salt, newArcSalt());
+  const key = arcTabKey({
+    space: "Home",
+    folder: [],
+    url: "https://mail.example/",
+  });
+  const plain = await arcKeyDigest(key);
+  const salted = await arcKeyDigest(key, salt);
+  assertNotEquals(salted, plain, "a table of plain digests does not match");
+  assertNotEquals(salted, await arcKeyDigest(key, newArcSalt()));
+  assertEquals(salted, await arcKeyDigest(key, salt));
+  assert(/^[0-9a-f]{32}$/.test(salted));
+  const first = await arcImportPlan(arcFixture(), "Default", "[]", salt);
+  assert(first.tabs.length > 0);
+  const kept = JSON.stringify(first.tabs.map((t) => t.key));
+  assertEquals(
+    (await arcImportPlan(arcFixture(), "Default", kept, salt)).tabs,
+    [],
+  );
+  assertEquals(
+    (await arcImportPlan(arcFixture(), "Default", kept, newArcSalt())).tabs
+      .length,
+    first.tabs.length,
+    "another salt does not recognise the kept digests",
+  );
+});
+
+Deno.test("Arc: no space for the profile falls back to the bookmarks, or says there is nothing, never done with 0", async () => {
+  const none = await arcImportPlan(arcFixture(), "Profile 9");
+  assertEquals(none.spaces, []);
+  const spaces = ["spaces", "history"];
+  // The sidebar has no space and the migrator finds bookmarks: they come in.
+  assertEquals(
+    arcSpacesOutcome(null, ["bookmarks", "history", "spaces"], spaces),
+    {
+      row: "skipped",
+      kinds: ["history", "bookmarks"],
+    },
+  );
+  assertEquals(
+    arcSpacesOutcome(null, ["bookmarks"], ["spaces", "bookmarks"]).kinds,
+    ["bookmarks"],
+  );
+  // Nothing else to bring: the row says so.
+  assertEquals(arcSpacesOutcome(null, ["history"], spaces), {
+    row: "nothing",
+    kinds: spaces,
+  });
+  assertEquals(arcSpacesOutcome(null, undefined, spaces).row, "nothing");
+  // Spaces found, or the step failed.
+  assertEquals(arcSpacesOutcome(0, ["bookmarks"], spaces), {
+    row: "done",
+    kinds: spaces,
+  });
+  assertEquals(arcSpacesOutcome(3, [], spaces).row, "done");
+  assertEquals(arcSpacesOutcome(undefined, [], spaces).row, "failed");
+});
+
+Deno.test("Arc: the no-spaces message is in every language", () => {
+  const key = "Nothing to import: Arc has no spaces for this profile.";
+  for (
+    const l of [
+      "ar",
+      "de",
+      "es",
+      "fr",
+      "hi",
+      "it",
+      "ja",
+      "ko",
+      "pt",
+      "ru",
+      "zh",
+    ]
+  ) {
+    const text = Deno.readTextFileSync(
+      new URL(`./chrome/pages/locales/${l}.js`, import.meta.url),
+    );
+    assert(text.includes(`"${key}": "`), l);
+  }
 });

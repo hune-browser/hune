@@ -1043,4 +1043,5 @@ globalThis.HuneLocales.de = {
   // what's new
   "What's new in Hune {version}": "Neu in Hune {version}",
   "You're now on Hune {version}.": "Du nutzt jetzt Hune {version}.",
+  "Nothing to import: Arc has no spaces for this profile.": "Nichts zu importieren: Arc hat für dieses Profil keine Spaces.",
 };

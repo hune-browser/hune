@@ -1622,6 +1622,27 @@ export function arcBookmarksSkipped(sourceKey, kinds) {
 
 
 /**
+ * What an Arc import does after the spaces step. `brought`: the tabs brought,
+ * null when the sidebar holds no space for the profile, undefined when the
+ * step failed. With no space the bookmarks the migrator finds come in
+ * instead (`row` "skipped", the bookmarks added to `kinds`); with none
+ * either, `row` is "nothing" and the row says so, never "done" with 0.
+ */
+export function arcSpacesOutcome(brought, profileKinds, kinds) {
+  if (brought !== null) {
+    return { row: brought === undefined ? "failed" : "done", kinds };
+  }
+  if (!(profileKinds ?? []).includes("bookmarks")) {
+    return { row: "nothing", kinds };
+  }
+  const rest = kinds.filter((k) => k !== "spaces");
+  return {
+    row: "skipped",
+    kinds: rest.includes("bookmarks") ? rest : [...rest, "bookmarks"],
+  };
+}
+
+/**
  * One level of tab folders: Hune's folders are tab groups, which do not
  * nest, and nesting is not planned (decision on #169). A tab in a nested
  * folder goes into its top-level folder; "" for no folder.
@@ -1739,13 +1760,24 @@ export function arcTabKey(tab) {
   return JSON.stringify([tab.space, tab.folder ?? [], tab.url]);
 }
 
+/** A new random salt for the digests of one profile: 128 bits, as hex. */
+export function newArcSalt() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
 /**
  * What is kept in the profile about a tab already brought: the first 128
- * bits of the SHA-256 of its key, as hex. The addresses and names of the
- * sites the user had open in Arc never sit in prefs.js in clear text.
+ * bits of the SHA-256 of the profile's salt and the tab's key, as hex. The
+ * addresses and names of the sites the user had open in Arc never sit in
+ * prefs.js in clear text, and the salt (a pref of its own, never logged)
+ * keeps a table of digests worked out in advance from matching. Someone who
+ * holds the whole profile can still test an address they guess.
  */
-export async function arcKeyDigest(key) {
-  const bytes = new TextEncoder().encode(String(key));
+export async function arcKeyDigest(key, salt = "") {
+  const bytes = new TextEncoder().encode(salt ? `${salt}
+${key}` : String(key));
   const digest = new Uint8Array(
     await crypto.subtle.digest("SHA-256", bytes),
   );
@@ -2023,7 +2055,7 @@ export function unseenArcTabs(tabs, seen) {
  * pinned, folder (top level), key (its digest, kept once it is opened) }.
  * Tabs inside a folder are not pinned (a folder is a tab group).
  */
-export async function arcImportPlan(json, profile, seenText = "[]") {
+export async function arcImportPlan(json, profile, seenText = "[]", salt = "") {
   const parsed = parseArcSidebar(json, profile);
   const { spaces, tabs } = mapArcSidebar(parsed, profile);
   if (!spaces.length) return { spaces: [], tabs: [] };
@@ -2032,7 +2064,7 @@ export async function arcImportPlan(json, profile, seenText = "[]") {
     seen = JSON.parse(seenText);
   } catch (_) { /* nothing kept yet */ }
   const keyed = [];
-  for (const tab of tabs) keyed.push({ ...tab, key: await arcKeyDigest(arcTabKey(tab)) });
+  for (const tab of tabs) keyed.push({ ...tab, key: await arcKeyDigest(arcTabKey(tab), salt) });
   const { fresh, freshKeys } = unseenArcTabs(keyed, seen);
   return {
     spaces,

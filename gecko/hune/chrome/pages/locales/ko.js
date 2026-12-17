@@ -1036,4 +1036,5 @@ globalThis.HuneLocales.ko = {
   // what's new
   "What's new in Hune {version}": "Hune {version}의 새로운 기능",
   "You're now on Hune {version}.": "이제 Hune {version}을 사용합니다.",
+  "Nothing to import: Arc has no spaces for this profile.": "가져올 항목이 없습니다. 이 프로필에는 Arc 스페이스가 없습니다.",
 };

@@ -50,6 +50,7 @@ import {
   waitingSpaceTabs,
   WIDTH,
   WINDOW_URL,
+  WORKSPACE_TAB_ATTRIBUTE,
   WORKSPACES_PREF,
 } from "./chrome/modules/HuneFirstRun.sys.mjs";
 import {
@@ -1961,4 +1962,45 @@ Deno.test("import: two imports over six spaces, then the tour's spaces: every ta
     ].sort(),
     "tabs of spaces that were not made are opened too",
   );
+});
+
+Deno.test("import: tabs whose space never appears open in the current space after 10 s, in a folder of its name", () => {
+  const groups: { label: string; n: number }[] = [];
+  const f = fakeGecko(true);
+  f.win.gBrowser.addTabGroup = (tabs: unknown[], o: { label: string }) => {
+    groups.push({ label: o.label, n: tabs.length });
+    return { label: o.label, n: tabs.length, collapsed: false };
+  };
+  setupSpaces([{ name: "Ghost" }], [
+    {
+      url: "https://g1.example/",
+      title: "G1",
+      space: "Ghost",
+      pinned: true,
+      key: "g1",
+    },
+    {
+      url: "https://g2.example/",
+      title: "G2",
+      space: "Ghost",
+      pinned: false,
+      key: "g2",
+    },
+  ], { append: true, seenPref: "hune.test.seenGhost" });
+  assertEquals(f.added.sort(), ["https://g1.example/", "https://g2.example/"]);
+  assertEquals(groups, [{ label: "Ghost", n: 2 }]);
+  assertEquals(
+    JSON.parse(f.prefs.get("hune.test.seenGhost") ?? "[]").sort(),
+    ["g1", "g2"],
+  );
+});
+
+Deno.test("the space attribute of imported tabs is the one hune-media reads", () => {
+  const types = Deno.readTextFileSync(
+    new URL(
+      "../browser-features/chrome/common/hune-media/types.ts",
+      import.meta.url,
+    ),
+  );
+  assert(types.includes(`SPACE_ATTR = "${WORKSPACE_TAB_ATTRIBUTE}"`));
 });

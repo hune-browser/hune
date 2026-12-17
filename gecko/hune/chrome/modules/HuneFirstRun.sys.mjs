@@ -483,17 +483,17 @@ export function tabsInSpaces(storeText, tabs) {
   const byName = new Map();
   for (const [id, ws] of store.data ?? []) byName.set(ws?.name, id);
   const placed = [];
-  let waiting = 0;
+  const missing = [];
   for (const tab of tabs) {
     if (!tab.space) {
       placed.push({ ...tab, spaceId: null });
     } else if (byName.has(tab.space)) {
       placed.push({ ...tab, spaceId: byName.get(tab.space) });
     } else {
-      waiting++;
+      missing.push(tab);
     }
   }
-  return { placed, waiting };
+  return { placed, waiting: missing.length, missing };
 }
 
 /** Tests only (hune.test.allowLocalIcons): this machine's own servers. */
@@ -999,8 +999,17 @@ function placeSpaceTabs(win, tabs, tries = 0) {
     return;
   }
   if (!win.closed) {
+    // A space still not made after 10 s: its tabs open in the current space,
+    // in a folder of its name, rather than being dropped.
+    const lost = r.missing.map((tab) => ({
+      ...tab,
+      space: "",
+      spaceId: null,
+      folder: tab.space,
+      pinned: false,
+    }));
     const opened = [];
-    openTabs(win, r.placed, (tab) => opened.push(tab));
+    openTabs(win, [...r.placed, ...lost], (tab) => opened.push(tab));
     const byPref = new Map();
     for (const tab of opened) {
       if (!tab.seenPref) continue;
