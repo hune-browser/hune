@@ -67,8 +67,11 @@ export class HuneZoomParent extends JSWindowActorParent {
     this.sendAsyncMessage("HuneZoom:Here");
   }
 
-  /** The window's zoom of this page changed (FullZoomChange). */
-  full(zoom) {
-    this.sendAsyncMessage("HuneZoom:Full", { zoom });
+  /**
+   * The window's zoom of this page changed (FullZoomChange), with the
+   * default zoom of Settings, which is where Escape and Ctrl+0 go back to.
+   */
+  full(zoom, base) {
+    this.sendAsyncMessage("HuneZoom:Full", { zoom, base });
   }
 }
