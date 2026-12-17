@@ -43,13 +43,6 @@
 
 .imp-source:hover { border-color: color-mix(in srgb, var(--dusk) 40%, var(--border)); }
 
-/* The default browser: an outline of its own and a tag, kept when another
-   tile is chosen; the chosen tile still has the thicker line and the glow. */
-.imp-source[data-default] {
-  border-color: var(--dusk);
-  box-shadow: 0 0 0 1px var(--dusk);
-}
-
 .imp-source[aria-checked="true"] {
   border-color: var(--dusk);
   box-shadow: 0 0 0 3px var(--glow);
@@ -89,9 +82,9 @@
   font-weight: 600;
 }
 
-/* The tag is a label on the tile's top outline: centred, half over the line,
-   filled with the outline's own colour (--dusk) so it reads as part of the
-   contour. Dark ink on it: 6.0:1 on the day orange, 7.5:1 on the night
+/* The tag is a label on the tile's top edge: centred, half over the line,
+   filled with --dusk, the colour of the chosen tile's outline. The outline
+   itself means "chosen" only: the default browser has the tag, nothing else. Dark ink on it: 6.0:1 on the day orange, 7.5:1 on the night
    violet. */
 .imp-tag, .ob-import .browser .tag {
   position: absolute;
@@ -412,7 +405,6 @@
 .ob-import .browser { transition: box-shadow var(--dur-fast) var(--ease-soft); }
 .ob-import .browser:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dusk) 45%, var(--line)); }
 .ob-import .browser { position: relative; }
-.ob-import .browser[data-default] { box-shadow: inset 0 0 0 1.5px var(--dusk); }
 .ob-import .browser[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--dusk); }
 .ob-import .browser:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .ob-import .browser .name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

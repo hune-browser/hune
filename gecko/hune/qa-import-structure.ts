@@ -340,7 +340,48 @@ export async function checkImportZenSpaces(
       if (!after.keys.includes("firefox") || after.more) {
         bad("Show all browsers does not bring the other browsers", after);
       }
-      // Zen stays the chosen one.
+      // The outline means "chosen" only. Zen, default and chosen: tag and
+      // outline. Firefox chosen, Zen default: the outline moves to Firefox,
+      // Zen keeps the tag alone, Firefox has no tag.
+      const state = `
+        const look = (k) => {
+          const b = document.querySelector('.browsers .browser[data-key="' + k + '"]');
+          return { checked: b.getAttribute("aria-checked"), tag: b.querySelector(".tag")?.textContent ?? null,
+            shadow: getComputedStyle(b).boxShadow };
+        };
+        return { zen: look("zen"), firefox: look("firefox") };`;
+      type Look = { checked: string; tag: string | null; shadow: string };
+      type State = { zen: Look; firefox: Look };
+      const first = await m.executeScript(state) as State;
+      await m.executeScript(
+        `document.querySelector('.browsers .browser[data-key="firefox"]').click(); return true;`,
+      );
+      // The box-shadow eases (--dur-fast): read it once it has settled.
+      await new Promise((r) => setTimeout(r, 600));
+      const second = await m.executeScript(state) as State;
+      d.outline = { first, second };
+      // A tile that is neither chosen nor default is the plain look.
+      const plain = first.firefox.shadow;
+      if (
+        first.zen.checked !== "true" || first.zen.tag !== "Default" ||
+        first.zen.shadow === plain || first.firefox.checked === "true" ||
+        first.firefox.tag !== null
+      ) {
+        bad(
+          "default and chosen: Zen has the outline and the tag, Firefox neither",
+          first,
+        );
+      }
+      if (
+        second.firefox.checked !== "true" || second.firefox.tag !== null ||
+        second.firefox.shadow === plain || second.zen.checked === "true" ||
+        second.zen.tag !== "Default" || second.zen.shadow !== plain
+      ) {
+        bad(
+          "Firefox chosen: it has the outline and no tag; Zen keeps the tag alone, no outline",
+          second,
+        );
+      }
       await m.executeScript(
         `document.querySelector('.browsers .browser[data-key="zen"]')?.click(); return true;`,
       );
