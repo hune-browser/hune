@@ -180,7 +180,8 @@ export async function checkFolderTabClose(
       `return (async () => {
          const wait = (t) => new Promise((r) => setTimeout(r, t));
          const { g } = window.__qaKeep;
-         undoCloseTab();
+         if (typeof SessionWindowUI !== "undefined") SessionWindowUI.undoCloseTab(window);
+         else SessionStore.undoCloseTab(window, 0);
          await wait(3000);
          const names = g.tabs.map((t) => t.label);
          return { names, count: g.tabs.length,
