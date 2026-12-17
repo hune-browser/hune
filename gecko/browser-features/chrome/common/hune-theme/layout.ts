@@ -24,8 +24,11 @@ import {
   FOLD_EARLIER_PREF,
   LAYOUT_PREF,
   LAYOUT_VERSION,
+  SIDEBAR_START_PREF,
   SPACES_BUTTON,
   SPACES_BUTTON_PREF,
+  TOPBAR_MODE_PREF,
+  URLBAR_POSITION_PREF,
 } from "./types.ts";
 
 const { CustomizableUI } = ChromeUtils.importESModule(
@@ -363,9 +366,9 @@ export function plainPlaceholder(doc: Document): () => void {
 export const LAYOUT_PREFS = {
   compact: "hune.compact.enabled",
   compactMode: "hune.compact.mode",
-  sideStart: "sidebar.position_start",
-  urlbar: "hune.urlbar.position",
-  topbar: "hune.topbar.mode",
+  sideStart: SIDEBAR_START_PREF,
+  urlbar: URLBAR_POSITION_PREF,
+  topbar: TOPBAR_MODE_PREF,
 } as const;
 
 interface SidebarUIState {

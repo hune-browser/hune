@@ -10,6 +10,10 @@ export type HuneTheme = "day" | "night";
 
 export const THEME_MODE_PREF = "hune.theme.mode";
 export const COMPACT_PREF = "hune.compact.enabled";
+/** Where the address field sits, how the top bar shows, which side the sidebar is on. */
+export const URLBAR_POSITION_PREF = "hune.urlbar.position";
+export const TOPBAR_MODE_PREF = "hune.topbar.mode";
+export const SIDEBAR_START_PREF = "sidebar.position_start";
 export const THEME_SHEET = "chrome://hune/content/hune.css";
 export const THEME_ATTR = "hune-theme";
 export const COMPACT_ATTR = "hune-compact";

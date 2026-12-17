@@ -14,6 +14,7 @@ import {
   NATIVE_FILL_PREFS,
   registerFirstPaint,
   syncNativeFill,
+  watchEarlyLayout,
 } from "../browser-features/chrome/common/hune-theme/early.ts";
 import { huneprefs } from "./apply.ts";
 
@@ -190,4 +191,44 @@ Deno.test("first paint: Firefox's own bars are hidden, then shown anyway after 4
   assertEquals(attrs.get("hune-compact-sidebar"), "float");
   assertEquals(attrs.get("sidebar-positionend"), "true");
   assertEquals(attrs.has("hune-early-layout"), true);
+});
+
+Deno.test("first paint: the compact sidebar comes back after 4 s without the theme (#125)", () => {
+  assert(
+    firstPaintCss("night").includes(
+      `:not([hune-early-expired])[hune-compact="true"]`,
+    ),
+  );
+  const run = (themed: boolean) => {
+    const attrs = new Map<string, string>([[
+      "windowtype",
+      "navigator:browser",
+    ]]);
+    if (themed) attrs.set("hune-theme", "night");
+    const root = {
+      getAttribute: (k: string) => attrs.get(k) ?? null,
+      setAttribute: (k: string, v: string) => attrs.set(k, v),
+      hasAttribute: (k: string) => attrs.has(k),
+    };
+    let loaded = () => {};
+    let timer: [() => void, number] | null = null;
+    const win = {
+      document: { documentElement: root },
+      addEventListener: (_: string, fn: () => void) => (loaded = fn),
+      setTimeout: (fn: () => void, ms: number) => (timer = [fn, ms]),
+    };
+    let observer: { observe(s: unknown, t: string): void } | null = null;
+    watchEarlyLayout(
+      { registerNotification: (o) => (observer = o) },
+      { getBoolPref: () => true, getStringPref: () => "left" },
+    );
+    observer!.observe(win, "domwindowopened");
+    loaded();
+    assertEquals(attrs.has("hune-early-expired"), false);
+    assertEquals(timer![1], 4000);
+    timer![0]();
+    return attrs.has("hune-early-expired");
+  };
+  assertEquals(run(false), true);
+  assertEquals(run(true), false);
 });

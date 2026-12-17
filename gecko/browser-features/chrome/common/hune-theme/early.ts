@@ -24,6 +24,9 @@ import {
   COMPACT_SIDEBAR_ATTR,
   COMPACT_SIDEBAR_PREF,
   parseCompactSidebar,
+  SIDEBAR_START_PREF,
+  TOPBAR_MODE_PREF,
+  URLBAR_POSITION_PREF,
 } from "./types.ts";
 
 export const TOOLBAR_THEME_PREF = "browser.theme.toolbar-theme";
@@ -89,7 +92,7 @@ export function firstPaintCss(mode: unknown = "system"): string {
   const hide =
     `${root}:not([chromehidden~="toolbar"]) :is(#navigator-toolbox,#sidebar-container,#sidebar-launcher-splitter){opacity:0;animation:hune-reveal 0s 4s forwards}@keyframes hune-reveal{to{opacity:1}}`;
   const compact =
-    `${root}[${COMPACT_ATTR}="true"]:not([${COMPACT_MODE_ATTR}="top"]) #sidebar-container{display:none!important}`;
+    `${root}:not([hune-early-expired])[${COMPACT_ATTR}="true"]:not([${COMPACT_MODE_ATTR}="top"]) #sidebar-container{display:none!important}`;
   if (m === "day") return paint(FIRST_PAINT_DAY) + night + compact + hide;
   if (m === "night") return paint(FIRST_PAINT_NIGHT) + compact + hide;
   return paint(FIRST_PAINT_DAY) +
@@ -124,19 +127,22 @@ export function applyEarlyLayout(
   );
   root.setAttribute(
     "hune-urlbar-position",
-    parseUrlbarPosition(prefs.getStringPref("hune.urlbar.position", "top")),
+    parseUrlbarPosition(prefs.getStringPref(URLBAR_POSITION_PREF, "top")),
   );
   root.setAttribute(
     "hune-topbar-mode",
-    parseTopbarMode(prefs.getStringPref("hune.topbar.mode", "normal")),
+    parseTopbarMode(prefs.getStringPref(TOPBAR_MODE_PREF, "normal")),
   );
   // Firefox sets this itself once the sidebar starts; Hune's rules key on it.
-  if (!prefs.getBoolPref("sidebar.position_start", true)) {
+  if (!prefs.getBoolPref(SIDEBAR_START_PREF, true)) {
     root.setAttribute("sidebar-positionend", "true");
   }
   // Proof that the early path ran on this window (the QA check reads it).
   root.setAttribute("hune-early-layout", "");
 }
+
+/** How long the first-frame rules hold without the theme feature (the CSS animation uses the same 4 s). */
+const REVEAL_MS = 4000;
 
 /** Held for the session: the window watcher does not keep an observer alive. */
 const watchers: unknown[] = [];
@@ -158,13 +164,21 @@ export function watchEarlyLayout(
           documentElement: {
             getAttribute(name: string): string | null;
             setAttribute(name: string, value: string): void;
+            hasAttribute(name: string): boolean;
           } | null;
         } | null;
         addEventListener(type: string, fn: () => void, opts: object): void;
+        setTimeout(fn: () => void, ms: number): void;
       };
       win.addEventListener("DOMContentLoaded", () => {
         const root = win.document?.documentElement;
         if (root?.getAttribute("windowtype") !== "navigator:browser") return;
+        // The theme feature never ran: the sidebar of a compact window comes back.
+        win.setTimeout(() => {
+          if (!root.hasAttribute("hune-theme")) {
+            root.setAttribute("hune-early-expired", "");
+          }
+        }, REVEAL_MS);
         try {
           applyEarlyLayout(root, prefs);
         } catch (error) {
