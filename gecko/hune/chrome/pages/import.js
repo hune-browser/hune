@@ -215,6 +215,8 @@
     if (!/^[0-9a-f]{32}$/.test(salt)) {
       salt = core.newArcSalt();
       Services.prefs.setStringPref(ARC_SALT_PREF, salt);
+      // Digests made with another salt would never match: start the list over.
+      Services.prefs.setStringPref(ARC_SEEN_PREF, "[]");
     }
     return salt;
   }
@@ -929,7 +931,7 @@
       if (outcome.row === "done") report("spaces", true, brought);
       else if (outcome.row === "skipped") report("spaces", "skipped", t("Skipped"));
       else if (outcome.row === "nothing") {
-        report("spaces", false, t("Nothing to import: Arc has no spaces for this profile."));
+        report("spaces", "skipped", t("Nothing to import: Arc has no spaces for this profile."));
       }
     }
     // Arc's bookmarks are its sidebar (Firefox's Arc migrator turns the
