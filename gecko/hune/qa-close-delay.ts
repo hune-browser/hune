@@ -433,6 +433,7 @@ export async function checkTabCloseDelay(
           [key],
         );
       }
+      await sleep(500);
       await shot(m, `close-${mode}-rest`);
       if (mode === "day") {
         // Right to left (Arabic ships): the chip and the badges keep their
