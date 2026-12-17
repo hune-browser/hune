@@ -45,6 +45,7 @@ import {
   inFullScreen,
   inPageFullScreen,
   leaveFullScreen,
+  paletteKey,
 } from "./fullscreen.ts";
 import { iconsOnlyAfterResize } from "./narrow.ts";
 import { sidebarEdgeDrag } from "./sidebar-drag.ts";
@@ -408,9 +409,13 @@ export default class HuneTheme extends NoraComponentBase {
     const fsWin = win as unknown as FullScreenWindow;
     const togglePalette = () => {
       const open = () => win.dispatchEvent(new Event(PALETTE_TOGGLE_EVENT));
-      if (!inFullScreen(fsWin, document)) return open();
       // Palette off: nothing to open, the key is Firefox's.
-      if (!paletteEnabled()) return false;
+      const what = paletteKey(
+        paletteEnabled(),
+        inFullScreen(fsWin, document),
+      );
+      if (what === "firefox") return false;
+      if (what === "open") return open();
       void leaveFullScreen(fsWin, document).then(open);
     };
     // Ctrl+B: shown -> sidebar hidden -> sidebar and top bar hidden ->
