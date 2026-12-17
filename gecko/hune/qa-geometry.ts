@@ -485,7 +485,7 @@ const SPLIT_FS = `
     win: { w: window.innerWidth, h: window.innerHeight },
     card: { w: Math.round(document.getElementById("tabbrowser-tabbox").getBoundingClientRect().width) },
     panes: panes.map((p) => { const b = p.getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height), active: p.hasAttribute("hune-active") }; }),
-    tools: [...panels.querySelectorAll(".hune-pane-tools, [class*='drag-grip'], [class*='split-handle'], .split-view-splitter")].filter(shown).length,
+    tools: [...panels.querySelectorAll(".hune-pane-tools, [class*='drag-grip'], [class*='split-handle'], .split-view-splitter, splitter")].filter(shown).length,
   };`;
 
 interface SplitFs {
