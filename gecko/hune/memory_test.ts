@@ -137,3 +137,14 @@ Deno.test("#135 : a pinned tab is kept awake whatever its site, and is not offer
     "the mark of a pattern the host test does not read",
   );
 });
+
+Deno.test("#223 : a tab marked Never sleep is kept by its mark, not offered the site list", () => {
+  assertEquals(
+    awakeReason({ pinned: false, host: "a.example", list: [], marked: true, never: true }),
+    "marked",
+  );
+  assertEquals(
+    awakeReason({ pinned: true, host: "a.example", list: [], marked: true, never: true }),
+    "pinned",
+  );
+});

@@ -180,6 +180,8 @@
       host,
       list: awakeList,
       marked: r.tab.getAttribute("floorp-auto-unload-excluded") === "true",
+      never: r.tab.getAttribute("hune-never-sleep") === "true" ||
+        r.tab.group?.getAttribute("hune-never-sleep") === "true",
     });
     const kept = why !== null;
     const row = el("div", "row" + (r.asleep ? " asleep" : ""));
@@ -206,7 +208,7 @@
     });
     row.append(fav, main);
     const acts = el("span", "acts");
-    if (host && !r.asleep && why !== "pinned") {
+    if (host && !r.asleep && why !== "pinned" && why !== "marked") {
       acts.append(
         kept
           ? iconButton(SUN, t("Let this site sleep"), () => setAwake(host, false))
