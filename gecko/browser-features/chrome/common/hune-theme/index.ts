@@ -33,6 +33,7 @@ import { tr } from "./locale.ts";
 import { syncChromeScheme, syncNativeFill } from "./early.ts";
 import { isUntouched } from "../hune-launcher/keys.ts";
 import { sleepingTitles } from "./sleeping-titles.ts";
+import { isEnabled as paletteEnabled } from "../command-palette/config.ts";
 import { takeKeyCommands } from "./keys.ts";
 import { applyShortcuts } from "./shortcuts.ts";
 import { alignTopBar } from "./topbar.ts";
@@ -408,6 +409,8 @@ export default class HuneTheme extends NoraComponentBase {
     const togglePalette = () => {
       const open = () => win.dispatchEvent(new Event(PALETTE_TOGGLE_EVENT));
       if (!inFullScreen(fsWin, document)) return open();
+      // Palette off: nothing to open, the key is Firefox's.
+      if (!paletteEnabled()) return false;
       void leaveFullScreen(fsWin, document).then(open);
     };
     // Ctrl+B: shown -> sidebar hidden -> sidebar and top bar hidden ->
