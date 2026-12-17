@@ -7,9 +7,11 @@
 // a tab added to that folder afterwards must stay loaded. Then the same
 // profile again: both marks, and the checked menu entry, are still there.
 
+import * as path from "@std/path";
 import {
   type Finding,
   finding,
+  OUT,
   poll,
   quit,
   type Session,
@@ -98,6 +100,60 @@ const FOLDER_MENU = `
       checked: item?.getAttribute("checked") ?? null };
   };
 `;
+
+/** Day and night, the two menus open on a marked tab and folder, and the
+ * sidebar with its dots: pictures for the pull request, never a check. */
+async function pictures(m: MarionetteClient): Promise<void> {
+  const dir = path.join(OUT, "shots", "never-sleep");
+  Deno.mkdirSync(dir, { recursive: true });
+  const still = async (name: string) => {
+    try {
+      await Deno.writeFile(
+        path.join(dir, `${name}.png`),
+        await m.takeScreenshot({ full: false }),
+      );
+    } catch { /* evidence, not a check */ }
+  };
+  for (const mode of ["day", "night"]) {
+    try {
+      await chrome(
+        m,
+        `Services.prefs.setStringPref("hune.theme.mode", arguments[0]);`,
+        [mode],
+      );
+      await sleep(1500);
+      await still(`sidebar-${mode}`);
+      await chrome(
+        m,
+        `return (async () => {
+           ${TAB_MENU}
+           gBrowser.selectedTab = window.__neverSleep.marked;
+           await wait(400);
+           await rightClick(window.__neverSleep.marked);
+         })();`,
+      );
+      await sleep(500);
+      await still(`tab-menu-${mode}`);
+      await chrome(m, `document.getElementById("tabContextMenu").hidePopup();`);
+      await chrome(
+        m,
+        `return (async () => {
+           ${FOLDER_MENU}
+           await openFolderMenu(gBrowser.getAllTabGroups().find((x) => x.label === "Awake"));
+         })();`,
+      );
+      await sleep(500);
+      await still(`folder-menu-${mode}`);
+      await chrome(
+        m,
+        `document.getElementById("hune-folder-menu").hidePopup();`,
+      );
+    } catch { /* evidence, not a check */ }
+  }
+  try {
+    await chrome(m, `Services.prefs.setStringPref("hune.theme.mode", "day");`);
+  } catch { /* the check goes on */ }
+}
 
 export async function checkNeverSleep(
   bin: string,
@@ -199,6 +255,8 @@ export async function checkNeverSleep(
     ) {
       fail('the folder menu does not show "Never sleep" as checked', folder);
     }
+
+    await pictures(m);
 
     // Every background tab was last used five minutes ago; the front tab
     // stays in front.
