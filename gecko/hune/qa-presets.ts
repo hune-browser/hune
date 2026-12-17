@@ -180,6 +180,7 @@ export const ALL_CHECKS = [
   "rc17-default-bookmarks",
   "rc17-site-panel",
   "rc18-zoom-free",
+  "zoom-site-owns",
   "rc18-star-panel",
   "rc18-fades",
   "rc18-default-bookmarks",
