@@ -17,8 +17,10 @@
 //   Firefox's session brings it back, tabs and history, when Hune starts
 //   again. No pin and no kept copy: folders kept by RC5 ("Keep this
 //   folder", hune.tabs.kept) are opened once as plain folders (kept.ts).
-// - A tab in a folder closes like any other tab (#217): the x, the tab menu
-//   and Ctrl+W remove it; the folder stays, with a new tab if it was the last.
+// - A tab in a folder is kept on purpose (#217): its hover x puts it to sleep
+//   in its place; "Close Tab", Ctrl+W and "Delete tab" close it, and
+//   Ctrl+Shift+T brings it back into its folder (Firefox's session
+//   remembers the folder). The folder stays, with a new tab if it was the last.
 // - A folder shows only in the space its tabs are in (hune-folder-away).
 // - Folding a folder puts its tabs to sleep after a delay (pref
 //   hune.tabs.folderSleepDelay, seconds, 10 minutes by default; 0 at once);
@@ -40,7 +42,7 @@ import { tr } from "../hune-theme/locale.ts";
 import { iconSvg } from "../hune-spaces/dialog.ts";
 import { tabsToSleep } from "./sleep.ts";
 import { closedKept, parseKept } from "./kept.ts";
-import { folderAway } from "./folders.ts";
+import { closedByButton, folderAway } from "./folders.ts";
 import { folderDropTarget } from "./drop.ts";
 import {
   closeFolderEditor,
@@ -98,7 +100,12 @@ type Folder = XULElement & {
   select(): void;
 };
 
-type CloseOptions = { animate?: boolean };
+/** What Firefox's close calls carry: the event that asked for the close. */
+type CloseOptions = {
+  animate?: boolean;
+  triggeringEvent?: Event;
+  inMultiselection?: boolean;
+};
 
 interface Browser {
   tabs: StripTab[];
@@ -140,6 +147,8 @@ interface BrowserWindow {
 /** Marks a group drawn as a Hune folder (folders.css). */
 const FOLDER_ATTR = "hune-folder";
 const AWAY_ATTR = "hune-folder-away";
+/** A folder's tab put to sleep by its x that Firefox could not unload. */
+const CLOSED_ATTR = "hune-closed";
 
 @noraComponent(import.meta.hot)
 export default class HuneTabs extends NoraComponentBase {
@@ -315,6 +324,37 @@ export default class HuneTabs extends NoraComponentBase {
       }
     };
     strip.addEventListener("TabClose", onLastTabClose, true);
+
+    // ---- #217 (Thomas): the hover x of a tab in a folder puts it to sleep
+    // in its place (Firefox picks the next tab first when it is in front);
+    // every other close (menu, Ctrl+W, middle click, code) closes it, and
+    // the session restores it into its folder.
+
+    const staysInFolder = (tab: StripTab) =>
+      !!tab.group && !tab.pinned && !win.closing && !deleting.has(tab.group.id);
+    // A page Firefox cannot unload (the new tab page and Hune's own pages
+    // live in the main process) is drawn asleep all the same, until opened.
+    const closeAsleep = (tab: StripTab) => {
+      if (tab.hasAttribute("pending")) return;
+      void Promise.resolve(gb.explicitUnloadTabs?.([tab])).catch((err) => {
+        console.error("[HuneTabs] close in a folder", err);
+      }).then(() => {
+        if (tab.isConnected && !tab.selected && !tab.hasAttribute("pending")) {
+          tab.setAttribute(CLOSED_ATTR, "true");
+        }
+      });
+    };
+    const onSelectClosed = (e: Event) =>
+      (e.target as Element).removeAttribute(CLOSED_ATTR);
+    strip.addEventListener("TabSelect", onSelectClosed);
+    const firefoxRemoveTab = gb.removeTab;
+    const removeTab: Browser["removeTab"] = function (this: Browser, tab, o) {
+      if (closedByButton(o) && !o?.inMultiselection && staysInFolder(tab)) {
+        return closeAsleep(tab);
+      }
+      return firefoxRemoveTab.call(this, tab, o);
+    };
+    gb.removeTab = removeTab;
 
     // ---- folding puts the folder's tabs to sleep, after a delay
 
@@ -648,7 +688,7 @@ export default class HuneTabs extends NoraComponentBase {
       // Its folder, left empty, keeps a new tab: the rule above.
       remove: () => {
         for (const tab of contextTabs()) {
-          if (tab.group) gb.removeTab(tab, { animate: true });
+          if (tab.group) firefoxRemoveTab.call(gb, tab, { animate: true });
         }
       },
     });
@@ -718,6 +758,9 @@ export default class HuneTabs extends NoraComponentBase {
       menu.remove();
       shapeObserver.disconnect();
       strip.removeEventListener("TabClose", onLastTabClose, true);
+      strip.removeEventListener("TabSelect", onSelectClosed);
+      for (const t of gb.tabs) t.removeAttribute(CLOSED_ATTR);
+      if (gb.removeTab === removeTab) gb.removeTab = firefoxRemoveTab;
       strip.removeEventListener("contextmenu", onLabelMenu, true);
       doc.removeEventListener("popupshowing", onFirefoxPanel, true);
       strip.removeEventListener("TabGroupCreateByUser", onCreateByUser);

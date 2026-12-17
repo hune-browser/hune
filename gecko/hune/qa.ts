@@ -182,7 +182,7 @@
 //               and out; no extension pinned; nameless bookmarks square and
 //               a plate only under dark icons at night.
 //   folder-tab-close, folder-selected, split-layouts  Thomas's RC9 test
-//               (RC10, agent D, hune/qa-rc10d.ts): a folder's tab closes
+//               (RC10, agent D, hune/qa-rc10d.ts): a folder tab: x sleeps, Ctrl+W closes
 //               like any tab (#217); one
 //               selected pill in the folder's hue; the split's columns,
 //               rows and grid chooser.

@@ -2,7 +2,7 @@
 // @colocated-env browser
 
 import { tabsToSleep } from "../sleep.ts";
-import { editorPlace, folderAway } from "../folders.ts";
+import { closedByButton, editorPlace, folderAway } from "../folders.ts";
 import {
   FOLDER_COLORS,
   FOLDER_ICONS,
@@ -269,9 +269,20 @@ function testSavedPage() {
   assertEquals(savedPage(JSON.stringify({ entries: [] })), null, "no entry");
 }
 
+function testClosedByButton() {
+  const click = (hit: boolean) => ({
+    triggeringEvent: { target: { closest: () => hit } },
+  });
+  assertEquals(closedByButton(click(true)), true, "the hover x");
+  assertEquals(closedByButton(click(false)), false, "a middle click");
+  assertEquals(closedByButton({}), false, "Ctrl+W, menu, code");
+  assertEquals(closedByButton(undefined), false, "no options");
+}
+
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
     { name: "tabs to sleep", fn: testTabsToSleep },
+    { name: "#217 : a close by the hover x", fn: testClosedByButton },
     { name: "CA-30 : nine presets and any colour", fn: testColours },
     { name: "CA-30 : folder looks kept by group id", fn: testLooks },
     { name: "CA-31 : a folder shows in its own space", fn: testAway },
