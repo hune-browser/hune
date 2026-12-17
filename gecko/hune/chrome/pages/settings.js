@@ -159,6 +159,22 @@
     close: '<path d="M4 4l8 8M12 4l-8 8"/>',
   };
 
+  const DEV_PX = "layout.css.devPixelsPerPx";
+  // The window's scale is Windows' display scale times the choice; -1 is
+  // Gecko's own "follow the display".
+  const displayScale = () =>
+    window.windowUtils?.screenPixelsPerCSSPixelNoOverride || 1;
+  function interfaceSize() {
+    const v = parseFloat(prefs.getStringPref(DEV_PX, "-1"));
+    return v > 0 ? String(Math.round((v / displayScale()) * 100)) : "auto";
+  }
+  function setInterfaceSize(v) {
+    if (v === "auto") prefs.clearUserPref(DEV_PX);
+    else {
+      prefs.setStringPref(DEV_PX, (displayScale() * Number(v) / 100).toFixed(3));
+    }
+  }
+
   const SPACES_STORE_PREF = "hune.workspaces.v4.store";
   const onTop = () =>
     prefs.getStringPref("hune.urlbar.position", "top") !== "sidebar";
@@ -509,6 +525,28 @@
               pref: "hune.newtab.tasks",
               fallback: true,
               keywords: "new tab tasks todo to-do list button",
+            },
+          ],
+        },
+        {
+          title: "Size",
+          rows: [
+            {
+              kind: "select",
+              label: "Interface size",
+              hint: "Makes the whole window bigger or smaller. Like Windows follows your display scaling.",
+              type: "custom",
+              options: [
+                ["auto", "Like Windows"],
+                ["90", "90 %"],
+                ["110", "110 %"],
+                ["125", "125 %"],
+                ["150", "150 %"],
+              ],
+              get: interfaceSize,
+              set: setInterfaceSize,
+              watch: [DEV_PX],
+              keywords: "interface size scale zoom dpi small big 4k 2k display window",
             },
           ],
         },

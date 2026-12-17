@@ -540,6 +540,7 @@ import {
   checkRc19SitePanel,
 } from "./qa-rc19.ts";
 import { checkUpdatePopup } from "./qa-update.ts";
+import { checkInterfaceScale } from "./qa-scale.ts";
 import {
   checkFullscreenKeys,
   checkIconFade,
@@ -589,6 +590,7 @@ export * from "./qa-rc16.ts";
 export * from "./qa-rc16misc.ts";
 export * from "./qa-rc17spacing.ts";
 export * from "./qa-rc17urlbar.ts";
+export * from "./qa-scale.ts";
 export * from "./qa-rc18.ts";
 export * from "./qa-rc19.ts";
 export * from "./qa-update.ts";
@@ -933,6 +935,7 @@ async function main(): Promise<void> {
     await go("fullscreen-keys", (d, f) => checkFullscreenKeys(bin, d, f));
     await go("zoom-pill-shown", (d, f) => checkZoomPillShown(bin, d, f));
     await go("icon-fade", (d, f) => checkIconFade(bin, d, f));
+    await go("interface-scale", (d, f) => checkInterfaceScale(bin, d, f));
     await go("rc14-import-icons", (d, f) => checkRc14ImportIcons(bin, d, f));
     await go("rc14-space-wheel", (d, f) => checkRc14SpaceWheel(bin, d, f));
     await go(
