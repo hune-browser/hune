@@ -1037,12 +1037,14 @@
         PathUtils.tempDir,
         `${TMP_PREFIX}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`,
       );
-      await IOUtils.makeDirectory(tmp, { permissions: 0o700 });
       file = PathUtils.join(tmp, "passwords.csv");
-      await IOUtils.writeUTF8(file, fixed.text, { mode: "create" });
     }
     let summary;
     try {
+      if (tmp) {
+        await IOUtils.makeDirectory(tmp, { permissions: 0o700 });
+        await IOUtils.writeUTF8(file, fixed.text, { mode: "create" });
+      }
       summary = await LoginCSVImport.importFromCSV(file);
     } finally {
       if (tmp) await IOUtils.remove(tmp, { recursive: true, ignoreAbsent: true }).catch(() => {});
