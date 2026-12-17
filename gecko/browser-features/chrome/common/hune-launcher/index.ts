@@ -15,6 +15,11 @@
 import { noraComponent, NoraComponentBase } from "#features-chrome/utils/base";
 import { onCleanup } from "solid-js";
 import { isNewTabKey } from "./keys.ts";
+import {
+  type FullScreenWindow,
+  inFullScreen,
+  leaveFullScreen,
+} from "../hune-theme/fullscreen.ts";
 import { BACKDROP_ID, LAUNCHER_ATTR, LAUNCHER_PREF } from "./types.ts";
 
 interface UrlbarController {
@@ -95,12 +100,20 @@ export default class HuneLauncher extends NoraComponentBase {
       win.gBrowser?.selectedBrowser.focus();
     };
 
-    const open = () => {
+    const show = () => {
       if (!win.gURLBar || !win.gBrowser) return;
       tabsBefore = win.gBrowser.tabs.length;
       root.setAttribute(LAUNCHER_ATTR, "true");
       win.gURLBar.value = "";
       win.gURLBar.focus();
+    };
+
+    // In full screen the toolbars are collapsed and the field would not
+    // show: the window comes back first, then the field takes focus (#137).
+    const open = () => {
+      const fsWin = win as unknown as FullScreenWindow;
+      if (!inFullScreen(fsWin, document)) return show();
+      void leaveFullScreen(fsWin, document).then(show);
     };
 
     const onKey = (e: KeyboardEvent) => {

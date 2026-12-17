@@ -1030,4 +1030,8 @@ globalThis.HuneLocales.zh = {
   "Spaces and pinned tabs": "空间和固定标签页",
   "Show all browsers": "显示所有浏览器",
   "Arc is looked for in the Packages folder of your local app data.": "Arc 会在本地应用数据的 Packages 文件夹中查找。",
+
+  // what's new
+  "What's new in Hune {version}": "Hune {version} 新功能",
+  "You're now on Hune {version}.": "你现在使用的是 Hune {version}。",
 };

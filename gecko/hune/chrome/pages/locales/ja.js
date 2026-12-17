@@ -1032,4 +1032,8 @@ globalThis.HuneLocales.ja = {
   "Spaces and pinned tabs": "スペースとピン留めタブ",
   "Show all browsers": "すべてのブラウザを表示",
   "Arc is looked for in the Packages folder of your local app data.": "Arc は、ローカルのアプリデータにある Packages フォルダーで探します。",
+
+  // what's new
+  "What's new in Hune {version}": "Hune {version} の新機能",
+  "You're now on Hune {version}.": "Hune {version} になりました。",
 };

@@ -1038,4 +1038,8 @@ globalThis.HuneLocales.ar = {
   "Spaces and pinned tabs": "المساحات والتبويبات المثبّتة",
   "Show all browsers": "إظهار كل المتصفحات",
   "Arc is looked for in the Packages folder of your local app data.": "يُبحث عن Arc في مجلد Packages ضمن بيانات التطبيقات المحلية.",
+
+  // what's new
+  "What's new in Hune {version}": "ما الجديد في Hune {version}",
+  "You're now on Hune {version}.": "أنت الآن على Hune {version}.",
 };

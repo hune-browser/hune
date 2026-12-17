@@ -12,7 +12,7 @@ prototype (removed, in the git history). On macOS read Cmd for Ctrl.
 | Ctrl+B | Compact mode: hide the tab sidebar and/or the top bar (setting "Compact mode hides"), reveal them at the window edge. A page that uses Ctrl+B itself (bold in an editor) keeps it | `hune-theme` (takes over Firefox's `viewBookmarksSidebarKb`; prefs `hune.compact.enabled`, `hune.compact.mode`) |
 | Ctrl+Alt+Right / Ctrl+Alt+Left | Next / previous space. A page that uses the combination keeps it. Also listed in Settings > Shortcuts | `hune-theme` (`SPACE_KEYS` in `shortcuts.ts`, run by `index.ts`) |
 | Ctrl+1 to Ctrl+9 | The space of that number (hover a dot of the space bar to see it). With one space, or no space of that number, Firefox's tab of that number. A page that uses the key keeps it | `hune-theme` (`SPACE_NUMBER_KEYS` in `controller.ts`, run by `index.ts`) |
-| Ctrl+Alt+wheel (or pinch) | Zoom on a spot of the page; the wheel then moves around, Escape or Ctrl+0 goes back to 100 % (also "Zoom here" in the page's context menu) | `hune-zoom` (actor `HuneZoom`) |
+| Ctrl+Alt+wheel (or pinch) | Zoom on a spot of the page; the wheel then moves around, Escape or Ctrl+0 goes back to 100 % (also "Zoom here" in the page's context menu). A page that takes the gesture itself (a design tool, a map or a canvas that calls `preventDefault`) or the key keeps it | `hune-zoom` (actor `HuneZoom`) |
 
 Ctrl+K, Ctrl+B and Ctrl+H can be changed or turned off in Settings >
 Shortcuts (pref `hune.shortcuts`, `hune-theme/shortcuts.ts`). A changed

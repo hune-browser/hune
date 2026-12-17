@@ -1039,4 +1039,8 @@ globalThis.HuneLocales.ru = {
   "Spaces and pinned tabs": "Пространства и закреплённые вкладки",
   "Show all browsers": "Показать все браузеры",
   "Arc is looked for in the Packages folder of your local app data.": "Arc ищется в папке Packages локальных данных приложений.",
+
+  // what's new
+  "What's new in Hune {version}": "Что нового в Hune {version}",
+  "You're now on Hune {version}.": "Теперь у вас Hune {version}.",
 };

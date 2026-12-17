@@ -1037,4 +1037,8 @@ globalThis.HuneLocales.it = {
   "Spaces and pinned tabs": "Spazi e schede fissate",
   "Show all browsers": "Mostra tutti i browser",
   "Arc is looked for in the Packages folder of your local app data.": "Arc viene cercato nella cartella Packages dei dati locali delle app.",
+
+  // what's new
+  "What's new in Hune {version}": "Novità di Hune {version}",
+  "You're now on Hune {version}.": "Ora hai Hune {version}.",
 };

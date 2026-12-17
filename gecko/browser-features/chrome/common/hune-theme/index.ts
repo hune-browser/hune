@@ -39,6 +39,12 @@ import { alignTopBar } from "./topbar.ts";
 import { ICONS_MOTION_ATTR, iconsOnlyMotion } from "./icons-motion.ts";
 import { reloadButton } from "./reload.ts";
 import { darkBookmarkIcons } from "./bookmark-icons.ts";
+import {
+  type FullScreenWindow,
+  inFullScreen,
+  inPageFullScreen,
+  leaveFullScreen,
+} from "./fullscreen.ts";
 import { iconsOnlyAfterResize } from "./narrow.ts";
 import { sidebarEdgeDrag } from "./sidebar-drag.ts";
 import { responsiveModeCleanup } from "./devtools.ts";
@@ -396,8 +402,14 @@ export default class HuneTheme extends NoraComponentBase {
     // Ctrl+B: compact mode, in place of the bookmarks sidebar. Pages have
     // the key first (keys.ts).
     // Both can be changed or turned off in Settings (shortcuts.ts).
-    const togglePalette = () =>
-      win.dispatchEvent(new Event(PALETTE_TOGGLE_EVENT));
+    // In full screen the window comes back first, then the palette opens
+    // (#137): Firefox's key handling gives a page its key first.
+    const fsWin = win as unknown as FullScreenWindow;
+    const togglePalette = () => {
+      const open = () => win.dispatchEvent(new Event(PALETTE_TOGGLE_EVENT));
+      if (!inFullScreen(fsWin, document)) return open();
+      void leaveFullScreen(fsWin, document).then(open);
+    };
     // Ctrl+B: shown -> sidebar hidden -> sidebar and top bar hidden ->
     // shown (RC6, B14). The mode changes while compact mode is off, or
     // compact mode goes off before the mode is read: one layout change.
@@ -425,7 +437,18 @@ export default class HuneTheme extends NoraComponentBase {
       ctx.changeWorkspace(order[i]);
       return true;
     };
+    const focusFromPageFullScreen = () => {
+      if (!inPageFullScreen(fsWin, document)) return false;
+      void leaveFullScreen(fsWin, document).then(() =>
+        (win as unknown as { openLocation(): void }).openLocation()
+      );
+    };
     const keysBack = takeKeyCommands(win, {
+      // Ctrl+L and Alt+D: a page in full screen hides the toolbars; the
+      // window's own full screen is Firefox's (it shows them when the field
+      // takes focus).
+      focusURLBar: focusFromPageFullScreen,
+      focusURLBar2: focusFromPageFullScreen,
       key_search: togglePalette,
       "hune-key-palette": togglePalette,
       viewBookmarksSidebarKb: toggleCompact,

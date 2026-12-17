@@ -499,6 +499,74 @@ export async function checkUrlbarTyped(
   }
 }
 
+// ------------------------------------------------------------ fullscreen-keys
+
+/** What the window shows once a key has been pressed in full screen. */
+const FS_STATE = `
+  const u = document.getElementById("urlbar-input").getBoundingClientRect();
+  return {
+    fullScreen: window.fullScreen,
+    focused: gURLBar.focused,
+    field: u.width > 0 && u.top >= 0 && u.bottom <= innerHeight,
+    launcher: document.documentElement.hasAttribute("hune-launcher"),
+  };`;
+
+/**
+ * #137: in the window's full screen, Ctrl+T and Ctrl+K bring the window back
+ * and then do their work (the launcher's field takes focus); Ctrl+L stays in
+ * full screen, where Firefox shows the toolbars when the field takes focus.
+ */
+export async function checkFullscreenKeys(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const bad = (what: string, got: unknown) =>
+    f.push(
+      finding(
+        "fullscreen-keys",
+        what,
+        JSON.stringify(got).slice(0, 2000),
+        "visible bug",
+        "gecko/browser-features/chrome/common/hune-theme/fullscreen.ts",
+      ),
+    );
+  await withHune(bin, { "hune.urlbar.position": "top" }, async (m) => {
+    await openTab(m, "about:robots");
+    await m.setContext("chrome");
+    await sleep(1500);
+    for (const key of ["ctrl-t", "ctrl-k", "ctrl-l"]) {
+      await run(m, `window.fullScreen = true; return true;`);
+      await sleep(2000);
+      await keys(m, [key]);
+      await sleep(1800);
+      const x = await run<
+        { fullScreen: boolean; focused: boolean; field: boolean }
+      >(m, FS_STATE);
+      d[key] = x;
+      if (key === "ctrl-l") {
+        if (!x.fullScreen || !x.field || !x.focused) {
+          bad(
+            "Ctrl+L in the window's full screen: the field is not shown and focused",
+            x,
+          );
+        }
+      } else if (x.fullScreen) {
+        bad(`${key} in full screen did not leave full screen`, x);
+      } else if (key === "ctrl-t" && (!x.field || !x.focused)) {
+        bad(
+          "Ctrl+T in full screen: the field is not shown and focused after the exit",
+          x,
+        );
+      }
+      await shot(m, `fullscreen-${key}`);
+      await run(m, `window.fullScreen = false; return true;`);
+      await sleep(1200);
+      await rest(m);
+    }
+  });
+}
+
 // ------------------------------------------------------------ zoom-pill-shown
 
 /** The pill: its state, box, looks up the tree, what covers it. */

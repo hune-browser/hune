@@ -69,6 +69,19 @@ pref("hune.update.rolloutDraw", "");
 // Set by Hune: the highest signed `seq` of a release manifest seen; one
 // signed earlier is refused (an old manifest served again). Local only.
 pref("hune.update.seq", "");
+// The signed notes of the release HuneUpdate is offering, as JSON
+// ({ "version": "1.0.2", "notes": { "en": [...] } }), kept for the local
+// What's new page shown once after the restart (#182); read and cleared by
+// that page. Empty: none.
+pref("hune.update.notes", "");
+// The version whose What's new page was last shown or skipped (#182): the
+// page opens once after Hune moves to a newer version, never on a fresh
+// profile or again at the next launch.
+pref("hune.whatsNew.seenVersion", "");
+// Whether the What's new page opens after an update (#182). On by default:
+// it is the only place a user reads what an update changed; false skips the
+// page (the version is still recorded) for people who want updates silent.
+pref("hune.whatsNew.enabled", true);
 // Optional packs (docs/light.md "Optional packs"): files a light package
 // (package.ts --packs) leaves out, fetched once at the first start from
 // <baseUrl><sha256>.dll and checked against the SHA-256 written into the

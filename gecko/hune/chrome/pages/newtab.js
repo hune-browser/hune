@@ -150,6 +150,7 @@
     config: "about:config",
     translations: "about:translations",
     test: "about:hune-test",
+    whatsnew: "about:whatsnew",
     newtab: "about:newtab",
     welcome: "about:welcome",
     hub: "about:settings",

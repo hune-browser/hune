@@ -1032,4 +1032,8 @@ globalThis.HuneLocales.ko = {
   "Spaces and pinned tabs": "스페이스 및 고정된 탭",
   "Show all browsers": "모든 브라우저 보기",
   "Arc is looked for in the Packages folder of your local app data.": "Arc는 로컬 앱 데이터의 Packages 폴더에서 찾습니다.",
+
+  // what's new
+  "What's new in Hune {version}": "Hune {version}의 새로운 기능",
+  "You're now on Hune {version}.": "이제 Hune {version}을 사용합니다.",
 };

@@ -1038,4 +1038,8 @@ globalThis.HuneLocales.hi = {
   "Spaces and pinned tabs": "स्पेस और पिन किए गए टैब",
   "Show all browsers": "सभी ब्राउज़र दिखाएँ",
   "Arc is looked for in the Packages folder of your local app data.": "Arc को स्थानीय ऐप डेटा के Packages फ़ोल्डर में खोजा जाता है।",
+
+  // what's new
+  "What's new in Hune {version}": "Hune {version} में नया क्या है",
+  "You're now on Hune {version}.": "अब आप Hune {version} पर हैं।",
 };
