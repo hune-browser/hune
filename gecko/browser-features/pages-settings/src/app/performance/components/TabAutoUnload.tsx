@@ -27,6 +27,7 @@ import {
   DEFAULT_TAB_AUTO_UNLOAD_SETTINGS,
   getTabAutoUnloadSettings,
   MEMORY_THRESHOLD_MB_MIN,
+  MIN_INACTIVE_MINUTES_MAX,
   MIN_INACTIVE_MINUTES_MIN,
   type TabAutoUnloadSettings,
   updateTabAutoUnloadSettings,
@@ -64,8 +65,9 @@ export function TabAutoUnload() {
    */
   const save = useCallback(
     async (
-      update: (current: TabAutoUnloadSettings) =>
-        Partial<TabAutoUnloadSettings>,
+      update: (
+        current: TabAutoUnloadSettings,
+      ) => Partial<TabAutoUnloadSettings>,
     ) => {
       try {
         setSettings(await updateTabAutoUnloadSettings(update));
@@ -181,6 +183,7 @@ export function TabAutoUnload() {
             label={t("performance.tabAutoUnload.minInactive")}
             value={settings.minInactiveMinutes}
             min={MIN_INACTIVE_MINUTES_MIN}
+            max={MIN_INACTIVE_MINUTES_MAX}
             disabled={!settings.enabled}
             onCommit={(minInactiveMinutes) =>
               void save(() => ({ minInactiveMinutes }))}

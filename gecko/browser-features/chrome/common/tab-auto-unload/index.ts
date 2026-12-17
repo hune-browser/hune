@@ -464,6 +464,67 @@ function isTabStillDiscardable(
   return true;
 }
 
+/** The minimum a tab needs for Hune's mark (a fake in the tests). */
+export interface MarkableTab {
+  pinned?: boolean;
+  undiscardable?: boolean;
+  setAttribute(name: string, value: string): void;
+  getAttribute(name: string): string | null;
+  removeAttribute(name: string): void;
+}
+
+/**
+ * Marks or unmarks one tab as undiscardable for the exclusions in effect.
+ * Exclusions and pinned tabs protect tabs even while automatic unloading is
+ * off, because they also apply to Firefox's own low-memory unloader.
+ */
+export function markTab(
+  tab: MarkableTab,
+  url: string | null,
+  excludePatterns: string[],
+): void {
+  const pinned = tab.pinned === true;
+  if (!url && !pinned) return;
+  if (shouldKeepAwake(url, excludePatterns, pinned)) {
+    tab.undiscardable = true;
+    tab.setAttribute("floorp-auto-unload-excluded", "true");
+  } else if (tab.getAttribute("floorp-auto-unload-excluded") === "true") {
+    // Only remove our own exclusion; another feature may have set it.
+    tab.undiscardable = false;
+    tab.removeAttribute("floorp-auto-unload-excluded");
+  }
+}
+
+/** Marks every tab of a window that has just loaded. */
+export function markTabs(
+  tabs: Iterable<MarkableTab>,
+  urlOf: (tab: MarkableTab) => string | null,
+  excludePatterns: string[],
+): void {
+  for (const tab of tabs) markTab(tab, urlOf(tab), excludePatterns);
+}
+
+/**
+ * Calls `onTab` with the tab when it is pinned or unpinned (the events
+ * bubble from the tab to the container). Returns the function that stops it.
+ */
+export function watchPinning(
+  container:
+    | {
+      addEventListener(type: string, fn: (e: Event) => void): void;
+      removeEventListener(type: string, fn: (e: Event) => void): void;
+    }
+    | null
+    | undefined,
+  onTab: (e: Event) => void,
+): () => void {
+  const types = ["TabPinned", "TabUnpinned"];
+  for (const type of types) container?.addEventListener(type, onTab);
+  return () => {
+    for (const type of types) container?.removeEventListener(type, onTab);
+  };
+}
+
 @noraComponent(import.meta.hot)
 export default class TabAutoUnload extends NoraComponentBase {
   // These are assigned in init(), not with field initializers. The base class
@@ -475,6 +536,7 @@ export default class TabAutoUnload extends NoraComponentBase {
   declare private progressListener: object | null;
   declare private tabOpenListener: ((event: Event) => void) | null;
   declare private tabPinnedListener: ((event: Event) => void) | null;
+  declare private stopWatchingPins: (() => void) | null;
   declare private checkTimerId: ReturnType<typeof setInterval> | null;
   declare private checking: boolean;
   declare private disposed: boolean;
@@ -486,6 +548,7 @@ export default class TabAutoUnload extends NoraComponentBase {
     this.progressListener = null;
     this.tabOpenListener = null;
     this.tabPinnedListener = null;
+    this.stopWatchingPins = null;
     this.checkTimerId = null;
     this.checking = false;
     this.disposed = false;
@@ -649,9 +712,10 @@ export default class TabAutoUnload extends NoraComponentBase {
       const tab = (event as CustomEvent).target as BrowserTab;
       if (tab) this.updateTabDiscardability(tab);
     };
-    for (const type of ["TabPinned", "TabUnpinned"]) {
-      gBrowser.tabContainer?.addEventListener(type, this.tabPinnedListener);
-    }
+    this.stopWatchingPins = watchPinning(
+      gBrowser.tabContainer,
+      this.tabPinnedListener,
+    );
 
     this.progressListener = {
       onLocationChange: (browser: nsIBrowser) => {
@@ -705,38 +769,18 @@ export default class TabAutoUnload extends NoraComponentBase {
 
   /** Re-applies the exclusion state to every open tab. */
   private applyToAllTabs(): void {
-    const tabs = globalThis.gBrowser.tabs as BrowserTab[];
-    for (const tab of tabs) {
-      this.updateTabDiscardability(tab);
-    }
+    markTabs(
+      globalThis.gBrowser.tabs as BrowserTab[],
+      (tab) => this.getTabUrl(tab),
+      this.settings.excludePatterns,
+    );
   }
 
   /**
    * Marks or unmarks one tab as undiscardable for the exclusions in effect.
    */
   private updateTabDiscardability(tab: BrowserTab): void {
-    const url = this.getTabUrl(tab);
-    const pinned = tab.pinned === true;
-    if (!url && !pinned) {
-      return;
-    }
-
-    // Exclusions and pinned tabs protect tabs even while automatic unloading
-    // is off, because they also apply to Firefox's own low-memory unloader.
-    const shouldExclude = shouldKeepAwake(
-      url,
-      this.settings.excludePatterns,
-      pinned,
-    );
-
-    if (shouldExclude) {
-      tab.undiscardable = true;
-      tab.setAttribute("floorp-auto-unload-excluded", "true");
-    } else if (tab.getAttribute("floorp-auto-unload-excluded") === "true") {
-      // Only remove our own exclusion; another feature may have set it.
-      tab.undiscardable = false;
-      tab.removeAttribute("floorp-auto-unload-excluded");
-    }
+    markTab(tab, this.getTabUrl(tab), this.settings.excludePatterns);
   }
 
   /** Current URL of a tab, or null while it has no usable URI. */
@@ -946,10 +990,8 @@ export default class TabAutoUnload extends NoraComponentBase {
     }
 
     if (this.tabPinnedListener) {
-      const container = (globalThis.gBrowser as ExtendedGBrowser).tabContainer;
-      for (const type of ["TabPinned", "TabUnpinned"]) {
-        container?.removeEventListener(type, this.tabPinnedListener);
-      }
+      this.stopWatchingPins?.();
+      this.stopWatchingPins = null;
       this.tabPinnedListener = null;
     }
 

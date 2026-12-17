@@ -22,6 +22,8 @@ import {
   isUnderPressure,
   legacyPatterns,
   legacySettings,
+  markTab,
+  markTabs,
   matchPattern,
   migrateLegacyPattern,
   normalizeExcludePatterns,
@@ -32,6 +34,7 @@ import {
   shouldRunCheck,
   shouldSleepTab,
   sleepDelayMs,
+  watchPinning,
 } from "../index.ts";
 import {
   assert,
@@ -454,7 +457,6 @@ function testPressureRuleIsAggressive(): void {
   );
 }
 
-/** Runs every tab auto unload test. */
 function testFirefoxUnloadFloor(): void {
   // #135: Firefox's low-memory unloader waits Hune's delay, not its own 10
   // minutes; off, it is out of reach.
@@ -520,8 +522,56 @@ function testPinnedAndExcludedStayAwake(): void {
   assertEquals(shouldKeepAwake(null, [], false), false, "no URL, not pinned");
 }
 
+function fakeTab(pinned = false) {
+  const attrs = new Map<string, string>();
+  return {
+    pinned,
+    undiscardable: undefined as boolean | undefined,
+    setAttribute: (n: string, v: string) => void attrs.set(n, v),
+    getAttribute: (n: string) => attrs.get(n) ?? null,
+    removeAttribute: (n: string) => void attrs.delete(n),
+  };
+}
+
+function testPinWiring(): void {
+  // #135: a window that has loaded marks its existing tabs; pinning marks a
+  // tab, unpinning takes the mark off (events bubble from the tab).
+  const pinnedAtLoad = fakeTab(true);
+  const plain = fakeTab();
+  markTabs([pinnedAtLoad, plain], () => "https://a.example/", []);
+  assertEquals(pinnedAtLoad.undiscardable, true, "pinned at load");
+  assertEquals(plain.undiscardable, undefined, "plain tab untouched");
+
+  const listeners = new Map<string, Set<(e: Event) => void>>();
+  const container = {
+    addEventListener: (t: string, f: (e: Event) => void) =>
+      void (listeners.get(t) ?? listeners.set(t, new Set()).get(t)!).add(f),
+    removeEventListener: (t: string, f: (e: Event) => void) =>
+      void listeners.get(t)?.delete(f),
+  };
+  const fire = (type: string, tab: unknown) =>
+    listeners.get(type)?.forEach((f) => f({ target: tab } as unknown as Event));
+  const stop = watchPinning(container, (e) => {
+    const tab = (e as unknown as { target: typeof plain }).target;
+    markTab(tab, "https://a.example/", []);
+  });
+  plain.pinned = true;
+  fire("TabPinned", plain);
+  assertEquals(plain.undiscardable, true, "pinned: undiscardable");
+  plain.pinned = false;
+  fire("TabUnpinned", plain);
+  assertEquals(plain.undiscardable, false, "unpinned: mark removed");
+  assertEquals(plain.getAttribute("floorp-auto-unload-excluded"), null);
+  stop();
+  plain.pinned = true;
+  fire("TabPinned", plain);
+  assertEquals(plain.undiscardable, false, "stopped: no more marking");
+}
+
+/** Runs every tab auto unload test. */
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
+    { name: "tab auto unload pinning wiring", fn: testPinWiring },
     {
       name: "tab auto unload floor goes on the default branch",
       fn: testFloorOnDefaultBranch,

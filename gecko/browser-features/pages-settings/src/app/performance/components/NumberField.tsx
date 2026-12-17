@@ -93,6 +93,7 @@ export function NumberField({
   label,
   value,
   min,
+  max = Infinity,
   disabled,
   onCommit,
 }: NumberFieldProps) {
@@ -134,7 +135,7 @@ export function NumberField({
       return;
     }
 
-    const next = Math.max(min, Math.round(parsed));
+    const next = Math.min(max, Math.max(min, Math.round(parsed)));
     setText(formatter.format(next));
     if (next !== value) {
       onCommit(next);
@@ -149,7 +150,7 @@ export function NumberField({
       ? 0
       : parseLocalizedNumber(textRef.current, formatter);
     const base = Number.isFinite(parsed) ? parsed : value;
-    const next = Math.max(min, Math.round(base + amount));
+    const next = Math.min(max, Math.max(min, Math.round(base + amount)));
     setText(formatter.format(next));
     if (next !== value) {
       onCommit(next);
@@ -218,6 +219,7 @@ export function NumberField({
       <NumberInput.Root
         ids={{ input: id }}
         min={min}
+        max={max}
         locale={locale}
         // Use the same locale parser for validation and numeric conversion.
         // Without formatOptions, Ark accepts localized digits but then parses
@@ -250,9 +252,11 @@ export function NumberField({
             }}
           />
         </NumberInput.Input>
-        {/* Zag derives trigger presses from the pinned controlled value, so
+        {
+          /* Zag derives trigger presses from the pinned controlled value, so
             its triggers are not used; these plain buttons step from the draft
-            and keep the recipe styling via data-part. */}
+            and keep the recipe styling via data-part. */
+        }
         <NumberInput.Control>
           <button
             type="button"
