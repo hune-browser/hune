@@ -162,6 +162,7 @@
   "tab-menu-context": 16,
   "tab-search-space": 14,
   "never-sleep": 70,
+  "sleeping-tabs": 40,
   "tab-sleep": 32,
   "tabs-rc6": 31,
   "test-page": 13,

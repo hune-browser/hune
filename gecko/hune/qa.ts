@@ -500,6 +500,7 @@ import {
 import { checkFolders } from "./qa-folders.ts";
 import { checkTabSleep } from "./qa-sleep.ts";
 import { checkNeverSleep } from "./qa-never-sleep.ts";
+import { checkSleepingTabs } from "./qa-sleeping-tabs.ts";
 import {
   checkFoldersRc5,
   checkLauncherSearch,
@@ -614,6 +615,7 @@ export * from "./qa-chrome.ts";
 export * from "./qa-folders.ts";
 export * from "./qa-sleep.ts";
 export * from "./qa-never-sleep.ts";
+export * from "./qa-sleeping-tabs.ts";
 export * from "./qa-rc5tabs.ts";
 export * from "./qa-rc6sidebar.ts";
 export * from "./qa-spaces.ts";
@@ -892,6 +894,7 @@ async function main(): Promise<void> {
     await go("folders", (d, f) => checkFolders(bin, d, f));
     await go("tab-sleep", (d, f) => checkTabSleep(bin, d, f));
     await go("never-sleep", (d, f) => checkNeverSleep(bin, d, f));
+    await go("sleeping-tabs", (d, f) => checkSleepingTabs(bin, d, f));
     await go("folders-rc5", (d, f) => checkFoldersRc5(bin, d, f));
     await go("folder-kept", (d, f) => checkFolderStays(bin, d, f));
     await go("sidebar-rc6", (d, f) => checkSidebarRc6(bin, d, f));
