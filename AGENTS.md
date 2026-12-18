@@ -173,6 +173,10 @@ a pull request (human or agent) sets them before anything else:
   waits for a maintainer to approve the workflows (Actions tab or
   `gh api -X POST repos/hune-browser/hune/actions/runs/<id>/approve`); do not
   approve the CI of a fork before its diff has been read.
+- Proof screenshots for a pull request live on the single branch `proofs`, in a
+  `pr-<n>/` folder (`pr-<n>-<name>/` for a variant); embed them with
+  `https://github.com/hune-browser/hune/blob/proofs/pr-<n>/<file>.png?raw=true`.
+  Never open a `proof/*` branch per pull request; `proofs` is kept forever.
 
 ## CI rules
 
