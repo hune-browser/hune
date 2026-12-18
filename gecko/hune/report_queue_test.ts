@@ -27,7 +27,8 @@ Deno.test("report queue: the next number follows the highest title, old or new f
   assertEquals(
     lastNumber([
       { title: "[Hune report #3] old format" },
-      { title: "[Hune report 12] new format" },
+      { title: "[Hune report n°12] new format" },
+      { title: "[Hune report 11] previous format" },
       { title: "Hune report 99 is not a report" },
       { title: "Local crash reports" },
       { title: "[Hune report 7] later" },
@@ -40,7 +41,7 @@ Deno.test("report queue: an empty queue plans nothing, a first report is number 
   assertEquals(plan([], [{ title: "Local crash reports" }]), []);
   const [first] = plan([item(ID_A)], []);
   assertEquals(first.number, 1);
-  assertEquals(first.title, "[Hune report 1] Map stays empty");
+  assertEquals(first.title, "[Hune report n°1] Map stays empty");
   assert(first.body.startsWith("> **Hune report no. 1**\n\n"));
   assertEquals(first.labels, ["bug", "hune-report"]);
 });
