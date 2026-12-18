@@ -5,9 +5,10 @@
 // get a new issue (and which number) and which already have one (they are
 // only acknowledged). Tested by hune/report_queue_test.ts.
 //
-// A report's number is written without a "#" ("[Hune report 7] ...", "Hune
-// report no. 7"): GitHub would turn "#7" into a link to issue or PR 7 and
-// add an unrelated entry to its timeline.
+// A report's number is written "n°7" ("[Hune report n°7] ...", "Hune report
+// no. 7"), never "#7": GitHub would turn "#7" into a link to issue or PR 7
+// and add an unrelated entry to its timeline. The older "[Hune report 7]"
+// titles are still counted.
 //
 // deno run hune/report-queue.ts <queue.json> <issues.json>
 //   prints one JSON object per line: { id, skip, number, title, body, labels }
@@ -46,7 +47,7 @@ export interface Planned {
 export function lastNumber(issues: IssueRef[]): number {
   let last = 0;
   for (const issue of issues) {
-    const m = /^\[Hune report #?(\d+)\]/.exec(issue.title ?? "");
+    const m = /^\[Hune report (?:#|n°|no\. ?)?(\d+)\]/.exec(issue.title ?? "");
     if (m) last = Math.max(last, Number(m[1]));
   }
   return last;
@@ -100,7 +101,7 @@ export function plan(
     return {
       ...none,
       number,
-      title: `[Hune report ${number}] ${item.title}`,
+      title: `[Hune report n°${number}] ${item.title}`,
       body: `> **Hune report no. ${number}**
 
 ${item.body}`,
