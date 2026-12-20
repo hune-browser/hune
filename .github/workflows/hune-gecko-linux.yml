@@ -2,7 +2,8 @@
 #
 # Runs on manual dispatch, on pushes to main and release/* that touch what
 # the Linux package is made of, and on pull requests (not drafts) that touch
-# the Linux files themselves. A push to any other branch never starts it
+# the Linux files or the three scripts that build the folder (package.ts,
+# apply.ts, omni.ts). A push to any other branch never starts it
 # (gecko/docs/ci-rules.md). Runs superseded by a newer push are cancelled.
 #
 # Nothing is compiled. The first job packages Floorp's prebuilt Linux
@@ -31,6 +32,9 @@ on:
     paths:
       - gecko/hune/linux/**
       - gecko/hune/linux.ts
+      - gecko/hune/package.ts
+      - gecko/hune/apply.ts
+      - gecko/hune/omni.ts
       - .github/workflows/hune-gecko-linux.yml
 
 # Deno's cache folder, out of the checkout (saved by green jobs only).

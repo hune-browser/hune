@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { assertEquals, assertThrows } from "@std/assert";
+import { existsSync } from "@std/fs";
 import * as path from "@std/path";
 import { LINUX_LOOSE, packOmni, rootManifest } from "./omni.ts";
 
@@ -52,4 +53,31 @@ Deno.test("packOmni keeps the Linux window icons as files", () => {
   } finally {
     Deno.removeSync(dir, { recursive: true });
   }
+});
+
+Deno.test({
+  name: "packOmni puts the Linux window icons back when the archive fails",
+  ignore: Deno.build.os === "windows" || Deno.uid() === 0,
+  fn() {
+    const dir = Deno.makeTempDirSync({ prefix: "omni-test-" });
+    try {
+      const browser = path.join(dir, "browser");
+      const icons = path.join(browser, "chrome", "icons", "default");
+      Deno.mkdirSync(icons, { recursive: true });
+      Deno.writeTextFileSync(path.join(icons, "default16.png"), "icon");
+      const locked = path.join(browser, "chrome", "locked.manifest");
+      Deno.writeTextFileSync(locked, "a");
+      Deno.chmodSync(locked, 0o000);
+      Deno.mkdirSync(path.join(dir, "chrome"));
+      Deno.writeTextFileSync(path.join(dir, "chrome", "b.manifest"), "b");
+      assertThrows(() => packOmni(dir, LINUX_LOOSE));
+      assertEquals(
+        Deno.readTextFileSync(path.join(icons, "default16.png")),
+        "icon",
+      );
+      assertEquals(existsSync(path.join(dir, ".loose")), false);
+    } finally {
+      Deno.removeSync(dir, { recursive: true });
+    }
+  },
 });

@@ -106,7 +106,7 @@ next to it: the form a Flathub submission needs.
 
 `.github/workflows/hune-gecko-linux.yml` (dispatch; pushes to `main` and
 `release/*` that touch the Linux packaging; pull requests that touch
-`hune/linux*` or the workflow):
+`hune/linux*`, `package.ts`, `apply.ts`, `omni.ts` or the workflow):
 
 1. **tarball**: format, lint and types, the package, the headless smoke test
    and the session smoke test (the same two as on Windows), then `linux.ts`.

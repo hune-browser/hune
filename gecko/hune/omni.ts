@@ -139,16 +139,19 @@ export function packOmni(dir: string, loose: string[] = []): string[] {
     Deno.mkdirSync(aside, { recursive: true });
     Deno.renameSync(path.join(browser, rel), path.join(aside, String(i)));
   });
-  pack(browser, APP_ITEMS, [
-    "chrome/chrome.manifest",
-    "components/components.manifest",
-  ], app);
-  moved.forEach((rel, i) => {
-    const back = path.join(browser, rel);
-    Deno.mkdirSync(path.dirname(back), { recursive: true });
-    Deno.renameSync(path.join(aside, String(i)), back);
-  });
-  if (moved.length) Deno.removeSync(aside);
+  try {
+    pack(browser, APP_ITEMS, [
+      "chrome/chrome.manifest",
+      "components/components.manifest",
+    ], app);
+  } finally {
+    moved.forEach((rel, i) => {
+      const back = path.join(browser, rel);
+      Deno.mkdirSync(path.dirname(back), { recursive: true });
+      Deno.renameSync(path.join(aside, String(i)), back);
+    });
+    if (moved.length) Deno.removeSync(aside);
+  }
   return [gre, app];
 }
 
