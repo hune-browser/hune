@@ -608,6 +608,12 @@ become the signed notes of the manifest:
   HuneReleaseNotes.mjs` (the same lines and the release and comparison
   links, no run link) so the page still has its notes after an update from
   a version that did not save the signed ones. Do not edit it by hand.
+- The tag message carries the notes of this file in every language
+  (`deno task release <v> --yes` reads `gecko/docs/notes-<v>.md`, and stops
+  if it is missing); CHANGELOG.md stays English. `release.ts sign` prints the
+  languages of the manifest and refuses one that has fewer than the build's
+  `HuneReleaseNotes.mjs`. After the release, read `changes.lines` of
+  `hune-release.json` and check that it lists all twelve languages.
 
 ### Setup (once)
 

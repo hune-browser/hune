@@ -581,6 +581,7 @@ import {
   checkRc19SitePanel,
 } from "./qa-rc19.ts";
 import { checkUpdatePopup } from "./qa-update.ts";
+import { checkScaleWarning } from "./qa-scale-warning.ts";
 import { checkInterfaceScale } from "./qa-scale.ts";
 import { checkVideoClick } from "./qa-click.ts";
 import {
@@ -990,6 +991,7 @@ async function main(): Promise<void> {
     await go("zoom-pill-shown", (d, f) => checkZoomPillShown(bin, d, f));
     await go("icon-fade", (d, f) => checkIconFade(bin, d, f));
     await go("interface-scale", (d, f) => checkInterfaceScale(bin, d, f));
+    await go("scale-warning", (d, f) => checkScaleWarning(bin, d, f));
     await go("rc14-import-icons", (d, f) => checkRc14ImportIcons(bin, d, f));
     await go("rc14-space-wheel", (d, f) => checkRc14SpaceWheel(bin, d, f));
     await go(

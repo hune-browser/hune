@@ -186,6 +186,7 @@ export const ALL_CHECKS = [
   "zoom-pill-shown",
   "icon-fade",
   "interface-scale",
+  "scale-warning",
   "rc17-space-picker",
   "rc17-history-panel",
   "rc17-default-bookmarks",

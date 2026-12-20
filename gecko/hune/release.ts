@@ -383,6 +383,14 @@ const TYPED = new RegExp(
   "i",
 );
 
+/** The languages of the build's own notes that a manifest lacks. */
+export function missingNoteLanguages(
+  build: string[],
+  manifest: string[],
+): string[] {
+  return build.filter((l) => !manifest.includes(l));
+}
+
 /**
  * What a tag message gives the manifest. A line `note: <type>: <sentence>
  * (#123)` (type: security, fixed, added, changed or removed; the issue is
@@ -571,6 +579,29 @@ async function main(args: string[]): Promise<number> {
     );
     if (notes) body.notes = notes;
     if (changes) body.changes = changes;
+    const have = Object.keys(changes?.lines ?? body.changes?.lines ?? {});
+    console.error(
+      `notes languages in the manifest: ${have.join(", ") || "none"}`,
+    );
+    const built = (await import("./chrome/modules/HuneReleaseNotes.mjs"))
+      .RELEASE_NOTES as {
+        version: string;
+        changes?: { lines?: Record<string, unknown> };
+      };
+    if (built.version === body.version) {
+      const missing = missingNoteLanguages(
+        Object.keys(built.changes?.lines ?? {}),
+        have,
+      );
+      if (missing.length) {
+        console.error(
+          `sign: the manifest has no notes in ${
+            missing.join(", ")
+          }, the build's own notes have them: the tag message lacks the note.<lang> lines of gecko/docs/notes-${body.version}.md`,
+        );
+        return 1;
+      }
+    }
     console.log(
       JSON.stringify(await sign(stampSeq(body), decodeBase64(secret)), null, 2),
     );

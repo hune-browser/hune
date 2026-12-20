@@ -1136,6 +1136,8 @@ export const HuneUpdate = {
       observe() {
         Services.obs.removeObserver(observer, "quit-application-granted");
         Services.prefs.setStringPref(PREF_ATTEMPT, state.version);
+        // The next start runs this version: What's new opens there (#252).
+        Services.prefs.setStringPref("hune.update.pendingWhatsNew", state.version);
         try {
           launchScript(script, args);
         } catch (e) {

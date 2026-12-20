@@ -6,6 +6,7 @@
 
 import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
 import * as path from "@std/path";
+import { missingNoteLanguages, releaseNotesFromTag } from "./release.ts";
 import {
   bumpTester,
   changelogEntry,
@@ -21,6 +22,7 @@ import {
   type Shell,
   Stop,
   tagMessage,
+  tagNotes,
 } from "./release-cut.ts";
 
 Deno.test("release: next version from the last tag", () => {
@@ -393,9 +395,9 @@ Deno.test("release: a red check on the release commit stops before the tag", asy
 Deno.test("release: --notes writes the build's own notes (lines and links) next to version.json", async () => {
   const f = setup();
   try {
-    const notes = path.join(path.dirname(f.root), "notes.md");
-    Deno.writeTextFileSync(
-      notes,
+    const notes = commitNotes(
+      f,
+      "1.0.1",
       "Intro.\n\nnote: fixed: A tab closes again (#217)\nnote: added: A new page (#186)\n",
     );
     assertEquals(
@@ -423,6 +425,100 @@ Deno.test("release: --notes writes the build's own notes (lines and links) next 
       ),
       true,
     );
+  } finally {
+    cleanup(f);
+  }
+});
+
+Deno.test("release: the tag carries every language of the notes file, the CHANGELOG stays English", () => {
+  const file = [
+    "Intro.",
+    "",
+    "note: fixed: A tab closes again (#217)",
+    "note.fr: fixed: Un onglet se ferme a nouveau (#217)",
+    "note.de: fixed: Ein Tab schliesst wieder (#217)",
+    "",
+  ].join("\n");
+  const section = changelogSection(
+    "1.0.3",
+    "2026-12-21",
+    "### Fixes",
+    [],
+    file,
+  );
+  assert(!section.includes("note.fr"));
+  const entry = changelogEntry(section, "1.0.3");
+  const message = tagMessage("1.0.3", 100, false, tagNotes(entry, file));
+  const { changes } = releaseNotesFromTag(message);
+  assertEquals(Object.keys(changes!.lines!).sort(), ["de", "en", "fr"]);
+  // The old builder (CHANGELOG only) gave English alone.
+  assertEquals(
+    Object.keys(
+      releaseNotesFromTag(tagMessage("1.0.3", 100, false, entry)).changes!
+        .lines!,
+    ),
+    ["en"],
+  );
+});
+
+Deno.test("release: signing refuses a manifest with fewer languages than the build's notes", () => {
+  assertEquals(missingNoteLanguages(["en", "fr", "de"], ["en"]), ["fr", "de"]);
+  assertEquals(missingNoteLanguages(["en", "fr"], ["en", "fr", "de"]), []);
+});
+
+/** Commits and pushes gecko/docs/notes-<v>.md, as the release flow asks. */
+function commitNotes(f: Fake, version: string, text: string): string {
+  const file = path.join(f.root, "gecko", "docs", `notes-${version}.md`);
+  Deno.mkdirSync(path.dirname(file), { recursive: true });
+  Deno.writeTextFileSync(file, text);
+  git(f.root, "add", file);
+  git(f.root, "commit", "-m", "docs: notes");
+  git(f.root, "push", "origin", "HEAD:main");
+  return file;
+}
+
+Deno.test("release: the notes file must be committed at gecko/docs/notes-<v>.md before the release commit (#249)", async () => {
+  const f = setup();
+  try {
+    const stray = path.join(path.dirname(f.root), "notes.md");
+    Deno.writeTextFileSync(stray, "Intro.\n\nnote: fixed: A fix (#1)\n");
+    await assertRejects(
+      () => release(opts(["patch", "--notes", stray]), f.deps),
+      Stop,
+      "notes-1.0.1.md is missing",
+    );
+  } finally {
+    cleanup(f);
+  }
+});
+
+Deno.test("release: the pushed tag carries the notes of every language (#249)", async () => {
+  const f = setup();
+  try {
+    const notes = commitNotes(
+      f,
+      "1.0.1",
+      "Intro.\n\nnote: fixed: A fix (#1)\nnote.fr: fixed: Un correctif (#1)\nnote.de: fixed: Eine Korrektur (#1)\n",
+    );
+    assertEquals(await release(opts(["patch", "--notes", notes]), f.deps), 0);
+    f.checks = ["green"];
+    assertEquals(
+      await release(opts(["patch", "--notes", notes, "--yes"]), f.deps),
+      0,
+    );
+    const message = git(
+      f.remote,
+      "tag",
+      "-l",
+      "--format=%(contents)",
+      "v1.0.1",
+    );
+    assert(
+      /^note\.fr: /m.test(message) && /^note\.de: /m.test(message),
+      message,
+    );
+    const changelog = Deno.readTextFileSync(path.join(f.root, "CHANGELOG.md"));
+    assert(!changelog.includes("note.fr"));
   } finally {
     cleanup(f);
   }

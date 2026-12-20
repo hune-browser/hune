@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // deno test hune/release_test.ts
+import { RELEASE_NOTES } from "./chrome/modules/HuneReleaseNotes.mjs";
 import { assert, assertEquals, assertThrows } from "@std/assert";
 import { encodeBase64 } from "@std/encoding/base64";
 import { fromFileUrl } from "@std/path";
@@ -277,7 +278,7 @@ Deno.test("release.ts sign adds the notes and the three links to the signed body
       `${dir}/body.json`,
       JSON.stringify({
         ...body,
-        version: "1.0.2",
+        version: "0.0.1",
         files: [{ name: "Hune.zip", size: 3, sha256: "a".repeat(64) }],
       }),
     );
@@ -325,4 +326,53 @@ Deno.test("release.ts: a detailed line keeps its text on the page and only its f
     text: "First sentence. And what changed, in full.",
     issue: 7,
   }]);
+});
+
+Deno.test("release.ts sign refuses English-only notes for a build whose notes have more languages", async () => {
+  const k = await pair();
+  const dir = await Deno.makeTempDir({ prefix: "hune-release-test-" });
+  try {
+    await Deno.writeTextFile(
+      `${dir}/body.json`,
+      JSON.stringify({
+        ...body,
+        version: RELEASE_NOTES.version,
+        files: [{ name: "Hune.zip", size: 3, sha256: "a".repeat(64) }],
+      }),
+    );
+    await Deno.writeTextFile(`${dir}/tag.txt`, TAG);
+    const out = await cli(
+      ["sign", `${dir}/body.json`, "--notes", `${dir}/tag.txt`],
+      encodeBase64(k.priv),
+    );
+    assertEquals(out.code, 1);
+    assert(out.stderr.includes("has no notes in"), out.stderr);
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("release.ts sign without --notes keeps the languages already in the body (rollout re-sign)", async () => {
+  const k = await pair();
+  const dir = await Deno.makeTempDir({ prefix: "hune-release-test-" });
+  try {
+    const lines: Record<string, unknown[]> = {};
+    for (const lang of Object.keys(RELEASE_NOTES.changes?.lines ?? {})) {
+      lines[lang] = [{ type: "fixed", text: "A fix" }];
+    }
+    assert(Object.keys(lines).length > 1);
+    await Deno.writeTextFile(
+      `${dir}/body.json`,
+      JSON.stringify({
+        ...body,
+        version: RELEASE_NOTES.version,
+        changes: { lines },
+        files: [{ name: "Hune.zip", size: 3, sha256: "a".repeat(64) }],
+      }),
+    );
+    const out = await cli(["sign", `${dir}/body.json`], encodeBase64(k.priv));
+    assertEquals(out.code, 0, out.stderr);
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
 });

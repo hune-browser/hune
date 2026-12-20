@@ -166,6 +166,36 @@
     const v = parseFloat(prefs.getStringPref(DEV_PX, "-1"));
     return v > 0 ? String(Math.round(v * 100)) : "auto";
   }
+  // The Windows scale, whatever the fixed size set: the display's own.
+  function systemScale() {
+    try {
+      return Cc["@mozilla.org/gfx/screenmanager;1"].getService(
+        Ci.nsIScreenManager,
+      ).primaryScreen.contentsScaleFactor;
+    } catch (e) {
+      console.error("[HuneSettings] windows scale", e);
+      return 0;
+    }
+  }
+  // The default zoom, kept by renderDefaultZoom; the warning under Interface
+  // size reads it and is redrawn when it changes.
+  let defaultZoomValue = 1;
+  let redrawScaleWarning = () => {};
+  function scaleWarning() {
+    const system = systemScale();
+    const kind = globalThis.HuneScalePair?.scalePair(
+      parseFloat(prefs.getStringPref(DEV_PX, "-1")),
+      system,
+      defaultZoomValue,
+    );
+    const text = {
+      small: "This size is well below the Windows scale ({w} %): the interface may look too small.",
+      large: "This size is well above the Windows scale ({w} %): the interface may look too big.",
+      pagesSmall: "Together with the default zoom, pages come out much smaller than at the Windows scale ({w} %).",
+      pagesLarge: "Together with the default zoom, pages come out much larger than at the Windows scale ({w} %).",
+    }[kind];
+    return text ? t(text).replace("{w}", Math.round(system * 100)) : "";
+  }
   function setInterfaceSize(v) {
     if (v === "auto") prefs.clearUserPref(DEV_PX);
     else prefs.setStringPref(DEV_PX, (Number(v) / 100).toFixed(2));
@@ -530,7 +560,9 @@
             {
               kind: "select",
               label: "Interface size",
-              hint: "Sets one fixed scale for the whole window, whatever Windows uses. Like Windows follows the display scaling.",
+              hint: "A fixed size ignores the Windows scale and also scales pages. Like Windows follows the display scaling.",
+              warn: scaleWarning,
+              format: (v) => `${v} %`,
               type: "custom",
               options: [
                 ["auto", "Like Windows"],
@@ -2108,10 +2140,10 @@
       className,
     });
   /** Shows a value, keeping one that is not listed (set in about:config). */
-  const showValue = (select, value) => {
+  const showValue = (select, value, format = String) => {
     const v = String(value);
     if (select.options.some((o) => o.value === v)) select.value = v;
-    else select.setOptions([...select.options, { value: v, label: v }], v);
+    else select.setOptions([...select.options, { value: v, label: format(v) }], v);
   };
   /** The grey line under a row's title, made when the row has none. */
   function hintOf(rowEl) {
@@ -2320,6 +2352,8 @@
       );
       cps.getGlobal(NAME, null, {
         handleResult(pref) {
+          defaultZoomValue = Number(pref.value) || 1;
+          redrawScaleWarning();
           const percent = String(Math.round(Number(pref.value) * 100));
           if (!select.options.some((o) => o.value === percent)) {
             select.setOptions(
@@ -2337,6 +2371,8 @@
       select.disabled = true;
     }
     select.addEventListener("change", () => {
+      defaultZoomValue = Number(select.value) / 100;
+      redrawScaleWarning();
       cps?.setGlobal(NAME, Number(select.value) / 100, null, {
         handleError: (code) => console.error("[HuneSettings] zoom", code),
         handleCompletion() {},
@@ -2856,7 +2892,20 @@
         setValue(row, row.type === "int" ? Number(select.value) : select.value);
       });
       // A value set elsewhere (about:config) is kept, not hidden.
-      const refresh = () => showValue(select, valueOf(row));
+      let warn = null;
+      if (row.warn) {
+        warn = make("div", "d warn");
+        warn.setAttribute("role", "status");
+        main.append(warn);
+        redrawScaleWarning = () => {
+          warn.textContent = row.warn();
+          warn.hidden = !warn.textContent;
+        };
+      }
+      const refresh = () => {
+        showValue(select, valueOf(row), row.format);
+        redrawScaleWarning();
+      };
       refresh();
       refreshers.push([watch(), refresh]);
       el.append(select);

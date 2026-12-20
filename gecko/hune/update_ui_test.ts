@@ -253,3 +253,26 @@ Deno.test("settings row: its new strings in every page language", async () => {
     }
   }
 });
+
+Deno.test("card: it never shows the release notes, in any state or language (#255)", () => {
+  const notes = { en: ["Manifest line EN"], fr: ["Ligne du manifeste FR"] };
+  for (const locale of ["en", "fr", "de"]) {
+    for (const status of ["available", "downloading", "ready"]) {
+      const m = cardModel(
+        { version: "1.1.0", status, total: 10, done: 5, ...{ notes } },
+        locale,
+        true,
+      )!;
+      assertEquals(Object.keys(m).sort(), [
+        "actions",
+        "closeLabel",
+        "kind",
+        "progress",
+        "text",
+        "title",
+      ]);
+      assert(!JSON.stringify(m).includes("Manifest line"));
+      assert(!JSON.stringify(m).includes("Ligne du manifeste"));
+    }
+  }
+});

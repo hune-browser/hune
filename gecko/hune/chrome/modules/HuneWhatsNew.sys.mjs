@@ -54,15 +54,34 @@ export const HuneWhatsNew = {
     try {
       const seen = Services.prefs.getStringPref(SEEN_PREF, "");
       const stored = Services.prefs.getStringPref(NOTES_PREF, "");
+      const pending = Services.prefs.getStringPref("hune.update.pendingWhatsNew", "");
+      const enabled = Services.prefs.getBoolPref(ENABLED_PREF, true);
+      const existingProfile = seen ? false : await profileIsOld();
+      const buildNotes = seen ? false : await hasBuildNotes();
       const plan = whatsNewPlan({
-        enabled: Services.prefs.getBoolPref(ENABLED_PREF, true),
+        enabled,
         version: VERSION,
         seenVersion: seen,
         storedText: stored,
         locale: Services.locale.appLocaleAsBCP47,
-        existingProfile: seen ? false : await profileIsOld(),
-        buildNotes: seen ? false : await hasBuildNotes(),
+        existingProfile,
+        buildNotes,
+        pendingVersion: pending,
       });
+      if (pending) Services.prefs.clearUserPref("hune.update.pendingWhatsNew");
+      console.info(
+        `${TAG} decision: ${
+          JSON.stringify({
+            seen,
+            version: VERSION,
+            pending,
+            enabled,
+            existingProfile,
+            buildNotes,
+            show: plan.show,
+          })
+        }`,
+      );
       if (plan.updateSeen) {
         Services.prefs.setStringPref(SEEN_PREF, plan.seenVersion);
       }

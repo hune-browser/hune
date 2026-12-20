@@ -156,7 +156,7 @@ Deno.test("what's new: the switch is a documented pref the startup and the updat
     'pref("hune.whatsNew.enabled", true)',
   ));
   assert((await read("./chrome/modules/HuneWhatsNew.sys.mjs")).includes(
-    "enabled: Services.prefs.getBoolPref(ENABLED_PREF, true)",
+    "const enabled = Services.prefs.getBoolPref(ENABLED_PREF, true)",
   ));
   assert((await read("./chrome/modules/HuneUpdate.sys.mjs")).includes(
     "getBoolPref(PREF_WHATS_NEW, true)",
@@ -435,4 +435,114 @@ Deno.test("release update: the saved notes keep English and the user's language 
   }, "fr-FR");
   assertEquals(plain, { notes: { en: ["a"], fr: ["b"] } });
   assert(validNotes(plain.notes));
+});
+
+Deno.test("what's new: the version the updater restarted into opens the page, whatever the profile (#252)", () => {
+  const plan = whatsNewPlan({
+    version: "1.0.3",
+    pendingVersion: "1.0.3",
+    seenVersion: "",
+    existingProfile: false,
+    buildNotes: false,
+  });
+  assertEquals(plan.show, true);
+  assertEquals(plan.seenVersion, "1.0.3");
+  // Already seen: once only. A pending version for another build: ignored.
+  assertEquals(
+    whatsNewPlan({
+      version: "1.0.3",
+      pendingVersion: "1.0.3",
+      seenVersion: "1.0.3",
+    }).show,
+    false,
+  );
+  assertEquals(
+    whatsNewPlan({ version: "1.0.2", pendingVersion: "1.0.3", seenVersion: "" })
+      .show,
+    false,
+  );
+  // The off switch wins and still records the version.
+  const off = whatsNewPlan({
+    version: "1.0.3",
+    pendingVersion: "1.0.3",
+    seenVersion: "1.0.2",
+    enabled: false,
+  });
+  assertEquals([off.show, off.updateSeen, off.seenVersion], [
+    false,
+    true,
+    "1.0.3",
+  ]);
+});
+
+Deno.test("what's new: the updater writes the pending version and the startup logs its decision (#252)", async () => {
+  const read = (f: string) => Deno.readTextFile(new URL(f, import.meta.url));
+  assert((await read("./chrome/modules/HuneUpdate.sys.mjs")).includes(
+    'setStringPref("hune.update.pendingWhatsNew", state.version)',
+  ));
+  assert((await read("./chrome/modules/HuneWhatsNew.sys.mjs")).includes(
+    "decision:",
+  ));
+  assert((await read("./prefs/hune.js")).includes(
+    'pref("hune.update.pendingWhatsNew", "")',
+  ));
+});
+
+Deno.test("what's new: startup() emits one decision line with its inputs (#252)", async () => {
+  const src = (await Deno.readTextFile(
+    new URL("./chrome/modules/HuneWhatsNew.sys.mjs", import.meta.url),
+  ))
+    .replace(
+      /^import[\s\S]*?from "resource:\/\/hune-modules\/HuneBuild\.mjs";/m,
+      'const VERSION = "1.0.3";',
+    )
+    .replace(
+      /^import \{[\s\S]*?\} from "resource:\/\/hune-modules\/HuneWhatsNewCore\.mjs";/m,
+      `const ENABLED_PREF = "e", NOTES_PREF = "n", SEEN_PREF = "s";
+const whatsNewPlan = (a) => ({ show: false, updateSeen: false, seenVersion: a.seenVersion });`,
+    );
+  const prefs: Record<string, string | boolean> = {
+    s: "1.0.2",
+    "hune.update.pendingWhatsNew": "1.0.3",
+  };
+  const g = globalThis as Record<string, unknown>;
+  const logged: string[] = [];
+  const realInfo = console.info;
+  g.Services = {
+    prefs: {
+      getStringPref: (k: string, d: string) => (prefs[k] as string) ?? d,
+      getBoolPref: (_k: string, d: boolean) => d,
+      setStringPref: () => {},
+      clearUserPref: (k: string) => {
+        delete prefs[k];
+      },
+      prefHasUserValue: () => false,
+    },
+    locale: { appLocaleAsBCP47: "fr" },
+  };
+  g.ChromeUtils = {
+    importESModule: () => {
+      throw new Error("no module");
+    },
+  };
+  console.info = (m: string) => logged.push(m);
+  try {
+    const mod = await import(
+      "data:text/javascript;base64," +
+        btoa(unescape(encodeURIComponent(src)))
+    );
+    await mod.HuneWhatsNew.startup();
+  } finally {
+    console.info = realInfo;
+    delete g.Services;
+    delete g.ChromeUtils;
+  }
+  const lines = logged.filter((l) => l.includes("decision:"));
+  assertEquals(lines.length, 1, logged.join("\n"));
+  const json = JSON.parse(lines[0].slice(lines[0].indexOf("decision:") + 9));
+  assertEquals(
+    [json.seen, json.version, json.pending, json.enabled, json.show],
+    ["1.0.2", "1.0.3", "1.0.3", true, false],
+  );
+  assertEquals(prefs["hune.update.pendingWhatsNew"], undefined);
 });
