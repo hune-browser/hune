@@ -28,6 +28,7 @@ import {
   TOPBAR_MODE_PREF,
   URLBAR_POSITION_PREF,
 } from "./types.ts";
+import { recordStartupFrames, STARTUP_FRAMES_PREF } from "./startup-frames.ts";
 
 export const TOOLBAR_THEME_PREF = "browser.theme.toolbar-theme";
 export const CONTENT_THEME_PREF = "browser.theme.content-theme";
@@ -183,6 +184,11 @@ export function watchEarlyLayout(
           applyEarlyLayout(root, prefs);
         } catch (error) {
           console.error("[Hune] early layout not set:", error);
+        }
+        if (prefs.getBoolPref(STARTUP_FRAMES_PREF, false)) {
+          recordStartupFrames(
+            win as unknown as Parameters<typeof recordStartupFrames>[0],
+          );
         }
       }, { once: true });
     },

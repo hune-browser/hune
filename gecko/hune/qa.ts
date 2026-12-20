@@ -176,6 +176,9 @@
 //               window's width, the gaps at any width, responsive mode
 //               leaving nothing, icon plates at night, icons fetched in the
 //               background, no hover under a menu, pages following the theme.
+//   startup-frames  a relaunched window in its saved layout from its first
+//               visible frame: bookmarks bar, icons only, compact "full" top
+//               bar (#260, #258, hune/qa-startframes.ts).
 //   split-fullscreen  #185: in full screen the selected split pane alone, the
 //               split kept; "Fill the split" leaves it (hune/qa-geometry.ts).
 //   compact-margins, split-symmetry, folder-corners  geometry after the
@@ -466,6 +469,7 @@ import {
   checkSitesTheme,
   checkWindowDefault,
 } from "./qa-rc6layout.ts";
+import { checkStartupFrames } from "./qa-startframes.ts";
 import {
   checkCompactMargins,
   checkFolderCorners,
@@ -923,6 +927,7 @@ async function main(): Promise<void> {
     await go("favicons-auto", (d, f) => checkFaviconsAuto(bin, d, f));
     await go("popup-hover", (d, f) => checkPopupHover(bin, d, f));
     await go("sites-theme", (d, f) => checkSitesTheme(bin, d, f));
+    await go("startup-frames", (d, f) => checkStartupFrames(bin, d, f));
     await go("site-panel-http", (d, f) => checkSitePanelHttp(bin, d, f));
     await go("compact-margins", (d, f) => checkCompactMargins(bin, d, f));
     await go("split-handles", (d, f) => checkSplitHandles(bin, d, f));

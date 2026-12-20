@@ -1,0 +1,263 @@
+// SPDX-License-Identifier: MPL-2.0
+//
+// QA module of hune/qa.ts: the layout of a window from its first frame
+// (v1.0.3, docs/plans/v1.0.3-lot-startup.md).
+//   startup-frames  a profile saved with a layout (bookmarks bar shown then
+//                   hidden and the sidebar in icons only; compact "full") is
+//                   relaunched; the window records every animation frame
+//                   from its DOMContentLoaded (hune-theme/startup-frames.ts,
+//                   pref hune.qa.startupFrames). Once the top bar or the
+//                   sidebar is visible, no frame may differ from the saved
+//                   state (bookmarks bar height, sidebar width, icons only)
+//                   (#260), and the address field never overlaps the
+//                   buttons before it (#258).
+
+/// <reference path="../libs/@types/gecko/index.d.ts" />
+
+import {
+  type Finding,
+  finding,
+  quit,
+  type Session,
+  sleep,
+  start,
+} from "./qa-core.ts";
+
+const QUIET = {
+  "browser.aboutwelcome.enabled": false,
+  "hune.onboarding.done": true,
+  "hune.onboarding.shown": true,
+  "hune.qa.startupFrames": true,
+};
+
+const THEME = "browser-features/chrome/common/hune-theme";
+
+type M = Session["m"];
+type Box = [number, number, number] | null;
+
+export interface Frame {
+  t: number;
+  opacity: number | null;
+  sidebarOpacity: number | null;
+  bookmarks: number | null;
+  sidebar: number | null;
+  sbw: string;
+  urlLeft: string;
+  expanded: boolean | null;
+  orient: string | null;
+  boxes: Record<string, Box>;
+  attrs: string;
+}
+
+async function run<T>(m: M, script: string, args: unknown[] = []): Promise<T> {
+  return await m.executeScript(script, args) as T;
+}
+
+const FRAMES =
+  `return Services.wm.getMostRecentWindow("navigator:browser").huneStartupFrames ?? null;`;
+
+/** Frames where the top bar or the sidebar can be seen. */
+export function shown(frames: Frame[]): Frame[] {
+  return frames.filter((fr) =>
+    (fr.opacity ?? 0) > 0 || (fr.sidebarOpacity ?? 0) > 0
+  );
+}
+
+/** The visible frames whose bookmarks bar, sidebar or icons-only state differ from the last frame's. */
+export function layoutShifts(frames: Frame[]): Frame[] {
+  const last = frames.at(-1);
+  if (!last) return [];
+  return shown(frames).filter((fr) =>
+    fr.bookmarks !== last.bookmarks ||
+    fr.expanded !== last.expanded ||
+    Math.abs((fr.sidebar ?? 0) - (last.sidebar ?? 0)) > 1
+  );
+}
+
+const BEFORE = ["back-button", "forward-button", "stop-reload-button"];
+
+/** Frames, once the field is placed, where it starts before a visible button that comes before it ends. */
+export function overlaps(frames: Frame[]): Frame[] {
+  return frames.filter((fr) => {
+    if (!/\bhune-urlbar-placed\b/.test(fr.attrs)) return false;
+    const field = fr.boxes["urlbar-container"];
+    if (!field) return false;
+    return BEFORE.some((id) => {
+      const b = fr.boxes[id];
+      return b && b[1] - b[0] > 0 && field[0] < b[1] - 1;
+    });
+  });
+}
+
+/** Records a frame as a short line for the report. */
+function line(fr: Frame): string {
+  const b = (id: string) => JSON.stringify(fr.boxes[id]);
+  return `t=${fr.t} op=${fr.opacity}/${fr.sidebarOpacity} bm=${fr.bookmarks} sb=${fr.sidebar} exp=${fr.expanded} sbw=${fr.sbw} back=${
+    b("back-button")
+  } fwd=${b("forward-button")} reload=${b("stop-reload-button")} url=${
+    b("urlbar-container")
+  } spring=${b("customizableui-special-spring1")} spacer=${
+    b("vertical-spacer")
+  } [${fr.attrs}]`;
+}
+
+async function relaunch(
+  bin: string,
+  prefs: Record<string, string | number | boolean>,
+  save: (m: M) => Promise<void>,
+): Promise<{ frames: Frame[]; s: Session }> {
+  const profile = Deno.makeTempDirSync({ prefix: "hune-qa-startup-" });
+  const first = await start(bin, { profile, prefs: { ...QUIET, ...prefs } });
+  try {
+    await first.m.setContext("chrome");
+    await sleep(3000);
+    await save(first.m);
+    await sleep(1500);
+  } finally {
+    await quit(first);
+  }
+  const s = await start(bin, { profile, prefs: { ...QUIET, ...prefs } });
+  await s.m.setContext("chrome");
+  // The window records 9 s from its DOMContentLoaded.
+  await sleep(10000);
+  const frames = (await run<Frame[] | null>(s.m, FRAMES)) ?? [];
+  return { frames, s };
+}
+
+export async function checkStartupFrames(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const bad = (what: string, got: unknown, file: string) =>
+    f.push(
+      finding("startup-frames", what, JSON.stringify(got), "visible bug", file),
+    );
+  const report = (name: string, frames: Frame[]) => {
+    const vis = shown(frames);
+    d[`${name} frames`] = frames.length;
+    d[`${name} first visible`] = vis[0] ? line(vis[0]) : null;
+    d[`${name} last`] = frames.at(-1) ? line(frames.at(-1)!) : null;
+    // Every frame where something changed, for the record.
+    const changes: string[] = [];
+    let prev = "";
+    for (const fr of frames) {
+      const key = line({ ...fr, t: 0 });
+      if (key !== prev) changes.push(line(fr));
+      prev = key;
+    }
+    d[`${name} changes`] = changes.slice(0, 60);
+    // #258: the field never over the buttons before it, in a frame the eye
+    // sees, nor once settled (compact "full" hides the bar until it peeks).
+    const over = overlaps(shown(frames));
+    if (over.length) {
+      bad(
+        `${name}: the address field overlaps the buttons before it in a visible frame`,
+        over.slice(0, 8).map(line),
+        `${THEME}/topbar.ts`,
+      );
+    }
+    const last = frames.at(-1);
+    if (last && overlaps([last]).length) {
+      bad(
+        `${name}: once settled, the address field overlaps the buttons before it`,
+        line(last),
+        `${THEME}/topbar.ts`,
+      );
+    }
+  };
+
+  // #260: the bookmarks bar shown then hidden, the sidebar in icons only.
+  {
+    const { frames, s } = await relaunch(bin, {}, async (m) => {
+      await run(
+        m,
+        `const bar = document.getElementById("PersonalToolbar");
+         setToolbarVisibility(bar, "always", false);
+         setToolbarVisibility(bar, "never", false);
+         const st = SidebarController.getUIState();
+         return SidebarController.updateUIState({ ...st, launcherExpanded: false }).then(() => true);`,
+      );
+    });
+    await quit(s);
+    report("icons", frames);
+    if (!frames.length) {
+      bad("the window recorded no frame", {}, `${THEME}/startup-frames.ts`);
+    }
+    const last = frames.at(-1);
+    if (last && last.expanded !== false) {
+      bad(
+        "the saved icons-only sidebar is not restored",
+        line(last),
+        `${THEME}/layout.ts`,
+      );
+    }
+    const shifts = layoutShifts(frames);
+    if (shifts.length) {
+      bad(
+        "the bookmarks bar or the sidebar is visible in another state than the saved one before it settles",
+        shifts.slice(0, 8).map(line),
+        `${THEME}/early.ts`,
+      );
+    }
+  }
+
+  // #260: the bookmarks bar on the new tab only (Firefox's choice from the
+  // bar's menu), the session on a page.
+  {
+    const { frames, s } = await relaunch(bin, {}, async (m) => {
+      await run(
+        m,
+        `setToolbarVisibility(document.getElementById("PersonalToolbar"), "newtab", false);
+         gBrowser.selectedBrowser.loadURI(Services.io.newURI("data:text/html,<title>qa</title>page"), {
+           triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+         return true;`,
+      );
+    });
+    await quit(s);
+    report("newtab", frames);
+    const shifts = layoutShifts(frames);
+    if (shifts.length) {
+      bad(
+        "the bookmarks bar shown on the new tab only flashes over a restored page",
+        shifts.slice(0, 8).map(line),
+        `${THEME}/early.ts`,
+      );
+    }
+  }
+
+  // #258: compact "full" saved, relaunched.
+  {
+    const prefs = { "hune.compact.enabled": true, "hune.compact.mode": "full" };
+    const { frames, s } = await relaunch(bin, prefs, async () => {});
+    try {
+      report("full", frames);
+      // The same bar after a live toggle, for comparison.
+      const BAR =
+        `const r = (id) => { const e = document.getElementById(id); if (!e) return null; const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right), Math.round(b.height)]; };
+        return { back: r("back-button"), fwd: r("forward-button"), reload: r("stop-reload-button"), url: r("urlbar-container") };`;
+      d["full restart bar"] = await run(s.m, BAR);
+      await run(
+        s.m,
+        `Services.prefs.setBoolPref("hune.compact.enabled", false); return true;`,
+      );
+      await sleep(1200);
+      await run(
+        s.m,
+        `Services.prefs.setBoolPref("hune.compact.enabled", true); return true;`,
+      );
+      await sleep(1500);
+      d["full toggled bar"] = await run(s.m, BAR);
+      const url = (v: unknown) => (v as { url: Box }).url?.[0];
+      if (url(d["full restart bar"]) !== url(d["full toggled bar"])) {
+        bad(
+          "compact full: the address field after a restart is not where a live toggle puts it",
+          [d["full restart bar"], d["full toggled bar"]],
+          `${THEME}/topbar.ts`,
+        );
+      }
+    } finally {
+      await quit(s);
+    }
+  }
+}
