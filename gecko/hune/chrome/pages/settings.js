@@ -169,9 +169,11 @@
   // The Windows scale, whatever the fixed size set: the display's own.
   function systemScale() {
     try {
-      const win = Services.wm.getMostRecentWindow("navigator:browser") ?? window;
-      return win.windowUtils.screenPixelsPerCSSPixelNoOverride;
-    } catch (_) {
+      return Cc["@mozilla.org/gfx/screenmanager;1"].getService(
+        Ci.nsIScreenManager,
+      ).primaryScreen.contentsScaleFactor;
+    } catch (e) {
+      console.error("[HuneSettings] windows scale", e);
       return 0;
     }
   }

@@ -65,11 +65,11 @@ export async function checkScaleWarning(
           await m.takeScreenshot({ full: false }),
         );
       } catch { /* evidence, not the check */ }
-      if (!row || !row.text.includes("70 %")) {
+      if (!row || !row.text.includes("70 %") || row.lines.length < 2) {
         f.push(
           finding(
             "scale-warning",
-            `${mode}: Interface size does not show "70 %"`,
+            `${mode}: Interface size does not show "70 %" and a warning line`,
             JSON.stringify(row),
             "visible bug",
             "hune/chrome/pages/settings.js",
