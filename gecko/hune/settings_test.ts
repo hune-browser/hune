@@ -558,3 +558,30 @@ Deno.test("RC6 : Appearance has the 'sites follow Hune's theme' switch, on by de
   const row = js.slice(js.lastIndexOf("{", at), js.indexOf("}", at));
   assert(row.includes('kind: "toggle"') && row.includes("fallback: true"));
 });
+
+Deno.test("#261: a pair that makes the interface tiny or huge is flagged, a reasonable one is not", async () => {
+  await import(new URL("scale-pair.js", pagesDir).href);
+  // deno-lint-ignore no-explicit-any
+  const { scalePair } = (globalThis as any).HuneScalePair;
+  assertEquals(scalePair(0.9, 1.5, 2.0), "small"); // Thomas's laptop
+  assertEquals(scalePair(2.0, 1.0, 1), "large");
+  assertEquals(scalePair(1.0, 1.0, 0.5), "pagesSmall");
+  assertEquals(scalePair(1.5, 1.0, 2.5), "pagesLarge");
+  assertEquals(scalePair(0, 1.5, 3), null); // Like Windows: nothing to flag
+  assertEquals(scalePair(1.25, 1.25, 1.2), null);
+  assertEquals(scalePair(1.0, 1.25, 1), null);
+  assertEquals(scalePair(0.9, 0, 2), null); // Windows scale unknown
+});
+
+Deno.test("#261: Interface size shows a percent sign and its warning, in the 12 languages", () => {
+  assert(settingsJs.includes("format: (v) => `${v} %`"));
+  assert(settingsJs.includes("warn: scaleWarning"));
+  assert(!settingsJs.includes("Sets one fixed scale for the whole window"));
+  const html = Deno.readTextFileSync(new URL("settings.html", pagesDir));
+  assert(html.includes("scale-pair.js"));
+  for (const f of Deno.readDirSync(new URL("locales/", pagesDir))) {
+    const text = Deno.readTextFileSync(new URL(`locales/${f.name}`, pagesDir));
+    assert(text.includes("{w} %"), `${f.name} has the warning`);
+    assert(!text.includes("Sets one fixed scale"), `${f.name} has no old hint`);
+  }
+});

@@ -125,6 +125,8 @@ html { scrollbar-gutter: stable; }
   overflow: visible;
 }
 .srow .main .d:empty { display: none; }
+.srow .main .d.warn { margin-top: 4px; color: var(--danger); }
+.srow .main .d.warn[hidden] { display: none; }
 .srow.sub { min-height: 44px; padding-inline-start: 44px; }
 .srow.sub .main .t { font-weight: 400; }
 .srow.off { opacity: .5; }
