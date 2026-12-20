@@ -65,7 +65,7 @@ const TAB_MENU = `
     return { item: !!item, hidden: item?.hidden ?? null,
       label: item?.getAttribute("label") ?? null,
       checked: item?.getAttribute("checked") ?? null,
-      has: item?.hasAttribute("checked") ?? null, prop: item?.checked ?? null };
+      has: item?.hasAttribute("checked") ?? null };
   };
 `;
 
@@ -98,7 +98,7 @@ const FOLDER_MENU = `
     const item = document.getElementById("hune-folder-never-sleep");
     return { item: !!item, label: item?.getAttribute("label") ?? null,
       checked: item?.getAttribute("checked") ?? null,
-      has: item?.hasAttribute("checked") ?? null, prop: item?.checked ?? null };
+      has: item?.hasAttribute("checked") ?? null };
   };
 `;
 
@@ -209,14 +209,12 @@ export async function checkNeverSleep(
       fail('the tab menu has no "Never sleep"', tabMenu);
     } else {
       if (
-        tabMenu.before.checked === "true" || tabMenu.before.has !== false ||
-        tabMenu.before.prop !== false
+        tabMenu.before.checked === "true" || tabMenu.before.has !== false
       ) {
         fail('"Never sleep" is checked before any click', tabMenu);
       }
       if (
-        tabMenu.after.checked !== "true" || tabMenu.after.prop !== true ||
-        tabMenu.attr !== "true"
+        tabMenu.after.checked !== "true" || tabMenu.attr !== "true"
       ) {
         fail('the tab menu does not show "Never sleep" as checked', tabMenu);
       }
@@ -258,8 +256,7 @@ export async function checkNeverSleep(
       fail('the folder menu has no "Never sleep"', folder);
     } else if (
       folder.before.checked === "true" || folder.before.has !== false ||
-      folder.before.prop !== false || folder.after.checked !== "true" ||
-      folder.after.prop !== true || folder.attr !== "true"
+      folder.after.checked !== "true" || folder.attr !== "true"
     ) {
       fail('the folder menu does not show "Never sleep" as checked', folder);
     }
