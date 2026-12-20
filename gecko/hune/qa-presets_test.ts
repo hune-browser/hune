@@ -55,6 +55,13 @@ Deno.test("presets: --only and --preset make a union in run order; typos fail", 
   );
 });
 
+Deno.test("presets: a check in both the list and the named-only list runs once", () => {
+  // Twice in a shard plan means two shards, and two writers of one result file.
+  const all = ["a", "b", "c"];
+  assertEquals(selectChecks("a,c", "", all, ["c", "x"]), ["a", "c"]);
+  assertEquals(selectChecks("a,c,x", "", all, ["c", "x"]), ["a", "c", "x"]);
+});
+
 Deno.test("shard plan: a few checks take one runner, a full run at most max", () => {
   const w = { a: 30, b: 40, c: 900 };
   assertEquals(shardCount(["a", "b"], w, 8), 1);

@@ -296,7 +296,7 @@ export function selectChecks(
   for (const p of presets) for (const c of presetChecks(p, all)) chosen.add(c);
   return [
     ...all.filter((c) => chosen.has(c)),
-    ...extra.filter((c) => chosen.has(c)),
+    ...extra.filter((c) => chosen.has(c) && !all.includes(c)),
   ];
 }
 
