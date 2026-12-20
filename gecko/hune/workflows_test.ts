@@ -328,6 +328,7 @@ Deno.test("workflows: Deno's cache is saved by green jobs only", () => {
 
 const HEAVY = [
   "hune-gecko-windows.yml",
+  "hune-gecko-linux.yml",
   "hune-gecko-test.yml",
   "hune-gecko-nightly.yml",
   "hune-gecko-pr-qa.yml",
@@ -371,6 +372,7 @@ Deno.test("workflows: checks run on every push, heavy runs cancel superseded one
     const file of [
       "hune-gecko-checks.yml",
       "hune-gecko-windows.yml",
+      "hune-gecko-linux.yml",
       "hune-gecko-test.yml",
     ]
   ) {

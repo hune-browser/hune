@@ -4,3 +4,7 @@
 # Research notes and plans: kept for the team, not published.
 docs/research/** filter=git-crypt diff=git-crypt
 docs/plans/** filter=git-crypt diff=git-crypt
+
+# Read by Linux tools as they are (a shell script, a desktop entry, a
+# Flatpak manifest): never CRLF, whatever the checkout.
+gecko/hune/linux/** text eol=lf

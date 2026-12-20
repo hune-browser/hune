@@ -1,0 +1,28 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Hune
+GenericName=Web Browser
+GenericName[fr]=Navigateur web
+Comment=Browse the web
+Comment[fr]=Naviguer sur le Web
+Exec=hune %u
+Icon=app.hunebrowser.Hune
+Terminal=false
+StartupNotify=true
+StartupWMClass=app.hunebrowser.Hune
+Categories=Network;WebBrowser;
+Keywords=web;browser;internet;
+Keywords[fr]=web;navigateur;internet;
+MimeType=text/html;text/xml;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+Actions=new-window;new-private-window;
+
+[Desktop Action new-window]
+Name=New Window
+Name[fr]=Nouvelle fenêtre
+Exec=hune --new-window %u
+
+[Desktop Action new-private-window]
+Name=New Private Window
+Name[fr]=Nouvelle fenêtre privée
+Exec=hune --private-window %u
