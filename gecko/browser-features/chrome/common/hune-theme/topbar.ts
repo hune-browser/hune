@@ -259,13 +259,23 @@ export function alignTopBar(doc: Document): () => void {
       inlineSpan(el.getBoundingClientRect(), rtl, winWidth);
     const cardRect = span(card);
     if (cardRect.width === 0) return;
+    // #258: the field is measured in the placed layout it is drawn in. Set
+    // at the end, the first pass measured the unplaced one (a centred field,
+    // Firefox's spacer before it, topbar.css and misc.css), which the
+    // attribute then took away: the field drew 200 px too far left, over
+    // Reload, until the next pass.
+    root.setAttribute(PLACED_ATTR, "true");
     // The last item before the field as the eye sees it: an item the DOM
-    // lists first but that is drawn after the field does not count.
-    const fieldLeft = span(container).left;
+    // lists first but that is drawn after the field does not count. The
+    // field is taken where it starts without its margin: with the margin, a
+    // field drawn too far left once made Reload look drawn after it, and the
+    // field stayed over Reload (#258).
+    const start = span(container).left -
+      px(win, container, "margin-inline-start");
     let before: Element | null = container.previousElementSibling;
     while (
       before && (!visible(before) || before.localName === "toolbarspring" ||
-        span(before).left >= fieldLeft)
+        span(before).left >= start)
     ) {
       before = before.previousElementSibling;
     }
@@ -295,9 +305,6 @@ export function alignTopBar(doc: Document): () => void {
         px(win, el, "margin-inline-end");
     }
     const rightStart = bar.right - used;
-    // The margin is measured from where the container starts without it.
-    const start = span(container).left -
-      px(win, container, "margin-inline-start");
     const { left, width } = placeUrlbar(
       { left: cardRect.left, right: cardRect.right },
       leftEnd,
@@ -334,7 +341,6 @@ export function alignTopBar(doc: Document): () => void {
       ? bookmarks.getBoundingClientRect().height
       : 0;
     root.style.setProperty("--hune-bookmarks-h", `${Math.round(bmHeight)}px`);
-    root.setAttribute(PLACED_ATTR, "true");
   };
   const schedule = () => {
     if (!frame) frame = win.requestAnimationFrame(place);
