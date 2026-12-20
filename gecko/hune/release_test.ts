@@ -351,3 +351,28 @@ Deno.test("release.ts sign refuses English-only notes for a build whose notes ha
     await Deno.remove(dir, { recursive: true });
   }
 });
+
+Deno.test("release.ts sign without --notes keeps the languages already in the body (rollout re-sign)", async () => {
+  const k = await pair();
+  const dir = await Deno.makeTempDir({ prefix: "hune-release-test-" });
+  try {
+    const lines: Record<string, unknown[]> = {};
+    for (const lang of Object.keys(RELEASE_NOTES.changes?.lines ?? {})) {
+      lines[lang] = [{ type: "fixed", text: "A fix" }];
+    }
+    assert(Object.keys(lines).length > 1);
+    await Deno.writeTextFile(
+      `${dir}/body.json`,
+      JSON.stringify({
+        ...body,
+        version: RELEASE_NOTES.version,
+        changes: { lines },
+        files: [{ name: "Hune.zip", size: 3, sha256: "a".repeat(64) }],
+      }),
+    );
+    const out = await cli(["sign", `${dir}/body.json`], encodeBase64(k.priv));
+    assertEquals(out.code, 0, out.stderr);
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
