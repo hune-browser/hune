@@ -37,8 +37,9 @@
 // pushed: the commit stays local and the tag is not created.
 
 import * as path from "@std/path";
+import { existsSync } from "@std/fs/exists";
 import { compareVersions } from "./chrome/modules/HuneUpdateCore.mjs";
-import { initialRollout } from "./release.ts";
+import { embeddedNotesModule, initialRollout } from "./release.ts";
 import { collect, renderMarkdown } from "./notes.ts";
 
 export const VERSION_RE = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;
@@ -101,7 +102,13 @@ export function changelogSection(
   intro = "",
 ): string {
   const out = [`## ${version} (${date})`, ""];
-  if (intro.trim()) out.push(intro.trim(), "");
+  // Only the English "note:" lines: the other languages live in the signed
+  // manifest and HuneReleaseNotes.mjs, not in the changelog.
+  const english = intro.split(/\r?\n/).filter((l) =>
+    !/^note\.[a-z]{2}:/i.test(l)
+  )
+    .join("\n").trim();
+  if (english) out.push(english, "");
   // notes.ts headings are "###": one level under the version.
   out.push(notes.trim(), "");
   if (prs.length) {
@@ -161,6 +168,18 @@ export function journalEntry(
 ): string {
   const stamp = when.toISOString().slice(0, 16).replace("T", " ");
   return `\n## ${stamp} — release: ${version}\n\n- \`deno task release\`: hune/version.json ${version}, CHANGELOG.md, tag \`v${version}\` (first rollout ${rollout} %).\n`;
+}
+
+/**
+ * The tag's notes: the CHANGELOG entry (English only) plus every
+ * `note.<lang>:` line of the release's notes file, which the signed manifest
+ * is built from (release.ts).
+ */
+export function tagNotes(entry: string, notesFile: string): string {
+  const other = notesFile.split(/\r?\n/).map((l) => l.trim()).filter((l) =>
+    /^note\.[a-z]{2}:/i.test(l)
+  );
+  return other.length ? `${entry.trim()}\n\n${other.join("\n")}` : entry;
 }
 
 /** The annotated tag's message: release.yml reads "rollout:" and "security:". */
@@ -435,6 +454,14 @@ export async function release(o: Options, d: Deps): Promise<number> {
 
     const notes = buildNotes(sh, slug, branch, last, d);
     const intro = o.notesFile ? Deno.readTextFileSync(o.notesFile) : "";
+    if (/^note:/m.test(intro)) {
+      const wanted = path.join(d.root, "gecko", "docs", `notes-${version}.md`);
+      if (!existsSync(wanted)) {
+        throw new Stop(
+          `${wanted} is missing: commit the notes file there (gecko/docs/releases.md); the tag takes every language from it.`,
+        );
+      }
+    }
     const date = d.now().toISOString().slice(0, 10);
     const changelogPath = path.join(d.root, "CHANGELOG.md");
     let existing: string | null = null;
@@ -451,6 +478,16 @@ export async function release(o: Options, d: Deps): Promise<number> {
     const files: Record<string, string> = {
       [versionFile]: `{ "version": "${version}" }\n`,
       [changelogPath]: insertChangelog(existing, section, version),
+      [
+        path.join(
+          d.root,
+          "gecko",
+          "hune",
+          "chrome",
+          "modules",
+          "HuneReleaseNotes.mjs",
+        )
+      ]: embeddedNotesModule(version, date, intro, slug, last),
     };
     const tester = path.join(d.root, "gecko", "TESTER.md");
     const journal = path.join(d.root, "gecko", "JOURNAL.md");
@@ -492,6 +529,7 @@ export async function release(o: Options, d: Deps): Promise<number> {
       } catch {
         before.set(f, null);
       }
+      Deno.mkdirSync(path.dirname(f), { recursive: true });
       Deno.writeTextFileSync(f, files[f]);
     }
     try {
@@ -698,6 +736,23 @@ async function pushAndTag(
   try {
     notes = changelogEntry(Deno.readTextFileSync(s.changelog), s.version);
   } catch { /* no changelog */ }
+  if (/^note:/m.test(notes)) {
+    const notesPath = path.join(
+      path.dirname(s.changelog),
+      "gecko",
+      "docs",
+      `notes-${s.version}.md`,
+    );
+    let file: string;
+    try {
+      file = Deno.readTextFileSync(notesPath);
+    } catch {
+      throw new Stop(
+        `${notesPath} is missing: the signed manifest would carry the English notes only. Commit the notes file (gecko/docs/releases.md) and run this again.`,
+      );
+    }
+    notes = tagNotes(notes, file);
+  }
   const message = tagMessage(s.version, s.rollout, o.security, notes);
   const file = Deno.makeTempFileSync({ prefix: "hune-tag-", suffix: ".txt" });
   try {

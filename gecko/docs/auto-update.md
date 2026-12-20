@@ -27,25 +27,30 @@ on top and why.
 ## What was added
 
 1. **The card** (`HuneUpdate.sys.mjs` draws it, `HuneUpdateCard.mjs` says
-   what, `theme/update.css`). Bottom right of every window, 360 px, one
-   ring, Hune's tokens day and night, the mark on a sand tile. States:
-   - *Downloading Hune X*: the notes, a progress bar with "6.2 MB of
-     12.4 MB" (a running gust while the install folder is compared and the
-     total is not known yet), "Later".
-   - *Hune X is ready*: "It installs when you restart Hune.", the notes,
-     "Later" and "Restart to update".
+   what, `theme/update.css`). Bottom right of every window, 300 px, one
+   ring, Hune's neutral card surface and ink (sand at night) action day and
+   night, no logo tile and no notes: the question is only update or not (the
+   notes are on the release page and in What's new). States:
+   - *Downloading Hune X*: a progress bar with "6.2 MB of 12.4 MB" (a
+     running gust while the install folder is compared and the total is not
+     known yet). No "Later": the user has accepted. A small close mark
+     stays, for people who cannot press Escape in a card that takes no focus.
+   - *Hune X is ready*: "It installs when you restart Hune.", "Later" and
+     "Restart to update".
    - *Hune X is available* (an install Hune cannot replace): "Later",
      "Download" (the release page).
    - *Update stopped*: only when a failure comes after the card showed
      (a file that does not match the signed list, a download cut off);
-     "Close".
+     "Hune will try again the next time it starts.", "Close" and "Try again"
+     (a new check now).
 2. **Signed notes.** The manifest may carry `notes: { en: [...], fr: [...] }`,
    at most 4 lines of 140 characters per language, plain text, English
    required (`validNotes`). They are inside the signed body, so nobody
    between the server and the browser can change them. They come from the
-   tag message: `note: <text>` and `note.fr: <text>` lines
+   tag message: `note: <text>` and `note.fr: <text>` lines (see "Release
+   notes" in releases.md for the typed form, `note: fixed: <text> (#123)`)
    (`release.ts sign --notes`, `release.yml`). A release without such lines
-   has a card without notes.
+   has a What's new page without notes (the card never shows them).
 3. **Progress**: `state.done` and `state.total` (bytes downloaded, as they
    come over the network: compressed for single files, the zip's size);
    repainted at most every 200 ms, without a timer. The settings row
@@ -68,8 +73,31 @@ on top and why.
 4. "Restart to update" (card, menu entry or settings): the pages are asked
    if Hune may quit ("Leave page?" can cancel it), Hune quits, the install
    script swaps the files and starts Hune again with the same profile.
-5. The next start reports the result in the console and removes what was
-   downloaded.
+5. The next start reports the result in the console, removes what was
+   downloaded, and opens **What's new** once (`about:whatsnew`, page
+   `whatsnew.html`): `HuneWhatsNew.sys.mjs` compares `HuneBuild.mjs`'s
+   version with `hune.whatsNew.seenVersion` (empty on a fresh profile: the
+   version is recorded and nothing opens, unless the profile is older than a
+   day and the build has its own notes: an update from a build before this
+   page, which saved none, opens it once). The page is a local release page,
+   drawn at once with no network: a header with `v<version>`, the three
+   signed links (GitHub Release, Workflow run, Compare changes) and the
+   date, a line pointing to the Report a problem page, then one row per
+   kind of change (Security, Fixed, Added, Changed, Removed) with one
+   sentence per line and, when there is one, its issue number as a link.
+   It reads the signed `changes` saved in `hune.update.notes` when
+   `HuneUpdate` offered the release (the user's language, English
+   fallback); older manifests that only carry plain `notes` show them as
+   "Changed". When nothing was saved (an update from a version that did not
+   save the notes, a manual install) it uses the notes built into this
+   version (`HuneReleaseNotes.mjs`, written by `deno task release`; no
+   workflow run link), else just the new version. The page is only the
+   list (no button): the saved notes stay until the next release replaces
+   them, and the version is recorded so the page never opens again for that
+   version. Its rows come from one `{ links, lines }` object per release, so
+   the same data can later feed a site page of every release.
+   `hune.whatsNew.enabled` (default true) turns the page off: the version
+   is still recorded and no notes are saved.
 
 ## Quiet by design
 
@@ -140,7 +168,7 @@ keep a diff per pair of versions.
 ## Checked
 
 - `hune/update_ui_test.ts`: notes (shape, from the tag, signed with the
-  rest), the card's model in every state, 12 languages.
+  rest), the card's model in every state (no notes, no "Later" while downloading, "Try again" on a failure), 12 languages.
 - QA `update-popup` (`hune/qa-update.ts`, CI, Windows): a scratch copy of
   the build under test with a throwaway key, a local server, a tampered
   manifest and a tampered file refused quietly, the card's progress and
@@ -163,3 +191,7 @@ keep a diff per pair of versions.
    Keep the private half safe; losing it means a reinstall for everyone.
 3. Write the notes in the tag message of each release:
    `note: ...` and `note.fr: ...` lines.
+
+## What's new after an update
+
+Before it quits to update, the updater writes `hune.update.pendingWhatsNew` (the new version). The start that runs that version opens What's new once whatever the profile's age, then clears the pref. Every start logs one `[hune-whats-new] decision:` line with its inputs (seen, version, pending, enabled, existingProfile, buildNotes, show). Only builds that contain this code write the pref: an update from 1.0.1 still relies on the profile-age rule and the log.

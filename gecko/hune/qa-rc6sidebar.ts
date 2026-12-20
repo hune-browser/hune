@@ -316,40 +316,21 @@ export async function checkSidebarRc6(
       );
     }
 
-    // B11, O3: the tab preview's size; the close button's wait.
+    // B11: the tab preview's size. The close chip's wait is tab-close-delay's.
     await chrome(m, LAYOUT, ["icons"]);
     const sizes = await chrome<Record<string, unknown>>(
       m,
       `return (async () => {
          const p = document.getElementById("tab-preview-panel");
          const thumb = p?.querySelector(".tab-preview-thumbnail-container");
-         const tab = [...document.querySelectorAll("#tabbrowser-tabs .tabbrowser-tab:not([pinned]):not([hidden])")].pop();
-         const close = tab.querySelector(".tab-close-button");
-         const idle = getComputedStyle(close).transitionDelay;
-         InspectorUtils.addPseudoClassLock(tab, ":hover");
-         await new Promise((x) => setTimeout(x, 300));
-         const delay = getComputedStyle(close).transitionDelay;
-         const visibility = getComputedStyle(close).visibility;
-         InspectorUtils.removePseudoClassLock(tab, ":hover");
          return { width: p ? getComputedStyle(p).getPropertyValue("--panel-width").trim() : null,
-           thumb: thumb ? getComputedStyle(thumb).width : null,
-           token: getComputedStyle(document.documentElement).getPropertyValue("--hune-close-delay").trim(),
-           idle, delay, visibility, expanded: document.getElementById("tabbrowser-tabs").hasAttribute("expanded") };
+           thumb: thumb ? getComputedStyle(thumb).width : null };
        })();`,
     );
     await chrome(m, LAYOUT, ["off"]);
     d.sizes = sizes;
     if (sizes.width !== null && sizes.width !== "232px") {
       fail("the tab preview is not the smaller one", sizes, "cosmetic");
-    }
-    const ms = (v: unknown) => {
-      const t = String(v).split(",")[0].trim();
-      return parseFloat(t) * (t.endsWith("ms") ? 1 : 1000);
-    };
-    if (
-      !sizes.token || sizes.expanded || !(ms(sizes.delay) >= ms(sizes.token))
-    ) {
-      fail("the icons-only close button does not wait for a rest", sizes);
     }
   } finally {
     await quit(s);

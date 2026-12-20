@@ -101,6 +101,13 @@ export function pageList(pdfUrl: string): PageSpec[] {
     { name: "bookmarks", url: "about:bookmarks", ready: body },
     { name: "config", url: "about:config", ready: body },
     { name: "memory", url: "about:memory", ready: body },
+    { name: "feedback", url: "about:hune-feedback", ready: body },
+    {
+      name: "whatsnew",
+      url: "about:whatsnew",
+      ready:
+        "return document.querySelectorAll('.wn-row').length > 0 || !document.getElementById('wn-generic').hidden;",
+    },
     { name: "downloads", url: "about:downloads", ready: body },
     {
       name: "passwords",

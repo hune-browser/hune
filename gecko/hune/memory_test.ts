@@ -8,6 +8,7 @@
 
 import { assert, assertEquals } from "@std/assert";
 import {
+  awakeReason,
   buildReport,
   readSpaces,
   shareMemory,
@@ -105,4 +106,57 @@ Deno.test("CA-01 : with no space there is one nameless group; other is never neg
   assertEquals(r.groups[0].name, "");
   assertEquals(r.groups[0].tabs.length, 1);
   assert(r.other === 0);
+});
+
+Deno.test("#135 : a pinned tab is kept awake whatever its site, and is not offered the list", () => {
+  assertEquals(
+    awakeReason({ pinned: true, host: "a.example", list: [], marked: true }),
+    "pinned",
+  );
+  assertEquals(
+    awakeReason({
+      pinned: false,
+      host: "m.example.com",
+      list: ["example.com"],
+      marked: false,
+    }),
+    "listed",
+  );
+  assertEquals(
+    awakeReason({
+      pinned: false,
+      host: "a.example",
+      list: ["example.com"],
+      marked: false,
+    }),
+    null,
+  );
+  assertEquals(
+    awakeReason({ pinned: false, host: "", list: [], marked: true }),
+    "listed",
+    "the mark of a pattern the host test does not read",
+  );
+});
+
+Deno.test("#223 : a tab marked Never sleep is kept by its mark, not offered the site list", () => {
+  assertEquals(
+    awakeReason({
+      pinned: false,
+      host: "a.example",
+      list: [],
+      marked: true,
+      never: true,
+    }),
+    "marked",
+  );
+  assertEquals(
+    awakeReason({
+      pinned: true,
+      host: "a.example",
+      list: [],
+      marked: true,
+      never: true,
+    }),
+    "pinned",
+  );
 });

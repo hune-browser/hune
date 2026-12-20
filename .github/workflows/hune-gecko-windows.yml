@@ -12,7 +12,7 @@
 # then the installer from the same folder with gecko/hune/installer.ts
 # (Inno Setup), installed, upgraded and uninstalled silently in the job.
 
-name: "Hune Gecko: Windows portable"
+name: "Windows package and smoke"
 
 on:
   workflow_dispatch:

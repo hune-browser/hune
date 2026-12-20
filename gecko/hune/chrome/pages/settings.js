@@ -159,6 +159,48 @@
     close: '<path d="M4 4l8 8M12 4l-8 8"/>',
   };
 
+  const DEV_PX = "layout.css.devPixelsPerPx";
+  // -1 (unset) is Gecko's own "follow the display's scale"; a number pins
+  // the scale of every window, as a fraction (1.25 is 125 %).
+  function interfaceSize() {
+    const v = parseFloat(prefs.getStringPref(DEV_PX, "-1"));
+    return v > 0 ? String(Math.round(v * 100)) : "auto";
+  }
+  // The Windows scale, whatever the fixed size set: the display's own.
+  function systemScale() {
+    try {
+      return Cc["@mozilla.org/gfx/screenmanager;1"].getService(
+        Ci.nsIScreenManager,
+      ).primaryScreen.contentsScaleFactor;
+    } catch (e) {
+      console.error("[HuneSettings] windows scale", e);
+      return 0;
+    }
+  }
+  // The default zoom, kept by renderDefaultZoom; the warning under Interface
+  // size reads it and is redrawn when it changes.
+  let defaultZoomValue = 1;
+  let redrawScaleWarning = () => {};
+  function scaleWarning() {
+    const system = systemScale();
+    const kind = globalThis.HuneScalePair?.scalePair(
+      parseFloat(prefs.getStringPref(DEV_PX, "-1")),
+      system,
+      defaultZoomValue,
+    );
+    const text = {
+      small: "This size is well below the Windows scale ({w} %): the interface may look too small.",
+      large: "This size is well above the Windows scale ({w} %): the interface may look too big.",
+      pagesSmall: "Together with the default zoom, pages come out much smaller than at the Windows scale ({w} %).",
+      pagesLarge: "Together with the default zoom, pages come out much larger than at the Windows scale ({w} %).",
+    }[kind];
+    return text ? t(text).replace("{w}", Math.round(system * 100)) : "";
+  }
+  function setInterfaceSize(v) {
+    if (v === "auto") prefs.clearUserPref(DEV_PX);
+    else prefs.setStringPref(DEV_PX, (Number(v) / 100).toFixed(2));
+  }
+
   const SPACES_STORE_PREF = "hune.workspaces.v4.store";
   const onTop = () =>
     prefs.getStringPref("hune.urlbar.position", "top") !== "sidebar";
@@ -513,6 +555,31 @@
           ],
         },
         {
+          title: "Size",
+          rows: [
+            {
+              kind: "select",
+              label: "Interface size",
+              hint: "A fixed size ignores the Windows scale and also scales pages. Like Windows follows the display scaling.",
+              warn: scaleWarning,
+              format: (v) => `${v} %`,
+              type: "custom",
+              options: [
+                ["auto", "Like Windows"],
+                ["100", "100 %"],
+                ["125", "125 %"],
+                ["150", "150 %"],
+                ["175", "175 %"],
+                ["200", "200 %"],
+              ],
+              get: interfaceSize,
+              set: setInterfaceSize,
+              watch: [DEV_PX],
+              keywords: "interface size scale zoom dpi small big 4k 2k display window",
+            },
+          ],
+        },
+        {
           title: "Text",
           rows: [
             {
@@ -561,6 +628,7 @@
               kind: "custom",
               sub: true,
               label: "After",
+              hint: "Sleep follows this delay. The browser's low-memory safety net keeps its own delay of 30 minutes.",
               render: renderSleepMinutes,
               enabled: () => core.readSleepEnabled(prefs),
               watch: [UNLOAD_PREF],
@@ -574,16 +642,6 @@
               hint: "A site and its subdomains (example.com) or an address with * (https://mail.example.com/*). Also kept awake when memory runs low.",
               render: renderAwakeSites,
               keywords: "exclude exception never sleep awake keep unload whitelist",
-            },
-            {
-              kind: "custom",
-              sub: true,
-              label: "Sleep when memory passes",
-              hint: "Tabs also go to sleep, oldest first, once Hune uses more than this much memory in all.",
-              render: renderMemoryThreshold,
-              enabled: () => core.readSleepEnabled(prefs),
-              watch: [UNLOAD_PREF],
-              keywords: "unload memory threshold ram gb limit",
             },
             {
               kind: "toggle",
@@ -1511,6 +1569,7 @@
     input.type = "number";
     input.className = "field number";
     input.min = "1";
+    input.max = String(core.MAX_SLEEP_MINUTES);
     input.step = "1";
     input.setAttribute("list", "hune-sleep-presets");
     input.setAttribute("aria-label", t("After"));
@@ -1536,32 +1595,6 @@
     addEventListener("unload", () => prefs.removeObserver(UNLOAD_PREF, observer));
     draw();
     box.append(input, list, unit);
-  }
-
-  /** The memory that puts tabs to sleep, in GB (the pref is in MB). */
-  function renderMemoryThreshold(box) {
-    const input = document.createElement("input");
-    input.type = "number";
-    input.className = "field number";
-    input.min = String(core.MEMORY_MB.min / 1024);
-    input.max = String(core.MEMORY_MB.max / 1024);
-    input.step = "0.5";
-    input.setAttribute("aria-label", t("Sleep when memory passes"));
-    const unit = document.createElement("span");
-    unit.className = "state";
-    unit.textContent = t("GB");
-    const draw = () => {
-      input.value = String(+(core.readMemoryThresholdMB(prefs) / 1024).toFixed(2));
-    };
-    input.addEventListener("change", () => {
-      core.setMemoryThresholdMB(prefs, Number(input.value) * 1024);
-      draw();
-    });
-    const observer = { observe: draw };
-    prefs.addObserver(UNLOAD_PREF, observer);
-    addEventListener("unload", () => prefs.removeObserver(UNLOAD_PREF, observer));
-    draw();
-    box.append(input, unit);
   }
 
   /** Resets the spaces (the workspaces feature listens for the topic). */
@@ -2071,10 +2104,10 @@
       className,
     });
   /** Shows a value, keeping one that is not listed (set in about:config). */
-  const showValue = (select, value) => {
+  const showValue = (select, value, format = String) => {
     const v = String(value);
     if (select.options.some((o) => o.value === v)) select.value = v;
-    else select.setOptions([...select.options, { value: v, label: v }], v);
+    else select.setOptions([...select.options, { value: v, label: format(v) }], v);
   };
   /** The grey line under a row's title, made when the row has none. */
   function hintOf(rowEl) {
@@ -2283,6 +2316,8 @@
       );
       cps.getGlobal(NAME, null, {
         handleResult(pref) {
+          defaultZoomValue = Number(pref.value) || 1;
+          redrawScaleWarning();
           const percent = String(Math.round(Number(pref.value) * 100));
           if (!select.options.some((o) => o.value === percent)) {
             select.setOptions(
@@ -2300,6 +2335,8 @@
       select.disabled = true;
     }
     select.addEventListener("change", () => {
+      defaultZoomValue = Number(select.value) / 100;
+      redrawScaleWarning();
       cps?.setGlobal(NAME, Number(select.value) / 100, null, {
         handleError: (code) => console.error("[HuneSettings] zoom", code),
         handleCompletion() {},
@@ -2819,7 +2856,20 @@
         setValue(row, row.type === "int" ? Number(select.value) : select.value);
       });
       // A value set elsewhere (about:config) is kept, not hidden.
-      const refresh = () => showValue(select, valueOf(row));
+      let warn = null;
+      if (row.warn) {
+        warn = make("div", "d warn");
+        warn.setAttribute("role", "status");
+        main.append(warn);
+        redrawScaleWarning = () => {
+          warn.textContent = row.warn();
+          warn.hidden = !warn.textContent;
+        };
+      }
+      const refresh = () => {
+        showValue(select, valueOf(row), row.format);
+        redrawScaleWarning();
+      };
       refresh();
       refreshers.push([watch(), refresh]);
       el.append(select);

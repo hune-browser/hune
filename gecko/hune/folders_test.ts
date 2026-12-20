@@ -221,3 +221,22 @@ Deno.test("CA-32 : Firefox's group entries of the tab menu are hidden", () => {
     "hune.css loads folders.css",
   );
 });
+
+Deno.test("#250: icons only, the tab in front has the corner close chip, no x over its favicon", () => {
+  const css = read("hune/chrome/theme/folders.css");
+  const closeRules = css.split("}").filter((r) =>
+    r.includes(".tab-close-button") && r.includes("[selected]") &&
+    r.includes(":not(tab-group > .tabbrowser-tab)")
+  );
+  assertEquals(closeRules, [], "no special close rule for the front tab");
+  assert(
+    !read("browser-features/chrome/common/hune-tabs/index.ts").includes(
+      "tab.selected && tab.parentElement",
+    ),
+    "the click guard has no exemption for the front tab",
+  );
+  assert(
+    !/\[selected\][^{]*\.tab-icon-stack > :is\(\.tab-icon-image/.test(css),
+    "the front tab's favicon is never faded for the close button",
+  );
+});

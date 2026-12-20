@@ -37,12 +37,12 @@
 #
 # The test build's installer is packed fast (zip, not
 # lzma2/ultra64: about two minutes less); the files it installs are the
-# same. Installers to hand-test come from "Hune Gecko: Windows portable",
+# same. Installers to hand-test come from "Windows package and smoke",
 # which keeps the shipping packing, like the release.
 # Artifacts: hune-qa (report, screenshots, sizes; 14 days), visual, the
 # portable zip and the installer (14 days).
 
-name: "Hune Gecko: Windows test"
+name: "Windows QA (on demand)"
 
 on:
   workflow_dispatch:

@@ -17,11 +17,29 @@ export function zoomLabel(zoom: number): string {
   return `${Math.round(zoom * 100)} %`;
 }
 
+/** A window zoom put on its tenth when it is that tenth give or take rounding. */
+function snapFull(zoom: number): number {
+  const tenth = Math.round(zoom * 10) / 10;
+  return Math.abs(zoom - tenth) < 0.025 ? tenth : zoom;
+}
+
+/** The default zoom of Settings (a factor), 1 when it is not a usable one. */
+export function defaultZoom(value: unknown): number {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : 1;
+}
+
 /**
  * What the address field shows for a page: its pinch zoom (Ctrl+wheel, a
- * touchpad pinch) times its text zoom (Ctrl +/-), or nothing at 100 %.
+ * touchpad pinch) times its text zoom (Ctrl +/-), or nothing while the page
+ * sits at the default zoom of Settings (`base`, 100 % unless the user chose
+ * another): that level is the page's normal state, not a zoom (#226).
  */
-export function indicatorLabel(visual: number, full: number): string | null {
+export function indicatorLabel(
+  visual: number,
+  full: number,
+  base = 1,
+): string | null {
   const v =
     Number.isFinite(visual) && visual > 0 && Math.abs(visual - 1) >= 0.005
       ? visual
@@ -29,8 +47,8 @@ export function indicatorLabel(visual: number, full: number): string | null {
   const raw = Number.isFinite(full) && full > 0 ? full : 1;
   // The window's zoom on its tenth, as the page steps it (normalFull in
   // hune/chrome/actors/HuneZoomMath.sys.mjs): 0.899 shows 90 %, not 89 %.
-  const tenth = Math.round(raw * 10) / 10;
-  const f = Math.abs(raw - tenth) < 0.025 ? tenth : raw;
-  const total = v * f;
-  return Math.abs(total - 1) < 0.005 ? null : zoomLabel(total);
+  const total = v * snapFull(raw);
+  return Math.abs(total - snapFull(defaultZoom(base))) < 0.005
+    ? null
+    : zoomLabel(total);
 }

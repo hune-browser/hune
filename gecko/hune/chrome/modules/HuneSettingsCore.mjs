@@ -21,9 +21,6 @@ export const BACKUP_DEFAULTS = {
   maxPreRestoreBackups: 10,
 };
 
-/** Tab sleep memory trigger, in MB: the unloader's own floor is 0. */
-export const MEMORY_MB = { min: 512, max: 65536 };
-
 function readJson(prefs, name, fallback = {}) {
   try {
     const v = JSON.parse(prefs.getStringPref(name, ""));
@@ -118,24 +115,6 @@ export function backupApi(bridge) {
 }
 
 // --- small rows -------------------------------------------------------------
-
-export function readMemoryThresholdMB(prefs) {
-  const mb = readJson(prefs, UNLOAD_PREF).memoryThresholdMB;
-  return Number.isFinite(mb) ? mb : 1536;
-}
-
-/** Tab sleep memory trigger: clamped, and the other sleep settings kept. */
-export function setMemoryThresholdMB(prefs, mb) {
-  const n = Math.round(Number(mb));
-  if (!Number.isFinite(n)) return false;
-  writeField(
-    prefs,
-    UNLOAD_PREF,
-    "memoryThresholdMB",
-    Math.min(MEMORY_MB.max, Math.max(MEMORY_MB.min, n)),
-  );
-  return true;
-}
 
 export function readIdleReclaim(prefs) {
   return readJson(prefs, IDLE_RECLAIM_PREF).enabled !== false;
@@ -232,15 +211,23 @@ export function setSleepEnabled(prefs, on) {
 
 export const SLEEP_MINUTES = [15, 30, 60];
 
+// 2147483647 ms (a signed 32-bit int, about 24.8 days) in whole minutes; same as MAX_INACTIVE_MINUTES in tab-auto-unload/types.ts.
+export const MAX_SLEEP_MINUTES = 35791;
+
 export function readSleepMinutes(prefs) {
   const m = readJson(prefs, UNLOAD_PREF).minInactiveMinutes;
-  return Number.isFinite(m) && m > 0 ? m : 30;
+  return Number.isFinite(m) && m > 0 ? Math.min(m, MAX_SLEEP_MINUTES) : 30;
 }
 
 export function setSleepMinutes(prefs, minutes) {
   const n = Math.round(Number(minutes));
   if (!Number.isFinite(n) || n < 1) return false;
-  writeField(prefs, UNLOAD_PREF, "minInactiveMinutes", n);
+  writeField(
+    prefs,
+    UNLOAD_PREF,
+    "minInactiveMinutes",
+    Math.min(n, MAX_SLEEP_MINUTES),
+  );
   return true;
 }
 

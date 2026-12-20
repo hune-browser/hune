@@ -4,9 +4,5 @@
 
 /** Class of the small tool group Hune adds to the active split pane. */
 export const TOOLS_CLASS = "hune-pane-tools";
-/** On #tabbrowser-tabpanels while one pane fills the split. */
-export const MAXIMIZED_ATTR = "hune-pane-maximized";
-/** On the pane that fills the split. */
-export const MAX_PANE_ATTR = "hune-max";
 /** On the pane of the selected tab. */
 export const ACTIVE_PANE_ATTR = "hune-active";

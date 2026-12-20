@@ -18,6 +18,7 @@ import {
   registerFirstPaint,
   seedWindowSize,
   syncChromeScheme,
+  watchEarlyLayout,
 } from "../../chrome/common/hune-theme/early.ts";
 
 interface ScreenLike {
@@ -87,6 +88,14 @@ try {
   );
 } catch (error) {
   console.error("[Hune] first-paint sheet not registered:", error);
+}
+
+// Hune: the saved compact choice on each window's root before its first
+// frame (#125).
+try {
+  watchEarlyLayout(Services.ww, Services.prefs);
+} catch (error) {
+  console.error("[Hune] early layout not watched:", error);
 }
 
 // Hune: the first window of a new profile is at least 1080 px wide (RC6, C4).

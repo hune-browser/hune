@@ -3525,3 +3525,7 @@ while it happens. Decisions in `docs/auto-update.md`.
   raised with that reason; repackaged on daily-1237: done, 140.9 MB.
 - Not run: Windows CI (full QA, smoke, session smoke), the memory and start
   comparison with 1.0.1 (PGO off), Thomas's hand test.
+
+## 2026-12-17 22:34 — release: 1.0.2
+
+- `deno task release`: hune/version.json 1.0.2, CHANGELOG.md, tag `v1.0.2` (first rollout 100 %).

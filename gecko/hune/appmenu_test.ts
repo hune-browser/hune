@@ -60,6 +60,7 @@ Deno.test("CA-01 : the menu follows the mock-up's order", () => {
     "hune-appmenu-memory",
     "hune-appmenu-settings",
     "hune-appmenu-help",
+    "hune-appmenu-report",
   ], "Hune");
   assertEq(groups[4], ["appMenu-quit-button2"], "quit");
 });

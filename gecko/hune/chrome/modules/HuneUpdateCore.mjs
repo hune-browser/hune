@@ -5,6 +5,12 @@
 // versions, the file to download and the install script. Deno's unit tests
 // import this same file (hune/update_test.ts).
 
+/**
+ * @typedef {{ type: string, text: string, issue?: number }} ChangeLine
+ * @typedef {{ release?: string, run?: string, compare?: string }} ChangeLinks
+ * @typedef {{ links?: ChangeLinks, lines?: Record<string, ChangeLine[]> }} ReleaseChanges
+ */
+
 /** A manifest is a few hundred bytes; anything far larger is refused. */
 export const MANIFEST_MAX_BYTES = 64 * 1024;
 
@@ -16,7 +22,7 @@ const SHA256 = /^[0-9a-f]{64}$/;
 /**
  * @typedef {{ product: string, version: string, date: string,
  *   seq: number, files: ReleaseFile[], rollout?: number,
- *   notes?: Record<string, string[]> }} ReleaseBody
+ *   notes?: Record<string, string[]>, changes?: ReleaseChanges }} ReleaseBody
  *   seq: when the manifest was signed (UTC milliseconds), higher at every
  *   signing; the browser refuses one lower than the highest it has seen
  *   (checkSeq), so an older signed manifest cannot be served again
@@ -100,6 +106,9 @@ export function parseManifest(text) {
   if (body.notes !== undefined && !validNotes(body.notes)) {
     throw new Error("manifest notes not understood");
   }
+  if (body.changes !== undefined && !validChanges(body.changes)) {
+    throw new Error("manifest changes not understood");
+  }
   return { body, signature };
 }
 
@@ -144,6 +153,122 @@ export function notesFor(notes, locale) {
   if (!notes) return [];
   const lang = String(locale).split("-")[0].toLowerCase();
   return notes[lang] ?? notes.en ?? [];
+}
+
+/** The kinds of change a release page groups its lines by, in order. */
+export const CHANGE_TYPES = [
+  "security",
+  "fixed",
+  "added",
+  "changed",
+  "removed",
+];
+export const CHANGES_MAX_LINES = 30;
+export const CHANGES_MAX_CHARS = 400;
+const CHANGE_LINK = {
+  release:
+    /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/releases\/tag\/v\d+\.\d+\.\d+[\w.-]*$/,
+  run: /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/actions\/runs\/\d{1,20}$/,
+  compare:
+    /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/compare\/v\d+\.\d+\.\d+[\w.-]*\.\.\.v\d+\.\d+\.\d+[\w.-]*$/,
+};
+
+/**
+ * The signed, optional `changes` of a manifest: what the What's new page
+ * shows (docs/releases.md). `lines` holds, per language (English required),
+ * up to 30 `{ type, text, issue? }` lines; `links` the GitHub release, the
+ * workflow run and the comparison, which must be github.com addresses of
+ * those three shapes. Anything else is refused, so a page built from it
+ * never opens an address nobody signed for.
+ * @param {unknown} changes
+ * @returns {boolean}
+ */
+export function validChanges(changes) {
+  if (!changes || typeof changes !== "object" || Array.isArray(changes)) {
+    return false;
+  }
+  const keys = Object.keys(changes);
+  if (!keys.length || keys.some((k) => k !== "links" && k !== "lines")) {
+    return false;
+  }
+  const { links, lines } = /** @type {ReleaseChanges} */ (changes);
+  if (links !== undefined) {
+    if (!links || typeof links !== "object" || Array.isArray(links)) {
+      return false;
+    }
+    for (const [name, url] of Object.entries(links)) {
+      if (
+        !Object.hasOwn(CHANGE_LINK, name) || typeof url !== "string" ||
+        !CHANGE_LINK[/** @type {keyof typeof CHANGE_LINK} */ (name)].test(url)
+      ) {
+        return false;
+      }
+    }
+  }
+  if (lines !== undefined) {
+    if (!lines || typeof lines !== "object" || Array.isArray(lines)) {
+      return false;
+    }
+    const entries = Object.entries(lines);
+    if (!entries.length || !Object.hasOwn(lines, "en")) return false;
+    return entries.every(([lang, list]) =>
+      NOTES_LANG.test(lang) && Array.isArray(list) && list.length >= 1 &&
+      list.length <= CHANGES_MAX_LINES && list.every(validChangeLine)
+    );
+  }
+  return true;
+}
+
+/** @param {unknown} line */
+function validChangeLine(line) {
+  if (!line || typeof line !== "object" || Array.isArray(line)) return false;
+  const { type, text, issue, ...rest } = /** @type {ChangeLine} */ (line);
+  return Object.keys(rest).length === 0 && CHANGE_TYPES.includes(type) &&
+    typeof text === "string" && text.trim() === text && text.length >= 1 &&
+    text.length <= CHANGES_MAX_CHARS && NOTES_TEXT.test(text) &&
+    (issue === undefined ||
+      (Number.isSafeInteger(issue) && issue >= 1 && issue <= 9999999));
+}
+
+/**
+ * The `changes` lines for a language (`fr`, `fr-FR`), English otherwise.
+ * @param {ReleaseChanges | undefined} changes
+ * @param {string} locale
+ * @returns {ChangeLine[]}
+ */
+export function changesFor(changes, locale) {
+  const lines = changes?.lines;
+  if (!lines) return [];
+  const lang = String(locale).split("-")[0].toLowerCase();
+  return lines[lang] ?? lines.en ?? [];
+}
+
+/**
+ * What the What's new page keeps of a manifest's notes (the pref
+ * hune.update.notes): English and the user's language only, because the
+ * manifest carries every language and Gecko warns about a long string
+ * pref. The plain `notes` are dropped when typed `changes.lines` exist (the
+ * page prefers the lines). Both keep `en`, which the validators require.
+ * @param {{ notes?: Record<string, string[]>, changes?: ReleaseChanges }} body
+ * @param {string} locale
+ * @returns {{ notes?: Record<string, string[]>, changes?: ReleaseChanges }}
+ */
+export function savedNotesFor(body, locale) {
+  const lang = String(locale).split("-")[0].toLowerCase();
+  const pick = (/** @type {Record<string, any>} */ all) => {
+    /** @type {Record<string, any>} */
+    const out = { en: all.en };
+    if (lang !== "en" && all[lang]) out[lang] = all[lang];
+    return out;
+  };
+  const { notes, changes } = body;
+  const lines = changes?.lines;
+  return {
+    ...(notes && !lines ? { notes: pick(notes) } : {}),
+    ...(changes
+      ? { changes: { ...changes, ...(lines ? { lines: pick(lines) } : {}) } }
+      : {}),
+  };
 }
 
 /**

@@ -7,6 +7,7 @@
 // the word is "folder" everywhere (CA-32).
 
 import { tr } from "../hune-theme/locale.ts";
+import { NEVER_SLEEP_ATTR } from "../tab-auto-unload/types.ts";
 import { ICONS } from "../hune-spaces/looks.ts";
 
 /** Firefox's group entries of the tab menu, replaced by Hune's. */
@@ -150,6 +151,9 @@ export function folderTabMenu(doc: Document, hooks: TabMenuHooks): () => void {
 }
 
 export interface FolderMenuHooks {
+  /** Marked "Never sleep" (#223). */
+  neverSleep: () => boolean;
+  setNeverSleep: (on: boolean) => void;
   edit: () => void;
   newTab: () => void;
   ungroup: () => void;
@@ -158,7 +162,8 @@ export interface FolderMenuHooks {
 
 /**
  * The folder's own menu (right click on a folder): edit, a new tab in it,
- * delete it and keep its tabs, delete it and close its tabs. Returns the
+ * "Never sleep" (a checkbox), delete it and keep its tabs, delete it and
+ * close its tabs. Returns the
  * menu; `hooks` is read when an entry is chosen.
  */
 export function folderMenu(
@@ -169,13 +174,21 @@ export function folderMenu(
   menu.id = FOLDER_MENU_ID;
   const edit = item(doc, "hune-folder-edit", () => hooks().edit());
   const newTab = item(doc, "hune-folder-new-tab", () => hooks().newTab());
+  const awake = item(
+    doc,
+    "hune-folder-never-sleep",
+    () => hooks().setNeverSleep(!hooks().neverSleep()),
+  );
+  awake.setAttribute("type", "checkbox");
   const sep = doc.createXULElement("menuseparator");
   const ungroup = item(doc, "hune-folder-ungroup", () => hooks().ungroup());
   const remove = item(doc, "hune-folder-delete", () => hooks().remove());
   remove.classList.add("hune-danger");
-  menu.append(edit, newTab, sep, ungroup, remove);
+  menu.append(edit, newTab, awake, sep, ungroup, remove);
   menu.addEventListener("popupshowing", (e) => {
     if (e.target !== menu) return;
+    awake.setAttribute("label", tr("Never sleep"));
+    setChecked(awake, hooks().neverSleep());
     edit.setAttribute("label", tr("Edit folder…"));
     newTab.setAttribute("label", tr("New tab in folder"));
     ungroup.setAttribute("label", tr("Delete folder, keep the tabs"));
@@ -190,10 +203,15 @@ export const TAB_ITEM_SLEEP = "hune-tab-sleep";
 
 /** Tabs the sleep entry can put to sleep: loaded, not pinned, not busy. */
 export function sleepable<
-  T extends { pinned?: boolean; hasAttribute(name: string): boolean },
+  T extends {
+    pinned?: boolean;
+    hasAttribute(name: string): boolean;
+    group?: { hasAttribute(name: string): boolean } | null;
+  },
 >(tabs: readonly T[]): T[] {
   return tabs.filter((t) =>
-    !t.pinned && !t.hasAttribute("pending") &&
+    !t.pinned && !t.hasAttribute(NEVER_SLEEP_ATTR) &&
+    !t.group?.hasAttribute(NEVER_SLEEP_ATTR) && !t.hasAttribute("pending") &&
     !t.hasAttribute("soundplaying") && !t.hasAttribute("sharing")
   );
 }
@@ -209,7 +227,11 @@ export interface SleepMenuHooks<T> {
  * Returns the function that removes it.
  */
 export function sleepTabMenu<
-  T extends { pinned?: boolean; hasAttribute(name: string): boolean },
+  T extends {
+    pinned?: boolean;
+    hasAttribute(name: string): boolean;
+    group?: { hasAttribute(name: string): boolean } | null;
+  },
 >(doc: Document, hooks: SleepMenuHooks<T>): () => void {
   const menu = doc.getElementById("tabContextMenu");
   if (!menu) return () => {};
@@ -232,6 +254,59 @@ export function sleepTabMenu<
     const count = sleepable(hooks.tabs()).length;
     entry.setAttribute("label", tr("Put to sleep"));
     entry.hidden = count === 0;
+  };
+  menu.addEventListener("popupshowing", onShowing);
+  return () => {
+    menu.removeEventListener("popupshowing", onShowing);
+    entry.remove();
+  };
+}
+
+/** The tab menu's "Never sleep" entry (#223). */
+export const TAB_ITEM_AWAKE = "hune-tab-never-sleep";
+
+/** A checkbox entry is ticked by the attribute being "true"; unticked, it is
+ *  absent, as in Firefox's own menus (never the string "false"). */
+function setChecked(entry: Element, on: boolean): void {
+  if (on) entry.setAttribute("checked", "true");
+  else entry.removeAttribute("checked");
+}
+
+export interface AwakeMenuHooks {
+  /** The entry's state for the tabs the menu is on (awake.ts awakeEntry). */
+  state: () => { checked: boolean } | null;
+  set: (on: boolean) => void;
+}
+
+/**
+ * "Never sleep" in the tab menu, a checkbox after "Put to sleep". Hidden when
+ * every tab is pinned (they never sleep). Returns the function that removes it.
+ */
+export function awakeTabMenu(doc: Document, hooks: AwakeMenuHooks): () => void {
+  const menu = doc.getElementById("tabContextMenu");
+  if (!menu) return () => {};
+  const entry = item(doc, TAB_ITEM_AWAKE, () => {
+    const state = hooks.state();
+    if (state) hooks.set(!state.checked);
+  });
+  entry.setAttribute("type", "checkbox");
+  const onShowing = (e: Event) => {
+    if (e.target !== menu) return;
+    if (!entry.isConnected) {
+      const tcm = (doc.defaultView as unknown as {
+        TabContextMenu?: { _ensureMenuArranged?(m: Element): void };
+      }).TabContextMenu;
+      tcm?._ensureMenuArranged?.(menu);
+      const after = doc.getElementById(TAB_ITEM_SLEEP) ??
+        doc.getElementById("context_reloadSelectedTabs") ??
+        doc.getElementById("context_reloadTab");
+      if (after?.parentElement === menu) after.after(entry);
+      else menu.append(entry);
+    }
+    const state = hooks.state();
+    entry.setAttribute("label", tr("Never sleep"));
+    setChecked(entry, state?.checked ?? false);
+    entry.hidden = !state;
   };
   menu.addEventListener("popupshowing", onShowing);
   return () => {

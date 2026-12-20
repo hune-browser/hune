@@ -18,6 +18,7 @@ these rules are about how the pieces sit together.
 | 5 | A card has **one border**: one 1 px ring, on all four sides. | `compact-rings` |
 | 6 | A list inside a panel has no extra rule above its **first item**. | `history-rule` |
 | 7 | A panel that opens from a button opens **on click**, not on hover. | hand test |
+| 8 | On a tab tile (icons only), **status badges** (sleep, sound) sit at the top right of the favicon and the **close chip** at its top left; a click on the chip within `--hune-close-delay` of the pointer reaching it selects the tab. A new tile icon takes a free corner (the bottom ones), never these two. | `tab-close-delay`, `rule-hover-status` |
 
 ## 1. 8 px between a field and its neighbour
 
@@ -41,8 +42,14 @@ the sleeping moon (RC12, B7).
 The rule: what a hover adds (a close button, a menu button) takes free room
 or the place of a decoration (the favicon), never the place of something
 that tells a state. In the full list the moon steps left of the close
-button; in icons only the close button takes the favicon's place and the
-badges stay drawn above it.
+button; in icons only, every tab, the one in front included, shows a chip in
+the top left corner after the rest (rule 8), never an x over its favicon;
+the badges stay drawn above it.
+
+In the full list the tab in front keeps its x at rest, on purpose: it is the
+tab you are on, and its x sits 12 px from the row's edge, clear of where a
+click aimed at the row lands. Only the x of another row waits
+`--hune-close-delay-row` after the pointer arrives.
 
 Check: `rule-hover-status` draws a tab with and without its badge, at rest
 and hovered: hovered, the badge keeps at least 70 % of its pixels, the close

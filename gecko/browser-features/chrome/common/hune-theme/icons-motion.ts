@@ -56,9 +56,13 @@ export function iconsOnlyMotion(
     const duration = ms();
     const reduce = !!win.matchMedia("(prefers-reduced-motion: reduce)")
       ?.matches;
+    // #260: the session gives a new window its saved icons-only state in
+    // the frame the window first shows; sliding there from Firefox's full
+    // width looked like a wide sidebar collapsing at every launch. A window
+    // starting (no hune-fades yet, index.ts) takes the width at once.
     if (
       hidden() || duration <= 0 || reduce || from <= 0 || to <= 0 ||
-      Math.abs(to - from) < 2
+      Math.abs(to - from) < 2 || !root.hasAttribute("hune-fades")
     ) {
       last = to;
       return;

@@ -43,6 +43,7 @@ import {
 } from "./chrome/modules/HuneFaviconsCore.mjs";
 import { shouldMinify } from "./minify.ts";
 import { contrast } from "./qa-rc6layout.ts";
+import { type Frame, layoutShifts, overlaps } from "./qa-startframes.ts";
 import { captionCombos } from "./qa-chrome.ts";
 import { SCRIM_MIN, scrimAlpha } from "./qa-rc6sidebar.ts";
 
@@ -276,6 +277,15 @@ Deno.test("E1: Ctrl+wheel pinches, the field shows the level, no menu row", () =
   assertEquals(indicatorLabel(2, 1), "200 %");
   assertEquals(indicatorLabel(1, 1.1), "110 %");
   assertEquals(indicatorLabel(Number.NaN, 0), null);
+  // #226: the default zoom of Settings is the page's normal state.
+  assertEquals(indicatorLabel(1, 2, 2), null, "nothing at the default 200 %");
+  assertEquals(indicatorLabel(1, 1.9988, 2), null, "rounding noise");
+  assertEquals(indicatorLabel(1, 2.4, 2), "240 %", "above the default");
+  assertEquals(indicatorLabel(1, 1, 2), "100 %", "below the default");
+  assertEquals(indicatorLabel(1.25, 2, 2), "250 %", "pinched at the default");
+  assertEquals(indicatorLabel(1, 1.33, 1.33), null, "an odd default");
+  assertEquals(indicatorLabel(1, 2, 1), "200 %", "default 100 % unchanged");
+  assertEquals(indicatorLabel(1, 1, Number.NaN), null, "no usable default");
   assertEquals(zoomLabel(1.5), "150 %");
   assert(!MENU_ORDER.includes("appMenu-zoom-controls"), "no zoom row");
   const child = Deno.readTextFileSync(
@@ -393,4 +403,41 @@ Deno.test("RC11 B7: the address field is 1080 px wide by default", () => {
   );
   // Before the field is placed: the same width, no jump once it is.
   assert(css("topbar.css").includes("min(1080px, 60vw)"));
+});
+
+const frame = (over: Partial<Frame>): Frame => ({
+  t: 0,
+  opacity: 1,
+  sidebarOpacity: 1,
+  bookmarks: 0,
+  sidebar: 48,
+  sbw: "",
+  urlLeft: "",
+  expanded: false,
+  orient: "vertical",
+  boxes: {},
+  attrs: "hune-theme=day hune-urlbar-placed=true",
+  ...over,
+});
+
+Deno.test("startup-frames: a visible frame in another layout than the settled one is a shift (#260)", () => {
+  const settled = frame({ t: 900 });
+  const hidden = frame({ opacity: 0, sidebarOpacity: 0, sidebar: 243 });
+  assertEquals(layoutShifts([hidden, settled]).length, 0);
+  assertEquals(layoutShifts([frame({ sidebar: 251 }), settled]).length, 1);
+  assertEquals(layoutShifts([frame({ bookmarks: 32 }), settled]).length, 1);
+});
+
+Deno.test("startup-frames: the field over Reload is an overlap, a folded button is not (#258)", () => {
+  const box = (l: number, r: number): [number, number, number] => [l, r, 44];
+  const boxes = (url: number) => ({
+    "back-button": box(8, 8),
+    "stop-reload-button": box(8, 44),
+    "urlbar-container": box(url, 1000),
+  });
+  assertEquals(overlaps([frame({ boxes: boxes(8) })]).length, 1);
+  assertEquals(overlaps([frame({ boxes: boxes(52) })]).length, 0);
+  // Not placed yet: the unplaced layout is not measured.
+  const unplaced = frame({ boxes: boxes(8), attrs: "hune-theme=day" });
+  assertEquals(overlaps([unplaced]).length, 0);
 });

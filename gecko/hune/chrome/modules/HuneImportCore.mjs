@@ -1505,3 +1505,741 @@ export function createIconTally() {
     },
   };
 }
+
+// ---------------------------------------------------------- Arc
+
+/** Prefix of Arc's Microsoft Store package folder under LocalAppData\Packages. */
+export const ARC_PACKAGE_PREFIX = "TheBrowserCompany.Arc_";
+
+/**
+ * Candidate Windows `User Data` paths for Arc under `localAppData`: any
+ * package folder matching `TheBrowserCompany.Arc_` (without hard-coding its
+ * publisher hash), followed by the non-packaged `Arc/User Data` location.
+ *
+ * @param {string} localAppData
+ * @param {string[]} [packageNames]
+ * @returns {string[]}
+ */
+export function arcUserDataCandidates(localAppData, packageNames = []) {
+  if (!localAppData) return [];
+  const sep = localAppData.includes("\\") ? "\\" : "/";
+  const join = (...parts) => parts.join(sep);
+  const base = localAppData.replace(/[\\/]+$/, "");
+  const out = [];
+  const prefix = ARC_PACKAGE_PREFIX.toLowerCase();
+  const matched = [...packageNames]
+    .filter((n) => typeof n === "string" && n.toLowerCase().startsWith(prefix))
+    .sort((a, b) => a.localeCompare(b));
+  for (const name of matched) {
+    out.push(join(base, "Packages", name, "LocalCache", "Local", "Arc", "User Data"));
+  }
+  out.push(join(base, "Arc", "User Data"));
+  return out;
+}
+
+/**
+ * Arc's sidebar file: `StorableSidebar.json` next to its `User Data` folder
+ * (Windows and macOS), "" when there is no folder.
+ *
+ * @param {string} userDataDir
+ * @returns {string}
+ */
+export function arcSidebarBeside(userDataDir) {
+  if (typeof userDataDir !== "string" || !userDataDir.trim()) return "";
+  const sep = userDataDir.includes("\\") ? "\\" : "/";
+  const parts = userDataDir.trim().replace(/[\\/]+$/, "").split(/[\\/]/);
+  if (parts.length < 2) return "";
+  parts.pop();
+  return [...parts, "StorableSidebar.json"].join(sep);
+}
+
+// ------------------------------------------------- Arc sidebar (StorableSidebar.json)
+
+export const ARC_SIDEBAR_MAX_BYTES = 64 * 1024 * 1024;
+export const ARC_DEFAULT_PROFILE = "Default";
+const ARC_MAX_DEPTH = 12;
+const ARC_MAX_ITEMS = 20000;
+/** Spaces Hune makes from Arc's (its own limit, the first and five more). */
+const ARC_MAX_SPACES = 6;
+/** Spaces read from the file at most: a bound on a malformed file only. */
+const ARC_MAX_PARSED_SPACES = 100;
+export const ARC_SEEN_MAX = 2000;
+
+/**
+ * The Chromium profile an Arc space or Favorites marker belongs to.
+ *
+ * Firefox's ArcProfileMigrator reads `custom._0.directoryBasename` and takes
+ * "Default" for anything else; that is the only layout seen (no real
+ * StorableSidebar.json was available, gecko/docs/arc-import.md). Swift
+ * enums with an associated value may also be encoded without the `_0`
+ * wrapper, or flat, so `custom.directoryBasename` and `directoryBasename`
+ * are read too. A plain string marker (`"default"` in older files) and
+ * anything else stay "Default": no file seen names another profile that
+ * way, and guessing would send spaces to the wrong profile.
+ */
+function arcProfileOf(value) {
+  for (const name of [
+    value?.custom?._0?.directoryBasename,
+    value?.custom?.directoryBasename,
+    value?.directoryBasename,
+  ]) {
+    if (typeof name === "string" && name.trim()) return name.trim();
+  }
+  return ARC_DEFAULT_PROFILE;
+}
+
+/**
+ * The row the "Spaces and pinned tabs" row replaces, per browser: the same
+ * tabs would otherwise come in twice. Arc's bookmarks are its sidebar
+ * (Firefox's Arc migrator turns the spaces and Favorites into bookmark
+ * folders); Zen's open tabs are the tabs of its spaces.
+ */
+export const SPACES_REPLACE = { arc: "bookmarks", zen: "tabs" };
+
+/** The kind skipped because the spaces bring it, "" when none. */
+export function skippedForSpaces(sourceKey, kinds) {
+  const other = Object.hasOwn(SPACES_REPLACE, sourceKey) ? SPACES_REPLACE[sourceKey] : "";
+  return other && Array.isArray(kinds) && kinds.includes("spaces") &&
+      kinds.includes(other)
+    ? other
+    : "";
+}
+
+/**
+ * The row to untick when `ticked` is ticked, "" when the two rows do not
+ * exclude each other (another browser, or only one of the two offered).
+ */
+export function rowToUntick(sourceKey, kinds, ticked) {
+  const other = skippedForSpaces(sourceKey, kinds);
+  if (!other) return "";
+  return ticked === "spaces" ? other : ticked === other ? "spaces" : "";
+}
+
+/** Arc: with the spaces brought in as spaces, the bookmarks step is skipped. */
+export function arcBookmarksSkipped(sourceKey, kinds) {
+  return sourceKey === "arc" && skippedForSpaces(sourceKey, kinds) === "bookmarks";
+}
+
+
+/** The kinds of data an import can bring, in the order they are listed. */
+export const IMPORT_KIND_ORDER = [
+  "bookmarks",
+  "history",
+  "tabs",
+  "spaces",
+  "cookies",
+  "passwords",
+  "formdata",
+];
+
+const CHROMIUM_CANNOT = ["cookies", "tabs"];
+const CHROMIUM = { cannot: CHROMIUM_CANNOT, notes: ["visits"] };
+const GECKO_NOTES = ["cookies", "defaultBookmarks"];
+
+/**
+ * What each browser's import cannot bring, and what to say about it: what
+ * the code really does (Firefox-family browsers: the files of the profile;
+ * Chromium browsers: Firefox's own migrators, which read bookmarks, history,
+ * passwords and form data, never cookies or open tabs; Arc: its sidebar as
+ * spaces, pinned tabs and one level of folders). Every browser the importer
+ * can list has an entry (a test keeps it so).
+ */
+export const IMPORT_CAPABILITIES = {
+  firefox: { cannot: [], notes: GECKO_NOTES },
+  librewolf: { cannot: [], notes: GECKO_NOTES },
+  waterfox: { cannot: [], notes: GECKO_NOTES },
+  zen: { cannot: [], notes: GECKO_NOTES },
+  chrome: CHROMIUM,
+  "chrome-beta": CHROMIUM,
+  "chrome-dev": CHROMIUM,
+  canary: CHROMIUM,
+  chromium: CHROMIUM,
+  "chromium-edge": CHROMIUM,
+  "chromium-edge-beta": CHROMIUM,
+  "chromium-360se": CHROMIUM,
+  brave: CHROMIUM,
+  vivaldi: CHROMIUM,
+  opera: CHROMIUM,
+  "opera-gx": CHROMIUM,
+  safari: CHROMIUM,
+  arc: { ...CHROMIUM, experimental: true, topFolders: true },
+};
+
+/**
+ * The note shown when a browser is picked: `can` the kinds this profile
+ * offers (in list order), `cannot` the kinds it never brings, `csv` when
+ * the passwords come through an exported file.
+ */
+export function importCapabilities(key, kinds, csvPasswords) {
+  const entry = Object.hasOwn(IMPORT_CAPABILITIES, key)
+    ? IMPORT_CAPABILITIES[key]
+    : { cannot: [] };
+  const offered = Array.isArray(kinds) ? kinds : [];
+  return {
+    experimental: entry.experimental === true,
+    notes: entry.notes ?? [],
+    topFolders: entry.topFolders === true,
+    can: IMPORT_KIND_ORDER.filter((k) => offered.includes(k)),
+    cannot: IMPORT_KIND_ORDER.filter((k) =>
+      entry.cannot.includes(k) && !offered.includes(k)
+    ),
+    csv: Boolean(csvPasswords) && offered.includes("passwords"),
+  };
+}
+
+/**
+ * What an Arc import does after the spaces step. `brought`: the tabs brought,
+ * null when the sidebar holds no space for the profile, undefined when the
+ * step failed. With no space the bookmarks the migrator finds come in
+ * instead (`row` "skipped", the bookmarks added to `kinds`); with none
+ * either, `row` is "nothing" and the row says so, never "done" with 0.
+ */
+export function arcSpacesOutcome(brought, profileKinds, kinds) {
+  if (brought !== null) {
+    return { row: brought === undefined ? "failed" : "done", kinds };
+  }
+  if (!(profileKinds ?? []).includes("bookmarks")) {
+    return { row: "nothing", kinds };
+  }
+  const rest = kinds.filter((k) => k !== "spaces");
+  return {
+    row: "skipped",
+    kinds: rest.includes("bookmarks") ? rest : [...rest, "bookmarks"],
+  };
+}
+
+/**
+ * One level of tab folders: Hune's folders are tab groups, which do not
+ * nest, and nesting is not planned (decision on #169). A tab in a nested
+ * folder goes into its top-level folder; "" for no folder.
+ */
+export function topFolder(path) {
+  const first = Array.isArray(path) ? path[0] : path;
+  return typeof first === "string" ? first.trim().slice(0, 80) : "";
+}
+
+// ---------------------------------------------------------- which browsers first
+
+/**
+ * A browser not used for this many days is not shown at first ("Show all
+ * browsers" brings it back): an old Chrome, an Edge Windows installed and
+ * nobody opened. 90 days, the history the import brings by default.
+ */
+export const RECENT_USE_DAYS = 90;
+
+/**
+ * The importer's key of the browser behind a Windows ProgId (the https
+ * handler of HKCU\...\UrlAssociations\https\UserChoice), "" when unknown.
+ * Store apps have an "AppX..." ProgId: their AppUserModelID (read from the
+ * ProgId's Application key) names the package.
+ */
+export function browserKeyOfProgId(progId, appUserModelId = "") {
+  const id = String(progId ?? "").trim();
+  const aumid = String(appUserModelId ?? "").trim().toLowerCase();
+  if (aumid.startsWith("thebrowsercompany.arc")) return "arc";
+  if (aumid.startsWith("mozilla.firefox")) return "firefox";
+  const exact = {
+    ChromeHTML: "chrome",
+    ChromeBHTML: "chrome-beta",
+    ChromeDHTML: "chrome-dev",
+    ChromeSSHTM: "canary",
+    ChromiumHTM: "chromium",
+    MSEdgeHTM: "chromium-edge",
+    MSEdgeBHTML: "chromium-edge-beta",
+    BraveHTML: "brave",
+    OperaStable: "opera",
+    "Opera GXStable": "opera-gx",
+  };
+  if (Object.hasOwn(exact, id)) return exact[id];
+  if (/^VivaldiHTM\b/i.test(id)) return "vivaldi";
+  if (/^ChromiumHTM\b/i.test(id)) return "chromium";
+  // Firefox and its family: "FirefoxURL-<hash>", "ZenURL-<hash>"...
+  const gecko = /^(firefox|zen|librewolf|waterfox)(URL|HTML)\b/i.exec(id);
+  if (gecko) return gecko[1].toLowerCase();
+  return "";
+}
+
+/**
+ * Starts a slow task without waiting for it: the caller goes on at once, a
+ * failure (thrown or rejected) goes to `onError`. Returns the task's promise
+ * (always fulfilled) for the checks that must wait for it.
+ */
+export function inBackground(task, onError) {
+  return Promise.resolve().then(task).catch((e) => {
+    try {
+      onError?.(e);
+    } catch (_) { /* the log has no say */ }
+  });
+}
+
+/** True when a profile of the source carries a date (0 included). */
+export function usedKnown(source) {
+  return (source?.profiles ?? []).some((p) => Number.isFinite(p?.used));
+}
+
+/** When a source was last used: its most recent profile (ms, 0 unknown). */
+export function sourceUsed(source) {
+  let used = 0;
+  for (const p of source?.profiles ?? []) {
+    if (Number.isFinite(p?.used) && p.used > used) used = p.used;
+  }
+  return used;
+}
+
+/**
+ * The browsers in the order to offer them: the system's default browser
+ * first, then the most recently used. `shown` holds the default and those
+ * used within `days`, or whose date cannot be known (no data path: Safari,
+ * Chrome Beta...); `hidden` the others (a date of 0 counts as not
+ * recent). When nothing would be shown, everything is: the list is never
+ * empty while a browser was found. Profiles are sorted the same way.
+ */
+export function rankSources(
+  sources,
+  { defaultKey = "", now = Date.now(), days = RECENT_USE_DAYS } = {},
+) {
+  const since = now - days * 864e5;
+  const sorted = (sources ?? []).map((s, i) => ({
+    source: {
+      ...s,
+      profiles: [...(s.profiles ?? [])].sort((a, b) => (b.used ?? 0) - (a.used ?? 0)),
+      isDefault: Boolean(defaultKey) && s.key === defaultKey,
+    },
+    used: sourceUsed(s),
+    i,
+  })).sort((a, b) =>
+    Number(b.source.isDefault) - Number(a.source.isDefault) ||
+    b.used - a.used ||
+    a.i - b.i
+  );
+  const shown = [];
+  const hidden = [];
+  for (const { source, used } of sorted) {
+    (source.isDefault || used > since || !usedKnown(source) ? shown : hidden).push(source);
+  }
+  if (!shown.length) return { shown: hidden, hidden: [] };
+  return { shown, hidden };
+}
+
+/** Unambiguous key of a mapped Arc tab, for the seen list. */
+export function arcTabKey(tab) {
+  return JSON.stringify([tab.space, tab.folder ?? [], tab.url]);
+}
+
+/** A new random salt for the digests of one profile: 128 bits, as hex. */
+export function newArcSalt() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+/**
+ * What is kept in the profile about a tab already brought: the first 128
+ * bits of the SHA-256 of the profile's salt and the tab's key, as hex. The
+ * addresses and names of the sites the user had open in Arc never sit in
+ * prefs.js in clear text, and the salt (a pref of its own, never logged)
+ * keeps a table of digests worked out in advance from matching. Someone who
+ * holds the whole profile can still test an address they guess.
+ */
+export async function arcKeyDigest(key, salt = "") {
+  const bytes = new TextEncoder().encode(salt ? `${salt}
+${key}` : String(key));
+  const digest = new Uint8Array(
+    await crypto.subtle.digest("SHA-256", bytes),
+  );
+  return Array.from(digest.slice(0, 16))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+/** Swift dictionaries come as a flat [k0, v0, k1, v1, ...] list. */
+function arcPairs(list) {
+  const out = [];
+  if (!Array.isArray(list)) return out;
+  for (let i = 0; i + 1 < list.length; i += 2) out.push([list[i], list[i + 1]]);
+  return out;
+}
+
+const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+
+/** Items or spaces as [id, value]: alternating pairs, or plain objects with an id. */
+function arcEntries(list) {
+  const out = [];
+  if (!Array.isArray(list)) return out;
+  for (let i = 0; i < list.length; i++) {
+    const v = list[i];
+    if (typeof v === "string" && isObject(list[i + 1])) {
+      out.push([v, list[i + 1]]);
+      i++;
+    } else if (isObject(v)) {
+      out.push([v.id, v]);
+    }
+  }
+  return out;
+}
+
+function arcTabOf(item) {
+  const tab = item?.data?.tab;
+  if (!isObject(tab)) return null;
+  const url = String(tab.savedURL ?? "").trim();
+  if (!/^https?:\/\//i.test(url)) return null;
+  const title = String(tab.savedTitle || item.title || "").trim().slice(0, 200);
+  return { url, title };
+}
+
+/** The first colour found in a space's customInfo, "#rrggbb", or null. */
+function arcSpaceColor(info, depth = 0) {
+  if (depth > 6 || info === null || typeof info !== "object") return null;
+  if (typeof info === "string") {
+    return /^#[0-9a-f]{6}$/i.test(info) ? info.toLowerCase() : null;
+  }
+  if (!Array.isArray(info)) {
+    const { red, green, blue } = info;
+    if ([red, green, blue].every((c) => typeof c === "number" && c >= 0 && c <= 1)) {
+      const hex = (c) => Math.round(c * 255).toString(16).padStart(2, "0");
+      return `#${hex(red)}${hex(green)}${hex(blue)}`;
+    }
+  }
+  for (const v of Array.isArray(info) ? info : Object.values(info)) {
+    const found = arcSpaceColor(v, depth + 1);
+    if (found) return found;
+  }
+  return null;
+}
+
+/**
+ * Spaces, pinned tabs, folders and Favorites out of Arc's StorableSidebar.json
+ * (already parsed). Defensive by design: an item of a kind not known, a tab
+ * without an http(s) address, a broken or cyclic link is skipped, and
+ * anything that is not the expected shape gives an empty result. Never throws.
+ *
+ * @param {unknown} json
+ * @param {string} [profile] only this Arc profile's spaces and Favorites
+ * @returns {{
+ *   spaces: { name: string, profile: string, color: string | null, items: ArcNode[] }[],
+ *   favorites: { url: string, title: string, profile: string }[],
+ * }}
+ * where ArcNode is { url, title } for a tab or { folder: string, items: ArcNode[] }.
+ */
+export function parseArcSidebar(json, profile = "") {
+  const empty = { spaces: [], favorites: [] };
+  const wanted = typeof profile === "string" ? profile : "";
+  try {
+    const containers = arcPairs(json?.sidebar?.containers);
+    // The container with the spaces and the most items (community parsers
+    // pick it the same way); the "global" marker is not relied on.
+    let global = null;
+    for (const c of [...containers.flat(), ...(json?.sidebar?.containers ?? [])]) {
+      if (isObject(c) && Array.isArray(c.spaces) && Array.isArray(c.items) &&
+        c.items.length > (global?.items.length ?? -1)) global = c;
+    }
+    if (!global) return empty;
+
+    const items = new Map();
+    for (const [id, item] of arcEntries(global.items).slice(0, ARC_MAX_ITEMS)) {
+      if (typeof id === "string" && isObject(item)) items.set(id, item);
+    }
+    const children = new Map();
+    for (const [id, item] of items) {
+      if (typeof item.parentID === "string") {
+        if (!children.has(item.parentID)) children.set(item.parentID, []);
+        children.get(item.parentID).push(id);
+      }
+    }
+
+    const walk = (rootId) => {
+      const seen = new Set();
+      const visit = (id, depth) => {
+        if (depth > ARC_MAX_DEPTH || seen.has(id)) return [];
+        seen.add(id);
+        const item = items.get(id);
+        if (!item) return [];
+        let ids = Array.isArray(item.childrenIds)
+          ? item.childrenIds.filter((c) => typeof c === "string")
+          : [];
+        if (!ids.length) ids = children.get(id) ?? [];
+        const out = [];
+        for (const childId of ids) {
+          const child = items.get(childId);
+          if (!child || seen.has(childId)) continue;
+          const tab = arcTabOf(child);
+          if (tab) {
+            seen.add(childId);
+            out.push(tab);
+          } else if (isObject(child.data?.splitView)) {
+            out.push(...visit(childId, depth + 1));
+          } else if (isObject(child.data?.list) || String(child.title ?? "").trim()) {
+            const inner = visit(childId, depth + 1);
+            if (inner.length) {
+              out.push({
+                folder: String(child.title ?? "").trim().slice(0, 80),
+                items: inner,
+              });
+            }
+          }
+        }
+        return out;
+      };
+      return visit(rootId, 0);
+    };
+
+    const favorites = [];
+    for (const [marker, id] of arcPairs(global.topAppsContainerIDs)) {
+      if (typeof id !== "string") continue;
+      const spaceProfile = arcProfileOf(marker);
+      if (wanted && spaceProfile !== wanted) continue;
+      const flat = (nodes) => nodes.flatMap((n) => n.url ? [n] : flat(n.items));
+      favorites.push(...flat(walk(id)).map((f) => ({ ...f, profile: spaceProfile })));
+    }
+
+    const spaces = [];
+    for (const [, space] of arcEntries(global.spaces)) {
+      if (!isObject(space) || spaces.length >= ARC_MAX_PARSED_SPACES) continue;
+      const spaceProfile = arcProfileOf(space.profile);
+      if (wanted && spaceProfile !== wanted) continue;
+      const name = String(space.title ?? "").trim().slice(0, 40);
+      // newContainerIDs: [{ pinned: ... }, id, { unpinned: ... }, id]; older
+      // files: ["pinned", id, "unpinned", id] in containerIDs.
+      const ids = [space.newContainerIDs, space.containerIDs].find(Array.isArray) ?? [];
+      const at = ids.findIndex((m) => m === "pinned" || (isObject(m) && "pinned" in m));
+      const pinnedId = at >= 0 && typeof ids[at + 1] === "string" ? ids[at + 1] : null;
+      if (!name && !pinnedId) continue;
+      spaces.push({
+        name,
+        profile: spaceProfile,
+        color: arcSpaceColor(space.customInfo),
+        items: pinnedId ? walk(pinnedId) : [],
+      });
+    }
+    return { spaces, favorites };
+  } catch (_) {
+    return empty;
+  }
+}
+
+/**
+ * Hune's side of the mapping: space specs (name, colour), pinned tabs with
+ * their space and folder path (Favorites go to the first space, ahead of its
+ * own), and the folders to make. Spaces without a name are dropped, and the
+ * Favorites with them when no space is left. Hune makes six spaces: the tabs
+ * of a seventh and later space go into a folder named after it in the first
+ * space (as Zen's, HuneFirstRun.spacesFromSessions), never dropped.
+ *
+ * @param {{ spaces?: any[], favorites?: any[] }} parsed
+ * @param {string} [profile] only this Arc profile's spaces and Favorites
+ * @returns {{
+ *   spaces: { name: string, color?: string }[],
+ *   tabs: { url: string, title: string, space: string, folder: string[] }[],
+ * }}
+ */
+export function mapArcSidebar(parsed, profile = "") {
+  const wanted = typeof profile === "string" ? profile : "";
+  const sameProfile = (p) =>
+    !wanted || (p ?? ARC_DEFAULT_PROFILE) === wanted;
+  const spaces = [];
+  const tabs = [];
+  const seen = new Set();
+  const tabKeys = new Set();
+  const named = (parsed?.spaces ?? []).filter((s) =>
+    s?.name && sameProfile(s.profile)
+  );
+  for (const s of named) {
+    if (spaces.length >= ARC_MAX_SPACES || seen.has(s.name)) continue;
+    seen.add(s.name);
+    spaces.push(s.color ? { name: s.name, color: s.color } : { name: s.name });
+  }
+  const push = (url, title, space, folder) => {
+    const tab = { url, title, space, folder };
+    const key = arcTabKey(tab);
+    if (tabKeys.has(key)) return;
+    tabKeys.add(key);
+    tabs.push(tab);
+  };
+  if (spaces.length) {
+    for (const f of parsed?.favorites ?? []) {
+      if (sameProfile(f?.profile)) push(f.url, f.title, spaces[0].name, []);
+    }
+  }
+  const place = (nodes, space, folder) => {
+    for (const n of nodes) {
+      if (n.url) push(n.url, n.title, space, folder);
+      else place(n.items, space, n.folder ? [...folder, n.folder] : folder);
+    }
+  };
+  for (const s of named) {
+    if (spaces.some((x) => x.name === s.name)) place(s.items, s.name, []);
+    else if (spaces.length) place(s.items, spaces[0].name, [s.name]);
+  }
+  return { spaces, tabs };
+}
+
+/** Adds seen keys to the list, newest last, deduplicated, at most ARC_SEEN_MAX. */
+export function mergeArcSeen(seen, keys) {
+  const known = new Set(
+    Array.isArray(seen) ? seen.filter((k) => typeof k === "string") : [],
+  );
+  const out = [...known];
+  for (const key of Array.isArray(keys) ? keys : []) {
+    if (typeof key !== "string" || known.has(key)) continue;
+    known.add(key);
+    out.push(key);
+  }
+  return out.slice(-ARC_SEEN_MAX);
+}
+
+/**
+ * The mapped Arc tabs an earlier import did not bring (`seen`: the digests
+ * it kept), the digests to keep now, and the digest of each fresh tab in
+ * the same order, newest last, at most ARC_SEEN_MAX. A tab given a `key`
+ * (its digest, see arcKeyDigest) is compared on it; without one the key is
+ * the plain one.
+ */
+export function unseenArcTabs(tabs, seen) {
+  const known = new Set(
+    Array.isArray(seen) ? seen.filter((k) => typeof k === "string") : [],
+  );
+  const fresh = [];
+  const freshKeys = [];
+  const keys = [...known];
+  for (const tab of tabs) {
+    const key = typeof tab.key === "string" && tab.key
+      ? tab.key
+      : arcTabKey(tab);
+    if (known.has(key)) continue;
+    known.add(key);
+    keys.push(key);
+    fresh.push(tab);
+    freshKeys.push(key);
+  }
+  return { fresh, freshKeys, keys: keys.slice(-ARC_SEEN_MAX) };
+}
+
+/**
+ * What an Arc import opens, from the sidebar file's JSON: this profile's
+ * spaces and the tabs not brought by an earlier import (`seenText`: the
+ * JSON list of digests kept so far). Each tab: { url, title, space,
+ * pinned, folder (top level), key (its digest, kept once it is opened) }.
+ * Tabs inside a folder are not pinned (a folder is a tab group).
+ */
+export async function arcImportPlan(json, profile, seenText = "[]", salt = "") {
+  const parsed = parseArcSidebar(json, profile);
+  const { spaces, tabs } = mapArcSidebar(parsed, profile);
+  if (!spaces.length) return { spaces: [], tabs: [] };
+  let seen = [];
+  try {
+    seen = JSON.parse(seenText);
+  } catch (_) { /* nothing kept yet */ }
+  const keyed = [];
+  for (const tab of tabs) keyed.push({ ...tab, key: await arcKeyDigest(arcTabKey(tab), salt) });
+  const { fresh, freshKeys } = unseenArcTabs(keyed, seen);
+  return {
+    spaces,
+    tabs: fresh.map((t, i) => ({
+      url: t.url,
+      title: t.title,
+      space: t.space,
+      pinned: !t.folder.length,
+      folder: topFolder(t.folder),
+      key: freshKeys[i],
+    })),
+  };
+}
+
+/**
+ * Links the "Spaces and pinned tabs" row to the row it replaces
+ * (skippedForSpaces) in an import list: the spaces start ticked and the
+ * other unticked, and ticking one unticks the other. `rows` maps a kind to
+ * its checkbox ({ checked, addEventListener }); `onChange` runs after a
+ * change. Returns whether the rows were linked.
+ */
+export function linkSpacesRows(sourceKey, kinds, rows, onChange) {
+  const replaced = skippedForSpaces(sourceKey, kinds);
+  const spaces = rows?.spaces;
+  const other = replaced ? rows?.[replaced] : null;
+  if (!spaces || !other) return false;
+  spaces.checked = true;
+  other.checked = false;
+  for (const [kind, box] of [["spaces", spaces], [replaced, other]]) {
+    box.addEventListener("change", () => {
+      const untick = rowToUntick(sourceKey, kinds, kind);
+      if (box.checked && untick) rows[untick].checked = false;
+      onChange?.();
+    });
+  }
+  return true;
+}
+
+
+/**
+ * Whether a Chromium-family browser's passwords come through an exported
+ * file. On Windows always: Chrome and Edge 127+ lock them with app-bound
+ * encryption, so the migrator imports none and still reports success, and the
+ * other browsers of the family are no safer. Elsewhere, as the migrator says.
+ */
+export function chromiumPasswordsViaCsv(os, migratorSaysManual) {
+  return os === "WINNT" || Boolean(migratorSaysManual);
+}
+
+function parseCsv(text, delimiter) {
+  const rows = [];
+  let row = [];
+  let field = "";
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else quoted = false;
+      } else field += c;
+    } else if (c === '"') quoted = true;
+    else if (c === delimiter) {
+      row.push(field);
+      field = "";
+    } else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(field);
+      field = "";
+      rows.push(row);
+      row = [];
+    } else field += c;
+  }
+  if (field !== "" || row.length) {
+    row.push(field);
+    rows.push(row);
+  }
+  return rows;
+}
+
+const csvField = (v) =>
+  /[",\n\r]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v;
+
+/**
+ * A passwords file in the form LoginCSVImport reads: no byte-order mark,
+ * commas between fields (French-locale exporters and spreadsheets write
+ * semicolons), and no row without a password (a site marked "never save" is
+ * not a password). Returns { text, rows, changed }; `rows` counts the
+ * entries kept. The file's content is never logged.
+ */
+export function normalizePasswordCsv(input) {
+  const original = String(input ?? "");
+  const text = original.replace(/^﻿/, "");
+  const firstLine = text.split(/\r?\n/, 1)[0] ?? "";
+  const outside = firstLine.replace(/"[^"]*"/g, "");
+  const semi = (outside.match(/;/g) ?? []).length;
+  const comma = (outside.match(/,/g) ?? []).length;
+  const tab = (outside.match(/\t/g) ?? []).length;
+  const delimiter = tab > comma && tab > semi ? "\t" : semi > comma ? ";" : ",";
+  const table = parseCsv(text, delimiter).filter((r) => r.some((v) => v !== ""));
+  if (!table.length) return { text: original, rows: 0, changed: false };
+  const header = table[0].map((h) => h.trim().toLowerCase());
+  const pw = header.indexOf("password");
+  const body = pw < 0
+    ? table.slice(1)
+    : table.slice(1).filter((r) => (r[pw] ?? "") !== "");
+  const out = [table[0], ...body].map((r) => r.map(csvField).join(","))
+    .join("\r\n") + "\r\n";
+  return { text: out, rows: body.length, changed: out !== original };
+}

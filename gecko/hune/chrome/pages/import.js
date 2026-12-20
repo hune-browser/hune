@@ -42,6 +42,7 @@
     ["bookmarks", "Bookmarks"],
     ["history", "History"],
     ["tabs", "Open tabs"],
+    ["spaces", "Spaces and pinned tabs"],
     ["cookies", "Cookies (stay signed in)"],
     ["passwords", "Passwords"],
     ["formdata", "Form data"],
@@ -63,7 +64,24 @@
     opera: "Opera",
     "opera-gx": "Opera GX",
     safari: "Safari",
+    arc: "Arc",
   };
+
+  // What can and cannot come in from the browser picked (core.importCapabilities).
+  function capabilityText(source, profile) {
+    const c = core.importCapabilities(source.key, profile.kinds, profile.csvPasswords);
+    const label = (k) => t(KINDS.find(([x]) => x === k)[1]);
+    const parts = [];
+    if (c.experimental) parts.push(t("Experimental."));
+    if (c.can.length) parts.push(fmt("Can come in: {list}.", { list: c.can.map(label).join(", ") }));
+    if (c.cannot.length) parts.push(fmt("Cannot come in: {list}.", { list: c.cannot.map(label).join(", ") }));
+    if (c.csv) parts.push(t("Passwords come in through a file you export from the browser."));
+    if (c.topFolders) parts.push(t("Folders keep only their top level."));
+    if (c.notes.includes("visits") && c.can.includes("history")) parts.push(t("Pages without visits are not imported."));
+    if (c.notes.includes("cookies") && c.can.includes("cookies")) parts.push(t("Only valid cookies of the default container come in."));
+    if (c.notes.includes("defaultBookmarks") && c.can.includes("bookmarks")) parts.push(t("The browser's own default bookmarks are not imported."));
+    return parts.join(" ");
+  }
 
   // Where each Chromium browser keeps its password manager, to explain the
   // CSV export.
@@ -94,6 +112,7 @@
       linux: "BraveSoftware/Brave-Browser",
     },
     vivaldi: { win: "Vivaldi/User Data", mac: "Vivaldi", linux: "vivaldi" },
+    arc: { win: "Arc/User Data", mac: "Arc/User Data" },
   };
 
   // The extensions of a Chromium profile, read from their folders: name,
@@ -107,23 +126,176 @@
     "opera-gx": { win: "Opera Software/Opera GX Stable", mac: "com.operasoftware.OperaGX", linux: "opera-gx", roaming: true, flat: true },
   };
   const ROAMING_KEY = "AppData";
+  const ARC_SEEN_PREF = "hune.import.arcTabs";
+  const ARC_SALT_PREF = "hune.import.arcSalt";
+  // Arc on macOS keeps its profile in Application Support/Arc (as Firefox's
+  // own Arc migrator looks for it); on Windows in its Store package.
+  async function arcUserDataDir() {
+    if (OS === "Darwin") return PathUtils.join(baseDir(), "Arc", "User Data");
+    if (OS !== "WINNT") return null;
+    const local = Services.dirsvc.get("LocalAppData", Ci.nsIFile).path;
+    let names = [];
+    try {
+      const children = await IOUtils.getChildren(PathUtils.join(local, "Packages"));
+      names = children.map((p) => PathUtils.filename(p));
+    } catch (_) { /* no Packages folder */ }
+    const candidates = core.arcUserDataCandidates(local, names);
+    for (const dir of candidates) {
+      if (await exists(dir)) return dir;
+    }
+    return candidates[candidates.length - 1] ?? null;
+  }
+
+  // Arc's sidebar file sits next to its User Data folder; null when absent.
+  async function arcSidebarFile() {
+    const dir = await arcUserDataDir();
+    if (!dir) return null;
+    const file = core.arcSidebarBeside(dir);
+    return file && await exists(file) ? file : null;
+  }
+
+  // The "Spaces and pinned tabs" row and the row it replaces exclude each
+  // other (core.linkSpacesRows): Arc's bookmarks are its sidebar, Zen's open
+  // tabs are the tabs of its spaces. Ticked together, the other step is
+  // skipped, as the same tabs would come in twice. The spaces start ticked.
+  function spacesRowsExclusive(source, profile, box, refresh) {
+    const rows = {};
+    for (const input of box.querySelectorAll("input[value]")) rows[input.value] = input;
+    core.linkSpacesRows(source.key, profile.kinds, rows, refresh);
+  }
+
+  // ------------------------------------------------- the default browser
+
+  // The browser Windows opens web links with (its https handler), read from
+  // the registry; "" elsewhere or when it cannot be read. Newer Windows 11
+  // builds keep the choice under UserChoiceLatest.
+  function defaultBrowserKey() {
+    // Tests name the default themselves: a runner's own browser is not one
+    // of the planted ones.
+    const forced = Services.prefs.getStringPref("hune.import.defaultBrowser", "");
+    if (forced) return forced;
+    if (OS !== "WINNT") return "";
+    const read = (root, path, name) => {
+      const key = Cc["@mozilla.org/windows-registry-key;1"].createInstance(Ci.nsIWindowsRegKey);
+      try {
+        key.open(root, path, Ci.nsIWindowsRegKey.ACCESS_READ);
+        return key.hasValue(name) ? key.readStringValue(name) : "";
+      } catch (_) {
+        return "";
+      } finally {
+        try {
+          key.close();
+        } catch (_) { /* not open */ }
+      }
+    };
+    const HKCU = Ci.nsIWindowsRegKey.ROOT_KEY_CURRENT_USER;
+    const HKCR = Ci.nsIWindowsRegKey.ROOT_KEY_CLASSES_ROOT;
+    const base = "Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\https\\";
+    try {
+      const progId = read(HKCU, base + "UserChoiceLatest", "ProgId") ||
+        read(HKCU, base + "UserChoice", "ProgId");
+      if (!progId) return "";
+      const aumid = /^AppX/i.test(progId) ? read(HKCR, `${progId}\\Application`, "AppUserModelID") : "";
+      return core.browserKeyOfProgId(progId, aumid);
+    } catch (_) {
+      return "";
+    }
+  }
+
+  // When a Chromium profile was last used: the newest date of the files a
+  // visit or a bookmark changes (dates only); null when its folder is unknown.
+  async function chromiumUsed(key, profileId) {
+    try {
+      const dir = await chromiumProfileDir(key, profileId);
+      if (!dir) return null;
+      const dates = await Promise.all(
+        ["History", "Bookmarks", "Cookies", "Network/Cookies", "Preferences"].map((f) => mtime(join(dir, f))),
+      );
+      return Math.max(0, ...dates);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // Every browser found, the default and the recently used first, the
+  // others behind "Show all browsers" (core.rankSources).
+  async function rankedSources() {
+    const [gecko, chromium] = await Promise.all([geckoSources(), chromiumSources()]);
+    return core.rankSources([...gecko, ...chromium], { defaultKey: defaultBrowserKey() });
+  }
+
+  // Arc's spaces, pinned tabs and Favorites become Hune's spaces and pinned
+  // tabs; what an earlier import already brought is not brought again. A tab
+  // is only marked as brought once it was really opened, and what is kept
+  // about it is a digest, never its address.
+  // The salt of the digests: made once per profile, kept in a pref of its
+  // own, never logged.
+  function arcSalt() {
+    let salt = Services.prefs.getStringPref(ARC_SALT_PREF, "");
+    if (!/^[0-9a-f]{32}$/.test(salt)) {
+      salt = core.newArcSalt();
+      Services.prefs.setStringPref(ARC_SALT_PREF, salt);
+      // Digests made with another salt would never match: start the list over.
+      Services.prefs.setStringPref(ARC_SEEN_PREF, "[]");
+    }
+    return salt;
+  }
+
+  async function arcPlan(profileId, seenText, salt) {
+    const file = await arcSidebarFile();
+    if (!file) throw new Error("no sidebar file");
+    const { size } = await IOUtils.stat(file);
+    if (size > core.ARC_SIDEBAR_MAX_BYTES) throw new Error("sidebar file too large");
+    return core.arcImportPlan(await IOUtils.readJSON(file), profileId, seenText, salt);
+  }
+
+  // Whether Arc's sidebar holds spaces for this profile: without any, the
+  // spaces row is not offered and the bookmarks row stays as it is.
+  async function arcHasSpaces(profileId) {
+    try {
+      return (await arcPlan(profileId, "[]", "")).spaces.length > 0;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // Returns the number of tabs brought, or null when the sidebar holds no
+  // space for this profile (the caller falls back to the bookmarks).
+  async function importArcSpaces(profileId) {
+    const { spaces, tabs } = await arcPlan(
+      profileId,
+      Services.prefs.getStringPref(ARC_SEEN_PREF, "[]"),
+      arcSalt(),
+    );
+    if (!spaces.length) return null;
+    firstRun.setupSpaces(spaces, tabs, { append: true, seenPref: ARC_SEEN_PREF });
+    return tabs.length;
+  }
+
   // The folder of a Chromium profile, or null for a browser not listed.
-  function chromiumProfileDir(key, profileId) {
+  async function chromiumProfileDir(key, profileId) {
     const entry = CHROMIUM_EXT_DATA[key];
     if (!entry) return null;
     const platform = OS === "WINNT" ? "win" : OS === "Darwin" ? "mac" : "linux";
-    const root = OS === "WINNT"
-      ? Services.dirsvc.get(entry.roaming ? ROAMING_KEY : "LocalAppData", Ci.nsIFile).path
-      : OS === "Darwin"
-      ? baseDir()
-      : PathUtils.join(baseDir(), ".config");
-    const base = join(root, entry[platform]);
+    if (!entry[platform]) return null;
+    let base;
+    if (key === "arc" && OS === "WINNT") {
+      base = await arcUserDataDir();
+      if (!base) return null;
+    } else {
+      const root = OS === "WINNT"
+        ? Services.dirsvc.get(entry.roaming ? ROAMING_KEY : "LocalAppData", Ci.nsIFile).path
+        : OS === "Darwin"
+        ? baseDir()
+        : PathUtils.join(baseDir(), ".config");
+      base = join(root, entry[platform]);
+    }
     return entry.flat ? base : PathUtils.join(base, profileId || "Default");
   }
 
   async function chromiumExtensionList(key, profileId) {
     try {
-      const profileDir = chromiumProfileDir(key, profileId);
+      const profileDir = await chromiumProfileDir(key, profileId);
       if (!profileDir) return [];
       const dir = PathUtils.join(profileDir, "Extensions");
       const out = [];
@@ -174,7 +346,14 @@
         for (const p of raw) {
           const bits = await migrator.getMigrateData(p ?? "");
           let kinds = chromiumTypes(MigrationUtils, bits);
-          const csv = migrator.showsManualPasswordImport;
+          const sidebar = key === "arc" ? await arcSidebarFile() : null;
+          if (sidebar && await arcHasSpaces(p?.id)) kinds.push("spaces");
+          // No date for a browser whose folder is unknown: it stays shown.
+          const dated = await chromiumUsed(key, p?.id);
+          const used = dated === null && !sidebar
+            ? undefined
+            : Math.max(dated ?? 0, sidebar ? await mtime(sidebar) : 0);
+          const csv = core.chromiumPasswordsViaCsv(OS, migrator.showsManualPasswordImport);
           if (csv && !kinds.includes("passwords")) kinds.push("passwords");
           kinds = KINDS.map(([k]) => k).filter((k) => kinds.includes(k));
           const chromiumExtensions = await chromiumExtensionList(key, p?.id);
@@ -185,6 +364,7 @@
             id: p?.id ?? "",
             name: p?.name ?? "",
             raw: p ?? "",
+            used,
             kinds,
             csvPasswords: csv || !(bits & MigrationUtils.resourceTypes.PASSWORDS),
           });
@@ -369,6 +549,9 @@
           const kinds = ["bookmarks", "history"];
           const session = await sessionFiles(dir);
           if (session) kinds.push("tabs");
+          // Zen's spaces live in its own session file; read at import time
+          // (spacesFromSessions), the open tabs row stands in if it has none.
+          if (browser.key === "zen" && session?.zen) kinds.push("spaces");
           if (await exists(PathUtils.join(dir, "cookies.sqlite"))) kinds.push("cookies");
           if (
             await exists(PathUtils.join(dir, "logins.json")) ||
@@ -379,8 +562,13 @@
             name: s.values.Name ?? PathUtils.filename(dir),
             dir,
             session,
-            used: await mtime(places),
-            kinds,
+            // The newest date of the files browsing changes (dates only).
+            used: Math.max(
+              await mtime(places),
+              await mtime(places + "-wal"),
+              ...(await Promise.all([...(session?.firefox ?? []), session?.zen].filter(Boolean).map(mtime))),
+            ),
+            kinds: KINDS.map(([k]) => k).filter((k) => kinds.includes(k)),
             extensions: await geckoExtensions(dir),
             csvPasswords: true,
           });
@@ -606,12 +794,49 @@
   }
 
   // The tabs that were open, as sleeping tabs (they load when selected),
-  // pinned ones pinned: in this window, or, from the first launch window,
+  // pinned ones pinned, those of a tab group or a Zen folder in a collapsed
+  // folder of that name: in this window, or, from the first launch window,
   // in the browser window once it has opened.
   async function geckoTabs(files, win) {
     const tabs = await sessionTabs(files);
     if (!tabs.length) return 0;
     return win?.gBrowser ? firstRun.openTabs(win, tabs) : firstRun.addTabs(tabs);
+  }
+
+  // Zen's spaces become Hune's (added to the ones Hune has, missing names
+  // only), their tabs open in them: essentials and pinned tabs pinned,
+  // folders as collapsed folders (top level only). A session without
+  // spaces brings its tabs as the open tabs row does.
+  async function zenSpaces(files, win) {
+    if (!files) return 0;
+    const read = (p) => IOUtils.readJSON(p, { decompress: true }).catch(() => null);
+    const firefox = (await Promise.all(files.firefox.map(read))).filter(Boolean);
+    const zen = files.zen ? await read(files.zen) : null;
+    const { spaces, tabs } = firstRun.spacesFromSessions({ firefox, zen }, MAX_TABS);
+    if (!spaces.length) return geckoTabs(files, win);
+    firstRun.setupSpaces(spaces, tabs, { append: true });
+    return tabs.length;
+  }
+
+  // Places ranks the address bar's suggestions and autofill by frecency,
+  // which it recomputes in small chunks every few minutes: after an import
+  // of thousands of pages, typing "m" would not offer the site the user
+  // opens every day for a long while (#127). Recomputed at once here, for
+  // the pages and the sites.
+  // Run after the import is reported done, in the background: thousands of
+  // pages take a while, and the window must not wait for it.
+  let frecencyDue = false;
+  function refreshFrecency() {
+    frecencyDue = true;
+  }
+  function recalculateFrecencyInBackground() {
+    if (!frecencyDue) return;
+    frecencyDue = false;
+    core.inBackground(async () => {
+      const recalculator = Cc["@mozilla.org/places/frecency-recalculator;1"]
+        .getService(Ci.nsIObserver).wrappedJSObject;
+      await recalculator.recalculateAnyOutdatedFrecencies();
+    }, (e) => console.error("[HuneImport] frecency", e?.name ?? "error"));
   }
 
   // The icons the source browser already holds, given to the bookmarks that
@@ -675,7 +900,14 @@
         }
       }
     });
-    if (kinds.includes("tabs")) {
+    if (kinds.includes("bookmarks") || kinds.includes("history")) refreshFrecency();
+    const tabsSkipped = core.skippedForSpaces(source.key, kinds) === "tabs";
+    if (kinds.includes("spaces")) {
+      await step("spaces", report, async () =>
+        zenSpaces(await sessionFiles(profile.dir) ?? profile.session, win));
+    }
+    if (tabsSkipped) report("tabs", "skipped", t("Skipped"));
+    if (kinds.includes("tabs") && !tabsSkipped) {
       await step("tabs", report, async () =>
         geckoTabs(await sessionFiles(profile.dir) ?? profile.session, win));
     }
@@ -702,8 +934,37 @@
       passwords: R.PASSWORDS,
       formdata: R.FORMDATA,
     };
+    if (kinds.includes("spaces")) {
+      report("spaces", null);
+      let brought;
+      try {
+        brought = await importArcSpaces(profile.id);
+      } catch (e) {
+        console.error("[HuneImport] spaces", e?.name ?? "error");
+        report("spaces", false, t("Something went wrong."));
+      }
+      // No space in the sidebar for this profile: the bookmarks the migrator
+      // finds come in instead, and if there are none the row says so rather
+      // than reporting an import of nothing.
+      const outcome = core.arcSpacesOutcome(brought, profile.kinds, kinds);
+      kinds = outcome.kinds;
+      if (outcome.row === "done") report("spaces", true, brought);
+      else if (outcome.row === "skipped") report("spaces", "skipped", t("Skipped"));
+      else if (outcome.row === "nothing") {
+        report("spaces", "skipped", t("Nothing to import: Arc has no spaces for this profile."));
+      }
+    }
+    // Arc's bookmarks are its sidebar (Firefox's Arc migrator turns the
+    // spaces and Favorites into bookmark folders): with the spaces brought
+    // in as spaces, the same tabs would come in twice.
+    const arcSpaces = core.arcBookmarksSkipped(source.key, kinds);
+    if (arcSpaces) report("bookmarks", "skipped", t("Skipped"));
     let bits = 0;
-    const direct = kinds.filter((k) => !(k === "passwords" && profile.csvPasswords));
+    const direct = kinds.filter((k) =>
+      k !== "spaces" &&
+      !(k === "passwords" && profile.csvPasswords) &&
+      !(k === "bookmarks" && arcSpaces)
+    );
     for (const k of direct) bits |= map[k] ?? 0;
     if (!bits) return;
     const byBit = new Map(direct.map((k) => [map[k], k]));
@@ -726,11 +987,12 @@
       for (const k of direct) done.add(k);
     }
     for (const k of direct) if (!done.has(k)) report(k, true, "");
+    if (direct.includes("bookmarks") || direct.includes("history")) refreshFrecency();
     // The migrator may bring some icons; the rest come from a copy of the
     // profile's own icon database.
-    if (!kinds.includes("bookmarks")) return;
+    if (!direct.includes("bookmarks")) return;
     try {
-      const dir = chromiumProfileDir(source.key, profile.id);
+      const dir = await chromiumProfileDir(source.key, profile.id);
       if (dir) {
         await withCopies(dir, ["Favicons"], (tmp) =>
           copySourceIcons(PathUtils.join(tmp, "Favicons"), "chromium"));
@@ -767,7 +1029,30 @@
 
   async function importPasswordPath(path) {
     const { LoginCSVImport } = load("resource://gre/modules/LoginCSVImport.sys.mjs");
-    const summary = await LoginCSVImport.importFromCSV(path);
+    // The file is read here: a byte-order mark or semicolons (French-locale
+    // exports) and rows without a password are put right in a temporary copy,
+    // deleted at once. Nothing of its content is logged.
+    let file = path;
+    let tmp = null;
+    const fixed = core.normalizePasswordCsv(await IOUtils.readUTF8(path));
+    if (fixed.changed) {
+      // In a folder of its own, private to the user, removed at once.
+      tmp = PathUtils.join(
+        PathUtils.tempDir,
+        `${TMP_PREFIX}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`,
+      );
+      file = PathUtils.join(tmp, "passwords.csv");
+    }
+    let summary;
+    try {
+      if (tmp) {
+        await IOUtils.makeDirectory(tmp, { permissions: 0o700 });
+        await IOUtils.writeUTF8(file, fixed.text, { mode: "create" });
+      }
+      summary = await LoginCSVImport.importFromCSV(file);
+    } finally {
+      if (tmp) await IOUtils.remove(tmp, { recursive: true, ignoreAbsent: true }).catch(() => {});
+    }
     let added = 0;
     let updated = 0;
     for (const entry of summary) {
@@ -1304,9 +1589,9 @@
     box.classList.add("hune-import");
     box.replaceChildren(el("p", "imp-wait", t("Looking for browsers…")));
     let sources = [];
+    let older = [];
     try {
-      const [gecko, chromium] = await Promise.all([geckoSources(), chromiumSources()]);
-      sources = [...gecko, ...chromium];
+      ({ shown: sources, hidden: older } = await rankedSources());
     } catch (e) {
       console.error("[HuneImport] list", e);
     }
@@ -1320,6 +1605,7 @@
 
     if (!sources.length) {
       list.append(el("p", "imp-none", t("No other browser found on this computer.")));
+      if (OS === "WINNT") list.append(el("p", "imp-none", t("Arc is looked for in the Packages folder of your local app data.")));
     }
 
     let chosen = null;
@@ -1330,11 +1616,12 @@
       }
       drawDetail(source);
     };
-    sources.forEach((source, i) => {
+    const addSource = (source, i, before = null) => {
       const b = el("button", "imp-source");
       b.type = "button";
       b.setAttribute("role", "radio");
       b.dataset.family = source.family;
+      b.dataset.key = source.key;
       const avatar = el("span", "imp-avatar");
       avatar.dataset.tone = String(i % 3);
       avatar.append(neutralMark(source.name));
@@ -1350,9 +1637,27 @@
           : ago(p.used) || t("Found on this computer"),
       ));
       b.append(avatar, text);
+      if (source.isDefault) {
+        b.dataset.default = "true";
+        b.append(el("span", "imp-tag", t("Default")));
+      }
       b.addEventListener("click", () => pick(source, b));
-      list.append(b);
-    });
+      list.insertBefore(b, before);
+    };
+    sources.forEach((source, i) => addSource(source, i));
+    // Browsers not used for a while (core.RECENT_USE_DAYS) wait behind a
+    // button: nothing is out of reach.
+    if (older.length) {
+      const more = el("button", "imp-link imp-more", t("Show all browsers"));
+      more.type = "button";
+      more.addEventListener("click", () => {
+        older.forEach((source, i) => addSource(source, sources.length + i, more));
+        sources = [...sources, ...older];
+        older = [];
+        more.remove();
+      });
+      list.append(more);
+    }
 
     // From files, for browsers elsewhere or exports.
     const files = el("div", "imp-files");
@@ -1407,13 +1712,14 @@
       );
       historyRow.append(historySelect);
       const note = el("p", "imp-note");
+      const caps = el("p", "imp-note imp-caps");
       const go = el("button", "imp-go", fmt("Import from {name}", { name: source.name }));
       go.type = "button";
       const progress = el("ul", "imp-progress");
       const extBox = el("div", "imp-ext");
       const passwordBox = el("div", "imp-password");
       const iconsBox = el("div", "imp-icons");
-      detail.append(kindsBox, historyRow, extBox, note, go, progress, passwordBox, iconsBox);
+      detail.append(caps, kindsBox, historyRow, extBox, note, go, progress, passwordBox, iconsBox);
 
       function selected() {
         return [...kindsBox.querySelectorAll("input:checked")].map((i) => i.value);
@@ -1431,6 +1737,7 @@
       }
       function drawKinds() {
         kindsBox.replaceChildren();
+        caps.textContent = capabilityText(source, profile);
         for (const [kind, label] of KINDS) {
           if (!profile.kinds.includes(kind)) continue;
           const l = el("label", "imp-kind");
@@ -1443,6 +1750,7 @@
           l.append(input, el("span", "", t(label)));
           kindsBox.append(l);
         }
+        spacesRowsExclusive(source, profile, kindsBox, updateNote);
         updateNote();
         drawExtensions();
       }
@@ -1579,6 +1887,7 @@
           list.inert = false;
           go.textContent = t("Import again");
         }
+        recalculateFrecencyInBackground();
       });
     }
 
@@ -1597,12 +1906,13 @@
   // ticked, a button asks for the exported file once the rest is in.
   // Extensions are offered in Settings, Import, where their install can
   // ask its permissions in a browser window.
-  const WHAT = ["bookmarks", "history", "cookies", "tabs", "passwords"];
+  const WHAT = ["bookmarks", "history", "cookies", "tabs", "spaces", "passwords"];
   const WHAT_LABELS = {
     bookmarks: "Bookmarks",
     history: "History",
     cookies: "Cookies, to stay signed in",
     tabs: "Open tabs",
+    spaces: "Spaces and pinned tabs",
     passwords: "Passwords",
   };
 
@@ -1616,9 +1926,9 @@
     box.classList.add("hune-import", "ob-import");
     box.replaceChildren(el("p", "imp-wait", t("Looking for browsers…")));
     let sources = [];
+    let older = [];
     try {
-      const [gecko, chromium] = await Promise.all([geckoSources(), chromiumSources()]);
-      sources = [...gecko, ...chromium];
+      ({ shown: sources, hidden: older } = await rankedSources());
     } catch (e) {
       console.error("[HuneImport] list", e);
     }
@@ -1663,6 +1973,7 @@
     };
     if (!sources.length) {
       list.append(el("p", "imp-none", t("No other browser found on this computer.")));
+      if (OS === "WINNT") list.append(el("p", "imp-none", t("Arc is looked for in the Packages folder of your local app data.")));
       return controller;
     }
 
@@ -1820,8 +2131,13 @@
       }
       const marks = rows.get("bookmarks")?.querySelector("input.check");
       marks?.addEventListener("change", () => iconsAllowed(marks));
+      spacesRowsExclusive(source, profile, what, () => {
+        iconsAllowed(marks);
+        onChange?.();
+      });
       iconsAllowed(marks);
       what.append(iconsRow);
+      what.append(el("p", "imp-note imp-caps", capabilityText(source, profile)));
       onChange?.();
     }
 
@@ -1868,11 +2184,12 @@
       return true;
     }
 
-    for (const source of sources) {
+    const addTile = (source, before = null) => {
       const b = el("button", "browser");
       b.type = "button";
       b.setAttribute("role", "radio");
       b.dataset.family = source.family;
+      b.dataset.key = source.key;
       const logo = el("span", "logo lg");
       logo.append(neutralMark(source.name));
       browserIcon(source.key).then((url) => showLogo(logo, url, source.key, source.name));
@@ -1883,10 +2200,29 @@
           ? fmt("{n} profiles", { n: source.profiles.length })
           : t("Main profile")),
       );
+      if (source.isDefault) {
+        b.dataset.default = "true";
+        b.append(el("span", "tag", t("Default")));
+      }
       b.addEventListener("click", () => pick(source, b));
-      list.append(b);
+      list.insertBefore(b, before);
+    };
+    for (const source of sources) addTile(source);
+    // Browsers not used for a while (core.RECENT_USE_DAYS) wait behind a
+    // card of their own: nothing is out of reach.
+    if (older.length) {
+      const more = el("button", "browser-more", t("Show all browsers"));
+      more.type = "button";
+      more.addEventListener("click", () => {
+        for (const source of older) addTile(source, more);
+        sources = [...sources, ...older];
+        older = [];
+        more.remove();
+        onChange?.();
+      });
+      list.append(more);
     }
-    // The browser used last is the likely one.
+    // The default browser, else the one used last, is the likely one.
     pick(sources[0], list.querySelector(".browser"));
 
     /**
@@ -1946,6 +2282,7 @@
       iconsRow.dataset.copied = String(lastCopy?.stored ?? 0);
       iconsRow.dataset.copyFailed = String(lastCopy?.failed ?? 0);
       bookmarksIn(rows.get("bookmarks")?.dataset.state === "done");
+      recalculateFrecencyInBackground();
       state.running = false;
       list.inert = false;
       what.inert = false;

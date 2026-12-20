@@ -40,12 +40,13 @@
 //
 // The update card (docs/auto-update.md; text in HuneUpdateCard.mjs): once
 // a signed, newer release is being downloaded, a small card at the bottom
-// right of every window says so, with the manifest's signed notes and the
-// progress; ready, it offers "Restart to update" and "Later". It never takes
-// the focus and never restarts Hune by itself; "Later" hides it until the
-// next launch (the dot and the menu entry stay). A failure after the card
-// showed turns it into a quiet "Update stopped"; a failure before (offline,
-// refused manifest) shows nothing.
+// right of every window says so, with the progress and no "Later" (the user
+// has accepted); ready, it offers "Restart to update" and "Later". It never
+// takes the focus and never restarts Hune by itself; "Later" hides it until
+// the next launch (the dot and the menu entry stay). A failure after the card
+// showed turns it into a quiet "Update stopped" with "Try again" and "Close";
+// a failure before (offline, refused manifest) shows nothing. The release
+// notes are not on the card: they are on the release page and in What's new.
 //
 // Nothing is offered without a valid signature and a matching file. A
 // failure is written to the browser console ("[hune-update]").
@@ -64,7 +65,6 @@ import {
   inRollout,
   INSTALL_SCRIPT,
   MANIFEST_MAX_BYTES,
-  notesFor,
   parseIndex,
   parseManifest,
   pickFile,
@@ -72,10 +72,15 @@ import {
   planUpdate,
   rolloutDraw,
   safeScriptArgument,
+  savedNotesFor,
   updateUrls,
   verifyManifest,
 } from "resource://hune-modules/HuneUpdateCore.mjs";
 import { cardModel } from "resource://hune-modules/HuneUpdateCard.mjs";
+import {
+  ENABLED_PREF as PREF_WHATS_NEW,
+  NOTES_PREF as PREF_NOTES,
+} from "resource://hune-modules/HuneWhatsNewCore.mjs";
 
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
@@ -152,8 +157,6 @@ const state = {
   changed: 0,
   removed: 0,
   bytes: 0,
-  /** the signed notes of the release being offered ({ en: [...], ... }) */
-  notes: undefined,
   /** bytes downloaded so far and in all (compressed; 0 if unknown) */
   done: 0,
   total: 0,
@@ -579,7 +582,6 @@ function model() {
     {
       status: state.status,
       version: state.version,
-      notes: notesFor(state.notes, Services.locale.appLocaleAsBCP47),
       done: state.done,
       total: state.total,
     },
@@ -598,6 +600,8 @@ function button(doc, action, text, win) {
     } else if (action === "download") {
       win.openTrustedLinkIn(state.page, "tab");
       HuneUpdate.later();
+    } else if (action === "retry") {
+      HuneUpdate.check().catch((e) => fail(`check failed: ${e}`));
     } else {
       HuneUpdate.later();
     }
@@ -626,24 +630,19 @@ function paintCard(win) {
       e.append(...children);
       return e;
     };
-    const mark = el("span", "hune-update-mark");
-    mark.setAttribute("aria-hidden", "true");
     const title = el("div", "hune-update-title");
     title.setAttribute("aria-live", "polite");
     const track = el("div", "hune-update-bar", el("span", ""));
     track.setAttribute("role", "progressbar");
     track.setAttribute("aria-valuemin", "0");
     track.setAttribute("aria-valuemax", "100");
+    const x = el("button", "hune-update-x");
+    x.addEventListener("click", () => HuneUpdate.later());
     card = el(
       "div",
       "",
-      el(
-        "div",
-        "hune-update-head",
-        mark,
-        el("div", "hune-update-words", title, el("div", "hune-update-text")),
-      ),
-      el("ul", "hune-update-notes"),
+      el("div", "hune-update-words", title, el("div", "hune-update-text")),
+      x,
       el(
         "div",
         "hune-update-progress",
@@ -670,17 +669,10 @@ function paintCard(win) {
   const text = card.querySelector(".hune-update-text");
   text.textContent = m.text;
   text.hidden = !m.text;
-  const notes = card.querySelector(".hune-update-notes");
-  if (notes.dataset.lines !== JSON.stringify(m.notes)) {
-    notes.dataset.lines = JSON.stringify(m.notes);
-    notes.replaceChildren(...m.notes.map((line) => {
-      const li = doc.createElementNS(HTML, "li");
-      li.textContent = line;
-      return li;
-    }));
-  }
-  notes.setAttribute("aria-label", m.notesLabel);
-  notes.hidden = !m.notes.length;
+  const x = card.querySelector(".hune-update-x");
+  x.hidden = !m.closeLabel;
+  x.setAttribute("aria-label", m.closeLabel);
+  x.title = m.closeLabel;
   const bar = card.querySelector(".hune-update-progress");
   bar.hidden = !m.progress;
   if (m.progress) {
@@ -693,6 +685,7 @@ function paintCard(win) {
     bar.querySelector(".hune-update-amount").textContent = m.progress.text;
   }
   const actions = card.querySelector(".hune-update-actions");
+  actions.hidden = !m.actions.length;
   const key = JSON.stringify(m.actions);
   if (actions.dataset.key !== key) {
     actions.dataset.key = key;
@@ -776,7 +769,7 @@ export const HuneUpdate = {
   async _check() {
     dismissed = false;
     cardShown = false;
-    Object.assign(state, { done: 0, total: 0, notes: undefined });
+    Object.assign(state, { done: 0, total: 0 });
     if (!Services.prefs.getBoolPref(PREF_ENABLED, true)) {
       console.info(`${TAG} off (${PREF_ENABLED} = false)`);
       return;
@@ -864,7 +857,24 @@ export const HuneUpdate = {
         return;
       }
     }
-    state.notes = body.notes;
+    // Saved for the What's new page after the update restarts (#182); not
+    // when the user turned that page off.
+    try {
+      if (Services.prefs.getBoolPref(PREF_WHATS_NEW, true)) {
+        Services.prefs.setStringPref(
+          PREF_NOTES,
+          JSON.stringify({
+            version: body.version,
+            ...savedNotesFor(body, Services.locale.appLocaleAsBCP47),
+            date: body.date,
+          }),
+        );
+      } else {
+        Services.prefs.clearUserPref(PREF_NOTES);
+      }
+    } catch (e) {
+      console.warn(`${TAG} could not save the release notes: ${e}`);
+    }
     if (
       body.version === Services.prefs.getStringPref(PREF_FAILED, "") &&
       offerInstaller(body.version, "its automatic install failed last time")
@@ -1126,6 +1136,8 @@ export const HuneUpdate = {
       observe() {
         Services.obs.removeObserver(observer, "quit-application-granted");
         Services.prefs.setStringPref(PREF_ATTEMPT, state.version);
+        // The next start runs this version: What's new opens there (#252).
+        Services.prefs.setStringPref("hune.update.pendingWhatsNew", state.version);
         try {
           launchScript(script, args);
         } catch (e) {

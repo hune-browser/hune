@@ -49,7 +49,6 @@ export async function checkTabSleep(
       "hune.theme.mode": "day",
       [UNLOAD_PREF]: JSON.stringify({
         enabled: true,
-        memoryThresholdMB: 1_000_000,
         minInactiveMinutes: 1,
         excludePatterns: [],
       }),

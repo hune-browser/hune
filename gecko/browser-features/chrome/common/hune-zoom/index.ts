@@ -8,8 +8,9 @@
 // page's context menu doubles it where the menu was opened. The work is
 // done in the page by HuneZoomChild. While a page is zoomed (pinch or
 // Ctrl +/-), the address field shows the level; a click on it, Escape or
-// Ctrl+0 goes back to 100 %. Nothing shows at 100 %, and the main menu has
-// no zoom row any more.
+// Ctrl+0 goes back to the default zoom of Settings (Appearance, 100 % unless
+// the user chose another: that level is the page's normal state, so nothing
+// shows there), and the main menu has no zoom row any more.
 
 import { noraComponent, NoraComponentBase } from "#features-chrome/utils/base";
 import { onCleanup } from "solid-js";
@@ -17,6 +18,7 @@ import {
   ACTOR_CHILD,
   ACTOR_NAME,
   ACTOR_PARENT,
+  defaultZoom,
   INDICATOR_ID,
   indicatorLabel,
   MENU_ITEM_ID,
@@ -31,7 +33,7 @@ const FADE_MS = 140;
 interface ZoomActor {
   reset(): void;
   here(): void;
-  full(zoom: number): void;
+  full(zoom: number, base: number): void;
 }
 type ContentBrowser = XULElement & {
   browsingContext?: {
@@ -39,19 +41,10 @@ type ContentBrowser = XULElement & {
   } | null;
 };
 
-interface TabsProgressListener {
-  onLocationChange(
-    browser: unknown,
-    progress: { isTopLevel: boolean },
-  ): void;
-}
-
 interface BrowserWindow {
   gBrowser?: {
     selectedBrowser: ContentBrowser;
     tabContainer: EventTarget;
-    addTabsProgressListener(l: TabsProgressListener): void;
-    removeTabsProgressListener(l: TabsProgressListener): void;
   };
   ZoomManager?: { zoom: number };
   FullZoom?: { reset(): void };
@@ -64,8 +57,14 @@ function registerActor(): void {
       child: {
         esModuleURI: ACTOR_CHILD,
         events: {
-          wheel: { capture: true },
-          keydown: { capture: true },
+          // After the page's own handlers (bubble phase): a site that takes
+          // the gesture (preventDefault: a design tool, a map, a canvas with
+          // its own zoom) keeps it, Hune zooms only where the page does
+          // nothing (#172).
+          wheel: {},
+          keydown: {},
+          // Capture: only the point is read, so a page that stops the
+          // event cannot leave a stale one for "Zoom here".
           contextmenu: { capture: true },
           // After the page's own handlers: a page that takes the press
           // (a map, a canvas) keeps it; otherwise a held press pans an
@@ -103,6 +102,12 @@ export default class HuneZoom extends NoraComponentBase {
     registerActor();
 
     const scales = new WeakMap<Element, number>();
+    // The default zoom of Settings (browser.content.full-zoom), read from
+    // the same place Firefox's own reset reads it.
+    const { ZoomUI } = ChromeUtils.importESModule(
+      "resource:///modules/ZoomUI.sys.mjs",
+    ) as { ZoomUI: { getGlobalValue(): Promise<number> } };
+    let base = 1;
 
     // The level, at the end of the address field, beside its other icons.
     const indicator = doc.createElementNS(XHTML, "button") as HTMLButtonElement;
@@ -120,6 +125,16 @@ export default class HuneZoom extends NoraComponentBase {
     };
     place();
 
+    // A tab with nothing loaded yet is at 100 % until the default zoom lands.
+    const blank = () => {
+      const b = win.gBrowser?.selectedBrowser as unknown as {
+        currentURI?: { spec: string };
+        contentPrincipal?: { isNullPrincipal: boolean };
+      } | undefined;
+      return b?.currentURI?.spec === "about:blank" &&
+        (!b.contentPrincipal || b.contentPrincipal.isNullPrincipal);
+    };
+
     // RC17: the pill fades out before its box goes (misc.css, "motion");
     // Gecko cannot hold a display change for a transition.
     let leaving = 0;
@@ -127,7 +142,9 @@ export default class HuneZoom extends NoraComponentBase {
       place();
       const browser = win.gBrowser?.selectedBrowser;
       const visual = browser ? scales.get(browser) ?? 1 : 1;
-      const text = indicatorLabel(visual, win.ZoomManager?.zoom ?? 1);
+      const text = blank()
+        ? null
+        : indicatorLabel(visual, win.ZoomManager?.zoom ?? 1, base);
       if (!text) {
         if (indicator.hidden || leaving) return;
         if (win.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -148,7 +165,10 @@ export default class HuneZoom extends NoraComponentBase {
         indicator.removeAttribute("hune-leaving");
       }
       label.textContent = text;
-      const hint = tr("Back to 100 % (Escape)");
+      const hint = tr("Back to 100 % (Escape)").replace(
+        "100",
+        String(Math.round(base * 100)),
+      );
       indicator.title = hint;
       indicator.setAttribute("aria-label", `${text}. ${hint}`);
       indicator.hidden = false;
@@ -160,10 +180,28 @@ export default class HuneZoom extends NoraComponentBase {
       scales.set(browser, scale);
       show();
     };
+    // Back to the default of Settings, not to 100 % (#226).
     const reset = () => {
       actorOf(win.gBrowser?.selectedBrowser)?.reset();
-      if ((win.ZoomManager?.zoom ?? 1) !== 1) win.FullZoom?.reset();
+      if (Math.abs((win.ZoomManager?.zoom ?? 1) - base) >= 0.005) {
+        win.FullZoom?.reset();
+      }
     };
+    // The default is read again whenever the window's zoom is: a change in
+    // Settings reaches the pill with the next one.
+    const readBase = () => {
+      ZoomUI.getGlobalValue().then((value) => {
+        const next = defaultZoom(value);
+        if (next === base) return;
+        base = next;
+        show();
+        actorOf(win.gBrowser?.selectedBrowser)?.full(
+          win.ZoomManager?.zoom ?? 1,
+          base,
+        );
+      }, () => {});
+    };
+    readBase();
     const onClick = (e: MouseEvent) => {
       e.preventDefault();
       e.stopPropagation();
@@ -175,21 +213,35 @@ export default class HuneZoom extends NoraComponentBase {
       e.preventDefault();
       e.stopPropagation();
     };
-    const progress: TabsProgressListener = {
-      onLocationChange: (_browser, p) => {
-        if (p.isTopLevel) show();
+    // The page's zoom has been applied (the default, or the site's own):
+    // before that, a new page reads 100 % and would flash the pill.
+    const located = {
+      observe(subject: unknown) {
+        if (subject === win.gBrowser?.selectedBrowser) {
+          readBase();
+          show();
+          // A new document has a new actor: it learns the default here.
+          actorOf(win.gBrowser?.selectedBrowser)?.full(
+            win.ZoomManager?.zoom ?? 1,
+            base,
+          );
+        }
       },
     };
     // The page decides between the visual zoom and the window's zoom by the
     // window's level: it is told each time that level changes.
     const onFullZoom = () => {
+      readBase();
       show();
-      actorOf(win.gBrowser?.selectedBrowser)?.full(win.ZoomManager?.zoom ?? 1);
+      actorOf(win.gBrowser?.selectedBrowser)?.full(
+        win.ZoomManager?.zoom ?? 1,
+        base,
+      );
     };
     win.addEventListener(SCALE_EVENT, onScale);
     win.addEventListener("FullZoomChange", onFullZoom);
     win.gBrowser?.tabContainer.addEventListener("TabSelect", onFullZoom);
-    win.gBrowser?.addTabsProgressListener(progress);
+    Services.obs.addObserver(located, "browser-fullZoom:location-change");
     indicator.addEventListener("click", onClick);
     indicator.addEventListener("mousedown", onDown);
     win.addEventListener("aftercustomization", show);
@@ -229,7 +281,7 @@ export default class HuneZoom extends NoraComponentBase {
       win.removeEventListener(SCALE_EVENT, onScale);
       win.removeEventListener("FullZoomChange", onFullZoom);
       win.gBrowser?.tabContainer.removeEventListener("TabSelect", onFullZoom);
-      win.gBrowser?.removeTabsProgressListener(progress);
+      Services.obs.removeObserver(located, "browser-fullZoom:location-change");
       win.removeEventListener("aftercustomization", show);
       menu?.removeEventListener("popupshowing", onShowing);
       if (leaving) win.clearTimeout(leaving);

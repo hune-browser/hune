@@ -5,6 +5,161 @@ What changed in each Hune release, newest first. Written by
 the merged pull requests, then reworded by hand where it helps people. The
 GitHub release and the site's release notes are made from the same text.
 
+## 1.0.2 (2026-12-17)
+
+Hune 1.0.2 brings a Report a problem page, the Arc import, an Interface size setting, and a round of fixes to tabs, split view and full screen.
+
+note: added: A Report a problem page. Open it from the menu, describe what went wrong, add a screenshot if you like, and send it: no GitHub account is needed and nothing leaves your computer until you press Send. The report becomes a public issue a few minutes later. (#186)
+note: added: Import from Arc (experimental). Hune reads Arc's history, spaces, pinned tabs, Favorites and folders from its install on this computer; a folder inside a folder is moved into its top-level folder, and Arc's passwords come through a CSV export. Check the result before you remove Arc. (#170)
+note: added: An Interface size setting in Settings, under Appearance. Choose Like Windows, the default, or a fixed 100, 125, 150, 175 or 200 %, applied at once. A fixed size does not follow Windows and also scales pages; Default zoom stays separate. Before, Hune only followed the Windows scale. (#228)
+note: added: Never sleep for a tab or a folder. Tick it in the tab or folder menu to keep that tab awake; a small dot marks it. (#224)
+note: added: Import from Zen (experimental) keeps its spaces, pinned tabs and folders, and tab groups from Firefox, LibreWolf and Waterfox come in as folders. Folders are one level deep, and tab groups of Chromium browsers are not imported. (#170)
+note: changed: Import lists your default browser and the ones you used most recently first, so the browser you really use is at the top. (#170)
+note: changed: From Chromium browsers Hune imports bookmarks and history. Passwords only come through the CSV export your browser can write, and cookies cannot be imported, so you sign in to your sites again. (#170)
+note: changed: Fill on a split pane now leaves the split. The tabs stay open, next to each other in the same space, as plain tabs, and the one you filled takes the whole window. Before, Fill kept the split and hid the other panes, so the other one was out of reach. (#208)
+note: fixed: Compact mode and the rest of your saved layout are on the window from its first frame. Before, Hune opened with the default layout for a moment after a restart, then switched. (#213)
+note: fixed: Ctrl+K reaches the browser's own search when the command palette is off. Before, it did nothing in full screen and was swallowed in a normal window. (#214)
+note: fixed: A split view's tabs line up with the other tabs in the sidebar. Before, their icons sat 10 pixels to the right, and were clipped in the icons-only sidebar. (#215)
+note: fixed: A click meant to select a tab no longer closes it. In the full sidebar the close button shows after a short rest on the row. In the icons-only sidebar the tab in front shows a close mark after a rest, and other tabs get a small close disc in a corner, like the sleep and sound discs. Before, the button could take the click. (#177)
+note: fixed: Hune's tab sleeping follows the delay and the exceptions set in Settings, and pinned tabs never sleep. Before, tabs could sleep at another moment than Settings said. The browser's own low-memory unloading does not follow the delay and keeps a fixed 30 minutes. (#179)
+note: fixed: A tab inside a folder can be closed again. The x on the tab still puts it to sleep in its folder; Close Tab and Ctrl+W close it, and Ctrl+Shift+T brings it back into the folder. Before, nothing could close it. (#218)
+note: fixed: Picking a tab from another space in tab search switches to that space. Before, Hune stayed in the space you were in. (#220)
+note: fixed: In full screen (F11), a split view shows the selected pane alone, filling the window, and leaving full screen brings the split back. Before, both panes and their tools stayed on screen. (#208)
+note: fixed: The zoom button in the address bar compares pages with your default zoom. Before, with a default of 200 %, every page showed 200 %. (#227)
+note: changed: The update card is smaller and calmer, still at the bottom right: no notes preview, no Later while the download runs, and a failed update says Hune will try again at the next start, with a Try again button. (#236)
+note: changed: In Import, the default browser's tile carries a Default tag, and the outline only marks the browser you have chosen. (#233)
+note: fixed: Tab icons are sharp at fractional interface scales such as 90 %. Before, they were drawn stretched and looked blurry. (#150)
+note: fixed: Right after an import, the address bar completes the sites you type most. Before, it could take a long while to learn them. (#170)
+
+### Codemap
+
+- A health layer (deno task map:health) for what to remove, split, lighten or test
+- An Obsidian vault of Hune's code, and issues that name their files
+
+### Design
+
+- Refresh the README banner with Gecko (#194)
+
+### Feat
+
+- A release page for about:whatsnew: typed notes, signed links, day and night (#182) (#221)
+- Report a problem page that sends through the Hune reports relay (#24) (#186)
+- Local What's new page after an update (#183)
+
+### Import
+
+- Outline and Default tag on the default browser's tile (#230) (#233)
+- Arc, Zen and every browser's structure; default and recent browsers first; frecency after an import (#80, #171, #127) (#170)
+
+### Repo
+
+- One design folder (design/brand, design/refonte), a quick start and PR rules in CONTRIBUTING, labels and milestone copied from the linked issue (#163)
+
+### Session-smoke
+
+- Open its tab with WebDriver:NewWindow; portable on every gecko change on main
+
+### Spaces
+
+- Picking a tab of another space switches to its space (#219) (#220)
+
+### Tabs
+
+- The row's x fades out again, its visibility waits for the fade (#138) (#245)
+- The close button shows after a short rest on the row (#138) (#177)
+- "Never sleep" on a tab and on a folder (#223) (#224)
+- Closing a tab inside a folder removes it (#217) (#218)
+- Sleeping follows the Settings delay and exceptions; pinned tabs never sleep (#135) (#179)
+
+### Zoom
+
+- The default zoom of Settings is the page's normal state (#226) (#227)
+- A site that takes Ctrl+wheel keeps it (#172) (#176)
+
+### Other changes
+
+- Release notes for Hune 1.0.2 in all 12 languages; save only the user's language (#244)
+- Tab icons: sharp favicons at fractional scales (0.9) (#150)
+- Update card: shorter, neutral, no Later while installing, Try again on failure (#236)
+- Interface size setting and a screen size and scale QA matrix (#225) (#228)
+- Split view: leave the split alone in full screen, one pane fills the card (#185) (#208)
+- Split view tabs line up with loose tabs in the sidebar (#161) (#215)
+- Full screen: Ctrl+K with the palette off leaves it to Firefox (#214)
+- Compact mode is on a window from its first frame (#125) (#213)
+- Full screen: Ctrl+T, Ctrl+L and Ctrl+K leave full screen (#137) (#178)
+- Review follow-ups for #163: no auto-enabled plugin, best-effort label copy, tokens source of truth, wording (#166)
+- README media: GIFs recorded with the real cursor and keyboard, 15 fps, cropped to the window, rounded corners
+- QA docs-video: compact mode with Ctrl+B, the cursor resting on the page; the sidebar's state read at each step
+- QA docs-video: after Hide the sidebar the cursor crosses the sidebar, which stays shown until the pointer leaves it
+- QA docs-video: the layout menu opened at the sidebar's right edge, so Hide the sidebar is picked off the sidebar
+- QA docs-video: lossless clips, the cursor's path logged with Unix times, MouseKeys on, edge lines lighter or far apart, http typed
+- QA docs-video: 30 fps, crop from the client area, edge lines over 85 %, the drag held at half a row, http pages typed
+- QA docs-video: real cursor and keys, 60 fps grab times kept, crop to the window's visible frame checked at every edge
+- SignPath application: 1.0.1, Firefox 162, the triggers and the approvals as they are now
+
+### Behind the scenes
+
+- ci: Audit the workflows and name them by purpose (#181) (#204)
+- ci: The HKCU snapshot leaves out Windows' own AppX class registrations (#211)
+- ci: Bump anthropics/claude-code-action (#200)
+- ci: The actions group of main (checkout v7, cache v6, artifacts v7 and v8, claude-code-action, signpath v3.2) (#175)
+- ci: Review every pull request without a label; docs: labelling pull requests (#162)
+- ci: The code map picks a PR's QA checks, comments on it and gates code health (#146)
+- ci: Measure flakes, cheap gate on every push, safe caches, workflow tests
+- docs: Fill the flake Results of ci-rules.md with measured rates (#145) (#207)
+- docs: Always show the rendered result in the PR template (#192)
+- docs: Code map in CI rules, handoff for the Wednesday restart (#148)
+- docs: The SignPath Foundation declined (2026-12-13); the options to sign
+- qa: The Icons row is the last row; the capability note is the card's footer (rc14-import-icons) (#246)
+- qa: Rc18-fades reads the fade the CSS defines, not the frames a loaded runner paints (#167) (#235)
+- qa: Video-click, one real click is one click (#196) (#210)
+- qa: Urlbar-typed waits for the field before clicking (#198) (#199)
+- qa: Wait for the first-run welcome tab instead of racing it; CI rules
+- readme: Link to the LinkedIn page (#158)
+- readme: Crop the 2 px edge line at the top of the window stills
+
+### Pull requests
+
+- CI: code map picks QA checks, comments on PRs, gates code health (#146)
+- Docs: code map in CI rules, handoff for the Wednesday restart (#148)
+- Tab icons: sharp favicons at fractional scales (0.9) (#150)
+- README: link to the LinkedIn page (#158)
+- ci: review every pull request without a label; docs: labelling pull requests (#162)
+- repo: one design folder, a quick start for contributors, labels copied from the linked issue (#163)
+- ci: fixes from the review of #163 (#166)
+- Import: Arc, Zen and every browser's structure; default and recent browsers first; frecency after an import (#80, #171, #127) (#170)
+- ci: the actions group of main (checkout v7, cache v6, artifacts v7 and v8, claude-code-action, signpath v3.2) (#175)
+- zoom: a site that takes Ctrl+wheel keeps it (#172) (#176)
+- tabs: the close button shows after a short rest on the row (#138) (#177)
+- full screen: Ctrl+T, Ctrl+L and Ctrl+K leave full screen (#137) (#178)
+- tabs: sleeping follows the Settings delay and exceptions; pinned tabs never sleep (#135) (#179)
+- feat: local What's new page after an update (#183)
+- feat: Report a problem page that sends through the Hune reports relay (#24) (#186)
+- docs: always show the rendered result in the PR template (#192) (#193)
+- design: refresh the README banner with Gecko (#194) (#195)
+- qa: urlbar-typed waits for the field before clicking (#198) (#199)
+- ci: bump anthropics/claude-code-action from 1.0.296 to 1.0.298 in the actions group (#200)
+- ci: audit the workflows and name them by purpose (#181) (#204)
+- docs: fill the flake Results of ci-rules.md (#145) (#207)
+- split view: leave the split alone in full screen, one pane fills the card (#185) (#208)
+- qa: video-click, one real click is one click (#196) (#210)
+- ci: the HKCU snapshot leaves out Windows' own AppX class registrations (#211)
+- Compact mode is on a window from its first frame (#125) (#213)
+- full screen: Ctrl+K with the palette off leaves it to Firefox (#214)
+- Split view tabs line up with loose tabs in the sidebar (#161) (#215)
+- tabs: closing a tab inside a folder removes it (#217) (#218)
+- Tab search: a tab of another space brings its space (#219) (#220)
+- feat: a release page for about:whatsnew: typed notes, signed links, day and night (#182) (#221)
+- tabs: "Never sleep" on a tab and on a folder (#223) (#224)
+- Zoom: the default zoom of Settings is the page's normal state (#226) (#227)
+- Interface size setting and a screen size and scale QA matrix (#225) (#228)
+- Import: outline and Default tag on the default browser's tile (#230) (#233)
+- qa: make rc18-fades independent of the runner's frame rate (#235)
+- Update card: shorter, neutral, no Later while installing (#236)
+- Release notes for Hune 1.0.2 in all 12 languages; save only the user's language (#244)
+- tabs: the row's x fades out again (regression of #177) (#245)
+- QA: the Icons row is the last row, the capability note is the card's footer (#246)
+
 ## 1.0.1 (2026-12-13)
 
 Hune 1.0.1 moves Hune to Firefox 162.0 and Floorp 12.21.5. Nothing else changes: same interface, same settings, same profile.

@@ -447,10 +447,6 @@
   --hune-pane-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5l-4.5 4.5M2.5 13.5 7 9'/%3E%3C/svg%3E");
 }
 
-:root[hune-theme] .hune-pane-fill[aria-pressed] {
-  --hune-pane-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13.5 6.5h-4v-4M2.5 9.5h4v4M9.5 6.5 14 2M6.5 9.5 2 14'/%3E%3C/svg%3E");
-}
-
 :root[hune-theme] .hune-pane-out {
   --hune-pane-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M4 4l8 8M12 4l-8 8'/%3E%3C/svg%3E");
 }
@@ -482,20 +478,28 @@
   margin-inline-start: 6px;
 }
 
-/* One pane fills the split; the others and the dividers wait. */
-:root[hune-theme] #tabbrowser-tabpanels[hune-pane-maximized] > .split-view-panel:not([hune-max]),
-:root[hune-theme] #tabbrowser-tabpanels[hune-pane-maximized] > :is(.floorp-split-handle, splitter) {
+/* Full screen (#185): the selected pane alone fills the page card, without the
+   split's tools, grips or dividers. Only CSS (the class names of the
+   engine's split view are matched by a part, not spelled out: hune/residue
+   counts every name): the split itself is left as it
+   is, so leaving full screen brings every pane back and nothing in the
+   session changes. */
+:root[hune-theme]:is([sizemode="fullscreen"], [inDOMFullscreen]) #tabbrowser-tabpanels > .split-view-panel:not([hune-active]),
+:root[hune-theme]:is([sizemode="fullscreen"], [inDOMFullscreen]) #tabbrowser-tabpanels > :is([class*="split-handle"], [class*="grid-handle"], splitter),
+:root[hune-theme]:is([sizemode="fullscreen"], [inDOMFullscreen]) #tabbrowser-tabpanels > .split-view-panel > :is(.hune-pane-tools, [class*="drag-grip"]) {
   visibility: collapse !important;
   display: none !important;
 }
 
-:root[hune-theme] #tabbrowser-tabpanels[hune-pane-maximized] > .split-view-panel[hune-max] {
+:root[hune-theme]:is([sizemode="fullscreen"], [inDOMFullscreen]) #tabbrowser-tabpanels > .split-view-panel[hune-active] {
   flex: 1 1 auto !important;
   width: auto !important;
   max-width: none !important;
   height: auto !important;
   max-height: none !important;
   grid-area: 1 / 1 / -1 / -1 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
 }
 
 /* ------------------------------------------------------------ glance */
@@ -740,20 +744,31 @@
   transition: opacity 140ms var(--hune-ease-fade);
 }
 
-:root[hune-theme] #nav-bar :is(#back-button, #forward-button) {
+/* Not on the window's start either (#260): back and forward folding while
+   the top bar was first laid out slid the address field at every launch. */
+:root[hune-theme][hune-fades] #nav-bar :is(#back-button, #forward-button) {
   transition: opacity 140ms var(--hune-ease-fade), max-width 140ms var(--hune-ease-fade),
     padding 140ms var(--hune-ease-fade), margin 140ms var(--hune-ease-fade),
     visibility 0s linear 0s;
 }
 
-:root[hune-theme] #nav-bar :is(#back-button, #forward-button)[disabled="true"] {
+:root[hune-theme][hune-fades] #nav-bar :is(#back-button, #forward-button)[disabled="true"] {
   transition: opacity 140ms var(--hune-ease-fade), max-width 140ms var(--hune-ease-fade),
     padding 140ms var(--hune-ease-fade), margin 140ms var(--hune-ease-fade),
     visibility 0s linear 140ms;
 }
 
 :root[hune-theme] #vertical-tabs .tabbrowser-tab .tab-close-button {
-  transition: opacity 140ms var(--hune-ease-fade), visibility 140ms var(--hune-ease-fade);
+  /* Leaving the row: the x fades out, then stops being a target (sidebar.css
+     hides it with visibility, which must wait for the fade). */
+  transition: opacity 140ms var(--hune-ease-fade), visibility 0s linear 140ms;
+}
+
+/* Hovered: the x shows after --hune-close-delay-row, so a click meant for
+   the row cannot land on it (#138). */
+:root[hune-theme] #vertical-tabs .tabbrowser-tab:hover .tab-close-button {
+  transition: opacity 140ms var(--hune-ease-fade) var(--hune-close-delay-row),
+    visibility 0s linear var(--hune-close-delay-row);
 }
 
 :root[hune-theme] #vertical-tabs .tabbrowser-tab:not([selected], :hover) .tab-close-button {

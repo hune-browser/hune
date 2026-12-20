@@ -11,7 +11,7 @@
 //
 //   deno run -A hune/release.ts keygen                 # prints a new key pair
 //   deno run -A hune/release.ts manifest <version> <file>... > body.json
-//   HUNE_RELEASE_KEY=... deno run -A hune/release.ts sign body.json [--notes <tag message file>] > hune-release.json
+//   HUNE_RELEASE_KEY=... deno run -A hune/release.ts sign body.json [--notes <tag message file>] [--previous <tag>] [--run <id>] [--repo <owner/name>] > hune-release.json
 //   deno run -A hune/release.ts verify hune-release.json <public-key-b64>
 //   deno run -A hune/release.ts files <version> <Hune folder> <out folder>
 //   deno run -A hune/release.ts rollout hune-release.json <0-100> > body.json
@@ -29,7 +29,12 @@
 // `sign --notes` adds the release's short notes, shown in the browser's
 // update card (docs/auto-update.md): lines `note: <text>` of the tag's
 // message in English, `note.fr: <text>` in French (any two-letter
-// language), at most 4 per language of at most 140 characters each.
+// language), at most 4 per language of at most 140 characters each. A line
+// `note: fixed: <sentence> (#123)` (security, fixed, added, changed or
+// removed; the issue is optional) is also a typed line of `changes`, which
+// the What's new page groups by type (at most 30 per language, 400
+// characters); `notes` is then made from the first four. `--previous` and
+// `--run` (the workflow run's id) add the page's three signed links.
 //
 // `files` writes the per-file set for updates that download only changed
 // files (docs/releases.md): every file of the folder compressed on its own
@@ -43,12 +48,17 @@ import * as path from "@std/path";
 import { existsSync } from "@std/fs";
 import { PACK_LIST, parsePackList } from "./chrome/modules/HunePacksCore.mjs";
 import {
+  CHANGE_TYPES,
+  type ChangeLine,
+  type ChangeLinks,
   type IndexFile,
   NOTES_MAX_CHARS,
   NOTES_MAX_LINES,
   parseIndex,
+  type ReleaseChanges,
   type ReleaseIndex,
   safeRelativePath,
+  validChanges,
   validNotes,
 } from "./chrome/modules/HuneUpdateCore.mjs";
 import { collect, securityReasons } from "./notes.ts";
@@ -74,6 +84,8 @@ export interface ReleaseBody {
   seq?: number;
   /** What changed, a few short lines per language (notesFromTag). */
   notes?: Record<string, string[]>;
+  /** What the What's new page shows: typed lines and three links. */
+  changes?: ReleaseChanges;
 }
 
 /**
@@ -319,6 +331,164 @@ export function notesFromTag(
   return notes;
 }
 
+/** Where a release lives on GitHub: the three links of its What's new page. */
+export function releaseLinks(
+  slug: string,
+  version: string,
+  previous?: string,
+  runId?: string,
+): ChangeLinks {
+  const base = `https://github.com/${slug}`;
+  const links: ChangeLinks = { release: `${base}/releases/tag/v${version}` };
+  if (runId) links.run = `${base}/actions/runs/${runId}`;
+  const prev = (previous ?? "").replace(/^v/, "");
+  if (prev && prev !== "-") {
+    links.compare = `${base}/compare/v${prev}...v${version}`;
+  }
+  return links;
+}
+
+/** Which lines the update card keeps when it can show only four. */
+const CARD_ORDER = ["security", "added", "changed", "fixed", "removed"];
+
+/**
+ * At most four lines for the update card, one type after the other
+ * (CARD_ORDER), so a long list shows its spread; cut by characters, never
+ * through a surrogate pair.
+ */
+function cardLines(list: ChangeLine[]): string[] {
+  const queues = CARD_ORDER.map((type) => list.filter((l) => l.type === type));
+  const cut = (full: string) => {
+    // The card is short: the first sentence of a longer text.
+    const text = full.split(". ")[0].replace(/[.]$/, "");
+    if (text.length <= NOTES_MAX_CHARS) return text;
+    const chars = [...text];
+    while (chars.join("").length > NOTES_MAX_CHARS - 1) chars.pop();
+    const head = chars.join("");
+    const space = head.lastIndexOf(" ");
+    return `${space > 40 ? head.slice(0, space) : head}…`;
+  };
+  const out: string[] = [];
+  while (out.length < NOTES_MAX_LINES && queues.some((q) => q.length)) {
+    for (const q of queues) {
+      const line = q.shift();
+      if (line && out.length < NOTES_MAX_LINES) out.push(cut(line.text));
+    }
+  }
+  return out;
+}
+
+const TYPED = new RegExp(
+  String.raw`^(${CHANGE_TYPES.join("|")})\s*:\s*(.+?)(?:\s*\(#(\d+)\))?\s*$`,
+  "i",
+);
+
+/** The languages of the build's own notes that a manifest lacks. */
+export function missingNoteLanguages(
+  build: string[],
+  manifest: string[],
+): string[] {
+  return build.filter((l) => !manifest.includes(l));
+}
+
+/**
+ * What a tag message gives the manifest. A line `note: <type>: <sentence>
+ * (#123)` (type: security, fixed, added, changed or removed; the issue is
+ * optional; `note.fr:` for French) becomes a typed line of `changes`; a
+ * plain `note: <text>` stays a plain line, shown as "changed" on the page.
+ * `notes`, the update card's list of at most 4 short lines, is always there
+ * when there is a note (Hune 1.0.1 and earlier refuse a manifest whose
+ * notes are not plain strings, and show them as they are): with typed
+ * lines it is made from them, a few of each type (cardLines).
+ */
+export function releaseNotesFromTag(
+  message: string,
+  links?: ChangeLinks,
+): { notes?: Record<string, string[]>; changes?: ReleaseChanges } {
+  const lines: Record<string, ChangeLine[]> = {};
+  let typed = false;
+  for (const line of message.split(/\r?\n/)) {
+    const m = /^note(?:\.([a-z]{2}))?:\s*(.*?)\s*$/i.exec(line);
+    if (!m) continue;
+    if (!m[2]) throw new Error(`empty "${line.trim()}" in the tag message`);
+    const lang = (m[1] ?? "en").toLowerCase();
+    const t = TYPED.exec(m[2]);
+    if (!t && CHANGE_TYPES.includes(m[2].replace(/:$/, "").toLowerCase())) {
+      throw new Error(`empty "${line.trim()}" in the tag message`);
+    }
+    if (t) typed = true;
+    (lines[lang] ??= []).push(
+      t
+        ? {
+          type: t[1].toLowerCase(),
+          text: t[2],
+          ...(t[3] ? { issue: Number(t[3]) } : {}),
+        }
+        : { type: "changed", text: m[2] },
+    );
+  }
+  const changes: ReleaseChanges = {};
+  if (links && Object.keys(links).length) changes.links = links;
+  let notes = typed ? undefined : notesFromTag(message);
+  if (typed) {
+    changes.lines = lines;
+    notes = {};
+    for (const [lang, list] of Object.entries(lines)) {
+      notes[lang] = cardLines(list);
+    }
+    if (!validNotes(notes)) {
+      throw new Error(
+        `release notes refused: ${
+          JSON.stringify(notes)
+        } (an English "note:" line is needed; at most ${NOTES_MAX_LINES} lines of ${NOTES_MAX_CHARS} characters per language, plain text)`,
+      );
+    }
+  }
+  if (Object.keys(changes).length && !validChanges(changes)) {
+    throw new Error(
+      `release changes refused: ${
+        JSON.stringify(changes)
+      } (an English "note:" line is needed; at most 30 lines of 400 characters per language, plain text, a type among ${
+        CHANGE_TYPES.join(", ")
+      })`,
+    );
+  }
+  return {
+    ...(notes ? { notes } : {}),
+    ...(Object.keys(changes).length ? { changes } : {}),
+  };
+}
+
+/**
+ * The release's notes inside the build itself (chrome/modules/
+ * HuneReleaseNotes.mjs, written by `deno task release`): an install that
+ * updated from a version which did not save the signed notes (Hune 1.0.1)
+ * still opens a What's new page with them. It has no workflow run link
+ * (the run does not exist yet); the signed notes, when saved, win.
+ */
+export function embeddedNotesModule(
+  version: string,
+  date: string,
+  message: string,
+  slug: string,
+  previous?: string,
+): string {
+  const { notes, changes } = releaseNotesFromTag(
+    message,
+    releaseLinks(slug, version, previous),
+  );
+  const value = { version, date, ...(notes ? { notes } : {}), changes };
+  return `// SPDX-License-Identifier: MPL-2.0
+// @ts-nocheck: plain JavaScript for Gecko
+//
+// What's new in this very build: written by \`deno task release\` from the
+// release's notes file (docs/releases.md), read by pages/whatsnew.js when
+// no signed notes were saved by the updater.
+
+export const RELEASE_NOTES = ${JSON.stringify(value, null, 2)};
+`;
+}
+
 async function main(args: string[]): Promise<number> {
   const [cmd, ...rest] = args;
   if (cmd === "keygen") {
@@ -372,19 +542,65 @@ async function main(args: string[]): Promise<number> {
     console.log(initialRollout(rest[0], message, security));
     return 0;
   }
-  if (
-    cmd === "sign" &&
-    (rest.length === 1 || (rest.length === 3 && rest[1] === "--notes"))
-  ) {
+  if (cmd === "sign" && rest.length >= 1) {
+    const [file, ...opts] = rest;
+    const flags: Record<string, string> = {};
+    for (let i = 0; i < opts.length; i += 2) {
+      if (
+        !["--notes", "--previous", "--run", "--repo"].includes(opts[i]) ||
+        opts[i + 1] === undefined
+      ) {
+        console.error(`sign: not understood: ${opts[i]}`);
+        return 2;
+      }
+      flags[opts[i]] = opts[i + 1];
+    }
     const secret = Deno.env.get("HUNE_RELEASE_KEY");
     if (!secret) {
       console.error("HUNE_RELEASE_KEY is not set");
       return 2;
     }
-    const body = JSON.parse(await Deno.readTextFile(rest[0])) as ReleaseBody;
-    if (rest[2]) {
-      const notes = notesFromTag(await Deno.readTextFile(rest[2]));
-      if (notes) body.notes = notes;
+    const body = JSON.parse(await Deno.readTextFile(file)) as ReleaseBody;
+    // The links of the What's new page are signed with the rest: they are
+    // built from the version, the repository and the workflow run, never
+    // typed in a tag message.
+    const links = flags["--run"] || flags["--previous"]
+      ? releaseLinks(
+        flags["--repo"] ?? Deno.env.get("GITHUB_REPOSITORY") ??
+          "hune-browser/hune",
+        body.version,
+        flags["--previous"],
+        flags["--run"],
+      )
+      : undefined;
+    const { notes, changes } = releaseNotesFromTag(
+      flags["--notes"] ? await Deno.readTextFile(flags["--notes"]) : "",
+      links,
+    );
+    if (notes) body.notes = notes;
+    if (changes) body.changes = changes;
+    const have = Object.keys(changes?.lines ?? body.changes?.lines ?? {});
+    console.error(
+      `notes languages in the manifest: ${have.join(", ") || "none"}`,
+    );
+    const built = (await import("./chrome/modules/HuneReleaseNotes.mjs"))
+      .RELEASE_NOTES as {
+        version: string;
+        changes?: { lines?: Record<string, unknown> };
+      };
+    if (built.version === body.version) {
+      const missing = missingNoteLanguages(
+        Object.keys(built.changes?.lines ?? {}),
+        have,
+      );
+      if (missing.length) {
+        console.error(
+          `sign: the manifest has no notes in ${
+            missing.join(", ")
+          }, the build's own notes have them: the tag message lacks the note.<lang> lines of gecko/docs/notes-${body.version}.md`,
+        );
+        return 1;
+      }
     }
     console.log(
       JSON.stringify(await sign(stampSeq(body), decodeBase64(secret)), null, 2),
@@ -412,7 +628,7 @@ async function main(args: string[]): Promise<number> {
     return ok ? 0 : 1;
   }
   console.error(
-    "usage: release.ts keygen | manifest <version> [--rollout <0-100>] <file>... | sign <body.json> [--notes <tag message file>] | verify <release.json> <public-key> | files <version> <Hune folder> <out folder> | rollout <release.json> <0-100> | initial-rollout <version> [tag message file] [<previous tag or -> <ref>]",
+    "usage: release.ts keygen | manifest <version> [--rollout <0-100>] <file>... | sign <body.json> [--notes <tag message file>] [--previous <tag>] [--run <id>] [--repo <owner/name>] | verify <release.json> <public-key> | files <version> <Hune folder> <out folder> | rollout <release.json> <0-100> | initial-rollout <version> [tag message file] [<previous tag or -> <ref>]",
   );
   return 2;
 }

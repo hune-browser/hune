@@ -45,7 +45,7 @@ Everything a script can see was checked on 2026-12-05
 **Option A: the CI build (recommended).**
 
 1. Open https://github.com/hune-browser/hune/actions and the workflow
-   "Hune Gecko: Windows portable": the last successful run on the `gecko`
+   "Windows package and smoke": the last successful run on the `gecko`
    branch. Sign in to GitHub: artifacts download only for a signed-in
    account. Artifacts are kept 14 days (3 before run 8).
 2. At the bottom, under *Artifacts*: download
@@ -447,7 +447,7 @@ a person can see:
          Choosing Hune there for HTTPS is up to you; if you do, a link
          clicked in another app opens in Hune.
 6. *Paramètres* > *Applications* > *Applications installées*.
-   - [ ] "Hune", "Flukx Studio", version `1.0.1`, Hune's icon.
+   - [ ] "Hune", "Flukx Studio", version `1.0.2`, Hune's icon.
 7. Upgrade: open a few tabs and add a bookmark, close Hune, run the same
    setup again (or a newer one); if the mode is asked, "Installer
    seulement pour moi".

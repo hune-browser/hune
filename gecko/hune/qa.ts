@@ -31,6 +31,10 @@
 //               theme: loaded, 0 console errors from Hune, a screenshot.
 //   onboarding  welcome's language follows the system; "nl" falls back to
 //               English pages; the first space is named in the language.
+//   import-autofill, import-zen-spaces  #127, #171: after an import "m"
+//               autofills the site typed most; Zen spaces, folders (one
+//               level) and essentials come in; old browsers wait behind
+//               "Show all browsers" (qa-import-structure.ts).
 //   onboarding-fit, import-progress, import-favicons, engines-logos, engines-brands,
 //   onboarding-spaces, onboarding-language   the first launch tour and the
 //               importer (v0.9 P1): every step fits with no scroll, no
@@ -55,6 +59,9 @@
 //               included; every surface of a private window (address field
 //               and results, tab row, menus, find bar, status line, dialogs,
 //               DevTools) dark by day and by night (hune/qa-private.ts).
+//   tab-search-space  #219: a tab picked from another space through the
+//               address bar "switch to tab" path is selected and its space
+//               shown (normal, pinned and folder tabs; hune/qa-rc10spaces.ts).
 //   spaces-rc10, private-spaces   RC10 spaces (docs/prd-rc10.md, B): the
 //               space card's three colours and angle kept on the space, the
 //               glow on its own switch, the New tab row in a blue space's
@@ -137,6 +144,9 @@
 //               far below the threshold; the tab in front and a tab used a
 //               moment ago stay awake (v0.9 behaviour test, defect 3,
 //               hune/qa-sleep.ts).
+//   never-sleep a tab and a folder marked "Never sleep" from their menus stay
+//               loaded while an unmarked tab sleeps; the marks and the checked
+//               entry survive a restart (#223, hune/qa-never-sleep.ts).
 //   spaces-locale  hot language changes in two spaces keep every tab in its
 //               own space (v0.9 behaviour test, defect 4, hune/qa-spaces.ts).
 //   newtab-links five pages visited once each, with no bookmark, all show as
@@ -166,13 +176,18 @@
 //               window's width, the gaps at any width, responsive mode
 //               leaving nothing, icon plates at night, icons fetched in the
 //               background, no hover under a menu, pages following the theme.
+//   startup-frames  a relaunched window in its saved layout from its first
+//               visible frame: bookmarks bar, icons only, compact "full" top
+//               bar (#260, #258, hune/qa-startframes.ts).
+//   split-fullscreen  #185: in full screen the selected split pane alone, the
+//               split kept; "Fill the split" leaves it (hune/qa-geometry.ts).
 //   compact-margins, split-symmetry, folder-corners  geometry after the
 //               RC7 test (hune/qa-geometry.ts): the page card a gap from
 //               every side in each compact mode and back where it was after
 //               a walk through the modes, no strip left by a hidden
 //               bookmarks bar, split panes as symmetric cards,
 //               an open folder's rounded box and its icons-only tile.
-//   urlbar-outline, compact-start, reload-place, icons-motion,
+//   urlbar-outline, compact-start, compact-restore, reload-place, icons-motion,
 //   extensions-unpinned, bookmark-icons  the top bar, compact layout,
 //               extensions and favicons after the RC9 test (RC10, agent C,
 //               hune/qa-rc10c.ts): one outline round the address results
@@ -181,11 +196,13 @@
 //               hidden; Settings' reload button place; icons only sliding in
 //               and out; no extension pinned; nameless bookmarks square and
 //               a plate only under dark icons at night.
-//   folder-close-keeps, folder-selected, split-layouts  Thomas's RC9 test
-//               (RC10, agent D, hune/qa-rc10d.ts): a folder's tab closed by
-//               the user stays in it asleep, "Delete tab" closes it; one
+//   folder-tab-close, folder-selected, split-layouts  Thomas's RC9 test
+//               (RC10, agent D, hune/qa-rc10d.ts): a folder tab: x sleeps, Ctrl+W closes
+//               like any tab (#217); one
 //               selected pill in the folder's hue; the split's columns,
 //               rows and grid chooser.
+//   split-tabs  a split's tabs in the tab list (hune/qa-splittabs.ts, #161):
+//               favicons on the loose tabs' column, card inside the list.
 //   labels-after-toggle, space-arrow, narrow-sidebar, compact-rings,
 //   compact-float  Thomas's RC12 test (RC13, hune/qa-rc13.ts): the
 //               sidebar's words and icons drawn within 500 ms of every
@@ -201,6 +218,11 @@
 //               band in icons only (U3); the top bar pushing the page card
 //               flat (U4); a tab dropped on an open folder goes in (U5); no
 //               rule above the History submenu's first item (U6).
+//   tab-close-delay  #138 (hune/qa-close-delay.ts): icons only, the front
+//               tab's favicon turns into an x after --hune-close-delay, the
+//               others get a close chip in the corner (a click too soon
+//               selects the tab), clear of the sleep and sound badges, left
+//               to right and right to left; the full list's 150 ms wait.
 //   icons-peek  Thomas's RC14 test (hune/qa-rc14.ts): icons only in compact
 //               mode, the column pushing the page is the icons-only
 //               sidebar's box (width, edge, page card, pills) with the same
@@ -257,6 +279,10 @@
 //               full sidebar's rows 4 px apart, a folder's plate as far
 //               from its neighbours, the plate's inside and icons only as
 //               they were; night and day shots.
+//   fullscreen-keys  #137: in the window's full screen Ctrl+T and Ctrl+K bring
+//               the window back and then act (the launcher's field is shown
+//               and focused); Ctrl+L stays in full screen with the field
+//               shown (hune/qa-rc17urlbar.ts).
 //   urlbar-typed, zoom-pill-shown, icon-fade  Thomas's RC16 test (RC17,
 //               hune/qa-rc17urlbar.ts): the address field and the words
 //               typed in it painted sharp above their results in compact
@@ -276,6 +302,13 @@
 //               selected tab shows nothing else of it in icons only; the
 //               site panel's rows, buttons and back button small; the
 //               private window's icon (hune.exe's group 5) Hune's own.
+//   video-click  one click is one click (issue #196, hune/qa-click.ts), real
+//               Windows clicks on CI: single clicks on a div and a playing
+//               video, each toggling full screen on dblclick as YouTube
+//               does, give one click of detail 1 each and no dblclick: in
+//               the sidebar layout, each click bringing the window back
+//               from behind another one, in compact mode, on a page
+//               enlarged by Hune's zoom, and in full screen.
 //   update-popup  the in-app update end to end on a scratch copy (Windows,
 //               hune/qa-update.ts): a local update server and a throwaway
 //               key; a tampered manifest and a tampered file refused
@@ -402,6 +435,10 @@ import {
   checkOnboardingRings,
   checkOnboardingSpaces,
 } from "./qa-onboarding.ts";
+import {
+  checkImportAutofill,
+  checkImportZenSpaces,
+} from "./qa-import-structure.ts";
 import { checkPacks, checkPacksDownload } from "./qa-packs.ts";
 import {
   checkPrivateFavicon,
@@ -432,17 +469,20 @@ import {
   checkSitesTheme,
   checkWindowDefault,
 } from "./qa-rc6layout.ts";
+import { checkStartupFrames } from "./qa-startframes.ts";
 import {
   checkCompactMargins,
   checkFolderCorners,
+  checkSplitFullscreen,
   checkSplitHandles,
   checkSplitSymmetry,
 } from "./qa-geometry.ts";
 import {
-  checkFolderCloseKeeps,
   checkFolderSelected,
+  checkFolderTabClose,
   checkSplitLayouts,
 } from "./qa-rc10d.ts";
+import { checkSplitTabs } from "./qa-splittabs.ts";
 import { startGuard } from "./qa-sandbox.ts";
 import {
   checkCompactReveal,
@@ -463,6 +503,8 @@ import {
 } from "./qa-startup.ts";
 import { checkFolders } from "./qa-folders.ts";
 import { checkTabSleep } from "./qa-sleep.ts";
+import { checkNeverSleep } from "./qa-never-sleep.ts";
+import { checkSleepingTabs } from "./qa-sleeping-tabs.ts";
 import {
   checkFoldersRc5,
   checkLauncherSearch,
@@ -482,11 +524,19 @@ import {
   checkTabsRc6,
   checkUndoToast,
 } from "./qa-rc6sidebar.ts";
+import { checkTabCloseDelay } from "./qa-close-delay.ts";
+import { checkZoomSiteOwns } from "./qa-zoom-site.ts";
+import { checkZoomDefault } from "./qa-zoom-default.ts";
 import { checkBudget } from "./qa-budget.ts";
 import { checkPrivateSurfaces } from "./qa-private.ts";
-import { checkPrivateSpaces, checkSpacesRc10 } from "./qa-rc10spaces.ts";
+import {
+  checkPrivateSpaces,
+  checkSpacesRc10,
+  checkTabSearchSpace,
+} from "./qa-rc10spaces.ts";
 import {
   checkBookmarkIcons,
+  checkCompactRestore,
   checkCompactStart,
   checkExtensionsUnpinned,
   checkIconsMotion,
@@ -535,7 +585,11 @@ import {
   checkRc19SitePanel,
 } from "./qa-rc19.ts";
 import { checkUpdatePopup } from "./qa-update.ts";
+import { checkScaleWarning } from "./qa-scale-warning.ts";
+import { checkInterfaceScale } from "./qa-scale.ts";
+import { checkVideoClick } from "./qa-click.ts";
 import {
+  checkFullscreenKeys,
   checkIconFade,
   checkUrlbarTyped,
   checkZoomPillShown,
@@ -565,6 +619,8 @@ export * from "./qa-sidebar.ts";
 export * from "./qa-chrome.ts";
 export * from "./qa-folders.ts";
 export * from "./qa-sleep.ts";
+export * from "./qa-never-sleep.ts";
+export * from "./qa-sleeping-tabs.ts";
 export * from "./qa-rc5tabs.ts";
 export * from "./qa-rc6sidebar.ts";
 export * from "./qa-spaces.ts";
@@ -583,9 +639,11 @@ export * from "./qa-rc16.ts";
 export * from "./qa-rc16misc.ts";
 export * from "./qa-rc17spacing.ts";
 export * from "./qa-rc17urlbar.ts";
+export * from "./qa-scale.ts";
 export * from "./qa-rc18.ts";
 export * from "./qa-rc19.ts";
 export * from "./qa-update.ts";
+export * from "./qa-click.ts";
 export * from "./qa-rules.ts";
 
 /** Runs a command once and describes it as a check result. */
@@ -761,6 +819,8 @@ async function main(): Promise<void> {
     await go("onboarding", (d, f) => checkOnboarding(bin, d, f));
     await go("onboarding-fit", (d, f) => checkOnboardingFit(bin, d, f));
     await go("import-progress", (d, f) => checkImportProgress(bin, d, f));
+    await go("import-autofill", (d, f) => checkImportAutofill(bin, d, f));
+    await go("import-zen-spaces", (d, f) => checkImportZenSpaces(bin, d, f));
     await go("import-favicons", (d, f) => checkImportFavicons(bin, d, f));
     await go("rc10-import", (d, f) => checkRc10Import(bin, d, f));
     await go(
@@ -819,6 +879,7 @@ async function main(): Promise<void> {
     await go("private-surfaces", (d, f) => checkPrivateSurfaces(bin, d, f));
     await go("spaces-rc10", (d, f) => checkSpacesRc10(bin, d, f));
     await go("private-spaces", (d, f) => checkPrivateSpaces(bin, d, f));
+    await go("tab-search-space", (d, f) => checkTabSearchSpace(bin, d, f));
     await go("zoom-pill", (d, f) => checkZoomPill(bin, d, f));
     await go("shortcuts", (d, f) => checkShortcuts(bin, d, f));
     await go("compact-key", (d, f) => checkCompactKey(bin, d, f));
@@ -837,6 +898,8 @@ async function main(): Promise<void> {
     await go("extensions-empty", (d, f) => checkExtensionsEmpty(bin, d, f));
     await go("folders", (d, f) => checkFolders(bin, d, f));
     await go("tab-sleep", (d, f) => checkTabSleep(bin, d, f));
+    await go("never-sleep", (d, f) => checkNeverSleep(bin, d, f));
+    await go("sleeping-tabs", (d, f) => checkSleepingTabs(bin, d, f));
     await go("folders-rc5", (d, f) => checkFoldersRc5(bin, d, f));
     await go("folder-kept", (d, f) => checkFolderStays(bin, d, f));
     await go("sidebar-rc6", (d, f) => checkSidebarRc6(bin, d, f));
@@ -865,13 +928,16 @@ async function main(): Promise<void> {
     await go("favicons-auto", (d, f) => checkFaviconsAuto(bin, d, f));
     await go("popup-hover", (d, f) => checkPopupHover(bin, d, f));
     await go("sites-theme", (d, f) => checkSitesTheme(bin, d, f));
+    await go("startup-frames", (d, f) => checkStartupFrames(bin, d, f));
     await go("site-panel-http", (d, f) => checkSitePanelHttp(bin, d, f));
     await go("compact-margins", (d, f) => checkCompactMargins(bin, d, f));
     await go("split-handles", (d, f) => checkSplitHandles(bin, d, f));
     await go("split-symmetry", (d, f) => checkSplitSymmetry(bin, d, f));
+    await go("split-fullscreen", (d, f) => checkSplitFullscreen(bin, d, f));
     await go("folder-corners", (d, f) => checkFolderCorners(bin, d, f));
     await go("urlbar-outline", (d, f) => checkUrlbarOutline(bin, d, f));
     await go("compact-start", (d, f) => checkCompactStart(bin, d, f));
+    await go("compact-restore", (d, f) => checkCompactRestore(bin, d, f));
     await go("reload-place", (d, f) => checkReloadPlace(bin, d, f));
     await go("icons-motion", (d, f) => checkIconsMotion(bin, d, f));
     await go(
@@ -879,9 +945,10 @@ async function main(): Promise<void> {
       (d, f) => checkExtensionsUnpinned(bin, d, f),
     );
     await go("bookmark-icons", (d, f) => checkBookmarkIcons(bin, d, f));
-    await go("folder-close-keeps", (d, f) => checkFolderCloseKeeps(bin, d, f));
+    await go("folder-tab-close", (d, f) => checkFolderTabClose(bin, d, f));
     await go("folder-selected", (d, f) => checkFolderSelected(bin, d, f));
     await go("split-layouts", (d, f) => checkSplitLayouts(bin, d, f));
+    await go("split-tabs", (d, f) => checkSplitTabs(bin, d, f));
     await go(
       "labels-after-toggle",
       (d, f) => checkLabelsAfterToggle(bin, d, f),
@@ -907,6 +974,7 @@ async function main(): Promise<void> {
     await go("rc13-zoom", (d, f) => checkRc13Zoom(bin, d, f));
     await go("zoom-pan", (d, f) => checkZoomPan(bin, d, f));
     await go("labels-reveal", (d, f) => checkLabelsReveal(bin, d, f));
+    await go("tab-close-delay", (d, f) => checkTabCloseDelay(bin, d, f));
     await go("folder-plate", (d, f) => checkFolderPlate(bin, d, f));
     await go("folder-band", (d, f) => checkFolderBand(bin, d, f));
     await go("topbar-push", (d, f) => checkTopbarPush(bin, d, f));
@@ -924,8 +992,11 @@ async function main(): Promise<void> {
     await go("zoom-pan-select", (d, f) => checkZoomPanSelect(bin, d, f));
     await go("rc17-spacing", (d, f) => checkRc17Spacing(bin, d, f));
     await go("urlbar-typed", (d, f) => checkUrlbarTyped(bin, d, f));
+    await go("fullscreen-keys", (d, f) => checkFullscreenKeys(bin, d, f));
     await go("zoom-pill-shown", (d, f) => checkZoomPillShown(bin, d, f));
     await go("icon-fade", (d, f) => checkIconFade(bin, d, f));
+    await go("interface-scale", (d, f) => checkInterfaceScale(bin, d, f));
+    await go("scale-warning", (d, f) => checkScaleWarning(bin, d, f));
     await go("rc14-import-icons", (d, f) => checkRc14ImportIcons(bin, d, f));
     await go("rc14-space-wheel", (d, f) => checkRc14SpaceWheel(bin, d, f));
     await go(
@@ -942,6 +1013,8 @@ async function main(): Promise<void> {
     );
     await go("rc17-site-panel", (d, f) => checkRc17SitePanel(bin, d, f));
     await go("rc18-zoom-free", (d, f) => checkRc18ZoomFree(bin, d, f));
+    await go("zoom-site-owns", (d, f) => checkZoomSiteOwns(bin, d, f));
+    await go("zoom-default", (d, f) => checkZoomDefault(bin, d, f));
     await go("rc18-star-panel", (d, f) => checkRc18StarPanel(bin, d, f));
     await go("rc18-fades", (d, f) => checkRc18Fades(bin, d, f));
     await go(
@@ -952,6 +1025,7 @@ async function main(): Promise<void> {
     await go("rc19-folder-fold", (d, f) => checkRc19FolderFold(bin, d, f));
     await go("rc19-site-panel", (d, f) => checkRc19SitePanel(bin, d, f));
     await go("rc19-private-icon", (d, f) => checkRc19PrivateIcon(bin, d, f));
+    await go("video-click", (d, f) => checkVideoClick(bin, d, f));
     await go("update-popup", (d, f) => checkUpdatePopup(bin, d, f));
     await go("docs-media", (d, f) => checkDocsMedia(bin, d, f));
     await go("docs-matrix", (d, f) => checkDocsMatrix(bin, d, f));

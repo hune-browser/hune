@@ -17,7 +17,7 @@
 # with a read-only token (hune-gecko-test.yml). Remove and add the label
 # again to run it on new commits.
 
-name: "Hune Gecko: PR test pass"
+name: "Windows QA on a labelled PR"
 
 on:
   pull_request:

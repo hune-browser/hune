@@ -740,11 +740,16 @@
   content: "";
   position: absolute;
   inset-inline-end: 10px;
-  top: calc(50% - 7px);
-  width: 14px;
-  height: 14px;
-  background-color: var(--hune-muted);
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'/%3E%3C/svg%3E") center / 14px no-repeat;
+  top: calc(50% - 6.5px);
+  width: 13px;
+  height: 13px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  /* The sound badge's disc, the moon inside. */
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='context-fill' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'/%3E%3C/svg%3E") center / 9px no-repeat, var(--hune-frame);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--hune-text) 10%, transparent);
+  -moz-context-properties: fill;
+  fill: var(--hune-text-2);
   pointer-events: none;
 }
 
@@ -769,14 +774,28 @@
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:is([pending], [hune-closed]):not([pinned]) .tab-icon-stack::after {
   content: "";
   position: absolute;
-  top: -5px;
-  inset-inline-end: -5px;
-  width: 10px;
-  height: 10px;
-  background-color: var(--hune-text-2);
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'/%3E%3C/svg%3E") center / 10px no-repeat;
+  top: -6px;
+  /* Physical, like the close chip's corner and the sound badge's place: in
+     a right-to-left window they must not swap with each other. */
+  right: -6px;
+  width: 13px;
+  height: 13px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  /* The sound badge's disc, the moon inside. */
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='context-fill' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'/%3E%3C/svg%3E") center / 9px no-repeat, var(--hune-frame);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--hune-text) 10%, transparent);
+  -moz-context-properties: fill;
+  fill: var(--hune-text-2);
   pointer-events: none;
   z-index: 2;
+}
+
+/* Asleep and making sound: the sound badge keeps the top right, the sleep
+   badge drops to the bottom right, same size, so they never meet. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:is([pending], [hune-closed]):is([soundplaying], [muted], [activemedia-blocked]):not([pinned]) .tab-icon-stack::after {
+  top: auto;
+  bottom: -6px;
 }
 
 /* RC13 (B7): hovered in icons only, the moon stays above the close button
@@ -785,40 +804,85 @@
   z-index: 4;
 }
 
-/* Icons only: the close button takes the favicon's place on hover instead
-   of sitting over it, and is not there otherwise. */
+/* Hovered, the tile's tint is the disc's own colour: the sleep badge steps
+   one shade darker, as the sound badge does, so it stays a disc. */
+@media (hover: hover) {
+  :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:is([pending], [hune-closed]):not([pinned], [selected]):hover .tab-icon-stack::after {
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='context-fill' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'/%3E%3C/svg%3E") center / 9px no-repeat, color-mix(in srgb, var(--hune-frame), var(--hune-text) 8%);
+  }
+}
+
+/* Icons only, where a tab's close button goes (#138). Two places, one rule:
+   status badges (sleep, sound) sit at the top right of the favicon, the
+   close chip at its top left, so a control that comes on hover never covers
+   a status (design rule 2). The chip speaks the sound badge's language:
+   13 px round, the frame's colour (a shade darker), a 1 px ring of the text colour at 16 %,
+   the text colour's ink.
+   Every tab, the one in front included: the chip is faint while the tile
+   is hovered and takes its full look under the pointer; the favicon is
+   never replaced and the centre of the tile never shows an x. A click on
+   the chip within --hune-close-delay of the pointer reaching it selects the
+   tab (hune-tabs/closeguard.ts).
+   Not on touch: a tap sets :hover, and a second tap would close the tab. */
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]) .tab-close-button {
   display: flex !important;
-  visibility: hidden !important;
+  visibility: visible !important;
   position: absolute;
-  inset: 0;
-  margin: auto !important;
-  width: 22px;
-  height: 22px;
+  inset: 1px auto auto 1px;
+  margin: 0 !important;
+  padding: 1.5px !important;
+  box-sizing: border-box;
+  width: 13px;
+  height: 13px;
   align-items: center;
   justify-content: center;
-  transition: visibility 0s linear 0s !important;
+  border-radius: 50%;
+  background-color: color-mix(in srgb, var(--hune-frame), var(--hune-text) 8%) !important;
+  /* The x is the button's list-style-image: Firefox's own background layers
+     (a solid colour 10 px wide) would draw a rectangle behind it. */
+  background-image: none !important;
+  /* The sound badge's weight: a 1.8 stroke on a 16 grid. */
+  list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='context-fill' stroke-width='1.9' stroke-linecap='round'%3E%3Cpath d='M3.5 3.5l9 9M12.5 3.5l-9 9'/%3E%3C/svg%3E") !important;
+  background-size: 8px !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--hune-text) 10%, transparent);
+  -moz-context-properties: fill !important;
+  fill: var(--hune-text) !important;
+  opacity: 0;
+  z-index: 6;
+  transition: opacity 140ms var(--hune-ease-fade) !important;
 }
 
-/* RC6 (O3): the close button comes only after the pointer has rested on
-   the tile for --hune-close-delay, so a quick pass or a click meant for
-   the tab never lands on it. */
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]):hover .tab-close-button {
-  visibility: visible !important;
-  transition: visibility 0s linear var(--hune-close-delay, 450ms) !important;
+/* A larger target than the 13 px it draws. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]) .tab-close-button::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
 }
 
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]) .tab-icon-stack {
-  transition: visibility 0s linear 0s;
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned])[selected] .tab-close-button {
+  background-color: color-mix(in srgb, var(--hune-tab-active), var(--hune-frame)) !important;
 }
 
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]):hover .tab-icon-stack {
-  visibility: hidden;
-  transition: visibility 0s linear var(--hune-close-delay, 450ms);
+@media (hover: hover) {
+  :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]):hover .tab-close-button {
+    opacity: 1;
+  }
+
+  :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]) .tab-close-button:hover {
+    opacity: 1;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--hune-text) 24%, transparent);
+  }
 }
 
-/* RC13 (B7, Thomas): the close button takes the favicon's place, never the
-   sound or sleep badge's: the badges stay drawn, above the close button. */
+@media (hover: none) {
+  :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]) .tab-close-button {
+    visibility: hidden !important;
+  }
+}
+
+/* RC13 (B7, Thomas): the badges stay drawn above the close chip. */
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]) .tab-icon-stack::after {
   visibility: visible;
   z-index: 4;
@@ -826,6 +890,14 @@
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]) .tab-icon-overlay {
   z-index: 4 !important;
+}
+
+/* Hovered, the tile's tint is the badge's own colour: the sound badge steps
+   one shade darker so it stays a disc and does not melt into the tile. */
+@media (hover: hover) {
+  :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned], [selected]):hover .tab-icon-overlay {
+    background-color: color-mix(in srgb, var(--hune-frame), var(--hune-text) 8%) !important;
+  }
 }
 
 /* ------------------------------------------------------------ RC6: previews */

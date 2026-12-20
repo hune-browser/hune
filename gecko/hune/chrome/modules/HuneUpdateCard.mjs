@@ -16,11 +16,10 @@ export const TEXT = {
     failed: "Update stopped",
     readyText: "It installs when you restart Hune.",
     availableText: "Download the installer to update this copy.",
-    failedText:
-      "The download was refused or did not finish. Hune tries again at its next launch.",
+    failedText: "Hune will try again the next time it starts.",
     progress: "{done} of {total}",
-    notes: "What changed",
     later: "Later",
+    retry: "Try again",
     restart: "Restart to update",
     download: "Download",
     close: "Close",
@@ -32,11 +31,10 @@ export const TEXT = {
     failed: "Mise à jour interrompue",
     readyText: "Elle s'installe au redémarrage de Hune.",
     availableText: "Téléchargez l'installeur pour mettre à jour cette copie.",
-    failedText:
-      "Le téléchargement a été refusé ou n'a pas abouti. Hune réessaiera au prochain lancement.",
+    failedText: "Hune réessaiera au prochain démarrage.",
     progress: "{done} sur {total}",
-    notes: "Nouveautés",
     later: "Plus tard",
+    retry: "Réessayer",
     restart: "Redémarrer pour mettre à jour",
     download: "Télécharger",
     close: "Fermer",
@@ -48,11 +46,10 @@ export const TEXT = {
     failed: "Actualización detenida",
     readyText: "Se instala cuando reinicies Hune.",
     availableText: "Descarga el instalador para actualizar esta copia.",
-    failedText:
-      "La descarga se rechazó o no terminó. Hune lo intentará de nuevo en el próximo inicio.",
+    failedText: "Hune lo intentará de nuevo la próxima vez que se inicie.",
     progress: "{done} de {total}",
-    notes: "Novedades",
     later: "Más tarde",
+    retry: "Reintentar",
     restart: "Reiniciar para actualizar",
     download: "Descargar",
     close: "Cerrar",
@@ -65,11 +62,10 @@ export const TEXT = {
     readyText: "Die Installation erfolgt beim Neustart von Hune.",
     availableText:
       "Lade das Installationsprogramm herunter, um diese Kopie zu aktualisieren.",
-    failedText:
-      "Der Download wurde abgelehnt oder nicht beendet. Hune versucht es beim nächsten Start erneut.",
+    failedText: "Hune versucht es beim nächsten Start erneut.",
     progress: "{done} von {total}",
-    notes: "Neuerungen",
     later: "Später",
+    retry: "Erneut versuchen",
     restart: "Zum Aktualisieren neu starten",
     download: "Herunterladen",
     close: "Schließen",
@@ -82,11 +78,10 @@ export const TEXT = {
     readyText: "Si installa al riavvio di Hune.",
     availableText:
       "Scarica il programma di installazione per aggiornare questa copia.",
-    failedText:
-      "Il download è stato rifiutato o non è terminato. Hune riproverà al prossimo avvio.",
+    failedText: "Hune riproverà al prossimo avvio.",
     progress: "{done} di {total}",
-    notes: "Novità",
     later: "Più tardi",
+    retry: "Riprova",
     restart: "Riavvia per aggiornare",
     download: "Scarica",
     close: "Chiudi",
@@ -98,11 +93,10 @@ export const TEXT = {
     failed: "Atualização interrompida",
     readyText: "Ele é instalado quando você reiniciar o Hune.",
     availableText: "Baixe o instalador para atualizar esta cópia.",
-    failedText:
-      "O download foi recusado ou não terminou. O Hune tentará de novo na próxima abertura.",
+    failedText: "O Hune tentará de novo na próxima vez que iniciar.",
     progress: "{done} de {total}",
-    notes: "Novidades",
     later: "Mais tarde",
+    retry: "Tentar de novo",
     restart: "Reiniciar para atualizar",
     download: "Baixar",
     close: "Fechar",
@@ -114,11 +108,10 @@ export const TEXT = {
     failed: "Обновление остановлено",
     readyText: "Установится при перезапуске Hune.",
     availableText: "Скачайте установщик, чтобы обновить эту копию.",
-    failedText:
-      "Загрузка отклонена или не завершилась. Hune попробует снова при следующем запуске.",
+    failedText: "Hune попробует снова при следующем запуске.",
     progress: "{done} из {total}",
-    notes: "Что нового",
     later: "Позже",
+    retry: "Повторить",
     restart: "Перезапустить и обновить",
     download: "Скачать",
     close: "Закрыть",
@@ -130,10 +123,10 @@ export const TEXT = {
     failed: "更新已停止",
     readyText: "重启 Hune 时安装。",
     availableText: "下载安装程序以更新此副本。",
-    failedText: "下载被拒绝或未完成。Hune 会在下次启动时重试。",
+    failedText: "Hune 会在下次启动时重试。",
     progress: "{done} / {total}",
-    notes: "更新内容",
     later: "稍后",
+    retry: "重试",
     restart: "重启以更新",
     download: "下载",
     close: "关闭",
@@ -146,11 +139,10 @@ export const TEXT = {
     readyText: "Hune の再起動時にインストールされます。",
     availableText:
       "このコピーを更新するにはインストーラーをダウンロードしてください。",
-    failedText:
-      "ダウンロードが拒否されたか、完了しませんでした。次回の起動時にもう一度試します。",
+    failedText: "次回の起動時にもう一度試します。",
     progress: "{done} / {total}",
-    notes: "変更点",
     later: "後で",
+    retry: "もう一度試す",
     restart: "再起動して更新",
     download: "ダウンロード",
     close: "閉じる",
@@ -162,11 +154,10 @@ export const TEXT = {
     failed: "업데이트 중지됨",
     readyText: "Hune을 다시 시작하면 설치됩니다.",
     availableText: "이 사본을 업데이트하려면 설치 프로그램을 다운로드하세요.",
-    failedText:
-      "다운로드가 거부되었거나 완료되지 않았습니다. 다음 실행 때 다시 시도합니다.",
+    failedText: "다음에 실행할 때 다시 시도합니다.",
     progress: "{done} / {total}",
-    notes: "변경 사항",
     later: "나중에",
+    retry: "다시 시도",
     restart: "다시 시작하여 업데이트",
     download: "다운로드",
     close: "닫기",
@@ -178,11 +169,10 @@ export const TEXT = {
     failed: "अपडेट रुका",
     readyText: "Hune को फिर से शुरू करने पर इंस्टॉल होगा।",
     availableText: "इस कॉपी को अपडेट करने के लिए इंस्टॉलर डाउनलोड करें।",
-    failedText:
-      "डाउनलोड अस्वीकार हुआ या पूरा नहीं हुआ। Hune अगली बार शुरू होने पर फिर कोशिश करेगा।",
+    failedText: "Hune अगली बार शुरू होने पर फिर कोशिश करेगा।",
     progress: "{total} में से {done}",
-    notes: "क्या बदला",
     later: "बाद में",
+    retry: "फिर से कोशिश करें",
     restart: "अपडेट के लिए फिर से शुरू करें",
     download: "डाउनलोड करें",
     close: "बंद करें",
@@ -194,10 +184,10 @@ export const TEXT = {
     failed: "توقف التحديث",
     readyText: "يُثبَّت عند إعادة تشغيل Hune.",
     availableText: "نزّل المثبّت لتحديث هذه النسخة.",
-    failedText: "رُفض التنزيل أو لم يكتمل. سيحاول Hune مجددًا عند التشغيل التالي.",
+    failedText: "سيحاول Hune مجددًا عند التشغيل التالي.",
     progress: "{done} من {total}",
-    notes: "ما الجديد",
     later: "لاحقًا",
+    retry: "حاول مجددًا",
     restart: "أعد التشغيل للتحديث",
     download: "تنزيل",
     close: "إغلاق",
@@ -230,7 +220,9 @@ export function formatSize(bytes, locale) {
       maximumFractionDigits: mb ? 1 : 0,
     }).format(mb ? bytes / 1e6 : Math.max(1, Math.round(bytes / 1e3)));
   } catch {
-    return mb ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.round(bytes / 1e3)} KB`;
+    return mb
+      ? `${(bytes / 1e6).toFixed(1)} MB`
+      : `${Math.round(bytes / 1e3)} KB`;
   }
 }
 
@@ -238,7 +230,10 @@ export function formatSize(bytes, locale) {
  * What the card shows for the updater's state, or null for no card.
  * `shown`: the card was on screen during this check; a failure is told only
  * then (a refused manifest or an offline start never shows anything).
- * @param {{ status: string, version: string, notes?: string[],
+ * Once the download runs the user has accepted: no "Later", just the progress
+ * (`closable`: a small close mark, for people who cannot press Escape in a
+ * card that never takes the focus).
+ * @param {{ status: string, version: string,
  *   done?: number, total?: number }} s
  * @param {string} locale
  * @param {boolean} shown
@@ -247,7 +242,6 @@ export function cardModel(s, locale, shown) {
   const t = textFor(locale);
   /** @param {string} text */
   const v = (text) => text.replace("{v}", s.version);
-  const notes = Array.isArray(s.notes) ? s.notes : [];
   if (s.status === "downloading" && s.version) {
     const total = s.total ?? 0;
     const done = Math.min(s.done ?? 0, total);
@@ -255,7 +249,6 @@ export function cardModel(s, locale, shown) {
       kind: "downloading",
       title: v(t.downloading),
       text: "",
-      notes,
       progress: {
         fraction: total ? done / total : 0,
         text: total
@@ -263,8 +256,8 @@ export function cardModel(s, locale, shown) {
             .replace("{total}", formatSize(total, locale))
           : "",
       },
-      actions: [["later", t.later]],
-      notesLabel: t.notes,
+      actions: [],
+      closeLabel: t.close,
     };
   }
   if (s.status === "ready") {
@@ -272,10 +265,9 @@ export function cardModel(s, locale, shown) {
       kind: "ready",
       title: v(t.ready),
       text: t.readyText,
-      notes,
       progress: null,
       actions: [["later", t.later], ["restart", t.restart]],
-      notesLabel: t.notes,
+      closeLabel: "",
     };
   }
   if (s.status === "available") {
@@ -283,10 +275,9 @@ export function cardModel(s, locale, shown) {
       kind: "available",
       title: v(t.available),
       text: t.availableText,
-      notes,
       progress: null,
       actions: [["later", t.later], ["download", t.download]],
-      notesLabel: t.notes,
+      closeLabel: "",
     };
   }
   if (s.status === "failed" && shown) {
@@ -294,10 +285,9 @@ export function cardModel(s, locale, shown) {
       kind: "failed",
       title: t.failed,
       text: t.failedText,
-      notes: [],
       progress: null,
-      actions: [["later", t.close]],
-      notesLabel: t.notes,
+      actions: [["later", t.close], ["retry", t.retry]],
+      closeLabel: "",
     };
   }
   return null;

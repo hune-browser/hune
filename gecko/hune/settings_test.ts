@@ -12,7 +12,6 @@ import {
   BACKUP_CONFIG_PREF,
   backupApi,
   IDLE_RECLAIM_PREF,
-  MEMORY_MB,
   parseLanguages,
   PREFERENCE_ANCHORS,
   PREFERENCE_PANES,
@@ -21,7 +20,6 @@ import {
   readCompact,
   readExitOnLastTab,
   readIdleReclaim,
-  readMemoryThresholdMB,
   readProxy,
   readSleepEnabled,
   readSleepMinutes,
@@ -32,7 +30,6 @@ import {
   setExitOnLastTab,
   setIdleReclaim,
   setManualProxy,
-  setMemoryThresholdMB,
   setSleepEnabled,
   setSleepMinutes,
   sortBackups,
@@ -206,27 +203,6 @@ Deno.test("CA-01 : backups are sorted and cleaned for the list", () => {
   assertEquals(list[1].kind, "auto");
   assertEquals(list[1].tabCount, 0);
   assertEquals(sortBackups("nope"), []);
-});
-
-Deno.test("CA-01 : tab sleep memory threshold is clamped and keeps the other settings", () => {
-  const p = fakePrefs({
-    [UNLOAD_PREF]:
-      '{"enabled":true,"memoryThresholdMB":1536,"minInactiveMinutes":30,"excludePatterns":["a.com"]}',
-  });
-  assertEquals(readMemoryThresholdMB(p), 1536);
-  assert(setMemoryThresholdMB(p, 4096));
-  assertEquals(readMemoryThresholdMB(p), 4096);
-  const saved = json(p, UNLOAD_PREF);
-  assertEquals(saved.minInactiveMinutes, 30);
-  assertEquals(saved.excludePatterns, ["a.com"]);
-
-  setMemoryThresholdMB(p, 1);
-  assertEquals(readMemoryThresholdMB(p), MEMORY_MB.min);
-  setMemoryThresholdMB(p, 10 ** 9);
-  assertEquals(readMemoryThresholdMB(p), MEMORY_MB.max);
-  assertEquals(setMemoryThresholdMB(p, "not a number"), false);
-  assertEquals(readMemoryThresholdMB(p), MEMORY_MB.max);
-  assertEquals(readMemoryThresholdMB(fakePrefs()), 1536);
 });
 
 Deno.test("CA-01 : idle memory reclaim on unless turned off, other numbers kept", () => {
@@ -422,17 +398,25 @@ Deno.test("CA-01 : compact mode is one choice over its two prefs", () => {
 Deno.test("CA-01 : tab sleep on or off and its delay keep the other sleep settings", () => {
   const p = fakePrefs({
     [UNLOAD_PREF]:
-      '{"enabled":true,"memoryThresholdMB":2048,"minInactiveMinutes":30,"excludePatterns":["a.com"]}',
+      '{"enabled":true,"minInactiveMinutes":30,"excludePatterns":["a.com"]}',
   });
   assertEquals(readSleepEnabled(p), true);
   setSleepEnabled(p, false);
   assertEquals(readSleepEnabled(p), false);
   assert(setSleepMinutes(p, 60));
   assertEquals(readSleepMinutes(p), 60);
+  assert(setSleepMinutes(p, 999999));
+  assertEquals(readSleepMinutes(p), 35791, "capped for the int pref");
+  assertEquals(
+    readSleepMinutes(
+      fakePrefs({ [UNLOAD_PREF]: '{"minInactiveMinutes":99999}' }),
+    ),
+    35791,
+    "a value typed in about:config is capped too",
+  );
   assertEquals(setSleepMinutes(p, 0), false);
   assertEquals(setSleepMinutes(p, "x"), false);
   const saved = json(p, UNLOAD_PREF);
-  assertEquals(saved.memoryThresholdMB, 2048);
   assertEquals(saved.excludePatterns, ["a.com"]);
   assertEquals(readSleepMinutes(fakePrefs()), 30);
   assertEquals(readSleepEnabled(fakePrefs()), true);
@@ -548,4 +532,31 @@ Deno.test("RC6 : Appearance has the 'sites follow Hune's theme' switch, on by de
   assert(at < js.indexOf('id: "tabs"'), "before Tabs");
   const row = js.slice(js.lastIndexOf("{", at), js.indexOf("}", at));
   assert(row.includes('kind: "toggle"') && row.includes("fallback: true"));
+});
+
+Deno.test("#261: a pair that makes the interface tiny or huge is flagged, a reasonable one is not", async () => {
+  await import(new URL("scale-pair.js", pagesDir).href);
+  // deno-lint-ignore no-explicit-any
+  const { scalePair } = (globalThis as any).HuneScalePair;
+  assertEquals(scalePair(0.9, 1.5, 2.0), "small"); // Thomas's laptop
+  assertEquals(scalePair(2.0, 1.0, 1), "large");
+  assertEquals(scalePair(1.0, 1.0, 0.5), "pagesSmall");
+  assertEquals(scalePair(1.5, 1.0, 2.5), "pagesLarge");
+  assertEquals(scalePair(0, 1.5, 3), null); // Like Windows: nothing to flag
+  assertEquals(scalePair(1.25, 1.25, 1.2), null);
+  assertEquals(scalePair(1.0, 1.25, 1), null);
+  assertEquals(scalePair(0.9, 0, 2), null); // Windows scale unknown
+});
+
+Deno.test("#261: Interface size shows a percent sign and its warning, in the 12 languages", () => {
+  assert(settingsJs.includes("format: (v) => `${v} %`"));
+  assert(settingsJs.includes("warn: scaleWarning"));
+  assert(!settingsJs.includes("Sets one fixed scale for the whole window"));
+  const html = Deno.readTextFileSync(new URL("settings.html", pagesDir));
+  assert(html.includes("scale-pair.js"));
+  for (const f of Deno.readDirSync(new URL("locales/", pagesDir))) {
+    const text = Deno.readTextFileSync(new URL(`locales/${f.name}`, pagesDir));
+    assert(text.includes("{w} %"), `${f.name} has the warning`);
+    assert(!text.includes("Sets one fixed scale"), `${f.name} has no old hint`);
+  }
 });

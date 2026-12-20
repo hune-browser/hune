@@ -274,7 +274,8 @@ jobs:
         with:
           name: release-notes
           # The tag message too: its "note:" lines become the signed notes
-          # of the update card (release.ts sign --notes).
+          # of the update card, and the typed ones of the What's new page, which
+          # signs its three links too (release.ts sign --notes --previous --run).
           path: |
             ${{ runner.temp }}/notes.md
             ${{ runner.temp }}/tag-message.txt
@@ -728,7 +729,7 @@ jobs:
         env:
           HUNE_RELEASE_KEY: ${{ secrets.HUNE_RELEASE_KEY }}
         run: |
-          deno run -A hune/release.ts sign _dist/manifest/body.json --notes _dist/notes/tag-message.txt > _dist/hune-updates/hune-release.json
+          deno run -A hune/release.ts sign _dist/manifest/body.json --notes _dist/notes/tag-message.txt --previous "$PREVIOUS" --run "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" > _dist/hune-updates/hune-release.json
           deno run -A hune/release.ts verify _dist/hune-updates/hune-release.json "$(cat hune/release-public-key.txt)"
           test "$(jq -r .version _dist/hune-updates/hune-release.json | tr -d '\r')" = "$VERSION"
 
@@ -862,6 +863,7 @@ jobs:
       contents: read
     env:
       VERSION: ${{ needs.guard.outputs.version }}
+      PREVIOUS: ${{ needs.guard.outputs.previous }}
       ROLLOUT: ${{ needs.guard.outputs.rollout }}
       PREFIX: ci-selftest/${{ github.run_id }}/
     defaults:
@@ -905,7 +907,7 @@ jobs:
           priv="$(awk '$1 == "private" {print $2}' "$RUNNER_TEMP/key.txt")"
           echo "::add-mask::$priv"
           echo "public=$(awk '$1 == "public" {print $2}' "$RUNNER_TEMP/key.txt")" >> "$GITHUB_OUTPUT"
-          HUNE_RELEASE_KEY="$priv" deno run -A hune/release.ts sign _dist/manifest/body.json --notes _dist/notes/tag-message.txt > _dist/hune-updates/hune-release.json
+          HUNE_RELEASE_KEY="$priv" deno run -A hune/release.ts sign _dist/manifest/body.json --notes _dist/notes/tag-message.txt --previous "$PREVIOUS" --run "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" > _dist/hune-updates/hune-release.json
           rm "$RUNNER_TEMP/key.txt"
 
       - name: What the real upload would run
