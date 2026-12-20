@@ -82,6 +82,10 @@ pref("hune.whatsNew.seenVersion", "");
 // it is the only place a user reads what an update changed; false skips the
 // page (the version is still recorded) for people who want updates silent.
 pref("hune.whatsNew.enabled", true);
+// The version the updater restarts into (#252), set right before it quits
+// and cleared at the next start: What's new opens there even when the
+// profile is young or the build it updated from had no What's new module.
+pref("hune.update.pendingWhatsNew", "");
 // Optional packs (docs/light.md "Optional packs"): files a light package
 // (package.ts --packs) leaves out, fetched once at the first start from
 // <baseUrl><sha256>.dll and checked against the SHA-256 written into the

@@ -80,6 +80,7 @@ import { cardModel } from "resource://hune-modules/HuneUpdateCard.mjs";
 import {
   ENABLED_PREF as PREF_WHATS_NEW,
   NOTES_PREF as PREF_NOTES,
+  PENDING_PREF as PREF_PENDING_WHATS_NEW,
 } from "resource://hune-modules/HuneWhatsNewCore.mjs";
 
 const lazy = {};
@@ -1130,6 +1131,8 @@ export const HuneUpdate = {
       return;
     }
     await IOUtils.writeUTF8(script, INSTALL_SCRIPT);
+    // The next start runs this version: What's new opens there (#252).
+    Services.prefs.setStringPref(PREF_PENDING_WHATS_NEW, state.version);
     // The script starts only once the quit is certain: a quit cancelled
     // by a page ("Leave page?") leaves everything as it was.
     const observer = {

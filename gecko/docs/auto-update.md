@@ -191,3 +191,7 @@ keep a diff per pair of versions.
    Keep the private half safe; losing it means a reinstall for everyone.
 3. Write the notes in the tag message of each release:
    `note: ...` and `note.fr: ...` lines.
+
+## What's new after an update
+
+Before it quits to update, the updater writes `hune.update.pendingWhatsNew` (the new version). The start that runs that version opens What's new once whatever the profile's age, then clears the pref. Every start logs one `[hune-whats-new] decision:` line with its inputs (seen, version, pending, enabled, existingProfile, buildNotes, show). Only builds that contain this code write the pref: an update from 1.0.1 still relies on the profile-age rule and the log.

@@ -19,6 +19,10 @@ export const SEEN_PREF = "hune.whatsNew.seenVersion";
 /** The signed notes saved by HuneUpdate when it offers a release, as
  * `{ "version": "1.0.2", "notes": { "en": [...], ... } }`. */
 export const NOTES_PREF = "hune.update.notes";
+/** The version the updater is about to restart into, written by HuneUpdate
+ * right before it quits: the page opens at the start that runs that very
+ * version, whatever the profile's age or the build it came from (#252). */
+export const PENDING_PREF = "hune.update.pendingWhatsNew";
 /** False turns the page off; the version is still recorded. */
 export const ENABLED_PREF = "hune.whatsNew.enabled";
 
@@ -62,6 +66,8 @@ export function parseStoredNotes(text) {
  *   before today) and this build carries its own notes (`buildNotes`): an
  *   update from a build before this page, which saved no notes, so the page
  *   opens once with the build's own notes. A fresh install never gets it.
+ * - `pendingVersion` (the version the updater restarted into) equal to this
+ *   one shows the page whatever the rules below say, unless already seen.
  * - Same version, or a downgrade: no page; the version is recorded.
  * - A newer version: show the page with the stored notes when they are for
  *   this very version (in the user's language, English fallback), else with
@@ -70,7 +76,7 @@ export function parseStoredNotes(text) {
 /**
  * @param {{ version: string, seenVersion?: string, storedText?: string,
  *   locale?: string, enabled?: boolean, existingProfile?: boolean,
- *   buildNotes?: boolean }} opts
+ *   buildNotes?: boolean, pendingVersion?: string }} opts
  */
 export function whatsNewPlan(opts) {
   const {
@@ -81,6 +87,7 @@ export function whatsNewPlan(opts) {
     enabled = true,
     existingProfile = false,
     buildNotes = false,
+    pendingVersion = "",
   } = opts;
   const current = String(version ?? "");
   const seen = String(seenVersion ?? "");
@@ -93,6 +100,10 @@ export function whatsNewPlan(opts) {
       updateSeen: true,
       clearNotes: true,
     };
+  }
+  const pending = String(pendingVersion ?? "");
+  if (pending && pending === current && seen !== current) {
+    return shown(current, storedText, locale);
   }
   if (!seen) {
     return {
@@ -131,6 +142,10 @@ export function whatsNewPlan(opts) {
       clearNotes: true,
     };
   }
+  return shown(current, storedText, locale);
+}
+
+function shown(current, storedText, locale) {
   const stored = parseStoredNotes(storedText);
   const notes = stored && stored.version === current && stored.notes
     ? notesFor(stored.notes, locale)

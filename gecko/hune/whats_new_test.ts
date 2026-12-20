@@ -156,7 +156,7 @@ Deno.test("what's new: the switch is a documented pref the startup and the updat
     'pref("hune.whatsNew.enabled", true)',
   ));
   assert((await read("./chrome/modules/HuneWhatsNew.sys.mjs")).includes(
-    "enabled: Services.prefs.getBoolPref(ENABLED_PREF, true)",
+    "const enabled = Services.prefs.getBoolPref(ENABLED_PREF, true)",
   ));
   assert((await read("./chrome/modules/HuneUpdate.sys.mjs")).includes(
     "getBoolPref(PREF_WHATS_NEW, true)",
@@ -435,4 +435,55 @@ Deno.test("release update: the saved notes keep English and the user's language 
   }, "fr-FR");
   assertEquals(plain, { notes: { en: ["a"], fr: ["b"] } });
   assert(validNotes(plain.notes));
+});
+
+Deno.test("what's new: the version the updater restarted into opens the page, whatever the profile (#252)", () => {
+  const plan = whatsNewPlan({
+    version: "1.0.3",
+    pendingVersion: "1.0.3",
+    seenVersion: "",
+    existingProfile: false,
+    buildNotes: false,
+  });
+  assertEquals(plan.show, true);
+  assertEquals(plan.seenVersion, "1.0.3");
+  // Already seen: once only. A pending version for another build: ignored.
+  assertEquals(
+    whatsNewPlan({
+      version: "1.0.3",
+      pendingVersion: "1.0.3",
+      seenVersion: "1.0.3",
+    }).show,
+    false,
+  );
+  assertEquals(
+    whatsNewPlan({ version: "1.0.2", pendingVersion: "1.0.3", seenVersion: "" })
+      .show,
+    false,
+  );
+  // The off switch wins and still records the version.
+  const off = whatsNewPlan({
+    version: "1.0.3",
+    pendingVersion: "1.0.3",
+    seenVersion: "1.0.2",
+    enabled: false,
+  });
+  assertEquals([off.show, off.updateSeen, off.seenVersion], [
+    false,
+    true,
+    "1.0.3",
+  ]);
+});
+
+Deno.test("what's new: the updater writes the pending version and the startup logs its decision (#252)", async () => {
+  const read = (f: string) => Deno.readTextFile(new URL(f, import.meta.url));
+  assert((await read("./chrome/modules/HuneUpdate.sys.mjs")).includes(
+    "setStringPref(PREF_PENDING_WHATS_NEW, state.version)",
+  ));
+  assert((await read("./chrome/modules/HuneWhatsNew.sys.mjs")).includes(
+    "decision:",
+  ));
+  assert((await read("./prefs/hune.js")).includes(
+    'pref("hune.update.pendingWhatsNew", "")',
+  ));
 });

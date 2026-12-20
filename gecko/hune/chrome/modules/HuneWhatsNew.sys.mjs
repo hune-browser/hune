@@ -12,6 +12,7 @@ import { VERSION } from "resource://hune-modules/HuneBuild.mjs";
 import {
   ENABLED_PREF,
   NOTES_PREF,
+  PENDING_PREF,
   SEEN_PREF,
   whatsNewPlan,
 } from "resource://hune-modules/HuneWhatsNewCore.mjs";
@@ -54,15 +55,34 @@ export const HuneWhatsNew = {
     try {
       const seen = Services.prefs.getStringPref(SEEN_PREF, "");
       const stored = Services.prefs.getStringPref(NOTES_PREF, "");
+      const pending = Services.prefs.getStringPref(PENDING_PREF, "");
+      const enabled = Services.prefs.getBoolPref(ENABLED_PREF, true);
+      const existingProfile = seen ? false : await profileIsOld();
+      const buildNotes = seen ? false : await hasBuildNotes();
       const plan = whatsNewPlan({
-        enabled: Services.prefs.getBoolPref(ENABLED_PREF, true),
+        enabled,
         version: VERSION,
         seenVersion: seen,
         storedText: stored,
         locale: Services.locale.appLocaleAsBCP47,
-        existingProfile: seen ? false : await profileIsOld(),
-        buildNotes: seen ? false : await hasBuildNotes(),
+        existingProfile,
+        buildNotes,
+        pendingVersion: pending,
       });
+      if (pending) Services.prefs.clearUserPref(PENDING_PREF);
+      console.info(
+        `${TAG} decision: ${
+          JSON.stringify({
+            seen,
+            version: VERSION,
+            pending,
+            enabled,
+            existingProfile,
+            buildNotes,
+            show: plan.show,
+          })
+        }`,
+      );
       if (plan.updateSeen) {
         Services.prefs.setStringPref(SEEN_PREF, plan.seenVersion);
       }
