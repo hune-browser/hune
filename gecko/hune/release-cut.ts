@@ -169,6 +169,18 @@ export function journalEntry(
   return `\n## ${stamp} — release: ${version}\n\n- \`deno task release\`: hune/version.json ${version}, CHANGELOG.md, tag \`v${version}\` (first rollout ${rollout} %).\n`;
 }
 
+/**
+ * The tag's notes: the CHANGELOG entry (English only) plus every
+ * `note.<lang>:` line of the release's notes file, which the signed manifest
+ * is built from (release.ts).
+ */
+export function tagNotes(entry: string, notesFile: string): string {
+  const other = notesFile.split(/\r?\n/).map((l) => l.trim()).filter((l) =>
+    /^note\.[a-z]{2}:/i.test(l)
+  );
+  return other.length ? `${entry.trim()}\n\n${other.join("\n")}` : entry;
+}
+
 /** The annotated tag's message: release.yml reads "rollout:" and "security:". */
 export function tagMessage(
   version: string,
@@ -715,6 +727,23 @@ async function pushAndTag(
   try {
     notes = changelogEntry(Deno.readTextFileSync(s.changelog), s.version);
   } catch { /* no changelog */ }
+  if (/^note:/m.test(notes)) {
+    const notesPath = path.join(
+      path.dirname(s.changelog),
+      "gecko",
+      "docs",
+      `notes-${s.version}.md`,
+    );
+    let file: string;
+    try {
+      file = Deno.readTextFileSync(notesPath);
+    } catch {
+      throw new Stop(
+        `${notesPath} is missing: the signed manifest would carry the English notes only. Commit the notes file (gecko/docs/releases.md) and run this again.`,
+      );
+    }
+    notes = tagNotes(notes, file);
+  }
   const message = tagMessage(s.version, s.rollout, o.security, notes);
   const file = Deno.makeTempFileSync({ prefix: "hune-tag-", suffix: ".txt" });
   try {

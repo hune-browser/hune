@@ -6,6 +6,7 @@
 
 import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
 import * as path from "@std/path";
+import { missingNoteLanguages, releaseNotesFromTag } from "./release.ts";
 import {
   bumpTester,
   changelogEntry,
@@ -21,6 +22,7 @@ import {
   type Shell,
   Stop,
   tagMessage,
+  tagNotes,
 } from "./release-cut.ts";
 
 Deno.test("release: next version from the last tag", () => {
@@ -426,4 +428,40 @@ Deno.test("release: --notes writes the build's own notes (lines and links) next 
   } finally {
     cleanup(f);
   }
+});
+
+Deno.test("release: the tag carries every language of the notes file, the CHANGELOG stays English", () => {
+  const file = [
+    "Intro.",
+    "",
+    "note: fixed: A tab closes again (#217)",
+    "note.fr: fixed: Un onglet se ferme a nouveau (#217)",
+    "note.de: fixed: Ein Tab schliesst wieder (#217)",
+    "",
+  ].join("\n");
+  const section = changelogSection(
+    "1.0.3",
+    "2026-12-21",
+    "### Fixes",
+    [],
+    file,
+  );
+  assert(!section.includes("note.fr"));
+  const entry = changelogEntry(section, "1.0.3");
+  const message = tagMessage("1.0.3", 100, false, tagNotes(entry, file));
+  const { changes } = releaseNotesFromTag(message);
+  assertEquals(Object.keys(changes!.lines!).sort(), ["de", "en", "fr"]);
+  // The old builder (CHANGELOG only) gave English alone.
+  assertEquals(
+    Object.keys(
+      releaseNotesFromTag(tagMessage("1.0.3", 100, false, entry)).changes!
+        .lines!,
+    ),
+    ["en"],
+  );
+});
+
+Deno.test("release: signing refuses a manifest with fewer languages than the build's notes", () => {
+  assertEquals(missingNoteLanguages(["en", "fr", "de"], ["en"]), ["fr", "de"]);
+  assertEquals(missingNoteLanguages(["en", "fr"], ["en", "fr", "de"]), []);
 });
