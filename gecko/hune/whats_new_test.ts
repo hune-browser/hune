@@ -478,7 +478,7 @@ Deno.test("what's new: the version the updater restarted into opens the page, wh
 Deno.test("what's new: the updater writes the pending version and the startup logs its decision (#252)", async () => {
   const read = (f: string) => Deno.readTextFile(new URL(f, import.meta.url));
   assert((await read("./chrome/modules/HuneUpdate.sys.mjs")).includes(
-    "setStringPref(PREF_PENDING_WHATS_NEW, state.version)",
+    'setStringPref("hune.update.pendingWhatsNew", state.version)',
   ));
   assert((await read("./chrome/modules/HuneWhatsNew.sys.mjs")).includes(
     "decision:",
