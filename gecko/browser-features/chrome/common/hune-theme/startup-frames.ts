@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-// QA only (hune/qa-startup.ts, check startup-frames): with the pref
+// QA only (hune/qa-startframes.ts, check startup-frames): with the pref
 // hune.qa.startupFrames set, a browser window records the layout facts of
 // every animation frame from its DOMContentLoaded on, so a start-up flash
 // can be measured. Off (the default), nothing runs.
