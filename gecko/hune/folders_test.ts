@@ -230,6 +230,12 @@ Deno.test("#250: icons only, the tab in front has the corner close chip, no x ov
   );
   assertEquals(closeRules, [], "no special close rule for the front tab");
   assert(
+    !read("browser-features/chrome/common/hune-tabs/index.ts").includes(
+      "tab.selected && tab.parentElement",
+    ),
+    "the click guard has no exemption for the front tab",
+  );
+  assert(
     !/\[selected\][^{]*\.tab-icon-stack > :is\(\.tab-icon-image/.test(css),
     "the front tab's favicon is never faded for the close button",
   );

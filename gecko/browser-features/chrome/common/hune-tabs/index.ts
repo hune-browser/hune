@@ -505,11 +505,10 @@ export default class HuneTabs extends NoraComponentBase {
     };
     strip.addEventListener("click", onRowClick);
 
-    // Icons only: a tab that is not in front (or any tab of a folder) has a
-    // close chip in the corner of its tile. A click within --hune-close-delay
-    // of the pointer reaching the chip was aimed at the tab: it selects it
-    // (#138). The tab in front shows an x in place of its favicon after the
-    // same rest, so it needs no guard.
+    // Icons only: every tab has a close chip in the corner of its tile. A
+    // click within --hune-close-delay of the pointer reaching the chip was
+    // aimed at the tab: it selects it (#138); on the tab in front that is a
+    // no-op (#250).
     const chipEnteredAt = new WeakMap<Element, number>();
     const onChipEnter = (e: Event) => {
       const chip = (e.target as Element).closest?.(".tab-close-button");
@@ -526,14 +525,8 @@ export default class HuneTabs extends NoraComponentBase {
         !chip || strip.hasAttribute("expanded") ||
         strip.getAttribute("orient") !== "vertical"
       ) return;
-      const tab = chip.closest("tab") as
-        | (XULElement & { selected?: boolean })
-        | null;
-      if (
-        !tab || (tab.selected && tab.parentElement?.localName !== "tab-group")
-      ) {
-        return;
-      }
+      const tab = chip.closest("tab");
+      if (!tab) return;
       const guard = cssMs(
         getComputedStyle(doc.documentElement).getPropertyValue(
           "--hune-close-delay",

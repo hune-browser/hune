@@ -304,7 +304,17 @@ export async function checkTabCloseDelay(
           inEarly,
         );
       }
-      d[`${mode}-clicks`] = { early, late, inEarly };
+      const frontEarly = await m.executeScript(CLICK, ["front", 100]) as Record<
+        string,
+        boolean
+      >;
+      if (!frontEarly.open || !frontEarly.selected) {
+        bad(
+          `${mode}: a click 100 ms after the front tab's chip was reached`,
+          frontEarly,
+        );
+      }
+      d[`${mode}-clicks`] = { early, late, inEarly, frontEarly };
       if (mode === "day") {
         // The full list keeps what the PR set: the x of a hovered row waits
         // --hune-close-delay-row, and stays clear of the edge (6 px, 12 px on
