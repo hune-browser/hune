@@ -473,9 +473,6 @@ globalThis.HuneLocales.ko = {
   "Palette finds open tabs": "팔레트에서 열린 탭 찾기",
   "Palette finds history": "팔레트에서 기록 찾기",
   "Palette finds bookmarks": "팔레트에서 북마크 찾기",
-  "Sleep when memory passes": "메모리가 이 값을 넘으면 절전",
-  "Tabs also go to sleep, oldest first, once Hune uses more than this much memory in all.":
-    "Hune 전체 메모리 사용량이 이 값을 넘으면 오래된 탭부터 절전합니다.",
   "GB": "GB",
   "MB": "MB",
   "Free memory when idle": "유휴 시 메모리 확보",

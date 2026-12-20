@@ -474,9 +474,6 @@ globalThis.HuneLocales.hi = {
   "Palette finds open tabs": "पैलेट खुले टैब खोजता है",
   "Palette finds history": "पैलेट इतिहास खोजता है",
   "Palette finds bookmarks": "पैलेट बुकमार्क खोजता है",
-  "Sleep when memory passes": "मेमोरी इतनी से ऊपर जाने पर स्लीप",
-  "Tabs also go to sleep, oldest first, once Hune uses more than this much memory in all.":
-    "जब Hune कुल मिलाकर इससे ज़्यादा मेमोरी इस्तेमाल करता है, तो टैब भी स्लीप में चले जाते हैं, सबसे पुराने पहले।",
   "GB": "GB",
   "MB": "MB",
   "Free memory when idle": "निष्क्रिय होने पर मेमोरी खाली करें",

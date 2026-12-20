@@ -334,10 +334,10 @@ pref("full-screen-api.warning.timeout", 1500);
 pref("full-screen-api.keyboardlock-warning.timeout", 1500);
 pref("media.autoplay.blocking_policy", 0);
 pref("browser.newtab.preload", false);
-// Floorp's inactivity unloading: tabs unused for 30 min go to sleep when the
-// browser holds more than 1.5 GB (Firefox's discard keeps history, scroll
-// and form data through session restore).
-pref("hune.tabs.autoUnload", '{"enabled":true,"memoryThresholdMB":1536,"minInactiveMinutes":30,"excludePatterns":[]}');
+// Floorp's inactivity unloading: tabs unused for 30 min go to sleep, and only
+// then (no memory rule, #259). Firefox's discard keeps history, scroll and
+// form data through session restore.
+pref("hune.tabs.autoUnload", '{"enabled":true,"minInactiveMinutes":30,"excludePatterns":[]}');
 pref("hune.memory.idleReclaim", '{"enabled":true,"idleThresholdSec":300,"pollIntervalSec":60,"minIntervalSec":600,"minResidentMB":600,"reclaimOnGhostWindows":true}');
 // RC6 G2 (docs/light.md, "Page speed pass of RC6"): search results sorted
 // by topic, off. Firefox keeps a domain-to-category map, synced through

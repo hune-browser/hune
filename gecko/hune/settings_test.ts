@@ -12,7 +12,6 @@ import {
   BACKUP_CONFIG_PREF,
   backupApi,
   IDLE_RECLAIM_PREF,
-  MEMORY_MB,
   parseLanguages,
   PREFERENCE_ANCHORS,
   PREFERENCE_PANES,
@@ -21,7 +20,6 @@ import {
   readCompact,
   readExitOnLastTab,
   readIdleReclaim,
-  readMemoryThresholdMB,
   readProxy,
   readSleepEnabled,
   readSleepMinutes,
@@ -32,7 +30,6 @@ import {
   setExitOnLastTab,
   setIdleReclaim,
   setManualProxy,
-  setMemoryThresholdMB,
   setSleepEnabled,
   setSleepMinutes,
   sortBackups,
@@ -206,27 +203,6 @@ Deno.test("CA-01 : backups are sorted and cleaned for the list", () => {
   assertEquals(list[1].kind, "auto");
   assertEquals(list[1].tabCount, 0);
   assertEquals(sortBackups("nope"), []);
-});
-
-Deno.test("CA-01 : tab sleep memory threshold is clamped and keeps the other settings", () => {
-  const p = fakePrefs({
-    [UNLOAD_PREF]:
-      '{"enabled":true,"memoryThresholdMB":1536,"minInactiveMinutes":30,"excludePatterns":["a.com"]}',
-  });
-  assertEquals(readMemoryThresholdMB(p), 1536);
-  assert(setMemoryThresholdMB(p, 4096));
-  assertEquals(readMemoryThresholdMB(p), 4096);
-  const saved = json(p, UNLOAD_PREF);
-  assertEquals(saved.minInactiveMinutes, 30);
-  assertEquals(saved.excludePatterns, ["a.com"]);
-
-  setMemoryThresholdMB(p, 1);
-  assertEquals(readMemoryThresholdMB(p), MEMORY_MB.min);
-  setMemoryThresholdMB(p, 10 ** 9);
-  assertEquals(readMemoryThresholdMB(p), MEMORY_MB.max);
-  assertEquals(setMemoryThresholdMB(p, "not a number"), false);
-  assertEquals(readMemoryThresholdMB(p), MEMORY_MB.max);
-  assertEquals(readMemoryThresholdMB(fakePrefs()), 1536);
 });
 
 Deno.test("CA-01 : idle memory reclaim on unless turned off, other numbers kept", () => {
@@ -422,7 +398,7 @@ Deno.test("CA-01 : compact mode is one choice over its two prefs", () => {
 Deno.test("CA-01 : tab sleep on or off and its delay keep the other sleep settings", () => {
   const p = fakePrefs({
     [UNLOAD_PREF]:
-      '{"enabled":true,"memoryThresholdMB":2048,"minInactiveMinutes":30,"excludePatterns":["a.com"]}',
+      '{"enabled":true,"minInactiveMinutes":30,"excludePatterns":["a.com"]}',
   });
   assertEquals(readSleepEnabled(p), true);
   setSleepEnabled(p, false);
@@ -441,7 +417,6 @@ Deno.test("CA-01 : tab sleep on or off and its delay keep the other sleep settin
   assertEquals(setSleepMinutes(p, 0), false);
   assertEquals(setSleepMinutes(p, "x"), false);
   const saved = json(p, UNLOAD_PREF);
-  assertEquals(saved.memoryThresholdMB, 2048);
   assertEquals(saved.excludePatterns, ["a.com"]);
   assertEquals(readSleepMinutes(fakePrefs()), 30);
   assertEquals(readSleepEnabled(fakePrefs()), true);

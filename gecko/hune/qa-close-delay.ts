@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 //
 // QA module of hune/qa.ts for #138.
-//   tab-close-delay  icons only, day and night. The tab in front: its
-//                    favicon is still there and the x hidden at 0 ms of
-//                    hover, the x shown (the favicon gone) after
-//                    --hune-close-delay. Another tab, and every tab of a
-//                    folder: the favicon stays, the chip is in the tile's
-//                    top left (the status badges are top right), a click
+//   tab-close-delay  icons only, day and night. Every tab, the one in
+//                    front and the tabs of a folder included: the favicon
+//                    stays, the chip is in the tile's top left (the status
+//                    badges are top right) and shows after
+//                    --hune-close-delay, a click
 //                    100 ms after the pointer reached the chip selects the
 //                    tab, one 350 ms after closes it. A sleeping tab and a
 //                    tab with sound, rest and hovered, are measured and
@@ -247,12 +246,6 @@ export async function checkTabCloseDelay(
       const back = await probe("back");
       const inside = await probe("inside");
       d[mode] = { front, back, inside };
-      if (front.at0.seen || Number(front.at0.imgOpacity) < 0.9) {
-        bad(`${mode}: the front tab shows its x at once`, front);
-      }
-      if (!front.after.seen || Number(front.after.imgOpacity) > 0.1) {
-        bad(`${mode}: the front tab's favicon does not turn into an x`, front);
-      }
       if (front.delay !== 250) {
         bad(`${mode}: --hune-close-delay is ${front.delay}, not 250`, front);
       }
@@ -269,7 +262,15 @@ export async function checkTabCloseDelay(
           bad(`${mode}: ${name}: the close button has a background image`, r);
         }
       }
-      for (const [name, r] of [["back", back], ["inside", inside]] as const) {
+      for (
+        const [name, r] of [["front", front], ["back", back], [
+          "inside",
+          inside,
+        ]] as const
+      ) {
+        if (Math.abs(r.chip[2] - 13) > 1 || Math.abs(r.chip[3] - 13) > 1) {
+          bad(`${mode}: ${name}: the chip is not the 13 px disc`, r);
+        }
         if (!r.after.seen) bad(`${mode}: ${name}: no chip under hover`, r);
         if (Number(r.after.imgOpacity) < 0.9) {
           bad(`${mode}: ${name}: the favicon fades under hover`, r);
@@ -303,7 +304,17 @@ export async function checkTabCloseDelay(
           inEarly,
         );
       }
-      d[`${mode}-clicks`] = { early, late, inEarly };
+      const frontEarly = await m.executeScript(CLICK, ["front", 100]) as Record<
+        string,
+        boolean
+      >;
+      if (!frontEarly.open || !frontEarly.selected) {
+        bad(
+          `${mode}: a click 100 ms after the front tab's chip was reached`,
+          frontEarly,
+        );
+      }
+      d[`${mode}-clicks`] = { early, late, inEarly, frontEarly };
       if (mode === "day") {
         // The full list keeps what the PR set: the x of a hovered row waits
         // --hune-close-delay-row, and stays clear of the edge (6 px, 12 px on

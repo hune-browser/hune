@@ -13,18 +13,13 @@
  *
  * Firefox already knows which tabs are safe to discard (pinned tabs, tabs
  * playing audio, tabs in a call, private tabs, and so on). This feature only
- * decides *when* to ask Firefox to discard one. Two rules: a tab unused for
- * `minInactiveMinutes` goes to sleep on its own; and when the browser's total
- * memory passes `memoryThresholdMB`, one more tab per check sleeps sooner.
+ * decides *when* to ask Firefox to discard one: a tab unused for
+ * `minInactiveMinutes` goes to sleep. Nothing else decides (no memory rule,
+ * #259: memory cannot be read reliably per PC).
  */
 export interface TabAutoUnloadSettings {
   /** Whether automatic unloading is enabled. */
   enabled: boolean;
-  /**
-   * Above this many megabytes of total browser memory, tabs sleep sooner
-   * (an extra rule, not a condition of the delay).
-   */
-  memoryThresholdMB: number;
   /** A tab unused for this many minutes goes to sleep. */
   minInactiveMinutes: number;
   /**
@@ -63,7 +58,6 @@ export const DEFAULT_SETTINGS: TabAutoUnloadSettings = {
   // page reads the same values as its fallbacks, so an absent or corrupt
   // pref shows what the feature does (#135).
   enabled: true,
-  memoryThresholdMB: 1536,
   minInactiveMinutes: 30,
   excludePatterns: [],
 };
@@ -75,7 +69,6 @@ export const DEFAULT_STATS: TabAutoUnloadStats = {
 };
 
 /** Floors shared with the settings page. */
-export const MIN_MEMORY_THRESHOLD_MB = 0;
 export const MIN_INACTIVE_MINUTES = 1;
 
 /**
@@ -85,19 +78,11 @@ export const MIN_INACTIVE_MINUTES = 1;
  */
 export const MAX_INACTIVE_MINUTES = 35_791;
 
-/**
- * Under memory pressure a tab only has to have been unused this long to be a
- * candidate for the memory rule (the delay still sleeps tabs on its own).
- */
-export const PRESSURE_MIN_INACTIVE_MS = 60_000;
-
 /** How often each window checks memory. */
 export const CHECK_INTERVAL_MS = 30_000;
 
 /** Minimum time between checks across all windows. */
 export const MIN_CHECK_INTERVAL_MS = 30_000;
-
-export const BYTES_PER_MB = 1024 * 1024;
 
 /** What a sleep pass reads of a tab to know whether it could sleep. */
 export interface SleepCandidateTab {
@@ -111,7 +96,7 @@ export interface SleepCandidateTab {
 /**
  * Whether a pass could put any tab to sleep now: a tab that is not the one in
  * front, not pinned, not kept awake, loaded, and unused for at least
- * `floorMs` (pass the memory rule's floor, the shortest wait). A superset of
+ * `floorMs` (pass the sleep delay). A superset of
  * what Firefox's TabUnloader lets a pass discard, so skipping the pass when
  * this is false never leaves a tab awake that would have slept; it skips the
  * memory reading of every process the pass starts with (idle and start pass,

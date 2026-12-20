@@ -474,9 +474,6 @@ globalThis.HuneLocales.pt = {
   "Palette finds open tabs": "A paleta encontra as abas abertas",
   "Palette finds history": "A paleta encontra o histórico",
   "Palette finds bookmarks": "A paleta encontra os favoritos",
-  "Sleep when memory passes": "Suspender quando a memória passar de",
-  "Tabs also go to sleep, oldest first, once Hune uses more than this much memory in all.":
-    "As abas também entram em suspensão, das mais antigas primeiro, quando o Hune usar mais do que esta memória no total.",
   "GB": "GB",
   "MB": "MB",
   "Free memory when idle": "Liberar memória quando ocioso",

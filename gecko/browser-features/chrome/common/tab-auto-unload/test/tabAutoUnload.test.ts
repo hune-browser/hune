@@ -8,14 +8,12 @@ import {
   MAX_INACTIVE_MINUTES,
   MIN_CHECK_INTERVAL_MS,
   MIN_INACTIVE_MINUTES,
-  PRESSURE_MIN_INACTIVE_MS,
   TAB_AUTO_UNLOAD_PREF,
   TAB_AUTO_UNLOAD_STATS_PREF,
   type TabAutoUnloadSettings,
 } from "../types.ts";
+import * as index_ from "../index.ts";
 import {
-  inactivityFloorMs,
-  isUnderPressure,
   legacyPatterns,
   legacySettings,
   markTab,
@@ -50,11 +48,6 @@ function makeSettings(
 function testDefaultSettingsContract(): void {
   assertEquals(DEFAULT_SETTINGS.enabled, true, "default is on, as the pref");
   assertEquals(
-    DEFAULT_SETTINGS.memoryThresholdMB,
-    1536,
-    "default memory threshold",
-  );
-  assertEquals(
     DEFAULT_SETTINGS.minInactiveMinutes,
     30,
     "default inactive time",
@@ -86,11 +79,6 @@ function testSanitizeFallsBackForNonObjects(): void {
   const result = sanitizeSettings("nope");
   assertEquals(result.enabled, DEFAULT_SETTINGS.enabled, "enabled fallback");
   assertEquals(
-    result.memoryThresholdMB,
-    DEFAULT_SETTINGS.memoryThresholdMB,
-    "threshold fallback",
-  );
-  assertEquals(
     result.minInactiveMinutes,
     DEFAULT_SETTINGS.minInactiveMinutes,
     "inactive fallback",
@@ -102,17 +90,11 @@ function testSanitizeFallsBackForNonObjects(): void {
 function testSanitizeRejectsWrongTypesAndClamps(): void {
   const result = sanitizeSettings({
     enabled: "yes",
-    memoryThresholdMB: "1024",
     minInactiveMinutes: 0,
     excludePatterns: ["  example.com  ", "", "example.com", 42, "*.test"],
   });
 
   assertEquals(result.enabled, DEFAULT_SETTINGS.enabled, "wrong bool type");
-  assertEquals(
-    result.memoryThresholdMB,
-    DEFAULT_SETTINGS.memoryThresholdMB,
-    "wrong number type",
-  );
   assertEquals(
     result.minInactiveMinutes,
     MIN_INACTIVE_MINUTES,
@@ -129,12 +111,10 @@ function testSanitizeRejectsWrongTypesAndClamps(): void {
 function testSanitizeAcceptsValidValues(): void {
   const result = sanitizeSettings({
     enabled: true,
-    memoryThresholdMB: 512,
     minInactiveMinutes: 30,
     excludePatterns: ["mail.example.com"],
   });
   assertEquals(result.enabled, true, "enabled should round-trip");
-  assertEquals(result.memoryThresholdMB, 512, "threshold should round-trip");
   assertEquals(result.minInactiveMinutes, 30, "inactive should round-trip");
   assertEquals(
     result.excludePatterns[0],
@@ -385,71 +365,41 @@ function testShouldRunCheck(): void {
   );
 }
 
-/** The memory threshold is an extra trigger, never a condition. */
-function testDelayRuleStandsAlone(): void {
-  const settings = makeSettings({
-    enabled: true,
-    memoryThresholdMB: 1_000_000,
-    minInactiveMinutes: 1,
-  });
-  const MB = 1024 * 1024;
+/** A tab sleeps only on the idle timer: memory plays no part (#259). */
+function testSleepsOnlyOnTheTimer(): void {
+  const settings = makeSettings({ enabled: true, minInactiveMinutes: 30 });
   assert(
-    !isUnderPressure(settings, 1380 * MB),
-    "1.4 GB is far below this threshold",
+    shouldSleepTab(settings, sleepDelayMs(settings)),
+    "a tab unused for the delay sleeps",
   );
   assert(
-    !isUnderPressure(settings, -1),
-    "an unreadable memory figure is not pressure",
-  );
-  assert(
-    shouldSleepTab(settings, sleepDelayMs(settings), false, false),
-    "a tab unused for the delay sleeps with no memory pressure",
-  );
-  assert(
-    !shouldSleepTab(settings, sleepDelayMs(settings) - 1, false, true),
+    !shouldSleepTab(settings, sleepDelayMs(settings) - 1),
     "a tab inside the delay stays awake",
   );
-  assertEquals(
-    inactivityFloorMs(settings, false),
-    60_000,
-    "without pressure the floor is the delay",
+  assert(
+    !shouldSleepTab(settings, 2 * 60_000),
+    "a tab unused for two minutes never sleeps before its timer",
+  );
+  assert(
+    !shouldSleepTab(settings, 60_000),
+    "the old one-minute floor is gone",
   );
 }
 
-/** Under pressure one more tab sleeps sooner, from a floor of a minute. */
-function testPressureRuleIsAggressive(): void {
-  const settings = makeSettings({
-    enabled: true,
-    memoryThresholdMB: 1024,
-    minInactiveMinutes: 30,
-  });
-  const MB = 1024 * 1024;
-  assert(isUnderPressure(settings, 1024 * MB), "at the threshold is pressure");
-  assert(!isUnderPressure(settings, 1023 * MB), "below it is not");
+/** The memory-pressure rule and its setting are gone (#259). */
+function testNoMemoryRule(): void {
+  const index = index_ as Record<string, unknown>;
+  assertEquals(index.isUnderPressure, undefined, "no pressure reading");
+  assertEquals(index.inactivityFloorMs, undefined, "no pressure floor");
   assertEquals(
-    inactivityFloorMs(settings, true),
-    PRESSURE_MIN_INACTIVE_MS,
-    "the pressure floor is a minute",
+    "memoryThresholdMB" in DEFAULT_SETTINGS,
+    false,
+    "no memory threshold setting",
   );
-  assert(
-    shouldSleepTab(settings, PRESSURE_MIN_INACTIVE_MS, true, true),
-    "under pressure a tab unused for a minute can sleep",
-  );
-  assert(
-    !shouldSleepTab(settings, PRESSURE_MIN_INACTIVE_MS - 1, true, true),
-    "a tab just left stays awake even under pressure",
-  );
-  assert(
-    !shouldSleepTab(settings, PRESSURE_MIN_INACTIVE_MS, true, false),
-    "only one memory-driven tab per pass",
-  );
-  assert(
-    shouldSleepTab(settings, sleepDelayMs(settings), true, false),
-    "delay-expired tabs still sleep after the pressure slot is used",
-  );
-  assert(
-    !shouldSleepTab(settings, PRESSURE_MIN_INACTIVE_MS, false, true),
-    "without pressure the short floor does not apply",
+  assertEquals(
+    "memoryThresholdMB" in sanitizeSettings({ memoryThresholdMB: 512 }),
+    false,
+    "an old pref's threshold is dropped",
   );
 }
 
@@ -607,14 +557,8 @@ export async function runAllTests(): Promise<void> {
       fn: testLegacySettingsPreserveEnabled,
     },
     { name: "sleep pass honors the throttle", fn: testShouldRunCheck },
-    {
-      name: "the delay sleeps tabs without memory pressure",
-      fn: testDelayRuleStandsAlone,
-    },
-    {
-      name: "memory pressure sleeps one more tab sooner",
-      fn: testPressureRuleIsAggressive,
-    },
+    { name: "a tab sleeps only on the idle timer", fn: testSleepsOnlyOnTheTimer },
+    { name: "the memory-pressure rule is gone", fn: testNoMemoryRule },
   ];
 
   await runTests("tabAutoUnload.test.ts", tests);

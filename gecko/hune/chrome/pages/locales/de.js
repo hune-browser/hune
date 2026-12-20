@@ -474,9 +474,6 @@ globalThis.HuneLocales.de = {
   "Palette finds open tabs": "Die Palette findet offene Tabs",
   "Palette finds history": "Die Palette findet den Verlauf",
   "Palette finds bookmarks": "Die Palette findet Lesezeichen",
-  "Sleep when memory passes": "Ruhezustand ab einem Speicher von",
-  "Tabs also go to sleep, oldest first, once Hune uses more than this much memory in all.":
-    "Auch Tabs gehen in den Ruhezustand, die ältesten zuerst, sobald Hune insgesamt mehr als diesen Speicher nutzt.",
   "GB": "GB",
   "MB": "MB",
   "Free memory when idle": "Speicher im Leerlauf freigeben",

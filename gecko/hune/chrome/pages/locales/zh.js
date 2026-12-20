@@ -473,9 +473,6 @@ globalThis.HuneLocales.zh = {
   "Palette finds open tabs": "面板可查找打开的标签页",
   "Palette finds history": "面板可查找历史记录",
   "Palette finds bookmarks": "面板可查找书签",
-  "Sleep when memory passes": "内存超过此值时进入休眠",
-  "Tabs also go to sleep, oldest first, once Hune uses more than this much memory in all.":
-    "一旦 Hune 总共使用的内存超过此值，标签页也会进入休眠，最早的优先。",
   "GB": "GB",
   "MB": "MB",
   "Free memory when idle": "空闲时释放内存",

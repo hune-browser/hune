@@ -187,7 +187,7 @@
 :root {
   --hune-menu-row: 28px;       /* a row of the sidebar's menus (panel, folder, space, tab) */
   --hune-menu-head: 22px;      /* a heading inside those menus */
-  --hune-close-delay: 250ms;   /* icons only: the tab in front turns its favicon into an x after this rest; a click this soon on another tab's close chip selects the tab */
+  --hune-close-delay: 250ms;   /* icons only: the close chip of a hovered tab shows after this rest; a click this soon on it selects the tab */
   --hune-close-delay-row: 150ms; /* expanded rows: rest before a tab's close button shows */
 }
 
