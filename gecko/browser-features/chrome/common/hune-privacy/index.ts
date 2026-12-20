@@ -90,8 +90,15 @@ export default class HunePrivacy extends NoraComponentBase {
     const win = globalThis as unknown as BrowserWindow & Window;
 
     if (!Services.prefs.getBoolPref(STRICT_DONE_PREF, false)) {
-      // Once Firefox's own startup work is done.
-      win.setTimeout(applyStrictOnce, 3000);
+      // Once the window has started (#188): Firefox's own start-up writes
+      // "standard" over the strict default, and the 3 s this waited before
+      // showed Standard in the protections panel and the settings.
+      const started =
+        (win as Window & { delayedStartupPromise?: Promise<void> })
+          .delayedStartupPromise;
+      if (started) started.then(applyStrictOnce);
+      else if (document.readyState === "complete") applyStrictOnce();
+      else win.addEventListener("load", applyStrictOnce, { once: true });
     }
 
     try {

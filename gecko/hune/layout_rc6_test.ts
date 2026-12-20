@@ -43,6 +43,7 @@ import {
 } from "./chrome/modules/HuneFaviconsCore.mjs";
 import { shouldMinify } from "./minify.ts";
 import { contrast } from "./qa-rc6layout.ts";
+import { type Frame, layoutShifts, overlaps } from "./qa-startframes.ts";
 import { captionCombos } from "./qa-chrome.ts";
 import { SCRIM_MIN, scrimAlpha } from "./qa-rc6sidebar.ts";
 
@@ -402,4 +403,41 @@ Deno.test("RC11 B7: the address field is 1080 px wide by default", () => {
   );
   // Before the field is placed: the same width, no jump once it is.
   assert(css("topbar.css").includes("min(1080px, 60vw)"));
+});
+
+const frame = (over: Partial<Frame>): Frame => ({
+  t: 0,
+  opacity: 1,
+  sidebarOpacity: 1,
+  bookmarks: 0,
+  sidebar: 48,
+  sbw: "",
+  urlLeft: "",
+  expanded: false,
+  orient: "vertical",
+  boxes: {},
+  attrs: "hune-theme=day hune-urlbar-placed=true",
+  ...over,
+});
+
+Deno.test("startup-frames: a visible frame in another layout than the settled one is a shift (#260)", () => {
+  const settled = frame({ t: 900 });
+  const hidden = frame({ opacity: 0, sidebarOpacity: 0, sidebar: 243 });
+  assertEquals(layoutShifts([hidden, settled]).length, 0);
+  assertEquals(layoutShifts([frame({ sidebar: 251 }), settled]).length, 1);
+  assertEquals(layoutShifts([frame({ bookmarks: 32 }), settled]).length, 1);
+});
+
+Deno.test("startup-frames: the field over Reload is an overlap, a folded button is not (#258)", () => {
+  const box = (l: number, r: number): [number, number, number] => [l, r, 44];
+  const boxes = (url: number) => ({
+    "back-button": box(8, 8),
+    "stop-reload-button": box(8, 44),
+    "urlbar-container": box(url, 1000),
+  });
+  assertEquals(overlaps([frame({ boxes: boxes(8) })]).length, 1);
+  assertEquals(overlaps([frame({ boxes: boxes(52) })]).length, 0);
+  // Not placed yet: the unplaced layout is not measured.
+  const unplaced = frame({ boxes: boxes(8), attrs: "hune-theme=day" });
+  assertEquals(overlaps([unplaced]).length, 0);
 });

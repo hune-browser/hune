@@ -744,13 +744,15 @@
   transition: opacity 140ms var(--hune-ease-fade);
 }
 
-:root[hune-theme] #nav-bar :is(#back-button, #forward-button) {
+/* Not on the window's start either (#260): back and forward folding while
+   the top bar was first laid out slid the address field at every launch. */
+:root[hune-theme][hune-fades] #nav-bar :is(#back-button, #forward-button) {
   transition: opacity 140ms var(--hune-ease-fade), max-width 140ms var(--hune-ease-fade),
     padding 140ms var(--hune-ease-fade), margin 140ms var(--hune-ease-fade),
     visibility 0s linear 0s;
 }
 
-:root[hune-theme] #nav-bar :is(#back-button, #forward-button)[disabled="true"] {
+:root[hune-theme][hune-fades] #nav-bar :is(#back-button, #forward-button)[disabled="true"] {
   transition: opacity 140ms var(--hune-ease-fade), max-width 140ms var(--hune-ease-fade),
     padding 140ms var(--hune-ease-fade), margin 140ms var(--hune-ease-fade),
     visibility 0s linear 140ms;

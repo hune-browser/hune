@@ -106,6 +106,7 @@ export const ALL_CHECKS = [
   "favicons-auto",
   "popup-hover",
   "sites-theme",
+  "startup-frames",
   "sidebar-rc6",
   "space-editor",
   "tabs-rc6",

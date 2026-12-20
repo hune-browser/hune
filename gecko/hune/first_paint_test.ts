@@ -16,6 +16,7 @@ import {
   syncNativeFill,
   watchEarlyLayout,
 } from "../browser-features/chrome/common/hune-theme/early.ts";
+import { STARTUP_FRAMES_PREF } from "../browser-features/chrome/common/hune-theme/startup-frames.ts";
 import { huneprefs } from "./apply.ts";
 
 Deno.test("first paint: the frame colours are the theme's own", () => {
@@ -36,7 +37,11 @@ Deno.test("first paint: day first, night only under a dark scheme, browser windo
   );
   for (const rule of css.match(/:root[^{]*/g) ?? []) {
     assert(rule.includes('[windowtype="navigator:browser"]'), rule);
-    assert(rule.includes(":not([hune-theme])"), rule);
+    assert(
+      rule.includes(":not([hune-theme])") ||
+        rule.includes(":not([hune-ready])"),
+      rule,
+    );
   }
 });
 
@@ -220,7 +225,11 @@ Deno.test("first paint: the compact sidebar comes back after 4 s without the the
     let observer: { observe(s: unknown, t: string): void } | null = null;
     watchEarlyLayout(
       { registerNotification: (o) => (observer = o) },
-      { getBoolPref: () => true, getStringPref: () => "left" },
+      // Every switch on but the QA recorder (hune/qa-startframes.ts).
+      {
+        getBoolPref: (k: string) => k !== STARTUP_FRAMES_PREF,
+        getStringPref: () => "left",
+      },
     );
     observer!.observe(win, "domwindowopened");
     loaded();

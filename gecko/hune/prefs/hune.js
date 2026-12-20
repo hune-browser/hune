@@ -263,8 +263,8 @@ pref("privacy.fingerprintingProtection", true);
 pref("network.cookie.cookieBehavior", 5);
 // What Firefox's strict category sets beyond the prefs above, as defaults
 // so a new profile has them from its first page and not only once Hune
-// has chosen the category (hune.privacy.strictApplied, about 3 s after the
-// first start; QA-REPORT.md finding 5).
+// has chosen the category (hune.privacy.strictApplied, once the first
+// window has started, #188; QA-REPORT.md finding 5).
 pref("privacy.annotate_channels.strict_list.enabled", true);
 pref("privacy.bounceTrackingProtection.mode", 1);
 pref("privacy.trackingprotection.consentmanager.skip.pbmode.enabled", false);
