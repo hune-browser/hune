@@ -474,9 +474,6 @@ globalThis.HuneLocales.ar = {
   "Palette finds open tabs": "تعثر اللوحة على علامات التبويب المفتوحة",
   "Palette finds history": "تعثر اللوحة على السجل",
   "Palette finds bookmarks": "تعثر اللوحة على الإشارات المرجعية",
-  "Sleep when memory passes": "السكون عند تجاوز الذاكرة",
-  "Tabs also go to sleep, oldest first, once Hune uses more than this much memory in all.":
-    "تدخل علامات التبويب في وضع السكون أيضًا، الأقدم أولًا، عندما يستخدم Hune أكثر من هذا القدر من الذاكرة إجمالًا.",
   "GB": "GB",
   "MB": "MB",
   "Free memory when idle": "تحرير الذاكرة عند الخمول",

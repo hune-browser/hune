@@ -28,7 +28,6 @@ const PREFS = {
   "browser.startup.page": 3,
   "hune.tabs.autoUnload": JSON.stringify({
     enabled: true,
-    memoryThresholdMB: 1_000_000,
     minInactiveMinutes: 1,
     excludePatterns: [],
   }),

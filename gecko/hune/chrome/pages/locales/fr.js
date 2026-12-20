@@ -474,9 +474,6 @@ globalThis.HuneLocales.fr = {
   "Palette finds open tabs": "La palette trouve les onglets ouverts",
   "Palette finds history": "La palette trouve l'historique",
   "Palette finds bookmarks": "La palette trouve les marque-pages",
-  "Sleep when memory passes": "Veille au-delà d'une mémoire de",
-  "Tabs also go to sleep, oldest first, once Hune uses more than this much memory in all.":
-    "Les onglets se mettent aussi en veille, les plus anciens d'abord, quand Hune utilise plus que cette mémoire au total.",
   "GB": "Go",
   "MB": "Mo",
   "Free memory when idle": "Libérer la mémoire au repos",

@@ -474,9 +474,6 @@ globalThis.HuneLocales.es = {
   "Palette finds open tabs": "La paleta encuentra las pestañas abiertas",
   "Palette finds history": "La paleta encuentra el historial",
   "Palette finds bookmarks": "La paleta encuentra los marcadores",
-  "Sleep when memory passes": "Suspender al superar la memoria de",
-  "Tabs also go to sleep, oldest first, once Hune uses more than this much memory in all.":
-    "Las pestañas también se suspenden, las más antiguas primero, cuando Hune usa más de esta memoria en total.",
   "GB": "GB",
   "MB": "MB",
   "Free memory when idle": "Liberar memoria en reposo",

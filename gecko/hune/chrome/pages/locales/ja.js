@@ -473,9 +473,6 @@ globalThis.HuneLocales.ja = {
   "Palette finds open tabs": "パレットで開いているタブを検索",
   "Palette finds history": "パレットで履歴を検索",
   "Palette finds bookmarks": "パレットでブックマークを検索",
-  "Sleep when memory passes": "メモリがこの量を超えたらスリープ",
-  "Tabs also go to sleep, oldest first, once Hune uses more than this much memory in all.":
-    "Hune が合計でこのメモリを超えて使うと、古いタブから順にスリープ状態になります。",
   "GB": "GB",
   "MB": "MB",
   "Free memory when idle": "アイドル時にメモリを解放",

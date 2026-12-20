@@ -612,16 +612,6 @@
               keywords: "exclude exception never sleep awake keep unload whitelist",
             },
             {
-              kind: "custom",
-              sub: true,
-              label: "Sleep when memory passes",
-              hint: "Tabs also go to sleep, oldest first, once Hune uses more than this much memory in all.",
-              render: renderMemoryThreshold,
-              enabled: () => core.readSleepEnabled(prefs),
-              watch: [UNLOAD_PREF],
-              keywords: "unload memory threshold ram gb limit",
-            },
-            {
               kind: "toggle",
               label: "Free memory when idle",
               hint: "While you are away, Hune gives back memory it no longer needs.",
@@ -1573,32 +1563,6 @@
     addEventListener("unload", () => prefs.removeObserver(UNLOAD_PREF, observer));
     draw();
     box.append(input, list, unit);
-  }
-
-  /** The memory that puts tabs to sleep, in GB (the pref is in MB). */
-  function renderMemoryThreshold(box) {
-    const input = document.createElement("input");
-    input.type = "number";
-    input.className = "field number";
-    input.min = String(core.MEMORY_MB.min / 1024);
-    input.max = String(core.MEMORY_MB.max / 1024);
-    input.step = "0.5";
-    input.setAttribute("aria-label", t("Sleep when memory passes"));
-    const unit = document.createElement("span");
-    unit.className = "state";
-    unit.textContent = t("GB");
-    const draw = () => {
-      input.value = String(+(core.readMemoryThresholdMB(prefs) / 1024).toFixed(2));
-    };
-    input.addEventListener("change", () => {
-      core.setMemoryThresholdMB(prefs, Number(input.value) * 1024);
-      draw();
-    });
-    const observer = { observe: draw };
-    prefs.addObserver(UNLOAD_PREF, observer);
-    addEventListener("unload", () => prefs.removeObserver(UNLOAD_PREF, observer));
-    draw();
-    box.append(input, unit);
   }
 
   /** Resets the spaces (the workspaces feature listens for the topic). */

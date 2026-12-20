@@ -21,9 +21,6 @@ export const BACKUP_DEFAULTS = {
   maxPreRestoreBackups: 10,
 };
 
-/** Tab sleep memory trigger, in MB: the unloader's own floor is 0. */
-export const MEMORY_MB = { min: 512, max: 65536 };
-
 function readJson(prefs, name, fallback = {}) {
   try {
     const v = JSON.parse(prefs.getStringPref(name, ""));
@@ -118,24 +115,6 @@ export function backupApi(bridge) {
 }
 
 // --- small rows -------------------------------------------------------------
-
-export function readMemoryThresholdMB(prefs) {
-  const mb = readJson(prefs, UNLOAD_PREF).memoryThresholdMB;
-  return Number.isFinite(mb) ? mb : 1536;
-}
-
-/** Tab sleep memory trigger: clamped, and the other sleep settings kept. */
-export function setMemoryThresholdMB(prefs, mb) {
-  const n = Math.round(Number(mb));
-  if (!Number.isFinite(n)) return false;
-  writeField(
-    prefs,
-    UNLOAD_PREF,
-    "memoryThresholdMB",
-    Math.min(MEMORY_MB.max, Math.max(MEMORY_MB.min, n)),
-  );
-  return true;
-}
 
 export function readIdleReclaim(prefs) {
   return readJson(prefs, IDLE_RECLAIM_PREF).enabled !== false;
