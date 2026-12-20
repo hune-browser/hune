@@ -818,14 +818,11 @@
    a status (design rule 2). The chip speaks the sound badge's language:
    13 px round, the frame's colour (a shade darker), a 1 px ring of the text colour at 16 %,
    the text colour's ink.
-   - A tab that is not in front, or any tab of a folder: the chip is faint
-     while the tile is hovered and takes its full look under the pointer; the
-     favicon is never replaced and the centre of the tile never shows an x.
-     A click on the chip within --hune-close-delay of the pointer reaching it
-     selects the tab (hune-tabs/closeguard.ts).
-   - The tab in front, outside a folder: the favicon turns into an x after
-     --hune-close-delay of rest, since clicking the tab you are on is nearly
-     always meant to close it.
+   Every tab, the one in front included: the chip is faint while the tile
+   is hovered and takes its full look under the pointer; the favicon is
+   never replaced and the centre of the tile never shows an x. A click on
+   the chip within --hune-close-delay of the pointer reaching it selects the
+   tab (hune-tabs/closeguard.ts).
    Not on touch: a tap sets :hover, and a second tap would close the tab. */
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]) .tab-close-button {
   display: flex !important;
@@ -877,40 +874,6 @@
     opacity: 1;
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--hune-text) 24%, transparent);
   }
-
-  /* The tab in front: the favicon fades into an x in the middle. */
-  :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab[selected]:not([pinned]):not(tab-group > .tabbrowser-tab) .tab-close-button {
-    visibility: hidden !important;
-    inset: 0;
-    margin: auto !important;
-    width: 22px;
-    height: 22px;
-    background-size: 10px !important;
-    background-color: transparent !important;
-    box-shadow: none;
-    opacity: 0;
-    transition: opacity 140ms var(--hune-ease-fade), visibility 0s linear 0s !important;
-  }
-
-  :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab[selected]:not([pinned]):not(tab-group > .tabbrowser-tab) .tab-close-button::before {
-    content: none;
-  }
-
-  :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab[selected]:not([pinned]):not(tab-group > .tabbrowser-tab):hover .tab-close-button {
-    visibility: visible !important;
-    opacity: 1;
-    transition: opacity 140ms var(--hune-ease-fade) var(--hune-close-delay),
-      visibility 0s linear var(--hune-close-delay) !important;
-  }
-
-  :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab[selected]:not([pinned]):not(tab-group > .tabbrowser-tab) .tab-icon-stack > :is(.tab-icon-image, .tab-throbber, .tab-icon-pending) {
-    transition: opacity 140ms var(--hune-ease-fade);
-  }
-
-  :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab[selected]:not([pinned]):not(tab-group > .tabbrowser-tab):hover .tab-icon-stack > :is(.tab-icon-image, .tab-throbber, .tab-icon-pending) {
-    opacity: 0 !important;
-    transition: opacity 140ms var(--hune-ease-fade) var(--hune-close-delay);
-  }
 }
 
 @media (hover: none) {
@@ -919,8 +882,7 @@
   }
 }
 
-/* RC13 (B7, Thomas): the badges stay drawn above the close button (the
-   front tab's x in the middle, a chip in the corner for the others). */
+/* RC13 (B7, Thomas): the badges stay drawn above the close chip. */
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]) .tab-icon-stack::after {
   visibility: visible;
   z-index: 4;

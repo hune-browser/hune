@@ -42,9 +42,9 @@ the sleeping moon (RC12, B7).
 The rule: what a hover adds (a close button, a menu button) takes free room
 or the place of a decoration (the favicon), never the place of something
 that tells a state. In the full list the moon steps left of the close
-button; in icons only, the tab in front shows an x in place of its favicon
-after the rest, and the other tabs a chip in the top left corner (rule 8);
-the badges stay drawn above both.
+button; in icons only, every tab, the one in front included, shows a chip in
+the top left corner after the rest (rule 8), never an x over its favicon;
+the badges stay drawn above it.
 
 In the full list the tab in front keeps its x at rest, on purpose: it is the
 tab you are on, and its x sits 12 px from the row's edge, clear of where a
