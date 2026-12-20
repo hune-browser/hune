@@ -188,7 +188,7 @@ export function folderMenu(
   menu.addEventListener("popupshowing", (e) => {
     if (e.target !== menu) return;
     awake.setAttribute("label", tr("Never sleep"));
-    awake.setAttribute("checked", String(hooks().neverSleep()));
+    setChecked(awake, hooks().neverSleep());
     edit.setAttribute("label", tr("Edit folder…"));
     newTab.setAttribute("label", tr("New tab in folder"));
     ungroup.setAttribute("label", tr("Delete folder, keep the tabs"));
@@ -265,6 +265,13 @@ export function sleepTabMenu<
 /** The tab menu's "Never sleep" entry (#223). */
 export const TAB_ITEM_AWAKE = "hune-tab-never-sleep";
 
+/** A checkbox entry is ticked by the attribute being "true"; unticked, it is
+ *  absent, as in Firefox's own menus (never the string "false"). */
+function setChecked(entry: Element, on: boolean): void {
+  if (on) entry.setAttribute("checked", "true");
+  else entry.removeAttribute("checked");
+}
+
 export interface AwakeMenuHooks {
   /** The entry's state for the tabs the menu is on (awake.ts awakeEntry). */
   state: () => { checked: boolean } | null;
@@ -298,7 +305,7 @@ export function awakeTabMenu(doc: Document, hooks: AwakeMenuHooks): () => void {
     }
     const state = hooks.state();
     entry.setAttribute("label", tr("Never sleep"));
-    entry.setAttribute("checked", String(state?.checked ?? false));
+    setChecked(entry, state?.checked ?? false);
     entry.hidden = !state;
   };
   menu.addEventListener("popupshowing", onShowing);

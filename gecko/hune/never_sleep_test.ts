@@ -71,3 +71,17 @@ Deno.test("never sleep: the menu entry is checked when every markable tab is", (
     "pinned tabs do not count",
   );
 });
+
+Deno.test("#253: the Never sleep entries are unticked by the absence of the attribute, never the string \"false\"", () => {
+  const src = Deno.readTextFileSync(
+    new URL(
+      "../browser-features/chrome/common/hune-tabs/menus.ts",
+      import.meta.url,
+    ),
+  );
+  assert(
+    !/setAttribute\(\s*"checked"\s*,\s*String\(/.test(src),
+    "checked is written as String(boolean), so unticked reads checked=\"false\"",
+  );
+  assert(src.includes('entry.removeAttribute("checked")'));
+});

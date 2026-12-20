@@ -65,7 +65,8 @@ const TAB_MENU = `
     const item = document.getElementById("hune-tab-never-sleep");
     return { item: !!item, hidden: item?.hidden ?? null,
       label: item?.getAttribute("label") ?? null,
-      checked: item?.getAttribute("checked") ?? null };
+      checked: item?.getAttribute("checked") ?? null,
+      has: item?.hasAttribute("checked") ?? null, prop: item?.checked ?? null };
   };
 `;
 
@@ -97,7 +98,8 @@ const FOLDER_MENU = `
   const readFolderEntry = () => {
     const item = document.getElementById("hune-folder-never-sleep");
     return { item: !!item, label: item?.getAttribute("label") ?? null,
-      checked: item?.getAttribute("checked") ?? null };
+      checked: item?.getAttribute("checked") ?? null,
+      has: item?.hasAttribute("checked") ?? null, prop: item?.checked ?? null };
   };
 `;
 
@@ -207,10 +209,16 @@ export async function checkNeverSleep(
     if (!tabMenu.before.item || tabMenu.before.hidden) {
       fail('the tab menu has no "Never sleep"', tabMenu);
     } else {
-      if (tabMenu.before.checked === "true") {
+      if (
+        tabMenu.before.checked === "true" || tabMenu.before.has !== false ||
+        tabMenu.before.prop !== false
+      ) {
         fail('"Never sleep" is checked before any click', tabMenu);
       }
-      if (tabMenu.after.checked !== "true" || tabMenu.attr !== "true") {
+      if (
+        tabMenu.after.checked !== "true" || tabMenu.after.prop !== true ||
+        tabMenu.attr !== "true"
+      ) {
         fail('the tab menu does not show "Never sleep" as checked', tabMenu);
       }
     }
@@ -250,8 +258,9 @@ export async function checkNeverSleep(
     if (!folder.before.item) {
       fail('the folder menu has no "Never sleep"', folder);
     } else if (
-      folder.before.checked === "true" || folder.after.checked !== "true" ||
-      folder.attr !== "true"
+      folder.before.checked === "true" || folder.before.has !== false ||
+      folder.before.prop !== false || folder.after.checked !== "true" ||
+      folder.after.prop !== true || folder.attr !== "true"
     ) {
       fail('the folder menu does not show "Never sleep" as checked', folder);
     }
