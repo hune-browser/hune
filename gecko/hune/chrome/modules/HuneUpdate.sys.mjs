@@ -1130,14 +1130,14 @@ export const HuneUpdate = {
       return;
     }
     await IOUtils.writeUTF8(script, INSTALL_SCRIPT);
-    // The next start runs this version: What's new opens there (#252).
-    Services.prefs.setStringPref("hune.update.pendingWhatsNew", state.version);
     // The script starts only once the quit is certain: a quit cancelled
     // by a page ("Leave page?") leaves everything as it was.
     const observer = {
       observe() {
         Services.obs.removeObserver(observer, "quit-application-granted");
         Services.prefs.setStringPref(PREF_ATTEMPT, state.version);
+        // The next start runs this version: What's new opens there (#252).
+        Services.prefs.setStringPref("hune.update.pendingWhatsNew", state.version);
         try {
           launchScript(script, args);
         } catch (e) {

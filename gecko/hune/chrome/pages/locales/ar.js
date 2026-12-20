@@ -746,7 +746,7 @@ globalThis.HuneLocales.ar = {
   "Text size on pages": "حجم النص في الصفحات",
   "Size": "الحجم",
   "Interface size": "حجم الواجهة",
-  "A fixed size ignores the Windows scale and also scales pages. Like Windows follows the display scaling.": "الحجم الثابت يتجاهل مقياس Windows ويغيّر حجم الصفحات أيضًا. «مثل Windows» يتبع مقياس الشاشة.",
+  "A fixed size ignores the Windows scale and also scales pages. Like Windows follows the display scaling.": "الحجم الثابت يتجاهل مقياس Windows ويغيّر حجم الصفحات أيضًا. «مثل ويندوز» يتبع مقياس الشاشة.",
   "This size is well below the Windows scale ({w} %): the interface may look too small.": "هذا الحجم أقل بكثير من مقياس Windows ({w} %): قد تبدو الواجهة صغيرة جدًا.",
   "This size is well above the Windows scale ({w} %): the interface may look too big.": "هذا الحجم أكبر بكثير من مقياس Windows ({w} %): قد تبدو الواجهة كبيرة جدًا.",
   "Together with the default zoom, pages come out much smaller than at the Windows scale ({w} %).": "مع التكبير الافتراضي، تصبح الصفحات أصغر بكثير مما هي عليه عند مقياس Windows ({w} %).",

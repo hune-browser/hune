@@ -746,7 +746,7 @@ globalThis.HuneLocales.hi = {
   "Text size on pages": "पेजों पर टेक्स्ट का आकार",
   "Size": "आकार",
   "Interface size": "इंटरफ़ेस का आकार",
-  "A fixed size ignores the Windows scale and also scales pages. Like Windows follows the display scaling.": "निश्चित आकार Windows के स्केल को नज़रअंदाज़ करता है और पन्नों को भी बदलता है। «Windows जैसा» डिस्प्ले स्केल का पालन करता है।",
+  "A fixed size ignores the Windows scale and also scales pages. Like Windows follows the display scaling.": "निश्चित आकार Windows के स्केल को नज़रअंदाज़ करता है और पन्नों को भी बदलता है। «Windows की तरह» डिस्प्ले स्केल का पालन करता है।",
   "This size is well below the Windows scale ({w} %): the interface may look too small.": "यह आकार Windows के स्केल ({w} %) से काफ़ी कम है: इंटरफ़ेस बहुत छोटा दिख सकता है।",
   "This size is well above the Windows scale ({w} %): the interface may look too big.": "यह आकार Windows के स्केल ({w} %) से काफ़ी ज़्यादा है: इंटरफ़ेस बहुत बड़ा दिख सकता है।",
   "Together with the default zoom, pages come out much smaller than at the Windows scale ({w} %).": "डिफ़ॉल्ट ज़ूम के साथ पन्ने Windows के स्केल ({w} %) की तुलना में काफ़ी छोटे हो जाते हैं।",

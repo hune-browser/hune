@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // deno test hune/release_test.ts
+import { RELEASE_NOTES } from "./chrome/modules/HuneReleaseNotes.mjs";
 import { assert, assertEquals, assertThrows } from "@std/assert";
 import { encodeBase64 } from "@std/encoding/base64";
 import { fromFileUrl } from "@std/path";
@@ -277,7 +278,7 @@ Deno.test("release.ts sign adds the notes and the three links to the signed body
       `${dir}/body.json`,
       JSON.stringify({
         ...body,
-        version: "1.0.9",
+        version: "0.0.1",
         files: [{ name: "Hune.zip", size: 3, sha256: "a".repeat(64) }],
       }),
     );
@@ -335,7 +336,7 @@ Deno.test("release.ts sign refuses English-only notes for a build whose notes ha
       `${dir}/body.json`,
       JSON.stringify({
         ...body,
-        version: "1.0.2",
+        version: RELEASE_NOTES.version,
         files: [{ name: "Hune.zip", size: 3, sha256: "a".repeat(64) }],
       }),
     );

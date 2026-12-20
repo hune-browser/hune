@@ -740,7 +740,7 @@ globalThis.HuneLocales.ja = {
   "Text size on pages": "ページの文字サイズ",
   "Size": "サイズ",
   "Interface size": "インターフェイスのサイズ",
-  "A fixed size ignores the Windows scale and also scales pages. Like Windows follows the display scaling.": "固定サイズは Windows の拡大率を無視し、ページの大きさにも影響します。「Windows に合わせる」は表示の拡大率に従います。",
+  "A fixed size ignores the Windows scale and also scales pages. Like Windows follows the display scaling.": "固定サイズは Windows の拡大率を無視し、ページの大きさにも影響します。「Windows と同じ」は表示の拡大率に従います。",
   "This size is well below the Windows scale ({w} %): the interface may look too small.": "このサイズは Windows の拡大率（{w} %）よりかなり小さく、画面が小さすぎる可能性があります。",
   "This size is well above the Windows scale ({w} %): the interface may look too big.": "このサイズは Windows の拡大率（{w} %）よりかなり大きく、画面が大きすぎる可能性があります。",
   "Together with the default zoom, pages come out much smaller than at the Windows scale ({w} %).": "既定のズームと合わせると、ページは Windows の拡大率（{w} %）よりかなり小さくなります。",

@@ -738,7 +738,7 @@ globalThis.HuneLocales.zh = {
   "Text size on pages": "网页文字大小",
   "Size": "大小",
   "Interface size": "界面大小",
-  "A fixed size ignores the Windows scale and also scales pages. Like Windows follows the display scaling.": "固定大小会忽略 Windows 缩放比例，同时也会缩放网页。“与 Windows 一致”则跟随显示缩放。",
+  "A fixed size ignores the Windows scale and also scales pages. Like Windows follows the display scaling.": "固定大小会忽略 Windows 缩放比例，同时也会缩放网页。“与 Windows 相同”则跟随显示缩放。",
   "This size is well below the Windows scale ({w} %): the interface may look too small.": "此大小远低于 Windows 缩放比例（{w} %）：界面可能显得太小。",
   "This size is well above the Windows scale ({w} %): the interface may look too big.": "此大小远高于 Windows 缩放比例（{w} %）：界面可能显得太大。",
   "Together with the default zoom, pages come out much smaller than at the Windows scale ({w} %).": "配合默认缩放，网页会比 Windows 缩放比例（{w} %）下小得多。",

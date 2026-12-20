@@ -37,6 +37,7 @@
 // pushed: the commit stays local and the tag is not created.
 
 import * as path from "@std/path";
+import { existsSync } from "@std/fs/exists";
 import { compareVersions } from "./chrome/modules/HuneUpdateCore.mjs";
 import { embeddedNotesModule, initialRollout } from "./release.ts";
 import { collect, renderMarkdown } from "./notes.ts";
@@ -453,6 +454,14 @@ export async function release(o: Options, d: Deps): Promise<number> {
 
     const notes = buildNotes(sh, slug, branch, last, d);
     const intro = o.notesFile ? Deno.readTextFileSync(o.notesFile) : "";
+    if (/^note:/m.test(intro)) {
+      const wanted = path.join(d.root, "gecko", "docs", `notes-${version}.md`);
+      if (!existsSync(wanted)) {
+        throw new Stop(
+          `${wanted} is missing: commit the notes file there (gecko/docs/releases.md); the tag takes every language from it.`,
+        );
+      }
+    }
     const date = d.now().toISOString().slice(0, 10);
     const changelogPath = path.join(d.root, "CHANGELOG.md");
     let existing: string | null = null;

@@ -579,7 +579,7 @@ async function main(args: string[]): Promise<number> {
     );
     if (notes) body.notes = notes;
     if (changes) body.changes = changes;
-    const have = Object.keys(changes?.lines ?? {});
+    const have = Object.keys(changes?.lines ?? body.changes?.lines ?? {});
     console.error(
       `notes languages in the manifest: ${have.join(", ") || "none"}`,
     );

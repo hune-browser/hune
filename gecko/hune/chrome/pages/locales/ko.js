@@ -740,7 +740,7 @@ globalThis.HuneLocales.ko = {
   "Text size on pages": "페이지 글꼴 크기",
   "Size": "크기",
   "Interface size": "인터페이스 크기",
-  "A fixed size ignores the Windows scale and also scales pages. Like Windows follows the display scaling.": "고정 크기는 Windows 배율을 무시하고 페이지 크기에도 적용됩니다. 'Windows와 동일'은 화면 배율을 따릅니다.",
+  "A fixed size ignores the Windows scale and also scales pages. Like Windows follows the display scaling.": "고정 크기는 Windows 배율을 무시하고 페이지 크기에도 적용됩니다. 'Windows 설정 따르기'은 화면 배율을 따릅니다.",
   "This size is well below the Windows scale ({w} %): the interface may look too small.": "이 크기는 Windows 배율({w} %)보다 훨씬 작아 인터페이스가 너무 작아 보일 수 있습니다.",
   "This size is well above the Windows scale ({w} %): the interface may look too big.": "이 크기는 Windows 배율({w} %)보다 훨씬 커서 인터페이스가 너무 커 보일 수 있습니다.",
   "Together with the default zoom, pages come out much smaller than at the Windows scale ({w} %).": "기본 확대/축소와 함께 쓰면 페이지가 Windows 배율({w} %)일 때보다 훨씬 작아집니다.",

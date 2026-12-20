@@ -19,10 +19,6 @@ export const SEEN_PREF = "hune.whatsNew.seenVersion";
 /** The signed notes saved by HuneUpdate when it offers a release, as
  * `{ "version": "1.0.2", "notes": { "en": [...], ... } }`. */
 export const NOTES_PREF = "hune.update.notes";
-/** The version the updater is about to restart into, written by HuneUpdate
- * right before it quits: the page opens at the start that runs that very
- * version, whatever the profile's age or the build it came from (#252). */
-export const PENDING_PREF = "hune.update.pendingWhatsNew";
 /** False turns the page off; the version is still recorded. */
 export const ENABLED_PREF = "hune.whatsNew.enabled";
 
