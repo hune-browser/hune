@@ -74,6 +74,11 @@ export function layoutShifts(frames: Frame[]): Frame[] {
   );
 }
 
+/** Visible frames drawn before the address field has its first placement. */
+export function unplaced(frames: Frame[]): Frame[] {
+  return shown(frames).filter((fr) => !/\bhune-urlbar-placed\b/.test(fr.attrs));
+}
+
 const BEFORE = ["back-button", "forward-button", "stop-reload-button"];
 
 /** Frames, once the field is placed, where it starts before a visible button that comes before it ends. */
@@ -223,6 +228,66 @@ export async function checkStartupFrames(
         shifts.slice(0, 8).map(line),
         `${THEME}/early.ts`,
       );
+    }
+  }
+
+  // #260: every setting as it was at close, in both themes: no visible
+  // frame differs from the saved state, and the field is placed before the
+  // first visible frame.
+  const ICONS = `const st = SidebarController.getUIState();
+    return SidebarController.updateUIState({ ...st, launcherExpanded: false }).then(() => true);`;
+  const cases: [string, Record<string, string | number | boolean>, string][] = [
+    [
+      "bmon",
+      {},
+      `return PlacesUtils.bookmarks.insert({ parentGuid: PlacesUtils.bookmarks.toolbarGuid, url: "https://example.org/", title: "qa bookmark" }).then(() => { setToolbarVisibility(document.getElementById("PersonalToolbar"), "always", true); const st = SidebarController.getUIState(); return SidebarController.updateUIState({ ...st, launcherExpanded: false }); }).then(() => true);`,
+    ],
+    ["compact", { "hune.compact.enabled": true }, `return true;`],
+    ["icons", {}, ICONS],
+  ];
+  for (const theme of ["day", "night"]) {
+    for (const [id, extra, script] of cases) {
+      const name = `${id}-${theme}`;
+      const { frames, s } = await relaunch(
+        bin,
+        { "hune.theme.mode": theme, ...extra },
+        async (m) => {
+          await run(m, script);
+        },
+      );
+      await quit(s);
+      report(name, frames);
+      const last = frames.at(-1);
+      if (id === "bmon" && last && !(last.bookmarks && last.bookmarks > 0)) {
+        bad(
+          `${name}: the bookmarks bar saved on is not restored`,
+          line(last),
+          `${THEME}/early.ts`,
+        );
+      }
+      if (id !== "compact" && last && last.expanded !== false) {
+        bad(
+          `${name}: the saved icons-only sidebar is not restored`,
+          line(last),
+          `${THEME}/layout.ts`,
+        );
+      }
+      const shifts = layoutShifts(frames);
+      if (shifts.length) {
+        bad(
+          `${name}: a visible frame differs from the saved state before it settles`,
+          shifts.slice(0, 8).map(line),
+          `${THEME}/early.ts`,
+        );
+      }
+      const early = unplaced(frames);
+      if (early.length) {
+        bad(
+          `${name}: the window is visible before the address field has its first placement`,
+          early.slice(0, 4).map(line),
+          `${THEME}/topbar.ts`,
+        );
+      }
     }
   }
 

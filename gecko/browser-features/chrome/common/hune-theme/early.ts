@@ -24,6 +24,7 @@ import {
   COMPACT_SIDEBAR_ATTR,
   COMPACT_SIDEBAR_PREF,
   parseCompactSidebar,
+  READY_ATTR,
   SIDEBAR_START_PREF,
   TOPBAR_MODE_PREF,
   URLBAR_POSITION_PREF,
@@ -91,7 +92,7 @@ export function firstPaintCss(mode: unknown = "system"): string {
   // gives it at start (Ctrl+N). Pop-ups with no toolbar are left alone. A
   // window whose theme feature fails shows its bars after 4 s.
   const hide =
-    `${root}:not([chromehidden~="toolbar"]) :is(#navigator-toolbox,#sidebar-container,#sidebar-launcher-splitter){opacity:0;animation:hune-reveal 0s 4s forwards}@keyframes hune-reveal{to{opacity:1}}`;
+    `:root[windowtype="navigator:browser"]:not([${READY_ATTR}]):not([chromehidden~="toolbar"]) :is(#navigator-toolbox,#sidebar-container,#sidebar-launcher-splitter){opacity:0;animation:hune-reveal 0s 4s forwards}@keyframes hune-reveal{to{opacity:1}}`;
   const compact =
     `${root}:not([hune-early-expired])[${COMPACT_ATTR}="true"]:not([${COMPACT_MODE_ATTR}="top"]) #sidebar-container{display:none!important}`;
   if (m === "day") return paint(FIRST_PAINT_DAY) + night + compact + hide;

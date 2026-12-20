@@ -12,6 +12,10 @@ export const THEME_MODE_PREF = "hune.theme.mode";
 export const COMPACT_PREF = "hune.compact.enabled";
 /** Where the address field sits, how the top bar shows, which side the sidebar is on. */
 export const URLBAR_POSITION_PREF = "hune.urlbar.position";
+/** Set on a window once its layout has settled; the first-paint sheet shows the bars then (early.ts, topbar.ts). */
+export const READY_ATTR = "hune-ready";
+/** The longest a window waits for its layout to settle before showing (ms). */
+export const READY_MAX_MS = 1500;
 export const TOPBAR_MODE_PREF = "hune.topbar.mode";
 export const SIDEBAR_START_PREF = "sidebar.position_start";
 export const THEME_SHEET = "chrome://hune/content/hune.css";

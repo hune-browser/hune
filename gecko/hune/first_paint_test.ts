@@ -37,7 +37,11 @@ Deno.test("first paint: day first, night only under a dark scheme, browser windo
   );
   for (const rule of css.match(/:root[^{]*/g) ?? []) {
     assert(rule.includes('[windowtype="navigator:browser"]'), rule);
-    assert(rule.includes(":not([hune-theme])"), rule);
+    assert(
+      rule.includes(":not([hune-theme])") ||
+        rule.includes(":not([hune-ready])"),
+      rule,
+    );
   }
 });
 

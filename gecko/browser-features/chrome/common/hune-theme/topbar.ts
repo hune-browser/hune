@@ -9,6 +9,7 @@
 // rises into the empty space left of the bookmarks bar. Sizes are measured live because the
 // sidebar can be resized, hidden or folded away (compact mode).
 
+import { READY_ATTR, READY_MAX_MS } from "./types.ts";
 import type { Span, UrlbarPlace } from "./types.ts";
 
 export const PLACED_ATTR = "hune-urlbar-placed";
@@ -210,8 +211,7 @@ export function alignTopBar(doc: Document): () => void {
   const stopMenu = layoutMenuOnRightClick(doc);
   const stopDomain = domainLabel(doc);
 
-  const place = () => {
-    frame = 0;
+  const measure = () => {
     const container = doc.getElementById("urlbar-container") as
       | (Element & { style: CSSStyleDeclaration })
       | null;
@@ -342,6 +342,67 @@ export function alignTopBar(doc: Document): () => void {
       : 0;
     root.style.setProperty("--hune-bookmarks-h", `${Math.round(bmHeight)}px`);
   };
+
+  // #260: the window is shown (hune-ready, early.ts) once a pass leaves the
+  // field, the bookmarks bar and the sidebar where the pass before left
+  // them, and the bar has its bookmarks: nothing moves after the first
+  // visible frame. A window that never settles shows after READY_MAX_MS.
+  let ready = false;
+  let lastKey = "";
+  let hasMarks: boolean | null = null;
+  const markReady = () => {
+    if (ready) return;
+    ready = true;
+    root.setAttribute(READY_ATTR, "");
+  };
+  const readyTimer = win.setTimeout(markReady, READY_MAX_MS);
+  const places = (win as Window & {
+    PlacesUtils?: {
+      bookmarks: {
+        toolbarGuid: string;
+        fetch(
+          q: object,
+          cb: () => void,
+        ): Promise<unknown>;
+      };
+    };
+  }).PlacesUtils;
+  if (places) {
+    let found = false;
+    places.bookmarks.fetch(
+      { parentGuid: places.bookmarks.toolbarGuid },
+      () => {
+        found = true;
+      },
+    ).then(() => (hasMarks = found), () => (hasMarks = false));
+  } else hasMarks = false;
+  const marksSettled = () => {
+    const bar = doc.getElementById("PersonalToolbar");
+    if (!bar || !visible(bar) || hasMarks === false) return hasMarks !== null;
+    return hasMarks === true &&
+      doc.getElementById("personal-toolbar-empty")?.hasAttribute("hidden") ===
+        true;
+  };
+  const place = () => {
+    frame = 0;
+    measure();
+    if (ready) return;
+    const container = doc.getElementById("urlbar-container") as
+      | (Element & { style: CSSStyleDeclaration })
+      | null;
+    const key = [
+      container?.style.getPropertyValue("margin-inline-start"),
+      container?.style.getPropertyValue("width"),
+      root.style.getPropertyValue("--hune-bookmarks-h"),
+      root.style.getPropertyValue("--hune-sb-w"),
+      root.hasAttribute(PLACED_ATTR),
+    ].join("|");
+    if (key === lastKey && marksSettled()) markReady();
+    else {
+      lastKey = key;
+      schedule();
+    }
+  };
   const schedule = () => {
     if (!frame) frame = win.requestAnimationFrame(place);
   };
@@ -399,6 +460,7 @@ export function alignTopBar(doc: Document): () => void {
     sideObserver.disconnect();
     for (const e of events) win.removeEventListener(e, schedule);
     if (frame) win.cancelAnimationFrame(frame);
+    win.clearTimeout(readyTimer);
     const container = doc.getElementById("urlbar-container") as
       | (Element & { style: CSSStyleDeclaration })
       | null;
