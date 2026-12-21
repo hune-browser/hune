@@ -247,6 +247,35 @@ which `check.ts` 2.4 min); a Windows portable 7 to 10 min.
 
 Measured durations after: see "Results".
 
+### Deno's cache and the package run (20 December 2026)
+
+From 13 to 20 December no job restored or saved Deno's cache:
+`DENO_DIR` was `<workspace>/../deno-dir`, and `actions/cache` refuses a
+path with `..` (a warning, the run stays green). It is now
+`<workspace>-deno`; `workflows_test.ts` fails on a cache path with a `.`
+or `..` segment (`release.yml` still has the old path, to change on its
+own). The package run (`hune-gecko-windows.yml`) also ran `check.ts` last,
+after the smoke tests (197 to 233 s); it now runs in a `check` job beside
+the package job.
+
+Same targeted run (`qa_only=newtab-page,urlbar-focus`) on `ci/speed`,
+first with no cache (50655741393), then warm (50656618697); before, the
+median of four such runs of 17 December (7.0 to 7.8 min):
+
+| | Before | Cold | Warm |
+| --- | --- | --- | --- |
+| Run, dispatch to end | 7.5 min | 7.5 min | 6.5 min |
+| Run-minutes (sum of jobs) | | 12.2 | 11.1 |
+| `check` job, check.ts step | 171 s (median of 15) | 166 s | 126 s |
+| `build` job, install + format/lint/types + build UI | 11 + 10 + 98 s | 13 + 12 + 110 s | 5 + 3 + 94 s |
+| Deno's cache restore (Windows, about 90 MB) | none | none | 12 to 19 s |
+
+The QA, test and visual jobs gain little (their install is 12 to 15 s
+cold, the restore of about 90 MB costs 16 to 19 s on Windows); the build
+and check jobs gain the type check and module downloads. A cache is saved
+once per `deno.lock` and job; a branch with main's `deno.lock` restores
+main's cache and saves nothing.
+
 ## Workflow audit (16 December 2026)
 
 Every file of `.github/workflows/` on `main` (17): what starts it, its last

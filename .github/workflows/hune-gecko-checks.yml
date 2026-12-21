@@ -20,9 +20,11 @@ on:
     paths: ["gecko/**", ".github/**"]
   workflow_dispatch:
 
-# Deno's cache folder, out of the checkout (saved by green jobs only).
+# Deno's cache folder, out of the checkout (saved by green jobs only). A
+# sibling of the checkout: actions/cache refuses a path with "..", so the
+# old `<workspace>/../deno-dir` was never saved and every job started cold.
 env:
-  DENO_DIR: ${{ github.workspace }}/../deno-dir
+  DENO_DIR: ${{ github.workspace }}-deno
 
 permissions:
   contents: read
