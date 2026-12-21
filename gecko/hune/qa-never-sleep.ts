@@ -424,3 +424,125 @@ export async function checkNeverSleep(
     await server.shutdown();
   }
 }
+
+const RING_SETUP = `
+  const t1 = gBrowser.addTrustedTab("data:text/html,<title>Marked</title>x");
+  t1.setAttribute("hune-never-sleep", "");
+  window.__ring = t1;
+  gBrowser.selectedTab = t1;
+  document.getElementById("hune-layout-compact-icons").doCommand();
+  return true;`;
+
+/** The ring around the dot and the selected row's pill, in 8-bit RGB, next to the dot. */
+const RING_PIXELS = `
+  const t = window.__ring;
+  const r = t.querySelector(".tab-icon-stack").getBoundingClientRect();
+  const d = devicePixelRatio, w = innerWidth, h = innerHeight;
+  const c = document.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
+  c.width = Math.round(w * d); c.height = Math.round(h * d);
+  const g = c.getContext("2d"); g.scale(d, d);
+  g.drawWindow(window, 0, 0, w, h, "rgb(255,0,255)");
+  const at = (x, y) => Array.from(g.getImageData(Math.round(x * d), Math.round(y * d), 1, 1).data.slice(0, 3));
+  const cx = r.right - 1, cy = r.bottom - 1;
+  const probe = document.documentElement.appendChild(document.createElement("span"));
+  probe.style.color = "var(--hune-dusk)";
+  const cc = getComputedStyle(probe).color;
+  g.clearRect(0, 0, 4, 4); g.fillStyle = cc; g.fillRect(0, 0, 4, 4);
+  const want = Array.from(g.getImageData(0, 0, 1, 1).data.slice(0, 3));
+  probe.remove();
+  return { selected: t.selected, dot: at(cx, cy), want, ring: at(cx, cy + 3.75), ringL: at(cx - 3.75, cy), pill: at(r.left - 4, cy), pillR: at(r.left - 4, cy - 4) };`;
+
+/** The most a ring pixel may differ from the pill beside it (sum of channels). */
+export const RING_TOLERANCE = 20;
+
+export function ringFaults(
+  p: {
+    dot: number[];
+    want: number[];
+    ring: number[];
+    ringL: number[];
+    pill: number[];
+    pillR: number[];
+  },
+): string[] {
+  const apart = (a: number[], b: number[]) =>
+    Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+  const out: string[] = [];
+  if (apart(p.dot, p.want) > RING_TOLERANCE) {
+    out.push(`the dot is ${p.dot}, not the dusk colour ${p.want}`);
+  }
+  if (apart(p.ring, p.pill) > RING_TOLERANCE) {
+    out.push(`the ring under the dot ${p.ring} is not the pill ${p.pill}`);
+  }
+  if (apart(p.ringL, p.pillR) > RING_TOLERANCE) {
+    out.push(`the ring beside the dot ${p.ringL} is not the pill ${p.pillR}`);
+  }
+  return out;
+}
+
+/** #251: the dot of a "never sleep" tab sits on the selected row with no box around it, day and night, at 100, 175 and 200 %. */
+export async function checkNeverSleepRing(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  for (const theme of ["night", "day"]) {
+    for (const scale of ["1", "1.75", "2"]) {
+      const s = await start(bin, {
+        prefs: {
+          ...PREFS,
+          "hune.theme.mode": theme,
+          "layout.css.devPixelsPerPx": scale,
+        },
+      });
+      try {
+        await s.m.setContext("chrome");
+        await sleep(3000);
+        await s.m.send("WebDriver:SetWindowRect", {
+          width: Math.round(1440 / Number(scale)),
+          height: Math.round(900 / Number(scale)),
+        });
+        await s.m.executeScript(RING_SETUP);
+        await sleep(2000);
+        const px = await s.m.executeScript(RING_PIXELS) as {
+          selected: boolean;
+          dot: number[];
+          want: number[];
+          ring: number[];
+          ringL: number[];
+          pill: number[];
+          pillR: number[];
+        };
+        d[`ring ${theme} ${scale}`] = px;
+        try {
+          Deno.mkdirSync(path.join(OUT, "shots", "never-sleep"), {
+            recursive: true,
+          });
+          await Deno.writeFile(
+            path.join(
+              OUT,
+              "shots",
+              "never-sleep",
+              `ring-${theme}-${scale}.png`,
+            ),
+            await s.m.takeScreenshot({ full: false }),
+          );
+        } catch { /* a shot is evidence, not the check */ }
+        const faults = px.selected
+          ? ringFaults(px)
+          : ["the tab is not selected"];
+        if (faults.length) {
+          f.push(finding(
+            "never-sleep-ring",
+            `${theme}, ${scale}: ${faults.join("; ")}`,
+            JSON.stringify(px),
+            "visible bug",
+            "hune/chrome/theme/sidebar.css",
+          ));
+        }
+      } finally {
+        await quit(s);
+      }
+    }
+  }
+}

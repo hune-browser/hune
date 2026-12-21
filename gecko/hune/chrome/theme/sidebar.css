@@ -1370,13 +1370,25 @@
 :root[hune-theme] #vertical-tabs :is(.tabbrowser-tab[hune-never-sleep], tab-group[hune-never-sleep] > .tabbrowser-tab):not([pinned]) .tab-icon-stack::after {
   content: "";
   position: absolute;
-  inset: auto -2px -2px auto;
+  inset: auto -3.5px -3.5px auto;
   width: 6px;
   height: 6px;
+  border: 1.5px solid transparent;
   border-radius: 50%;
-  background: var(--hune-dusk);
-  box-shadow: 0 0 0 1.5px var(--hune-frame);
+  background:
+    linear-gradient(var(--hune-dusk), var(--hune-dusk)) padding-box,
+    var(--hune-frame);
   pointer-events: none;
+}
+
+/* #251: the ring is the colour under the favicon, so on the selected row it
+   is the pill laid over the frame (as the badges' overlay above), not a
+   frame-coloured box. */
+:root[hune-theme] #vertical-tabs :is(.tabbrowser-tab[hune-never-sleep], tab-group[hune-never-sleep] > .tabbrowser-tab)[selected]:not([pinned]) .tab-icon-stack::after {
+  background:
+    linear-gradient(var(--hune-dusk), var(--hune-dusk)) padding-box,
+    linear-gradient(var(--hune-tab-active), var(--hune-tab-active)),
+    var(--hune-frame);
 }
 
 /* Tabbrowser rasterizes the icon at floor(16 x dpr) device px (set as

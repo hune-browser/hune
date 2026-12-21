@@ -147,6 +147,8 @@
 //   never-sleep a tab and a folder marked "Never sleep" from their menus stay
 //               loaded while an unmarked tab sleeps; the marks and the checked
 //               entry survive a restart (#223, hune/qa-never-sleep.ts).
+//   never-sleep-ring  the dot of a marked tab has no box around it on the
+//               selected row, day and night, 100, 175 and 200 % (#251).
 //   spaces-locale  hot language changes in two spaces keep every tab in its
 //               own space (v0.9 behaviour test, defect 4, hune/qa-spaces.ts).
 //   newtab-links five pages visited once each, with no bookmark, all show as
@@ -503,7 +505,7 @@ import {
 } from "./qa-startup.ts";
 import { checkFolders } from "./qa-folders.ts";
 import { checkTabSleep } from "./qa-sleep.ts";
-import { checkNeverSleep } from "./qa-never-sleep.ts";
+import { checkNeverSleep, checkNeverSleepRing } from "./qa-never-sleep.ts";
 import { checkSleepingTabs } from "./qa-sleeping-tabs.ts";
 import {
   checkFoldersRc5,
@@ -899,6 +901,7 @@ async function main(): Promise<void> {
     await go("folders", (d, f) => checkFolders(bin, d, f));
     await go("tab-sleep", (d, f) => checkTabSleep(bin, d, f));
     await go("never-sleep", (d, f) => checkNeverSleep(bin, d, f));
+    await go("never-sleep-ring", (d, f) => checkNeverSleepRing(bin, d, f));
     await go("sleeping-tabs", (d, f) => checkSleepingTabs(bin, d, f));
     await go("folders-rc5", (d, f) => checkFoldersRc5(bin, d, f));
     await go("folder-kept", (d, f) => checkFolderStays(bin, d, f));
