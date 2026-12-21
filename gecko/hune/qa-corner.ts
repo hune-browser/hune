@@ -9,9 +9,9 @@
 //                 and along its foot, in the icons-only layout and then in
 //                 compact "full" and "left", with and without the peek, on a
 //                 white page and on Hune's settings, one tab and three,
-//                 window normal and maximised, day and night, 100 and 175 %.
-//                 Each compact state must read as the layout does at the
-//                 same offsets from the card's corner.
+//                 window normal and maximised, day and night, 100, 175 and 200 %.
+//                 No pixel outside the card may be near black or darker than
+//                 the frame by more than its own soft shadow can make it.
 
 /// <reference path="../libs/@types/gecko/index.d.ts" />
 
@@ -50,6 +50,10 @@ export interface CornerRead {
   sidebar: { l: number; t: number; r: number; b: number };
   frame: string;
   sizemode: string | null;
+  mica: boolean;
+  spaceTheme: string | null;
+  rootBg: string;
+  browserBg: string;
 }
 
 const READ = `
@@ -59,48 +63,61 @@ const READ = `
     card: r(document.getElementById("tabbrowser-tabbox")),
     sidebar: r(document.getElementById("sidebar-container")),
     frame: getComputedStyle(document.body).backgroundColor,
-    sizemode: document.documentElement.getAttribute("sizemode") };`;
+    sizemode: document.documentElement.getAttribute("sizemode"),
+    mica: matchMedia("(-moz-windows-mica)").matches,
+    spaceTheme: document.documentElement.getAttribute("hune-space-theme"),
+    rootBg: getComputedStyle(document.documentElement).backgroundColor,
+    browserBg: getComputedStyle(document.getElementById("browser")).backgroundColor };`;
 
 /** Offsets from the card's bottom-left corner (CSS px), read on screen. */
 export const DX = [-40, -20, -10, -4, 0, 3, 8, 20, 120, 400];
-export const DY = [-12, -4, 1, 3, 5, 7];
+export const DY = [1, 3, 5, 7];
+/** The wedge behind the rounded corner: inside the card's box, outside its arc. */
+export const WEDGE = [[1, -1], [2, -2], [3, -3]];
 
 export function cornerPoints(x: CornerRead): number[][] {
   const out: number[][] = [];
   for (const dy of DY) {
     for (const dx of DX) out.push([x.card.l + dx, x.card.b + dy]);
   }
+  for (const [dx, dy] of WEDGE) out.push([x.card.l + dx, x.card.b + dy]);
   // the window's foot and its left edge, whatever the card does
   for (const px of [1, 4, 20, 200]) out.push([px, x.win.h - 1]);
   for (const py of [20, 200, x.win.h - 30]) out.push([1, py]);
   return out;
 }
 
-export function apart(a: Px, b: Px): number {
-  return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+export function parseRgb(css: string): Px {
+  const m = /rgba?\(([^)]+)\)/.exec(css);
+  return m ? m[1].split(",").slice(0, 3).map(Number) : [0, 0, 0];
 }
 
-/** The most a compact state may differ from the layout at the same offsets. */
-export const CORNER_TOLERANCE = 40;
+/** Darker than this share of the frame's channel is darker than any shadow. */
+export const SHADOW_FLOOR = 0.7;
+/** The sum of channels under which a pixel is black, whatever the frame. */
+export const NEAR_BLACK = 24;
 
 /**
- * What differs between the layout's pixels and a compact state's, point by
- * point (`base`, `now` from cornerPoints of each, the same offsets).
+ * Pixels outside the card (under it, left of it, behind its rounded corner)
+ * that are darker than the frame colour by more than its own soft shadow
+ * can make them, or near black.
  */
-export function cornerFaults(
-  base: Px[],
-  now: Px[],
-  tol = CORNER_TOLERANCE,
-): string[] {
+export function cornerFaults(px: Px[], frame: Px): string[] {
   const out: string[] = [];
   const n = DX.length * DY.length;
-  for (let i = 0; i < Math.min(base.length, now.length); i++) {
-    if (apart(base[i], now[i]) <= tol) continue;
-    const label = i < n
-      ? `corner dx=${DX[i % DX.length]} dy=${DY[Math.floor(i / DX.length)]}`
-      : `edge point ${i - n}`;
-    out.push(`${label}: layout ${base[i]} compact ${now[i]}`);
-  }
+  const label = (i: number) =>
+    i < n
+      ? `dx=${DX[i % DX.length]} dy=${DY[Math.floor(i / DX.length)]}`
+      : i < n + WEDGE.length
+      ? `wedge ${WEDGE[i - n]}`
+      : `edge point ${i - n - WEDGE.length}`;
+  px.forEach((p, i) => {
+    const dark = p.some((c, k) => c < frame[k] * SHADOW_FLOOR - 1) &&
+      p[0] + p[1] + p[2] < frame[0] + frame[1] + frame[2];
+    const black = p[0] + p[1] + p[2] < NEAR_BLACK &&
+      frame[0] + frame[1] + frame[2] >= NEAR_BLACK;
+    if (dark || black) out.push(`${label(i)}: ${p} on frame ${frame}`);
+  });
   return out;
 }
 
@@ -185,7 +202,9 @@ export async function checkCornerStrip(
         "hune/chrome/theme/compact.css",
       ),
     );
-  const scales = (Deno.env.get("HUNE_QA_CORNER_SCALES") ?? "1,1.75").split(",");
+  const scales = (Deno.env.get("HUNE_QA_CORNER_SCALES") ?? "1,1.75,2").split(
+    ",",
+  );
   for (const theme of ["day", "night"]) {
     for (const sc of scales) {
       for (const maximised of [false, true]) {
@@ -230,22 +249,30 @@ export async function checkCornerStrip(
               );
               await sleep(2500);
               const key = `${tag} ${pageName} ${tabs}t`;
-              let base: Px[] = [];
               const rec: Record<string, unknown> = {};
               for (const [state, script] of STATES) {
                 await run(m, script + " return true;");
                 await sleep(1400);
                 const x = await run<CornerRead>(m, READ);
                 const px = await readScreen(x);
-                if (state === "layout") base = px;
                 await shot(
                   m,
                   `${key.replaceAll(" ", "_")}-${state.replace("+", "_")}`,
                 );
-                const faults = state === "layout" ? [] : cornerFaults(base, px);
+                const faults = cornerFaults(px, parseRgb(x.frame));
+                // #267: compact + icons only, #browser paints the frame
+                // itself (compact.css), not only the body behind it.
+                if (
+                  state !== "layout" && x.spaceTheme !== "on" &&
+                  x.browserBg !== x.frame
+                ) {
+                  faults.push(
+                    `#browser paints ${x.browserBg}, the frame is ${x.frame}`,
+                  );
+                }
                 rec[state] = {
                   x,
-                  px: state === "layout" ? undefined : px,
+                  px,
                   faults,
                 };
                 if (faults.length) {
@@ -253,11 +280,10 @@ export async function checkCornerStrip(
                     `${key}, compact ${state}: ${
                       faults.slice(0, 6).join("; ")
                     }`,
-                    { x, base, px },
+                    { x, px },
                   );
                 }
               }
-              rec.layoutPx = base;
               d[key] = rec;
               await run(
                 m,
