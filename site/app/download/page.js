@@ -2,6 +2,7 @@ import { Nav } from '../../components/Nav';
 import { Footer } from '../../components/sections/Footer';
 import { AppleIcon, LinuxIcon, WindowsIcon } from '../../components/OsIcons';
 import { repo } from '../../components/links';
+import releases from '../../content/releases.json';
 import '../sections.css';
 import '../roadmap/roadmap.css';
 import '../compare/compare.css';
@@ -31,7 +32,7 @@ export default function DownloadPage() {
           <p className="m-kicker">Download</p>
           <h1 className="m-title">Download Hune</h1>
           <p className="m-lede">
-            Hune 1.0.1 for Windows. Free and open source.
+            Hune {releases[0].version} for Windows. Free and open source.
           </p>
           <p style={{ display: 'flex', flexWrap: 'wrap', gap: '12px 10px', alignItems: 'center', margin: '8px 0 0' }}>
             <a className="btn" href={setup} aria-label="Download the Hune installer for Windows"><WindowsIcon />Download the installer</a>
