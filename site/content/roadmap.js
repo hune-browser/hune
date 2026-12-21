@@ -51,6 +51,14 @@ export const statusLabel = { done: 'Done', now: 'In progress', next: 'Up next', 
 export const releases = [
   {
     milestone: 'Hune 1.0',
+    date: '2026-12-21',
+    title: 'Hune 1.0.3',
+    summary: 'Built on Firefox 162.0.1 (was 162.0), with its security fixes: https://www.mozilla.org/security/known-vulnerabilities/firefox/',
+    points: ['Engine and security: Firefox 162.0.1 runtime (daily-1237) ahead of Floorp 12.21.6', 'Perf: Aged profiles, and sleeping tabs no longer start a process each (Part of #203)', 'Reports: Title a report \'n°N\' (never \'#N\'), older titles still counted', 'Reports: Run the queue script without the gecko workspace config', 'V1.0.3 lot polish', 'V1.0.3 start-up and layout: start-up probe, icons-only sidebar at launch, compact full top bar, strict from the start (#260, #258, #188)', 'V1.0.3 lot tabs: sleep on the timer only, close chip on the front tab, Never sleep menu', 'V1.0.3 lot: updates, notes and settings (#249, #252, #255, #261)'],
+    sha: '60f015ae5b7076a784f57b2bf714d12e4a36351b',
+  },
+  {
+    milestone: 'Hune 1.0',
     date: '2026-12-13',
     title: 'Hune 1.0.1',
     summary: 'Hune now runs on Firefox 162.0, with Mozilla’s security fixes since 161.0. Nothing else changes: same interface, same settings, same profile.',
