@@ -146,10 +146,13 @@
    the window's foot) and the rounded card's corner and the strip under it are
    the one place with nothing but that canvas behind them. #browser, which
    spans the strip and the column's side, now paints the frame colour there
-   too: the same colour as the body, so nothing changes where the body
-   already paints; a space's gradient (hune-space-theme) stays the body's. */
+   too: what the body paints (its colour and the tint layers fixed to the
+   window), so nothing changes where the body already paints; a space's
+   own gradient (hune-space-theme="on") stays the body's. */
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"], [hune-space-theme="on"]):has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #browser {
   background-color: var(--hune-frame) !important;
+  background-image: var(--hst-layers) !important;
+  background-attachment: fixed !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
