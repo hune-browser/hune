@@ -203,10 +203,14 @@ export async function checkCornerStrip(
           await m.setContext("chrome");
           await sleep(3000);
           await activate();
-          if (maximised) {
-            await run(m, `window.maximize(); return true;`);
-            await sleep(1200);
-          }
+          // The runner's screen is small: a normal window is put inside it.
+          await run(
+            m,
+            maximised
+              ? `window.maximize(); return true;`
+              : `window.moveTo(24, 24); window.resizeTo(Math.min(900, screen.availWidth - 80), Math.min(600, screen.availHeight - 80)); return true;`,
+          );
+          await sleep(1200);
           await run(
             m,
             `return (async () => { const st = SidebarController.getUIState();
