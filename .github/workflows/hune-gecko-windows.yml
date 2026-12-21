@@ -84,6 +84,86 @@ jobs:
       qa_only: ${{ inputs.qa_only }}
       qa_preset: ${{ inputs.qa_preset }}
 
+  # check.ts runs once per commit on Windows: in "Hune Gecko: checks" (every
+  # push). This job waits for that run's "checks (windows)" and fails with
+  # it. Only when no such run finished on this commit (superseded and
+  # cancelled, never started, longer than 15 minutes) does `check` below run
+  # check.ts itself, so the commit is never left unchecked.
+  checks-gate:
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.test }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      checks: read
+      contents: read
+    outputs:
+      covered: ${{ steps.wait.outputs.covered }}
+    steps:
+      - name: Wait for "checks (windows)" of this commit
+        id: wait
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          deadline=$((SECONDS + 900))
+          while :; do
+            row="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100&check_name=checks%20(windows)" \
+              --jq '[.check_runs[] | select(.app.slug == "github-actions")] | sort_by(.id) | last // empty | [.status, (.conclusion // "-")] | @tsv')"
+            echo "checks (windows): ${row:-none yet}"
+            case "$row" in
+              completed*success)
+                echo "covered=true" >> "$GITHUB_OUTPUT"
+                exit 0 ;;
+              completed*failure | completed*timed_out)
+                echo "::error::checks (windows) failed on $GITHUB_SHA: see Hune Gecko: checks."
+                exit 1 ;;
+              completed*)
+                break ;;
+            esac
+            if [ -z "$row" ] && [ "$SECONDS" -gt 150 ]; then break; fi
+            if [ "$SECONDS" -gt "$deadline" ]; then break; fi
+            sleep 10
+          done
+          echo "::notice::No finished checks (windows) on this commit: check.ts runs in this workflow."
+          echo "covered=false" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: checks-gate
+    if: ${{ needs.checks-gate.outputs.covered != 'true' }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: gecko
+    steps:
+      - name: Defender real-time scan off (no browser runs here)
+        continue-on-error: true
+        shell: pwsh
+        working-directory: .
+        run: Set-MpPreference -DisableRealtimeMonitoring $true
+
+      - name: Keep line endings as committed
+        working-directory: .
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+        with:
+          # .github: release_workflow_test.ts and workflows_test.ts read it.
+          sparse-checkout: |
+            gecko
+            .github
+          persist-credentials: false
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+
+      - name: Install UI dependencies
+        run: deno install
+
+      - name: Checks of Hune's TypeScript (format, lint, types, tests)
+        run: deno run -A hune/check.ts
+
   windows-portable:
     if: ${{ github.event_name != 'workflow_dispatch' || !inputs.test }}
     runs-on: windows-latest
@@ -224,10 +304,6 @@ jobs:
       - name: Installer smoke test (silent per-user install, registration, upgrade, uninstall)
         shell: pwsh
         run: ./hune/installer/smoke.ps1 -Setup "_dist/hune-package/${{ steps.setup.outputs.exe }}" -Packs "_dist/hune-package/packs"
-
-      - name: Checks of Hune's TypeScript (format, lint, types, tests)
-        if: ${{ always() }}
-        run: deno run -A hune/check.ts
 
       # docs/light.md, "Installer run time". Last, because it repackages the
       # runtime with --no-omni to time the loose files (the package above is

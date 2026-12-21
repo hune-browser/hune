@@ -1,0 +1,32 @@
+# The ruleset requires "checks (windows)" and "checks (linux)". The checks
+# workflow skips changes outside gecko/ and .github/ (path filter), and a
+# required check that never starts stays pending: such a pull request could
+# not merge without a bypass (#257, AGENTS.md only). This twin starts on
+# exactly those pull requests and reports the same two names, without
+# building anything. GitHub's documented pattern for skipped required
+# checks; hune/workflows_test.ts keeps the paths and the names in step with
+# hune-gecko-checks.yml.
+name: "Hune Gecko: checks (docs only)"
+
+on:
+  pull_request:
+    branches: [main, "release/**"]
+    paths-ignore: ["gecko/**", ".github/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: checks (windows)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: echo "No file of gecko/ or .github/ changed, nothing for check.ts to read."
+
+  linux:
+    name: checks (linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: echo "No file of gecko/ or .github/ changed, nothing for check.ts to read."
