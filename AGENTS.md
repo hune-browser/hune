@@ -190,3 +190,4 @@ a check. Full text: [`gecko/docs/ci-rules.md`](gecko/docs/ci-rules.md).
 - Never rerun a failing check hoping it passes (one retry is automatic);
   never hide an area with `qa_only`; never merge on a red tip.
 - One worktree and one short-lived branch per task, deleted once merged.
+- A pull request that touches only files outside `gecko/` and `.github/` still gets the two required checks, from `hune-gecko-checks-docs.yml`.

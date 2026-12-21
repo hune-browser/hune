@@ -128,7 +128,7 @@ min), not by the QA.
 ## Repository settings (Thomas's call, not changed by any script)
 
 - **Require status checks before merging** on `main` (ruleset "Protect
-  gecko and main"): "checks (windows)", "checks (linux)" and "actionlint"
+  gecko and main"): "checks (windows)" and "checks (linux)" (not actionlint)
   from "Hune Gecko: checks". Do it after v1.0.0 is tagged, or the release
   commit cannot be pushed without a pull request (`deno task release`
   then prints the pull request steps).

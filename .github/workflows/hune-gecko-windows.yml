@@ -11,7 +11,7 @@
 # gecko/hune/package.ts (the same script runs on Linux in the dev session),
 # then the installer from the same folder with gecko/hune/installer.ts
 # (Inno Setup), installed, upgraded and uninstalled silently in the job.
-# check.ts runs in its own job, in parallel.
+# check.ts runs once per commit, in "Hune Gecko: checks" (see checks-gate).
 
 name: "Windows package and smoke"
 
@@ -86,6 +86,92 @@ jobs:
       lang: ${{ inputs.lang }}
       qa_only: ${{ inputs.qa_only }}
       qa_preset: ${{ inputs.qa_preset }}
+
+  # check.ts runs once per commit on Windows: in "Hune Gecko: checks" (every
+  # push). This job waits for that run's "checks (windows)" and fails with
+  # it. Only when no such run finished on this commit (superseded and
+  # cancelled, never started, longer than 15 minutes) does `check` below run
+  # check.ts itself, so the commit is never left unchecked.
+  checks-gate:
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.test }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      covered: ${{ steps.wait.outputs.covered }}
+    steps:
+      - name: Wait for the "checks (windows)" job of this commit (push run)
+        id: wait
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          deadline=$((SECONDS + 900))
+          while :; do
+            # The push run of the checks workflow itself, not a twin of it.
+            run_id="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/hune-gecko-checks.yml/runs?head_sha=$GITHUB_SHA&event=push" \
+              --jq '[.workflow_runs[]] | sort_by(.id) | (last // {}) | .id // empty')"
+            row=""
+            if [ -n "$run_id" ]; then
+              row="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?per_page=100" \
+                --jq '[.jobs[] | select(.name == "checks (windows)")] | (last // empty) | [.status, (.conclusion // "-")] | @tsv')"
+            fi
+            echo "checks (windows): ${row:-none yet}"
+            case "$row" in
+              completed*success)
+                echo "covered=true" >> "$GITHUB_OUTPUT"
+                exit 0 ;;
+              completed*failure | completed*timed_out)
+                echo "::error::checks (windows) failed on $GITHUB_SHA: see Hune Gecko: checks."
+                exit 1 ;;
+              completed*)
+                break ;;
+            esac
+            if [ -z "$row" ] && [ "$SECONDS" -gt 150 ]; then break; fi
+            if [ "$SECONDS" -gt "$deadline" ]; then break; fi
+            sleep 10
+          done
+          echo "::notice::No finished checks (windows) on this commit: check.ts runs in this workflow."
+          echo "covered=false" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: checks-gate
+    if: ${{ needs.checks-gate.outputs.covered != 'true' }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: gecko
+    steps:
+      - name: Defender real-time scan off (no browser runs here)
+        continue-on-error: true
+        shell: pwsh
+        working-directory: .
+        run: Set-MpPreference -DisableRealtimeMonitoring $true
+
+      - name: Keep line endings as committed
+        working-directory: .
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+        with:
+          # .github: release_workflow_test.ts and workflows_test.ts read it.
+          sparse-checkout: |
+            gecko
+            .github
+          persist-credentials: false
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+
+      - name: Install UI dependencies
+        run: deno install
+
+      - name: Checks of Hune's TypeScript (format, lint, types, tests)
+        run: deno run -A hune/check.ts
 
   windows-portable:
     if: ${{ github.event_name != 'workflow_dispatch' || !inputs.test }}
@@ -258,64 +344,6 @@ jobs:
             gecko/_dist/hune-qa
           retention-days: 3
           if-no-files-found: ignore
-
-      # After a green job only: a failed one never leaves a partial cache.
-      - name: Save Deno's cache
-        if: ${{ success() && steps.deno-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v6
-        with:
-          path: ${{ env.DENO_DIR }}
-          key: ${{ steps.deno-cache.outputs.cache-primary-key }}
-
-  # check.ts on Windows, next to the package job instead of after its smoke
-  # tests: it needs no build, and run last it added about 3.5 minutes to
-  # every run. The run is red when either job is.
-  check:
-    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.test }}
-    runs-on: windows-latest
-    timeout-minutes: 30
-    defaults:
-      run:
-        shell: bash
-        working-directory: gecko
-    steps:
-      - name: Defender real-time scan off (no browser runs here)
-        continue-on-error: true
-        shell: pwsh
-        working-directory: .
-        run: Set-MpPreference -DisableRealtimeMonitoring $true
-
-      - name: Keep line endings as committed
-        working-directory: .
-        run: git config --global core.autocrlf false
-
-      - uses: actions/checkout@v7
-        with:
-          # .github: release_workflow_test.ts and workflows_test.ts (in
-          # check.ts) read the workflows.
-          sparse-checkout: |
-            gecko
-            .github
-          persist-credentials: false
-
-      - uses: denoland/setup-deno@v2
-        with:
-          deno-version: v2.9.x
-
-      # Deno's cache of this job, saved below only by a green run.
-      - name: Restore Deno's cache
-        id: deno-cache
-        uses: actions/cache/restore@v6
-        with:
-          path: ${{ env.DENO_DIR }}
-          key: deno-${{ runner.os }}-${{ github.job }}-${{ hashFiles('gecko/deno.lock') }}
-          restore-keys: deno-${{ runner.os }}-${{ github.job }}-
-
-      - name: Install UI dependencies
-        run: deno install
-
-      - name: Checks of Hune's TypeScript (format, lint, types, tests)
-        run: deno run -A hune/check.ts
 
       # After a green job only: a failed one never leaves a partial cache.
       - name: Save Deno's cache

@@ -428,19 +428,6 @@ Deno.test("workflows: a push to another branch starts no heavy run", () => {
   }
 });
 
-Deno.test("workflows: the package run still runs check.ts, in its own job", () => {
-  const jobs = byFile("hune-gecko-windows.yml").doc.jobs;
-  const runs = (j: Y) =>
-    (j.steps as Y[]).map((s) => String(s.run ?? "")).join("\n");
-  assert(/deno run -A hune\/check\.ts\s*$/m.test(runs(jobs.check)));
-  assertEquals(jobs.check.needs, undefined, "in parallel with the package");
-  assertEquals(jobs.check.if, jobs["windows-portable"].if);
-  const step = (jobs.check.steps as Y[]).find((s) =>
-    String(s.run ?? "").includes("hune/check.ts")
-  );
-  assert(!step["continue-on-error"] && !step.if, "a failure turns the run red");
-});
-
 Deno.test("workflows: checks run on every push, heavy runs cancel superseded ones", () => {
   const checks = byFile("hune-gecko-checks.yml").doc;
   assertEquals(checks.on.push.branches, ["**"]);
@@ -508,4 +495,44 @@ Deno.test("workflows: every workflow file is in the audit of ci-rules.md", () =>
   // The ruleset's required checks are jobs of the checks workflow: keep them.
   const jobs = byFile("hune-gecko-checks.yml").doc.jobs;
   assertEquals(jobs.checks.name, "checks (${{ matrix.name }})");
+});
+
+Deno.test("workflows: a pull request that only changes docs still gets the required checks", () => {
+  const checks = byFile("hune-gecko-checks.yml").doc;
+  const twin = byFile("hune-gecko-checks-docs.yml").doc;
+  assertEquals(
+    twin.on.pull_request["paths-ignore"],
+    checks.on.pull_request.paths,
+  );
+  assertEquals(twin.on.pull_request.branches, checks.on.pull_request.branches);
+  assert(!twin.on.push, "the twin only answers pull requests");
+  // The ruleset requires exactly these two names.
+  assertEquals(
+    Object.values(twin.jobs).map((j: Y) => j.name).sort(),
+    ["checks (linux)", "checks (windows)"],
+  );
+  for (const j of Object.values(twin.jobs) as Y[]) {
+    assert(!JSON.stringify(j).includes("checkout"), "it builds nothing");
+    assert(
+      JSON.stringify(j).includes("hune-gecko-checks.yml"),
+      "it copies the real result",
+    );
+  }
+});
+
+Deno.test("workflows: check.ts runs once per commit on Windows", () => {
+  const w = byFile("hune-gecko-windows.yml").doc;
+  const runsCheck = (job: Y) =>
+    (job.steps ?? []).some((s: Y) => /hune\/check\.ts/.test(s.run ?? ""));
+  assert(
+    !runsCheck(w.jobs["windows-portable"]),
+    "the package job does not run check.ts",
+  );
+  // The fallback runs only when no checks run finished on the commit.
+  assertEquals(w.jobs.check.needs, "checks-gate");
+  assert(String(w.jobs.check.if).includes("covered"));
+  assert(runsCheck(w.jobs.check));
+  // The gate fails with the checks run: no continue-on-error anywhere.
+  assert(!JSON.stringify(w.jobs["checks-gate"]).includes("continue-on-error"));
+  assertEquals(w.jobs["checks-gate"].permissions.actions, "read");
 });

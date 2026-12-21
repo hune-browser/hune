@@ -244,6 +244,8 @@ which `check.ts` 2.4 min); a Windows portable 7 to 10 min.
 | Format, lint and types first in the build job | a run with such an error is red in about 2 minutes instead of 10 to 14 |
 | Visual bench only when asked (dispatch default `false`; the nightly and `qa:full` ask) | 4 Windows runners and about 9 minutes less per ordinary run |
 | No Windows run on pushes to feature branches (portable, bench) | fewer queued runners: GitHub gives 20 Windows runners to the whole repository |
+| `check.ts` once per commit on Windows (#263): the package run waits for "checks (windows)" of the same commit instead of running it again; it runs it itself only if no such run finished | Windows package run: `check.ts` (190 s) off its 593 s |
+| A docs-only pull request gets the two required checks (`hune-gecko-checks-docs.yml`) | no more merge without a required check (#257) |
 
 Measured durations after: see "Results".
 
@@ -289,6 +291,7 @@ in the Actions tab.
 | Workflow (file) | Trigger | Last run | Mean | Required | Verdict |
 | --- | --- | --- | --- | --- | --- |
 | Hune Gecko: checks (`hune-gecko-checks.yml`) | push to any branch touching `gecko/` or `.github/`, pull request, dispatch | 16 Dec | 3.5 min, Windows and Linux | yes: `checks (linux)`, `checks (windows)` | keep; name and job names frozen |
+| Hune Gecko: checks (docs only) (`hune-gecko-checks-docs.yml`) | pull request touching only files outside `gecko/` and `.github/` | new | seconds for docs only, else waits for the real job, Linux | yes: `checks (linux)`, `checks (windows)` (same names) | keep; green on a pull request with no file under `gecko/` or `.github/`, otherwise it copies the result of the real job of the checks workflow (#263) |
 | Windows package and smoke (`hune-gecko-windows.yml`) | push to `main` and `release/*` touching `gecko/`, dispatch | 16 Dec | 9 min, Windows | no | keep; renamed (was "Hune Gecko: Windows portable") |
 | Windows QA (on demand) (`hune-gecko-test.yml`) | dispatch, called by the three below | 16 Dec | 12.7 min, Windows (up to 8 QA runners) | no | keep; renamed (was "Hune Gecko: Windows test") |
 | Windows QA on a labelled PR (`hune-gecko-pr-qa.yml`) | pull request `labeled` (`qa:smoke`, `qa:full`) | 16 Dec | 30 of its last 30 runs were skipped (another label) | no | keep; renamed (was "Hune Gecko: PR test pass") |
@@ -342,9 +345,10 @@ section, so a new workflow cannot appear without a line here.
 
 ## Repository settings (recommendations; not changed by any script)
 
-- Ruleset on `main`: require "checks (windows)", "checks (linux)" and
-  "actionlint" from "Hune Gecko: checks". They now run on every push, so a
-  pull request always has them.
+- Ruleset on `main` ("Protect gecko and main"): requires "checks (windows)"
+  and "checks (linux)" from "Hune Gecko: checks", and nothing else (not
+  actionlint). A pull request that only changes docs gets the same two names
+  from "Hune Gecko: checks (docs only)".
 - Do not require "Windows QA (on demand)": it runs on demand.
 - The health gate runs inside "checks (windows)" and "checks (linux)":
   requiring them makes the ratchet binding. "PR code map" is informative
