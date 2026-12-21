@@ -133,24 +133,6 @@
   margin-inline-end: calc(var(--h-md) + 2 * var(--s-2)) !important;
 }
 
-/* #267 (Thomas, v1.0.2: a black wedge behind the page card's bottom-left
-   corner and a black band under the page, compact + icons only; the CI
-   never shows it). The frame is painted by the body alone, and every layer
-   above it is transparent (frame.css). On Windows 11 the window is a
-   transparent-composited widget (Mica, widget.windows.mica, which the CI
-   runner does not have: QA `mica` is skipped there), so whatever the body
-   does not cover through the canvas can be the desktop backdrop. This is
-   a defensive paint: the black is not proven on Thomas's PC.
-   In this layout the icons column leaves the flow (position fixed, pinned to
-   the window's foot) and the rounded card's corner and the strip under it are
-   the one place with nothing but that canvas behind them. #browser, which
-   spans the strip and the column's side, now paints the frame colour there
-   too: the same colour as the body, so nothing changes where the body
-   already paints; a space's gradient (hune-space-theme) stays the body's. */
-:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"], [hune-space-theme="on"]):has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #browser {
-  background-color: var(--hune-frame) !important;
-}
-
 @media (prefers-reduced-motion: reduce) {
   :root[hune-theme][hune-compact="true"] #tabbrowser-tabbox {
     transition: none;
