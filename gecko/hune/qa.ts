@@ -229,6 +229,9 @@
 //               mode, the column pushing the page is the icons-only
 //               sidebar's box (width, edge, page card, pills) with the same
 //               glow pixels behind it, day, night, right, right to left.
+//   corner-strip  #267 (hune/qa-corner.ts): the screen's pixels around the
+//               page card's bottom-left corner and under it, compact + icons
+//               only against the icons-only layout, white page and settings.
 //   urlbar-panel, folder-pill, folder-fold, sidebar-drag, narrow-state
 //               Thomas's RC14b test (RC15, hune/qa-rc15.ts): one outline
 //               round the Ctrl+T field and its results, the selected row's
@@ -562,6 +565,7 @@ import {
   checkLabelsReveal,
   checkTopbarPush,
 } from "./qa-rc14.ts";
+import { checkCornerStrip } from "./qa-corner.ts";
 import {
   checkFolderFold,
   checkFolderPill,
@@ -982,6 +986,7 @@ async function main(): Promise<void> {
     await go("folder-band", (d, f) => checkFolderBand(bin, d, f));
     await go("topbar-push", (d, f) => checkTopbarPush(bin, d, f));
     await go("icons-peek", (d, f) => checkIconsPeek(bin, d, f));
+    await go("corner-strip", (d, f) => checkCornerStrip(bin, d, f));
     await go("ctrltab-ring", (d, f) => checkCtrlTabRing(bin, d, f));
     await go("folder-drop", (d, f) => checkFolderDrop(bin, d, f));
     await go("history-rule", (d, f) => checkHistoryRule(bin, d, f));

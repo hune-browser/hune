@@ -133,6 +133,20 @@
   margin-inline-end: calc(var(--h-md) + 2 * var(--s-2)) !important;
 }
 
+/* #267 (Thomas, v1.0.2): a black wedge behind the page card's bottom-left
+   corner and a black band under the page, compact + icons only. The CI never
+   shows it, so this is a defensive paint, not a proven fix. The body alone
+   paints the frame (frame.css); on Windows 11 with Mica the window is a
+   transparent-composited widget, where what the body does not cover can be
+   the desktop backdrop. #browser, which spans the strip and the card's
+   corner, now paints what the body paints (colour and tint layers). A
+   space's own gradient (hune-space-theme="on") stays the body's. */
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="top"], [hune-compact-sidebar="float"], [hune-space-theme="on"]):has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #browser {
+  background-color: var(--hune-frame) !important;
+  background-image: var(--hst-layers) !important;
+  background-attachment: fixed !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root[hune-theme][hune-compact="true"] #tabbrowser-tabbox {
     transition: none;

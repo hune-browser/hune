@@ -170,6 +170,7 @@ export const ALL_CHECKS = [
   "rc14-space-wheel",
   "rc14-settings-column",
   "icons-peek",
+  "corner-strip",
   "ctrltab-ring",
   "zoom-pan",
   "urlbar-panel",

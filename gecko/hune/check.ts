@@ -42,6 +42,7 @@ const STEPS: [string, string[]][] = [
     "-A",
     SLOPPY,
     "hune/qa-shard_test.ts",
+    "hune/qa-corner_test.ts",
     "hune/qa-presets_test.ts",
   ]],
   ["chrome and popups tests", [
