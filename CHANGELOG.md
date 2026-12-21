@@ -5,6 +5,69 @@ What changed in each Hune release, newest first. Written by
 the merged pull requests, then reworded by hand where it helps people. The
 GitHub release and the site's release notes are made from the same text.
 
+## 1.0.3 (2026-12-21)
+
+Hune 1.0.3 brings the Firefox 162.0.1 security update, a cleaner start-up, faster opening with many sleeping tabs, tabs that fall asleep only when Settings says so, and a warning about an interface size that looks wrong.
+
+note: security: Hune's engine moves to Firefox 162.0.1, which fixes a high-severity security flaw that a web page could trigger. (#173)
+note: fixed: Tabs fall asleep only after the delay set in Settings. Before, other tabs could fall asleep after about a minute when memory ran low. The memory rule and its setting are gone. (#259)
+note: fixed: In the icons-only sidebar, the tab in front shows the same small close mark in its corner as the other tabs, not a big x. (#250)
+note: fixed: With the sidebar set to icons only, Hune no longer opens with the wide sidebar for a moment before shrinking it to icons at start-up. (#260)
+note: fixed: In full compact mode, after restarting Hune the address bar no longer starts on top of the Reload button: Back, Forward and Reload stay visible in front of it. (#258)
+note: fixed: On a new profile, tracking protection no longer shows Standard for the first seconds. Strict applies from the first window, and a Standard you chose yourself is kept. (#188)
+note: fixed: In the icons-only sidebar, the small Never sleep dot on the selected tab no longer sits on a box of another colour, by day and by night. (#251)
+note: fixed: Opening Hune with many sleeping tabs is much faster and lighter: sleeping tabs no longer start a process each. In a test with 150 sleeping tabs, start-up took 1.4 s and 0.6 GB instead of 6.7 s and 3.9 GB. (#203)
+note: changed: Interface size now says that a fixed size ignores the Windows scale, and Settings warns when that size, with the default zoom, would make the interface too small or too big. (#261)
+note: changed: What's new now opens by itself right after Hune updates itself, even on an older profile. It starts with updates from 1.0.3 on. (#252)
+note: changed: Each release now carries its notes in every interface language, so What's new and the update notes appear in your language, not in English. (#249)
+
+Built on Firefox 162.0.1 (was 162.0), with its security fixes: https://www.mozilla.org/security/known-vulnerabilities/firefox/
+
+### Engine and security
+
+- Firefox 162.0.1 runtime (daily-1237) ahead of Floorp 12.21.6 (#205)
+
+### Perf
+
+- Aged profiles, and sleeping tabs no longer start a process each (Part of #203) (#247)
+
+### Reports
+
+- Title a report 'n°N' (never '#N'), older titles still counted (#256)
+- Run the queue script without the gecko workspace config (#254)
+
+### Other changes
+
+- V1.0.3 lot polish (#268)
+- V1.0.3 start-up and layout: start-up probe, icons-only sidebar at launch, compact full top bar, strict from the start (#260, #258, #188) (#266)
+- V1.0.3 lot tabs: sleep on the timer only, close chip on the front tab, Never sleep menu (#265)
+- V1.0.3 lot: updates, notes and settings (#249, #252, #255, #261) (#264)
+
+### Behind the scenes
+
+- ci: Check.ts once per commit on the package run, required checks for docs-only PRs (#269)
+- ci: Cache what does not change, cut the Windows run time (#262)
+- docs: V1.0.3 release notes in 12 languages: security update, start-up, tracking protection, Never sleep dot, sleeping tabs, notes language (#272)
+- docs: Proof screenshots live on the single proofs branch, in pr-<n>/ folders (#257)
+- release: The what's new locale test reads the embedded notes' version, not a fixed 1.0.2 (#274)
+
+### Pull requests
+
+- upstream: Firefox 162.0.1 runtime (daily-1237) ahead of Floorp 12.21.6 (#205)
+- perf: aged profiles, and sleeping tabs no longer start a process each (Part of #203) (#247)
+- release: 1.0.2 (#248)
+- reports: run the queue script without the gecko workspace config (#24) (#254)
+- reports: title a report n°N, older titles still counted (#24) (#256)
+- docs: proof screenshots live on the proofs branch (#257)
+- ci: cache what does not change, cut the Windows run time (#262)
+- v1.0.3 lot: updates, notes and settings (#249, #252, #255, #261) (#264)
+- v1.0.3 lot tabs: sleep on the timer only, close chip on the front tab, Never sleep menu (#265)
+- v1.0.3 start-up and layout: start-up probe, icons-only sidebar at launch, compact full top bar, strict from the start (#260, #258, #188) (#266)
+- v1.0.3 lot polish (#268)
+- ci: check.ts once per commit on the package run, required checks for docs-only PRs (#269)
+- v1.0.3 release notes (#272)
+- release: what's new locale test follows the embedded notes' version (blocks 1.0.3) (#274)
+
 ## 1.0.2 (2026-12-17)
 
 Hune 1.0.2 brings a Report a problem page, the Arc import, an Interface size setting, and a round of fixes to tabs, split view and full screen.
