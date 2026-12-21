@@ -428,19 +428,6 @@ Deno.test("workflows: a push to another branch starts no heavy run", () => {
   }
 });
 
-Deno.test("workflows: the package run still runs check.ts, in its own job", () => {
-  const jobs = byFile("hune-gecko-windows.yml").doc.jobs;
-  const runs = (j: Y) =>
-    (j.steps as Y[]).map((s) => String(s.run ?? "")).join("\n");
-  assert(/deno run -A hune\/check\.ts\s*$/m.test(runs(jobs.check)));
-  assertEquals(jobs.check.needs, undefined, "in parallel with the package");
-  assertEquals(jobs.check.if, jobs["windows-portable"].if);
-  const step = (jobs.check.steps as Y[]).find((s) =>
-    String(s.run ?? "").includes("hune/check.ts")
-  );
-  assert(!step["continue-on-error"] && !step.if, "a failure turns the run red");
-});
-
 Deno.test("workflows: checks run on every push, heavy runs cancel superseded ones", () => {
   const checks = byFile("hune-gecko-checks.yml").doc;
   assertEquals(checks.on.push.branches, ["**"]);

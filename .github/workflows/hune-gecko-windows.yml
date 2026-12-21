@@ -11,7 +11,7 @@
 # gecko/hune/package.ts (the same script runs on Linux in the dev session),
 # then the installer from the same folder with gecko/hune/installer.ts
 # (Inno Setup), installed, upgraded and uninstalled silently in the job.
-# check.ts runs in its own job, in parallel.
+# check.ts runs once per commit, in "Hune Gecko: checks" (see checks-gate).
 
 name: "Windows package and smoke"
 
@@ -344,64 +344,6 @@ jobs:
             gecko/_dist/hune-qa
           retention-days: 3
           if-no-files-found: ignore
-
-      # After a green job only: a failed one never leaves a partial cache.
-      - name: Save Deno's cache
-        if: ${{ success() && steps.deno-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v6
-        with:
-          path: ${{ env.DENO_DIR }}
-          key: ${{ steps.deno-cache.outputs.cache-primary-key }}
-
-  # check.ts on Windows, next to the package job instead of after its smoke
-  # tests: it needs no build, and run last it added about 3.5 minutes to
-  # every run. The run is red when either job is.
-  check:
-    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.test }}
-    runs-on: windows-latest
-    timeout-minutes: 30
-    defaults:
-      run:
-        shell: bash
-        working-directory: gecko
-    steps:
-      - name: Defender real-time scan off (no browser runs here)
-        continue-on-error: true
-        shell: pwsh
-        working-directory: .
-        run: Set-MpPreference -DisableRealtimeMonitoring $true
-
-      - name: Keep line endings as committed
-        working-directory: .
-        run: git config --global core.autocrlf false
-
-      - uses: actions/checkout@v7
-        with:
-          # .github: release_workflow_test.ts and workflows_test.ts (in
-          # check.ts) read the workflows.
-          sparse-checkout: |
-            gecko
-            .github
-          persist-credentials: false
-
-      - uses: denoland/setup-deno@v2
-        with:
-          deno-version: v2.9.x
-
-      # Deno's cache of this job, saved below only by a green run.
-      - name: Restore Deno's cache
-        id: deno-cache
-        uses: actions/cache/restore@v6
-        with:
-          path: ${{ env.DENO_DIR }}
-          key: deno-${{ runner.os }}-${{ github.job }}-${{ hashFiles('gecko/deno.lock') }}
-          restore-keys: deno-${{ runner.os }}-${{ github.job }}-
-
-      - name: Install UI dependencies
-        run: deno install
-
-      - name: Checks of Hune's TypeScript (format, lint, types, tests)
-        run: deno run -A hune/check.ts
 
       # After a green job only: a failed one never leaves a partial cache.
       - name: Save Deno's cache

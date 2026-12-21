@@ -345,9 +345,10 @@ section, so a new workflow cannot appear without a line here.
 
 ## Repository settings (recommendations; not changed by any script)
 
-- Ruleset on `main`: require "checks (windows)", "checks (linux)" and
-  "actionlint" from "Hune Gecko: checks". They now run on every push, so a
-  pull request always has them.
+- Ruleset on `main` ("Protect gecko and main"): requires "checks (windows)"
+  and "checks (linux)" from "Hune Gecko: checks", and nothing else (not
+  actionlint). A pull request that only changes docs gets the same two names
+  from "Hune Gecko: checks (docs only)".
 - Do not require "Windows QA (on demand)": it runs on demand.
 - The health gate runs inside "checks (windows)" and "checks (linux)":
   requiring them makes the ratchet binding. "PR code map" is informative
