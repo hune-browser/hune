@@ -69,6 +69,22 @@ export const releases = [
   },
   {
     milestone: 'Hune 1.0',
+    date: '2026-12-17',
+    title: 'Hune 1.0.2',
+    summary: 'Hune 1.0.2 brings a Report a problem page, the Arc import, an Interface size setting, and a round of fixes to tabs, split view and full screen.',
+    points: [
+      'A Report a problem page: describe what went wrong, add a screenshot if you like, and send it with no GitHub account (#186)',
+      'Import from Arc and from Zen (experimental): spaces, pinned tabs and folders come across, and the browser you really use is listed first (#170)',
+      'An Interface size setting: follow Windows, or fix it from 100 to 200 % (#228)',
+      'Never sleep for a tab or a folder, marked by a small dot (#224)',
+      'Tab sleeping follows the delay and the exceptions set in Settings, and pinned tabs never sleep (#208)',
+      'Fixes to tabs, split view and full screen: a click to select a tab no longer closes it, a split view lines up in the sidebar, and a tab in a folder can be closed again (#213, #214, #215, #177, #179, #218)',
+      'The saved layout, compact mode included, is on the window from its first frame, and tab icons are sharp at fractional scales such as 90 % (#150)',
+    ],
+    sha: '56ff847b5928fd54e11a097dc0e3fb4dc4329660',
+  },
+  {
+    milestone: 'Hune 1.0',
     date: '2026-12-13',
     title: 'Hune 1.0.1',
     summary: 'Hune now runs on Firefox 162.0, with Mozilla’s security fixes since 161.0. Nothing else changes: same interface, same settings, same profile.',
