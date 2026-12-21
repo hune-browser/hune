@@ -45,13 +45,15 @@ jobs:
           fi
           deadline=$((SECONDS + 900))
           while :; do
-            run_id="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/hune-gecko-checks.yml/runs?head_sha=$HEAD_SHA" \
-              --jq '[.workflow_runs[]] | sort_by(.id) | (last // {}) | .id // empty')"
+            # A pull request from this repository has two runs on its head
+            # (push, and pull request with the job skipped): only the run
+            # that has a job of this name counts.
             row=""
-            if [ -n "$run_id" ]; then
-              row="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?per_page=100" \
+            for run_id in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/hune-gecko-checks.yml/runs?head_sha=$HEAD_SHA" --jq '.workflow_runs[].id'); do
+              r="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?per_page=100" \
                 --jq "[.jobs[] | select(.name == \"$CHECK\")] | (last // empty) | [.status, (.conclusion // \"-\")] | @tsv")"
-            fi
+              if [ -n "$r" ]; then row="$r"; fi
+            done
             echo "$CHECK on $HEAD_SHA: ${row:-none yet}"
             case "$row" in
               completed*success) exit 0 ;;
@@ -89,13 +91,15 @@ jobs:
           fi
           deadline=$((SECONDS + 900))
           while :; do
-            run_id="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/hune-gecko-checks.yml/runs?head_sha=$HEAD_SHA" \
-              --jq '[.workflow_runs[]] | sort_by(.id) | (last // {}) | .id // empty')"
+            # A pull request from this repository has two runs on its head
+            # (push, and pull request with the job skipped): only the run
+            # that has a job of this name counts.
             row=""
-            if [ -n "$run_id" ]; then
-              row="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?per_page=100" \
+            for run_id in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/hune-gecko-checks.yml/runs?head_sha=$HEAD_SHA" --jq '.workflow_runs[].id'); do
+              r="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?per_page=100" \
                 --jq "[.jobs[] | select(.name == \"$CHECK\")] | (last // empty) | [.status, (.conclusion // \"-\")] | @tsv")"
-            fi
+              if [ -n "$r" ]; then row="$r"; fi
+            done
             echo "$CHECK on $HEAD_SHA: ${row:-none yet}"
             case "$row" in
               completed*success) exit 0 ;;
