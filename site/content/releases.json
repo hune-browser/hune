@@ -186,7 +186,7 @@
   {
     "version": "1.0.1",
     "date": "2026-12-13",
-    "summary": "Hune 1.0.1 moves Hune to Firefox 162.0 and Floorp 12.21.5. Nothing else changes: same interface, same settings, same profile. The installer is not code-signed yet: Windows SmartScreen warns, and the SHA-256 of each file is on the release page.",
+    "summary": "Hune 1.0.1 moves Hune to Firefox 162.0 and Floorp 12.21.5. Nothing else changes: same interface, same settings, same profile.",
     "links": {
       "release": "https://github.com/hune-browser/hune/releases/tag/v1.0.1",
       "run": "https://github.com/hune-browser/hune/actions/runs/49105801167",
@@ -210,7 +210,7 @@
   {
     "version": "1.0.0",
     "date": "2026-12-12",
-    "summary": "The first public release: a Gecko browser with its own interface. The installer is not code-signed yet: Windows SmartScreen warns, and the SHA-256 of each file is on the release page. Known limit: the history count of a Chromium import is approximate.",
+    "summary": "The first public release: a Gecko browser with its own interface. Known limit: the history count of a Chromium import is approximate.",
     "links": {
       "release": "https://github.com/hune-browser/hune/releases/tag/v1.0.0",
       "run": "https://github.com/hune-browser/hune/actions/runs/49029061358",

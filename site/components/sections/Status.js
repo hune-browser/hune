@@ -14,7 +14,6 @@ export function Status() {
       <h2 className="m-title" id="status-title">Version 1 is out.</h2>
       <p className="m-lede m-road-lede">
         Hune runs on Gecko with its own interface. The latest release is on GitHub, for Windows.
-        The installer is not code-signed yet: SmartScreen will warn (More info, then Run anyway).
       </p>
 
       <ol className="m-road-steps">

@@ -26,7 +26,7 @@ export const phases = [
     n: 3,
     name: 'Version 1',
     outcome: 'The first public build: Windows, with this site pointing at the latest release.',
-    summary: 'Version 1 is the first public Windows build. Its installer is not code-signed yet: SmartScreen warns (More info, then Run anyway), and the SHA-256 of each file is in SHA256SUMS on the release page.',
+    summary: 'Version 1 is the first public Windows build.',
     status: 'done',
     items: ['A Windows installer and a portable zip', 'SHA-256 of each file in SHA256SUMS', 'This site pointing at the latest release'],
   },
@@ -111,7 +111,7 @@ export const releases = [
     date: '2026-12-04',
     title: 'A Windows installer and a full test pass',
     summary: 'Hune now has a Windows installer that needs no administrator rights, and the whole Windows test pass runs green. No signed release is published yet, so there is nothing to download for now.',
-    points: ['A per-user installer: Start menu shortcut, listed in Default apps, never set as the default on its own, and a clean uninstall that keeps your profile', 'The installer is not signed yet, so Windows SmartScreen warns', 'Updates that download only the files that changed, built and tested, with no update server live yet', 'Every connection Hune makes by itself is listed in the repository, with how to turn it off'],
+    points: ['A per-user installer: Start menu shortcut, listed in Default apps, never set as the default on its own, and a clean uninstall that keeps your profile', 'Updates that download only the files that changed, built and tested, with no update server live yet', 'Every connection Hune makes by itself is listed in the repository, with how to turn it off'],
     sha: '2798738',
   },
   {
