@@ -5,6 +5,16 @@ State of the `gecko` branch for whoever picks it up next. Plan:
 milestone: `PROGRESS.md`. Windows checks for Thomas: `TESTER.md`.
 
 
+## Where it stands (2026-12-16 night, Firefox 162.0.1, #173)
+
+- **Security signal**: Firefox 162.0.1 (MFSA 2026-142, 2026-12-15) fixes one bug rated high, CVE-2026-151049, an invalid pointer in layout (generated content, lists, counters), reachable from any web page. Hune 1.0.1 runs Firefox 162.0: affected.
+- **Floorp**: no release carries it yet (latest tag v12.21.5). Its `main` pins Floorp-Runtime daily-1237 (Firefox 162.0.1) since 2026-12-16 (pull request 3326, "Prepare Floorp 12.21.6", merged, "no browser publication requested"). daily-1237 was built without PGO (Windows runner disconnects), so it may be slower than daily-1220, and it holds 68 Floorp-Runtime commits beyond the 162.0.1 sync (Floorp's native updater, which Hune turns off, Linux web apps, CI).
+- **Branch `upstream/firefox-162.0.1`, draft pull request**: Hune's runtime lock moved to daily-1237 ahead of the Floorp release, the documented path being to wait for it (`docs/upstream.md`, "Check", step 3). Only the lock, Floorp's lock test (both byte for byte Floorp's `main`), the 162.0.1 language packs (with `langpacks.ts` reading a dot release's packs) and the residue baseline (+1 file name, +40 text names, all in the updater Hune turns off) change; Floorp's tree stays v12.21.5. Local Windows package green; no CI run yet. Details: `JOURNAL.md`, 2026-12-16.
+- **Thomas decides**: ship 1.0.2 on this runtime now (after a full Windows QA run, the compare memory numbers against 1.0.1 since PGO is off, and his hand test), or wait for Floorp 12.21.6; the upstream watch then opens `upstream: Floorp v12.21.6` and this pull request is closed.
+- **Release notes of 1.0.2**, either way (the "Built on Firefox" line is written by `notes.ts` when the runtime changes):
+  - with this pull request merged: "Hune 1.0.2 moves Hune to Firefox 162.0.1, which fixes a high-rated security bug in page layout (CVE-2026-151049): https://www.mozilla.org/security/advisories/mfsa2026-142/"
+  - without it: "Firefox 162.0.1 not yet in the Floorp runtime: Hune 1.0.2 still runs on Firefox 162.0 and does not carry the fix of MFSA 2026-142 (CVE-2026-151049, rated high). It comes with the next update, once Floorp ships it."
+
 ## Where it stands (2026-12-13 night, pause until Wednesday 2026-12-16)
 
 - **Released**: 1.0.0 and 1.0.1 (Firefox 162), unsigned. The SignPath Foundation declined (too little visibility); Thomas asked them for a threshold. Launch week (Reddit, Hacker News, Discords) moves to about 2026-12-20 (#143).

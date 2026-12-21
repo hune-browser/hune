@@ -3478,6 +3478,54 @@ while it happens. Decisions in `docs/auto-update.md`.
 
 - `deno task release`: hune/version.json 1.0.1, CHANGELOG.md, tag `v1.0.1` (first rollout 100 %).
 
+## 2026-12-16 — security: Firefox 162.0.1 (#173), branch `upstream/firefox-162.0.1`
+
+- **Signal**: `hune/upstream.ts status` on `main`: Floorp v12.21.5 = latest,
+  runtime daily-1220 (Firefox 162.0), newest Floorp-Runtime daily-1237,
+  Firefox latest 162.0.1 (security).
+- **Advisory**: MFSA 2026-142 (2026-12-15), impact high, one bug:
+  CVE-2026-151049, invalid pointer in Layout (generated content, lists and
+  counters). Web content reaches it; Hune 1.0.1 (Firefox 162.0) is
+  affected. Mozilla does not say it is exploited.
+- **Floorp**: no tag after v12.21.5. Floorp's `main` pins daily-1237
+  (commit `dfbab4f912`, only `floorp-runtime.lock.json`) and updates its lock
+  test (`3845644989`), both in pull request 3326 "Prepare Floorp 12.21.6 with
+  Firefox 162.0.1" (merged 13:23 UTC, "no browser publication is
+  requested"). daily-1237 is a non-debug build **with PGO disabled** (Windows
+  runner disconnects, macOS LLVM failures), from Floorp-Runtime commit
+  `26939311`; every desktop runtime verification job passed (Floorp's words).
+- **Not the documented path**: `docs/upstream.md` says wait for a Floorp
+  release. The relock is prepared, not merged, for Thomas to decide; with
+  Floorp 12.21.6 the upstream watch's update finds both files equal (keep).
+- **Lock**: `floorp-runtime.lock.json` and `tools/src/runtime_lock.test.ts`
+  copied from Floorp's `main` (git blobs `f0e8d0ca`, `e8cc2dd1`, equal).
+  Every asset of daily-1237 downloaded (4 runtimes, 4 application.ini):
+  sha256 and size equal the lock and GitHub's asset digest; asset ids equal;
+  each application.ini and the Windows `platform.ini` say 162.0.1, build
+  20261216073925.
+- **Language packs 162.0.1**: sizes and sha256 measured on the downloaded
+  files, equal to Mozilla's `SHA256SUMS` (win64 = linux-x86_64). Their
+  manifests keep `strict_min_version` 162.0 (`strict_max_version` 162.*):
+  `langpacks.ts` now compares it with the major release
+  (`langpackMinVersion`, test in `locales_test.ts`); before, a dot release
+  stopped `package.ts`.
+- Local (Windows): `hune/check.ts` all passed, `deno task test:host` 563
+  passed (561 and 2 failed before Floorp's lock test was taken),
+  `upstream.ts status` on the branch: runtime up to date.
+- **Not only 162.0.1**: daily-1237 is 68 Floorp-Runtime commits after
+  daily-1220 (`a9ac5988...26939311`): the 162.0.1 sync, plus Floorp's
+  native updater (channel version ordering, update elevation prefs), Linux
+  web apps on Gecko's window class, CI and validation work.
+- `package.ts --target windows` (local, Windows): runtime sha256 ok, the 33
+  Floorp runtime patches checked, every `[hune] runtime fix` applied (none
+  skipped), 11 language packs unpacked, 0 visible names; then stopped on the
+  residue ratchet (names 18 > 17, text 3376 > 3336). Same tree repackaged
+  on daily-1220: 17 / 3336, so the runtime brings them, all in Firefox's
+  updater, off in Hune (`docs/branding-residue.md`, 2026-12-16). Baseline
+  raised with that reason; repackaged on daily-1237: done, 140.9 MB.
+- Not run: Windows CI (full QA, smoke, session smoke), the memory and start
+  comparison with 1.0.1 (PGO off), Thomas's hand test.
+
 ## 2026-12-17 22:34 — release: 1.0.2
 
 - `deno task release`: hune/version.json 1.0.2, CHANGELOG.md, tag `v1.0.2` (first rollout 100 %).
