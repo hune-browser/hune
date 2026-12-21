@@ -379,11 +379,12 @@ Deno.test("release page: every locale tag picks its own language, English otherw
     "./chrome/modules/HuneReleaseNotes.mjs"
   );
   const text = (locale: string) =>
-    whatsNewPage("", "1.0.2", locale, RELEASE_NOTES).groups[0].lines[0].text;
+    whatsNewPage("", RELEASE_NOTES.version, locale, RELEASE_NOTES).groups[0]
+      .lines[0].text;
   const lines = RELEASE_NOTES.changes.lines;
   const first = (lang: string) =>
-    whatsNewPage("", "1.0.2", lang, RELEASE_NOTES).groups.flatMap((g) =>
-      g.lines
+    whatsNewPage("", RELEASE_NOTES.version, lang, RELEASE_NOTES).groups.flatMap(
+      (g) => g.lines,
     )[0].text;
   for (const lang of UI_LOCALES) assert(first(lang), lang);
   assertEquals(text("pt-BR"), text("pt"));
