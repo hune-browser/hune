@@ -1,5 +1,72 @@
 [
   {
+    "version": "1.0.3",
+    "date": "2026-12-21",
+    "summary": "Hune 1.0.3 brings the Firefox 162.0.1 security update, a cleaner start-up, faster opening with many sleeping tabs, tabs that fall asleep only when Settings says so, and a warning about an interface size that looks wrong.",
+    "links": {
+      "release": "https://github.com/hune-browser/hune/releases/tag/v1.0.3",
+      "run": "https://github.com/hune-browser/hune/actions/runs/50835730455",
+      "compare": "https://github.com/hune-browser/hune/compare/v1.0.2...v1.0.3"
+    },
+    "lines": [
+      {
+        "type": "security",
+        "text": "Hune's engine moves to Firefox 162.0.1, which fixes a high-severity security flaw that a web page could trigger.",
+        "issue": 173
+      },
+      {
+        "type": "fixed",
+        "text": "Tabs fall asleep only after the delay set in Settings. Before, other tabs could fall asleep after about a minute when memory ran low. The memory rule and its setting are gone.",
+        "issue": 259
+      },
+      {
+        "type": "fixed",
+        "text": "In the icons-only sidebar, the tab in front shows the same small close mark in its corner as the other tabs, not a big x.",
+        "issue": 250
+      },
+      {
+        "type": "fixed",
+        "text": "With the sidebar set to icons only, Hune no longer opens with the wide sidebar for a moment before shrinking it to icons at start-up.",
+        "issue": 260
+      },
+      {
+        "type": "fixed",
+        "text": "In full compact mode, after restarting Hune the address bar no longer starts on top of the Reload button: Back, Forward and Reload stay visible in front of it.",
+        "issue": 258
+      },
+      {
+        "type": "fixed",
+        "text": "On a new profile, tracking protection no longer shows Standard for the first seconds. Strict applies from the first window, and a Standard you chose yourself is kept.",
+        "issue": 188
+      },
+      {
+        "type": "fixed",
+        "text": "In the icons-only sidebar, the small Never sleep dot on the selected tab no longer sits on a box of another colour, by day and by night.",
+        "issue": 251
+      },
+      {
+        "type": "fixed",
+        "text": "Opening Hune with many sleeping tabs is much faster and lighter: sleeping tabs no longer start a process each. In a test with 150 sleeping tabs, start-up took 1.4 s and 0.6 GB instead of 6.7 s and 3.9 GB.",
+        "issue": 203
+      },
+      {
+        "type": "changed",
+        "text": "Interface size now says that a fixed size ignores the Windows scale, and Settings warns when that size, with the default zoom, would make the interface too small or too big.",
+        "issue": 261
+      },
+      {
+        "type": "changed",
+        "text": "What's new now opens by itself right after Hune updates itself, even on an older profile. It starts with updates from 1.0.3 on.",
+        "issue": 252
+      },
+      {
+        "type": "changed",
+        "text": "Each release now carries its notes in every interface language, so What's new and the update notes appear in your language, not in English.",
+        "issue": 249
+      }
+    ]
+  },
+  {
     "version": "1.0.2",
     "date": "2026-12-17",
     "summary": "Hune 1.0.2 brings a Report a problem page, the Arc import, an Interface size setting, and a round of fixes to tabs, split view and full screen.",
