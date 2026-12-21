@@ -94,20 +94,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
-      checks: read
+      actions: read
       contents: read
     outputs:
       covered: ${{ steps.wait.outputs.covered }}
     steps:
-      - name: Wait for "checks (windows)" of this commit
+      - name: Wait for the "checks (windows)" job of this commit (push run)
         id: wait
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           deadline=$((SECONDS + 900))
           while :; do
-            row="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100&check_name=checks%20(windows)" \
-              --jq '[.check_runs[] | select(.app.slug == "github-actions")] | sort_by(.id) | last // empty | [.status, (.conclusion // "-")] | @tsv')"
+            # The push run of the checks workflow itself, not a twin of it.
+            run_id="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/hune-gecko-checks.yml/runs?head_sha=$GITHUB_SHA&event=push" \
+              --jq '[.workflow_runs[]] | sort_by(.id) | (last // {}) | .id // empty')"
+            row=""
+            if [ -n "$run_id" ]; then
+              row="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?per_page=100" \
+                --jq '[.jobs[] | select(.name == "checks (windows)")] | (last // empty) | [.status, (.conclusion // "-")] | @tsv')"
+            fi
             echo "checks (windows): ${row:-none yet}"
             case "$row" in
               completed*success)

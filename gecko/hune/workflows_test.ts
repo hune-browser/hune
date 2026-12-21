@@ -448,6 +448,10 @@ Deno.test("workflows: a pull request that only changes docs still gets the requi
   );
   for (const j of Object.values(twin.jobs) as Y[]) {
     assert(!JSON.stringify(j).includes("checkout"), "it builds nothing");
+    assert(
+      JSON.stringify(j).includes("hune-gecko-checks.yml"),
+      "it copies the real result",
+    );
   }
 });
 
@@ -457,7 +461,7 @@ Deno.test("workflows: check.ts runs once per commit on Windows", () => {
     (job.steps ?? []).some((s: Y) => /hune\/check\.ts/.test(s.run ?? ""));
   assert(
     !runsCheck(w.jobs["windows-portable"]),
-    "the package job waits for nothing",
+    "the package job does not run check.ts",
   );
   // The fallback runs only when no checks run finished on the commit.
   assertEquals(w.jobs.check.needs, "checks-gate");
@@ -465,5 +469,5 @@ Deno.test("workflows: check.ts runs once per commit on Windows", () => {
   assert(runsCheck(w.jobs.check));
   // The gate fails with the checks run: no continue-on-error anywhere.
   assert(!JSON.stringify(w.jobs["checks-gate"]).includes("continue-on-error"));
-  assertEquals(w.jobs["checks-gate"].permissions.checks, "read");
+  assertEquals(w.jobs["checks-gate"].permissions.actions, "read");
 });

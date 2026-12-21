@@ -262,7 +262,7 @@ in the Actions tab.
 | Workflow (file) | Trigger | Last run | Mean | Required | Verdict |
 | --- | --- | --- | --- | --- | --- |
 | Hune Gecko: checks (`hune-gecko-checks.yml`) | push to any branch touching `gecko/` or `.github/`, pull request, dispatch | 16 Dec | 3.5 min, Windows and Linux | yes: `checks (linux)`, `checks (windows)` | keep; name and job names frozen |
-| Hune Gecko: checks (docs only) (`hune-gecko-checks-docs.yml`) | pull request touching only files outside `gecko/` and `.github/` | new | seconds, Linux | yes: `checks (linux)`, `checks (windows)` (same names) | keep; reports the two required names for pull requests the path filter of `hune-gecko-checks.yml` skips (#263) |
+| Hune Gecko: checks (docs only) (`hune-gecko-checks-docs.yml`) | pull request touching only files outside `gecko/` and `.github/` | new | seconds for docs only, else waits for the real job, Linux | yes: `checks (linux)`, `checks (windows)` (same names) | keep; green on a pull request with no file under `gecko/` or `.github/`, otherwise it copies the result of the real job of the checks workflow (#263) |
 | Windows package and smoke (`hune-gecko-windows.yml`) | push to `main` and `release/*` touching `gecko/`, dispatch | 16 Dec | 9 min, Windows | no | keep; renamed (was "Hune Gecko: Windows portable") |
 | Windows QA (on demand) (`hune-gecko-test.yml`) | dispatch, called by the three below | 16 Dec | 12.7 min, Windows (up to 8 QA runners) | no | keep; renamed (was "Hune Gecko: Windows test") |
 | Windows QA on a labelled PR (`hune-gecko-pr-qa.yml`) | pull request `labeled` (`qa:smoke`, `qa:full`) | 16 Dec | 30 of its last 30 runs were skipped (another label) | no | keep; renamed (was "Hune Gecko: PR test pass") |
