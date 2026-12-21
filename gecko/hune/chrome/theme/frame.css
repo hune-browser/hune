@@ -188,7 +188,9 @@
 /* One background behind everything: the window's body paints the frame
    (and, with a space theme or a tint, its layers, space-theme.css). The bars,
    the sidebar and the browser area paint nothing, so no part can show
-   another colour or end in a seam; the page is the only card on top. */
+   another colour or end in a seam; the page is the only card on top.
+   One exception, compact.css (#267): #browser repeats the body's paint in
+   compact + icons only. */
 :root[hune-theme] #main-window,
 :root[hune-theme] body {
   background-color: var(--hune-frame) !important;

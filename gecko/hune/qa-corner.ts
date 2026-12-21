@@ -4,7 +4,10 @@
 // the card's bottom corner next to the sidebar. Thomas saw, in compact mode
 // with the sidebar icons only, a dark wedge behind the card's rounded corner
 // and a dark band under the page, that the non-compact layout does not have.
-//   corner-strip  the real screen (CopyFromScreen, the compositor's output,
+//   corner-strip  Not a detector of Thomas's black: the CI compositor never showed
+//                 it. The pixel part is a guard (no dark pixel outside the
+//                 card), the style part asserts the defensive paint of
+//                 compact.css. The real screen (CopyFromScreen, the compositor's output,
 //                 not drawWindow) read around the card's bottom-left corner
 //                 and along its foot, in the icons-only layout and then in
 //                 compact "full" and "left", with and without the peek, on a
@@ -137,6 +140,7 @@ async function readScreen(x: CornerRead): Promise<Px[]> {
     const i = (cy * img.width + cx) * 4;
     return [img.data[i], img.data[i + 1], img.data[i + 2]];
   });
+  // a temp screenshot that stays is harmless
   await Deno.remove(file).catch(() => {});
   return pts;
 }
