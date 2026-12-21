@@ -1375,7 +1375,9 @@
   height: 6px;
   border: 1.5px solid transparent;
   border-radius: 50%;
-  background: var(--hune-dusk) padding-box, var(--hune-frame) border-box;
+  background:
+    linear-gradient(var(--hune-dusk), var(--hune-dusk)) padding-box,
+    var(--hune-frame);
   pointer-events: none;
 }
 
@@ -1384,9 +1386,9 @@
    frame-coloured box. */
 :root[hune-theme] #vertical-tabs :is(.tabbrowser-tab[hune-never-sleep], tab-group[hune-never-sleep] > .tabbrowser-tab)[selected]:not([pinned]) .tab-icon-stack::after {
   background:
-    var(--hune-dusk) padding-box,
-    linear-gradient(var(--hune-tab-active), var(--hune-tab-active)) border-box,
-    var(--hune-frame) border-box;
+    linear-gradient(var(--hune-dusk), var(--hune-dusk)) padding-box,
+    linear-gradient(var(--hune-tab-active), var(--hune-tab-active)),
+    var(--hune-frame);
 }
 
 /* Tabbrowser rasterizes the icon at floor(16 x dpr) device px (set as

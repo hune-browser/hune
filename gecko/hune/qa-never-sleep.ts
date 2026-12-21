@@ -444,17 +444,33 @@ const RING_PIXELS = `
   g.drawWindow(window, 0, 0, w, h, "rgb(255,0,255)");
   const at = (x, y) => Array.from(g.getImageData(Math.round(x * d), Math.round(y * d), 1, 1).data.slice(0, 3));
   const cx = r.right - 1, cy = r.bottom - 1;
-  return { selected: t.selected, ring: at(cx, cy + 3.75), ringL: at(cx - 3.75, cy), pill: at(r.left - 4, cy), pillR: at(r.left - 4, cy - 4) };`;
+  const probe = document.documentElement.appendChild(document.createElement("span"));
+  probe.style.color = "var(--hune-dusk)";
+  const cc = getComputedStyle(probe).color;
+  g.clearRect(0, 0, 4, 4); g.fillStyle = cc; g.fillRect(0, 0, 4, 4);
+  const want = Array.from(g.getImageData(0, 0, 1, 1).data.slice(0, 3));
+  probe.remove();
+  return { selected: t.selected, dot: at(cx, cy), want, ring: at(cx, cy + 3.75), ringL: at(cx - 3.75, cy), pill: at(r.left - 4, cy), pillR: at(r.left - 4, cy - 4) };`;
 
 /** The most a ring pixel may differ from the pill beside it (sum of channels). */
 export const RING_TOLERANCE = 20;
 
 export function ringFaults(
-  p: { ring: number[]; ringL: number[]; pill: number[]; pillR: number[] },
+  p: {
+    dot: number[];
+    want: number[];
+    ring: number[];
+    ringL: number[];
+    pill: number[];
+    pillR: number[];
+  },
 ): string[] {
   const apart = (a: number[], b: number[]) =>
     Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
   const out: string[] = [];
+  if (apart(p.dot, p.want) > RING_TOLERANCE) {
+    out.push(`the dot is ${p.dot}, not the dusk colour ${p.want}`);
+  }
   if (apart(p.ring, p.pill) > RING_TOLERANCE) {
     out.push(`the ring under the dot ${p.ring} is not the pill ${p.pill}`);
   }
@@ -490,6 +506,8 @@ export async function checkNeverSleepRing(
         await sleep(2000);
         const px = await s.m.executeScript(RING_PIXELS) as {
           selected: boolean;
+          dot: number[];
+          want: number[];
           ring: number[];
           ringL: number[];
           pill: number[];
