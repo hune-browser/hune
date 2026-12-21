@@ -326,6 +326,71 @@ Deno.test("workflows: Deno's cache is saved by green jobs only", () => {
   assertEquals(faults, []);
 });
 
+/**
+ * Cache paths actions/cache refuses ("Relative pathing '.' and '..' is not
+ * allowed"): it then warns, restores nothing and saves nothing, and the run
+ * stays green. `${{ env.X }}` is read from the workflow's and the job's env.
+ */
+export function cachePathFaults(doc: Y): string[] {
+  const out: string[] = [];
+  for (const [id, job] of Object.entries(doc.jobs ?? {}) as [string, Y][]) {
+    const env = { ...(doc.env ?? {}), ...(job.env ?? {}) };
+    for (const step of job.steps ?? []) {
+      if (!isAction(step, "actions/cache")) continue;
+      const raw = String(step.with?.path ?? "").replace(
+        /\$\{\{\s*env\.(\w+)\s*\}\}/g,
+        (_, k) => String(env[k] ?? ""),
+      );
+      for (const p of raw.split("\n").map((l) => l.trim()).filter(Boolean)) {
+        if (p.split(/[\\/]/).some((s) => s === "." || s === "..")) {
+          out.push(`${id}: cache path ${p} has a "." or ".." segment`);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+Deno.test("cachePathFaults: finds the path actions/cache refuses", () => {
+  const doc = parse(`
+env:
+  DENO_DIR: \${{ github.workspace }}/../deno-dir
+jobs:
+  a:
+    runs-on: x
+    steps:
+      - uses: actions/cache/restore@v6
+        with:
+          path: \${{ env.DENO_DIR }}
+      - uses: actions/cache@v6
+        with:
+          path: |
+            gecko/_dist/hune-cache
+            ./gecko/_tools
+  b:
+    runs-on: x
+    env:
+      DENO_DIR: \${{ github.workspace }}-deno
+    steps:
+      - uses: actions/cache/save@v6
+        with:
+          path: \${{ env.DENO_DIR }}
+`);
+  assertEquals(cachePathFaults(doc), [
+    'a: cache path ${{ github.workspace }}/../deno-dir has a "." or ".." segment',
+    'a: cache path ./gecko/_tools has a "." or ".." segment',
+  ]);
+});
+
+Deno.test("workflows: every cache path is one actions/cache accepts", () => {
+  // release.yml keeps `<workspace>/../deno-dir` (its Deno cache is never
+  // saved): the release workflow is changed on its own, with Thomas.
+  const faults = workflows
+    .filter((w) => w.file !== "release.yml")
+    .flatMap((w) => cachePathFaults(w.doc).map((f) => `${w.file}: ${f}`));
+  assertEquals(faults, []);
+});
+
 const HEAVY = [
   "hune-gecko-windows.yml",
   "hune-gecko-test.yml",
@@ -361,6 +426,19 @@ Deno.test("workflows: a push to another branch starts no heavy run", () => {
   for (const job of Object.values(pr.jobs) as Y[]) {
     assert(String(job.if).includes("draft"), "PR passes skip drafts");
   }
+});
+
+Deno.test("workflows: the package run still runs check.ts, in its own job", () => {
+  const jobs = byFile("hune-gecko-windows.yml").doc.jobs;
+  const runs = (j: Y) =>
+    (j.steps as Y[]).map((s) => String(s.run ?? "")).join("\n");
+  assert(/deno run -A hune\/check\.ts\s*$/m.test(runs(jobs.check)));
+  assertEquals(jobs.check.needs, undefined, "in parallel with the package");
+  assertEquals(jobs.check.if, jobs["windows-portable"].if);
+  const step = (jobs.check.steps as Y[]).find((s) =>
+    String(s.run ?? "").includes("hune/check.ts")
+  );
+  assert(!step["continue-on-error"] && !step.if, "a failure turns the run red");
 });
 
 Deno.test("workflows: checks run on every push, heavy runs cancel superseded ones", () => {

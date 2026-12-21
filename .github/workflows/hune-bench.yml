@@ -33,9 +33,11 @@ on:
         type: string
         default: "5"
 
-# Deno's cache folder, out of the checkout (saved by green jobs only).
+# Deno's cache folder, out of the checkout (saved by green jobs only). A
+# sibling of the checkout: actions/cache refuses a path with "..", so the
+# old `<workspace>/../deno-dir` was never saved and every job started cold.
 env:
-  DENO_DIR: ${{ github.workspace }}/../deno-dir
+  DENO_DIR: ${{ github.workspace }}-deno
 
 permissions:
   contents: read
