@@ -300,10 +300,12 @@
 //               and the one-off cleanup; the site panel in French on one
 //               line and one column.
 //   fullscreen-notice  the notice a site gets in full screen (#136,
-//               hune/qa-fullscreen.ts): a real full-screen request; the
-//               notice fades in and out frame by frame, slides, ends hidden,
-//               is a 16 px panel card at the top centre, day and night,
-//               a fade only with reduced motion; its Exit button works.
+//               hune/qa-fullscreen.ts): raised with Firefox's own
+//               PointerlockFsWarning.showFullScreen (no real page request:
+//               a headless window aborts it); the notice fades in and out
+//               frame by frame, slides, ends hidden (Firefox hides it on
+//               transitionend), is a 16 px panel card at the top centre,
+//               day and night, a fade only with reduced motion.
 //   rc19-folder-fold, rc19-site-panel, rc19-private-icon  Thomas's RC18
 //               test (RC19, hune/qa-rc19.ts): a folded folder holding the
 //               selected tab shows nothing else of it in icons only; the
