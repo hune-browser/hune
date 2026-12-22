@@ -446,8 +446,8 @@ export default class HuneTools extends NoraComponentBase {
     let copiedTimer = 0;
     const runTile = (t: Tile) => {
       if (t === "link") {
-        // "Copied" on the tile for a second, then the panel closes; the
-        // note under the field (hune-copy) offers the link without tracking.
+        // "Copied" on the tile for a second, then the panel closes; a message
+        // at the bottom (hune-copy) offers the link without tracking.
         win.dispatchEvent(new win.CustomEvent(COPY_EVENT));
         const b = tileButtons.get("link")!;
         b.setAttribute("copied", "");

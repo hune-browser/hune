@@ -36,6 +36,14 @@ import {
   placeUrlbar,
   sidebarButtonOf,
 } from "../topbar.ts";
+import {
+  TOAST_ACTION_MS,
+  TOAST_BRIEF_MS,
+  TOAST_GAP,
+  TOAST_MS,
+  toastDuration,
+  toastPlacement,
+} from "../toast.ts";
 import { sleepingTitle } from "../sleeping-titles.ts";
 import { faviconBox } from "../favicon.ts";
 import {
@@ -46,6 +54,7 @@ import {
   paletteKey,
 } from "../fullscreen.ts";
 import {
+  assert,
   assertEquals,
   runTests,
   type TestCase,
@@ -684,9 +693,55 @@ function testFaviconBox(): void {
   assertEquals(faviconBox(Number.NaN), "16px", "unknown ratio");
 }
 
+function testToastDuration(): void {
+  assertEquals(toastDuration({}), TOAST_MS, "a message");
+  assertEquals(
+    toastDuration({ action: { label: "Undo", run: () => {} } }),
+    TOAST_ACTION_MS,
+    "a message with a button stays longer",
+  );
+  assertEquals(
+    toastDuration({
+      action: { label: "Reset", run: () => {} },
+      ms: TOAST_BRIEF_MS,
+    }),
+    TOAST_BRIEF_MS,
+    "the zoom message is brief",
+  );
+}
+
+function testToastPlacement(): void {
+  const on = toastPlacement(
+    { left: 300, width: 1000, bottom: 760 },
+    { width: 1366, height: 768 },
+  );
+  assertEquals(on.centre, 800, "centred on the card");
+  assertEquals(on.fromBottom, 8 + TOAST_GAP, "a gap above its bottom edge");
+  const none = toastPlacement(null, { width: 1000, height: 600 });
+  assertEquals(none.centre, 500, "no card yet: the window's middle");
+  assertEquals(none.fromBottom, TOAST_GAP, "and the same gap");
+}
+
+async function testOneToastPlace(): Promise<void> {
+  // Copy and tabs closed no longer draw their own notes: one place, one id.
+  const here = (p: string) => new URL(p, import.meta.url);
+  const copy = await Deno.readTextFile(here("../../hune-copy/index.ts"));
+  const undo = await Deno.readTextFile(here("../../hune-tabs/undo.ts"));
+  for (const [name, src] of [["hune-copy", copy], ["undo", undo]]) {
+    assert(src.includes("showToast("), `${name} speaks through showToast`);
+    assert(
+      !src.includes("createElementNS"),
+      `${name} draws no toast of its own`,
+    );
+  }
+}
+
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
     { name: "inlineSpan (right to left)", fn: testInlineSpan },
+    { name: "toast duration", fn: testToastDuration },
+    { name: "toast placement", fn: testToastPlacement },
+    { name: "one place for confirmations", fn: testOneToastPlace },
     { name: "leaveFullScreen", fn: testLeaveFullScreen },
     { name: "inFullScreen", fn: testInFullScreen },
     { name: "paletteKey", fn: testPaletteKey },

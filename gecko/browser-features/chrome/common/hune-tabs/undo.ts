@@ -8,16 +8,15 @@
 // seconds; its button brings it back. A tab comes back from the session's
 // closed tabs (its history, scroll and form state); a folder with its name,
 // colour, icon, place and every tab (index.ts gives the way back). The
-// toast waits while the pointer or the focus is on it, is announced
-// politely, and goes on its own. One toast for both: a later close
-// replaces it, closes in a row add up.
+// toast is Hune's one place for confirmations (hune-theme/toast.ts, UX 09):
+// it waits while the pointer or the focus is on it and goes on its own. One
+// toast for both: a later close replaces it, closes in a row add up ("5 tabs
+// closed" and one Undo for all of them, UX 09-4).
 
 import { tr, trCount } from "../hune-theme/locale.ts";
+import { hideToast, showToast } from "../hune-theme/toast.ts";
 
 export const UNDO_PREF = "hune.tabs.undoClose";
-export const TOAST_ID = "hune-undo-toast";
-/** How long the toast stays, in ms. */
-export const TOAST_MS = 3000;
 
 /** What the toast says: one tab, several tabs, or a folder by name. */
 export function undoLabel(
@@ -87,8 +86,6 @@ export function undoCloseToast(doc: Document): UndoToast {
   const strip = win.gBrowser?.tabContainer;
   const on = () => Services.prefs.getBoolPref(UNDO_PREF, false);
 
-  let toast: HTMLElement | null = null;
-  let timer = 0;
   /** What the open toast would bring back. */
   let pending:
     | { tabs: number; folder: string | null; restore: () => void }
@@ -96,62 +93,23 @@ export function undoCloseToast(doc: Document): UndoToast {
   /** Set while a folder closes: its tabs' own closes are part of it. */
   let folderBusy = false;
 
-  const hide = () => {
-    win.clearTimeout(timer);
-    timer = 0;
-    pending = null;
-    if (!toast) return;
-    const el = toast;
-    toast = null;
-    el.classList.add("closing");
-    win.setTimeout(() => el.remove(), 180);
-  };
-
-  const arm = () => {
-    win.clearTimeout(timer);
-    timer = win.setTimeout(() => {
-      // Kept while the user is on it.
-      if (toast?.matches(":hover, :focus-within")) arm();
-      else hide();
-    }, TOAST_MS);
-  };
-
   const show = () => {
-    if (!pending) return;
-    if (!toast) {
-      const el = doc.createElementNS(
-        "http://www.w3.org/1999/xhtml",
-        "div",
-      ) as HTMLElement;
-      el.id = TOAST_ID;
-      el.setAttribute("role", "status");
-      el.setAttribute("aria-live", "polite");
-      const text = doc.createElementNS(
-        "http://www.w3.org/1999/xhtml",
-        "span",
-      ) as HTMLElement;
-      text.className = "hune-undo-text";
-      const button = doc.createElementNS(
-        "http://www.w3.org/1999/xhtml",
-        "button",
-      ) as HTMLButtonElement;
-      button.type = "button";
-      button.className = "hune-undo-button";
-      button.addEventListener("click", () => {
-        const what = pending;
-        hide();
-        what?.restore();
-      });
-      el.addEventListener("keydown", (e) => {
-        if ((e as KeyboardEvent).key === "Escape") hide();
-      });
-      el.append(text, button);
-      (doc.getElementById("browser") ?? doc.documentElement)?.append(el);
-      toast = el;
-    }
-    toast.querySelector(".hune-undo-text")!.textContent = undoLabel(pending);
-    toast.querySelector(".hune-undo-button")!.textContent = tr("Undo");
-    arm();
+    const what = pending;
+    if (!what) return;
+    showToast(doc, {
+      message: undoLabel(what),
+      action: {
+        label: tr("Undo"),
+        run: () => {
+          pending = null;
+          what.restore();
+        },
+      },
+      // A later close replaces this toast, and its own `pending` with it.
+      onGone: () => {
+        if (pending === what) pending = null;
+      },
+    });
   };
 
   const store = () => win.SessionStore;
@@ -203,8 +161,8 @@ export function undoCloseToast(doc: Document): UndoToast {
     },
     stop() {
       strip?.removeEventListener("TabClose", onClose);
-      hide();
-      doc.getElementById(TOAST_ID)?.remove();
+      pending = null;
+      hideToast(doc);
     },
   };
 }

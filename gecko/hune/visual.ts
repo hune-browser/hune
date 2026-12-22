@@ -1792,7 +1792,7 @@ export const SCREENS: Screen[] = [
     },
     async after(c) {
       await clearPref(c, "hune.tabs.undoClose");
-      await c.chrome(`document.getElementById("hune-undo-toast")?.remove();`);
+      await c.chrome(`document.getElementById("hune-toast")?.remove();`);
     },
   },
   {

@@ -8,6 +8,7 @@ import {
   pageOwnsGesture,
   wheelScale,
 } from "../../../../../hune/chrome/actors/HuneZoomMath.sys.mjs";
+import { announcesZoom } from "../types.ts";
 import {
   assert,
   assertEquals,
@@ -60,9 +61,21 @@ async function testContextMenuSeenFirst(): Promise<void> {
   }
 }
 
+function testAnnouncesZoom(): void {
+  assert(announcesZoom(null, "125 %", true), "a new level by the user");
+  assert(!announcesZoom("125 %", "125 %", true), "same level, no repeat");
+  assert(announcesZoom("125 %", "150 %", true), "next step");
+  assert(!announcesZoom(null, "125 %", false), "a page's own zoom is silent");
+  assert(!announcesZoom("125 %", null, true), "back to normal says nothing");
+}
+
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
     { name: "zoom levels", fn: testScale },
+    {
+      name: "a zoom message only for the user's change",
+      fn: testAnnouncesZoom,
+    },
     { name: "anchored offset", fn: testAnchor },
     { name: "a page that takes the gesture keeps it", fn: testPageOwnsGesture },
     {

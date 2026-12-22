@@ -342,9 +342,9 @@ export async function checkNeverSleep(
          document.getElementById("hune-folder-delete")?.doCommand();
          menu.hidePopup();
          await wait(1200);
-         const toast = [...document.querySelectorAll("#hune-undo-toast")]
+         const toast = [...document.querySelectorAll("#hune-toast")]
            .find((e) => e.getBoundingClientRect().width > 0);
-         toast?.querySelector(".hune-undo-button")?.click();
+         toast?.querySelector(".hune-toast-button")?.click();
          await wait(2000);
          const back = gBrowser.getAllTabGroups().find((x) => x.label === "Awake");
          const ids = JSON.parse(Services.prefs.getStringPref("hune.tabs.awakeFolders", "[]"));

@@ -844,9 +844,9 @@ export async function explore(o: PhaseOptions): Promise<void> {
          menu.hidePopup();
          await new Promise((r) => setTimeout(r, 900));
          const deleted = gBrowser.getAllTabGroups().length;
-         const toast = [...document.querySelectorAll("#hune-undo-toast")]
+         const toast = [...document.querySelectorAll("#hune-toast")]
            .find((e) => e.getBoundingClientRect().width > 0);
-         const undo = toast?.querySelector(".hune-undo-button");
+         const undo = toast?.querySelector(".hune-toast-button");
          undo?.click();
          await new Promise((r) => setTimeout(r, 900));
          return { undoPrefs, before, deleted, toast: !!toast, undone: gBrowser.getAllTabGroups().length };`,

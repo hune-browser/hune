@@ -35,10 +35,12 @@
 //                 there with its tabs at their last address (O2); RC5's
 //                 kept folders open once as plain folders.
 
+import * as path from "@std/path";
 import type { MarionetteClient } from "../tools/src/browser_connector.ts";
 import {
   type Finding,
   finding,
+  OUT,
   poll,
   quit,
   type Session,
@@ -771,10 +773,10 @@ export async function checkUndoToast(
          await wait(1800);
          gBrowser.removeTab(t, { animate: false });
          await wait(500);
-         const toast = document.getElementById("hune-undo-toast");
+         const toast = document.getElementById("hune-toast");
          return { toast: !!toast && !toast.classList.contains("closing"),
-           text: toast?.querySelector(".hune-undo-text")?.textContent ?? "",
-           pos: toast ? (() => { const r = toast.getBoundingClientRect(); return { right: Math.round(innerWidth - r.right), bottom: Math.round(innerHeight - r.bottom) }; })() : null };
+           text: toast?.querySelector(".hune-toast-text")?.textContent ?? "",
+           pos: toast ? (() => { const r = toast.getBoundingClientRect(); const c = document.getElementById("tabbrowser-tabbox").getBoundingClientRect(); return { offCentre: Math.round((r.left + r.right) / 2 - (c.left + c.right) / 2), gap: Math.round(c.bottom - r.bottom) }; })() : null };
        })();`,
       [base, name],
     );
@@ -793,14 +795,26 @@ export async function checkUndoToast(
     if (!on.toast || on.text !== "Tab closed") {
       fail('no "Tab closed" toast after a close', on, "blocks daily use");
     } else {
-      const pos = on.pos as { right: number; bottom: number };
-      if (pos.right > 60 || pos.bottom > 60) {
-        fail("the toast is not at the bottom right", on, "cosmetic");
+      const pos = on.pos as { offCentre: number; gap: number };
+      if (Math.abs(pos.offCentre) > 8 || pos.gap < 12 || pos.gap > 48) {
+        fail(
+          "the toast is not at the bottom centre of the page card, 24 px up",
+          on,
+          "cosmetic",
+        );
       }
+      try {
+        // Evidence for the pull request: the toast at the card's bottom centre.
+        Deno.mkdirSync(path.join(OUT, "shots"), { recursive: true });
+        await Deno.writeFile(
+          path.join(OUT, "shots", "toast-tab-closed.png"),
+          await m.takeScreenshot({ full: false }),
+        );
+      } catch { /* a shot is evidence, not the check */ }
       const back = await chrome<Record<string, unknown>>(
         m,
         `return (async () => {
-           document.querySelector("#hune-undo-toast .hune-undo-button").click();
+           document.querySelector("#hune-toast .hune-toast-button").click();
            await new Promise((r) => setTimeout(r, 1500));
            return { back: gBrowser.tabs.some((t) => (t.linkedBrowser?.currentURI?.spec ?? "").endsWith("/undo-me")) };
          })();`,
@@ -812,7 +826,7 @@ export async function checkUndoToast(
       m,
       `return (async () => {
          await new Promise((r) => setTimeout(r, 4500));
-         return !document.getElementById("hune-undo-toast");
+         return !document.getElementById("hune-toast");
        })();`,
     );
     if (!gone) fail("the toast stays instead of going on its own", gone);
@@ -843,10 +857,10 @@ export async function checkUndoToast(
          document.getElementById("hune-folder-delete")?.doCommand();
          menu.hidePopup();
          await wait(1500);
-         const toast = document.getElementById("hune-undo-toast");
+         const toast = document.getElementById("hune-toast");
          const out = { color, index, titles, gone: !g.isConnected,
-           text: toast?.querySelector(".hune-undo-text")?.textContent ?? "" };
-         toast?.querySelector(".hune-undo-button")?.click();
+           text: toast?.querySelector(".hune-toast-text")?.textContent ?? "" };
+         toast?.querySelector(".hune-toast-button")?.click();
          await wait(2500);
          const back = gBrowser.getAllTabGroups().find((x) => x.label === "Client");
          out.back = back ? { tabs: back.tabs.length,
