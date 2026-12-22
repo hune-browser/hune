@@ -502,7 +502,13 @@ async function measure(
     const drawn = await settled(m);
     const key = `${layout.name} @${width} ${when}`;
     const state = await run<Record<string, unknown>>(m, STATE);
-    const wrong = [...overlaps(drawn), ...page15(drawn, state)];
+    // Away, the field waits with no size in the sidebar's head (it takes the
+    // focus there): not a control on screen.
+    const field = drawn.find((x) => x.name === "address");
+    const onScreen = state.fieldAway
+      ? drawn.filter((x) => x !== field && !field?.holds.includes(x.name))
+      : drawn;
+    const wrong = [...overlaps(onScreen), ...page15(onScreen, state)];
     if (state.fieldAway && drawn.some((x) => x.name === "search" && x.seen)) {
       const c = await centred(m);
       d[`${key}, centred field`] = c;
