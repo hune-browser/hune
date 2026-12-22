@@ -19,6 +19,7 @@ import { runAllTests as huneLauncher } from "../browser-features/chrome/common/h
 import { runAllTests as huneSpacesLooks } from "../browser-features/chrome/common/hune-spaces/test/huneSpacesLooks.test.ts";
 import { runAllTests as huneSite } from "../browser-features/chrome/common/hune-site/test/huneSite.test.ts";
 import { runAllTests as huneCopy } from "../browser-features/chrome/common/hune-copy/test/huneCopy.test.ts";
+import { runAllTests as huneTools } from "../browser-features/chrome/common/hune-tools/test/huneTools.test.ts";
 import { runAllTests as huneZoom } from "../browser-features/chrome/common/hune-zoom/test/huneZoom.test.ts";
 import { runAllTests as huneMedia } from "../browser-features/chrome/common/hune-media/test/huneMedia.test.ts";
 import { runAllTests as huneSpaceTheme } from "../browser-features/chrome/common/hune-space-theme/test/huneSpaceTheme.test.ts";
@@ -36,4 +37,5 @@ Deno.test("hune-copy: copyable, cleaner link", huneCopy);
 Deno.test("hune-media: videos paused when a space is left", huneMedia);
 Deno.test("hune-spaces: looks (icon, colour, purpose)", huneSpacesLooks);
 Deno.test("hune-site: permission rows", huneSite);
+Deno.test("hune-tools: trackers, controls, keys", huneTools);
 Deno.test("hune-space-theme: presets, contrast, variables", huneSpaceTheme);

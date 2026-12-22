@@ -12,15 +12,14 @@
 //                      new tab, a site with a saved zoom, a notch out soon
 //                      after a notch in; real WM_MOUSEWHEEL notches and
 //                      fine ones; below 100 % still by tenths
-//   rc18-star-panel    the star's bookmark panel stays open (and the star
-//                      shown) while the real pointer goes from the star to
-//                      the panel; the name is edited, Escape and a click
-//                      outside close it; the star folds once the pointer is
-//                      away and the page is not saved; the site panel the
-//                      same way
+//   rc18-star-panel    the bookmark panel, opened from the site tools
+//                      panel's tile (#108), stays open (and the button it
+//                      hangs on shown) while the real pointer goes from the
+//                      button to the panel; the name is edited, Escape and a
+//                      click outside close it; the site panel the same way
 //   rc18-fades         the icons that come and go fade in and out, sampled
 //                      every frame from real cursor moves, typing and
-//                      navigation: copy, star, the field's reload, back and
+//                      navigation: the field's reload, back and
 //                      forward, reload and stop, the zoom pill, the go
 //                      button, a tab's close button; mid-fade shots
 //   rc18-default-bookmarks  no Firefox default bookmark in a new profile
@@ -496,9 +495,10 @@ export async function checkRc18ZoomFree(
 
 // ------------------------------------------------------------ star panel
 
-/** The star, the field and the bookmark panel, as drawn now. */
+/** The button the bookmark panel hangs on (#108: the site tools button,
+ * the star is in its panel), the field and the bookmark panel, as drawn. */
 const STAR_READ = `
-  const box = document.getElementById("star-button-box");
+  const box = document.getElementById("hune-site-tools-button");
   const b = box?.getBoundingClientRect();
   const s = box ? getComputedStyle(box) : null;
   const panel = document.getElementById("editBookmarkPanel");
@@ -592,10 +592,10 @@ export async function checkRc18StarPanel(
         `const b = gBrowser.selectedBrowser.getBoundingClientRect(); return [b.left + 400, b.top + 300];`,
       );
       const field = (await centre(m, "#urlbar"))!;
-      // The pointer comes onto the field: the star shows.
+      // The pointer comes onto the field: the site tools button is there.
       await glide(m, page, field);
       await sleep(500);
-      const star = await centre(m, "#star-button-box");
+      const star = await centre(m, "#hune-site-tools-button");
       const hovered = await read();
       d[`${pass}, field hovered shot`] = await screenShot(
         await chrome(m, URLBAR_RECT),
@@ -603,11 +603,30 @@ export async function checkRc18StarPanel(
       );
       d[`${pass}, field hovered`] = hovered;
       if (!star || !starShown(hovered)) {
-        fail(`${pass}: the star is not shown with the field hovered`, hovered);
+        fail(
+          `${pass}: the site tools button is not shown with the field hovered`,
+          hovered,
+        );
         continue;
       }
-      // A real click on the star opens its panel.
+      // A real click on the button, then on the panel's bookmark tile,
+      // opens the bookmark panel.
       await glide(m, field, star, 4, 30, [pause(120), ...leftClick]);
+      await poll(
+        () =>
+          chrome<string>(
+            m,
+            `return document.getElementById("hune-site-tools-panel")?.state ?? "";`,
+          ),
+        (v) => v === "open",
+        8,
+      );
+      await sleep(400);
+      const tile = await centre(
+        m,
+        '#hune-site-tools-panel .hune-tools-tile[data-tile="bookmark"]',
+      );
+      if (tile) await glide(m, star, tile, 6, 30, [pause(120), ...leftClick]);
       const opened = await poll(read, (r) => r?.panel === "open", 10);
       await sleep(700);
       const onStar = await read();
@@ -617,10 +636,10 @@ export async function checkRc18StarPanel(
       );
       d[`${pass}, panel opened`] = onStar;
       if (onStar.panel !== "open" || !onStar.panelBox) {
-        fail(`${pass}: a click on the star opens no panel`, { opened, onStar });
+        fail(`${pass}: the bookmark tile opens no panel`, { opened, onStar });
         continue;
       }
-      // The pointer goes from the star down to the panel, as a hand does.
+      // The pointer goes from the button down to the panel, as a hand does.
       const target: [number, number] = [
         onStar.panelBox.x + onStar.panelBox.w / 2,
         onStar.panelBox.y + Math.min(90, onStar.panelBox.h / 3),
@@ -633,7 +652,7 @@ export async function checkRc18StarPanel(
         fail(`${pass}: the panel closed as the pointer went to it`, inPanel);
       }
       if (!starShown(inPanel)) {
-        fail(`${pass}: the star folded while its panel is open`, inPanel);
+        fail(`${pass}: the button folded while its panel is open`, inPanel);
       }
       const pr = await chrome<
         { x: number; y: number; w: number; h: number; dpr: number }
@@ -659,8 +678,8 @@ export async function checkRc18StarPanel(
           fail(`${pass}: the name could not be edited in the panel`, typed);
         }
         if (pass === "saved page") {
-          // A click outside, on the page: the panel closes, the star stays
-          // (the page is saved).
+          // A click outside, on the page: the panel closes, the button
+          // stays.
           await glide(m, target, page, 8, 30, [pause(100), ...leftClick]);
         } else {
           await keys(m, ["escape"]);
@@ -673,11 +692,8 @@ export async function checkRc18StarPanel(
         if (away.panel === "open") {
           fail(`${pass}: the panel did not close`, away);
         }
-        if (pass === "saved page" && !starShown(away)) {
-          fail("a saved page: the star does not stay shown", away);
-        }
-        if (pass === "new bookmark" && !away.starred && !starFolded(away)) {
-          fail("not saved: the star stays at rest", away);
+        if (!starShown(away)) {
+          fail(`${pass}: the site tools button does not stay shown`, away);
         }
       }
     }
@@ -990,54 +1006,8 @@ export async function checkRc18Fades(
     const field = (await centre(m, "#urlbar"))!;
     await glide(m, field, page);
     await sleep(800);
-    // The real cursor onto the field and off it.
-    for (const sel of ["#hune-copy-button", "#star-button-box"]) {
-      const name = sel === "#star-button-box" ? "star" : "copy";
-      check(
-        `${name}, cursor onto the field`,
-        await sampled(m, sel, () => glide(m, page, field, 6, 25)),
-        1,
-        true,
-      );
-      check(
-        `${name}, cursor off the field`,
-        await sampled(m, sel, () => glide(m, field, page, 6, 25)),
-        -1,
-        true,
-      );
-    }
-    d.midIn = await midShot(
-      m,
-      "#star-button-box",
-      () => glide(m, page, field, 6, 25),
-      "fade-star-mid-in",
-      URLBAR_RECT,
-    );
-    await sleep(600);
-    d.midOut = await midShot(
-      m,
-      "#star-button-box",
-      () => glide(m, field, page, 6, 25),
-      "fade-star-mid-out",
-      URLBAR_RECT,
-      250,
-    );
-    await sleep(800);
-    // Typing in the field: the icons fold out, the go button comes; Escape
-    // brings them back.
-    await glide(m, page, field, 6, 25);
-    await sleep(500);
-    await keys(m, ["ctrl-l"]);
-    await sleep(600);
-    check(
-      "star, typing starts",
-      await sampled(m, "#star-button-box", () => keys(m, ["q"]), 1200),
-      -1,
-    );
-    await keys(m, ["escape", "escape"]);
-    await chrome(m, `gBrowser.selectedBrowser.focus(); return true;`);
-    await glide(m, field, page, 4, 25);
-    await sleep(900);
+    // #108: copy and the star are in the site tools panel; the field's
+    // own icon that comes and goes is its reload.
     // The field's reload (Settings: reload in the address field).
     await chrome(
       m,
@@ -1048,6 +1018,15 @@ export async function checkRc18Fades(
       m,
       `return document.documentElement.getAttribute("hune-reload");`,
     );
+    d.midIn = await midShot(
+      m,
+      "#hune-urlbar-reload",
+      () => glide(m, page, field, 6, 25),
+      "fade-reload-mid-in",
+      URLBAR_RECT,
+    );
+    await glide(m, field, page, 6, 25);
+    await sleep(800);
     check(
       "field's reload, cursor onto the field",
       await sampled(

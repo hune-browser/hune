@@ -164,6 +164,10 @@
 //   site-panel-http  the site panel of a local http page says "not secure",
 //               not "secure" with a lock (v0.9 behaviour test, defect 8,
 //               hune/qa-site.ts).
+//   site-tools  the site tools button and its panel (#108): one button in
+//               the field, quick actions, extensions with their badge,
+//               "This site" folded at every opening, keyboard, day, night,
+//               the address in the sidebar, compact (hune/qa-sitetools.ts).
 //   layout-menu, frame-seamless, startup-theme, bookmarks-layout  the
 //               browser chrome after the RC4 test (RC5, hune/qa-rc5chrome.ts):
 //               one clear translated layout menu; one background behind the
@@ -519,6 +523,7 @@ import {
   checkSpaceTint,
 } from "./qa-spaces.ts";
 import { checkSitePanelHttp } from "./qa-site.ts";
+import { checkSiteTools } from "./qa-sitetools.ts";
 import {
   checkFolderStays,
   checkSidebarRc6,
@@ -933,6 +938,7 @@ async function main(): Promise<void> {
     await go("sites-theme", (d, f) => checkSitesTheme(bin, d, f));
     await go("startup-frames", (d, f) => checkStartupFrames(bin, d, f));
     await go("site-panel-http", (d, f) => checkSitePanelHttp(bin, d, f));
+    await go("site-tools", (d, f) => checkSiteTools(bin, d, f));
     await go("compact-margins", (d, f) => checkCompactMargins(bin, d, f));
     await go("split-handles", (d, f) => checkSplitHandles(bin, d, f));
     await go("split-symmetry", (d, f) => checkSplitSymmetry(bin, d, f));
