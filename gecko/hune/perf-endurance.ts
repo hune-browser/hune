@@ -445,22 +445,25 @@ window.__hnEndurance = {
     // The parent's explicit memory by its first three path parts (window ids
     // and addresses dropped), so a growth can be traced to what holds it.
     const parts = {};
+    const deep = {};
     // getReports covers every process; the parent's reports have no process name.
     try {
       await new Promise((done) => {
         setTimeout(done, 60000);
         mgr.getReports((proc, path, kind, units, amount) => {
           if (proc !== "" || units !== Ci.nsIMemoryReporter.UNITS_BYTES || !path.startsWith("explicit/")) return;
-          // The browser window's own memory is kept deeper (realms, classes), so a
-          // growth there can be traced to the objects that hold it.
-          const depth = path.includes("browser.xhtml") ? 9 : 3;
-          const key = path.split("/").slice(0, depth).join("/").replace(/, id=\\d+/g, "").replace(/0x[0-9a-f]+/g, "0x");
-          parts[key] = (parts[key] ?? 0) + amount;
+          const clean = (n) => path.split("/").slice(0, n).join("/").replace(/, id=\\d+/g, "").replace(/0x[0-9a-f]+/g, "0x");
+          parts[clean(3)] = (parts[clean(3)] ?? 0) + amount;
+          // The browser window's own memory, also kept deeper (realms,
+          // classes), so a growth there names the objects that hold it.
+          if (path.includes("browser.xhtml")) deep[clean(9)] = (deep[clean(9)] ?? 0) + amount;
         }, null, () => done(), null, false);
       });
     } catch (_) {}
-    const breakdown = Object.fromEntries(Object.entries(parts)
-      .filter(([k, v]) => v > (k.includes("browser.xhtml") ? 262144 : 1048576)).map(([k, v]) => [k, Math.round(mb(v) * 10) / 10]));
+    const top = (o, min) => Object.fromEntries(Object.entries(o)
+      .filter(([, v]) => v > min).map(([k, v]) => [k, Math.round(mb(v) * 100) / 100]));
+    const breakdown = top(parts, 1048576);
+    const deepBreakdown = top(deep, 65536);
     // Hune only: one capture of the spaces' sync state, the work every tab
     // event schedules 750 ms later (workspacesSync.ts).
     let captureMs = null;
@@ -475,6 +478,7 @@ window.__hnEndurance = {
       captureMs,
       otherMinimizes: pressure.all - pressure.mine,
       breakdown,
+      deepBreakdown,
       pids: [b.pid, ...b.children.map((x) => x.pid)],
       tabs: gBrowser.tabs.length,
       sleeping: [...gBrowser.tabs].filter((t) => t.hasAttribute("pending")).length,
@@ -614,6 +618,8 @@ const med = (xs: (number | null)[]): number | null => {
 export interface Breakdown {
   minute: number;
   parts: Record<string, number>;
+  /** The browser window's reporters, nine path parts deep. */
+  deep?: Record<string, number>;
 }
 
 interface CycleOut {
@@ -681,7 +687,11 @@ async function endure(
           | "newTabMs"
           | "syncStateKB"
           | "syncClosedTabs"
-        > & { pids: number[]; breakdown: Record<string, number> }
+        > & {
+          pids: number[];
+          breakdown: Record<string, number>;
+          deepBreakdown: Record<string, number>;
+        }
       >(s, "return window.__hnEndurance.sample(arguments[0], arguments[1]);", [
         opts.idleSec * 1000,
         calm,
@@ -715,7 +725,11 @@ async function endure(
         ...syncState(profile),
       };
       samples.push(sample);
-      parts.push({ minute: sample.minute, parts: r.breakdown ?? {} });
+      parts.push({
+        minute: sample.minute,
+        parts: r.breakdown ?? {},
+        deep: r.deepBreakdown ?? {},
+      });
       console.log(`[endurance] ${JSON.stringify(sample)}`);
       batch = [];
     };
@@ -866,6 +880,13 @@ async function main(): Promise<number> {
       steady[0].minute
     } to ${steady[steady.length - 1].minute}):\n\n${
       g.map((x) => `- ${x.part}: ${x.from} to ${x.to} (+${x.gain})`).join("\n")
+    }\n${
+      growers(steady[0].deep ?? {}, steady[steady.length - 1].deep ?? {})
+        .map((x) =>
+          `- (browser window) ${
+            x.part.replace(/^.*?browser\.xhtml\)\//, "")
+          }: ${x.from} to ${x.to} (+${x.gain})`
+        ).join("\n")
     }\n`;
   }).join("");
   const reclaimLines = Object.entries(reclaims).filter(([, p]) => p).map(
