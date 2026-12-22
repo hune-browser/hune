@@ -177,10 +177,27 @@
   gap: 0;
 }
 
-/* RC17: in the full sidebar, 8 px from "New tab" to the next pill (it was
-   6), the next row's own half gap included. */
+/* RC17: in the full sidebar, 6 px under "New tab", to the pinned sites;
+   the first pill adds the empty pinned box's 1 px and its own half gap
+   (UX 03-6: 3 px), 10 px. */
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] > #vertical-tabs-newtab-button {
-  margin-block-end: calc(var(--s-2) - var(--hune-row-space) / 2) !important;
+  margin-block-end: calc(var(--s-2) - 2px) !important;
+}
+
+/* UX 03-6: "New tab" says its shortcut on hover, in the free end of its
+   row (hune-tabs sets the key's name); nothing moves. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] > #vertical-tabs-newtab-button[hune-keys]::after {
+  content: attr(hune-keys);
+  margin-inline-start: auto;
+  padding-inline-end: 4px;
+  font: 500 var(--t-xs)/1 var(--font-mono);
+  color: var(--hune-muted);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--hune-ease-fade);
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] > #vertical-tabs-newtab-button[hune-keys]:hover::after {
+  opacity: 1;
 }
 
 :root[hune-theme] #vertical-tabs #vertical-tabs-newtab-button > .toolbarbutton-icon {
@@ -708,6 +725,13 @@
 
 :root[hune-theme="night"][hune-space-tinted] #hune-spaces .hune-spaces-mark {
   color: var(--hune-space-night);
+}
+
+/* Icons only, by day: the mark alone says where you are, on a frame tinted
+   with its own colour (ochre 2.16:1, dusk 2.40:1). Mixed with the day's ink
+   it reads 3.5 to 5.3:1; the frame's tint and the glow keep the raw colour. */
+:root[hune-theme="day"][hune-space-tinted]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #hune-spaces .hune-spaces-mark {
+  color: color-mix(in srgb, var(--hune-space) 70%, #2B2118);
 }
 
 :root[hune-theme] #hune-spaces .hune-spaces-dots {
@@ -1448,12 +1472,15 @@
 }
 
 :root[hune-theme] #vertical-tabs .tabbrowser-tab[pending]:not([pinned]) .tab-label {
-  opacity: .62;
+  /* 5.08:1 by day (.62 was 3.28:1), still quieter than an awake title. */
+  opacity: .8;
 }
 
 /* "Never sleep" (#223): a small dot in the day's sunset orange (violet at
    night) at the bottom right of the favicon, on a marked tab and on the tabs
-   of a marked folder. The sound badge keeps the top right. */
+   of a marked folder. The sound badge keeps the top right. The orange is the
+   focus rings' deeper one: --hune-dusk was 2.46:1 on the frame by day, under
+   the 3:1 a sign that carries a state needs. */
 :root[hune-theme] #vertical-tabs :is(.tabbrowser-tab[hune-never-sleep], tab-group[hune-never-sleep] > .tabbrowser-tab):not([pinned]) .tab-icon-stack {
   position: relative;
 }
@@ -1467,7 +1494,7 @@
   border: 1.5px solid transparent;
   border-radius: 50%;
   background:
-    linear-gradient(var(--hune-dusk), var(--hune-dusk)) padding-box,
+    linear-gradient(var(--focus), var(--focus)) padding-box,
     var(--hune-frame);
   pointer-events: none;
 }
@@ -1477,7 +1504,7 @@
    frame-coloured box. */
 :root[hune-theme] #vertical-tabs :is(.tabbrowser-tab[hune-never-sleep], tab-group[hune-never-sleep] > .tabbrowser-tab)[selected]:not([pinned]) .tab-icon-stack::after {
   background:
-    linear-gradient(var(--hune-dusk), var(--hune-dusk)) padding-box,
+    linear-gradient(var(--focus), var(--focus)) padding-box,
     linear-gradient(var(--hune-tab-active), var(--hune-tab-active)),
     var(--hune-frame);
 }

@@ -8,8 +8,8 @@
 //                 B2 no New folder button, the panel's right-click menu has
 //                 New tab and New folder first, New folder makes a folder;
 //                 B3 that menu compact (rows, total height); B9 a folder's
-//                 hover list capped; B10 no count on a folded folder in
-//                 icons only; B11 the tab preview's size; O3 the close
+//                 hover list capped; B10 (now UX 08-5) the count badge on a
+//                 folded folder in icons only; B11 the tab preview's size; O3 the close
 //                 button of an icons-only tab waits for a rest.
 //   space-editor  B4 one editor for a space: no theme panel, no "more
 //                 options", the space menu has no other editor; the card
@@ -270,7 +270,8 @@ export async function checkSidebarRc6(
       }
     }
 
-    // B9, B10: a folded folder of 30 tabs; icons only.
+    // B9: a folded folder of 30 tabs; icons only. B10 (no count there) is
+    // replaced by UX 08-5 (2026-12-22): the count is a badge on the tile.
     const id = await chrome<string>(m, MAKE_FOLDER, [base, "Many", 30]);
     const folded = await chrome<Record<string, unknown>>(
       m,
@@ -306,8 +307,8 @@ export async function checkSidebarRc6(
       [id],
     );
     d.folded = folded;
-    if (!folded.expanded && folded.countShown) {
-      fail("a folded folder shows its tab count in icons only", folded);
+    if (!folded.expanded && !folded.countShown) {
+      fail("a folded folder shows no tab count badge in icons only", folded);
     }
     if (folded.preview === undefined) {
       d.previewNote = "no group preview panel in this build";

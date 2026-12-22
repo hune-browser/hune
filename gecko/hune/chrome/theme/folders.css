@@ -90,6 +90,27 @@
   display: block;
 }
 
+/* UX 08-5: icons only, a folded folder says how many tabs it holds, a small
+   ink badge at the bottom right of its tile (RC6 B10 had no number there:
+   it was the full list's text, cut by the column). An open folder shows
+   its tabs: no badge. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder][collapsed]:not([hune-folder-away]) .hune-folder-count {
+  display: block;
+  /* The tile's right edge: the tab column cuts anything past it. */
+  inset: auto 4px 2px auto;
+  z-index: 2;
+  box-sizing: border-box;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: var(--hune-accent);
+  color: var(--hune-on-accent);
+  font: 600 9px/14px var(--font-mono);
+  text-align: center;
+  box-shadow: 0 0 0 1.5px var(--hune-frame);
+}
+
 /* RC11 (C1, Thomas: the open folder's box, the selected tab's brown plate
    in it and the orange bar beside it looked wrong): one look, open or
    folded. The folder is its own row (icon, name, chevron), its tabs sit a
@@ -596,6 +617,13 @@
   border-radius: var(--r-sm);
 }
 
+/* Hovered, the folder's row deepens its own tint (16 to 26 %): the grey
+   wash of the other rows was barely seen on a tinted plate. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([hune-folder-away]) > .tab-group-label-container:hover {
+  background-color: transparent;
+  background-image: linear-gradient(color-mix(in oklab, var(--hune-folder-ink) 26%, transparent), color-mix(in oklab, var(--hune-folder-ink) 26%, transparent));
+}
+
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder] > .tabbrowser-tab {
   margin-inline-start: 0 !important;
   padding-inline-start: var(--hune-folder-step) !important;
@@ -729,7 +757,7 @@
 /* RC10 (D4): a folder's tab closed by the user that Firefox could not
    unload (the new tab page) is drawn as the sleeping tabs are. */
 :root[hune-theme] #vertical-tabs .tabbrowser-tab[hune-closed]:not([pinned]) .tab-label {
-  opacity: .62;
+  opacity: .8;
 }
 
 :root[hune-theme] #vertical-tabs .tabbrowser-tab[pending]:not([pinned]) .tab-icon-pending {
@@ -802,15 +830,24 @@
   display: flex !important;
   visibility: visible !important;
   position: absolute;
-  inset: 1px auto auto 1px;
+  /* UX 08-4: the disc and its ring are the padding box (13 px and 1 px
+     around it, where they were); a transparent border widens the target
+     outwards, never over the favicon: 5 px up, to the top of the tab's row,
+     and 1 px before it, to the row's edge (the tab's box cuts anything past
+     it). Each corner's radius is the border's width more than the disc's,
+     so the padding box stays round. Physical, like the place. */
+  inset: -5px auto auto -1px;
   margin: 0 !important;
-  padding: 1.5px !important;
+  padding: 2.5px !important;
   box-sizing: border-box;
-  width: 13px;
-  height: 13px;
+  width: 16px;
+  height: 20px;
   align-items: center;
   justify-content: center;
-  border-radius: 50%;
+  border: solid transparent !important;
+  border-width: 5px 0 0 1px !important;
+  border-radius: 8.5px 7.5px 7.5px 8.5px / 12.5px 12.5px 7.5px 7.5px !important;
+  background-clip: padding-box !important;
   background-color: color-mix(in srgb, var(--hune-frame), var(--hune-text) 8%) !important;
   /* The x is the button's list-style-image: Firefox's own background layers
      (a solid colour 10 px wide) would draw a rectangle behind it. */
@@ -820,19 +857,12 @@
   background-size: 8px !important;
   background-position: center !important;
   background-repeat: no-repeat !important;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--hune-text) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hune-text) 10%, transparent);
   -moz-context-properties: fill !important;
   fill: var(--hune-text) !important;
   opacity: 0;
   z-index: 6;
   transition: opacity 140ms var(--hune-ease-fade) !important;
-}
-
-/* A larger target than the 13 px it draws. */
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]) .tab-close-button::before {
-  content: "";
-  position: absolute;
-  inset: -3px;
 }
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned])[selected] .tab-close-button {
@@ -846,7 +876,7 @@
 
   :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]) .tab-close-button:hover {
     opacity: 1;
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--hune-text) 24%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hune-text) 24%, transparent);
   }
 }
 
@@ -854,6 +884,41 @@
   :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]) .tab-close-button {
     visibility: hidden !important;
   }
+}
+
+/* UX 08-3: icons only, a title that starts "(3)" (mail, chat) gives a small
+   ink badge at the bottom right of the favicon (hune-tabs/unread.ts). Thomas:
+   a number always sits at the bottom right, like the folder's count, whatever
+   else the tab shows; the never-sleep dot of that corner gives way (below).
+   Physical, like the other badges. Not on the tab in front, which you are
+   reading. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab[hune-unread]:not([pinned], [selected]) .tab-icon-stack {
+  position: relative;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab[hune-unread]:not([pinned], [selected]) .tab-icon-stack::before {
+  content: var(--hune-unread);
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  z-index: 4;
+  box-sizing: border-box;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: var(--hune-accent);
+  color: var(--hune-on-accent);
+  font: 600 9px/14px var(--font-mono);
+  text-align: center;
+  box-shadow: 0 0 0 1.5px var(--hune-frame);
+  pointer-events: none;
+}
+
+/* The number takes the corner: a never-sleep tab with a count hides its dot
+   while the count shows (the tab's menu still says it never sleeps). */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) :is(.tabbrowser-tab[hune-never-sleep], tab-group[hune-never-sleep] > .tabbrowser-tab)[hune-unread]:not([pinned], [selected], [pending], [hune-closed]) .tab-icon-stack::after {
+  display: none;
 }
 
 /* RC13 (B7, Thomas): the badges stay drawn above the close chip. */

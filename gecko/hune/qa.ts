@@ -650,6 +650,7 @@ import {
 } from "./qa-rc15.ts";
 import { checkGlowEdge } from "./qa-glow.ts";
 import { checkTabControls } from "./qa-tabctl.ts";
+import { checkUxContrast, checkUxIcons, checkUxTargets } from "./qa-uxside.ts";
 import { checkFolderWhole } from "./qa-rc16.ts";
 import { checkSidebarDragLive, checkZoomPanSelect } from "./qa-rc16misc.ts";
 import { checkRc17Spacing } from "./qa-rc17spacing.ts";
@@ -1108,6 +1109,9 @@ async function main(): Promise<void> {
     await go("icons-peek", (d, f) => checkIconsPeek(bin, d, f));
     await go("glow-edge", (d, f) => checkGlowEdge(bin, d, f));
     await go("tab-controls", (d, f) => checkTabControls(bin, d, f));
+    await go("sidebar-ux-icons", (d, f) => checkUxIcons(bin, d, f));
+    await go("sidebar-ux-contrast", (d, f) => checkUxContrast(bin, d, f));
+    await go("sidebar-ux-targets", (d, f) => checkUxTargets(bin, d, f));
     await go("ctrltab-ring", (d, f) => checkCtrlTabRing(bin, d, f));
     await go("folder-drop", (d, f) => checkFolderDrop(bin, d, f));
     await go("history-rule", (d, f) => checkHistoryRule(bin, d, f));

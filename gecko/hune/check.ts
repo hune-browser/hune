@@ -51,6 +51,7 @@ const STEPS: [string, string[]][] = [
     "hune/qa-presets_test.ts",
     "hune/qa-glow_test.ts",
     "hune/qa-tabctl_test.ts",
+    "hune/qa-uxside_test.ts",
   ]],
   ["chrome and popups tests", [
     "test",
