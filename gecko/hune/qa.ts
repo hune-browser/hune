@@ -335,6 +335,11 @@
 //               day and night: a 24 px card on the panels' surface, the
 //               veil in the window's colour, Hune's type, the main button
 //               in ink by day and sand at night, 32 px fields; shots.
+//   theme-panels  the inside of Firefox's panels wears Hune's design
+//               (hune/qa-theme-panels.ts): a site's location request and
+//               the bookmark panel, day and night: Hune's type, 14 px
+//               text, 32 px buttons and fields with 12 px radii, the main
+//               button in ink by day and sand at night, no white field.
 //   video-click  one click is one click (issue #196, hune/qa-click.ts), real
 //               Windows clicks on CI: single clicks on a div and a playing
 //               video, each toggling full screen on dblclick as YouTube
@@ -633,6 +638,7 @@ import {
   checkRc19SitePanel,
 } from "./qa-rc19.ts";
 import { checkThemeDialogs } from "./qa-theme-dialogs.ts";
+import { checkThemePanels } from "./qa-theme-panels.ts";
 import { checkUpdatePopup } from "./qa-update.ts";
 import { checkNotices } from "./qa-notices.ts";
 import { checkFullscreenNotice } from "./qa-fullscreen.ts";
@@ -695,6 +701,7 @@ export * from "./qa-scale.ts";
 export * from "./qa-rc18.ts";
 export * from "./qa-rc19.ts";
 export * from "./qa-theme-dialogs.ts";
+export * from "./qa-theme-panels.ts";
 export * from "./qa-update.ts";
 export * from "./qa-notices.ts";
 export * from "./qa-fullscreen.ts";
@@ -1110,6 +1117,7 @@ async function main(): Promise<void> {
     await go("rc19-site-panel", (d, f) => checkRc19SitePanel(bin, d, f));
     await go("rc19-private-icon", (d, f) => checkRc19PrivateIcon(bin, d, f));
     await go("theme-dialogs", (d, f) => checkThemeDialogs(bin, d, f));
+    await go("theme-panels", (d, f) => checkThemePanels(bin, d, f));
     await go("video-click", (d, f) => checkVideoClick(bin, d, f));
     await go("update-popup", (d, f) => checkUpdatePopup(bin, d, f));
     await go("notices", (d, f) => checkNotices(bin, d, f));
