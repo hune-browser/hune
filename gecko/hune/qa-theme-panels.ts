@@ -292,6 +292,12 @@ export async function checkThemePanels(
           );
         } catch (e) {
           rows.cleanup = `the downloaded file was not removed: ${e}`;
+          f.push(finding(
+            "theme-panels",
+            `harness (${theme}): the downloaded hune-qa-dunes.txt was not removed`,
+            String(e),
+            "cosmetic",
+          ));
         }
         await quit(s);
       }
