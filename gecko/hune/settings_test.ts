@@ -24,6 +24,7 @@ import {
   readProxy,
   readSleepEnabled,
   readSleepMinutes,
+  resetAndNoteRestart,
   resetRestart,
   restartCount,
   SECTION_IDS,
@@ -581,5 +582,34 @@ Deno.test("UX 06-4 : settings that need a restart are counted, and put back they
   // Reset in a run that never touched the setting: it was off at the start
   // (changed in an earlier run), Reset puts it on, the browser still runs off.
   assertEquals(noteRestart("Hardware acceleration", false, true), 1);
+  resetRestart();
+});
+
+Deno.test("UX 06-4 : Reset counts what it changes against the value read before it clears", () => {
+  resetRestart();
+  // Hand-made prefs: hardware acceleration was turned off in an earlier run,
+  // the other restart setting is at its default.
+  const values = new Map<string, boolean>([["Hardware acceleration", false], [
+    "Another",
+    true,
+  ]]);
+  const rows = [{ label: "Hardware acceleration" }, { label: "Another" }];
+  const order: string[] = [];
+  const read = (row: { label: string }) => {
+    order.push("read");
+    return values.get(row.label);
+  };
+  const count = resetAndNoteRestart(rows, read, () => {
+    order.push("clear");
+    values.set("Hardware acceleration", true);
+  });
+  assertEquals(
+    count,
+    1,
+    "the setting Reset turned back on waits for a restart",
+  );
+  assertEquals(order, ["read", "read", "clear", "read", "read"]);
+  // Reset again: nothing changes, the count stays.
+  assertEquals(resetAndNoteRestart(rows, read, () => {}), 1);
   resetRestart();
 });

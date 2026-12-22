@@ -57,6 +57,19 @@ export function noteRestart(key, before, after) {
   return restartPending.size;
 }
 
+/**
+ * Reset…: reads every restart setting (`read(row)`, keyed by `row.label`),
+ * runs `clear()`, then notes each against the value it had before, so a
+ * setting the reset changes counts even if this run never touched it.
+ * Returns how many settings wait for a restart.
+ */
+export function resetAndNoteRestart(rows, read, clear) {
+  const before = rows.map((row) => read(row));
+  clear();
+  rows.forEach((row, i) => noteRestart(row.label, before[i], read(row)));
+  return restartPending.size;
+}
+
 /** How many noted settings wait for a restart. */
 export function restartCount() {
   return restartPending.size;

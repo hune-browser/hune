@@ -2578,17 +2578,15 @@
       const restartRows = SECTIONS.flatMap((s) =>
         s.groups.flatMap((g) => (g.rows ?? []).filter((row) => row.restart))
       );
-      const before = restartRows.map((row) => valueOf(row));
-      for (const name of core.prefsToReset(listedPrefs())) {
-        try {
-          prefs.clearUserPref(name);
-        } catch (e) {
-          console.error("[HuneSettings] reset", name, e);
+      core.resetAndNoteRestart(restartRows, valueOf, () => {
+        for (const name of core.prefsToReset(listedPrefs())) {
+          try {
+            prefs.clearUserPref(name);
+          } catch (e) {
+            console.error("[HuneSettings] reset", name, e);
+          }
         }
-      }
-      restartRows.forEach((row, i) =>
-        core.noteRestart(row.label, before[i], valueOf(row))
-      );
+      });
       drawRestartBar();
       state.textContent = t("Settings reset.");
     });
