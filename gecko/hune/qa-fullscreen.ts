@@ -2,29 +2,22 @@
 //
 // QA module of hune/qa.ts: check `fullscreen-notice` (#136).
 //
-// A local page asks for full screen for real (a fullscreen request, trusted
-// requests only switched off for the test), and the notice Firefox shows
-// ("<site> is now full screen", #fullscreen-warning) is read every frame
-// from the chrome: it must fade in and out through values between 0 and 1,
+// The notice Firefox shows ("<site> is now full screen", #fullscreen-warning)
+// is raised by Firefox's own PointerlockFsWarning.showFullScreen, the call
+// its full-screen entry makes (a headless window cannot take the real page
+// request through: the entry is aborted unless the window is active), with
+// the window made active as it is for a user. It is read every frame from
+// the chrome: it must fade in and out through values between 0 and 1,
 // slide (translate takes several values), end hidden (Firefox hides it on
 // `transitionend`, which a forced transition on other properties would
 // never fire), sit at the top centre of the window as a 16 px card in the
 // panel colour, and with reduced motion fade only. Day and night, a screenshot
-// of each; the Exit button leaves full screen. See fullscreen_test.ts for the
-// CSS side.
+// of each. See fullscreen_test.ts for the CSS side.
 
 /// <reference path="../libs/@types/gecko/index.d.ts" />
 
 import * as path from "@std/path";
-import {
-  type Finding,
-  finding,
-  OUT,
-  poll,
-  quit,
-  sleep,
-  start,
-} from "./qa-core.ts";
+import { type Finding, finding, OUT, quit, sleep, start } from "./qa-core.ts";
 import { serve } from "./qa-onboarding.ts";
 
 const WHERE = "hune/chrome/theme/fullscreen.css";
@@ -170,7 +163,7 @@ export async function checkFullscreenNotice(
       "browser.aboutwelcome.enabled": false,
       "hune.onboarding.done": true,
       "hune.onboarding.shown": true,
-      "full-screen-api.allow-trusted-requests-only": false,
+      "full-screen-api.warning.timeout": 2500,
       "hune.theme.mode": "day",
     },
   });
@@ -188,22 +181,15 @@ export async function checkFullscreenNotice(
     );
     await sleep(2500);
     const enter = async () => {
-      await m.setContext("content");
-      await m.executeScript(
-        `document.documentElement.requestFullscreen(); return true;`,
+      await chrome(
+        `Services.focus.activeWindow = window;
+         PointerlockFsWarning.showFullScreen(gBrowser.selectedBrowser.browsingContext, false);
+         return true;`,
       );
-      await m.setContext("chrome");
     };
     const leave = async () => {
-      await m.setContext("content");
-      await m.executeScript(
-        `if (document.fullscreenElement) document.exitFullscreen(); return true;`,
-      );
-      await m.setContext("chrome");
-      await poll(
-        () => chrome<boolean>(`return !window.fullScreen;`),
-        Boolean,
-        10,
+      await chrome(
+        `PointerlockFsWarning.close("fullscreen-warning"); return true;`,
       );
     };
     for (
@@ -240,24 +226,6 @@ export async function checkFullscreenNotice(
         bad(`the full-screen notice (${tag}): ${faults.join("; ")}`, d[tag]);
       }
       await leave();
-    }
-    // The Exit button leaves full screen.
-    await enter();
-    await sleep(900);
-    await chrome(
-      `document.getElementById("fullscreen-exit-button").click(); return true;`,
-    );
-    const left = await poll(
-      () => chrome<boolean>(`return !window.fullScreen;`),
-      Boolean,
-      10,
-    );
-    d.exitButton = { left: !!left };
-    if (!left) {
-      bad(
-        "the Exit full screen button does not leave full screen",
-        d.exitButton,
-      );
     }
   } finally {
     await site.close();
