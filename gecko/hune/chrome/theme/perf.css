@@ -57,7 +57,7 @@
   box-shadow: none !important;
 }
 
-:root[hune-theme][hune-reduce-transparency] :is(menupopup, panel) {
+:root[hune-theme][hune-reduce-transparency] :is(menupopup:where(:not(#ContentSelectDropdownPopup)), panel) {
   --panel-shadow: 0 3px 10px var(--hune-card-shadow) !important;
 }
 

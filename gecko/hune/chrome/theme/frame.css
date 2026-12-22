@@ -168,7 +168,7 @@
 /* ------------------------------------------------------------ type */
 
 :root[hune-theme] :is(#navigator-toolbox, sidebar-main, #sidebar-box,
-  menupopup, panel, panelview, .tabbrowser-tab, #urlbar, tooltip),
+  menupopup:where(:not(#ContentSelectDropdownPopup)), panel, panelview, .tabbrowser-tab, #urlbar, tooltip),
 :root[hune-theme] {
   font-family: var(--hune-font) !important;
 }
@@ -254,6 +254,25 @@
 
 :root[hune-theme][sizemode="fullscreen"] #tabbrowser-tabbox,
 :root[hune-theme][inDOMFullscreen] #tabbrowser-tabbox {
+  margin: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+/* A pop-up window (window.open with a size: sign-in, payment, OAuth) is a
+   small window with the address row and the page, nothing else. Firefox
+   marks it popup-window and sets `hidden` on the sidebar, but the
+   `display: flex !important` of the sidebar column (sidebar.css) cancels
+   `hidden` (#134): the column, the space switcher and the page's inset came
+   back. The rules are limited to [popup-window]: no rule on [hidden], which
+   would change the first paint of normal windows. `:not(#popup)` is there
+   for its id: the compact layout's rules (compact.css) are more specific
+   and would bring the inset back in a popup. */
+:root[hune-theme][popup-window]:not(#popup) :is(#sidebar-container, #sidebar-launcher-splitter, #sidebar-splitter, #sidebar-box) {
+  display: none !important;
+}
+
+:root[hune-theme][popup-window]:not(#popup) #tabbrowser-tabbox {
   margin: 0 !important;
   border-radius: 0 !important;
   box-shadow: none !important;

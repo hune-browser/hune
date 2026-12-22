@@ -40,6 +40,8 @@ export const ALL_CHECKS = [
   "prelaunch",
   "urlbar-focus",
   "popup-tint",
+  "popup-window",
+  "select-popup",
   "caption-corner",
   "private",
   "zoom-pill",
@@ -241,7 +243,7 @@ export const PRESETS: Record<string, RegExp[]> = {
   ],
   private: [/private/],
   theme: [
-    /tint|^mica$|glow|seamless|theme|caption|^frame|^overlays$|^popup-|^menu-hover$|transparency|fades|^icon-fade$|^interface-scale$|^rule-|^rtl-chrome$|^chrome-align$|^edge-distance$|gaps|spacing|^window-default$|^loading-clean$/,
+    /tint|^mica$|glow|seamless|theme|caption|^frame|^overlays$|^popup-|^select-popup$|^menu-hover$|transparency|fades|^icon-fade$|^interface-scale$|^rule-|^rtl-chrome$|^chrome-align$|^edge-distance$|gaps|spacing|^window-default$|^loading-clean$/,
   ],
   system: [
     /^(network|prefs|offline|reminder|prelaunch|sandbox-dirs|migration|no-dev-urls|adblock-unpinned|budget|media|video-click|tab-sleep|never-sleep|never-sleep-ring|sleeping-tabs|startup-theme)$/,
