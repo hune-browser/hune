@@ -544,6 +544,18 @@ export default class HuneTabs extends NoraComponentBase {
     strip.addEventListener("mouseover", onChipEnter, true);
     strip.addEventListener("click", onChipClick, true);
 
+    // The tab's tooltip does not open over its close button: it would cover
+    // the x it sits on and repeat the title of the row (#231).
+    const tabTip = doc.getElementById("tabbrowser-tab-tooltip");
+    const onTabTip = (e: Event) => {
+      const node = (e.target as { triggerNode?: Element | null }).triggerNode;
+      if (node?.closest?.(".tab-close-button")) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    };
+    tabTip?.addEventListener("popupshowing", onTabTip, true);
+
     // An open folder takes a tab dropped anywhere on its plate (RC14, U5).
     const stopFolderDrop = folderDropTarget(strip);
 
@@ -903,6 +915,7 @@ export default class HuneTabs extends NoraComponentBase {
       strip.removeEventListener("click", onRowClick);
       strip.removeEventListener("mouseover", onChipEnter, true);
       strip.removeEventListener("click", onChipClick, true);
+      tabTip?.removeEventListener("popupshowing", onTabTip, true);
       stopFolderDrop();
       for (const t of sleepTimers.values()) clearTimeout(t);
       Services.prefs.removeObserver(SHOW_TAB_PREF, buttonsObserver);

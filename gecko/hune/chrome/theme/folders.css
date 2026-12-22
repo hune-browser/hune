@@ -714,8 +714,8 @@
 }
 
 /* A sleeping tab keeps its icon, quieter, and says it sleeps with a small
-   moon: at the end of its row in the full list (where the close button
-   comes on hover), at the top right of the icon in icons only. */
+   moon: a badge at the top right of the icon, in the full list and in icons
+   only, the sound badge's place and style (#231). */
 :root[hune-theme] #vertical-tabs .tabbrowser-tab:is([pending], [hune-closed]):not([pinned]) .tab-icon-image {
   display: block !important;
   visibility: visible !important;
@@ -736,42 +736,11 @@
   display: none !important;
 }
 
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] .tabbrowser-tab:is([pending], [hune-closed]):not([pinned]) .tab-content::after {
-  content: "";
-  position: absolute;
-  inset-inline-end: 10px;
-  top: calc(50% - 6.5px);
-  width: 13px;
-  height: 13px;
-  box-sizing: border-box;
-  border-radius: 50%;
-  /* The sound badge's disc, the moon inside. */
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='context-fill' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'/%3E%3C/svg%3E") center / 9px no-repeat, var(--hune-frame);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--hune-text) 10%, transparent);
-  -moz-context-properties: fill;
-  fill: var(--hune-text-2);
-  pointer-events: none;
-}
-
-/* RC13 (B7, Thomas: the close button hid the moon): hovered, the moon
-   steps left of the close button instead of going: both are flex items of
-   the row, the moon first, so neither covers the other and the title gives
-   up the room. */
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] .tabbrowser-tab:is([pending], [hune-closed]):not([pinned]):hover .tab-content::after {
-  position: static;
-  flex: none;
-  margin-inline: 4px 2px;
-}
-
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] .tabbrowser-tab:is([pending], [hune-closed]):not([pinned]):hover .tab-close-button {
-  order: 1;
-}
-
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:is([pending], [hune-closed]):not([pinned]) .tab-icon-stack {
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:is([pending], [hune-closed]):not([pinned]) .tab-icon-stack {
   position: relative;
 }
 
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:is([pending], [hune-closed]):not([pinned]) .tab-icon-stack::after {
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:is([pending], [hune-closed]):not([pinned]) .tab-icon-stack::after {
   content: "";
   position: absolute;
   top: -6px;
@@ -791,9 +760,14 @@
   z-index: 2;
 }
 
+/* The selected pill's colour laid over the frame, as under the sound badge. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] .tabbrowser-tab[selected]:is([pending], [hune-closed]):not([pinned]) .tab-icon-stack::after {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='context-fill' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'/%3E%3C/svg%3E") center / 9px no-repeat, linear-gradient(var(--hune-tab-active), var(--hune-tab-active)), var(--hune-frame);
+}
+
 /* Asleep and making sound: the sound badge keeps the top right, the sleep
    badge drops to the bottom right, same size, so they never meet. */
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:is([pending], [hune-closed]):is([soundplaying], [muted], [activemedia-blocked]):not([pinned]) .tab-icon-stack::after {
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:is([pending], [hune-closed]):is([soundplaying], [muted], [activemedia-blocked]):not([pinned]) .tab-icon-stack::after {
   top: auto;
   bottom: -6px;
 }

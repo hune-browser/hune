@@ -173,6 +173,7 @@ export const ALL_CHECKS = [
   "rc14-settings-column",
   "icons-peek",
   "glow-edge",
+  "tab-controls",
   "ctrltab-ring",
   "zoom-pan",
   "urlbar-panel",
