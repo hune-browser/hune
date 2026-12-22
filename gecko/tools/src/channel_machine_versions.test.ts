@@ -24,20 +24,24 @@ interface Checker {
 }
 
 let profileNumber = 0;
+let fetches = 0;
 
 // Hune: the checker reads update.xml only in a dev build, through tsdown's
 // define of import.meta.env.MODE (bridge/loader-modules/tsdown.config.ts).
-// Deno has no import.meta.env, so the module is loaded as a dev build sees it.
+// Deno has no import.meta.env, so the module is loaded as a build of that
+// mode sees it: a dev build for Floorp's tests, a release build for Hune's.
 const CHECKER_URL = new URL(
   "../../browser-features/modules/modules/NoranekoUpdateChecker.sys.mts",
   import.meta.url,
 );
-const CHECKER_SOURCE = Deno.readTextFileSync(CHECKER_URL)
-  .replaceAll("import.meta.env.MODE", JSON.stringify("development"))
-  .replaceAll(
-    /from "(\.{1,2}\/[^"]+)"/g,
-    (_, specifier: string) => `from "${new URL(specifier, CHECKER_URL).href}"`,
-  );
+const checkerSource = (mode: string) =>
+  Deno.readTextFileSync(CHECKER_URL)
+    .replaceAll("import.meta.env.MODE", JSON.stringify(mode))
+    .replaceAll(
+      /from "(\.{1,2}\/[^"]+)"/g,
+      (_, specifier: string) =>
+        `from "${new URL(specifier, CHECKER_URL).href}"`,
+    );
 
 Deno.test("machine versions match the cross-repository parsing and ordering vectors", async (t) => {
   for (
@@ -76,6 +80,7 @@ async function withChecker(
     remote: Map<string, string>,
   ) => void | Promise<void>,
   updateChannel = "release",
+  mode = "development",
 ) {
   const constants = { version2: "", buildID2: "local-build" };
   const prefs = new Map<string, string>();
@@ -117,7 +122,10 @@ async function withChecker(
         };
       }
     },
-    fetch: () => Promise.resolve(new Response("<updates/>")),
+    fetch: () => {
+      fetches++;
+      return Promise.resolve(new Response("<updates/>"));
+    },
   };
   const descriptors = Object.keys(gecko).map((key) =>
     [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const
@@ -128,7 +136,9 @@ async function withChecker(
     }
     const checker = await import(
       `data:application/typescript,${
-        encodeURIComponent(`${CHECKER_SOURCE}\n// profile ${++profileNumber}\n`)
+        encodeURIComponent(
+          `${checkerSource(mode)}\n// profile ${++profileNumber}\n`,
+        )
       }`
     ) as Checker;
     await run(checker, constants, prefs, remote);
@@ -348,4 +358,26 @@ Deno.test("malformed saved machine version does not trigger legacy migration", a
       newVersion: "12.21.5",
     });
   });
+});
+
+Deno.test("Hune: a release build reads no update.xml and reports no update", async () => {
+  for (
+    const [mode, hasUpdate, fetched] of [
+      ["development", true, 1],
+      ["production", false, 0],
+    ] as const
+  ) {
+    await withChecker(
+      async (checker, constants, _prefs, remote) => {
+        constants.version2 = "12.21.5";
+        remote.set("appVersion2", "12.21.6");
+        fetches = 0;
+        const status = await checker.checkForVersion2Updates();
+        assert.equal(status.hasUpdate, hasUpdate, mode);
+        assert.equal(fetches, fetched, mode);
+      },
+      "release",
+      mode,
+    );
+  }
 });
