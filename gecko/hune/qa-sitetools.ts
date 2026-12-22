@@ -122,7 +122,11 @@ const PANEL = `
       badge: e.querySelector(".hune-tools-badge")?.textContent ?? null,
       icon: getComputedStyle(e.querySelector(".hune-tools-ext-icon")).backgroundImage.slice(0, 40),
     })),
-    add: !!q(".hune-tools-add"),
+    add: !!q(".hune-tools-head-add:not([hidden])"),
+    buttonSaved: document.getElementById("hune-site-tools-button")?.hasAttribute("saved") ?? null,
+    zoom: q(".hune-tools-zoom-level")?.textContent ?? null,
+    off: [...p.querySelectorAll(".hune-tools-tile:disabled")].map((t) => t.dataset.tile),
+    menu: [...document.getElementById("hune-site-tools-more").children].filter((c) => !c.hidden).map((c) => c.localName === "menuseparator" ? "|" : (c.classList.contains("hune-tools-danger") ? "!" : "") + c.className.split(" ")[1]),
     siteShown: !!site && !site.hidden,
     expanded: site?.getAttribute("aria-expanded") ?? null,
     bodyHidden: !!body?.hidden,
@@ -150,6 +154,10 @@ type Panel = {
   tiles: string[];
   exts: { id: string; badge: string | null; icon: string }[];
   add: boolean;
+  buttonSaved: boolean | null;
+  zoom: string | null;
+  off: string[];
+  menu: string[];
   siteShown: boolean;
   expanded: string | null;
   bodyHidden: boolean;
@@ -280,7 +288,7 @@ export async function checkSiteTools(
         if (!bar.tools) bad(`${tag}: no site tools button in the field`, bar);
         if (bar.perms) {
           bad(
-            `${tag}: the blocked notifications icon still shows beside the shield`,
+            `${tag}: a permission icon still shows beside the shield`,
             bar,
           );
         }
@@ -314,7 +322,16 @@ export async function checkSiteTools(
             bad(`${tag}: its icon is not drawn`, ext);
           }
         }
-        if (!p.add) bad(`${tag}: no "+" after the extensions`, p);
+        if (!p.add) bad(`${tag}: no "+" beside the extensions' title`, p);
+        if (p.width > 300) bad(`${tag}: the panel is ${p.width} px wide`, p);
+        if (p.zoom !== "100 %" && p.zoom !== "100\u00a0%") {
+          bad(`${tag}: the foot's zoom reads ${p.zoom}`, p);
+        }
+        // 13-5: safe first, then what erases, in rose.
+        if (
+          p.menu.join() !==
+            "hune-tools-manage,hune-tools-settings,|,!hune-tools-clear,!hune-tools-forget"
+        ) bad(`${tag}: the ⋯ menu reads ${p.menu.join()}`, p);
         if (!p.siteShown || p.expanded !== "false" || !p.bodyHidden) {
           bad(`${tag}: "This site" is not shown folded`, p);
         }
@@ -358,7 +375,7 @@ export async function checkSiteTools(
           // default, not a written ALLOW). A same-document navigation keeps
           // "This site" unfolded.
           const cookies = await chrome<
-            { off: number; on: number | null; folded: string | null }
+            { off: number; on: number | null; error?: string }
           >(
             m,
             `return (async () => {
@@ -369,9 +386,9 @@ export async function checkSiteTools(
                const off = perm();
                sw().click(); await wait(300);
                const on = perm();
-               return { off, on, folded: null };
+               return { off, on };
              })();`,
-          ).catch((e) => ({ off: -1, on: null, folded: String(e) }));
+          ).catch((e) => ({ off: -1, on: null, error: String(e) }));
           d.cookies = cookies;
           if (cookies.off !== 2) {
             bad("cookies switched off do not block the site", cookies);
@@ -593,6 +610,28 @@ export async function checkSiteTools(
           if (!saved.saved) {
             bad("the bookmark tile is not filled on a saved page", saved);
           }
+          if (!saved.buttonSaved) {
+            bad("the button's square is not filled on a saved page", saved);
+          }
+          // 13-6: the foot's zoom: + then the level back to 100 %.
+          const zoom = await chrome<{ up: string | null; back: string | null }>(
+            m,
+            `return (async () => {
+               const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+               const q = (s) => document.querySelector("#hune-site-tools-panel " + s);
+               q(".hune-tools-zoom-in").click(); await wait(800);
+               const up = q(".hune-tools-zoom-level").textContent;
+               q(".hune-tools-zoom-level").click(); await wait(800);
+               return { up, back: q(".hune-tools-zoom-level").textContent };
+             })();`,
+          );
+          d.zoom = zoom;
+          if (!/^11\d/.test(zoom.up ?? "")) {
+            bad("+ in the foot does not zoom in", zoom);
+          }
+          if (!/^100/.test(zoom.back ?? "")) {
+            bad("a click on the level does not go back to 100 %", zoom);
+          }
           if (real) {
             d["saved shot"] = await screenShot(saved.screen, "day-saved");
           }
@@ -604,6 +643,7 @@ export async function checkSiteTools(
             {
               first: string | null;
               next: string | null;
+              group: string | null;
               back: string | null;
               state: string;
             }
@@ -626,9 +666,11 @@ export async function checkSiteTools(
                const first = document.activeElement?.dataset?.tile ?? null;
                await key("ArrowRight", "ArrowRight", "RIGHT");
                const next = document.activeElement?.dataset?.tile ?? null;
+               await key("Tab", "Tab", "TAB");
+               const group = document.activeElement?.dataset?.extensionId ?? document.activeElement?.className ?? null;
                await key("Escape", "Escape", "ESCAPE");
                await wait(400);
-               return { first, next, back: document.activeElement?.id ?? null, state: p.state };
+               return { first, next, group, back: document.activeElement?.id ?? null, state: p.state };
              })();`,
           );
           d.keys = keys;
@@ -637,6 +679,10 @@ export async function checkSiteTools(
           }
           if (keys.next !== "screenshot") {
             bad("the arrow does not move to the next tile", keys);
+          }
+          // One Tab stop per group: from a tile, Tab goes to the extensions.
+          if (keys.group !== EXT_ID) {
+            bad("Tab from the tiles does not go to the extensions", keys);
           }
           if (
             keys.state !== "closed" || keys.back !== "hune-site-tools-button"
@@ -656,6 +702,10 @@ export async function checkSiteTools(
           const about = await openPanel(m);
           d.about = about;
           if (about.siteShown) bad('about:robots shows "This site"', about);
+          // 13-8: Link and Bookmark stay in place, off.
+          if (!about.off.includes("link") || !about.off.includes("bookmark")) {
+            bad(`about:robots: the tiles off are ${about.off.join()}`, about);
+          }
           await closePanel(m);
         }
         await closePanel(m).catch(() => {});

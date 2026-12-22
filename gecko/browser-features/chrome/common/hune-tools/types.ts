@@ -14,6 +14,20 @@ export const EXT_MENU_ID = "hune-site-tools-ext-menu";
 export const COPY_EVENT = "HuneCopyAddress";
 /** Extensions per row of the grid. */
 export const GRID_COLUMNS = 4;
+/** Cells of the grid at most: two rows (13-3). */
+export const GRID_MAX = 8;
+
+/**
+ * How many extensions the grid shows, and how many the last cell sums up
+ * ("+5"): all of them up to two rows, else one cell less than two rows.
+ */
+export function gridSplit(
+  count: number,
+  max = GRID_MAX,
+): { shown: number; more: number } {
+  if (count <= max) return { shown: count, more: 0 };
+  return { shown: max - 1, more: count - (max - 1) };
+}
 
 /** The four quick actions, in their order. */
 export const TILES = ["link", "screenshot", "eyedropper", "bookmark"] as const;

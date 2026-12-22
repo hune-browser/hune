@@ -25,6 +25,7 @@ import {
   forgetCurrentSite,
 } from "../hune-privacy/forget.ts";
 import { isCopyable } from "../hune-copy/link.ts";
+import { zoomLabel } from "../hune-zoom/types.ts";
 import {
   blockedTrackers,
   BUTTON_ID,
@@ -34,6 +35,7 @@ import {
   EXT_MENU_ID,
   footHost,
   GRID_COLUMNS,
+  gridSplit,
   isWebPage,
   type LogEntry,
   MORE_ID,
@@ -145,6 +147,7 @@ interface ToolsWindow extends Window {
   BrowserCommands: { reload(): void };
   openPreferences(pane?: string): void;
   openTrustedLinkIn(url: string, where: string): void;
+  FullZoom?: { reduce(): void; enlarge(): void; reset(): void };
 }
 
 type Popup = XULElement & {
@@ -216,6 +219,20 @@ export default class HuneTools extends NoraComponentBase {
     place();
     win.addEventListener("aftercustomization", place);
 
+    // 13-1: a saved page fills the button's "+" square (topbar.css); Firefox
+    // keeps marking its hidden star.
+    const star = doc.getElementById("star-button");
+    const markSaved = () =>
+      button.toggleAttribute("saved", !!star?.hasAttribute("starred"));
+    const starWatch = new MutationObserver(markSaved);
+    if (star) {
+      starWatch.observe(star, {
+        attributes: true,
+        attributeFilter: ["starred"],
+      });
+    }
+    markSaved();
+
     // The bookmark editor (the tile, Ctrl+D) hangs on this button: Firefox
     // looks for its anchor by this id first, then the star, which is hidden.
     const bookmarkAction = (() => {
@@ -256,7 +273,17 @@ export default class HuneTools extends NoraComponentBase {
 
     const extHead = h(doc, "div", "hune-tools-head");
     const extCount = h(doc, "span", "hune-tools-count");
-    extHead.append(h(doc, "span", "", tr("Extensions")), extCount);
+    // 13-3: the "+" that adds an extension sits at the right of the title.
+    const headAdd = h(doc, "button", "hune-tools-head-add");
+    headAdd.type = "button";
+    headAdd.title = tr("Add an extension");
+    headAdd.setAttribute("aria-label", tr("Add an extension"));
+    // Not a Tab stop of its own: the extensions are one group; ArrowUp from
+    // the grid's first row reaches it, ArrowDown goes back.
+    headAdd.tabIndex = -1;
+    const headTitle = h(doc, "span", "", tr("Extensions"));
+    headTitle.append(" · ", extCount);
+    extHead.append(headTitle, headAdd);
     const grid = h(doc, "div", "hune-tools-grid");
     grid.setAttribute("role", "group");
     grid.setAttribute("aria-label", tr("Extensions"));
@@ -283,7 +310,22 @@ export default class HuneTools extends NoraComponentBase {
     moreButton.title = tr("More");
     moreButton.setAttribute("aria-label", tr("More"));
     moreButton.setAttribute("aria-haspopup", "menu");
-    foot.append(host, moreButton);
+    // 13-6: the page's zoom, − 100 % +, beside the domain; a click on the
+    // level goes back to 100 % (hune-zoom's own reset, visual zoom too).
+    const zoom = h(doc, "div", "hune-tools-zoom");
+    const zoomOut = h(doc, "button", "hune-tools-zoom-out");
+    zoomOut.type = "button";
+    zoomOut.title = tr("Zoom out");
+    zoomOut.setAttribute("aria-label", tr("Zoom out"));
+    const zoomLevel = h(doc, "button", "hune-tools-zoom-level");
+    zoomLevel.type = "button";
+    zoomLevel.title = tr("Back to 100 % (Escape)");
+    const zoomIn = h(doc, "button", "hune-tools-zoom-in");
+    zoomIn.type = "button";
+    zoomIn.title = tr("Zoom in");
+    zoomIn.setAttribute("aria-label", tr("Zoom in"));
+    zoom.append(zoomOut, zoomLevel, zoomIn);
+    foot.append(host, zoom, moreButton);
 
     body.append(
       tiles,
@@ -308,20 +350,8 @@ export default class HuneTools extends NoraComponentBase {
       more.append(mi);
       return mi;
     };
-    const clearItem = item(
-      tr("Clear cookies and site data"),
-      "hune-tools-clear",
-      () => void clearSiteData(),
-    );
-    const forgetItem = item(
-      tr("Forget this site…"),
-      "hune-tools-forget",
-      () => {
-        panel.hidePopup();
-        void forgetCurrentSite(win);
-      },
-    );
-    more.append(doc.createXULElement("menuseparator"));
+    // 13-5: what is safe first; after a line, what erases, in rose, each
+    // asked again before it acts.
     item(tr("Manage extensions"), "hune-tools-manage", () => {
       panel.hidePopup();
       win.BrowserAddonUI.openAddonsMgr("addons://list/extension");
@@ -330,6 +360,21 @@ export default class HuneTools extends NoraComponentBase {
       panel.hidePopup();
       win.openPreferences("privacy-permissions");
     });
+    const dangerLine = doc.createXULElement("menuseparator");
+    more.append(dangerLine);
+    const clearItem = item(
+      `${tr("Clear cookies and site data")}…`,
+      "hune-tools-clear hune-tools-danger",
+      () => void clearSiteData(),
+    );
+    const forgetItem = item(
+      tr("Forget this site (history, permissions)…"),
+      "hune-tools-forget hune-tools-danger",
+      () => {
+        panel.hidePopup();
+        void forgetCurrentSite(win);
+      },
+    );
     doc.getElementById("mainPopupSet")?.append(more);
 
     // An extension's right-click menu.
@@ -444,6 +489,29 @@ export default class HuneTools extends NoraComponentBase {
       b.addEventListener("click", () => runTile(t));
     }
 
+    const addExtensions = () => {
+      panel.hidePopup();
+      win.openTrustedLinkIn(ADD_EXTENSIONS_URL, "tab");
+    };
+    headAdd.addEventListener("click", addExtensions);
+
+    // Zoom: Firefox's own steps (Ctrl+- and Ctrl++); the level goes back to
+    // 100 % the way the field's zoom pill does (hune-zoom).
+    zoomOut.addEventListener("click", () => win.FullZoom?.reduce());
+    zoomIn.addEventListener("click", () => win.FullZoom?.enlarge());
+    zoomLevel.addEventListener("click", () => {
+      const pill = doc.getElementById("hune-zoom-indicator");
+      if (pill && !pill.hidden) {
+        pill.dispatchEvent(new win.MouseEvent("click", { bubbles: true }));
+      } else win.FullZoom?.reset();
+      win.setTimeout(drawZoom, 200);
+    });
+    const onZoom = () => {
+      if (panel.state === "open") win.setTimeout(drawZoom, 60);
+    };
+    win.addEventListener("FullZoomChange", onZoom);
+    win.addEventListener("HuneZoomScale", onZoom);
+
     const openExtension = (policy: Policy, e: Event) => {
       const action = win.gUnifiedExtensions.browserActionFor(policy);
       panel.hidePopup();
@@ -525,7 +593,12 @@ export default class HuneTools extends NoraComponentBase {
         "saved",
         !!star?.hasAttribute("starred"),
       );
-      tileButtons.get("link")!.disabled = !isCopyable(uri?.spec ?? "");
+      // 13-8: on Hune's and about: pages, Link and Bookmark stay in their
+      // place, off.
+      const page = web || uri?.scheme === "file";
+      tileButtons.get("link")!.disabled = !page ||
+        !isCopyable(uri?.spec ?? "");
+      tileButtons.get("bookmark")!.disabled = !page;
       tileButtons.get("eyedropper")!.disabled = !web;
       tileButtons.get("screenshot")!.disabled = doc.getElementById(
         "Browser:Screenshot",
@@ -547,7 +620,11 @@ export default class HuneTools extends NoraComponentBase {
         ? policies.length.toLocaleString(doc.documentElement.lang || "en")
         : "";
       const tab = win.gBrowser.selectedTab;
-      for (const policy of policies) {
+      // 13-3: two rows at most; past eight, the eighth cell says how many
+      // more and opens the extensions' page.
+      const split = gridSplit(policies.length);
+      const shown = policies.slice(0, split.shown);
+      for (const policy of shown) {
         const cell = h(doc, "button", "hune-tools-ext");
         cell.type = "button";
         cell.dataset.extensionId = policy.id;
@@ -583,6 +660,10 @@ export default class HuneTools extends NoraComponentBase {
             if (url) icon.style.backgroundImage = `url("${url}")`;
           });
         }
+        if (pinned(policy)) {
+          cell.setAttribute("pinned", "");
+          cell.append(h(doc, "span", "hune-tools-pin"));
+        }
         cell.title = title;
         cell.setAttribute("aria-label", title);
         cell.addEventListener("click", (e) => openExtension(policy, e));
@@ -597,26 +678,57 @@ export default class HuneTools extends NoraComponentBase {
         });
         grid.append(cell);
       }
-      // No extension yet: one row that says what it does, not a lone "+".
+      if (shown.length < policies.length) {
+        const rest = policies.length - shown.length;
+        const moreCell = h(
+          doc,
+          "button",
+          "hune-tools-ext hune-tools-ext-more",
+          `+${rest.toLocaleString(doc.documentElement.lang || "en")}`,
+        );
+        moreCell.type = "button";
+        moreCell.title = tr("Manage extensions");
+        moreCell.setAttribute("aria-label", tr("Manage extensions"));
+        moreCell.addEventListener("click", () => {
+          panel.hidePopup();
+          win.BrowserAddonUI.openAddonsMgr("addons://list/extension");
+        });
+        grid.append(moreCell);
+      }
+      // No extension yet: one row that says what it does, not a lone "+";
+      // otherwise the "+" is beside the title.
       const none = policies.length === 0;
       grid.toggleAttribute("empty", none);
-      const add = h(
-        doc,
-        "button",
-        "hune-tools-ext hune-tools-add",
-        none ? tr("Add extensions") : undefined,
-      );
-      add.type = "button";
-      add.title = none ? "" : tr("Add an extension");
-      add.setAttribute(
+      headAdd.hidden = none;
+      if (none) {
+        const add = h(
+          doc,
+          "button",
+          "hune-tools-ext hune-tools-add",
+          tr("Add extensions"),
+        );
+        add.type = "button";
+        add.addEventListener("click", addExtensions);
+        grid.append(add);
+      }
+    };
+
+    const zoomText = () => {
+      const pill = doc.getElementById("hune-zoom-indicator");
+      // The pill fades out (hune-leaving) before it hides: gone already.
+      const text = pill && !pill.hidden && !pill.hasAttribute("hune-leaving")
+        ? pill.firstElementChild?.textContent ?? ""
+        : "";
+      return text || zoomLabel(1);
+    };
+    const drawZoom = () => {
+      zoomLevel.textContent = zoomText();
+      zoomLevel.setAttribute(
         "aria-label",
-        none ? tr("Add extensions") : tr("Add an extension"),
+        `${tr("Zoom")} ${zoomLevel.textContent}. ${
+          tr("Back to 100 % (Escape)")
+        }`,
       );
-      add.addEventListener("click", () => {
-        panel.hidePopup();
-        win.openTrustedLinkIn(ADD_EXTENSIONS_URL, "tab");
-      });
-      grid.append(add);
     };
 
     const drawSummary = () => {
@@ -703,11 +815,19 @@ export default class HuneTools extends NoraComponentBase {
           s.BLOCK,
           [s.UNKNOWN, s.PROMPT],
         );
-        const stateLabel = s.getCurrentStateLabel(p.state, p.id, p.scope) ?? "";
+        // The state in words under the name: a switch alone does not say
+        // which way it is.
+        const stateLabel = p.state === s.ALLOW
+          ? tr("Allowed")
+          : p.state === s.BLOCK
+          ? tr("Blocked")
+          : s.getCurrentStateLabel(p.state, p.id, p.scope) ?? "";
         const el = row(
           `hune-tools-perm${temporary ? " temporary" : ""}`,
           r.label,
-          temporary ? tr("Until the tab closes") : stateLabel,
+          temporary
+            ? `${stateLabel} · ${tr("Until the tab closes")}`
+            : stateLabel,
         );
         el.dataset.permission = p.id;
         const scope = temporary ? s.SCOPE_TEMPORARY : s.SCOPE_PERSISTENT;
@@ -761,8 +881,12 @@ export default class HuneTools extends NoraComponentBase {
         if (r.removable) {
           const x = h(doc, "button", "hune-tools-forget-perm");
           x.type = "button";
-          x.title = tr("Remove");
-          x.setAttribute("aria-label", `${tr("Remove")}: ${r.label}`);
+          // The third state: forgotten, the site asks again next time.
+          x.title = tr("Forget: the site will ask again next time");
+          x.setAttribute(
+            "aria-label",
+            `${r.label}: ${tr("Forget: the site will ask again next time")}`,
+          );
           x.addEventListener("click", () => {
             try {
               s.removeFromPrincipal(principal, p.id, b);
@@ -857,10 +981,10 @@ export default class HuneTools extends NoraComponentBase {
       const noForget = !currentSiteToForget(win);
       clearItem.toggleAttribute("hidden", noClear);
       forgetItem.toggleAttribute("hidden", noForget);
-      forgetItem.nextElementSibling?.toggleAttribute(
-        "hidden",
-        noClear && noForget,
-      );
+      dangerLine.toggleAttribute("hidden", noClear && noForget);
+      // The domain is said only for a site.
+      host.hidden = !web;
+      drawZoom();
       panel.toggleAttribute(
         "narrow",
         doc.documentElement.getAttribute("hune-urlbar-position") === "sidebar",
@@ -906,8 +1030,19 @@ export default class HuneTools extends NoraComponentBase {
     button.addEventListener("mousedown", onButton);
     button.addEventListener("keypress", onButton);
 
+    // One Tab stop per group (tiles, extensions, foot); the arrows do the
+    // rest.
+    const GROUPS = ".hune-tools-tiles, .hune-tools-grid, .hune-tools-foot";
+    const rove = () => {
+      for (const group of body.querySelectorAll(GROUPS)) {
+        const cells = [...group.querySelectorAll("button")] as HTMLElement[];
+        const first = cells.find((c) => !(c as HTMLButtonElement).disabled);
+        for (const c of cells) c.tabIndex = c === first ? 0 : -1;
+      }
+    };
     panel.addEventListener("popupshown", (e) => {
       if (e.target !== panel) return;
+      rove();
       button.setAttribute("open", "true");
       if (byKeyboard) {
         (body.querySelector("button:not(:disabled)") as HTMLElement | null)
@@ -936,7 +1071,24 @@ export default class HuneTools extends NoraComponentBase {
         return;
       }
       const target = e.target as HTMLElement;
-      const group = target.closest(".hune-tools-tiles, .hune-tools-grid");
+      if (target === headAdd && e.key === "ArrowDown") {
+        e.preventDefault();
+        (grid.querySelector("button:not(:disabled)") as HTMLElement | null)
+          ?.focus();
+        return;
+      }
+      if (
+        e.key === "ArrowUp" && !headAdd.hidden &&
+        target.closest(".hune-tools-grid") &&
+        [...grid.querySelectorAll("button")].indexOf(
+            target as HTMLButtonElement,
+          ) < GRID_COLUMNS
+      ) {
+        e.preventDefault();
+        headAdd.focus();
+        return;
+      }
+      const group = target.closest(GROUPS);
       if (!group) return;
       const cells = [
         ...group.querySelectorAll("button:not(:disabled)"),
@@ -946,12 +1098,15 @@ export default class HuneTools extends NoraComponentBase {
         e.key,
         at,
         cells.length,
-        GRID_COLUMNS,
+        group.matches(".hune-tools-foot") ? cells.length : GRID_COLUMNS,
         win.getComputedStyle(group)?.direction === "rtl",
       );
       if (next === null) return;
       e.preventDefault();
-      cells[next]?.focus();
+      if (!cells[next]) return;
+      target.tabIndex = -1;
+      cells[next].tabIndex = 0;
+      cells[next].focus();
     });
 
     // Redraw while open when the page or its tab changes.
@@ -977,6 +1132,9 @@ export default class HuneTools extends NoraComponentBase {
 
     onCleanup(() => {
       win.removeEventListener("aftercustomization", place);
+      starWatch.disconnect();
+      win.removeEventListener("FullZoomChange", onZoom);
+      win.removeEventListener("HuneZoomScale", onZoom);
       win.gBrowser.removeProgressListener(progress);
       win.gBrowser.tabContainer.removeEventListener("TabSelect", refresh);
       if (bookmarkAction) bookmarkAction._anchorIDOverride = previousAnchor;

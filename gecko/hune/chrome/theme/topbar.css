@@ -912,6 +912,22 @@
   list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='context-fill' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='2.5' width='4.5' height='4.5' rx='1.4'/%3E%3Crect x='9' y='2.5' width='4.5' height='4.5' rx='1.4'/%3E%3Crect x='2.5' y='9' width='4.5' height='4.5' rx='1.4'/%3E%3Cpath d='M11.25 9.2v4.1M9.2 11.25h4.1'/%3E%3C/svg%3E");
 }
 
+/* 13-1: a saved page fills the "+" square in the detail colour (orange by
+   day, violet by night); the same icon, nothing moves. */
+:root[hune-theme] #hune-site-tools-button[saved] {
+  -moz-context-properties: fill, stroke;
+  stroke: var(--hune-muted);
+  fill: var(--hune-dusk);
+}
+
+:root[hune-theme] #hune-site-tools-button[saved]:is(:hover, [open]) {
+  stroke: var(--hune-text);
+}
+
+:root[hune-theme] #hune-site-tools-button[saved] > .urlbar-icon {
+  list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='context-stroke' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='2.5' width='4.5' height='4.5' rx='1.4'/%3E%3Crect x='9' y='2.5' width='4.5' height='4.5' rx='1.4'/%3E%3Crect x='2.5' y='9' width='4.5' height='4.5' rx='1.4'/%3E%3Crect x='9' y='9' width='4.5' height='4.5' rx='1.4' fill='context-fill' stroke='context-fill'/%3E%3C/svg%3E");
+}
+
 :root[hune-theme] #hune-site-tools-button:hover,
 :root[hune-theme] #hune-site-tools-button[open] {
   fill: var(--hune-text);
@@ -949,7 +965,7 @@
 
 #hune-site-tools-panel .hune-tools-body {
   box-sizing: border-box;
-  width: 320px;
+  width: 296px;
   padding: 8px;
   font: 400 var(--t-ui)/var(--l-ui) var(--font-sans);
   color: var(--text);
@@ -1001,10 +1017,10 @@
   justify-content: center;
   gap: 6px;
   min-width: 0;
-  height: 60px;
+  height: 52px;
   padding: 0 2px;
   border-radius: var(--r-control);
-  background: var(--hover);
+  background: none;
   color: var(--text-2, var(--text));
   font: 500 11.5px/1.1 var(--font-sans);
   text-align: center;
@@ -1025,7 +1041,7 @@
 }
 
 #hune-site-tools-panel .hune-tools-tile:not(:disabled):hover {
-  background: var(--press);
+  background: var(--hover);
   color: var(--text);
 }
 
@@ -1051,12 +1067,12 @@
 /* The link copied: "Copied" on the tile for a second before the panel
    closes. */
 #hune-site-tools-panel .hune-tools-tile[copied] {
-  background: var(--press);
-  color: var(--text);
+  --hune-tools-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+  color: var(--ok);
 }
 
 #hune-site-tools-panel .hune-tools-tile[copied] .hune-tools-glyph {
-  background-color: var(--dusk);
+  background-color: var(--ok);
 }
 
 /* A saved page: the star filled in the detail colour (orange by day,
@@ -1081,7 +1097,44 @@
 }
 
 #hune-site-tools-panel .hune-tools-count {
-  font: 500 var(--t-xs)/1 var(--font-mono);
+  font: 400 var(--t-xs)/1 var(--font-mono);
+}
+
+#hune-site-tools-panel .hune-tools-head-add {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -4px -2px -4px 0;
+  border-radius: var(--r-sm);
+}
+
+#hune-site-tools-panel .hune-tools-head-add::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  background-color: var(--icon);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 3.5v9M3.5 8h9'/%3E%3C/svg%3E") center / 14px no-repeat;
+}
+
+#hune-site-tools-panel .hune-tools-head-add:hover {
+  background: var(--hover);
+}
+
+/* An extension pinned in the top bar: a small grey pin. */
+#hune-site-tools-panel .hune-tools-pin {
+  position: absolute;
+  bottom: 4px;
+  right: calc(50% - 18px);
+  width: 10px;
+  height: 10px;
+  background-color: var(--muted);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 2.5l4 4-2 .8-2.6 2.6.4 2.6-1.3 1.3-6-6 1.3-1.3 2.6.4 2.6-2.6z'/%3E%3Cpath d='M5 11l-2.5 2.5'/%3E%3C/svg%3E") center / 10px no-repeat;
+}
+
+#hune-site-tools-panel .hune-tools-ext-more {
+  color: var(--text-2, var(--text));
+  font: 600 12px/1 var(--font-sans);
 }
 
 #hune-site-tools-panel .hune-tools-grid {
@@ -1094,7 +1147,7 @@
   position: relative;
   display: grid;
   place-items: center;
-  height: 44px;
+  height: 40px;
   border-radius: var(--r-control);
   transition: background-color var(--dur-fast) var(--ease-soft);
 }
@@ -1387,6 +1440,48 @@
   text-overflow: ellipsis;
 }
 
+#hune-site-tools-panel .hune-tools-zoom {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+
+#hune-site-tools-panel .hune-tools-host[hidden] + .hune-tools-zoom {
+  margin-inline-start: auto;
+}
+
+#hune-site-tools-panel :is(.hune-tools-zoom-out, .hune-tools-zoom-in) {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 28px;
+  border-radius: var(--r-sm);
+}
+
+#hune-site-tools-panel :is(.hune-tools-zoom-out, .hune-tools-zoom-in)::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  background-color: var(--icon);
+  mask: var(--hune-tools-zoom) center / 14px no-repeat;
+}
+
+#hune-site-tools-panel .hune-tools-zoom-out { --hune-tools-zoom: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8h9'/%3E%3C/svg%3E"); }
+#hune-site-tools-panel .hune-tools-zoom-in { --hune-tools-zoom: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 3.5v9M3.5 8h9'/%3E%3C/svg%3E"); }
+
+#hune-site-tools-panel .hune-tools-zoom-level {
+  min-width: 44px;
+  height: 28px;
+  border-radius: var(--r-sm);
+  color: var(--text-2, var(--text));
+  font: 400 var(--t-sm)/28px var(--font-mono);
+  text-align: center;
+}
+
+#hune-site-tools-panel .hune-tools-zoom :is(button):hover {
+  background: var(--hover);
+}
+
 #hune-site-tools-panel .hune-tools-more {
   display: grid;
   place-items: center;
@@ -1644,4 +1739,10 @@
   white-space: nowrap;
   pointer-events: none;
   color: var(--hune-text);
+}
+
+/* 13-5: what erases, after a line, in rose. */
+#hune-site-tools-more > .hune-tools-danger {
+  color: var(--danger);
+  fill: var(--danger);
 }

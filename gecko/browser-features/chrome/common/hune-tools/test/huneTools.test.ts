@@ -6,6 +6,7 @@ import {
   controlFor,
   cookiesAllowed,
   footHost,
+  gridSplit,
   isWebPage,
   moveIndex,
   switched,
@@ -92,6 +93,16 @@ function testMoves(): void {
   assertEquals(TILES.join(), "link,screenshot,eyedropper,bookmark", "case 8");
 }
 
+function testGrid(): void {
+  const at = (n: number) => {
+    const g = gridSplit(n);
+    return `${g.shown}+${g.more}`;
+  };
+  assertEquals(at(0), "0+0", "none");
+  assertEquals(at(8), "8+0", "two full rows");
+  assertEquals(at(12), "7+5", "seven and +5");
+}
+
 function testSite(): void {
   assertEquals(footHost("www.example.com"), "example.com", "case 9");
   assertEquals(isWebPage("https"), true, "case 10");
@@ -105,6 +116,7 @@ export async function runAllTests(): Promise<void> {
     { name: "permission controls", fn: testControls },
     { name: "cookies", fn: testCookies },
     { name: "arrow keys", fn: testMoves },
+    { name: "grid", fn: testGrid },
     { name: "site", fn: testSite },
   ];
   await runTests("huneTools.test.ts", tests);

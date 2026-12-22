@@ -233,6 +233,10 @@ const DICTS: Record<string, Dict> = {
     "Add extensions": "Ajouter des extensions",
     "Pin to the toolbar": "Épingler dans la barre",
     "Unpin from the toolbar": "Retirer de la barre",
+    "Forget this site (history, permissions)…":
+      "Oublier ce site (historique, autorisations)…",
+    "Forget: the site will ask again next time":
+      "Oublier : le site redemandera la prochaine fois",
   },
   es: {
     "Sidebar position": "Posición de la barra lateral",
@@ -461,6 +465,10 @@ const DICTS: Record<string, Dict> = {
     "Add extensions": "Añadir extensiones",
     "Pin to the toolbar": "Fijar en la barra",
     "Unpin from the toolbar": "Quitar de la barra",
+    "Forget this site (history, permissions)…":
+      "Olvidar este sitio (historial, permisos)…",
+    "Forget: the site will ask again next time":
+      "Olvidar: el sitio volverá a preguntar la próxima vez",
   },
   de: {
     "Sidebar position": "Position der Seitenleiste",
@@ -685,6 +693,10 @@ const DICTS: Record<string, Dict> = {
     "Add extensions": "Erweiterungen hinzufügen",
     "Pin to the toolbar": "An die Leiste anheften",
     "Unpin from the toolbar": "Von der Leiste lösen",
+    "Forget this site (history, permissions)…":
+      "Diese Website vergessen (Chronik, Berechtigungen)…",
+    "Forget: the site will ask again next time":
+      "Vergessen: Die Website fragt beim nächsten Mal erneut",
   },
   it: {
     "Sidebar position": "Posizione della barra laterale",
@@ -911,6 +923,10 @@ const DICTS: Record<string, Dict> = {
     "Add extensions": "Aggiungi estensioni",
     "Pin to the toolbar": "Fissa nella barra",
     "Unpin from the toolbar": "Togli dalla barra",
+    "Forget this site (history, permissions)…":
+      "Dimentica questo sito (cronologia, permessi)…",
+    "Forget: the site will ask again next time":
+      "Dimentica: il sito lo chiederà di nuovo la prossima volta",
   },
   pt: {
     "Sidebar position": "Posição da barra lateral",
@@ -1134,6 +1150,10 @@ const DICTS: Record<string, Dict> = {
     "Add extensions": "Adicionar extensões",
     "Pin to the toolbar": "Fixar na barra",
     "Unpin from the toolbar": "Desafixar da barra",
+    "Forget this site (history, permissions)…":
+      "Esquecer este site (histórico, permissões)…",
+    "Forget: the site will ask again next time":
+      "Esquecer: o site vai perguntar de novo na próxima vez",
   },
   ru: {
     "Sidebar position": "Положение боковой панели",
@@ -1365,6 +1385,10 @@ const DICTS: Record<string, Dict> = {
     "Add extensions": "Добавить расширения",
     "Pin to the toolbar": "Закрепить на панели",
     "Unpin from the toolbar": "Открепить от панели",
+    "Forget this site (history, permissions)…":
+      "Забыть этот сайт (история, разрешения)…",
+    "Forget: the site will ask again next time":
+      "Забыть: сайт спросит снова в следующий раз",
   },
   zh: {
     "Sidebar position": "侧边栏位置",
@@ -1588,6 +1612,8 @@ const DICTS: Record<string, Dict> = {
     "Add extensions": "添加更多扩展",
     "Pin to the toolbar": "固定到工具栏",
     "Unpin from the toolbar": "从工具栏取消固定",
+    "Forget this site (history, permissions)…": "忘记此网站（历史记录、权限）…",
+    "Forget: the site will ask again next time": "忘记：下次网站会再次询问",
   },
   ja: {
     "Sidebar position": "サイドバーの位置",
@@ -1811,6 +1837,10 @@ const DICTS: Record<string, Dict> = {
     "Add extensions": "拡張機能を探す",
     "Pin to the toolbar": "ツールバーにピン留め",
     "Unpin from the toolbar": "ツールバーから外す",
+    "Forget this site (history, permissions)…":
+      "このサイトを忘れる（履歴、許可）…",
+    "Forget: the site will ask again next time":
+      "忘れる：次回サイトが再び確認します",
   },
   ko: {
     "Sidebar position": "사이드바 위치",
@@ -2034,6 +2064,9 @@ const DICTS: Record<string, Dict> = {
     "Add extensions": "확장 기능 찾기",
     "Pin to the toolbar": "도구 모음에 고정",
     "Unpin from the toolbar": "도구 모음에서 고정 해제",
+    "Forget this site (history, permissions)…": "이 사이트 잊기(기록, 권한)…",
+    "Forget: the site will ask again next time":
+      "잊기: 다음에 사이트가 다시 묻습니다",
   },
   hi: {
     "Sidebar position": "साइडबार की स्थिति",
@@ -2257,6 +2290,8 @@ const DICTS: Record<string, Dict> = {
     "Add extensions": "और एक्सटेंशन जोड़ें",
     "Pin to the toolbar": "टूलबार पर पिन करें",
     "Unpin from the toolbar": "टूलबार से अनपिन करें",
+    "Forget this site (history, permissions)…": "यह साइट भूलें (इतिहास, अनुमतियाँ)…",
+    "Forget: the site will ask again next time": "भूलें: अगली बार साइट फिर से पूछेगी",
   },
   ar: {
     "Sidebar position": "موضع الشريط الجانبي",
@@ -2492,6 +2527,10 @@ const DICTS: Record<string, Dict> = {
     "Add extensions": "إضافة امتدادات",
     "Pin to the toolbar": "تثبيت في شريط الأدوات",
     "Unpin from the toolbar": "إلغاء التثبيت من شريط الأدوات",
+    "Forget this site (history, permissions)…":
+      "نسيان هذا الموقع (السجل، الأذونات)…",
+    "Forget: the site will ask again next time":
+      "نسيان: سيسأل الموقع مرة أخرى في المرة القادمة",
   },
 };
 
