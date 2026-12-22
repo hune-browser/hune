@@ -734,12 +734,17 @@ jobs:
           name: hune-qa-check
           path: gecko/_dist/hune-qa
 
+      # One folder per shard, never overwritten into one another: a result
+      # file written by two jobs fails the merge (#209).
       - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           pattern: hune-qa-shard-*
-          path: gecko/_dist/hune-qa
-          merge-multiple: true
+          path: gecko/_dist/hune-qa-shards
+
+      - name: Merge the shards
+        id: merge
+        run: deno run -A hune/qa.ts merge-shards _dist/hune-qa-shards --out "$QA"
 
       # Also writes the job summary: failures, flaky checks, slowest.
       - name: Report
@@ -757,7 +762,13 @@ jobs:
 
       - name: Fail when a check failed
         if: ${{ always() && steps.report.outcome != 'success' }}
+        env:
+          MERGE: ${{ steps.merge.outcome }}
         run: |
+          if [ "$MERGE" = "failure" ]; then
+            echo "::error::the shards could not be merged: two jobs wrote the same result file (#209), see the 'Merge the shards' step; no check result was read"
+            exit 1
+          fi
           echo "at least one check failed (twice, when run again alone): see the summary and qa-report.json in the hune-qa artifact"
           exit 1
 

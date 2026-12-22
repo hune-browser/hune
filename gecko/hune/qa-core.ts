@@ -91,6 +91,62 @@ export function huneErrors(errors: ConsoleError[]): ConsoleError[] {
 /** A QA run (the CI job, installer step included) lasts well under this. */
 export const RUN_MAX_AGE_MS = 6 * 3600_000;
 
+/**
+ * Copies the files of every shard's artifact (one folder each) into `out`,
+ * and throws when two artifacts, or an artifact and `out`, carry a result
+ * file of the same name: a file written twice is overwritten, and a shorter
+ * one landing last leaves trailing bytes in the JSON (#209).
+ */
+export function mergeShardArtifacts(shards: string, out: string): number {
+  try {
+    Deno.statSync(shards);
+  } catch {
+    return 0;
+  }
+  const owners = new Map<string, string>();
+  for (const e of Deno.readDirSync(out)) {
+    if (e.isFile && RESULT_FILE.test(e.name)) {
+      owners.set(e.name, "the steps job");
+    }
+  }
+  const twice: string[] = [];
+  const copies: [string, string][] = [];
+  const dirs = [...Deno.readDirSync(shards)].filter((d) => d.isDirectory)
+    .map((d) => d.name).sort();
+  for (const dir of dirs) {
+    for (const e of walk(path.join(shards, dir))) {
+      if (RESULT_FILE.test(e)) {
+        const other = owners.get(e);
+        if (other) twice.push(`${e} (${other} and ${dir})`);
+        owners.set(e, dir);
+      }
+      copies.push([path.join(shards, dir, e), path.join(out, e)]);
+    }
+  }
+  if (twice.length) {
+    throw new Error(
+      `result files written by two jobs, each check must run in exactly one: ${
+        twice.join(", ")
+      }`,
+    );
+  }
+  for (const [from, to] of copies) {
+    Deno.mkdirSync(path.dirname(to), { recursive: true });
+    Deno.copyFileSync(from, to);
+  }
+  return copies.length;
+}
+
+const RESULT_FILE = /^(qa|step)-.+\.json$/;
+
+function* walk(root: string, rel = ""): Generator<string> {
+  for (const e of Deno.readDirSync(path.join(root, rel))) {
+    const r = rel ? `${rel}/${e.name}` : e.name;
+    if (e.isDirectory) yield* walk(root, r);
+    else if (e.isFile) yield r;
+  }
+}
+
 /** Merges qa-*.json and step-*.json of a folder into one report. */
 export function mergeReport(
   dir: string,

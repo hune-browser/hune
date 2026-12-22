@@ -361,6 +361,7 @@ import {
   type Finding,
   measuredWeights,
   mergeReport,
+  mergeShardArtifacts,
   openTab,
   OUT,
   poll,
@@ -751,6 +752,11 @@ async function runStep(
 
 async function main(): Promise<void> {
   Deno.mkdirSync(OUT, { recursive: true });
+  if (Deno.args[0] === "merge-shards") {
+    const n = mergeShardArtifacts(path.resolve(Deno.args[1]), OUT);
+    console.log(`[qa] merged ${n} file(s) from ${Deno.args[1]}`);
+    Deno.exit(0);
+  }
   if (Deno.args[0] === "report") {
     const report = mergeReport(OUT);
     Deno.writeTextFileSync(
