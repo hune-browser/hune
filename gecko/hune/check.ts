@@ -123,6 +123,7 @@ const STEPS: [string, string[]][] = [
   ["health gate tests", ["test", "-A", "hune/health-gate_test.ts"]],
   ["browser bench tests", ["test", "-A", "hune/bench-browsers_test.ts"]],
   ["aged profile tests", ["test", "-A", "hune/perf-aged-profile_test.ts"]],
+  ["endurance tests", ["test", "-A", "hune/perf-endurance_test.ts"]],
   ["visual tests", [
     "test",
     "-A",

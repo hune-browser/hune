@@ -202,6 +202,10 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
     '"taskkill"': "stops the bench browsers",
   },
   "prefcheck.ts": { '"deno"': "runs deno" },
+  "perf-endurance.ts": {
+    '"powershell"':
+      "reads the handle count of the bench browser's processes and the machine's load",
+  },
   "qa-packs.ts": { '"pwsh"': "lists loaded DLLs" },
   "qa-rc13.ts": {
     '"powershell"': "moves and clicks the cursor (user32), CI runner only",

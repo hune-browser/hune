@@ -396,7 +396,9 @@ export interface Browser {
   hune: boolean;
 }
 
-function prefsOf(b: Browser): Record<string, string | number | boolean> {
+export function prefsOf(
+  b: Browser,
+): Record<string, string | number | boolean> {
   return {
     "browser.shell.checkDefaultBrowser": false,
     "browser.startup.page": 3,
@@ -422,7 +424,7 @@ function prefsOf(b: Browser): Record<string, string | number | boolean> {
   };
 }
 
-async function open(
+export async function open(
   bin: string,
   b: Browser,
   profile: string,
@@ -438,7 +440,7 @@ async function open(
   return s;
 }
 
-async function run<T>(
+export async function run<T>(
   s: Session,
   script: string,
   args: unknown[] = [],

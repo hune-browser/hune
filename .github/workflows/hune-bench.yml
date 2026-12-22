@@ -21,13 +21,21 @@ on:
         type: string
         default: "v1.0.0"
       hune_run:
-        description: "With aged: take Hune from this Windows build run (id) instead of the release"
+        description: "With aged or endurance: take Hune from this Windows build run (id) instead of the release"
         type: string
         default: ""
       aged:
         description: "Aged profiles (issue 203) instead of the browser bench"
         type: boolean
         default: false
+      endurance:
+        description: "Long uptime (issue 203) instead of the browser bench"
+        type: boolean
+        default: false
+      minutes:
+        description: "With endurance: minutes per browser"
+        type: string
+        default: "45"
       rounds:
         description: "Rounds per browser"
         type: string
@@ -48,7 +56,7 @@ concurrency:
 
 jobs:
   bench:
-    if: ${{ !inputs.aged }}
+    if: ${{ !inputs.aged && !inputs.endurance }}
     runs-on: windows-latest
     timeout-minutes: 180
     strategy:
@@ -269,4 +277,80 @@ jobs:
         with:
           name: hune-perf-aged
           path: gecko/_dist/aged/
+          if-no-files-found: warn
+
+  # Long uptime (issue #203): an accelerated day of tabs, navigations, sleeps,
+  # wakes and space switches, sampled every few minutes, on Hune and on the
+  # Firefox of Hune's own runtime (same engine: what grows in Hune only is
+  # Hune's). Dispatch with endurance = true. Method: gecko/docs/light.md,
+  # "Long uptime".
+  endurance:
+    if: ${{ inputs.endurance }}
+    runs-on: windows-latest
+    timeout-minutes: 200
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: gecko
+    env:
+      HUNE_TAG: ${{ inputs.hune_tag || 'v1.0.0' }}
+      HUNE_RUN: ${{ inputs.hune_run }}
+      MINUTES: ${{ inputs.minutes || '45' }}
+      BENCH: C:\bench
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Keep line endings as committed
+        working-directory: .
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: gecko
+          persist-credentials: false
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+
+      - name: Install dependencies
+        run: deno install
+
+      - name: Get Hune
+        run: |
+          New-Item -ItemType Directory -Force "$env:BENCH\dl\hune", "$env:BENCH\hune" | Out-Null
+          if ($env:HUNE_RUN) {
+            gh run download $env:HUNE_RUN -R ${{ github.repository }} -p '*portable*' -D "$env:BENCH\dl\hune"
+          } else {
+            gh release download $env:HUNE_TAG -R ${{ github.repository }} -p '*portable.zip' -D "$env:BENCH\dl\hune"
+          }
+          $zip = Get-ChildItem "$env:BENCH\dl\hune" -Recurse -File -Filter *portable*.zip | Select-Object -First 1
+          Expand-Archive $zip.FullName "$env:BENCH\hune"
+          $exe = Get-ChildItem "$env:BENCH\hune" -Recurse -Filter hune.exe | Select-Object -First 1
+          if (-not $exe) { throw "hune.exe not in $($zip.Name)" }
+          $v = ((Get-Content (Join-Path $exe.DirectoryName application.ini)) | Select-String '^Version=(.+)$').Matches.Groups[1].Value
+          if (-not $v) { throw "no runtime version in application.ini" }
+          "HUNE_DIR=$($exe.DirectoryName)" >> $env:GITHUB_ENV
+          "RUNTIME_VERSION=$v" >> $env:GITHUB_ENV
+
+      - name: Get the Firefox of Hune's runtime
+        run: |
+          $setup = "$env:BENCH\dl\firefox-setup.exe"
+          Invoke-WebRequest "https://download.mozilla.org/?product=firefox-$env:RUNTIME_VERSION-SSL&os=win64&lang=en-US" -OutFile $setup
+          $sig = Get-AuthenticodeSignature $setup
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Mozilla') { throw "Firefox installer signature: $($sig.Status)" }
+          $p = Start-Process $setup -ArgumentList '/S', "/InstallDirectoryPath=$env:BENCH\firefox" -Wait -PassThru
+          if ($p.ExitCode) { throw "Firefox installer exit $($p.ExitCode)" }
+          "FIREFOX_EXE=$env:BENCH\firefox\firefox.exe" >> $env:GITHUB_ENV
+
+      - name: Long uptime
+        run: |
+          deno run -A hune/perf-endurance.ts --hune $env:HUNE_DIR --exe "firefox=$env:FIREFOX_EXE" --minutes $env:MINUTES --out _dist/endurance
+          "## Long uptime, Hune $(if ($env:HUNE_RUN) { "run $env:HUNE_RUN" } else { $env:HUNE_TAG }) and Firefox $env:RUNTIME_VERSION, GitHub Windows runner, $env:MINUTES min each" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          Get-Content _dist/endurance/results.md | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: hune-perf-endurance
+          path: gecko/_dist/endurance/
           if-no-files-found: warn
