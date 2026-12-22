@@ -54,3 +54,40 @@ Deno.test("media: countNear counts the pixels close to a colour", () => {
   assertEquals(countNear(img, 0, 0, 4, [224, 118, 58]), 2);
   assertEquals(countNear(img, 0, 0, 4, [0, 182, 240]), 1);
 });
+
+Deno.test("media: the colours written in pages.css are still tokens.css's", () => {
+  const tokens = Deno.readTextFileSync(
+    new URL("./chrome/theme/tokens.css", import.meta.url),
+  );
+  const [day, night] = tokens.split(':root[hune-theme="night"] {');
+  const media = css.slice(css.indexOf("/* Media: a page's video"));
+  for (
+    const [block, token, value] of [
+      [day, "--dusk", "#E0763A"],
+      [day, "--sp-dusk", "#F3D2BC"],
+      [day, "--bg", "#FBF6EE"],
+      [night, "--surface", "#1A1720"],
+      [night, "--text", "#F3EADF"],
+    ] as const
+  ) {
+    assert(block.includes(`${token}: ${value};`), `${token} is not ${value}`);
+    assert(media.includes(value), `${value} is not in the media rules`);
+  }
+});
+
+Deno.test("media: the controls and the player keep the system colours in forced colours", () => {
+  const media = css.slice(css.indexOf("/* Media: a page's video"));
+  const controls = media.indexOf('.videocontrols[role="none"] .controlBar');
+  assert(
+    media.lastIndexOf("@media not (forced-colors: active) {", controls) !==
+      -1,
+  );
+  const player = media.slice(
+    media.indexOf("pictureinpicture/player.xhtml"),
+    media.indexOf("/* The PDF viewer"),
+  );
+  assert(
+    player.indexOf("@media not (forced-colors: active) {") <
+      player.indexOf("#close, #unpip {"),
+  );
+});

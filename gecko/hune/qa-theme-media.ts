@@ -130,21 +130,28 @@ const ROUTES: Record<string, () => Response> = {
  * (the PDF viewer can load in another one, which discards the browsing
  * context Marionette was on: the tab's new handle is the last one).
  */
-async function openSettled(m: MarionetteClient, url: string): Promise<void> {
+async function openSettled(
+  m: MarionetteClient,
+  url: string,
+): Promise<string | null> {
   await openTab(m, url);
+  let last: string | null = null;
   for (let i = 0; i < 20; i++) {
     await sleep(500);
     try {
       if (await m.executeScript("return document.readyState;") === "complete") {
-        return;
+        return null;
       }
-    } catch {
+    } catch (e) {
+      // Kept for the report if the page never settles.
+      last = String(e);
       const handles: string[] = await m.send("WebDriver:GetWindowHandles");
       await m.send("WebDriver:SwitchToWindow", {
         handle: handles[handles.length - 1],
       });
     }
   }
+  return last ?? "the page never reached readyState complete";
 }
 
 /** theme-media: video controls, picture-in-picture and PDF, day and night. */
@@ -269,7 +276,7 @@ export async function checkThemeMedia(
         }
 
         // The PDF viewer.
-        await openSettled(s.m, base + "/dunes.pdf");
+        const opened = await openSettled(s.m, base + "/dunes.pdf");
         const pdf = await poll(
           () =>
             s.m.executeScript(
@@ -293,7 +300,13 @@ export async function checkThemeMedia(
           ? { bar: "rgb(255, 250, 243)", body: "rgb(243, 231, 214)" }
           : { bar: "rgb(26, 23, 32)", body: "rgb(14, 12, 17)" };
         if (!pdf) {
-          fault(theme, "PDF viewer", "the PDF did not open in the viewer");
+          fault(
+            theme,
+            "PDF viewer",
+            `the PDF was never shown in the viewer${
+              opened ? `: ${opened}` : ""
+            }`,
+          );
         } else if (pdf.bar !== want.bar || pdf.body !== want.body) {
           fault(
             theme,

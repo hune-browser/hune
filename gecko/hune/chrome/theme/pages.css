@@ -324,24 +324,33 @@
  * engine draws in the page, which a user sheet reaches; .videocontrols with
  * role="none" is their root, so a page's own markup is not touched. Over a
  * video the controls stay dark, day and night: the bar in Hune's night,
- * the progress in dusk. Measured by the QA check `theme-media`. */
-.videocontrols[role="none"] .controlBar {
-  background-color: rgba(18, 16, 22, .82) !important;
-}
-.videocontrols[role="none"] .progressBar::-moz-progress-bar {
-  background-color: #E0763A !important;
-}
-.videocontrols[role="none"] :is(.scrubber, .volumeControl):hover::-moz-range-thumb {
-  background-color: #F0A070 !important;
-}
-.videocontrols[role="none"] :is(.scrubber, .volumeControl):active::-moz-range-thumb {
-  background-color: #C8632B !important;
-}
-.videocontrols[role="none"] .textTrackList > .textTrackItem[aria-checked="true"] {
-  color: #F3D2BC !important;
-}
-.videocontrols[role="none"] .clickToPlay {
-  background-color: rgba(18, 16, 22, .85) !important;
+ * the progress in dusk. Skipped in forced colours (high contrast) so the
+ * system colours stay. These documents do not have the window's tokens
+ * (tokens.css is the browser window's), so the values are written here, as
+ * in the rest of this file: tokens.css's --dusk #E0763A, --sp-dusk
+ * #F3D2BC, --bg #FBF6EE and the night --surface #1A1720 and --text
+ * #F3EADF (theme_media_test.ts fails if one of them changes), the night
+ * frame (18, 16, 22), and a lighter and a deeper dusk for the thumb's hover
+ * and press. Measured by the QA check `theme-media`. */
+@media not (forced-colors: active) {
+  .videocontrols[role="none"] .controlBar {
+    background-color: rgba(18, 16, 22, .82) !important;
+  }
+  .videocontrols[role="none"] .progressBar::-moz-progress-bar {
+    background-color: #E0763A !important;
+  }
+  .videocontrols[role="none"] :is(.scrubber, .volumeControl):hover::-moz-range-thumb {
+    background-color: #F0A070 !important;
+  }
+  .videocontrols[role="none"] :is(.scrubber, .volumeControl):active::-moz-range-thumb {
+    background-color: #C8632B !important;
+  }
+  .videocontrols[role="none"] .textTrackList > .textTrackItem[aria-checked="true"] {
+    color: #F3D2BC !important;
+  }
+  .videocontrols[role="none"] .clickToPlay {
+    background-color: rgba(18, 16, 22, .85) !important;
+  }
 }
 
 @-moz-document url("chrome://global/content/pictureinpicture/player.xhtml") {
@@ -350,23 +359,25 @@
     src: url("chrome://hune-fonts/content/RedHatDisplay.ttf") format("truetype");
     font-weight: 300 900;
   }
-  :root {
-    --settings-panel-background-color: #1A1720 !important;
-    --settings-panel-text-color: #F3EADF !important;
-    --scrubber-thumb-background-color: #FBF6EE !important;
-  }
   body, #timestamp, #settings {
     font-family: "Red Hat Display", system-ui, sans-serif !important;
   }
-  #close, #unpip {
-    background-color: rgba(251, 246, 238, .85) !important;
-    border-radius: 12px !important;
-  }
-  #close:is(:hover, :focus-visible), #unpip:is(:hover, :focus-visible) {
-    background-color: #FBF6EE !important;
-  }
-  input[type="range"]::-moz-range-progress {
-    background-color: #E0763A !important;
+  @media not (forced-colors: active) {
+    :root {
+      --settings-panel-background-color: #1A1720 !important;
+      --settings-panel-text-color: #F3EADF !important;
+      --scrubber-thumb-background-color: #FBF6EE !important;
+    }
+    #close, #unpip {
+      background-color: rgba(251, 246, 238, .85) !important;
+      border-radius: 12px !important;
+    }
+    #close:is(:hover, :focus-visible), #unpip:is(:hover, :focus-visible) {
+      background-color: #FBF6EE !important;
+    }
+    input[type="range"]::-moz-range-progress {
+      background-color: #E0763A !important;
+    }
   }
 }
 
