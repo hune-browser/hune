@@ -10,10 +10,12 @@
 // reopening it cannot double them. Closing the last window changes nothing
 // (the session restores it); private windows give and take nothing.
 
+import { WORKSPACE_TAB_ATTRIBUTION_ID } from "../workspaces/utils/workspaces-static-names.ts";
+
 const CLOSED_TOPIC = "sessionstore-closed-objects-changed";
 
+/** A tab's saved state: its space is under the name of the tab's space attribute. */
 export interface ClosedTab {
-  floorpWorkspaceId?: string;
   hidden?: boolean;
   [key: string]: unknown;
 }
@@ -47,11 +49,10 @@ export function windowsToTake(
  * spaces off (`space` null) every tab of a space is shown.
  */
 export function stateToAdd(win: ClosedWindow, space: string | null) {
-  const tabs = (win.tabs ?? []).map((t) =>
-    t.floorpWorkspaceId
-      ? { ...t, hidden: space !== null && t.floorpWorkspaceId !== space }
-      : t
-  );
+  const tabs = (win.tabs ?? []).map((t) => {
+    const id = t[WORKSPACE_TAB_ATTRIBUTION_ID];
+    return id ? { ...t, hidden: space !== null && id !== space } : t;
+  });
   return {
     windows: [{
       tabs,
