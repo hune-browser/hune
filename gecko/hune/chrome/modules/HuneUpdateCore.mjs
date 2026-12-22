@@ -272,6 +272,18 @@ export function savedNotesFor(body, locale) {
 }
 
 /**
+ * A security release: its signed `changes` has a line of type `security`
+ * (a `note: security: ...` line of the tag). The update card says so.
+ * @param {{ changes?: ReleaseChanges }} body
+ * @returns {boolean}
+ */
+export function isSecurityRelease(body) {
+  return Object.values(body.changes?.lines ?? {}).some((list) =>
+    list.some((line) => line.type === "security")
+  );
+}
+
+/**
  * Replay guard: a signed manifest whose `seq` is lower than the highest
  * this install has seen is an older manifest served again (a rollout
  * stopped at 0, then the earlier manifest at 100). Equal is the same

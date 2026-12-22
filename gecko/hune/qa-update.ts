@@ -426,6 +426,9 @@ export async function checkUpdatePopup(
         "hune.onboarding.done": true,
         "hune.onboarding.shown": true,
         "hune.update.baseUrl": base,
+        // The failed-download steps below expect the download at once; the
+        // ask-first step turns this off (the default).
+        "hune.update.auto": true,
         "hune.theme.mode": "day",
         "intl.locale.requested": "en-US",
       },
@@ -547,10 +550,45 @@ export async function checkUpdatePopup(
       bad("Close did not hide the card", "still shown", "visible bug");
     }
 
-    // 3. The good release: progress, then ready.
+    // 3. The good release. First it asks: nothing but the manifest is
+    // fetched until the user says yes (#132); then progress, then ready.
     mode = "good";
     log = [];
-    await exec(`${UPDATE}.check(); return true;`);
+    await exec(
+      `Services.prefs.setBoolPref("hune.update.auto", false); ${UPDATE}.check(); return true;`,
+    );
+    const sOffer = await poll(
+      state,
+      (v) => v?.status === "offered" || v?.status === "failed",
+      60,
+    );
+    await sleep(3000);
+    const cOffer = await card();
+    d.offered = { status: sOffer?.status, card: cOffer, requests: log.length };
+    if (sOffer?.status !== "offered") {
+      bad("a newer release was not offered before downloading", sOffer?.status);
+      return;
+    }
+    if (log.some((x) => x.path !== "hune-release.json")) {
+      bad(
+        "something was downloaded before the user said yes",
+        log.map((x) => x.path),
+      );
+    }
+    if (
+      cOffer?.kind !== "offered" ||
+      !cOffer.buttons.some((b) => b.includes("hune-update-accept"))
+    ) {
+      bad(
+        'the card does not offer "Download and update"',
+        JSON.stringify(cOffer),
+        "visible bug",
+      );
+    }
+    if (cOffer) await shoot("update-offered-day-en");
+    await exec(
+      `document.querySelector("#hune-update-card .hune-update-accept")?.click(); return true;`,
+    );
     const progress: Array<{ value: string; amount: string }> = [];
     let shotDownloading = false;
     const end = Date.now() + 240_000;

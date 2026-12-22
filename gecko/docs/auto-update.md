@@ -65,7 +65,21 @@ on top and why.
 1. Launch, idle: one request for `hune-release.json` under
    `hune.update.baseUrl`. Not newer, refused, offline: nothing on screen
    (one console line).
-2. Newer and signed: the card appears with "Downloading". Only the files
+2. Newer and signed: the card appears and asks first (state `offered`):
+   "Hune <v> is available", "Download it now. It installs when you
+   restart Hune.", with "Later" and "Download and update". Nothing but the
+   manifest has been fetched at this point (test: `update_check_test.ts`,
+   "#132"). A release whose signed `changes` has a `security` line reads
+   "Security update for Hune <v>" with the security wording instead. The
+   main menu button gets its dot and an entry "Update available, download
+   it" as soon as a release is offered; "Later" hides the card until the
+   next launch and the entry stays. Settings > General > Updates has
+   "Download updates without asking" (`hune.update.auto`, off by default):
+   on, the offer step is skipped and the download starts by itself; the yes
+   is kept per version (`hune.update.accepted`), so the staged files are
+   checked again at the next launch without asking a second time;
+   "Check for updates automatically" (`hune.update.enabled`) off checks
+   nothing. After the yes the card says "Downloading", and only the files
    that differ from the install folder are fetched (next section).
 3. Every file checked: the card says "ready". Nothing else happens. The
    update waits for the user, across launches if need be (the staged files
