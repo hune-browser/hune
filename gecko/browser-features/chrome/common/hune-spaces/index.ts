@@ -15,9 +15,7 @@
 //   name, an icon, a colour, its own cookies or not
 //   mouse wheel over the switcher: previous / next space
 //   icons only: the menu lists the spaces first; a change of space shows
-//   its name beside the mark for a moment (UX 03-3, 10-1)
-//   a tab dragged over the space bar: a stack of the spaces to drop it on
-//   (UX 10-4)
+//   its name at the page's bottom left for a moment (UX 03-3, 10-1)
 // hune.spaces.icons shows each space's icon in place of its dot. The window
 // takes the colour of the current space (looks.ts): a tint of the frame,
 // the glow of the sidebar, the mark of the selected tab.
@@ -71,7 +69,6 @@ function renameSpace(id: string, name: string): void {
 
 const SWITCHER_ID = "hune-spaces";
 const FLASH_ID = "hune-space-flash";
-const TRAY_ID = "hune-spaces-tray";
 
 interface SpaceView {
   id: string;
@@ -104,8 +101,10 @@ export function spaceFlashText(
   return [name, place, keys].filter(Boolean).join(" · ");
 }
 
-/** How long the name stays beside the mark after a change of space, in ms. */
+/** How long the name stays on the page after a change of space, in ms. */
 export const FLASH_MS = 1200;
+/** Its distance from the page card's bottom left corner, in px. */
+const FLASH_INSET_PX = 12;
 
 function spaces(): SpaceView[] {
   const current = selectedWorkspaceID();
@@ -626,9 +625,9 @@ export default class HuneSpaces extends NoraComponentBase {
     }, { passive: false });
 
     // UX 10-1: icons only draws no name; after a change of space (Ctrl+N,
-    // the wheel, a click on the mark) the name and its place show beside the
-    // mark for a moment, then go. Over the page, so the column does not cut
-    // it; a state, not an action: no message at the window's foot.
+    // the wheel, a click on the mark) the name and its place show for a
+    // moment at the bottom left of the page card, on the page (Thomas), then
+    // go. A state, not an action: no message at the window's foot.
     const browserBox = document.getElementById("browser");
     const flash = document.createElement("div");
     flash.id = FLASH_ID;
@@ -647,96 +646,17 @@ export default class HuneSpaces extends NoraComponentBase {
         spaceShortcut(i, mac),
         tr("{n} of {total}"),
       );
-      const b = name.getBoundingClientRect();
+      const card = document.getElementById("tabbrowser-tabbox");
+      if (!card) return;
+      const c = card.getBoundingClientRect();
       const o = browserBox.getBoundingClientRect();
-      const end = document.documentElement.hasAttribute("sidebar-positionend");
-      flash.style.top = `${b.top - o.top + b.height / 2}px`;
-      if (end) {
-        flash.style.left = "";
-        flash.style.right = `${o.right - b.left + 8}px`;
-      } else {
-        flash.style.right = "";
-        flash.style.left = `${b.right - o.left + 8}px`;
-      }
+      flash.style.left = `${c.left - o.left + FLASH_INSET_PX}px`;
+      flash.style.bottom = `${o.bottom - c.bottom + FLASH_INSET_PX}px`;
       flash.hidden = false;
       clearTimeout(flashTimer);
       flashTimer = setTimeout(() => (flash.hidden = true), FLASH_MS);
     };
     let shownSpace: string | null = null;
-
-    // UX 10-4: a tab dragged from the list finds every space in a small
-    // stack over the space bar, each in its colour; dropped on one, it goes
-    // to that space. Nothing is drawn outside a drag.
-    const tray = document.createElement("div");
-    tray.id = TRAY_ID;
-    root.append(tray);
-    const gBrowser = (globalThis as unknown as {
-      gBrowser: {
-        tabContainer: Element;
-        selectedTabs: XULElement[];
-      };
-    }).gBrowser;
-    const strip = gBrowser.tabContainer;
-    let dragged: XULElement[] = [];
-    const endDrag = () => {
-      dragged = [];
-      root.removeAttribute("hune-tab-drag");
-      tray.replaceChildren();
-    };
-    const onDragStart = (e: Event) => {
-      const tab = (e.target as Element | null)?.closest?.(
-        ".tabbrowser-tab",
-      ) as (XULElement & { multiselected?: boolean }) | null;
-      const list = spaces();
-      if (!tab || tab.hasAttribute("pinned") || list.length < 2) return;
-      dragged = tab.multiselected ? [...gBrowser.selectedTabs] : [tab];
-      const all = readLooks();
-      tray.replaceChildren(
-        ...list.map((sp) => {
-          const b = document.createElement("button");
-          b.className = "hune-spaces-drop";
-          b.setAttribute("data-space", sp.id);
-          b.setAttribute("aria-label", sp.name);
-          b.title = sp.name;
-          if (sp.selected) b.setAttribute("aria-current", "true");
-          const look = all[sp.id];
-          if (look) b.style.setProperty("--dot", colorValue(look.color));
-          return b;
-        }),
-      );
-      root.setAttribute("hune-tab-drag", "");
-    };
-    const dropOf = (e: Event) =>
-      (e.target as Element | null)?.closest?.(".hune-spaces-drop") ?? null;
-    const onDragOver = (e: DragEvent) => {
-      const b = dropOf(e);
-      for (const x of tray.querySelectorAll("[hune-over]")) {
-        if (x !== b) x.removeAttribute("hune-over");
-      }
-      if (!b || !dragged.length) return;
-      e.preventDefault();
-      if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
-      b.setAttribute("hune-over", "");
-    };
-    const onDrop = (e: DragEvent) => {
-      const b = dropOf(e);
-      if (!b || !dragged.length) return;
-      e.preventDefault();
-      e.stopPropagation();
-      const id = b.getAttribute("data-space") ?? "";
-      const service = ctx();
-      if (service?.isWorkspaceID(id)) {
-        for (const tab of dragged) {
-          service.tabManagerCtx.moveTabToWorkspace(id, tab);
-        }
-        service.tabManagerCtx.updateTabsVisibility();
-      }
-      endDrag();
-    };
-    strip.addEventListener("dragstart", onDragStart, true);
-    strip.addEventListener("dragend", endDrag, true);
-    tray.addEventListener("dragover", onDragOver as EventListener);
-    tray.addEventListener("drop", onDrop as EventListener);
 
     const dispose = createRoot((dispose) => {
       createEffect(() => {
@@ -875,8 +795,6 @@ export default class HuneSpaces extends NoraComponentBase {
     onCleanup(() => {
       clearTimeout(flashTimer);
       flash.remove();
-      strip.removeEventListener("dragstart", onDragStart, true);
-      strip.removeEventListener("dragend", endDrag, true);
       globalThis.removeEventListener("TabSelect", onTabSelect);
       globalThis.removeEventListener(SPACES_SETUP_EVENT, onSetup);
       globalThis.removeEventListener(EDIT_EVENT, onEditRequest);

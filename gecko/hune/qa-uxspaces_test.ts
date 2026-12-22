@@ -14,8 +14,8 @@ const spaces: SpacesRead = {
   flash: {
     shown: true,
     text: "Work · 2 of 3 · Ctrl+2",
-    box: box(60, 580, 180, 606),
-    mark: box(8, 578, 40, 610),
+    box: box(60, 846, 180, 872),
+    card: box(48, 44, 1432, 884),
   },
   flashLater: false,
   wheel: { moved: 1, flash: true },
@@ -26,14 +26,14 @@ const spaces: SpacesRead = {
     keys: ["Ctrl+1", "Ctrl+2", "Ctrl+3"],
     picked: true,
   },
-  drag: { tray: 3, accepted: true, moved: true, after: false },
+  stack: false,
 };
 
 Deno.test("spacesFaults: the new space bar passes, today's does not", () => {
   assertEquals(spacesFaults(spaces), []);
   const old: SpacesRead = {
     ...spaces,
-    flash: { shown: false, text: "", box: null, mark: null },
+    flash: { shown: false, text: "", box: null, card: null },
     wheel: { moved: 1, flash: false },
     menu: {
       first: "hune-spaces-edit",
@@ -42,9 +42,17 @@ Deno.test("spacesFaults: the new space bar passes, today's does not", () => {
       keys: [],
       picked: false,
     },
-    drag: { tray: 0, accepted: false, moved: false, after: false },
+    stack: true,
   };
-  assertEquals(spacesFaults(old).length, 10);
+  assertEquals(spacesFaults(old).length, 8);
+  // The first draft of #312: the name beside the mark, in the column.
+  const beside = spacesFaults({
+    ...spaces,
+    flash: { ...spaces.flash, box: box(45, 860, 182, 888) },
+  });
+  assertEquals(beside, [
+    "the name is not at the page card's bottom left, on the page",
+  ]);
 });
 
 const peek: PeekRead = {

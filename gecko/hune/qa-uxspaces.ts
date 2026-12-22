@@ -4,12 +4,12 @@
 // Thomas accepted on 2026-12-22 (pages 03, 04 and 10 of the UX review).
 //   sidebar-ux-spaces  icons only, three spaces: a change of space (Ctrl+N
 //                      or the wheel over the space bar) shows the space's
-//                      name and place beside the mark for a moment, then
-//                      it goes; the wheel moves one space per notch; the
-//                      space menu starts with "New space…" and, in icons
-//                      only, lists the spaces (current one checked, Ctrl+N);
-//                      a tab dragged over the space bar finds a stack of the
-//                      spaces and dropped on one goes to it.
+//                      name and place at the page card's bottom left, on
+//                      the page, for a moment, then it goes; the wheel
+//                      moves one space per notch; the space menu starts
+//                      with "New space…" and, in icons only, lists the
+//                      spaces (current one checked, Ctrl+N); no stack of
+//                      spaces for a dragged tab (Thomas dropped 10-4).
 //   compact-ux-peek    compact mode, the sidebar hidden: a menu opened
 //                      outside the sidebar does not keep the peek out;
 //                      one opened from the sidebar does; Escape, a click on
@@ -45,7 +45,8 @@ type Box = { l: number; t: number; r: number; b: number };
 export interface SpacesRead {
   error?: string;
   expanded: boolean;
-  flash: { shown: boolean; text: string; box: Box | null; mark: Box | null };
+  /** The name shown, and the page card it sits on. */
+  flash: { shown: boolean; text: string; box: Box | null; card: Box | null };
   flashLater: boolean;
   wheel: { moved: number; flash: boolean };
   menu: {
@@ -55,7 +56,8 @@ export interface SpacesRead {
     keys: string[];
     picked: boolean;
   };
-  drag: { tray: number; accepted: boolean; moved: boolean; after: boolean };
+  /** Whether a stack of spaces exists by the space bar (10-4, dropped). */
+  stack: boolean;
 }
 
 export function spacesFaults(x: SpacesRead): string[] {
@@ -63,13 +65,17 @@ export function spacesFaults(x: SpacesRead): string[] {
   const out: string[] = [];
   if (x.expanded) return ["the sidebar is not icons only"];
   const f = x.flash;
-  if (!f.shown) out.push("a change of space shows no name beside the mark");
+  if (!f.shown) out.push("a change of space shows no name on the page");
   else {
     if (!/Work/.test(f.text) || !/2/.test(f.text) || !/3/.test(f.text)) {
       out.push(`the name shown is "${f.text}", not Work, 2 of 3`);
     }
-    if (f.box && f.mark && f.box.l < f.mark.r) {
-      out.push("the name covers the mark");
+    const b = f.box, c = f.card;
+    if (
+      !b || !c || b.l < c.l || b.b > c.b || b.l - c.l > FLASH_NEAR_PX ||
+      c.b - b.b > FLASH_NEAR_PX
+    ) {
+      out.push("the name is not at the page card's bottom left, on the page");
     }
   }
   if (x.flashLater) out.push("the name is still shown 1.8 s later");
@@ -87,13 +93,12 @@ export function spacesFaults(x: SpacesRead): string[] {
     out.push(`the spaces' keys are ${m.keys.join(",")}`);
   }
   if (!m.picked) out.push("a space picked in the menu is not opened");
-  const d = x.drag;
-  if (d.tray !== 3) out.push(`a dragged tab finds ${d.tray} spaces, not 3`);
-  if (!d.accepted) out.push("a space does not accept the dragged tab");
-  if (!d.moved) out.push("a tab dropped on a space is not moved to it");
-  if (d.after) out.push("the stack of spaces stays after the drag");
+  if (x.stack) out.push("a stack of spaces is drawn by the space bar");
   return out;
 }
+
+/** How far from the page card's bottom left corner the name may sit, in px. */
+export const FLASH_NEAR_PX = 24;
 
 const SETUP_SPACES = `
   return (async () => {
@@ -118,7 +123,7 @@ const READ_SPACES = `
     await wait(400);
     const second = f.getSelectedWorkspaceID();
     const el = document.getElementById("hune-space-flash");
-    const flash = { shown: shown(), text: el?.textContent ?? "", box: box(el), mark: box(document.querySelector("#hune-spaces .hune-spaces-name")) };
+    const flash = { shown: shown(), text: el?.textContent ?? "", box: box(el), card: box(document.getElementById("tabbrowser-tabbox")) };
     await wait(1800);
     const flashLater = shown();
     // One notch of a mouse wheel (3 lines), then a touchpad's small steps.
@@ -148,25 +153,8 @@ const READ_SPACES = `
     const m = { first: firstOther?.id ?? "", picks: picks.length,
       checked: picks.filter((p) => p.getAttribute("checked") === "true").length,
       keys: picks.map((p) => p.getAttribute("acceltext") ?? ""), picked: !!wantId && f.getSelectedWorkspaceID() === wantId };
-    await wait(1800);
-    // A tab dragged to the space bar.
-    const tab = gBrowser.addTrustedTab("data:text/html,<title>Moved</title>moved", { inBackground: true });
-    await wait(1200);
-    const dt = new DataTransfer();
-    dt.mozSetDataAt("application/x-moz-tabbrowser-tab", tab, 0);
-    tab.dispatchEvent(new DragEvent("dragstart", { bubbles: true, cancelable: true, dataTransfer: dt }));
-    await wait(300);
-    const tray = [...document.querySelectorAll("#hune-spaces-tray .hune-spaces-drop")].filter((b) => b.getBoundingClientRect().height > 0);
-    const goal = tray.find((b) => b.getAttribute("data-space") !== f.getSelectedWorkspaceID());
-    const over = new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer: dt });
-    goal?.dispatchEvent(over);
-    goal?.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dt }));
-    tab.dispatchEvent(new DragEvent("dragend", { bubbles: true, cancelable: true, dataTransfer: dt }));
-    await wait(400);
-    const after = [...document.querySelectorAll("#hune-spaces-tray .hune-spaces-drop")].some((b) => b.getBoundingClientRect().height > 0);
-    const drag = { tray: tray.length, accepted: over.defaultPrevented,
-      moved: !!goal && tab.getAttribute("floorpWorkspaceId") === goal.getAttribute("data-space"), after };
-    return { expanded, flash, flashLater, wheel, menu: m, drag };
+    const stack = !!document.getElementById("hune-spaces-tray");
+    return { expanded, flash, flashLater, wheel, menu: m, stack };
   })();`;
 
 export async function checkUxSpaces(

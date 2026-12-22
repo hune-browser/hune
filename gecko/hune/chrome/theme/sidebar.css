@@ -874,12 +874,12 @@
   display: block;
 }
 
-/* UX 10-1: icons only, after a change of space, its name and place beside
-   the mark for a moment (hune-spaces/index.ts places it over the page). */
+/* UX 10-1: icons only, after a change of space, its name and place for a
+   moment at the bottom left of the page card, on the page
+   (hune-spaces/index.ts places it). */
 :root[hune-theme] #hune-space-flash {
   position: absolute;
   z-index: 20;
-  transform: translateY(-50%);
   padding: 6px 10px;
   border-radius: var(--r-sm);
   background: var(--hune-panel);
@@ -910,54 +910,6 @@
   border-radius: 50%;
   background: var(--dot, var(--hune-muted));
   vertical-align: 1px;
-}
-
-/* UX 10-4: while a tab is dragged, the spaces stand in a small stack over
-   the space bar, 32 px each in their colour; nothing is drawn otherwise. */
-:root[hune-theme] #hune-spaces {
-  position: relative;
-}
-
-:root[hune-theme] #hune-spaces-tray {
-  display: none;
-}
-
-:root[hune-theme] #hune-spaces[hune-tab-drag] #hune-spaces-tray {
-  display: flex;
-  flex-direction: column-reverse;
-  gap: var(--s-1);
-  position: absolute;
-  z-index: 7;
-  bottom: calc(100% + var(--s-1));
-  inset-inline-start: 0;
-  padding: var(--s-1);
-  border-radius: var(--r-control);
-  background: var(--hune-panel);
-  box-shadow: var(--shadow-2);
-}
-
-:root[hune-theme] #hune-spaces .hune-spaces-drop {
-  display: grid;
-  place-items: center;
-  width: var(--h-md);
-  height: var(--h-md);
-  border-radius: var(--r-sm);
-}
-
-:root[hune-theme] #hune-spaces .hune-spaces-drop::before {
-  content: "";
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--dot, var(--hune-muted));
-}
-
-:root[hune-theme] #hune-spaces .hune-spaces-drop[aria-current="true"] {
-  box-shadow: inset 0 0 0 1.5px var(--dot, var(--hune-muted));
-}
-
-:root[hune-theme] #hune-spaces .hune-spaces-drop[hune-over] {
-  background: var(--hune-press);
 }
 
 /* RC12 (Thomas): the container's name next to the address: the space's
