@@ -35,10 +35,12 @@
 //                 there with its tabs at their last address (O2); RC5's
 //                 kept folders open once as plain folders.
 
+import * as path from "@std/path";
 import type { MarionetteClient } from "../tools/src/browser_connector.ts";
 import {
   type Finding,
   finding,
+  OUT,
   poll,
   quit,
   type Session,
@@ -774,7 +776,7 @@ export async function checkUndoToast(
          const toast = document.getElementById("hune-toast");
          return { toast: !!toast && !toast.classList.contains("closing"),
            text: toast?.querySelector(".hune-toast-text")?.textContent ?? "",
-           pos: toast ? (() => { const r = toast.getBoundingClientRect(); return { right: Math.round(innerWidth - r.right), bottom: Math.round(innerHeight - r.bottom) }; })() : null };
+           pos: toast ? (() => { const r = toast.getBoundingClientRect(); const c = document.getElementById("tabbrowser-tabbox").getBoundingClientRect(); return { offCentre: Math.round((r.left + r.right) / 2 - (c.left + c.right) / 2), gap: Math.round(c.bottom - r.bottom) }; })() : null };
        })();`,
       [base, name],
     );
@@ -793,10 +795,22 @@ export async function checkUndoToast(
     if (!on.toast || on.text !== "Tab closed") {
       fail('no "Tab closed" toast after a close', on, "blocks daily use");
     } else {
-      const pos = on.pos as { right: number; bottom: number };
-      if (pos.right > 60 || pos.bottom > 60) {
-        fail("the toast is not at the bottom right", on, "cosmetic");
+      const pos = on.pos as { offCentre: number; gap: number };
+      if (Math.abs(pos.offCentre) > 8 || pos.gap < 12 || pos.gap > 48) {
+        fail(
+          "the toast is not at the bottom centre of the page card, 24 px up",
+          on,
+          "cosmetic",
+        );
       }
+      try {
+        // Evidence for the pull request: the toast at the card's bottom centre.
+        Deno.mkdirSync(path.join(OUT, "shots"), { recursive: true });
+        await Deno.writeFile(
+          path.join(OUT, "shots", "toast-tab-closed.png"),
+          await m.takeScreenshot({ full: false }),
+        );
+      } catch { /* a shot is evidence, not the check */ }
       const back = await chrome<Record<string, unknown>>(
         m,
         `return (async () => {
