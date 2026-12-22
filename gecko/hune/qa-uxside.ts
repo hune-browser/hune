@@ -3,7 +3,7 @@
 // QA module of hune/qa.ts: the UX pass on the sidebar Thomas accepted on
 // 2026-12-22 (pages 08, 10, 11 and 03 of the UX review).
 //   sidebar-ux-icons     icons only, day: a title "(3) ..." gives a badge at the
-//                bottom left of the favicon (not on the tab in front); a
+//                favicon's top right (not on the tab in front); a
 //                folded folder shows its count at the bottom right of its
 //                tile, inside the column, an open one none; the close chip
 //                answers 4 px above its disc; the "never sleep"
@@ -82,7 +82,7 @@ type Box = { l: number; t: number; r: number; b: number };
 
 export interface IconsRead {
   expanded: boolean;
-  unread: { content: string; left: string; bottom: string } | null;
+  unread: { content: string; right: string; top: string } | null;
   unreadFront: string;
   /** The count, its folder's tile, and the folder's row (its band). */
   folded: { shown: boolean; text: string; box: Box; tile: Box; column: Box };
@@ -103,9 +103,9 @@ export function iconsFaults(x: IconsRead): string[] {
   if (x.expanded) return ["the sidebar is not icons only"];
   if (!x.unread || x.unread.content !== '"3"') {
     out.push(`a "(3) Mail" tab shows no unread badge (${x.unread?.content})`);
-  } else if (x.unread.left !== "-6px" || x.unread.bottom !== "-6px") {
+  } else if (x.unread.right !== "-6px" || x.unread.top !== "-6px") {
     out.push(
-      `the unread badge is not at the favicon's bottom left (left ${x.unread.left}, bottom ${x.unread.bottom})`,
+      `the unread badge is not at the favicon's top right (right ${x.unread.right}, top ${x.unread.top})`,
     );
   }
   if (x.unreadFront !== "none" && x.unreadFront !== "normal") {
@@ -187,7 +187,7 @@ const READ_ICONS = `
     const box = (e) => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
     const pseudo = (tab, which) => getComputedStyle(tab.querySelector(".tab-icon-stack"), which);
     const u = pseudo(x.mail, "::before");
-    const unread = { content: u.content, left: u.left, bottom: u.bottom };
+    const unread = { content: u.content, right: u.right, top: u.top };
     const fs = x.front.querySelector(".tab-icon-stack");
     x.front.setAttribute("hune-unread", "3");
     x.front.style.setProperty("--hune-unread", '"3"');

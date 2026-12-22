@@ -887,9 +887,10 @@
 }
 
 /* UX 08-3: icons only, a title that starts "(3)" (mail, chat) gives a small
-   ink badge at the bottom left of the favicon (hune-tabs/unread.ts): the
-   free corner of rule 8, clear of the close chip and the status badges. Not
-   on the tab in front, which you are reading. */
+   ink badge on the right of the favicon (hune-tabs/unread.ts; Thomas: on the
+   right, like the folder's count): at the top right with the other states,
+   at the bottom right when the sound or sleep badge holds the top. Physical,
+   like them. Not on the tab in front, which you are reading. */
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab[hune-unread]:not([pinned], [selected]) .tab-icon-stack {
   position: relative;
 }
@@ -897,8 +898,8 @@
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab[hune-unread]:not([pinned], [selected]) .tab-icon-stack::before {
   content: var(--hune-unread);
   position: absolute;
-  left: -6px;
-  bottom: -6px;
+  right: -6px;
+  top: -6px;
   z-index: 4;
   box-sizing: border-box;
   min-width: 14px;
@@ -911,6 +912,11 @@
   text-align: center;
   box-shadow: 0 0 0 1.5px var(--hune-frame);
   pointer-events: none;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab[hune-unread]:not([pinned], [selected]):is([soundplaying], [muted], [activemedia-blocked], [pending], [hune-closed]) .tab-icon-stack::before {
+  top: auto;
+  bottom: -6px;
 }
 
 /* RC13 (B7, Thomas): the badges stay drawn above the close chip. */
