@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 //
 // QA module of hune/qa.ts: no control of the navigation covers another
-// (#122, #121, 1.0.4 lot 10). The address in an icons-only sidebar is
-// measured but not judged until its design is chosen (SLIM_PENDING).
+// (#122, #121, 1.0.4 lot 10), and the layout of UX page 15 with the
+// address in the sidebar (page15()).
 //   nav-overlap  in every layout of the address and the top bar (address on
 //                top or in the sidebar; top bar normal, reduced or hidden;
 //                sidebar left or right, full or icons only; compact peeks),
@@ -68,6 +68,7 @@ export const CONTROLS: [string, string][] = [
   ["copy", "#hune-copy-button"],
   ["star", "#star-button-box"],
   ["tools", "#hune-site-tools-button"],
+  ["search", "#hune-sidebar-search"],
   ["menu", "#PanelUI-menu-button"],
   // The first bookmark: the row's own box runs under the sidebar, which
   // rises into its free part (topbar.ts, hune-sidebar-rises).
@@ -156,6 +157,38 @@ export const LAYOUTS: Layout[] = [
     name: "sidebar address, reduced bar, bookmarks",
     prefs: { ...SIDE, ...MARKS, "hune.topbar.mode": "reduced" },
   },
+  { name: "sidebar address, bookmarks", prefs: { ...SIDE, ...MARKS } },
+  {
+    name: "sidebar address, bookmarks, sidebar right",
+    prefs: { ...SIDE, ...MARKS, "sidebar.position_start": false },
+  },
+  {
+    name: "sidebar address, bookmarks, icons only",
+    prefs: { ...SIDE, ...MARKS },
+    iconsOnly: true,
+  },
+  {
+    name: "compact, sidebar address, bookmarks",
+    prefs: { ...SIDE, ...MARKS, "hune.compact.enabled": true },
+  },
+  {
+    name: "compact, sidebar address, sidebar right",
+    prefs: {
+      ...SIDE,
+      "hune.compact.enabled": true,
+      "sidebar.position_start": false,
+    },
+  },
+  {
+    name: "compact full, sidebar address, bookmarks, top bar peeking",
+    prefs: {
+      ...SIDE,
+      ...MARKS,
+      "hune.compact.enabled": true,
+      "hune.compact.mode": "full",
+    },
+    peek: "hune-topbar-peek",
+  },
   {
     name: "compact, sidebar peeking",
     prefs: { "hune.compact.enabled": true },
@@ -184,6 +217,8 @@ export const AFTER_RESTART = [
   "sidebar address, hidden bar",
   "sidebar address, hidden bar, icons only",
   "sidebar address, hidden bar, icons only, sidebar right",
+  "sidebar address, bookmarks",
+  "compact, sidebar address, bookmarks",
   "top, icons only",
 ];
 
@@ -256,6 +291,42 @@ export function overlaps(drawn: Drawn[], slack = 1): string[] {
   return out;
 }
 
+const mid = (r: Rect) => ({ x: (r.l + r.r) / 2, y: (r.t + r.b) / 2 });
+
+/**
+ * UX page 15 with the address in the sidebar (Thomas, 2026-12-22): back,
+ * forward and reload stay in the top bar; the bookmarks share its row; when
+ * the field is away a search button stands for it, on the icons column's
+ * axis when it is in the column.
+ */
+export function page15(
+  drawn: Drawn[],
+  state: { urlbar?: unknown; fieldAway?: unknown; iconsOnly?: unknown },
+): string[] {
+  if (state.urlbar !== "sidebar") return [];
+  const out: string[] = [];
+  const at = (n: string) => drawn.find((d) => d.name === n && d.seen);
+  for (const n of ["back", "forward", "reload"]) {
+    if (at(n)?.column) out.push(`${n} is in the sidebar, not in the top bar`);
+  }
+  const mark = at("bookmark"), nav = at("reload") ?? at("back");
+  if (mark && nav && Math.abs(mid(mark.seen!).y - mid(nav.seen!).y) > 3) {
+    out.push("the bookmarks are not on the top bar's row");
+  }
+  const search = at("search");
+  if (state.fieldAway && !search) {
+    out.push("the field is away and no search button stands for it");
+  }
+  const tabs = at("tabs");
+  if (search?.column && tabs && state.iconsOnly) {
+    const off = Math.abs(mid(search.seen!).x - mid(tabs.seen!).x);
+    if (off > 2) {
+      out.push(`search is ${Math.round(off)} px off the icons column's axis`);
+    }
+  }
+  return out;
+}
+
 /**
  * Chrome script: each control's box and its seen part, clipped by every
  * ancestor that clips (overflow, paint containment) and by the window; null
@@ -301,6 +372,7 @@ const STATE = `
     topbar: root.getAttribute("hune-topbar-mode"),
     right: root.hasAttribute("sidebar-positionend"),
     iconsOnly: !tabs.hasAttribute("expanded"),
+    fieldAway: root.hasAttribute("hune-field-away"),
     compact: root.getAttribute("hune-compact"),
   };
 `;
@@ -328,7 +400,7 @@ async function apply(m: M, layout: Layout): Promise<void> {
      root.removeAttribute("hune-topbar-peek");
      const MARKS = "browser.toolbars.bookmarks.visibility";
      for (const [k, v] of Object.entries(prefs)) {
-       if (k === MARKS) setToolbarVisibility(document.getElementById("PersonalToolbar"), v, false, false);
+       if (k === MARKS) setToolbarVisibility(document.getElementById("PersonalToolbar"), v, true, false);
        else if (typeof v === "boolean") Services.prefs.setBoolPref(k, v);
        else if (typeof v === "number") Services.prefs.setIntPref(k, v);
        else Services.prefs.setStringPref(k, v);
@@ -378,17 +450,39 @@ async function withHistory(m: M): Promise<void> {
 }
 
 /**
- * #121: where the address and the buttons go when the address is in the
- * sidebar and the sidebar is icons only waits for Thomas's choice (UX page
- * 15). Until then those measures are recorded, not judged: they are the
- * known #121 faults (shield cut, buttons past the column). Set to false
- * with the fix.
+ * The search button standing for the field opens the centred field, in
+ * this tab's mode ("here"), whole in the window; then it goes away.
  */
-export const SLIM_PENDING = true;
-
-/** The address set in the sidebar while the sidebar is icons only. */
-export function slimSidebarAddress(state: Record<string, unknown>): boolean {
-  return state.urlbar === "sidebar" && state.iconsOnly === true;
+async function centred(m: M): Promise<
+  {
+    launcher: string | null;
+    field: Rect | null;
+    w: number;
+    after: string | null;
+  }
+> {
+  const got = await run<
+    { launcher: string | null; field: Rect | null; w: number }
+  >(
+    m,
+    `document.getElementById("hune-sidebar-search").doCommand();
+     return new Promise((res) => setTimeout(() => {
+       const b = document.getElementById("urlbar").getBoundingClientRect();
+       res({ launcher: document.documentElement.getAttribute("hune-launcher"),
+         field: { l: b.left, t: b.top, r: b.right, b: b.bottom }, w: innerWidth });
+     }, 700));`,
+  );
+  await run(m, `gBrowser.selectedBrowser.focus(); return true;`);
+  const after = await poll(
+    () =>
+      run<string | null>(
+        m,
+        `return document.documentElement.getAttribute("hune-launcher");`,
+      ),
+    (v) => v === null,
+    3,
+  );
+  return { ...got, after };
 }
 
 async function measure(
@@ -407,13 +501,23 @@ async function measure(
     else await run(m, `gBrowser.selectedBrowser.focus(); return true;`);
     const drawn = await settled(m);
     const key = `${layout.name} @${width} ${when}`;
-    const wrong = overlaps(drawn);
     const state = await run<Record<string, unknown>>(m, STATE);
-    d[key] = { wrong, state, at: short(drawn) };
-    if (SLIM_PENDING && slimSidebarAddress(state)) {
-      d[key] = { pending: "the slim sidebar's design (#121)", wrong, state };
-      continue;
+    const wrong = [...overlaps(drawn), ...page15(drawn, state)];
+    if (state.fieldAway && drawn.some((x) => x.name === "search" && x.seen)) {
+      const c = await centred(m);
+      d[`${key}, centred field`] = c;
+      const f = c.field;
+      if (
+        c.launcher !== "here" || !f || f.r - f.l < 400 || f.l < 0 ||
+        f.r > c.w || f.t < 0
+      ) {
+        wrong.push("search does not open the centred field whole");
+      }
+      if (c.after !== null) {
+        wrong.push("the centred field stays after a click away");
+      }
     }
+    d[key] = { wrong, state, at: short(drawn) };
     for (const w of wrong) bad(`${key}: ${w}`, { state, at: short(drawn) });
   }
 }

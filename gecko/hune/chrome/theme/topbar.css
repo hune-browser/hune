@@ -1139,6 +1139,12 @@
   padding: 0 8px !important;
 }
 
+/* Firefox's spacer kept the field's place: the bookmarks follow the
+   navigation. */
+:root[hune-theme][hune-marks-in-bar] #nav-bar #vertical-spacer {
+  display: none !important;
+}
+
 /* The field is away (icons only, or the sidebar hidden): a search button
    stands for it, first in the icons column or after the navigation in the
    top bar. The field keeps its place in the sidebar's head with no size,

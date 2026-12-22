@@ -9,6 +9,7 @@ import {
   type Drawn,
   LAYOUTS,
   overlaps,
+  page15,
   type Rect,
 } from "./qa-navoverlap.ts";
 
@@ -103,4 +104,51 @@ Deno.test("what cannot be seen is left out", () => {
 Deno.test("every layout started again is a known layout", () => {
   const names = new Set(LAYOUTS.map((l) => l.name));
   for (const n of AFTER_RESTART) assertEquals(names.has(n), true, n);
+});
+
+Deno.test("page 15: navigation in the sidebar, bookmarks off the row, no search", () => {
+  const column = box(0, 0, 48, 800);
+  assertEquals(
+    page15([
+      { ...shown("back", box(8, 40, 40, 72)), column },
+      shown("reload", box(60, 2, 92, 34)),
+      shown("bookmark", box(100, 40, 180, 66)),
+      { ...shown("tabs", box(8, 80, 40, 800)), column },
+    ], { urlbar: "sidebar", fieldAway: true, iconsOnly: true }),
+    [
+      "back is in the sidebar, not in the top bar",
+      "the bookmarks are not on the top bar's row",
+      "the field is away and no search button stands for it",
+    ],
+  );
+});
+
+Deno.test("page 15: one row, search on the column's axis", () => {
+  const column = box(0, 0, 48, 800);
+  const row = [
+    shown("back", box(8, 2, 40, 34)),
+    shown("reload", box(40, 2, 72, 34)),
+    shown("bookmark", box(80, 5, 160, 31)),
+    { ...shown("tabs", box(8, 80, 40, 800)), column },
+  ];
+  assertEquals(
+    page15([...row, { ...shown("search", box(8, 40, 40, 72)), column }], {
+      urlbar: "sidebar",
+      fieldAway: true,
+      iconsOnly: true,
+    }),
+    [],
+  );
+  assertEquals(
+    page15([...row, { ...shown("search", box(12, 40, 44, 72)), column }], {
+      urlbar: "sidebar",
+      fieldAway: true,
+      iconsOnly: true,
+    }),
+    ["search is 4 px off the icons column's axis"],
+  );
+  assertEquals(
+    page15([shown("back", box(8, 40, 40, 72))], { urlbar: "top" }),
+    [],
+  );
 });
