@@ -313,9 +313,16 @@
             {
               kind: "toggle",
               label: "Check for updates automatically",
-              hint: "Updates are signed. Hune downloads one in the background and installs it when you restart.",
+              hint: "Updates are signed. Hune looks for one each time it starts.",
               pref: "hune.update.enabled",
               fallback: true,
+            },
+            {
+              kind: "toggle",
+              label: "Download updates without asking",
+              hint: "Off, Hune asks before downloading an update. On, it downloads in the background and installs it when you restart.",
+              pref: "hune.update.auto",
+              fallback: false,
             },
           ],
         },
@@ -2200,6 +2207,7 @@
     act.addEventListener("click", () => {
       const s = update?.state;
       if (s?.status === "ready") update.restartToUpdate();
+      else if (s?.status === "offered") update.accept();
       else if (s?.status === "available" && s.page) {
         Services.wm.getMostRecentWindow("navigator:browser")
           ?.openTrustedLinkIn(s.page, "tab");
@@ -2215,16 +2223,20 @@
         checking: t("Checking…"),
         downloading: t("Downloading the update…") + pct,
         available: t("Hune {v} is available.").replace("{v}", s.version ?? ""),
+        offered: t("Hune {v} is available.").replace("{v}", s.version ?? ""),
         ready: t("Hune {v} is ready. It installs when you restart.")
           .replace("{v}", s.version ?? ""),
         failed: t("The check did not work. Try again later."),
       }[s.status] ?? t("Up to date. Updates are signed.");
       check.disabled = !update || s.status === "checking" ||
         s.status === "downloading";
-      check.hidden = s.status === "ready" || s.status === "available";
+      check.hidden = s.status === "ready" || s.status === "available" ||
+        s.status === "offered";
       act.hidden = !check.hidden;
       act.textContent = s.status === "ready"
         ? t("Restart to update")
+        : s.status === "offered"
+        ? t("Download and update")
         : t("Download");
     };
     check.addEventListener("click", async () => {

@@ -18,6 +18,11 @@ export const TEXT = {
     availableText: "Download the installer to update this copy.",
     failedText: "Hune will try again the next time it starts.",
     progress: "{done} of {total}",
+    offeredText: "Download it now. It installs when you restart Hune.",
+    securityTitle: "Security update for Hune {v}",
+    securityText:
+      "This update fixes security problems. Download it as soon as you can.",
+    accept: "Download and update",
     later: "Later",
     retry: "Try again",
     restart: "Restart to update",
@@ -33,6 +38,12 @@ export const TEXT = {
     availableText: "Téléchargez l'installeur pour mettre à jour cette copie.",
     failedText: "Hune réessaiera au prochain démarrage.",
     progress: "{done} sur {total}",
+    offeredText:
+      "Téléchargez-la maintenant. Elle s'installe au redémarrage de Hune.",
+    securityTitle: "Mise à jour de sécurité pour Hune {v}",
+    securityText:
+      "Cette mise à jour corrige des failles de sécurité. Téléchargez-la dès que possible.",
+    accept: "Télécharger et mettre à jour",
     later: "Plus tard",
     retry: "Réessayer",
     restart: "Redémarrer pour mettre à jour",
@@ -48,6 +59,11 @@ export const TEXT = {
     availableText: "Descarga el instalador para actualizar esta copia.",
     failedText: "Hune lo intentará de nuevo la próxima vez que se inicie.",
     progress: "{done} de {total}",
+    offeredText: "Descárgala ahora. Se instala cuando reinicies Hune.",
+    securityTitle: "Actualización de seguridad de Hune {v}",
+    securityText:
+      "Esta actualización corrige problemas de seguridad. Descárgala cuanto antes.",
+    accept: "Descargar y actualizar",
     later: "Más tarde",
     retry: "Reintentar",
     restart: "Reiniciar para actualizar",
@@ -64,6 +80,12 @@ export const TEXT = {
       "Lade das Installationsprogramm herunter, um diese Kopie zu aktualisieren.",
     failedText: "Hune versucht es beim nächsten Start erneut.",
     progress: "{done} von {total}",
+    offeredText:
+      "Lade es jetzt herunter. Die Installation erfolgt beim Neustart von Hune.",
+    securityTitle: "Sicherheitsupdate für Hune {v}",
+    securityText:
+      "Dieses Update behebt Sicherheitsprobleme. Lade es so bald wie möglich herunter.",
+    accept: "Herunterladen und aktualisieren",
     later: "Später",
     retry: "Erneut versuchen",
     restart: "Zum Aktualisieren neu starten",
@@ -80,6 +102,11 @@ export const TEXT = {
       "Scarica il programma di installazione per aggiornare questa copia.",
     failedText: "Hune riproverà al prossimo avvio.",
     progress: "{done} di {total}",
+    offeredText: "Scaricalo ora. Si installa al riavvio di Hune.",
+    securityTitle: "Aggiornamento di sicurezza per Hune {v}",
+    securityText:
+      "Questo aggiornamento risolve problemi di sicurezza. Scaricalo appena possibile.",
+    accept: "Scarica e aggiorna",
     later: "Più tardi",
     retry: "Riprova",
     restart: "Riavvia per aggiornare",
@@ -95,6 +122,11 @@ export const TEXT = {
     availableText: "Baixe o instalador para atualizar esta cópia.",
     failedText: "O Hune tentará de novo na próxima vez que iniciar.",
     progress: "{done} de {total}",
+    offeredText: "Baixe agora. Ele é instalado quando você reiniciar o Hune.",
+    securityTitle: "Atualização de segurança do Hune {v}",
+    securityText:
+      "Esta atualização corrige problemas de segurança. Baixe assim que possível.",
+    accept: "Baixar e atualizar",
     later: "Mais tarde",
     retry: "Tentar de novo",
     restart: "Reiniciar para atualizar",
@@ -110,6 +142,11 @@ export const TEXT = {
     availableText: "Скачайте установщик, чтобы обновить эту копию.",
     failedText: "Hune попробует снова при следующем запуске.",
     progress: "{done} из {total}",
+    offeredText: "Скачайте сейчас. Установится при перезапуске Hune.",
+    securityTitle: "Обновление безопасности Hune {v}",
+    securityText:
+      "Это обновление исправляет проблемы безопасности. Скачайте его как можно скорее.",
+    accept: "Скачать и обновить",
     later: "Позже",
     retry: "Повторить",
     restart: "Перезапустить и обновить",
@@ -125,6 +162,10 @@ export const TEXT = {
     availableText: "下载安装程序以更新此副本。",
     failedText: "Hune 会在下次启动时重试。",
     progress: "{done} / {total}",
+    offeredText: "现在下载，重启 Hune 时安装。",
+    securityTitle: "Hune {v} 安全更新",
+    securityText: "此更新修复了安全问题，请尽快下载。",
+    accept: "下载并更新",
     later: "稍后",
     retry: "重试",
     restart: "重启以更新",
@@ -141,6 +182,12 @@ export const TEXT = {
       "このコピーを更新するにはインストーラーをダウンロードしてください。",
     failedText: "次回の起動時にもう一度試します。",
     progress: "{done} / {total}",
+    offeredText:
+      "今すぐダウンロードすると、Hune の再起動時にインストールされます。",
+    securityTitle: "Hune {v} のセキュリティアップデート",
+    securityText:
+      "このアップデートはセキュリティ上の問題を修正します。できるだけ早くダウンロードしてください。",
+    accept: "ダウンロードして更新",
     later: "後で",
     retry: "もう一度試す",
     restart: "再起動して更新",
@@ -156,6 +203,11 @@ export const TEXT = {
     availableText: "이 사본을 업데이트하려면 설치 프로그램을 다운로드하세요.",
     failedText: "다음에 실행할 때 다시 시도합니다.",
     progress: "{done} / {total}",
+    offeredText: "지금 다운로드하면 Hune을 다시 시작할 때 설치됩니다.",
+    securityTitle: "Hune {v} 보안 업데이트",
+    securityText:
+      "이 업데이트는 보안 문제를 수정합니다. 가능한 한 빨리 다운로드하세요.",
+    accept: "다운로드 후 업데이트",
     later: "나중에",
     retry: "다시 시도",
     restart: "다시 시작하여 업데이트",
@@ -171,6 +223,10 @@ export const TEXT = {
     availableText: "इस कॉपी को अपडेट करने के लिए इंस्टॉलर डाउनलोड करें।",
     failedText: "Hune अगली बार शुरू होने पर फिर कोशिश करेगा।",
     progress: "{total} में से {done}",
+    offeredText: "अभी डाउनलोड करें। Hune को फिर से शुरू करने पर इंस्टॉल होगा।",
+    securityTitle: "Hune {v} के लिए सुरक्षा अपडेट",
+    securityText: "यह अपडेट सुरक्षा समस्याएँ ठीक करता है। इसे जल्द से जल्द डाउनलोड करें।",
+    accept: "डाउनलोड करें और अपडेट करें",
     later: "बाद में",
     retry: "फिर से कोशिश करें",
     restart: "अपडेट के लिए फिर से शुरू करें",
@@ -186,6 +242,10 @@ export const TEXT = {
     availableText: "نزّل المثبّت لتحديث هذه النسخة.",
     failedText: "سيحاول Hune مجددًا عند التشغيل التالي.",
     progress: "{done} من {total}",
+    offeredText: "نزّله الآن. يُثبَّت عند إعادة تشغيل Hune.",
+    securityTitle: "تحديث أمني لـ Hune {v}",
+    securityText: "يصلح هذا التحديث مشكلات أمنية. نزّله في أقرب وقت.",
+    accept: "تنزيل وتحديث",
     later: "لاحقًا",
     retry: "حاول مجددًا",
     restart: "أعد التشغيل للتحديث",
@@ -230,10 +290,12 @@ export function formatSize(bytes, locale) {
  * What the card shows for the updater's state, or null for no card.
  * `shown`: the card was on screen during this check; a failure is told only
  * then (a refused manifest or an offline start never shows anything).
+ * "offered": a newer signed release is found and nothing is downloaded until
+ * the user says yes ("accept"); `security` flags a security release.
  * Once the download runs the user has accepted: no "Later", just the progress
  * (`closable`: a small close mark, for people who cannot press Escape in a
  * card that never takes the focus).
- * @param {{ status: string, version: string,
+ * @param {{ status: string, version: string, security?: boolean,
  *   done?: number, total?: number }} s
  * @param {string} locale
  * @param {boolean} shown
@@ -267,6 +329,16 @@ export function cardModel(s, locale, shown) {
       text: t.readyText,
       progress: null,
       actions: [["later", t.later], ["restart", t.restart]],
+      closeLabel: "",
+    };
+  }
+  if (s.status === "offered" && s.version) {
+    return {
+      kind: s.security ? "security" : "offered",
+      title: v(s.security ? t.securityTitle : t.available),
+      text: s.security ? t.securityText : t.offeredText,
+      progress: null,
+      actions: [["later", t.later], ["accept", t.accept]],
       closeLabel: "",
     };
   }
