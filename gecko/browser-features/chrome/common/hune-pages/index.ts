@@ -332,7 +332,7 @@ export default class HunePages extends NoraComponentBase {
     // Ctrl+H: Hune's history page, in place of the history sidebar. The
     // page has the key first (find and replace in editors; keys.ts).
     // Ctrl+Shift+H and Ctrl+Shift+O go through showPlacesOrganizer below.
-    // Ctrl+J and Ctrl+Shift+A: the downloads and extensions pages. Ctrl+Alt+Z
+    // Ctrl+J and Ctrl+Shift+F: the downloads and extensions pages. Ctrl+Alt+Z
     // (sidebar), the open tabs and the chatbot panels have no Hune page: off.
     // `hune.sidebar.upstreamPanels` gives every one of them back to Firefox (#281).
     const UPSTREAM_PREF = "hune.sidebar.upstreamPanels";
