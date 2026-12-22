@@ -194,11 +194,11 @@ Deno.test("B5 and B6: no slide, and the arrow takes the mark's slot", () => {
   );
 });
 
-Deno.test("B7: hovered, the moon steps aside and the badges stay over the close button", () => {
+Deno.test("B7: the moon is a badge on the favicon, in the full list too (#231), and stays over the close button", () => {
   const css = read("hune/chrome/theme/folders.css");
   assert(
-    /:hover \.tab-content::after \{\s*position: static;/.test(css),
-    "the moon is a row item on hover, not hidden",
+    !css.includes(".tab-content::after"),
+    "no moon at the end of the row: the close button's end holds only the close button",
   );
   assert(
     /\.tab-icon-stack::after \{\s*visibility: visible;\s*z-index: 4;/.test(css),

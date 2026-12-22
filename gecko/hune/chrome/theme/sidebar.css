@@ -57,13 +57,10 @@
 }
 
 /* Firefox pulls the x over the row's edge with a negative margin: it keeps
-   clear of the edge here, and sits further in on the selected tab (#138). */
+   clear of the edge here, one inset on every row, the selected one too, so
+   the x does not jump sideways from row to row (#231). */
 :root[hune-theme] #vertical-tabs .tabbrowser-tab:not([pinned]) .tab-close-button {
-  margin-inline-end: 6px !important;
-}
-
-:root[hune-theme] #vertical-tabs .tabbrowser-tab[selected]:not([pinned]) .tab-close-button {
-  margin-inline-end: 12px !important;
+  margin-inline-end: 8px !important;
 }
 
 /* No hover on touch: the x is never shown there, a tap on the row must not
@@ -107,16 +104,28 @@
   color: var(--hune-text) !important;
 }
 
+/* The full list's close control (#231): an action, so a 22 px button with
+   a 7 px radius, only the glyph at rest. Hovered, a faint tint of the close
+   colour behind the glyph in that colour, never a solid fill. */
 :root[hune-theme] .tab-close-button {
-  border-radius: 8px !important;
+  border-radius: 7px !important;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] .tabbrowser-tab:not([pinned]) .tab-close-button {
+  box-sizing: border-box !important;
+  width: 22px !important;
+  height: 22px !important;
+  min-width: 22px !important;
+  padding: 3px !important;
+  align-items: center;
+  justify-content: center;
 }
 
 :root[hune-theme] .tab-close-button:hover {
-  background-color: var(--hune-close-hover) !important;
-  fill: var(--hune-on-accent) !important;
-  color: var(--hune-on-accent) !important;
+  background-color: color-mix(in srgb, var(--hune-close-hover) 22%, transparent) !important;
+  fill: var(--hune-close-hover) !important;
+  color: var(--hune-close-hover) !important;
 }
-
 
 /* Top to bottom (mock-up 01): "New tab", the pinned sites, then folders
    and tabs. Firefox's own second "New tab" button, outside the scrolling
