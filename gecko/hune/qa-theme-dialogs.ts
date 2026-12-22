@@ -3,7 +3,8 @@
 // QA module of hune/qa.ts: `theme-dialogs`, the dialogs Firefox draws in
 // the window wear Hune's design (hune/chrome/theme/dialogs.css and the
 // "Dialogs" block of pages.css), day and night. A local page opens each
-// one: a site's alert and prompt, the sign-in a site asks for (HTTP auth),
+// one: a site's alert, confirm and prompt, a page that asks before it is
+// left (its tab closed), the sign-in a site asks for (HTTP auth),
 // the print settings, then clear data (window-modal, so last). Each one is
 // read where it is drawn: the card's radius and surface, the veil, the
 // type, the main button in ink by day and sand at night, 32 px fields with
@@ -22,8 +23,17 @@ import {
 
 /** Hune's values, as getComputedStyle writes them. */
 export const DIALOG_LOOK = {
-  day: { panel: "rgb(255, 250, 243)", accent: "rgb(31, 26, 23)" },
-  night: { panel: "rgb(26, 23, 32)", accent: "rgb(243, 234, 223)" },
+  day: {
+    panel: "rgb(255, 250, 243)",
+    accent: "rgb(31, 26, 23)",
+    // --hune-frame (frame.css), drawn at 62 %.
+    veil: [241, 228, 209],
+  },
+  night: {
+    panel: "rgb(26, 23, 32)",
+    accent: "rgb(243, 234, 223)",
+    veil: [18, 16, 22],
+  },
 } as const;
 
 /** The measures of one dialog, read in the browser window. */
@@ -73,6 +83,27 @@ export const MEASURE_DIALOG = `
     } : undefined,
   };`;
 
+/**
+ * A computed colour as [r, g, b, alpha] (r, g, b 0 to 255): the rgb() or
+ * rgba() form, or the color(srgb ...) a relative colour computes to.
+ */
+export function colourOf(css: string): number[] | null {
+  const rgb = css.match(/^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/);
+  if (rgb) {
+    return [+rgb[1], +rgb[2], +rgb[3], rgb[4] === undefined ? 1 : +rgb[4]];
+  }
+  const srgb = css.match(
+    /^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+))?\)$/,
+  );
+  if (!srgb) return null;
+  return [
+    Math.round(+srgb[1] * 255),
+    Math.round(+srgb[2] * 255),
+    Math.round(+srgb[3] * 255),
+    srgb[4] === undefined ? 1 : +srgb[4],
+  ];
+}
+
 /** What is not Hune's in one measure; empty when it is. */
 export function dialogFaults(
   m: DialogMeasure,
@@ -84,8 +115,15 @@ export function dialogFaults(
   const hune = (font: string) => /^"?Red Hat Display/.test(font);
   if (m.boxRadius !== "24px") out.push(`card radius ${m.boxRadius}, not 24px`);
   if (m.boxBg !== want.panel) out.push(`card ${m.boxBg}, not ${want.panel}`);
-  if (veiled && !/\/ 0\.62\)$|, 0\.62\)$/.test(m.overlayBg)) {
-    out.push(`veil ${m.overlayBg}, not the window's colour at 62 %`);
+  const veil = colourOf(m.overlayBg);
+  if (
+    veiled &&
+    (!veil || veil.slice(0, 3).join() !== want.veil.join() ||
+      veil[3] !== 0.62)
+  ) {
+    out.push(
+      `veil ${m.overlayBg}, not the window's colour (${want.veil}) at 62 %`,
+    );
   }
   if (!hune(m.font)) out.push(`text in ${m.font}`);
   if (m.primaryBg !== want.accent) {
@@ -116,8 +154,14 @@ const PAGE = (js: string) =>
 const ROUTES: Record<string, () => Response> = {
   "/alert": () =>
     PAGE(`setTimeout(() => alert("The wind rises over the erg."), 300)`),
+  "/confirm": () =>
+    PAGE(`setTimeout(() => confirm("Cross the erg tonight?"), 300)`),
   "/prompt": () =>
     PAGE(`setTimeout(() => prompt("Name of the dune:", "Erg Chebbi"), 300)`),
+  "/leave": () =>
+    PAGE(
+      `addEventListener("beforeunload", (e) => { e.preventDefault(); e.returnValue = ""; })`,
+    ),
   "/print": () => PAGE(`setTimeout(() => print(), 300)`),
   "/plain": () => PAGE(""),
   "/auth": () =>
@@ -129,10 +173,30 @@ const ROUTES: Record<string, () => Response> = {
 
 /** The surfaces, in order: clear data is window-modal, so it comes last. */
 const SURFACES: Array<
-  { id: string; route: string; match: string; veiled: boolean; open?: string }
+  {
+    id: string;
+    route: string;
+    match: string;
+    veiled: boolean;
+    open?: string;
+    after?: string;
+  }
 > = [
   { id: "alert", route: "/alert", match: "commonDialog", veiled: true },
+  { id: "confirm", route: "/confirm", match: "commonDialog", veiled: true },
   { id: "prompt", route: "/prompt", match: "commonDialog", veiled: true },
+  {
+    // Leaving a page that asks first: closing its tab shows the question.
+    // Answered by closing the dialog (stay), then the tab goes without it.
+    id: "leave",
+    route: "/leave",
+    match: "commonDialog",
+    veiled: true,
+    open:
+      `const t = gBrowser.selectedTab; setTimeout(() => gBrowser.removeTab(t), 0);`,
+    after:
+      `gBrowser.removeTab(gBrowser.selectedTab, { skipPermitUnload: true });`,
+  },
   { id: "auth", route: "/auth", match: "commonDialog", veiled: false },
   { id: "print", route: "/print", match: "print.html", veiled: false },
   {
@@ -176,6 +240,8 @@ export async function checkThemeDialogs(
           "hune.onboarding.done": true,
           // Firefox's own print settings, not the system's dialog.
           "print.prefer_system_dialog": false,
+          // A page may ask before it is left without a click in it first.
+          "dom.require_user_interaction_for_beforeunload": false,
         },
       });
       const rows: Record<string, unknown> = {};
@@ -233,10 +299,15 @@ export async function checkThemeDialogs(
             `
             for (const fr of document.querySelectorAll("browser.dialogFrame")) {
               const w = fr.contentWindow;
+              // A dialog that is already gone throws here; nothing to close then.
               if (w && w.location.href !== "about:blank") setTimeout(() => { try { w.close(); } catch {} }, 0);
             }`,
           );
           await sleep(600);
+          if (sf.after) {
+            await chrome(s, sf.after);
+            await sleep(600);
+          }
         }
       } finally {
         d[theme] = rows;
