@@ -195,9 +195,12 @@
     if (node.dateAdded) out.dateAdded = new Date(node.dateAdded / 1000);
     if (node.type === "text/x-moz-place-separator") {
       out.type = B.TYPE_SEPARATOR;
-    } else if (node.children !== undefined) {
+    } else if (
+      node.type === "text/x-moz-place-container" || node.children !== undefined
+    ) {
+      // A folder with nothing in it has no `children` at all.
       out.type = B.TYPE_FOLDER;
-      out.children = node.children.map((c) => restorableBookmark(c, B));
+      out.children = (node.children ?? []).map((c) => restorableBookmark(c, B));
     } else {
       out.type = B.TYPE_BOOKMARK;
       out.url = node.uri;

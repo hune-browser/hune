@@ -2580,6 +2580,17 @@
           console.error("[HuneSettings] reset", name, e);
         }
       }
+      // A setting that needs a restart is back where it started or not.
+      for (const s of SECTIONS) {
+        for (const g of s.groups) {
+          for (const row of g.rows ?? []) {
+            if (row.restart) {
+              core.noteRestart(row.label, valueOf(row), valueOf(row));
+            }
+          }
+        }
+      }
+      drawRestartBar();
       state.textContent = t("Settings reset.");
     });
     b.classList.add("danger");

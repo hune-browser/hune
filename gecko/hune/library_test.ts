@@ -306,15 +306,26 @@ Deno.test("UX 06-1 : a deleted bookmark or folder comes back whole, as insertTre
     "an empty folder stays one too",
   );
   const empty = core.restorableBookmark(
-    {
-      guid: "f3",
-      title: "Empty",
-      type: "text/x-moz-place-container",
-      children: [],
-    },
+    { guid: "f3", title: "Empty", type: "text/x-moz-place-container" },
     B,
   );
-  assertEquals(empty.type, B.TYPE_FOLDER);
+  assertEquals(empty.type, B.TYPE_FOLDER, "a folder with no children key");
+  assertEquals(empty.children, []);
+  const nested = core.restorableBookmark(
+    {
+      guid: "f4",
+      title: "Outer",
+      type: "text/x-moz-place-container",
+      children: [{
+        guid: "f5",
+        title: "Inner",
+        type: "text/x-moz-place-container",
+      }],
+    },
+    B,
+  ) as { children: { type: number; url?: string }[] };
+  assertEquals(nested.children[0].type, B.TYPE_FOLDER, "an empty sub-folder");
+  assertEquals(nested.children[0].url, undefined);
 });
 
 Deno.test("UX 06-1 : a removed history row comes back with every visit", () => {

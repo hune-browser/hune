@@ -258,6 +258,68 @@ export async function checkUxPages(
         }
       }
     }
+
+    // ---- 06-1: a finished download leaves the list, and Undo adds it back.
+    await chrome(
+      m,
+      `return (async () => {
+         const { Downloads } = ChromeUtils.importESModule("resource://gre/modules/Downloads.sys.mjs");
+         const list = await Downloads.getList(Downloads.ALL);
+         const d = await Downloads.createDownload({
+           source: "https://example.com/ux-undo.txt",
+           target: PathUtils.join(PathUtils.tempDir, "ux-undo.txt"),
+         });
+         d.succeeded = true;
+         await list.add(d);
+         return true;
+       })();`,
+    );
+    await openPage(m, "about:hune-downloads");
+    const DL = `
+      const row = [...document.querySelectorAll(".row")].find((r) => r.textContent.includes("ux-undo.txt"));
+    `;
+    const dlRow = () => content<boolean>(m, `${DL} return !!row;`);
+    const inList = () =>
+      chrome<boolean>(
+        m,
+        `return (async () => {
+           const { Downloads } = ChromeUtils.importESModule("resource://gre/modules/Downloads.sys.mjs");
+           const list = await Downloads.getList(Downloads.ALL);
+           return (await list.getAll()).some((d) => d.source.url.endsWith("/ux-undo.txt"));
+         })();`,
+      );
+    await poll(dlRow, Boolean, 15);
+    await content(
+      m,
+      `${DL} row.querySelector('button[aria-label="Remove from the list"]').click(); return true;`,
+    );
+    const dlGone = await poll(inList, (v) => v === false, 15);
+    d.downloadRemoved = dlGone;
+    if (dlGone !== false) {
+      fail("the download stays in the list after its x", dlGone);
+    } else {
+      const hasUndo = await poll(
+        () =>
+          content<boolean>(
+            m,
+            `return !!document.querySelector("#toast.on button.toast-act");`,
+          ),
+        Boolean,
+        15,
+      );
+      if (!hasUndo) fail("no Undo button after removing a download", hasUndo);
+      else {
+        await content(
+          m,
+          `document.querySelector("#toast button.toast-act").click(); return true;`,
+        );
+        const back = await poll(inList, Boolean, 15);
+        d.downloadBack = back;
+        if (!back) {
+          fail("Undo does not add the download back to the list", back);
+        }
+      }
+    }
   } finally {
     await quit(s);
   }

@@ -1111,5 +1111,5 @@ globalThis.HuneLocales.ar = {
   "Import from a CSV file…": "استيراد من ملف CSV…",
   "Cleared from the clipboard in 30 s": "تُمسح من الحافظة خلال 30 ثانية",
   "Restart to apply 1 setting": "أعد التشغيل لتطبيق إعداد واحد",
-  "Restart to apply {n} settings": "أعد التشغيل لتطبيق {n} إعدادات",
+  "Restart to apply {n} settings": "أعد التشغيل لتطبيق الإعدادات ({n})",
 };

@@ -1106,7 +1106,7 @@ globalThis.HuneLocales.fr = {
   "the Report a problem page": "la page Signaler un problème",
   "Added (changes)": "Ajouté",
   "Undo": "Annuler",
-  "Add the page you are on with Ctrl+D, or bring your bookmarks from another browser.": "Ajoute la page en cours avec Ctrl+D, ou reprends tes marque-pages d'un autre navigateur.",
+  "Add the page you are on with Ctrl+D, or bring your bookmarks from another browser.": "Ajoutez la page en cours avec Ctrl+D, ou reprenez vos marque-pages d'un autre navigateur.",
   "Import from a CSV file…": "Importer depuis un fichier CSV…",
   "Cleared from the clipboard in 30 s": "Effacé du presse-papiers dans 30 s",
   "Restart to apply 1 setting": "Redémarrer pour appliquer 1 réglage",

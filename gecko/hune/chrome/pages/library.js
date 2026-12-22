@@ -211,7 +211,11 @@
       b.type = "button";
       b.addEventListener("click", () => {
         hide();
-        action.run();
+        // An undo that fails says so: the row is not back.
+        Promise.resolve().then(() => action.run()).catch((e) => {
+          console.error("[HuneLibrary] undo", e);
+          toast(t("That did not work. Try again."));
+        });
       });
       box.append(b);
     }
