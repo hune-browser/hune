@@ -833,7 +833,7 @@ const EDGES = `
   return { win, items: out.filter((o) => o.left < 400) };
 `;
 
-/** CA-57: top-bar controls sit 8 px or more from the window's left edge and 6 px or more from its top (their boxes are 32 px centred in 44; the 16 px glyph is 14 px away). */
+/** CA-57: top-bar controls sit 8 px or more from the window's left edge and 5 px or more from its top (their icon boxes are 26 px centred in the 36 px bar, UX 07-4; they were 6 px in a 44 px bar). */
 export async function checkEdgeDistance(
   bin: string,
   d: Record<string, unknown>,
@@ -859,7 +859,7 @@ export async function checkEdgeDistance(
       );
     }
     for (const it of r.items) {
-      if (it.top < 6 && it.what !== "urlbar-container") {
+      if (it.top < 5 && it.what !== "urlbar-container") {
         f.push(
           finding(
             "edge-distance",
