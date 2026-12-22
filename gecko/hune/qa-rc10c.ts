@@ -37,6 +37,7 @@ import * as path from "@std/path";
 import {
   type Finding,
   finding,
+  OUT,
   quit,
   type Session,
   sleep,
@@ -55,6 +56,16 @@ type M = Session["m"];
 
 async function run<T>(m: M, script: string, args: unknown[] = []): Promise<T> {
   return await m.executeScript(script, args) as T;
+}
+
+async function shot(m: M, name: string): Promise<void> {
+  try {
+    Deno.mkdirSync(path.join(OUT, "shots"), { recursive: true });
+    await Deno.writeFile(
+      path.join(OUT, "shots", `${name}.png`),
+      await m.takeScreenshot({ full: false }),
+    );
+  } catch { /* a shot is evidence, not the check */ }
 }
 
 async function withHune(
@@ -637,6 +648,31 @@ export async function checkTabIconPlate(
       reads.push(await run<PlateRead>(m, PLATE, [scale]));
     }
     d.reads = reads;
+    // Evidence for the pull request: night at 100 %, full and icons only,
+    // then day (no plate by day).
+    await run(
+      m,
+      `Services.prefs.setStringPref("layout.css.devPixelsPerPx", "1"); return true;`,
+    );
+    for (
+      const [tag, icons, mode] of [
+        ["full-night", false, "night"],
+        ["icons-night", true, "night"],
+        ["full-day", false, "day"],
+      ] as const
+    ) {
+      await run(
+        m,
+        `return (async () => {
+           Services.prefs.setStringPref("hune.theme.mode", arguments[1]);
+           await SidebarController.updateUIState({ ...SidebarController.getUIState(), launcherExpanded: !arguments[0] });
+           await new Promise((r) => setTimeout(r, 1200));
+           return true;
+         })();`,
+        [icons, mode],
+      );
+      await shot(m, `tab-icon-plate-${tag}`);
+    }
     const bad = (what: string, got: unknown) =>
       f.push(
         finding(
@@ -782,6 +818,7 @@ export async function checkBookmarkIcons(
          })();`,
       );
       d.marks = marks;
+      await shot(m, "bookmark-icons-night");
       const bad = (what: string, where: string) =>
         f.push(
           finding(

@@ -35,9 +35,11 @@
 
 /// <reference path="../libs/@types/gecko/index.d.ts" />
 
+import * as path from "@std/path";
 import {
   type Finding,
   finding,
+  OUT,
   poll,
   quit,
   type Session,
@@ -741,6 +743,13 @@ export async function checkNewtabIconPlate(
       await m.setContext("chrome");
     }
     d.read = read;
+    try {
+      Deno.mkdirSync(path.join(OUT, "shots"), { recursive: true });
+      await Deno.writeFile(
+        path.join(OUT, "shots", "newtab-icon-plate-night.png"),
+        await m.takeScreenshot({ full: false }),
+      );
+    } catch { /* evidence, not the check */ }
     const rgb = (read?.bg.match(/[\d.]+/g) ?? []).map(Number);
     const alpha = rgb.length > 3 ? rgb[3] : rgb.length === 3 ? 1 : 0;
     const ratio = rgb.length >= 3 && alpha > 0.9
