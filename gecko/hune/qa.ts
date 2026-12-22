@@ -38,6 +38,9 @@
 //   import-chromium-tabs  #171: a Chrome session file brings exactly its
 //               open tabs (pinned, a collapsed group), never Tabs_ or Apps_
 //               (qa-import-structure.ts).
+//   import-chromium-history  #76: a Chromium History in rollback-journal, WAL
+//               (rows only in History-wal) and locked states imports every
+//               page (qa-import-history.ts).
 //   onboarding-fit, import-progress, import-favicons, engines-logos, engines-brands,
 //   onboarding-spaces, onboarding-language   the first launch tour and the
 //               importer (v0.9 P1): every step fits with no scroll, no
@@ -507,6 +510,7 @@ import {
   checkImportChromiumTabs,
   checkImportZenSpaces,
 } from "./qa-import-structure.ts";
+import { checkImportChromiumHistory } from "./qa-import-history.ts";
 import { checkPacks, checkPacksDownload } from "./qa-packs.ts";
 import {
   checkPrivateFavicon,
@@ -929,6 +933,10 @@ async function main(): Promise<void> {
     await go(
       "import-chromium-tabs",
       (d, f) => checkImportChromiumTabs(bin, d, f),
+    );
+    await go(
+      "import-chromium-history",
+      (d, f) => checkImportChromiumHistory(bin, d, f),
     );
     await go("import-favicons", (d, f) => checkImportFavicons(bin, d, f));
     await go("rc10-import", (d, f) => checkRc10Import(bin, d, f));

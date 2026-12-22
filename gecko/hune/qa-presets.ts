@@ -69,6 +69,7 @@ export const ALL_CHECKS = [
   "import-autofill",
   "import-zen-spaces",
   "import-chromium-tabs",
+  "import-chromium-history",
   "import-favicons",
   "engines-logos",
   "engines-brands",

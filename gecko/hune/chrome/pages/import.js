@@ -352,6 +352,65 @@
         read.push({ bytes });
       }
       return core.chromiumSessionTabs(read, MAX_TABS);
+  // A History in WAL mode keeps its latest visits in History-wal, which
+  // Firefox's migrator never reads (it opens the file without locks, and the
+  // file alone lacks them, #76). Such a profile is read from a copy of both
+  // files, as a Firefox one is.
+  async function chromiumWalHistory(key, profileId) {
+    try {
+      const dir = await chromiumProfileDir(key, profileId);
+      if (!dir) return false;
+      const wal = PathUtils.join(dir, "History-wal");
+      return (await exists(wal)) && (await IOUtils.stat(wal)).size > 0;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // Chromium times count microseconds from 1601; Places' from 1970.
+  const CHROMIUM_EPOCH_US = "11644473600000000";
+
+  async function chromiumHistory(key, profileId, days, onProgress) {
+    const dir = await chromiumProfileDir(key, profileId);
+    if (!dir) throw new Error("no profile folder");
+    const { ChromeMigrationUtils } = load(
+      "moz-src:///browser/components/migration/ChromeMigrationUtils.sys.mjs",
+    );
+    const { PlacesUtils } = load("resource://gre/modules/PlacesUtils.sys.mjs");
+    const T = PlacesUtils.history.TRANSITIONS;
+    return await withCopies(dir, ["History"], async (tmp) => {
+      const db = await openCopy(PathUtils.join(tmp, "History"));
+      try {
+        return await core.importHistory({
+          days,
+          transitions: { all: T, link: T.LINK },
+          fetchRows: async (since, after, limit) => {
+            const rows = await db.execute(
+              `SELECT v.id, u.url, u.title, v.transition,
+                      v.visit_time - ${CHROMIUM_EPOCH_US} AS visit_date
+                 FROM visits v JOIN urls u ON u.id = v.url
+                WHERE u.hidden = 0 AND (v.transition & 255) != 3
+                  AND visit_date > :since
+                  AND (visit_date < :date OR (visit_date = :date AND v.id < :id))
+                ORDER BY visit_date DESC, v.id DESC LIMIT :limit`,
+              { since, date: after.date, id: after.id, limit },
+            );
+            return rows.map((r) => ({
+              url: r.getResultByName("url"),
+              title: r.getResultByName("title"),
+              id: r.getResultByName("id"),
+              date: r.getResultByName("visit_date"),
+              type: ChromeMigrationUtils.chromeTransitionToPlaces(r.getResultByName("transition"), 0),
+            }));
+          },
+          insertMany: (pages) => PlacesUtils.history.insertMany(pages),
+          insert: (page) => PlacesUtils.history.insert(page),
+          yieldNow: () => new Promise((r) => setTimeout(r, 0)),
+          onProgress,
+        });
+      } finally {
+        await db.close();
+      }
     });
   }
 
@@ -408,6 +467,7 @@
         for (const p of raw) {
           const bits = await migrator.getMigrateData(p ?? "");
           let kinds = chromiumTypes(MigrationUtils, bits);
+          if (!kinds.includes("history") && await chromiumWalHistory(key, p?.id)) kinds.push("history");
           const sidebar = key === "arc" ? await arcSidebarFile() : null;
           if (sidebar && await arcHasSpaces(p?.id)) kinds.push("spaces");
           // Offered when a session file is there, encrypted or not: the row
@@ -1034,12 +1094,12 @@
     else report("tabs", false, t("Something went wrong."));
   }
 
-  async function runChromium(source, profile, kinds, win, report) {
-    await chromiumMigrate(source, profile, kinds, report);
+  async function runChromium(source, profile, kinds, win, report, options = {}) {
+    await chromiumMigrate(source, profile, kinds, report, options);
     if (kinds.includes("tabs")) await chromiumTabs(source, profile, win, report);
   }
 
-  async function chromiumMigrate(source, profile, kinds, report) {
+  async function chromiumMigrate(source, profile, kinds, report, options = {}) {
     lastCopy = null;
     const { MigrationUtils } = load(MIGRATION);
     const R = MigrationUtils.resourceTypes;
@@ -1080,10 +1140,18 @@
       !(k === "passwords" && profile.csvPasswords) &&
       !(k === "bookmarks" && arcSpaces)
     );
-    for (const k of direct) bits |= map[k] ?? 0;
+    const ownHistory = direct.includes("history") &&
+      await chromiumWalHistory(source.key, profile.id);
+    const migrated = ownHistory ? direct.filter((k) => k !== "history") : direct;
+    if (ownHistory) {
+      await step("history", report, () =>
+        chromiumHistory(source.key, profile.id, options.historyDays, (n) => report("history", null, n)));
+      refreshFrecency();
+    }
+    for (const k of migrated) bits |= map[k] ?? 0;
     if (!bits) return;
-    const byBit = new Map(direct.map((k) => [map[k], k]));
-    for (const k of direct) report(k, null);
+    const byBit = new Map(migrated.map((k) => [map[k], k]));
+    for (const k of migrated) report(k, null);
     const done = new Set();
     try {
       await source.migrator.migrate(bits, false, profile.raw, (type, success, _details, count) => {
@@ -1095,13 +1163,13 @@
     });
     } catch (e) {
       console.error("[HuneImport] migrate", e?.name ?? "error");
-      for (const k of direct) {
+      for (const k of migrated) {
         if (!done.has(k)) report(k, false, t("Something went wrong."));
       }
       done.clear();
-      for (const k of direct) done.add(k);
+      for (const k of migrated) done.add(k);
     }
-    for (const k of direct) if (!done.has(k)) report(k, true, "");
+    for (const k of migrated) if (!done.has(k)) report(k, true, "");
     if (direct.includes("bookmarks") || direct.includes("history")) refreshFrecency();
     // The migrator may bring some icons; the rest come from a copy of the
     // profile's own icon database.
@@ -1956,7 +2024,9 @@
               historyDays: historySelect.value === "all" ? null : core.HISTORY_DAYS_DEFAULT,
             });
           } else {
-            await runChromium(source, profile, kinds, win, report);
+            await runChromium(source, profile, kinds, win, report, {
+              historyDays: historySelect.value === "all" ? null : core.HISTORY_DAYS_DEFAULT,
+            });
           }
         } catch (e) {
           console.error("[HuneImport] run", e?.name ?? "error");
@@ -2385,7 +2455,10 @@
             historyDays: days === "all" ? null : core.HISTORY_DAYS_DEFAULT,
           });
         } else {
-          await runChromium(source, profile, kinds, win, report);
+          const days = what.querySelector(".history-days")?.value;
+          await runChromium(source, profile, kinds, win, report, {
+            historyDays: days === "all" ? null : core.HISTORY_DAYS_DEFAULT,
+          });
         }
       } catch (e) {
         console.error("[HuneImport] run", e?.name ?? "error");
