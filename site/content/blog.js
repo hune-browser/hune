@@ -45,7 +45,7 @@ export const defaultLocale = 'en';
 // Newest first; on the same day, the order here decides (the first one is featured on the index)
 export const posts = [
   { slug: 'how-to-organize-browser-tabs', date: '2026-12-09', updated: '2026-12-09', motif: 'tabs', related: ['arc-browser-closing-alternatives'] },
-  { slug: 'arc-browser-closing-alternatives', date: '2026-12-09', updated: '2026-12-09', motif: 'calendar', related: ['how-to-organize-browser-tabs'] },
+  { slug: 'arc-browser-closing-alternatives', date: '2026-12-09', updated: '2026-12-22', motif: 'calendar', related: ['how-to-organize-browser-tabs'] },
 ];
 
 // Drafts are listed (with their badge) only in development; a built site keeps them out of the index, the feed and the
@@ -294,7 +294,7 @@ const en = {
 
       ['h', 'How to move from Arc to another browser'],
       ['figure', { name: 'move', label: 'Arc to Hune', alt: 'Arc’s logo in one tile, an orange arrow, Hune’s logo in another tile.', caption: 'Export from Arc first. Everything else can wait a day; that cannot.' }],
-      ['p', 'Arc is built on Chromium, and Hune already imports from Chromium browsers: bookmarks, and passwords through a CSV file. History from Chromium browsers comes in v1.1.'],
+      ['p', 'Arc is built on Chromium, and Hune already imports from Chromium browsers: bookmarks, history, and passwords through a CSV file. Check that your history came over before you remove the old browser.'],
       // TODO(owner): confirm on a real Arc install before publishing. As of 2026-12-09 the import page
       // (gecko/hune/chrome/pages/import.js, CHROMIUM_NAMES and chromiumSources) only lists browsers that Firefox's
       // migrators know (Chrome, Edge, Brave, Vivaldi, Opera...): Arc is not among them, so the tour would not offer it.
@@ -347,7 +347,7 @@ const en = {
       ['Mozilla Public License 2.0', L.mpl],
       ['Hune next to other browsers, with sources per column', '/compare'],
       ['Issue #80, import from Arc', issue(80)],
-      ['Issue #76, history from Chromium browsers (v1.1)', issue(76)],
+      ['Issue #76, checking the history import on real Chromium profiles', issue(76)],
     ],
   },
 };
