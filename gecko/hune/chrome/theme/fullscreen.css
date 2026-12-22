@@ -5,7 +5,7 @@
    with the full-screen glyph, a quiet button. It fades and slides 8 px in
    and out in 140 ms. Firefox's script (browser-fullScreenAndPointerLock.js)
    waits for `transitionend` to hide the element, so a transition always runs
-   on it, with reduced motion too (a fade only). It sits at the top centre,
+   on it, with reduced motion too (a fade only). It sits at the top centre of the page, 64 px down,
    where a video's controls are not. How long it stays is
    full-screen-api.warning.timeout (prefs/hune.js). */
 
@@ -20,19 +20,19 @@
   box-shadow: 0 18px 48px var(--hune-card-shadow), 0 0 0 1px var(--hune-card-ring) !important;
   font: 400 13px/1.35 var(--hune-font) !important;
   opacity: 0;
-  translate: 0 -8px;
+  translate: 0 48px;
   transition: translate 140ms var(--hune-ease-fade), opacity 140ms var(--hune-ease-fade);
 
   @starting-style {
     opacity: 0;
-    translate: 0 -8px;
+    translate: 0 48px;
   }
 
   /* Both attributes mean "shown"; Firefox's flush-to-the-top "ontop" would
      hide this card's corners. */
   &:is([onscreen], [ontop]) {
     opacity: 1;
-    translate: 0 12px;
+    translate: 0 64px;
   }
 }
 
@@ -79,7 +79,7 @@
    window, which would stop `transitionend`; this rule is more specific. */
 @media (prefers-reduced-motion: reduce) {
   :root[hune-theme] .pointerlockfswarning {
-    translate: 0 12px;
+    translate: 0 64px;
     transition: opacity 140ms var(--hune-ease-fade) !important;
   }
 }

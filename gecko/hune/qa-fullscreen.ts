@@ -125,7 +125,7 @@ export function noticeLookFaults(m: Measure): string[] {
   if (Math.abs(centre - m.view.w / 2) > 8) {
     faults.push(`not centred (${Math.round(centre)} of ${m.view.w})`);
   }
-  if (m.rect.y < 0 || m.rect.y + m.rect.h > m.view.h * 0.2) {
+  if (m.rect.y < 48 || m.rect.y + m.rect.h > m.view.h * 0.25) {
     faults.push(`not at the top (y ${m.rect.y}, ${m.rect.h} high)`);
   }
   if (m.radius !== "16px") faults.push(`radius ${m.radius}, not 16px`);

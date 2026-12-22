@@ -31,7 +31,7 @@ Deno.test("#136 the notice animates translate and opacity, never overridden to t
 Deno.test("#136 reduced motion fades only and keeps a transition for transitionend", () => {
   const reduced = CSS.slice(CSS.indexOf("@media (prefers-reduced-motion"));
   assert(/transition:\s*opacity 140ms[^;]*!important;/.test(reduced));
-  assert(/translate:\s*0 12px;/.test(reduced), "no slide");
+  assert(/translate:\s*0 64px;/.test(reduced), "no slide");
   assertFalse(/transition:\s*none/.test(reduced));
 });
 
