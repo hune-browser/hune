@@ -78,6 +78,7 @@ const H = {
   features: `${repo}/blob/gecko/gecko/FEATURES.md`, // spaces (icon, colour, own container, snapshots), folders that sleep when folded, Essentials, sleeping tabs (grey favicon, moon), Today / Earlier
   shortcuts: `${repo}/blob/gecko/gecko/docs/shortcuts.md`, // Ctrl+B compact mode, Ctrl+Alt+Right/Left, Ctrl+1 to 9, right-click the space bar for snapshots
   light: `${repo}/blob/gecko/gecko/docs/light.md`, // hune.tabs.autoUnload (gecko branch, since 2026-12-07): 30 min unused, or one tab per 30 s unused for a minute above 1.5 GB; keeps history, scroll position and form data; low-memory unloading; sites that never sleep
+  arcImport: `${repo}/blob/v1.0.3/gecko/docs/arc-import.md`, // Hune 1.0.3: what the Arc import reads and brings (section 4), and what was not verified (section 5)
 };
 const issue = (n) => `${repo}/issues/${n}`;
 const ARC = '/blog/arc-browser-closing-alternatives';
@@ -170,7 +171,7 @@ const en = {
       ['ul', [
         '**Windows only.** Hune v1 runs on Windows; macOS and Linux come after v1 ({compare page|/compare}).',
         '**No sync, no phone.** There is no sync service, and none is planned for now. If you need your groups on several devices, Chrome syncs tab groups across the devices where you are signed in ({Chrome help|' + L.chromeHelp + '}), and Edge keeps Workspaces up to date across devices with sync on ({Edge|' + L.edgeWorkspaces + '}).',
-        '**No Arc layout import yet.** Reading Arc’s spaces, pinned tabs and folders is planned after v1 ({issue #80|' + issue(80) + '}); {our Arc post|' + ARC + '} has the details.',
+        '**The Arc import is experimental.** It reads Arc’s spaces, pinned tabs and folders, but was tested on hand-made files only: check what came over ({our Arc post|' + ARC + '} has the details).',
         '**A first version.** v1 is Hune’s first public build, with everything that implies.',
       ]],
 
@@ -221,7 +222,7 @@ const en = {
         'Until then, **Arc can export all of your data** from its settings, and open tabs can be saved as a list of links ({arc.net|' + L.arc + '}).',
         'The Browser Company’s successor is **Dia**, free for macOS and Windows, and it imports Arc’s data ({Dia|' + L.dia + '}, {the announcement|' + L.farewell + '}).',
         'Arc’s signature, **tabs down the side**, is now in Firefox, Chrome and Edge ({Firefox|' + L.firefoxTabs + '}, {Chrome|' + L.chromeTabs + '}, {Edge|' + L.edgeTabs + '}).',
-        'Hune, our Gecko browser for Windows, has tabs down the side and spaces, but **does not read Arc yet**: that is planned in {issue #80|' + issue(80) + '}.',
+        'Hune, our Gecko browser for Windows, has tabs down the side and spaces, and has had an **experimental Arc import** since 1.0.2. It was tested on hand-made files, not on a real signed-in Arc, so export from Arc and check what came over before you rely on it ({what it does|' + H.arcImport + '}).',
       ] }],
       ['p', 'The news came the way most news does now: a farewell page, a calm tone, and one sentence that does not leave much room for hope.'],
       ['quote', { text: 'We’ve decided to sunset Arc on December 22, 2026.', cite: 'The Browser Company, A farewell to Arc', href: L.farewell }],
@@ -264,7 +265,7 @@ const en = {
         ['You loved Arc exactly as it was', 'Dia', 'Same team as Arc. It imports Arc’s passwords, bookmarks, history, extensions, spaces and folders, on macOS and Windows ({arc.net|' + L.arc + '}, {Dia|' + L.dia + '}).'],
         ['You want the lightest browser we measured', 'Chrome or Edge', 'They used the least memory and started fastest in {our measurements|/compare}, and both now have vertical tabs ({Chrome|' + L.chromeTabs + '}, {Edge|' + L.edgeTabs + '}).'],
         ['You are on a Mac and like Firefox’s engine', 'Zen or Firefox', '{Zen|' + L.zen + '} has workspaces and split view; {Firefox|' + L.firefoxTabs + '} has vertical tabs and tab groups. Both run on macOS ({compare page|/compare}).'],
-        ['You are on Windows and want private by default', 'Hune', 'Trackers blocked from the first launch, no telemetry, open source, tabs down the side ({compare page|/compare}). No Arc import yet.'],
+        ['You are on Windows and want private by default', 'Hune', 'Trackers blocked from the first launch, no telemetry, open source, tabs down the side ({compare page|/compare}). Its Arc import is experimental: check it against your export ({what it does|' + H.arcImport + '}).'],
       ]],
 
       ['h', 'Arc browser alternatives, side by side'],
@@ -276,7 +277,7 @@ const en = {
         columns: ['hune', 'arc', 'zen', 'firefox', 'chrome'],
         rows: [['Vertical tabs', 'Vertical tabs'], ['Spaces', 'Spaces'], ['Import from other browsers', 'Import'], ['Tracker and ad blocking by default', 'Blocking by default'], ['Windows, macOS, Linux', 'Windows, macOS, Linux']],
         verdicts: {
-          hune: 'Tabs down the side and spaces, trackers blocked from the first launch. Windows only, and no Arc import yet.',
+          hune: 'Tabs down the side and spaces, trackers blocked from the first launch. Windows only, with an experimental Arc import.',
           arc: 'Stops working on 22 December 2026. Dia, from the same team, carries on ({arc.net|' + L.arc + '}).',
           zen: 'Firefox’s engine, with workspaces and folders. Pre-release builds for all three systems.',
           firefox: 'Vertical tabs and tab groups on all three systems. Blocks trackers by default, not ads.',
@@ -289,27 +290,24 @@ const en = {
       ['p', 'We make Hune, so take this section with the salt it deserves. We have tried to keep it boring and true.'],
       ['p', 'Hune is a Windows browser built on {Gecko|' + L.gecko + '}, the engine behind Firefox, with an interface of its own. Tabs run down the side, in folders you name. Spaces keep work apart, each with its own colour, and can keep their own cookies and sign-ins.'],
       ['p', 'Trackers are blocked from the first launch, uBlock Origin is offered in the welcome tour, and no usage data is sent. The code is open under the {MPL-2.0|' + L.mpl + '}, and there is no account.'],
-      ['p', 'It does not fit yet if you are on a Mac (Hune is Windows only for now), if you need tabs synced across devices (there is no sync service, and none is planned for now), if you want your Arc layout back in one click, or if you rely on extensions that exist only for Chrome. And Hune v1 is a first version, with everything that implies.'],
+      ['p', 'It does not fit yet if you are on a Mac (Hune is Windows only for now), if you need tabs synced across devices (there is no sync service, and none is planned for now), if you need your Arc layout back without checking (the Arc import is experimental), or if you rely on extensions that exist only for Chrome. And Hune v1 is a first version, with everything that implies.'],
       ['callout', { kind: 'note', title: 'On a Mac?', text: 'Then Hune is not your answer yet. Look at {Dia|' + L.dia + '}, {Zen|' + L.zen + '} or {Firefox|' + L.firefoxTabs + '} first, and come back when Hune runs on macOS.' }],
 
       ['h', 'How to move from Arc to another browser'],
       ['figure', { name: 'move', label: 'Arc to Hune', alt: 'Arc’s logo in one tile, an orange arrow, Hune’s logo in another tile.', caption: 'Export from Arc first. Everything else can wait a day; that cannot.' }],
       ['p', 'Arc is built on Chromium, and Hune already imports from Chromium browsers: bookmarks, history, and passwords through a CSV file. Check that your history came over before you remove the old browser.'],
-      // TODO(owner): confirm on a real Arc install before publishing. As of 2026-12-09 the import page
-      // (gecko/hune/chrome/pages/import.js, CHROMIUM_NAMES and chromiumSources) only lists browsers that Firefox's
-      // migrators know (Chrome, Edge, Brave, Vivaldi, Opera...): Arc is not among them, so the tour would not offer it.
-      // Until that is checked, the wording below says reading Arc is planned, not that it works. Issue #80.
-      ['p', 'The honest catch: Arc is not on Hune’s import list yet. Reading Arc like any Chromium profile, then its spaces, pinned tabs and folders, is planned after v1, in the open, in {issue #80|' + issue(80) + '}. Until it lands, this is how we would do it.'],
+      ['p', 'Hune also reads Arc itself, as an **experimental** import, since Hune 1.0.2. On Windows it looks for Arc in its Store package folder. It brings bookmarks, history and passwords (through a CSV file) the way it does for other Chromium browsers, and it reads Arc’s sidebar file, `StorableSidebar.json`, to bring your spaces (name and colour, up to six), Favorites as pinned tabs of the first space, pinned tabs of each space, and folders as folded groups, one level deep ({what it does|' + H.arcImport + '}).'],
+      ['callout', { kind: 'warn', title: 'Experimental: export first, then check', text: 'We tested the Arc import on hand-made files and on one sidebar we made ourselves, not on a real Arc install with signed-in spaces. Space colours may not come over, Arc’s icons are not brought, and the spaces row is offered only when Hune finds the sidebar file ({what it does|' + H.arcImport + '}). Keep your Arc export, and compare what came over with it before you rely on it.' }],
       ['steps', [
         ['Export everything from Arc', '{arc.net|' + L.arc + '} says Arc’s latest version can export all of your data, from its settings, and that open tabs can be saved as a list of links. Do it while Arc still opens, and keep the files somewhere you back up.', 'Before 22 December'],
-        ['Install Hune and follow the tour', 'Pick day or night, a search engine and your first spaces. If you also use Chrome, Edge, Brave or Firefox, the tour finds them and offers to import from them.', 'Day one'],
+        ['Install Hune and follow the tour', 'Pick day or night, a search engine and your first spaces. The tour finds the browsers on your computer, Arc included when Hune sees its profile, and offers to import from them. Choose Arc and read what each row says.', 'Day one'],
         ['Bring passwords over last', 'If Arc lets you export passwords to a file, do it just before you import. Hune reads the file and then offers to delete it: it holds every password in clear text.', 'Day one, last'],
-        ['Rebuild your spaces by hand', 'One Hune space per Arc space, each with its colour and icon. Your Arc favourites become Essentials, and each set of pinned tabs becomes a folder.', 'First week'],
+        ['Check your spaces against your export', 'Open each Hune space next to what you exported from Arc. Fix by hand what did not come over: a colour, an icon, a missing tab. Arc spaces beyond the sixth are not brought as spaces.', 'First week'],
         ['Keep Arc’s export until you are sure', 'Once Hune holds what you need, delete the passwords file. Keep the rest until you stop reaching for something that is not there.', 'Until you are sure'],
       ]],
       // TODO(owner): confirm from an official Arc page that Arc can export passwords to a CSV file, and what format
       // its "export all of your data" option writes (and whether Hune can read it, for example bookmarks as HTML).
-      ['p', 'Arc’s words map onto Hune’s like this. Spaces stay spaces. Favorites become Essentials. Pinned tabs become a folder at the top of the space, and folders stay folders (they sleep when folded). Split View is still split view: drag a tab onto the page. Air Traffic Control has no equivalent in v1.'],
+      ['p', 'Arc’s words map onto Hune’s like this, when the import works as designed. Spaces stay spaces. Favorites become pinned tabs of the first space. Pinned tabs become pinned tabs of their space, and folders become folded groups, one level deep. Split View is still split view: drag a tab onto the page. Air Traffic Control has no equivalent in v1.'],
 
       ['h', 'Next steps'],
       ['p', 'Arc ends on 22 December 2026. Whatever you pick, export before that day. Then:'],
@@ -325,7 +323,7 @@ const en = {
       ['Can I still export my data from Arc?', 'Yes, until 22 December 2026. {arc.net|' + L.arc + '} says the latest version of Arc can export all of your data, from its settings, and that open tabs can be saved as a list of links. The export is a feature of Arc itself, so it goes when Arc stops working.'],
       ['What happens to my bookmarks, passwords and history?', 'They stay inside Arc, and Arc stops working on 22 December 2026, so export them before. Dia, Arc’s successor, says it brings over Arc’s passwords, history, tabs, folders, bookmarks and extensions. Other browsers read Chromium data to different degrees: check what each one imports before you rely on it.'],
       ['What should I look for in an Arc browser alternative?', 'Seven things: the engine, what it blocks by default and what it sends home, the tab model, spaces, what it imports, the price, and who runs it. Ask them of every candidate, Hune included, and try a week with your real tabs.'],
-      ['Does Hune import from Arc?', 'Not in v1. Hune imports from Chromium browsers such as Chrome, Edge and Brave (bookmarks, and passwords through a CSV export), but Arc is not on its list yet. Reading Arc, then its spaces, pinned tabs and folders, is planned after v1 in {issue #80|' + issue(80) + '}.'],
+      ['Does Hune import from Arc?', 'Yes, as an experimental import since Hune 1.0.2, on Windows. It brings bookmarks, history and passwords (through a CSV export), and reads Arc’s sidebar file for spaces, Favorites, pinned tabs and folders. It was tested on hand-made files, not on a real signed-in Arc, so export from Arc first and check what came over ({what it does|' + H.arcImport + '}).'],
       ['Is Hune free and open source?', 'Yes. Hune is free, its code is open under the {MPL-2.0|' + L.mpl + '}, and it asks for no account.'],
       ['Does Hune run on a Mac?', 'Not yet. Hune v1 runs on Windows only; macOS and Linux come after v1.'],
       ['What is Dia?', 'The Browser Company’s successor to Arc, made by the same team. {Dia’s site|' + L.dia + '} says it is available for macOS and Windows and free to download; {arc.net|' + L.arc + '} says it keeps Arc’s main features and brings over Arc’s data.'],
@@ -346,6 +344,7 @@ const en = {
       ['Gecko, MDN Web Docs glossary', L.gecko],
       ['Mozilla Public License 2.0', L.mpl],
       ['Hune next to other browsers, with sources per column', '/compare'],
+      ['What the Arc import brings, and what is unverified (arc-import.md, Hune 1.0.3)', H.arcImport],
       ['Issue #80, import from Arc', issue(80)],
       ['Issue #76, checking the history import on real Chromium profiles', issue(76)],
     ],
