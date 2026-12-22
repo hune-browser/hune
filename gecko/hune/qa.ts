@@ -85,6 +85,11 @@
 //               off web pages and the new tab (docs/light.md).
 //   pages-glow  no radial gradient (glow, stars) behind Hune's pages, day
 //               and night (v0.9 CA-60).
+//   ux-pages    the library pages (UX 06): history, downloads and bookmarks
+//               draw the gust line and one sentence when empty (bookmarks
+//               also offer the import); a history row and a bookmark folder
+//               go without a question, the note holds Undo, and Undo brings
+//               them back whole.
 //   neterror    a refused port shows Hune's error page, day and night, and
 //               its retry button reloads once the server is up (CA-61).
 //   selects     Settings and History draw the themed select, no native one:
@@ -449,6 +454,7 @@ import {
 } from "./qa-rc6pages.ts";
 import { checkPages, checkRoutes, checkSelects } from "./qa-pages.ts";
 import { checkNetError, checkPagesGlow } from "./qa-hunepages.ts";
+import { checkUxPages } from "./qa-ux-pages.ts";
 import { checkTestPage } from "./qa-testpage.ts";
 import {
   checkNetwork,
@@ -872,6 +878,7 @@ async function main(): Promise<void> {
     await go("sandbox-dirs", (d, f) => checkSandboxDirs(bin, d, f));
     await go("pages-glow", (d, f) => checkPagesGlow(bin, d, f));
     await go("neterror", (d, f) => checkNetError(bin, d, f));
+    await go("ux-pages", (d, f) => checkUxPages(bin, d, f));
     await go("ext-empty-card", (d, f) => checkExtensionsEmptyCard(bin, d, f));
     await go("long-address", (d, f) => checkLongAddress(bin, d, f));
     await go("urlbar-focus", (d, f) => checkUrlbarFocus(bin, d, f));

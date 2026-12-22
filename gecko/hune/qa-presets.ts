@@ -59,6 +59,7 @@ export const ALL_CHECKS = [
   "global-tint",
   "pages-glow",
   "neterror",
+  "ux-pages",
   "folders",
   "onboarding-fit",
   "import-progress",
