@@ -3,7 +3,7 @@
 // QA check `panel-shortcuts` (#281): Firefox's History and Bookmarks side
 // panels never open. The View menu, the sidebar picker and the palette end in
 // SidebarController.show() / toggle(); Ctrl+H, Ctrl+J, Ctrl+Shift+H,
-// Ctrl+Shift+O and Ctrl+Shift+A are real key events. Each ends on one tab of
+// Ctrl+Shift+O and the extensions key are real key events. Each ends on one tab of
 // Hune's page (the address of pageFor()), whatever the number of presses,
 // with the side panel closed. A panel restored at start (showInitially) is
 // hidden again; toggle() closes a panel left open when the setting turns off;
@@ -139,26 +139,22 @@ export async function checkPanelShortcuts(
       if (found) await expect(`menu ${item}`, about, 1);
     }
 
+    // The extensions key's letter is a localised string of Firefox (F in 162).
+    const addonsLetter = async () => (await m.executeScript(
+      `return (document.getElementById("key_openAddons")?.getAttribute("key") ?? "f").toLowerCase();`,
+    ) as string);
+
     for (
       const [key, shift, about] of [
         ["h", false, history],
         ["j", false, downloads],
         ["h", true, history],
         ["o", true, bookmarks],
-        ["a", true, extensions],
+        [await addonsLetter(), true, extensions],
       ] as const
     ) {
       const name = `Ctrl+${shift ? "Shift+" : ""}${key.toUpperCase()}`;
       await closeAll();
-      if (key === "a") {
-        // The key's letter comes from a localised string: with none, the
-        // shortcut does not exist in this build (nothing of Hune's).
-        const el = await m.executeScript(
-          `return document.getElementById("key_openAddons")?.outerHTML ?? "";`,
-        ) as string;
-        d["key_openAddons"] = el;
-        if (!/\skey="[^"]+"/.test(el) && !/\skeycode=/.test(el)) continue;
-      }
       await m.executeScript(KEYS, [key, shift]);
       await expect(name, about, 1);
       await m.executeScript(KEYS, [key, shift]);
