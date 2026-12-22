@@ -325,13 +325,14 @@ pref("browser.sessionstore.interval", 60000);
 pref("media.autoplay.default", 1);
 // Full screen (a video, a game): no black fade in and out (Firefox's
 // "200 200" ms). The "is now full screen" notice guards against a page
-// drawing a fake browser bar, so it stays, but as a small pill shown for
-// 1.5 s (Firefox: 3 s), styled in hune.css; Thomas, 2026-12-05.
+// drawing a fake browser bar, so it stays, but as a small card shown for
+// 2.5 s (Firefox: 3 s; it was 1.5 s, short once the 140 ms fades have run),
+// styled in fullscreen.css (#136).
 pref("full-screen-api.transition-duration.enter", "0 0");
 pref("full-screen-api.transition-duration.leave", "0 0");
-pref("full-screen-api.warning.timeout", 1500);
+pref("full-screen-api.warning.timeout", 2500);
 // Same notice when a site takes the keyboard in full screen (Esc held).
-pref("full-screen-api.keyboardlock-warning.timeout", 1500);
+pref("full-screen-api.keyboardlock-warning.timeout", 2500);
 pref("media.autoplay.blocking_policy", 0);
 pref("browser.newtab.preload", false);
 // Floorp's inactivity unloading: tabs unused for 30 min go to sleep, and only

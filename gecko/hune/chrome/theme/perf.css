@@ -12,17 +12,12 @@
 
 /* ---- no blur: a denser veil of the frame's own colour instead */
 
-:root[hune-reduce-transparency] #hune-space-card,
-:root[hune-reduce-transparency] .pointerlockfswarning {
+:root[hune-reduce-transparency] #hune-space-card {
   backdrop-filter: none !important;
 }
 
 :root[hune-reduce-transparency] #hune-space-card {
   background: color-mix(in srgb, var(--hune-frame) 78%, transparent);
-}
-
-:root[hune-reduce-transparency] .pointerlockfswarning {
-  background: var(--hune-surface) !important;
 }
 
 /* Ctrl+T and Glance blur the whole page area (a filter on #browser or the

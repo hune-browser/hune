@@ -299,6 +299,11 @@
 //               no Firefox default bookmark, from a Zen import either,
 //               and the one-off cleanup; the site panel in French on one
 //               line and one column.
+//   fullscreen-notice  the notice a site gets in full screen (#136,
+//               hune/qa-fullscreen.ts): a real full-screen request; the
+//               notice fades in and out frame by frame, slides, ends hidden,
+//               is a 16 px panel card at the top centre, day and night,
+//               a fade only with reduced motion; its Exit button works.
 //   rc19-folder-fold, rc19-site-panel, rc19-private-icon  Thomas's RC18
 //               test (RC19, hune/qa-rc19.ts): a folded folder holding the
 //               selected tab shows nothing else of it in icons only; the
@@ -587,6 +592,7 @@ import {
   checkRc19SitePanel,
 } from "./qa-rc19.ts";
 import { checkUpdatePopup } from "./qa-update.ts";
+import { checkFullscreenNotice } from "./qa-fullscreen.ts";
 import { checkScaleWarning } from "./qa-scale-warning.ts";
 import { checkInterfaceScale } from "./qa-scale.ts";
 import { checkVideoClick } from "./qa-click.ts";
@@ -645,6 +651,7 @@ export * from "./qa-scale.ts";
 export * from "./qa-rc18.ts";
 export * from "./qa-rc19.ts";
 export * from "./qa-update.ts";
+export * from "./qa-fullscreen.ts";
 export * from "./qa-click.ts";
 export * from "./qa-rules.ts";
 
@@ -1030,6 +1037,7 @@ async function main(): Promise<void> {
     await go("rc19-private-icon", (d, f) => checkRc19PrivateIcon(bin, d, f));
     await go("video-click", (d, f) => checkVideoClick(bin, d, f));
     await go("update-popup", (d, f) => checkUpdatePopup(bin, d, f));
+    await go("fullscreen-notice", (d, f) => checkFullscreenNotice(bin, d, f));
     await go("docs-media", (d, f) => checkDocsMedia(bin, d, f));
     await go("docs-matrix", (d, f) => checkDocsMatrix(bin, d, f));
     await go("docs-video", (d, f) => checkDocsVideo(bin, d, f));
