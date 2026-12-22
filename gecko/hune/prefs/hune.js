@@ -502,9 +502,11 @@ pref("hune.wallpaper.packUrl", "");
 pref("hune.newtab.tasks.open", false);
 pref("hune.newtab.weather", false);
 pref("hune.newtab.weather.city", "");
-// New spaces get their own container (own cookies and sign-ins); the space
-// dialog can pick another one or none (Thomas, 2026-12-03).
-pref("hune.spaces.ownContainer", true);
+// New spaces share the cookies and sign-ins: the space card's "Its own
+// cookies and sign-ins" box starts unticked, ticked when this is on
+// (Thomas, 2026-12-22, UX page 14; it was on since 2026-12-03). Spaces
+// already made keep their cookies.
+pref("hune.spaces.ownContainer", false);
 // "Signed in from Work · Open there" (UX page 14, Thomas, 2026-12-22): Hune
 // notes "this site, this space" when a sign-in form is sent and offers that
 // space in the list under a sign-in field of a space with other cookies.

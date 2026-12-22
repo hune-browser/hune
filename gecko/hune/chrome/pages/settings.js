@@ -881,7 +881,7 @@
               label: "Each new space has its own cookies",
               hint: "Sign in to the same site with different accounts in different spaces.",
               pref: "hune.spaces.ownContainer",
-              fallback: true,
+              fallback: false,
               keywords: "workspaces containers accounts cookies",
             },
             {

@@ -207,7 +207,9 @@ function reopenInContainer(id: string): void {
 }
 
 function ownContainer(id: string, wanted?: boolean, color?: string): void {
-  if (!(wanted ?? Services.prefs.getBoolPref(OWN_CONTAINER_PREF, true))) return;
+  if (!(wanted ?? Services.prefs.getBoolPref(OWN_CONTAINER_PREF, false))) {
+    return;
+  }
   try {
     Services.prefs.setBoolPref("privacy.userContext.enabled", true);
     const { ContextualIdentityService } = ChromeUtils.importESModule(
@@ -249,16 +251,14 @@ type SpacesService = NonNullable<ReturnType<typeof Workspaces.getCtx>>;
  * import) only create the missing names, up to six, and leave the existing
  * spaces, their looks and the selected space as they are.
  *
- * A space created here gets its own cookies like one made with "+" (the
- * same setting, UX 14-5), except a space that receives imported tabs
- * (`shared`): the sign-ins imported with them are in the shared cookies.
- * An existing space keeps its cookies.
+ * Their spaces share the cookies and sign-ins, like a space made with "+"
+ * by default (Thomas, 2026-12-22): separate cookies are a choice made in
+ * the space card.
  */
 function setupSpaces(
   names: string[],
   service: SpacesService | null,
   append = false,
-  shared: readonly string[] = [],
 ): void {
   if (!service || names.length === 0) return;
   // Names that match a purpose (Work, Studies...) get its look.
@@ -279,14 +279,7 @@ function setupSpaces(
         map.set(id, { ...ws, name });
         return map as unknown as typeof prev;
       }),
-    create: (name) => {
-      const id = service.createWorkspace(name);
-      if (!shared.includes(name)) {
-        ownContainer(id, undefined, lookByName(name)?.color);
-        reopenInContainer(id);
-      }
-      return id;
-    },
+    create: (name) => service.createWorkspace(name),
     // The plan keeps the ids as plain strings; the store's are branded.
     select: (id) =>
       service.changeWorkspace(
@@ -788,7 +781,7 @@ export default class HuneSpaces extends NoraComponentBase {
           String((e as CustomEvent).detail ?? "[]"),
         );
         if (!setup) return;
-        setupSpaces(setup.names, ctx(), setup.append, setup.shared);
+        setupSpaces(setup.names, ctx(), setup.append);
       } catch (err) {
         console.error("[HuneSpaces] setup", err);
       }
