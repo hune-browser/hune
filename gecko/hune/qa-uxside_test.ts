@@ -34,8 +34,9 @@ const box = (l: number, t: number, r: number, b: number) => ({ l, t, r, b });
 
 const icons: IconsRead = {
   expanded: false,
-  unread: { content: '"3"', right: "-6px", top: "-6px" },
+  unread: { content: '"3"', right: "-6px", bottom: "-6px" },
   unreadFront: "none",
+  keptUnread: { content: '"2"', dot: false },
   folded: {
     shown: true,
     text: "4",
@@ -59,14 +60,15 @@ Deno.test("iconsFaults: the new column passes, today's does not", () => {
   assertEquals(iconsFaults(icons), []);
   const old: IconsRead = {
     ...icons,
-    unread: { content: "none", right: "auto", top: "auto" },
+    unread: { content: "none", right: "auto", bottom: "auto" },
+    keptUnread: { content: "none", dot: true },
     folded: { ...icons.folded, shown: false, text: "4" },
     chipHit: false,
     neverSleep: "linear-gradient(rgb(224, 118, 58), rgb(224, 118, 58))",
     mark: { ...icons.mark, color: "rgb(200, 150, 44)" },
     asleepLabel: 0.62,
   };
-  assertEquals(iconsFaults(old).length, 6);
+  assertEquals(iconsFaults(old).length, 8);
 });
 
 const ok: ContrastRead = {

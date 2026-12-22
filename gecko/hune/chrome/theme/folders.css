@@ -887,10 +887,11 @@
 }
 
 /* UX 08-3: icons only, a title that starts "(3)" (mail, chat) gives a small
-   ink badge on the right of the favicon (hune-tabs/unread.ts; Thomas: on the
-   right, like the folder's count): at the top right with the other states,
-   at the bottom right when the sound or sleep badge holds the top. Physical,
-   like them. Not on the tab in front, which you are reading. */
+   ink badge at the bottom right of the favicon (hune-tabs/unread.ts). Thomas:
+   a number always sits at the bottom right, like the folder's count, whatever
+   else the tab shows; the never-sleep dot of that corner gives way (below).
+   Physical, like the other badges. Not on the tab in front, which you are
+   reading. */
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab[hune-unread]:not([pinned], [selected]) .tab-icon-stack {
   position: relative;
 }
@@ -899,7 +900,7 @@
   content: var(--hune-unread);
   position: absolute;
   right: -6px;
-  top: -6px;
+  bottom: -6px;
   z-index: 4;
   box-sizing: border-box;
   min-width: 14px;
@@ -914,9 +915,10 @@
   pointer-events: none;
 }
 
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab[hune-unread]:not([pinned], [selected]):is([soundplaying], [muted], [activemedia-blocked], [pending], [hune-closed]) .tab-icon-stack::before {
-  top: auto;
-  bottom: -6px;
+/* The number takes the corner: a never-sleep tab with a count hides its dot
+   while the count shows (the tab's menu still says it never sleeps). */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) :is(.tabbrowser-tab[hune-never-sleep], tab-group[hune-never-sleep] > .tabbrowser-tab)[hune-unread]:not([pinned], [selected], [pending], [hune-closed]) .tab-icon-stack::after {
+  display: none;
 }
 
 /* RC13 (B7, Thomas): the badges stay drawn above the close chip. */

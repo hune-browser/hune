@@ -3,7 +3,8 @@
 // QA module of hune/qa.ts: the UX pass on the sidebar Thomas accepted on
 // 2026-12-22 (pages 08, 10, 11 and 03 of the UX review).
 //   sidebar-ux-icons     icons only, day: a title "(3) ..." gives a badge at the
-//                favicon's top right (not on the tab in front); a
+//                favicon's bottom right, where a never-sleep dot gives way
+//                (not on the tab in front); a
 //                folded folder shows its count at the bottom right of its
 //                tile, inside the column, an open one none; the close chip
 //                answers 4 px above its disc; the "never sleep"
@@ -82,8 +83,10 @@ type Box = { l: number; t: number; r: number; b: number };
 
 export interface IconsRead {
   expanded: boolean;
-  unread: { content: string; right: string; top: string } | null;
+  unread: { content: string; right: string; bottom: string } | null;
   unreadFront: string;
+  /** A never-sleep tab with a count: its badge, and whether its dot shows. */
+  keptUnread: { content: string; dot: boolean };
   /** The count, its folder's tile, and the folder's row (its band). */
   folded: { shown: boolean; text: string; box: Box; tile: Box; column: Box };
   openCount: boolean;
@@ -103,10 +106,18 @@ export function iconsFaults(x: IconsRead): string[] {
   if (x.expanded) return ["the sidebar is not icons only"];
   if (!x.unread || x.unread.content !== '"3"') {
     out.push(`a "(3) Mail" tab shows no unread badge (${x.unread?.content})`);
-  } else if (x.unread.right !== "-6px" || x.unread.top !== "-6px") {
+  } else if (x.unread.right !== "-6px" || x.unread.bottom !== "-6px") {
     out.push(
-      `the unread badge is not at the favicon's top right (right ${x.unread.right}, top ${x.unread.top})`,
+      `the unread badge is not at the favicon's bottom right (right ${x.unread.right}, bottom ${x.unread.bottom})`,
     );
+  }
+  if (x.keptUnread.content !== '"2"') {
+    out.push(
+      `a never-sleep tab's count is not shown (${x.keptUnread.content})`,
+    );
+  }
+  if (x.keptUnread.dot) {
+    out.push("a never-sleep tab's dot stays under its count");
   }
   if (x.unreadFront !== "none" && x.unreadFront !== "normal") {
     out.push(`the tab in front shows an unread badge (${x.unreadFront})`);
@@ -156,6 +167,7 @@ const SETUP_ICONS = `
     const mail = gBrowser.addTrustedTab(page("(3) Mail"));
     const sleeper = gBrowser.addTrustedTab(page("Asleep"));
     const awake = gBrowser.addTrustedTab(page("Kept"));
+    const keptMail = gBrowser.addTrustedTab(page("(2) Chat"));
     const fold = [1, 2, 3, 4].map((i) => gBrowser.addTrustedTab(page("Folded " + i), { inBackground: true }));
     const open = [1, 2].map((i) => gBrowser.addTrustedTab(page("Open " + i), { inBackground: true }));
     const front = gBrowser.addTrustedTab("about:blank");
@@ -165,13 +177,14 @@ const SETUP_ICONS = `
     try { await gBrowser.explicitUnloadTabs([sleeper]); } catch (e) {}
     if (!sleeper.hasAttribute("pending")) gBrowser.discardBrowser(sleeper, true);
     awake.setAttribute("hune-never-sleep", "true");
+    keptMail.setAttribute("hune-never-sleep", "true");
     const folded = gBrowser.addTabGroup(fold, { label: "Folded", insertBefore: fold[0] });
     const opened = gBrowser.addTabGroup(open, { label: "Open", insertBefore: open[0] });
     await wait(800);
     folded.collapsed = true;
     const id = window.workspacesFuncs?.getSelectedWorkspaceID?.();
     if (id) Services.prefs.setStringPref("hune.spaces.looks", JSON.stringify({ [id]: { icon: "gust", color: "ochre", purpose: "other" } }));
-    window.__ux = { mail, sleeper, awake, front, folded, opened };
+    window.__ux = { mail, sleeper, awake, keptMail, front, folded, opened };
     await wait(1200);
     return true;
   })();`;
@@ -187,7 +200,9 @@ const READ_ICONS = `
     const box = (e) => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
     const pseudo = (tab, which) => getComputedStyle(tab.querySelector(".tab-icon-stack"), which);
     const u = pseudo(x.mail, "::before");
-    const unread = { content: u.content, right: u.right, top: u.top };
+    const unread = { content: u.content, right: u.right, bottom: u.bottom };
+    const kd = pseudo(x.keptMail, "::after");
+    const keptUnread = { content: pseudo(x.keptMail, "::before").content, dot: kd.display !== "none" && kd.content !== "none" };
     const fs = x.front.querySelector(".tab-icon-stack");
     x.front.setAttribute("hune-unread", "3");
     x.front.style.setProperty("--hune-unread", '"3"');
@@ -219,7 +234,7 @@ const READ_ICONS = `
     document.documentElement.append(probe);
     const frame = getComputedStyle(probe).backgroundColor;
     probe.remove();
-    return { hover: matchMedia("(hover: hover)").matches, expanded: column.hasAttribute("expanded"), unread, unreadFront, folded, openCount, chipHit, neverSleep,
+    return { hover: matchMedia("(hover: hover)").matches, expanded: column.hasAttribute("expanded"), unread, unreadFront, keptUnread, folded, openCount, chipHit, neverSleep,
       mark: { color: mark ? getComputedStyle(mark).color : "", frame, tinted: document.documentElement.getAttribute("hune-space-tinted") },
       asleepLabel };
   })();`;
