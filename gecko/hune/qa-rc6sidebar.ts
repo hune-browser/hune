@@ -771,9 +771,9 @@ export async function checkUndoToast(
          await wait(1800);
          gBrowser.removeTab(t, { animate: false });
          await wait(500);
-         const toast = document.getElementById("hune-undo-toast");
+         const toast = document.getElementById("hune-toast");
          return { toast: !!toast && !toast.classList.contains("closing"),
-           text: toast?.querySelector(".hune-undo-text")?.textContent ?? "",
+           text: toast?.querySelector(".hune-toast-text")?.textContent ?? "",
            pos: toast ? (() => { const r = toast.getBoundingClientRect(); return { right: Math.round(innerWidth - r.right), bottom: Math.round(innerHeight - r.bottom) }; })() : null };
        })();`,
       [base, name],
@@ -800,7 +800,7 @@ export async function checkUndoToast(
       const back = await chrome<Record<string, unknown>>(
         m,
         `return (async () => {
-           document.querySelector("#hune-undo-toast .hune-undo-button").click();
+           document.querySelector("#hune-toast .hune-toast-button").click();
            await new Promise((r) => setTimeout(r, 1500));
            return { back: gBrowser.tabs.some((t) => (t.linkedBrowser?.currentURI?.spec ?? "").endsWith("/undo-me")) };
          })();`,
@@ -812,7 +812,7 @@ export async function checkUndoToast(
       m,
       `return (async () => {
          await new Promise((r) => setTimeout(r, 4500));
-         return !document.getElementById("hune-undo-toast");
+         return !document.getElementById("hune-toast");
        })();`,
     );
     if (!gone) fail("the toast stays instead of going on its own", gone);
@@ -843,10 +843,10 @@ export async function checkUndoToast(
          document.getElementById("hune-folder-delete")?.doCommand();
          menu.hidePopup();
          await wait(1500);
-         const toast = document.getElementById("hune-undo-toast");
+         const toast = document.getElementById("hune-toast");
          const out = { color, index, titles, gone: !g.isConnected,
-           text: toast?.querySelector(".hune-undo-text")?.textContent ?? "" };
-         toast?.querySelector(".hune-undo-button")?.click();
+           text: toast?.querySelector(".hune-toast-text")?.textContent ?? "" };
+         toast?.querySelector(".hune-toast-button")?.click();
          await wait(2500);
          const back = gBrowser.getAllTabGroups().find((x) => x.label === "Client");
          out.back = back ? { tabs: back.tabs.length,

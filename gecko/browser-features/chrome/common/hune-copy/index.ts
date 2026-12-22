@@ -4,18 +4,19 @@
 
 // A copy button in the address field, next to the star: one click copies
 // the page's address as it is. When the address carries tracking
-// parameters (utm_, fbclid…), the note that confirms the copy offers
+// parameters (utm_, fbclid…), a message at the bottom of the page offers
 // "Without tracking", which copies it again cleaned by Firefox's own list
 // (the same as its "Copy Clean Link"); what is behind the address is kept
-// unless asked.
+// unless asked. A plain copy is confirmed by the button itself, which turns
+// into a check for a moment: no message when there is nothing to choose
+// (UX 09-2).
 
 import { noraComponent, NoraComponentBase } from "#features-chrome/utils/base";
 import { onCleanup } from "solid-js";
 import { cleanerVersion, isCopyable } from "./link.ts";
-import { COPY_BUTTON_ID, TOAST_ID, TOAST_MS } from "./types.ts";
+import { COPIED_MS, COPY_BUTTON_ID } from "./types.ts";
 import { tr } from "../hune-theme/locale.ts";
-
-const XHTML = "http://www.w3.org/1999/xhtml";
+import { showToast } from "../hune-theme/toast.ts";
 
 interface BrowserWindow {
   gBrowser?: {
@@ -61,31 +62,11 @@ export default class HuneCopy extends NoraComponentBase {
     if (star) star.before(button);
     else doc.getElementById("page-action-buttons")?.append(button);
 
-    const toast = doc.createElementNS(XHTML, "div") as HTMLDivElement;
-    toast.id = TOAST_ID;
-    toast.hidden = true;
-    toast.setAttribute("role", "status");
-    const text = doc.createElementNS(XHTML, "span");
-    const clean = doc.createElementNS(XHTML, "button") as HTMLButtonElement;
-    clean.type = "button";
-    clean.textContent = tr("Without tracking");
-    toast.append(text, clean);
-    doc.body?.append(toast);
-
     let timer = 0;
-    let cleaned: string | null = null;
-    const say = (message: string, offer: string | null) => {
-      text.textContent = message;
-      cleaned = offer;
-      clean.hidden = !offer;
-      const field = doc.getElementById("urlbar")?.getBoundingClientRect();
-      if (field) {
-        toast.style.left = `${field.right - 8}px`;
-        toast.style.top = `${field.bottom + 8}px`;
-      }
-      toast.hidden = false;
+    const check = () => {
+      button.setAttribute("copied", "");
       win.clearTimeout(timer);
-      timer = win.setTimeout(() => (toast.hidden = true), TOAST_MS);
+      timer = win.setTimeout(() => button.removeAttribute("copied"), COPIED_MS);
     };
 
     const onCopy = (e: Event) => {
@@ -102,15 +83,24 @@ export default class HuneCopy extends NoraComponentBase {
       e.preventDefault();
       e.stopPropagation();
       copy(uri.displaySpec);
-      say(tr("Address copied"), cleanerVersion(uri.displaySpec, stripped(uri)));
+      check();
+      const cleaned = cleanerVersion(uri.displaySpec, stripped(uri));
+      if (cleaned) {
+        showToast(doc, {
+          message: tr("Address copied"),
+          action: {
+            label: tr("Without tracking"),
+            run: () => {
+              copy(cleaned);
+              check();
+              showToast(doc, { message: tr("Copied without tracking") });
+            },
+          },
+        });
+      }
     };
     button.addEventListener("mousedown", onCopy);
     button.addEventListener("keypress", onCopy);
-    clean.addEventListener("click", () => {
-      if (!cleaned) return;
-      copy(cleaned);
-      say(tr("Copied without tracking"), null);
-    });
 
     // Nothing to copy on an empty tab: the button hides.
     const update = () => {
@@ -152,8 +142,8 @@ export default class HuneCopy extends NoraComponentBase {
       doc.getElementById("urlbar")?.removeAttribute("hune-anchored");
       win.gBrowser?.removeProgressListener(progress);
       win.gBrowser?.tabContainer.removeEventListener("TabSelect", update);
+      win.clearTimeout(timer);
       button.remove();
-      toast.remove();
     });
   }
 }

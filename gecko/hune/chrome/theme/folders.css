@@ -943,37 +943,45 @@
   font-size: var(--t-ui);
 }
 
-/* ------------------------------------------------------------ RC6: undo */
+/* ------------------------------------------------------------ the toast */
 
-/* "Closed - Undo" (hune-tabs/undo.ts): a small toast at the bottom right
-   of the page card, in the popups' surface, day and night. */
-#hune-undo-toast {
+/* The one place Hune confirms something (hune-theme/toast.ts: copy, tabs
+   closed, a download done, the zoom level): a message and at most one
+   button, centred at the bottom of the page card, in the menus' surface,
+   day and night. --hune-toast-x and -y are set from the card's box. */
+#hune-toast {
   position: fixed;
   z-index: var(--z-toast, 40);
-  inset-block-end: calc(var(--hune-gap, 8px) + var(--s-4));
-  inset-inline-end: calc(var(--hune-gap, 8px) + var(--s-4));
+  inset-block-end: var(--hune-toast-y, var(--s-5, 24px));
+  inset-inline-start: var(--hune-toast-x, 50%);
+  transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: var(--s-3);
+  max-width: min(480px, calc(100vw - 2 * var(--s-5, 24px)));
   min-height: var(--h-md);
   padding-block: var(--s-1);
-  padding-inline: var(--s-4) var(--s-1);
+  padding-inline: var(--s-4) var(--s-4);
   border-radius: var(--r-control);
   background: var(--hune-popup, var(--raised));
   box-shadow: var(--shadow-2);
   color: var(--hune-text);
   font: 400 var(--t-ui)/var(--l-ui, 20px) var(--hune-font);
-  animation: hune-undo-in var(--dur) var(--hune-ease-wind) both;
+  animation: hune-toast-in var(--dur) var(--hune-ease-wind) both;
 }
 
-#hune-undo-toast.closing {
-  animation: hune-undo-out var(--dur-fast) var(--hune-ease-soft) both;
+#hune-toast:has(> .hune-toast-button) {
+  padding-inline-end: var(--s-1);
 }
 
-@keyframes hune-undo-in { from { opacity: 0; transform: translateY(8px); } }
-@keyframes hune-undo-out { to { opacity: 0; transform: translateY(4px); } }
+#hune-toast.closing {
+  animation: hune-toast-out var(--dur-fast) var(--hune-ease-soft) both;
+}
 
-#hune-undo-toast .hune-undo-button {
+@keyframes hune-toast-in { from { opacity: 0; transform: translateX(-50%) translateY(8px); } }
+@keyframes hune-toast-out { to { opacity: 0; transform: translateX(-50%) translateY(4px); } }
+
+#hune-toast .hune-toast-button {
   appearance: none;
   height: var(--h-sm);
   padding: 0 var(--s-3);
@@ -984,18 +992,18 @@
   font: 600 var(--t-ui)/1 var(--hune-font);
 }
 
-#hune-undo-toast .hune-undo-button:hover {
+#hune-toast .hune-toast-button:hover {
   background: var(--hune-hover);
 }
 
-#hune-undo-toast .hune-undo-button:focus-visible {
+#hune-toast .hune-toast-button:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #hune-undo-toast,
-  #hune-undo-toast.closing {
+  #hune-toast,
+  #hune-toast.closing {
     animation: none;
   }
 }

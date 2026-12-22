@@ -4,7 +4,5 @@
 
 /** The copy button in the address field. */
 export const COPY_BUTTON_ID = "hune-copy-button";
-/** The note that confirms a copy (and offers the link without tracking). */
-export const TOAST_ID = "hune-copy-toast";
-/** How long the note stays, in ms. */
-export const TOAST_MS = 3500;
+/** How long the button shows its check after a copy, in ms. */
+export const COPIED_MS = 1200;

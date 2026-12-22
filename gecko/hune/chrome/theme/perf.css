@@ -61,7 +61,7 @@
   --panel-shadow: 0 3px 10px var(--hune-card-shadow) !important;
 }
 
-:root[hune-theme][hune-reduce-transparency] :is(#command-palette-container, #urlbar[open] > :is(#urlbar-background, .urlbar-background), .hune-glance-card, #hune-copy-toast),
+:root[hune-theme][hune-reduce-transparency] :is(#command-palette-container, #urlbar[open] > :is(#urlbar-background, .urlbar-background), .hune-glance-card, #hune-toast),
 :root[hune-theme][hune-reduce-transparency][hune-launcher] #urlbar > :is(#urlbar-background, .urlbar-background),
 :root[hune-reduce-transparency] #hune-space-card .hsc-card {
   box-shadow: 0 0 0 1px var(--hune-card-ring), 0 4px 12px -4px var(--hune-card-shadow) !important;

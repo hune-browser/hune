@@ -439,7 +439,7 @@
 
   /* Toasts and cards that slide or fade in (copy, zoom, space card). The
      space card's close waits on a timer, not on the animation. */
-  :is(#hune-copy-toast, #hune-zoom-indicator, #hune-space-card,
+  :is(#hune-toast, #hune-zoom-indicator, #hune-space-card,
     #hune-space-card .hsc-card) {
     animation: none !important;
   }

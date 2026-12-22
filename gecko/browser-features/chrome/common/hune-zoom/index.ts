@@ -10,7 +10,9 @@
 // Ctrl +/-), the address field shows the level; a click on it, Escape or
 // Ctrl+0 goes back to the default zoom of Settings (Appearance, 100 % unless
 // the user chose another: that level is the page's normal state, so nothing
-// shows there), and the main menu has no zoom row any more.
+// shows there), and the main menu has no zoom row any more. A change the
+// user makes (keys, wheel, pinch) also says its level in Hune's message
+// place at the bottom of the page, "125 % - Reset", for 2 s (UX 09-5).
 
 import { noraComponent, NoraComponentBase } from "#features-chrome/utils/base";
 import { onCleanup } from "solid-js";
@@ -18,13 +20,16 @@ import {
   ACTOR_CHILD,
   ACTOR_NAME,
   ACTOR_PARENT,
+  announcesZoom,
   defaultZoom,
+  GESTURE_MS,
   INDICATOR_ID,
   indicatorLabel,
   MENU_ITEM_ID,
   SCALE_EVENT,
 } from "./types.ts";
 import { tr } from "../hune-theme/locale.ts";
+import { showToast, TOAST_BRIEF_MS } from "../hune-theme/toast.ts";
 
 const XHTML = "http://www.w3.org/1999/xhtml";
 /** The pill's fade (misc.css, "motion"). */
@@ -138,13 +143,30 @@ export default class HuneZoom extends NoraComponentBase {
     // RC17: the pill fades out before its box goes (misc.css, "motion");
     // Gecko cannot hold a display change for a transition.
     let leaving = 0;
-    const show = () => {
+    // The last level said, and when the user last pressed a zoom key or
+    // the page changed under the zoom (a tab, a navigation).
+    let lastLevel: string | null = null;
+    let keyAt = 0;
+    let quietAt = 0;
+    const byKey = () => Date.now() - keyAt < GESTURE_MS;
+    const quiet = () => Date.now() - quietAt < GESTURE_MS;
+    const say = (level: string) => {
+      showToast(doc, {
+        message: level,
+        action: { label: tr("Reset"), run: reset },
+        ms: TOAST_BRIEF_MS,
+      });
+    };
+    const show = (byUser = false) => {
       place();
       const browser = win.gBrowser?.selectedBrowser;
       const visual = browser ? scales.get(browser) ?? 1 : 1;
       const text = blank()
         ? null
         : indicatorLabel(visual, win.ZoomManager?.zoom ?? 1, base);
+      const announce = announcesZoom(lastLevel, text, byUser);
+      lastLevel = text;
+      if (announce && text) say(text);
       if (!text) {
         if (indicator.hidden || leaving) return;
         if (win.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -178,7 +200,7 @@ export default class HuneZoom extends NoraComponentBase {
       const { scale, browser } = (e as CustomEvent).detail ?? {};
       if (!browser) return;
       scales.set(browser, scale);
-      show();
+      show(!quiet());
     };
     // Back to the default of Settings, not to 100 % (#226).
     const reset = () => {
@@ -219,6 +241,7 @@ export default class HuneZoom extends NoraComponentBase {
       observe(subject: unknown) {
         if (subject === win.gBrowser?.selectedBrowser) {
           readBase();
+          quietAt = Date.now();
           show();
           // A new document has a new actor: it learns the default here.
           actorOf(win.gBrowser?.selectedBrowser)?.full(
@@ -230,14 +253,21 @@ export default class HuneZoom extends NoraComponentBase {
     };
     // The page decides between the visual zoom and the window's zoom by the
     // window's level: it is told each time that level changes.
-    const onFullZoom = () => {
+    const onFullZoom = (e?: Event) => {
       readBase();
-      show();
+      const user = byKey() && e?.type === "FullZoomChange";
+      if (!user) quietAt = Date.now();
+      show(user);
       actorOf(win.gBrowser?.selectedBrowser)?.full(
         win.ZoomManager?.zoom ?? 1,
         base,
       );
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      if (["+", "=", "-", "_", "0"].includes(e.key)) keyAt = Date.now();
+    };
+    win.addEventListener("keydown", onKey, true);
     win.addEventListener(SCALE_EVENT, onScale);
     win.addEventListener("FullZoomChange", onFullZoom);
     win.gBrowser?.tabContainer.addEventListener("TabSelect", onFullZoom);
@@ -278,6 +308,7 @@ export default class HuneZoom extends NoraComponentBase {
     menu?.addEventListener("popupshowing", onShowing);
 
     onCleanup(() => {
+      win.removeEventListener("keydown", onKey, true);
       win.removeEventListener(SCALE_EVENT, onScale);
       win.removeEventListener("FullZoomChange", onFullZoom);
       win.gBrowser?.tabContainer.removeEventListener("TabSelect", onFullZoom);
