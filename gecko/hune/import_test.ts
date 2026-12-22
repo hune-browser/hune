@@ -29,6 +29,8 @@ import {
   chromiumExtension,
   chromiumExtensionName,
   chromiumPasswordsViaCsv,
+  chromiumSessionTabs,
+  chromiumTabsOutcome,
   createIconTally,
   createPasswordStep,
   dataUrlOf,
@@ -69,22 +71,34 @@ import {
   MAX_VISITS_PER_PAGE,
   mergeArcSeen,
   newArcSalt,
+  newestSessionFiles,
   normalizePasswordCsv,
   parseArcSidebar,
   parseIconLinks,
   rankSources,
   readBounded,
+  readSnss,
   RECENT_USE_DAYS,
   rowState,
   rowToUntick,
   sameSiteRedirect,
   skippedForSpaces,
   sniffImage,
+  SNSS_MAX_FILES,
+  snssTabs,
   summarize,
   topFolder,
   uniqueNames,
   unseenArcTabs,
 } from "./chrome/modules/HuneImportCore.mjs";
+import { MAX_TABS } from "./chrome/modules/HuneFirstRun.sys.mjs";
+import {
+  chromiumSession,
+  chromiumSessionTabs as expectedChromiumTabs,
+  GROUP,
+  OTHER_GROUP,
+  Snss,
+} from "./snss_fixture.ts";
 
 const NOW = Date.UTC(2026, 11, 5, 12);
 const DAY = 864e5;
@@ -2768,7 +2782,8 @@ Deno.test("import: every browser the importer can list has a capability entry, a
       `no capability entry for ${k}`,
     );
   }
-  // Chromium: bookmarks, history and a password file; no cookies, no open tabs.
+  // Chromium without a session file: bookmarks, history and a password
+  // file; no cookies, no open tabs.
   assertEquals(
     importCapabilities("chrome", ["bookmarks", "history", "passwords"], true),
     {
@@ -2777,9 +2792,26 @@ Deno.test("import: every browser the importer can list has a capability entry, a
       can: ["bookmarks", "history", "passwords"],
       cannot: ["tabs", "cookies"],
       csv: true,
-      notes: ["visits"],
+      notes: ["visits", "groups", "unnamedGroups"],
     },
   );
+  // With one, the open tabs come in, and only the cookies cannot.
+  const withTabs = importCapabilities("chrome", ["bookmarks", "tabs"], false);
+  assertEquals([withTabs.can, withTabs.cannot], [["bookmarks", "tabs"], [
+    "cookies",
+  ]]);
+  // What each browser keeps that Hune does not (#171): Edge's workspaces
+  // and collections, Vivaldi's workspaces and stacks, Opera's workspaces,
+  // Firefox's containers.
+  assert(IMPORT_CAPABILITIES["chromium-edge"].notes.includes("edgeWorkspaces"));
+  assert(IMPORT_CAPABILITIES.vivaldi.notes.includes("vivaldiWorkspaces"));
+  assert(IMPORT_CAPABILITIES.opera.notes.includes("operaWorkspaces"));
+  assert(IMPORT_CAPABILITIES["opera-gx"].notes.includes("operaWorkspaces"));
+  for (const k of ["firefox", "librewolf", "waterfox", "zen"] as const) {
+    assert(IMPORT_CAPABILITIES[k].notes.includes("containers"), k);
+  }
+  // Arc's tabs are its sidebar: no note about Chromium's tab groups.
+  assertEquals(IMPORT_CAPABILITIES.arc.notes, ["visits"]);
   // Arc: experimental, one level of folders.
   const arc = importCapabilities("arc", ["spaces", "history"], false);
   assertEquals([arc.experimental, arc.topFolders, arc.csv], [
@@ -2813,6 +2845,14 @@ Deno.test("import: the capability note strings are in every language", () => {
     "Cannot come in: {list}.",
     "Passwords come in through a file you export from the browser.",
     "Folders keep only their top level.",
+    "Tab group colours and saved groups are not kept.",
+    "Tab groups without a name open as ordinary tabs.",
+    "Containers are not kept: their tabs open as ordinary tabs.",
+    "Workspaces and collections are not kept.",
+    "Workspaces and tab stacks are not kept.",
+    "Workspaces are not kept.",
+    "Nothing to import: no web page was open.",
+    "The browser encrypts its open tabs: they cannot be read.",
   ];
   for (
     const l of [
@@ -2886,4 +2926,293 @@ Deno.test("import: a passwords file with a byte-order mark or semicolons is put 
   );
   assertEquals(normalizePasswordCsv("").rows, 0);
   assertEquals(normalizePasswordCsv(undefined).changed, false);
+});
+
+// ------------------------------------------- Chromium session files (#171)
+
+const ok = (bytes: Uint8Array) => chromiumSessionTabs([{ bytes }], MAX_TABS);
+
+Deno.test("CA-01 chromium tabs: two windows, six open tabs, pinned, a collapsed group, a tab and a window closed: exactly the open tabs, in order, at the right address", () => {
+  const got = ok(chromiumSession());
+  assertEquals(got.status, "ok");
+  assertEquals(got.tabs, expectedChromiumTabs());
+  // The tab gone back in its history opens where it was, not forward.
+  assert(!got.tabs.some((t) => t.url.includes("forward")));
+  // Closed tab, closed window and pop-up left out.
+  for (const gone of ["closed-tab", "closed-window", "popup"]) {
+    assert(!got.tabs.some((t) => t.url.includes(gone)), gone);
+  }
+});
+
+Deno.test("CA-01 chromium tabs: a window without a type (not restored by Chromium) and a tab without an address are left out; a group without a name gives plain tabs", () => {
+  const bytes = new Snss()
+    .windowType(1)
+    .tab(1, 1, 0, "https://a.example/")
+    .tab(9, 2, 0, "https://no-type.example/")
+    .tabWindow(1, 3).tabIndex(3, 1)
+    .tab(1, 4, 2, "https://unnamed.example/").group(4, OTHER_GROUP)
+    .tab(1, 5, 3, "https://ungrouped.example/").group(5, GROUP).group(5, null)
+    .groupMeta(GROUP, "  Named  ")
+    .marker().bytes();
+  assertEquals(ok(bytes).tabs, [
+    {
+      url: "https://a.example/",
+      title: "https://a.example/",
+      pinned: false,
+      folder: "",
+    },
+    {
+      url: "https://unnamed.example/",
+      title: "https://unnamed.example/",
+      pinned: false,
+      folder: "",
+    },
+    {
+      url: "https://ungrouped.example/",
+      title: "https://ungrouped.example/",
+      pinned: false,
+      folder: "",
+    },
+  ]);
+});
+
+Deno.test("CA-02 chromium tabs: only http(s), ftp and file addresses; at most MAX_TABS", () => {
+  const urls = [
+    "https://web.example/",
+    "http://plain.example/",
+    "ftp://files.example/a.txt",
+    "file:///C:/Users/test/page.html",
+    "chrome://settings/",
+    "edge://favorites/",
+    "javascript:alert(1)",
+    "data:text/html,x",
+    "about:blank",
+    "chrome-extension://abc/page.html",
+  ];
+  const s = new Snss().windowType(1);
+  urls.forEach((u, i) => s.tab(1, i + 1, i, u, "T" + i));
+  assertEquals(ok(s.marker().bytes()).tabs.map((t) => t.url), urls.slice(0, 4));
+  const many = new Snss().windowType(1);
+  for (let i = 0; i < MAX_TABS + 5; i++) {
+    many.tab(1, i + 1, i, `https://m.example/${i}`);
+  }
+  const got = ok(many.marker().bytes()).tabs;
+  assertEquals(got.length, MAX_TABS);
+  assertEquals(got[MAX_TABS - 1].url, `https://m.example/${MAX_TABS - 1}`);
+  assertEquals(snssTabs(readSnss(many.marker().bytes()).commands, 3).length, 3);
+});
+
+Deno.test("CA-03 chromium tabs: a file cut anywhere never throws, and keeps the tabs read before the cut", () => {
+  const full = chromiumSession();
+  for (let n = 0; n <= full.length; n++) {
+    const got = ok(full.subarray(0, n));
+    assert(["ok", "unreadable"].includes(got.status), `${n}: ${got.status}`);
+    assert(got.tabs.length <= 6);
+  }
+  // Commands written after the marker and cut short (here the address of
+  // the last tab): the tabs before stay.
+  const s = new Snss().windowType(1).tab(1, 1, 0, "https://kept.example/")
+    .marker()
+    .tabWindow(1, 2).tabIndex(2, 1).nav(2, 0, "https://cut.example/");
+  const bytes = s.bytes();
+  const cut = ok(bytes.subarray(0, bytes.length - 3));
+  assertEquals([cut.status, cut.tabs.map((t) => t.url)], ["ok", [
+    "https://kept.example/",
+  ]]);
+  // Garbage in a command (a size past the end, a broken pickle) is skipped.
+  const broken = new Snss().windowType(1)
+    .command(6, new Uint8Array([0xff, 0xff, 0xff, 0x7f, 1, 2]))
+    .tab(1, 1, 0, "https://after.example/").marker().bytes();
+  assertEquals(ok(broken).tabs.map((t) => t.url), ["https://after.example/"]);
+  // Not arrays, not session files.
+  for (
+    const bad of [
+      undefined,
+      null,
+      "SNSS",
+      new Uint8Array(3),
+      new Uint8Array(64),
+    ]
+  ) {
+    assertEquals(
+      chromiumSessionTabs([{ bytes: bad as Uint8Array }], MAX_TABS).status,
+      "unreadable",
+    );
+  }
+  assertEquals(
+    chromiumSessionTabs(undefined as unknown as [], MAX_TABS).status,
+    "none",
+  );
+});
+
+Deno.test("CA-03 chromium tabs: only Session_ files are listed, newest first; Tabs_ and Apps_ never", () => {
+  const names = [
+    "Tabs_13399999999999999",
+    "Session_13300000000000001",
+    "Apps_13399999999999999",
+    "Session_13300000000000010",
+    "Session_13300000000000002.tmp",
+    "Session_",
+    "session_13300000000000011",
+    "Session_9",
+  ];
+  // Timestamps past 2^53 still sort right (BigInt).
+  assertEquals(newestSessionFiles(names), [
+    "Session_13300000000000010",
+    "Session_13300000000000001",
+    "Session_9",
+  ]);
+  const objects = newestSessionFiles([{ name: "Tabs_2" }, {
+    name: "Session_1",
+    x: 1,
+  }]);
+  assertEquals(objects, [{ name: "Session_1", x: 1 }]);
+  assertEquals(newestSessionFiles(undefined as unknown as []), []);
+  // import.js lists the folder through newestSessionFiles only, and reads
+  // nothing else of it.
+  const src = Deno.readTextFileSync(
+    new URL("./chrome/pages/import.js", import.meta.url),
+  );
+  assert(
+    src.includes("core.newestSessionFiles(all).slice(0, core.SNSS_MAX_FILES)"),
+  );
+  assert(
+    !/Tabs_|Apps_|"Current Session"|"Last Session"/.test(
+      src.replace(/\/\/.*$/gm, ""),
+    ),
+  );
+});
+
+Deno.test("CA-03 chromium tabs: the newest complete file decides; one without its marker is passed over, as Chromium does", () => {
+  const old = new Snss().windowType(1).tab(1, 1, 0, "https://old.example/")
+    .marker().bytes();
+  const half = new Snss().windowType(1).tab(1, 1, 0, "https://half.example/")
+    .bytes();
+  const fresh = new Snss().windowType(1).tab(1, 1, 0, "https://new.example/")
+    .marker().bytes();
+  const urls = (files: Array<{ bytes: Uint8Array | null }>) =>
+    chromiumSessionTabs(files, MAX_TABS).tabs.map((t) => t.url);
+  assertEquals(urls([{ bytes: fresh }, { bytes: old }]), [
+    "https://new.example/",
+  ]);
+  assertEquals(urls([{ bytes: half }, { bytes: old }]), [
+    "https://old.example/",
+  ]);
+  assertEquals(urls([{ bytes: null }, { bytes: old }]), [
+    "https://old.example/",
+  ]);
+  assertEquals(
+    chromiumSessionTabs([{ bytes: half }], MAX_TABS).status,
+    "unreadable",
+  );
+  // At most SNSS_MAX_FILES files are tried.
+  const files = [...Array(SNSS_MAX_FILES).fill({ bytes: half }), {
+    bytes: old,
+  }];
+  assertEquals(chromiumSessionTabs(files, MAX_TABS).status, "unreadable");
+});
+
+Deno.test("CA-04 chromium tabs: an encrypted session says so, an unreadable one too, never an import of 0", () => {
+  for (const version of [2, 4, 5]) {
+    assertEquals(
+      ok(new Snss(version).bytes()).status,
+      "encrypted",
+      String(version),
+    );
+  }
+  assertEquals(
+    chromiumSessionTabs([{ encrypted: true }], MAX_TABS).status,
+    "encrypted",
+  );
+  // The newest file encrypted: an older clear one would bring closed tabs back.
+  const old = new Snss().windowType(1).tab(1, 1, 0, "https://old.example/")
+    .marker().bytes();
+  assertEquals(
+    chromiumSessionTabs([{ encrypted: true }, { bytes: old }], MAX_TABS).status,
+    "encrypted",
+  );
+  assertEquals(ok(new Snss(1).bytes()).status, "unreadable");
+  assertEquals(chromiumTabsOutcome("encrypted", 0, 0).row, "encrypted");
+  assertEquals(chromiumTabsOutcome("unreadable", 0, 0).row, "unreadable");
+  assertEquals(chromiumTabsOutcome("none", 0, 0).row, "unreadable");
+  assertEquals(chromiumTabsOutcome("ok", 0, 0).row, "nothing");
+  assertEquals(chromiumTabsOutcome("ok", 3, 0).row, "failed");
+  assertEquals(chromiumTabsOutcome("ok", 3, 3), { row: "done", count: 3 });
+  // The row of each outcome says what happened in words; "done" only with
+  // tabs opened.
+  const src = Deno.readTextFileSync(
+    new URL("./chrome/pages/import.js", import.meta.url),
+  );
+  const body = src.slice(
+    src.indexOf("async function chromiumTabs("),
+    src.indexOf("async function runChromium("),
+  );
+  assert(body.includes('report("tabs", true, outcome.count)'));
+  assert(
+    body.includes(
+      't("The browser encrypts its open tabs: they cannot be read.")',
+    ),
+  );
+  assert(body.includes('t("Nothing to import: no web page was open.")'));
+  assert(!/report\("tabs", true, 0\)/.test(body));
+});
+
+Deno.test("CA-05 chromium tabs: the session is read from copies removed after, and no address or title is logged", () => {
+  const src = Deno.readTextFileSync(
+    new URL("./chrome/pages/import.js", import.meta.url),
+  );
+  const read = src.slice(
+    src.indexOf("async function chromiumSessionFiles("),
+    src.indexOf("async function chromiumExtensionList("),
+  );
+  // Read only inside withCopies (a temporary folder removed in its finally).
+  assert(
+    read.includes(
+      "return withCopies(clear[0].dir, clear.map((f) => f.name), async (tmp) =>",
+    ),
+  );
+  assert(read.includes("IOUtils.read(copy)"));
+  assertEquals((read.match(/IOUtils\.read\(/g) ?? []).length, 1);
+  assert(!/console\./.test(read));
+  const tabs = src.slice(
+    src.indexOf("async function chromiumTabs("),
+    src.indexOf("async function runChromium("),
+  );
+  assertEquals(tabs.match(/console\.\w+\([^)]*\)/g), [
+    'console.error("[HuneImport] tabs", e?.name ?? "error")',
+  ]);
+  const withCopies = src.slice(
+    src.indexOf("async function withCopies("),
+    src.indexOf("async function openCopy("),
+  );
+  assert(/finally \{\s*await removeCopies\(tmp\);/.test(withCopies));
+});
+
+Deno.test("zen import (#171): an older Zen's spaces are read from the copy of its places.sqlite", () => {
+  const src = Deno.readTextFileSync(
+    new URL("./chrome/pages/import.js", import.meta.url),
+  );
+  // Offered with any session file, not only zen-sessions.jsonlz4.
+  assert(
+    src.includes('if (browser.key === "zen" && session) kinds.push("spaces");'),
+  );
+  // The table Zen's own migration reads, from the copy runGecko opens.
+  assert(
+    src.includes(
+      'db.execute("SELECT * FROM zen_workspaces ORDER BY created_at ASC")',
+    ),
+  );
+  assert(
+    src.includes("if (zenSpacesRow) placesSpaces = await zenPlacesSpaces(db);"),
+  );
+  assert(
+    src.includes(
+      "zenSpaces(await sessionFiles(profile.dir) ?? profile.session, win, placesSpaces)",
+    ),
+  );
+  assert(
+    src.includes(
+      "firstRun.spacesFromSessions({ firefox, zen, places }, MAX_TABS)",
+    ),
+  );
 });

@@ -235,26 +235,38 @@ export function tabsFromSessions(
  * Zen's spaces and their tabs, for the "Spaces and pinned tabs" row:
  * { spaces: [{ name }], tabs: [{ url, title, space, pinned, folder }] }.
  * The spaces come from zen-sessions.jsonlz4 (`spaces`: uuid, name,
- * position), else from the newest session file's windows, in Zen's order.
+ * position), else from the newest session file's windows, else, for a Zen
+ * older than its session file, from `places` (its places.sqlite table
+ * zen_workspaces: uuid, name, position), in Zen's order.
  * Hune shows six spaces: the tabs of a seventh and later space go into a
  * folder named after it, in the first space, so nothing is lost. Essentials
  * and tabs without a space go to the first space, pinned as they were.
  * No spaces found: { spaces: [], tabs: [] } (the open tabs row still works).
  *
- * @param {{ firefox?: any[], zen?: any }} files
+ * @param {{ firefox?: any[], zen?: any, places?: any[] }} files
  * @param {number} [max]
  */
-export function spacesFromSessions({ firefox = [], zen = null } = {}, max = MAX_TABS) {
+export function spacesFromSessions(
+  { firefox = [], zen = null, places = [] } = {},
+  max = MAX_TABS,
+) {
   let newest = null;
   for (const s of firefox) {
     if (!Array.isArray(s?.windows)) continue;
     if (!newest || (s.session?.lastUpdate ?? 0) > (newest.session?.lastUpdate ?? 0)) newest = s;
   }
-  const raw = asList(zen?.spaces).length
+  const fromSessions = asList(zen?.spaces).length
     ? asList(zen.spaces)
     : asList(newest?.spaces).length
     ? asList(newest.spaces)
     : asList(newest?.windows).flatMap((w) => asList(w?.spaces));
+  const raw = fromSessions.length ? fromSessions : asList(places);
+  // The tabs name their space by its uuid (`zenWorkspace`): the old table's
+  // spaces are given to the session so its tabs find their names.
+  if (!fromSessions.length && newest && raw.length) {
+    newest = { ...newest, spaces: raw };
+    firefox = [newest];
+  }
   const ordered = raw
     .map((s, i) => ({ s, i, at: Number.isFinite(s?.position) ? s.position : i }))
     .sort((a, b) => a.at - b.at || a.i - b.i);

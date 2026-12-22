@@ -1633,36 +1633,39 @@ export const IMPORT_KIND_ORDER = [
 ];
 
 const CHROMIUM_CANNOT = ["cookies", "tabs"];
-const CHROMIUM = { cannot: CHROMIUM_CANNOT, notes: ["visits"] };
-const GECKO_NOTES = ["cookies", "defaultBookmarks"];
+const CHROMIUM_NOTES = ["visits", "groups", "unnamedGroups"];
+const CHROMIUM = { cannot: CHROMIUM_CANNOT, notes: CHROMIUM_NOTES };
+const GECKO_NOTES = ["cookies", "defaultBookmarks", "unnamedGroups", "containers"];
 
 /**
  * What each browser's import cannot bring, and what to say about it: what
  * the code really does (Firefox-family browsers: the files of the profile;
  * Chromium browsers: Firefox's own migrators, which read bookmarks, history,
- * passwords and form data, never cookies or open tabs; Arc: its sidebar as
- * spaces, pinned tabs and one level of folders). Every browser the importer
- * can list has an entry (a test keeps it so).
+ * passwords and form data, never cookies, and Hune's reader of their session
+ * files for the open tabs, pinned tabs and named tab groups; Arc: its
+ * sidebar as spaces, pinned tabs and one level of folders). `notes` name
+ * what is lost on the way (the note shown, pages/import.js capabilityText).
+ * Every browser the importer can list has an entry (a test keeps it so).
  */
 export const IMPORT_CAPABILITIES = {
   firefox: { cannot: [], notes: GECKO_NOTES },
   librewolf: { cannot: [], notes: GECKO_NOTES },
   waterfox: { cannot: [], notes: GECKO_NOTES },
-  zen: { cannot: [], notes: GECKO_NOTES },
+  zen: { cannot: [], notes: GECKO_NOTES, topFolders: true },
   chrome: CHROMIUM,
   "chrome-beta": CHROMIUM,
   "chrome-dev": CHROMIUM,
   canary: CHROMIUM,
   chromium: CHROMIUM,
-  "chromium-edge": CHROMIUM,
-  "chromium-edge-beta": CHROMIUM,
+  "chromium-edge": { ...CHROMIUM, notes: [...CHROMIUM_NOTES, "edgeWorkspaces"] },
+  "chromium-edge-beta": { ...CHROMIUM, notes: [...CHROMIUM_NOTES, "edgeWorkspaces"] },
   "chromium-360se": CHROMIUM,
   brave: CHROMIUM,
-  vivaldi: CHROMIUM,
-  opera: CHROMIUM,
-  "opera-gx": CHROMIUM,
-  safari: CHROMIUM,
-  arc: { ...CHROMIUM, experimental: true, topFolders: true },
+  vivaldi: { ...CHROMIUM, notes: [...CHROMIUM_NOTES, "vivaldiWorkspaces"] },
+  opera: { ...CHROMIUM, notes: [...CHROMIUM_NOTES, "operaWorkspaces"] },
+  "opera-gx": { ...CHROMIUM, notes: [...CHROMIUM_NOTES, "operaWorkspaces"] },
+  safari: { cannot: CHROMIUM_CANNOT, notes: ["visits"] },
+  arc: { cannot: CHROMIUM_CANNOT, notes: ["visits"], experimental: true, topFolders: true },
 };
 
 /**
@@ -1716,6 +1719,289 @@ export function arcSpacesOutcome(brought, profileKinds, kinds) {
 export function topFolder(path) {
   const first = Array.isArray(path) ? path[0] : path;
   return typeof first === "string" ? first.trim().slice(0, 80) : "";
+}
+
+// ------------------------------------------------- Chromium sessions (#171)
+
+// Chromium browsers (Chrome, Edge, Brave, Vivaldi, Opera) keep the open tabs
+// in binary files, `Sessions/Session_<time>`, a list of commands replayed at
+// start (format "SNSS"). Read from Chromium's public source
+// (components/sessions/core: command_storage_backend.cc, session_command.cc,
+// session_service_commands.cc, base_session_service_commands.cc,
+// serialized_navigation_entry.cc; base/pickle.cc, base/token.cc), never from
+// a real profile. `Tabs_` (recently closed tabs) and `Apps_` (app windows)
+// files sit in the same folder and are never read.
+
+export const SNSS_SIGNATURE = 0x53534e53;
+/** The only version read: commands in clear, with the initial state marker. */
+export const SNSS_VERSION = 3;
+/** 2 and 4 encrypted (never shipped), 5 encrypted with the system's keys. */
+const SNSS_ENCRYPTED = new Set([2, 4, 5]);
+export const SNSS_MAX_BYTES = 64 * 1024 * 1024;
+/** Session files tried, newest first: Chromium keeps two or three. */
+export const SNSS_MAX_FILES = 4;
+const SNSS_MARKER = 255;
+const CMD = {
+  setTabWindow: 0,
+  setTabIndexInWindow: 2,
+  updateTabNavigation: 6,
+  setSelectedNavigationIndex: 7,
+  setWindowType: 9,
+  setPinnedState: 12,
+  tabClosed: 16,
+  windowClosed: 17,
+  setTabGroup: 25,
+  setTabGroupMetadata2: 27,
+};
+/** SessionWindow::TYPE_NORMAL; pop-ups, apps and devtools are left out. */
+const WINDOW_NORMAL = 0;
+const SESSION_FILE = /^Session_(\d{1,24})$/;
+
+/**
+ * The session files of a `Sessions` folder, newest first (the name holds the
+ * time it was made, in microseconds, past 2^53: compared as BigInt). Only
+ * `Session_` files; `Tabs_` and `Apps_` are never returned. Entries are
+ * names or objects with a `name`, returned as given.
+ */
+export function newestSessionFiles(entries) {
+  const nameOf = (e) => (typeof e === "string" ? e : e?.name);
+  return (Array.isArray(entries) ? entries : [])
+    .map((e) => ({ e, m: SESSION_FILE.exec(String(nameOf(e) ?? "")) }))
+    .filter(({ m }) => m)
+    .map(({ e, m }) => ({ e, at: BigInt(m[1]) }))
+    .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
+    .map(({ e }) => e);
+}
+
+/**
+ * The commands of a session file: { status, commands: [{ id, body }] }.
+ * `status`: "ok" (the initial state marker was read), "incomplete" (no
+ * marker: Chromium does not restore such a file either), "encrypted", or
+ * "unreadable" (not a session file, a version not read). A file cut short
+ * keeps the commands read before the cut, as Chromium does; nothing throws.
+ */
+export function readSnss(bytes) {
+  const none = (status) => ({ status, commands: [] });
+  // The bytes come from the page's IOUtils.read: another realm than this
+  // module's, where `instanceof Uint8Array` would be false.
+  const isBytes = Object.prototype.toString.call(bytes) === "[object Uint8Array]";
+  if (!isBytes || bytes.length < 8) return none("unreadable");
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (view.getInt32(0, true) !== SNSS_SIGNATURE) return none("unreadable");
+  const version = view.getInt32(4, true);
+  if (SNSS_ENCRYPTED.has(version)) return none("encrypted");
+  if (version !== SNSS_VERSION) return none("unreadable");
+  const commands = [];
+  let marker = false;
+  let at = 8;
+  while (at + 2 <= bytes.length) {
+    const size = view.getUint16(at, true);
+    // The size counts the id byte; a command without one, or cut short,
+    // ends the read.
+    if (size < 1 || at + 2 + size > bytes.length) break;
+    const id = bytes[at + 2];
+    if (id === SNSS_MARKER) marker = true;
+    else commands.push({ id, body: bytes.subarray(at + 3, at + 2 + size) });
+    at += 2 + size;
+  }
+  return { status: marker ? "ok" : "incomplete", commands };
+}
+
+const align4 = (n) => (n + 3) & ~3;
+const UTF8 = new TextDecoder("utf-8");
+const UTF16 = new TextDecoder("utf-16le");
+
+/** A reader of a base::Pickle (4-byte header, fields aligned on 4 bytes). */
+function pickleReader(body) {
+  const view = new DataView(body.buffer, body.byteOffset, body.byteLength);
+  if (body.length < 4) throw new RangeError("pickle");
+  const end = Math.min(4 + view.getUint32(0, true), body.length);
+  let at = 4;
+  const need = (n) => {
+    if (n < 0 || at + n > end) throw new RangeError("pickle");
+  };
+  const r = {
+    int() {
+      need(4);
+      const v = view.getInt32(at, true);
+      at += 4;
+      return v;
+    },
+    u64() {
+      need(8);
+      const v = view.getBigUint64(at, true);
+      at += 8;
+      return v;
+    },
+    string() {
+      const n = r.int();
+      need(n);
+      const s = UTF8.decode(body.subarray(at, at + n));
+      at += align4(n);
+      return s;
+    },
+    string16() {
+      const n = r.int();
+      need(n * 2);
+      const s = UTF16.decode(body.subarray(at, at + n * 2));
+      at += align4(n * 2);
+      return s;
+    },
+  };
+  return r;
+}
+
+/** A plain struct payload: its int32 and bool fields, by byte offset. */
+function structReader(body, size) {
+  if (body.length < size) throw new RangeError("payload");
+  const view = new DataView(body.buffer, body.byteOffset, body.byteLength);
+  return {
+    int: (at) => view.getInt32(at, true),
+    u64: (at) => view.getBigUint64(at, true),
+    bool: (at) => body[at] !== 0,
+  };
+}
+
+const groupKey = (high, low) => `${high.toString(16)}:${low.toString(16)}`;
+
+/**
+ * The tabs a Chromium session held, in order: the normal windows still open
+ * (in Chromium's order, by window id) and, in each, its tabs still open in
+ * their visual order, at most `max`, web pages and files only (http, https,
+ * ftp, file). Each tab: { url, title, pinned, folder }. `folder` is the name
+ * of its tab group ("" for none or a group without a name); a tab in a group
+ * is not pinned (Hune's folders are tab groups, which pinned tabs cannot
+ * join). A command that cannot be read is skipped.
+ */
+export function snssTabs(commands, max) {
+  const windows = new Map();
+  const closedWindows = new Set();
+  const tabs = new Map();
+  const groups = new Map();
+  const tab = (id) => {
+    if (!tabs.has(id)) {
+      tabs.set(id, { id, order: tabs.size, window: null, index: 0, pinned: false, group: "", current: 0, navs: new Map() });
+    }
+    return tabs.get(id);
+  };
+  const win = (id) => {
+    if (!windows.has(id)) windows.set(id, { id, type: null });
+    return windows.get(id);
+  };
+  for (const { id, body } of Array.isArray(commands) ? commands : []) {
+    try {
+      switch (id) {
+        case CMD.setTabWindow: {
+          const s = structReader(body, 8);
+          tab(s.int(4)).window = s.int(0);
+          win(s.int(0));
+          break;
+        }
+        case CMD.setTabIndexInWindow: {
+          const s = structReader(body, 8);
+          tab(s.int(0)).index = s.int(4);
+          break;
+        }
+        case CMD.updateTabNavigation: {
+          const p = pickleReader(body);
+          const tabId = p.int();
+          const index = p.int();
+          const url = p.string();
+          const title = p.string16();
+          tab(tabId).navs.set(index, { url, title });
+          break;
+        }
+        case CMD.setSelectedNavigationIndex: {
+          const s = structReader(body, 8);
+          tab(s.int(0)).current = s.int(4);
+          break;
+        }
+        case CMD.setWindowType: {
+          const s = structReader(body, 8);
+          win(s.int(0)).type = s.int(4);
+          break;
+        }
+        case CMD.setPinnedState: {
+          const s = structReader(body, 5);
+          tab(s.int(0)).pinned = s.bool(4);
+          break;
+        }
+        case CMD.tabClosed:
+          tabs.delete(structReader(body, 4).int(0));
+          break;
+        case CMD.windowClosed: {
+          const w = structReader(body, 4).int(0);
+          windows.delete(w);
+          closedWindows.add(w);
+          break;
+        }
+        case CMD.setTabGroup: {
+          // { int32 tab_id; { uint64 high; uint64 low; } group; bool has_group; }
+          const s = structReader(body, 25);
+          tab(s.int(0)).group = s.bool(24) ? groupKey(s.u64(8), s.u64(16)) : "";
+          break;
+        }
+        case CMD.setTabGroupMetadata2: {
+          const p = pickleReader(body);
+          const key = groupKey(p.u64(), p.u64());
+          groups.set(key, p.string16().trim().slice(0, 80));
+          break;
+        }
+      }
+    } catch (_) { /* a command that cannot be read is skipped */ }
+  }
+  const open = [...windows.values()]
+    .filter((w) => w.type === WINDOW_NORMAL && !closedWindows.has(w.id))
+    .sort((a, b) => a.id - b.id);
+  const out = [];
+  for (const w of open) {
+    const list = [...tabs.values()]
+      .filter((t) => t.window === w.id && t.navs.size)
+      .sort((a, b) => a.index - b.index || a.order - b.order);
+    for (const t of list) {
+      const indexes = [...t.navs.keys()].sort((a, b) => a - b);
+      const at = indexes.find((i) => i >= t.current) ?? indexes[indexes.length - 1];
+      const { url, title } = t.navs.get(at);
+      if (!/^(https?|ftp|file):/i.test(url)) continue;
+      const folder = t.group ? groups.get(t.group) ?? "" : "";
+      out.push({ url, title: title || url, pinned: !folder && t.pinned, folder });
+      if (out.length >= max) return out;
+    }
+  }
+  return out;
+}
+
+/**
+ * The open tabs of a Chromium profile from its session files, newest first:
+ * each { bytes } (a Uint8Array, null when it could not be copied or read) or
+ * { encrypted: true } (a file of `Sessions_Encrypted`). The newest file that
+ * is complete or encrypted decides, as Chromium restores it; an older one
+ * would bring back tabs closed since. { status, tabs }: "ok" (tabs may be
+ * empty: no web page was open), "encrypted", "unreadable" (files, none
+ * readable) or "none" (no file).
+ */
+export function chromiumSessionTabs(files, max) {
+  const list = Array.isArray(files) ? files : [];
+  for (const f of list.slice(0, SNSS_MAX_FILES)) {
+    if (f?.encrypted) return { status: "encrypted", tabs: [] };
+    const { status, commands } = readSnss(f?.bytes);
+    if (status === "encrypted") return { status, tabs: [] };
+    if (status === "ok") return { status, tabs: snssTabs(commands, max) };
+  }
+  return { status: list.length ? "unreadable" : "none", tabs: [] };
+}
+
+/**
+ * What the open tabs row says after a Chromium import: { row, count }.
+ * `row` "done" (count tabs opened), "nothing" (no web page was open),
+ * "encrypted", "unreadable", or "failed" (tabs found, none opened); never
+ * "done" with nothing brought.
+ */
+export function chromiumTabsOutcome(status, found, opened) {
+  if (status === "encrypted") return { row: "encrypted", count: 0 };
+  if (status !== "ok") return { row: "unreadable", count: 0 };
+  if (!found) return { row: "nothing", count: 0 };
+  return opened > 0 ? { row: "done", count: opened } : { row: "failed", count: 0 };
 }
 
 // ---------------------------------------------------------- which browsers first

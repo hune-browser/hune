@@ -397,6 +397,60 @@ Deno.test("zen import: spaces in Zen's order, essentials and spaceless tabs in t
     }],
   };
   assertEquals(spacesFromSessions({ firefox: [old] }).spaces, [{ name: "A" }]);
+  // A Zen older still (#171): no spaces in its session files, only in its
+  // places.sqlite table zen_workspaces (uuid, name, position); its tabs name
+  // their space by uuid.
+  const before = {
+    session: { lastUpdate: 5 },
+    windows: [{
+      tabs: [
+        tab("https://work.example/", { zenWorkspace: "{w}" }),
+        tab("https://home.example/", { zenWorkspace: "{h}", pinned: true }),
+        tab("https://none.example/"),
+      ],
+    }],
+  };
+  const places = [
+    { uuid: "{w}", name: "Work", position: 2000 },
+    { uuid: "{h}", name: "Home", position: 1000 },
+  ];
+  assertEquals(spacesFromSessions({ firefox: [before], places }), {
+    spaces: [{ name: "Home" }, { name: "Work" }],
+    tabs: [
+      {
+        url: "https://work.example/",
+        title: "https://work.example/",
+        space: "Work",
+        pinned: false,
+        folder: "",
+      },
+      {
+        url: "https://home.example/",
+        title: "https://home.example/",
+        space: "Home",
+        pinned: true,
+        folder: "",
+      },
+      {
+        url: "https://none.example/",
+        title: "https://none.example/",
+        space: "Home",
+        pinned: false,
+        folder: "",
+      },
+    ],
+  });
+  // Without positions, the table's order; the session's own spaces win.
+  assertEquals(
+    spacesFromSessions({
+      firefox: [before],
+      places: places.map(({ uuid, name }) => ({ uuid, name, position: null })),
+    }).spaces,
+    [{ name: "Work" }, { name: "Home" }],
+  );
+  assertEquals(spacesFromSessions({ firefox: [old], places }).spaces, [{
+    name: "A",
+  }]);
   // No space: nothing here (the open tabs row still brings the tabs).
   assertEquals(
     spacesFromSessions({ zen: { tabs: [tab("https://x.example/")] } }),
