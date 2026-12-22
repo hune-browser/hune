@@ -200,8 +200,9 @@ interface WindowView {
  * window 1 left Work empty in window 2 (its tabs were only in "reopen closed
  * window"). Closing a window while another stays open moves its tabs into
  * the one that stays, each in its own space; a private window's tabs never
- * move; after a restart every tab is there once; closing the last window
- * still brings everything back at the next start.
+ * move; after a quit with two windows both come back and every tab is
+ * there once; closing the last window still brings everything back at the
+ * next start.
  */
 export async function checkSpacesWindows(
   bin: string,
@@ -239,6 +240,8 @@ export async function checkSpacesWindows(
   const WORK = ["/work-1", "/work-2", "/work-3"].map((p) => base + p);
   const PERSONAL = base + "/personal";
   const PRIVATE = base + "/private";
+  const SECOND = base + "/second";
+  const ALL = [...WORK, PERSONAL, SECOND];
   /** The pages of `urls` found in the open windows, and how many times. */
   const count = (views: WindowView[], urls: string[]) =>
     Object.fromEntries(
@@ -365,15 +368,57 @@ export async function checkSpacesWindows(
       fail("a private window's tab came into the normal window", afterPrivate);
     }
 
-    // A restart: every page once.
+    // A quit with two windows open, then a start: both windows come back
+    // and every page is there once (quitting moves nothing).
+    await run(
+      `return (async () => {
+      const w = OpenBrowserWindow();
+      for (let i = 0; i < 100; i++) {
+        if (w.delayedStartupPromise && w.workspacesFuncs?.getSelectedWorkspaceID()) break;
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      await w.delayedStartupPromise;
+      w.gBrowser.selectedTab = w.gBrowser.addTrustedTab(arguments[0]);
+      await new Promise((r) => setTimeout(r, 2000));
+    })();`,
+      [SECOND],
+    );
     await quit(s);
     s = await start(bin, { prefs, profile: s.profile });
     await sleep(4000);
     const restarted = await views();
     d.restarted = restarted;
-    const once = count(restarted, [...WORK, PERSONAL]);
-    if (Object.values(once).some((n) => n !== 1)) {
-      fail("after a restart a page is missing or doubled", once);
+    const once = count(restarted, ALL);
+    if (
+      restarted.length !== 2 || Object.values(once).some((n) => n !== 1)
+    ) {
+      fail(
+        "after a quit with two windows, a window or a page is missing or doubled",
+        {
+          windows: restarted.length,
+          once,
+        },
+      );
+    }
+
+    // The other window closed: its page joins this one, once.
+    await run(
+      `[...Services.wm.getEnumerator("navigator:browser")].find((w) => w !== window)?.close();`,
+    );
+    await sleep(4000);
+    const merged = await views();
+    d.merged = merged;
+    const mergedOnce = count(merged, ALL);
+    if (
+      merged.length !== 1 || Object.values(mergedOnce).some((n) => n !== 1)
+    ) {
+      fail(
+        "after closing the restored second window, a page is missing or doubled",
+        {
+          windows: merged.length,
+          mergedOnce,
+        },
+      );
     }
 
     // Closing the last window, as the window's close button does, then a
@@ -390,7 +435,7 @@ export async function checkSpacesWindows(
     await sleep(4000);
     const reopened = await views();
     d.lastWindowClosed = reopened;
-    const back = count(reopened, [...WORK, PERSONAL]);
+    const back = count(reopened, ALL);
     if (Object.values(back).some((n) => n !== 1)) {
       fail("after closing the last window, a page is missing or doubled", back);
     }
