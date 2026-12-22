@@ -138,6 +138,7 @@ export const ALL_CHECKS = [
   "folder-corners",
   "import-card-ring",
   "private-surfaces",
+  "private-allow",
   "onboarding-rings",
   "import-names",
   "long-address",
