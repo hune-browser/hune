@@ -220,6 +220,7 @@ export const ALL_CHECKS = [
   "theme-dialogs",
   "video-click",
   "update-popup",
+  "notices",
   "docs-media",
   "docs-matrix",
   "docs-video",
