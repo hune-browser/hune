@@ -2,8 +2,8 @@
    screen", the Exit button) and the pointer-lock one (#136). Firefox keeps
    it against a page drawing a fake browser bar, so it stays; here it is a
    card in Hune's language: the panel surface, a 16 px radius, a sand plate
-   with the full-screen glyph, a quiet button. It fades and slides 8 px in
-   and out in 140 ms. Firefox's script (browser-fullScreenAndPointerLock.js)
+   with the full-screen glyph, a quiet button. It fades and slides 16 px in
+   and out in 140 ms (from 48 px down to 64 px). Firefox's script (browser-fullScreenAndPointerLock.js)
    waits for `transitionend` to hide the element, so a transition always runs
    on it, with reduced motion too (a fade only). It sits at the top centre of the page, 64 px down,
    where a video's controls are not. How long it stays is
