@@ -7,7 +7,9 @@
 //   glow-edge  icons only, a coloured space: the screen's pixels at the
 //              window's foot a few px inside the column and a few px past
 //              it, day and night, the sidebar on the left and on the right,
-//              must be the same colour (the glow has faded out by then).
+//              must be the same colour (the glow has faded out by then),
+//              and the column's outer corner at that height must not be
+//              (the glow is there).
 
 /// <reference path="../libs/@types/gecko/index.d.ts" />
 
@@ -53,38 +55,67 @@ export const EDGE_TOLERANCE = 6;
 /** Distance from the column's edge of the two pixels, in CSS px. */
 export const EDGE_DISTANCE = 3;
 
-/** Where to read: one pixel inside the column's edge, one past it, in CSS px. */
+/** Distance from the window's side of the pixel where the glow is strongest, in CSS px. */
+export const CORNER_DISTANCE = 4;
+
+/**
+ * Where to read, in CSS px, at the same height in the strip under the card:
+ * one pixel inside the column's edge, one past it, and one in the column's
+ * outer corner, where the glow starts.
+ */
 export function edgePoints(
   x: GlowRead,
-): { inside: number[]; outside: number[] } {
+): { inside: number[]; outside: number[]; corner: number[] } {
   const right = x.sidebar.l + x.sidebar.r > x.win.w;
   const edge = right ? x.sidebar.l : x.sidebar.r;
+  const side = right ? x.sidebar.r : x.sidebar.l;
   const sign = right ? -1 : 1;
   const below = Math.max(x.card.b, x.sidebar.t);
   const y = Math.min(x.win.h - 2, Math.round((below + x.win.h) / 2));
   return {
     inside: [edge - sign * EDGE_DISTANCE, y],
     outside: [edge + sign * EDGE_DISTANCE, y],
+    corner: [side + sign * CORNER_DISTANCE, y],
   };
+}
+
+function gap(a: Px, b: Px): number {
+  return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
 }
 
 /** What is wrong with the pixels on both sides of the column's edge. */
 export function glowEdgeFault(inside: Px, outside: Px): string | null {
-  const gap = Math.abs(inside[0] - outside[0]) +
-    Math.abs(inside[1] - outside[1]) + Math.abs(inside[2] - outside[2]);
-  return gap > EDGE_TOLERANCE
+  return gap(inside, outside) > EDGE_TOLERANCE
     ? `the glow stops dead at the column's edge: ${inside} inside, ${outside} past it`
     : null;
 }
 
-async function shot(m: M, name: string): Promise<void> {
+/**
+ * The least the column's corner must differ from the column at its edge,
+ * summed over R, G, B, for a glow to be there. Measured on 2026-12-22,
+ * headless, a green space: 40 to 83 with the glow, 3 to 6 without.
+ */
+export const GLOW_MIN = 20;
+
+/** The column's corner is the column's own colour: there is no glow to fade. */
+export function glowMissingFault(corner: Px, inside: Px): string | null {
+  return gap(corner, inside) >= GLOW_MIN
+    ? null
+    : `no glow in the column's corner: ${corner} there, ${inside} at the column's edge`;
+}
+
+async function shot(m: M, name: string): Promise<string | null> {
   try {
     Deno.mkdirSync(path.join(OUT, "shots"), { recursive: true });
     await Deno.writeFile(
       path.join(OUT, "shots", `glow-${name}.png`),
       await m.takeScreenshot({ full: false }),
     );
-  } catch { /* evidence, not the check */ }
+    return null;
+  } catch (e) {
+    // Evidence, not the check: the reason goes into the report.
+    return String(e);
+  }
 }
 
 export async function checkGlowEdge(
@@ -134,12 +165,15 @@ export async function checkGlowEdge(
       const pts = edgePoints(x);
       const inside = at(pts.inside);
       const outside = at(pts.outside);
-      await shot(m, pass);
-      d[pass] = { x, pts, inside, outside };
-      const fault = x.expanded
-        ? "the sidebar is not icons only"
-        : glowEdgeFault(inside, outside);
-      if (fault) {
+      const corner = at(pts.corner);
+      const shotError = await shot(m, pass);
+      d[pass] = { x, pts, inside, outside, corner, shotError };
+      const faults = x.expanded
+        // The setup did not collapse the sidebar: nothing was measured.
+        ? ["harness: the sidebar did not collapse to icons only"]
+        : [glowEdgeFault(inside, outside), glowMissingFault(corner, inside)]
+          .filter((v): v is string => !!v);
+      for (const fault of faults) {
         f.push(
           finding(
             "glow-edge",
