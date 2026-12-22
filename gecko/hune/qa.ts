@@ -569,6 +569,7 @@ import {
   checkSidebarDrag,
   checkUrlbarPanel,
 } from "./qa-rc15.ts";
+import { checkTabControls } from "./qa-tabctl.ts";
 import { checkFolderWhole } from "./qa-rc16.ts";
 import { checkSidebarDragLive, checkZoomPanSelect } from "./qa-rc16misc.ts";
 import { checkRc17Spacing } from "./qa-rc17spacing.ts";
@@ -982,6 +983,7 @@ async function main(): Promise<void> {
     await go("folder-band", (d, f) => checkFolderBand(bin, d, f));
     await go("topbar-push", (d, f) => checkTopbarPush(bin, d, f));
     await go("icons-peek", (d, f) => checkIconsPeek(bin, d, f));
+    await go("tab-controls", (d, f) => checkTabControls(bin, d, f));
     await go("ctrltab-ring", (d, f) => checkCtrlTabRing(bin, d, f));
     await go("folder-drop", (d, f) => checkFolderDrop(bin, d, f));
     await go("history-rule", (d, f) => checkHistoryRule(bin, d, f));
