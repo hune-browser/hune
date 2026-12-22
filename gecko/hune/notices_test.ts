@@ -92,7 +92,30 @@ Deno.test("#154 the QA thresholds: a good pair passes, a bar and a moved card fa
       }),
     ],
   };
-  assert(noticeCardFaults(bar, page).length >= 6);
+  assertEquals(noticeCardFaults(bar, page).length, 10);
+  assertEquals(
+    noticeCardFaults({ ...good, toolbar: 40 }, page),
+    ["the notification toolbar keeps 40 px of height"],
+  );
+  // Just inside and just outside the tolerances: 3 px off the 8 px gap, 8 px
+  // off the 12 px top pass; 4 and 9 px do not.
+  assertEquals(
+    noticeCardFaults(
+      { ...good, cards: [card(60 + 8), card(108 + 8 + 3)] },
+      page,
+    ),
+    [],
+  );
+  assertEquals(
+    noticeCardFaults({ ...good, cards: [card(60), card(108 + 4)] }, page)
+      .length,
+    1,
+  );
+  assertEquals(
+    noticeCardFaults({ ...good, cards: [card(60 + 9), card(108 + 9)] }, page)
+      .length,
+    1,
+  );
   const off = { panel: good.panel, cards: [card(60), card(130)] };
   assert(noticeCardFaults(off, page).some((f) => f.includes("between")));
 });

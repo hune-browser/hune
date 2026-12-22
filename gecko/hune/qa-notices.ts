@@ -43,6 +43,7 @@ const MEASURE = `
   probe.remove();
   return {
     panel,
+    toolbar: document.getElementById("notifications-toolbar").getBoundingClientRect().height,
     cards: cards.map((e) => {
       const r = e.getBoundingClientRect();
       const cs = getComputedStyle(e);
@@ -67,10 +68,13 @@ interface Card {
 }
 
 export function noticeCardFaults(
-  m: { panel: string; cards: Card[] },
+  m: { panel: string; toolbar?: number; cards: Card[] },
   page: number[],
 ): string[] {
   const faults: string[] = [];
+  if (m.toolbar !== undefined && m.toolbar !== 0) {
+    faults.push(`the notification toolbar keeps ${m.toolbar} px of height`);
+  }
   if (m.cards.length !== 2) return [`${m.cards.length} notices, not 2`];
   const [px, py, pw] = page;
   const [a, b] = m.cards;
@@ -143,7 +147,9 @@ export async function checkNotices(
       await chrome(ADD);
       await sleep(1500);
       const after = await chrome<number[]>(PAGE_RECT);
-      const look = await chrome<{ panel: string; cards: Card[] }>(MEASURE);
+      const look = await chrome<
+        { panel: string; toolbar: number; cards: Card[] }
+      >(MEASURE);
       try {
         await Deno.writeFile(
           path.join(OUT, "shots", `notices-${theme}.png`),
