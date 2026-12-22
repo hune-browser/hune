@@ -149,6 +149,7 @@ export async function checkPanelShortcuts(
       ] as const
     ) {
       const name = `Ctrl+${shift ? "Shift+" : ""}${key.toUpperCase()}`;
+      await closeAll();
       await m.executeScript(KEYS, [key, shift]);
       await expect(name, about, 1);
       await m.executeScript(KEYS, [key, shift]);
