@@ -138,6 +138,10 @@ Deno.test("#159: the plate is drawn without padding or margin, so the icon box s
         "./chrome/theme/topbar.css",
         `bookmark-item[hune-dark-icon] > .toolbarbutton-icon {`,
       ],
+      [
+        "./chrome/theme/pages.css",
+        `.sites img[hune-dark-icon] {`,
+      ],
     ]
   ) {
     const body = rule(file, selector);

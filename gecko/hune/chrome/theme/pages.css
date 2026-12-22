@@ -308,13 +308,13 @@
    light plate, so it stays readable on the dark glass. RC10 (E4): only the
    icons too dark to read (hune-dark-icon, newtab.js), as on the tabs and
    the bookmarks bar; the others have no plate. By day the pill's sand
-   carries them all. */
+   carries them all. #159: a background and a spread shadow, so the icon
+   keeps its box. */
 @-moz-document url-prefix("chrome://hune-pages/content/newtab.html"),
   url-prefix("about:newtab"), url-prefix("about:home") {
   :root[hune-theme="night"] .sites img[hune-dark-icon] {
-    box-sizing: content-box !important;
-    padding: var(--icon-plate-pad, 2px) !important;
-    border-radius: var(--icon-plate-r, 5px) !important;
-    background: var(--icon-plate, #F5ECDF) !important;
+    border-radius: calc(var(--icon-plate-r, 5px) - var(--icon-plate-pad, 2px)) !important;
+    background-color: var(--icon-plate, #F5ECDF) !important;
+    box-shadow: 0 0 0 var(--icon-plate-pad, 2px) var(--icon-plate, #F5ECDF) !important;
   }
 }

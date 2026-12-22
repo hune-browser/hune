@@ -30,6 +30,7 @@ const READ = `
   row.scrollIntoView({ block: "center" });
   // The list is drawn in the page body only while it is open.
   const select = row.querySelector("button.select");
+  if (!select) return null;
   select.click();
   const values = [...document.querySelectorAll('.hui-list [role="option"]')].map((o) => o.dataset.value);
   select.click();
