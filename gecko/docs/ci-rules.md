@@ -255,8 +255,7 @@ From 13 to 20 December no job restored or saved Deno's cache:
 `DENO_DIR` was `<workspace>/../deno-dir`, and `actions/cache` refuses a
 path with `..` (a warning, the run stays green). It is now
 `<workspace>-deno`; `workflows_test.ts` fails on a cache path with a `.`
-or `..` segment (`release.yml` still has the old path, to change on its
-own). The package run (`hune-gecko-windows.yml`) also ran `check.ts` last,
+or `..` segment, in every workflow including `release.yml`. The package run (`hune-gecko-windows.yml`) also ran `check.ts` last,
 after the smoke tests (197 to 233 s); it now runs in a `check` job beside
 the package job.
 
