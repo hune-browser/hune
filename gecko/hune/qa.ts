@@ -304,10 +304,10 @@
 //               selected tab shows nothing else of it in icons only; the
 //               site panel's rows, buttons and back button small; the
 //               private window's icon (hune.exe's group 5) Hune's own.
-//   theme-notices  find in page is Hune's card (hune/qa-theme-notices.ts),
-//               day and night: in the bottom-right corner of the page,
-//               16 px from its edges, 16 px radius, options as pills, the
-//               matches in Hune's dusk; shots.
+//   theme-notices  find in page is Hune's bar (hune/qa-theme-notices.ts),
+//               day and night: docked at the bottom of the page across
+//               its width (never floating over it), a 30 px field, options
+//               as pills, the matches in Hune's dusk; shots.
 //   video-click  one click is one click (issue #196, hune/qa-click.ts), real
 //               Windows clicks on CI: single clicks on a div and a playing
 //               video, each toggling full screen on dblclick as YouTube

@@ -22,32 +22,38 @@ Deno.test("notices: hune.css loads notices.css; the matches are in dusk", () => 
   );
 });
 
-// Measured on main (1.0.3): a strip across the bottom of the page.
+// Measured on main (1.0.3): docked, but checkboxes, a 24 px field and
+// Firefox's highlight colours.
 const firefox: FindMeasure = {
   position: "static",
-  radius: "0px",
-  right: 0,
   bottom: 0,
   share: 1,
   checkboxShown: true,
   font: "Red Hat Display, system-ui, sans-serif",
-  highlight: "",
-  current: "",
+  fieldHeight: 24,
+  highlight: "#ef0fff",
+  current: "#38d878",
 };
 
 const hune: FindMeasure = {
-  position: "absolute",
-  radius: "16px",
-  right: 16,
-  bottom: 16,
-  share: 0.51,
+  position: "static",
+  bottom: 0,
+  share: 1,
   checkboxShown: false,
   font: "Red Hat Display, system-ui, sans-serif",
+  fieldHeight: 30,
   highlight: "#F3D2BC",
   current: "#E0763A",
 };
 
-Deno.test("notices: Firefox's bar is a fault, Hune's card is not", () => {
-  assertEquals(findFaults(firefox).length, 7);
+Deno.test("notices: Firefox's bar is a fault, Hune's docked bar is not", () => {
+  assertEquals(findFaults(firefox).length, 4);
   assertEquals(findFaults(hune), []);
+  // A card floating in the corner (the first version of this change) is not
+  // what is wanted either.
+  assertEquals(
+    findFaults({ ...hune, position: "absolute", bottom: 16, share: 0.51 })
+      .length,
+    3,
+  );
 });

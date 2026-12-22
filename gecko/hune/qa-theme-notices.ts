@@ -3,10 +3,10 @@
 // QA module of hune/qa.ts: `theme-notices`, find in page wears Hune's
 // design (hune/chrome/theme/notices.css), day and night. A local page is
 // searched for a word that is on it five times, with "Highlight all" on:
-// the bar is a card in the bottom-right corner of the page, 16 px from its
-// edges, not a full-width strip; its options are pills, not checkboxes; the
-// matches are in Hune's dusk, not Firefox's green. Shots in
-// shots/theme-notices-find-<theme>.png.
+// the bar stays docked at the bottom of the page, across its width (it
+// never floats over the page); a 30 px field; its options are pills, not
+// checkboxes; the matches are in Hune's dusk, not Firefox's magenta and
+// green. Shots in shots/theme-notices-find-<theme>.png.
 
 import * as path from "@std/path";
 import {
@@ -22,14 +22,13 @@ import {
 /** The find bar, measured against the page's box. */
 export interface FindMeasure {
   position: string;
-  radius: string;
-  /** Gaps from the bar to the right and bottom edges of the page's box. */
-  right: number;
+  /** Gap from the bar to the bottom edge of the page's box. */
   bottom: number;
   /** The bar's width over the page's. */
   share: number;
   checkboxShown: boolean;
   font: string;
+  fieldHeight: number;
   highlight: string;
   current: string;
 }
@@ -39,16 +38,15 @@ export const MEASURE_FIND = `
   if (!fb || fb.hidden) return null;
   const box = fb.parentNode.getBoundingClientRect();
   const r = fb.getBoundingClientRect();
-  const cs = getComputedStyle(fb);
+  const field = fb.querySelector(".findbar-textbox");
   const check = fb.querySelector("checkbox .checkbox-check");
   return {
-    position: cs.position,
-    radius: cs.borderTopLeftRadius,
-    right: Math.round(box.right - r.right),
+    position: getComputedStyle(fb).position,
     bottom: Math.round(box.bottom - r.bottom),
     share: Math.round((r.width / box.width) * 100) / 100,
     checkboxShown: !!check && getComputedStyle(check).display !== "none",
-    font: getComputedStyle(fb.querySelector(".findbar-textbox")).fontFamily,
+    font: getComputedStyle(field).fontFamily,
+    fieldHeight: Math.round(field.getBoundingClientRect().height),
     highlight: Services.prefs.getStringPref("ui.textHighlightBackground", ""),
     current: Services.prefs.getStringPref("ui.textSelectAttentionBackground", ""),
   };`;
@@ -56,25 +54,25 @@ export const MEASURE_FIND = `
 /** What is not Hune's in the find bar; empty when it is. */
 export function findFaults(m: FindMeasure): string[] {
   const out: string[] = [];
-  if (m.position !== "absolute") {
-    out.push(`a strip in the page's flow (${m.position}), not a card`);
+  if (m.position === "absolute" || m.position === "fixed") {
+    out.push(`floats over the page (${m.position}), not docked`);
   }
-  if (m.radius !== "16px") out.push(`radius ${m.radius}, not 16px`);
-  if (Math.abs(m.right - 16) > 1 || Math.abs(m.bottom - 16) > 1) {
+  if (Math.abs(m.bottom) > 1) {
+    out.push(`${m.bottom} px above the page's bottom`);
+  }
+  if (m.share < 0.95) {
     out.push(
-      `${m.right} px from the right, ${m.bottom} px from the bottom, not 16`,
+      `${Math.round(m.share * 100)} % of the page's width, not all of it`,
     );
-  }
-  if (m.share > 0.8) {
-    out.push(`${Math.round(m.share * 100)} % of the page's width`);
   }
   if (m.checkboxShown) out.push("options drawn as checkboxes");
   if (!/^"?Red Hat Display/.test(m.font)) out.push(`field in ${m.font}`);
+  if (m.fieldHeight !== 30) out.push(`field ${m.fieldHeight} px high, not 30`);
   if (m.highlight.toUpperCase() !== "#F3D2BC") {
-    out.push(`matches in "${m.highlight || "Firefox's green"}"`);
+    out.push(`matches in "${m.highlight || "Firefox's magenta"}"`);
   }
   if (m.current.toUpperCase() !== "#E0763A") {
-    out.push(`current match in "${m.current || "Firefox's colour"}"`);
+    out.push(`current match in "${m.current || "Firefox's green"}"`);
   }
   return out;
 }
