@@ -317,6 +317,13 @@
 //               are 16 px panel cards 12 px under the top of the page card
 //               and 8 px apart, inside it, and the page card does not move;
 //               day and night, shots.
+//   fullscreen-notice  the notice a site gets in full screen (#136,
+//               hune/qa-fullscreen.ts): raised with Firefox's own
+//               PointerlockFsWarning.showFullScreen (no real page request:
+//               a headless window aborts it); the notice fades in and out
+//               frame by frame, slides, ends hidden (Firefox hides it on
+//               transitionend), is a 16 px panel card at the top centre,
+//               day and night, a fade only with reduced motion.
 //   rc19-folder-fold, rc19-site-panel, rc19-private-icon  Thomas's RC18
 //               test (RC19, hune/qa-rc19.ts): a folded folder holding the
 //               selected tab shows nothing else of it in icons only; the
@@ -628,6 +635,7 @@ import {
 import { checkThemeDialogs } from "./qa-theme-dialogs.ts";
 import { checkUpdatePopup } from "./qa-update.ts";
 import { checkNotices } from "./qa-notices.ts";
+import { checkFullscreenNotice } from "./qa-fullscreen.ts";
 import { checkScaleWarning } from "./qa-scale-warning.ts";
 import { checkPanelShortcuts } from "./qa-shortcuts.ts";
 import { checkInterfaceScale } from "./qa-scale.ts";
@@ -689,6 +697,7 @@ export * from "./qa-rc19.ts";
 export * from "./qa-theme-dialogs.ts";
 export * from "./qa-update.ts";
 export * from "./qa-notices.ts";
+export * from "./qa-fullscreen.ts";
 export * from "./qa-click.ts";
 export * from "./qa-rules.ts";
 
@@ -1104,6 +1113,7 @@ async function main(): Promise<void> {
     await go("video-click", (d, f) => checkVideoClick(bin, d, f));
     await go("update-popup", (d, f) => checkUpdatePopup(bin, d, f));
     await go("notices", (d, f) => checkNotices(bin, d, f));
+    await go("fullscreen-notice", (d, f) => checkFullscreenNotice(bin, d, f));
     await go("docs-media", (d, f) => checkDocsMedia(bin, d, f));
     await go("docs-matrix", (d, f) => checkDocsMatrix(bin, d, f));
     await go("docs-video", (d, f) => checkDocsVideo(bin, d, f));

@@ -175,6 +175,12 @@ const STEPS: [string, string[]][] = [
   ["rc19 tests", ["test", "-A", SLOPPY, "hune/rc19_test.ts"]],
   ["scale tests", ["test", "-A", SLOPPY, "hune/scale_test.ts"]],
   ["notices tests", ["test", "-A", SLOPPY, "hune/notices_test.ts"]],
+  ["full-screen notice tests", [
+    "test",
+    "-A",
+    SLOPPY,
+    "hune/fullscreen_test.ts",
+  ]],
 ];
 
 /** Files changed since `base` and not committed, relative to gecko/. */
