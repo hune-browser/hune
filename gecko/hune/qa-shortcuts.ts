@@ -150,6 +150,15 @@ export async function checkPanelShortcuts(
     ) {
       const name = `Ctrl+${shift ? "Shift+" : ""}${key.toUpperCase()}`;
       await closeAll();
+      if (key === "a") {
+        // The key's letter comes from a localised string: with none, the
+        // shortcut does not exist in this build (nothing of Hune's).
+        const el = await m.executeScript(
+          `return document.getElementById("key_openAddons")?.outerHTML ?? "";`,
+        ) as string;
+        d["key_openAddons"] = el;
+        if (!/\skey="[^"]+"/.test(el) && !/\skeycode=/.test(el)) continue;
+      }
       await m.executeScript(KEYS, [key, shift]);
       await expect(name, about, 1);
       await m.executeScript(KEYS, [key, shift]);
