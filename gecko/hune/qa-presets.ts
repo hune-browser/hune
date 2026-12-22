@@ -205,6 +205,7 @@ export const ALL_CHECKS = [
   "rc19-private-icon",
   "video-click",
   "update-popup",
+  "notices",
   "docs-media",
   "docs-matrix",
   "docs-video",

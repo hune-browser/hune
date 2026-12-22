@@ -299,6 +299,10 @@
 //               no Firefox default bookmark, from a Zen import either,
 //               and the one-off cleanup; the site panel in French on one
 //               line and one column.
+//   notices     the notices of a tab (#154, hune/qa-notices.ts): two of them
+//               are 16 px panel cards 12 px under the top of the page card
+//               and 8 px apart, inside it, and the page card does not move;
+//               day and night, shots.
 //   rc19-folder-fold, rc19-site-panel, rc19-private-icon  Thomas's RC18
 //               test (RC19, hune/qa-rc19.ts): a folded folder holding the
 //               selected tab shows nothing else of it in icons only; the
@@ -587,6 +591,7 @@ import {
   checkRc19SitePanel,
 } from "./qa-rc19.ts";
 import { checkUpdatePopup } from "./qa-update.ts";
+import { checkNotices } from "./qa-notices.ts";
 import { checkScaleWarning } from "./qa-scale-warning.ts";
 import { checkInterfaceScale } from "./qa-scale.ts";
 import { checkVideoClick } from "./qa-click.ts";
@@ -645,6 +650,7 @@ export * from "./qa-scale.ts";
 export * from "./qa-rc18.ts";
 export * from "./qa-rc19.ts";
 export * from "./qa-update.ts";
+export * from "./qa-notices.ts";
 export * from "./qa-click.ts";
 export * from "./qa-rules.ts";
 
@@ -1030,6 +1036,7 @@ async function main(): Promise<void> {
     await go("rc19-private-icon", (d, f) => checkRc19PrivateIcon(bin, d, f));
     await go("video-click", (d, f) => checkVideoClick(bin, d, f));
     await go("update-popup", (d, f) => checkUpdatePopup(bin, d, f));
+    await go("notices", (d, f) => checkNotices(bin, d, f));
     await go("docs-media", (d, f) => checkDocsMedia(bin, d, f));
     await go("docs-matrix", (d, f) => checkDocsMatrix(bin, d, f));
     await go("docs-video", (d, f) => checkDocsVideo(bin, d, f));
