@@ -3,8 +3,10 @@
 // QA module of hune/qa.ts for UX page 14 (signing in when spaces keep
 // separate cookies), on a fresh profile and a local sign-in page made up
 // here (no real site, no real account):
-//   - the tour's new space gets its own cookies like one made with "+",
-//     its first tab in them; the first space keeps the shared ones (14-5)
+//   - spaces share cookies by default (Thomas, 2026-12-22): the tour's
+//     spaces share them, and the "+" card's "own cookies" box starts
+//     unticked; ticked, the new space (Work) and its first tab get their
+//     own (14-5)
 //   - the space card says which cookies a space uses (14-5)
 //   - a sign-in form sent in Work leaves a note "site, Work" and Work's
 //     cookie only (14-2)
@@ -14,7 +16,7 @@
 //   - a tab of Personal moved to Work: the menu says "Reopen in Work" and
 //     the tab comes back in Work's cookies, the server sees Work's cookie
 //     (14-6)
-//   - clearing history clears the notes
+//   - clearing the site's data clears its notes
 
 import * as path from "@std/path";
 import {
@@ -204,67 +206,115 @@ export async function checkSpaceSignin(
   };
   try {
     await sleep(3000);
-    // The tour's spaces.
+    // The tour's spaces share the cookies.
     await run(
-      `window.dispatchEvent(new CustomEvent("hune-spaces-setup", { detail: JSON.stringify(["Personal", "Work"]) })); return true;`,
+      `window.dispatchEvent(new CustomEvent("hune-spaces-setup", { detail: JSON.stringify(["Personal", "Music"]) })); return true;`,
     );
-    const spaces = await poll(
+    const tour = await poll(
       () => run<SpaceRow[]>(SPACES),
       (v) => (v ?? []).length === 2,
       15,
     );
     await sleep(1500);
-    d.spaces = spaces;
-    const personal = spaces.find((x) => x.name === "Personal");
-    const work = spaces.find((x) => x.name === "Work");
-    if (!personal || !work) {
-      fail("the tour did not make Personal and Work", spaces);
+    d.tour = tour;
+    const personal = tour.find((x) => x.name === "Personal");
+    const music = tour.find((x) => x.name === "Music");
+    if (!personal || !music) {
+      fail("the tour did not make Personal and Music", tour);
       return;
     }
-    if (personal.uc !== 0) {
-      fail("the first space's cookies changed", personal);
+    if (personal.uc !== 0 || music.uc !== 0) {
+      fail("a space made by the tour does not share the cookies", tour);
     }
-    if (work.uc <= 0) {
+
+    // The card of a shared space says so.
+    const cardText = async (id: string) => {
+      await run(
+        `window.dispatchEvent(new CustomEvent("hune-space-theme-open", { detail: arguments[0] })); return true;`,
+        [id],
+      );
+      const text = await poll(
+        () =>
+          run<string>(
+            `return document.getElementById("hune-space-card-cookies")?.textContent ?? "";`,
+          ),
+        (v) => !!v,
+        10,
+      );
+      return text;
+    };
+    const closeCard = async () => {
+      await run(
+        `document.querySelector("#hune-space-card .hsc-cancel")?.click(); return true;`,
+      );
+      await sleep(500);
+    };
+    d.cardMusic = await cardText(music.id);
+    await shots("card-shared");
+    if (!/shared/i.test(d.cardMusic as string)) {
       fail(
-        "a space made by the tour shares the cookies, unlike one made with +",
-        work,
+        "the card of a tour space does not say it shares the cookies",
+        d.cardMusic,
       );
     }
-    const tabsAfterTour = await run<
+    await closeCard();
+
+    // "+": the box starts unticked; ticked, Work gets its own cookies.
+    await run(
+      `document.querySelector("#hune-spaces .hune-spaces-add")?.click(); return true;`,
+    );
+    const box = await poll(
+      () =>
+        run<boolean | null>(
+          `const b = document.querySelector("#hune-space-card .hsc-own input");
+           return b ? b.checked : null;`,
+        ),
+      (v) => v !== null,
+      10,
+    );
+    d.boxTickedByDefault = box;
+    await shots("create");
+    if (box !== false) {
+      fail('the "+" card ticks "Its own cookies and sign-ins" by default', box);
+    }
+    await run(
+      `const card = document.getElementById("hune-space-card");
+       const name = card.querySelector(".hsc-name");
+       name.value = "Work"; name.dispatchEvent(new Event("input", { bubbles: true }));
+       card.querySelector(".hsc-own input").click();
+       card.querySelector(".hsc-ok").click(); return true;`,
+    );
+    const spaces = await poll(
+      () => run<SpaceRow[]>(SPACES),
+      (v) => (v ?? []).some((x) => x.name === "Work" && x.uc > 0),
+      15,
+    );
+    await sleep(1000);
+    d.spaces = spaces;
+    const work = spaces.find((x) => x.name === "Work");
+    if (!work || work.uc <= 0) {
+      fail("Work, made with its box ticked, has no cookies of its own", spaces);
+      return;
+    }
+    if ((spaces.find((x) => x.id === personal.id)?.uc ?? -1) !== 0) {
+      fail("the first space's cookies changed", spaces);
+    }
+    const tabsAfter = await run<
       Array<{ url: string; space: string; uc: number }>
     >(TABS);
-    d.tabsAfterTour = tabsAfterTour;
-    const workTabsWrong = tabsAfterTour.filter((t) =>
+    d.tabsAfterCreate = tabsAfter;
+    const workTabsWrong = tabsAfter.filter((t) =>
       t.space === work.id && t.uc !== work.uc
     );
     if (workTabsWrong.length) {
       fail("Work's first tab is not in Work's cookies", workTabsWrong);
     }
-
-    // The card says which cookies Work uses.
-    await goToSpace(work.name);
-    await sleep(800);
-    await run(
-      `window.dispatchEvent(new CustomEvent("hune-space-theme-open", { detail: arguments[0] })); return true;`,
-      [work.id],
-    );
-    const card = await poll(
-      () =>
-        run<string>(
-          `return document.getElementById("hune-space-card-cookies")?.textContent ?? "";`,
-        ),
-      (v) => !!v,
-      10,
-    );
-    d.card = card;
+    d.card = await cardText(work.id);
     await shots("card");
-    if (!/own cookies/i.test(card)) {
-      fail("the card of Work does not say it has its own cookies", card);
+    if (!/own cookies/i.test(d.card as string)) {
+      fail("the card of Work does not say it has its own cookies", d.card);
     }
-    await run(
-      `document.querySelector("#hune-space-card .hsc-cancel")?.click(); return true;`,
-    );
-    await sleep(500);
+    await closeCard();
 
     // Sign in from Work.
     await openHere(`${origin}/login`, work.uc);

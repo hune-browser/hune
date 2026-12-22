@@ -430,7 +430,7 @@ export function openSpaceCard(
     ownBox.type = "checkbox";
     ownBox.checked = Services.prefs.getBoolPref(
       "hune.spaces.ownContainer",
-      true,
+      false,
     );
     const ownText = h(doc, "span");
     ownText.append(
