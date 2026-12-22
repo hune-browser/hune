@@ -35,7 +35,7 @@ export function Status() {
 
       <p className="m-road-links">
         <a href="/roadmap">The full roadmap<Arrow /></a>
-        <a href="/changelog">Release notes<Arrow /></a>
+        <a href="/releases">Release notes<Arrow /></a>
       </p>
     </section>
   );
