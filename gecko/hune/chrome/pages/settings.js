@@ -447,6 +447,22 @@
               keywords: "reload refresh button f5 address",
             },
             {
+              // UX 07-2: the row of bookmarks under the address bar, hidden
+              // unless asked; "newtab" shows it on a new tab only.
+              kind: "select",
+              label: "Bookmarks bar",
+              hint: "The row of bookmarks under the address bar.",
+              pref: "browser.toolbars.bookmarks.visibility",
+              type: "string",
+              fallback: "never",
+              options: [
+                ["never", "Hidden"],
+                ["always", "Always shown"],
+                ["newtab", "Only on a new tab"],
+              ],
+              keywords: "bookmarks bar toolbar favorites new tab",
+            },
+            {
               kind: "select",
               label: "Compact mode",
               hint: "Also in the menu of a right click on the sidebar.",

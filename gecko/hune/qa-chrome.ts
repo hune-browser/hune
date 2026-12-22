@@ -833,7 +833,7 @@ const EDGES = `
   return { win, items: out.filter((o) => o.left < 400) };
 `;
 
-/** CA-57: top-bar controls sit 8 px or more from the window's left edge and 6 px or more from its top (their boxes are 32 px centred in 44; the 16 px glyph is 14 px away). */
+/** CA-57: top-bar controls sit 8 px or more from the window's left edge and 5 px or more from its top (their icon boxes are 26 px centred in the 36 px bar, UX 07-4; they were 6 px in a 44 px bar). */
 export async function checkEdgeDistance(
   bin: string,
   d: Record<string, unknown>,
@@ -859,7 +859,7 @@ export async function checkEdgeDistance(
       );
     }
     for (const it of r.items) {
-      if (it.top < 6 && it.what !== "urlbar-container") {
+      if (it.top < 5 && it.what !== "urlbar-container") {
         f.push(
           finding(
             "edge-distance",
@@ -1381,7 +1381,11 @@ export async function checkLongAddress(
     const r = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { l: Math.round(b.left), r: Math.round(b.right), w: Math.round(b.width) }; };
     const label = document.getElementById("hune-urlbar-domain");
     const shown = (id) => { const e = document.getElementById(id); return e && e.getBoundingClientRect().width > 0 ? r(e) : null; };
+    const host = label?.querySelector(".hune-urlbar-host");
+    const path = label?.querySelector(".hune-urlbar-path");
     return { text: label?.textContent ?? null, label: r(label),
+      host: host?.textContent ?? null, path: path?.textContent ?? null,
+      hostRight: host ? Math.round(host.getBoundingClientRect().right) : null,
       labelCut: label ? label.scrollWidth > label.clientWidth + 1 : null,
       input: r(document.querySelector("#urlbar .urlbar-input-box")),
       copy: shown("hune-copy-button"), star: shown("star-button-box"),
@@ -1391,6 +1395,9 @@ export async function checkLongAddress(
   type Seen = {
     text: string | null;
     label: { l: number; r: number; w: number } | null;
+    host: string | null;
+    path: string | null;
+    hostRight: number | null;
     labelCut: boolean | null;
     input: { l: number; r: number; w: number } | null;
     copy: { l: number; r: number } | null;
@@ -1437,8 +1444,12 @@ export async function checkLongAddress(
       await sleep(400);
       const rest = await m.executeScript(MEASURE) as Seen;
       d.sidebarRest = rest;
-      if (rest.text !== "127.0.0.1" || !rest.label || !rest.input) {
-        bad("the sidebar field does not show the domain label", rest);
+      if (
+        !rest.host?.startsWith("127.0.0.1") ||
+        !rest.path?.startsWith("/a/very/long") ||
+        rest.text?.includes("?") || !rest.label || !rest.input
+      ) {
+        bad("the sidebar field does not show the domain and path label", rest);
       } else {
         if (
           Math.abs(rest.label.l - rest.input.l) > 1 ||
@@ -1446,7 +1457,9 @@ export async function checkLongAddress(
         ) {
           bad("the domain label is not in the input's own box", rest);
         }
-        if (rest.labelCut) bad("the domain is cut in the sidebar field", rest);
+        if (rest.hostRight === null || rest.hostRight > rest.label.r + 1) {
+          bad("the domain is cut in the sidebar field", rest);
+        }
         for (const b of [rest.tools, rest.ext]) {
           if (b && rest.label.r > b.l + 1) {
             bad("the domain is under a button at rest", rest);
@@ -1481,6 +1494,12 @@ export async function checkLongAddress(
       d.top600 = narrow;
       if (!narrow.input || narrow.input.w < 100) {
         bad("a 600 px window leaves under 100 px for the address", narrow);
+      }
+      if (!narrow.host?.startsWith("127.0.0.1") || narrow.text?.includes("?")) {
+        bad(
+          "the top bar's field does not show the domain and path at rest",
+          narrow,
+        );
       }
       if (narrow.copy || narrow.star) {
         bad("copy or the star takes room in the field", narrow);

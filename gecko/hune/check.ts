@@ -190,6 +190,7 @@ const STEPS: [string, string[]][] = [
     SLOPPY,
     "hune/fullscreen_test.ts",
   ]],
+  ["ux top bar tests", ["test", "-A", SLOPPY, "hune/ux_topbar_test.ts"]],
 ];
 
 /** Files changed since `base` and not committed, relative to gecko/. */

@@ -27,6 +27,7 @@ import {
 } from "../controller.ts";
 import { pickLang, tr, trCount } from "../locale.ts";
 import {
+  addressParts,
   domainOf,
   inlineSpan,
   opensLayoutMenu,
@@ -169,6 +170,39 @@ function testUrlbarAlignAndWidth(): void {
     "CA-01 : domain only",
   );
   assertEquals(domainOf("about:newtab"), "", "CA-01 : no domain on about:");
+  assertEquals(
+    JSON.stringify(
+      addressParts("https://www.google.com/search?q=dunes&zx=1#top"),
+    ),
+    JSON.stringify({ scheme: "", host: "google.com", path: "/search" }),
+    "no https, no www, no query",
+  );
+  assertEquals(
+    JSON.stringify(addressParts("https://example.org/")),
+    JSON.stringify({ scheme: "", host: "example.org", path: "" }),
+    "no path at the root",
+  );
+  assertEquals(
+    addressParts("https://example.org/a/b/")?.path,
+    "/a/b",
+    "UX 02-1 : no trailing slash",
+  );
+  assertEquals(
+    addressParts("http://example.org/x")?.scheme,
+    "http://",
+    "an unencrypted page keeps its scheme",
+  );
+  assertEquals(
+    addressParts("https://example.org/caf%C3%A9")?.path,
+    "/café",
+    "a path is shown decoded",
+  );
+  assertEquals(
+    addressParts("http://127.0.0.1:47813/")?.host,
+    "127.0.0.1:47813",
+    "the port stays: it tells two local servers apart",
+  );
+  assertEquals(addressParts("about:newtab"), null, "nothing on about:");
 }
 
 function testPlaceUrlbar(): void {

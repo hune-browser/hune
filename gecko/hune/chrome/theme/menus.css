@@ -59,11 +59,21 @@
   color: var(--hune-muted) !important;
 }
 
+:root[hune-theme] .urlbarView-row:hover:not([selected]) > .urlbarView-row-inner {
+  background-color: var(--hune-hover) !important;
+  border-radius: var(--r-sm) !important;
+}
+
 :root[hune-theme] .urlbarView-row[selected] > .urlbarView-row-inner {
   background-color: var(--hune-press) !important;
   color: var(--hune-text) !important;
   /* RC15 (F1): rounded like the rows of every other Hune menu. */
   border-radius: var(--r-sm) !important;
+  box-shadow: inset 3px 0 0 var(--hune-dusk) !important;
+}
+
+:root[hune-theme] .urlbarView:dir(rtl) .urlbarView-row[selected] > .urlbarView-row-inner {
+  box-shadow: inset -3px 0 0 var(--hune-dusk) !important;
 }
 
 /* ------------------------------------------------------------ popups, forced */

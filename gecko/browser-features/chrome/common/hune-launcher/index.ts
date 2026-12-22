@@ -21,7 +21,8 @@ import {
   inFullScreen,
   leaveFullScreen,
 } from "../hune-theme/fullscreen.ts";
-import { BACKDROP_ID, LAUNCHER_ATTR, LAUNCHER_PREF } from "./types.ts";
+import { tr } from "../hune-theme/locale.ts";
+import { BACKDROP_ID, HINT_ID, LAUNCHER_ATTR, LAUNCHER_PREF } from "./types.ts";
 
 interface UrlbarController {
   whereToOpen(event?: Event): string;
@@ -105,8 +106,19 @@ export default class HuneLauncher extends NoraComponentBase {
       win.gBrowser?.selectedBrowser.focus();
     };
 
+    /** The line of keys at the foot of the results, drawn only while the launcher is up (topbar.css hides it elsewhere). */
+    const ensureHint = () => {
+      const view = doc.querySelector("#urlbar .urlbarView");
+      if (!view || doc.getElementById(HINT_ID)) return;
+      const hint = doc.createElementNS("http://www.w3.org/1999/xhtml", "div");
+      hint.id = HINT_ID;
+      hint.textContent = tr("↑ ↓ choose · Enter open · Esc close");
+      view.append(hint);
+    };
+
     const show = () => {
       if (!win.gURLBar || !win.gBrowser) return;
+      ensureHint();
       tabsBefore = win.gBrowser.tabs.length;
       root.setAttribute(LAUNCHER_ATTR, "true");
       win.gURLBar.value = "";
@@ -193,6 +205,7 @@ export default class HuneLauncher extends NoraComponentBase {
       win.removeEventListener("keydown", onKey, true);
       field?.removeEventListener("blur", onBlur);
       win.gBrowser?.tabContainer.removeEventListener("TabSelect", onSelect);
+      doc.getElementById(HINT_ID)?.remove();
       backdrop.remove();
     });
   }
