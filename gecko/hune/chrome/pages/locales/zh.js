@@ -1008,6 +1008,8 @@ globalThis.HuneLocales.zh = {
   "Undo after closing": "关闭后可撤销",
   "A closed tab or folder can be brought back for a few seconds.": "关闭的标签页或文件夹可在几秒内恢复。",
   "Show the New tab button": "显示“新建标签页”按钮",
+  "Use the History and Bookmarks side panels": "使用历史记录和书签侧边栏",
+  "Ctrl+H, the View menu and the sidebar list open Hune's pages. Turn on to get the side panels back.": "Ctrl+H、“查看”菜单和侧边栏列表会打开 Hune 的页面。开启后恢复侧边栏。",
   // RC6, agent P: icons pass, Extensions step, free space colour.
   "Hune asks each site once for its icon, without cookies.": "Hune 向每个网站只请求一次图标，不带 Cookie。",
   "Search extensions": "搜索扩展",

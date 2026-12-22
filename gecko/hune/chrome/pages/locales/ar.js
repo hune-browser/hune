@@ -1016,6 +1016,8 @@ globalThis.HuneLocales.ar = {
   "Undo after closing": "التراجع بعد الإغلاق",
   "A closed tab or folder can be brought back for a few seconds.": "يمكن استعادة علامة تبويب أو مجلد مغلق لبضع ثوانٍ.",
   "Show the New tab button": "إظهار زر علامة تبويب جديدة",
+  "Use the History and Bookmarks side panels": "استخدام اللوحتين الجانبيتين للسجل والإشارات المرجعية",
+  "Ctrl+H, the View menu and the sidebar list open Hune's pages. Turn on to get the side panels back.": "Ctrl+H وقائمة العرض وقائمة الشريط الجانبي تفتح صفحات Hune. فعّل هذا الخيار لاستعادة اللوحتين الجانبيتين.",
   // RC6, agent P: icons pass, Extensions step, free space colour.
   "Hune asks each site once for its icon, without cookies.": "يطلب Hune من كل موقع أيقونته مرة واحدة، دون ملفات تعريف الارتباط.",
   "Search extensions": "ابحث في الإضافات",

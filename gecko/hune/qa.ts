@@ -281,6 +281,10 @@
 //               full sidebar's rows 4 px apart, a folder's plate as far
 //               from its neighbours, the plate's inside and icons only as
 //               they were; night and day shots.
+//   panel-shortcuts   #281: SidebarController.show and toggle of History and
+//               Bookmarks, Ctrl+H and Ctrl+J each end on one tab of Hune's
+//               page, never the side panel; hune.sidebar.upstreamPanels
+//               brings the panel back (hune/qa-shortcuts.ts).
 //   fullscreen-keys  #137: in the window's full screen Ctrl+T and Ctrl+K bring
 //               the window back and then act (the launcher's field is shown
 //               and focused); Ctrl+L stays in full screen with the field
@@ -590,6 +594,7 @@ import {
 } from "./qa-rc19.ts";
 import { checkUpdatePopup } from "./qa-update.ts";
 import { checkScaleWarning } from "./qa-scale-warning.ts";
+import { checkPanelShortcuts } from "./qa-shortcuts.ts";
 import { checkInterfaceScale } from "./qa-scale.ts";
 import { checkVideoClick } from "./qa-click.ts";
 import {
@@ -1007,6 +1012,7 @@ async function main(): Promise<void> {
     await go("icon-fade", (d, f) => checkIconFade(bin, d, f));
     await go("interface-scale", (d, f) => checkInterfaceScale(bin, d, f));
     await go("scale-warning", (d, f) => checkScaleWarning(bin, d, f));
+    await go("panel-shortcuts", (d, f) => checkPanelShortcuts(bin, d, f));
     await go("rc14-import-icons", (d, f) => checkRc14ImportIcons(bin, d, f));
     await go("rc14-space-wheel", (d, f) => checkRc14SpaceWheel(bin, d, f));
     await go(

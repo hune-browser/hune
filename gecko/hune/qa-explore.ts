@@ -1394,13 +1394,17 @@ export async function explore(o: PhaseOptions): Promise<void> {
       await act(`sidebar-${view}`, async (m) => {
         const r = await chrome<string>(
           m,
-          `try { await SidebarController.show(arguments[0]); } catch (e) { return "error " + e; }
+          `Services.prefs.setBoolPref("hune.sidebar.upstreamPanels", true);
+           try { await SidebarController.show(arguments[0]); } catch (e) { return "error " + e; }
            await new Promise((r) => setTimeout(r, 1200));
            return SidebarController.isOpen ? SidebarController.currentID : "closed";`,
           [view],
         );
         await shot(m, shots, view);
-        await chrome(m, "SidebarController.hide(); return true;");
+        await chrome(
+          m,
+          `SidebarController.hide(); Services.prefs.clearUserPref("hune.sidebar.upstreamPanels"); return true;`,
+        );
         if (r !== view) {
           rec.add("bars", `the ${view} panel does not open`, "visible bug", {
             error: r,

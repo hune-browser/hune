@@ -1017,6 +1017,8 @@ globalThis.HuneLocales.ru = {
   "Undo after closing": "Отмена после закрытия",
   "A closed tab or folder can be brought back for a few seconds.": "Закрытую вкладку или папку можно вернуть в течение нескольких секунд.",
   "Show the New tab button": "Показывать кнопку «Новая вкладка»",
+  "Use the History and Bookmarks side panels": "Использовать боковые панели истории и закладок",
+  "Ctrl+H, the View menu and the sidebar list open Hune's pages. Turn on to get the side panels back.": "Ctrl+H, меню «Вид» и список боковой панели открывают страницы Hune. Включите, чтобы вернуть боковые панели.",
   // RC6, agent P: icons pass, Extensions step, free space colour.
   "Hune asks each site once for its icon, without cookies.": "Hune запрашивает значок у каждого сайта один раз, без cookie.",
   "Search extensions": "Искать расширения",

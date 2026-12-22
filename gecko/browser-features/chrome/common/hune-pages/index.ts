@@ -17,6 +17,7 @@ import {
   HUNE_ROUTES,
   huneToAbout,
   pageFor,
+  panelPage,
   settingsSection,
   shownAddress,
   trustedHuneTarget,
@@ -53,9 +54,18 @@ interface SleepingTabLike {
   linkedBrowser?: XULBrowserLike;
 }
 
+type SidebarShow = (id?: string, node?: unknown) => Promise<boolean>;
+
+interface SidebarControllerLike {
+  show?: SidebarShow;
+  toggle?: SidebarShow;
+  showInitially?: (id?: string) => unknown;
+}
+
 type TabsListener = Record<string, (...args: never[]) => void>;
 
 interface BrowserWindow {
+  SidebarController?: SidebarControllerLike;
   PlacesCommandHook?: { showPlacesOrganizer?: ShowOrganizer };
   gURLBar?: {
     inputField?: HTMLInputElement;
@@ -319,12 +329,61 @@ export default class HunePages extends NoraComponentBase {
     // Ctrl+H: Hune's history page, in place of the history sidebar. The
     // page has the key first (find and replace in editors; keys.ts).
     // Ctrl+Shift+H and Ctrl+Shift+O go through showPlacesOrganizer below.
-    const openHistory = () =>
-      win.switchToTabHavingURI?.(pageFor("history"), true);
+    // Ctrl+J and Ctrl+Shift+A: the downloads and extensions pages. Ctrl+Alt+Z
+    // (sidebar), the open tabs and the chatbot panels have no Hune page: off.
+    // `hune.sidebar.upstreamPanels` gives every one of them back to Firefox (#281).
+    const UPSTREAM_PREF = "hune.sidebar.upstreamPanels";
+    const upstream = () => Services.prefs.getBoolPref(UPSTREAM_PREF, false);
+    const openPage = (name: string) => () => {
+      if (upstream()) return false;
+      win.switchToTabHavingURI?.(pageFor(name), true);
+    };
+    const off = () => upstream() ? false : undefined;
     const keysBack = takeKeyCommands(globalThis as unknown as Window, {
-      key_gotoHistory: openHistory,
-      "hune-key-history": openHistory, // changed in Settings (hune-theme/shortcuts.ts)
+      key_gotoHistory: openPage("history"),
+      "hune-key-history": () => {
+        win.switchToTabHavingURI?.(pageFor("history"), true);
+      }, // changed in Settings (hune-theme/shortcuts.ts)
+      key_openDownloads: openPage("downloads"),
+      key_openAddons: openPage("extensions"),
+      toggleSidebarKb: off,
+      viewOpenTabsSidebarKb: off,
+      viewGenaiChatSidebarKb: off,
     });
+
+    // The side panels of History and Bookmarks (View menu, the sidebar
+    // picker, the palette, a key Hune does not know, an extension calling
+    // SidebarController): a tab on Hune's page instead, never both. Other
+    // panels (extensions') go through. A panel restored at start is not shown.
+    const sidebar = win.SidebarController;
+    const sidebarWas = sidebar
+      ? {
+        show: sidebar.show,
+        toggle: sidebar.toggle,
+        first: sidebar.showInitially,
+      }
+      : null;
+    if (sidebar && sidebarWas) {
+      const redirect = (
+        was: SidebarShow | undefined,
+      ): SidebarShow | undefined =>
+        was && function (this: unknown, id, node) {
+          const page = upstream() ? null : panelPage(id);
+          if (!page) return was.call(this, id, node);
+          win.switchToTabHavingURI?.(page, true);
+          return Promise.resolve(false);
+        };
+      sidebar.show = redirect(sidebarWas.show) ?? sidebar.show;
+      sidebar.toggle = redirect(sidebarWas.toggle) ?? sidebar.toggle;
+      const first = sidebarWas.first;
+      if (first) {
+        sidebar.showInitially = function (this: unknown, id?: string) {
+          return !upstream() && panelPage(id)
+            ? undefined
+            : first.call(this, id);
+        };
+      }
+    }
 
     // Menus that open the Library window ("Manage history", "Manage
     // bookmarks", "Show all downloads").
@@ -391,6 +450,11 @@ export default class HunePages extends NoraComponentBase {
       }
       globalThis.removeEventListener("SetURI", onSetURI, true);
       keysBack();
+      if (sidebar && sidebarWas) {
+        sidebar.show = sidebarWas.show;
+        sidebar.toggle = sidebarWas.toggle;
+        sidebar.showInitially = sidebarWas.first;
+      }
       if (hook && organizer) hook.showPlacesOrganizer = organizer;
       if (original) win.openPreferences = original;
     });

@@ -191,6 +191,7 @@ export const ALL_CHECKS = [
   "icon-fade",
   "interface-scale",
   "scale-warning",
+  "panel-shortcuts",
   "rc17-space-picker",
   "rc17-history-panel",
   "rc17-default-bookmarks",

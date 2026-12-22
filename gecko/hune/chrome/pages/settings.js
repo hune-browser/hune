@@ -705,6 +705,14 @@
             },
             {
               kind: "toggle",
+              label: "Use the History and Bookmarks side panels",
+              hint: "Ctrl+H, the View menu and the sidebar list open Hune's pages. Turn on to get the side panels back.",
+              pref: "hune.sidebar.upstreamPanels",
+              fallback: false,
+              keywords: "history bookmarks side panel sidebar upstream firefox ctrl+h shortcut",
+            },
+            {
+              kind: "toggle",
               label: "Fold old sleeping tabs",
               hint: "Tabs asleep since before today, outside folders, gather under Earlier; click the heading to show them.",
               pref: "hune.tabs.foldEarlier",
