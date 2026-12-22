@@ -481,7 +481,7 @@ export async function checkIconsMotion(
   });
 }
 
-const QUICK = `
+const QUICK = `return (async () => {
   const [side, startIcons, first, gap] = arguments;
   const wait = (t) => new Promise((r) => setTimeout(r, t));
   const root = document.documentElement;
@@ -518,7 +518,7 @@ const QUICK = `
   p.setBoolPref("hune.compact.enabled", false);
   return { icons, full, expected, final: sbw(), compactAt, correctAt,
     card: Math.round(document.getElementById("tabbrowser-tabbox")?.getBoundingClientRect().left ?? -1) };
-`;
+})();`;
 
 /** #216: a quick switch of icons only, full and compact leaves the width right. */
 export async function checkCompactQuickSwitch(
@@ -570,7 +570,7 @@ export async function checkCompactQuickSwitch(
   });
 }
 
-const PLATE = `
+const PLATE = `return (async () => {
   const [scale] = arguments;
   const wait = (t) => new Promise((r) => setTimeout(r, t));
   const root = document.documentElement;
@@ -613,7 +613,7 @@ const PLATE = `
   }
   await SidebarController.updateUIState({ ...SidebarController.getUIState(), launcherExpanded: true });
   return out;
-`;
+})();`;
 
 interface PlateRead {
   scale: number;

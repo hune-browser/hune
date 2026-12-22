@@ -28,11 +28,16 @@ const READ = `
     r.querySelector(".t")?.textContent.trim() === arguments[0]);
   if (!row) return null;
   row.scrollIntoView({ block: "center" });
+  // The list is drawn in the page body only while it is open.
+  const select = row.querySelector("button.select");
+  select.click();
+  const values = [...document.querySelectorAll('.hui-list [role="option"]')].map((o) => o.dataset.value);
+  select.click();
   return {
     text: row.textContent.replace(/\s+/g, " ").trim(),
     lines: [...row.querySelectorAll(".d")].filter((d) => !d.hidden).map((d) => d.textContent.trim()),
     dpr: devicePixelRatio,
-    values: [...row.querySelectorAll('[role="option"]')].map((o) => o.dataset.value),
+    values,
   };`;
 
 export async function checkScaleWarning(
