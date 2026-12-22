@@ -59,3 +59,40 @@ Deno.test("#154 it is loaded, and the in-page box rule of frame.css stays", () =
     ),
   );
 });
+
+Deno.test("#154 the QA thresholds: a good pair passes, a bar and a moved card fail", async () => {
+  const { noticeCardFaults } = await import("./qa-notices.ts");
+  const card = (y: number, over: Record<string, unknown> = {}) => ({
+    x: 500,
+    y,
+    w: 500,
+    h: 40,
+    radius: "16px",
+    background: "rgb(255, 250, 243)",
+    shadow: "rgba(80, 50, 20, 0.18) 0px 18px 48px 0px",
+    ...over,
+  });
+  const page = [259, 48, 1173, 844];
+  const good = { panel: "rgb(255, 250, 243)", cards: [card(60), card(108)] };
+  assertEquals(noticeCardFaults(good, page), []);
+  const bar = {
+    panel: good.panel,
+    cards: [
+      card(48, {
+        x: 4,
+        w: 1432,
+        radius: "4px",
+        background: "rgb(255, 255, 255)",
+      }),
+      card(92, {
+        x: 4,
+        w: 1432,
+        radius: "4px",
+        background: "rgb(255, 255, 255)",
+      }),
+    ],
+  };
+  assert(noticeCardFaults(bar, page).length >= 6);
+  const off = { panel: good.panel, cards: [card(60), card(130)] };
+  assert(noticeCardFaults(off, page).some((f) => f.includes("between")));
+});

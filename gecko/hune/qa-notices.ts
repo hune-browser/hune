@@ -16,7 +16,7 @@ import { type Finding, finding, OUT, quit, sleep, start } from "./qa-core.ts";
 
 const WHERE = "hune/chrome/theme/notices.css";
 
-export const ADD = `
+const ADD = `
   const nb = gBrowser.getNotificationBox();
   nb.appendNotification("popup-blocked", {
     label: "Hune prevented this site from opening a pop-up window.",
@@ -29,12 +29,12 @@ export const ADD = `
   return true;
 `;
 
-export const PAGE_RECT = `
+const PAGE_RECT = `
   const r = document.getElementById("tabbrowser-tabbox").getBoundingClientRect();
   return [r.x, r.y, r.width, r.height].map(Math.round);
 `;
 
-export const MEASURE = `
+const MEASURE = `
   const cards = [...gBrowser.getNotificationBox().stack.querySelectorAll("notification-message")];
   const probe = document.createElement("div");
   probe.style.background = "var(--hune-panel)";
