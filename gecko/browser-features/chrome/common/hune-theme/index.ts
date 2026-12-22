@@ -33,6 +33,7 @@ import { tr } from "./locale.ts";
 import { syncChromeScheme, syncNativeFill } from "./early.ts";
 import { isUntouched } from "../hune-launcher/keys.ts";
 import { sleepingTitles } from "./sleeping-titles.ts";
+import { releaseClosingTabs } from "./closing-tabs.ts";
 import { isEnabled as paletteEnabled } from "../command-palette/config.ts";
 import { takeKeyCommands } from "./keys.ts";
 import { applyShortcuts } from "./shortcuts.ts";
@@ -562,6 +563,8 @@ export default class HuneTheme extends NoraComponentBase {
     const titlesBack = gb
       ? sleepingTitles(gb as Parameters<typeof sleepingTitles>[0])
       : () => {};
+    // A closed tab must not stay alive behind a transition (#203).
+    const closingBack = gb ? releaseClosingTabs(gb.tabContainer) : () => {};
     // The same fold from the tab menu, for the keyboard (menu key).
     const tabMenu = document.getElementById("tabContextMenu");
     const foldItem = document.createXULElement("menuitem");
@@ -705,6 +708,7 @@ export default class HuneTheme extends NoraComponentBase {
       for (const p of foldPrefs) Services.prefs.removeObserver(p, relabel);
       Services.obs.removeObserver(localeObserver, "intl:app-locales-changed");
       titlesBack();
+      closingBack();
       win.clearInterval(dayTimer);
       win.clearTimeout(iconTimer);
       Services.prefs.removeObserver(THEME_MODE_PREF, themeObserver);

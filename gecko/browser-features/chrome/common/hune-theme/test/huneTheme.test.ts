@@ -32,6 +32,7 @@ import {
   placeUrlbar,
 } from "../topbar.ts";
 import { sleepingTitle } from "../sleeping-titles.ts";
+import { releaseClosingTab } from "../closing-tabs.ts";
 import { faviconBox } from "../favicon.ts";
 import {
   EXIT_WAIT_MS,
@@ -222,6 +223,40 @@ function testTrCount(): void {
     "ru one",
   );
   assertEquals(trCount(2, "{n} tab", "{n} tabs", "ar"), "لسانان", "ar two");
+}
+
+function testReleaseClosingTab(): void {
+  const set: string[] = [];
+  const part = (name: string) => ({
+    style: {
+      setProperty: (k: string, v: string, p: string) =>
+        set.push(`${name} ${k}:${v} ${p}`),
+    },
+  });
+  const cancelled: string[] = [];
+  const tab = {
+    flushed: 0,
+    querySelectorAll: () => [part("background"), part("close")],
+    getBoundingClientRect() {
+      this.flushed++;
+    },
+    getAnimations: () => [
+      { effect: { target: "background" }, cancel: () => cancelled.push("bg") },
+      { effect: { target: tab }, cancel: () => cancelled.push("own") },
+    ],
+  };
+  releaseClosingTab(tab);
+  assertEquals(
+    set.join(" | "),
+    "background transition:none important | close transition:none important",
+    "every part loses its transitions",
+  );
+  assertEquals(tab.flushed, 1, "one style flush before the removal");
+  assertEquals(
+    cancelled.join(","),
+    "bg",
+    "the parts' animations go, the tab's stay",
+  );
 }
 
 function testSleepingTitle(): void {
@@ -644,6 +679,11 @@ export async function runAllTests(): Promise<void> {
     {
       name: "CA-01 : Ctrl+1 to Ctrl+9 go to a space, shown on its dot",
       fn: testSpaceKeys,
+    },
+    {
+      name:
+        "#203 : a closing tab's parts lose their transitions, so the tab is freed",
+      fn: testReleaseClosingTab,
     },
   ];
   await runTests("huneTheme.test.ts", tests);

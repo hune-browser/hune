@@ -143,6 +143,6 @@ closed 100 ms after it is left).
 
 - Nothing about real sites, video, extensions (uBlock Origin was not
   installed), days of uptime or a visible window (#184).
-- The leak of the browser window is measured and narrowed to `hune-theme`with motion on; the object that holds the tabs is not found yet.
+- The leak of the browser window is measured and narrowed to `hune-theme` with motion on; the object that holds the tabs is not found yet.
 - One runner per run: a gap smaller than about 15 % between two runs is
   noise.
