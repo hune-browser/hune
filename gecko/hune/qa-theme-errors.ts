@@ -117,6 +117,12 @@ export async function checkThemeErrors(
     // error no illustration of its own, so net-error-card shows its
     // security-error one, which takes Hune's shield, never the crashed tab's.
     ["deniedport", "http://127.0.0.1:25/", "errors/security.svg"],
+    // A certificate error, the page the visual bench opens (error-cert).
+    [
+      "certerror",
+      "about:certerror?e=nssBadCert&u=https%3A//expired.example.org/&c=UTF-8&d=%20",
+      "errors/security.svg",
+    ],
     [
       "tabcrashed",
       "about:tabcrashed?e=tabcrashed&u=about%3Ablank&c=UTF-8",
