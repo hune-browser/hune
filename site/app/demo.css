@@ -68,7 +68,7 @@
   box-shadow: var(--d-shadow); font-size: 13px; line-height: 18px; user-select: none; -webkit-user-select: none;
 }
 .ld-win[data-side="icons"] { --l: 48px; }
-.ld-win[data-side="compact"] { --l: 8px; }
+.ld-win[data-side="compact"]:not([data-peek]) { --l: 8px; }
 .ld-win :focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 
 .ld-top { position: absolute; inset: 0 0 auto; height: var(--top); z-index: 5; display: flex; align-items: center; gap: 4px; padding: 0 10px; }
@@ -95,14 +95,15 @@
 .ld-options span { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--d-muted); }
 .ld-options span::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
 
-/* The sidebar. In compact mode it slides out, and back over the page as a card when the pointer reaches the edge. */
+/* The sidebar. In compact mode it slides out. At the window's edge it comes back flat on the frame and pushes the page card
+   aside, on the same spring, never over it (the browser's default, hune.compact.sidebarMode "push", theme/compact.css). */
 .ld-side { position: absolute; z-index: 4; top: var(--top); left: 0; bottom: 0; width: var(--sb); display: flex; flex-direction: column; padding: 0 8px 8px; transition: transform .7s var(--spring), width .6s var(--spring), visibility 0s, background .2s; }
 .ld-win[data-side="icons"] .ld-side { width: 48px; }
-.ld-win[data-side="compact"] .ld-side { visibility: hidden; transform: translate3d(-108%, 0, 0); transition: transform .5s var(--ease-soft), width .6s var(--spring), visibility 0s .5s; }
-.ld-win[data-side="compact"]::after { content: ""; position: absolute; z-index: 3; left: 3px; top: 50%; width: 3px; height: 44px; margin-top: -10px; border-radius: 3px; background: var(--ink); opacity: .7; animation: ld-hint 1s .3s var(--pop) backwards; }
-.ld-win[data-side="compact"][data-peek] .ld-side { visibility: visible; transform: translate3d(8px, 0, 0); bottom: 8px; padding-top: 6px; border-radius: 12px; background: radial-gradient(130% 40% at 0% 100%, var(--glow), transparent 72%), var(--frame); box-shadow: 0 0 0 1px var(--d-line), 0 20px 50px -16px rgb(30 16 6 / .5); transition: transform .7s var(--spring), visibility 0s; }
+.ld-win[data-side="compact"] .ld-side { z-index: 0; }
+.ld-win[data-side="compact"]:not([data-peek]) .ld-side { visibility: hidden; transform: translate3d(-108%, 0, 0); transition: transform .7s var(--spring), width .6s var(--spring), visibility 0s .7s; }
+.ld-win[data-side="compact"]:not([data-peek])::after { content: ""; position: absolute; z-index: 3; left: 3px; top: 50%; width: 3px; height: 44px; margin-top: -10px; border-radius: 3px; background: var(--ink); opacity: .7; animation: ld-hint 1s .3s var(--pop) backwards; }
 .ld .ld-edge { display: none; position: absolute; z-index: 3; left: 0; top: var(--top); bottom: 0; width: 24px; cursor: default; }
-.ld-win[data-side="compact"] .ld-edge { display: block; }
+.ld-win[data-side="compact"]:not([data-peek]) .ld-edge { display: block; }
 
 .ld .ld-new { display: flex; align-items: center; gap: 10px; flex: none; width: 100%; height: var(--row); padding: 0 8px; border-radius: 8px; text-align: left; white-space: nowrap; overflow: hidden; }
 .ld .ld-new:is(:hover, [data-h]) { background: var(--d-hover); }
