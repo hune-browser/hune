@@ -1,0 +1,97 @@
+/* Hune browser chrome theme, the inside of Firefox's panels: a site's
+ * requests (camera, microphone, location, notifications), saving a
+ * password, installing an extension (the popup notifications), the
+ * bookmark panel, the downloads panel and the translations panel. Their
+ * container is menus.css; here, what is in it: Hune's type, the icon on a
+ * sand plate, 32 px fields and buttons, the main action in ink by day and
+ * sand at night, the others neutral (never red). Part of hune.css.
+ * Measured by the QA check `theme-panels` (hune/qa-theme-panels.ts).
+ * Nothing here changes what a panel does or says. */
+
+/* Firefox's button and field tokens, read by its buttons (moz-button's
+   shadow tree too) and fields in every panel. */
+:root[hune-theme] :is(panel, #notification-popup) {
+  --button-border-radius: var(--hune-r-control) !important;
+  --button-min-height: 32px !important;
+  --button-font-size: 13px !important;
+  --button-font-weight: 500 !important;
+  --button-background-color: var(--hune-hover) !important;
+  --button-background-color-hover: var(--hune-press) !important;
+  --button-background-color-active: var(--hune-press) !important;
+  --button-text-color: var(--hune-text) !important;
+  --button-background-color-primary: var(--hune-accent) !important;
+  --button-background-color-primary-hover: color-mix(in srgb, var(--hune-accent) 88%, var(--hune-on-accent)) !important;
+  --button-background-color-primary-active: color-mix(in srgb, var(--hune-accent) 80%, var(--hune-on-accent)) !important;
+  --button-text-color-primary: var(--hune-on-accent) !important;
+  --button-text-color-primary-hover: var(--hune-on-accent) !important;
+  --button-text-color-primary-active: var(--hune-on-accent) !important;
+  --button-background-color-destructive: var(--hune-accent) !important;
+  --button-text-color-destructive: var(--hune-on-accent) !important;
+  --input-background-color: var(--hune-field) !important;
+  --input-text-color: var(--hune-text) !important;
+  --input-border-color: var(--hune-popup-line) !important;
+  --input-border-radius: var(--hune-r-control) !important;
+  --checkbox-checked-bgcolor: var(--hune-accent) !important;
+  --checkbox-checked-color: var(--hune-on-accent) !important;
+}
+
+/* ------------------------------------------------- the sites' requests */
+
+:root[hune-theme] popupnotification {
+  font: 400 13px/18px var(--hune-font) !important;
+  color: var(--hune-text) !important;
+}
+
+:root[hune-theme] popupnotification :is(description, label, checkbox, button, moz-button) {
+  font-family: var(--hune-font) !important;
+}
+
+:root[hune-theme] .popup-notification-description {
+  font-size: 14px !important;
+  line-height: 20px !important;
+  font-weight: 500 !important;
+}
+
+:root[hune-theme] :is(.popup-notification-hint-text, .popup-notification-checkbox .checkbox-label) {
+  font-size: 12px !important;
+  line-height: 16px !important;
+  color: var(--hune-muted) !important;
+}
+
+/* The request's icon on a sand plate, like the headers of Hune's cards. */
+:root[hune-theme] popupnotification .popup-notification-icon {
+  box-sizing: border-box !important;
+  width: 32px !important;
+  height: 32px !important;
+  padding: 8px !important;
+  margin-inline-end: 12px !important;
+  border-radius: var(--r-sm, 8px) !important;
+  background-color: var(--hune-tint-sand) !important;
+  fill: var(--hune-text) !important;
+}
+
+/* ------------------------------------------------- fields in the panels */
+
+:root[hune-theme] panel :is(input:not([type="checkbox"], [type="radio"]), menulist, textarea) {
+  box-sizing: border-box !important;
+  min-height: 32px !important;
+  border: 1px solid var(--hune-popup-line) !important;
+  border-radius: var(--hune-r-control) !important;
+  background-color: var(--hune-field) !important;
+  color: var(--hune-text) !important;
+  font: 400 13px var(--hune-font) !important;
+}
+
+:root[hune-theme] panel input:not([type="checkbox"], [type="radio"]) {
+  padding-block: 0 !important;
+  padding-inline: 12px !important;
+}
+
+:root[hune-theme] panel :is(input:not([type="checkbox"], [type="radio"]), menulist, textarea):focus-visible {
+  outline: 2px solid var(--hune-dusk) !important;
+  outline-offset: -1px !important;
+}
+
+:root[hune-theme] panel .panel-header > h1 {
+  font: 600 14px/20px var(--hune-font) !important;
+}

@@ -348,9 +348,13 @@ function serveLocal(port: number): Deno.HttpServer<Deno.NetAddr> {
         "/reading": "Reading list",
         "/recipes": "Recipes",
         "/slow": "Slow page",
+        "/geo": "Weather",
       };
       const body = p === "/"
         ? `<p>Some text to read.</p><p><a id="link" href="/docs">A link to the docs</a></p><input id="field" placeholder="A field">`
+        : p === "/geo"
+        // The site's location request (panel-permission).
+        ? `<p>Some text to read.</p><script>setTimeout(() => navigator.geolocation.getCurrentPosition(() => {}, () => {}), 300)</script>`
         : "<p>Some text to read.</p>";
       return new Response(page(titles[p] ?? "Not found", body), {
         headers: { "content-type": "text/html; charset=utf-8" },
@@ -2136,6 +2140,25 @@ export const SCREENS: Screen[] = [
       await c.open(c.base);
       await c.chrome(`gTrustPanelHandler.showPopup({});`);
       await sleep(1800);
+    },
+  },
+  {
+    id: "panel-permission",
+    title: "A site's request (location)",
+    group: "popups",
+    async prep(c) {
+      await c.open(c.base + "geo");
+      await sleep(2000);
+    },
+  },
+  {
+    id: "panel-bookmark",
+    title: "Bookmark panel",
+    group: "popups",
+    async prep(c) {
+      await c.open(c.base);
+      await c.chrome(`PlacesCommandHook.bookmarkPage();`);
+      await sleep(1500);
     },
   },
   {
