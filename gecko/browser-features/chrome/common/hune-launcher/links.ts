@@ -12,8 +12,20 @@
 import type { LauncherLink } from "./types.ts";
 import { MAX_LINKS } from "./types.ts";
 
+/**
+ * What the windows share: AboutNewTab is one object for every browser
+ * window, so the patch, the links and the count of windows that use them
+ * are kept on it, and Firefox's function goes back only when the last
+ * window is gone.
+ */
+interface Shared {
+  links: LauncherLink[];
+  windows: number;
+  original: () => unknown[];
+}
+
 interface AboutNewTabModule {
-  AboutNewTab: { getTopSites(): unknown[] };
+  AboutNewTab: { getTopSites(): unknown[]; huneLauncherLinks?: Shared };
 }
 
 /** Only pages the address bar can open in a tab. */
@@ -32,9 +44,13 @@ export function launcherLinks(): {
   const { AboutNewTab } = ChromeUtils.importESModule(
     "resource:///modules/AboutNewTab.sys.mjs",
   ) as unknown as AboutNewTabModule;
-  const original = AboutNewTab.getTopSites;
-  let links: LauncherLink[] = [];
-  AboutNewTab.getTopSites = () => links;
+  const shared = AboutNewTab.huneLauncherLinks ??= {
+    links: [],
+    windows: 0,
+    original: AboutNewTab.getTopSites,
+  };
+  if (shared.windows++ === 0) AboutNewTab.getTopSites = () => shared.links;
+  let restored = false;
 
   const refresh = async () => {
     try {
@@ -61,7 +77,7 @@ export function launcherLinks(): {
           false,
         ),
       });
-      links = usableLinks((found ?? []) as LauncherLink[]);
+      shared.links = usableLinks((found ?? []) as LauncherLink[]);
     } catch (e) {
       console.error("[HuneLauncher] links", e);
     }
@@ -70,7 +86,11 @@ export function launcherLinks(): {
   return {
     refresh,
     restore() {
-      AboutNewTab.getTopSites = original;
+      if (restored) return;
+      restored = true;
+      if (--shared.windows > 0) return;
+      AboutNewTab.getTopSites = shared.original;
+      delete AboutNewTab.huneLauncherLinks;
     },
   };
 }

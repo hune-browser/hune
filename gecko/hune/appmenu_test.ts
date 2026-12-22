@@ -17,6 +17,10 @@ import {
   shorten,
   THEME_CHOICES,
 } from "../browser-features/chrome/common/hune-theme/appmenu.ts";
+import {
+  LANG_CODES,
+  tr,
+} from "../browser-features/chrome/common/hune-theme/locale.ts";
 import { HUNE_ROUTES } from "../browser-features/chrome/common/hune-pages/url.ts";
 
 const root = path.fromFileUrl(new URL("../", import.meta.url));
@@ -144,20 +148,25 @@ Deno.test("CA-01 : history submenu lines, closed tabs and recent pages", () => {
 });
 
 Deno.test("#101 : Translate page is in the main menu and in the page's menu, in 12 languages", () => {
-  const locale = Deno.readTextFileSync(
-    path.join(root, "browser-features/chrome/common/hune-theme/locale.ts"),
-  );
   assertEq(
-    locale.split('"Translate page":').length - 1,
-    11,
-    "11 translations, English is the key",
+    LANG_CODES.length,
+    12,
+    "English and eleven languages",
   );
+  for (const lang of LANG_CODES) {
+    const label = tr("Translate page", lang);
+    assertEq(
+      lang === "en" ? label === "Translate page" : label !== "Translate page",
+      true,
+      `Translate page is translated in ${lang}`,
+    );
+  }
   const menus = Deno.readTextFileSync(
     path.join(root, "browser-features/chrome/common/hune-menus/types.ts"),
   );
   assertEq(
     menus.includes("hune-context-translate-page"),
     true,
-    "the page's menu has the entry",
+    "the page's menu entry has its id",
   );
 });

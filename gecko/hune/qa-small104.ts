@@ -333,6 +333,24 @@ export async function checkLauncherLinks(
       let missing = 0;
       let shadowFault: string | null = null;
       for (let i = 0; i < 10; i++) {
+        if (i === 4) {
+          // Another window comes and goes: the links stay for this one.
+          await chrome(
+            m,
+            `return (async () => {
+               const w = OpenBrowserWindow();
+               for (let n = 0; n < 100; n++) {
+                 if (w.gBrowser && w.document.readyState === "complete" && w.delayedStartupPromise) break;
+                 await new Promise((r) => setTimeout(r, 200));
+               }
+               await w.delayedStartupPromise;
+               await new Promise((r) => setTimeout(r, 1500));
+               w.close();
+               await new Promise((r) => setTimeout(r, 1500));
+               return true;
+             })();`,
+          );
+        }
         await chrome(m, `gBrowser.selectedBrowser.focus(); return true;`);
         // Every other time the last click was in the field: Firefox opened
         // its results only then.
