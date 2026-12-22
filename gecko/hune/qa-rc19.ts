@@ -35,6 +35,7 @@ import {
   start,
 } from "./qa-core.ts";
 import { activate, screenPng } from "./qa-rc14.ts";
+import { ROW_SPACE } from "./qa-rc17spacing.ts";
 import { PANEL, type PanelMeasure, sitePanelFaults } from "./qa-rc18.ts";
 import { realPointer } from "./qa-sidebar.ts";
 import {
@@ -227,7 +228,9 @@ export function foldedFolderFaults(
   }
   const top = x.sel ? x.sel.b : x.head.b;
   const gap = x.after.t - top;
-  if (gap > openGap + 2) {
+  // The plate keeps half the row space outside it (rc17-spacing): 2 px
+  // when this check was written, 3 px since UX 03-6.
+  if (gap > openGap + ROW_SPACE / 2) {
     out.push(
       `${Math.round(gap)} px before the next tab, ${
         Math.round(openGap)
