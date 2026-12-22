@@ -55,12 +55,60 @@ Deno.test("media: countNear counts the pixels close to a colour", () => {
   assertEquals(countNear(img, 0, 0, 4, [0, 182, 240]), 1);
 });
 
-Deno.test("media: the colours written in pages.css are still tokens.css's", () => {
+/** The body of the first `@media not (forced-colors: active)` from `at`. */
+function guarded(text: string, at: number): string {
+  const open = text.indexOf("@media not (forced-colors: active) {", at);
+  assert(open !== -1, "no forced-colours guard");
+  let depth = 0;
+  for (let i = text.indexOf("{", open); i < text.length; i++) {
+    if (text[i] === "{") depth++;
+    else if (text[i] === "}" && --depth === 0) {
+      return text.slice(text.indexOf("{", open) + 1, i);
+    }
+  }
+  throw new Error("unclosed guard");
+}
+
+const MEDIA = css.slice(css.indexOf("/* Media: a page's video")).replace(
+  /\r\n/g,
+  "\n",
+);
+const PLAYER_AT = MEDIA.indexOf("pictureinpicture/player.xhtml");
+const VIDEO = guarded(MEDIA, 0);
+const PLAYER = guarded(MEDIA, PLAYER_AT);
+
+/** `selector {\n  property: value !important;` in a guarded block. */
+function rule(block: string, selector: string, declaration: string): boolean {
+  const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(
+    `${esc(selector)} \\{\\s*${esc(declaration)} !important;`,
+  ).test(block);
+}
+
+Deno.test("media: every colour rule of the controls and the player is inside its forced-colours guard", () => {
+  const controls = MEDIA.slice(0, PLAYER_AT);
+  const inGuard = VIDEO.split('.videocontrols[role="none"]').length - 1;
+  const all = controls.split('.videocontrols[role="none"]').length - 1;
+  assertEquals(inGuard, all, "a controls rule outside the guard");
+  assertEquals(inGuard, 6);
+  for (
+    const part of [
+      "--settings-panel-background-color",
+      "#close, #unpip {",
+      "#close:is(:hover, :focus-visible)",
+      "::-moz-range-progress",
+    ]
+  ) assert(PLAYER.includes(part), `the player's ${part} is outside the guard`);
+});
+
+Deno.test("media: each colour sits on its selector and is still the token it stands for", () => {
   const tokens = Deno.readTextFileSync(
     new URL("./chrome/theme/tokens.css", import.meta.url),
-  );
+  ).replace(/\r\n/g, "\n");
+  const frame = Deno.readTextFileSync(
+    new URL("./chrome/theme/frame.css", import.meta.url),
+  ).replace(/\r\n/g, "\n");
   const [day, night] = tokens.split(':root[hune-theme="night"] {');
-  const media = css.slice(css.indexOf("/* Media: a page's video"));
   for (
     const [block, token, value] of [
       [day, "--dusk", "#E0763A"],
@@ -71,23 +119,47 @@ Deno.test("media: the colours written in pages.css are still tokens.css's", () =
     ] as const
   ) {
     assert(block.includes(`${token}: ${value};`), `${token} is not ${value}`);
-    assert(media.includes(value), `${value} is not in the media rules`);
   }
-});
-
-Deno.test("media: the controls and the player keep the system colours in forced colours", () => {
-  const media = css.slice(css.indexOf("/* Media: a page's video"));
-  const controls = media.indexOf('.videocontrols[role="none"] .controlBar');
+  // The night frame (18, 16, 22) is frame.css's --hune-frame at night.
+  assert(frame.includes("--hune-frame: #121016;"), "the night frame moved");
+  // The press tint is the pages' dusk link colour (the about: pages block).
   assert(
-    media.lastIndexOf("@media not (forced-colors: active) {", controls) !==
-      -1,
+    css.includes("--link-color: light-dark(#C8632B,"),
+    "the link dusk moved",
   );
-  const player = media.slice(
-    media.indexOf("pictureinpicture/player.xhtml"),
-    media.indexOf("/* The PDF viewer"),
-  );
+  const v = '.videocontrols[role="none"]';
+  for (
+    const [selector, declaration] of [
+      [`${v} .controlBar`, "background-color: rgba(18, 16, 22, .82)"],
+      [`${v} .progressBar::-moz-progress-bar`, "background-color: #E0763A"],
+      // The hover tint, a lighter dusk, has no token: pinned here.
+      [
+        `${v} :is(.scrubber, .volumeControl):hover::-moz-range-thumb`,
+        "background-color: #F0A070",
+      ],
+      [
+        `${v} :is(.scrubber, .volumeControl):active::-moz-range-thumb`,
+        "background-color: #C8632B",
+      ],
+      [
+        `${v} .textTrackList > .textTrackItem[aria-checked="true"]`,
+        "color: #F3D2BC",
+      ],
+      [`${v} .clickToPlay`, "background-color: rgba(18, 16, 22, .85)"],
+    ] as const
+  ) assert(rule(VIDEO, selector, declaration), `${selector}: ${declaration}`);
+  for (
+    const [selector, declaration] of [
+      [":root", "--settings-panel-background-color: #1A1720"],
+      [
+        "#close:is(:hover, :focus-visible), #unpip:is(:hover, :focus-visible)",
+        "background-color: #FBF6EE",
+      ],
+      ['input[type="range"]::-moz-range-progress', "background-color: #E0763A"],
+    ] as const
+  ) assert(rule(PLAYER, selector, declaration), `${selector}: ${declaration}`);
+  assert(PLAYER.includes("--settings-panel-text-color: #F3EADF !important;"));
   assert(
-    player.indexOf("@media not (forced-colors: active) {") <
-      player.indexOf("#close, #unpip {"),
+    PLAYER.includes("--scrubber-thumb-background-color: #FBF6EE !important;"),
   );
 });
