@@ -159,7 +159,7 @@ const ROWBADGES_ON = `
     InspectorUtils.addPseudoClassLock(tab, ":hover");
     await wait(600);
     const abs = (el) => { const b = el.getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map(Math.round); };
-    const moonCs = getComputedStyle(tab.querySelector(".tab-content"), "::after");
+    const moonCs = getComputedStyle(tab.querySelector(".tab-icon-stack"), "::after");
     const content = tab.querySelector(".tab-content");
     const cb = abs(content);
     const sound = tab.querySelector(".tab-icon-overlay");
@@ -332,9 +332,9 @@ export async function checkTabCloseDelay(
         if (sound.after.visibility !== "visible") {
           bad("full list: the x never shows after the delay", sound);
         }
-        if (sound.after.margin !== "6px") {
+        if (sound.after.margin !== "8px") {
           bad(
-            `full list: the x's margin is ${sound.after.margin}, not 6px`,
+            `full list: the x's margin is ${sound.after.margin}, not 8px`,
             sound,
           );
         }
@@ -342,9 +342,9 @@ export async function checkTabCloseDelay(
         if (front.rest.visibility !== "visible") {
           bad("full list: the tab in front has no x at rest", front);
         }
-        if (front.after.margin !== "12px") {
+        if (front.after.margin !== "8px") {
           bad(
-            `full list: the front tab's margin is ${front.after.margin}, not 12px`,
+            `full list: the front tab's margin is ${front.after.margin}, not 8px (one inset on every row, #231)`,
             front,
           );
         }
