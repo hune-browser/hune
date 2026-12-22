@@ -11,7 +11,7 @@
 "use strict";
 
 (async () => {
-  const { t, el, ibtn, icon, favicon, pageHead, searchField, open, pickFile, toast } =
+  const { t, el, ibtn, icon, favicon, pageHead, searchField, open, pickFile, toast, flashCheck } =
     globalThis.HuneLibrary;
   const core = globalThis.HuneLibraryCore;
   const lang = globalThis.HuneI18n?.lang ?? "en";
@@ -155,6 +155,7 @@
     menuItem("Import from a CSV file…", importCsv),
     menuItem("Export to a CSV file…", exportCsv),
   );
+  document.getElementById("nothing-import").addEventListener("click", () => importCsv());
   const more = ibtn("more", "Import a CSV, export…", () => {
     menu.hidden = !menu.hidden;
   }, "boxed md");
@@ -282,7 +283,13 @@
     return { kv, v };
   }
 
-  async function copy(text, secret = false) {
+  /**
+   * Copies. The button that was clicked shows a check for 2 s (flashCheck);
+   * a password also says, under its field, that the clipboard is cleared in
+   * 30 s (the delay of scheduleClipboardClear). Only a failure uses the note
+   * at the bottom of the page.
+   */
+  async function copy(text, secret = false, button = null, kv = null) {
     try {
       Cc["@mozilla.org/widget/clipboardhelper;1"]
         .getService(Ci.nsIClipboardHelper)
@@ -294,7 +301,13 @@
           clear: () => Services.clipboard.emptyClipboard(Ci.nsIClipboard.kGlobalClipboard),
         });
       }
-      toast(t("Copied"));
+      if (button) flashCheck(button);
+      if (secret && kv) {
+        kv.querySelector(".clip-note")?.remove();
+        const note = el("div", "clip-note", t("Cleared from the clipboard in 30 s"));
+        kv.append(note);
+        setTimeout(() => note.remove(), 30000);
+      }
     } catch (_) {
       toast(t("Nothing was copied"));
     }
@@ -353,7 +366,7 @@
     detail.append(top);
 
     const user = field("Username", r.username || "", [
-      ibtn("copy", "Copy the username", () => copy(r.username), "xs"),
+      ibtn("copy", "Copy the username", (_, b) => copy(r.username, false, b), "xs"),
     ]);
     detail.append(user.kv);
 
@@ -370,10 +383,10 @@
       clearView = pw.v;
       revealTimer = setTimeout(hide, 30000);
     }, "xs");
-    const cp = ibtn("copy", "Copy the password", async () => {
+    const cp = ibtn("copy", "Copy the password", async (_, b) => {
       if (!(await allowed())) return;
       const l = await login(r.guid);
-      if (l) await copy(l.password, true);
+      if (l) await copy(l.password, true, b, pw.kv);
     }, "xs");
     pw.kv.querySelector(".field").append(eye, cp);
     detail.append(pw.kv);

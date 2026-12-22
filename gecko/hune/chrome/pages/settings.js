@@ -1346,7 +1346,8 @@
             {
               kind: "toggle",
               label: "Hardware acceleration",
-              hint: "Uses the graphics card to draw pages. Applies after a restart.",
+              hint: "Uses the graphics card to draw pages.",
+              restart: true,
               get: () => !prefs.getBoolPref("layers.acceleration.disabled", false),
               set: (on) => {
                 prefs.setBoolPref("layers.acceleration.disabled", !on);
@@ -2624,6 +2625,12 @@
     const state = make("span", "state");
     state.setAttribute("role", "status");
     const b = confirmButton("Reset…", "Click again to confirm", () => {
+      // A restart setting counts again only if its value now differs from
+      // the one this run started with: read before, compared after.
+      const restartRows = SECTIONS.flatMap((s) =>
+        s.groups.flatMap((g) => (g.rows ?? []).filter((row) => row.restart))
+      );
+      const before = restartRows.map((row) => valueOf(row));
       for (const name of core.prefsToReset(listedPrefs())) {
         try {
           prefs.clearUserPref(name);
@@ -2631,6 +2638,10 @@
           console.error("[HuneSettings] reset", name, e);
         }
       }
+      restartRows.forEach((row, i) =>
+        core.noteRestart(row.label, before[i], valueOf(row))
+      );
+      drawRestartBar();
       state.textContent = t("Settings reset.");
     });
     b.classList.add("danger");
@@ -2655,13 +2666,10 @@
   /**
    * The language of the menus and of Hune's pages, one setting with
    * about:preferences (intl.locale.requested, empty: the system's; see
-   * HuneLanguages.sys.mjs). The page reloads in it; a restart button stays
-   * while some menus still show the language Hune started in.
+   * HuneLanguages.sys.mjs). The page reloads in it; the restart bar counts
+   * it while some menus still show the language Hune started in.
    */
-  function renderLanguage(box, el) {
-    const languages = ChromeUtils.importESModule(
-      "resource://hune-modules/HuneLanguages.sys.mjs",
-    );
+  function renderLanguage(box) {
     const select = themedSelect(
       [
         ["", t("Automatic")],
@@ -2675,11 +2683,6 @@
       location.reload();
     });
     box.append(select);
-    if (!languages.restartNeeded()) return;
-    hintOf(el).textContent = t("Some menus switch language after a restart.");
-    const restart = button(t("Restart Hune"));
-    restart.addEventListener("click", () => languages.restart());
-    box.append(restart);
   }
 
   function renderDefaultBrowser(box, el) {
@@ -2812,8 +2815,36 @@
   }
 
   function setValue(row, v) {
-    if (row.set) return row.set(v);
-    write[row.type ?? "bool"](row.pref, row.invert ? !v : v);
+    const before = row.restart ? valueOf(row) : null;
+    if (row.set) row.set(v);
+    else write[row.type ?? "bool"](row.pref, row.invert ? !v : v);
+    // A setting that applies at the next start: one line for all of them.
+    if (row.restart) {
+      core.noteRestart(row.label, before, v);
+      drawRestartBar();
+    }
+  }
+
+  // ----- The restart bar: "Restart to apply n settings", at the bottom.
+
+  const languages = ChromeUtils.importESModule(
+    "resource://hune-modules/HuneLanguages.sys.mjs",
+  );
+  const restartBar = make("div", "restart-bar");
+  restartBar.setAttribute("role", "status");
+  restartBar.hidden = true;
+  const restartText = make("span");
+  const restartNow = button(t("Restart Hune"), "btn sm primary");
+  restartNow.addEventListener("click", () => languages.restart());
+  restartBar.append(restartText, restartNow);
+  document.body.append(restartBar);
+
+  function drawRestartBar() {
+    const n = core.restartCount() + (languages.restartNeeded() ? 1 : 0);
+    restartBar.hidden = n === 0;
+    restartText.textContent = n === 1
+      ? t("Restart to apply 1 setting")
+      : t("Restart to apply {n} settings").replace("{n}", String(n));
   }
 
   const svg = (name, extra = "") => {
@@ -3174,6 +3205,7 @@
     });
   }
 
+  drawRestartBar();
   show(sectionOf(location.hash));
   if (location.hash === "#wallpaper") openWallpaper();
 })();

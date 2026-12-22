@@ -9,7 +9,7 @@
 "use strict";
 
 (async () => {
-  const { t, open, el, ibtn, icon, favicon, pageHead, searchField, select } =
+  const { t, open, el, ibtn, icon, favicon, pageHead, searchField, select, toast } =
     globalThis.HuneLibrary;
   const core = globalThis.HuneLibraryCore;
   const { PlacesUtils } = ChromeUtils.importESModule(
@@ -124,11 +124,20 @@
     );
     const acts = el("span", "acts");
     acts.append(
-      ibtn("plus", "Open in a new tab", () => open(url, { ctrlKey: true }), "xs"),
+      ibtn("external", "Open in a new tab", () => open(url, { ctrlKey: true }), "xs"),
       ibtn("trash", "Remove from history", async () => {
+        // The visits are kept for 6 s so "Undo" can bring the row back.
+        const info = await PlacesUtils.history.fetch(url, { includeVisits: true });
         await PlacesUtils.history.remove(url);
         picked.delete(url);
         reset();
+        toast(t("Removed"), info && {
+          label: "Undo",
+          run: async () => {
+            await PlacesUtils.history.insert(core.restorablePage(info));
+            reset();
+          },
+        });
       }, "xs"),
     );
     row.append(acts);

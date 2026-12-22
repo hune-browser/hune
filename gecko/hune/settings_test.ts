@@ -12,6 +12,7 @@ import {
   BACKUP_CONFIG_PREF,
   backupApi,
   IDLE_RECLAIM_PREF,
+  noteRestart,
   parseLanguages,
   PREFERENCE_ANCHORS,
   PREFERENCE_PANES,
@@ -23,6 +24,8 @@ import {
   readProxy,
   readSleepEnabled,
   readSleepMinutes,
+  resetRestart,
+  restartCount,
   SECTION_IDS,
   sectionFor,
   setAutoBackup,
@@ -615,4 +618,22 @@ Deno.test("#225: a size or zoom set elsewhere is listed in its numeric place, Li
     !settingsJs.includes("[...select.options, {"),
     "no value is appended at the end",
   );
+Deno.test("UX 06-4 : settings that need a restart are counted, and put back they cancel", () => {
+  resetRestart();
+  assertEquals(restartCount(), 0);
+  assertEquals(noteRestart("Hardware acceleration", true, false), 1);
+  assertEquals(noteRestart("Another", "a", "b"), 2);
+  assertEquals(restartCount(), 2);
+  assertEquals(
+    noteRestart("Hardware acceleration", false, true),
+    1,
+    "back to the value of this run: nothing to restart for",
+  );
+  assertEquals(noteRestart("Hardware acceleration", true, false), 2);
+  resetRestart();
+  assertEquals(restartCount(), 0);
+  // Reset in a run that never touched the setting: it was off at the start
+  // (changed in an earlier run), Reset puts it on, the browser still runs off.
+  assertEquals(noteRestart("Hardware acceleration", false, true), 1);
+  resetRestart();
 });

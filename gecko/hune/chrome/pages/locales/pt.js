@@ -378,8 +378,6 @@ globalThis.HuneLocales.pt = {
     "Ampliar um ponto (Esc: voltar a 100 %)",
   "Hune's pages and the browser's menus.":
     "As páginas do Hune e os menus do navegador.",
-  "Some menus switch language after a restart.":
-    "Alguns menus mudam de idioma após reiniciar.",
   "Restart Hune":
     "Reiniciar o Hune",
 
@@ -773,7 +771,7 @@ globalThis.HuneLocales.pt = {
   "Off, Hune asks before downloading an update. On, it downloads in the background and installs it when you restart.": "Desativado, o Hune pergunta antes de transferir uma atualização. Ativado, transfere-a em segundo plano e instala-a ao reiniciar.",
   "Download and update": "Transferir e atualizar",
   "Updates": "Atualizações",
-  "Uses the graphics card to draw pages. Applies after a restart.": "Usa a placa gráfica para desenhar as páginas. Aplica-se após reiniciar.",
+  "Uses the graphics card to draw pages.": "Usa a placa gráfica para desenhar as páginas.",
   "Video and sound": "Vídeo e som",
   "Warn before closing several tabs": "Avisar antes de fechar vários separadores",
   "Welcome window": "Janela de boas-vindas",
@@ -1131,4 +1129,10 @@ globalThis.HuneLocales.pt = {
   "Close Duplicate Tabs": "Fechar abas duplicadas",
   "Open in Private Container": "Abrir em um contêiner privado",
   "Open in External Browser": "Abrir em um navegador externo",
+  "Undo": "Anular",
+  "Add the page you are on with Ctrl+D, or bring your bookmarks from another browser.": "Adicione a página atual com Ctrl+D ou traga os seus marcadores de outro navegador.",
+  "Import from a CSV file…": "Importar de um ficheiro CSV…",
+  "Cleared from the clipboard in 30 s": "Apagada da área de transferência em 30 s",
+  "Restart to apply 1 setting": "Reinicie para aplicar 1 definição",
+  "Restart to apply {n} settings": "Reinicie para aplicar {n} definições",
 };

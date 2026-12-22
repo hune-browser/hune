@@ -155,6 +155,7 @@ class FakeEl {
   handlers: Record<string, (e?: unknown) => unknown> = {};
   append(..._: unknown[]) {}
   setAttribute() {}
+  remove() {}
   focus() {}
   querySelector() {
     return new FakeEl();
@@ -169,6 +170,7 @@ async function runPage(stub: "allow" | "deny", source?: string) {
     copied: [] as string[],
     exported: 0,
     toasts: [] as string[],
+    flashed: [] as unknown[],
     board: "",
   };
   const buttons = new Map<string, () => unknown>();
@@ -200,7 +202,11 @@ async function runPage(stub: "allow" | "deny", source?: string) {
       items.set(text, e);
       return e;
     },
-    ibtn: (_n: string, label: string, fn: () => unknown) => {
+    ibtn: (
+      _n: string,
+      label: string,
+      fn: (e?: unknown, b?: unknown) => unknown,
+    ) => {
       buttons.set(label, fn);
       return made(new FakeEl());
     },
@@ -211,6 +217,7 @@ async function runPage(stub: "allow" | "deny", source?: string) {
     open: () => {},
     pickFile: () => Promise.resolve("C:\\x.csv"),
     toast: (s: string) => log.toasts.push(s),
+    flashCheck: (b: unknown) => log.flashed.push(b),
   });
   set("HuneLibraryCore", core);
   set("HuneI18n", { lang: "en" });
@@ -339,6 +346,25 @@ Deno.test("CA-01 : passwords page, sign-in accepted: reveal, copy, edit and expo
     await tick();
     assertEquals(page.log.copied, ["s3cret"]);
     assertEquals(page.log.exported, 1);
+  } finally {
+    page.restore();
+  }
+});
+
+Deno.test("UX 06-3 : a copy shows its check on the button, not a note at the bottom", async () => {
+  const page = await runPage("allow");
+  try {
+    const button = { id: "the clicked button" };
+    await (page.buttons.get("Copy the password") as (
+      e: unknown,
+      b: unknown,
+    ) => Promise<void>)(undefined, button);
+    assertEquals(
+      page.log.flashed,
+      [button],
+      "the clicked button shows the check",
+    );
+    assertEquals(page.log.toasts, [], "no note at the bottom for a success");
   } finally {
     page.restore();
   }

@@ -377,8 +377,6 @@ globalThis.HuneLocales.ja = {
     "一点をズーム（Esc：100% に戻す）",
   "Hune's pages and the browser's menus.":
     "Hune のページとブラウザーのメニュー。",
-  "Some menus switch language after a restart.":
-    "一部のメニューは再起動後に言語が切り替わります。",
   "Restart Hune":
     "Hune を再起動",
 
@@ -768,7 +766,7 @@ globalThis.HuneLocales.ja = {
   "Off, Hune asks before downloading an update. On, it downloads in the background and installs it when you restart.": "オフでは、Hune はダウンロードの前に確認します。オンでは、バックグラウンドでダウンロードし、再起動時にインストールします。",
   "Download and update": "ダウンロードして更新",
   "Updates": "アップデート",
-  "Uses the graphics card to draw pages. Applies after a restart.": "グラフィックカードでページを描画します。再起動後に有効になります。",
+  "Uses the graphics card to draw pages.": "グラフィックカードでページを描画します。",
   "Video and sound": "動画と音",
   "Warn before closing several tabs": "複数のタブを閉じる前に警告",
   "Welcome window": "ようこそウィンドウ",
@@ -1126,4 +1124,10 @@ globalThis.HuneLocales.ja = {
   "Close Duplicate Tabs": "重複したタブを閉じる",
   "Open in Private Container": "プライベートコンテナーで開く",
   "Open in External Browser": "外部ブラウザーで開く",
+  "Undo": "元に戻す",
+  "Add the page you are on with Ctrl+D, or bring your bookmarks from another browser.": "Ctrl+D で今のページを追加するか、別のブラウザーからブックマークを持ってきましょう。",
+  "Import from a CSV file…": "CSV ファイルからインポート…",
+  "Cleared from the clipboard in 30 s": "30 秒後にクリップボードから消去されます",
+  "Restart to apply 1 setting": "再起動して 1 件の設定を適用",
+  "Restart to apply {n} settings": "再起動して {n} 件の設定を適用",
 };

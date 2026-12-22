@@ -378,8 +378,6 @@ globalThis.HuneLocales.ar = {
     "تكبير نقطة (Esc: العودة إلى 100٪)",
   "Hune's pages and the browser's menus.":
     "صفحات Hune وقوائم المتصفح.",
-  "Some menus switch language after a restart.":
-    "تتغير لغة بعض القوائم بعد إعادة التشغيل.",
   "Restart Hune":
     "إعادة تشغيل Hune",
 
@@ -774,7 +772,7 @@ globalThis.HuneLocales.ar = {
   "Off, Hune asks before downloading an update. On, it downloads in the background and installs it when you restart.": "عند الإيقاف يسأل Hune قبل تنزيل التحديث. عند التشغيل ينزّله في الخلفية ويثبّته عند إعادة التشغيل.",
   "Download and update": "تنزيل وتحديث",
   "Updates": "التحديثات",
-  "Uses the graphics card to draw pages. Applies after a restart.": "يستخدم بطاقة الرسوميات لرسم الصفحات. يُطبَّق بعد إعادة التشغيل.",
+  "Uses the graphics card to draw pages.": "يستخدم بطاقة الرسوميات لرسم الصفحات.",
   "Video and sound": "الفيديو والصوت",
   "Warn before closing several tabs": "التحذير قبل إغلاق عدة ألسنة",
   "Welcome window": "نافذة الترحيب",
@@ -1132,4 +1130,10 @@ globalThis.HuneLocales.ar = {
   "Close Duplicate Tabs": "إغلاق علامات التبويب المكررة",
   "Open in Private Container": "فتح في حاوية خاصة",
   "Open in External Browser": "فتح في متصفح خارجي",
+  "Undo": "تراجع",
+  "Add the page you are on with Ctrl+D, or bring your bookmarks from another browser.": "أضف الصفحة الحالية بـ Ctrl+D، أو استورد إشاراتك المرجعية من متصفح آخر.",
+  "Import from a CSV file…": "استيراد من ملف CSV…",
+  "Cleared from the clipboard in 30 s": "تُمسح من الحافظة خلال 30 ثانية",
+  "Restart to apply 1 setting": "أعد التشغيل لتطبيق إعداد واحد",
+  "Restart to apply {n} settings": "أعد التشغيل لتطبيق الإعدادات ({n})",
 };

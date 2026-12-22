@@ -377,8 +377,6 @@ globalThis.HuneLocales.zh = {
     "放大某一点（Esc：恢复 100%）",
   "Hune's pages and the browser's menus.":
     "Hune 的页面和浏览器菜单。",
-  "Some menus switch language after a restart.":
-    "部分菜单将在重启后切换语言。",
   "Restart Hune":
     "重启 Hune",
 
@@ -766,7 +764,7 @@ globalThis.HuneLocales.zh = {
   "Off, Hune asks before downloading an update. On, it downloads in the background and installs it when you restart.": "关闭时，Hune 会在下载更新前询问。开启时，Hune 在后台下载并在重启时安装。",
   "Download and update": "下载并更新",
   "Updates": "更新",
-  "Uses the graphics card to draw pages. Applies after a restart.": "使用显卡绘制页面。重启后生效。",
+  "Uses the graphics card to draw pages.": "使用显卡绘制页面。",
   "Video and sound": "视频和声音",
   "Warn before closing several tabs": "关闭多个标签页前提醒",
   "Welcome window": "欢迎窗口",
@@ -1124,4 +1122,10 @@ globalThis.HuneLocales.zh = {
   "Close Duplicate Tabs": "关闭重复的标签页",
   "Open in Private Container": "在私密容器中打开",
   "Open in External Browser": "在外部浏览器中打开",
+  "Undo": "撤销",
+  "Add the page you are on with Ctrl+D, or bring your bookmarks from another browser.": "用 Ctrl+D 添加当前页面，或从其他浏览器带来你的书签。",
+  "Import from a CSV file…": "从 CSV 文件导入…",
+  "Cleared from the clipboard in 30 s": "30 秒后从剪贴板清除",
+  "Restart to apply 1 setting": "重启以应用 1 项设置",
+  "Restart to apply {n} settings": "重启以应用 {n} 项设置",
 };

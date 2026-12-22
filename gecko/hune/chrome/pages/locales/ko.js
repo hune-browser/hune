@@ -377,8 +377,6 @@ globalThis.HuneLocales.ko = {
     "한 지점 확대 (Esc: 100%로)",
   "Hune's pages and the browser's menus.":
     "Hune의 페이지와 브라우저 메뉴.",
-  "Some menus switch language after a restart.":
-    "일부 메뉴는 다시 시작한 후 언어가 바뀝니다.",
   "Restart Hune":
     "Hune 다시 시작",
 
@@ -768,7 +766,7 @@ globalThis.HuneLocales.ko = {
   "Off, Hune asks before downloading an update. On, it downloads in the background and installs it when you restart.": "끄면 Hune이 업데이트를 내려받기 전에 묻습니다. 켜면 백그라운드에서 내려받고 다시 시작할 때 설치합니다.",
   "Download and update": "다운로드 후 업데이트",
   "Updates": "업데이트",
-  "Uses the graphics card to draw pages. Applies after a restart.": "그래픽 카드로 페이지를 그립니다. 다시 시작한 후 적용됩니다.",
+  "Uses the graphics card to draw pages.": "그래픽 카드로 페이지를 그립니다.",
   "Video and sound": "동영상 및 소리",
   "Warn before closing several tabs": "여러 탭을 닫기 전에 경고",
   "Welcome window": "환영 창",
@@ -1126,4 +1124,10 @@ globalThis.HuneLocales.ko = {
   "Close Duplicate Tabs": "중복 탭 닫기",
   "Open in Private Container": "비공개 컨테이너에서 열기",
   "Open in External Browser": "외부 브라우저에서 열기",
+  "Undo": "실행 취소",
+  "Add the page you are on with Ctrl+D, or bring your bookmarks from another browser.": "Ctrl+D로 지금 페이지를 추가하거나 다른 브라우저의 북마크를 가져오세요.",
+  "Import from a CSV file…": "CSV 파일에서 가져오기…",
+  "Cleared from the clipboard in 30 s": "30초 후 클립보드에서 지워집니다",
+  "Restart to apply 1 setting": "다시 시작하여 설정 1개 적용",
+  "Restart to apply {n} settings": "다시 시작하여 설정 {n}개 적용",
 };
