@@ -49,6 +49,17 @@ export function domainOf(spec: string): string {
   }
 }
 
+/** What the field says at rest: the host, the start of the path, and "http://" only when the page is not encrypted. */
+export type AddressParts = { scheme: string; host: string; path: string };
+
+export function addressParts(spec: string): AddressParts | null {
+  const host = domainOf(spec);
+  if (!host) return null;
+  const u = new URL(spec);
+  const path = u.pathname === "/" ? "" : u.pathname.replace(/\/$/, "");
+  return { scheme: u.protocol === "http:" ? "http://" : "", host, path };
+}
+
 export const DOMAIN_ID = "hune-urlbar-domain";
 
 /**
@@ -168,8 +179,9 @@ type Browser = {
 };
 
 /**
- * With the address in the sidebar the field shows the domain only: a label
- * over the text (hidden by topbar.css) while the field is not being edited.
+ * At rest the field shows the domain and the start of the path (no
+ * "https://", no query): a label over the text (hidden by topbar.css) while
+ * the field is not being edited; the whole address comes back on focus.
  * Returns the function that stops it.
  */
 function domainLabel(doc: Document): () => void {
@@ -183,11 +195,26 @@ function domainLabel(doc: Document): () => void {
       label.id = DOMAIN_ID;
       box.append(label);
     }
-    const domain = domainOf(
+    const parts = addressParts(
       win.gBrowser?.selectedBrowser?.currentURI?.spec ?? "",
     );
-    label.textContent = domain;
-    doc.documentElement!.toggleAttribute("hune-urlbar-domain", domain !== "");
+    label.replaceChildren();
+    if (parts) {
+      const part = (cls: string, text: string) => {
+        if (!text) return;
+        const span = doc.createElementNS(
+          "http://www.w3.org/1999/xhtml",
+          "span",
+        );
+        span.className = cls;
+        span.textContent = text;
+        label!.append(span);
+      };
+      part("hune-urlbar-scheme", parts.scheme);
+      part("hune-urlbar-host", parts.host);
+      part("hune-urlbar-path", parts.path);
+    }
+    doc.documentElement!.toggleAttribute("hune-urlbar-domain", !!parts);
   };
   const listener = { onLocationChange: update };
   win.gBrowser?.addTabsProgressListener(listener);

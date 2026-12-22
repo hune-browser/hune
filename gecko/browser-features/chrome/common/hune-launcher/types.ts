@@ -7,6 +7,7 @@ export const LAUNCHER_ATTR = "hune-launcher";
 /** Off: Ctrl+T opens a plain new tab, as the "+" button does. */
 export const LAUNCHER_PREF = "hune.launcher.enabled";
 export const BACKDROP_ID = "hune-launcher-backdrop";
+export const HINT_ID = "hune-launcher-hint";
 
 /** The parts of a key event the shortcut looks at. */
 export type KeyLike = {

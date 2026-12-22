@@ -20,11 +20,11 @@
   --hune-ease-wind: cubic-bezier(.16, .9, .24, 1);
   --hune-ease-soft: cubic-bezier(.2, .8, .2, 1);
   --hune-ease-fade: cubic-bezier(.25, .1, .25, 1);
-  --hune-bar: 44px;
-  --hune-gap: 8px;
-  /* The page card's distance from what is above it: 4 px under the top
+  --hune-bar: 36px;
+  --hune-gap: 6px;
+  /* The page card's distance from what is above it: 2 px under the top
      bar, a whole gap when the top bar hides (compact.css). */
-  --hune-card-top: 4px;
+  --hune-card-top: 2px;
   /* Set from hune.ui.animationMs by hune-theme (240ms by default). */
   --hune-anim: 220ms;
 }

@@ -935,10 +935,10 @@
 /* Right under the address field and exactly as wide (hune-theme/topbar.ts
    sets the two variables). */
 :root[hune-theme] #PersonalToolbar {
-  --hune-bookmarks-height: 30px;
+  --hune-bookmarks-height: 26px;
   min-height: var(--hune-bookmarks-height) !important;
   max-height: var(--hune-bookmarks-height) !important;
-  padding: 0 12px 4px !important;
+  padding: 0 12px !important;
 }
 
 /* The bookmarks start where the field does (over the page), or, with the
@@ -1085,7 +1085,7 @@
 
 /* ------------------------------------------------------------ top bar modes */
 
-/* With the address in the sidebar the top bar is normal (44 px), reduced
+/* With the address in the sidebar the top bar is normal (36 px), reduced
    (32 px: navigation, menu, Windows buttons) or hidden (hune-topbar-mode,
    set by hune-theme/layout.ts). Alone on top it is always normal. */
 :root[hune-theme][hune-urlbar-position="sidebar"][hune-topbar-mode="reduced"] {
@@ -1121,30 +1121,43 @@
   z-index: 1;
 }
 
-/* ------------------------------------------------------------ domain in the sidebar */
+/* ------------------------------------------------------------ address at rest */
 
-/* In the sidebar the field shows the domain only (hune-theme/topbar.ts
-   keeps the label); editing shows the whole address. The label sits in the
-   input's own box (X1: the box ends where the buttons begin, so the domain
-   is never under one, whatever the icons or the width), over the hidden
-   text. */
+/* At rest the field shows the domain, then the start of the path in the
+   muted colour (hune-theme/topbar.ts keeps the label); no "https://", no
+   query. Focus, Ctrl+L and typing bring the whole address back. The label
+   sits in the input's own box (X1: the box ends where the buttons begin, so
+   the text is never under one, whatever the icons or the width), over the
+   hidden text. A page that is not encrypted keeps "http://", in red. */
 #hune-urlbar-domain {
   display: none;
 }
 
-:root[hune-theme][hune-urlbar-position="sidebar"][hune-urlbar-domain] #urlbar:not([focused], [open]) :is(#urlbar-input, #urlbar-scheme) {
+:root[hune-theme][hune-urlbar-domain] #urlbar:not([focused], [open]) :is(#urlbar-input, #urlbar-scheme) {
   color: transparent !important;
   opacity: 0;
 }
 
-:root[hune-theme][hune-urlbar-position="sidebar"][hune-urlbar-domain] #urlbar:not([focused], [open]) #hune-urlbar-domain {
+:root[hune-theme][hune-urlbar-domain] #urlbar:not([focused], [open]) #hune-urlbar-domain {
   display: block;
   position: absolute;
-  inset: 0;
-  line-height: 28px;
+  inset-inline: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  line-height: 1.4;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   pointer-events: none;
   color: var(--hune-text);
+}
+
+#hune-urlbar-domain > .hune-urlbar-path {
+  color: var(--hune-muted);
+}
+
+#hune-urlbar-domain > .hune-urlbar-scheme,
+:root[hune-theme] #identity-box.notSecureText #identity-icon {
+  color: var(--danger);
+  fill: var(--danger);
 }

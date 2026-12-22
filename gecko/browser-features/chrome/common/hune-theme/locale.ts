@@ -11,6 +11,8 @@ type Dict = Record<string, string>;
 
 const DICTS: Record<string, Dict> = {
   fr: {
+    "↑ ↓ choose · Enter open · Esc close":
+      "↑ ↓ choisir · Entrée ouvrir · Échap fermer",
     "Sidebar position": "Position de la barre latérale",
     "Sidebar on the left": "Barre latérale à gauche",
     "Sidebar on the right": "Barre latérale à droite",
@@ -206,6 +208,8 @@ const DICTS: Record<string, Dict> = {
     "Ink": "Encre",
   },
   es: {
+    "↑ ↓ choose · Enter open · Esc close":
+      "↑ ↓ elegir · Intro abrir · Esc cerrar",
     "Sidebar position": "Posición de la barra lateral",
     "Sidebar on the left": "Barra lateral a la izquierda",
     "Sidebar on the right": "Barra lateral a la derecha",
@@ -405,6 +409,8 @@ const DICTS: Record<string, Dict> = {
     "Ink": "Tinta",
   },
   de: {
+    "↑ ↓ choose · Enter open · Esc close":
+      "↑ ↓ wählen · Eingabe öffnen · Esc schließen",
     "Sidebar position": "Position der Seitenleiste",
     "Sidebar on the left": "Seitenleiste links",
     "Sidebar on the right": "Seitenleiste rechts",
@@ -600,6 +606,8 @@ const DICTS: Record<string, Dict> = {
     "Ink": "Tinte",
   },
   it: {
+    "↑ ↓ choose · Enter open · Esc close":
+      "↑ ↓ scegli · Invio apri · Esc chiudi",
     "Sidebar position": "Posizione della barra laterale",
     "Sidebar on the left": "Barra laterale a sinistra",
     "Sidebar on the right": "Barra laterale a destra",
@@ -797,6 +805,8 @@ const DICTS: Record<string, Dict> = {
     "Ink": "Inchiostro",
   },
   pt: {
+    "↑ ↓ choose · Enter open · Esc close":
+      "↑ ↓ escolher · Enter abrir · Esc fechar",
     "Sidebar position": "Posição da barra lateral",
     "Sidebar on the left": "Barra lateral à esquerda",
     "Sidebar on the right": "Barra lateral à direita",
@@ -991,6 +1001,8 @@ const DICTS: Record<string, Dict> = {
     "Ink": "Tinta",
   },
   ru: {
+    "↑ ↓ choose · Enter open · Esc close":
+      "↑ ↓ выбрать · Enter открыть · Esc закрыть",
     "Sidebar position": "Положение боковой панели",
     "Sidebar on the left": "Боковая панель слева",
     "Sidebar on the right": "Боковая панель справа",
@@ -1193,6 +1205,7 @@ const DICTS: Record<string, Dict> = {
     "Ink": "Чернила",
   },
   zh: {
+    "↑ ↓ choose · Enter open · Esc close": "↑ ↓ 选择 · Enter 打开 · Esc 关闭",
     "Sidebar position": "侧边栏位置",
     "Sidebar on the left": "侧边栏在左侧",
     "Sidebar on the right": "侧边栏在右侧",
@@ -1387,6 +1400,7 @@ const DICTS: Record<string, Dict> = {
     "Ink": "墨色",
   },
   ja: {
+    "↑ ↓ choose · Enter open · Esc close": "↑ ↓ 選ぶ · Enter 開く · Esc 閉じる",
     "Sidebar position": "サイドバーの位置",
     "Sidebar on the left": "サイドバーを左に",
     "Sidebar on the right": "サイドバーを右に",
@@ -1581,6 +1595,7 @@ const DICTS: Record<string, Dict> = {
     "Ink": "インク",
   },
   ko: {
+    "↑ ↓ choose · Enter open · Esc close": "↑ ↓ 선택 · Enter 열기 · Esc 닫기",
     "Sidebar position": "사이드바 위치",
     "Sidebar on the left": "사이드바 왼쪽",
     "Sidebar on the right": "사이드바 오른쪽",
@@ -1775,6 +1790,7 @@ const DICTS: Record<string, Dict> = {
     "Ink": "잉크",
   },
   hi: {
+    "↑ ↓ choose · Enter open · Esc close": "↑ ↓ चुनें · Enter खोलें · Esc बंद करें",
     "Sidebar position": "साइडबार की स्थिति",
     "Sidebar on the left": "साइडबार बाईं ओर",
     "Sidebar on the right": "साइडबार दाईं ओर",
@@ -1969,6 +1985,7 @@ const DICTS: Record<string, Dict> = {
     "Ink": "स्याही",
   },
   ar: {
+    "↑ ↓ choose · Enter open · Esc close": "↑ ↓ اختيار · Enter فتح · Esc إغلاق",
     "Sidebar position": "موضع الشريط الجانبي",
     "Sidebar on the left": "الشريط الجانبي على اليسار",
     "Sidebar on the right": "الشريط الجانبي على اليمين",
