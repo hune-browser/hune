@@ -102,7 +102,7 @@ const BAR = `
     .map((e) => e.id);
   return { tools: w("hune-site-tools-button"), star: w("star-button-box"),
     copy: w("hune-copy-button"), ext: w("unified-extensions-button"),
-    perms: w("identity-permission-box"), shown };`;
+    perms: (w("permissions-granted-icon") ?? 0) + (w("blocked-permissions-container") ?? 0), shown };`;
 
 /** The panel, as drawn. */
 const PANEL = `
@@ -352,6 +352,47 @@ export async function checkSiteTools(
         }
         if (real) {
           d[`${tag} site shot`] = await screenShot(open.screen, `${tag}-site`);
+        }
+        if (tag === "day") {
+          // Cookies off then on: no exception left for the site (on is the
+          // default, not a written ALLOW). A same-document navigation keeps
+          // "This site" unfolded.
+          const cookies = await chrome<
+            { off: number; on: number | null; folded: string | null }
+          >(
+            m,
+            `return (async () => {
+               const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+               const sw = () => document.querySelector("#hune-site-tools-panel .hune-tools-cookies .hune-tools-switch");
+               const perm = () => Services.perms.testExactPermissionFromPrincipal(gBrowser.contentPrincipal, "cookie");
+               sw().click(); await wait(300);
+               const off = perm();
+               sw().click(); await wait(300);
+               const on = perm();
+               return { off, on, folded: null };
+             })();`,
+          ).catch((e) => ({ off: -1, on: null, folded: String(e) }));
+          d.cookies = cookies;
+          if (cookies.off !== 2) {
+            bad("cookies switched off do not block the site", cookies);
+          }
+          if (cookies.on !== 0) {
+            bad(
+              "cookies switched back on leave an exception for the site",
+              cookies,
+            );
+          }
+          await m.setContext("content");
+          await m.executeScript(
+            `history.pushState({}, "", "#qa"); return true;`,
+          );
+          await m.setContext("chrome");
+          await sleep(600);
+          const kept = await chrome<Panel>(m, PANEL);
+          d.pushState = { expanded: kept.expanded, state: kept.state };
+          if (kept.state !== "open" || kept.expanded !== "true") {
+            bad('a same-document navigation folds "This site"', d.pushState);
+          }
         }
         if (tag === "compact") {
           // The top bar stays out while the panel is open.

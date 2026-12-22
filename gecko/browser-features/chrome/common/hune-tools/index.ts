@@ -964,7 +964,7 @@ export default class HuneTools extends NoraComponentBase {
       // panel as it is, "This site" unfolded included.
       onLocationChange: (_p: unknown, _r: unknown, _l: unknown, flags = 0) => {
         if (
-          flags & (Ci.nsIWebProgressListener.LOCATION_CHANGE_SAME_DOCUMENT ?? 1)
+          flags & (Ci.nsIWebProgressListener.LOCATION_CHANGE_SAME_DOCUMENT ?? 0)
         ) {
           return;
         }
