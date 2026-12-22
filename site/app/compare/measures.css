@@ -1,0 +1,80 @@
+/* /compare: the drawn figures (components/pages/MeasureScene.js), then the page's own blocks. ms- prefix. */
+.r-page main.c-page { padding-top: clamp(116px, 14svh, 156px); }
+.ms-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px 48px; margin-bottom: clamp(28px, 3.4vw, 44px); }
+.ms-head .m-lede { max-width: 32ch; }
+.ms-stage { height: clamp(360px, 50svh, 470px); padding: 24px clamp(16px, 4vw, 56px) 20px; box-sizing: border-box; display: flex; flex-direction: column; }
+.ms-stage .p-orb { top: 13%; right: 5%; }
+.ms-h { position: relative; margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
+.ms-h b { font-weight: 500; font-size: clamp(18px, 1.7vw, 22px); letter-spacing: -.02em; animation: ms-in .7s var(--spring); }
+.ms-h span { font: 12.5px/1.5 var(--font-mono); color: var(--text-2); }
+@keyframes ms-in { from { transform: translateY(10px); opacity: 0; } }
+.ms-cols { flex: 1; min-height: 0; margin: 20px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(10px, 4vw, 56px); }
+.ms-cols li { container-type: size; position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+.ms-cols li > i { position: absolute; left: 50%; bottom: 62px; width: min(100%, 92px); height: calc(var(--v) * (100cqh - 100px)); margin-left: calc(min(100%, 92px) / -2); border-radius: 10px 10px 3px 3px; background: color-mix(in oklab, var(--text) 34%, var(--dune-a)); transition: height .9s calc(var(--n) * 45ms) var(--spring); }
+.ms-cols li[data-us] > i { background: var(--dusk); }
+.ms-v { position: absolute; left: 0; right: 0; bottom: calc(70px + var(--v) * (100cqh - 100px)); transition: bottom .9s calc(var(--n) * 45ms) var(--spring); text-align: center; font-weight: 500; font-size: clamp(14px, 1.5vw, 19px); letter-spacing: -.02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ms-cols li::after { content: ""; position: absolute; bottom: 60px; left: -8px; right: -8px; height: 2px; border-radius: 2px; background: color-mix(in srgb, var(--text) 26%, transparent); }
+.ms-n { height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 14px; color: var(--text-2); }
+.ms-n .c-logo { width: 18px; height: 18px; }
+.ms-cols li[data-us] :is(.ms-n, .ms-v) { color: var(--text); font-weight: 600; }
+.ms-stage .p-play { bottom: auto; top: 16px; right: 16px; }
+
+.ms-picks { margin: 28px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 24px clamp(14px, 2vw, 28px); }
+.ms-picks li { display: flex; }
+.ms-picks button { width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; -webkit-tap-highlight-color: transparent; }
+.ms-picks [aria-pressed="true"] .p-bar i:not([data-run]) { transform: none; }
+.ms-picks b { margin-bottom: 4px; font-weight: 500; font-size: 17px; letter-spacing: -.02em; }
+.ms-picks b + span { font-size: 14.5px; line-height: 1.5; color: var(--text-2); text-wrap: pretty; }
+.ms-label { margin-top: 36px; max-width: 96ch; }
+
+.ms-sec-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 14px 48px; margin-bottom: clamp(24px, 3vw, 36px); }
+.ms-sec-head .p-p { max-width: 42ch; }
+
+.ms-not { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.ms-not a { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 4px 24px; padding: 20px 0; border-bottom: 1px solid var(--line); }
+.ms-not b { font-weight: 500; font-size: 17px; letter-spacing: -.02em; }
+.ms-not span { font-size: 15.5px; line-height: 1.5; color: var(--text-2); }
+.ms-not a:hover b { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--line-2); }
+
+.ms-method { grid-template-columns: minmax(0, 3fr) minmax(0, 9fr); }
+.ms-method .p-fold > div { grid-template-columns: minmax(0, 1fr); }
+.ms-method strong { font-weight: 500; color: var(--text); }
+.ms-note { font-size: 14.5px; color: var(--muted); }
+.ms-method .c-srcl { border-top: 0; }
+
+/* The browser put next to Hune on a narrow screen */
+.c-pick { display: none; }
+
+@media (max-width: 860px) {
+  .ms-picks { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .ms-picks li { border-top: 1px solid var(--line); }
+  .ms-picks button { position: relative; display: grid; grid-template-columns: 6.6em minmax(0, 1fr); gap: 12px; padding: 14px 0; }
+  .ms-picks .p-bar { position: absolute; top: -1px; left: 0; right: 0; margin: 0; background: none; }
+  .ms-picks b { margin: 0; font-size: 16px; }
+  .ms-method { grid-template-columns: minmax(0, 1fr); }
+
+  /* Two columns instead of nine: Hune and one other, with the words of each cell since there is room for them */
+  .c-pick { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 18px; padding: 0; border: 0; }
+  .c-pick button { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 13px; border: 0; border-radius: 999px; background: none; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--text-2); font: inherit; font-size: 14.5px; cursor: pointer; }
+  .c-pick button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+  .c-pick .c-logo { width: 15px; height: 15px; }
+  .p-page .c-scroll:has(.c-main) { max-height: none; overflow: clip; }
+  .p-page .c-main { min-width: 0 !important; }
+  .c-main :is(td, thead th):not([data-us], [data-pick], :first-child) { display: none; }
+  .c-main thead th { width: 35% !important; min-width: 0 !important; }
+  .c-main thead th:first-child { width: 30% !important; }
+  .c-main tbody th[scope="row"] { width: auto !important; min-width: 0 !important; box-shadow: none !important; }
+  .c-main :is(td, thead th) { position: static !important; box-shadow: none !important; }
+  .c-main td { padding: 12px 8px; vertical-align: top; }
+  .c-main tbody th[scope="row"] { padding: 12px 8px 12px 14px; vertical-align: top; }
+  .c-main td .c-cell { display: block; margin-top: 7px; font-size: 12.5px; line-height: 1.4; color: var(--text-2); overflow-wrap: anywhere; }
+}
+@media (min-width: 861px) {
+  .c-main td .c-cell { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 560px) {
+  .ms-not a { grid-template-columns: minmax(0, 1fr); }
+  .ms-n { font-size: 12.5px; }
+  .ms-stage { height: 400px; }
+}
+@media (prefers-reduced-motion: reduce) { .ms-cols li > i, .ms-v { transition: none !important; } .ms-h b { animation: none; } }

@@ -66,3 +66,9 @@
 .p-code button { flex: none; width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--deep-text-2); cursor: pointer; transition: background .2s; }
 .p-code button:hover, .p-code button[data-done] { background: rgb(243 234 223 / .1); color: var(--deep-text); }
 .p-page .p-code button:focus-visible { outline-color: var(--deep-text); outline-offset: -2px; }
+
+/* The line over each step of a scene, filling while the step plays */
+.p-bar { display: block; height: 2px; margin-bottom: 16px; border-radius: 2px; background: var(--line-2); overflow: hidden; }
+.p-bar i { display: block; height: 100%; background: var(--dusk); transform: scaleX(0); transform-origin: 0 50%; }
+.p-bar i[data-run] { animation: p-fill linear both; }
+@keyframes p-fill { from { transform: scaleX(0); } to { transform: none; } }

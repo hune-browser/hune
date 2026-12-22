@@ -81,7 +81,7 @@ export function InstallScene() {
         {STEPS.map(([title, text], n) => (
           <li key={title} data-now={n === i || undefined} data-past={n < i || undefined}>
             <button type="button" onClick={() => go(n)} aria-current={n === i ? 'step' : undefined}>
-              <span className="is-bar" aria-hidden="true"><i style={{ animationDuration: `${HOLDS[n]}ms` }} data-run={(playing && n === i) || undefined} /></span>
+              <span className="p-bar" aria-hidden="true"><i style={{ animationDuration: `${HOLDS[n]}ms` }} data-run={(playing && n === i) || undefined} /></span>
               <b>{title}</b><span>{text}</span>
             </button>
           </li>

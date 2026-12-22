@@ -14,6 +14,8 @@ const differs = (r) => {
 export function CompareTable({ columns, rows, groups }) {
   const [onlyDiff, setOnlyDiff] = useState(false);
   const [stuck, setStuck] = useState(false);
+  // On a narrow screen the table shows Hune and one other browser (measures.css)
+  const [pick, setPick] = useState('firefox');
   const mark = useRef(null);
   const byLabel = Object.fromEntries(rows.map((r) => [r.label, r]));
   // The browsers share what the feature column leaves, evenly (a long name only widens its column if it cannot fit)
@@ -34,7 +36,7 @@ export function CompareTable({ columns, rows, groups }) {
           <span><i className="c-dot" data-level="yes" />Yes</span>
           <span><i className="c-dot" data-level="part" />Partly</span>
           <span><i className="c-dot" data-level="no" />No</span>
-          <span><i className="c-dot" data-level="unclear" />Unclear: not confirmed on an official page, so not guessed</span>
+          <span><i className="c-dot" data-level="unclear" />Unclear</span>
         </div>
         <label className="c-switch">
           <input type="checkbox" checked={onlyDiff} onChange={(e) => setOnlyDiff(e.target.checked)} />
@@ -42,14 +44,19 @@ export function CompareTable({ columns, rows, groups }) {
           Only where Hune differs
         </label>
       </div>
+      <div className="c-pick" role="group" aria-label="Browser shown next to Hune">
+        {columns.filter((c) => !c.us).map((c) => (
+          <button key={c.id} type="button" aria-pressed={pick === c.id} onClick={() => setPick(c.id)}><BrowserLogo id={c.id} />{c.name}</button>
+        ))}
+      </div>
       <span className="c-stick" ref={mark} aria-hidden="true" />
-      <div className="c-scroll" role="region" aria-label="Feature comparison, scrolls sideways on small screens" tabIndex={0}>
+      <div className="c-scroll" role="region" aria-label="Feature comparison">
         <table className="c-table c-main" data-stuck={stuck ? '' : undefined}>
           <thead>
             <tr>
               <th scope="col"><span className="sr-only">Feature</span></th>
               {columns.map((c) => (
-                <th key={c.id} scope="col" data-us={c.us ? '' : undefined} style={{ width: colWidth }}>
+                <th key={c.id} scope="col" data-us={c.us ? '' : undefined} data-pick={pick === c.id ? '' : undefined} style={{ width: colWidth }}>
                   <BrowserLogo id={c.id} />
                   <span className="c-th-name">{c.name}</span>
                   <span className="c-th-eng">{c.engine}</span>
@@ -69,9 +76,9 @@ export function CompareTable({ columns, rows, groups }) {
                     <tr key={n}>
                       <th scope="row">{r.label}</th>
                       {r.cells.map(([level, text], i) => (
-                        <td key={columns[i].id} data-us={columns[i].us ? '' : undefined} data-note={level === 'unclear' ? undefined : text}>
+                        <td key={columns[i].id} data-us={columns[i].us ? '' : undefined} data-pick={pick === columns[i].id ? '' : undefined} data-note={level === 'unclear' ? undefined : text}>
                           <i className="c-dot" data-level={level} />
-                          <span className="sr-only">{label[level]}{level === 'unclear' ? '' : `: ${text}`}</span>
+                          <span className="c-cell"><span className="sr-only">{label[level]}: </span>{level === 'unclear' ? 'Not confirmed' : text}</span>
                         </td>
                       ))}
                     </tr>

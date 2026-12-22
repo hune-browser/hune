@@ -7,11 +7,11 @@ export const CHECKED = '2026-12-08';
 export const columns = [
   {
     id: 'hune', engine: 'Gecko', name: 'Hune', us: true,
-    note: 'From the repository (AGENTS.md, gecko/docs, gecko/HANDOFF.md). The latest release is on GitHub.',
+    note: 'Hune 1.0.3, from the repository at its tag.',
     sources: [
-      ['AGENTS.md', 'https://github.com/hune-browser/hune/blob/main/AGENTS.md'],
-      ['Connections', 'https://github.com/hune-browser/hune/blob/gecko/gecko/docs/connections.md'],
-      ['Light by default', 'https://github.com/hune-browser/hune/blob/gecko/gecko/docs/light.md'],
+      ['AGENTS.md', 'https://github.com/hune-browser/hune/blob/v1.0.3/AGENTS.md'],
+      ['Connections', 'https://github.com/hune-browser/hune/blob/v1.0.3/gecko/docs/connections.md'],
+      ['Light by default', 'https://github.com/hune-browser/hune/blob/v1.0.3/gecko/docs/light.md'],
     ],
   },
   {
@@ -184,7 +184,7 @@ export const rows = [
   {
     label: 'Built-in sleeping tabs',
     cells: [
-      ['yes', 'After 30 min unused above 1.5 GB, and under memory pressure'],
+      ['yes', 'After 30 minutes unused by default; the delay is yours to set'],
       U,
       ['yes', 'Unloads tabs when memory runs low'],
       U,
@@ -198,7 +198,7 @@ export const rows = [
   {
     label: 'Import from other browsers',
     cells: [
-      ['yes', 'Firefox, Zen and Chromium browsers'],
+      ['yes', 'Firefox, Zen, Arc and Chromium browsers; Zen and Arc are experimental'],
       U,
       ['part', 'Arc and Dia confirmed; others unclear'],
       ['part', 'To Dia: bookmarks, history, extensions, passwords'],
@@ -269,11 +269,10 @@ export const rows = [
 
 // Hune's cells that are not shipped yet, said plainly under the table
 export const notShipped = [
-  'A code-signed installer. The Windows installer of version 1 is not signed yet: SmartScreen warns (More info, then Run anyway), and the SHA-256 of each file is in SHA256SUMS on the release page.',
-  'macOS and Linux. Linux builds exist in CI but are not supported; macOS is not set up. Both come after v1.',
-  'Sync between devices. No sync service is planned for now.',
-  'User scripts. Mods (CSS) exist; user scripts come later.',
-  'A published figure for the memory that sleeping tabs give back on Windows.',
+  ['A signed installer', 'Windows warns when you open it.', '/download'],
+  ['macOS and Linux', 'Windows only for now.', '/roadmap'],
+  ['Sync', 'Nothing carries your tabs from one computer to another.', '/roadmap'],
+  ['User scripts', 'Mods change the look with CSS. Scripts are not there.', '/docs#extensions'],
 ];
 
 // Measured block, first start. Source: gecko/hune/bench-browsers.ts, run by .github/workflows/hune-bench.yml on
@@ -338,10 +337,13 @@ export const measuredWarm = {
   ],
 };
 
-// The short, honest reading of the measured tables, shown above the feature table.
-export const verdict = [
-  ['Ahead of Zen', 'Less memory at idle (304 MB against 320 MB) and with ten tabs (343 against 358), a faster start (1.4 s against 2.1 s), fewer processes. Zen is faster on the JavaScript test.'],
-  ['Close to Firefox 162 on memory, behind on speed', 'Once it has run, Hune uses a little less memory (304 MB against 320 MB) and fewer processes; on a brand new profile Firefox uses a little less (328 MB against 338 MB). Firefox starts faster (1.1 s against 1.4 s), loads the heavy page faster and wins the JavaScript test.'],
-  ['Behind Chrome and Edge', 'Three to four times their memory at idle and nearly three times slower to start. Hune uses fewer processes with ten tabs.'],
-  ['How to read it', 'Hune 1.0.0 against the current Zen, Firefox, Chrome and Edge, measured on 2026-12-12 on a GitHub Actions Windows runner (4 virtual processors, no graphics card), every browser in the same run, medians of five rounds. A desktop PC gives other figures; read the order, not the absolute values.'],
+// What the drawing at the top of /compare shows, from the normal-use table: the row, its short name, and what it says.
+// Every sentence reads off the values above; none is a new measurement.
+const warm = (label) => measuredWarm.rows.find((r) => r.label === label);
+export const picks = [
+  { ...warm('Memory, 10 tabs'), label: 'Memory with ten tabs open', short: 'Ten tabs', say: 'A little less memory than Zen and Firefox. Chrome and Edge use less.' },
+  { ...warm('Memory, idle'), label: 'Memory at rest', short: 'At rest', say: 'The same order, and Chrome and Edge are far ahead.' },
+  { ...warm('Start to first page'), label: 'From start to the first page', short: 'Start', say: 'Faster than Zen, slower than Firefox. Chrome and Edge take half a second.' },
+  { ...warm('Processes, 10 tabs'), label: 'Processes with ten tabs open', short: 'Processes', say: 'The fewest of the five.' },
+  { ...warm('JavaScript test'), label: 'JavaScript test', short: 'JavaScript', say: 'Faster than Chrome and Edge, slower than Zen and Firefox.' },
 ];
