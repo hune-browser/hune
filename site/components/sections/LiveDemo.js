@@ -9,8 +9,8 @@ import { initial, MAX_TABS, reduce, slotOf, suggest } from '../demo/state';
 
 // The live preview: Hune's window drawn in HTML, CSS and SVG with the browser's own colours and sizes. Left alone, a cursor
 // tours it (demo/loop.js) from the moment it comes into view; a click, a tap or a key takes over at once, and the tour comes
-// back after QUIET ms without one. With reduced motion the scenes still follow each other, with no cursor and no travel. Without JavaScript the window simply shows, still.
-const QUIET = 7000;
+// back after QUIET ms without one, from the state they left it in. With reduced motion the scenes still follow each other, with no cursor and no travel. Without JavaScript the window simply shows, still.
+const QUIET = 3500;
 const HOLD = 700;
 
 const Icon = ({ d, className }) => <svg className={className} viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
@@ -22,7 +22,6 @@ const I = {
   close: 'm7 7 10 10M17 7 7 17',
   moon: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z',
   menu: 'M5 7.5h14M5 12h14M5 16.5h14',
-  drop: 'M12 4c3.4 4 5.5 6.9 5.5 9.7a5.5 5.5 0 0 1-11 0C6.5 10.9 8.6 8 12 4z',
   compact: 'M4 5.5h16v13H4zM8.5 12h7M12.5 9l3 3-3 3',
   sun: 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4',
   play: 'M8.5 6v12l9.5-6z',
@@ -62,7 +61,7 @@ export function LiveDemo() {
   const [siteNight, setSiteNight] = useState(false);
   const [tour, setTour] = useState('idle'); // idle | on | off (the visitor has it) | paused (by its button)
   const root = useRef(null), stage = useRef(null), cursor = useRef(null), field = useRef(null), win = useRef(null);
-  const loop = useRef(null), drag = useRef(null), quiet = useRef(0), settle = useRef(0);
+  const loop = useRef(null), drag = useRef(null), quiet = useRef(0), settle = useRef(0), seen = useRef(null), byKey = useRef(false);
   const now = useRef({});
   const night = s.mode ? s.mode === 'night' : siteNight;
   now.current = { ...now.current, s, night, siteNight, tour };
@@ -72,7 +71,7 @@ export function LiveDemo() {
   const editing = s.typed !== null;
   const options = useMemo(() => (editing ? suggest(s) : []), [s, editing]);
 
-  // Day to night: the new look opens as a circle from the button, over a still copy of the old one
+  // Day to night: the new look opens as a circle from the sun or the moon, over a still copy of the old one
   const toggleNight = useCallback(() => {
     const { night: was, siteNight: site, calm: still } = now.current;
     const next = was ? 'day' : 'night';
@@ -88,7 +87,7 @@ export function LiveDemo() {
     ghost.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
     el.before(ghost);
     flushSync(() => send({ type: 'mode', mode }));
-    const o = el.getBoundingClientRect(), b = root.current.querySelector('[data-do="night"]').getBoundingClientRect();
+    const o = el.getBoundingClientRect(), b = root.current.querySelector('.ld-stage:not(.ld-ghost) .ld-orb').getBoundingClientRect();
     const x = b.left + b.width / 2 - o.left, y = b.top + b.height / 2 - o.top;
     const r = Math.hypot(Math.max(x, o.width - x), Math.max(y, o.height - y));
     const a = el.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] }, { duration: 1100, easing: 'cubic-bezier(.62, .02, .2, 1)' });
@@ -126,6 +125,8 @@ export function LiveDemo() {
 
   // What the tour can do: the same changes as the controls, without ever taking the focus
   const act = useMemo(() => ({
+    state: () => now.current.s,
+    options: () => suggest(now.current.s),
     say: (cap) => send({ type: 'say', cap }),
     space: (i) => send({ type: 'space', i }),
     tab: (id) => send({ type: 'tab', id }),
@@ -135,41 +136,52 @@ export function LiveDemo() {
     color: (color) => send({ type: 'look', look: { color } }),
     address: (text) => send({ type: 'type', text }),
     sleep: (on) => send({ type: 'sleep', on }),
-    compact: (on) => send({ type: 'side', side: on ? 'compact' : 'full' }),
+    side: (side) => send({ type: 'side', side }),
     peek: (on) => send({ type: 'peek', on }),
     night: toggleNight,
-    reset: () => send({ type: 'reset' }),
     dragStart, dragMove, dragEnd,
   }), [toggleNight, dragStart, dragMove, dragEnd]);
 
-  const play = useCallback(() => {
+  const play = useCallback((after) => {
     clearTimeout(quiet.current);
-    if (now.current.s.mode) toggleNight();
-    send({ type: 'reset' });
     setTour('on');
-    loop.current?.start();
-  }, [toggleNight]);
+    loop.current?.start({ after, from: seen.current });
+  }, []);
 
-  // The visitor takes over. The tour comes back once they have been still for a while, unless they are still in the window
-  // with the keyboard, or have paused it.
+  // The visitor takes over. Once they have been still for QUIET ms the tour goes on from what they left: their space, colours,
+  // tabs, side and theme, with the scene after the one they played. It waits while they are in the window with the keyboard,
+  // and never comes back by itself once paused.
+  const wake = useCallback(() => {
+    clearTimeout(quiet.current);
+    quiet.current = setTimeout(function again() {
+      const f = root.current?.querySelector(':focus-visible');
+      if (drag.current || (f && byKey.current)) { quiet.current = setTimeout(again, QUIET); return; }
+      f?.blur();
+      play(now.current.s.cap);
+    }, QUIET);
+  }, [play]);
   const take = useCallback((e) => {
     if (e?.target?.closest?.('[data-play]')) return;
     clearTimeout(quiet.current);
     if (now.current.tour === 'on') {
       loop.current?.stop();
       dragEnd();
-      send({ type: 'peek', on: false });
+      if (!e?.target?.closest?.('.ld-side')) send({ type: 'peek', on: false });
       if (now.current.s.typed !== null && !e?.target?.closest?.('.ld-address')) send({ type: 'type', text: null });
     }
     if (now.current.tour === 'paused') return;
     setTour('off');
-    const again = () => {
-      const f = root.current?.querySelector(':focus-visible');
-      if (f || drag.current) { quiet.current = setTimeout(again, QUIET); return; }
-      play();
-    };
-    quiet.current = setTimeout(again, QUIET);
-  }, [dragEnd, play]);
+    wake();
+  }, [dragEnd, wake]);
+  const onDown = (e) => { byKey.current = false; take(e); };
+  // Where the pointer was last, in the preview's own pixels: the tour's cursor comes in from there
+  const onMove = (e) => {
+    const o = root.current.getBoundingClientRect(), k = o.width / root.current.offsetWidth || 1;
+    seen.current = { x: (e.clientX - o.left) / k, y: (e.clientY - o.top) / k };
+    if (!e.movementX && !e.movementY) return;
+    if (tour === 'off') wake();
+    if (tour === 'on' && e.target.closest('button, input, li')) loop.current?.hold(HOLD);
+  };
 
   useEffect(() => {
     const r = document.documentElement;
@@ -256,6 +268,7 @@ export function LiveDemo() {
     }
   };
   const onKey = (e) => {
+    if (e.target.tagName !== 'INPUT' || e.key === 'Tab') byKey.current = true;
     if (e.key === 'Tab' || e.key === 'Shift') return;
     take(e);
     if (e.key === 'Escape' && s.panel) { send({ type: 'panel', panel: null }); root.current.querySelector(`[data-ld="${s.panel === 'card' ? 'name' : 'shield'}"]`)?.focus(); }
@@ -265,11 +278,10 @@ export function LiveDemo() {
 
   const asleep = sp.tabs.some((t) => t.asleep);
   const cap = captions[s.cap];
+  // The few things the window itself has no control for
   const chips = [
-    ['colour', 'Colour', I.drop, s.panel === 'card', () => send({ type: 'panel', panel: s.panel === 'card' ? null : 'card' })],
-    ['sleep', 'Sleep', I.moon, asleep, () => send({ type: 'sleep', on: !asleep })],
-    ['shield', 'Trackers', I.shield, s.panel === 'shield', () => send({ type: 'panel', panel: s.panel === 'shield' ? null : 'shield' })],
-    ['compact', 'Compact', I.compact, s.side === 'compact', () => send({ type: 'side', side: s.side === 'compact' ? 'full' : 'compact' })],
+    ['sleep', 'Let idle tabs sleep', I.moon, asleep, () => send({ type: 'sleep', on: !asleep })],
+    ['compact', 'Compact mode', I.compact, s.side === 'compact', () => send({ type: 'side', side: s.side === 'compact' ? 'full' : 'compact' })],
     ['night', 'Night', night ? I.moon : I.sun, night, toggleNight],
   ];
 
@@ -277,14 +289,13 @@ export function LiveDemo() {
     <section className="ld m-wrap" id="features" aria-labelledby="try-title">
       <div className="ld-head">
         <h2 className="m-title" id="try-title">Try it right here.</h2>
-        <p className="m-lede">Click a space, drag a tab, type an address.<span className="ld-alone"> Leave it alone and it shows you around.</span></p>
+        <p className="m-lede">A space for each part of your day, in its own colour, by day and by night.</p>
       </div>
 
-      <div className="ld-root" ref={root} data-tour={tour} onPointerDownCapture={take} onKeyDown={onKey}
-        onPointerMove={mouse((e) => { if (tour === 'on' && (e.movementX || e.movementY) && e.target.closest('button, input, li')) loop.current?.hold(HOLD); })}>
+      <div className="ld-root" ref={root} data-tour={tour} onPointerDownCapture={onDown} onKeyDown={onKey} onPointerMove={mouse(onMove)}>
         <div className="ld-stage" ref={stage} data-mode={s.mode || undefined} style={{ '--ldc': sp.color, '--at': s.space }}>
           <div className="ld-land" aria-hidden="true">
-            <span className="ld-stars" /><span className="ld-orb" />
+            <span className="ld-stars" /><button type="button" className="ld-orb" data-ld="orb" tabIndex={-1} onClick={toggleNight} />
             <svg viewBox="0 0 2400 700" preserveAspectRatio="none"><path d="M0 330C260 250 420 190 700 236s430 150 760 76 520-160 940-52v440H0z" /></svg>
             <svg viewBox="0 0 2400 700" preserveAspectRatio="none"><path d="M0 420c340 40 520-120 860-112s460 164 800 128 480-150 740-104v368H0z" /></svg>
             <svg viewBox="0 0 2400 700" preserveAspectRatio="none"><path d="M0 520c220-60 480-96 760-40s520 90 860 12 560-60 780 8v200H0z" /></svg>
@@ -292,7 +303,7 @@ export function LiveDemo() {
 
           <div className="ld-win" ref={win} data-side={s.side} data-peek={s.peek || undefined} role="group" aria-label="Interactive preview of the Hune window">
             <div className="ld-top">
-              <button type="button" className="ld-ib" aria-label="Show icons only in the tab list" aria-pressed={s.side === 'icons'}
+              <button type="button" className="ld-ib" data-ld="side" aria-label="Show icons only in the tab list" aria-pressed={s.side === 'icons'}
                 onClick={() => send({ type: 'side', side: s.side === 'full' ? 'icons' : 'full' })}><Icon d={I.side} /></button>
               <button type="button" className="ld-ib ld-wide" aria-label="Reload the page" onClick={() => send({ type: 'reload' })}><Icon d={I.reload} className="ld-reload" key={s.hits} /></button>
               <div className="ld-address" data-open={editing || undefined}>
@@ -387,13 +398,13 @@ export function LiveDemo() {
 
           <div className="ld-dock">
             <div className="ld-cap" key={s.cap}><b>{cap.title}</b><p>{cap.text}</p></div>
-            <div className="ld-chips" role="group" aria-label="Things to try">
+            <div className="ld-chips" role="group" aria-label="Preview controls">
               {chips.map(([key, label, d, on, fn]) => (
-                <button key={key} type="button" data-do={key} aria-pressed={on} onClick={fn}><Icon d={d} /><span>{label}</span></button>
+                <button key={key} type="button" data-do={key} aria-pressed={on} aria-label={label} title={label} onClick={fn}><Icon d={d} /></button>
               ))}
                 <button type="button" data-play aria-label={tour === 'on' ? 'Pause the tour' : 'Play the tour'} title={tour === 'on' ? 'Pause the tour' : 'Play the tour'}
                   onClick={() => { if (tour === 'on') { loop.current?.stop(); dragEnd(); clearTimeout(quiet.current); setTour('paused'); } else play(); }}>
-                  <Icon d={tour === 'on' ? I.pause : I.play} /><span>{tour === 'on' ? 'Pause' : 'Play'}</span>
+                  <Icon d={tour === 'on' ? I.pause : I.play} />
                 </button>
             </div>
           </div>

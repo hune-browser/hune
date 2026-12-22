@@ -52,11 +52,13 @@
 .ld-ghost, .ld-ghost * { animation: none !important; transition: none !important; }
 
 /* The land behind the window: three dunes in the space's colour. A change of space walks along them, the near one fastest. */
+.ld-land > :not(.ld-orb) { pointer-events: none; }
 .ld-land { position: absolute; inset: 0; background: linear-gradient(var(--sky-a), var(--sky-b) 72%); }
 .ld-land svg { position: absolute; left: 0; bottom: 0; width: 210%; height: 100%; stroke: none; fill: var(--dune-a); transform: translate3d(calc(var(--at) * -7%), 0, 0); transition: transform 1.3s var(--spring); }
 .ld-land svg + svg { fill: var(--dune-b); transform: translate3d(calc(var(--at) * -14%), 0, 0); transition-duration: 1.15s; }
 .ld-land svg + svg + svg { fill: var(--dune-c); transform: translate3d(calc(var(--at) * -24%), 0, 0); transition-duration: 1s; }
-.ld-orb { position: absolute; right: 12%; top: 14px; width: 104px; height: 104px; box-shadow: 0 0 70px 10px color-mix(in srgb, var(--orb) 45%, transparent); border-radius: 50%; background: var(--orb); transform: translate3d(calc(var(--at) * -46px), calc(var(--at) * 5px), 0); transition: transform 1.3s var(--spring); }
+.ld .ld-orb { position: absolute; right: 12%; top: 14px; width: 104px; height: 104px; box-shadow: 0 0 70px 10px color-mix(in srgb, var(--orb) 45%, transparent); border-radius: 50%; background: var(--orb); scale: var(--s, 1); transform: translate3d(calc(var(--at) * -46px), calc(var(--at) * 5px), 0); transition: transform 1.3s var(--spring), scale .7s var(--pop); }
+.ld .ld-orb:is(:hover, [data-h]) { --s: 1.06; }
 .ld-stars { position: absolute; inset: 0 0 45%; opacity: 0; background-image: radial-gradient(1.3px 1.3px at 22px 34px, #fff, transparent), radial-gradient(1px 1px at 118px 12px, #fff, transparent), radial-gradient(1.6px 1.6px at 196px 58px, #fff, transparent), radial-gradient(1px 1px at 262px 22px, #fff, transparent); background-size: 290px 76px; }
 :is([data-theme="night"] .ld-stage:not([data-mode="day"]), .ld-stage[data-mode="night"]) .ld-stars { opacity: .6; }
 
@@ -255,14 +257,14 @@
 .ld-cap { flex: 1 1 300px; max-width: 46ch; overflow: hidden; }
 .ld-cap b { display: block; margin-bottom: 3px; font-weight: 600; font-size: 17px; letter-spacing: -.02em; animation: ld-line .8s var(--spring) backwards; }
 .ld-cap p { margin: 0; min-height: 2.9em; font-size: 14.5px; line-height: 1.45; color: var(--d-text-2); text-wrap: pretty; animation: ld-line .9s .07s var(--spring) backwards; }
-.ld-chips { flex: none; display: flex; gap: 2px; padding: 5px; border-radius: 999px; background: color-mix(in srgb, var(--d-raised) 86%, transparent); box-shadow: 0 0 0 1px var(--d-line), 0 14px 34px -18px rgb(30 16 6 / .5); font-size: 13.5px; }
-.ld .ld-chips button { display: flex; align-items: center; gap: 7px; height: 38px; padding: 0 13px; border-radius: 999px; transition: background .25s, color .25s, scale .5s var(--pop); }
+/* Three small marks and pause: there for who looks for them, no invitation */
+.ld-chips { flex: none; display: flex; gap: 2px; margin-right: -9px; }
+.ld .ld-chips button { position: relative; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; color: color-mix(in srgb, var(--d-text) 66%, transparent); transition: background .25s, color .25s, scale .5s var(--pop); }
 .ld-chips svg { width: 17px; height: 17px; }
-.ld .ld-chips button:is(:hover, [data-h]) { background: var(--d-hover); }
-.ld .ld-chips button[aria-pressed="true"] { background: var(--d-act); color: var(--d-on); }
-.ld .ld-chips [data-play] { margin-left: 5px; }
-.ld .ld-chips [data-play] span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.ld-chips :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.ld .ld-chips button:hover { color: var(--d-text); background: var(--d-hover); }
+.ld .ld-chips button[aria-pressed="true"] { color: var(--d-text); }
+.ld .ld-chips button[aria-pressed="true"]::after { content: ""; position: absolute; bottom: 4px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+.ld-chips :focus-visible { outline: 2px solid var(--ink); outline-offset: 0; }
 
 /* The tour's cursor: an arrow, or a fingertip on a touch screen */
 .ld-cursor { position: absolute; z-index: 9; left: 0; top: 0; pointer-events: none; will-change: transform; }
@@ -288,13 +290,8 @@
 @keyframes ld-hint { from { transform: translateX(-10px) scaleY(.2); } }
 @keyframes ld-blown { 0% { offset-distance: 0%; opacity: 0; } 15% { opacity: 1; } 75% { opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
 
-html:not(.js) :is(.ld-chips, .ld-alone) { display: none; }
+html:not(.js) .ld-chips { display: none; }
 
-@media (max-width: 1080px) {
-  .ld-dock { flex-direction: column; align-items: stretch; gap: 14px; }
-  .ld-cap { flex: none; max-width: none; }
-  .ld-chips { justify-content: space-between; }
-}
 @media (max-width: 760px) {
   .ld .ld-wide { display: none; }
   .ld-win { --sb: 132px; --row: 38px; height: 460px; font-size: 12.5px; }
@@ -328,12 +325,12 @@ html:not(.js) :is(.ld-chips, .ld-alone) { display: none; }
   .ld-win .ld-guard { left: 10px; width: 244px; }
   .ld-card { left: 10px !important; right: 10px; bottom: 10px; width: auto; }
   .ld-card input { font-size: 16px; }
-  .ld-orb { width: 56px; height: 56px; top: 8px; }
-  .ld-chips { border-radius: 20px; font-size: 11px; }
-  .ld .ld-chips button { flex: 1; min-width: 0; flex-direction: column; justify-content: center; gap: 3px; height: 50px; padding: 0; border-radius: 15px; }
-  .ld .ld-chips [data-play] { margin: 0; }
-  .ld .ld-chips [data-play] span { position: static; width: auto; height: auto; clip-path: none; }
-  .ld-cap p { min-height: 4.35em; }
+  .ld .ld-orb { width: 56px; height: 56px; top: 8px; }
+  .ld-dock { flex-direction: column; align-items: stretch; gap: 2px; padding-bottom: 8px; }
+  .ld-cap { flex: none; max-width: none; }
+  .ld-chips { justify-content: flex-end; }
+  .ld .ld-chips button { width: 44px; height: 44px; }
+  .ld-cap p { min-height: 2.9em; }
 }
 @media (prefers-reduced-motion: reduce) {
   /* Nothing travels: a page, a caption or a panel fades in where it stands, and the colours blend */

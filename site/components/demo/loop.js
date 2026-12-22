@@ -1,3 +1,5 @@
+import { COLORS } from '../../content/demo';
+
 // The tour that plays while nobody touches the preview: a cursor on a spring, and a script of small async steps.
 // Everything runs on one requestAnimationFrame, which stops when the preview is off screen or in a hidden tab, and waits a
 // moment when a mouse moves over a control. With reduced motion (calm) the same scenes play without the cursor or its travel:
@@ -82,103 +84,147 @@ export function createLoop({ root, cursor, act, calm }) {
     await press(false);
   };
 
-  const scenes = [
-    async () => {
+  // Every scene reads the state it finds and works from there: the visitor's space, colours, tabs, side and theme stay as
+  // they left them. A scene that has nothing to work with is skipped.
+  const now = () => act.state();
+  const space = () => now().spaces[now().space];
+
+  // Closes what is open, so the next scene has the window to itself
+  const tidy = async () => {
+    if (now().panel === 'card') await click('[data-ld="save"]', () => act.card(false));
+    if (now().panel === 'shield') await click('[data-ld="shield"]', () => act.shield(false));
+  };
+  // Brings the tab list within reach: from the edge in compact mode, opened again from icons only
+  const reach = async () => {
+    if (now().side === 'icons') { await click('[data-ld="side"]', () => act.side('full')); await wait(700); }
+    if (now().side === 'compact' && !now().peek) { await move('[data-ld="edge"]', 0.35, 0.45); act.peek(true); await wait(750); }
+  };
+  const leave = async () => {
+    if (now().side !== 'compact' || !now().peek) return;
+    await move('[data-ld="page"]', 0.62, 0.55);
+    act.peek(false);
+    await wait(600);
+  };
+
+  const scenes = {
+    space: async () => {
       act.say('space');
-      await wait(150);
-      await click('[data-space="1"]', () => act.space(1));
-      await wait(1700);
-      await click('[data-space="2"]', () => act.space(2));
-      await wait(1500);
+      await reach();
+      for (const pause of [1700, 1500]) {
+        const to = (now().space + 1) % now().spaces.length;
+        await click(`[data-space="${to}"]`, () => act.space(to));
+        await wait(pause);
+      }
     },
-    async () => {
+    colour: async () => {
+      await reach();
+      const used = now().spaces.map((s) => s.color);
+      const free = COLORS.map(([, c]) => c).filter((c) => !used.includes(c));
+      const at0 = COLORS.findIndex(([, c]) => c === space().color);
+      const [a, b] = [free[at0 % free.length], free[(at0 + 3) % free.length]];
       await click('[data-ld="name"]', () => act.card(true));
       await wait(650);
-      await click('[data-color="#D2697D"]', () => act.color('#D2697D'));
+      await click(`[data-color="${a}"]`, () => act.color(a));
       await wait(620);
-      await click('[data-color="#2F9A92"]', () => act.color('#2F9A92'));
+      await click(`[data-color="${b}"]`, () => act.color(b));
       await wait(900);
-      await click('[data-ld="save"]', () => act.card(false));
+      await tidy();
       await wait(700);
     },
-    async () => {
-      await click('[data-space="0"]', () => act.space(0));
+    drag: async () => {
+      const { order } = space();
+      if (order.length < 2) return;
+      await reach();
       act.say('drag');
-      await wait(900);
-      const el = await move('[data-tab="trail"]', 0.45, 0.5);
+      const id = order[order.length - 1], end = order.length > 2 ? 1 : 0;
+      const el = await move(`[data-tab="${id}"]`, 0.45, 0.5);
       if (!el) return;
       await press(true);
       const k = root.getBoundingClientRect().width / root.offsetWidth || 1;
-      const y0 = pos.y, x0 = pos.x, row = el.offsetHeight + 2;
-      act.dragStart('trail');
+      const y0 = pos.y, x0 = pos.x, row = el.offsetHeight + 2, up = order.length - 1;
+      act.dragStart(id);
       const follow = { stiff: 60, damp: 13, onMove: (p) => act.dragMove(p.y - y0, k) };
-      await glide(() => ({ x: x0 + 8, y: y0 - row * 2.05 }), follow);
+      await glide(() => ({ x: x0 + 8, y: y0 - row * (up + 0.05) }), follow);
       await wait(220);
-      await glide(() => ({ x: x0 + 3, y: y0 - row * 1.02 }), follow);
+      if (end) await glide(() => ({ x: x0 + 3, y: y0 - row * (up - 0.98) }), follow);
       await wait(120);
       act.dragEnd();
       await press(false);
       await wait(1000);
     },
-    async () => {
+    // Finds the open page with the most trackers stopped, which the next scene then shows
+    address: async () => {
+      const open = now().spaces.flatMap((s) => s.tabs.map((t) => ({ s, t }))).filter(({ s, t }) => !['new', 'go'].includes(t.page) && !(s === space() && t.id === s.cur));
+      const goal = open.sort((a, b) => b.t.blocked - a.t.blocked)[0];
+      if (!goal) return;
+      const word = goal.t.title.toLowerCase().replace(/^the /, '').slice(0, 4);
       await click('[data-ld="address"]', () => act.address(''), 0.3);
       await wait(350);
-      for (const s of ['t', 'ti', 'tid', 'tide']) { act.address(s); await wait(135); }
+      for (let i = 1; i <= word.length; i++) { act.address(word.slice(0, i)); await wait(135); }
       await wait(750);
-      await click('[data-opt="0"]', () => act.pick('personal', 'tides'), 0.3);
-      await wait(1900);
+      const at = act.options().findIndex((o) => o.tab?.id === goal.t.id);
+      if (at < 0) { act.address(null); return; }
+      await click(`[data-opt="${at}"]`, () => act.pick(goal.s.id, goal.t.id), 0.3);
+      await wait(1700);
     },
-    async () => {
-      await click('[data-tab="gazette"]', () => act.tab('gazette'), 0.4);
-      await wait(700);
+    shield: async () => {
+      const tab = space().tabs.find((t) => t.id === space().cur);
+      if (!tab?.blocked) return;
       await click('[data-ld="shield"]', () => act.shield(true));
       await wait(3000);
-      await click('[data-ld="shield"]', () => act.shield(false));
+      await tidy();
       await wait(300);
     },
-    async () => {
-      await click('[data-do="sleep"]', () => act.sleep(true));
-      await wait(2100);
-      await click('[data-tab="trail"]', () => act.tab('trail'), 0.4);
+    // Nobody touches anything: the idle tabs fall asleep, then a click wakes one
+    sleep: async () => {
+      const idle = space().order.filter((id) => id !== space().cur);
+      if (!idle.length) return;
+      await reach();
+      await move('[data-ld="page"]', 0.4, 0.62);
+      act.sleep(true);
+      await wait(2300);
+      const id = idle[idle.length >> 1];
+      await click(`[data-tab="${id}"]`, () => act.tab(id), 0.4);
       await wait(1900);
+      await leave();
     },
-    async () => {
-      await click('[data-do="compact"]', () => act.compact(true));
-      await wait(1300);
-      await move('[data-ld="edge"]', 0.35, 0.45);
-      act.peek(true);
-      await wait(1500);
-      await move('[data-ld="page"]', 0.62, 0.55);
-      act.peek(false);
-      await wait(700);
-      await click('[data-do="compact"]', () => act.compact(false));
-      await wait(700);
+    compact: async () => {
+      const side = now().side;
+      if (side !== 'compact') { act.side('compact'); await wait(1300); } else act.say('compact');
+      await reach();
+      await wait(900);
+      await leave();
+      if (side !== 'compact') { act.side(side); await wait(800); }
     },
-    async () => {
-      await click('[data-do="night"]', () => act.night());
+    night: async () => {
+      await click('[data-ld="orb"]', () => act.night(), 0.45, 0.2);
       await wait(3000);
-      await click('[data-do="night"]', () => act.night());
+      await click('[data-ld="orb"]', () => act.night(), 0.45, 0.2);
       await wait(1500);
-      act.reset();
-      await wait(1200);
     },
-  ];
+  };
+  const names = Object.keys(scenes);
+  let next = 0;
 
   const run = async () => {
     try {
-      for (let i = 0; ; i = (i + 1) % scenes.length) await scenes[i]();
+      await tidy();
+      for (;; next = (next + 1) % names.length) { await scenes[names[next]](); await wait(150); }
     } catch (e) {
       if (e !== STOP) throw e;
     }
   };
 
   return {
-    start() {
+    // `after`: the scene the visitor has just played by hand; the tour goes on with the one that follows. `from`: where the
+    // cursor comes in, the place their pointer was last seen.
+    start({ after, from } = {}) {
       if (alive) return;
+      if (names.includes(after)) next = (names.indexOf(after) + 1) % names.length;
       alive = true;
       hold = 0;
       const o = root.getBoundingClientRect(), k = o.width / root.offsetWidth || 1;
-      pos.x = o.width / k * 0.36; pos.y = o.height / k * 0.6; pos.vx = pos.vy = 0;
+      pos.x = from?.x ?? o.width / k * 0.36; pos.y = from?.y ?? o.height / k * 0.6; pos.vx = pos.vy = 0;
       paint();
       sync();
       run();

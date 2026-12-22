@@ -68,7 +68,6 @@ export function reduce(s, a) {
     case 'active': return { ...s, active: a.i };
     case 'reload': return { ...s, hits: s.hits + 1, dir: 'down' };
     case 'mode': return { ...s, mode: a.mode, cap: a.quiet ? s.cap : 'night' };
-    case 'reset': return { ...initial(), dir: s.space ? 'left' : 'up', hits: s.hits, serial: s.serial, mode: s.mode };
     default: return s;
   }
 }
