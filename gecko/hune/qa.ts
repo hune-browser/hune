@@ -229,6 +229,8 @@
 //               mode, the column pushing the page is the icons-only
 //               sidebar's box (width, edge, page card, pills) with the same
 //               glow pixels behind it, day, night, right, right to left.
+//   glow-edge   #267 (hune/qa-glow.ts): icons only, a coloured space: the
+//               pixels either side of the column's edge at the foot match.
 //   urlbar-panel, folder-pill, folder-fold, sidebar-drag, narrow-state
 //               Thomas's RC14b test (RC15, hune/qa-rc15.ts): one outline
 //               round the Ctrl+T field and its results, the selected row's
@@ -571,6 +573,7 @@ import {
   checkSidebarDrag,
   checkUrlbarPanel,
 } from "./qa-rc15.ts";
+import { checkGlowEdge } from "./qa-glow.ts";
 import { checkFolderWhole } from "./qa-rc16.ts";
 import { checkSidebarDragLive, checkZoomPanSelect } from "./qa-rc16misc.ts";
 import { checkRc17Spacing } from "./qa-rc17spacing.ts";
@@ -989,6 +992,7 @@ async function main(): Promise<void> {
     await go("folder-band", (d, f) => checkFolderBand(bin, d, f));
     await go("topbar-push", (d, f) => checkTopbarPush(bin, d, f));
     await go("icons-peek", (d, f) => checkIconsPeek(bin, d, f));
+    await go("glow-edge", (d, f) => checkGlowEdge(bin, d, f));
     await go("ctrltab-ring", (d, f) => checkCtrlTabRing(bin, d, f));
     await go("folder-drop", (d, f) => checkFolderDrop(bin, d, f));
     await go("history-rule", (d, f) => checkHistoryRule(bin, d, f));
