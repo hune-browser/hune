@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 // @colocated-env browser
 
-import { fixAccessKey, hiddenIds, hidingRules } from "../rules.ts";
+import {
+  fixAccessKey,
+  hiddenIds,
+  hidingRules,
+  showTranslatePage,
+} from "../rules.ts";
 import {
   assertEquals,
   runTests,
@@ -42,6 +47,38 @@ export async function runAllTests(): Promise<void> {
         "first free initial",
       );
       assertEquals(fixAccessKey("Ab", "z", new Set(["a", "b"])), "", "none");
+    },
+  });
+  tests.push({
+    name: "Translate page shows on the page only",
+    fn: () => {
+      assertEquals(showTranslatePage({}, false, false), true, "page");
+      assertEquals(showTranslatePage(undefined, false, false), true, "no ctx");
+      assertEquals(
+        showTranslatePage({ onLink: true }, false, false),
+        false,
+        "link",
+      );
+      assertEquals(
+        showTranslatePage({ onTextInput: true }, false, false),
+        false,
+        "field",
+      );
+      assertEquals(
+        showTranslatePage({ isContentSelected: true }, false, false),
+        false,
+        "selection",
+      );
+      assertEquals(
+        showTranslatePage({}, true, false),
+        false,
+        "engine unsupported",
+      );
+      assertEquals(
+        showTranslatePage({}, false, true),
+        false,
+        "restricted page",
+      );
     },
   });
   await runTests("huneMenus.test.ts", tests);

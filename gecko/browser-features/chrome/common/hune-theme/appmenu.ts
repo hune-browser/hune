@@ -25,6 +25,11 @@ const THEME_ITEM = "hune-appmenu-theme";
 const MEMORY_ITEM = "hune-appmenu-memory";
 const SETTINGS_ITEM = "hune-appmenu-settings";
 const HELP_ITEM = "hune-appmenu-help";
+// Firefox's own "Translate page" entry (appMenu-translate-button) takes its
+// label from Firefox's strings; this one is Hune's, in the 12 languages, and
+// follows the same command (cmd_translate) in what it shows and allows (#101).
+const TRANSLATE_ITEM = "hune-appmenu-translate";
+const TRANSLATE_COMMAND = "cmd_translate";
 // Report a problem opens Hune's feedback page (about:hune-feedback, #24).
 const REPORT_ITEM = "hune-appmenu-report";
 const UPDATE_ITEM = "hune-appmenu-update";
@@ -73,6 +78,7 @@ export const MENU_ORDER = [
   // field shows the level while a page is zoomed.
   "appMenu-find-button2",
   "appMenu-print-button2",
+  TRANSLATE_ITEM,
   "appMenu-more-button2",
   "-",
   THEME_ITEM,
@@ -308,6 +314,16 @@ export function huneAppMenu(doc: Document, openTab: OpenTab): () => void {
       item.addEventListener("command", () => openTab(pageFor("settings")));
       return item;
     }
+    if (id === TRANSLATE_ITEM) {
+      const item = button(doc, id, tr("Translate page"));
+      item.addEventListener(
+        "command",
+        () =>
+          (doc.getElementById(TRANSLATE_COMMAND) as Commandable | null)
+            ?.doCommand(),
+      );
+      return item;
+    }
     if (id === HELP_ITEM) {
       const item = button(doc, id, tr("Help and what's new"));
       item.addEventListener("command", () => {
@@ -506,6 +522,17 @@ ${p.url}`,
       }
       if (node) body.append(node);
     }
+    // Hidden or disabled as Firefox decides for the page (engine not
+    // supported, an address a page cannot be translated on).
+    const translate = doc.getElementById(TRANSLATE_ITEM);
+    const command = doc.getElementById(TRANSLATE_COMMAND) as HTMLElement | null;
+    if (translate) {
+      translate.toggleAttribute("hidden", !command || !!command.hidden);
+      translate.toggleAttribute(
+        "disabled",
+        !command || command.hasAttribute("disabled"),
+      );
+    }
     // The update line is added by HuneUpdate when one is ready; it stays first.
     const update = doc.getElementById(UPDATE_ITEM);
     if (update) body.prepend(update);
@@ -556,6 +583,7 @@ ${p.url}`,
       SETTINGS_ITEM,
       HELP_ITEM,
       REPORT_ITEM,
+      TRANSLATE_ITEM,
       HISTORY_ITEM,
       HISTORY_VIEW,
       ...PAGE_ITEMS.map((p) => p.id),

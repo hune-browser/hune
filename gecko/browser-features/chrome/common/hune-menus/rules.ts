@@ -39,3 +39,27 @@ export function fixAccessKey(
   }
   return "";
 }
+
+/** What the page's menu was opened on. */
+export interface MenuTarget {
+  onLink?: boolean;
+  onImage?: boolean;
+  onVideo?: boolean;
+  onAudio?: boolean;
+  onTextInput?: boolean;
+  isContentSelected?: boolean;
+}
+
+/**
+ * Translate page shows on the page itself, as a link, an image or a field
+ * has menus long enough already (a selection has "Translate selection").
+ */
+export function showTranslatePage(
+  target: MenuTarget | undefined,
+  commandHidden: boolean,
+  commandDisabled: boolean,
+): boolean {
+  if (commandHidden || commandDisabled) return false;
+  return !(target?.onLink || target?.onImage || target?.onVideo ||
+    target?.onAudio || target?.onTextInput || target?.isContentSelected);
+}

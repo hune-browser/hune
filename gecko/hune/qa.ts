@@ -514,6 +514,12 @@ import {
   checkTabFavicons,
 } from "./qa-rc5tabs.ts";
 import {
+  checkExtensionIcons,
+  checkLauncherLinks,
+  checkPrivateExtensions,
+  checkTranslatePage,
+} from "./qa-small104.ts";
+import {
   checkSpacesLocale,
   checkSpacesSwitcher,
   checkSpaceTint,
@@ -912,6 +918,13 @@ async function main(): Promise<void> {
     await go("sleep-icon", (d, f) => checkSleepIcon(bin, d, f));
     await go("tab-favicons", (d, f) => checkTabFavicons(bin, d, f));
     await go("launcher-search", (d, f) => checkLauncherSearch(bin, d, f));
+    await go("launcher-links", (d, f) => checkLauncherLinks(bin, d, f));
+    await go("translate-page", (d, f) => checkTranslatePage(bin, d, f));
+    await go("extensions-icons", (d, f) => checkExtensionIcons(bin, d, f));
+    await go(
+      "private-extensions",
+      (d, f) => checkPrivateExtensions(bin, d, f),
+    );
     await go("spaces-locale", (d, f) => checkSpacesLocale(bin, d, f));
     await go("spaces-switcher", (d, f) => checkSpacesSwitcher(bin, d, f));
     await go("space-tint", (d, f) => checkSpaceTint(bin, d, f));

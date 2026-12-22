@@ -8,8 +8,15 @@
 
 import { noraComponent, NoraComponentBase } from "#features-chrome/utils/base";
 import { onCleanup } from "solid-js";
-import { fixAccessKey, hiddenIds, hidingRules } from "./rules.ts";
-import { HIDDEN_PREF, STYLE_ID } from "./types.ts";
+import { tr } from "../hune-theme/locale.ts";
+import {
+  fixAccessKey,
+  hiddenIds,
+  hidingRules,
+  type MenuTarget,
+  showTranslatePage,
+} from "./rules.ts";
+import { HIDDEN_PREF, STYLE_ID, TRANSLATE_PAGE_ID } from "./types.ts";
 
 @noraComponent(import.meta.hot)
 export default class HuneMenus extends NoraComponentBase {
@@ -58,7 +65,39 @@ export default class HuneMenus extends NoraComponentBase {
     };
     document.addEventListener("popupshowing", onShowing, true);
 
+    // "Translate page" in the page's menu, above "Translate selection"
+    // (#101): it runs the same command as the main menu's entry, which
+    // Firefox hides or disables for the pages it cannot translate.
+    const page = document.getElementById("contentAreaContextMenu");
+    const translate = document.createXULElement("menuitem");
+    translate.id = TRANSLATE_PAGE_ID;
+    translate.setAttribute("label", tr("Translate page"));
+    translate.hidden = true;
+    translate.addEventListener("command", () => {
+      (document.getElementById("cmd_translate") as
+        | (XULElement & { doCommand(): void })
+        | null)?.doCommand();
+    });
+    const before = document.getElementById("context-translate-selection");
+    if (before) before.before(translate);
+    else page?.append(translate);
+    const onPageMenu = (e: Event) => {
+      if (e.target !== page) return;
+      const command = document.getElementById("cmd_translate");
+      const target = (globalThis as unknown as {
+        gContextMenu?: MenuTarget;
+      }).gContextMenu;
+      translate.hidden = !showTranslatePage(
+        target,
+        !command || !!command.hidden,
+        !command || command.hasAttribute("disabled"),
+      );
+    };
+    page?.addEventListener("popupshowing", onPageMenu);
+
     onCleanup(() => {
+      page?.removeEventListener("popupshowing", onPageMenu);
+      translate.remove();
       document.removeEventListener("popupshowing", onShowing, true);
       Services.prefs.removeObserver(HIDDEN_PREF, observer);
       style.remove();

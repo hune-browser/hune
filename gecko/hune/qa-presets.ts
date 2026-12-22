@@ -117,6 +117,10 @@ export const ALL_CHECKS = [
   "logo-plates",
   "urlbar-loader",
   "translations-name",
+  "translate-page",
+  "launcher-links",
+  "extensions-icons",
+  "private-extensions",
   "private-favicon",
   "test-page",
   "compact-margins",
@@ -230,10 +234,10 @@ export const PRESETS: Record<string, RegExp[]> = {
     /import|^onboarding|^engines-|^logo-plates$|tour|^bookmark-icons$|^favicons-auto$/,
   ],
   pages: [
-    /pages|^newtab|^routes$|^neterror$|^selects$|settings|history|^ext(ensions)?-|^test-page$|^translations-name$|^shortcuts$|bookmarks/,
+    /pages|^newtab|^routes$|^neterror$|^selects$|settings|history|^ext(ensions)?-|^test-page$|^translations-name$|^translate-page$|^extensions-icons$|^shortcuts$|bookmarks/,
   ],
   urlbar: [
-    /urlbar|address|site-panel|star-panel|^reload-place$|^launcher-search$/,
+    /urlbar|address|site-panel|star-panel|^reload-place$|^launcher-/,
   ],
   folders: [/folder/],
   sidebar: [

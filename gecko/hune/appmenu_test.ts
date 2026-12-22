@@ -53,6 +53,7 @@ Deno.test("CA-01 : the menu follows the mock-up's order", () => {
   assertEq(groups[2], [
     "appMenu-find-button2",
     "appMenu-print-button2",
+    "hune-appmenu-translate",
     "appMenu-more-button2",
   ], "this page");
   assertEq(groups[3], [
@@ -140,4 +141,23 @@ Deno.test("CA-01 : history submenu lines, closed tabs and recent pages", () => {
     "the recent pages, none already above",
   );
   assertEq(shorten("x".repeat(60)).length, 44, "long titles are cut");
+});
+
+Deno.test("#101 : Translate page is in the main menu and in the page's menu, in 12 languages", () => {
+  const locale = Deno.readTextFileSync(
+    path.join(root, "browser-features/chrome/common/hune-theme/locale.ts"),
+  );
+  assertEq(
+    locale.split('"Translate page":').length - 1,
+    11,
+    "11 translations, English is the key",
+  );
+  const menus = Deno.readTextFileSync(
+    path.join(root, "browser-features/chrome/common/hune-menus/types.ts"),
+  );
+  assertEq(
+    menus.includes("hune-context-translate-page"),
+    true,
+    "the page's menu has the entry",
+  );
 });
