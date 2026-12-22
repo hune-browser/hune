@@ -442,6 +442,17 @@
   background-image: radial-gradient(calc(var(--sb-w) * 1.2) 40% at 100% 100%, var(--hune-glow), transparent 70%) !important;
 }
 
+/* Icons only (#267): the glow fades out inside the column. Sized by the full
+   width it was cut at the column's edge, and the strip under the page card,
+   which is the plain frame, began with a hard vertical edge. */
+:root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #sidebar-container {
+  background-image: radial-gradient(60px 40% at 0% 100%, var(--hune-glow), transparent 65%) !important;
+}
+
+:root[hune-theme][sidebar-positionend]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #sidebar-container {
+  background-image: radial-gradient(60px 40% at 100% 100%, var(--hune-glow), transparent 65%) !important;
+}
+
 :root[hune-theme] #sidebar-container > sidebar-main {
   flex: 1 1 auto !important;
   min-height: 0 !important;
