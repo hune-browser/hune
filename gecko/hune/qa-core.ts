@@ -111,14 +111,18 @@ export function mergeShardArtifacts(shards: string, out: string): number {
   }
   const twice: string[] = [];
   const copies: [string, string][] = [];
-  const dirs = [...Deno.readDirSync(shards)].filter((d) => d.isDirectory)
-    .map((d) => d.name).sort();
+  const top = [...Deno.readDirSync(shards)];
+  // One shard alone: download-artifact unpacks a single match of its
+  // pattern into the folder itself, not into a folder of its own.
+  const dirs = top.some((e) => e.isFile)
+    ? [""]
+    : top.filter((d) => d.isDirectory).map((d) => d.name).sort();
   for (const dir of dirs) {
     for (const e of walk(path.join(shards, dir))) {
       if (RESULT_FILE.test(e)) {
         const other = owners.get(e);
-        if (other) twice.push(`${e} (${other} and ${dir})`);
-        owners.set(e, dir);
+        if (other) twice.push(`${e} (${other} and ${dir || "the shard"})`);
+        owners.set(e, dir || "the shard");
       }
       copies.push([path.join(shards, dir, e), path.join(out, e)]);
     }

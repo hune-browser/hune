@@ -189,3 +189,22 @@ Deno.test("qa: merging shard artifacts fails when two jobs wrote the same result
     Deno.removeSync(root, { recursive: true });
   }
 });
+
+Deno.test("qa: one shard alone, unpacked straight into the folder, is merged too", () => {
+  // download-artifact puts a single match of its pattern in the folder
+  // itself, not in a folder of its own: its results must not be lost.
+  const root = Deno.makeTempDirSync();
+  try {
+    const out = path.join(root, "out");
+    const shards = path.join(root, "shards");
+    Deno.mkdirSync(path.join(shards, "shots"), { recursive: true });
+    Deno.writeTextFileSync(path.join(shards, "qa-sleep-icon.json"), "{}");
+    Deno.writeTextFileSync(path.join(shards, "shots", "glow-day.png"), "x");
+    Deno.mkdirSync(out);
+    assertEquals(mergeShardArtifacts(shards, out), 2);
+    assert(Deno.statSync(path.join(out, "qa-sleep-icon.json")).isFile);
+    assert(Deno.statSync(path.join(out, "shots", "glow-day.png")).isFile);
+  } finally {
+    Deno.removeSync(root, { recursive: true });
+  }
+});
