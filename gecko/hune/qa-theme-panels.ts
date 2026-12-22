@@ -184,8 +184,9 @@ export async function checkThemePanels(
           "hune.theme.mode": theme,
           "browser.aboutwelcome.enabled": false,
           "hune.onboarding.done": true,
-          // Off in the QA profile; the save password request needs it, and
-          // a sign-in sent by the page's script, not typed.
+          // Turned on here (the QA profile has it off): the save password
+          // request needs it, and a sign-in sent by the page's script, not
+          // typed.
           "signon.rememberSignons": true,
           "signon.userInputRequiredToCapture.enabled": false,
         },
@@ -227,7 +228,7 @@ export async function checkThemePanels(
             rows[which] = "not shown";
             f.push(finding(
               "theme-panels",
-              `${which} panel (${theme}) did not open`,
+              `${which} panel (${theme}) was never shown`,
               "no open panel within 15 s",
               "visible bug",
             ));
@@ -284,6 +285,14 @@ export async function checkThemePanels(
         }
       } finally {
         d[theme] = rows;
+        try {
+          await chrome(
+            s,
+            `return IOUtils.remove(PathUtils.join(PathUtils.tempDir, "hune-qa-dunes.txt"), { ignoreAbsent: true });`,
+          );
+        } catch (e) {
+          rows.cleanup = `the downloaded file was not removed: ${e}`;
+        }
         await quit(s);
       }
     }
