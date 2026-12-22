@@ -36,6 +36,10 @@ on:
         description: "With endurance: minutes per browser"
         type: string
         default: "45"
+      endurance_args:
+        description: "With endurance: more arguments of perf-endurance.ts (--only hune, --prefs hune/prefs/hune.js)"
+        type: string
+        default: ""
       rounds:
         description: "Rounds per browser"
         type: string
@@ -296,6 +300,7 @@ jobs:
       HUNE_TAG: ${{ inputs.hune_tag || 'v1.0.0' }}
       HUNE_RUN: ${{ inputs.hune_run }}
       MINUTES: ${{ inputs.minutes || '45' }}
+      ENDURANCE_ARGS: ${{ inputs.endurance_args }}
       BENCH: C:\bench
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -344,8 +349,9 @@ jobs:
 
       - name: Long uptime
         run: |
-          deno run -A hune/perf-endurance.ts --hune $env:HUNE_DIR --exe "firefox=$env:FIREFOX_EXE" --minutes $env:MINUTES --out _dist/endurance
-          "## Long uptime, Hune $(if ($env:HUNE_RUN) { "run $env:HUNE_RUN" } else { $env:HUNE_TAG }) and Firefox $env:RUNTIME_VERSION, GitHub Windows runner, $env:MINUTES min each" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          $more = @($env:ENDURANCE_ARGS -split ' ' | Where-Object { $_ })
+          deno run -A hune/perf-endurance.ts --hune $env:HUNE_DIR --exe "firefox=$env:FIREFOX_EXE" --minutes $env:MINUTES --out _dist/endurance @more
+          "## Long uptime, Hune $(if ($env:HUNE_RUN) { "run $env:HUNE_RUN" } else { $env:HUNE_TAG }) and Firefox $env:RUNTIME_VERSION, GitHub Windows runner, $env:MINUTES min each $env:ENDURANCE_ARGS" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
           Get-Content _dist/endurance/results.md | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
 
       - uses: actions/upload-artifact@v7

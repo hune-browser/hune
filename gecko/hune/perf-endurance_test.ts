@@ -6,6 +6,7 @@ import {
   CSV_COLUMNS,
   growers,
   pageHtml,
+  parsePrefsJs,
   reclaimSummary,
   type Sample,
   slope,
@@ -132,6 +133,18 @@ Deno.test("endurance: moves before and after a minimisation, as medians", () => 
   assertEquals(r.switchMs, [20, 50]);
   assertEquals(r.navMs, [60, 100]);
   assertEquals(r.ctrlTMs, [8, 12]);
+});
+
+Deno.test("endurance: a prefs file gives its pref() lines, comments left out", () => {
+  assertEquals(
+    parsePrefsJs(`// pref("commented", 1);
+pref("a.b", true);
+pref("c", -3);
+  pref("d", "x \\"y\\"");
+pref('e', 1);
+pref("f", '{"k":1}');`),
+    { "a.b": true, c: -3, d: 'x "y"', f: '{"k":1}' },
+  );
 });
 
 Deno.test("endurance: pages are local and the same every run", () => {

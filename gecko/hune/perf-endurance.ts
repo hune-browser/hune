@@ -19,6 +19,7 @@
 //   deno run -A hune/perf-endurance.ts --hune <Hune folder>
 //       [--exe firefox=<firefox.exe>] [--minutes 30] [--every 3]
 //       [--idle 10] [--tabs 10] [--warmup 3] [--quick] [--out <dir>]
+//       [--prefs <json or prefs .js file, for every browser>] [--only hune,firefox]
 //
 // Pages are served by this script on 127.0.0.1 and localhost (two sites, so
 // two content processes at least); nothing reaches the network. Method and
@@ -450,13 +451,16 @@ window.__hnEndurance = {
         setTimeout(done, 60000);
         mgr.getReports((proc, path, kind, units, amount) => {
           if (proc !== "" || units !== Ci.nsIMemoryReporter.UNITS_BYTES || !path.startsWith("explicit/")) return;
-          const key = path.split("/").slice(0, 3).join("/").replace(/, id=\\d+/g, "").replace(/0x[0-9a-f]+/g, "0x");
+          // The browser window's own memory is kept deeper (realms, classes), so a
+          // growth there can be traced to the objects that hold it.
+          const depth = path.includes("browser.xhtml") ? 9 : 3;
+          const key = path.split("/").slice(0, depth).join("/").replace(/, id=\\d+/g, "").replace(/0x[0-9a-f]+/g, "0x");
           parts[key] = (parts[key] ?? 0) + amount;
         }, null, () => done(), null, false);
       });
     } catch (_) {}
     const breakdown = Object.fromEntries(Object.entries(parts)
-      .filter(([, v]) => v > 1048576).map(([k, v]) => [k, Math.round(mb(v) * 10) / 10]));
+      .filter(([k, v]) => v > (k.includes("browser.xhtml") ? 262144 : 1048576)).map(([k, v]) => [k, Math.round(mb(v) * 10) / 10]));
     // Hune only: one capture of the spaces' sync state, the work every tab
     // event schedules 750 ms later (workspacesSync.ts).
     let captureMs = null;
@@ -624,7 +628,13 @@ interface CycleOut {
 async function endure(
   bin: string,
   b: Browser,
-  opts: { minutes: number; every: number; idleSec: number; cap: number },
+  opts: {
+    minutes: number;
+    every: number;
+    idleSec: number;
+    cap: number;
+    prefs: Record<string, string | number | boolean>;
+  },
   port: number,
 ): Promise<
   { samples: Sample[]; parts: Breakdown[]; reclaim: ReclaimProbe | null }
@@ -639,7 +649,7 @@ async function endure(
   );
   const calm = `http://127.0.0.1:${port}/calm`;
   const samples: Sample[] = [];
-  const s: Session = await open(bin, b, profile);
+  const s: Session = await open(bin, b, profile, opts.prefs);
   try {
     await run(s, INSTALL);
     await sleep(5000);
@@ -762,6 +772,29 @@ async function machineLoad(): Promise<string> {
   }
 }
 
+/** The prefs a Gecko prefs file sets: its pref("name", value) lines. */
+export function parsePrefsJs(
+  text: string,
+): Record<string, string | number | boolean> {
+  const out: Record<string, string | number | boolean> = {};
+  const re =
+    /^\s*pref\(\s*("[^"]+")\s*,\s*("(?:[^"\\]|\\.)*"|'[^']*'|-?\d+|true|false)\s*\)\s*;/gm;
+  for (const m of text.matchAll(re)) {
+    const v = m[2].startsWith("'") ? JSON.stringify(m[2].slice(1, -1)) : m[2];
+    out[JSON.parse(m[1])] = JSON.parse(v);
+  }
+  return out;
+}
+
+/** --prefs: a JSON object, or a prefs file (.js) such as hune/prefs/hune.js. */
+function prefsArg(
+  value: string,
+): Record<string, string | number | boolean> {
+  if (!value) return {};
+  if (value.trim().startsWith("{")) return JSON.parse(value);
+  return parsePrefsJs(Deno.readTextFileSync(value));
+}
+
 async function main(): Promise<number> {
   const bin = arg("--hune", "");
   if (!bin) {
@@ -774,6 +807,7 @@ async function main(): Promise<number> {
     every: Number(arg("--every", quick ? "1" : "3")),
     idleSec: Number(arg("--idle", quick ? "4" : "10")),
     cap: Number(arg("--tabs", "10")),
+    prefs: prefsArg(arg("--prefs", "")),
   };
   // The first samples fill the tabs and the spaces: uptime starts after.
   const warmup = Number(arg("--warmup", String(opts.every)));
@@ -785,7 +819,10 @@ async function main(): Promise<number> {
       ...x,
       name: x.name[0].toUpperCase() + x.name.slice(1),
     })),
-  ];
+  ].filter((b) =>
+    !arg("--only", "") ||
+    arg("--only", "").toLowerCase().split(",").includes(b.name.toLowerCase())
+  );
   const server = serve();
   const all: Sample[] = [];
   const memory: Record<string, Breakdown[]> = {};

@@ -428,11 +428,12 @@ export async function open(
   bin: string,
   b: Browser,
   profile: string,
+  extra: Record<string, string | number | boolean> = {},
 ): Promise<Session> {
   const s = await start(bin, {
     profile,
     exe: b.exe,
-    prefs: prefsOf(b),
+    prefs: { ...prefsOf(b), ...extra },
     coldStart: false,
   });
   await s.m.send("WebDriver:SetTimeouts", { script: 600_000 });
