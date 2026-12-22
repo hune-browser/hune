@@ -306,6 +306,7 @@ export function onFinalUIStartup(): void {
 }
 
 async function openReleaseNotesInRecentWindow(): Promise<void> {
+  if (RELEASE_NOTES_URL === null) return;
   const { SessionStore } = await ChromeUtils.importESModule(
     "moz-src:///browser/components/sessionstore/SessionStore.sys.mjs",
   );
@@ -385,6 +386,7 @@ async function openReleaseNotesInRecentWindow(): Promise<void> {
 }
 
 function showReleaseNotesChoice(): void {
+  if (RELEASE_NOTES_URL === null) return;
   if (
     !shouldShowReleaseNotesChoice(
       Services.prefs.getStringPref(RELEASE_NOTES_PREFS.audience, "existing"),

@@ -3533,3 +3533,35 @@ while it happens. Decisions in `docs/auto-update.md`.
 ## 2026-12-21 15:18 — release: 1.0.3
 
 - `deno task release`: hune/version.json 1.0.3, CHANGELOG.md, tag `v1.0.3` (first rollout 100 %).
+
+## 2026-12-22 — Floorp v12.21.6 (#173), branch `upstream/floorp-12.21.6-104`
+
+- **Signal**: `hune/upstream.ts status` on `main` (1.0.3, exit 10): Floorp
+  v12.21.5 pinned, v12.21.6 latest; runtime daily-1237 (Firefox 162.0.1),
+  newest Floorp-Runtime daily-1246, not locked by Floorp; Firefox latest
+  162.0.2.
+- **162.0.2: no MFSA.** Mozilla's known vulnerabilities page for Firefox
+  (read 2026-12-22) lists nothing after MFSA 2026-142 (fixed in 162.0.1):
+  162.0.2 is a stability release. Nothing to ship for it; no Floorp runtime
+  carries it (the Windows `application.ini` of daily-1244 and daily-1246,
+  the newest builds with one, both say 162.0.1), and Hune does not relock ahead of a Floorp release
+  (`docs/upstream.md`, "Check", step 1). #173 stays open until one does.
+- **Floorp v12.21.6** (commit `826d753e`, equal to `git ls-remote`) locks
+  daily-1240 (Firefox 162.0.1, build 20261216073925): "Use the verified PGO
+  build of Firefox 162.0.1" (Floorp pull request 3337), so the PGO that
+  daily-1237 lacked is back. Same Firefox as 1.0.3, so the language packs
+  stay 162.0.1.
+- Redone from `main` (draft pull request #222, 40 commits behind, closed):
+  `update v12.21.6 --write`: take 130, delete 2, merged 4, conflict 5.
+  - `floorp-runtime.lock.json`, `tools/src/runtime_lock.test.ts`: Floorp's
+    files byte for byte (`git diff --no-index` empty); the `TOUCHED.md` row
+    for the early relock is gone.
+  - `bridge/startup/src/about-preferences.ts`: Floorp's structure (listeners
+    removed on unload), Hune's handler `applyFloorpStartWarningTexts`.
+  - `NoranekoStartup.sys.mts`: Hune's empty `RELEASE_NOTES_URL` kept,
+    Floorp's `releaseNotesUrl` import dropped.
+  - `FloorpRemoteNotificationService.sys.mts`: Hune's feed URL and cache
+    file kept, the `notificationFeedUrl` import dropped. Floorp's
+    snapshot-channel history pref is renamed by a new prefix
+    (`floorp.notifications.history.v2`); `floorp.desktop` (a Linux template
+    name) joins the kept file names (`rename.json`).
