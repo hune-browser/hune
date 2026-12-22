@@ -4,6 +4,11 @@
 
 /* ------------------------------------------------------------ panels and menus */
 
+/* A <select>'s list is a menupopup too, with the page's colour scheme and
+   fonts set inline. Firefox creates it as <menulist id="ContentSelectDropdown">
+   holding <menupopup id="ContentSelectDropdownPopup"> (SelectParent.sys.mjs of
+   the runtime), and it is that popup id the rules leave out (#156). The
+   :where() keeps their specificity as it was. */
 :root[hune-theme] menupopup:where(:not(#ContentSelectDropdownPopup)),
 :root[hune-theme] panel {
   --panel-background: var(--hune-popup) !important;
