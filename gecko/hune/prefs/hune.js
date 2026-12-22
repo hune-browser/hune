@@ -52,6 +52,10 @@ pref("hune.update.enabled", true);
 // user says yes (a large download, metered connections; #132). true: it
 // downloads in the background as soon as it finds one.
 pref("hune.update.auto", false);
+// Set by Hune: the version the user said yes to ("Download and update"). The
+// files already staged are checked again at the next launch (and the
+// missing ones fetched) without asking a second time; another version asks.
+pref("hune.update.accepted", "");
 pref("hune.update.manifest", "https://github.com/hune-browser/hune/releases/latest/download/hune-release.json");
 // Update server (https, ends with /): when set, the manifest, the zip and
 // the per-file set (files/<sha256>.gz) are read from it instead, and only

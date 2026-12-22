@@ -166,6 +166,7 @@ async function check(
   release: ReleaseBody,
   prefs: Record<string, string | boolean>,
   after?: (updater: Updater, run: Run) => Promise<void>,
+  lenient = false,
 ): Promise<Run & { status: string }> {
   const dir = Deno.makeTempDirSync({ prefix: "hune-update-check-" });
   const realFetch = globalThis.fetch;
@@ -182,7 +183,9 @@ async function check(
     console.error = (...a: unknown[]) => run.errors.push(a.join(" "));
     console.info = () => {};
     const updater = await loadUpdater(dir, k.pub);
-    await updater.check().catch(() => {});
+    await updater.check().catch((e) => {
+      if (!lenient) throw e;
+    });
     await after?.(updater, run);
     return { ...run, status: updater.state.status };
   } finally {
@@ -247,7 +250,12 @@ Deno.test("#132 a newer release is offered and nothing is downloaded before the 
   assertEquals(asked.status, "failed");
 
   // Download updates without asking: no offer, the download starts at once.
-  const auto = await check(release, { "hune.update.auto": true });
+  const auto = await check(
+    release,
+    { "hune.update.auto": true },
+    undefined,
+    true,
+  );
   assert(auto.fetched.length > 1, "automatic download starts by itself");
   assert(auto.status !== "offered");
 });
@@ -267,4 +275,24 @@ Deno.test("#132 a security release stays flagged while it waits for the yes", as
     assertEquals(run.fetched.length, 1);
     return Promise.resolve();
   });
+});
+
+Deno.test("#132 a version the user said yes to is not asked again at the next launch", async () => {
+  const release = body("1.1.0", SEQ, 100);
+  const accepted = await check(
+    release,
+    { "hune.update.accepted": "1.1.0" },
+    undefined,
+    true,
+  );
+  assert(accepted.status !== "offered", "already accepted");
+  assert(accepted.fetched.length > 1, "it goes on: staged files are checked");
+  // Another version asks again.
+  const other = await check(release, { "hune.update.accepted": "1.0.9" });
+  assertEquals(other.status, "offered");
+  // The yes is remembered.
+  await check(release, {}, async (updater, run) => {
+    await updater.accept();
+    assertEquals(run.prefs.get("hune.update.accepted"), "1.1.0");
+  }, true);
 });

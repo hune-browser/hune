@@ -75,7 +75,9 @@ on top and why.
    it" as soon as a release is offered; "Later" hides the card until the
    next launch and the entry stays. Settings > General > Updates has
    "Download updates without asking" (`hune.update.auto`, off by default):
-   on, the offer step is skipped and the download starts by itself;
+   on, the offer step is skipped and the download starts by itself; the yes
+   is kept per version (`hune.update.accepted`), so the staged files are
+   checked again at the next launch without asking a second time;
    "Check for updates automatically" (`hune.update.enabled`) off checks
    nothing. After the yes the card says "Downloading", and only the files
    that differ from the install folder are fetched (next section).

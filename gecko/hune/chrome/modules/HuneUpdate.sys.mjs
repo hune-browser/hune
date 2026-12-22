@@ -92,6 +92,8 @@ const TAG = "[hune-update]";
 const PREF_ENABLED = "hune.update.enabled";
 /** true: download at once; false (default): ask first ("offered"). */
 const PREF_AUTO = "hune.update.auto";
+/** The version the user said yes to: asked once, not again at each launch. */
+const PREF_ACCEPTED = "hune.update.accepted";
 const PREF_MANIFEST = "hune.update.manifest";
 const PREF_PAGE = "hune.update.page";
 const PREF_BASE = "hune.update.baseUrl";
@@ -784,6 +786,7 @@ export const HuneUpdate = {
     }
     const { ctx } = offer;
     offer = null;
+    Services.prefs.setStringPref(PREF_ACCEPTED, ctx.body.version);
     dismissed = false;
     running = this._install(ctx).catch((e) => fail(`update failed: ${e}`))
       .finally(() => {
@@ -975,7 +978,9 @@ export const HuneUpdate = {
     // Nothing is downloaded before the user says yes, unless they chose
     // to download updates without asking. A copy already downloaded and
     // checked needs no download: it is ready as it is.
-    if (reason && !Services.prefs.getBoolPref(PREF_AUTO, false)) {
+    const asked = Services.prefs.getBoolPref(PREF_AUTO, false) ||
+      Services.prefs.getStringPref(PREF_ACCEPTED, "") === body.version;
+    if (reason && !asked) {
       Object.assign(state, {
         status: "offered",
         security: isSecurityRelease(body),
