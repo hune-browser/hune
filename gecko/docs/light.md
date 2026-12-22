@@ -1136,3 +1136,139 @@ No pref changed, no feature removed, no Floorp file touched beyond the two
    open the profile at profiler.firefox.com, select the range from first
    paint to the page load, filter `noraneko`: workspaces Sync (#3) and the
    feature inits (#4) are the two items worth a change after v1.
+
+## Long uptime (2026-12-22, issues #203 and #270)
+
+Question (Thomas, 2026-12-22): Hune seems to lose speed when it has been
+open for a long time. Does anything grow or slow down with uptime, and is it
+Hune's layer or the engine?
+
+### Method
+
+`hune/perf-endurance.ts`: an accelerated day of use on a throwaway profile,
+headless, local pages only (served by the script on `127.0.0.1` and
+`localhost`, so two sites and their processes). One cycle: three tabs opened
+in the background, four navigations and one Back in the selected tab, up to
+five tab switches, two background tabs put to sleep (`discardBrowser`) and
+one woken, the oldest tabs closed past 10 per space (awake ones first, so
+sleeping tabs pile up), and on Hune a space switch every third cycle. About
+40 cycles a minute: an hour of the bench is about 7 000 tabs opened and
+closed and 9 000 navigations. Every 3 minutes, after a 10 s idle pause on a
+calm page: memory per process as is and after a full GC and memory
+minimisation ("floor"), threads, Windows handles, CPU over the pause, ghost
+windows, nodes of the browser window, the parent's memory by reporter (the
+browser window's in detail), the median latencies of the cycles since the
+last sample (tab switch to `TabSwitchDone`, wake to the page loaded,
+navigation to the page loaded) and one Ctrl+T and one new tab. At the end,
+the same moves just before and just after a memory minimisation (what
+Hune's idle reclaim does after 5 minutes away). CSV, JSON and a table per
+run; a metric "grows" when the median of the last third of the samples
+passes the first third's by both of its bounds (`GROWTH`).
+
+Run on a quiet GitHub Windows runner: Actions, "Browser bench", `endurance`
+(`minutes`, `endurance_args`, several runs in one job separated by `;`),
+with Firefox of Hune's own runtime (162.0.1) as the same-engine reference.
+`--prefs hune/prefs/hune.js` runs Firefox with Hune's settings (what is
+left is Hune's layer), `--prefs '{...}'` a group of them, `--only`,
+`--spaces off`. Machine load is written next to every run.
+
+### Results (runner, Hune 1.0.3 against Firefox 162.0.1)
+
+Run 51120321580, 45 minutes each, machine load 0 to 6 % before and after
+each. Start: first sample after the 3-minute warm-up; end: last sample;
+medians of the first and last thirds in the trend.
+
+| Metric | Hune start | Hune end | Hune per hour | Firefox start | Firefox end | Firefox per hour |
+| --- | --- | --- | --- | --- | --- | --- |
+| Memory floor, all processes (MB) | 547 | 571 | +45 | 491 | 504 | +26 |
+| Memory floor, parent (MB) | 397 | 420 | +45 | 358 | 370 | +24 |
+| Browser window's own memory (MB) | 15.4 | 27.9 | +17 | 9.3 | 9.3 | 0 |
+| Ghost windows | 0 | 0 | 0 | 0 | 0 | 0 |
+| Browser window nodes | 2495 | 2495 | 0 | 2023 | 2023 | 0 |
+| Threads, all processes | 209 | 205 | flat | 234 | 229 | flat |
+| Windows handles | 3128 | 3124 | flat | 2893 | 2889 | flat |
+| CPU over the idle pause (% of a core) | 2.8 | 2.4 | flat | 2.1 | 1.8 | flat |
+| Tab switch (ms) | 19.2 | 21.1 | flat | 24.0 | 22.6 | flat |
+| Sleeping tab wake (ms) | 143 | 144 | flat | 50 | 50 | flat |
+| Navigation (ms) | 105 | 106 | flat | 42 | 42 | flat |
+| Ctrl+T (ms) | 8.9 | 8.9 | flat | 10.8 | 10.8 | flat |
+| New tab (ms) | 71 | 69 | flat | 80 | 78 | flat |
+
+Cycles: Hune 1 661, Firefox 2 677 (its navigations and wakes are faster,
+below). Processes: 9 and 10. Both memory floors also gain from
+`storage/sqlite` (history written by the navigations: +6 MB Hune, +8 MB
+Firefox): expected, and bounded by Places' expiration.
+
+A 60-minute Hune run (51150157905, load 1 to 2 %) gives the same: nothing
+slows down, the parent's floor gains 30 MB an hour, and the browser window
+grows 15.5 to 27.6 MB, linearly with the cycles (`dom/orphan-nodes` 1.2 to
+10.6 MB: nodes no longer in the document but still alive; about 4.6 KB per
+cycle; JS `XULElement`, `HTMLElement` and `Array` objects of the window grow
+with them). Hune with one space (51165130398, 15 min): the same growth,
+slower (+1.5 MB in 12 minutes). Firefox 162 with all of Hune's prefs (same
+run): the window stays flat (9.7 to 9.8 MB), so that growth is Hune's layer
+(its features or Floorp's), not its settings.
+
+On Thomas's PC (Hune 1.0.3, 30 minutes, 663 cycles, load 53 to 74 %: no
+latency figure from it), the counts agree: no ghost window, nodes, threads
+and handles flat, floor +6 MB (history).
+
+### What the code reading found
+
+- Every listener, observer and timer of Hune's long-lived features
+  (`browser-features/chrome/common/hune-*`, `chrome/modules/`) is added
+  once per window and removed in its cleanup; the only listeners added
+  repeatedly are on elements they create, or `{ once: true }`. Maps keyed
+  by tabs or browsers are `WeakMap`s and `WeakSet`s (`hune-pages`,
+  `hune-zoom`, `hune-tabs`, Floorp's `workspacesSync.ts`). Periodic work:
+  the 10-minute day relabel and the 60 s idle reclaim poll; the app menu's
+  2 s memory figure and Glance's 0.5 s title only while they are open.
+- Floorp's spaces Sync (`FloorpWorkspacesSync.sys.mts`) keeps every closed
+  tab of a synced space (marked deleted, with its address and title) until
+  an upload to Firefox Sync succeeds, which never happens in Hune (accounts
+  off by policy), and serialises the whole state on every capture and every
+  close. It only applies to spaces opted into Sync: measured, the state file
+  (`hune-workspaces-sync-v2.json`) is never written and one capture takes
+  0.4 ms, flat over the hour. Nothing to fix while Sync stays off; to fix
+  before Sync is ever offered (the closed tabs' addresses would also stay on
+  disk after history is cleared).
+
+### Verdict
+
+1. **Stable.** Over an accelerated hour (about 7 000 tabs opened and
+   closed), nothing in Hune slows down: tab switch, wake, navigation, Ctrl+T
+   and new tab are flat, as are threads, handles, ghost windows and idle
+   CPU, as in Firefox on the same engine.
+2. **One slow growth, Hune's:** the browser window keeps about 1.7 KB per
+   tab closed (detached nodes), 12 MB in the hour of the bench. In real use
+   (a few hundred tabs closed a day) that is under 1 MB a day: not what
+   makes Hune feel slower, but a leak to close. Not pinned yet: a heap
+   snapshot shows no JavaScript path to the kept tabs (they are held from
+   native code), and a short test that closes tabs before they load keeps
+   them in plain Firefox too, so the cause needs the bench itself, with
+   Hune's features turned off in halves (`--prefs` with
+   `hune.features.enabled`).
+3. **What does cost, from the start and not with uptime:** a sleeping tab
+   wakes in 143 ms against 50 for Firefox, and a navigation takes 105 ms
+   against 42, on the same pages and engine. Firefox with all of Hune's
+   prefs gives 130 and 105 (51165130398): the settings, not the layer. By
+   group (51173456032, 6 minutes each, Firefox 162): privacy and tracking
+   (14 prefs), HTTPS-only (2), network (13): no change; **process prelaunch
+   (`dom.ipc.processPrelaunch.fission.number` 1, Firefox 3)**: wake 52 to
+   95 ms, navigation 44 to 74 ms, about 20 % fewer cycles in the same time,
+   and 2 content processes and about 60 MB less (total as is 636 to 574
+   MB; floors equal). The rest of the gap is in the other prefs (not split
+   yet). This is the "smart cache" worth having: spare processes ready for
+   the next site or the next wake. Keeping 2 or 3 spares instead of 1 is a
+   memory trade-off and a behaviour change: for Thomas to decide, after the
+   same bench on 2 and on his PC.
+4. **Idle reclaim** (`hune.memory.idleReclaim`, a memory minimisation after
+   5 minutes away): the moves just after a minimisation are not slower in a
+   way that repeats (navigation 46 to 70, 86 to 50, 110 to 93 ms over three
+   runs; Firefox the same order): nothing to change.
+
+Not covered: real sites (ads, video, heavy scripts), days of uptime, a
+visible window (#184: the stutter needs a window, not headless), GPU
+memory. The 8 to 24 hour run on Thomas's PC stays to do (#203), with the
+same tool: `deno run -A hune/perf-endurance.ts --hune <Hune> --minutes 480
+--every 15`.
