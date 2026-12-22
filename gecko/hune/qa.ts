@@ -347,6 +347,12 @@
 //               day and night: docked at the bottom of the page across
 //               its width (never floating over it), a 30 px field, options
 //               as pills, the matches in Hune's dusk; shots.
+//   theme-errors  the error pages and the last about: pages wear Hune's
+//               design (hune/qa-theme-errors.ts), day and night: a refused
+//               connection and the crashed tab's page at 22 % of the
+//               height under the gust line, buttons on the left;
+//               about:about, about:processes, about:policies in Hune's
+//               type; shots.
 //   video-click  one click is one click (issue #196, hune/qa-click.ts), real
 //               Windows clicks on CI: single clicks on a div and a playing
 //               video, each toggling full screen on dblclick as YouTube
@@ -648,6 +654,7 @@ import {
 import { checkThemeDialogs } from "./qa-theme-dialogs.ts";
 import { checkThemePanels } from "./qa-theme-panels.ts";
 import { checkThemeNotices } from "./qa-theme-notices.ts";
+import { checkThemeErrors } from "./qa-theme-errors.ts";
 import { checkUpdatePopup } from "./qa-update.ts";
 import { checkNotices } from "./qa-notices.ts";
 import { checkFullscreenNotice } from "./qa-fullscreen.ts";
@@ -712,6 +719,7 @@ export * from "./qa-rc19.ts";
 export * from "./qa-theme-dialogs.ts";
 export * from "./qa-theme-panels.ts";
 export * from "./qa-theme-notices.ts";
+export * from "./qa-theme-errors.ts";
 export * from "./qa-update.ts";
 export * from "./qa-notices.ts";
 export * from "./qa-fullscreen.ts";
@@ -1130,6 +1138,7 @@ async function main(): Promise<void> {
     await go("theme-dialogs", (d, f) => checkThemeDialogs(bin, d, f));
     await go("theme-panels", (d, f) => checkThemePanels(bin, d, f));
     await go("theme-notices", (d, f) => checkThemeNotices(bin, d, f));
+    await go("theme-errors", (d, f) => checkThemeErrors(bin, d, f));
     await go("video-click", (d, f) => checkVideoClick(bin, d, f));
     await go("update-popup", (d, f) => checkUpdatePopup(bin, d, f));
     await go("notices", (d, f) => checkNotices(bin, d, f));
