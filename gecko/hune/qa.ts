@@ -163,6 +163,10 @@
 //   spaces-windows  closing one of two windows moves its tabs, each in its
 //               space, into the window that stays; private tabs never move;
 //               nothing lost or doubled after a restart (hune/qa-spaces.ts).
+//   space-signin  spaces with their own cookies (UX page 14): the tour's
+//               space isolated like "+", a sign-in noted for its space, the
+//               offer under the sign-in field and in the site panel, a moved
+//               tab reopened in its new space's cookies (hune/qa-signin.ts).
 //   newtab-links five pages visited once each, with no bookmark, all show as
 //               recent links (RC2 test, defect G, hune/qa-newtab-page.ts).
 //   space-tint  by day each space colour tints the frame visibly and in its
@@ -589,6 +593,7 @@ import {
   checkSpacesWindows,
   checkSpaceTint,
 } from "./qa-spaces.ts";
+import { checkSpaceSignin } from "./qa-signin.ts";
 import { checkSitePanelHttp } from "./qa-site.ts";
 import { checkSiteTools } from "./qa-sitetools.ts";
 import {
@@ -1025,6 +1030,7 @@ async function main(): Promise<void> {
     );
     await go("spaces-locale", (d, f) => checkSpacesLocale(bin, d, f));
     await go("spaces-windows", (d, f) => checkSpacesWindows(bin, d, f));
+    await go("space-signin", (d, f) => checkSpaceSignin(bin, d, f));
     await go("spaces-switcher", (d, f) => checkSpacesSwitcher(bin, d, f));
     await go("space-tint", (d, f) => checkSpaceTint(bin, d, f));
     await go("layout-menu", (d, f) => checkLayoutMenu(bin, d, f));

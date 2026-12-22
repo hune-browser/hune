@@ -505,6 +505,16 @@ pref("hune.newtab.weather.city", "");
 // New spaces get their own container (own cookies and sign-ins); the space
 // dialog can pick another one or none (Thomas, 2026-12-03).
 pref("hune.spaces.ownContainer", true);
+// "Signed in from Work · Open there" (UX page 14, Thomas, 2026-12-22): Hune
+// notes "this site, this space" when a sign-in form is sent and offers that
+// space in the list under a sign-in field of a space with other cookies.
+// Settings > Tabs and spaces.
+pref("hune.spaces.signinOffer", true);
+// Its notes, JSON: site, space id and time only, on this device, cleared with
+// history or site data, a deleted space or the switch turned off.
+pref("hune.spaces.signinNotes", "[]");
+// The sites the user chose "Don't offer for this site" for, JSON.
+pref("hune.spaces.signinIgnored", "[]");
 // Videos and spaces (Thomas, 2026-12-05, bugs-coeur B7), both switches in
 // Settings > Tabs. Switching space pauses the videos playing in the space
 // left; music and picture-in-picture keep playing (hune-media).

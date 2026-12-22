@@ -970,11 +970,19 @@ function sendSpaces(
     tabs = tabsForRoom(tabs, new Set(specs.map((s) => s.name)));
   }
   if (toSend.length) {
+    const names = toSend.map((s) => s.name);
+    // The spaces that receive imported tabs keep the shared cookies: the
+    // sign-ins imported with the tabs are there (hune-spaces, UX 14-5).
+    const shared = names.filter((n) => tabs.some((t) => t.space === n));
     win.dispatchEvent(
       new win.CustomEvent(SPACES_EVENT, {
-        detail: append
-          ? JSON.stringify({ append: true, names: toSend.map((s) => s.name) })
-          : JSON.stringify(toSend.map((s) => s.name)),
+        detail: append || shared.length
+          ? JSON.stringify({
+            ...(append ? { append: true } : {}),
+            names,
+            ...(shared.length ? { shared } : {}),
+          })
+          : JSON.stringify(names),
       }),
     );
     if (toSend.some((s) => s.color || s.icon)) keepLooks(win, toSend);

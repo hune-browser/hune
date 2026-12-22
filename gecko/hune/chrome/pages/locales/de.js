@@ -210,6 +210,16 @@ globalThis.HuneLocales.de = {
   "Customise this page": "Diese Seite anpassen",
   "Duplicate Tab": "Tab duplizieren",
   "Each new space has its own cookies": "Jeder neue Bereich hat eigene Cookies",
+  "Offer the space where I'm already signed in":
+    "Den Bereich anbieten, in dem ich schon angemeldet bin",
+  "In the list under a sign-in field, in spaces with their own cookies. Hune keeps only the site and the space, on this device.":
+    "In der Liste unter einem Anmeldefeld, in Bereichen mit eigenen Cookies. Hune behält nur die Website und den Bereich, auf diesem Gerät.",
+  "Sites not offered":
+    "Nicht angebotene Websites",
+  "The sites where you chose “Don't offer for this site”.":
+    "Die Websites, bei denen du „Für diese Website nicht mehr anbieten“ gewählt hast.",
+  "Offer again":
+    "Wieder anbieten",
   "Email Image…": "Grafik per E-Mail senden…",
   "Fog": "Nebel",
   "Folded folders sleep": "Eingeklappte Ordner schlafen",

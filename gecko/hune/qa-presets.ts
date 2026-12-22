@@ -82,6 +82,7 @@ export const ALL_CHECKS = [
   "sleeping-tabs",
   "spaces-locale",
   "spaces-windows",
+  "space-signin",
   "site-panel-http",
   "site-tools",
   "compact-key",

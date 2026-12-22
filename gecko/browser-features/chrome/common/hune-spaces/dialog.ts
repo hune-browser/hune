@@ -75,6 +75,8 @@ export interface SpaceCardOptions {
   look: SpaceLook;
   /** What has the focus when the card opens: the name (default) or the icons. */
   focus?: "name" | "icon";
+  /** Editing: whether the space has its own cookies (said, not changed). */
+  ownCookies?: boolean;
 }
 
 /** An SVG of one of Hune's icons. */
@@ -442,6 +444,36 @@ export function openSpaceCard(
     );
     own.append(ownBox, ownText);
 
+    // Editing (UX 14-5): the card says which cookies the space uses. A
+    // space keeps the cookies it was made with: changing them would move
+    // neither its cookies nor its tabs.
+    const cookiesLine = h(doc, "div", "hsc-own hsc-own-read");
+    cookiesLine.id = "hune-space-card-cookies";
+    const cookiesText = h(doc, "span");
+    cookiesText.append(
+      h(
+        doc,
+        "strong",
+        "",
+        options.ownCookies
+          ? tr("Its own cookies and sign-ins")
+          : tr("Cookies and sign-ins shared"),
+      ),
+      h(
+        doc,
+        "span",
+        "hsc-hint",
+        options.ownCookies
+          ? tr(
+            "Sites in this space do not see the others' sessions. Chosen when the space was made.",
+          )
+          : tr(
+            "Sites in this space see the sessions of the other spaces that share them. Chosen when the space was made.",
+          ),
+      ),
+    );
+    cookiesLine.append(cookiesText);
+
     const actions = h(doc, "div", "hsc-actions");
     const cancel = h(doc, "button", "hsc-cancel", tr("Cancel"));
     cancel.type = "button";
@@ -469,7 +501,7 @@ export function openSpaceCard(
       angleRow,
       preview,
     );
-    if (options.mode === "create") card.append(own);
+    card.append(options.mode === "create" ? own : cookiesLine);
     card.append(actions);
     overlay.append(card);
 

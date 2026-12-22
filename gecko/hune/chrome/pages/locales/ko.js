@@ -209,6 +209,16 @@ globalThis.HuneLocales.ko = {
   "Customise this page": "이 페이지 맞춤 설정",
   "Duplicate Tab": "탭 복제",
   "Each new space has its own cookies": "새 공간마다 별도의 쿠키 사용",
+  "Offer the space where I'm already signed in":
+    "이미 로그인한 공간 제안",
+  "In the list under a sign-in field, in spaces with their own cookies. Hune keeps only the site and the space, on this device.":
+    "로그인 칸 아래 목록에서, 자체 쿠키가 있는 공간에서만. Hune은 사이트와 공간만 이 기기에 보관합니다.",
+  "Sites not offered":
+    "제안하지 않는 사이트",
+  "The sites where you chose “Don't offer for this site”.":
+    "“이 사이트에는 제안하지 않기”를 선택한 사이트입니다.",
+  "Offer again":
+    "다시 제안",
   "Email Image…": "이미지 이메일로 보내기…",
   "Fog": "안개",
   "Folded folders sleep": "접힌 폴더는 절전",

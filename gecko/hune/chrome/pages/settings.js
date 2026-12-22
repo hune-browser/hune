@@ -885,6 +885,24 @@
               keywords: "workspaces containers accounts cookies",
             },
             {
+              kind: "toggle",
+              label: "Offer the space where I'm already signed in",
+              hint: "In the list under a sign-in field, in spaces with their own cookies. Hune keeps only the site and the space, on this device.",
+              pref: "hune.spaces.signinOffer",
+              fallback: true,
+              keywords: "sign in login account cookies containers workspaces",
+            },
+            {
+              kind: "custom",
+              stack: true,
+              label: "Sites not offered",
+              hint: "The sites where you chose “Don't offer for this site”.",
+              render: renderSigninIgnored,
+              enabled: () => prefs.getBoolPref("hune.spaces.signinOffer", true),
+              watch: ["hune.spaces.signinOffer"],
+              keywords: "sign in login ignored sites",
+            },
+            {
               kind: "custom",
               label: "Reset spaces",
               hint: "Puts the spaces back as on a first start. Your tabs stay open.",
@@ -1638,6 +1656,51 @@
   }
 
   /** Resets the spaces (the workspaces feature listens for the topic). */
+  /** The sites the sign-in offer leaves alone, each with "Offer again". */
+  function renderSigninIgnored(box) {
+    const PREF = "hune.spaces.signinIgnored";
+    const read = () => {
+      try {
+        const v = JSON.parse(prefs.getStringPref(PREF, "[]"));
+        return Array.isArray(v) ? v.filter((x) => typeof x === "string" && x) : [];
+      } catch (_) {
+        return [];
+      }
+    };
+    const list = document.createElement("div");
+    list.className = "signin-ignored";
+    const draw = () => {
+      const sites = read();
+      if (!sites.length) {
+        const none = document.createElement("span");
+        none.className = "state";
+        none.textContent = t("None");
+        list.replaceChildren(none);
+        return;
+      }
+      list.replaceChildren(...sites.map((site) => {
+        const row = document.createElement("div");
+        row.className = "signin-site";
+        const name = document.createElement("span");
+        name.textContent = site;
+        const again = document.createElement("button");
+        again.className = "btn sm";
+        again.textContent = t("Offer again");
+        again.setAttribute("aria-label", `${t("Offer again")}: ${site}`);
+        again.addEventListener("click", () => {
+          prefs.setStringPref(PREF, JSON.stringify(read().filter((x) => x !== site)));
+        });
+        row.append(name, again);
+        return row;
+      }));
+    };
+    draw();
+    const observer = { observe: draw };
+    prefs.addObserver(PREF, observer);
+    addEventListener("unload", () => prefs.removeObserver(PREF, observer));
+    box.append(list);
+  }
+
   function renderResetSpaces(box) {
     const state = document.createElement("span");
     state.className = "state";

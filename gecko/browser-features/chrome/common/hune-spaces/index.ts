@@ -55,6 +55,8 @@ import {
 import { glowOf, iconSvg, openSpaceCard } from "./dialog.ts";
 import { applySpacesPlan, parseSetupEvent, planSpaces } from "./setup.ts";
 import { takeClosedWindows } from "./windows.ts";
+import { pruneNotes, watchSignins } from "./signin-ui.ts";
+import { watchTabMoves } from "./move.ts";
 
 function renameSpace(id: string, name: string): void {
   setWorkspacesDataStore("data", (prev) => {
@@ -213,11 +215,17 @@ type SpacesService = NonNullable<ReturnType<typeof Workspaces.getCtx>>;
  * spaces rename the first space and create the others; appended spaces (an
  * import) only create the missing names, up to six, and leave the existing
  * spaces, their looks and the selected space as they are.
+ *
+ * A space created here gets its own cookies like one made with "+" (the
+ * same setting, UX 14-5), except a space that receives imported tabs
+ * (`shared`): the sign-ins imported with them are in the shared cookies.
+ * An existing space keeps its cookies.
  */
 function setupSpaces(
   names: string[],
   service: SpacesService | null,
   append = false,
+  shared: readonly string[] = [],
 ): void {
   if (!service || names.length === 0) return;
   // Names that match a purpose (Work, Studies...) get its look.
@@ -238,7 +246,14 @@ function setupSpaces(
         map.set(id, { ...ws, name });
         return map as unknown as typeof prev;
       }),
-    create: (name) => service.createWorkspace(name),
+    create: (name) => {
+      const id = service.createWorkspace(name);
+      if (!shared.includes(name)) {
+        ownContainer(id, undefined, lookByName(name)?.color);
+        reopenInContainer(id);
+      }
+      return id;
+    },
     // The plan keeps the ids as plain strings; the store's are branded.
     select: (id) =>
       service.changeWorkspace(
@@ -468,6 +483,7 @@ export default class HuneSpaces extends NoraComponentBase {
         name: current.name,
         look: lookOf(readLooks(), id),
         focus,
+        ownCookies: containerOfSpace(id) > 0,
       });
       if (!result) return;
       renameSpace(id, result.name);
@@ -659,7 +675,7 @@ export default class HuneSpaces extends NoraComponentBase {
           String((e as CustomEvent).detail ?? "[]"),
         );
         if (!setup) return;
-        setupSpaces(setup.names, ctx(), setup.append);
+        setupSpaces(setup.names, ctx(), setup.append, setup.shared);
       } catch (err) {
         console.error("[HuneSpaces] setup", err);
       }
@@ -692,8 +708,27 @@ export default class HuneSpaces extends NoraComponentBase {
       () => enabled() ? selectedWorkspaceID() : null,
     );
 
+    // UX page 14: where the user signed in, and tabs moved to a space with
+    // other cookies.
+    const stopSignins = watchSignins(window);
+    const stopMoves = watchTabMoves(window, ctx);
+    const disposeNotes = createRoot((dispose) => {
+      createEffect(() => {
+        void workspacesDataStore.order.length;
+        try {
+          pruneNotes();
+        } catch (e) {
+          console.error("[HuneSpaces] sign-in notes", e);
+        }
+      });
+      return dispose;
+    });
+
     onCleanup(() => {
       stopTaking();
+      stopSignins();
+      stopMoves();
+      disposeNotes();
       globalThis.removeEventListener("TabSelect", onTabSelect);
       globalThis.removeEventListener(SPACES_SETUP_EVENT, onSetup);
       globalThis.removeEventListener(EDIT_EVENT, onEditRequest);

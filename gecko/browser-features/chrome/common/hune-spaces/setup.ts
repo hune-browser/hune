@@ -121,12 +121,13 @@ export function applySpacesPlan<Look>(
 
 /**
  * The names and the mode of a "hune-spaces-setup" event: a plain list (the
- * tour's first spaces) or { append: true, names } (an import's spaces).
- * null for anything else.
+ * tour's first spaces) or { append, names, shared } (an import's spaces;
+ * `shared`: the names that receive imported tabs, which keep the shared
+ * cookies their sign-ins came with). null for anything else.
  */
 export function parseSetupEvent(
   detail: string,
-): { names: string[]; append: boolean } | null {
+): { names: string[]; append: boolean; shared: string[] } | null {
   let raw: unknown;
   try {
     raw = JSON.parse(detail);
@@ -135,11 +136,14 @@ export function parseSetupEvent(
   }
   const record = Array.isArray(raw)
     ? null
-    : raw as { append?: unknown; names?: unknown } | null;
+    : raw as { append?: unknown; names?: unknown; shared?: unknown } | null;
   const list = Array.isArray(raw) ? raw : record?.names;
   if (!Array.isArray(list)) return null;
   return {
     names: list.map(String).filter(Boolean).slice(0, MAX_SPACES),
     append: record?.append === true,
+    shared: Array.isArray(record?.shared)
+      ? (record.shared as unknown[]).map(String).filter(Boolean)
+      : [],
   };
 }

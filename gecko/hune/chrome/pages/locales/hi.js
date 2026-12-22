@@ -210,6 +210,16 @@ globalThis.HuneLocales.hi = {
   "Customise this page": "इस पेज को कस्टमाइज़ करें",
   "Duplicate Tab": "टैब की प्रतिलिपि बनाएँ",
   "Each new space has its own cookies": "हर नए स्पेस की अपनी कुकीज़ होती हैं",
+  "Offer the space where I'm already signed in":
+    "वह स्पेस सुझाएँ जहाँ मैं पहले से साइन इन हूँ",
+  "In the list under a sign-in field, in spaces with their own cookies. Hune keeps only the site and the space, on this device.":
+    "साइन-इन फ़ील्ड के नीचे की सूची में, अपनी कुकीज़ वाले स्पेस में। Hune केवल साइट और स्पेस इसी डिवाइस पर रखता है।",
+  "Sites not offered":
+    "जिन साइटों के लिए नहीं सुझाया जाता",
+  "The sites where you chose “Don't offer for this site”.":
+    "वे साइटें जहाँ आपने “इस साइट के लिए न सुझाएँ” चुना।",
+  "Offer again":
+    "फिर से सुझाएँ",
   "Email Image…": "छवि ईमेल करें…",
   "Fog": "कोहरा",
   "Folded folders sleep": "मोड़े गए फ़ोल्डर स्लीप में जाते हैं",
