@@ -446,11 +446,12 @@ export function openSpaceCard(
 
     // Editing (UX 14-5): the card says which cookies the space uses. A
     // space keeps the cookies it was made with: changing them would move
-    // neither its cookies nor its tabs.
-    const cookiesLine = h(doc, "div", "hsc-own hsc-own-read");
+    // neither its cookies nor its tabs. One line beside the buttons, the
+    // why in its tooltip: the edit card stays within a 900 px window
+    // (rc17-space-picker).
+    const cookiesLine = h(doc, "div", "hsc-own-read");
     cookiesLine.id = "hune-space-card-cookies";
-    const cookiesText = h(doc, "span");
-    cookiesText.append(
+    cookiesLine.append(
       h(
         doc,
         "strong",
@@ -459,20 +460,14 @@ export function openSpaceCard(
           ? tr("Its own cookies and sign-ins")
           : tr("Cookies and sign-ins shared"),
       ),
-      h(
-        doc,
-        "span",
-        "hsc-hint",
-        options.ownCookies
-          ? tr(
-            "Sites in this space do not see the others' sessions. Chosen when the space was made.",
-          )
-          : tr(
-            "Sites in this space see the sessions of the other spaces that share them. Chosen when the space was made.",
-          ),
-      ),
     );
-    cookiesLine.append(cookiesText);
+    cookiesLine.title = options.ownCookies
+      ? tr(
+        "Sites in this space do not see the others' sessions. Chosen when the space was made.",
+      )
+      : tr(
+        "Sites in this space see the sessions of the other spaces that share them. Chosen when the space was made.",
+      );
 
     const actions = h(doc, "div", "hsc-actions");
     const cancel = h(doc, "button", "hsc-cancel", tr("Cancel"));
@@ -501,7 +496,8 @@ export function openSpaceCard(
       angleRow,
       preview,
     );
-    card.append(options.mode === "create" ? own : cookiesLine);
+    if (options.mode === "create") card.append(own);
+    else actions.prepend(cookiesLine);
     card.append(actions);
     overlay.append(card);
 

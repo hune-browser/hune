@@ -1237,8 +1237,16 @@
 
 #hune-space-card .hsc-own strong { font-weight: 600; }
 
-/* Editing: which cookies the space uses, said, not a choice (UX 14-5). */
-#hune-space-card .hsc-own-read { padding-inline-start: 14px; }
+/* Editing: which cookies the space uses, said, not a choice (UX 14-5):
+   one line at the start of the buttons' row, the why in its tooltip. */
+#hune-space-card .hsc-own-read {
+  min-width: 0;
+  margin-inline-end: auto;
+  font-size: 12px;
+  color: var(--hune-muted);
+}
+
+#hune-space-card .hsc-own-read strong { font-weight: 600; }
 
 /* UX 14-1: "Signed in from Work · Open there", first in the list under a
    sign-in field (hune-spaces/signin-ui.ts), "Don't offer for this site"
