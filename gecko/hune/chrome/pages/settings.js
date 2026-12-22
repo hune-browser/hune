@@ -2573,6 +2573,12 @@
     const state = make("span", "state");
     state.setAttribute("role", "status");
     const b = confirmButton("Reset…", "Click again to confirm", () => {
+      // A restart setting counts again only if its value now differs from
+      // the one this run started with: read before, compared after.
+      const restartRows = SECTIONS.flatMap((s) =>
+        s.groups.flatMap((g) => (g.rows ?? []).filter((row) => row.restart))
+      );
+      const before = restartRows.map((row) => valueOf(row));
       for (const name of core.prefsToReset(listedPrefs())) {
         try {
           prefs.clearUserPref(name);
@@ -2580,16 +2586,9 @@
           console.error("[HuneSettings] reset", name, e);
         }
       }
-      // A setting that needs a restart is back where it started or not.
-      for (const s of SECTIONS) {
-        for (const g of s.groups) {
-          for (const row of g.rows ?? []) {
-            if (row.restart) {
-              core.noteRestart(row.label, valueOf(row), valueOf(row));
-            }
-          }
-        }
-      }
+      restartRows.forEach((row, i) =>
+        core.noteRestart(row.label, before[i], valueOf(row))
+      );
       drawRestartBar();
       state.textContent = t("Settings reset.");
     });

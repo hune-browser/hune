@@ -578,4 +578,8 @@ Deno.test("UX 06-4 : settings that need a restart are counted, and put back they
   assertEquals(noteRestart("Hardware acceleration", true, false), 2);
   resetRestart();
   assertEquals(restartCount(), 0);
+  // Reset in a run that never touched the setting: it was off at the start
+  // (changed in an earlier run), Reset puts it on, the browser still runs off.
+  assertEquals(noteRestart("Hardware acceleration", false, true), 1);
+  resetRestart();
 });
