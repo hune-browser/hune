@@ -199,6 +199,36 @@ export function growers(
     .slice(0, n);
 }
 
+interface Moves {
+  switch: (number | null)[];
+  nav: (number | null)[];
+  ctrlT: number | null;
+}
+export interface ReclaimProbe {
+  before: Moves[];
+  after: Moves[];
+}
+
+/** Medians of the moves made just before and just after a memory minimisation. */
+export function reclaimSummary(
+  p: ReclaimProbe,
+): Record<"switchMs" | "navMs" | "ctrlTMs", [number | null, number | null]> {
+  const m = (xs: (number | null)[]) => {
+    const v = xs.filter((x): x is number => typeof x === "number");
+    return v.length ? Math.round(median(v) * 10) / 10 : null;
+  };
+  const pair = (f: (x: Moves) => (number | null)[]) =>
+    [m(p.before.flatMap(f)), m(p.after.flatMap(f))] as [
+      number | null,
+      number | null,
+    ];
+  return {
+    switchMs: pair((x) => x.switch),
+    navMs: pair((x) => x.nav),
+    ctrlTMs: pair((x) => [x.ctrlT]),
+  };
+}
+
 export function trendTable(
   rows: { browser: string; trends: Trend[] }[],
 ): string {
@@ -344,6 +374,32 @@ window.__hnEndurance = {
     gURLBar.handleRevert?.();
     gBrowser.selectedBrowser.focus();
     return ms;
+  },
+  // The same moves just before and just after a memory minimisation (what
+  // an idle reclaim does): tab switches, navigations, Ctrl+T.
+  async reclaimProbe(urls, rounds) {
+    const mgr = Cc["@mozilla.org/memory-reporter-manager;1"].getService(Ci.nsIMemoryReporterManager);
+    for (let k = 0; k < 4; k++) {
+      const tab = gBrowser.addTrustedTab(urls[state.n++ % urls.length], { inBackground: true, triggeringPrincipal: system });
+      await loaded(tab);
+    }
+    const moves = async () => {
+      const out = { switch: [], nav: [], ctrlT: null };
+      const awake = gBrowser.visibleTabs.filter((t) => !t.hasAttribute("pending") && !t.selected).slice(-4);
+      for (const t of awake) { out.switch.push(await switchTo(t)); await wait(50); }
+      for (let k = 0; k < 2; k++) out.nav.push(await nav(gBrowser.selectedTab, urls[state.n++ % urls.length]));
+      out.ctrlT = await this.ctrlT();
+      return out;
+    };
+    const before = [], after = [];
+    for (let r = 0; r < rounds; r++) {
+      await wait(3000);
+      before.push(await moves());
+      await new Promise((res) => mgr.minimizeMemoryUsage(() => res()));
+      await wait(2000);
+      after.push(await moves());
+    }
+    return { before, after };
   },
   async newTab() {
     const t0 = performance.now();
@@ -556,8 +612,11 @@ async function endure(
   b: Browser,
   opts: { minutes: number; every: number; idleSec: number; cap: number },
   port: number,
-): Promise<{ samples: Sample[]; parts: Breakdown[] }> {
+): Promise<
+  { samples: Sample[]; parts: Breakdown[]; reclaim: ReclaimProbe | null }
+> {
   const parts: Breakdown[] = [];
+  let reclaim: ReclaimProbe | null = null;
   const profile = Deno.makeTempDirSync({ prefix: "hune-endurance-" });
   const urls = Array.from(
     { length: 40 },
@@ -653,11 +712,19 @@ async function endure(
       }
     }
     if (batch.length) await take();
+    reclaim = await run<ReclaimProbe>(
+      s,
+      "return window.__hnEndurance.reclaimProbe(arguments[0], arguments[1]);",
+      [urls, 5],
+    ).catch((e) => {
+      console.log(`[endurance] reclaim probe: ${String(e).slice(0, 200)}`);
+      return null;
+    });
   } finally {
     await quit(s);
     await Deno.remove(profile, { recursive: true }).catch(() => {});
   }
-  return { samples, parts };
+  return { samples, parts, reclaim };
 }
 
 /** The machine's CPU load and free memory, written next to every figure. */
@@ -707,6 +774,7 @@ async function main(): Promise<number> {
   const server = serve();
   const all: Sample[] = [];
   const memory: Record<string, Breakdown[]> = {};
+  const reclaims: Record<string, ReclaimProbe | null> = {};
   const loads: Record<string, { before: string; after: string }> = {};
   try {
     for (const b of browsers) {
@@ -715,6 +783,7 @@ async function main(): Promise<number> {
       const r = await endure(bin, b, opts, server.port);
       all.push(...r.samples);
       memory[b.name] = r.parts;
+      reclaims[b.name] = r.reclaim;
       loads[b.name] = { before, after: await machineLoad() };
     }
   } finally {
@@ -729,7 +798,7 @@ async function main(): Promise<number> {
   await Deno.writeTextFile(
     path.join(out, "results.json"),
     JSON.stringify(
-      { opts, warmup, loads, rows, samples: all, memory },
+      { opts, warmup, loads, rows, samples: all, memory, reclaims },
       null,
       2,
     ),
@@ -747,13 +816,27 @@ async function main(): Promise<number> {
       g.map((x) => `- ${x.part}: ${x.from} to ${x.to} (+${x.gain})`).join("\n")
     }\n`;
   }).join("");
+  const reclaimLines = Object.entries(reclaims).filter(([, p]) => p).map(
+    ([name, p]) => {
+      const r = reclaimSummary(p!);
+      return `| ${name} | ${r.switchMs.join(" / ")} | ${
+        r.navMs.join(" / ")
+      } | ${r.ctrlTMs.join(" / ")} |`;
+    },
+  );
+  const reclaimTable = reclaimLines.length
+    ? `\nJust before / just after a memory minimisation (5 rounds, medians, ms):\n\n| Browser | Tab switch | Navigation | Ctrl+T |\n| --- | --- | --- | --- |\n${
+      reclaimLines.join("\n")
+    }\n`
+    : "";
   await Deno.writeTextFile(
     path.join(out, "results.md"),
-    `${table}\n\n${opts.minutes} min per browser, a sample every ${opts.every} min after a ${opts.idleSec} s idle pause, at most ${opts.cap} tabs per space, trends from minute ${warmup} (warm-up before).\n\n${loadLines}\n${parentGrowth}`,
+    `${table}\n\n${opts.minutes} min per browser, a sample every ${opts.every} min after a ${opts.idleSec} s idle pause, at most ${opts.cap} tabs per space, trends from minute ${warmup} (warm-up before).\n\n${loadLines}\n${parentGrowth}${reclaimTable}`,
   );
   console.log(table);
   console.log(loadLines);
   console.log(parentGrowth);
+  console.log(reclaimTable);
   return 0;
 }
 

@@ -6,6 +6,7 @@ import {
   CSV_COLUMNS,
   growers,
   pageHtml,
+  reclaimSummary,
   type Sample,
   slope,
   toCsv,
@@ -116,6 +117,20 @@ Deno.test("endurance: closed tabs in the spaces' sync state are counted", () => 
     }),
     5,
   );
+});
+
+Deno.test("endurance: moves before and after a minimisation, as medians", () => {
+  const r = reclaimSummary({
+    before: [{ switch: [10, 30], nav: [50], ctrlT: 8 }, {
+      switch: [20, null],
+      nav: [70],
+      ctrlT: null,
+    }],
+    after: [{ switch: [40, 60], nav: [90, 110], ctrlT: 12 }],
+  });
+  assertEquals(r.switchMs, [20, 50]);
+  assertEquals(r.navMs, [60, 100]);
+  assertEquals(r.ctrlTMs, [8, 12]);
 });
 
 Deno.test("endurance: pages are local and the same every run", () => {
