@@ -65,3 +65,43 @@ Deno.test("#136 the notice stays 2.5 s", () => {
     ),
   );
 });
+
+Deno.test("#136 the QA thresholds: a fade and a slide pass, a pill that never moves fails", async () => {
+  const { noticeFaults } = await import("./qa-fullscreen.ts");
+  const run = (
+    frame: (
+      i: number,
+    ) => { opacity: number; translate: string; hidden: boolean },
+  ) =>
+    Array.from({ length: 60 }, (_, i) => ({
+      t: i * 16,
+      onscreen: false,
+      ...frame(i),
+    }));
+  // 0 -> 1 over 10 frames, held, 1 -> 0 over 10 frames, hidden at the end.
+  const fade = run((i) => {
+    const o = i < 10 ? i / 10 : i < 40 ? 1 : Math.max(0, 1 - (i - 40) / 10);
+    return {
+      opacity: o,
+      translate: `0px ${Math.round(-8 + 20 * o)}px`,
+      hidden: i >= 52,
+    };
+  });
+  assertEquals(noticeFaults(fade, false), []);
+  const still = run(() => ({
+    opacity: 1,
+    translate: "0px 50px",
+    hidden: false,
+  }));
+  const faults = noticeFaults(still, false);
+  assert(faults.some((f) => f.includes("fade in")));
+  assert(faults.some((f) => f.includes("transitionend")));
+  assert(faults.some((f) => f.includes("slide")));
+  const reduced = run((i) => ({
+    opacity: i < 10 ? i / 10 : i < 40 ? 1 : Math.max(0, 1 - (i - 40) / 10),
+    translate: "0px 12px",
+    hidden: i >= 52,
+  }));
+  assertEquals(noticeFaults(reduced, true), []);
+  assert(noticeFaults(fade, true).some((f) => f.includes("slides")));
+});
