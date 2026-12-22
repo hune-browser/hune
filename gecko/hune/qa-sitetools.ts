@@ -126,6 +126,7 @@ const PANEL = `
     buttonSaved: document.getElementById("hune-site-tools-button")?.hasAttribute("saved") ?? null,
     zoom: q(".hune-tools-zoom-level")?.textContent ?? null,
     off: [...p.querySelectorAll(".hune-tools-tile:disabled")].map((t) => t.dataset.tile),
+    cut: [...p.querySelectorAll(".hune-tools-tile > span:last-child")].filter((e) => getComputedStyle(e).display !== "none" && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent),
     menu: [...document.getElementById("hune-site-tools-more").children].filter((c) => !c.hidden).map((c) => c.localName === "menuseparator" ? "|" : (c.classList.contains("hune-tools-danger") ? "!" : "") + c.className.split(" ")[1]),
     siteShown: !!site && !site.hidden,
     expanded: site?.getAttribute("aria-expanded") ?? null,
@@ -157,6 +158,7 @@ type Panel = {
   buttonSaved: boolean | null;
   zoom: string | null;
   off: string[];
+  cut: string[];
   menu: string[];
   siteShown: boolean;
   expanded: string | null;
@@ -229,7 +231,7 @@ export async function checkSiteTools(
     )
   );
   const variants: [string, Record<string, string | number | boolean>][] = [
-    ["day", { "hune.theme.mode": "day" }],
+    ["day", { "hune.theme.mode": "day", "intl.locale.requested": "en-US" }],
     ["night", { "hune.theme.mode": "night", "intl.locale.requested": "fr" }],
     ["sidebar", {
       "hune.theme.mode": "night",
@@ -324,6 +326,7 @@ export async function checkSiteTools(
         }
         if (!p.add) bad(`${tag}: no "+" beside the extensions' title`, p);
         if (p.width > 300) bad(`${tag}: the panel is ${p.width} px wide`, p);
+        if (p.cut.length) bad(`${tag}: tile names cut: ${p.cut.join(", ")}`, p);
         if (p.zoom !== "100 %" && p.zoom !== "100\u00a0%") {
           bad(`${tag}: the foot's zoom reads ${p.zoom}`, p);
         }

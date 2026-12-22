@@ -1007,7 +1007,7 @@
 #hune-site-tools-panel .hune-tools-tiles {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
+  gap: 2px;
 }
 
 #hune-site-tools-panel .hune-tools-tile {
@@ -1015,14 +1015,14 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
   height: 52px;
-  padding: 0 2px;
+  padding: 0;
   border-radius: var(--r-control);
   background: none;
   color: var(--text-2, var(--text));
-  font: 500 11.5px/1.1 var(--font-sans);
+  font: 500 11px/1.1 var(--font-sans);
   text-align: center;
   transition: background-color var(--dur-fast) var(--ease-soft);
 }

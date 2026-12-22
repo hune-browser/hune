@@ -815,13 +815,9 @@ export default class HuneTools extends NoraComponentBase {
           s.BLOCK,
           [s.UNKNOWN, s.PROMPT],
         );
-        // The state in words under the name: a switch alone does not say
-        // which way it is.
-        const stateLabel = p.state === s.ALLOW
-          ? tr("Allowed")
-          : p.state === s.BLOCK
-          ? tr("Blocked")
-          : s.getCurrentStateLabel(p.state, p.id, p.scope) ?? "";
+        // The state in words under the name (Firefox's own words, in the
+        // menus' language): a switch alone does not say which way it is.
+        const stateLabel = s.getCurrentStateLabel(p.state, p.id, p.scope) ?? "";
         const el = row(
           `hune-tools-perm${temporary ? " temporary" : ""}`,
           r.label,
