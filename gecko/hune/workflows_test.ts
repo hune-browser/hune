@@ -383,10 +383,7 @@ jobs:
 });
 
 Deno.test("workflows: every cache path is one actions/cache accepts", () => {
-  // release.yml keeps `<workspace>/../deno-dir` (its Deno cache is never
-  // saved): the release workflow is changed on its own, with Thomas.
   const faults = workflows
-    .filter((w) => w.file !== "release.yml")
     .flatMap((w) => cachePathFaults(w.doc).map((f) => `${w.file}: ${f}`));
   assertEquals(faults, []);
 });

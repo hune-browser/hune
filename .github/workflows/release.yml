@@ -72,9 +72,10 @@ on:
         type: boolean
         default: true
 
-# Deno's cache folder, out of the checkout (saved by green jobs only).
+# Deno's cache folder, out of the checkout (saved by green jobs only). A
+# sibling of the checkout: actions/cache refuses a path with "..".
 env:
-  DENO_DIR: ${{ github.workspace }}/../deno-dir
+  DENO_DIR: ${{ github.workspace }}-deno
 
 permissions: {}
 
