@@ -21,6 +21,7 @@ const I = {
   plus: 'M12 5v14M5 12h14',
   close: 'm7 7 10 10M17 7 7 17',
   moon: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z',
+  zed: 'M5.5 6h7l-7 8h7M15 13h4l-4 5h4',
   menu: 'M5 7.5h14M5 12h14M5 16.5h14',
   compact: 'M4 5.5h16v13H4zM8.5 12h7M12.5 9l3 3-3 3',
   sun: 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4',
@@ -280,7 +281,7 @@ export function LiveDemo() {
   const cap = captions[s.cap];
   // The few things the window itself has no control for
   const chips = [
-    ['sleep', 'Let idle tabs sleep', I.moon, asleep, () => send({ type: 'sleep', on: !asleep })],
+    ['sleep', 'Let idle tabs sleep', I.zed, asleep, () => send({ type: 'sleep', on: !asleep })],
     ['compact', 'Compact mode', I.compact, s.side === 'compact', () => send({ type: 'side', side: s.side === 'compact' ? 'full' : 'compact' })],
     ['night', 'Night', night ? I.moon : I.sun, night, toggleNight],
   ];
