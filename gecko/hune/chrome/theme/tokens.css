@@ -86,7 +86,7 @@
   --border: #E8D9C4;
   --text: #2B2118;
   --text-2: #4A3B2D;
-  --muted: #7A6A58;
+  --muted: #6A5B4B; /* 4.75:1 on the least favourable space tint */
 
   /* Tinted cards */
   --tint-sand: #F6E3C8; --tint-sand-ink: #7A5A36;
@@ -233,8 +233,9 @@
   /* RC17 (Thomas: "a hair more room between things"): the space between
      two rows of the full sidebar, half above and half below each row; it
      was 2 px. The rows themselves (32 px pills) do not change, nor the
-     rows inside a folder's plate or a split card. */
-  --hune-row-space: 4px;
+     rows inside a folder's plate or a split card. UX 03-6 (Thomas: "a
+     little more space between the tabs"): 6 px. */
+  --hune-row-space: 6px;
 }
 
 :root[hune-theme="night"] {

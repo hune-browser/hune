@@ -38,7 +38,8 @@
 
 import { noraComponent, NoraComponentBase } from "#features-chrome/utils/base";
 import { onCleanup } from "solid-js";
-import { tr } from "../hune-theme/locale.ts";
+import { huneLang, tr } from "../hune-theme/locale.ts";
+import { localKeys } from "../hune-theme/key-names.ts";
 import { iconSvg } from "../hune-spaces/dialog.ts";
 import { tabsToSleep } from "./sleep.ts";
 import { closeClickTooEarly, cssMs } from "./closeguard.ts";
@@ -72,6 +73,7 @@ import {
 } from "./menus.ts";
 import { savedPage, undoCloseToast } from "./undo.ts";
 import { darkIcons } from "./icons.ts";
+import { unreadCounts } from "./unread.ts";
 import {
   type FolderLook,
   folderLookOf,
@@ -878,6 +880,13 @@ export default class HuneTabs extends NoraComponentBase {
     // Dark favicons get a light plate at night (folders.css).
     const stopDarkIcons = darkIcons(doc, strip);
 
+    // Icons only: a title's "(3)" becomes a badge on the favicon (UX 08-3).
+    const stopUnread = unreadCounts(doc, strip);
+
+    // "New tab" says its shortcut on hover, in the window's language (UX 03-6).
+    const newTabRow = doc.getElementById("vertical-tabs-newtab-button");
+    newTabRow?.setAttribute("hune-keys", localKeys("Ctrl+T", huneLang()));
+
     // "New tab" hidden by its setting (CSS reads this).
     const root = doc.documentElement;
     const showButtons = () => {
@@ -900,6 +909,8 @@ export default class HuneTabs extends NoraComponentBase {
       Services.prefs.removeObserver(AWAKE_FOLDERS_PREF, awakeObserver);
       undo.stop();
       stopDarkIcons();
+      stopUnread();
+      newTabRow?.removeAttribute("hune-keys");
       removeTabMenu();
       menu.remove();
       shapeObserver.disconnect();

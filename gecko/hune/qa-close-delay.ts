@@ -62,7 +62,13 @@ const PROBE = `
     out.at0 = read();
     await wait(delay + 300);
     out.after = read();
-    const c = box(chip);
+    // The drawn disc (UX 08-4): the button's box less the transparent
+    // border that widens its target and the 1 px ring inside it.
+    const cb = chip.getBoundingClientRect(), ccs = getComputedStyle(chip);
+    const bl = parseFloat(ccs.borderLeftWidth), bt = parseFloat(ccs.borderTopWidth);
+    const br = parseFloat(ccs.borderRightWidth), bb = parseFloat(ccs.borderBottomWidth);
+    const ring = bl || bt ? 1 : 0;
+    const c = [cb.left + bl + ring, cb.top + bt + ring, cb.width - bl - br - 2 * ring, cb.height - bt - bb - 2 * ring].map(Math.round);
     out.chip = c;
     out.corner = [c[0] - Math.round(tb.left), c[1] - Math.round(tb.top)];
     const stack = tab.querySelector(".tab-icon-stack");

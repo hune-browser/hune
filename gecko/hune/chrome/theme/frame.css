@@ -35,7 +35,8 @@
   --hune-dusk: #E0763A;
   --hune-text: #2B2118;
   --hune-text-2: #4A3B2D;
-  --hune-muted: #7A6A58;
+  /* 4.75:1 on the least favourable space tint (#7A6A58 was 3.78:1). */
+  --hune-muted: #6A5B4B;
   --hune-border: #E8D9C4;
   --hune-frame: #F1E4D1;
   --hune-tile: #F6E3C8;
@@ -150,7 +151,8 @@
   --urlbarView-hover-background: var(--hune-hover) !important;
   --urlbar-box-bgcolor: var(--hune-hover) !important;
   --urlbar-box-hover-bgcolor: var(--hune-press) !important;
-  --focus-outline-color: var(--hune-dusk) !important;
+  /* The address field's deeper sunset (3.82:1 by day; --hune-dusk is 2.46:1). */
+  --focus-outline-color: var(--focus) !important;
   --button-primary-bgcolor: var(--hune-accent) !important;
   --button-primary-color: var(--hune-on-accent) !important;
   --color-accent-primary: var(--hune-accent) !important;

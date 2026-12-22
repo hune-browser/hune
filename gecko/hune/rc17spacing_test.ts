@@ -21,7 +21,7 @@ const ROOT = path.resolve(
 );
 const read = (p: string) => Deno.readTextFileSync(path.join(ROOT, p));
 
-/** A sidebar laid out with `space` between loose rows (RC16: 2, RC17: 4). */
+/** A sidebar laid out with `space` between loose rows (RC16: 2, RC17: 4, UX 03-6: 6). */
 function layout(space: number): SpacingRead {
   let y = 100;
   const box = (h: number) => {
@@ -36,7 +36,7 @@ function layout(space: number): SpacingRead {
     return p;
   };
   const plate = (tabs: number) => {
-    y += space - 2; // the plate's own margin: 2 px in RC17, none in RC16
+    y += space / 2; // the plate's own margin: half the row space
     const t = y;
     const head = box(PILL + 2);
     const out = [];
@@ -48,7 +48,7 @@ function layout(space: number): SpacingRead {
       out.push({ box: { t: top, b: y, h: y - top }, pill });
     }
     const p = { t, b: y, head, tabs: out };
-    y += space - 2;
+    y += space / 2;
     return p;
   };
   const l1 = loose(), l2 = loose(), l3 = loose();
@@ -66,17 +66,17 @@ function layout(space: number): SpacingRead {
   };
 }
 
-Deno.test("rc17-spacing: the RC17 layout passes, RC16's does not", () => {
-  assertEquals(spacingFaults(layout(4)), []);
-  const old = spacingFaults(layout(2));
+Deno.test("rc17-spacing: the 6 px layout passes, RC17's 4 px does not", () => {
+  assertEquals(spacingFaults(layout(6)), []);
+  const old = spacingFaults(layout(4));
   assert(
-    old.some((x) => x.startsWith("loose 1 to loose 2: 2 px apart")),
+    old.some((x) => x.startsWith("loose 1 to loose 2: 4 px apart")),
     old.join("\n"),
   );
 });
 
 Deno.test("rc17-spacing: a gap inside the open plate is caught", () => {
-  const x = layout(4);
+  const x = layout(6);
   x.open.tabs[1].pill = {
     t: x.open.tabs[1].pill.t + 2,
     b: x.open.tabs[1].pill.b + 2,
@@ -100,7 +100,7 @@ Deno.test("rc17-spacing: one token drives the gap, plates and icons only keep th
   const tokens = read("hune/chrome/theme/tokens.css");
   const sidebar = read("hune/chrome/theme/sidebar.css");
   const folders = read("hune/chrome/theme/folders.css");
-  assert(tokens.includes("--hune-row-space: 4px;"));
+  assert(tokens.includes("--hune-row-space: 6px;"));
   assert(
     sidebar.includes(
       "padding-block: calc(var(--hune-row-space) / 2) !important;",

@@ -43,7 +43,7 @@
   --panel-background: var(--hune-popup) !important;
   --panel-border-color: var(--hune-popup-line) !important;
   --panel-border-radius: var(--hune-r-panel) !important;
-  --focus-outline-color: var(--hune-dusk) !important;
+  --focus-outline-color: var(--focus) !important;
   color: var(--hune-text) !important;
 }
 
@@ -93,17 +93,24 @@
   margin-top: 0 !important;
 }
 
+/* The keyboard's only mark here: a fill a step deeper than a menu's hover
+   (1.43:1 by day, 1.66 at night; 10 % was 1.22) and the page's name in bold,
+   still no line around it. */
 :root[hune-theme] .ctrlTab-preview:is(:focus, [selected]) > .ctrlTab-preview-inner {
-  background: var(--hune-menu-hover) !important;
+  background: color-mix(in srgb, var(--hune-text) 18%, var(--hune-panel)) !important;
   color: var(--hune-text) !important;
   outline: none !important;
   box-shadow: none !important;
 }
 
+:root[hune-theme] .ctrlTab-preview:is(:focus, [selected]) .ctrlTab-label {
+  font-weight: 700 !important;
+}
+
 :root[hune-theme] #ctrlTab-panel,
 :root[hune-theme] #ctrlTab-panel * {
-  --focus-outline-color: var(--hune-dusk) !important;
-  outline-color: var(--hune-dusk) !important;
+  --focus-outline-color: var(--focus) !important;
+  outline-color: var(--focus) !important;
 }
 
 /* Firefox draws the selected preview and "Show all" with a 2px blue
