@@ -42,11 +42,13 @@ const STATE = `
   return {
     tabs: gBrowser.tabs.filter((t) => t.linkedBrowser.currentURI.spec === about).length,
     panel: SidebarController.isOpen ? SidebarController.currentID : "",
+    uris: gBrowser.tabs.map((t) => t.linkedBrowser.currentURI.spec),
   };`;
 
 interface State {
   tabs: number;
   panel: string;
+  uris: string[];
 }
 
 export async function checkPanelShortcuts(
