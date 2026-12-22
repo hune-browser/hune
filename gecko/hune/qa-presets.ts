@@ -220,6 +220,7 @@ export const ALL_CHECKS = [
   "rc19-private-icon",
   "theme-dialogs",
   "theme-panels",
+  "theme-notices",
   "video-click",
   "update-popup",
   "notices",

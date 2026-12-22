@@ -343,6 +343,10 @@
 //               the bookmark panel, day and night: Hune's type, 14 px
 //               text, 32 px buttons and fields with 12 px radii, the main
 //               button in ink by day and sand at night, no white field.
+//   theme-notices  find in page is Hune's bar (hune/qa-theme-notices.ts),
+//               day and night: docked at the bottom of the page across
+//               its width (never floating over it), a 30 px field, options
+//               as pills, the matches in Hune's dusk; shots.
 //   video-click  one click is one click (issue #196, hune/qa-click.ts), real
 //               Windows clicks on CI: single clicks on a div and a playing
 //               video, each toggling full screen on dblclick as YouTube
@@ -643,6 +647,7 @@ import {
 } from "./qa-rc19.ts";
 import { checkThemeDialogs } from "./qa-theme-dialogs.ts";
 import { checkThemePanels } from "./qa-theme-panels.ts";
+import { checkThemeNotices } from "./qa-theme-notices.ts";
 import { checkUpdatePopup } from "./qa-update.ts";
 import { checkNotices } from "./qa-notices.ts";
 import { checkFullscreenNotice } from "./qa-fullscreen.ts";
@@ -706,6 +711,7 @@ export * from "./qa-rc18.ts";
 export * from "./qa-rc19.ts";
 export * from "./qa-theme-dialogs.ts";
 export * from "./qa-theme-panels.ts";
+export * from "./qa-theme-notices.ts";
 export * from "./qa-update.ts";
 export * from "./qa-notices.ts";
 export * from "./qa-fullscreen.ts";
@@ -1123,6 +1129,7 @@ async function main(): Promise<void> {
     await go("rc19-private-icon", (d, f) => checkRc19PrivateIcon(bin, d, f));
     await go("theme-dialogs", (d, f) => checkThemeDialogs(bin, d, f));
     await go("theme-panels", (d, f) => checkThemePanels(bin, d, f));
+    await go("theme-notices", (d, f) => checkThemeNotices(bin, d, f));
     await go("video-click", (d, f) => checkVideoClick(bin, d, f));
     await go("update-popup", (d, f) => checkUpdatePopup(bin, d, f));
     await go("notices", (d, f) => checkNotices(bin, d, f));
