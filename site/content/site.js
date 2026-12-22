@@ -27,3 +27,6 @@ export const download = {
 
 // Who makes it
 export const maker = { name: 'Flukx Studio', href: 'https://flukxstudio.fr' };
+
+// What the released Hune is built on. Change it with each release that moves the engine (gecko/floorp-runtime.lock.json, hune/upstream.json).
+export const builtOn = { firefox: '162.0.1', floorp: '12.21.5' };

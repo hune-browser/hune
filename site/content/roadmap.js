@@ -2,6 +2,8 @@
 // add a release note by hand when something public lands, with the commit it points to.
 
 import { repo } from '../components/links';
+import { builtOn } from './site';
+import list from './releases.json';
 
 // The phases from AGENTS.md (Roadmap). Each one ends with something that can be shown publicly.
 // status: 'done' | 'now' | 'next' | 'later'
@@ -25,23 +27,66 @@ export const phases = [
   {
     n: 3,
     name: 'Version 1',
-    outcome: 'The first public build: Windows, with this site pointing at the latest release.',
+    outcome: 'The first public build, for Windows.',
     summary: 'Version 1 is the first public Windows build.',
     status: 'done',
-    items: ['A Windows installer and a portable zip', 'SHA-256 of each file in SHA256SUMS', 'This site pointing at the latest release'],
+    items: ['A Windows installer and a portable zip', 'Updates that download only what changed', 'The SHA-256 of each file'],
   },
   {
     n: 4,
     name: 'After v1',
     outcome: 'A browser good enough to switch to for everyday browsing.',
-    summary: 'A code-signed installer, automatic updates, macOS and Linux, import checked on more real profiles, memory measured, user scripts.',
+    summary: 'A code-signed installer, import from more browsers, macOS and Linux, user scripts.',
     status: 'now',
-    items: ['A code-signed installer and automatic updates', 'macOS and Linux', 'Import checked on more real profiles', 'Memory measured', 'User scripts'],
+    items: ['A code-signed installer', 'Import from more browsers', 'macOS and Linux', 'User scripts'],
   },
 ];
 
-// What is being worked on right now, shown at the top of the roadmap
-export const focus = 'After version 1: a code-signed installer, automatic updates, and import checked on more real profiles.';
+// The trail of the roadmap page: what is behind (dates from the release list below), the version that is out, what is ahead.
+// x and y are percents of the drawing. Nothing ahead has a date.
+export const stops = [
+  { name: 'First window', when: '2 December 2026', text: 'A prototype in Rust, on Servo.', x: 6, y: 78, done: true },
+  { name: 'Gecko', when: '3 December 2026', text: 'Hune moves to Firefox’s engine.', x: 20, y: 66, done: true },
+  { name: 'Redesign', when: '6 December 2026', text: 'Vertical tabs, spaces with colours, twelve languages.', x: 35, y: 74, done: true },
+  { name: 'Version 1', when: '12 December 2026', text: 'The first public build, for Windows.', x: 50, y: 59, done: true },
+  { name: `Hune ${list[0].version}`, when: 'Out now', text: `The current version, on Firefox ${builtOn.firefox}.`, x: 64, y: 66, done: true },
+  { name: 'Signed installer', when: 'Ahead', text: 'No more warning from Windows.', x: 79, y: 52 },
+  { name: 'macOS and Linux', when: 'Further', text: 'The same Hune on other systems.', x: 93, y: 60 },
+];
+
+// What is ahead, in order. Each line is an open issue: when it closes, take it out or move it. None is in a release yet.
+export const ahead = [
+  {
+    name: 'In progress', text: 'Being worked on for the next versions.',
+    items: [
+      ['Import from every browser, with folders, spaces and pinned tabs', 171],
+      ['Sites that lose your sign-in', 174],
+      ['A question before an update downloads', 132],
+      ['One panel for the tools of a site', 108],
+      ['The next Firefox security update', 173],
+    ],
+  },
+  {
+    name: 'Next', text: 'Wanted, not started or not ready to show.',
+    items: [
+      ['A signed installer', 2],
+      ['macOS', 140],
+      ['Linux, as a Flatpak', 155],
+      ['Folders inside folders', 169],
+      ['Shortcuts you can change, all of them', 96],
+    ],
+  },
+  {
+    name: 'Later', text: 'Studied, not decided.',
+    items: [
+      ['Sync between your computers', 239],
+      ['User scripts', 26],
+      ['A place to share mods', 98],
+      ['A proxy per space', 8],
+      ['A phone version', 243],
+    ],
+  },
+];
 
 export const statusLabel = { done: 'Done', now: 'In progress', next: 'Up next', later: 'Planned' };
 

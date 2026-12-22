@@ -6,9 +6,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 // takes over at once, and the steps go on from there after QUIET ms without one. Reduced motion: it never plays by itself.
 const QUIET = 3500;
 
-export function useLoop(holds) {
+export function useLoop(holds, start = 0) {
   const root = useRef(null);
-  const [i, setI] = useState(0);
+  const [i, setI] = useState(start);
   const [mode, setMode] = useState('on');
   const [seen, setSeen] = useState(false);
   const [calm, setCalm] = useState(true);

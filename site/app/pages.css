@@ -38,7 +38,7 @@
 .p-fine { margin: 0; font: 13px/1.6 var(--font-mono); color: var(--muted); }
 .p-page :is(.p-p, .p-fine, .p-cell, .p-fold) a { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-2); transition: text-decoration-color .3s; }
 .p-page :is(.p-p, .p-fine, .p-cell, .p-fold) a:hover { text-decoration-color: currentColor; }
-.p-page :is(.p-p, .p-cell, .p-fold) code { font: 13px/1 var(--font-mono); padding: 2px 6px; border-radius: 6px; background: color-mix(in srgb, var(--text) 7%, transparent); overflow-wrap: anywhere; }
+.p-page :is(.p-p, .p-cell, .p-fold, .d-facts) code { font: 13px/1 var(--font-mono); padding: 2px 6px; border-radius: 6px; background: color-mix(in srgb, var(--text) 7%, transparent); overflow-wrap: anywhere; }
 .p-two { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 28px clamp(32px, 6vw, 96px); align-items: start; }
 @media (max-width: 860px) { .p-two { grid-template-columns: minmax(0, 1fr); } }
 
@@ -72,3 +72,10 @@
 .p-bar i { display: block; height: 100%; background: var(--dusk); transform: scaleX(0); transform-origin: 0 50%; }
 .p-bar i[data-run] { animation: p-fill linear both; }
 @keyframes p-fill { from { transform: scaleX(0); } to { transform: none; } }
+
+/* Title on the left, one line about the page on the right */
+.p-page main { padding-top: clamp(116px, 14svh, 156px); }
+.p-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px 48px; margin-bottom: clamp(28px, 3.4vw, 44px); }
+.p-head .m-lede { max-width: 38ch; }
+.p-head a { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--line-2); }
+.p-head a:hover { text-decoration-color: currentColor; }

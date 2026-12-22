@@ -1,0 +1,36 @@
+/* /roadmap: the trail (components/pages/TrailScene.js) and the three lists under it. tr- prefix. */
+.tr-stage { height: clamp(380px, 54svh, 500px); }
+.tr-line { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--text); stroke-width: 2; stroke-linecap: round; }
+.tr-line path { vector-effect: non-scaling-stroke; }
+.tr-line .tr-ahead { stroke-dasharray: 1 9; opacity: .55; }
+.tr-say { position: absolute; left: clamp(20px, 4vw, 52px); top: clamp(22px, 5vh, 44px); max-width: min(30ch, 72%); display: grid; gap: 6px; animation: tr-in .8s var(--spring); }
+.tr-say p { margin: 0; font: 12.5px/1 var(--font-mono); color: var(--text-2); }
+.tr-say b { font-weight: 500; font-size: clamp(26px, 3vw, 40px); line-height: 1.05; letter-spacing: -.035em; }
+.tr-say span { font-size: 16px; line-height: 1.5; color: var(--text-2); }
+@keyframes tr-in { from { transform: translateY(12px); opacity: 0; } }
+.tr-stops { margin: 0; padding: 0; list-style: none; }
+.tr-stops li { position: absolute; }
+.tr-stops button { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; font: inherit; color: inherit; cursor: pointer; display: grid; place-items: center; -webkit-tap-highlight-color: transparent; }
+.tr-stops i { width: 13px; height: 13px; border-radius: 50%; box-sizing: border-box; background: var(--sky-b); border: 2px solid var(--text); transition: scale .5s var(--pop); }
+.tr-stops [data-done] i { background: var(--text); }
+.tr-stops [data-here] i { background: var(--dusk); border-color: var(--dusk); scale: 1.35; }
+.tr-stops button:hover i { scale: 1.5; }
+.tr-stops span { position: absolute; top: 40px; left: 50%; translate: -50% 0; white-space: nowrap; font-size: 14px; color: var(--text-2); transition: color .3s; }
+.tr-stops [aria-pressed="true"] span { color: var(--text); font-weight: 600; }
+.p-page .tr-stops button:focus-visible { border-radius: 50%; outline-offset: -6px; }
+.tr-light { position: absolute; width: 34px; height: 34px; margin: -17px; border-radius: 50%; pointer-events: none; border: 2px solid var(--dusk-ink); box-sizing: border-box; transition: left 1.1s var(--spring), top 1.1s var(--spring); }
+
+.tr-ahead-cols { margin-top: clamp(56px, 7vw, 96px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 48px clamp(28px, 4vw, 64px); }
+.tr-ahead-cols h2 { font-size: clamp(24px, 2.2vw, 30px); letter-spacing: -.03em; }
+.tr-ahead-cols p { margin: 6px 0 18px; font-size: 15.5px; color: var(--text-2); }
+.tr-ahead-cols ul { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.tr-ahead-cols a { display: flex; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 16px; line-height: 1.4; }
+.tr-ahead-cols a span { flex: none; font: 13px/1.7 var(--font-mono); color: var(--muted); }
+.tr-ahead-cols a:hover { border-bottom-color: color-mix(in srgb, var(--text) 45%, transparent); }
+.tr-end { margin-top: clamp(48px, 6vw, 72px); }
+
+@media (max-width: 900px) {
+  .tr-stops span { display: none; }
+  .tr-ahead-cols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .tr-light { transition: none; } .tr-say { animation: none; } }
