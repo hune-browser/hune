@@ -264,6 +264,11 @@
   display: none !important;
 }
 
+/* The page menu's lines left with nothing to separate (hune-theme/content-menu.ts, #104). */
+#contentAreaContextMenu > [hune-hide] {
+  display: none !important;
+}
+
 /* Icon buttons other features may add at the end of the "New tab" row
    (hune-spaces/api.ts addSidebarAction). Out of the strip's flow, at its
    start: on the "New tab" row, which comes first. None since RC6 (B2: New
@@ -1576,7 +1581,7 @@
   max-width: 280px;
 }
 
-#hune-layout-menu .hune-layout-head {
+:is(#hune-layout-menu, #hune-spaces-menu) .hune-layout-head {
   min-height: var(--hune-menu-head) !important;
   padding-block: var(--s-1) 0 !important;
   padding-inline: var(--s-2) !important;
@@ -1588,7 +1593,7 @@
   opacity: 1 !important;
 }
 
-#hune-layout-menu .hune-layout-head > :is(.menu-icon, .menu-accel) {
+:is(#hune-layout-menu, #hune-spaces-menu) .hune-layout-head > :is(.menu-icon, .menu-accel) {
   display: none !important;
 }
 

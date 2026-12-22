@@ -376,7 +376,14 @@ function spaceMenu(
       item(tr("Save a snapshot of this space"), save, !savable),
     );
     if (snaps.length) {
-      const header = item(tr("Open a snapshot again"), () => {}, true);
+      // A title, not a greyed-out button: 11 px, no hover (sidebar.css).
+      const header = item(
+        tr("Snapshots"),
+        () => {},
+        true,
+        "hune-spaces-snapshots",
+      );
+      header.className = "hune-layout-head";
       popup.append(header);
       for (const snap of snaps) {
         popup.append(item(

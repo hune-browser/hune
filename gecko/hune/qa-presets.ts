@@ -49,6 +49,7 @@ export const ALL_CHECKS = [
   "icons-only-geometry",
   "sidebar-resize",
   "tab-menu-context",
+  "content-menu",
   "newtab-row",
   "space-menu",
   "menu-hover",

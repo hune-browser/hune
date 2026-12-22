@@ -54,6 +54,7 @@ import { responsiveModeCleanup } from "./devtools.ts";
 import { popupOpenMark } from "./popups.ts";
 import { huneAppMenu } from "./appmenu.ts";
 import { compactPeek, SIDEBAR_PEEK, TOPBAR_PEEK } from "./peek.ts";
+import { contentMenuByContext } from "./content-menu.ts";
 import { tabMenuByContext } from "./tab-menu.ts";
 import { reduceTransparency } from "./transparency.ts";
 import {
@@ -413,6 +414,8 @@ export default class HuneTheme extends NoraComponentBase {
       document,
       () => spacesEnabled() ? workspacesDataStore.order.length : 0,
     );
+    // The page and link menus: ordered, with shortcuts, the rare actions under "More".
+    const contentMenuBack = contentMenuByContext(document);
 
     // Ctrl+K: Floorp's command palette (also on F2), in place of
     // Firefox's "web search" (the address bar, which the palette covers);
@@ -683,6 +686,7 @@ export default class HuneTheme extends NoraComponentBase {
       iconsMotionBack();
       expandObserver.disconnect();
       tabMenuBack();
+      contentMenuBack();
       win.clearTimeout(motionTimer);
       win.cancelAnimationFrame(motionFrame);
       root.removeAttribute(MOTION);
