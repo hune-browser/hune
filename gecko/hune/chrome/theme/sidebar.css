@@ -874,6 +874,92 @@
   display: block;
 }
 
+/* UX 10-1: icons only, after a change of space, its name and place beside
+   the mark for a moment (hune-spaces/index.ts places it over the page). */
+:root[hune-theme] #hune-space-flash {
+  position: absolute;
+  z-index: 20;
+  transform: translateY(-50%);
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  background: var(--hune-panel);
+  color: var(--hune-text);
+  box-shadow: var(--shadow-2);
+  font: 500 var(--t-ui)/1.2 var(--hune-font);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: hune-space-flash-in var(--dur-fast) var(--hune-ease-soft);
+}
+
+:root[hune-theme] #hune-space-flash[hidden] {
+  display: none;
+}
+
+@keyframes hune-space-flash-in {
+  from { opacity: 0; }
+}
+
+/* UX 03-3: the spaces at the top of the space menu (icons only), each with
+   its colour's dot before its name. */
+#hune-spaces-menu .hune-spaces-pick > .menu-text::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 8px;
+  border-radius: 50%;
+  background: var(--dot, var(--hune-muted));
+  vertical-align: 1px;
+}
+
+/* UX 10-4: while a tab is dragged, the spaces stand in a small stack over
+   the space bar, 32 px each in their colour; nothing is drawn otherwise. */
+:root[hune-theme] #hune-spaces {
+  position: relative;
+}
+
+:root[hune-theme] #hune-spaces-tray {
+  display: none;
+}
+
+:root[hune-theme] #hune-spaces[hune-tab-drag] #hune-spaces-tray {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--s-1);
+  position: absolute;
+  z-index: 7;
+  bottom: calc(100% + var(--s-1));
+  inset-inline-start: 0;
+  padding: var(--s-1);
+  border-radius: var(--r-control);
+  background: var(--hune-panel);
+  box-shadow: var(--shadow-2);
+}
+
+:root[hune-theme] #hune-spaces .hune-spaces-drop {
+  display: grid;
+  place-items: center;
+  width: var(--h-md);
+  height: var(--h-md);
+  border-radius: var(--r-sm);
+}
+
+:root[hune-theme] #hune-spaces .hune-spaces-drop::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--dot, var(--hune-muted));
+}
+
+:root[hune-theme] #hune-spaces .hune-spaces-drop[aria-current="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--dot, var(--hune-muted));
+}
+
+:root[hune-theme] #hune-spaces .hune-spaces-drop[hune-over] {
+  background: var(--hune-press);
+}
+
 /* RC12 (Thomas): the container's name next to the address: the space's
    theme already says where you are. */
 :root[hune-theme] :is(#userContext-label, #userContext-indicator, #userContext-icons) {
