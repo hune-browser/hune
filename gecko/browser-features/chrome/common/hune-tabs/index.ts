@@ -39,7 +39,6 @@
 import { noraComponent, NoraComponentBase } from "#features-chrome/utils/base";
 import { onCleanup } from "solid-js";
 import { tr } from "../hune-theme/locale.ts";
-import { isCopyable } from "../hune-copy/link.ts";
 import { iconSvg } from "../hune-spaces/dialog.ts";
 import { tabsToSleep } from "./sleep.ts";
 import { closeClickTooEarly, cssMs } from "./closeguard.ts";
@@ -864,7 +863,7 @@ export default class HuneTabs extends NoraComponentBase {
           const shown = uri
             ? Services.io.createExposableURI(uri).displaySpec
             : "";
-          return isCopyable(shown) ? shown : "";
+          return shown;
         }),
       copy: (text) =>
         Cc["@mozilla.org/widget/clipboardhelper;1"].getService(
