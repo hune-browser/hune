@@ -155,6 +155,9 @@
 //               selected row, day and night, 100, 175 and 200 % (#251).
 //   spaces-locale  hot language changes in two spaces keep every tab in its
 //               own space (v0.9 behaviour test, defect 4, hune/qa-spaces.ts).
+//   spaces-windows  closing one of two windows moves its tabs, each in its
+//               space, into the window that stays; private tabs never move;
+//               nothing lost or doubled after a restart (hune/qa-spaces.ts).
 //   newtab-links five pages visited once each, with no bookmark, all show as
 //               recent links (RC2 test, defect G, hune/qa-newtab-page.ts).
 //   space-tint  by day each space colour tints the frame visibly and in its
@@ -562,6 +565,7 @@ import {
 import {
   checkSpacesLocale,
   checkSpacesSwitcher,
+  checkSpacesWindows,
   checkSpaceTint,
 } from "./qa-spaces.ts";
 import { checkSitePanelHttp } from "./qa-site.ts";
@@ -992,6 +996,7 @@ async function main(): Promise<void> {
       (d, f) => checkPrivateExtensions(bin, d, f),
     );
     await go("spaces-locale", (d, f) => checkSpacesLocale(bin, d, f));
+    await go("spaces-windows", (d, f) => checkSpacesWindows(bin, d, f));
     await go("spaces-switcher", (d, f) => checkSpacesSwitcher(bin, d, f));
     await go("space-tint", (d, f) => checkSpaceTint(bin, d, f));
     await go("layout-menu", (d, f) => checkLayoutMenu(bin, d, f));

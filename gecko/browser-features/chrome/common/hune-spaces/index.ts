@@ -54,6 +54,7 @@ import {
 } from "./looks.ts";
 import { glowOf, iconSvg, openSpaceCard } from "./dialog.ts";
 import { applySpacesPlan, parseSetupEvent, planSpaces } from "./setup.ts";
+import { takeClosedWindows } from "./windows.ts";
 
 function renameSpace(id: string, name: string): void {
   setWorkspacesDataStore("data", (prev) => {
@@ -686,7 +687,13 @@ export default class HuneSpaces extends NoraComponentBase {
     };
     globalThis.addEventListener("TabSelect", onTabSelect);
 
+    const stopTaking = takeClosedWindows(
+      window,
+      () => enabled() ? selectedWorkspaceID() : null,
+    );
+
     onCleanup(() => {
+      stopTaking();
       globalThis.removeEventListener("TabSelect", onTabSelect);
       globalThis.removeEventListener(SPACES_SETUP_EVENT, onSetup);
       globalThis.removeEventListener(EDIT_EVENT, onEditRequest);
