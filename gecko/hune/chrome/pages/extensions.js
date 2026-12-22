@@ -183,7 +183,11 @@
           const running = policyOf(addon)?.extension;
           if (on) await ExtensionPermissions.add(addon.id, change, running);
           else await ExtensionPermissions.remove(addon.id, change, running);
-          if (addon.isActive) await addon.reload();
+          // The permission is stored: a failed reload must not turn the
+          // switch back.
+          if (addon.isActive) {
+            await addon.reload().catch((e) => console.error("[HuneExtensions]", e));
+          }
         }),
       ));
     }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 //
-// QA module of hune/qa.ts: `private-allow` (#201, Thomas's steps of
-// 2026-12-22). An extension with a toolbar button and the proxy permission
+// QA module of hune/qa.ts: `private-allow` (#201, the steps of its
+// report). An extension with a toolbar button and the proxy permission
 // (as a VPN extension has) is installed for good from an unsigned .xpi
 // built here, not allowed in private windows. A private window opened then
 // does not list it (as it should). It is then allowed from its row of
@@ -197,6 +197,8 @@ type Seen = {
 
 type M = Session["m"];
 
+type Click = { before?: string; after?: string | null; error?: string };
+
 async function chrome<T>(
   m: M,
   script: string,
@@ -239,7 +241,19 @@ export async function checkPrivateAllow(
     s = await start(bin, { profile, prefs: PREFS });
     let m = s.m;
     await sleep(2000);
-    d.installed = await chrome(m, INSTALL, [testXpi(dir), ID]);
+    const installed = await chrome<{ active: boolean; temporary: boolean }>(
+      m,
+      INSTALL,
+      [testXpi(dir), ID],
+    );
+    d.installed = installed;
+    if (!installed.active || installed.temporary) {
+      bad(
+        "harness: the test extension is not installed for good and running",
+        installed,
+      );
+      return;
+    }
 
     const before = await read(m, "new");
     d.privateBefore = before;
@@ -255,7 +269,12 @@ export async function checkPrivateAllow(
       return;
     }
 
-    d.allowClick = await chrome(m, CLICK_ALLOW, [NAME]);
+    const allow = await chrome<Click>(m, CLICK_ALLOW, [NAME]);
+    d.allowClick = allow;
+    if (allow.error || allow.before !== "false" || allow.after !== "true") {
+      bad("harness: the switch did not turn on", allow);
+      return;
+    }
     d.permission = await chrome(m, PERMS, [ID]);
     if (d.permission !== true) {
       bad(
@@ -308,7 +327,12 @@ export async function checkPrivateAllow(
       );
     }
 
-    d.denyClick = await chrome(m, CLICK_ALLOW, [NAME]);
+    const deny = await chrome<Click>(m, CLICK_ALLOW, [NAME]);
+    d.denyClick = deny;
+    if (deny.error || deny.before !== "true" || deny.after !== "false") {
+      bad("harness: the switch did not turn off", deny);
+      return;
+    }
     const denied = await read(m, "new");
     d.privateDenied = denied;
     if (listed(denied)) {
