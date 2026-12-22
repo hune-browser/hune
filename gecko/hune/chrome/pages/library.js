@@ -186,8 +186,12 @@
     return s;
   }
 
-  /** A short message at the bottom of the page. */
-  function toast(text) {
+  /**
+   * A short message at the bottom of the page. With `action` ({ label, run })
+   * it stays 6 s and the button undoes what the message says; either way it
+   * waits while the pointer or the focus is on it.
+   */
+  function toast(text, action = null) {
     let box = document.getElementById("toast");
     if (!box) {
       box = el("div", "toast");
@@ -195,10 +199,54 @@
       box.setAttribute("role", "status");
       document.body.append(box);
     }
-    box.textContent = text;
+    const hide = () => {
+      clearTimeout(toast.timer);
+      box.classList.remove("on");
+      box.inert = true;
+    };
+    box.textContent = "";
+    box.append(el("span", "", text));
+    if (action) {
+      const b = el("button", "toast-act", t(action.label));
+      b.type = "button";
+      b.addEventListener("click", () => {
+        hide();
+        action.run();
+      });
+      box.append(b);
+    }
+    box.classList.toggle("act", !!action);
+    box.inert = false;
     box.classList.add("on");
-    clearTimeout(toast.timer);
-    toast.timer = setTimeout(() => box.classList.remove("on"), 3200);
+    const arm = () => {
+      clearTimeout(toast.timer);
+      toast.timer = setTimeout(() => {
+        if (box.matches(":hover, :focus-within")) arm();
+        else hide();
+      }, action ? 6000 : 3200);
+    };
+    arm();
+  }
+
+  /**
+   * The icon button shows a check for a moment: the action happened where
+   * the pointer is. The icons have the same size, nothing moves.
+   */
+  function flashCheck(button, ms = 2000) {
+    const old = button.firstElementChild;
+    if (!old || button.dataset.checked) return;
+    button.dataset.checked = "1";
+    const mark = icon("check", "s14");
+    const label = button.getAttribute("aria-label");
+    old.replaceWith(mark);
+    button.classList.add("done");
+    button.setAttribute("aria-label", t("Copied"));
+    setTimeout(() => {
+      mark.replaceWith(old);
+      delete button.dataset.checked;
+      button.classList.remove("done");
+      button.setAttribute("aria-label", label);
+    }, ms);
   }
 
   /**
@@ -233,5 +281,6 @@
     searchField,
     select,
     toast,
+    flashCheck,
   };
 })();

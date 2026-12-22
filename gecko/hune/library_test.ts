@@ -36,6 +36,15 @@ interface Core {
   flattenBookmarks(n: unknown): { uri: string }[];
   reusedLogins(l: { guid: string; password: string }[]): Set<string>;
   siteOf(origin: string): string;
+  restorableBookmark(
+    node: unknown,
+    B: { TYPE_BOOKMARK: number; TYPE_FOLDER: number; TYPE_SEPARATOR: number },
+  ): Record<string, unknown>;
+  restorablePage(info: unknown): {
+    url: string;
+    title: string;
+    visits: { date: Date; transition: number }[];
+  };
 }
 
 const file = path.join(
@@ -241,4 +250,88 @@ Deno.test("CA-01 : a password used on two sites is marked reused, a unique one i
   ]);
   assertEquals([...reused].sort(), ["1", "3"], "empty passwords do not count");
   assertEquals(core.siteOf("https://www.example.org"), "example.org");
+});
+
+Deno.test("UX 06-1 : a deleted bookmark or folder comes back whole, as insertTree takes it", () => {
+  const B = { TYPE_BOOKMARK: 1, TYPE_FOLDER: 2, TYPE_SEPARATOR: 3 };
+  const folder = {
+    guid: "f1",
+    title: "Trip",
+    type: "text/x-moz-place-container",
+    dateAdded: 1_700_000_000_000_000,
+    children: [
+      {
+        guid: "b1",
+        title: "Map",
+        type: "text/x-moz-place",
+        uri: "https://map.example/",
+      },
+      { guid: "s1", title: "", type: "text/x-moz-place-separator" },
+      {
+        guid: "f2",
+        title: "Hotels",
+        type: "text/x-moz-place-container",
+        children: [
+          {
+            guid: "b2",
+            title: "Inn",
+            type: "text/x-moz-place",
+            uri: "https://inn.example/",
+          },
+        ],
+      },
+    ],
+  };
+  const out = core.restorableBookmark(folder, B) as {
+    type: number;
+    dateAdded: Date;
+    children: {
+      type: number;
+      url?: string;
+      guid: string;
+      children?: unknown[];
+    }[];
+  };
+  assertEquals(out.type, B.TYPE_FOLDER);
+  assertEquals(out.dateAdded.getTime(), 1_700_000_000_000);
+  assertEquals(out.children.map((c) => [c.guid, c.type]), [
+    ["b1", B.TYPE_BOOKMARK],
+    ["s1", B.TYPE_SEPARATOR],
+    ["f2", B.TYPE_FOLDER],
+  ]);
+  assertEquals(out.children[0].url, "https://map.example/");
+  assertEquals(
+    out.children[2].children?.length,
+    1,
+    "an empty folder stays one too",
+  );
+  const empty = core.restorableBookmark(
+    {
+      guid: "f3",
+      title: "Empty",
+      type: "text/x-moz-place-container",
+      children: [],
+    },
+    B,
+  );
+  assertEquals(empty.type, B.TYPE_FOLDER);
+});
+
+Deno.test("UX 06-1 : a removed history row comes back with every visit", () => {
+  const d1 = new Date(2026, 11, 1);
+  const d2 = new Date(2026, 11, 2);
+  const page = core.restorablePage({
+    url: new URL("https://a.example/x"),
+    title: "A",
+    visits: [
+      { date: d1, transition: 1, referrer: null },
+      { date: d2, transition: 5 },
+    ],
+  });
+  assertEquals(page.url, "https://a.example/x");
+  assertEquals(page.title, "A");
+  assertEquals(page.visits, [
+    { date: d1, transition: 1 },
+    { date: d2, transition: 5 },
+  ]);
 });

@@ -185,6 +185,41 @@
     return out;
   }
 
+  /**
+   * A node of promiseBookmarksTree as insertTree takes it, to bring back what
+   * a delete removed: a folder with everything in it, a bookmark, a separator.
+   * `B` is PlacesUtils.bookmarks (its TYPE_* constants).
+   */
+  function restorableBookmark(node, B) {
+    const out = { guid: node.guid, title: node.title ?? "" };
+    if (node.dateAdded) out.dateAdded = new Date(node.dateAdded / 1000);
+    if (node.type === "text/x-moz-place-separator") {
+      out.type = B.TYPE_SEPARATOR;
+    } else if (node.children !== undefined) {
+      out.type = B.TYPE_FOLDER;
+      out.children = node.children.map((c) => restorableBookmark(c, B));
+    } else {
+      out.type = B.TYPE_BOOKMARK;
+      out.url = node.uri;
+    }
+    return out;
+  }
+
+  /**
+   * A page of the history as `insert` takes it, to bring back a removed row:
+   * its address, title and every visit with its date and kind.
+   */
+  function restorablePage(info) {
+    return {
+      url: info.url.href ?? String(info.url),
+      title: info.title ?? "",
+      visits: (info.visits ?? []).map((v) => ({
+        date: v.date,
+        transition: v.transition,
+      })),
+    };
+  }
+
   /** The node with this guid in a tree, or null. */
   function findNode(node, guid) {
     if (node.guid === guid) return node;
@@ -308,6 +343,8 @@
     countBookmarks,
     flattenBookmarks,
     findNode,
+    restorableBookmark,
+    restorablePage,
     reusedLogins,
     siteOf,
     host,

@@ -378,8 +378,6 @@ globalThis.HuneLocales.hi = {
     "किसी जगह पर ज़ूम करें (Esc: 100% पर वापस)",
   "Hune's pages and the browser's menus.":
     "Hune के पेज और ब्राउज़र के मेनू।",
-  "Some menus switch language after a restart.":
-    "कुछ मेनू रीस्टार्ट के बाद भाषा बदलते हैं।",
   "Restart Hune":
     "Hune रीस्टार्ट करें",
 
@@ -771,7 +769,7 @@ globalThis.HuneLocales.hi = {
   "Up to {n} px": "{n} px तक",
   "Updates are signed. Hune downloads one in the background and installs it when you restart.": "अपडेट हस्ताक्षरित हैं। Hune पृष्ठभूमि में डाउनलोड करता है और पुनः आरंभ करने पर इंस्टॉल करता है।",
   "Updates": "अपडेट",
-  "Uses the graphics card to draw pages. Applies after a restart.": "पेज बनाने के लिए ग्राफ़िक्स कार्ड का उपयोग करता है। पुनः आरंभ के बाद लागू होता है।",
+  "Uses the graphics card to draw pages.": "पेज बनाने के लिए ग्राफ़िक्स कार्ड का उपयोग करता है।",
   "Video and sound": "वीडियो और ध्वनि",
   "Warn before closing several tabs": "कई टैब बंद करने से पहले चेतावनी दें",
   "Welcome window": "स्वागत विंडो",
@@ -1108,4 +1106,10 @@ globalThis.HuneLocales.hi = {
   "If you encounter any issues, please report them on {link}.": "कोई समस्या आए तो उसे {link} पर बताएं।",
   "the Report a problem page": "समस्या की रिपोर्ट करें पेज",
   "Added (changes)": "जोड़ा गया",
+  "Undo": "पूर्ववत करें",
+  "Add the page you are on with Ctrl+D, or bring your bookmarks from another browser.": "Ctrl+D से मौजूदा पेज जोड़ें, या किसी दूसरे ब्राउज़र से अपने बुकमार्क लाएँ।",
+  "Import from a CSV file…": "CSV फ़ाइल से आयात करें…",
+  "Cleared from the clipboard in 30 s": "30 सेकंड में क्लिपबोर्ड से हट जाएगा",
+  "Restart to apply 1 setting": "1 सेटिंग लागू करने के लिए पुनः आरंभ करें",
+  "Restart to apply {n} settings": "{n} सेटिंग लागू करने के लिए पुनः आरंभ करें",
 };

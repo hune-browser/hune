@@ -378,8 +378,6 @@ globalThis.HuneLocales.ru = {
     "Увеличить точку (Esc: вернуть 100 %)",
   "Hune's pages and the browser's menus.":
     "Страницы Hune и меню браузера.",
-  "Some menus switch language after a restart.":
-    "Некоторые меню сменят язык после перезапуска.",
   "Restart Hune":
     "Перезапустить Hune",
 
@@ -772,7 +770,7 @@ globalThis.HuneLocales.ru = {
   "Up to {n} px": "До {n} px",
   "Updates are signed. Hune downloads one in the background and installs it when you restart.": "Обновления подписаны. Hune загружает их в фоне и устанавливает при перезапуске.",
   "Updates": "Обновления",
-  "Uses the graphics card to draw pages. Applies after a restart.": "Использует видеокарту для отрисовки страниц. Применяется после перезапуска.",
+  "Uses the graphics card to draw pages.": "Использует видеокарту для отрисовки страниц.",
   "Video and sound": "Видео и звук",
   "Warn before closing several tabs": "Предупреждать перед закрытием нескольких вкладок",
   "Welcome window": "Окно приветствия",
@@ -1109,4 +1107,10 @@ globalThis.HuneLocales.ru = {
   "If you encounter any issues, please report them on {link}.": "Если возникнут проблемы, сообщите о них на {link}.",
   "the Report a problem page": "странице «Сообщить о проблеме»",
   "Added (changes)": "Добавлено",
+  "Undo": "Отменить",
+  "Add the page you are on with Ctrl+D, or bring your bookmarks from another browser.": "Добавьте открытую страницу с помощью Ctrl+D или перенесите закладки из другого браузера.",
+  "Import from a CSV file…": "Импортировать из файла CSV…",
+  "Cleared from the clipboard in 30 s": "Будет удалено из буфера обмена через 30 с",
+  "Restart to apply 1 setting": "Перезапустите, чтобы применить 1 настройку",
+  "Restart to apply {n} settings": "Перезапустите, чтобы применить настройки: {n}",
 };

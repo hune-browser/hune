@@ -378,8 +378,6 @@ globalThis.HuneLocales.es = {
     "Ampliar un punto (Esc: volver al 100 %)",
   "Hune's pages and the browser's menus.":
     "Las páginas de Hune y los menús del navegador.",
-  "Some menus switch language after a restart.":
-    "Algunos menús cambian de idioma tras reiniciar.",
   "Restart Hune":
     "Reiniciar Hune",
 
@@ -772,7 +770,7 @@ globalThis.HuneLocales.es = {
   "Up to {n} px": "Hasta {n} px",
   "Updates are signed. Hune downloads one in the background and installs it when you restart.": "Las actualizaciones están firmadas. Hune descarga una en segundo plano y la instala al reiniciar.",
   "Updates": "Actualizaciones",
-  "Uses the graphics card to draw pages. Applies after a restart.": "Usa la tarjeta gráfica para dibujar las páginas. Se aplica tras reiniciar.",
+  "Uses the graphics card to draw pages.": "Usa la tarjeta gráfica para dibujar las páginas.",
   "Video and sound": "Vídeo y sonido",
   "Warn before closing several tabs": "Avisar antes de cerrar varias pestañas",
   "Welcome window": "Ventana de bienvenida",
@@ -1109,4 +1107,10 @@ globalThis.HuneLocales.es = {
   "If you encounter any issues, please report them on {link}.": "Si encuentras algún problema, infórmalo en {link}.",
   "the Report a problem page": "la página Informar de un problema",
   "Added (changes)": "Añadido",
+  "Undo": "Deshacer",
+  "Add the page you are on with Ctrl+D, or bring your bookmarks from another browser.": "Añade la página actual con Ctrl+D o trae tus marcadores de otro navegador.",
+  "Import from a CSV file…": "Importar desde un archivo CSV…",
+  "Cleared from the clipboard in 30 s": "Se borra del portapapeles en 30 s",
+  "Restart to apply 1 setting": "Reinicia para aplicar 1 ajuste",
+  "Restart to apply {n} settings": "Reinicia para aplicar {n} ajustes",
 };

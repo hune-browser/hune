@@ -377,8 +377,6 @@ globalThis.HuneLocales.fr = {
     "Zoomer sur un point (Échap : retour à 100 %)",
   "Hune's pages and the browser's menus.":
     "Les pages de Hune et les menus du navigateur.",
-  "Some menus switch language after a restart.":
-    "Certains menus changent de langue après un redémarrage.",
   "Restart Hune":
     "Redémarrer Hune",
 
@@ -770,7 +768,7 @@ globalThis.HuneLocales.fr = {
   "Up to {n} px": "Jusqu'à {n} px",
   "Updates are signed. Hune downloads one in the background and installs it when you restart.": "Les mises à jour sont signées. Hune en télécharge une en arrière-plan et l'installe au redémarrage.",
   "Updates": "Mises à jour",
-  "Uses the graphics card to draw pages. Applies after a restart.": "Utilise la carte graphique pour afficher les pages. S'applique après un redémarrage.",
+  "Uses the graphics card to draw pages.": "Utilise la carte graphique pour afficher les pages.",
   "Video and sound": "Vidéo et son",
   "Warn before closing several tabs": "Avertir avant de fermer plusieurs onglets",
   "Welcome window": "Fenêtre de bienvenue",
@@ -1107,4 +1105,10 @@ globalThis.HuneLocales.fr = {
   "If you encounter any issues, please report them on {link}.": "Si vous rencontrez un problème, signalez-le sur {link}.",
   "the Report a problem page": "la page Signaler un problème",
   "Added (changes)": "Ajouté",
+  "Undo": "Annuler",
+  "Add the page you are on with Ctrl+D, or bring your bookmarks from another browser.": "Ajoute la page en cours avec Ctrl+D, ou reprends tes marque-pages d'un autre navigateur.",
+  "Import from a CSV file…": "Importer depuis un fichier CSV…",
+  "Cleared from the clipboard in 30 s": "Effacé du presse-papiers dans 30 s",
+  "Restart to apply 1 setting": "Redémarrer pour appliquer 1 réglage",
+  "Restart to apply {n} settings": "Redémarrer pour appliquer {n} réglages",
 };

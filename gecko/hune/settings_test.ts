@@ -12,6 +12,7 @@ import {
   BACKUP_CONFIG_PREF,
   backupApi,
   IDLE_RECLAIM_PREF,
+  noteRestart,
   parseLanguages,
   PREFERENCE_ANCHORS,
   PREFERENCE_PANES,
@@ -23,6 +24,8 @@ import {
   readProxy,
   readSleepEnabled,
   readSleepMinutes,
+  resetRestart,
+  restartCount,
   SECTION_IDS,
   sectionFor,
   setAutoBackup,
@@ -559,4 +562,20 @@ Deno.test("#261: Interface size shows a percent sign and its warning, in the 12 
     assert(text.includes("{w} %"), `${f.name} has the warning`);
     assert(!text.includes("Sets one fixed scale"), `${f.name} has no old hint`);
   }
+});
+
+Deno.test("UX 06-4 : settings that need a restart are counted, and put back they cancel", () => {
+  resetRestart();
+  assertEquals(restartCount(), 0);
+  assertEquals(noteRestart("Hardware acceleration", true, false), 1);
+  assertEquals(noteRestart("Another", "a", "b"), 2);
+  assertEquals(restartCount(), 2);
+  assertEquals(
+    noteRestart("Hardware acceleration", false, true),
+    1,
+    "back to the value of this run: nothing to restart for",
+  );
+  assertEquals(noteRestart("Hardware acceleration", true, false), 2);
+  resetRestart();
+  assertEquals(restartCount(), 0);
 });

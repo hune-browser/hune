@@ -378,8 +378,6 @@ globalThis.HuneLocales.it = {
     "Ingrandisci un punto (Esc: torna al 100 %)",
   "Hune's pages and the browser's menus.":
     "Le pagine di Hune e i menu del browser.",
-  "Some menus switch language after a restart.":
-    "Alcuni menu cambiano lingua dopo un riavvio.",
   "Restart Hune":
     "Riavvia Hune",
 
@@ -770,7 +768,7 @@ globalThis.HuneLocales.it = {
   "Up to {n} px": "Fino a {n} px",
   "Updates are signed. Hune downloads one in the background and installs it when you restart.": "Gli aggiornamenti sono firmati. Hune ne scarica uno in background e lo installa al riavvio.",
   "Updates": "Aggiornamenti",
-  "Uses the graphics card to draw pages. Applies after a restart.": "Usa la scheda grafica per disegnare le pagine. Si applica dopo il riavvio.",
+  "Uses the graphics card to draw pages.": "Usa la scheda grafica per disegnare le pagine.",
   "Video and sound": "Video e audio",
   "Warn before closing several tabs": "Avvisa prima di chiudere più schede",
   "Welcome window": "Finestra di benvenuto",
@@ -1107,4 +1105,10 @@ globalThis.HuneLocales.it = {
   "If you encounter any issues, please report them on {link}.": "Se incontri problemi, segnalali nella {link}.",
   "the Report a problem page": "pagina Segnala un problema",
   "Added (changes)": "Aggiunto",
+  "Undo": "Annulla",
+  "Add the page you are on with Ctrl+D, or bring your bookmarks from another browser.": "Aggiungi la pagina aperta con Ctrl+D o porta i tuoi segnalibri da un altro browser.",
+  "Import from a CSV file…": "Importa da un file CSV…",
+  "Cleared from the clipboard in 30 s": "Cancellata dagli appunti tra 30 s",
+  "Restart to apply 1 setting": "Riavvia per applicare 1 impostazione",
+  "Restart to apply {n} settings": "Riavvia per applicare {n} impostazioni",
 };

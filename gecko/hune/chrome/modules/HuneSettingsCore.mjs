@@ -37,6 +37,37 @@ export function writeField(prefs, name, field, value) {
   prefs.setStringPref(name, JSON.stringify(all));
 }
 
+// --- restart ----------------------------------------------------------------
+
+// The settings that only apply after a restart, and were changed since this
+// run began. The module lives as long as the browser, so the list survives a
+// reload of the settings page and starts empty after a restart.
+const restartFirst = new Map();
+const restartPending = new Set();
+
+/**
+ * Notes a change of a setting that needs a restart: `before` is the value it
+ * had, `after` the one it has now. Putting it back where it was in this run
+ * cancels it. Returns how many settings wait for a restart.
+ */
+export function noteRestart(key, before, after) {
+  if (!restartFirst.has(key)) restartFirst.set(key, before);
+  if (restartFirst.get(key) === after) restartPending.delete(key);
+  else restartPending.add(key);
+  return restartPending.size;
+}
+
+/** How many noted settings wait for a restart. */
+export function restartCount() {
+  return restartPending.size;
+}
+
+/** Forgets every noted setting (tests). */
+export function resetRestart() {
+  restartFirst.clear();
+  restartPending.clear();
+}
+
 // --- backup ---------------------------------------------------------------
 
 export function readBackupConfig(prefs) {
@@ -262,7 +293,11 @@ export const PROXY = { none: 0, manual: 1, system: 5 };
 
 export function readProxy(prefs) {
   const type = prefs.getIntPref("network.proxy.type", PROXY.system);
-  return type === PROXY.none ? "none" : type === PROXY.manual ? "manual" : "system";
+  return type === PROXY.none
+    ? "none"
+    : type === PROXY.manual
+    ? "manual"
+    : "system";
 }
 
 /**

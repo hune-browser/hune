@@ -378,8 +378,6 @@ globalThis.HuneLocales.de = {
     "Auf eine Stelle zoomen (Esc: zurück auf 100 %)",
   "Hune's pages and the browser's menus.":
     "Hunes Seiten und die Menüs des Browsers.",
-  "Some menus switch language after a restart.":
-    "Einige Menüs wechseln die Sprache nach einem Neustart.",
   "Restart Hune":
     "Hune neu starten",
 
@@ -772,7 +770,7 @@ globalThis.HuneLocales.de = {
   "Up to {n} px": "Bis zu {n} px",
   "Updates are signed. Hune downloads one in the background and installs it when you restart.": "Updates sind signiert. Hune lädt eines im Hintergrund herunter und installiert es beim Neustart.",
   "Updates": "Updates",
-  "Uses the graphics card to draw pages. Applies after a restart.": "Nutzt die Grafikkarte zum Zeichnen der Seiten. Gilt nach einem Neustart.",
+  "Uses the graphics card to draw pages.": "Nutzt die Grafikkarte zum Zeichnen der Seiten.",
   "Video and sound": "Video und Ton",
   "Warn before closing several tabs": "Warnen, bevor mehrere Tabs geschlossen werden",
   "Welcome window": "Willkommensfenster",
@@ -1109,4 +1107,10 @@ globalThis.HuneLocales.de = {
   "If you encounter any issues, please report them on {link}.": "Wenn Probleme auftreten, melde sie bitte auf {link}.",
   "the Report a problem page": "der Seite „Problem melden“",
   "Added (changes)": "Hinzugefügt",
+  "Undo": "Rückgängig",
+  "Add the page you are on with Ctrl+D, or bring your bookmarks from another browser.": "Füge die aktuelle Seite mit Strg+D hinzu oder hole deine Lesezeichen aus einem anderen Browser.",
+  "Import from a CSV file…": "Aus einer CSV-Datei importieren…",
+  "Cleared from the clipboard in 30 s": "Wird in 30 s aus der Zwischenablage gelöscht",
+  "Restart to apply 1 setting": "Neu starten, um 1 Einstellung anzuwenden",
+  "Restart to apply {n} settings": "Neu starten, um {n} Einstellungen anzuwenden",
 };
