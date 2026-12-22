@@ -14,9 +14,12 @@ import {
   compactPrefs,
   dayGroups,
   earlierSleepers,
+  hiddenBars,
   parseTopbarMode,
   parseUrlbarPosition,
+  SEARCH_BUTTON_ID,
   sidebarHead,
+  type SidebarShape,
 } from "./controller.ts";
 import { huneLang, tr, trCount } from "./locale.ts";
 import {
@@ -621,6 +624,10 @@ export function layoutMenu(
 
 /** The sidebar's head: the top bar's buttons, then the address field. */
 export const SIDEBAR_HEAD_ID = "hune-sidebar-head";
+/** The field is away (icons only, or sidebar hidden): search stands for it. */
+export const SLIM_ATTR = "hune-field-away";
+/** The bookmarks sit in the top bar's row (address in the sidebar). */
+export const MARKS_ATTR = "hune-marks-in-bar";
 const SIDEBAR_SIDE = SIDEBAR_START_PREF;
 
 /**
@@ -682,16 +689,55 @@ export function sidebarHeadLayout(doc: Document): () => void {
     else if (!atStart && !after) parent.insertBefore(button, field.nextSibling);
   };
 
+  // The search button (UX page 15): it stands for the field when the field
+  // is away and opens it centred, as Ctrl+L does (hune-launcher, "here").
+  let search: Element | null = null;
+  const searchButton = () => {
+    if (search) return search;
+    search = doc.createXULElement("toolbarbutton");
+    search.id = SEARCH_BUTTON_ID;
+    search.setAttribute(
+      "class",
+      "toolbarbutton-1 chromeclass-toolbar-additional",
+    );
+    search.setAttribute("tooltiptext", tr("Search or enter address"));
+    search.addEventListener(
+      "command",
+      () => (win as unknown as { openLocation(): void }).openLocation(),
+    );
+    return search;
+  };
+
+  const shapeNow = (): SidebarShape => {
+    const compact = hiddenBars(
+      Services.prefs.getBoolPref(LAYOUT_PREFS.compact, false),
+      Services.prefs.getStringPref(LAYOUT_PREFS.compactMode, "left"),
+    );
+    if (compact.sidebar) return "hidden";
+    return isIconsOnly(doc) ? "icons" : "full";
+  };
+
   const apply = () => {
     const position = Services.prefs.getStringPref(LAYOUT_PREFS.urlbar, "top");
-    const topbar = Services.prefs.getStringPref(LAYOUT_PREFS.topbar, "normal");
-    const want = sidebarHead(position, topbar);
+    const topbar = parseTopbarMode(
+      Services.prefs.getStringPref(LAYOUT_PREFS.topbar, "normal"),
+    );
+    const want = sidebarHead(position, shapeNow());
     root.setAttribute("hune-urlbar-position", parseUrlbarPosition(position));
-    root.setAttribute("hune-topbar-mode", parseTopbarMode(topbar));
+    // UX page 15: back, forward and reload never leave the top bar, so the
+    // hidden top bar (which sent them to the sidebar) keeps a reduced row.
+    root.setAttribute(
+      "hune-topbar-mode",
+      topbar === "hidden" ? "reduced" : topbar,
+    );
+    root.toggleAttribute(SLIM_ATTR, want.search !== null);
+    root.toggleAttribute(MARKS_ATTR, false);
     putBack();
-    if (customizing || (!want.urlbar && !want.buttons.length)) {
+    search?.remove();
+    if (customizing || !want.urlbar) {
       head?.remove();
       head = null;
+      sideButtonHome();
       return;
     }
     const sidebar = doc.getElementById("sidebar-container");
@@ -703,20 +749,51 @@ export function sidebarHeadLayout(doc: Document): () => void {
       sidebar.prepend(head);
     }
     const nav = head.querySelector("#hune-sidebar-nav")!;
-    for (const id of want.buttons) move(doc.getElementById(id), nav);
-    nav.toggleAttribute("hidden", want.buttons.length === 0);
-    if (want.urlbar) {
-      move(
-        doc.getElementById("urlbar-container"),
-        head.querySelector("#hune-sidebar-urlbar")!,
-      );
+    if (want.search === "column") nav.append(searchButton());
+    nav.toggleAttribute("hidden", want.search !== "column");
+    // Where the field was in the top bar: the search button (sidebar
+    // hidden), then the bookmarks, which rise into that row.
+    const field = doc.getElementById("urlbar-container");
+    const row = field?.parentNode;
+    const after = field?.nextSibling ?? null;
+    move(field, head.querySelector("#hune-sidebar-urlbar")!);
+    if (row) {
+      if (want.search === "bar") row.insertBefore(searchButton(), after);
+      const marks = doc.getElementById("PersonalToolbar");
+      if (want.marks && marks?.parentNode) {
+        homes.push([marks, {
+          parent: marks.parentNode,
+          next: marks.nextSibling,
+        }]);
+        row.insertBefore(marks, after);
+        root.toggleAttribute(MARKS_ATTR, true);
+      }
     }
     sideButtonHome();
   };
 
   const observer = { observe: apply };
-  for (const p of [LAYOUT_PREFS.urlbar, LAYOUT_PREFS.topbar, SIDEBAR_SIDE]) {
-    Services.prefs.addObserver(p, observer);
+  const watched = [
+    LAYOUT_PREFS.urlbar,
+    LAYOUT_PREFS.topbar,
+    SIDEBAR_SIDE,
+    LAYOUT_PREFS.compact,
+    LAYOUT_PREFS.compactMode,
+  ];
+  for (const p of watched) Services.prefs.addObserver(p, observer);
+  // Icons only comes and goes with the tab list's "expanded" attribute.
+  let iconsOnly = isIconsOnly(doc);
+  const expanded = new win.MutationObserver(() => {
+    if (isIconsOnly(doc) === iconsOnly) return;
+    iconsOnly = !iconsOnly;
+    apply();
+  });
+  const tabList = doc.getElementById("tabbrowser-tabs");
+  if (tabList) {
+    expanded.observe(tabList, {
+      attributes: true,
+      attributeFilter: ["expanded", "orient"],
+    });
   }
   const before = () => {
     customizing = true;
@@ -737,14 +814,16 @@ export function sidebarHeadLayout(doc: Document): () => void {
 
   return () => {
     stopped = true;
-    for (const p of [LAYOUT_PREFS.urlbar, LAYOUT_PREFS.topbar, SIDEBAR_SIDE]) {
-      Services.prefs.removeObserver(p, observer);
-    }
+    for (const p of watched) Services.prefs.removeObserver(p, observer);
     win.removeEventListener("beforecustomization", before);
     win.removeEventListener("aftercustomization", after);
+    expanded.disconnect();
     putBack();
+    search?.remove();
     head?.remove();
     root.removeAttribute("hune-urlbar-position");
     root.removeAttribute("hune-topbar-mode");
+    root.removeAttribute(SLIM_ATTR);
+    root.removeAttribute(MARKS_ATTR);
   };
 }

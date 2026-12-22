@@ -360,26 +360,27 @@ function testLayoutMenuChoices(): void {
 }
 
 function testSidebarHead(): void {
+  for (const shape of ["full", "icons", "hidden"] as const) {
+    assertEquals(
+      JSON.stringify(sidebarHead("top", shape)),
+      '{"buttons":[],"urlbar":false,"search":null,"marks":false}',
+      `address on top, sidebar ${shape}: nothing moves`,
+    );
+  }
   assertEquals(
-    JSON.stringify(sidebarHead("top", "hidden")),
-    '{"buttons":[],"urlbar":false}',
-    "address on top: the head is empty, whatever the top bar mode",
+    JSON.stringify(sidebarHead("sidebar", "full")),
+    '{"buttons":[],"urlbar":true,"search":null,"marks":true}',
+    "full sidebar: the field heads it, the bookmarks rise into the top row",
   );
   assertEquals(
-    JSON.stringify(sidebarHead("sidebar", "normal")),
-    '{"buttons":[],"urlbar":true}',
-    "address in the sidebar, top bar normal",
+    JSON.stringify(sidebarHead("sidebar", "icons")),
+    '{"buttons":["hune-sidebar-search"],"urlbar":true,"search":"column","marks":true}',
+    "icons only: search first in the column, the field away",
   );
   assertEquals(
-    JSON.stringify(sidebarHead("sidebar", "reduced")),
-    '{"buttons":[],"urlbar":true}',
-    "reduced: the buttons stay on top",
-  );
-  const hidden = sidebarHead("sidebar", "hidden");
-  assertEquals(
-    hidden.buttons.join(),
-    "sidebar-button,back-button,forward-button,stop-reload-button,PanelUI-menu-button",
-    "top bar hidden: toggle, back, forward, reload, menu move to the head",
+    JSON.stringify(sidebarHead("sidebar", "hidden")),
+    '{"buttons":[],"urlbar":true,"search":"bar","marks":true}',
+    "sidebar hidden by compact: search in the top bar after the navigation",
   );
 }
 

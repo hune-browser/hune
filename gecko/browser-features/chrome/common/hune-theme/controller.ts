@@ -280,29 +280,43 @@ export function parseTopbarMode(
   return value === "reduced" || value === "hidden" ? value : "normal";
 }
 
-/** Top bar buttons that move to the sidebar's head when the top bar hides. */
-export const TOP_BAR_BUTTONS = [
-  "sidebar-button",
-  "back-button",
-  "forward-button",
-  "stop-reload-button",
-  "PanelUI-menu-button",
-];
+/** The search button that stands for the address field when it is away. */
+export const SEARCH_BUTTON_ID = "hune-sidebar-search";
+
+/** How the sidebar shows: full, icons only, or hidden by compact mode. */
+export type SidebarShape = "full" | "icons" | "hidden";
 
 /**
- * What the sidebar's head holds, top to bottom: the top bar's buttons when
- * it is hidden, then the address field when it is in the sidebar.
+ * Where things go with the address in the sidebar (UX page 15, Thomas,
+ * 2026-12-22). Back, forward and reload never leave the top bar. The field
+ * is the sidebar's first row; the bookmarks rise into the top bar's row, so
+ * there is one row on top. With the sidebar icons only or hidden the field
+ * is away: a search button stands for it, first in the icons column, or in
+ * the top bar after the navigation; it opens the centred field (Ctrl+L
+ * too). With the address on top nothing moves.
  */
 export function sidebarHead(
   position: unknown,
-  topbar: unknown,
-): { buttons: string[]; urlbar: boolean } {
+  shape: SidebarShape = "full",
+): {
+  buttons: string[];
+  urlbar: boolean;
+  search: "column" | "bar" | null;
+  marks: boolean;
+} {
   if (parseUrlbarPosition(position) !== "sidebar") {
-    return { buttons: [], urlbar: false };
+    return { buttons: [], urlbar: false, search: null, marks: false };
   }
+  const search = shape === "icons"
+    ? "column"
+    : shape === "hidden"
+    ? "bar"
+    : null;
   return {
-    buttons: parseTopbarMode(topbar) === "hidden" ? [...TOP_BAR_BUTTONS] : [],
+    buttons: search === "column" ? [SEARCH_BUTTON_ID] : [],
     urlbar: true,
+    search,
+    marks: true,
   };
 }
 
