@@ -3571,6 +3571,19 @@ while it happens. Decisions in `docs/auto-update.md`.
     `import.meta.env`). It now loads the module with `MODE` set to
     `"development"`, as tsdown's define does in a dev build; assertions
     unchanged (`TOUCHED.md`).
+- Taken as Floorp wrote them, never run by Hune's CI (no root workflow,
+  `hune/` script or task names them): Floorp's Daylight and Starlight
+  snapshot tooling (`gecko/.github/daylight/`, `gecko/.github/workflows/`,
+  which GitHub does not run from a subfolder, its patches and two signing
+  certificates), its stable promotion and release provenance tools, and
+  its Firefox product cohort (`tools/firefox-product-tests/`), which moved
+  to Daily Debug sources: `product-build-runtime.sh`, the runtime pin of
+  the cohort plan and its two pin tests are removed upstream. Hune's own
+  edit there stays the renamed pref `hune.notifications.enabled`.
+- Floorp's snapshot paths in the notification service and the release
+  notes guards never run: Hune's runtime is the `release` channel
+  (`MOZ_UPDATE_CHANNEL` of the packaged `AppConstants.sys.mjs`); written in
+  `TOUCHED.md`.
 - Local (Windows): `strings.ts --check` 0 visible names, `rename.ts
   --check` clean, `hune/check.ts` all passed (Git Bash), `deno task
   test:host` 645 passed. `package.ts --target windows`: runtime sha256 ok,
