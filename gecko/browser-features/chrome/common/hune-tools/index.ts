@@ -24,6 +24,7 @@ import {
   currentSiteToForget,
   forgetCurrentSite,
 } from "../hune-privacy/forget.ts";
+import { isCopyable } from "../hune-copy/link.ts";
 import {
   blockedTrackers,
   BUTTON_ID,
@@ -244,6 +245,7 @@ export default class HuneTools extends NoraComponentBase {
       const b = h(doc, "button", "hune-tools-tile");
       b.type = "button";
       b.dataset.tile = t;
+      b.title = tr(TILE_LABELS[t]);
       b.append(
         h(doc, "span", "hune-tools-glyph"),
         h(doc, "span", "", tr(TILE_LABELS[t])),
@@ -523,8 +525,7 @@ export default class HuneTools extends NoraComponentBase {
         "saved",
         !!star?.hasAttribute("starred"),
       );
-      tileButtons.get("link")!.disabled = !uri || uri.spec === "about:blank" ||
-        uri.spec === "about:newtab" || uri.spec === "about:home";
+      tileButtons.get("link")!.disabled = !isCopyable(uri?.spec ?? "");
       tileButtons.get("eyedropper")!.disabled = !web;
       tileButtons.get("screenshot")!.disabled = doc.getElementById(
         "Browser:Screenshot",
@@ -781,6 +782,8 @@ export default class HuneTools extends NoraComponentBase {
       try {
         cookie = s.getForPrincipal(principal, "cookie", b);
       } catch (_) { /* unknown */ }
+      const blockAll =
+        Services.prefs.getIntPref("network.cookie.cookieBehavior", 0) === 2;
       const allowed = cookiesAllowed(
         cookie.state,
         {
@@ -788,7 +791,7 @@ export default class HuneTools extends NoraComponentBase {
           session: s.ALLOW_COOKIES_FOR_SESSION,
           block: s.BLOCK,
         },
-        Services.prefs.getIntPref("network.cookie.cookieBehavior", 0) === 2,
+        blockAll,
       );
       const cookies = row(
         "hune-tools-cookies",
@@ -798,13 +801,19 @@ export default class HuneTools extends NoraComponentBase {
       cookies.append(
         toggle(allowed, tr("Cookies"), (next) => {
           try {
-            s.setForPrincipal(
-              principal,
-              "cookie",
-              switched(next, s.ALLOW, s.BLOCK),
-              s.SCOPE_PERSISTENT,
-              b,
-            );
+            // Turned back on: the site's exception goes, back to the default
+            // (an ALLOW exception would override Hune's cookie policy).
+            if (next && !blockAll) {
+              s.removeFromPrincipal(principal, "cookie", b);
+            } else {
+              s.setForPrincipal(
+                principal,
+                "cookie",
+                switched(next, s.ALLOW, s.BLOCK),
+                s.SCOPE_PERSISTENT,
+                b,
+              );
+            }
           } catch (e) {
             console.error("[HuneTools] cookies", e);
           }
@@ -951,7 +960,16 @@ export default class HuneTools extends NoraComponentBase {
       draw();
     };
     const progress = {
-      onLocationChange: refresh,
+      // A same-document navigation (an anchor, an app's pushState) keeps the
+      // panel as it is, "This site" unfolded included.
+      onLocationChange: (_p: unknown, _r: unknown, _l: unknown, flags = 0) => {
+        if (
+          flags & (Ci.nsIWebProgressListener.LOCATION_CHANGE_SAME_DOCUMENT ?? 1)
+        ) {
+          return;
+        }
+        refresh();
+      },
       QueryInterface: ChromeUtils.generateQI(["nsIWebProgressListener"]),
     };
     win.gBrowser.addProgressListener(progress);

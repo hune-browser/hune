@@ -1007,7 +1007,29 @@ export async function checkRc18Fades(
     await glide(m, field, page);
     await sleep(800);
     // #108: copy and the star are in the site tools panel; the field's
-    // own icon that comes and goes is its reload.
+    // own icon that comes and goes is its reload. Typing in the field: the
+    // site tools button goes with the field's other icons; Escape brings
+    // them back.
+    await glide(m, page, field, 6, 25);
+    await sleep(500);
+    await keys(m, ["ctrl-l"]);
+    await sleep(600);
+    await keys(m, ["q"]);
+    await sleep(1200);
+    d.toolsWhileTyping = await chrome<number>(
+      m,
+      `return Math.round(document.getElementById("hune-site-tools-button")?.getBoundingClientRect().width ?? -1);`,
+    );
+    if (d.toolsWhileTyping !== 0) {
+      fail(
+        "the site tools button stays while an address is typed",
+        d.toolsWhileTyping,
+      );
+    }
+    await keys(m, ["escape", "escape"]);
+    await chrome(m, `gBrowser.selectedBrowser.focus(); return true;`);
+    await glide(m, field, page, 4, 25);
+    await sleep(900);
     // The field's reload (Settings: reload in the address field).
     await chrome(
       m,

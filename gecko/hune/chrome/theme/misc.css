@@ -929,10 +929,6 @@
   display: none !important;
 }
 
-:root[hune-theme] #star-button-box[starred] > #star-button {
-  fill: var(--hune-dusk) !important;
-}
-
 /* Pressing a button gives a little. */
 :root[hune-theme] :is(#nav-bar, #urlbar, #hune-spaces) :is(toolbarbutton, .urlbar-page-action, button):not([disabled]) :is(.toolbarbutton-icon, .urlbar-icon, svg) {
   transition: transform .12s var(--hune-ease-soft);

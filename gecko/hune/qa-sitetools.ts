@@ -101,7 +101,8 @@ const BAR = `
     .filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(e).visibility !== "hidden"; })
     .map((e) => e.id);
   return { tools: w("hune-site-tools-button"), star: w("star-button-box"),
-    copy: w("hune-copy-button"), ext: w("unified-extensions-button"), shown };`;
+    copy: w("hune-copy-button"), ext: w("unified-extensions-button"),
+    perms: w("identity-permission-box"), shown };`;
 
 /** The panel, as drawn. */
 const PANEL = `
@@ -271,11 +272,18 @@ export async function checkSiteTools(
             star: number | null;
             copy: number | null;
             ext: number | null;
+            perms: number | null;
             shown: string[];
           }
         >(m, BAR);
         d[`${tag} bar`] = bar;
         if (!bar.tools) bad(`${tag}: no site tools button in the field`, bar);
+        if (bar.perms) {
+          bad(
+            `${tag}: the blocked notifications icon still shows beside the shield`,
+            bar,
+          );
+        }
         if (bar.star || bar.copy || bar.ext) {
           bad(
             `${tag}: copy, the star or the extensions button still shows`,
@@ -538,7 +546,7 @@ export async function checkSiteTools(
             m,
             `document.getElementById("editBookmarkPanel")?.hidePopup(); return true;`,
           );
-          await sleep(1200);
+          await sleep(3500); // the "Saved" hint gone
           const saved = await openPanel(m);
           d.saved = saved.saved;
           if (!saved.saved) {
