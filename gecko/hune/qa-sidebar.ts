@@ -13,11 +13,16 @@ import {
   pickLang,
   tr,
 } from "../browser-features/chrome/common/hune-theme/locale.ts";
-import { TAB_MENU_GROUPS } from "../browser-features/chrome/common/hune-theme/controller.ts";
+import {
+  CONTENT_MORE_ID,
+  CONTENT_MORE_ITEMS,
+  TAB_MENU_GROUPS,
+} from "../browser-features/chrome/common/hune-theme/controller.ts";
 import {
   type Finding,
   finding,
   IS_WINDOWS,
+  openTab,
   poll,
   quit,
   type Session,
@@ -1157,6 +1162,158 @@ export async function checkMenuHover(
       );
       await chrome(m, `document.getElementById("tabContextMenu").hidePopup();`);
       await sleep(400);
+    }
+  } finally {
+    await quit(s);
+  }
+}
+
+/** A page with a link and a free area, right-clicked at a point of the page. */
+const MENU_PAGE = encodeURI(
+  `data:text/html,<title>Menu</title><body style="margin:0;height:900px"><a href="https://example.com/" style="position:absolute;left:60px;top:60px;font:30px sans-serif">a link</a>`,
+);
+
+const OPEN_CONTENT_MENU = `
+  const [x, y] = arguments;
+  const b = gBrowser.selectedBrowser.getBoundingClientRect();
+  return (async () => {
+    const menu = document.getElementById("contentAreaContextMenu");
+    const shown = new Promise((ok) => menu.addEventListener("popupshown", ok, { once: true }));
+    window.synthesizeMouseEvent("contextmenu", b.left + x, b.top + y,
+      { button: 2, clickCount: 1 }, { toWindow: true, isAsyncEnabled: false });
+    await Promise.race([shown, new Promise((ok) => setTimeout(ok, 4000))]);
+    const visible = (el) => !el.hidden && getComputedStyle(el).display !== "none";
+    const more = document.getElementById("${CONTENT_MORE_ID}");
+    const out = {
+      state: menu.state,
+      shown: [...menu.children].filter(visible).map((el) => el.id || el.localName),
+      moreLabel: more?.getAttribute("label") ?? null,
+      moreShown: !!more && visible(more),
+      inMore: ${JSON.stringify(CONTENT_MORE_ITEMS)}.filter((id) =>
+        document.getElementById(id)?.parentElement?.id === "${CONTENT_MORE_ID}-popup"),
+      moreKids: [...(more?.querySelector("menupopup")?.children ?? [])].filter(visible).length,
+      keys: Object.fromEntries(["context-savepage", "context-selectall", "context-take-screenshot", "context-viewsource"]
+        .map((id) => [id, document.getElementById(id)?.getAttribute("key") ?? null])),
+    };
+    menu.hidePopup();
+    await new Promise((ok) => setTimeout(ok, 300));
+    return out;
+  })();`;
+
+interface ContentMenu {
+  state: string;
+  shown: string[];
+  moreLabel: string | null;
+  moreShown: boolean;
+  inMore: string[];
+  moreKids: number;
+  keys: Record<string, string | null>;
+}
+
+/**
+ * #104: the page and link right-click menus. A link: open entries, then
+ * copy, save, bookmark in that order, the rare actions under "More". The
+ * page: the shortcuts next to Save, Select all, Screenshot and Page source,
+ * "More tools" only when it holds something, and no line first, last or
+ * doubled.
+ */
+export async function checkContentMenu(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const s = await start(bin, { prefs: QUIET_START });
+  const { m } = s;
+  const fail = (what: string, got: unknown) =>
+    f.push(finding("content-menu", what, JSON.stringify(got), "visible bug"));
+  const lines = (shown: string[]) => {
+    for (let i = 0; i < shown.length; i++) {
+      const sep = /sep/.test(shown[i]) || shown[i] === "menuseparator";
+      if (
+        sep && (i === 0 || i === shown.length - 1 || /sep/.test(shown[i - 1]))
+      ) {
+        return false;
+      }
+    }
+    return true;
+  };
+  try {
+    await sleep(3000);
+    await openTab(m, MENU_PAGE);
+    await m.setContext("chrome");
+    await sleep(2500);
+    const link = await chrome<ContentMenu>(m, OPEN_CONTENT_MENU, [80, 80]);
+    d.link = link;
+    if (link.state !== "open") fail("the link menu did not open", link);
+    const at = (id: string) => link.shown.indexOf(id);
+    for (
+      const id of [
+        "context-openlinkintab",
+        "context-copylink",
+        "context-savelink",
+        "context-bookmarklink",
+      ]
+    ) {
+      if (at(id) < 0) fail(`the link menu lost ${id}`, link.shown);
+    }
+    if (
+      !(at("context-openlinkintab") < at("context-copylink") &&
+        at("context-copylink") < at("context-savelink") &&
+        at("context-savelink") < at("context-bookmarklink"))
+    ) {
+      fail("the link menu is not open, copy, save, bookmark", link.shown);
+    }
+    if (!lines(link.shown)) {
+      fail("a line is first, last or doubled on a link", link.shown);
+    }
+    if (link.moreShown !== link.moreKids > 0) {
+      fail("More is shown with nothing in it, or hidden with something", link);
+    }
+    if (
+      link.moreShown &&
+      link.moreLabel !==
+        tr(
+          "More",
+          pickLang(
+            await chrome<string>(m, "return Services.locale.appLocaleAsBCP47;"),
+          ),
+        )
+    ) {
+      fail("More has the wrong label on a link", link);
+    }
+    const page = await chrome<ContentMenu>(m, OPEN_CONTENT_MENU, [400, 500]);
+    d.page = page;
+    if (page.state !== "open") fail("the page menu did not open", page);
+    for (const id of ["context-savepage", "context-selectall"]) {
+      if (!page.shown.includes(id)) {
+        fail(`the page menu lost ${id}`, page.shown);
+      }
+    }
+    if (
+      page.shown.includes("context-viewsource") ||
+      page.shown.includes("context-inspect")
+    ) {
+      fail("Page source or Inspect is still at the first level", page.shown);
+    }
+    for (const id of CONTENT_MORE_ITEMS) {
+      if (!page.inMore.includes(id)) {
+        fail(`${id} is not under More tools`, page.inMore);
+      }
+    }
+    if (
+      page.keys["context-savepage"] !== "key_savePage" ||
+      page.keys["context-selectall"] !== "key_selectAll"
+    ) {
+      fail("Save and Select all show no shortcut", page.keys);
+    }
+    if (page.moreShown !== page.moreKids > 0) {
+      fail(
+        "More tools is shown with nothing in it, or hidden with something",
+        page,
+      );
+    }
+    if (!lines(page.shown)) {
+      fail("a line is first, last or doubled on the page", page.shown);
     }
   } finally {
     await quit(s);

@@ -123,6 +123,7 @@
 //               `qa.ts --bin <installed> --only packs` as a step of
 //               hune-gecko-test.yml to run it again.
 //   compact-reveal, icons-only-geometry, sidebar-resize, tab-menu-context,
+//   content-menu (the page and link menus, #104),
 //   newtab-row, space-menu, menu-hover  the sidebar, compact mode, the tab
 //               and space menus and the menu rows' hover (v0.9 P2, CA-20 to
 //               CA-26, hune/qa-sidebar.ts). compact-reveal and menu-hover
@@ -510,6 +511,7 @@ import { checkSplitTabs } from "./qa-splittabs.ts";
 import { startGuard } from "./qa-sandbox.ts";
 import {
   checkCompactReveal,
+  checkContentMenu,
   checkExtensionsEmpty,
   checkIconsOnly,
   checkMenuHover,
@@ -941,6 +943,7 @@ async function main(): Promise<void> {
     await go("icons-only-geometry", (d, f) => checkIconsOnly(bin, d, f));
     await go("sidebar-resize", (d, f) => checkSidebarResize(bin, d, f));
     await go("tab-menu-context", (d, f) => checkTabMenuContext(bin, d, f));
+    await go("content-menu", (d, f) => checkContentMenu(bin, d, f));
     await go("newtab-row", (d, f) => checkNewTabRow(bin, d, f));
     await go("space-menu", (d, f) => checkSpaceMenu(bin, d, f));
     await go("menu-hover", (d, f) => checkMenuHover(bin, d, f));

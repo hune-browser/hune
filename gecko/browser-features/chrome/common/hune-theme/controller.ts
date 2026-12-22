@@ -348,6 +348,57 @@ export function tabMenuOrder(present: Iterable<string>): string[] {
   return out;
 }
 
+/** The page menu's "More" entry (content-menu.ts, #104). */
+export const CONTENT_MORE_ID = "hune-content-more";
+
+/**
+ * What the page and link menus keep one level down, under "More" on a link
+ * and "More tools" elsewhere: the rare actions (split view, preview, the
+ * page source, the inspector).
+ */
+export const CONTENT_MORE_ITEMS: readonly string[] = [
+  "context-openlinkinsplitview",
+  "context-previewlink",
+  "context-viewpartialsource-selection",
+  "context-viewsource",
+  "context-inspect",
+];
+
+/**
+ * A link's copy and save entries in the approved order: copy, save, then
+ * bookmark. Firefox puts bookmark and save before the copy ones, with the
+ * open entries above all of them.
+ */
+export const LINK_COPY_ORDER: readonly string[] = [
+  "context-copyemail",
+  "context-copyphone",
+  "context-copylink",
+  "context-stripOnShareLink",
+  "context-savelink",
+  "context-bookmarklink",
+];
+
+/** The keys the page menu shows next to an entry (Firefox's own key elements). */
+export const CONTENT_MENU_KEYS: Readonly<Record<string, string>> = {
+  "context-savepage": "key_savePage",
+  "context-selectall": "key_selectAll",
+  "context-take-screenshot": "key_screenshot",
+  "context-viewsource": "key_viewSource",
+};
+
+/** "More" under a link, "More tools" under the page. */
+export function contentMoreLabel(onLink: boolean): "More" | "More tools" {
+  return onLink ? "More" : "More tools";
+}
+
+/** Whether "More" has anything to open: one entry Firefox shows and the user did not hide. */
+export function contentMoreVisible(
+  entries: readonly { id: string; hidden: boolean }[],
+  userHidden: ReadonlySet<string>,
+): boolean {
+  return entries.some((e) => !e.hidden && !userHidden.has(e.id));
+}
+
 /** Where the address field sits: on top (default) or at the sidebar's head. */
 export function parseUrlbarPosition(value: unknown): "top" | "sidebar" {
   return value === "sidebar" ? "sidebar" : "top";

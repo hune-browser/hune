@@ -15,10 +15,15 @@ import {
   SIDEBAR_ACTIONS_ID,
 } from "../browser-features/chrome/common/hune-spaces/actions.ts";
 import {
+  CONTENT_MENU_KEYS,
+  CONTENT_MORE_ITEMS,
+  contentMoreLabel,
+  contentMoreVisible,
   DUPLICATES_ITEM,
   EDGE_DWELL_MS,
   EDGE_ZONE_PX,
   hiddenBars,
+  LINK_COPY_ORDER,
   MULTI_TAB_ITEMS,
   REOPEN_ITEM,
   SPACE_ITEMS,
@@ -327,5 +332,118 @@ Deno.test("tab menu: the fold entry is in a group, Copy link hides credentials, 
     /for \(const id of keyed\)[\s\S]{0,200}removeAttribute\("key"\)/.test(menu),
     true,
     "the keys Hune set are removed when it stops",
+  );
+});
+
+Deno.test("page menu: copy, save, bookmark in that order, the rare actions under More (#104)", () => {
+  assertEq(
+    LINK_COPY_ORDER.indexOf("context-copylink") <
+      LINK_COPY_ORDER.indexOf("context-savelink"),
+    true,
+    "copy before save",
+  );
+  assertEq(
+    LINK_COPY_ORDER.indexOf("context-savelink") <
+      LINK_COPY_ORDER.indexOf("context-bookmarklink"),
+    true,
+    "save before bookmark",
+  );
+  assertEq(
+    new Set([...LINK_COPY_ORDER, ...CONTENT_MORE_ITEMS]).size,
+    LINK_COPY_ORDER.length + CONTENT_MORE_ITEMS.length,
+    "an entry is in one place only",
+  );
+  for (const id of ["context-viewsource", "context-inspect"]) {
+    assertEq(CONTENT_MORE_ITEMS.includes(id), true, `${id} is under More`);
+  }
+  assertEq(
+    CONTENT_MORE_ITEMS.includes("context-take-screenshot"),
+    false,
+    "Screenshot stays at the first level",
+  );
+  assertEq(contentMoreLabel(true), "More", "More on a link");
+  assertEq(contentMoreLabel(false), "More tools", "More tools on the page");
+});
+
+Deno.test("page menu: More shows only when it holds an entry Firefox shows and the user did not hide (#104)", () => {
+  const entries = [
+    { id: "context-viewsource", hidden: true },
+    { id: "context-inspect", hidden: false },
+  ];
+  assertEq(contentMoreVisible(entries, new Set()), true, "one shown");
+  assertEq(
+    contentMoreVisible(entries, new Set(["context-inspect"])),
+    false,
+    "the shown one is hidden by the user",
+  );
+  assertEq(contentMoreVisible([], new Set()), false, "nothing in it");
+});
+
+Deno.test("page menu: Save, Select all, Screenshot and Page source show their shortcut (#104)", () => {
+  assertEq(CONTENT_MENU_KEYS["context-savepage"], "key_savePage", "Save");
+  assertEq(
+    CONTENT_MENU_KEYS["context-selectall"],
+    "key_selectAll",
+    "Select all",
+  );
+  assertEq(
+    CONTENT_MENU_KEYS["context-take-screenshot"],
+    "key_screenshot",
+    "Screenshot",
+  );
+  assertEq(CONTENT_MENU_KEYS["context-viewsource"], "key_viewSource", "Source");
+});
+
+Deno.test("page menu: the window runs it, and hides the lines left with nothing to separate (#104)", () => {
+  const index = Deno.readTextFileSync(
+    new URL(
+      "../browser-features/chrome/common/hune-theme/index.ts",
+      import.meta.url,
+    ),
+  );
+  assertEq(
+    /contentMenuBack = contentMenuByContext\(document\)/.test(index) &&
+      /contentMenuBack\(\);/.test(index),
+    true,
+    "started and stopped with the theme",
+  );
+  const css = Deno.readTextFileSync(
+    new URL("./chrome/theme/sidebar.css", import.meta.url),
+  );
+  assertEq(
+    /#contentAreaContextMenu > \[hune-hide\] \{\s*display: none !important;/
+      .test(css),
+    true,
+    "a line with nothing to separate is hidden",
+  );
+});
+
+Deno.test("space menu: the Snapshots line is a title, not a greyed-out button (#104)", () => {
+  const src = Deno.readTextFileSync(
+    new URL(
+      "../browser-features/chrome/common/hune-spaces/index.ts",
+      import.meta.url,
+    ),
+  );
+  assertEq(
+    src.includes("Open a snapshot again"),
+    false,
+    "the old line is gone",
+  );
+  assertEq(
+    /tr\("Snapshots"\)[\s\S]{0,120}header\.className = "hune-layout-head"/.test(
+      src,
+    ),
+    true,
+    "drawn as the other menus' titles",
+  );
+  const css = Deno.readTextFileSync(
+    new URL("./chrome/theme/sidebar.css", import.meta.url),
+  );
+  assertEq(
+    /#hune-spaces-menu\) \.hune-layout-head \{[^}]*font-size: var\(--t-xs, 11px\)/
+      .test(css),
+    true,
+    "11 px, no hover, the layout menu's title style",
   );
 });
