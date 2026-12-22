@@ -352,6 +352,9 @@
         read.push({ bytes });
       }
       return core.chromiumSessionTabs(read, MAX_TABS);
+    });
+  }
+
   // A History in WAL mode keeps its latest visits in History-wal, which
   // Firefox's migrator never reads (it opens the file without locks, and the
   // file alone lacks them, #76). Such a profile is read from a copy of both
