@@ -189,6 +189,8 @@ export const ALL_CHECKS = [
   "sidebar-ux-icons",
   "sidebar-ux-contrast",
   "sidebar-ux-targets",
+  "sidebar-ux-spaces",
+  "compact-ux-peek",
   "ctrltab-ring",
   "zoom-pan",
   "urlbar-panel",

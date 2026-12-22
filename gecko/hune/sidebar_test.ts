@@ -202,6 +202,11 @@ Deno.test("compact mode: which bars hide, and the edge zone (CA-20)", () => {
   assertEq(hiddenBars(true, "top"), { sidebar: false, topbar: true }, "top");
   assertEq(EDGE_ZONE_PX >= 24, true, "a zone of 24 px or more");
   assertEq(EDGE_DWELL_MS <= 80, true, "the bar comes within 80 ms");
+  assertEq(
+    EDGE_DWELL_MS >= 60,
+    true,
+    "a pointer passing by does not open it (UX 04-3)",
+  );
 });
 
 Deno.test("menu hover: contrast helpers (CA-26)", () => {

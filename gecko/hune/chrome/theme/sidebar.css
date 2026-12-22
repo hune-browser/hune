@@ -890,6 +890,44 @@
   display: block;
 }
 
+/* UX 10-1: icons only, after a change of space, its name and place for a
+   moment at the bottom left of the page card, on the page
+   (hune-spaces/index.ts places it). */
+:root[hune-theme] #hune-space-flash {
+  position: absolute;
+  z-index: 20;
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  background: var(--hune-panel);
+  color: var(--hune-text);
+  box-shadow: var(--shadow-2);
+  font: 500 var(--t-ui)/1.2 var(--hune-font);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: hune-space-flash-in var(--dur-fast) var(--hune-ease-soft);
+}
+
+:root[hune-theme] #hune-space-flash[hidden] {
+  display: none;
+}
+
+@keyframes hune-space-flash-in {
+  from { opacity: 0; }
+}
+
+/* UX 03-3: the spaces at the top of the space menu (icons only), each with
+   its colour's dot before its name. */
+#hune-spaces-menu .hune-spaces-pick > .menu-text::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 8px;
+  border-radius: 50%;
+  background: var(--dot, var(--hune-muted));
+  vertical-align: 1px;
+}
+
 /* RC12 (Thomas): the container's name next to the address: the space's
    theme already says where you are. */
 :root[hune-theme] :is(#userContext-label, #userContext-indicator, #userContext-icons) {

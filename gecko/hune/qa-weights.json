@@ -55,6 +55,8 @@
   "sidebar-ux-icons": 30,
   "sidebar-ux-contrast": 30,
   "sidebar-ux-targets": 25,
+  "sidebar-ux-spaces": 30,
+  "compact-ux-peek": 25,
   "import-card-ring": 8,
   "import-extensions": 6,
   "import-favicons": 36,

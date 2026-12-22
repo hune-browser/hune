@@ -211,8 +211,13 @@ export const EDGE_ZONE_PX = 24;
 /** Height in px of the zone along the top edge that reveals the top bar. */
 export const EDGE_TOP_PX = 16;
 
-/** How long the pointer rests in that zone before the bar comes, in ms. */
-export const EDGE_DWELL_MS = 30;
+/**
+ * How long the pointer rests in that zone before the bar comes, in ms. UX
+ * 04-3: long enough that a pointer passing to another screen or the task bar
+ * does not open it (30 did); CA-20 measures 80 at most with the timer's
+ * own delay, so 60.
+ */
+export const EDGE_DWELL_MS = 60;
 
 /** How long a revealed bar stays after the pointer leaves it, in ms. */
 export const PEEK_LINGER_MS = 450;

@@ -14,6 +14,8 @@
 //   "+": new space, from the space card (dialog.ts): what it is for, a
 //   name, an icon, a colour, its own cookies or not
 //   mouse wheel over the switcher: previous / next space
+//   icons only: the menu lists the spaces first; a change of space shows
+//   its name at the page's bottom left for a moment (UX 03-3, 10-1)
 // hune.spaces.icons shows each space's icon in place of its dot. The window
 // takes the colour of the current space (looks.ts): a tint of the frame,
 // the glow of the sidebar, the mark of the selected tab.
@@ -69,12 +71,43 @@ function renameSpace(id: string, name: string): void {
 }
 
 const SWITCHER_ID = "hune-spaces";
+const FLASH_ID = "hune-space-flash";
 
 interface SpaceView {
   id: string;
   name: string;
   selected: boolean;
 }
+
+/** A space as the menu lists it in icons only (UX 03-3). */
+interface SpacePick {
+  id: string;
+  name: string;
+  color: string;
+  selected: boolean;
+  keys: string;
+  open: () => void;
+}
+
+/** "Work · 2 of 3 · Ctrl+2": what the mark says after a change of space (UX 10-1). */
+export function spaceFlashText(
+  name: string,
+  index: number,
+  total: number,
+  keys: string,
+  of: string,
+): string {
+  const place = of.replace("{n}", String(index + 1)).replace(
+    "{total}",
+    String(total),
+  );
+  return [name, place, keys].filter(Boolean).join(" · ");
+}
+
+/** How long the name stays on the page after a change of space, in ms. */
+export const FLASH_MS = 1200;
+/** Its distance from the page card's bottom left corner, in px. */
+const FLASH_INSET_PX = 12;
 
 function spaces(): SpaceView[] {
   const current = selectedWorkspaceID();
@@ -303,6 +336,8 @@ function spaceMenu(
   edit: (focus: "name" | "icon") => void,
   remove: () => void,
   count: () => number,
+  create: () => void,
+  picks: () => SpacePick[],
 ) {
   const popup = document.createXULElement("menupopup") as XULElement & {
     openPopupAtScreen(x: number, y: number, isContext: boolean): void;
@@ -372,8 +407,26 @@ function spaceMenu(
       );
     // One menu for a space, from the switcher or a right click: the space
     // card edits name, icon, colour and theme (RC6, B4); snapshots and
-    // deleting follow.
-    popup.replaceChildren(
+    // deleting follow. UX 03-3: in icons only, where the dots are hidden, it
+    // starts with the spaces themselves; UX 10-3: then "New space…", the
+    // same card as the "+", which icons only hides too.
+    popup.replaceChildren();
+    const list = picks();
+    for (const pick of list) {
+      const mi = item(pick.name, pick.open);
+      mi.className = "hune-spaces-pick";
+      mi.setAttribute("type", "radio");
+      mi.setAttribute("name", "hune-spaces-pick");
+      mi.setAttribute("data-space", pick.id);
+      if (pick.selected) mi.setAttribute("checked", "true");
+      if (pick.keys) mi.setAttribute("acceltext", pick.keys);
+      if (pick.color) (mi as XULElement).style.setProperty("--dot", pick.color);
+      popup.append(mi);
+    }
+    if (list.length) popup.append(document.createXULElement("menuseparator"));
+    popup.append(
+      item(tr("New space…"), create, false, "hune-spaces-new"),
+      document.createXULElement("menuseparator"),
       item(tr("Edit space…"), () => edit("name"), !id, "hune-spaces-edit"),
     );
     for (const extra of spaceMenuItems()) {
@@ -448,7 +501,7 @@ export default class HuneSpaces extends NoraComponentBase {
     add.title = tr("New space");
     add.setAttribute("aria-label", tr("New space"));
     add.append(iconSvg(document, "plus"));
-    add.addEventListener("click", async () => {
+    const createSpace = async () => {
       if (!ctx()) return;
       const result = await openSpaceCard(document, {
         mode: "create",
@@ -466,7 +519,8 @@ export default class HuneSpaces extends NoraComponentBase {
       // The space's first tab opened before its container existed: open
       // it again inside the container, so it does not share cookies.
       reopenInContainer(id);
-    });
+    };
+    add.addEventListener("click", () => void createSpace());
     root.append(name, dots, add);
     // Where another feature may add a row above the space bar (api.ts).
     const slot = document.createElement("div");
@@ -519,10 +573,27 @@ export default class HuneSpaces extends NoraComponentBase {
       void editCurrent("name");
     };
     globalThis.addEventListener(EDIT_EVENT, onEditRequest);
+    const mac = Services.appinfo.OS === "Darwin";
     const menu = spaceMenu(
       (focus) => void editCurrent(focus),
       deleteCurrent,
       () => spaces().length,
+      () => void createSpace(),
+      () => {
+        if (!iconsOnlyIn(document)) return [];
+        const all = readLooks();
+        return spaces().map((s, i) => ({
+          id: s.id,
+          name: s.name,
+          color: all[s.id] ? colorValue(all[s.id].color) : "",
+          selected: s.selected,
+          keys: spaceShortcut(i, mac),
+          open: () => {
+            const service = ctx();
+            if (service?.isWorkspaceID(s.id)) service.changeWorkspace(s.id);
+          },
+        }));
+      },
     );
     // A click on the name: the space's menu, above the name (#57). In the
     // icons-only column with more than one space (RC13, B6), the mark turns
@@ -550,7 +621,11 @@ export default class HuneSpaces extends NoraComponentBase {
     // Anywhere on the space bar: the current space's menu.
     root.addEventListener("contextmenu", (e) => {
       e.preventDefault();
-      menu.popup.openPopupAtScreen(e.screenX, e.screenY, true);
+      // With the event, so the menu knows it was opened from the sidebar
+      // (the compact peek stays out while it is open, peek.ts).
+      (menu.popup as XULElement & {
+        openPopupAtScreen(x: number, y: number, ctx: boolean, ev: Event): void;
+      }).openPopupAtScreen(e.screenX, e.screenY, true, e);
     });
     // One space per notch: a touchpad sends many small events per swipe,
     // so they add up to a notch's worth, then wait a moment.
@@ -573,6 +648,40 @@ export default class HuneSpaces extends NoraComponentBase {
       wheelQuietUntil = now + 250;
     }, { passive: false });
 
+    // UX 10-1: icons only draws no name; after a change of space (Ctrl+N,
+    // the wheel, a click on the mark) the name and its place show for a
+    // moment at the bottom left of the page card, on the page (Thomas), then
+    // go. A state, not an action: no message at the window's foot.
+    const browserBox = document.getElementById("browser");
+    const flash = document.createElement("div");
+    flash.id = FLASH_ID;
+    flash.hidden = true;
+    flash.setAttribute("role", "status");
+    browserBox?.append(flash);
+    let flashTimer = 0;
+    const showFlash = () => {
+      const list = spaces();
+      const i = list.findIndex((s) => s.selected);
+      if (i < 0 || !browserBox || !iconsOnlyIn(document)) return;
+      flash.textContent = spaceFlashText(
+        list[i].name,
+        i,
+        list.length,
+        spaceShortcut(i, mac),
+        tr("{n} of {total}"),
+      );
+      const card = document.getElementById("tabbrowser-tabbox");
+      if (!card) return;
+      const c = card.getBoundingClientRect();
+      const o = browserBox.getBoundingClientRect();
+      flash.style.left = `${c.left - o.left + FLASH_INSET_PX}px`;
+      flash.style.bottom = `${o.bottom - c.bottom + FLASH_INSET_PX}px`;
+      flash.hidden = false;
+      clearTimeout(flashTimer);
+      flashTimer = setTimeout(() => (flash.hidden = true), FLASH_MS);
+    };
+    let shownSpace: string | null = null;
+
     const dispose = createRoot((dispose) => {
       createEffect(() => {
         if (enabled() && workspacesDataStore.order.length) {
@@ -589,6 +698,11 @@ export default class HuneSpaces extends NoraComponentBase {
         root.hidden = list.length === 0;
         const html = document.documentElement;
         const current = list.find((s) => s.selected);
+        // UX 10-1: the name beside the mark when the space changed.
+        if (current && shownSpace !== null && current.id !== shownSpace) {
+          queueMicrotask(showFlash);
+        }
+        if (current) shownSpace = current.id;
         // RC13 (B5, Thomas): a change of space does not move the tab list;
         // only the window's colour glides to the new one (misc.css).
         // The window's colour: only spaces that were given a look.
@@ -630,7 +744,6 @@ export default class HuneSpaces extends NoraComponentBase {
         // The dots and the name share one row: sidebar.css hides the name
         // (kept in the tooltip) when this many dots leave it under 8 letters.
         root.dataset.count = String(Math.min(list.length, 9));
-        const mac = Services.appinfo.OS === "Darwin";
         dots.replaceChildren(
           ...list.map((s, i) => {
             const dot = document.createElement("button");
@@ -729,6 +842,8 @@ export default class HuneSpaces extends NoraComponentBase {
       stopSignins();
       stopMoves();
       disposeNotes();
+      clearTimeout(flashTimer);
+      flash.remove();
       globalThis.removeEventListener("TabSelect", onTabSelect);
       globalThis.removeEventListener(SPACES_SETUP_EVENT, onSetup);
       globalThis.removeEventListener(EDIT_EVENT, onEditRequest);
