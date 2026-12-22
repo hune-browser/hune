@@ -304,13 +304,15 @@ pref("browser.eme.ui.enabled", true);
 // Light by default (G7): see gecko/docs/light.md for the source of each.
 // Fission (site isolation) stays on.
 // ---------------------------------------------------------------------------
-// One spare web process waits in the background, not Firefox's three: the
-// first page of a session (and the next site) starts in it at once. Off
-// since G7 for memory; back on for the blank first pages (#49) and the
-// slow first YouTube load (bugs-coeur B5); figures in JOURNAL.md
-// 2026-12-05 "B5" and docs/light.md.
+// Three spare web processes wait in the background, as in Firefox: the
+// first page of a session, the next site and a sleeping tab that wakes
+// start in one at once. Off since G7 for memory; back on (one spare) for
+// the blank first pages (#49) and the slow first YouTube load (bugs-coeur
+// B5, JOURNAL.md 2026-12-05); three since #203: with one, a wake took 95 ms
+// instead of 52 and a navigation to another site 74 instead of 44, for
+// about 60 MB saved (docs/light.md, "Long uptime").
 pref("dom.ipc.processPrelaunch.enabled", true);
-pref("dom.ipc.processPrelaunch.fission.number", 1);
+pref("dom.ipc.processPrelaunch.fission.number", 3);
 pref("browser.tabs.unloadOnLowMemory", true);
 pref("browser.low_commit_space_threshold_percent", 20);
 // Firefox's low-memory unloader waits this long before unloading a tab (30

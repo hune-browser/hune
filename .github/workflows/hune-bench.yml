@@ -36,6 +36,10 @@ on:
         description: "With endurance: minutes per browser"
         type: string
         default: "45"
+      floorp_tag:
+        description: "With endurance: also Floorp at this release (Hune's base: gecko/hune/upstream.json)"
+        type: string
+        default: ""
       endurance_args:
         description: "With endurance: more arguments of perf-endurance.ts (--only hune, --prefs hune/prefs/hune.js)"
         type: string
@@ -301,6 +305,7 @@ jobs:
       HUNE_RUN: ${{ inputs.hune_run }}
       MINUTES: ${{ inputs.minutes || '45' }}
       ENDURANCE_ARGS: ${{ inputs.endurance_args }}
+      FLOORP_TAG: ${{ inputs.floorp_tag }}
       BENCH: C:\bench
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -347,6 +352,23 @@ jobs:
           if ($p.ExitCode) { throw "Firefox installer exit $($p.ExitCode)" }
           "FIREFOX_EXE=$env:BENCH\firefox\firefox.exe" >> $env:GITHUB_ENV
 
+      # Floorp, Hune's base, on the same runtime: a third reference. Its
+      # installer is not ours to vouch for: its signature is printed, and a
+      # failed install only leaves Floorp out of the table.
+      - name: Get Floorp
+        if: ${{ inputs.floorp_tag != '' }}
+        continue-on-error: true
+        run: |
+          gh release download $env:FLOORP_TAG -R Floorp-Projects/Floorp -p 'floorp-windows-x86_64.installer.exe' -D "$env:BENCH\dl"
+          $setup = "$env:BENCH\dl\floorp-windows-x86_64.installer.exe"
+          "Floorp installer signature: $((Get-AuthenticodeSignature $setup).Status)"
+          $p = Start-Process $setup -ArgumentList '/S', "/InstallDirectoryPath=$env:BENCH\floorp" -Wait -PassThru
+          if ($p.ExitCode) { throw "Floorp installer exit $($p.ExitCode)" }
+          $exe = Get-ChildItem "$env:BENCH\floorp" -Recurse -Filter floorp.exe | Select-Object -First 1
+          if (-not $exe) { throw "floorp.exe not installed" }
+          Get-Content (Join-Path $exe.DirectoryName application.ini) | Select-String '^Version='
+          "FLOORP_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+
       - name: Long uptime
         run: |
           # endurance_args: several runs one after another, separated by ";".
@@ -357,7 +379,8 @@ jobs:
             $i++
             $out = if ($runs.Count -gt 1) { "_dist/endurance/run$i" } else { "_dist/endurance" }
             $more = @($r -split ' ' | Where-Object { $_ })
-            deno run -A hune/perf-endurance.ts --hune $env:HUNE_DIR --exe "firefox=$env:FIREFOX_EXE" --minutes $env:MINUTES --out $out @more
+            $exes = "firefox=$env:FIREFOX_EXE" + $(if ($env:FLOORP_EXE) { ",floorp=$env:FLOORP_EXE" } else { "" })
+            deno run -A hune/perf-endurance.ts --hune $env:HUNE_DIR --exe $exes --minutes $env:MINUTES --out $out @more
             if ($LASTEXITCODE) { throw "perf-endurance.ts $r exit $LASTEXITCODE" }
             "## Long uptime, Hune $(if ($env:HUNE_RUN) { "run $env:HUNE_RUN" } else { $env:HUNE_TAG }) and Firefox $env:RUNTIME_VERSION, GitHub Windows runner, $env:MINUTES min each $r" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
             Get-Content "$out/results.md" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY

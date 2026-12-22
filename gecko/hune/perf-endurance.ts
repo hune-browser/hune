@@ -20,7 +20,7 @@
 //       [--exe firefox=<firefox.exe>] [--minutes 30] [--every 3]
 //       [--idle 10] [--tabs 10] [--warmup 3] [--quick] [--out <dir>]
 //       [--prefs <json or prefs .js file, for every browser>] [--only hune,firefox]
-//       [--spaces off]
+//       [--spaces off] [--also <json over --prefs>]
 //
 // Pages are served by this script on 127.0.0.1 and localhost (two sites, so
 // two content processes at least); nothing reaches the network. Method and
@@ -825,7 +825,8 @@ async function main(): Promise<number> {
     cap: Number(arg("--tabs", "10")),
     // off: no second space, so Hune runs the very scenario Firefox runs.
     spaces: arg("--spaces", "on") !== "off",
-    prefs: prefsArg(arg("--prefs", "")),
+    // --also: a JSON object applied over --prefs (a prefs file with one changed).
+    prefs: { ...prefsArg(arg("--prefs", "")), ...prefsArg(arg("--also", "")) },
   };
   // The first samples fill the tabs and the spaces: uptime starts after.
   const warmup = Number(arg("--warmup", String(opts.every)));
