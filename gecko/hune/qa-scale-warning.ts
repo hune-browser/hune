@@ -6,7 +6,8 @@
 // display scale is known and 70 % is far below it, shows the warning. The
 // screenshots go to hune-qa/shots (scale-warning-<day|night>.png), the row's
 // text to the report. The check fails only when the percent sign is missing
-// or the page does not open.
+// or the page does not open, or when the listed sizes are out of order (#225:
+// 70 % is set elsewhere, so it must sit between "Comme Windows" and 100 %).
 //
 //   deno run -A hune/qa.ts --only scale-warning
 
@@ -31,6 +32,7 @@ const READ = `
     text: row.textContent.replace(/\s+/g, " ").trim(),
     lines: [...row.querySelectorAll(".d")].filter((d) => !d.hidden).map((d) => d.textContent.trim()),
     dpr: devicePixelRatio,
+    values: [...row.querySelectorAll('[role="option"]')].map((o) => o.dataset.value),
   };`;
 
 export async function checkScaleWarning(
@@ -55,7 +57,12 @@ export async function checkScaleWarning(
         () => m.executeScript(READ, ["Taille de l'interface"]),
         (r: unknown) => !!r,
         30,
-      ) as { text: string; lines: string[]; dpr: number } | null;
+      ) as {
+        text: string;
+        lines: string[];
+        dpr: number;
+        values: string[];
+      } | null;
       await sleep(500);
       d[`scale-warning-${mode}`] = row;
       try {
@@ -71,6 +78,19 @@ export async function checkScaleWarning(
             "scale-warning",
             `${mode}: Interface size does not show "70 %" and a warning line`,
             JSON.stringify(row),
+            "visible bug",
+            "hune/chrome/pages/settings.js",
+          ),
+        );
+      }
+      const nums = (row?.values ?? []).map(Number).filter((n) => !isNaN(n));
+      const sorted = nums.every((n, i) => i === 0 || nums[i - 1] <= n);
+      if (row && (row.values[0] !== "auto" || !nums.includes(70) || !sorted)) {
+        f.push(
+          finding(
+            "scale-warning",
+            `${mode}: the sizes are not listed in order ("Comme Windows" first, then by number, 70 % included)`,
+            row.values.join(" "),
             "visible bug",
             "hune/chrome/pages/settings.js",
           ),

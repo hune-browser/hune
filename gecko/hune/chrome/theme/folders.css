@@ -922,13 +922,15 @@
 }
 
 /* A favicon too dark for the night sidebar (hune-tabs/icons.ts) sits on
-   the light plate of the new tab's shortcuts. */
+   the light plate of the new tab's shortcuts. #159: the plate is the icon's
+   own background plus a shadow spread by the pad, so the icon's box, and the
+   row around it, do not change: the icon stays centred and the title stays
+   where it was. The corner radius is the plate's, less the pad the shadow
+   adds back. */
 :root[hune-theme="night"] #vertical-tabs .tabbrowser-tab[hune-dark-icon] .tab-icon-image {
-  box-sizing: content-box;
-  padding: var(--icon-plate-pad, 2px);
-  margin: calc(-1 * var(--icon-plate-pad, 2px));
-  border-radius: var(--icon-plate-r, 5px);
+  border-radius: calc(var(--icon-plate-r, 5px) - var(--icon-plate-pad, 2px));
   background-color: var(--icon-plate, #F3EADF);
+  box-shadow: 0 0 0 var(--icon-plate-pad, 2px) var(--icon-plate, #F3EADF);
 }
 
 :root[hune-theme] #tab-preview-panel .tab-preview-thumbnail-container {

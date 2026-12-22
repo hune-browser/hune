@@ -5,7 +5,9 @@
 // Favicons that are dark on a dark sidebar (GitHub's black cat at night):
 // the tab gets hune-dark-icon, and folders.css lays the same light plate
 // under its icon as the new tab's shortcuts (--icon-plate). The icon is
-// read once per address, on a 16 px canvas.
+// read once per address, on a 16 px canvas. #159: a dark disc with a light
+// glyph (vercel.com) is dark on average but readable on its own, so it gets
+// no plate: only an icon with next to no light pixels does.
 
 /** Mean lightness (0 to 1) of the visible pixels of RGBA data; null if none. */
 export function iconLightness(data: ArrayLike<number>): number | null {
@@ -24,6 +26,33 @@ export function iconLightness(data: ArrayLike<number>): number | null {
 
 /** Below this, an icon is too dark for the night sidebar. */
 export const DARK_ICON = 0.22;
+
+/** A pixel at least this light counts as a light glyph. */
+export const LIGHT_PIXEL = 0.5;
+
+/** An icon with a larger share of light pixels reads on its own. */
+export const LIGHT_SHARE = 0.06;
+
+/** Share (0 to 1) of the visible pixels of RGBA data that are light. */
+export function iconLightShare(data: ArrayLike<number>): number {
+  let light = 0;
+  let weight = 0;
+  for (let i = 0; i + 3 < data.length; i += 4) {
+    const a = data[i + 3] / 255;
+    if (a < 0.2) continue;
+    const l = (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) /
+      255;
+    if (l >= LIGHT_PIXEL) light += a;
+    weight += a;
+  }
+  return weight ? light / weight : 0;
+}
+
+/** True when RGBA data is too dark for the night sidebar and has no light glyph. */
+export function darkIcon(data: ArrayLike<number>): boolean {
+  const l = iconLightness(data);
+  return l !== null && l < DARK_ICON && iconLightShare(data) < LIGHT_SHARE;
+}
 
 const ATTR = "hune-dark-icon";
 
@@ -53,8 +82,7 @@ export function darkIcons(doc: Document, strip: EventTarget): () => void {
         }) as unknown as CanvasRenderingContext2D | null;
         if (!ctx) return;
         ctx.drawImage(img, 0, 0, 16, 16);
-        const l = iconLightness(ctx.getImageData(0, 0, 16, 16).data);
-        const dark = l !== null && l < DARK_ICON;
+        const dark = darkIcon(ctx.getImageData(0, 0, 16, 16).data);
         seen.set(src, dark);
         if ((tab.image || tab.getAttribute("image")) === src) {
           tab.toggleAttribute(ATTR, dark);
