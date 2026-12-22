@@ -20,6 +20,7 @@
 //       [--exe firefox=<firefox.exe>] [--minutes 30] [--every 3]
 //       [--idle 10] [--tabs 10] [--warmup 3] [--quick] [--out <dir>]
 //       [--prefs <json or prefs .js file, for every browser>] [--only hune,firefox]
+//       [--spaces off]
 //
 // Pages are served by this script on 127.0.0.1 and localhost (two sites, so
 // two content processes at least); nothing reaches the network. Method and
@@ -304,7 +305,7 @@ const nav = (tab, url) => {
   return p;
 };
 window.__hnEndurance = {
-  async cycle(urls, cap) {
+  async cycle(urls, cap, withSpaces) {
     const out = { open: [], nav: [], switch: [], wake: [] };
     const url = () => urls[state.n++ % urls.length];
     // 1. Three tabs opened in the background.
@@ -346,7 +347,7 @@ window.__hnEndurance = {
     }
     // 6. Hune: every third cycle, the other space (made on the first).
     const ws = spaces();
-    if (ws && state.n % 9 < 3) {
+    if (withSpaces && ws && state.n % 9 < 3) {
       try {
         if (!spaceIds) {
           const a = ws.getSelectedWorkspaceID();
@@ -639,6 +640,7 @@ async function endure(
     every: number;
     idleSec: number;
     cap: number;
+    spaces: boolean;
     prefs: Record<string, string | number | boolean>;
   },
   port: number,
@@ -739,8 +741,8 @@ async function endure(
     while (Date.now() < end) {
       const out = await run<CycleOut>(
         s,
-        "return window.__hnEndurance.cycle(arguments[0], arguments[1]);",
-        [urls, opts.cap],
+        "return window.__hnEndurance.cycle(arguments[0], arguments[1], arguments[2]);",
+        [urls, opts.cap, opts.spaces],
       );
       if (out.spaceError) console.log(`[endurance] space: ${out.spaceError}`);
       batch.push(out);
@@ -821,6 +823,8 @@ async function main(): Promise<number> {
     every: Number(arg("--every", quick ? "1" : "3")),
     idleSec: Number(arg("--idle", quick ? "4" : "10")),
     cap: Number(arg("--tabs", "10")),
+    // off: no second space, so Hune runs the very scenario Firefox runs.
+    spaces: arg("--spaces", "on") !== "off",
     prefs: prefsArg(arg("--prefs", "")),
   };
   // The first samples fill the tabs and the spaces: uptime starts after.
@@ -904,7 +908,13 @@ async function main(): Promise<number> {
     : "";
   await Deno.writeTextFile(
     path.join(out, "results.md"),
-    `${table}\n\n${opts.minutes} min per browser, a sample every ${opts.every} min after a ${opts.idleSec} s idle pause, at most ${opts.cap} tabs per space, trends from minute ${warmup} (warm-up before).\n\n${loadLines}\n${parentGrowth}${reclaimTable}`,
+    `${table}\n\n${opts.minutes} min per browser, a sample every ${opts.every} min after a ${opts.idleSec} s idle pause, at most ${opts.cap} tabs per space${
+      opts.spaces ? "" : " (one space only)"
+    }${
+      Object.keys(opts.prefs).length
+        ? `, ${Object.keys(opts.prefs).length} prefs added (--prefs)`
+        : ""
+    }, trends from minute ${warmup} (warm-up before).\n\n${loadLines}\n${parentGrowth}${reclaimTable}`,
   );
   console.log(table);
   console.log(loadLines);

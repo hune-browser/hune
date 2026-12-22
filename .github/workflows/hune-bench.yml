@@ -349,10 +349,19 @@ jobs:
 
       - name: Long uptime
         run: |
-          $more = @($env:ENDURANCE_ARGS -split ' ' | Where-Object { $_ })
-          deno run -A hune/perf-endurance.ts --hune $env:HUNE_DIR --exe "firefox=$env:FIREFOX_EXE" --minutes $env:MINUTES --out _dist/endurance @more
-          "## Long uptime, Hune $(if ($env:HUNE_RUN) { "run $env:HUNE_RUN" } else { $env:HUNE_TAG }) and Firefox $env:RUNTIME_VERSION, GitHub Windows runner, $env:MINUTES min each $env:ENDURANCE_ARGS" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
-          Get-Content _dist/endurance/results.md | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          # endurance_args: several runs one after another, separated by ";".
+          $runs = @(($env:ENDURANCE_ARGS -split ';') | ForEach-Object { $_.Trim() })
+          if (-not $runs.Count) { $runs = @('') }
+          $i = 0
+          foreach ($r in $runs) {
+            $i++
+            $out = if ($runs.Count -gt 1) { "_dist/endurance/run$i" } else { "_dist/endurance" }
+            $more = @($r -split ' ' | Where-Object { $_ })
+            deno run -A hune/perf-endurance.ts --hune $env:HUNE_DIR --exe "firefox=$env:FIREFOX_EXE" --minutes $env:MINUTES --out $out @more
+            if ($LASTEXITCODE) { throw "perf-endurance.ts $r exit $LASTEXITCODE" }
+            "## Long uptime, Hune $(if ($env:HUNE_RUN) { "run $env:HUNE_RUN" } else { $env:HUNE_TAG }) and Firefox $env:RUNTIME_VERSION, GitHub Windows runner, $env:MINUTES min each $r" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+            Get-Content "$out/results.md" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          }
 
       - uses: actions/upload-artifact@v7
         if: ${{ always() }}
