@@ -68,43 +68,6 @@
 .anim-pending .m-dawn-copy > * { opacity: 0; visibility: hidden; transform: translateY(24px); }
 @media (max-width: 759px) { .anim-pending .m-frame { clip-path: inset(8% 10% round 24px); } }
 
-/* The roadmap page: the phases along one rail, a node each (filled when done, lit when started, hollow when planned) */
-.m-tl { --gap: clamp(16px, 2.4vw, 32px); margin: clamp(64px, 8vw, 112px) 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 32px var(--gap); }
-.m-tl > li { position: relative; display: flex; flex-direction: column; padding-top: 40px; }
-.m-tl > li::before { content: ""; position: absolute; top: 11px; left: 0; right: calc(-1 * var(--gap)); height: 1px; background: var(--line-2); }
-.m-tl > li:last-child::before { right: 0; background: linear-gradient(90deg, var(--line-2), transparent); }
-.m-tl > li[data-status="done"]::before { background: var(--text); }
-.m-tl-node { position: absolute; top: 4px; left: 0; width: 15px; height: 15px; border-radius: 50%; background: var(--bg); box-shadow: inset 0 0 0 1.5px var(--line-2); }
-.m-tl > li[data-status="done"] .m-tl-node { background: var(--accent); box-shadow: none; }
-.m-tl > li[data-status="now"] .m-tl-node { background: var(--dusk); box-shadow: 0 0 0 5px color-mix(in srgb, var(--dusk) 24%, transparent); }
-.m-tl-meta { margin: 0 0 14px; display: flex; gap: 10px; font: 12px/1 var(--font-mono); color: var(--muted); }
-.m-tl > li[data-status="now"] .m-tl-meta, .m-tl > li[data-status="done"] .m-tl-meta { color: var(--text); }
-.m-tl h3 { margin: 0 0 10px; font-weight: 500; font-size: clamp(19px, 1.7vw, 23px); letter-spacing: -.02em; }
-.m-tl > li[data-status="later"] h3 { color: var(--text-2); }
-.m-tl-sum { margin: 0; font-size: 14.5px; line-height: 1.6; color: var(--text-2); text-wrap: pretty; }
-@media (max-width: 860px) {
-  .m-tl { grid-template-columns: minmax(0, 1fr); gap: 36px; }
-  .m-tl > li { padding: 0 0 0 40px; }
-  .m-tl > li::before { top: 8px; bottom: -43px; left: 7px; right: auto; width: 1px; height: auto; }
-  .m-tl > li:last-child::before { display: none; }
-  .m-tl-node { top: 0; }
-}
-/* The roadmap page uses the same rail, with the outcome and the items of each phase under its name */
-.m-tl-full { margin-top: clamp(56px, 7vw, 96px); }
-.m-tl-full h2 { margin: 0 0 10px; font-weight: 500; font-size: clamp(21px, 1.9vw, 26px); letter-spacing: -.025em; }
-.m-tl-full > li[data-status="later"] h2 { color: var(--text-2); }
-.m-tl-full .m-tl-sum { margin-bottom: 20px; }
-.m-tl-items { margin: 0; padding: 0; list-style: none; }
-.m-tl-items li { position: relative; padding: 9px 0 9px 20px; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.5; color: var(--text-2); }
-.m-tl-items li::before { content: ""; position: absolute; left: 0; top: 16px; width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.3px var(--line-2); }
-.m-tl-full > li[data-status="done"] .m-tl-items li::before { background: var(--text); box-shadow: none; }
-.m-tl-full > li[data-status="now"] .m-tl-items li::before { box-shadow: inset 0 0 0 1.3px var(--dusk); }
-@media (max-width: 1100px) and (min-width: 861px) {
-  .m-tl-full { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .m-tl-full > li::before { display: none; }
-  .m-tl-full > li { padding-top: 40px; }
-}
-
 /* Where it stands: the four phases in the page grid, along one rail. Each step draws the rail from its dot to the next;
    the done steps fill theirs as the section scrolls in (Motion.js), up to the step in progress. */
 .m-road { padding-block: clamp(72px, 9vw, 128px) clamp(96px, 12vw, 160px); }
