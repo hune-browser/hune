@@ -47,6 +47,9 @@ export const MEASURE_FIND = `
     checkboxShown: !!check && getComputedStyle(check).display !== "none",
     font: getComputedStyle(field).fontFamily,
     fieldHeight: Math.round(field.getBoundingClientRect().height),
+    // The colours LookAndFeel is given (prefs/hune.js), not pixels of a
+    // highlighted match: the check proves the prefs are set, not how a page
+    // paints them.
     highlight: Services.prefs.getStringPref("ui.textHighlightBackground", ""),
     current: Services.prefs.getStringPref("ui.textSelectAttentionBackground", ""),
   };`;
