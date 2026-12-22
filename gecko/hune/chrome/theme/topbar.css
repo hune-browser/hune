@@ -1,4 +1,4 @@
-/* Hune browser chrome theme, the top bar: address bar, toolbar buttons, window controls, site panel, extensions in the address field and their panel, bookmarks bar.
+/* Hune browser chrome theme, the top bar: address bar, toolbar buttons, window controls, site panel, the site tools button and its panel, bookmarks bar.
  * Part of hune.css (see its header), split by area in the redesign's T0
  * (design/refonte/PLAN.md, "Files each task owns"). Moved as it was. */
 
@@ -209,8 +209,8 @@
 }
 
 /* Few icons in the field: on the left the site's safety (the shield),
-   on the right copy and the star (on hover, the star stays once the page
-   is saved) and the extensions. Zoom, reader view and translation are in
+   on the right one site tools button (#108, "site tools" below), which
+   holds copy, the bookmark and the extensions. Zoom, reader view and translation are in
    the main menu (hune-theme/appmenu.ts); picture-in-picture is in the
    video itself. */
 :root[hune-theme] #urlbar :is(#reader-mode-button, #translations-button, #urlbar-zoom-button, #picture-in-picture-button, #pageActionButton, #share-button, #taskbar-tabs-button, #split-view-button) {
@@ -263,37 +263,31 @@
   background-color: var(--hune-hover) !important;
 }
 
-/* Address field: fewer things. Copy and the star stay, quiet until
-   hovered. */
-:root[hune-theme] #hune-copy-button[hidden] {
+/* Address field: fewer things. The star went into the site tools panel
+   (#108): Firefox still marks it [starred], so it stays in the DOM,
+   hidden. */
+:root[hune-theme] #urlbar #star-button-box {
   display: none !important;
 }
 
-:root[hune-theme] #hune-copy-button > .urlbar-icon {
-  -moz-context-properties: fill, fill-opacity;
-  fill: currentColor;
-  list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='context-fill' stroke-width='1.4' stroke-linejoin='round'%3E%3Crect x='5.2' y='5.2' width='8.6' height='8.6' rx='2'/%3E%3Cpath d='M10.8 5.2V4a1.8 1.8 0 0 0-1.8-1.8H4A1.8 1.8 0 0 0 2.2 4v5A1.8 1.8 0 0 0 4 10.8h1.2'/%3E%3C/svg%3E");
-}
-
 /* The buttons that only show on hover take no room at rest (X1): a long
-   address in a narrow field (the sidebar, a 600 px window) keeps their 56 px.
+   address in a narrow field (the sidebar, a 600 px window) keeps their room.
    RC18 (Thomas: the star hid, and its panel closed, as the pointer went from
    the star to the panel; the icons still popped in): they fold to no width
    instead of display: none, so they fade and open their room in 140 ms
    both ways, and stay a moment (180 ms) after the pointer leaves. They stay
-   while the field has focus, while a panel opened from the field is open
-   (hune-anchored, hune-copy/index.ts; [open] on the button itself), and the
-   star stays on a saved page: Firefox marks #star-button, not its box,
-   [starred], so the RC6 rule on the box never kept it. The same fold hides
-   them while an address is typed (Firefox drops their whole row at once). */
-:root[hune-theme] #urlbar :is(#hune-copy-button, #star-button-box, #hune-urlbar-reload) {
+   while the field has focus and while a panel opened from the field is open
+   (hune-anchored, hune-copy/index.ts; [open] on the button itself). The
+   same fold hides them while an address is typed (Firefox drops their
+   whole row at once). */
+:root[hune-theme] #urlbar #hune-urlbar-reload {
   overflow: clip;
   transition: opacity 140ms var(--hune-ease-fade), width 140ms var(--hune-ease-fade),
     visibility 0s;
 }
 
-:root[hune-theme] #urlbar:not(:hover, [focused], [hune-anchored]) :is(#hune-copy-button, #hune-urlbar-reload, #star-button-box:not(:has(> #star-button[starred]))):not([open]),
-:root[hune-theme] #urlbar[usertyping] :is(#hune-copy-button, #star-button-box, #hune-urlbar-reload) {
+:root[hune-theme] #urlbar:not(:hover, [focused], [hune-anchored]) #hune-urlbar-reload:not([open]),
+:root[hune-theme] #urlbar[usertyping] #hune-urlbar-reload {
   width: 0 !important;
   min-width: 0 !important;
   padding-inline: 0 !important;
@@ -305,17 +299,13 @@
     width 140ms var(--hune-ease-fade) 180ms, visibility 0s linear 320ms;
 }
 
-:root[hune-theme] #urlbar[usertyping] :is(#hune-copy-button, #star-button-box, #hune-urlbar-reload) {
+:root[hune-theme] #urlbar[usertyping] #hune-urlbar-reload {
   transition-delay: 0s, 0s, 140ms;
 }
 
 /* Typing: the row of the field's icons stays drawn so they can fade out;
    each one folds (above, and the zoom pill in misc.css). */
 :root[hune-theme] #urlbar[usertyping] > .urlbar-input-container > #page-action-buttons {
-  display: flex !important;
-}
-
-:root[hune-theme] #urlbar[usertyping] > .urlbar-input-container[pageproxystate="invalid"] > #page-action-buttons > :is(#hune-copy-button, #star-button-box):not([hidden]) {
   display: flex !important;
 }
 
@@ -904,31 +894,633 @@
   outline-offset: 1px;
 }
 
-/* ------------------------------------------------------------ extensions in the address field */
+/* ------------------------------------------------------------ site tools */
 
-/* The extensions button sits at the right end of the field (moved there by
-   hune-theme/layout.ts), the size of the field's own icons. */
+/* #108: one button at the right end of the field (hune-tools/index.ts)
+   replaces copy, the star and the extensions button. Firefox's extensions
+   button stays right after it with no width: Firefox hangs an extension's
+   shortcut popup and the add-on install prompts on it, and they open where
+   the site tools panel does. */
 :root[hune-theme] #urlbar #unified-extensions-button {
+  width: 0 !important;
+  min-width: 0 !important;
   margin: 0 !important;
-  margin-inline-end: 2px !important;
   padding: 0 !important;
-  align-self: center;
+  overflow: clip;
+  pointer-events: none;
+}
+
+:root[hune-theme] #hune-site-tools-button {
   -moz-context-properties: fill, fill-opacity;
   fill: var(--hune-muted);
+  border-radius: var(--r-sm);
+  margin-inline-end: 2px;
 }
 
-:root[hune-theme] #urlbar #unified-extensions-button > .toolbarbutton-badge-stack {
-  padding: 5px !important;
-  border-radius: 9px !important;
+:root[hune-theme] #hune-site-tools-button > .urlbar-icon {
+  list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='context-fill' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='2.5' width='4.5' height='4.5' rx='1.4'/%3E%3Crect x='9' y='2.5' width='4.5' height='4.5' rx='1.4'/%3E%3Crect x='2.5' y='9' width='4.5' height='4.5' rx='1.4'/%3E%3Cpath d='M11.25 9.2v4.1M9.2 11.25h4.1'/%3E%3C/svg%3E");
 }
 
-:root[hune-theme] #urlbar #unified-extensions-button:hover > .toolbarbutton-badge-stack {
-  background-color: color-mix(in srgb, var(--hune-text) 8%, transparent) !important;
+/* 13-1: a saved page fills the "+" square in the detail colour (orange by
+   day, violet by night); the same icon, nothing moves. */
+:root[hune-theme] #hune-site-tools-button[saved] {
+  -moz-context-properties: fill, stroke;
+  stroke: var(--hune-muted);
+  fill: var(--hune-dusk);
 }
 
-:root[hune-theme] #urlbar #unified-extensions-button[open] > .toolbarbutton-badge-stack {
-  background-color: color-mix(in srgb, var(--hune-text) 12%, transparent) !important;
+:root[hune-theme] #hune-site-tools-button[saved]:is(:hover, [open]) {
+  stroke: var(--hune-text);
 }
+
+:root[hune-theme] #hune-site-tools-button[saved] > .urlbar-icon {
+  list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='context-stroke' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='2.5' width='4.5' height='4.5' rx='1.4'/%3E%3Crect x='9' y='2.5' width='4.5' height='4.5' rx='1.4'/%3E%3Crect x='2.5' y='9' width='4.5' height='4.5' rx='1.4'/%3E%3Crect x='9' y='9' width='4.5' height='4.5' rx='1.4' fill='context-fill' stroke='context-fill'/%3E%3C/svg%3E");
+}
+
+:root[hune-theme] #hune-site-tools-button:hover,
+:root[hune-theme] #hune-site-tools-button[open] {
+  fill: var(--hune-text);
+}
+
+:root[hune-theme] #hune-site-tools-button[open] {
+  background-color: var(--press);
+}
+
+:root[hune-theme] #hune-site-tools-button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+:root[hune-theme] #urlbar[usertyping] #hune-site-tools-button {
+  display: none;
+}
+
+/* The permissions' icons beside the shield (granted, blocked) are in the
+   panel's "This site" now; a camera, microphone, screen or location in use
+   keeps its icon there. */
+:root[hune-theme] #urlbar :is(#permissions-granted-icon, #blocked-permissions-container) {
+  display: none !important;
+}
+
+:root[hune-theme] #urlbar #identity-permission-box:not([hasSharingIcon]) {
+  display: none !important;
+}
+
+/* The panel: 320 px (232 with the address in the sidebar), Hune's panel
+   surface, one ring, radius 16 (menus.css sets them on every panel). */
+#hune-site-tools-panel {
+  --panel-padding: 0;
+}
+
+#hune-site-tools-panel .hune-tools-body {
+  box-sizing: border-box;
+  width: 296px;
+  padding: 8px;
+  font: 400 var(--t-ui)/var(--l-ui) var(--font-sans);
+  color: var(--text);
+}
+
+#hune-site-tools-panel[narrow] .hune-tools-body {
+  min-width: 232px;
+  padding: 6px;
+}
+
+#hune-site-tools-panel [hidden] {
+  display: none !important;
+}
+
+#hune-site-tools-panel button {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: default;
+}
+
+#hune-site-tools-panel button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+#hune-site-tools-panel .hune-tools-glyph {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background-color: var(--icon);
+  mask: var(--hune-tools-glyph) center / 16px no-repeat;
+}
+
+/* Four quick actions. */
+#hune-site-tools-panel .hune-tools-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+}
+
+#hune-site-tools-panel .hune-tools-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  height: 52px;
+  padding: 0;
+  border-radius: var(--r-control);
+  background: none;
+  color: var(--text-2, var(--text));
+  font: 500 11px/1.1 var(--font-sans);
+  text-align: center;
+  transition: background-color var(--dur-fast) var(--ease-soft);
+}
+
+#hune-site-tools-panel .hune-tools-tile > span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#hune-site-tools-panel .hune-tools-tile .hune-tools-glyph {
+  width: 18px;
+  height: 18px;
+  mask-size: 18px;
+}
+
+#hune-site-tools-panel .hune-tools-tile:not(:disabled):hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+#hune-site-tools-panel .hune-tools-tile:disabled {
+  opacity: .45;
+}
+
+/* The sidebar's narrow panel: tiles are icons only (their name in the
+   tooltip); "Screenshot" or "Eyedropper" cannot fit 50 px. */
+#hune-site-tools-panel[narrow] .hune-tools-tile {
+  height: 40px;
+}
+
+#hune-site-tools-panel[narrow] .hune-tools-tile > span:last-child {
+  display: none;
+}
+
+#hune-site-tools-panel .hune-tools-tile[data-tile="link"] { --hune-tools-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.8 9.2a2.6 2.6 0 0 0 3.7 0l2.2-2.2a2.6 2.6 0 0 0-3.7-3.7l-.9.9'/%3E%3Cpath d='M9.2 6.8a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9'/%3E%3C/svg%3E"); }
+#hune-site-tools-panel .hune-tools-tile[data-tile="screenshot"] { --hune-tools-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 5.5v-2a1 1 0 0 1 1-1h2M10.5 2.5h2a1 1 0 0 1 1 1v2M13.5 10.5v2a1 1 0 0 1-1 1h-2M5.5 13.5h-2a1 1 0 0 1-1-1v-2'/%3E%3Crect x='5.5' y='5.5' width='5' height='5' rx='1'/%3E%3C/svg%3E"); }
+#hune-site-tools-panel .hune-tools-tile[data-tile="eyedropper"] { --hune-tools-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.2 2.9a1.9 1.9 0 0 1 2.7 2.7l-1.3 1.3.6.6-1 1-4.1-4.1 1-1 .6.6z'/%3E%3Cpath d='M8.5 6.1l-5 5V13h1.9l5-5'/%3E%3C/svg%3E"); }
+#hune-site-tools-panel .hune-tools-tile[data-tile="bookmark"] { --hune-tools-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2.2l1.75 3.6 3.95.55-2.86 2.77.68 3.93L8 11.2l-3.52 1.85.68-3.93L2.3 6.35l3.95-.55z'/%3E%3C/svg%3E"); }
+
+/* The link copied: "Copied" on the tile for a second before the panel
+   closes. */
+#hune-site-tools-panel .hune-tools-tile[copied] {
+  --hune-tools-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+  color: var(--ok);
+}
+
+#hune-site-tools-panel .hune-tools-tile[copied] .hune-tools-glyph {
+  background-color: var(--ok);
+}
+
+/* A saved page: the star filled in the detail colour (orange by day,
+   violet by night). */
+#hune-site-tools-panel .hune-tools-tile[data-tile="bookmark"][saved] {
+  --hune-tools-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath fill='black' d='M8 2.2l1.75 3.6 3.95.55-2.86 2.77.68 3.93L8 11.2l-3.52 1.85.68-3.93L2.3 6.35l3.95-.55z'/%3E%3C/svg%3E");
+}
+
+#hune-site-tools-panel .hune-tools-tile[data-tile="bookmark"][saved] .hune-tools-glyph {
+  background-color: var(--dusk);
+}
+
+/* Extensions: each icon as the extension draws it, square, no plate and
+   no rounding (#123); its badge in an ink token (sand by night). */
+#hune-site-tools-panel .hune-tools-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 12px 6px 6px;
+  font: 600 var(--t-sm)/var(--l-sm) var(--font-sans);
+  color: var(--muted);
+}
+
+#hune-site-tools-panel .hune-tools-count {
+  font: 400 var(--t-xs)/1 var(--font-mono);
+}
+
+#hune-site-tools-panel .hune-tools-head-add {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -4px -2px -4px 0;
+  border-radius: var(--r-sm);
+}
+
+#hune-site-tools-panel .hune-tools-head-add::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  background-color: var(--icon);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 3.5v9M3.5 8h9'/%3E%3C/svg%3E") center / 14px no-repeat;
+}
+
+#hune-site-tools-panel .hune-tools-head-add:hover {
+  background: var(--hover);
+}
+
+/* An extension pinned in the top bar: a small grey pin. */
+#hune-site-tools-panel .hune-tools-pin {
+  position: absolute;
+  bottom: 4px;
+  right: calc(50% - 18px);
+  width: 10px;
+  height: 10px;
+  background-color: var(--muted);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 2.5l4 4-2 .8-2.6 2.6.4 2.6-1.3 1.3-6-6 1.3-1.3 2.6.4 2.6-2.6z'/%3E%3Cpath d='M5 11l-2.5 2.5'/%3E%3C/svg%3E") center / 10px no-repeat;
+}
+
+#hune-site-tools-panel .hune-tools-ext-more {
+  color: var(--text-2, var(--text));
+  font: 600 12px/1 var(--font-sans);
+}
+
+#hune-site-tools-panel .hune-tools-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+#hune-site-tools-panel .hune-tools-ext {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 40px;
+  border-radius: var(--r-control);
+  transition: background-color var(--dur-fast) var(--ease-soft);
+}
+
+#hune-site-tools-panel .hune-tools-ext:hover {
+  background: var(--hover);
+}
+
+#hune-site-tools-panel .hune-tools-ext-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 0;
+  background-image: var(--webextension-menupanel-image);
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+:root[hune-theme="night"] #hune-site-tools-panel .hune-tools-ext-icon {
+  background-image: var(--webextension-menupanel-image-dark, var(--webextension-menupanel-image));
+}
+
+#hune-site-tools-panel .hune-tools-ext[disabled-action] .hune-tools-ext-icon {
+  opacity: .45;
+}
+
+#hune-site-tools-panel .hune-tools-badge {
+  position: absolute;
+  top: 4px;
+  left: calc(50% + 6px);
+  box-sizing: border-box;
+  min-width: 16px;
+  height: 14px;
+  padding: 0 4px;
+  border-radius: 7px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 600 9.5px/14px var(--font-mono);
+  text-align: center;
+  white-space: nowrap;
+  box-shadow: 0 0 0 1.5px var(--hune-popup, var(--hune-panel));
+}
+
+#hune-site-tools-panel .hune-tools-add {
+  height: 36px;
+  margin: 4px 10px;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+#hune-site-tools-panel[narrow] .hune-tools-add {
+  margin: 4px 6px;
+}
+
+#hune-site-tools-panel .hune-tools-add::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  background-color: var(--muted);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 3.5v9M3.5 8h9'/%3E%3C/svg%3E") center / 14px no-repeat;
+}
+
+/* No extension yet: one row, not a grid with a lone "+". */
+#hune-site-tools-panel .hune-tools-grid[empty] {
+  display: block;
+}
+
+#hune-site-tools-panel .hune-tools-grid[empty] > .hune-tools-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  color: var(--text);
+  font: 500 var(--t-ui)/1 var(--font-sans);
+}
+
+#hune-site-tools-panel .hune-tools-sep {
+  height: 1px;
+  margin: 8px 6px;
+  background: var(--line);
+}
+
+/* "This site": folded at every opening (hune-tools/index.ts). */
+#hune-site-tools-panel .hune-tools-site {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: var(--r-sm);
+  text-align: start;
+  --hune-tools-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2l5 2v3.6c0 3-2.1 5.3-5 6.4-2.9-1.1-5-3.4-5-6.4V4z'/%3E%3Cpath d='M5.8 8.1l1.5 1.5 2.9-3.1'/%3E%3C/svg%3E");
+}
+
+#hune-site-tools-panel .hune-tools-site[off] {
+  --hune-tools-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2l5 2v3.6c0 3-2.1 5.3-5 6.4-2.9-1.1-5-3.4-5-6.4V4z'/%3E%3Cpath d='M3 3l10 10'/%3E%3C/svg%3E");
+}
+
+#hune-site-tools-panel .hune-tools-site:hover {
+  background: var(--hover);
+}
+
+#hune-site-tools-panel .hune-tools-site-title {
+  font-weight: 500;
+}
+
+#hune-site-tools-panel .hune-tools-sum {
+  flex: 1;
+  min-width: 0;
+  text-align: end;
+  color: var(--muted);
+  font-size: var(--t-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#hune-site-tools-panel .hune-tools-site[off] .hune-tools-sum {
+  color: var(--danger);
+}
+
+#hune-site-tools-panel .hune-tools-chev {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background-color: var(--muted);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 4l4 4-4 4'/%3E%3C/svg%3E") center / 14px no-repeat;
+  transition: transform var(--dur) var(--ease-soft);
+}
+
+#hune-site-tools-panel .hune-tools-site:-moz-locale-dir(rtl) .hune-tools-chev {
+  transform: scaleX(-1);
+}
+
+#hune-site-tools-panel .hune-tools-site[aria-expanded="true"] .hune-tools-chev {
+  transform: rotate(90deg);
+}
+
+#hune-site-tools-panel .hune-tools-site-body {
+  padding-top: 2px;
+}
+
+#hune-site-tools-panel .hune-tools-sub {
+  margin: 8px 8px 2px;
+  font: 600 var(--t-xs)/var(--l-xs) var(--font-sans);
+  letter-spacing: .02em;
+  color: var(--muted);
+}
+
+#hune-site-tools-panel .hune-tools-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 4px 8px;
+  border-radius: var(--r-sm);
+  --hune-tools-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='5.5'/%3E%3Cpath d='M8 5.2v3.3M8 10.8h.01'/%3E%3C/svg%3E");
+}
+
+#hune-site-tools-panel .hune-tools-row:hover {
+  background: var(--hover);
+}
+
+#hune-site-tools-panel .hune-tools-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+#hune-site-tools-panel .hune-tools-row-detail {
+  color: var(--muted);
+  font-size: var(--t-sm);
+  line-height: var(--l-sm);
+}
+
+#hune-site-tools-panel .hune-tools-row.temporary .hune-tools-row-detail {
+  color: var(--dusk);
+}
+
+#hune-site-tools-panel .hune-tools-protection { --hune-tools-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2l5 2v3.6c0 3-2.1 5.3-5 6.4-2.9-1.1-5-3.4-5-6.4V4z'/%3E%3C/svg%3E"); }
+#hune-site-tools-panel .hune-tools-cookies { --hune-tools-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13.4 8.6A5.5 5.5 0 1 1 7.4 2.6a2 2 0 0 0 2.4 2.4 2 2 0 0 0 2.4 2.4 2 2 0 0 0 1.2 1.2z'/%3E%3Cpath d='M5.5 7.5h.01M6.5 10.5h.01M9.5 10h.01' stroke-width='2'/%3E%3C/svg%3E"); }
+#hune-site-tools-panel .hune-tools-row[data-permission="desktop-notification"] { --hune-tools-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 11.5V7.5a4 4 0 0 1 8 0v4l1 1.2H3z'/%3E%3Cpath d='M6.6 14a1.5 1.5 0 0 0 2.8 0'/%3E%3C/svg%3E"); }
+#hune-site-tools-panel .hune-tools-row[data-permission="geo"] { --hune-tools-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 14s4.5-4.1 4.5-7.6a4.5 4.5 0 0 0-9 0C3.5 9.9 8 14 8 14z'/%3E%3Ccircle cx='8' cy='6.4' r='1.6'/%3E%3C/svg%3E"); }
+#hune-site-tools-panel .hune-tools-row[data-permission="camera"] { --hune-tools-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='1.8' y='4.5' width='9' height='7.5' rx='1.8'/%3E%3Cpath d='M10.8 7.3l3.4-1.9v5.7l-3.4-1.9'/%3E%3C/svg%3E"); }
+#hune-site-tools-panel .hune-tools-row[data-permission="microphone"] { --hune-tools-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='6' y='2' width='4' height='7.5' rx='2'/%3E%3Cpath d='M3.8 8a4.2 4.2 0 0 0 8.4 0M8 12.2V14'/%3E%3C/svg%3E"); }
+#hune-site-tools-panel .hune-tools-row[data-permission="screen"] { --hune-tools-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='3' width='12' height='8' rx='1.6'/%3E%3Cpath d='M6 14h4M8 11v3'/%3E%3C/svg%3E"); }
+#hune-site-tools-panel .hune-tools-row[data-permission="popup"] { --hune-tools-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='2.5' width='12' height='11' rx='2'/%3E%3Cpath d='M2 5.5h12'/%3E%3Crect x='7.5' y='8' width='4.5' height='3.5' rx='1'/%3E%3C/svg%3E"); }
+#hune-site-tools-panel .hune-tools-row[data-permission="autoplay-media"] { --hune-tools-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 3.5v9l7.5-4.5z'/%3E%3C/svg%3E"); }
+
+/* A switch: ink when on (sand by night). */
+#hune-site-tools-panel .hune-tools-switch {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--line-strong);
+  transition: background-color var(--dur-fast) var(--ease-soft);
+}
+
+#hune-site-tools-panel .hune-tools-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  inset-inline-start: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--page);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .2);
+  transition: inset-inline-start var(--dur-fast) var(--ease-soft);
+}
+
+#hune-site-tools-panel .hune-tools-switch[aria-checked="true"] {
+  background: var(--accent);
+}
+
+#hune-site-tools-panel .hune-tools-switch[aria-checked="true"]::after {
+  inset-inline-start: 16px;
+  background: var(--on-accent);
+}
+
+#hune-site-tools-panel .hune-tools-switch:disabled {
+  opacity: .45;
+}
+
+#hune-site-tools-panel .hune-tools-chip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px 0 10px;
+  border-radius: var(--r-sm);
+  background: var(--hover);
+  color: var(--text-2, var(--text));
+  font-size: var(--t-sm);
+  white-space: nowrap;
+}
+
+#hune-site-tools-panel .hune-tools-chip:hover {
+  background: var(--press);
+}
+
+/* × to forget a permission (back to "ask"), shown on the row's hover. */
+#hune-site-tools-panel .hune-tools-forget-perm {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--r-xs);
+  display: grid;
+  place-items: center;
+  opacity: 0;
+}
+
+#hune-site-tools-panel .hune-tools-row:is(:hover, :focus-within) .hune-tools-forget-perm {
+  opacity: 1;
+}
+
+#hune-site-tools-panel .hune-tools-forget-perm::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  background-color: var(--muted);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 4.5l7 7M11.5 4.5l-7 7'/%3E%3C/svg%3E") center / 12px no-repeat;
+}
+
+#hune-site-tools-panel .hune-tools-forget-perm:hover {
+  background: var(--press);
+}
+
+/* The foot: the site's name, and the ⋯ menu. */
+#hune-site-tools-panel .hune-tools-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 2px 0 8px;
+}
+
+#hune-site-tools-panel .hune-tools-host {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+  font: 400 var(--t-sm)/1 var(--font-mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#hune-site-tools-panel .hune-tools-zoom {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+
+#hune-site-tools-panel .hune-tools-host[hidden] + .hune-tools-zoom {
+  margin-inline-start: auto;
+}
+
+#hune-site-tools-panel :is(.hune-tools-zoom-out, .hune-tools-zoom-in) {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 28px;
+  border-radius: var(--r-sm);
+}
+
+#hune-site-tools-panel :is(.hune-tools-zoom-out, .hune-tools-zoom-in)::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  background-color: var(--icon);
+  mask: var(--hune-tools-zoom) center / 14px no-repeat;
+}
+
+#hune-site-tools-panel .hune-tools-zoom-out { --hune-tools-zoom: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8h9'/%3E%3C/svg%3E"); }
+#hune-site-tools-panel .hune-tools-zoom-in { --hune-tools-zoom: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 3.5v9M3.5 8h9'/%3E%3C/svg%3E"); }
+
+#hune-site-tools-panel .hune-tools-zoom-level {
+  min-width: 44px;
+  height: 28px;
+  border-radius: var(--r-sm);
+  color: var(--text-2, var(--text));
+  font: 400 var(--t-sm)/28px var(--font-mono);
+  text-align: center;
+}
+
+#hune-site-tools-panel .hune-tools-zoom :is(button):hover {
+  background: var(--hover);
+}
+
+#hune-site-tools-panel .hune-tools-more {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-sm);
+}
+
+#hune-site-tools-panel .hune-tools-more::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  background-color: var(--icon);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8h.01M8 8h.01M12.5 8h.01' stroke-width='2.4'/%3E%3C/svg%3E") center / 16px no-repeat;
+}
+
+#hune-site-tools-panel .hune-tools-more:hover,
+#hune-site-tools-panel .hune-tools-more[open] {
+  background: var(--press);
+}
+
+#hune-site-tools-more > menuitem {
+  -moz-context-properties: fill;
+  fill: var(--icon);
+}
+
+#hune-site-tools-more > .hune-tools-clear { list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='context-fill' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 2.5l-2 5.2'/%3E%3Cpath d='M4 8.2h7l.9 5.3H3.1z'/%3E%3Cpath d='M6 11v2.5M8.5 11v2.5'/%3E%3C/svg%3E"); }
+#hune-site-tools-more > .hune-tools-forget { list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='context-fill' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 8a5.5 5.5 0 1 0 1.6-3.9'/%3E%3Cpath d='M2.5 2.5v2.8h2.8'/%3E%3Cpath d='M8 5.2v3l2 1.3'/%3E%3C/svg%3E"); }
+#hune-site-tools-more > .hune-tools-manage { list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='context-fill' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 2.5h1.5a1 1 0 0 1 1 1v.5a1.2 1.2 0 0 0 2.4 0v-.5h2.6v3h-.5a1.2 1.2 0 0 0 0 2.4h.5v4.6h-3v-.5a1.2 1.2 0 0 0-2.4 0v.5H2.5V9.9H3a1.2 1.2 0 0 0 0-2.4h-.5v-5z'/%3E%3C/svg%3E"); }
+#hune-site-tools-more > .hune-tools-settings { list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='context-fill' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='2'/%3E%3Cpath d='M8 1.8v1.6M8 12.6v1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M1.8 8h1.6M12.6 8h1.6M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1'/%3E%3C/svg%3E"); }
 
 /* ------------------------------------------------------------ bookmarks bar */
 
@@ -1151,4 +1743,10 @@
   white-space: nowrap;
   pointer-events: none;
   color: var(--hune-text);
+}
+
+/* 13-5: what erases, after a line, in rose. */
+#hune-site-tools-more > .hune-tools-danger {
+  color: var(--danger);
+  fill: var(--danger);
 }

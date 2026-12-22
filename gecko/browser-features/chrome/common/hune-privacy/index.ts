@@ -20,6 +20,7 @@
 import { noraComponent, NoraComponentBase } from "#features-chrome/utils/base";
 import { onCleanup } from "solid-js";
 import { siteToForget } from "./site.ts";
+import { currentSiteToForget, forgetCurrentSite } from "./forget.ts";
 import {
   CATEGORY_PREF,
   COOKIE_BANNERS_PREF,
@@ -118,32 +119,10 @@ export default class HunePrivacy extends NoraComponentBase {
     button.setAttribute("label", tr("Forget this site…"));
 
     const forget = async () => {
-      const url = win.gBrowser?.currentURI?.spec ?? "";
-      const site = siteToForget(
-        url,
-        (host) => Services.eTLD.getBaseDomainFromHost(host),
-      );
-      if (!site) return;
+      if (!currentSiteToForget(win)) return;
       const panel = button.closest("panel");
       if (panel) win.PanelMultiView?.hidePopup(panel);
-      const ok = Services.prompt.confirm(
-        win,
-        tr("Forget this site?"),
-        tr(
-          "Hune removes the history, cookies, sign-ins, storage and permissions of {site}. This cannot be undone.",
-        )
-          .replace("{site}", site),
-      );
-      if (!ok) return;
-      try {
-        const { ForgetAboutSite } = ChromeUtils.importESModule(
-          "moz-src:///toolkit/components/forgetaboutsite/ForgetAboutSite.sys.mjs",
-        );
-        await ForgetAboutSite.removeDataFromBaseDomain(site);
-        win.BrowserCommands?.reload();
-      } catch (e) {
-        console.error("[HunePrivacy] forget", e);
-      }
+      await forgetCurrentSite(win);
     };
     button.addEventListener("command", () => void forget());
 
