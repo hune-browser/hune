@@ -3565,3 +3565,25 @@ while it happens. Decisions in `docs/auto-update.md`.
     snapshot-channel history pref is renamed by a new prefix
     (`floorp.notifications.history.v2`); `floorp.desktop` (a Linux template
     name) joins the kept file names (`rename.json`).
+  - New Floorp host test `tools/src/channel_machine_versions.test.ts`
+    imports the update checker, whose `update.xml` path Hune keeps for dev
+    builds only (`import.meta.env.MODE`): 7 tests failed under Deno (no
+    `import.meta.env`). It now loads the module with `MODE` set to
+    `"development"`, as tsdown's define does in a dev build; assertions
+    unchanged (`TOUCHED.md`).
+- Local (Windows): `strings.ts --check` 0 visible names, `rename.ts
+  --check` clean, `hune/check.ts` all passed (Git Bash), `deno task
+  test:host` 645 passed. `package.ts --target windows`: runtime sha256 ok,
+  33 Floorp runtime patches checked, 10 `[hune] runtime fix` applied, none
+  skipped; stopped first on the residue ratchet (binaries 4844 > 4843, text
+  3415 > 3377), measured file by file against the installed 1.0.3 (build
+  paths in the PGO runtime, Floorp's workspace icon picker URLs and ids),
+  baseline raised with that reason (`docs/branding-residue.md`), then done,
+  140.0 MB. `session-smoke.ts` OK (0 console errors), `smoke.ts` OK,
+  `prefcheck.ts` 324 of 324 prefs applied.
+- `netlog.ts --headless`, 120 s on an empty profile: the same 8 hosts as
+  the installed 1.0.3 measured the same way (Remote Settings and its
+  attachments and signatures, push, `aus5`, OpenH264, `dl.hunebrowser.app`,
+  and `a.nel.cloudflare.com`, which is only named in a `report-to` header of
+  that update server's answer). No `updates.floorp.app`, no notifications
+  feed.
