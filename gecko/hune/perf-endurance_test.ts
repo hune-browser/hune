@@ -39,6 +39,7 @@ const base: Sample = {
   captureMs: 2,
   syncStateKB: 10,
   syncClosedTabs: 0,
+  otherMinimizes: 0,
 };
 
 const at = (minute: number, over: Partial<Sample> = {}): Sample => ({

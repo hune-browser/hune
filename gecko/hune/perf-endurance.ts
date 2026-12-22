@@ -67,6 +67,8 @@ export interface Sample {
   syncStateKB: number | null;
   /** Hune: closed tabs that file still holds (tabs marked deleted, tombstones). */
   syncClosedTabs: number | null;
+  /** Memory minimisation notices so far not caused by the bench (Hune's idle reclaim). */
+  otherMinimizes: number | null;
 }
 
 export const CSV_COLUMNS: (keyof Sample)[] = [
@@ -95,6 +97,7 @@ export const CSV_COLUMNS: (keyof Sample)[] = [
   "captureMs",
   "syncStateKB",
   "syncClosedTabs",
+  "otherMinimizes",
 ];
 
 export function toCsv(samples: Sample[]): string {
@@ -284,6 +287,16 @@ const switchTo = (tab) => new Promise((res) => {
 const spaces = () => window.workspacesFuncs ?? null;
 let spaceIds = null;
 const state = { n: 0 };
+// Memory minimisations seen in the parent (memory-pressure "heap-minimize"),
+// all of them and the bench's own: the difference is the browser's, such as
+// Hune's idle reclaim.
+const pressure = { all: 0, mine: 0 };
+Services.obs.addObserver({ observe(s, t, data) { if (data === "heap-minimize") pressure.all++; } }, "memory-pressure");
+const minimize = async (mgr) => {
+  const before = pressure.all;
+  await new Promise((r) => mgr.minimizeMemoryUsage(() => r()));
+  pressure.mine += pressure.all - before;
+};
 const nav = (tab, url) => {
   const p = loaded(tab);
   tab.linkedBrowser.fixupAndLoadURIString(url, { triggeringPrincipal: system });
@@ -395,7 +408,7 @@ window.__hnEndurance = {
     for (let r = 0; r < rounds; r++) {
       await wait(3000);
       before.push(await moves());
-      await new Promise((res) => mgr.minimizeMemoryUsage(() => res()));
+      await minimize(mgr);
       await wait(2000);
       after.push(await moves());
     }
@@ -424,7 +437,7 @@ window.__hnEndurance = {
     const before = a.cpuTime + a.children.filter((c) => alive.has(c.pid)).reduce((s, c) => s + c.cpuTime, 0);
     const idleCpuPct = Math.max(0, (cpu(b) - before) / 1e6 / span * 100);
     const mgr = Cc["@mozilla.org/memory-reporter-manager;1"].getService(Ci.nsIMemoryReporterManager);
-    await new Promise((r) => mgr.minimizeMemoryUsage(() => r()));
+    await minimize(mgr);
     await wait(1500);
     const c = await ChromeUtils.requestProcInfo();
     const attr = (k) => { try { return mgr[k]; } catch (_) { return null; } };
@@ -456,6 +469,7 @@ window.__hnEndurance = {
     } catch (_) {}
     return {
       captureMs,
+      otherMinimizes: pressure.all - pressure.mine,
       breakdown,
       pids: [b.pid, ...b.children.map((x) => x.pid)],
       tabs: gBrowser.tabs.length,
@@ -687,6 +701,7 @@ async function endure(
         ctrlTMs: ctrlT === null ? null : r1(ctrlT),
         newTabMs: newTab === null ? null : r1(newTab),
         captureMs: r.captureMs === null ? null : r1(r.captureMs),
+        otherMinimizes: r.otherMinimizes,
         ...syncState(profile),
       };
       samples.push(sample);
