@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 //
-// QA check `panel-shortcuts` (#281): Firefox's History and Bookmarks side panels
-// never open. The View menu, the sidebar picker and the palette all end in
-// SidebarController.show() / toggle(); Ctrl+H and Ctrl+J are real key events.
-// Each ends on one tab of Hune's page (about:history, about:bookmarks,
-// about:hune-downloads), whatever the number of presses, and the side panel
-// stays closed. With `hune.sidebar.upstreamPanels` on, the panel opens again.
+// QA check `panel-shortcuts` (#281): Firefox's History and Bookmarks side
+// panels never open. The View menu, the sidebar picker and the palette end in
+// SidebarController.show() / toggle(); Ctrl+H, Ctrl+J, Ctrl+Shift+H,
+// Ctrl+Shift+O and Ctrl+Shift+A are real key events. Each ends on one tab of
+// Hune's page (the address of pageFor()), whatever the number of presses,
+// with the side panel closed. A panel restored at start (showInitially) is
+// hidden again; toggle() closes a panel left open when the setting turns off;
+// another panel (synced tabs, as an extension's) still opens; with
+// `hune.sidebar.upstreamPanels` on, the History panel opens again.
 //
 //   deno run -A hune/qa.ts --only panel-shortcuts
 
@@ -17,17 +20,21 @@ import {
   sleep,
   start,
 } from "./qa-core.ts";
+import { pageFor } from "../browser-features/chrome/common/hune-pages/url.ts";
 
 const FILE = "gecko/browser-features/chrome/common/hune-pages/index.ts";
 
 const KEYS = `
-  const [c] = arguments;
+  const [c, shift] = arguments;
   window.focus();
   const tip = Cc["@mozilla.org/text-input-processor;1"].createInstance(Ci.nsITextInputProcessor);
   if (!tip.beginInputTransactionForTests(window)) return false;
   const ctrl = new KeyboardEvent("", { key: "Control", code: "ControlLeft", keyCode: KeyboardEvent.DOM_VK_CONTROL });
-  const e = new KeyboardEvent("", { key: c, code: "Key" + c.toUpperCase(), keyCode: c.toUpperCase().charCodeAt(0) });
-  tip.keydown(ctrl); tip.keydown(e); tip.keyup(e); tip.keyup(ctrl);
+  const sh = new KeyboardEvent("", { key: "Shift", code: "ShiftLeft", keyCode: KeyboardEvent.DOM_VK_SHIFT });
+  const e = new KeyboardEvent("", { key: shift ? c.toUpperCase() : c, code: "Key" + c.toUpperCase(), keyCode: c.toUpperCase().charCodeAt(0), shiftKey: !!shift });
+  tip.keydown(ctrl); if (shift) tip.keydown(sh);
+  tip.keydown(e); tip.keyup(e);
+  if (shift) tip.keyup(sh); tip.keyup(ctrl);
   return true;`;
 
 const STATE = `
@@ -82,16 +89,31 @@ export async function checkPanelShortcuts(
         );
       }
     };
-    const call = async (script: string) => {
+    const call = async (script: string) =>
       await m.executeScript(
         `return (async () => { try { ${script} } catch (e) { return String(e); } return true; })();`,
       );
+    const pref = (on: boolean) =>
+      m.executeScript(
+        `Services.prefs.setBoolPref("hune.sidebar.upstreamPanels", ${on}); return true;`,
+      );
+    const closeAll = async () => {
+      await call(`SidebarController.hide();`);
+      await m.executeScript(
+        `for (const t of [...gBrowser.tabs]) if (t !== gBrowser.selectedTab) gBrowser.removeTab(t); return true;`,
+      );
+      await sleep(500);
     };
+
+    const history = pageFor("history");
+    const bookmarks = pageFor("bookmarks");
+    const downloads = pageFor("downloads");
+    const extensions = pageFor("extensions");
 
     for (
       const [id, about] of [
-        ["viewHistorySidebar", "about:history"],
-        ["viewBookmarksSidebar", "about:bookmarks"],
+        ["viewHistorySidebar", history],
+        ["viewBookmarksSidebar", bookmarks],
       ]
     ) {
       await call(`await SidebarController.show("${id}");`);
@@ -101,32 +123,85 @@ export async function checkPanelShortcuts(
       await expect(`again ${id}`, about, 1);
     }
 
+    // The View menu's items: the same commands as the broadcasters.
     for (
-      const [key, about] of [
-        ["h", "about:history"],
-        ["j", "about:hune-downloads"],
+      const [item, about] of [
+        ["menu_historySidebar", history],
+        ["menu_bookmarksSidebar", bookmarks],
       ]
     ) {
-      await m.executeScript(KEYS, [key]);
-      await expect(`Ctrl+${key.toUpperCase()}`, about, 1);
-      await m.executeScript(KEYS, [key]);
-      await expect(`Ctrl+${key.toUpperCase()} twice`, about, 1);
+      const found = await m.executeScript(
+        `const e = document.getElementById("${item}"); if (!e) return false; e.doCommand(); return true;`,
+      );
+      d[`menu ${item}`] = found;
+      if (found) await expect(`menu ${item}`, about, 1);
     }
 
-    await m.executeScript(
-      `Services.prefs.setBoolPref("hune.sidebar.upstreamPanels", true); return true;`,
+    for (
+      const [key, shift, about] of [
+        ["h", false, history],
+        ["j", false, downloads],
+        ["h", true, history],
+        ["o", true, bookmarks],
+        ["a", true, extensions],
+      ] as const
+    ) {
+      const name = `Ctrl+${shift ? "Shift+" : ""}${key.toUpperCase()}`;
+      await m.executeScript(KEYS, [key, shift]);
+      await expect(name, about, 1);
+      await m.executeScript(KEYS, [key, shift]);
+      await expect(`${name} twice`, about, 1);
+    }
+
+    // A panel that is not History or Bookmarks (an extension's goes the
+    // same way) still opens.
+    await closeAll();
+    const other = await m.executeScript(
+      `return SidebarController.sidebars.has("viewTabsSidebar");`,
     );
+    if (other) {
+      await call(`await SidebarController.show("viewTabsSidebar");`);
+      await sleep(1500);
+      const x = await state(history);
+      d["other panel"] = x;
+      if (x.panel !== "viewTabsSidebar") {
+        bad("another side panel does not open", x);
+      }
+      await call(`SidebarController.hide();`);
+    }
+
+    // A panel restored at start: Firefox's own code runs, the panel is
+    // hidden again and its saved state cleared.
+    await closeAll();
+    await call(`await SidebarController.showInitially("viewHistorySidebar");`);
+    await sleep(1500);
+    const restored = await m.executeScript(
+      `return { panel: SidebarController.isOpen ? SidebarController.currentID : "",
+        command: document.getElementById("sidebar-box")?.getAttribute("sidebarcommand") ?? "" };`,
+    ) as { panel: string; command: string };
+    d["restored panel"] = restored;
+    if (restored.panel !== "" || restored.command !== "") {
+      bad("a restored History panel stays on screen or in the box", restored);
+    }
+    await call(`await SidebarController.toggle("viewHistorySidebar");`);
+    await expect("toggle after a restored panel", history, 1);
+
+    // The setting on, then off with the panel open: toggle() closes it.
+    await closeAll();
+    await pref(true);
     await call(`await SidebarController.show("viewHistorySidebar");`);
     await sleep(1500);
-    const back = await state("about:history");
+    const back = await state(history);
     d["upstreamPanels on"] = back;
     if (back.panel !== "viewHistorySidebar") {
       bad(
-        "hune.sidebar.upstreamPanels on: the history panel does not open",
+        "hune.sidebar.upstreamPanels on: the History panel does not open",
         back,
       );
     }
-    await call(`SidebarController.hide();`);
+    await pref(false);
+    await call(`await SidebarController.toggle("viewHistorySidebar");`);
+    await expect("toggle with the panel open, setting off", history, 1);
   } finally {
     await quit(s);
   }

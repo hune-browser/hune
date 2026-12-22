@@ -60,6 +60,9 @@ interface SidebarControllerLike {
   show?: SidebarShow;
   toggle?: SidebarShow;
   showInitially?: (id?: string) => unknown;
+  hide?: () => void;
+  isOpen?: boolean;
+  currentID?: string | null;
 }
 
 type TabsListener = Record<string, (...args: never[]) => void>;
@@ -354,7 +357,11 @@ export default class HunePages extends NoraComponentBase {
     // The side panels of History and Bookmarks (View menu, the sidebar
     // picker, the palette, a key Hune does not know, an extension calling
     // SidebarController): a tab on Hune's page instead, never both. Other
-    // panels (extensions') go through. A panel restored at start is not shown.
+    // panels (extensions') go through. A panel restored at start (or left
+    // open when the setting turns off) is shown by Firefox's own code, then
+    // hidden, so its saved state (sidebarcommand, box) is cleared too.
+    // SidebarController exists when features start (firefox-sidebar relies
+    // on the same).
     const sidebar = win.SidebarController;
     const sidebarWas = sidebar
       ? {
@@ -370,6 +377,9 @@ export default class HunePages extends NoraComponentBase {
         was && function (this: unknown, id, node) {
           const page = upstream() ? null : panelPage(id);
           if (!page) return was.call(this, id, node);
+          // toggle() on a panel that is already open (the setting just
+          // turned off): close it, the tab replaces it.
+          if (sidebar.isOpen && panelPage(sidebar.currentID)) sidebar.hide?.();
           win.switchToTabHavingURI?.(page, true);
           return Promise.resolve(false);
         };
@@ -378,10 +388,15 @@ export default class HunePages extends NoraComponentBase {
       const first = sidebarWas.first;
       if (first) {
         sidebar.showInitially = function (this: unknown, id?: string) {
-          return !upstream() && panelPage(id)
-            ? undefined
-            : first.call(this, id);
+          const shown = first.call(this, id);
+          if (upstream() || !panelPage(id)) return shown;
+          return Promise.resolve(shown).then(() => {
+            if (panelPage(sidebar.currentID)) sidebar.hide?.();
+          });
         };
+      }
+      if (!upstream() && sidebar.isOpen && panelPage(sidebar.currentID)) {
+        sidebar.hide?.();
       }
     }
 
