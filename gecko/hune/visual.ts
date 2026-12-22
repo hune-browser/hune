@@ -349,12 +349,16 @@ function serveLocal(port: number): Deno.HttpServer<Deno.NetAddr> {
         "/recipes": "Recipes",
         "/slow": "Slow page",
         "/geo": "Weather",
+        "/login": "Sign in",
       };
       const body = p === "/"
         ? `<p>Some text to read.</p><p><a id="link" href="/docs">A link to the docs</a></p><input id="field" placeholder="A field">`
         : p === "/geo"
         // The site's location request (panel-permission).
         ? `<p>Some text to read.</p><script>setTimeout(() => navigator.geolocation.getCurrentPosition(() => {}, () => {}), 300)</script>`
+        : p === "/login"
+        // A made-up sign-in sent: the save password request (panel-password).
+        ? `<form id="l" action="/docs" method="post"><input name="u" autocomplete="username"><input name="p" type="password" autocomplete="current-password"><button>Go</button></form><script>setTimeout(() => { const f = document.getElementById("l"); f.u.value = "traveller"; f.p.value = "warm-sand-42"; f.requestSubmit(); }, 400)</script>`
         : "<p>Some text to read.</p>";
       return new Response(page(titles[p] ?? "Not found", body), {
         headers: { "content-type": "text/html; charset=utf-8" },
@@ -2149,6 +2153,23 @@ export const SCREENS: Screen[] = [
     async prep(c) {
       await c.open(c.base + "geo");
       await sleep(2000);
+    },
+  },
+  {
+    id: "panel-password",
+    title: "Save password request",
+    group: "popups",
+    async prep(c) {
+      await c.chrome(
+        `Services.prefs.setBoolPref("signon.rememberSignons", true);
+         Services.prefs.setBoolPref("signon.userInputRequiredToCapture.enabled", false);`,
+      );
+      await c.open(c.base + "login");
+      await sleep(2500);
+      await c.chrome(
+        `PopupNotifications.getNotification("password", gBrowser.selectedBrowser)?.reshow();`,
+      );
+      await sleep(1500);
     },
   },
   {

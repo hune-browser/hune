@@ -5,7 +5,11 @@
 // (hune/qa-theme-panels.ts).
 
 import { assert, assertEquals } from "@std/assert";
-import { themePanelFaults, type ThemePanelMeasure } from "./qa-theme-panels.ts";
+import {
+  downloadRowFaults,
+  themePanelFaults,
+  type ThemePanelMeasure,
+} from "./qa-theme-panels.ts";
 
 const THEME = new URL("./chrome/theme/", import.meta.url);
 const read = (f: string) => Deno.readTextFileSync(new URL(f, THEME));
@@ -73,4 +77,25 @@ Deno.test("panels: Firefox's look is a fault, Hune's is not", () => {
     [],
   );
   assertEquals(themePanelFaults(hune, "night").length, 1);
+});
+
+Deno.test("panels: a downloads row in Firefox's type and radius is a fault", () => {
+  assertEquals(
+    downloadRowFaults({
+      radius: "10px",
+      font: "Segoe UI",
+      size: "12px",
+      footerRadius: "4px",
+    }).length,
+    4,
+  );
+  assertEquals(
+    downloadRowFaults({
+      radius: "8px",
+      font: "Red Hat Display",
+      size: "13px",
+      footerRadius: "8px",
+    }),
+    [],
+  );
 });
