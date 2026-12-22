@@ -309,7 +309,7 @@ export const TAB_MENU_GROUPS: readonly (readonly string[])[] = [
     "context_separateSplitView",
     "context_reverseSplitView",
   ],
-  [TAB_ITEM_SLEEP, TAB_ITEM_AWAKE],
+  [TAB_ITEM_SLEEP, TAB_ITEM_AWAKE, "hune-earlier-fold-item"],
   [
     "context_closeTab",
     TAB_ITEM_DELETE,

@@ -288,3 +288,44 @@ Deno.test("tab menu: the four groups in the approved order (#104)", () => {
     "Reopen last group",
   );
 });
+
+Deno.test("tab menu: the fold entry is in a group, Copy link hides credentials, the keys Hune set go away (#104 review)", () => {
+  assertEq(
+    TAB_MENU_GROUPS.flat().includes("hune-earlier-fold-item"),
+    true,
+    "the fold entry is named by a group",
+  );
+  const theme = Deno.readTextFileSync(
+    new URL(
+      "../browser-features/chrome/common/hune-theme/index.ts",
+      import.meta.url,
+    ),
+  );
+  assertEq(
+    theme.includes('foldItem.id = "hune-earlier-fold-item"'),
+    true,
+    "the id the group names is the one the entry has",
+  );
+  const tabs = Deno.readTextFileSync(
+    new URL(
+      "../browser-features/chrome/common/hune-tabs/index.ts",
+      import.meta.url,
+    ),
+  );
+  assertEq(
+    /copyLinkTabMenu[\s\S]{0,700}createExposableURI/.test(tabs),
+    true,
+    "Copy link goes through the exposable address",
+  );
+  const menu = Deno.readTextFileSync(
+    new URL(
+      "../browser-features/chrome/common/hune-theme/tab-menu.ts",
+      import.meta.url,
+    ),
+  );
+  assertEq(
+    /for \(const id of keyed\)[\s\S]{0,200}removeAttribute\("key"\)/.test(menu),
+    true,
+    "the keys Hune set are removed when it stops",
+  );
+});

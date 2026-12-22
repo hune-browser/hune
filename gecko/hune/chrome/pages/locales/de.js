@@ -1110,7 +1110,7 @@ globalThis.HuneLocales.de = {
   "the Report a problem page": "der Seite „Problem melden“",
   "Added (changes)": "Hinzugefügt",
   "New Tab": "Neuer Tab",
-  "Bookmark Selected Tabs": "Ausgewählte Tabs als Lesezeichen",
+  "Bookmark Selected Tabs": "Ausgewählte Tabs als Lesezeichen hinzufügen",
   "Edit Note": "Notiz bearbeiten",
   "Move Tab": "Tab verschieben",
   "Send Tab to Device": "Tab an Gerät senden",

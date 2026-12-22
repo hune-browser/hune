@@ -39,6 +39,7 @@
 import { noraComponent, NoraComponentBase } from "#features-chrome/utils/base";
 import { onCleanup } from "solid-js";
 import { tr } from "../hune-theme/locale.ts";
+import { isCopyable } from "../hune-copy/link.ts";
 import { iconSvg } from "../hune-spaces/dialog.ts";
 import { tabsToSleep } from "./sleep.ts";
 import { closeClickTooEarly, cssMs } from "./closeguard.ts";
@@ -855,10 +856,16 @@ export default class HuneTabs extends NoraComponentBase {
 
     const removeCopyItem = copyLinkTabMenu(doc, {
       urls: () =>
-        contextTabs().map((t) =>
-          (t as { linkedBrowser?: { currentURI?: { spec: string } } })
-            .linkedBrowser?.currentURI?.spec ?? ""
-        ),
+        contextTabs().map((t) => {
+          const uri = (t as { linkedBrowser?: { currentURI?: nsIURI } })
+            .linkedBrowser?.currentURI;
+          // Without a user name and password written in the address, as the
+          // address bar's own copy button does (hune-copy/index.ts).
+          const shown = uri
+            ? Services.io.createExposableURI(uri).displaySpec
+            : "";
+          return isCopyable(shown) ? shown : "";
+        }),
       copy: (text) =>
         Cc["@mozilla.org/widget/clipboardhelper;1"].getService(
           Ci.nsIClipboardHelper,

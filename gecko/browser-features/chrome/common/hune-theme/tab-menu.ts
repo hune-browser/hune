@@ -39,6 +39,8 @@ export function tabMenuByContext(
     SessionStore: { getClosedTabCountForWindow(w: Window): number };
   };
   const separators = new Map<string, Element>();
+  // The keys Hune set, to take away again; Firefox's own stay.
+  const keyed = new Set<string>();
   const separator = (id: string) => {
     let el = separators.get(id);
     if (!el) {
@@ -64,7 +66,10 @@ export function tabMenuByContext(
     );
     for (const [id, key] of Object.entries(TAB_MENU_KEYS)) {
       const el = menu.querySelector(`:scope > #${id}`);
-      if (el && el.getAttribute("key") !== key) el.setAttribute("key", key);
+      if (el && el.getAttribute("key") !== key) {
+        el.setAttribute("key", key);
+        keyed.add(id);
+      }
     }
     // Firefox loads the menu's strings (browser/tabContextMenu.ftl) on the
     // first pointer or focus event in the tab strip; a menu opened any other
@@ -105,6 +110,11 @@ export function tabMenuByContext(
   return () => {
     doc.removeEventListener("popupshowing", onShowing);
     for (const el of separators.values()) el.remove();
+    for (const id of keyed) {
+      if (keyed.has(id)) {
+        menu.querySelector(`:scope > #${id}`)?.removeAttribute("key");
+      }
+    }
     for (const el of menu.querySelectorAll(`[${HIDE_ATTR}]`)) {
       el.removeAttribute(HIDE_ATTR);
     }

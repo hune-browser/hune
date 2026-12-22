@@ -702,7 +702,7 @@ export async function checkTabMenuContext(
     // #104: four groups in the approved order, every other entry hidden by
     // default and back when the user turns it on.
     const grouped = TAB_MENU_GROUPS.flat();
-    const entries = spaces.filter((id) => !/sep/i.test(id));
+    const entries = spaces.filter((id) => !id.startsWith("hune-tab-sep-"));
     d.entries = entries;
     for (const id of entries) {
       if (!grouped.includes(id)) {
