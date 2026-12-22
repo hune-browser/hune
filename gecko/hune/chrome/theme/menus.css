@@ -95,8 +95,8 @@
 
 /* Popup windows are drawn opaque: a translucent popup shows white on
    systems without a compositor. */
-:root[hune-theme] :is(panel, menupopup) panelview,
-:root[hune-theme] :is(panel, menupopup) panelmultiview {
+:root[hune-theme] :is(panel, menupopup:where(:not(#ContentSelectDropdownPopup))) panelview,
+:root[hune-theme] :is(panel, menupopup:where(:not(#ContentSelectDropdownPopup))) panelmultiview {
   background-color: var(--hune-popup) !important;
 }
 

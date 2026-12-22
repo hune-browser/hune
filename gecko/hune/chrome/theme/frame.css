@@ -265,9 +265,9 @@
    `display: flex !important` of the sidebar column (sidebar.css) cancels
    `hidden` (#134): the column, the space switcher and the page's inset came
    back. The rules are limited to [popup-window]: no rule on [hidden], which
-   would change the first paint of normal windows. `:not(#popup)` is there
-   for its id: the compact layout's rules (compact.css) are more specific
-   and would bring the inset back in a popup. */
+   would change the first paint of normal windows. `:not(#popup)` only raises
+   the specificity (it matches nothing by id): the compact layout's rules
+   (compact.css) are more specific and would bring the inset back. */
 :root[hune-theme][popup-window]:not(#popup) :is(#sidebar-container, #sidebar-launcher-splitter, #sidebar-splitter, #sidebar-box) {
   display: none !important;
 }

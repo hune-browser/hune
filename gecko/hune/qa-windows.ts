@@ -276,16 +276,16 @@ export async function checkSelectPopup(
       if (seen.panel === seen.huneMenu) {
         bad("the list is painted with Hune's menu surface", seen);
       }
-      if (seen.itemRadius === "8px") {
-        bad("the options take Hune's menu rows", seen);
-      }
-      if (
-        seen.huneFont && seen.itemFont &&
-        seen.itemFont.includes(
-          seen.huneFont.split(",")[0].replaceAll(/["']/g, ""),
-        )
-      ) {
-        bad("the options take Hune's font", seen);
+      if (!seen.itemRadius || !seen.itemFont || !seen.huneFont) {
+        bad("the list has no option, or Hune's font token is missing", seen);
+      } else {
+        if (seen.itemRadius === "8px") {
+          bad("the options take Hune's menu rows", seen);
+        }
+        const hune = seen.huneFont.split(",")[0].replaceAll(/["']/g, "");
+        if (seen.itemFont.includes(hune)) {
+          bad("the options take Hune's font", seen);
+        }
       }
       // CA-04: a Hune menu keeps Hune's surface and scheme.
       if (
