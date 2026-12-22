@@ -34,7 +34,7 @@ const box = (l: number, t: number, r: number, b: number) => ({ l, t, r, b });
 
 const icons: IconsRead = {
   expanded: false,
-  unread: { content: '"3"', left: "-6px", bottom: "-6px" },
+  unread: { content: '"3"', right: "-6px", top: "-6px" },
   unreadFront: "none",
   folded: {
     shown: true,
@@ -59,7 +59,7 @@ Deno.test("iconsFaults: the new column passes, today's does not", () => {
   assertEquals(iconsFaults(icons), []);
   const old: IconsRead = {
     ...icons,
-    unread: { content: "none", left: "auto", bottom: "auto" },
+    unread: { content: "none", right: "auto", top: "auto" },
     folded: { ...icons.folded, shown: false, text: "4" },
     chipHit: false,
     neverSleep: "linear-gradient(rgb(224, 118, 58), rgb(224, 118, 58))",
