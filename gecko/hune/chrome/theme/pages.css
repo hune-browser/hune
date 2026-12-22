@@ -277,6 +277,50 @@
       mask: url("chrome://hune/content/gust.svg") center / contain no-repeat;
     }
 
+    /* One icon per kind of error, Hune's own line drawings with the gust
+       under them (hune/chrome/theme/errors/): the lines in the text's
+       colour, the gust in dusk (violet at night), through SVG context
+       properties. Firefox's illustration tells the kind: no-connection
+       (the server or the network cannot be reached), security-error (a
+       certificate or a refused secure connection); the crashed tab has its
+       own. Pages without one keep the gust line alone. */
+    .felt-privacy-container:has(> .img-container img.no-connection)::before,
+    .felt-privacy-container:has(> .img-container img[src*="security-error"])::before,
+    body > #main.container::before {
+      width: 64px;
+      height: 64px;
+      margin-bottom: 20px;
+      mask: none !important;
+      background: center / contain no-repeat !important;
+      -moz-context-properties: fill, stroke;
+      fill: var(--text-color);
+      stroke: var(--link-color);
+    }
+    .felt-privacy-container:has(> .img-container img.no-connection)::before {
+      background-image: url("chrome://hune/content/errors/offline.svg") !important;
+    }
+    .felt-privacy-container:has(> .img-container img[src*="security-error"])::before {
+      background-image: url("chrome://hune/content/errors/security.svg") !important;
+    }
+    body > #main.container::before {
+      background-image: url("chrome://hune/content/errors/crashed.svg") !important;
+    }
+
+    /* A tighter column: what to do in 14 px, the list close to it. */
+    .felt-privacy-container h3, #errorWhatToDoTitle {
+      margin: 20px 0 6px !important;
+      font-size: 14px !important;
+      line-height: 20px !important;
+      font-weight: 600 !important;
+    }
+    .what-can-you-do-list, #errorWhatToDo ul {
+      margin: 0 !important;
+      padding-inline-start: 18px !important;
+    }
+    .what-can-you-do-list li, #errorWhatToDo li {
+      margin-block: 4px !important;
+    }
+
     .title { margin: 0 0 8px !important; padding: 0 !important; border: 0 !important; }
 
     .title-text, #errorTitleText, h1 {

@@ -4,7 +4,8 @@
 // Firefox and the last about: pages left in Firefox's look wear Hune's
 // design (the error block and the about: lists of hune/chrome/theme/
 // pages.css), day and night. A refused connection and the crashed-tab page
-// are one 520 px column at 22 % of the height under the gust line, the
+// are one 520 px column at 22 % of the height under Hune's icon of their
+// kind (a line drawing over the gust: errors/offline.svg, crashed.svg), the
 // buttons on the left; about:about, about:processes and about:policies are
 // in Hune's type. Shots in shots/theme-errors-<page>-<theme>.png.
 
@@ -47,22 +48,22 @@ export const MEASURE_ERROR = `
   const title = root.querySelector("h1") ?? block;
   return {
     top: Math.round((r.top / innerHeight) * 100) / 100,
-    gust: before.maskImage,
+    gust: before.backgroundImage + " " + before.maskImage,
     gustWidth: before.width,
     buttonOffset: button ? Math.round(button.getBoundingClientRect().left - r.left) : null,
     font: getComputedStyle(title).fontFamily,
   };`;
 
 /** What is not Hune's on an error page; empty when it is. */
-export function errorFaults(m: ErrorMeasure): string[] {
+export function errorFaults(m: ErrorMeasure, icon: string): string[] {
   const out: string[] = [];
   if (m.top < 0.15 || m.top > 0.3) {
     out.push(`block at ${Math.round(m.top * 100)} % of the height, not 22 %`);
   }
-  if (!m.gust.includes("gust.svg")) {
-    out.push(`no gust line (${m.gust.slice(0, 60)})`);
+  if (!m.gust.includes(icon)) {
+    out.push(`not Hune's ${icon} (${m.gust.slice(0, 80)})`);
   }
-  if (m.gustWidth !== "120px") out.push(`motif ${m.gustWidth} wide, not 120px`);
+  if (m.gustWidth !== "64px") out.push(`icon ${m.gustWidth} wide, not 64px`);
   if (m.buttonOffset !== null && Math.abs(m.buttonOffset) > 2) {
     out.push(`buttons ${m.buttonOffset} px from the block's left edge`);
   }
@@ -110,9 +111,13 @@ export async function checkThemeErrors(
   f: Finding[],
 ): Promise<void> {
   Deno.mkdirSync(path.join(OUT, "shots"), { recursive: true });
-  const pages: Array<[string, string]> = [
-    ["neterror", `http://127.0.0.1:${freePort()}/`],
-    ["tabcrashed", "about:tabcrashed?e=tabcrashed&u=about%3Ablank&c=UTF-8"],
+  const pages: Array<[string, string, string]> = [
+    ["neterror", `http://127.0.0.1:${freePort()}/`, "errors/offline.svg"],
+    [
+      "tabcrashed",
+      "about:tabcrashed?e=tabcrashed&u=about%3Ablank&c=UTF-8",
+      "errors/crashed.svg",
+    ],
   ];
   for (const theme of ["day", "night"] as const) {
     const s = await start(bin, {
@@ -124,7 +129,7 @@ export async function checkThemeErrors(
     });
     const rows: Record<string, unknown> = {};
     try {
-      for (const [id, url] of pages) {
+      for (const [id, url, icon] of pages) {
         await openSettled(s.m, url);
         const m = await poll(
           () =>
@@ -148,7 +153,7 @@ export async function checkThemeErrors(
           ));
           continue;
         }
-        const faults = errorFaults(m);
+        const faults = errorFaults(m, icon);
         rows[id] = { ...m, faults };
         if (faults.length) {
           f.push(finding(

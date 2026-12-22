@@ -23,6 +23,18 @@ Deno.test("errors: pages.css covers the crashed tab and the last about: pages", 
   );
   assert(css.includes('mask: url("chrome://hune/content/gust.svg")'));
   assert(read("gust.svg").startsWith("<svg"));
+  for (const icon of ["offline", "security", "crashed"]) {
+    assert(
+      css.includes(`url("chrome://hune/content/errors/${icon}.svg")`),
+      icon,
+    );
+    const svg = read(`errors/${icon}.svg`);
+    assert(
+      svg.includes('stroke="context-fill"') &&
+        svg.includes('stroke="context-stroke"'),
+      icon,
+    );
+  }
 });
 
 // Measured on main (1.0.3): the block in the middle of the page, Hune's
@@ -38,14 +50,16 @@ const firefox: ErrorMeasure = {
 
 const hune: ErrorMeasure = {
   top: 0.22,
-  gust: 'url("chrome://hune/content/gust.svg")',
-  gustWidth: "120px",
+  gust: 'url("chrome://hune/content/errors/offline.svg") none',
+  gustWidth: "64px",
   buttonOffset: 0,
   font: "Red Hat Display, system-ui, sans-serif",
 };
 
 Deno.test("errors: Firefox's page is a fault, Hune's is not", () => {
-  assertEquals(errorFaults(firefox).length, 4);
-  assertEquals(errorFaults(hune), []);
-  assertEquals(errorFaults({ ...hune, buttonOffset: null }), []);
+  const icon = "errors/offline.svg";
+  assertEquals(errorFaults(firefox, icon).length, 4);
+  assertEquals(errorFaults(hune, icon), []);
+  assertEquals(errorFaults({ ...hune, buttonOffset: null }, icon), []);
+  assertEquals(errorFaults(hune, "errors/crashed.svg").length, 1);
 });
