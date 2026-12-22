@@ -37,9 +37,10 @@ export function Motion({ children }) {
           scrollTrigger: { trigger: '.m-statement', start: 'top 72%', end: 'bottom 55%', scrub: true },
         });
 
-        // and while the preview fills the screen, so it never covers the preview's own bar
+        // It also does while the preview fills the screen, so it never covers the preview's own bar. Measured on the head and
+        // the note around the preview, which the entrance below does not move.
         ScrollTrigger.create({
-          trigger: '.ld-root', start: 'top 100px', end: 'bottom 45%',
+          trigger: '.ld-head', start: 'bottom 60px', endTrigger: '.ld-note', end: 'top 45%',
           onToggle: (self) => { nav.dataset.hidden = self.isActive; },
         });
 
