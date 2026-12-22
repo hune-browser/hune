@@ -1735,6 +1735,10 @@
 
 /* 13-5: what erases, after a line, in rose. */
 #hune-site-tools-more > .hune-tools-danger {
+  color: var(--danger);
+  fill: var(--danger);
+}
+
 #hune-urlbar-domain > .hune-urlbar-path {
   color: var(--hune-muted);
 }

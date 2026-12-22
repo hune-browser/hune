@@ -123,6 +123,8 @@
   :root[hune-theme] #tab-notification-deck > .notificationbox-stack > notification-message {
     transition: none !important;
   }
+}
+
 /* Hune browser chrome theme, notices: find in page. Firefox's find bar is
  * a strip under the page with four checkboxes and plain controls; Hune's
  * stays docked at the bottom of the page card (it holds its place under

@@ -243,7 +243,6 @@ const DICTS: Record<string, Dict> = {
     "Allowed": "Autorisés",
     "Blocked": "Bloqués",
     "Until the tab closes": "Jusqu'à la fermeture de l'onglet",
-    "More": "Plus",
     "Clear cookies and site data": "Effacer les cookies et données du site",
     "Clear cookies and site data?": "Effacer les cookies et données du site ?",
     "Hune removes the cookies and data that {site} keeps on this device. You may be signed out of it.":
@@ -498,7 +497,6 @@ const DICTS: Record<string, Dict> = {
     "Allowed": "Permitidas",
     "Blocked": "Bloqueadas",
     "Until the tab closes": "Hasta cerrar la pestaña",
-    "More": "Más",
     "Clear cookies and site data": "Borrar cookies y datos del sitio",
     "Clear cookies and site data?": "¿Borrar cookies y datos del sitio?",
     "Hune removes the cookies and data that {site} keeps on this device. You may be signed out of it.":
@@ -749,7 +747,6 @@ const DICTS: Record<string, Dict> = {
     "Allowed": "Erlaubt",
     "Blocked": "Blockiert",
     "Until the tab closes": "Bis der Tab geschlossen wird",
-    "More": "Mehr",
     "Clear cookies and site data": "Cookies und Website-Daten löschen",
     "Clear cookies and site data?": "Cookies und Website-Daten löschen?",
     "Hune removes the cookies and data that {site} keeps on this device. You may be signed out of it.":
@@ -1002,7 +999,6 @@ const DICTS: Record<string, Dict> = {
     "Allowed": "Consentiti",
     "Blocked": "Bloccati",
     "Until the tab closes": "Fino alla chiusura della scheda",
-    "More": "Altro",
     "Clear cookies and site data": "Elimina cookie e dati del sito",
     "Clear cookies and site data?": "Eliminare cookie e dati del sito?",
     "Hune removes the cookies and data that {site} keeps on this device. You may be signed out of it.":
@@ -1252,7 +1248,6 @@ const DICTS: Record<string, Dict> = {
     "Allowed": "Permitidos",
     "Blocked": "Bloqueados",
     "Until the tab closes": "Até fechar a aba",
-    "More": "Mais",
     "Clear cookies and site data": "Limpar cookies e dados do site",
     "Clear cookies and site data?": "Limpar cookies e dados do site?",
     "Hune removes the cookies and data that {site} keeps on this device. You may be signed out of it.":
@@ -1510,7 +1505,6 @@ const DICTS: Record<string, Dict> = {
     "Allowed": "Разрешены",
     "Blocked": "Заблокированы",
     "Until the tab closes": "До закрытия вкладки",
-    "More": "Ещё",
     "Clear cookies and site data": "Удалить куки и данные сайта",
     "Clear cookies and site data?": "Удалить куки и данные сайта?",
     "Hune removes the cookies and data that {site} keeps on this device. You may be signed out of it.":
@@ -1759,7 +1753,6 @@ const DICTS: Record<string, Dict> = {
     "Allowed": "已允许",
     "Blocked": "已阻止",
     "Until the tab closes": "直到关闭标签页",
-    "More": "更多",
     "Clear cookies and site data": "清除 Cookie 和网站数据",
     "Clear cookies and site data?": "清除 Cookie 和网站数据？",
     "Hune removes the cookies and data that {site} keeps on this device. You may be signed out of it.":
@@ -2006,7 +1999,6 @@ const DICTS: Record<string, Dict> = {
     "Allowed": "許可",
     "Blocked": "ブロック",
     "Until the tab closes": "タブを閉じるまで",
-    "More": "その他",
     "Clear cookies and site data": "Cookie とサイトデータを消去",
     "Clear cookies and site data?": "Cookie とサイトデータを消去しますか？",
     "Hune removes the cookies and data that {site} keeps on this device. You may be signed out of it.":
@@ -2255,7 +2247,6 @@ const DICTS: Record<string, Dict> = {
     "Allowed": "허용됨",
     "Blocked": "차단됨",
     "Until the tab closes": "탭을 닫을 때까지",
-    "More": "더 보기",
     "Clear cookies and site data": "쿠키 및 사이트 데이터 삭제",
     "Clear cookies and site data?": "쿠키 및 사이트 데이터를 삭제할까요?",
     "Hune removes the cookies and data that {site} keeps on this device. You may be signed out of it.":
@@ -2503,7 +2494,6 @@ const DICTS: Record<string, Dict> = {
     "Allowed": "अनुमति है",
     "Blocked": "अवरुद्ध",
     "Until the tab closes": "टैब बंद होने तक",
-    "More": "और",
     "Clear cookies and site data": "कुकी और साइट डेटा साफ़ करें",
     "Clear cookies and site data?": "कुकी और साइट डेटा साफ़ करें?",
     "Hune removes the cookies and data that {site} keeps on this device. You may be signed out of it.":
@@ -2762,7 +2752,6 @@ const DICTS: Record<string, Dict> = {
     "Allowed": "مسموح بها",
     "Blocked": "محظورة",
     "Until the tab closes": "حتى إغلاق اللسان",
-    "More": "المزيد",
     "Clear cookies and site data": "مسح ملفات تعريف الارتباط وبيانات الموقع",
     "Clear cookies and site data?": "مسح ملفات تعريف الارتباط وبيانات الموقع؟",
     "Hune removes the cookies and data that {site} keeps on this device. You may be signed out of it.":

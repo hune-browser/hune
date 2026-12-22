@@ -618,6 +618,8 @@ Deno.test("#225: a size or zoom set elsewhere is listed in its numeric place, Li
     !settingsJs.includes("[...select.options, {"),
     "no value is appended at the end",
   );
+});
+
 Deno.test("UX 06-4 : settings that need a restart are counted, and put back they cancel", () => {
   resetRestart();
   assertEquals(restartCount(), 0);
