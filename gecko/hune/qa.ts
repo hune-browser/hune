@@ -392,6 +392,7 @@ import {
   checkUrlbarFocus,
   checkZoomPill,
 } from "./qa-chrome.ts";
+import { checkPopupWindow, checkSelectPopup } from "./qa-windows.ts";
 import { checkNewTab } from "./qa-newtab.ts";
 import {
   checkNewTabBackground,
@@ -882,6 +883,8 @@ async function main(): Promise<void> {
     await go("long-address", (d, f) => checkLongAddress(bin, d, f));
     await go("urlbar-focus", (d, f) => checkUrlbarFocus(bin, d, f));
     await go("popup-tint", (d, f) => checkPopupTint(bin, d, f));
+    await go("popup-window", (d, f) => checkPopupWindow(bin, d, f));
+    await go("select-popup", (d, f) => checkSelectPopup(bin, d, f));
     await go("caption-corner", (d, f) => checkCaptionCorner(bin, d, f));
     await go("private", (d, f) => checkPrivate(bin, d, f));
     await go("private-surfaces", (d, f) => checkPrivateSurfaces(bin, d, f));

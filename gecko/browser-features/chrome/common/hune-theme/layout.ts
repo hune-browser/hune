@@ -683,8 +683,14 @@ export function sidebarHeadLayout(doc: Document): () => void {
   };
 
   const apply = () => {
-    const position = Services.prefs.getStringPref(LAYOUT_PREFS.urlbar, "top");
-    const topbar = Services.prefs.getStringPref(LAYOUT_PREFS.topbar, "normal");
+    // A pop-up window has no sidebar to hold the field (#134).
+    const popup = root.hasAttribute("popup-window");
+    const position = popup
+      ? "top"
+      : Services.prefs.getStringPref(LAYOUT_PREFS.urlbar, "top");
+    const topbar = popup
+      ? "normal"
+      : Services.prefs.getStringPref(LAYOUT_PREFS.topbar, "normal");
     const want = sidebarHead(position, topbar);
     root.setAttribute("hune-urlbar-position", parseUrlbarPosition(position));
     root.setAttribute("hune-topbar-mode", parseTopbarMode(topbar));

@@ -4,7 +4,12 @@
 
 /* ------------------------------------------------------------ panels and menus */
 
-:root[hune-theme] menupopup,
+/* A <select>'s list is a menupopup too, with the page's colour scheme and
+   fonts set inline. Firefox creates it as <menulist id="ContentSelectDropdown">
+   holding <menupopup id="ContentSelectDropdownPopup"> (SelectParent.sys.mjs of
+   the runtime), and it is that popup id the rules leave out (#156). The
+   :where() keeps their specificity as it was. */
+:root[hune-theme] menupopup:where(:not(#ContentSelectDropdownPopup)),
 :root[hune-theme] panel {
   --panel-background: var(--hune-popup) !important;
   --panel-color: var(--hune-text) !important;
@@ -13,8 +18,8 @@
   --panel-shadow: 0 12px 40px -10px var(--hune-card-shadow) !important;
 }
 
-:root[hune-theme] menupopup > menuitem,
-:root[hune-theme] menupopup > menu {
+:root[hune-theme] menupopup:where(:not(#ContentSelectDropdownPopup)) > menuitem,
+:root[hune-theme] menupopup:where(:not(#ContentSelectDropdownPopup)) > menu {
   border-radius: 8px !important;
 }
 
@@ -22,19 +27,19 @@
    alone). A row under the pointer is filled with the ink over the menu's
    own surface, so it follows a tinted surface too: 10 % (1.21:1 by day,
    1.29:1 at night on the plain surface), 14 % while pressed. */
-:root[hune-theme] :is(menupopup, panel) {
+:root[hune-theme] :is(menupopup:where(:not(#ContentSelectDropdownPopup)), panel) {
   --hune-menu-hover: color-mix(in srgb, var(--hune-text) 10%, var(--hune-panel));
   --hune-menu-press: color-mix(in srgb, var(--hune-text) 14%, var(--hune-panel));
   --panel-item-hover-bgcolor: var(--hune-menu-hover) !important;
   --panel-item-active-bgcolor: var(--hune-menu-press) !important;
 }
 
-:root[hune-theme] menupopup > :is(menuitem, menu)[_moz-menuactive] {
+:root[hune-theme] menupopup:where(:not(#ContentSelectDropdownPopup)) > :is(menuitem, menu)[_moz-menuactive] {
   background-color: var(--hune-menu-hover) !important;
   color: var(--hune-text) !important;
 }
 
-:root[hune-theme] menupopup > :is(menuitem, menu)[_moz-menuactive]:active {
+:root[hune-theme] menupopup:where(:not(#ContentSelectDropdownPopup)) > :is(menuitem, menu)[_moz-menuactive]:active {
   background-color: var(--hune-menu-press) !important;
 }
 /* ---- end of P2's block */
@@ -66,22 +71,22 @@
 /* Popups carry their own colour scheme ("light dark") and draw their
    content part with system colours: set both from the Hune theme so a
    manual night (or day) choice reaches the menus too. */
-:root[hune-theme="day"] :is(panel, menupopup, tooltip) {
+:root[hune-theme="day"] :is(panel, menupopup:where(:not(#ContentSelectDropdownPopup)), tooltip) {
   color-scheme: light !important;
 }
 
-:root[hune-theme="night"] :is(panel, menupopup, tooltip) {
+:root[hune-theme="night"] :is(panel, menupopup:where(:not(#ContentSelectDropdownPopup)), tooltip) {
   color-scheme: dark !important;
 }
 
-:root[hune-theme] :is(panel, menupopup)::part(content) {
+:root[hune-theme] :is(panel, menupopup:where(:not(#ContentSelectDropdownPopup)))::part(content) {
   background-color: var(--hune-popup) !important;
   color: var(--hune-text) !important;
   border-color: var(--hune-popup-line) !important;
   border-radius: var(--hune-r-tile) !important;
 }
 
-:root[hune-theme] menupopup::part(content) {
+:root[hune-theme] menupopup:where(:not(#ContentSelectDropdownPopup))::part(content) {
   border-radius: var(--hune-r-control) !important;
   padding: 4px !important;
 }
@@ -95,8 +100,8 @@
 
 /* Popup windows are drawn opaque: a translucent popup shows white on
    systems without a compositor. */
-:root[hune-theme] :is(panel, menupopup) panelview,
-:root[hune-theme] :is(panel, menupopup) panelmultiview {
+:root[hune-theme] :is(panel, menupopup:where(:not(#ContentSelectDropdownPopup))) panelview,
+:root[hune-theme] :is(panel, menupopup:where(:not(#ContentSelectDropdownPopup))) panelmultiview {
   background-color: var(--hune-popup) !important;
 }
 
