@@ -37,6 +37,18 @@ export function Motion({ children }) {
           scrollTrigger: { trigger: '.m-statement', start: 'top 72%', end: 'bottom 55%', scrub: true },
         });
 
+        // and while the preview fills the screen, so it never covers the preview's own bar
+        ScrollTrigger.create({
+          trigger: '.ld-root', start: 'top 100px', end: 'bottom 45%',
+          onToggle: (self) => { nav.dataset.hidden = self.isActive; },
+        });
+
+        // Try it: the window rises and grows to its size as it comes in, then stays put
+        gsap.fromTo('.ld-root', { y: 90, scale: 0.93 }, {
+          y: 0, scale: 1, ease: 'power2.out',
+          scrollTrigger: { trigger: '.ld', start: 'top 85%', end: 'top 15%', scrub: true },
+        });
+
         // Scenes: the frame peeks in as a wide rectangle, opens once it pins,
         // then the desert runs from day to dusk to night (entry = 0 to 1, pinned = 1 to 6.2, spread over the section's 330svh)
         const shots = gsap.utils.toArray('.m-frame picture');
@@ -89,8 +101,8 @@ export function Motion({ children }) {
           });
 
           // What it looks like: the heading, the list and the stage settle in as they come into view
-          gsap.set('.m-show-title, .m-show-item, .m-show-stage, .m-show-note', { y: 28, autoAlpha: 0 });
-          ScrollTrigger.batch('.m-show-title, .m-show-item, .m-show-stage, .m-show-note', {
+          gsap.set('.ld-head > *, .m-show-title, .m-show-item, .m-show-stage, .m-show-note', { y: 28, autoAlpha: 0 });
+          ScrollTrigger.batch('.ld-head > *, .m-show-title, .m-show-item, .m-show-stage, .m-show-note', {
             start: 'top 90%', once: true,
             onEnter: (els) => gsap.to(els, { y: 0, autoAlpha: 1, duration: 1.1, stagger: 0.08, ease: 'expo.out' }),
           });

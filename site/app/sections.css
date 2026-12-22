@@ -115,7 +115,8 @@
 .anim-pending .m-frame { clip-path: inset(11% 22% round 28px); }
 .anim-pending .m-shot { transform: scale(1.12); }
 .anim-pending .m-words { transform: scale(.7); }
-.anim-pending :is(.m-show-title, .m-show-item, .m-show-stage, .m-show-note, .m-road > :not(ol), .m-road-step) { opacity: 0; visibility: hidden; transform: translateY(28px); }
+.anim-pending :is(.ld-head > *, .m-show-title, .m-show-item, .m-show-stage, .m-show-note, .m-road > :not(ol), .m-road-step) { opacity: 0; visibility: hidden; transform: translateY(28px); }
+.anim-pending .ld-root { transform: translateY(90px) scale(.93); }
 .anim-pending .m-road-fill { transform: scaleX(0); }
 .anim-pending .m-dawn-word span { transform: translateY(110%); }
 .anim-pending .m-dawn-copy > * { opacity: 0; visibility: hidden; transform: translateY(24px); }
