@@ -334,7 +334,10 @@ export async function checkLauncherLinks(
       let shadowFault: string | null = null;
       for (let i = 0; i < 10; i++) {
         if (i === 4) {
-          // Another window comes and goes: the links stay for this one.
+          // A second window opens and stays for two runs: its launcher
+          // (never opened, so no links of its own) must not take this
+          // window's links. Before the shared list, the last window to start
+          // replaced the list every window reads, so these runs were empty.
           await chrome(
             m,
             `return (async () => {
@@ -345,7 +348,18 @@ export async function checkLauncherLinks(
                }
                await w.delayedStartupPromise;
                await new Promise((r) => setTimeout(r, 1500));
-               w.close();
+               window.huneQaSecondWindow = w;
+               return true;
+             })();`,
+          );
+        }
+        if (i === 6) {
+          // The second window goes: the links stay for this one.
+          await chrome(
+            m,
+            `return (async () => {
+               window.huneQaSecondWindow?.close();
+               delete window.huneQaSecondWindow;
                await new Promise((r) => setTimeout(r, 1500));
                return true;
              })();`,
@@ -367,7 +381,7 @@ export async function checkLauncherLinks(
           (v) => !!v && v.open && v.rows > 0,
           6,
         );
-        runs.push(read);
+        runs.push({ ...read, secondWindow: i === 4 || i === 5 });
         if (!read || !read.open || read.rows < 1) missing++;
         else if (i === 0) {
           const shadows = await chrome<

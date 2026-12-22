@@ -147,7 +147,16 @@ Deno.test("CA-01 : history submenu lines, closed tabs and recent pages", () => {
   assertEq(shorten("x".repeat(60)).length, 44, "long titles are cut");
 });
 
-Deno.test("#101 : Translate page is in the main menu and in the page's menu, in 12 languages", () => {
+// The page's menu entry is built in the browser (hune-menus/index.ts): its
+// presence and its place above Translate selection are checked there by the
+// QA check translate-page (qa-small104.ts), with the main menu's entry too.
+Deno.test("#101 : Translate page sits between Print and More tools in the main menu, in 12 languages", () => {
+  const at = MENU_ORDER.indexOf("hune-appmenu-translate");
+  assertEq(
+    [MENU_ORDER[at - 1], MENU_ORDER[at + 1]],
+    ["appMenu-print-button2", "appMenu-more-button2"],
+    "between Print and More tools",
+  );
   assertEq(
     LANG_CODES.length,
     12,
