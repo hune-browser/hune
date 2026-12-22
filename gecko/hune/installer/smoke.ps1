@@ -92,6 +92,10 @@ Check ((Value 'HKCU:\Software\RegisteredApplications' 'Hune') -eq 'Software\Clie
 Check ((Value "$Client\Capabilities" 'ApplicationName') -eq 'Hune') 'Capabilities ApplicationName'
 Check ((Value "$Client\Capabilities\URLAssociations" 'https') -eq 'HuneURL') 'https offered to HuneURL'
 Check ((Value "$Client\Capabilities\FileAssociations" '.html') -eq 'HuneHTML') '.html offered to HuneHTML'
+foreach ($k in 'HTML', 'PDF') {
+  $icon = Value "HKCU:\Software\Classes\Hune$k\DefaultIcon" '(default)'
+  Check (($icon -eq "$Dir\hune-$($k.ToLower()).ico") -and (Test-Path $icon)) "Hune$k shows its own document icon, not hune.exe's"
+}
 Check ((Value "$Client\shell\open\command" '(default)') -eq "`"$Dir\hune.exe`"") 'StartMenuInternet command is this hune.exe'
 Check ((Value 'HKCU:\Software\Classes\HuneURL\shell\open\command' '(default)') -eq "`"$Dir\hune.exe`" -osint -url `"%1`"") 'HuneURL command'
 Check ((Value 'HKCU:\Software\Classes\HuneURL' 'URL Protocol') -eq '') 'HuneURL is a URL handler'

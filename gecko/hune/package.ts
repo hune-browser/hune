@@ -543,6 +543,14 @@ async function main(): Promise<void> {
   const finalDir = path.join(stage, "Hune");
   if (existsSync(finalDir)) Deno.removeSync(finalDir, { recursive: true });
   Deno.renameSync(binDir, finalDir);
+  // The icons Explorer shows for .pdf and .html files (the DefaultIcon of
+  // HunePDF and HuneHTML in installer/hune.iss, #153).
+  for (const kind of ["pdf", "html"]) {
+    Deno.copyFileSync(
+      path.join(ROOT, "hune", "branding", "icons", "documents", `${kind}.ico`),
+      path.join(finalDir, `hune-${kind}.ico`),
+    );
+  }
   Deno.writeTextFileSync(
     path.join(finalDir, "HUNE-BUILD.txt"),
     [
