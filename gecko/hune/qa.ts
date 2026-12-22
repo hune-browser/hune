@@ -164,6 +164,14 @@
 //   site-panel-http  the site panel of a local http page says "not secure",
 //               not "secure" with a lock (v0.9 behaviour test, defect 8,
 //               hune/qa-site.ts).
+//   nav-overlap  no control of the navigation covers another, is cut or
+//               leaves its column, in every layout of the address and the
+//               top bar, at 1280, 900 and 700 px, after a switch and after
+//               a restart (#122, #121, hune/qa-navoverlap.ts).
+//   compact-stays-hidden  compact "Hide the sidebar" from the sidebar's
+//               menu or Ctrl+B (from a tab or the address field in the
+//               sidebar): it stays hidden with no pointer, comes at the
+//               edge and goes, left and right (#139, hune/qa-navoverlap.ts).
 //   layout-menu, frame-seamless, startup-theme, bookmarks-layout  the
 //               browser chrome after the RC4 test (RC5, hune/qa-rc5chrome.ts):
 //               one clear translated layout menu; one background behind the
@@ -519,6 +527,7 @@ import {
   checkSpaceTint,
 } from "./qa-spaces.ts";
 import { checkSitePanelHttp } from "./qa-site.ts";
+import { checkCompactStaysHidden, checkNavOverlap } from "./qa-navoverlap.ts";
 import {
   checkFolderStays,
   checkSidebarRc6,
@@ -933,6 +942,11 @@ async function main(): Promise<void> {
     await go("sites-theme", (d, f) => checkSitesTheme(bin, d, f));
     await go("startup-frames", (d, f) => checkStartupFrames(bin, d, f));
     await go("site-panel-http", (d, f) => checkSitePanelHttp(bin, d, f));
+    await go("nav-overlap", (d, f) => checkNavOverlap(bin, d, f));
+    await go(
+      "compact-stays-hidden",
+      (d, f) => checkCompactStaysHidden(bin, d, f),
+    );
     await go("compact-margins", (d, f) => checkCompactMargins(bin, d, f));
     await go("split-handles", (d, f) => checkSplitHandles(bin, d, f));
     await go("split-symmetry", (d, f) => checkSplitSymmetry(bin, d, f));

@@ -1,0 +1,621 @@
+// SPDX-License-Identifier: MPL-2.0
+//
+// QA module of hune/qa.ts: no control of the navigation covers another
+// (#122, #121, 1.0.4 lot 10).
+//   nav-overlap  in every layout of the address and the top bar (address on
+//                top or in the sidebar; top bar normal, reduced or hidden;
+//                sidebar left or right, full or icons only; compact peeks),
+//                at 1280, 900 and 700 px, first switched to while the window
+//                is open and then after a restart on that profile: the
+//                sidebar button, back, forward, reload, the address field,
+//                the site tools button, the main menu, the tab list and the
+//                page card are each where nothing else is drawn, and no
+//                button or address field is cut by the window or the column
+//                that holds it.
+
+/// <reference path="../libs/@types/gecko/index.d.ts" />
+
+import {
+  type Finding,
+  finding,
+  quit,
+  type Session,
+  sleep,
+  start,
+} from "./qa-core.ts";
+
+const QUIET = {
+  "browser.aboutwelcome.enabled": false,
+  "hune.onboarding.done": true,
+  "hune.onboarding.shown": true,
+};
+
+type M = Session["m"];
+type Pref = string | number | boolean;
+
+export interface Rect {
+  l: number;
+  t: number;
+  r: number;
+  b: number;
+}
+
+/** One control as drawn: its whole box and the part that can be seen. */
+export interface Drawn {
+  name: string;
+  box: Rect;
+  seen: Rect | null;
+  /** Names of the other controls inside this one (the button in the field). */
+  holds: string[];
+  /** Drawn, but wholly outside the window or the column that holds it. */
+  out?: boolean;
+  /** The sidebar's box, for a control that lives in the sidebar. */
+  column?: Rect | null;
+}
+
+/** The controls measured, by name. */
+export const CONTROLS: [string, string][] = [
+  ["sidebar", "#sidebar-button"],
+  ["back", "#back-button"],
+  ["forward", "#forward-button"],
+  ["reload", "#stop-reload-button"],
+  ["address", "#urlbar"],
+  ["trust", "#trust-icon-container"],
+  ["identity", "#identity-box"],
+  ["domain", "#hune-urlbar-domain"],
+  ["copy", "#hune-copy-button"],
+  ["star", "#star-button-box"],
+  ["tools", "#hune-site-tools-button"],
+  ["menu", "#PanelUI-menu-button"],
+  // The first bookmark: the row's own box runs under the sidebar, which
+  // rises into its free part (topbar.ts, hune-sidebar-rises).
+  ["bookmark", "#PlacesToolbarItems > .bookmark-item"],
+  ["tabs", "#tabbrowser-tabs"],
+  ["page", "#tabbrowser-tabbox"],
+];
+
+/** What may be cut by its column or the window: a list scrolls, the page is the page. */
+const MAY_BE_CUT = new Set(["tabs", "page"]);
+
+export interface Layout {
+  name: string;
+  prefs: Record<string, Pref>;
+  /** The sidebar in icons only (the launcher collapsed). */
+  iconsOnly?: boolean;
+  /** Compact: the root attribute that shows the hidden sidebar or top bar. */
+  peek?: "hune-sidebar-peek" | "hune-topbar-peek";
+}
+
+/** Every pref a layout sets, at its default: each layout starts from here. */
+export const BASE: Record<string, Pref> = {
+  "hune.urlbar.position": "top",
+  "hune.topbar.mode": "normal",
+  "hune.topbar.reload": "left",
+  "sidebar.position_start": true,
+  "hune.compact.enabled": false,
+  "hune.compact.mode": "left",
+  "browser.toolbars.bookmarks.visibility": "never",
+};
+
+const SIDE = { "hune.urlbar.position": "sidebar" };
+const MARKS = { "browser.toolbars.bookmarks.visibility": "always" };
+
+export const LAYOUTS: Layout[] = [
+  { name: "top", prefs: {} },
+  { name: "top, bookmarks", prefs: { ...MARKS } },
+  { name: "top, sidebar right", prefs: { "sidebar.position_start": false } },
+  {
+    name: "top, reload in the field",
+    prefs: { "hune.topbar.reload": "urlbar" },
+  },
+  { name: "top, icons only", prefs: {}, iconsOnly: true },
+  { name: "sidebar address", prefs: { ...SIDE } },
+  {
+    name: "sidebar address, reduced bar",
+    prefs: { ...SIDE, "hune.topbar.mode": "reduced" },
+  },
+  {
+    name: "sidebar address, hidden bar",
+    prefs: { ...SIDE, "hune.topbar.mode": "hidden" },
+  },
+  {
+    name: "sidebar address, hidden bar, sidebar right",
+    prefs: {
+      ...SIDE,
+      "hune.topbar.mode": "hidden",
+      "sidebar.position_start": false,
+    },
+  },
+  {
+    name: "sidebar address, reduced bar, icons only",
+    prefs: { ...SIDE, "hune.topbar.mode": "reduced" },
+    iconsOnly: true,
+  },
+  {
+    name: "sidebar address, hidden bar, icons only",
+    prefs: { ...SIDE, "hune.topbar.mode": "hidden" },
+    iconsOnly: true,
+  },
+  {
+    name: "sidebar address, hidden bar, icons only, sidebar right",
+    prefs: {
+      ...SIDE,
+      "hune.topbar.mode": "hidden",
+      "sidebar.position_start": false,
+    },
+    iconsOnly: true,
+  },
+  {
+    name: "sidebar address, hidden bar, icons only, bookmarks",
+    prefs: { ...SIDE, ...MARKS, "hune.topbar.mode": "hidden" },
+    iconsOnly: true,
+  },
+  {
+    name: "sidebar address, reduced bar, bookmarks",
+    prefs: { ...SIDE, ...MARKS, "hune.topbar.mode": "reduced" },
+  },
+  {
+    name: "compact, sidebar peeking",
+    prefs: { "hune.compact.enabled": true },
+    peek: "hune-sidebar-peek",
+  },
+  {
+    name: "compact full, top bar peeking",
+    prefs: { "hune.compact.enabled": true, "hune.compact.mode": "full" },
+    peek: "hune-topbar-peek",
+  },
+  {
+    name: "compact, sidebar address, hidden bar, sidebar peeking",
+    prefs: {
+      ...SIDE,
+      "hune.topbar.mode": "hidden",
+      "hune.compact.enabled": true,
+    },
+    peek: "hune-sidebar-peek",
+  },
+];
+
+/** The layouts started again on their own profile (the DOM moves at start). */
+export const AFTER_RESTART = [
+  "sidebar address",
+  "sidebar address, reduced bar",
+  "sidebar address, hidden bar",
+  "sidebar address, hidden bar, icons only",
+  "sidebar address, hidden bar, icons only, sidebar right",
+  "top, icons only",
+];
+
+export const WIDTHS = [1280, 900, 700];
+
+const SWITCH = "after a switch";
+const RESTART = "after a restart";
+
+const area = (a: Rect | null) =>
+  a ? Math.max(0, a.r - a.l) * Math.max(0, a.b - a.t) : 0;
+
+function meet(a: Rect, b: Rect): Rect | null {
+  const r = {
+    l: Math.max(a.l, b.l),
+    t: Math.max(a.t, b.t),
+    r: Math.min(a.r, b.r),
+    b: Math.min(a.b, b.b),
+  };
+  return r.r - r.l > 0 && r.b - r.t > 0 ? r : null;
+}
+
+/**
+ * What is wrong in one measured layout: each pair of controls whose seen
+ * parts cover each other by more than a pixel both ways, and each button or
+ * field whose seen part is smaller than its box (cut by its column or the
+ * window). A control inside another (the site tools button in the field) is
+ * not a pair.
+ */
+export function overlaps(drawn: Drawn[], slack = 1): string[] {
+  const out: string[] = [];
+  const seen = drawn.filter((d) => d.seen && area(d.seen) > 0);
+  for (let i = 0; i < seen.length; i++) {
+    for (let j = i + 1; j < seen.length; j++) {
+      const a = seen[i], b = seen[j];
+      if (a.holds.includes(b.name) || b.holds.includes(a.name)) continue;
+      const m = meet(a.seen!, b.seen!);
+      if (m && m.r - m.l > slack && m.b - m.t > slack) {
+        out.push(
+          `${a.name} and ${b.name} cover each other (${
+            Math.round(m.r - m.l)
+          } x ${Math.round(m.b - m.t)} px)`,
+        );
+      }
+    }
+  }
+  for (const d of drawn) {
+    if (MAY_BE_CUT.has(d.name)) continue;
+    if (d.out) {
+      out.push(`${d.name} is out of reach, outside the window or its column`);
+    }
+    const c = d.column;
+    if (c && d.seen) {
+      const past = Math.max(c.l - d.box.l, d.box.r - c.r);
+      if (past > slack) {
+        out.push(`${d.name} runs ${Math.round(past)} px past the sidebar`);
+      }
+    }
+  }
+  for (const d of seen) {
+    if (MAY_BE_CUT.has(d.name)) continue;
+    const s = d.seen!;
+    const cut = Math.max(
+      s.l - d.box.l,
+      d.box.r - s.r,
+      s.t - d.box.t,
+      d.box.b - s.b,
+    );
+    if (cut > slack) out.push(`${d.name} is cut by ${Math.round(cut)} px`);
+  }
+  return out;
+}
+
+/**
+ * Chrome script: each control's box and its seen part, clipped by every
+ * ancestor that clips (overflow, paint containment) and by the window; null
+ * when it or an ancestor is not displayed, is hidden or is transparent.
+ */
+const MEASURE = `
+  const controls = arguments[0];
+  const W = innerWidth, H = innerHeight;
+  const up = (el) => el.parentElement ?? el.getRootNode?.()?.host ?? null;
+  const rect = (b) => ({ l: b.left, t: b.top, r: b.right, b: b.bottom });
+  const meet = (a, b) => ({ l: Math.max(a.l, b.l), t: Math.max(a.t, b.t), r: Math.min(a.r, b.r), b: Math.min(a.b, b.b) });
+  const els = controls.map(([name, sel]) => [name, document.querySelector(sel)]);
+  const sidebar = document.getElementById("sidebar-container");
+  const out = [];
+  const empty = (r) => r.r - r.l < 1 || r.b - r.t < 1;
+  for (const [name, el] of els) {
+    if (!el) continue;
+    const box = rect(el.getBoundingClientRect());
+    let hidden = empty(box);
+    let seen = meet(box, { l: 0, t: 0, r: W, b: H });
+    for (let a = el; a && !hidden; a = up(a)) {
+      const cs = getComputedStyle(a);
+      if (cs.display === "none" || cs.visibility !== "visible" || parseFloat(cs.opacity) < 0.05) hidden = true;
+      else if (a !== el && (cs.overflowX !== "visible" || cs.overflowY !== "visible" || /paint|strict|content/.test(cs.contain))) {
+        seen = meet(seen, rect(a.getBoundingClientRect()));
+      }
+    }
+    const out_ = !hidden && empty(seen);
+    const holds = els.filter(([n, o]) => o && o !== el && el.contains(o)).map(([n]) => n);
+    const column = sidebar?.contains(el) ? rect(sidebar.getBoundingClientRect()) : null;
+    out.push({ name, box, seen: hidden || out_ ? null : seen, holds, out: out_, column });
+  }
+  return out;
+`;
+
+/** The layout the window is in, as its root and tab list say. */
+const STATE = `
+  const root = document.documentElement;
+  const tabs = document.getElementById("tabbrowser-tabs");
+  return {
+    width: innerWidth,
+    urlbar: root.getAttribute("hune-urlbar-position"),
+    topbar: root.getAttribute("hune-topbar-mode"),
+    right: root.hasAttribute("sidebar-positionend"),
+    iconsOnly: !tabs.hasAttribute("expanded"),
+    compact: root.getAttribute("hune-compact"),
+  };
+`;
+
+const r1 = (v: number) => Math.round(v * 10) / 10;
+const short = (d: Drawn[]) =>
+  Object.fromEntries(
+    d.map((x) => [
+      x.name,
+      x.seen ? [r1(x.seen.l), r1(x.seen.t), r1(x.seen.r), r1(x.seen.b)] : null,
+    ]),
+  );
+
+async function run<T>(m: M, script: string, args: unknown[] = []): Promise<T> {
+  return await m.executeScript(script, args) as T;
+}
+
+/** The layout's prefs over BASE, the launcher, the peek; focus on the page. */
+async function apply(m: M, layout: Layout): Promise<void> {
+  await run(
+    m,
+    `const [prefs, iconsOnly, peek] = arguments;
+     const root = document.documentElement;
+     root.removeAttribute("hune-sidebar-peek");
+     root.removeAttribute("hune-topbar-peek");
+     const MARKS = "browser.toolbars.bookmarks.visibility";
+     for (const [k, v] of Object.entries(prefs)) {
+       if (k === MARKS) setToolbarVisibility(document.getElementById("PersonalToolbar"), v, false, false);
+       else if (typeof v === "boolean") Services.prefs.setBoolPref(k, v);
+       else if (typeof v === "number") Services.prefs.setIntPref(k, v);
+       else Services.prefs.setStringPref(k, v);
+     }
+     return new Promise((res) => setTimeout(async () => {
+       // The state drawn, read from the tab list: getUIState() keeps the
+       // user's choice while the narrow-window rule holds icons only.
+       const tabs = document.getElementById("tabbrowser-tabs");
+       if (!tabs.hasAttribute("expanded") !== iconsOnly) {
+         const s = SidebarController.getUIState();
+         await SidebarController.updateUIState({ ...s, launcherExpanded: !iconsOnly });
+       }
+       if (peek) root.setAttribute(peek, "");
+       gBrowser.selectedBrowser.focus();
+       res(true);
+     }, 300));`,
+    [{ ...BASE, ...layout.prefs }, !!layout.iconsOnly, layout.peek ?? null],
+  );
+}
+
+/** Measures until two reads 250 ms apart agree (motion ended), 6 s at most. */
+async function settled(m: M): Promise<Drawn[]> {
+  let last = "";
+  let got: Drawn[] = [];
+  for (let i = 0; i < 24; i++) {
+    got = await run<Drawn[]>(m, MEASURE, [CONTROLS]);
+    const now = JSON.stringify(short(got));
+    if (now === last) return got;
+    last = now;
+    await sleep(250);
+  }
+  return got;
+}
+
+/** Back can be used (two pages in the tab), so it is drawn where it lives. */
+async function withHistory(m: M): Promise<void> {
+  await run(
+    m,
+    `const b = gBrowser.selectedBrowser;
+     const load = (u) => new Promise((res) => {
+       const l = { onLocationChange(p, r, loc) { if (loc.spec === u) { gBrowser.removeProgressListener(l); res(true); } }, QueryInterface: ChromeUtils.generateQI(["nsIWebProgressListener", "nsISupportsWeakReference"]) };
+       gBrowser.addProgressListener(l);
+       b.fixupAndLoadURIString(u, { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+     });
+     return load("data:text/html,<title>a</title>a").then(() => load("data:text/html,<title>b</title>b"));`,
+  );
+}
+
+async function measure(
+  m: M,
+  layout: Layout,
+  when: string,
+  d: Record<string, unknown>,
+  bad: (what: string, got: unknown) => void,
+): Promise<void> {
+  for (const width of WIDTHS) {
+    await m.send("WebDriver:SetWindowRect", { width, height: 800 });
+    await sleep(300);
+    // A switch is made at this width: icons only chosen before a resize is
+    // undone by the resize (narrow.ts), as it should be.
+    if (when === SWITCH) await apply(m, layout);
+    else await run(m, `gBrowser.selectedBrowser.focus(); return true;`);
+    const drawn = await settled(m);
+    const key = `${layout.name} @${width} ${when}`;
+    const wrong = overlaps(drawn);
+    const state = await run<Record<string, unknown>>(m, STATE);
+    d[key] = { wrong, state, at: short(drawn) };
+    for (const w of wrong) bad(`${key}: ${w}`, { state, at: short(drawn) });
+  }
+}
+
+/** Ctrl+B through the input processor, as the keyboard sends it. */
+const CTRL_B = `
+  const tip = Cc["@mozilla.org/text-input-processor;1"].createInstance(Ci.nsITextInputProcessor);
+  if (!tip.beginInputTransactionForTests(window)) return false;
+  const ctrl = new KeyboardEvent("", { key: "Control", code: "ControlLeft", keyCode: KeyboardEvent.DOM_VK_CONTROL });
+  const b = new KeyboardEvent("", { key: "b", code: "KeyB", keyCode: KeyboardEvent.DOM_VK_B });
+  tip.keydown(ctrl); tip.keydown(b); tip.keyup(b); tip.keyup(ctrl);
+  return true;
+`;
+
+/** A mouse event at window coordinates, through the pres shell. */
+const MOUSE = `
+  const [type, x, y, button] = arguments;
+  window.synthesizeMouseEvent(type, x, y,
+    { button, buttons: type === "mousedown" ? 1 << button : 0, clickCount: type === "mousemove" ? 0 : 1 },
+    { toWindow: true, isAsyncEnabled: false });
+  return true;
+`;
+
+/** Whether the sidebar can be seen: in the window and not transparent. */
+const SIDEBAR_SEEN = `
+  const sb = document.getElementById("sidebar-container");
+  const b = sb.getBoundingClientRect();
+  const inside = Math.min(b.right, innerWidth) - Math.max(b.left, 0);
+  return {
+    seen: inside > 8 && parseFloat(getComputedStyle(sb).opacity) > 0.05,
+    peek: document.documentElement.hasAttribute("hune-sidebar-peek"),
+    focusIn: sb.matches(":focus-within"),
+    active: document.activeElement?.id || document.activeElement?.localName || null,
+    compact: document.documentElement.getAttribute("hune-compact"),
+  };
+`;
+
+interface SidebarSeen {
+  seen: boolean;
+  peek: boolean;
+  focusIn: boolean;
+  active: string | null;
+  compact: string | null;
+}
+
+/**
+ * #139: compact "Hide the sidebar", entered from the sidebar's own menu (a
+ * real right click on it) and with Ctrl+B (after a click on a tab, or in
+ * the address field in the sidebar): the sidebar stays hidden for 3 s with
+ * no pointer near it, comes on a rest at the window's edge and goes when
+ * the pointer leaves; left and right.
+ */
+export async function checkCompactStaysHidden(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const bad = (what: string, got: unknown) =>
+    f.push(
+      finding(
+        "compact-stays-hidden",
+        what,
+        JSON.stringify(got),
+        "visible bug",
+        "browser-features/chrome/common/hune-theme/peek.ts",
+      ),
+    );
+  for (const left of [true, false]) {
+    for (const how of ["menu", "ctrl+b", "ctrl+b in the field"]) {
+      const key = `${left ? "left" : "right"}, ${how}`;
+      const s = await start(bin, {
+        prefs: {
+          ...QUIET,
+          "sidebar.position_start": left,
+          "hune.compact.enabled": false,
+          "hune.compact.mode": "left",
+          "hune.urlbar.position": how === "menu" ? "top" : "sidebar",
+        },
+      });
+      const m = s.m;
+      try {
+        await m.setContext("chrome");
+        await sleep(2000);
+        await run(m, `gBrowser.addTrustedTab("about:blank"); return true;`);
+        await m.send("WebDriver:SetWindowRect", { width: 1280, height: 800 });
+        await sleep(800);
+        const g = await run<
+          { tab: Rect; empty: Rect; page: Rect; field: Rect; w: number }
+        >(
+          m,
+          `const r = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
+           const tabs = [...gBrowser.tabs].filter((t) => !t.hidden);
+           const last = r(tabs[tabs.length - 1]);
+           return { tab: r(tabs[0]), empty: { l: last.l, r: last.r, t: last.b + 60, b: last.b + 70 }, page: r(document.getElementById("tabbrowser-tabbox")), field: r(document.getElementById("urlbar")), w: innerWidth };`,
+        );
+        const mid = (b: Rect) => [(b.l + b.r) / 2, (b.t + b.b) / 2];
+        if (how === "menu") {
+          // A right click on the sidebar's empty part opens the layout menu.
+          const [x, y] = mid(g.empty);
+          await run(m, MOUSE, ["mousemove", x, y, 0]);
+          const shown = await run<boolean>(
+            m,
+            `const [x, y] = arguments;
+             const menu = document.getElementById("hune-layout-menu");
+             const up = new Promise((ok) => menu.addEventListener("popupshown", () => ok(true), { once: true }));
+             const send = (type, buttons) => window.synthesizeMouseEvent(type, x, y, { button: 2, buttons, clickCount: 1 }, { toWindow: true, isAsyncEnabled: false });
+             send("mousedown", 2); send("contextmenu", 2); send("mouseup", 0);
+             return Promise.race([up, new Promise((ok) => setTimeout(() => ok(false), 3000))]);`,
+            [x, y],
+          );
+          if (!shown) {
+            bad(`${key}: the layout menu does not open on the sidebar`, g);
+            continue;
+          }
+          await run(
+            m,
+            `const menu = document.getElementById("hune-layout-menu");
+             const hidden = new Promise((ok) => menu.addEventListener("popuphidden", ok, { once: true }));
+             menu.activateItem(document.getElementById("hune-layout-compact-sidebar"));
+             return hidden.then(() => true);`,
+          );
+        } else {
+          // A click on a tab, or in the sidebar's address field, then Ctrl+B.
+          const [x, y] = mid(how === "ctrl+b" ? g.tab : g.field);
+          for (const t of ["mousemove", "mousedown", "mouseup"]) {
+            await run(m, MOUSE, [t, x, y, 0]);
+          }
+          await sleep(300);
+          await run(m, CTRL_B);
+        }
+        // The pointer leaves for the middle of the page.
+        const [px, py] = mid(g.page);
+        await sleep(200);
+        await run(m, MOUSE, ["mousemove", px, py, 0]);
+        const samples: SidebarSeen[] = [];
+        for (let i = 0; i < 12; i++) {
+          await sleep(250);
+          samples.push(await run<SidebarSeen>(m, SIDEBAR_SEEN));
+        }
+        const last = samples[samples.length - 1];
+        d[`${key}: 3 s without the pointer`] = samples.filter((_, i) =>
+          i % 4 === 3
+        );
+        if (last.compact !== "true") {
+          bad(`${key}: compact mode did not turn on`, last);
+          continue;
+        }
+        if (samples.slice(4).some((x) => x.seen)) {
+          bad(
+            `${key}: the hidden sidebar shows again with no pointer near it`,
+            samples.slice(4).find((x) => x.seen),
+          );
+        }
+        // A rest at the window's edge brings it; leaving takes it away.
+        const ex = left ? 2 : g.w - 2;
+        await run(m, MOUSE, ["mousemove", ex, py, 0]);
+        await run(m, MOUSE, ["mousemove", ex, py + 4, 0]);
+        await sleep(1500);
+        const edge = await run<SidebarSeen>(m, SIDEBAR_SEEN);
+        await run(m, MOUSE, ["mousemove", px, py, 0]);
+        await sleep(2500);
+        const away = await run<SidebarSeen>(m, SIDEBAR_SEEN);
+        d[`${key}: edge, then away`] = { edge, away };
+        if (!edge.seen) {
+          bad(`${key}: a rest at the edge does not bring it`, edge);
+        }
+        if (away.seen) {
+          bad(`${key}: the sidebar stays after the pointer left it`, away);
+        }
+      } finally {
+        await quit(s);
+      }
+    }
+  }
+}
+
+export async function checkNavOverlap(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const bad = (what: string, got: unknown) =>
+    f.push(
+      finding(
+        "nav-overlap",
+        what,
+        JSON.stringify(got),
+        "visible bug",
+        "hune/chrome/theme/topbar.css",
+      ),
+    );
+  const profile = Deno.makeTempDirSync({ prefix: "hune-qa-profile-" });
+  // The layouts started again: each is set in one session, measured in the
+  // next one on the same profile (its prefs and the launcher's state come
+  // from the profile, not from this script).
+  const again = AFTER_RESTART.map((n) => LAYOUTS.find((l) => l.name === n)!);
+  for (let i = 0; i <= again.length; i++) {
+    const s = await start(bin, { profile, prefs: QUIET });
+    try {
+      await s.m.setContext("chrome");
+      await sleep(2000);
+      await withHistory(s.m);
+      if (i === 0) {
+        await run(
+          s.m,
+          `const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
+           return PlacesUtils.bookmarks.insert({ parentGuid: PlacesUtils.bookmarks.toolbarGuid, url: "https://example.org/", title: "Example" }).then(() => true);`,
+        );
+        for (const layout of LAYOUTS) {
+          await measure(s.m, layout, SWITCH, d, bad);
+        }
+      } else {
+        await measure(s.m, again[i - 1], RESTART, d, bad);
+      }
+      if (i < again.length) {
+        await s.m.send("WebDriver:SetWindowRect", { width: 1280, height: 800 });
+        await sleep(600);
+        await apply(s.m, again[i]);
+        await sleep(1000);
+      }
+    } finally {
+      await quit(s);
+    }
+  }
+}

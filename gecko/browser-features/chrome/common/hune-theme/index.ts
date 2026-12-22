@@ -261,8 +261,21 @@ export default class HuneTheme extends NoraComponentBase {
       const first = compactNow === null;
       compactNow = key;
       if (!after) root.removeAttribute(SIDEBAR_PEEK);
-      if (!hiddenBars(enabled === "true", mode).topbar) {
+      const hides = hiddenBars(enabled === "true", mode);
+      if (!hides.topbar) {
         root.removeAttribute(TOPBAR_PEEK);
+      }
+      // #139: the focus left in a bar that goes (the address field in the
+      // sidebar, then Ctrl+B) held it out with no pointer near it
+      // (compact.css :focus-within): it goes back to the page.
+      const active = document.activeElement;
+      const holders = [
+        hides.sidebar ? document.getElementById("sidebar-container") : null,
+        hides.topbar ? document.getElementById("navigator-toolbox") : null,
+      ];
+      if (!first && active && holders.some((el) => el?.contains(active))) {
+        (win as unknown as { gBrowser?: { selectedBrowser?: HTMLElement } })
+          .gBrowser?.selectedBrowser?.focus();
       }
       if (first || before === after || animMs === 0 || reduce) {
         settle(change);
