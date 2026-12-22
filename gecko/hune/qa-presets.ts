@@ -127,6 +127,7 @@ export const ALL_CHECKS = [
   "private-surfaces",
   "onboarding-rings",
   "import-names",
+  "import-signins",
   "long-address",
   "split-handles",
   "ext-empty-card",

@@ -1088,7 +1088,7 @@ globalThis.HuneLocales.zh = {
   "Passwords come in through a file you export from the browser.": "密码通过你从浏览器导出的文件导入。",
   "Folders keep only their top level.": "文件夹只保留最上层。",
   "Pages without visits are not imported.": "没有访问记录的页面不会导入。",
-  "Only valid cookies of the default container come in.": "只导入默认容器中有效的 Cookie。",
+  "Sign-ins come in from every container, one account per site.": "导入所有容器中的登录状态，每个网站一个账户。",
   "The browser's own default bookmarks are not imported.": "浏览器自带的默认书签不会导入。",
   "Security": "安全",
   "Fixed": "已修复",

@@ -1095,7 +1095,7 @@ globalThis.HuneLocales.fr = {
   "Passwords come in through a file you export from the browser.": "Les mots de passe passent par un fichier que vous exportez depuis le navigateur.",
   "Folders keep only their top level.": "Les dossiers ne gardent que leur premier niveau.",
   "Pages without visits are not imported.": "Les pages sans visite ne sont pas importées.",
-  "Only valid cookies of the default container come in.": "Seuls les cookies valides du conteneur par défaut sont importés.",
+  "Sign-ins come in from every container, one account per site.": "Les connexions de tous les conteneurs sont importées, un compte par site.",
   "The browser's own default bookmarks are not imported.": "Les marque-pages par défaut du navigateur ne sont pas importés.",
   "Security": "Sécurité",
   "Fixed": "Corrigé",

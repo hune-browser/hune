@@ -26,6 +26,7 @@ import {
   arcUserDataCandidates,
   bestIcon,
   browserKeyOfProgId,
+  chooseJars,
   chromiumExtension,
   chromiumExtensionName,
   chromiumPasswordsViaCsv,
@@ -64,6 +65,8 @@ import {
   isLoopbackHost,
   isPublicAddress,
   isPublicHost,
+  isSigninPermission,
+  jarKept,
   linkSpacesRows,
   mapArcSidebar,
   MAX_VISITS_PER_PAGE,
@@ -79,8 +82,13 @@ import {
   rowToUntick,
   sameSiteRedirect,
   skippedForSpaces,
+  snappyUncompress,
   sniffImage,
+  storageOrigin,
+  storageValue,
+  storedJar,
   summarize,
+  toMs,
   topFolder,
   uniqueNames,
   unseenArcTabs,
@@ -2806,7 +2814,7 @@ Deno.test("import: every browser the importer can list has a capability entry, a
 Deno.test("import: the capability note strings are in every language", () => {
   const keys = [
     "Pages without visits are not imported.",
-    "Only valid cookies of the default container come in.",
+    "Sign-ins come in from every container, one account per site.",
     "The browser's own default bookmarks are not imported.",
     "Experimental.",
     "Can come in: {list}.",
@@ -2886,4 +2894,128 @@ Deno.test("import: a passwords file with a byte-order mark or semicolons is put 
   );
   assertEquals(normalizePasswordCsv("").rows, 0);
   assertEquals(normalizePasswordCsv(undefined).changed, false);
+});
+
+// #174: the sign-ins of a Firefox-family profile.
+Deno.test("import: stored origin attributes give a container and a partition, or nothing", () => {
+  assertEquals(storedJar({ userContextId: 0, partitionKey: "" }), {
+    jar: 0,
+    partitionKey: "",
+  });
+  assertEquals(storedJar({ userContextId: 2 }), { jar: 2, partitionKey: "" });
+  assertEquals(
+    storedJar({ userContextId: 0, partitionKey: "(https,example.com)" }),
+    { jar: 0, partitionKey: "(https,example.com)" },
+  );
+  // A private window's, first-party isolation's: Hune never holds them.
+  assertEquals(storedJar({ privateBrowsingId: 1 }), null);
+  assertEquals(storedJar({ firstPartyDomain: "example.com" }), null);
+  assertEquals(storedJar({ userContextId: -1 }), null);
+  assertEquals(storedJar(null as unknown as object), null);
+});
+
+Deno.test("import: one container per site, the default one first, else the one used last", () => {
+  const chosen = chooseJars([
+    // In both: the default container wins, whatever was used last.
+    { site: "both.example", jar: 0, last: 1 },
+    { site: "both.example", jar: 2, last: 9 },
+    // Only in containers: the one used last.
+    { site: "work.example", jar: 2, last: 5 },
+    { site: "work.example", jar: 3, last: 7 },
+    { site: "work.example", jar: 2, last: 6 },
+    // Embedded in the default container, signed in in a container: the
+    // partitioned cookie does not hide the sign-in.
+    { site: "video.example", jar: 0, partitioned: true, last: 9 },
+    { site: "video.example", jar: 4, last: 1 },
+    // Only partitioned: nothing chosen, the default container stays.
+    { site: "embed.example", jar: 2, partitioned: true, last: 3 },
+  ]);
+  assertEquals(chosen.get("both.example"), 0);
+  assertEquals(chosen.get("work.example"), 3);
+  assertEquals(chosen.get("video.example"), 4);
+  assertEquals(chosen.has("embed.example"), false);
+  assert(jarKept(chosen, "both.example", 0));
+  assert(!jarKept(chosen, "both.example", 2));
+  assert(jarKept(chosen, "video.example", 4));
+  assert(!jarKept(chosen, "video.example", 0));
+  assert(jarKept(chosen, "embed.example", 0));
+  assert(!jarKept(chosen, "embed.example", 2));
+  // A tie goes to the lower container.
+  assertEquals(
+    chooseJars([{ site: "t", jar: 5, last: 1 }, { site: "t", jar: 3, last: 1 }])
+      .get("t"),
+    3,
+  );
+});
+
+Deno.test("import: times in microseconds or milliseconds", () => {
+  assertEquals(toMs(1_765_000_000_000_000), 1_765_000_000_000);
+  assertEquals(toMs(1_765_000_000_000), 1_765_000_000_000);
+  assertEquals(toMs(null), 0);
+});
+
+Deno.test("import: the origin of a storage folder", () => {
+  assertEquals(storageOrigin("https+++www.example.com"), {
+    origin: "https://www.example.com",
+    suffix: "",
+  });
+  assertEquals(storageOrigin("http+++qa.test+8080^userContextId=2"), {
+    origin: "http://qa.test:8080",
+    suffix: "^userContextId=2",
+  });
+  assertEquals(
+    storageOrigin("https+++a.example^partitionKey=%28https%2Cb.example%29")
+      ?.suffix,
+    "^partitionKey=%28https%2Cb.example%29",
+  );
+  for (
+    const other of [
+      "file++++C++x",
+      "moz-extension+++abc",
+      "http+++[++1]+80",
+      "chrome",
+    ]
+  ) {
+    assertEquals(storageOrigin(other), null, other);
+  }
+});
+
+Deno.test("import: local storage values, plain or Snappy-compressed", () => {
+  // "abc" then a copy of 9 bytes 3 back: "abcabcabcabc".
+  const packed = Uint8Array.of(0x0c, 0x08, 0x61, 0x62, 0x63, 0x15, 0x03);
+  assertEquals(
+    new TextDecoder().decode(snappyUncompress(packed)),
+    "abcabcabcabc",
+  );
+  assertEquals(storageValue(packed, 1), "abcabcabcabc");
+  assertEquals(storageValue(new TextEncoder().encode("jeton é"), 0), "jeton é");
+  assertEquals(storageValue([0x6f, 0x6b], 0), "ok");
+  assertEquals(storageValue("older text column", 0), "older text column");
+  // A literal of 61 bytes takes one more length byte.
+  const long = "y".repeat(61);
+  const lit = Uint8Array.of(61, 60 << 2, 60, ...new TextEncoder().encode(long));
+  assertEquals(storageValue(lit, 1), long);
+  let threw = false;
+  try {
+    snappyUncompress(Uint8Array.of(0x05, 0x05, 0x09));
+  } catch {
+    threw = true;
+  }
+  assert(threw, "a copy before any byte is refused");
+});
+
+Deno.test("import: only the permissions that keep a sign-in come in", () => {
+  assert(isSigninPermission("cookie"));
+  assert(isSigninPermission("3rdPartyStorage^https://accounts.example"));
+  assert(isSigninPermission("3rdPartyFrameStorage^https://accounts.example"));
+  for (
+    const t of [
+      "camera",
+      "desktop-notification",
+      "geo",
+      "3rdPartyStorage^chrome://x",
+    ]
+  ) {
+    assert(!isSigninPermission(t), t);
+  }
 });

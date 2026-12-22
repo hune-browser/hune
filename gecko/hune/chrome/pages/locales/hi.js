@@ -1096,7 +1096,7 @@ globalThis.HuneLocales.hi = {
   "Passwords come in through a file you export from the browser.": "पासवर्ड उस फ़ाइल से आते हैं जिसे आप ब्राउज़र से निर्यात करते हैं।",
   "Folders keep only their top level.": "फ़ोल्डर केवल अपना शीर्ष स्तर रखते हैं।",
   "Pages without visits are not imported.": "बिना विज़िट वाले पेज आयात नहीं किए जाते।",
-  "Only valid cookies of the default container come in.": "केवल डिफ़ॉल्ट कंटेनर की मान्य कुकीज़ आयात होती हैं।",
+  "Sign-ins come in from every container, one account per site.": "सभी कंटेनरों के साइन-इन आयात होते हैं, हर साइट के लिए एक खाता।",
   "The browser's own default bookmarks are not imported.": "ब्राउज़र के अपने डिफ़ॉल्ट बुकमार्क आयात नहीं किए जाते।",
   "Security": "सुरक्षा",
   "Fixed": "ठीक किया गया",

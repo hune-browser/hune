@@ -88,11 +88,24 @@ What each browser keeps and what Hune brings, as of 2026-12-16. "Tested" means a
 | Browser | Where (Windows) | Hune brings | Tests |
 | --- | --- | --- | --- |
 | Arc | `StorableSidebar.json` beside `User Data` | spaces, Favorites (pinned, first space), pinned tabs, folders (one level), bookmarks and history through Firefox's Arc migrator | unit tests on fixtures built from Firefox's migrator and two exporters; **no real file seen** |
-| Zen | `zen-sessions.jsonlz4` (`spaces`, `folders`, `groups`, `tabs` with `zenWorkspace`, `zenEssential`, `groupId`), read from Zen's source (`ZenSessionManager.sys.mjs`, `ZenFolders.mjs`) | spaces (Zen's order, six at most; a seventh space's tabs go into a folder of that name in the first space), essentials and pinned tabs pinned, folders one level and collapsed, split views as plain tabs; bookmarks, history, cookies | unit tests; QA `import-zen-spaces` |
-| Firefox, LibreWolf, Waterfox | `sessionstore` files (`windows[].groups`, tabs' `groupId`) | open tabs, pinned tabs, tab groups as collapsed folders; bookmarks with their folders (Places nests them), history, cookies | unit tests |
+| Zen | `zen-sessions.jsonlz4` (`spaces`, `folders`, `groups`, `tabs` with `zenWorkspace`, `zenEssential`, `groupId`), read from Zen's source (`ZenSessionManager.sys.mjs`, `ZenFolders.mjs`) | spaces (Zen's order, six at most; a seventh space's tabs go into a folder of that name in the first space), essentials and pinned tabs pinned, folders one level and collapsed, split views as plain tabs; bookmarks, history, sign-ins (see below) | unit tests; QA `import-zen-spaces`, `import-signins` |
+| Firefox, LibreWolf, Waterfox | `sessionstore` files (`windows[].groups`, tabs' `groupId`) | open tabs, pinned tabs, tab groups as collapsed folders; bookmarks with their folders (Places nests them), history, sign-ins (see below) | unit tests; QA `import-signins` |
 | Chrome, Edge, Brave, Vivaldi, Opera | `Bookmarks`, `History` (Firefox's Chromium migrator) | bookmarks with their folders (bar and other bookmarks), history; passwords through a CSV export | none new |
 
-Not brought (yet): Chromium tab groups and open tabs (kept in the binary `Sessions/` files), Edge workspaces and collections, Vivaldi stacks and workspaces, Opera workspaces, Firefox containers. Zen spaces kept only in an old `places.sqlite` table (`zen_workspaces`, before Zen moved them to its session file) are not read: the open tabs come, without spaces.
+Not brought (yet): Chromium tab groups and open tabs (kept in the binary `Sessions/` files), Edge workspaces and collections, Vivaldi stacks and workspaces, Opera workspaces, Firefox containers as containers (their sign-ins come in, below). Zen spaces kept only in an old `places.sqlite` table (`zen_workspaces`, before Zen moved them to its session file) are not read: the open tabs come, without spaces.
+
+Sign-ins of a Firefox-family profile (#174), with the "Cookies" row, measured on 2026-12-23 by QA `import-signins` (a first Hune stands in for Zen: same engine, same profile files). Before, only the unexpired cookies of the default container came in. Now:
+
+| Kept by the source | Comes in |
+| --- | --- |
+| cookies of the default container (`cookies.sqlite`) | yes, as before |
+| cookies of a container (a Zen space's own, `^userContextId=N`) | yes, into the default container, where Hune opens imported tabs and spaces |
+| the same site in the default container and a container | the default container's only: one container per site (`chooseJars`), the default first, else the one used last, so two accounts are never mixed |
+| session cookies (no expiry, kept by `sessionstore` and `recovery.jsonlz4` `cookies`) | yes, as session cookies; Hune's own session keeps them |
+| partitioned cookies (an embedded site, `^partitionKey=`) | yes, in the same partition |
+| storage access granted to an embedded site, cookie exceptions (`permissions.sqlite`: `3rdPartyStorage^`, `3rdPartyFrameStorage^`, `cookie`) | yes; other site permissions (camera, notifications...) do not |
+| local storage (`storage/default/<origin>/ls/data.sqlite`, Snappy-compressed values included) | yes, written from an empty document of the origin in a windowless browser (nothing is loaded from the site); an embed's partitioned storage does not |
+| IndexedDB, Cache API, service workers | no: reading them means decoding Gecko's structured-clone records and their side files, and copying the files into a running profile would bypass its storage manager. A site that keeps its sign-in there asks to sign in again |
 
 Which browsers are offered first (`rankSources`): the system's default browser (the https handler in `HKCU...UrlAssociationshttpsUserChoice` or `UserChoiceLatest`, `browserKeyOfProgId`), then the most recently used, by the dates of the files browsing changes (`places.sqlite`, session files, Chromium's `History`, `Bookmarks`, `Cookies`, `Preferences`, Arc's sidebar), never their content. A browser not used for `RECENT_USE_DAYS` (90) waits behind "Show all browsers", unless it is the default; when none is recent, all are shown. The first one is chosen.
 

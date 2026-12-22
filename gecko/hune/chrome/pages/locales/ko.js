@@ -1090,7 +1090,7 @@ globalThis.HuneLocales.ko = {
   "Passwords come in through a file you export from the browser.": "비밀번호는 브라우저에서 내보낸 파일로 가져옵니다.",
   "Folders keep only their top level.": "폴더는 최상위 단계만 유지됩니다.",
   "Pages without visits are not imported.": "방문 기록이 없는 페이지는 가져오지 않습니다.",
-  "Only valid cookies of the default container come in.": "기본 컨테이너의 유효한 쿠키만 가져옵니다.",
+  "Sign-ins come in from every container, one account per site.": "모든 컨테이너의 로그인 상태를 가져옵니다(사이트당 계정 하나).",
   "The browser's own default bookmarks are not imported.": "브라우저 기본 북마크는 가져오지 않습니다.",
   "Security": "보안",
   "Fixed": "수정됨",

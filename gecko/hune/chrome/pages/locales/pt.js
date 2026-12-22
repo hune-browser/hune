@@ -1095,7 +1095,7 @@ globalThis.HuneLocales.pt = {
   "Passwords come in through a file you export from the browser.": "As palavras-passe chegam por um ficheiro que exporta do navegador.",
   "Folders keep only their top level.": "As pastas mantêm apenas o primeiro nível.",
   "Pages without visits are not imported.": "As páginas sem visitas não são importadas.",
-  "Only valid cookies of the default container come in.": "Só são importados os cookies válidos do contentor predefinido.",
+  "Sign-ins come in from every container, one account per site.": "São importadas as sessões iniciadas de todos os contentores, uma conta por site.",
   "The browser's own default bookmarks are not imported.": "Os marcadores predefinidos do navegador não são importados.",
   "Security": "Segurança",
   "Fixed": "Corrigido",

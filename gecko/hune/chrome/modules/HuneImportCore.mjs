@@ -1620,6 +1620,157 @@ export function arcBookmarksSkipped(sourceKey, kinds) {
   return sourceKey === "arc" && skippedForSpaces(sourceKey, kinds) === "bookmarks";
 }
 
+// ---------------------------------------------------------------------------
+// Sign-ins of a Firefox-family profile (#174): cookies of every container,
+// session cookies kept by the session file, partitioned cookies, local
+// storage and the grants that let an embedded site use its sign-in.
+
+/**
+ * The container of stored origin attributes (a cookie's, an origin's), and
+ * its partition: { jar, partitionKey }, or null for attributes Hune never
+ * holds (a private window's, first-party isolation's).
+ *
+ * @param {{ userContextId?: number, partitionKey?: string, privateBrowsingId?: number,
+ *   firstPartyDomain?: string, geckoViewSessionContextId?: string }} oa
+ */
+export function storedJar(oa) {
+  if (!oa || typeof oa !== "object") return null;
+  if (oa.privateBrowsingId || oa.firstPartyDomain || oa.geckoViewSessionContextId) return null;
+  const jar = Number(oa.userContextId ?? 0);
+  if (!Number.isInteger(jar) || jar < 0) return null;
+  return { jar, partitionKey: String(oa.partitionKey ?? "") };
+}
+
+/**
+ * The container each site's sign-in comes from. Hune opens imported tabs
+ * and spaces in the default container, so a sign-in kept in a container (a
+ * Zen space's own) is brought into it. One container per site, so two
+ * accounts of one site are never mixed: the default container when it holds
+ * the site (a cookie that is not partitioned, or local storage), else the
+ * container that used the site last. A site seen only as an embed
+ * (partitioned) keeps the default container.
+ *
+ * @param {Array<{ site: string, jar: number, partitioned?: boolean, last?: number }>} entries
+ * @returns {Map<string, number>}
+ */
+export function chooseJars(entries) {
+  const seen = new Map();
+  for (const e of entries) {
+    if (e.partitioned) continue;
+    let jars = seen.get(e.site);
+    if (!jars) seen.set(e.site, jars = new Map());
+    jars.set(e.jar, Math.max(jars.get(e.jar) ?? -Infinity, Number(e.last) || 0));
+  }
+  const out = new Map();
+  for (const [site, jars] of seen) {
+    if (jars.has(0)) {
+      out.set(site, 0);
+      continue;
+    }
+    let best = -1;
+    let at = -Infinity;
+    for (const [jar, t] of jars) {
+      if (t > at || (t === at && jar < best)) [best, at] = [jar, t];
+    }
+    out.set(site, best);
+  }
+  return out;
+}
+
+/** Whether an entry of `site` held in container `jar` comes in (chooseJars). */
+export function jarKept(chosen, site, jar) {
+  return (chosen.get(site) ?? 0) === jar;
+}
+
+/** A time in milliseconds, from microseconds (PRTime) or milliseconds. */
+export function toMs(t) {
+  const n = Number(t) || 0;
+  return n > 1e14 ? Math.floor(n / 1000) : n;
+}
+
+/**
+ * The origin of a folder of storage/default: "https+++example.com+8080^…"
+ * gives { origin: "https://example.com:8080", suffix: "^…" }; null for
+ * anything but a web origin (files, extensions, IPv6).
+ */
+export function storageOrigin(name) {
+  const at = name.indexOf("^");
+  const base = at < 0 ? name : name.slice(0, at);
+  const suffix = at < 0 ? "" : name.slice(at);
+  const m = /^(https?)\+\+\+([a-z0-9.-]+)(?:\+(\d+))?$/i.exec(base);
+  if (!m) return null;
+  return { origin: `${m[1]}://${m[2]}${m[3] ? `:${m[3]}` : ""}`, suffix };
+}
+
+/** Raw Snappy (no framing), as local storage compresses its values. */
+export function snappyUncompress(src) {
+  let pos = 0;
+  let length = 0;
+  for (let shift = 0;; shift += 7) {
+    if (pos >= src.length || shift > 28) throw new Error("bad snappy length");
+    const b = src[pos++];
+    length |= (b & 0x7f) << shift;
+    if (!(b & 0x80)) break;
+  }
+  const out = new Uint8Array(length);
+  let o = 0;
+  while (pos < src.length) {
+    const tag = src[pos++];
+    let len;
+    let offset;
+    if ((tag & 3) === 0) {
+      len = tag >> 2;
+      if (len >= 60) {
+        const bytes = len - 59;
+        len = 0;
+        for (let i = 0; i < bytes; i++) len |= src[pos++] << (8 * i);
+      }
+      len += 1;
+      if (pos + len > src.length || o + len > length) throw new Error("bad snappy literal");
+      out.set(src.subarray(pos, pos + len), o);
+      pos += len;
+      o += len;
+      continue;
+    }
+    if ((tag & 3) === 1) {
+      len = ((tag >> 2) & 7) + 4;
+      offset = ((tag >> 5) << 8) | src[pos++];
+    } else if ((tag & 3) === 2) {
+      len = (tag >> 2) + 1;
+      offset = src[pos] | (src[pos + 1] << 8);
+      pos += 2;
+    } else {
+      len = (tag >> 2) + 1;
+      offset = (src[pos] | (src[pos + 1] << 8) | (src[pos + 2] << 16) | (src[pos + 3] << 24)) >>> 0;
+      pos += 4;
+    }
+    if (!offset || offset > o || o + len > length) throw new Error("bad snappy copy");
+    for (let i = 0; i < len; i++, o++) out[o] = out[o - offset];
+  }
+  if (o !== length) throw new Error("bad snappy size");
+  return out;
+}
+
+/**
+ * The text of a row of local storage's data table: compressed with Snappy
+ * when compression_type is 1, UTF-8 bytes (or text, in older profiles).
+ */
+export function storageValue(value, compression) {
+  if (typeof value === "string") return value;
+  let bytes = value instanceof Uint8Array ? value : Uint8Array.from(value ?? []);
+  if (Number(compression) === 1) bytes = snappyUncompress(bytes);
+  return new TextDecoder().decode(bytes);
+}
+
+/**
+ * Permissions that keep a sign-in working: the user's cookie exceptions and
+ * the storage access an embedded site was granted (a sign-in button, a
+ * comment box of another site).
+ */
+export function isSigninPermission(type) {
+  return type === "cookie" || /^3rdParty(Frame)?Storage\^https?:\/\//.test(type);
+}
+
 
 /** The kinds of data an import can bring, in the order they are listed. */
 export const IMPORT_KIND_ORDER = [
