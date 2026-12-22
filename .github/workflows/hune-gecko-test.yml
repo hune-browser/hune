@@ -734,12 +734,16 @@ jobs:
           name: hune-qa-check
           path: gecko/_dist/hune-qa
 
+      # One folder per shard, never overwritten into one another: a result
+      # file written by two jobs fails the merge (#209).
       - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           pattern: hune-qa-shard-*
-          path: gecko/_dist/hune-qa
-          merge-multiple: true
+          path: gecko/_dist/hune-qa-shards
+
+      - name: Merge the shards
+        run: deno run -A hune/qa.ts merge-shards _dist/hune-qa-shards --out "$QA"
 
       # Also writes the job summary: failures, flaky checks, slowest.
       - name: Report

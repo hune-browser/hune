@@ -492,9 +492,15 @@ release when, since the previous release (`notes.ts securityReasons`):
    `files/<sha256>.gz` of the per-file list is there with its size, and
    that `SHA256SUMS` agrees. Red here: installs may fail to update; see
    "Rollback".
-5. **Site**: a pull request on the `site` branch adds the release on top
-   of the site's release notes (`site/content/roadmap.js`, `notes.ts
-   site`), to reword for people before merging.
+5. **Site**: after `verify`, a pull request on the `site` branch adds the
+   release on top of the site's "Every release" page (`releases.json`) and
+   its Changelog (`roadmap.js`), written by `hune/site-release.ts` from the
+   English `note:` lines of `gecko/docs/notes-<version>.md`, never from
+   commit subjects. A second run changes nothing (branch or entry already
+   there); the compare page is not touched. The pull request is merged by
+   hand; with the repository variable `SITE_AUTOMERGE=true` the job merges
+   it and then waits up to 15 minutes for `hunebrowser.app/releases` to
+   list the version, and fails with the branch to check if it does not.
 
 Nothing is published without such a tag. A re-run replaces its own draft
 and never touches a published release. The draft is made by a small Linux

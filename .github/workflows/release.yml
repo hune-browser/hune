@@ -932,10 +932,10 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   site:
-    needs: [guard, release]
+    needs: [guard, release, verify]
     if: ${{ needs.guard.outputs.dry_run != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     permissions:
       contents: write
       pull-requests: write
@@ -963,22 +963,57 @@ jobs:
         with:
           deno-version: v2.9.x
 
-      - name: Site release notes pull request
+      - name: Site release pages, from the notes file
         env:
           GH_TOKEN: ${{ secrets.HUNE_BOT_TOKEN || github.token }}
+          SITE_AUTOMERGE: ${{ vars.SITE_AUTOMERGE }}
         run: |
+          set -euo pipefail
+          # Idempotent: a branch or an entry that exists is left alone, and
+          # the live check below still runs.
           if git -C site-branch ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
-            echo "::notice::$BRANCH already exists: nothing to do."
+            echo "::notice::$BRANCH already exists: no new pull request."
             exit 0
           fi
-          (cd src/gecko && deno run -A hune/notes.ts site \
-            "$GITHUB_WORKSPACE/site-branch/site/content/roadmap.js" "$PREVIOUS" "$GITHUB_SHA" "$VERSION" "$(date -u +%F)")
+          (cd src/gecko && deno run -A hune/site-release.ts \
+            "$GITHUB_WORKSPACE/site-branch/site/content" "$VERSION" "$(date -u +%F)" \
+            "$PREVIOUS" "$GITHUB_SHA" "$GITHUB_RUN_ID" "docs/notes-$VERSION.md")
           cd site-branch
+          if git diff --quiet; then
+            echo "::notice::Hune $VERSION is already in the site's release pages."
+            exit 0
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$BRANCH"
-          git commit -am "site: release notes for Hune $VERSION"
+          git commit -am "site: release pages for Hune $VERSION"
           git push origin "$BRANCH"
           gh pr create --base site --head "$BRANCH" \
-            --title "site: release notes for Hune $VERSION" \
-            --body "Hune $VERSION is published. This adds it to the site's release notes (site/content/roadmap.js), written from the commit subjects: reword the summary and the points for people before merging."
+            --title "site: release pages for Hune $VERSION" \
+            --body "Hune $VERSION is published. This adds it to site/content/releases.json (Every release) and site/content/roadmap.js (Changelog), written from gecko/docs/notes-$VERSION.md by the release workflow (#278)."
+          if [ "$SITE_AUTOMERGE" = "true" ]; then
+            # The site branch has no required check: merge now.
+            gh pr merge "$BRANCH" --squash --delete-branch || gh pr merge "$BRANCH" --squash --delete-branch --auto
+          else
+            echo "::notice::Pull request $BRANCH is open: merge it to publish the release pages (set the repository variable SITE_AUTOMERGE=true to merge by itself)."
+          fi
+
+      - name: The live site lists the version
+        env:
+          SITE_AUTOMERGE: ${{ vars.SITE_AUTOMERGE }}
+        run: |
+          set -euo pipefail
+          if [ "$SITE_AUTOMERGE" != "true" ]; then
+            echo "::notice::The site pull request is merged by hand: the live check is skipped."
+            exit 0
+          fi
+          # Cloudflare builds the site branch after the merge: wait up to 15 minutes.
+          for i in $(seq 1 45); do
+            if curl -fsS --max-time 20 "https://hunebrowser.app/releases?v=$GITHUB_RUN_ID" | grep -qF "$VERSION"; then
+              echo "Hune $VERSION is on https://hunebrowser.app/releases"
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "::error::https://hunebrowser.app/releases does not list Hune $VERSION 15 minutes after the site pull request: check the pull request from branch $BRANCH and the Cloudflare build of the site branch."
+          exit 1

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals, assertThrows } from "@std/assert";
 import * as path from "@std/path";
 import { ColdStartError, isColdStart, retryColdStart } from "./qa-core.ts";
 import {
@@ -7,6 +7,7 @@ import {
   explainHost,
   huneErrors,
   mergeReport,
+  mergeShardArtifacts,
   privateSurfaceFault,
   tinyPdf,
 } from "./qa.ts";
@@ -156,4 +157,35 @@ Deno.test("qa: a cold start (#49) is started again once, any other failure is no
     });
   } catch { /* expected */ }
   assertEquals(calls, 1);
+});
+
+Deno.test("qa: merging shard artifacts fails when two jobs wrote the same result file (#209)", () => {
+  const root = Deno.makeTempDirSync();
+  try {
+    const out = path.join(root, "out");
+    const shards = path.join(root, "shards");
+    for (const s of ["hune-qa-shard-0", "hune-qa-shard-1"]) {
+      Deno.mkdirSync(path.join(shards, s, "shots"), { recursive: true });
+      Deno.writeTextFileSync(path.join(shards, s, `qa-${s}.json`), "{}");
+      Deno.writeTextFileSync(path.join(shards, s, "shots", `${s}.png`), "x");
+    }
+    Deno.mkdirSync(out);
+    assertEquals(mergeShardArtifacts(shards, out), 4);
+    assert(
+      Deno.statSync(path.join(out, "shots", "hune-qa-shard-1.png")).isFile,
+    );
+    assertEquals(mergeShardArtifacts(path.join(root, "none"), out), 0);
+
+    Deno.writeTextFileSync(
+      path.join(shards, "hune-qa-shard-1", "qa-hune-qa-shard-0.json"),
+      "{}",
+    );
+    assertThrows(
+      () => mergeShardArtifacts(shards, out),
+      Error,
+      "qa-hune-qa-shard-0.json",
+    );
+  } finally {
+    Deno.removeSync(root, { recursive: true });
+  }
 });
