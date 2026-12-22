@@ -225,6 +225,15 @@
   transition: background-color .15s var(--hune-ease-soft);
 }
 
+/* #123: an extension draws its own icon: it is shown as drawn, square and
+   whole. The 10 px rounding is Hune's buttons' hover shape; on a 16 px
+   picture it is a circle that cuts the corners. The button keeps its rounded
+   hover on the badge stack around the icon. */
+:root[hune-theme] toolbarbutton:is(.webextension-browser-action, .unified-extensions-item-action-button, .unified-extensions-item-menu-button) .toolbarbutton-icon {
+  border-radius: 0 !important;
+  clip-path: none !important;
+}
+
 /* Back and forward only when they can act (the prototype's rule). RC18:
    they fold to no width rather than vanish (display: none), so they fade
    and give their room back in 140 ms both ways (misc.css, "motion"). */

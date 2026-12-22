@@ -15,6 +15,7 @@
 import { noraComponent, NoraComponentBase } from "#features-chrome/utils/base";
 import { onCleanup } from "solid-js";
 import { isNewTabKey } from "./keys.ts";
+import { launcherLinks } from "./links.ts";
 import {
   type FullScreenWindow,
   inFullScreen,
@@ -38,6 +39,9 @@ interface BrowserWindow {
     value: string;
     inputField?: HTMLInputElement;
     view?: { isOpen: boolean; close(): void };
+    startQuery?(
+      options: { searchString?: string; allowAutofill?: boolean },
+    ): void;
     controller?: UrlbarController;
     handleRevert?(): void;
   };
@@ -52,6 +56,7 @@ export default class HuneLauncher extends NoraComponentBase {
     const mac = Services.appinfo.OS === "Darwin";
 
     let tabsBefore = 0;
+    const links = launcherLinks();
 
     const backdrop = doc.createElementNS(
       "http://www.w3.org/1999/xhtml",
@@ -106,6 +111,16 @@ export default class HuneLauncher extends NoraComponentBase {
       root.setAttribute(LAUNCHER_ATTR, "true");
       win.gURLBar.value = "";
       win.gURLBar.focus();
+      // Firefox opens the results on a focus only when the field was
+      // clicked (focusedViaMousedown), and its list of links came from the
+      // activity stream, which Hune does not run: the links showed only
+      // sometimes (#190). They are read from the history now (links.ts) and
+      // the empty query is asked for here, every time.
+      void links.refresh().then(() => {
+        if (isOpen() && !win.gURLBar?.value) {
+          win.gURLBar?.startQuery?.({ searchString: "", allowAutofill: false });
+        }
+      });
     };
 
     // In full screen the toolbars are collapsed and the field would not
@@ -173,6 +188,7 @@ export default class HuneLauncher extends NoraComponentBase {
 
     onCleanup(() => {
       finish();
+      links.restore();
       if (controller && askedWhere) controller.whereToOpen = askedWhere;
       win.removeEventListener("keydown", onKey, true);
       field?.removeEventListener("blur", onBlur);

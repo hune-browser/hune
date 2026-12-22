@@ -222,6 +222,12 @@
 }
 
 :root[hune-theme][hune-launcher] #urlbar {
+  /* #190: one shadow, the same on both halves of the open surface (the
+     field's box and the results' box, each clipped to its half by Firefox
+     and meeting at the seam). The results' box is clipped 32 px past its
+     edge, so the shadow stays inside that: a wider one (it was 24px down, 64px blur)
+     stopped at a hard rounded edge, the pale frame round the panel. */
+  --hune-launcher-shadow: 0 12px 32px -12px var(--hune-card-shadow);
   /* A large field, 42 % of the window wide (440 px at least), centred, its
      middle a third of the way down (RC4 test: it was too small; RC10, C4:
      46 % and 52 px were a little too big). */
@@ -241,7 +247,7 @@
   /* Opaque: the blurred page and greeting must not read through the field
      at night (v0.9 RC2 test, shot 31; QA chrome-align). */
   background: var(--hune-panel) !important;
-  box-shadow: 0 24px 64px var(--hune-card-shadow), 0 2px 8px var(--hune-card-shadow) !important;
+  box-shadow: var(--hune-launcher-shadow) !important;
 }
 
 /* RC10 (C4): the field alone holds the focus here; the popups' quiet line
@@ -253,13 +259,10 @@
   border: 1px solid var(--hune-popup-line) !important;
 }
 
-:root[hune-theme][hune-launcher] #urlbar[open] > :is(#urlbar-background, .urlbar-background) {
-  box-shadow: none !important;
-}
-
+:root[hune-theme][hune-launcher] #urlbar[open] > :is(#urlbar-background, .urlbar-background),
 :root[hune-theme][hune-launcher] #urlbar[open] .urlbarView-background {
   background: var(--hune-panel) !important;
-  box-shadow: 0 24px 64px var(--hune-card-shadow), 0 2px 8px var(--hune-card-shadow) !important;
+  box-shadow: var(--hune-launcher-shadow) !important;
 }
 
 :root[hune-theme][hune-launcher] #urlbar-input {
