@@ -777,6 +777,58 @@ export async function checkTabMenuContext(
         );
       }
     }
+
+    // #104: Copy link puts the tab's address on the clipboard without the
+    // user name and password written in it, and keeps a blank tab's
+    // address. Nothing listens on port 9: the error page keeps the address.
+    await setPref(m, "network.http.phishy-userpass-length", 255);
+    const copied: Record<string, string | null> = {};
+    for (
+      const [name, url] of [
+        ["credentials", "http://qa:secret@127.0.0.1:9/dune"],
+        ["blank", "about:blank"],
+      ]
+    ) {
+      await chrome(
+        m,
+        `gBrowser.selectedTab = gBrowser.addTrustedTab(arguments[0]);`,
+        [url],
+      );
+      await sleep(2500);
+      copied[name] = await chrome<string | null>(
+        m,
+        `const menu = document.getElementById("tabContextMenu");
+         const shown = new Promise((ok) => menu.addEventListener("popupshown", ok, { once: true }));
+         menu.openPopup(gBrowser.selectedTab, "after_start", 0, 0, true);
+         return shown.then(() => {
+           const entry = document.getElementById("hune-tab-copy-link");
+           if (!entry || entry.hidden) { menu.hidePopup(); return null; }
+           Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper).copyString("-");
+           entry.doCommand();
+           menu.hidePopup();
+           const t = Cc["@mozilla.org/widget/transferable;1"].createInstance(Ci.nsITransferable);
+           t.init(null);
+           t.addDataFlavor("text/plain");
+           Services.clipboard.getData(t, Ci.nsIClipboard.kGlobalClipboard, window.browsingContext.currentWindowContext);
+           const out = {};
+           t.getTransferData("text/plain", out);
+           return out.value.QueryInterface(Ci.nsISupportsString).data;
+         });`,
+      );
+    }
+    d.copyLink = copied;
+    if (
+      !copied.credentials?.startsWith("http://127.0.0.1:9/dune") ||
+      /qa|secret/.test(copied.credentials)
+    ) {
+      fail(
+        "Copy link does not give the address without its credentials",
+        copied,
+      );
+    }
+    if (copied.blank !== "about:blank") {
+      fail("Copy link does not give a blank tab's address", copied);
+    }
   } finally {
     await quit(s);
   }

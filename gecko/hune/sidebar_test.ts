@@ -312,6 +312,9 @@ Deno.test("tab menu: the fold entry is in a group, Copy link hides credentials, 
       import.meta.url,
     ),
   );
+  // Where the address is made; what lands on the clipboard (no credentials,
+  // a blank tab's address kept) is read in the browser by the QA check
+  // tab-menu-context.
   assertEq(
     /copyLinkTabMenu[\s\S]{0,700}createExposableURI/.test(tabs),
     true,
