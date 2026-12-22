@@ -442,8 +442,11 @@ export async function checkImportZenSpaces(
 }
 
 // A Chrome profile under the check's own LocalAppData (plant points it
-// there): a Local State and a Bookmarks file, so Firefox's Chrome migrator
-// lists it (as visual.ts does), and its Sessions folder: the session of
+// there): a Local State and a Bookmarks file holding one bookmark, so
+// Firefox's Chrome migrator lists it (as visual.ts does: its
+// GetBookmarksResource gives nothing for a file without bookmarks, and a
+// profile with nothing to migrate is not listed), and its Sessions folder:
+// the session of
 // CA-01, an older session file, and newer Tabs_ and Apps_ files that must
 // never be read.
 const PLANT_CHROME = `
@@ -456,7 +459,8 @@ const PLANT_CHROME = `
       profile: { info_cache: { Default: { name: "QA" } } },
     });
     await IOUtils.writeJSON(PathUtils.join(dir, "Bookmarks"), { version: 1, roots: {
-      bookmark_bar: { type: "folder", name: "Bookmarks bar", children: [] },
+      bookmark_bar: { type: "folder", name: "Bookmarks bar", children: [
+        { type: "url", name: "QA", url: "https://bookmark.qa-other.example/" }] },
       other: { type: "folder", name: "Other", children: [] },
       synced: { type: "folder", name: "Mobile", children: [] } } });
     for (const [name, bytes] of Object.entries(files)) {
@@ -465,7 +469,7 @@ const PLANT_CHROME = `
     // Firefox's migrators keep what they found the first time they were
     // asked (MigrationUtils' migrator instances, the Chrome migrator's
     // __sourceProfiles and user data path): the welcome tab Hune opens by
-    // itself at a first start may have asked before this Chrome existed.
+    // itself at a first start may ask before this Chrome exists.
     // A real Chrome is there before Hune starts; start the cache over.
     const { MigrationUtils } = ChromeUtils.importESModule(
       "moz-src:///browser/components/migration/MigrationUtils.sys.mjs");
@@ -536,6 +540,7 @@ export async function checkImportChromiumTabs(
     const list = await m.executeScript(`
       return {
         chosen: document.querySelector('.browsers .browser[aria-checked="true"]')?.dataset.key ?? null,
+        tiles: [...document.querySelectorAll(".browsers .browser")].map((b) => b.dataset.key),
         rows: [...document.querySelectorAll(".what input.check")].map((i) => i.value),
         note: document.querySelector(".imp-caps")?.textContent ?? "",
       };`) as { chosen: string | null; rows: string[]; note: string };
