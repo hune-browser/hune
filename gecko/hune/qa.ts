@@ -59,6 +59,11 @@
 //               included; every surface of a private window (address field
 //               and results, tab row, menus, find bar, status line, dialogs,
 //               DevTools) dark by day and by night (hune/qa-private.ts).
+//   private-allow  #201 (hune/qa-private-ext.ts): an extension with a
+//               toolbar button and the proxy permission, allowed in private
+//               windows from its row of hune://extensions, is listed in the
+//               private window already open, in a new one, pinned in its top
+//               bar and after a restart; switched off, it is left out again.
 //   tab-search-space  #219: a tab picked from another space through the
 //               address bar "switch to tab" path is selected and its space
 //               shown (normal, pinned and folder tabs; hune/qa-rc10spaces.ts).
@@ -531,6 +536,7 @@ import { checkZoomSiteOwns } from "./qa-zoom-site.ts";
 import { checkZoomDefault } from "./qa-zoom-default.ts";
 import { checkBudget } from "./qa-budget.ts";
 import { checkPrivateSurfaces } from "./qa-private.ts";
+import { checkPrivateAllow } from "./qa-private-ext.ts";
 import {
   checkPrivateSpaces,
   checkSpacesRc10,
@@ -632,6 +638,7 @@ export * from "./qa-rc6pages.ts";
 export * from "./qa-testpage.ts";
 export * from "./qa-geometry.ts";
 export * from "./qa-private.ts";
+export * from "./qa-private-ext.ts";
 export * from "./qa-rc10spaces.ts";
 export * from "./qa-rc10c.ts";
 export * from "./qa-rc13.ts";
@@ -879,6 +886,7 @@ async function main(): Promise<void> {
     await go("caption-corner", (d, f) => checkCaptionCorner(bin, d, f));
     await go("private", (d, f) => checkPrivate(bin, d, f));
     await go("private-surfaces", (d, f) => checkPrivateSurfaces(bin, d, f));
+    await go("private-allow", (d, f) => checkPrivateAllow(bin, d, f));
     await go("spaces-rc10", (d, f) => checkSpacesRc10(bin, d, f));
     await go("private-spaces", (d, f) => checkPrivateSpaces(bin, d, f));
     await go("tab-search-space", (d, f) => checkTabSearchSpace(bin, d, f));

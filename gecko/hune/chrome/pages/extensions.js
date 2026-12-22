@@ -175,9 +175,15 @@
       box.append(optionRow(
         t("Allow in private windows"),
         toggle(M.allowedInPrivate(granted.permissions), t("Allow in private windows"), async (on) => {
+          // As about:addons does (#201): the running extension hears the
+          // change, and a reload makes it take effect, since Gecko reads
+          // the private permission only when an extension starts. Without
+          // them it stayed out of private windows, after a restart too.
           const change = { permissions: [M.PRIVATE_PERM], origins: [] };
-          if (on) await ExtensionPermissions.add(addon.id, change);
-          else await ExtensionPermissions.remove(addon.id, change);
+          const running = policyOf(addon)?.extension;
+          if (on) await ExtensionPermissions.add(addon.id, change, running);
+          else await ExtensionPermissions.remove(addon.id, change, running);
+          if (addon.isActive) await addon.reload();
         }),
       ));
     }
