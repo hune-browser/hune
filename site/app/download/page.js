@@ -47,6 +47,39 @@ export default function DownloadPage() {
         </header>
 
         <div className="d-main" style={{ marginTop: 'clamp(40px, 6vw, 72px)' }}>
+          <section id="trust" className="d-sec">
+            <h2>Can I trust it?</h2>
+            <div className="d-prose">
+              <p>
+                A browser holds your passwords and your extensions, so the question is fair. What can be checked, and where:
+              </p>
+              <ul className="c-list">
+                <li>
+                  <strong>Your data stays on your device.</strong> Passwords, bookmarks, history and settings are not sent
+                  to us. Hune has no account and no sync service. What it does connect to is listed in the{' '}
+                  <a href="/privacy">privacy policy</a>.
+                </li>
+                <li>
+                  <strong>The engine is not ours.</strong> Hune is built on Gecko, Firefox&rsquo;s engine, through Floorp, a
+                  Firefox fork. We did not write a browser engine; we changed the interface, the pages and the privacy defaults.
+                </li>
+                <li>
+                  <strong>The code is public.</strong> It is on <a href={repo}>GitHub</a> under the Mozilla Public License 2.0,
+                  so anyone can read what the installer contains and what Hune does.
+                </li>
+                <li>
+                  <strong>No extension is installed without you.</strong> The welcome tour offers uBlock Origin, from
+                  addons.mozilla.org, ticked by default; untick it and nothing is installed.
+                </li>
+                <li>
+                  <strong>The installer is not signed yet.</strong> Windows will warn you (<a href="#smartscreen">what it shows</a>).
+                  You can <a href="#checksum">check the file&rsquo;s SHA-256</a> against the one on the release, and updates
+                  come from a <a href="#updates">signed list</a> Hune verifies before installing anything.
+                </li>
+              </ul>
+            </div>
+          </section>
+
           <section id="requirements" className="d-sec">
             <h2>System requirements</h2>
             <div className="d-prose">
