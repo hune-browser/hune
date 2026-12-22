@@ -203,6 +203,7 @@ export const ALL_CHECKS = [
   "rc19-folder-fold",
   "rc19-site-panel",
   "rc19-private-icon",
+  "theme-notices",
   "video-click",
   "update-popup",
   "docs-media",

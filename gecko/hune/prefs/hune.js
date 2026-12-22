@@ -570,3 +570,11 @@ pref("hune.import.defaultBrowser", "");
 pref("hune.defaultReminder.enabled", true);
 pref("hune.defaultReminder.launches", 0);
 pref("hune.defaultReminder.done", false);
+
+// Find in page (lot 13, notices): the matches in Hune's dusk instead of
+// Firefox's green, the current one filled. Pages are drawn by their own
+// colours, so one pair serves day and night.
+pref("ui.textHighlightBackground", "#F3D2BC");
+pref("ui.textHighlightForeground", "#2B2118");
+pref("ui.textSelectAttentionBackground", "#E0763A");
+pref("ui.textSelectAttentionForeground", "#FFFFFF");

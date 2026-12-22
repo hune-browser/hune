@@ -1,0 +1,81 @@
+/* Hune browser chrome theme, notices: find in page. Firefox's find bar is
+ * a full-width strip under the page with four checkboxes; Hune's is a card
+ * in the bottom-right corner of the page (16 px from its edges): the
+ * field, the arrows and the count on the first row, the options under them
+ * as pills that fill when they are on. Its colours stay in
+ * misc.css ("find bar"). The full-screen and pointer-lock notice is one
+ * element of its own (frame.css), redone with the full-screen notice.
+ * Part of hune.css. Measured by the QA check `theme-notices`
+ * (hune/qa-theme-notices.ts). Nothing here changes what the bar does. */
+
+:root[hune-theme] .browserContainer > findbar {
+  position: absolute !important;
+  inset-inline-end: 16px;
+  bottom: 16px;
+  z-index: var(--z-overlay, 30);
+  width: min(600px, calc(100% - 32px));
+  align-items: flex-start !important;
+  padding: 6px !important;
+  border: 1px solid var(--hune-popup-line) !important;
+  border-radius: var(--hune-r-tile) !important;
+  box-shadow: 0 12px 40px -10px var(--hune-card-shadow) !important;
+}
+
+:root[hune-theme] .browserContainer > findbar > .findbar-container {
+  flex-wrap: wrap;
+  gap: 6px 4px;
+  margin-inline-start: 0 !important;
+  padding: 0 !important;
+}
+
+:root[hune-theme] findbar .findbar-textbox {
+  height: 30px !important;
+  min-width: 220px;
+  padding-inline: 12px !important;
+  font-size: 13px !important;
+}
+
+:root[hune-theme] findbar :is(.findbar-find-previous, .findbar-find-next, .findbar-closebutton) {
+  width: 28px !important;
+  height: 28px !important;
+  padding: 6px !important;
+  border-radius: var(--r-sm, 8px) !important;
+}
+
+/* The options: pills instead of checkboxes, filled while on, on the second
+   row (the count stays next to the field). */
+:root[hune-theme] findbar checkbox {
+  order: 2;
+  height: 28px;
+  margin: 0 !important;
+  padding: 0 10px !important;
+  border-radius: var(--r-sm, 8px);
+}
+
+:root[hune-theme] findbar checkbox > .checkbox-check {
+  display: none !important;
+}
+
+:root[hune-theme] findbar checkbox:hover {
+  background-color: var(--hune-hover);
+}
+
+:root[hune-theme] findbar checkbox[checked] {
+  background-color: var(--hune-press);
+}
+
+:root[hune-theme] findbar checkbox[checked] .checkbox-label {
+  color: var(--hune-text) !important;
+}
+
+:root[hune-theme] findbar .findbar-label {
+  order: 1;
+  font: 400 12px var(--font-mono, monospace) !important;
+  color: var(--hune-muted) !important;
+  margin-inline: 8px !important;
+}
+
+:root[hune-theme] findbar .findbar-label[status="notfound"],
+:root[hune-theme] findbar .findbar-textbox[status="notfound"] {
+  color: var(--hune-close-hover) !important;
+}
