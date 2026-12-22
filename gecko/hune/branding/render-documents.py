@@ -59,6 +59,8 @@ def drawing(kind: str, size: int) -> str:
 
 
 def main() -> None:
+    if not os.path.exists(CHROME):
+        sys.exit(f"no Chromium at {CHROME}: pass the path to chrome.exe as the argument")
     out = os.path.join(HERE, "icons", "documents")
     os.makedirs(out, exist_ok=True)
     font = "file:///" + os.path.abspath(FONT).replace("\\", "/")
