@@ -32,6 +32,39 @@ Read every figure with its conditions:
 | 2026-12-22 | [51165130398](https://github.com/hune-browser/hune/actions/runs/51165130398) | 1.0.3 | Firefox 162.0.1 | Hune one space; Firefox with all of `hune/prefs/hune.js` | 15 each | runner |
 | 2026-12-22 | [51173456032](https://github.com/hune-browser/hune/actions/runs/51173456032) | none | Firefox 162.0.1 | plain, then Hune's prefs by group | 6 each | runner |
 | 2026-12-22 | local | 1.0.3 | none | 2 spaces | 30 | 53 to 74 % (Thomas's PC, other jobs running): counts only, no latency quoted |
+| 2026-12-22 | [51186361700](https://github.com/hune-browser/hune/actions/runs/51186361700) | 1.0.3, then 1.0.3 with three spares | Firefox 162.0.1, Floorp 12.21.5 (Firefox 162.0) | one space; then Firefox with Hune's prefs (three spares) and by group | 6 each | 2 to 17 % |
+
+## 51186361700: Hune, Floorp and Firefox on one runner; three spares
+
+All one space, 6 minutes each, a sample a minute; end values (median of the
+last third). Floorp 12.21.5 is the release Hune 1.0.3 is built from
+(`application.ini` `12.21.5@162.0`, installer signature valid). Firefox's
+first samples were slow on this runner (wake 134, navigation 111 ms at the
+start): its end values are the ones to compare.
+
+| Browser | Wake (ms) | Navigation (ms) | Switch (ms) | New tab (ms) | Memory as is (MB) | Floor (MB) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Hune 1.0.3 as shipped (one spare) | 181 | 132 | 26 | 97 | 629 | 515 |
+| Hune 1.0.3, `dom.ipc.processPrelaunch.fission.number` 3 | 97 | 70 | 21 | 75 | 664 | 522 |
+| Floorp 12.21.5 | 91 | 67 | 18 | 67 | 637 | 494 |
+| Firefox 162.0.1 | 71 | 67 | 37 | 106 | 604 | 488 |
+| Firefox 162.0.1 with all of Hune's prefs (three spares) | 74 | 57 | 21 | 109 | 631 | 529 |
+| Firefox + Hune's `browser.*` prefs, first half (57) | 71 | 51 | 30 | 100 | 617 | 482 |
+| Firefox + Hune's `browser.*` prefs, second half (56) | 74 | 56 | 22 | 107 | 626 | 509 |
+| Firefox + Hune's other prefs (89: telemetry, updates, UI...) | 70 | 54 | 29 | 97 | 624 | 497 |
+
+Reading:
+
+- Three spare processes halve Hune's wake (181 to 97 ms) and navigation
+  (132 to 70 ms) on the same binary and runner, for about 35 MB as is. Hune
+  is then level with Floorp (91 and 67) on the same engine.
+- With three spares, Hune's prefs cost nothing measurable any more:
+  Firefox with all of them gives 74 and 57 ms, Firefox alone 71 and 67. No
+  pref group beyond the prelaunch moves wake or navigation (all within a
+  few ms of each other). No privacy or security pref costs time here.
+- What is left between Hune (97, 70) and Firefox with Hune's prefs (74, 57)
+  is the layer Hune and Floorp share or add (Floorp, without Hune's layer:
+  91, 67): about 20 ms per wake, a few ms per navigation.
 
 ## 51120321580: Hune 1.0.3 against Firefox 162.0.1, 45 minutes
 
@@ -139,10 +172,32 @@ lead). Firefox 133 keeps selected tabs too in this test, yet Firefox 162
 stays flat over the full bench: the test is harsher than real use (each tab
 closed 100 ms after it is left).
 
+Then, still Hune 1.0.3 and the same count, with `hune-theme`'s sheet
+(`hune.css`) taken off and its parts loaded back in halves, and extra CSS
+or a `TabClose` handler added at run time:
+
+| Change | Selected then closed, alive |
+| --- | --- |
+| no Hune sheet | 0 / 40 |
+| `tokens.css`, `frame.css`, `topbar.css`, `sidebar.css`, `menus.css`, `compact.css` | 40 / 40 |
+| `tokens.css` + `sidebar.css` | 0 / 40 |
+| `tokens.css` + `frame.css` + `sidebar.css` | 40 / 40 |
+| all of Hune's CSS, `transition: none` on every tab and its parts | 0 / 40 |
+| all, no transition on `.tab-background` only | 39 / 40 |
+| all, no transition on `.tab-close-button` only | 40 / 40 |
+| all, no transition on both | 0 / 40 |
+| all, the running animations of the tab cancelled before it closes | 40 / 40 |
+| all, the tab's parts set to `transition: none` and flushed as it closes (the fix) | 0 / 40 (woken then closed: 0 / 40, was 36) |
+
+The running transitions at close were the background's `background-color`
+and the close button's `visibility` and `opacity`. Cancelling them is not
+enough; taking the transitions off the parts before the tab leaves is.
+That is `hune-theme/closing-tabs.ts`.
+
 ## What these figures do not prove
 
 - Nothing about real sites, video, extensions (uBlock Origin was not
   installed), days of uptime or a visible window (#184).
-- The leak of the browser window is measured and narrowed to `hune-theme` with motion on; the object that holds the tabs is not found yet.
+- The leak's fix is proven by the in-place test above; its effect on the full bench is in the after run below.
 - One runner per run: a gap smaller than about 15 % between two runs is
   noise.
