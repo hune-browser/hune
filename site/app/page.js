@@ -5,7 +5,6 @@ import { Manifesto } from '../components/sections/Manifesto';
 import { PromoVideo } from '../components/sections/PromoVideo';
 import { LiveDemo } from '../components/sections/LiveDemo';
 import { Scenes } from '../components/sections/Scenes';
-import { Features } from '../components/sections/Features';
 import { Status } from '../components/sections/Status';
 import { Dawn } from '../components/sections/Dawn';
 import { Footer } from '../components/sections/Footer';
@@ -44,9 +43,8 @@ export default function Page() {
       <Motion>
         <Manifesto />
         <PromoVideo />
-        <LiveDemo />
         <Scenes />
-        <Features />
+        <LiveDemo />
         <Status />
         <Dawn />
         <Footer />

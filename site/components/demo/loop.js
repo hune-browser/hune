@@ -1,9 +1,10 @@
 // The tour that plays while nobody touches the preview: a cursor on a spring, and a script of small async steps.
-// Everything runs on one requestAnimationFrame, which stops when the preview is off screen, in a hidden tab, or held by a
-// mouse passing over it. stop() rejects the step in progress, so a visitor's click takes over in the same frame.
+// Everything runs on one requestAnimationFrame, which stops when the preview is off screen or in a hidden tab, and waits a
+// moment when a mouse moves over a control. With reduced motion (calm) the same scenes play without the cursor or its travel:
+// each change happens in place. stop() rejects the step in progress, so a visitor's click takes over in the same frame.
 const STOP = Symbol('stop');
 
-export function createLoop({ root, cursor, act }) {
+export function createLoop({ root, cursor, act, calm }) {
   let raf = 0, last = 0, tasks = [], alive = false, visible = false, hold = 0;
   let marked = null;
   const pos = { x: 0, y: 0, vx: 0, vy: 0 };
@@ -15,7 +16,7 @@ export function createLoop({ root, cursor, act }) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     if (now < hold) return;
-    cursor.dataset.on = '';
+    if (!calm()) cursor.dataset.on = '';
     tasks = tasks.filter((t) => !t.step(dt) || (t.resolve(), false));
   };
   const sync = () => {
@@ -43,6 +44,7 @@ export function createLoop({ root, cursor, act }) {
 
   // To a point that may itself be moving. A sideways push at the start bends the way there, as a wrist does.
   const glide = (goal, { stiff = 78, damp = 15.5, onMove } = {}) => {
+    if (calm()) { Object.assign(pos, goal(), { vx: 0, vy: 0 }); onMove?.(pos); return wait(450); }
     const g0 = goal();
     const dx = g0.x - pos.x, dy = g0.y - pos.y;
     pos.vx += -dy * 1.1; pos.vy += dx * 1.1;
@@ -83,7 +85,7 @@ export function createLoop({ root, cursor, act }) {
   const scenes = [
     async () => {
       act.say('space');
-      await wait(700);
+      await wait(150);
       await click('[data-space="1"]', () => act.space(1));
       await wait(1700);
       await click('[data-space="2"]', () => act.space(2));
@@ -176,7 +178,7 @@ export function createLoop({ root, cursor, act }) {
       alive = true;
       hold = 0;
       const o = root.getBoundingClientRect(), k = o.width / root.offsetWidth || 1;
-      pos.x = o.width / k * 0.62; pos.y = o.height / k * 0.7; pos.vx = pos.vy = 0;
+      pos.x = o.width / k * 0.36; pos.y = o.height / k * 0.6; pos.vx = pos.vy = 0;
       paint();
       sync();
       run();
@@ -192,7 +194,7 @@ export function createLoop({ root, cursor, act }) {
       delete cursor.dataset.down;
       sync();
     },
-    // A mouse passing over the window: the tour waits where it is, so nothing moves under the pointer
+    // A mouse moving over a control: the tour waits a moment, so the control does not slip away from under the pointer
     hold(ms) {
       hold = performance.now() + ms;
       delete cursor.dataset.on;

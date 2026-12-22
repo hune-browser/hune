@@ -46,12 +46,12 @@ export const spaces = [
 ];
 
 export const captions = {
-  space: { title: 'Spaces', text: 'One for work, one for the rest. Each keeps its own tabs and its own colour.', proof: 'hune-spaces/index.ts' },
+  space: { title: 'Spaces', text: 'One for work, one for the rest. Each keeps its own tabs and colour, and can keep its own sign-ins.', proof: 'hune-spaces/index.ts' },
   colour: { title: 'Colour', text: 'Pick a colour in the space card and the whole window takes it.', proof: 'hune-spaces/dialog.ts, theme/sidebar.css' },
   drag: { title: 'Tabs', text: 'They run down the side. Drag one to where you want it.', proof: 'hune-tabs/drop.ts' },
   address: { title: 'Address bar', text: 'Finds a page you already have open. Nothing you type goes to a search engine until you press Enter.', proof: 'prefs/hune.js: browser.search.suggest.enabled false' },
   shield: { title: 'Trackers', text: 'Strict tracking protection is on from the start. The shield counts what it stopped.', proof: 'prefs/hune.js: browser.contentblocking.category strict; hune-site/index.ts' },
   sleep: { title: 'Sleeping tabs', text: 'Idle tabs fall asleep after the delay you set and give their memory back. A click wakes them.', proof: 'hune-tabs/sleep.ts, pages/settings.js' },
-  compact: { title: 'Compact mode', text: 'The tabs step aside and the page takes the room. Reach for the edge and they slide back.', proof: 'theme/compact.css, hune-theme/peek.ts' },
+  compact: { title: 'Compact mode', text: 'Ctrl+B, and the tabs step aside for the page. Reach for the edge and they slide back.', proof: 'theme/compact.css, hune-theme/peek.ts' },
   night: { title: 'Day and night', text: 'Light sand by day, a dark desert after sunset. Every screen is drawn for both.', proof: 'theme/tokens.css' },
 };

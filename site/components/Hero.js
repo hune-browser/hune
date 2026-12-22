@@ -154,7 +154,7 @@ export function Hero() {
                 <p className="lede" data-reveal>An open-source browser built on Gecko, the engine behind Firefox. Idle tabs sleep, and trackers are blocked from the first page.</p>
                 <div className="status" data-reveal>
                   <div className="ctas">
-                    <PlatformButtons small />
+                    <PlatformButtons small only="windows" />
                     <a className="btn btn-small btn-text" href={repo}>Read the code
                       <svg className="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 11.5 11.5 4.5M5.75 4.5h5.75v5.75" /></svg>
                     </a>

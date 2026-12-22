@@ -272,6 +272,7 @@
 .ld-cursor[data-down] i { transform: none; transition-duration: .22s; }
 @media (pointer: coarse) { .ld-cursor svg { display: none; } .ld-cursor[data-on] i { transform: none; } .ld-cursor[data-down] i { transform: scale(.72); } }
 
+@keyframes ld-fade { from { opacity: 0; } }
 @keyframes ld-open { from { clip-path: var(--from); } to { clip-path: inset(0 round 12px); } }
 @keyframes ld-leave { to { transform: translate3d(var(--tx), var(--ty), 0); } }
 @keyframes ld-come { from { opacity: 0; transform: translate3d(var(--ex), var(--ey), 0); } }
@@ -334,8 +335,11 @@ html:not(.js) :is(.ld-chips, .ld-alone) { display: none; }
   .ld-cap p { min-height: 4.35em; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ld *, .ld *::before, .ld *::after, .ld-stage { animation: none !important; transition: none !important; }
-  .ld-alone, .lp[data-out], .ld-cursor, .ld-guard circle { display: none; }
+  /* Nothing travels: a page, a caption or a panel fades in where it stands, and the colours blend */
+  .ld *, .ld *::before, .ld *::after { animation: none !important; transition: none !important; }
+  .ld .lp[data-in], .ld .ld-cap, .ld .ld-pop, .ld .ld-options { animation: ld-fade .45s ease-out !important; }
+  .ld .ld-stage { transition: --ldc .6s ease-out !important; }
+  .ld-cursor, .ld-guard circle { display: none; }
 }
 
 /* The promo video (PromoVideo.js): nothing until its file is there */

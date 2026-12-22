@@ -5,7 +5,6 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SplitText } from 'gsap/SplitText';
 import { useGSAP } from '@gsap/react';
-import { scroller } from '../SmoothScroll';
 
 gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText);
 
@@ -101,9 +100,9 @@ export function Motion({ children }) {
             scrollTrigger: { trigger: '.m-dawn', start: 'top 35%', once: true },
           });
 
-          // What it looks like: the heading, the list and the stage settle in as they come into view
-          gsap.set('.ld-head > *, .m-show-title, .m-show-item, .m-show-stage, .m-show-note', { y: 28, autoAlpha: 0 });
-          ScrollTrigger.batch('.ld-head > *, .m-show-title, .m-show-item, .m-show-stage, .m-show-note', {
+          // Try it: the heading settles in as it comes into view
+          gsap.set('.ld-head > *', { y: 28, autoAlpha: 0 });
+          ScrollTrigger.batch('.ld-head > *', {
             start: 'top 90%', once: true,
             onEnter: (els) => gsap.to(els, { y: 0, autoAlpha: 1, duration: 1.1, stagger: 0.08, ease: 'expo.out' }),
           });
@@ -113,39 +112,6 @@ export function Motion({ children }) {
         document.documentElement.classList.remove('anim-pending');
 
         return () => { delete nav.dataset.hidden; };
-      });
-
-      // What it looks like, on a wide screen: the stage is pinned (sections.css) and the scroll through it picks the
-      // active feature. Each one has an equal share; its bar in the list fills with the scroll, and its capture takes the stage.
-      mm.add('(prefers-reduced-motion: no-preference) and (min-width: 900px)', () => {
-        const show = document.querySelector('.m-show');
-        const items = gsap.utils.toArray('.m-show-item');
-        const shots = gsap.utils.toArray('.m-show-shot');
-        const n = items.length;
-        let active = -1;
-        const update = (self) => {
-          const at = self.progress * n;
-          const i = Math.min(n - 1, Math.floor(at));
-          items.forEach((el, j) => el.style.setProperty('--p', j < i ? 1 : j > i ? 0 : Math.min(1, at - i)));
-          if (i === active) return;
-          active = i;
-          for (const list of [items, shots]) list.forEach((el, j) => { el.dataset.state = j < i ? 'before' : j === i ? 'on' : 'after'; });
-        };
-        const st = ScrollTrigger.create({ trigger: show, start: 'top top', end: 'bottom bottom', onUpdate: update, onRefresh: update });
-        // A click on a feature scrolls to its share
-        const onClick = (e) => {
-          const item = e.target.closest('.m-show-item');
-          if (!item) return;
-          const y = st.start + ((+item.dataset.i + 0.2) / n) * (st.end - st.start);
-          if (scroller.lenis) scroller.lenis.scrollTo(y, { duration: 1.2 });
-          else scrollTo({ top: y, behavior: 'smooth' });
-        };
-        show.addEventListener('click', onClick);
-        return () => {
-          show.removeEventListener('click', onClick);
-          items.forEach((el, j) => { el.style.removeProperty('--p'); el.dataset.state = j ? 'after' : 'on'; });
-          shots.forEach((el, j) => { el.dataset.state = j ? 'after' : 'on'; });
-        };
       });
 
       document.fonts?.ready.then(() => ScrollTrigger.refresh());

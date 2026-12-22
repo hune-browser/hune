@@ -8,10 +8,10 @@ import { Page } from '../demo/Pages';
 import { initial, MAX_TABS, reduce, slotOf, suggest } from '../demo/state';
 
 // The live preview: Hune's window drawn in HTML, CSS and SVG with the browser's own colours and sizes. Left alone, a cursor
-// tours it (demo/loop.js); a click, a tap or a key takes over at once, and the tour comes back after QUIET ms without one.
-// With reduced motion there is no tour and every change is immediate. Without JavaScript the window simply shows, still.
-const QUIET = 9000;
-const HOLD = 1400;
+// tours it (demo/loop.js) from the moment it comes into view; a click, a tap or a key takes over at once, and the tour comes
+// back after QUIET ms without one. With reduced motion the scenes still follow each other, with no cursor and no travel. Without JavaScript the window simply shows, still.
+const QUIET = 7000;
+const HOLD = 700;
 
 const Icon = ({ d, className }) => <svg className={className} viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
 const I = {
@@ -61,12 +61,11 @@ export function LiveDemo() {
   const [s, send] = useReducer(reduce, undefined, initial);
   const [siteNight, setSiteNight] = useState(false);
   const [tour, setTour] = useState('idle'); // idle | on | off (the visitor has it) | paused (by its button)
-  const [calm, setCalm] = useState(false);
   const root = useRef(null), stage = useRef(null), cursor = useRef(null), field = useRef(null), win = useRef(null);
   const loop = useRef(null), drag = useRef(null), quiet = useRef(0), settle = useRef(0);
   const now = useRef({});
   const night = s.mode ? s.mode === 'night' : siteNight;
-  now.current = { s, night, siteNight, tour, calm };
+  now.current = { ...now.current, s, night, siteNight, tour };
 
   const sp = s.spaces[s.space];
   const cur = sp.tabs.find((t) => t.id === sp.cur) || null;
@@ -154,7 +153,7 @@ export function LiveDemo() {
   // The visitor takes over. The tour comes back once they have been still for a while, unless they are still in the window
   // with the keyboard, or have paused it.
   const take = useCallback((e) => {
-    if (now.current.calm || e?.target?.closest?.('[data-play]')) return;
+    if (e?.target?.closest?.('[data-play]')) return;
     clearTimeout(quiet.current);
     if (now.current.tour === 'on') {
       loop.current?.stop();
@@ -180,19 +179,15 @@ export function LiveDemo() {
     const mo = new MutationObserver(() => { read(); send({ type: 'mode', mode: null, quiet: true }); });
     mo.observe(r, { attributes: true, attributeFilter: ['data-theme'] });
     const q = matchMedia('(prefers-reduced-motion: reduce)');
-    const l = createLoop({ root: root.current, cursor: cursor.current, act });
+    const l = createLoop({ root: root.current, cursor: cursor.current, act, calm: () => q.matches });
     loop.current = l;
-    const still = () => {
-      setCalm(q.matches);
-      now.current.calm = q.matches;
-      if (q.matches) { l.stop(); clearTimeout(quiet.current); setTour('idle'); }
-    };
+    const still = () => { now.current.calm = q.matches; delete cursor.current.dataset.on; };
     still();
     q.addEventListener('change', still);
     const io = new IntersectionObserver(([e]) => {
       l.see(e.isIntersecting);
-      if (e.isIntersecting && now.current.tour === 'idle' && !now.current.calm) { now.current.tour = 'on'; setTour('on'); l.start(); }
-    }, { threshold: 0.55 });
+      if (e.isIntersecting && now.current.tour === 'idle') { now.current.tour = 'on'; setTour('on'); l.start(); }
+    }, { threshold: 0.3 });
     io.observe(win.current);
     document.addEventListener('visibilitychange', l.sync);
     return () => {
@@ -279,14 +274,14 @@ export function LiveDemo() {
   ];
 
   return (
-    <section className="ld m-wrap" id="try" aria-labelledby="try-title">
+    <section className="ld m-wrap" id="features" aria-labelledby="try-title">
       <div className="ld-head">
         <h2 className="m-title" id="try-title">Try it right here.</h2>
         <p className="m-lede">Click a space, drag a tab, type an address.<span className="ld-alone"> Leave it alone and it shows you around.</span></p>
       </div>
 
       <div className="ld-root" ref={root} data-tour={tour} onPointerDownCapture={take} onKeyDown={onKey}
-        onPointerMove={mouse((e) => { if (tour === 'on' && (e.movementX || e.movementY)) loop.current?.hold(HOLD); })}>
+        onPointerMove={mouse((e) => { if (tour === 'on' && (e.movementX || e.movementY) && e.target.closest('button, input, li')) loop.current?.hold(HOLD); })}>
         <div className="ld-stage" ref={stage} data-mode={s.mode || undefined} style={{ '--ldc': sp.color, '--at': s.space }}>
           <div className="ld-land" aria-hidden="true">
             <span className="ld-stars" /><span className="ld-orb" />
@@ -396,12 +391,10 @@ export function LiveDemo() {
               {chips.map(([key, label, d, on, fn]) => (
                 <button key={key} type="button" data-do={key} aria-pressed={on} onClick={fn}><Icon d={d} /><span>{label}</span></button>
               ))}
-              {!calm && (
                 <button type="button" data-play aria-label={tour === 'on' ? 'Pause the tour' : 'Play the tour'} title={tour === 'on' ? 'Pause the tour' : 'Play the tour'}
                   onClick={() => { if (tour === 'on') { loop.current?.stop(); dragEnd(); clearTimeout(quiet.current); setTour('paused'); } else play(); }}>
                   <Icon d={tour === 'on' ? I.pause : I.play} /><span>{tour === 'on' ? 'Pause' : 'Play'}</span>
                 </button>
-              )}
             </div>
           </div>
         </div>
@@ -410,7 +403,7 @@ export function LiveDemo() {
           <i /><svg viewBox="0 0 24 24"><path d="M5 3.2 19.2 11l-6.3 1.7-3.3 5.9z" /></svg>
         </div>
       </div>
-      <p className="m-note ld-note">A preview drawn in this page, not the browser itself: sample sites, sample counts. Real captures are further down.</p>
+      <p className="m-note ld-note">A preview drawn in this page, not the browser itself: sample sites, sample counts. In Hune, Firefox extensions run as they are, and mods are CSS files, for its interface or for any site.</p>
     </section>
   );
 }
