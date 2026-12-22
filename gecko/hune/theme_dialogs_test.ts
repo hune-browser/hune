@@ -5,7 +5,11 @@
 // Firefox's look from Hune's (hune/qa-theme-dialogs.ts).
 
 import { assert, assertEquals } from "@std/assert";
-import { dialogFaults, type DialogMeasure } from "./qa-theme-dialogs.ts";
+import {
+  colourOf,
+  dialogFaults,
+  type DialogMeasure,
+} from "./qa-theme-dialogs.ts";
 
 const THEME = new URL("./chrome/theme/", import.meta.url);
 const read = (f: string) => Deno.readTextFileSync(new URL(f, THEME));
@@ -69,11 +73,47 @@ Deno.test("dialogs: Firefox's look is a fault, Hune's is not", () => {
   );
   assertEquals(
     dialogFaults(
-      { ...hune, boxBg: "rgb(26, 23, 32)", primaryBg: "rgb(243, 234, 223)" },
+      {
+        ...hune,
+        boxBg: "rgb(26, 23, 32)",
+        primaryBg: "rgb(243, 234, 223)",
+        overlayBg: "rgba(18, 16, 22, 0.62)",
+      },
       "night",
       true,
     ),
     [],
   );
-  assertEquals(dialogFaults(hune, "night", true).length, 2);
+  // Card, main button and veil are the day's.
+  assertEquals(dialogFaults(hune, "night", true).length, 3);
+  // A grey veil at the right opacity is still not the window's colour.
+  assertEquals(
+    dialogFaults({ ...hune, overlayBg: "rgba(0, 0, 0, 0.62)" }, "day", true)
+      .length,
+    1,
+  );
+});
+
+Deno.test("dialogs: the veil is read in both forms the browser computes", () => {
+  // As measured headless on 2026-12-22: the relative colour of dialogs.css.
+  assertEquals(colourOf("color(srgb 0.945098 0.894118 0.819608 / 0.62)"), [
+    241,
+    228,
+    209,
+    0.62,
+  ]);
+  assertEquals(colourOf("rgba(18, 16, 22, 0.62)"), [18, 16, 22, 0.62]);
+  assertEquals(colourOf("rgb(18, 16, 22)"), [18, 16, 22, 1]);
+  assertEquals(colourOf("oklch(0 0 0 / 0.5)"), null);
+  assertEquals(
+    dialogFaults(
+      {
+        ...hune,
+        overlayBg: "color(srgb 0.945098 0.894118 0.819608 / 0.62)",
+      },
+      "day",
+      true,
+    ),
+    [],
+  );
 });
