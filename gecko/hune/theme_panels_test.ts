@@ -2,7 +2,8 @@
 //
 // The inside of Firefox's panels wears Hune's design: panels.css is loaded,
 // and the QA check `theme-panels` tells Firefox's look from Hune's
-// (hune/qa-theme-panels.ts).
+// (hune/qa-theme-panels.ts). The CSS test below only finds the rules in the
+// file; what they draw is measured in the browser by theme-panels.
 
 import { assert, assertEquals } from "@std/assert";
 import {

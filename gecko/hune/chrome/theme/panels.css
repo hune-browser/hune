@@ -5,7 +5,10 @@
  * container is menus.css; here, what is in it: Hune's type, the icon on a
  * sand plate, 32 px fields and buttons, the main action in ink by day and
  * sand at night, the others neutral (never red). Part of hune.css.
- * Measured by the QA check `theme-panels` (hune/qa-theme-panels.ts).
+ * Measured by the QA check `theme-panels` (hune/qa-theme-panels.ts): a
+ * site's request, saving a password, the bookmark panel and the downloads
+ * panel. An extension's rights and the translations panel are not measured:
+ * the check would need an extension to install or a translation model.
  * Nothing here changes what a panel does or says. */
 
 /* Firefox's button and field tokens, read by its buttons (moz-button's
@@ -65,7 +68,7 @@
   height: 32px !important;
   padding: 8px !important;
   margin-inline-end: 12px !important;
-  border-radius: var(--r-sm, 8px) !important;
+  border-radius: var(--r-sm) !important;
   background-color: var(--hune-tint-sand) !important;
   fill: var(--hune-text) !important;
 }
@@ -98,6 +101,8 @@
 
 /* ------------------------------------------------- an extension's rights */
 
+/* Not measured by theme-panels (see the header). */
+
 /* The rights an extension asks for: a list in an inset, like the site
    tools' settings, instead of bare bullets. */
 :root[hune-theme] .addon-webext-perm-list {
@@ -127,7 +132,7 @@
 }
 
 :root[hune-theme] #downloadsListBox > richlistitem {
-  border-radius: var(--r-sm, 8px) !important;
+  border-radius: var(--r-sm) !important;
 }
 
 :root[hune-theme] #downloadsListBox .downloadTarget {
@@ -145,11 +150,13 @@
 }
 
 :root[hune-theme] .downloadsPanelFooterButton {
-  border-radius: var(--r-sm, 8px) !important;
+  border-radius: var(--r-sm) !important;
   font: 500 13px var(--hune-font) !important;
 }
 
 /* ------------------------------------------------- translations */
+
+/* Not measured by theme-panels (see the header). */
 
 :root[hune-theme] #full-page-translations-panel-translate-hint-action {
   border-radius: var(--hune-r-control) !important;
