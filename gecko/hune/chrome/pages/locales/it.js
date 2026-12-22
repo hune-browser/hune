@@ -1107,4 +1107,12 @@ globalThis.HuneLocales.it = {
   "If you encounter any issues, please report them on {link}.": "Se incontri problemi, segnalali nella {link}.",
   "the Report a problem page": "pagina Segnala un problema",
   "Added (changes)": "Aggiunto",
+  "New Tab": "Nuova scheda",
+  "Bookmark Selected Tabs": "Aggiungi ai segnalibri le schede selezionate",
+  "Edit Note": "Modifica nota",
+  "Move Tab": "Sposta scheda",
+  "Send Tab to Device": "Invia scheda a un dispositivo",
+  "Close Duplicate Tabs": "Chiudi schede duplicate",
+  "Open in Private Container": "Apri in un contenitore privato",
+  "Open in External Browser": "Apri in un browser esterno",
 };

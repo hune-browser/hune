@@ -1108,4 +1108,12 @@ globalThis.HuneLocales.ar = {
   "If you encounter any issues, please report them on {link}.": "إذا واجهت أي مشكلة، يرجى الإبلاغ عنها في {link}.",
   "the Report a problem page": "صفحة الإبلاغ عن مشكلة",
   "Added (changes)": "أُضيف",
+  "New Tab": "علامة تبويب جديدة",
+  "Bookmark Selected Tabs": "إضافة علامات التبويب المحددة إلى الإشارات",
+  "Edit Note": "تحرير الملاحظة",
+  "Move Tab": "نقل علامة التبويب",
+  "Send Tab to Device": "إرسال علامة التبويب إلى جهاز",
+  "Close Duplicate Tabs": "إغلاق علامات التبويب المكررة",
+  "Open in Private Container": "فتح في حاوية خاصة",
+  "Open in External Browser": "فتح في متصفح خارجي",
 };

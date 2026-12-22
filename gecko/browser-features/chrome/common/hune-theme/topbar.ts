@@ -127,8 +127,25 @@ export function opensLayoutMenu(
   return !!target.closest("#nav-bar, #TabsToolbar, #titlebar");
 }
 
+/** The sidebar button, whose right-click (or menu key) opens the same menu (#104). */
+export const SIDEBAR_BUTTON_ID = "sidebar-button";
+
+/** The sidebar button `target` is, or is inside; null for anything else. */
+export function sidebarButtonOf<
+  T extends { closest(selector: string): unknown },
+>(target: T | null): Element | null {
+  return (target?.closest(`#${SIDEBAR_BUTTON_ID}`) as Element | null) ?? null;
+}
+
 type PopupMenu = Element & {
   openPopupAtScreen(x: number, y: number, isContext: boolean): void;
+  openPopup(
+    anchor: Element,
+    position: string,
+    x: number,
+    y: number,
+    isContext: boolean,
+  ): void;
 };
 
 /**
@@ -139,11 +156,15 @@ type PopupMenu = Element & {
 function layoutMenuOnRightClick(doc: Document): () => void {
   const onContext = (e: Event) => {
     const ev = e as MouseEvent;
-    if (!opensLayoutMenu(ev.target as Element | null)) return;
+    const button = sidebarButtonOf(ev.target as Element | null);
+    if (!button && !opensLayoutMenu(ev.target as Element | null)) return;
     ev.preventDefault();
     ev.stopPropagation();
     const menu = doc.getElementById(LAYOUT_MENU_ID) as PopupMenu | null;
-    menu?.openPopupAtScreen(ev.screenX, ev.screenY, true);
+    // On the button the menu hangs under it, for the mouse and for the
+    // menu key alike; elsewhere it opens at the pointer.
+    if (button) menu?.openPopup(button, "after_start", 0, 0, true);
+    else menu?.openPopupAtScreen(ev.screenX, ev.screenY, true);
   };
   // A right mouse-up on the draggable titlebar is what Windows turns into
   // its system menu: take it first.

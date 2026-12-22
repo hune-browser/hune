@@ -1108,4 +1108,12 @@ globalThis.HuneLocales.hi = {
   "If you encounter any issues, please report them on {link}.": "कोई समस्या आए तो उसे {link} पर बताएं।",
   "the Report a problem page": "समस्या की रिपोर्ट करें पेज",
   "Added (changes)": "जोड़ा गया",
+  "New Tab": "नया टैब",
+  "Bookmark Selected Tabs": "चुने हुए टैब बुकमार्क करें",
+  "Edit Note": "नोट संपादित करें",
+  "Move Tab": "टैब ले जाएँ",
+  "Send Tab to Device": "टैब को डिवाइस पर भेजें",
+  "Close Duplicate Tabs": "डुप्लिकेट टैब बंद करें",
+  "Open in Private Container": "निजी कंटेनर में खोलें",
+  "Open in External Browser": "बाहरी ब्राउज़र में खोलें",
 };

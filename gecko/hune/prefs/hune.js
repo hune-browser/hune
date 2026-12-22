@@ -543,8 +543,11 @@ pref("hune.glance.modifier", "alt");
 // ids, comma separated. By default the ones most people never use: e-mail
 // a file, desktop background, send to device, the AI "smart" entries and
 // the mini window; and the ones Hune does another way: containers (a space
-// keeps its own), select all tabs, bookmark tab (the star).
-pref("hune.menus.hidden", "context_reopenInContainer,context-openlinkinusercontext-menu,context_selectAllTabs,context_bookmarkTab,context-sendimage,context-sendvideo,context-sendaudio,context-setDesktopBackground,context-sendlinktodevice,context-sendpagetodevice,context-openlinksmartwindow,context-create-aitab,context_createAITab,context-use-mini-window,context-inspect-a11y,use-relay-mask,context_askChat,context_askChatSummarize");
+// keeps its own), select all tabs, bookmark tab (the star). The tab menu keeps
+// four groups (hune-theme/controller.ts TAB_MENU_GROUPS) and hides the rest
+// (#104): new tab, bookmark selected, notes, move, send, share, close
+// duplicates, private container, external browser.
+pref("hune.menus.hidden", "context_reopenInContainer,context-openlinkinusercontext-menu,context_selectAllTabs,context_bookmarkTab,context-sendimage,context-sendvideo,context-sendaudio,context-setDesktopBackground,context-sendlinktodevice,context-sendpagetodevice,context-openlinksmartwindow,context-create-aitab,context_createAITab,context-use-mini-window,context-inspect-a11y,use-relay-mask,context_askChat,context_askChatSummarize,context_openANewTab,context_bookmarkSelectedTabs,context_addNote,context_editNote,context_moveTabOptions,context_sendTabToDevice,context_shareSelectedTabs,context_closeDuplicateTabs,context_toggleToPrivateContainer,context_openInExternalBrowser");
 
 // Space snapshots (right click the space's name): addresses and titles of a
 // space's tabs, at most five per space, kept in the profile. JSON.

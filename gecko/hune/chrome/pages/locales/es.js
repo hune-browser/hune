@@ -1109,4 +1109,12 @@ globalThis.HuneLocales.es = {
   "If you encounter any issues, please report them on {link}.": "Si encuentras algún problema, infórmalo en {link}.",
   "the Report a problem page": "la página Informar de un problema",
   "Added (changes)": "Añadido",
+  "New Tab": "Nueva pestaña",
+  "Bookmark Selected Tabs": "Añadir pestañas seleccionadas a marcadores",
+  "Edit Note": "Editar nota",
+  "Move Tab": "Mover pestaña",
+  "Send Tab to Device": "Enviar pestaña a un dispositivo",
+  "Close Duplicate Tabs": "Cerrar pestañas duplicadas",
+  "Open in Private Container": "Abrir en un contenedor privado",
+  "Open in External Browser": "Abrir en un navegador externo",
 };

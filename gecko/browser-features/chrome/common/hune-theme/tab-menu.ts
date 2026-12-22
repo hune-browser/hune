@@ -8,9 +8,16 @@
 // (controller.ts tabMenuHidden). Firefox leaves the last two shown, and
 // enabled, whatever the state (CI run 47694124526), so the counts are read
 // here. The items that do not apply get hune-hide, which sidebar.css
-// hides, so Firefox's own hidden states stay its own.
+// hides, so Firefox's own hidden states stay its own. The menu is in four
+// groups (#104, controller.ts TAB_MENU_GROUPS); what no group names is
+// hidden by default (hune.menus.hidden).
 
-import { tabMenuHidden } from "./controller.ts";
+import {
+  TAB_MENU_KEYS,
+  TAB_SEPARATOR_PREFIX,
+  tabMenuHidden,
+  tabMenuOrder,
+} from "./controller.ts";
 
 /** The attribute that hides a tab menu item that does not apply. */
 export const HIDE_ATTR = "hune-hide";
@@ -31,8 +38,34 @@ export function tabMenuByContext(
     TabContextMenu: { contextTab: Element | null };
     SessionStore: { getClosedTabCountForWindow(w: Window): number };
   };
+  const separators = new Map<string, Element>();
+  const separator = (id: string) => {
+    let el = separators.get(id);
+    if (!el) {
+      el = doc.createXULElement("menuseparator");
+      el.id = id;
+      separators.set(id, el);
+    }
+    return el;
+  };
+  // Hune's own entries are added by listeners on the menu itself: this one
+  // listens on the document, after them, so they are placed on the first
+  // opening too.
   const onShowing = (e: Event) => {
     if (e.target !== menu) return;
+    const order = tabMenuOrder(Array.from(menu.children, (c) => c.id));
+    menu.prepend(
+      ...order.flatMap((id) => {
+        const el = id.startsWith(TAB_SEPARATOR_PREFIX)
+          ? separator(id)
+          : menu.querySelector(`:scope > #${id}`);
+        return el ? [el] : [];
+      }),
+    );
+    for (const [id, key] of Object.entries(TAB_MENU_KEYS)) {
+      const el = menu.querySelector(`:scope > #${id}`);
+      if (el && el.getAttribute("key") !== key) el.setAttribute("key", key);
+    }
     // Firefox loads the menu's strings (browser/tabContextMenu.ftl) on the
     // first pointer or focus event in the tab strip; a menu opened any other
     // way would show the entries Firefox relabels blank. Once is enough.
@@ -68,9 +101,10 @@ export function tabMenuByContext(
       previous.setAttribute(HIDE_ATTR, "separator");
     }
   };
-  menu.addEventListener("popupshowing", onShowing);
+  doc.addEventListener("popupshowing", onShowing);
   return () => {
-    menu.removeEventListener("popupshowing", onShowing);
+    doc.removeEventListener("popupshowing", onShowing);
+    for (const el of separators.values()) el.remove();
     for (const el of menu.querySelectorAll(`[${HIDE_ATTR}]`)) {
       el.removeAttribute(HIDE_ATTR);
     }

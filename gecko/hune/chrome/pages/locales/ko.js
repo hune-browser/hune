@@ -1102,4 +1102,12 @@ globalThis.HuneLocales.ko = {
   "If you encounter any issues, please report them on {link}.": "문제가 발생하면 {link}에서 알려 주세요.",
   "the Report a problem page": "문제 신고 페이지",
   "Added (changes)": "추가됨",
+  "New Tab": "새 탭",
+  "Bookmark Selected Tabs": "선택한 탭 북마크",
+  "Edit Note": "메모 편집",
+  "Move Tab": "탭 이동",
+  "Send Tab to Device": "탭을 기기로 보내기",
+  "Close Duplicate Tabs": "중복 탭 닫기",
+  "Open in Private Container": "비공개 컨테이너에서 열기",
+  "Open in External Browser": "외부 브라우저에서 열기",
 };

@@ -63,6 +63,7 @@ import {
 } from "./editor.ts";
 import {
   awakeTabMenu,
+  copyLinkTabMenu,
   type FolderEntry,
   folderMenu,
   folderTabMenu,
@@ -852,6 +853,18 @@ export default class HuneTabs extends NoraComponentBase {
       set: (on) => setTabsAwake(contextTabs().filter((t) => !t.pinned), on),
     });
 
+    const removeCopyItem = copyLinkTabMenu(doc, {
+      urls: () =>
+        contextTabs().map((t) =>
+          (t as { linkedBrowser?: { currentURI?: { spec: string } } })
+            .linkedBrowser?.currentURI?.spec ?? ""
+        ),
+      copy: (text) =>
+        Cc["@mozilla.org/widget/clipboardhelper;1"].getService(
+          Ci.nsIClipboardHelper,
+        ).copyString(text),
+    });
+
     // ---- the panel's right-click menu: New tab and New folder first (B2)
 
     const removePanelEntries = panelMenuEntries(doc, {
@@ -884,6 +897,7 @@ export default class HuneTabs extends NoraComponentBase {
       removePanelEntries();
       removeSleepItem();
       removeAwakeItem();
+      removeCopyItem();
       strip.removeEventListener("SSTabRestoring", onRestoring);
       Services.prefs.removeObserver(AWAKE_FOLDERS_PREF, awakeObserver);
       undo.stop();

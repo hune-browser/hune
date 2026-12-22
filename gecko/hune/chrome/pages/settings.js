@@ -131,6 +131,14 @@
     ["context_createAITab", "Create Smart Page"],
     ["context_selectAllTabs", "Select All Tabs"],
     ["context_shareSelectedTabs", "Share"],
+    ["context_openANewTab", "New Tab"],
+    ["context_bookmarkSelectedTabs", "Bookmark Selected Tabs"],
+    ["context_editNote", "Edit Note"],
+    ["context_moveTabOptions", "Move Tab"],
+    ["context_sendTabToDevice", "Send Tab to Device"],
+    ["context_closeDuplicateTabs", "Close Duplicate Tabs"],
+    ["context_toggleToPrivateContainer", "Open in Private Container"],
+    ["context_openInExternalBrowser", "Open in External Browser"],
   ];
 
   // Sections of the nav, each its own page at hune://settings/<id>
