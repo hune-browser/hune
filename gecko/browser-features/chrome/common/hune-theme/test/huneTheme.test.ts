@@ -193,6 +193,11 @@ function testUrlbarAlignAndWidth(): void {
     "/café",
     "a path is shown decoded",
   );
+  assertEquals(
+    addressParts("http://127.0.0.1:47813/")?.host,
+    "127.0.0.1:47813",
+    "the port stays: it tells two local servers apart",
+  );
   assertEquals(addressParts("about:newtab"), null, "nothing on about:");
 }
 

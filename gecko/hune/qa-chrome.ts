@@ -1443,7 +1443,8 @@ export async function checkLongAddress(
       const rest = await m.executeScript(MEASURE) as Seen;
       d.sidebarRest = rest;
       if (
-        rest.host !== "127.0.0.1" || !rest.path?.startsWith("/a/very/long") ||
+        !rest.host?.startsWith("127.0.0.1") ||
+        !rest.path?.startsWith("/a/very/long") ||
         rest.text?.includes("?") || !rest.label || !rest.input
       ) {
         bad("the sidebar field does not show the domain and path label", rest);
@@ -1491,7 +1492,7 @@ export async function checkLongAddress(
       if (!narrow.input || narrow.input.w < 100) {
         bad("a 600 px window leaves under 100 px for the address", narrow);
       }
-      if (narrow.host !== "127.0.0.1" || narrow.text?.includes("?")) {
+      if (!narrow.host?.startsWith("127.0.0.1") || narrow.text?.includes("?")) {
         bad(
           "the top bar's field does not show the domain and path at rest",
           narrow,

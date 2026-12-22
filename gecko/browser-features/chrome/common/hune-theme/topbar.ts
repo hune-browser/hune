@@ -62,7 +62,8 @@ export function addressParts(spec: string): AddressParts | null {
   } catch {
     // A path that is not valid UTF-8 stays as written.
   }
-  return { scheme: u.protocol === "http:" ? "http://" : "", host, path };
+  const shown = u.port ? `${host}:${u.port}` : host;
+  return { scheme: u.protocol === "http:" ? "http://" : "", host: shown, path };
 }
 
 export const DOMAIN_ID = "hune-urlbar-domain";
