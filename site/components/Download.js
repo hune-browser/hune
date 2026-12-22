@@ -22,14 +22,15 @@ export function DownloadButton({ small = false, className = '', onClick }) {
 
 // One download button per desktop OS. macOS and Linux builds are not published yet:
 // their buttons are shown greyed out and cannot be clicked until their files are there.
-export function PlatformButtons({ small = false }) {
+// `only` keeps a single one (the hero shows Windows alone).
+export function PlatformButtons({ small = false, only }) {
   const { href, disabled } = downloadAction();
   if (disabled || !href) return <DownloadButton small={small} />;
   const platforms = [
     { id: 'windows', label: 'Windows', href },
     { id: 'macos', label: 'macOS', disabled: true },
     { id: 'linux', label: 'Linux', disabled: true },
-  ];
+  ].filter((p) => !only || p.id === only);
   return (
     <div className="platforms">
       {platforms.map(({ id, label, href, disabled }) => {
