@@ -1237,6 +1237,72 @@
 
 #hune-space-card .hsc-own strong { font-weight: 600; }
 
+/* Editing: which cookies the space uses, said, not a choice (UX 14-5). */
+#hune-space-card .hsc-own-read { padding-inline-start: 14px; }
+
+/* UX 14-1: "Signed in from Work · Open there", first in the list under a
+   sign-in field (hune-spaces/signin-ui.ts), "Don't offer for this site"
+   under it. The list's own rows follow, unchanged. */
+#hune-signin-offer {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 4px 0;
+  border-block-end: 1px solid var(--hune-line, var(--line));
+  font: 400 var(--t-ui)/var(--l-ui, 20px) var(--hune-font);
+}
+
+#hune-signin-offer button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+#hune-signin-offer .hune-signin-go {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: var(--r-sm);
+}
+
+#hune-signin-offer .hune-signin-go:hover { background: var(--hune-hover); }
+
+#hune-signin-offer .hune-signin-dot {
+  width: 8px;
+  height: 8px;
+  margin-inline: 4px;
+  border-radius: 50%;
+  background: var(--dot, currentColor);
+  flex: none;
+}
+
+#hune-signin-offer .hune-signin-where { flex: 1; }
+
+#hune-signin-offer .hune-signin-open {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+#hune-signin-offer .hune-signin-never {
+  padding: 0 10px 6px 34px;
+  color: var(--hune-muted);
+  font-size: 11px;
+}
+
+#hune-signin-offer .hune-signin-never:hover {
+  color: var(--hune-text);
+  text-decoration: underline;
+}
+
+#hune-signin-offer button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
 #hune-space-card .hsc-hint {
   font-size: 12px;
   color: var(--hune-muted);

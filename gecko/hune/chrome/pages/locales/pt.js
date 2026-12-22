@@ -210,6 +210,16 @@ globalThis.HuneLocales.pt = {
   "Customise this page": "Personalizar esta página",
   "Duplicate Tab": "Duplicar aba",
   "Each new space has its own cookies": "Cada novo espaço tem seus próprios cookies",
+  "Offer the space where I'm already signed in":
+    "Sugerir o espaço onde já iniciei sessão",
+  "In the list under a sign-in field, in spaces with their own cookies. Hune keeps only the site and the space, on this device.":
+    "Na lista sob um campo de início de sessão, nos espaços com cookies próprios. O Hune guarda apenas o site e o espaço, neste dispositivo.",
+  "Sites not offered":
+    "Sites não sugeridos",
+  "The sites where you chose “Don't offer for this site”.":
+    "Os sites onde escolheu «Não sugerir para este site».",
+  "Offer again":
+    "Sugerir de novo",
   "Email Image…": "Enviar imagem por e-mail…",
   "Fog": "Neblina",
   "Folded folders sleep": "Pastas recolhidas entram em repouso",

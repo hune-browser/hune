@@ -209,6 +209,16 @@ globalThis.HuneLocales.ja = {
   "Customise this page": "このページをカスタマイズ",
   "Duplicate Tab": "タブを複製",
   "Each new space has its own cookies": "新しいスペースごとに個別の Cookie を使用",
+  "Offer the space where I'm already signed in":
+    "すでにログインしているスペースを提案する",
+  "In the list under a sign-in field, in spaces with their own cookies. Hune keeps only the site and the space, on this device.":
+    "ログイン欄の下のリストで、専用の Cookie を持つスペースのみ。Hune はサイトとスペースだけをこのデバイスに保存します。",
+  "Sites not offered":
+    "提案しないサイト",
+  "The sites where you chose “Don't offer for this site”.":
+    "「このサイトでは表示しない」を選んだサイト。",
+  "Offer again":
+    "再び提案する",
   "Email Image…": "画像をメールで送信…",
   "Fog": "霧",
   "Folded folders sleep": "折りたたんだフォルダーをスリープ",

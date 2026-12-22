@@ -210,6 +210,16 @@ globalThis.HuneLocales.ar = {
   "Customise this page": "تخصيص هذه الصفحة",
   "Duplicate Tab": "تكرار علامة التبويب",
   "Each new space has its own cookies": "لكل مساحة جديدة ملفات تعريف ارتباط خاصة بها",
+  "Offer the space where I'm already signed in":
+    "اقتراح المساحة التي سجّلت الدخول فيها",
+  "In the list under a sign-in field, in spaces with their own cookies. Hune keeps only the site and the space, on this device.":
+    "في القائمة أسفل حقل تسجيل الدخول، في المساحات التي لها ملفات تعريف ارتباط خاصة. يحتفظ Hune بالموقع والمساحة فقط، على هذا الجهاز.",
+  "Sites not offered":
+    "مواقع لا تُقترح",
+  "The sites where you chose “Don't offer for this site”.":
+    "المواقع التي اخترت لها «لا تقترح لهذا الموقع».",
+  "Offer again":
+    "الاقتراح مجددًا",
   "Email Image…": "إرسال الصورة بالبريد الإلكتروني…",
   "Fog": "ضباب",
   "Folded folders sleep": "المجلدات المطوية تدخل وضع السكون",

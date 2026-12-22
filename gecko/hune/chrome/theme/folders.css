@@ -947,7 +947,8 @@
 
 /* "Closed - Undo" (hune-tabs/undo.ts): a small toast at the bottom right
    of the page card, in the popups' surface, day and night. */
-#hune-undo-toast {
+#hune-undo-toast,
+#hune-signin-toast {
   position: fixed;
   z-index: var(--z-toast, 40);
   inset-block-end: calc(var(--hune-gap, 8px) + var(--s-4));
@@ -966,14 +967,16 @@
   animation: hune-undo-in var(--dur) var(--hune-ease-wind) both;
 }
 
-#hune-undo-toast.closing {
+#hune-undo-toast.closing,
+#hune-signin-toast.closing {
   animation: hune-undo-out var(--dur-fast) var(--hune-ease-soft) both;
 }
 
 @keyframes hune-undo-in { from { opacity: 0; transform: translateY(8px); } }
 @keyframes hune-undo-out { to { opacity: 0; transform: translateY(4px); } }
 
-#hune-undo-toast .hune-undo-button {
+#hune-undo-toast .hune-undo-button,
+#hune-signin-toast .hune-undo-button {
   appearance: none;
   height: var(--h-sm);
   padding: 0 var(--s-3);
@@ -984,18 +987,22 @@
   font: 600 var(--t-ui)/1 var(--hune-font);
 }
 
-#hune-undo-toast .hune-undo-button:hover {
+#hune-undo-toast .hune-undo-button:hover,
+#hune-signin-toast .hune-undo-button:hover {
   background: var(--hune-hover);
 }
 
-#hune-undo-toast .hune-undo-button:focus-visible {
+#hune-undo-toast .hune-undo-button:focus-visible,
+#hune-signin-toast .hune-undo-button:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
 
 @media (prefers-reduced-motion: reduce) {
   #hune-undo-toast,
-  #hune-undo-toast.closing {
+  #hune-undo-toast.closing,
+  #hune-signin-toast,
+  #hune-signin-toast.closing {
     animation: none;
   }
 }

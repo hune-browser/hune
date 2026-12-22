@@ -209,6 +209,16 @@ globalThis.HuneLocales.zh = {
   "Customise this page": "自定义此页面",
   "Duplicate Tab": "复制标签页",
   "Each new space has its own cookies": "每个新空间都有独立的 Cookie",
+  "Offer the space where I'm already signed in":
+    "提示我已登录的空间",
+  "In the list under a sign-in field, in spaces with their own cookies. Hune keeps only the site and the space, on this device.":
+    "在登录字段下方的列表中，仅限拥有独立 Cookie 的空间。Hune 只在本设备上记录网站和空间。",
+  "Sites not offered":
+    "不提示的网站",
+  "The sites where you chose “Don't offer for this site”.":
+    "您选择了“不再为此网站提示”的网站。",
+  "Offer again":
+    "重新提示",
   "Email Image…": "通过邮件发送图片…",
   "Fog": "雾",
   "Folded folders sleep": "折叠的文件夹进入休眠",

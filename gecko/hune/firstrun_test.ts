@@ -1273,7 +1273,7 @@ Deno.test("Arc: imported spaces and the tour's spaces merge, and the imported ta
   f.win.gBrowserInit.delayedStartupFinished = true;
   f.observers.get("browser-delayed-startup-finished")?.(f.win);
   assertEquals(f.events, [
-    `${SPACES_EVENT} ["Personal","Work","Home"]`,
+    `${SPACES_EVENT} {"names":["Personal","Work","Home"],"shared":["Home"]}`,
   ]);
   assertEquals(f.added, ["https://arc.example/"]);
   assertEquals(JSON.parse(f.prefs.get(seenPref) ?? "[]"), ["k-old", "k-home"]);
@@ -1338,7 +1338,7 @@ Deno.test("Arc: importing into existing spaces adds only the missing ones, never
     },
   ], { append: true, seenPref });
   assertEquals(f.events, [
-    `${SPACES_EVENT} {"append":true,"names":["ArcOnly"]}`,
+    `${SPACES_EVENT} {"append":true,"names":["ArcOnly"],"shared":["ArcOnly"]}`,
   ]);
   const looks = JSON.parse(f.prefs.get(LOOKS_PREF) ?? "{}");
   assertEquals(looks.w1, undefined, "the existing space keeps its look");
@@ -1475,7 +1475,7 @@ Deno.test("import: Arc then Zen then a second Zen profile, before the window ope
   f.win.gBrowserInit.delayedStartupFinished = true;
   f.observers.get("browser-delayed-startup-finished")?.(f.win);
   assertEquals(f.events, [
-    `${SPACES_EVENT} {"append":true,"names":["Alpha","Home"]}`,
+    `${SPACES_EVENT} {"append":true,"names":["Alpha","Home"],"shared":["Alpha","Home"]}`,
   ]);
   assertEquals(f.added, [
     "https://arc.example/",
@@ -1546,7 +1546,7 @@ Deno.test("Arc: two imports before the window opened keep both lists of tabs, wi
   f.win.gBrowserInit.delayedStartupFinished = true;
   f.observers.get("browser-delayed-startup-finished")?.(f.win);
   assertEquals(f.events, [
-    `${SPACES_EVENT} {"append":true,"names":["Alpha","Beta"]}`,
+    `${SPACES_EVENT} {"append":true,"names":["Alpha","Beta"],"shared":["Alpha","Beta"]}`,
   ]);
   assertEquals(f.added, [
     "https://one.example/",
@@ -1598,15 +1598,22 @@ Deno.test("hune-spaces: the plan of the tour's spaces and of appended spaces", (
     create: [],
     select: null,
   });
-  // The event: a plain list, or { append: true, names }.
+  // The event: a plain list, or { append, names, shared }.
   assertEquals(parseSetupEvent('["Personal","Work",""]'), {
     names: ["Personal", "Work"],
     append: false,
+    shared: [],
   });
   assertEquals(parseSetupEvent('{"append":true,"names":["Arc"]}'), {
     names: ["Arc"],
     append: true,
+    shared: [],
   });
+  // UX 14-5: the spaces that receive imported tabs keep the shared cookies.
+  assertEquals(
+    parseSetupEvent('{"names":["Personal","Zen"],"shared":["Zen"]}'),
+    { names: ["Personal", "Zen"], append: false, shared: ["Zen"] },
+  );
   assertEquals(parseSetupEvent('{"names":["Arc"]}')?.append, false);
   assertEquals(
     parseSetupEvent('["a","b","c","d","e","f","g"]')?.names.length,
@@ -1950,8 +1957,10 @@ Deno.test("import: two imports over six spaces, then the tour's spaces: every ta
   f.win.gBrowserInit.delayedStartupFinished = true;
   f.observers.get("browser-delayed-startup-finished")?.(f.win);
   assertEquals(f.events.length, 1);
-  const names = JSON.parse(f.events[0].slice(f.events[0].indexOf(" ") + 1));
-  assertEquals(names, ["Mine", "Work", "A1", "A2", "A3", "A4"]);
+  const detail = JSON.parse(f.events[0].slice(f.events[0].indexOf(" ") + 1));
+  assertEquals(detail.names, ["Mine", "Work", "A1", "A2", "A3", "A4"]);
+  // UX 14-5: the spaces that receive imported tabs keep the shared cookies.
+  assertEquals(detail.shared, ["A1", "A4"]);
   assertEquals(
     f.added.sort(),
     [

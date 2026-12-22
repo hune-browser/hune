@@ -890,6 +890,30 @@
 #hune-site-section .hune-site-remove:hover { background-color: var(--press); }
 #hune-site-section .hune-site-remove:hover::before { background-color: var(--text); }
 
+/* UX 14-4: where else the site is signed in, with "Open in Work". */
+#hune-site-section .hune-site-signin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding-inline-end: 8px;
+}
+#hune-site-section .hune-site-signin[hidden] { display: none; }
+#hune-site-section .hune-site-signin .hune-site-title { flex-basis: 100%; }
+#hune-site-section .hune-site-signin-text {
+  flex: 1;
+  display: grid;
+  padding-inline-start: var(--hune-site-text);
+}
+#hune-site-section .hune-site-signin-open {
+  height: var(--h-sm);
+  padding: 0 10px;
+  border-radius: var(--r-pill, 999px);
+  background: var(--hover);
+  font-size: var(--t-sm);
+}
+#hune-site-section .hune-site-signin-open:hover { background: var(--press); }
+
 #hune-site-section button:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 1px;

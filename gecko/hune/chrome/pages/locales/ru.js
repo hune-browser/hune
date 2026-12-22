@@ -210,6 +210,16 @@ globalThis.HuneLocales.ru = {
   "Customise this page": "Настроить эту страницу",
   "Duplicate Tab": "Дублировать вкладку",
   "Each new space has its own cookies": "У каждого нового пространства свои куки",
+  "Offer the space where I'm already signed in":
+    "Предлагать пространство, где я уже вошёл",
+  "In the list under a sign-in field, in spaces with their own cookies. Hune keeps only the site and the space, on this device.":
+    "В списке под полем входа, в пространствах со своими куки. Hune хранит только сайт и пространство, на этом устройстве.",
+  "Sites not offered":
+    "Сайты без предложения",
+  "The sites where you chose “Don't offer for this site”.":
+    "Сайты, для которых вы выбрали «Не предлагать для этого сайта».",
+  "Offer again":
+    "Предлагать снова",
   "Email Image…": "Отправить изображение по почте…",
   "Fog": "Туман",
   "Folded folders sleep": "Свёрнутые папки засыпают",
