@@ -1117,4 +1117,12 @@ globalThis.HuneLocales.fr = {
   "If you encounter any issues, please report them on {link}.": "Si vous rencontrez un problème, signalez-le sur {link}.",
   "the Report a problem page": "la page Signaler un problème",
   "Added (changes)": "Ajouté",
+  "New Tab": "Nouvel onglet",
+  "Bookmark Selected Tabs": "Marquer les onglets sélectionnés",
+  "Edit Note": "Modifier la note",
+  "Move Tab": "Déplacer l'onglet",
+  "Send Tab to Device": "Envoyer l'onglet à un appareil",
+  "Close Duplicate Tabs": "Fermer les onglets en double",
+  "Open in Private Container": "Ouvrir dans un conteneur privé",
+  "Open in External Browser": "Ouvrir dans un navigateur externe",
 };

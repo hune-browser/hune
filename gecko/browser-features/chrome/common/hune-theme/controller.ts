@@ -268,6 +268,86 @@ export function tabMenuHidden(state: TabMenuState): string[] {
   ];
 }
 
+// Hune's own entries (hune-tabs/menus.ts, same ids: sidebar_test.ts checks).
+const TAB_ITEM_COPY = "hune-tab-copy-link";
+const TAB_ITEM_NEW = "hune-folder-tab-new";
+const TAB_ITEM_MOVE = "hune-folder-tab-move";
+const TAB_ITEM_OUT = "hune-folder-tab-out";
+const TAB_ITEM_DELETE = "hune-folder-tab-delete";
+const TAB_ITEM_SLEEP = "hune-tab-sleep";
+const TAB_ITEM_AWAKE = "hune-tab-never-sleep";
+
+/**
+ * The tab menu in four groups (#104): the everyday actions, where the tab
+ * goes, sleep, then close. Several ids at one place are the same entry for
+ * one tab and for several, or only for the tabs it fits (Firefox shows one).
+ * Whatever the groups do not name stays after them, hidden by default
+ * (hune.menus.hidden, Settings > Menus).
+ */
+export const TAB_MENU_GROUPS: readonly (readonly string[])[] = [
+  [
+    "context_reloadTab",
+    "context_reloadSelectedTabs",
+    "context_toggleMuteTab",
+    "context_toggleMuteSelectedTabs",
+    "context_playTab",
+    "context_playSelectedTabs",
+    "context_duplicateTab",
+    "context_duplicateTabs",
+    TAB_ITEM_COPY,
+  ],
+  [
+    "context_pinTab",
+    "context_unpinTab",
+    "context_pinSelectedTabs",
+    "context_unpinSelectedTabs",
+    TAB_ITEM_NEW,
+    TAB_ITEM_MOVE,
+    TAB_ITEM_OUT,
+    "context_MoveTabToOtherWorkspace",
+    "context_moveTabToSplitView",
+    "context_separateSplitView",
+    "context_reverseSplitView",
+  ],
+  [TAB_ITEM_SLEEP, TAB_ITEM_AWAKE, "hune-earlier-fold-item"],
+  [
+    "context_closeTab",
+    TAB_ITEM_DELETE,
+    "context_closeTabOptions",
+    "context_undoCloseTab",
+  ],
+];
+
+/** The id of the line between group `n` and the one before it. */
+export const TAB_SEPARATOR_PREFIX = "hune-tab-sep-";
+
+/** The keys the menu shows next to an entry (Firefox's own key elements). */
+export const TAB_MENU_KEYS: Readonly<Record<string, string>> = {
+  context_reloadTab: "key_reload",
+  context_reloadSelectedTabs: "key_reload",
+  context_toggleMuteTab: "key_toggleMute",
+  context_toggleMuteSelectedTabs: "key_toggleMute",
+  context_closeTab: "key_close",
+  context_undoCloseTab: "key_undoCloseTab",
+};
+
+/**
+ * The ids the tab menu starts with, top to bottom, out of those it holds:
+ * each group's entries in order, a separator id between two groups that
+ * have any.
+ */
+export function tabMenuOrder(present: Iterable<string>): string[] {
+  const have = new Set(present);
+  const out: string[] = [];
+  TAB_MENU_GROUPS.forEach((group, i) => {
+    const ids = group.filter((id) => have.has(id));
+    if (!ids.length) return;
+    if (out.length) out.push(`${TAB_SEPARATOR_PREFIX}${i}`);
+    out.push(...ids);
+  });
+  return out;
+}
+
 /** Where the address field sits: on top (default) or at the sidebar's head. */
 export function parseUrlbarPosition(value: unknown): "top" | "sidebar" {
   return value === "sidebar" ? "sidebar" : "top";

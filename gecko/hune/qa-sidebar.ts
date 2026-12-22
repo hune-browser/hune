@@ -13,6 +13,7 @@ import {
   pickLang,
   tr,
 } from "../browser-features/chrome/common/hune-theme/locale.ts";
+import { TAB_MENU_GROUPS } from "../browser-features/chrome/common/hune-theme/controller.ts";
 import {
   type Finding,
   finding,
@@ -696,6 +697,85 @@ export async function checkTabMenuContext(
     d.twoSpaces = spaces;
     if (!has(spaces, "context_MoveTabToOtherWorkspace")) {
       fail('two spaces: "Move to another space" is not shown', spaces);
+    }
+
+    // #104: four groups in the approved order, every other entry hidden by
+    // default and back when the user turns it on.
+    const grouped = TAB_MENU_GROUPS.flat();
+    const entries = spaces.filter((id) => !id.startsWith("hune-tab-sep-"));
+    d.entries = entries;
+    for (const id of entries) {
+      if (!grouped.includes(id)) {
+        fail(`the tab menu shows ${id}, in no group`, entries);
+      }
+    }
+    for (
+      const id of [
+        "context_reloadTab",
+        "context_toggleMuteTab",
+        "context_duplicateTab",
+        "hune-tab-copy-link",
+        "context_pinTab",
+        "hune-folder-tab-new",
+        "hune-tab-sleep",
+        "hune-tab-never-sleep",
+        "context_closeTab",
+        "context_closeTabOptions",
+        "context_undoCloseTab",
+      ]
+    ) {
+      if (!has(entries, id)) fail(`the tab menu lost ${id}`, entries);
+    }
+    const rank = entries.map((id) => grouped.indexOf(id));
+    if (rank.some((r, i) => i > 0 && r < rank[i - 1])) {
+      fail("the tab menu is not in the approved order", entries);
+    }
+    const lines = spaces.filter((id) => id.startsWith("hune-tab-sep-")).length;
+    if (lines !== 3) {
+      fail("the four groups are not set apart by three lines", spaces);
+    }
+    await setPref(m, "hune.menus.hidden", "");
+    const all = await tabMenuShown(s);
+    for (
+      const id of [
+        "context_bookmarkTab",
+        "context_selectAllTabs",
+        "context_openANewTab",
+      ]
+    ) {
+      if (!has(all, id)) fail(`${id} does not come back once shown again`, all);
+    }
+
+    // #104: the layout menu opens from the sidebar button, for the mouse and
+    // for the menu key, hung under the button.
+    for (const kind of ["mouse", "key"]) {
+      const opened = await chrome<
+        { prevented: boolean; state: string; anchored: boolean }
+      >(
+        m,
+        `return (async () => {
+           const wait = (t) => new Promise((r) => setTimeout(r, t));
+           const button = document.getElementById("sidebar-button");
+           const menu = document.getElementById("hune-layout-menu");
+           const shown = new Promise((ok) => menu.addEventListener("popupshown", ok, { once: true }));
+           const ev = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: ${
+          kind === "mouse" ? 2 : 0
+        } });
+           button.dispatchEvent(ev);
+           await Promise.race([shown, wait(3000)]);
+           const out = { prevented: ev.defaultPrevented, state: menu.state, anchored: menu.anchorNode === button };
+           menu.hidePopup();
+           await wait(300);
+           return out;
+         })();`,
+      );
+      d[`layoutMenu-${kind}`] = opened;
+      if (!opened.prevented || opened.state !== "open" || !opened.anchored) {
+        fail(
+          `the layout menu does not open from the sidebar button (${kind})`,
+          opened,
+        );
+      }
     }
   } finally {
     await quit(s);

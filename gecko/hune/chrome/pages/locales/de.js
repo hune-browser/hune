@@ -1119,4 +1119,12 @@ globalThis.HuneLocales.de = {
   "If you encounter any issues, please report them on {link}.": "Wenn Probleme auftreten, melde sie bitte auf {link}.",
   "the Report a problem page": "der Seite „Problem melden“",
   "Added (changes)": "Hinzugefügt",
+  "New Tab": "Neuer Tab",
+  "Bookmark Selected Tabs": "Ausgewählte Tabs als Lesezeichen hinzufügen",
+  "Edit Note": "Notiz bearbeiten",
+  "Move Tab": "Tab verschieben",
+  "Send Tab to Device": "Tab an Gerät senden",
+  "Close Duplicate Tabs": "Doppelte Tabs schließen",
+  "Open in Private Container": "In privatem Container öffnen",
+  "Open in External Browser": "In externem Browser öffnen",
 };

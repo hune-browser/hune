@@ -1112,4 +1112,12 @@ globalThis.HuneLocales.ja = {
   "If you encounter any issues, please report them on {link}.": "問題が発生した場合は、{link}から報告してください。",
   "the Report a problem page": "「問題を報告」ページ",
   "Added (changes)": "追加",
+  "New Tab": "新しいタブ",
+  "Bookmark Selected Tabs": "選択したタブをブックマーク",
+  "Edit Note": "メモを編集",
+  "Move Tab": "タブを移動",
+  "Send Tab to Device": "タブをデバイスに送信",
+  "Close Duplicate Tabs": "重複したタブを閉じる",
+  "Open in Private Container": "プライベートコンテナーで開く",
+  "Open in External Browser": "外部ブラウザーで開く",
 };

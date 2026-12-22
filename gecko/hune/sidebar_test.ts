@@ -22,8 +22,19 @@ import {
   MULTI_TAB_ITEMS,
   REOPEN_ITEM,
   SPACE_ITEMS,
+  TAB_MENU_GROUPS,
   tabMenuHidden,
+  tabMenuOrder,
 } from "../browser-features/chrome/common/hune-theme/controller.ts";
+import {
+  TAB_ITEM_AWAKE,
+  TAB_ITEM_COPY,
+  TAB_ITEM_DELETE,
+  TAB_ITEM_MOVE,
+  TAB_ITEM_NEW,
+  TAB_ITEM_OUT,
+  TAB_ITEM_SLEEP,
+} from "../browser-features/chrome/common/hune-tabs/menus.ts";
 import { contrast, over } from "./qa-sidebar.ts";
 
 function assertEq<T>(a: T, b: T, what: string) {
@@ -173,7 +184,7 @@ Deno.test("tab menu: its strings load however it opens, not only from the tab st
   const translate = showing.indexOf("gBrowser.translateTabContextMenu?.()");
   assertEq(translate > 0, true, "the popupshowing handler loads the strings");
   assertEq(
-    translate < showing.indexOf("menu.addEventListener"),
+    translate < showing.indexOf("doc.addEventListener"),
     true,
     "inside the handler",
   );
@@ -206,4 +217,115 @@ Deno.test("menu hover: contrast helpers (CA-26)", () => {
   const night = [0x1A, 0x17, 0x20], nightInk = [0xF3, 0xEA, 0xDF];
   assertEq(contrast(mix(dayInk, day, 0.1), day) >= 1.15, true, "day");
   assertEq(contrast(mix(nightInk, night, 0.1), night) >= 1.15, true, "night");
+});
+
+Deno.test("tab menu: what the four groups do not name is hidden by default, and can be turned back on (#104)", () => {
+  const prefs = Deno.readTextFileSync(
+    new URL("./prefs/hune.js", import.meta.url),
+  );
+  const hidden = new Set(
+    prefs.match(/pref\("hune\.menus\.hidden", "([^"]*)"\)/)![1].split(","),
+  );
+  const settings = Deno.readTextFileSync(
+    new URL("./chrome/pages/settings.js", import.meta.url),
+  );
+  const listed = new Set(
+    [
+      ...settings.slice(settings.indexOf("const TAB_MENU")).matchAll(
+        /\["(context_\w+)"/g,
+      ),
+    ]
+      .map((m) => m[1]),
+  );
+  for (const id of TAB_MENU_GROUPS.flat()) {
+    assertEq(hidden.has(id), false, `${id} is in a group, not hidden`);
+  }
+  for (
+    const id of [
+      "context_openANewTab",
+      "context_bookmarkSelectedTabs",
+      "context_addNote",
+      "context_moveTabOptions",
+      "context_sendTabToDevice",
+      "context_shareSelectedTabs",
+      "context_closeDuplicateTabs",
+      "context_toggleToPrivateContainer",
+      "context_openInExternalBrowser",
+      "context_selectAllTabs",
+      "context_bookmarkTab",
+    ]
+  ) {
+    assertEq(hidden.has(id), true, `${id} is hidden by default`);
+    assertEq(listed.has(id), true, `${id} can be turned back on in Settings`);
+  }
+});
+
+Deno.test("tab menu: the groups name Hune's entries by their real ids (#104)", () => {
+  const grouped = TAB_MENU_GROUPS.flat();
+  for (
+    const id of [
+      TAB_ITEM_COPY,
+      TAB_ITEM_NEW,
+      TAB_ITEM_MOVE,
+      TAB_ITEM_OUT,
+      TAB_ITEM_DELETE,
+      TAB_ITEM_SLEEP,
+      TAB_ITEM_AWAKE,
+    ]
+  ) assertEq(grouped.includes(id), true, `${id} is in a group`);
+});
+
+Deno.test("tab menu: the four groups in the approved order (#104)", () => {
+  assertEq(
+    tabMenuOrder(TAB_MENU_GROUPS.flat()).length,
+    TAB_MENU_GROUPS.flat().length + 3,
+    "three lines",
+  );
+  assertEq(TAB_MENU_GROUPS[0][0], "context_reloadTab", "Reload first");
+  assertEq(
+    TAB_MENU_GROUPS[3].includes("context_undoCloseTab"),
+    true,
+    "Reopen last group",
+  );
+});
+
+Deno.test("tab menu: the fold entry is in a group, Copy link hides credentials, the keys Hune set go away (#104 review)", () => {
+  assertEq(
+    TAB_MENU_GROUPS.flat().includes("hune-earlier-fold-item"),
+    true,
+    "the fold entry is named by a group",
+  );
+  const theme = Deno.readTextFileSync(
+    new URL(
+      "../browser-features/chrome/common/hune-theme/index.ts",
+      import.meta.url,
+    ),
+  );
+  assertEq(
+    theme.includes('foldItem.id = "hune-earlier-fold-item"'),
+    true,
+    "the id the group names is the one the entry has",
+  );
+  const tabs = Deno.readTextFileSync(
+    new URL(
+      "../browser-features/chrome/common/hune-tabs/index.ts",
+      import.meta.url,
+    ),
+  );
+  assertEq(
+    /copyLinkTabMenu[\s\S]{0,700}createExposableURI/.test(tabs),
+    true,
+    "Copy link goes through the exposable address",
+  );
+  const menu = Deno.readTextFileSync(
+    new URL(
+      "../browser-features/chrome/common/hune-theme/tab-menu.ts",
+      import.meta.url,
+    ),
+  );
+  assertEq(
+    /for \(const id of keyed\)[\s\S]{0,200}removeAttribute\("key"\)/.test(menu),
+    true,
+    "the keys Hune set are removed when it stops",
+  );
 });

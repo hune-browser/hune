@@ -1119,4 +1119,12 @@ globalThis.HuneLocales.ru = {
   "If you encounter any issues, please report them on {link}.": "Если возникнут проблемы, сообщите о них на {link}.",
   "the Report a problem page": "странице «Сообщить о проблеме»",
   "Added (changes)": "Добавлено",
+  "New Tab": "Новая вкладка",
+  "Bookmark Selected Tabs": "Добавить выбранные вкладки в закладки",
+  "Edit Note": "Изменить заметку",
+  "Move Tab": "Переместить вкладку",
+  "Send Tab to Device": "Отправить вкладку на устройство",
+  "Close Duplicate Tabs": "Закрыть дубликаты вкладок",
+  "Open in Private Container": "Открыть в приватном контейнере",
+  "Open in External Browser": "Открыть во внешнем браузере",
 };

@@ -21,6 +21,9 @@ import {
   SPACE_NUMBER_KEYS,
   spaceIndexForKey,
   spaceShortcut,
+  TAB_MENU_GROUPS,
+  TAB_SEPARATOR_PREFIX,
+  tabMenuOrder,
 } from "../controller.ts";
 import { pickLang, tr, trCount } from "../locale.ts";
 import {
@@ -30,6 +33,7 @@ import {
   parseUrlbarAlign,
   parseUrlbarWidth,
   placeUrlbar,
+  sidebarButtonOf,
 } from "../topbar.ts";
 import { sleepingTitle } from "../sleeping-titles.ts";
 import { faviconBox } from "../favicon.ts";
@@ -397,6 +401,53 @@ function testSpaceKeys(): void {
   assertEquals(spaceShortcut(1, true), "⌘2", "macOS");
 }
 
+function testSidebarButtonMenu(): void {
+  const inside = {
+    closest: (sel: string) => sel === "#sidebar-button" ? {} : null,
+  };
+  const outside = { closest: () => null };
+  assertEquals(sidebarButtonOf(null), null, "#104 : no target");
+  assertEquals(sidebarButtonOf(outside), null, "#104 : another button");
+  assertEquals(
+    sidebarButtonOf(inside) !== null,
+    true,
+    "#104 : the sidebar button opens the layout menu",
+  );
+}
+
+function testTabMenuOrder(): void {
+  const all = TAB_MENU_GROUPS.flat();
+  const order = tabMenuOrder(all);
+  const sep = (id: string) => id.startsWith(TAB_SEPARATOR_PREFIX);
+  assertEquals(
+    order.filter(sep).length,
+    3,
+    "#104 : four groups, three lines between them",
+  );
+  assertEquals(
+    order.filter((id) => !sep(id)).join(),
+    all.join(),
+    "#104 : the groups' order",
+  );
+  assertEquals(
+    tabMenuOrder([
+      "context_closeTab",
+      "context_reloadTab",
+      "context_bookmarkTab",
+    ])
+      .join(),
+    ["context_reloadTab", TAB_SEPARATOR_PREFIX + "3", "context_closeTab"]
+      .join(),
+    "#104 : a group with nothing in it leaves no line, unnamed entries stay out",
+  );
+  assertEquals(tabMenuOrder([]).length, 0, "#104 : an empty menu");
+  assertEquals(
+    new Set(all).size,
+    all.length,
+    "#104 : an entry is in one place only",
+  );
+}
+
 function testLayoutMenuTarget(): void {
   const el = (hits: string[]) => ({
     closest: (sel: string) =>
@@ -622,6 +673,11 @@ export async function runAllTests(): Promise<void> {
     },
     { name: "placeUrlbar stays in the card", fn: testUrlbarStaysInCard },
     { name: "CA-01 : layout menu target", fn: testLayoutMenuTarget },
+    {
+      name: "#104 : the sidebar button opens the layout menu",
+      fn: testSidebarButtonMenu,
+    },
+    { name: "#104 : the tab menu's four groups", fn: testTabMenuOrder },
     { name: "sleepingTitle", fn: testSleepingTitle },
     { name: "parseShortcuts", fn: testParseShortcuts },
     {

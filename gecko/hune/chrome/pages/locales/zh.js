@@ -1110,4 +1110,12 @@ globalThis.HuneLocales.zh = {
   "If you encounter any issues, please report them on {link}.": "如果遇到任何问题，请在{link}反馈。",
   "the Report a problem page": "“报告问题”页面",
   "Added (changes)": "新增",
+  "New Tab": "新标签页",
+  "Bookmark Selected Tabs": "为所选标签页添加书签",
+  "Edit Note": "编辑备注",
+  "Move Tab": "移动标签页",
+  "Send Tab to Device": "发送标签页到设备",
+  "Close Duplicate Tabs": "关闭重复的标签页",
+  "Open in Private Container": "在私密容器中打开",
+  "Open in External Browser": "在外部浏览器中打开",
 };
