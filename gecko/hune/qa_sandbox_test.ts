@@ -194,6 +194,10 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
   "notes.ts": { '"git"': "git" },
   "omni.ts": { "cmd": "zip or tar" },
   "qa-affected.ts": { '"git"': "reads the diff and the history" },
+  "qa-import-history.ts": {
+    "Deno.execPath()":
+      "a second deno process that only holds a lock on a fixture database",
+  },
   "package.ts": { "cmd": "build tools", '"git"': "git" },
   "perfmon.ts": {
     '"powershell"':

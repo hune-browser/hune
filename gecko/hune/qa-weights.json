@@ -54,6 +54,7 @@
   "import-progress": 8,
   "import-autofill": 8,
   "import-zen-spaces": 8,
+  "import-chromium-history": 30,
   "labels-after-toggle": 114,
   "labels-reveal": 39,
   "launcher-search": 9,

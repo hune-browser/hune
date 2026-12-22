@@ -2887,3 +2887,69 @@ Deno.test("import: a passwords file with a byte-order mark or semicolons is put 
   assertEquals(normalizePasswordCsv("").rows, 0);
   assertEquals(normalizePasswordCsv(undefined).changed, false);
 });
+
+Deno.test("qa-import-history: the three fixture states are what they claim (#76)", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const { buildHistory, FIXTURE_PAGES } = await import(
+    "./qa-import-history.ts"
+  );
+  const count = (file: string, immutable: boolean) => {
+    const url = "file:" + file.replaceAll("\\", "/") +
+      (immutable ? "?immutable=1" : "");
+    const db = new DatabaseSync(url, { readOnly: true });
+    try {
+      return Number(
+        (db.prepare("SELECT count(*) AS n FROM urls").get() as { n: number }).n,
+      );
+    } finally {
+      db.close();
+    }
+  };
+  const root = Deno.makeTempDirSync({ prefix: "hune-history-test-" });
+  const built: Awaited<ReturnType<typeof buildHistory>>[] = [];
+  try {
+    for (const kind of ["journal", "wal", "locked"] as const) {
+      const sub = path.join(root, kind);
+      const b = await buildHistory(sub, kind);
+      built.push(b);
+      const file = path.join(b.dir, "History");
+      assertEquals(count(file, true), kind === "wal" ? 0 : FIXTURE_PAGES, kind);
+      if (kind === "wal") {
+        assert(
+          Deno.statSync(file + "-wal").size > 0,
+          "the rows are in History-wal",
+        );
+        assertEquals(
+          count(file, false),
+          FIXTURE_PAGES,
+          "a reader that reads the WAL sees them",
+        );
+      }
+      if (kind === "locked") {
+        const other = new DatabaseSync(file, { timeout: 0 });
+        let busy = false;
+        try {
+          other.exec("INSERT INTO meta(key, value) VALUES ('x', 'y')");
+        } catch {
+          busy = true;
+        } finally {
+          other.close();
+        }
+        assert(busy, "another process holds the lock");
+      }
+    }
+  } finally {
+    for (const b of built) await b.release();
+    try {
+      Deno.removeSync(root, { recursive: true });
+    } catch { /* a handle may linger on Windows */ }
+  }
+});
+
+Deno.test("import.js reads a Chromium History with a -wal from a copy (#76)", () => {
+  const src = Deno.readTextFileSync(
+    new URL("./chrome/pages/import.js", import.meta.url),
+  );
+  assert(/chromiumWalHistory\(source\.key, profile\.id\)/.test(src));
+  assert(/withCopies\(dir, \["History"\]/.test(src));
+});

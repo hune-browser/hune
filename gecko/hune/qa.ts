@@ -35,6 +35,9 @@
 //               autofills the site typed most; Zen spaces, folders (one
 //               level) and essentials come in; old browsers wait behind
 //               "Show all browsers" (qa-import-structure.ts).
+//   import-chromium-history  #76: a Chromium History in rollback-journal, WAL
+//               (rows only in History-wal) and locked states imports every
+//               page (qa-import-history.ts).
 //   onboarding-fit, import-progress, import-favicons, engines-logos, engines-brands,
 //   onboarding-spaces, onboarding-language   the first launch tour and the
 //               importer (v0.9 P1): every step fits with no scroll, no
@@ -441,6 +444,7 @@ import {
   checkImportAutofill,
   checkImportZenSpaces,
 } from "./qa-import-structure.ts";
+import { checkImportChromiumHistory } from "./qa-import-history.ts";
 import { checkPacks, checkPacksDownload } from "./qa-packs.ts";
 import {
   checkPrivateFavicon,
@@ -823,6 +827,10 @@ async function main(): Promise<void> {
     await go("import-progress", (d, f) => checkImportProgress(bin, d, f));
     await go("import-autofill", (d, f) => checkImportAutofill(bin, d, f));
     await go("import-zen-spaces", (d, f) => checkImportZenSpaces(bin, d, f));
+    await go(
+      "import-chromium-history",
+      (d, f) => checkImportChromiumHistory(bin, d, f),
+    );
     await go("import-favicons", (d, f) => checkImportFavicons(bin, d, f));
     await go("rc10-import", (d, f) => checkRc10Import(bin, d, f));
     await go(
