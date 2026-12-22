@@ -282,8 +282,13 @@
        colour, the gust in dusk (violet at night), through SVG context
        properties. Firefox's illustration tells the kind: no-connection
        (the server or the network cannot be reached), security-error (a
-       certificate or a refused secure connection); the crashed tab has its
-       own. Pages without one keep the gust line alone. */
+       certificate, a refused secure connection, and every error Firefox
+       gives no illustration of its own, a refused port for one:
+       net-error-card.mjs falls back to it); the crashed tab has its own.
+       Its #main.container is only in aboutTabCrashed.xhtml: the network
+       error pages replace their body with net-error-card, whose shadow tree
+       holds .felt-privacy-container. Pages without an illustration keep
+       the gust line alone. */
     .felt-privacy-container:has(> .img-container img.no-connection)::before,
     .felt-privacy-container:has(> .img-container img[src*="security-error"])::before,
     body > #main.container::before {
