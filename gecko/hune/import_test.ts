@@ -84,6 +84,8 @@ import {
   sameSiteRedirect,
   skippedForSpaces,
   sniffImage,
+  SNSS_MAX_BYTES,
+  SNSS_MAX_COMMANDS,
   SNSS_MAX_FILES,
   snssTabs,
   summarize,
@@ -3098,9 +3100,12 @@ Deno.test("CA-03 chromium tabs: the newest complete file decides; one without it
   assertEquals(urls([{ bytes: half }, { bytes: old }]), [
     "https://old.example/",
   ]);
-  assertEquals(urls([{ bytes: null }, { bytes: old }]), [
-    "https://old.example/",
-  ]);
+  // The newest file could not be copied or is too large: an older one
+  // would bring back tabs closed since, so nothing is read.
+  assertEquals(
+    chromiumSessionTabs([{ bytes: null }, { bytes: old }], MAX_TABS).status,
+    "unreadable",
+  );
   assertEquals(
     chromiumSessionTabs([{ bytes: half }], MAX_TABS).status,
     "unreadable",
@@ -3113,10 +3118,13 @@ Deno.test("CA-03 chromium tabs: the newest complete file decides; one without it
 });
 
 Deno.test("CA-04 chromium tabs: an encrypted session says so, an unreadable one too, never an import of 0", () => {
-  for (const version of [2, 4, 5]) {
+  // command_storage_backend.cc reads 3 (clear) and 5 (encrypted with
+  // OSCrypt); 1, 2 and 4 it refuses, and so does Hune.
+  assertEquals(ok(new Snss(5).bytes()).status, "encrypted");
+  for (const version of [1, 2, 4, 6]) {
     assertEquals(
       ok(new Snss(version).bytes()).status,
-      "encrypted",
+      "unreadable",
       String(version),
     );
   }
@@ -3131,7 +3139,6 @@ Deno.test("CA-04 chromium tabs: an encrypted session says so, an unreadable one 
     chromiumSessionTabs([{ encrypted: true }, { bytes: old }], MAX_TABS).status,
     "encrypted",
   );
-  assertEquals(ok(new Snss(1).bytes()).status, "unreadable");
   assertEquals(chromiumTabsOutcome("encrypted", 0, 0).row, "encrypted");
   assertEquals(chromiumTabsOutcome("unreadable", 0, 0).row, "unreadable");
   assertEquals(chromiumTabsOutcome("none", 0, 0).row, "unreadable");
@@ -3157,37 +3164,63 @@ Deno.test("CA-04 chromium tabs: an encrypted session says so, an unreadable one 
   assert(!/report\("tabs", true, 0\)/.test(body));
 });
 
-Deno.test("CA-05 chromium tabs: the session is read from copies removed after, and no address or title is logged", () => {
-  const src = Deno.readTextFileSync(
-    new URL("./chrome/pages/import.js", import.meta.url),
-  );
-  const read = src.slice(
-    src.indexOf("async function chromiumSessionFiles("),
-    src.indexOf("async function chromiumExtensionList("),
-  );
-  // Read only inside withCopies (a temporary folder removed in its finally).
-  assert(
-    read.includes(
-      "return withCopies(clear[0].dir, clear.map((f) => f.name), async (tmp) =>",
+// CA-05 (copies removed, nothing logged) is a behaviour of the page's file
+// access: the Windows QA check import-chromium-tabs measures it (no
+// hune-import-* folder left after the import).
+
+Deno.test("chromium tabs: a history cut by Chromium (from the back, from the front past 50 entries, or in the middle) opens the right entry", () => {
+  const u = (p: string) => `https://${p}.example/`;
+  const one = (s: Snss) => ok(s.marker().bytes()).tabs.map((t) => t.url);
+  const navs = (s: Snss, n: number) => {
+    for (let i = 0; i < n; i++) s.nav(1, i, u("a" + i));
+    return s;
+  };
+  const base = () => new Snss().windowType(1).tabWindow(1, 1).tabIndex(1, 0);
+  // From the front: a0..a4, the oldest two dropped (a2..a4 now 0..2), a new
+  // page b at 3, then back one: a4, not the stale a2.
+  assertEquals(
+    one(
+      navs(base(), 5).selected(1, 4).prunedFromFront(1, 2)
+        .prunedFromBack(1, 3).nav(1, 3, u("b")).selected(1, 3).selected(1, 2),
     ),
+    [u("a4")],
   );
-  assert(read.includes("IOUtils.read(PathUtils.join(tmp, f.name))"));
-  // A file past SNSS_MAX_BYTES is left out before it is copied.
-  assert(read.includes("size <= core.SNSS_MAX_BYTES) clear.push(f)"));
-  assertEquals((read.match(/IOUtils\.read\(/g) ?? []).length, 1);
-  assert(!/console\./.test(read));
-  const tabs = src.slice(
-    src.indexOf("async function chromiumTabs("),
-    src.indexOf("async function runChromium("),
+  // From the back: a0..a2 on a2, the entries from 1 cut: the closest left
+  // is a0 (Chromium keeps the current index, then takes the last entry).
+  assertEquals(
+    one(navs(base(), 3).selected(1, 2).prunedFromBack(1, 1)),
+    [u("a0")],
   );
-  assertEquals(tabs.match(/console\.\w+\([^)]*\)/g), [
-    'console.error("[HuneImport] tabs", e?.name ?? "error")',
-  ]);
-  const withCopies = src.slice(
-    src.indexOf("async function withCopies("),
-    src.indexOf("async function openCopy("),
+  // In the middle: a1 and a2 removed from a0..a4; a3 moves to 1.
+  assertEquals(
+    one(navs(base(), 5).selected(1, 4).pruned(1, 1, 2).selected(1, 1)),
+    [u("a3")],
   );
-  assert(/finally \{\s*await removeCopies\(tmp\);/.test(withCopies));
+  // The current entry removed: the one before it.
+  assertEquals(
+    one(navs(base(), 5).selected(1, 2).pruned(1, 1, 3)),
+    [u("a0")],
+  );
+  // Commands Chromium refuses change nothing.
+  assertEquals(
+    one(
+      navs(base(), 3).selected(1, 2).prunedFromFront(1, 0).pruned(1, -1, 2)
+        .pruned(1, 0, 0),
+    ),
+    [u("a2")],
+  );
+});
+
+Deno.test("chromium tabs: memory stays bounded: unused commands are not kept, and a file with too many commands is not read", () => {
+  // Commands snssTabs never reads (21: last active time) are skipped.
+  const noise = new Snss().windowType(1).tab(1, 1, 0, "https://a.example/");
+  for (let i = 0; i < 1000; i++) noise.command(21, new Uint8Array(12));
+  const read = readSnss(noise.marker().bytes());
+  assertEquals([read.status, read.commands.length], ["ok", 5]);
+  const many = new Snss().windowType(1);
+  for (let i = 0; i < SNSS_MAX_COMMANDS; i++) many.tabIndex(1, i);
+  assertEquals(readSnss(many.marker().bytes()).status, "unreadable");
+  assert(SNSS_MAX_BYTES <= 16 * 1024 * 1024);
 });
 
 Deno.test("zen import (#171): an older Zen's spaces are read from the copy of its places.sqlite", () => {

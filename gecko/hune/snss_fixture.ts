@@ -9,12 +9,15 @@
 const CMD = {
   setTabWindow: 0,
   setTabIndexInWindow: 2,
+  navigationPrunedFromBack: 5,
   updateTabNavigation: 6,
   setSelectedNavigationIndex: 7,
   setWindowType: 9,
+  navigationPrunedFromFront: 11,
   setPinnedState: 12,
   tabClosed: 16,
   windowClosed: 17,
+  navigationPruned: 24,
   setTabGroup: 25,
   setTabGroupMetadata2: 27,
   marker: 255,
@@ -104,6 +107,25 @@ export class Snss {
   }
   selected(tab: number, index: number) {
     return this.#pair(CMD.setSelectedNavigationIndex, tab, index);
+  }
+  /** The history cut from `index` on (a navigation after going back). */
+  prunedFromBack(tab: number, index: number) {
+    return this.#pair(CMD.navigationPrunedFromBack, tab, index);
+  }
+  /** The oldest `count` entries dropped (a history past 50 entries). */
+  prunedFromFront(tab: number, count: number) {
+    return this.#pair(CMD.navigationPrunedFromFront, tab, count);
+  }
+  /** `count` entries removed from `index`. */
+  pruned(tab: number, index: number, count: number) {
+    return this.command(
+      CMD.navigationPruned,
+      struct(12, (v) => {
+        v.setInt32(0, tab, true);
+        v.setInt32(4, index, true);
+        v.setInt32(8, count, true);
+      }),
+    );
   }
   nav(tab: number, index: number, url: string, title = "") {
     // RestoreUpdateTabNavigationCommand: the tab id, then the entry's

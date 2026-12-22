@@ -2238,10 +2238,12 @@
         if (kind === "tabs") {
           const mine = profile;
           // A Chromium session that cannot be read shows no count: its row
-          // says why once the import runs.
+          // says why once the import runs. Read once per profile listed, not
+          // at each drawing of the row; the import reads it again.
+          if (source.family !== "gecko") profile.sessionCount ??= chromiumSessionRead(source.key, profile.id);
           const found = source.family === "gecko"
             ? sessionTabs(profile.session)
-            : chromiumSessionRead(source.key, profile.id).then((r) => (r.status === "ok" ? r.tabs : null));
+            : profile.sessionCount.then((r) => (r.status === "ok" ? r.tabs : null));
           found.then((tabs) => {
             if (tabs && state.profile === mine && !row.dataset.state) count.textContent = tabs.length.toLocaleString();
           }).catch(() => {});

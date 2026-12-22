@@ -1733,26 +1733,42 @@ export function topFolder(path) {
 // files sit in the same folder and are never read.
 
 export const SNSS_SIGNATURE = 0x53534e53;
-/** The only version read: commands in clear, with the initial state marker. */
+/**
+ * The versions Chromium reads (command_storage_backend.cc, ReadHeader): 3,
+ * commands in clear with the initial state marker, and 5, each command
+ * encrypted with the system's keys (OSCrypt), which Hune cannot read. 1 and
+ * 2 are no longer supported by Chromium, 4 was never used in production:
+ * Chromium refuses them, so does Hune ("unreadable").
+ */
 export const SNSS_VERSION = 3;
-/** 2 and 4 encrypted (never shipped), 5 encrypted with the system's keys. */
-const SNSS_ENCRYPTED = new Set([2, 4, 5]);
-export const SNSS_MAX_BYTES = 64 * 1024 * 1024;
+const SNSS_ENCRYPTED = 5;
+/**
+ * Chromium rewrites its session file from the current state every few
+ * hundred commands: a few hundred kilobytes for hundreds of tabs. Past these
+ * bounds a file is not read ("unreadable"), so memory stays bounded.
+ */
+export const SNSS_MAX_BYTES = 16 * 1024 * 1024;
+export const SNSS_MAX_COMMANDS = 200000;
 /** Session files tried, newest first: Chromium keeps two or three. */
 export const SNSS_MAX_FILES = 4;
 const SNSS_MARKER = 255;
 const CMD = {
   setTabWindow: 0,
   setTabIndexInWindow: 2,
+  navigationPrunedFromBack: 5,
   updateTabNavigation: 6,
   setSelectedNavigationIndex: 7,
   setWindowType: 9,
+  navigationPrunedFromFront: 11,
   setPinnedState: 12,
   tabClosed: 16,
   windowClosed: 17,
+  navigationPruned: 24,
   setTabGroup: 25,
   setTabGroupMetadata2: 27,
 };
+/** The commands read; the others are skipped without being kept. */
+const CMD_USED = new Set(Object.values(CMD));
 /** SessionWindow::TYPE_NORMAL; pop-ups, apps and devtools are left out. */
 const WINDOW_NORMAL = 0;
 const SESSION_FILE = /^Session_(\d{1,24})$/;
@@ -1774,10 +1790,11 @@ export function newestSessionFiles(entries) {
 }
 
 /**
- * The commands of a session file: { status, commands: [{ id, body }] }.
- * `status`: "ok" (the initial state marker was read), "incomplete" (no
- * marker: Chromium does not restore such a file either), "encrypted", or
- * "unreadable" (not a session file, a version not read). A file cut short
+ * The commands of a session file that snssTabs reads: { status, commands:
+ * [{ id, body }] }; the others are skipped. `status`: "ok" (the initial
+ * state marker was read), "incomplete" (no marker: Chromium does not restore
+ * such a file either), "encrypted", or "unreadable" (not a session file, a
+ * version not read, more than SNSS_MAX_COMMANDS commands). A file cut short
  * keeps the commands read before the cut, as Chromium does; nothing throws.
  */
 export function readSnss(bytes) {
@@ -1789,7 +1806,7 @@ export function readSnss(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (view.getInt32(0, true) !== SNSS_SIGNATURE) return none("unreadable");
   const version = view.getInt32(4, true);
-  if (SNSS_ENCRYPTED.has(version)) return none("encrypted");
+  if (version === SNSS_ENCRYPTED) return none("encrypted");
   if (version !== SNSS_VERSION) return none("unreadable");
   const commands = [];
   let marker = false;
@@ -1801,7 +1818,10 @@ export function readSnss(bytes) {
     if (size < 1 || at + 2 + size > bytes.length) break;
     const id = bytes[at + 2];
     if (id === SNSS_MARKER) marker = true;
-    else commands.push({ id, body: bytes.subarray(at + 3, at + 2 + size) });
+    else if (CMD_USED.has(id)) {
+      if (commands.length >= SNSS_MAX_COMMANDS) return none("unreadable");
+      commands.push({ id, body: bytes.subarray(at + 3, at + 2 + size) });
+    }
     at += 2 + size;
   }
   return { status: marker ? "ok" : "incomplete", commands };
@@ -1865,6 +1885,23 @@ function structReader(body, size) {
 const groupKey = (high, low) => `${high.toString(16)}:${low.toString(16)}`;
 
 /**
+ * A tab's history loses `count` entries from `index` (Chromium's
+ * ProcessTabNavigationPathPrunedCommand): the later entries move down by
+ * `count`, and the current entry follows them, or goes to the one before
+ * when it was removed.
+ */
+function pruneNavigations(t, index, count) {
+  if (t.current >= index && t.current < index + count) t.current = index - 1;
+  else if (t.current >= index + count) t.current -= count;
+  const navs = new Map();
+  for (const [i, nav] of t.navs) {
+    if (i < index) navs.set(i, nav);
+    else if (i >= index + count) navs.set(i - count, nav);
+  }
+  t.navs = navs;
+}
+
+/**
  * The tabs a Chromium session held, in order: the normal windows still open
  * (in Chromium's order, by window id) and, in each, its tabs still open in
  * their visual order, at most `max`, web pages and files only (http, https,
@@ -1911,6 +1948,27 @@ export function snssTabs(commands, max) {
           tab(tabId).navs.set(index, { url, title });
           break;
         }
+        // The history cut after a navigation, from the entry at `index` on
+        // (Chromium does not move the current entry here).
+        case CMD.navigationPrunedFromBack: {
+          const s = structReader(body, 8);
+          const t = tab(s.int(0));
+          const index = s.int(4);
+          for (const i of [...t.navs.keys()]) if (i >= index) t.navs.delete(i);
+          break;
+        }
+        // The oldest `index` entries dropped (a history past 50 entries).
+        case CMD.navigationPrunedFromFront: {
+          const s = structReader(body, 8);
+          if (s.int(4) > 0) pruneNavigations(tab(s.int(0)), 0, s.int(4));
+          break;
+        }
+        // { int32 tab_id; int32 index; int32 count; }
+        case CMD.navigationPruned: {
+          const s = structReader(body, 12);
+          if (s.int(4) >= 0 && s.int(8) > 0) pruneNavigations(tab(s.int(0)), s.int(4), s.int(8));
+          break;
+        }
         case CMD.setSelectedNavigationIndex: {
           const s = structReader(body, 8);
           tab(s.int(0)).current = s.int(4);
@@ -1953,11 +2011,15 @@ export function snssTabs(commands, max) {
   const open = [...windows.values()]
     .filter((w) => w.type === WINDOW_NORMAL && !closedWindows.has(w.id))
     .sort((a, b) => a.id - b.id);
+  const byWindow = new Map();
+  for (const t of tabs.values()) {
+    if (!t.navs.size) continue;
+    if (!byWindow.has(t.window)) byWindow.set(t.window, []);
+    byWindow.get(t.window).push(t);
+  }
   const out = [];
   for (const w of open) {
-    const list = [...tabs.values()]
-      .filter((t) => t.window === w.id && t.navs.size)
-      .sort((a, b) => a.index - b.index || a.order - b.order);
+    const list = (byWindow.get(w.id) ?? []).sort((a, b) => a.index - b.index || a.order - b.order);
     for (const t of list) {
       const indexes = [...t.navs.keys()].sort((a, b) => a - b);
       const at = indexes.find((i) => i >= t.current) ?? indexes[indexes.length - 1];
@@ -1973,17 +2035,20 @@ export function snssTabs(commands, max) {
 
 /**
  * The open tabs of a Chromium profile from its session files, newest first:
- * each { bytes } (a Uint8Array, null when it could not be copied or read) or
- * { encrypted: true } (a file of `Sessions_Encrypted`). The newest file that
- * is complete or encrypted decides, as Chromium restores it; an older one
- * would bring back tabs closed since. { status, tabs }: "ok" (tabs may be
- * empty: no web page was open), "encrypted", "unreadable" (files, none
- * readable) or "none" (no file).
+ * each { bytes } (a Uint8Array, null when it could not be copied or was too
+ * large) or { encrypted: true } (a file of `Sessions_Encrypted`). The newest
+ * file that is complete or encrypted decides, as Chromium restores it; an
+ * older one would bring back tabs closed since, so a file that could not be
+ * read from the disk stops there ("unreadable"). Only a file Chromium would
+ * pass over too (no marker, not a session file) gives way to an older one.
+ * { status, tabs }: "ok" (tabs may be empty: no web page was open),
+ * "encrypted", "unreadable" or "none" (no file).
  */
 export function chromiumSessionTabs(files, max) {
   const list = Array.isArray(files) ? files : [];
   for (const f of list.slice(0, SNSS_MAX_FILES)) {
     if (f?.encrypted) return { status: "encrypted", tabs: [] };
+    if (f?.bytes == null) return { status: "unreadable", tabs: [] };
     const { status, commands } = readSnss(f?.bytes);
     if (status === "encrypted") return { status, tabs: [] };
     if (status === "ok") return { status, tabs: snssTabs(commands, max) };
