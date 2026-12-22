@@ -37,9 +37,10 @@ Deno.test("errors: pages.css covers the crashed tab and the last about: pages", 
   }
 });
 
-// Measured on main (1.0.3): the block in the middle of the page, Hune's
-// mark not drawn (a data: mask the page's policy refuses), the retry
-// button on the right.
+// The look of main (1.0.3), written by hand from what theme-errors reported
+// on its package: the block in the middle of the page, Hune's mark not
+// drawn (a data: mask the page's policy refuses), the retry button on the
+// right.
 const firefox: ErrorMeasure = {
   top: 0.4,
   gust: 'url("data:image/svg+xml,%3Csvg")',
@@ -61,5 +62,21 @@ Deno.test("errors: Firefox's page is a fault, Hune's is not", () => {
   assertEquals(errorFaults(firefox, icon).length, 4);
   assertEquals(errorFaults(hune, icon), []);
   assertEquals(errorFaults({ ...hune, buttonOffset: null }, icon), []);
-  assertEquals(errorFaults(hune, "errors/crashed.svg").length, 1);
+  // The network error's icon where the crashed tab's is expected: only the
+  // icon is wrong.
+  const wrong = errorFaults(hune, "errors/crashed.svg");
+  assertEquals(wrong.length, 1);
+  assert(wrong[0].startsWith("not Hune's errors/crashed.svg"), wrong[0]);
+  // The shield on a refused port, as theme-errors reads it.
+  assertEquals(
+    errorFaults(
+      {
+        ...hune,
+        gust: 'url("chrome://hune/content/errors/security.svg") none',
+        buttonOffset: null,
+      },
+      "errors/security.svg",
+    ),
+    [],
+  );
 });

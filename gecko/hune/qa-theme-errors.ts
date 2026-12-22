@@ -3,11 +3,11 @@
 // QA module of hune/qa.ts: `theme-errors`, the error pages Hune keeps from
 // Firefox and the last about: pages left in Firefox's look wear Hune's
 // design (the error block and the about: lists of hune/chrome/theme/
-// pages.css), day and night. A refused connection and the crashed-tab page
-// are one 520 px column at 22 % of the height under Hune's icon of their
-// kind (a line drawing over the gust: errors/offline.svg, crashed.svg), the
-// buttons on the left; about:about, about:processes and about:policies are
-// in Hune's type. Shots in shots/theme-errors-<page>-<theme>.png.
+// pages.css), day and night. A refused connection, a refused port and the
+// crashed-tab page are one 520 px column at 22 % of the height under Hune's
+// icon of their kind (a line drawing over the gust: errors/offline.svg,
+// security.svg, crashed.svg), the buttons on the left; about:about,
+// about:processes and about:policies are in Hune's type. Shots in shots/theme-errors-<page>-<theme>.png.
 
 import * as path from "@std/path";
 import type { MarionetteClient } from "../tools/src/browser_connector.ts";
@@ -113,6 +113,10 @@ export async function checkThemeErrors(
   Deno.mkdirSync(path.join(OUT, "shots"), { recursive: true });
   const pages: Array<[string, string, string]> = [
     ["neterror", `http://127.0.0.1:${freePort()}/`, "errors/offline.svg"],
+    // A refused port (25 is on Firefox's banned list): Firefox gives this
+    // error no illustration of its own, so net-error-card shows its
+    // security-error one, which takes Hune's shield, never the crashed tab's.
+    ["deniedport", "http://127.0.0.1:25/", "errors/security.svg"],
     [
       "tabcrashed",
       "about:tabcrashed?e=tabcrashed&u=about%3Ablank&c=UTF-8",
