@@ -11,8 +11,6 @@ export interface DownloadState {
 }
 
 export interface Context {
-  /** Downloads already announced (or finished before this window looked). */
-  announced: ReadonlySet<unknown>;
   /** Firefox's downloads panel is open: it shows the end itself. */
   panelOpen: boolean;
   /** This window is the one the user is in. */
@@ -22,18 +20,30 @@ export interface Context {
 }
 
 /**
- * A finished download gets a message ("report.pdf downloaded - Open") only
- * once, only in the window the user is in, never between a private download
+ * True the first time a download is seen finished, and records it. A
+ * download that was finished when the list was read (the ones of an earlier
+ * session) is recorded by `known.add` when it is added, so a later change of
+ * one of its properties (its size, "file exists") never counts as an end.
+ */
+export function firstFinish(
+  known: WeakSet<object>,
+  self: object,
+  succeeded: boolean,
+): boolean {
+  if (!succeeded || known.has(self)) return false;
+  known.add(self);
+  return true;
+}
+
+/**
+ * A download that just finished gets a message ("report.pdf downloaded -
+ * Open") only in the window the user is in, never between a private download
  * and a normal window, and never while the downloads panel is open (the
  * panel already shows it done).
  */
-export function announces(
-  d: DownloadState,
-  self: unknown,
-  c: Context,
-): boolean {
-  return d.succeeded && d.path !== "" && !c.announced.has(self) &&
-    !c.panelOpen && c.active && d.isPrivate === c.privateWindow;
+export function announces(d: DownloadState, c: Context): boolean {
+  return d.succeeded && d.path !== "" && !c.panelOpen && c.active &&
+    d.isPrivate === c.privateWindow;
 }
 
 /** The file's name, from its path (either separator). */

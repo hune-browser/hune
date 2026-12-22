@@ -11,7 +11,7 @@
 
 import { noraComponent, NoraComponentBase } from "#features-chrome/utils/base";
 import { onCleanup } from "solid-js";
-import { announces, fileName } from "./done.ts";
+import { announces, fileName, firstFinish } from "./done.ts";
 import { tr } from "../hune-theme/locale.ts";
 import { showToast } from "../hune-theme/toast.ts";
 
@@ -43,40 +43,31 @@ export default class HuneDownloads extends NoraComponentBase {
       "resource://gre/modules/PrivateBrowsingUtils.sys.mjs",
     ) as { PrivateBrowsingUtils: { isWindowPrivate(w: Window): boolean } };
 
-    const announced = new WeakSet<object>();
-    const seen = {
-      has: (d: unknown) => announced.has(d as object),
-    } as ReadonlySet<unknown>;
+    // Every download seen finished, so an end is announced once and a later
+    // change of an old download (its size, "file exists") says nothing.
+    const known = new WeakSet<object>();
     const mine = () =>
       Services.wm.getMostRecentWindow("navigator:browser") === win;
+    const panelOpen = () =>
+      ["open", "showing"].includes(
+        (doc.getElementById("downloadsPanel") as { state?: string } | null)
+          ?.state ?? "",
+      );
     const done = (d: Download) => {
+      if (!firstFinish(known, d, d.succeeded)) return;
+      const path = d.target.path ?? "";
       if (
         !announces(
+          { succeeded: true, path, isPrivate: !!d.source.isPrivate },
           {
-            succeeded: d.succeeded,
-            path: d.target.path ?? "",
-            isPrivate: !!d.source.isPrivate,
-          },
-          d,
-          {
-            announced: seen,
-            panelOpen: ["open", "showing"].includes(
-              (doc.getElementById("downloadsPanel") as
-                | { state?: string }
-                | null)
-                ?.state ?? "",
-            ),
+            panelOpen: panelOpen(),
             active: mine(),
             privateWindow: PrivateBrowsingUtils.isWindowPrivate(win),
           },
         )
       ) return;
-      announced.add(d);
       showToast(doc, {
-        message: tr("{name} downloaded").replace(
-          "{name}",
-          fileName(d.target.path ?? ""),
-        ),
+        message: tr("{name} downloaded").replace("{name}", fileName(path)),
         action: {
           label: tr("Open"),
           run: () => {
@@ -88,6 +79,11 @@ export default class HuneDownloads extends NoraComponentBase {
 
     let list: DownloadList | null = null;
     const view = {
+      // The list tells of the downloads it already holds when the view is
+      // added: the finished ones are known, never announced.
+      onDownloadAdded: (d: Download) => {
+        if (d.succeeded) known.add(d);
+      },
       onDownloadChanged: done,
     };
     Downloads.getList(Downloads.ALL).then((l) => {

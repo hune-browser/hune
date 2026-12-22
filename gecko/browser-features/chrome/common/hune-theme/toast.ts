@@ -75,6 +75,7 @@ export function showToast(doc: Document, o: ToastOptions): void {
   const finish = () => {
     if (gone) return;
     gone = true;
+    doc.removeEventListener("keydown", onKey);
     win.clearTimeout(timer);
     state.delete(doc);
     el.classList.add("closing");
@@ -94,9 +95,12 @@ export function showToast(doc: Document, o: ToastOptions): void {
     });
     el.append(button);
   }
-  el.addEventListener("keydown", (e) => {
+  // Escape closes it from anywhere in the window (the toast itself is not
+  // focused unless the user tabs to its button).
+  function onKey(e: Event) {
     if ((e as KeyboardEvent).key === "Escape") finish();
-  });
+  }
+  doc.addEventListener("keydown", onKey);
 
   const arm = () => {
     win.clearTimeout(timer);
