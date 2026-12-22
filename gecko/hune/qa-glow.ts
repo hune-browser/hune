@@ -4,12 +4,14 @@
 // icons-only column. The glow was sized by the full sidebar's width, so in
 // the narrow column it was still strong where the column ends, and the strip
 // under the page card (the plain frame) began with a hard vertical edge.
-//   glow-edge  icons only, a coloured space: the screen's pixels at the
-//              window's foot a few px inside the column and a few px past
-//              it, day and night, the sidebar on the left and on the right,
-//              must be the same colour (the glow has faded out by then),
-//              and the column's outer corner at that height must not be
-//              (the glow is there).
+//   glow-edge  icons only, a coloured space: the glow alone (the screen
+//              with it less the screen with the space's glow off, so the
+//              page card's shadow in the strip under the card cancels out)
+//              at the window's foot a few px inside the column and a few px
+//              past it, day and night, the sidebar on the left and on the
+//              right, must be the same (the glow has faded out by then),
+//              and the column's outer corner at that height must not be the
+//              column's colour (the glow is there).
 
 /// <reference path="../libs/@types/gecko/index.d.ts" />
 
@@ -83,10 +85,24 @@ function gap(a: Px, b: Px): number {
   return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
 }
 
-/** What is wrong with the pixels on both sides of the column's edge. */
+/**
+ * The glow alone at a pixel: the same screen with the glow and with the
+ * space's glow switched off (hune-space-noglow, its tint kept), channel by
+ * channel. The page card's shadow, which reaches into the strip under the
+ * card past the column's edge, is in both and cancels out.
+ */
+export function glowOnly(on: Px, off: Px): Px {
+  return [
+    Math.abs(on[0] - off[0]),
+    Math.abs(on[1] - off[1]),
+    Math.abs(on[2] - off[2]),
+  ];
+}
+
+/** What is wrong with the glow on both sides of the column's edge. */
 export function glowEdgeFault(inside: Px, outside: Px): string | null {
   return gap(inside, outside) > EDGE_TOLERANCE
-    ? `the glow stops dead at the column's edge: ${inside} inside, ${outside} past it`
+    ? `the glow stops dead at the column's edge: ${inside} of glow inside, ${outside} past it`
     : null;
 }
 
@@ -156,22 +172,50 @@ export async function checkGlowEdge(
       await sleep(1800);
       const x = await m.executeScript(READ, []) as GlowRead;
       const img = await decodePng(await m.takeScreenshot({ full: false }));
-      const at = ([px, py]: number[]): Px => {
+      const at = (
+        img: Awaited<ReturnType<typeof decodePng>>,
+        [px, py]: number[],
+      ): Px => {
         const i =
           (Math.floor(py * x.dpr) * img.width + Math.floor(px * x.dpr)) *
           4;
         return [img.data[i], img.data[i + 1], img.data[i + 2]];
       };
       const pts = edgePoints(x);
-      const inside = at(pts.inside);
-      const outside = at(pts.outside);
-      const corner = at(pts.corner);
+      const inside = at(img, pts.inside);
+      const outside = at(img, pts.outside);
+      const corner = at(img, pts.corner);
       const shotError = await shot(m, pass);
-      d[pass] = { x, pts, inside, outside, corner, shotError };
+      // The same screen without the glow: what differs is the glow alone.
+      await m.executeScript(
+        `document.documentElement.setAttribute("hune-space-noglow", ""); return true;`,
+        [],
+      );
+      await sleep(800);
+      const off = await decodePng(await m.takeScreenshot({ full: false }));
+      await m.executeScript(
+        `document.documentElement.removeAttribute("hune-space-noglow"); return true;`,
+        [],
+      );
+      const glowInside = glowOnly(inside, at(off, pts.inside));
+      const glowOutside = glowOnly(outside, at(off, pts.outside));
+      d[pass] = {
+        x,
+        pts,
+        inside,
+        outside,
+        corner,
+        glowInside,
+        glowOutside,
+        shotError,
+      };
       const faults = x.expanded
         // The setup did not collapse the sidebar: nothing was measured.
         ? ["harness: the sidebar did not collapse to icons only"]
-        : [glowEdgeFault(inside, outside), glowMissingFault(corner, inside)]
+        : [
+          glowEdgeFault(glowInside, glowOutside),
+          glowMissingFault(corner, inside),
+        ]
           .filter((v): v is string => !!v);
       for (const fault of faults) {
         f.push(
