@@ -139,6 +139,8 @@ export const ALL_CHECKS = [
   "compact-restore",
   "reload-place",
   "icons-motion",
+  "compact-quick-switch",
+  "tab-icon-plate",
   "extensions-unpinned",
   "bookmark-icons",
   "folder-tab-close",

@@ -1023,18 +1023,13 @@
 
 /* RC10 (E4): one rule for favicons at night, here as on the tabs and the
    new tab's shortcuts: no plate, except under an icon too dark to read
-   (hune-dark-icon, hune-theme/bookmark-icons.ts). */
+   (hune-dark-icon, hune-theme/bookmark-icons.ts). #159: drawn as a
+   background and a spread shadow, so the icon keeps its box and its
+   margins. */
 :root[hune-theme="night"] #PersonalToolbar toolbarbutton.bookmark-item[hune-dark-icon] > .toolbarbutton-icon {
-  box-sizing: content-box !important;
-  padding: var(--icon-plate-pad, 2px) !important;
-  margin: calc(-1 * var(--icon-plate-pad, 2px)) !important;
-  margin-inline-end: calc(6px - var(--icon-plate-pad, 2px)) !important;
-  border-radius: var(--icon-plate-r, 5px) !important;
+  border-radius: calc(var(--icon-plate-r, 5px) - var(--icon-plate-pad, 2px)) !important;
   background-color: var(--icon-plate, #F3EADF) !important;
-}
-
-:root[hune-theme="night"] #PersonalToolbar toolbarbutton.bookmark-item[hune-dark-icon]:is([label=""], :not([label])) > .toolbarbutton-icon {
-  margin-inline-end: calc(-1 * var(--icon-plate-pad, 2px)) !important;
+  box-shadow: 0 0 0 var(--icon-plate-pad, 2px) var(--icon-plate, #F3EADF) !important;
 }
 
 /* An empty bar shows nothing: no hint, and the row shrinks to a sliver. */

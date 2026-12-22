@@ -33,5 +33,22 @@
     return null;
   }
 
-  globalThis.HuneScalePair = { scalePair };
+  /**
+   * The options with one more, a value set elsewhere (about:config) and not
+   * in the list: a number goes in its numeric place, so 90 comes between 80
+   * and 100, not after 300. Anything else, or a number with nothing above it,
+   * goes last. "Like Windows" (not a number) stays first.
+   * @param {{value: string, label: string}[]} options
+   * @param {{value: string, label: string}} extra
+   */
+  function withOption(options, extra) {
+    const v = Number(extra.value);
+    const at = Number.isFinite(v) && extra.value !== ""
+      ? options.findIndex((o) => Number(o.value) > v)
+      : -1;
+    if (at < 0) return [...options, extra];
+    return [...options.slice(0, at), extra, ...options.slice(at)];
+  }
+
+  globalThis.HuneScalePair = { scalePair, withOption };
 })();

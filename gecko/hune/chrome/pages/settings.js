@@ -2107,7 +2107,12 @@
   const showValue = (select, value, format = String) => {
     const v = String(value);
     if (select.options.some((o) => o.value === v)) select.value = v;
-    else select.setOptions([...select.options, { value: v, label: format(v) }], v);
+    else {
+      select.setOptions(
+        HuneScalePair.withOption(select.options, { value: v, label: format(v) }),
+        v,
+      );
+    }
   };
   /** The grey line under a row's title, made when the row has none. */
   function hintOf(rowEl) {
@@ -2321,7 +2326,10 @@
           const percent = String(Math.round(Number(pref.value) * 100));
           if (!select.options.some((o) => o.value === percent)) {
             select.setOptions(
-              [...select.options, { value: percent, label: `${percent} %` }],
+              HuneScalePair.withOption(select.options, {
+                value: percent,
+                label: `${percent} %`,
+              }),
               percent,
             );
           }

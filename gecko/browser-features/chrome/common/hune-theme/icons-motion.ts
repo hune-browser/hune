@@ -36,6 +36,8 @@ export function iconsOnlyMotion(
   let last = width();
   let timer = 0;
   let frame = 0;
+  // The width the slide in flight is heading to.
+  let target = 0;
   const end = () => {
     win.clearTimeout(timer);
     win.cancelAnimationFrame(frame);
@@ -72,6 +74,7 @@ export function iconsOnlyMotion(
       last = width();
       settled(last);
     };
+    target = to;
     root.style.setProperty("--hune-icons-w", `${from}px`);
     // RC14 (U1): the rows keep the full width while the edge slides over
     // them (compact.css), so the words are never hidden.
@@ -91,11 +94,16 @@ export function iconsOnlyMotion(
   });
   switched.observe(tabs, { attributes: true, attributeFilter: ["expanded"] });
   // RC13 (B1): compact mode going on or off, or changing what it hides,
-  // ends a slide at once: the sidebar's place changes under it.
+  // ends a slide at once: the sidebar's place changes under it. #216: the
+  // sidebar is then out of the layout and cannot be measured, so the width
+  // it was heading to is the one settled on (otherwise --hune-sb-w keeps the
+  // width it had before the slide and the peeking sidebar overlaps the page).
   const modes = new win.MutationObserver(() => {
     if (!root.hasAttribute(ICONS_MOTION_ATTR)) return;
+    const to = target;
     end();
     last = width();
+    if (to > 0) settled(to);
   });
   modes.observe(root, {
     attributes: true,

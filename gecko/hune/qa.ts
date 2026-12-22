@@ -538,11 +538,13 @@ import {
 } from "./qa-rc10spaces.ts";
 import {
   checkBookmarkIcons,
+  checkCompactQuickSwitch,
   checkCompactRestore,
   checkCompactStart,
   checkExtensionsUnpinned,
   checkIconsMotion,
   checkReloadPlace,
+  checkTabIconPlate,
   checkUrlbarOutline,
 } from "./qa-rc10c.ts";
 import {
@@ -943,6 +945,11 @@ async function main(): Promise<void> {
     await go("compact-restore", (d, f) => checkCompactRestore(bin, d, f));
     await go("reload-place", (d, f) => checkReloadPlace(bin, d, f));
     await go("icons-motion", (d, f) => checkIconsMotion(bin, d, f));
+    await go(
+      "compact-quick-switch",
+      (d, f) => checkCompactQuickSwitch(bin, d, f),
+    );
+    await go("tab-icon-plate", (d, f) => checkTabIconPlate(bin, d, f));
     await go(
       "extensions-unpinned",
       (d, f) => checkExtensionsUnpinned(bin, d, f),

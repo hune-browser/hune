@@ -560,3 +560,59 @@ Deno.test("#261: Interface size shows a percent sign and its warning, in the 12 
     assert(!text.includes("Sets one fixed scale"), `${f.name} has no old hint`);
   }
 });
+
+Deno.test("#225: a size or zoom set elsewhere is listed in its numeric place, Like Windows stays first", async () => {
+  await import(new URL("scale-pair.js", pagesDir).href);
+  // deno-lint-ignore no-explicit-any
+  const { withOption } = (globalThis as any).HuneScalePair;
+  const list = (...v: string[]) =>
+    v.map((value) => ({
+      value,
+      label: value === "auto" ? "Like Windows" : `${value} %`,
+    }));
+  const values = (o: { value: string }[]) => o.map((x) => x.value);
+  const zoom = list(
+    "80",
+    "90",
+    "100",
+    "110",
+    "120",
+    "133",
+    "150",
+    "170",
+    "200",
+    "240",
+    "300",
+  );
+  assertEquals(
+    values(
+      withOption(zoom.filter((o) => o.value !== "90"), {
+        value: "90",
+        label: "90 %",
+      }),
+    ),
+    values(zoom),
+  );
+  const sizes = list("auto", "100", "125", "150", "175", "200");
+  assertEquals(
+    values(withOption(sizes, { value: "70", label: "70 %" })),
+    ["auto", "70", "100", "125", "150", "175", "200"],
+  );
+  assertEquals(
+    values(withOption(sizes, { value: "140", label: "140 %" })),
+    ["auto", "100", "125", "140", "150", "175", "200"],
+  );
+  assertEquals(
+    values(withOption(sizes, { value: "250", label: "250 %" })).at(-1),
+    "250",
+  );
+  assertEquals(values(withOption(list("a", "b"), { value: "c", label: "c" })), [
+    "a",
+    "b",
+    "c",
+  ]);
+  assert(
+    !settingsJs.includes("[...select.options, {"),
+    "no value is appended at the end",
+  );
+});
