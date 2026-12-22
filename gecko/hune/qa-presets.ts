@@ -76,6 +76,7 @@ export const ALL_CHECKS = [
   "never-sleep-ring",
   "sleeping-tabs",
   "spaces-locale",
+  "spaces-windows",
   "site-panel-http",
   "compact-key",
   "rtl-chrome",
