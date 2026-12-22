@@ -534,3 +534,84 @@
     }
   }
 }
+
+/* Media: a page's video and audio controls, the picture-in-picture player
+ * and the PDF viewer, in Hune's colours. The controls are a shadow tree the
+ * engine draws in the page, which a user sheet reaches; .videocontrols with
+ * role="none" is their root, so a page's own markup is not touched. Over a
+ * video the controls stay dark, day and night: the bar in Hune's night,
+ * the progress in dusk. Measured by the QA check `theme-media`. */
+.videocontrols[role="none"] .controlBar {
+  background-color: rgba(18, 16, 22, .82) !important;
+}
+.videocontrols[role="none"] .progressBar::-moz-progress-bar {
+  background-color: #E0763A !important;
+}
+.videocontrols[role="none"] :is(.scrubber, .volumeControl):hover::-moz-range-thumb {
+  background-color: #F0A070 !important;
+}
+.videocontrols[role="none"] :is(.scrubber, .volumeControl):active::-moz-range-thumb {
+  background-color: #C8632B !important;
+}
+.videocontrols[role="none"] .textTrackList > .textTrackItem[aria-checked="true"] {
+  color: #F3D2BC !important;
+}
+.videocontrols[role="none"] .clickToPlay {
+  background-color: rgba(18, 16, 22, .85) !important;
+}
+
+@-moz-document url("chrome://global/content/pictureinpicture/player.xhtml") {
+  @font-face {
+    font-family: "Red Hat Display";
+    src: url("chrome://hune-fonts/content/RedHatDisplay.ttf") format("truetype");
+    font-weight: 300 900;
+  }
+  :root {
+    --settings-panel-background-color: #1A1720 !important;
+    --settings-panel-text-color: #F3EADF !important;
+    --scrubber-thumb-background-color: #FBF6EE !important;
+  }
+  body, #timestamp, #settings {
+    font-family: "Red Hat Display", system-ui, sans-serif !important;
+  }
+  #close, #unpip {
+    background-color: rgba(251, 246, 238, .85) !important;
+    border-radius: 12px !important;
+  }
+  #close:is(:hover, :focus-visible), #unpip:is(:hover, :focus-visible) {
+    background-color: #FBF6EE !important;
+  }
+  input[type="range"]::-moz-range-progress {
+    background-color: #E0763A !important;
+  }
+}
+
+/* The PDF viewer: pdf.js's own colour variables mapped to Hune's, day and
+ * night (light-dark() follows the theme). The viewer keeps the PDF's own
+ * address, so it is told by the attribute on its root, not by its URL. Its
+ * policy allows fonts from resource: only, so its type stays the system's. */
+@media not (forced-colors: active) {
+  :root[mozdisallowselectionprint] {
+    --main-color: light-dark(#2B2118, #F3EADF) !important;
+    --body-bg-color: light-dark(#F3E7D6, #0E0C11) !important;
+    --progressBar-color: #E0763A !important;
+    --toolbar-bg-color: light-dark(#FFFAF3, #1A1720) !important;
+    --toolbar-border-color: light-dark(#E8D9C4, #2A2530) !important;
+    --toolbar-icon-bg-color: light-dark(#5C4C3C, #CFC3B5) !important;
+    --sidebar-toolbar-bg-color: light-dark(#FFFAF3, #1A1720) !important;
+    --sidebar-narrow-bg-color: light-dark(#FBF6EE, #15121A) !important;
+    --button-hover-color: light-dark(rgba(43, 33, 24, .09), rgba(243, 234, 223, .1)) !important;
+    --toggled-btn-bg-color: light-dark(rgba(43, 33, 24, .11), rgba(243, 234, 223, .14)) !important;
+    --dropdown-btn-bg-color: light-dark(rgba(43, 33, 24, .055), rgba(243, 234, 223, .06)) !important;
+    --separator-color: light-dark(rgba(43, 33, 24, .09), rgba(243, 234, 223, .08)) !important;
+    --field-color: light-dark(#2B2118, #F3EADF) !important;
+    --field-bg-color: light-dark(#FFFCF7, #15121A) !important;
+    --field-border-color: light-dark(rgba(43, 33, 24, .16), rgba(243, 234, 223, .15)) !important;
+    --doorhanger-bg-color: light-dark(#FFFAF3, #1A1720) !important;
+    --doorhanger-border-color: light-dark(#E8D9C4, #2A2530) !important;
+    --text-primary-color: light-dark(#2B2118, #F3EADF) !important;
+  }
+  :root[mozdisallowselectionprint] :is(.toolbarField, #numPages, select, .toolbarButton, .dropdownToolbarButton) {
+    border-radius: 8px !important;
+  }
+}
