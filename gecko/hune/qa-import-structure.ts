@@ -11,6 +11,11 @@
 //                    spaces with their tabs (folders one level, collapsed);
 //                    a Firefox profile not used for 200 days waits behind
 //                    "Show all browsers", and Zen is chosen first.
+//   import-chromium-tabs #171: a Chrome profile's session file (two
+//                    windows, a pinned tab, a collapsed group, a tab and a
+//                    window closed) brings exactly its open tabs, in order;
+//                    an older session file, Tabs_ and Apps_ are not read;
+//                    the temporary copies are gone after.
 //
 // Every browser profile here is made by hand (qa-onboarding.ts, plant);
 // nothing is read from a real profile.
@@ -19,6 +24,7 @@
 
 import { type Finding, finding, poll, quit, start } from "./qa-core.ts";
 import { FIREFOX, openWelcome, plant, unplant } from "./qa-onboarding.ts";
+import { chromiumSession, chromiumSessionTabs, Snss } from "./snss_fixture.ts";
 
 type M = Awaited<ReturnType<typeof start>>["m"];
 
@@ -429,6 +435,167 @@ export async function checkImportZenSpaces(
     if (tabs.length !== 5) {
       bad("the Zen tabs came in more or fewer than once", tabs);
     }
+  } finally {
+    await unplant(s, base);
+    await quit(s);
+  }
+}
+
+// A Chrome profile under the check's own LocalAppData (plant points it
+// there): a Local State and a Bookmarks file holding one bookmark, so
+// Firefox's Chrome migrator lists it (as visual.ts does: its
+// GetBookmarksResource gives nothing for a file without bookmarks, and a
+// profile with nothing to migrate is not listed), and its Sessions folder:
+// the session of
+// CA-01, an older session file, and newer Tabs_ and Apps_ files that must
+// never be read.
+const PLANT_CHROME = `
+  const [base, files] = arguments;
+  return (async () => {
+    const userData = PathUtils.join(base, "Local", "Google", "Chrome", "User Data");
+    const dir = PathUtils.join(userData, "Default");
+    await IOUtils.makeDirectory(PathUtils.join(dir, "Sessions"), { createAncestors: true });
+    await IOUtils.writeJSON(PathUtils.join(userData, "Local State"), {
+      profile: { info_cache: { Default: { name: "QA" } } },
+    });
+    await IOUtils.writeJSON(PathUtils.join(dir, "Bookmarks"), { version: 1, roots: {
+      bookmark_bar: { type: "folder", name: "Bookmarks bar", children: [
+        { type: "url", name: "QA", url: "https://bookmark.qa-other.example/" }] },
+      other: { type: "folder", name: "Other", children: [] },
+      synced: { type: "folder", name: "Mobile", children: [] } } });
+    for (const [name, bytes] of Object.entries(files)) {
+      await IOUtils.write(PathUtils.join(dir, "Sessions", name), new Uint8Array(bytes));
+    }
+    // Firefox's migrators keep what they found the first time they were
+    // asked (MigrationUtils' migrator instances, the Chrome migrator's
+    // __sourceProfiles and user data path): the welcome tab Hune opens by
+    // itself at a first start may ask before this Chrome exists.
+    // A real Chrome is there before Hune starts; start the cache over.
+    const { MigrationUtils } = ChromeUtils.importESModule(
+      "moz-src:///browser/components/migration/MigrationUtils.sys.mjs");
+    MigrationUtils.finishMigration();
+    return true;
+  })();
+`;
+
+const CHROMIUM_TABS = `
+  return [...gBrowser.tabs]
+    .filter((t) => /qa-chromium\\.example/.test(t.linkedBrowser.currentURI?.spec || t.getAttribute("label") || ""))
+    .map((t) => ({
+      url: t.linkedBrowser.currentURI?.spec,
+      pinned: t.pinned,
+      folder: t.group?.label ?? null,
+      collapsed: t.group ? t.group.collapsed : null,
+    }));`;
+
+const COPIES = `
+  return (async () => (await IOUtils.getChildren(PathUtils.tempDir))
+    .map((p) => PathUtils.filename(p)).filter((n) => n.startsWith("hune-import-")))();`;
+
+export async function checkImportChromiumTabs(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const bad = (what: string, got: unknown) =>
+    f.push(finding(
+      "import-chromium-tabs",
+      what,
+      JSON.stringify(got).slice(0, 3000),
+      "visible bug",
+      "hune/chrome/pages/import.js",
+    ));
+  const s = await start(bin, {
+    prefs: {
+      "browser.aboutwelcome.enabled": false,
+      "hune.import.defaultBrowser": "chrome",
+    },
+  });
+  const { m } = s;
+  let base: string | undefined;
+  const other = (path: string) =>
+    new Snss().windowType(1).tab(
+      1,
+      1,
+      0,
+      `https://${path}.qa-chromium.example/`,
+    )
+      .marker().bytes();
+  try {
+    base = await plant(s, {
+      browsers: [],
+      origins: ["http://127.0.0.1:9"],
+      bookmarks: 0,
+      history: 0,
+      cookies: 0,
+    });
+    await m.executeScript(PLANT_CHROME, [base, {
+      "Session_13300000000000002": [...chromiumSession()],
+      "Session_13300000000000001": [...other("older-session")],
+      "Tabs_13399999999999999": [...other("tabs-file")],
+      "Apps_13399999999999999": [...other("apps-file")],
+    }]);
+    await openWelcome(m, "import");
+    await poll(() => m.executeScript(ROWS), (n: number) => n > 0, 30);
+    const list = await m.executeScript(`
+      return {
+        chosen: document.querySelector('.browsers .browser[aria-checked="true"]')?.dataset.key ?? null,
+        tiles: [...document.querySelectorAll(".browsers .browser")].map((b) => b.dataset.key),
+        rows: [...document.querySelectorAll(".what input.check")].map((i) => i.value),
+        note: document.querySelector(".imp-caps")?.textContent ?? "",
+      };`) as { chosen: string | null; rows: string[]; note: string };
+    d.list = list;
+    if (list.chosen !== "chrome" || !list.rows.includes("tabs")) {
+      bad("Chrome with a session file does not offer its open tabs", list);
+    }
+    if (!/Tab group colours and saved groups are not kept\./.test(list.note)) {
+      bad("the note does not say what Chrome's import leaves out", list);
+    }
+    await m.setContext("chrome");
+    const before = await m.executeScript(COPIES) as string[];
+    await m.setContext("content");
+    d.summary = await importOnly(m, ["tabs"]);
+    const row = await m.executeScript(`
+      const r = document.querySelector('.what input.check[value="tabs"]')?.closest(".srow");
+      return { state: r?.dataset.state ?? null, count: r?.dataset.count ?? null };`);
+    d.row = row;
+    await m.setContext("chrome");
+    const tabs = await poll(
+      () => m.executeScript(CHROMIUM_TABS),
+      (t: unknown[]) => Array.isArray(t) && t.length >= 6,
+      30,
+    ) as Array<{
+      url: string;
+      pinned: boolean;
+      folder: string | null;
+      collapsed: boolean | null;
+    }>;
+    d.tabs = tabs;
+    const want = chromiumSessionTabs().map((t) => ({
+      url: t.url,
+      pinned: t.pinned,
+      folder: t.folder || null,
+      collapsed: t.folder ? true : null,
+    }));
+    if (JSON.stringify(tabs) !== JSON.stringify(want)) {
+      bad("the open Chrome tabs did not come in exactly, in order", {
+        tabs,
+        want,
+      });
+    }
+    if (JSON.stringify(row) !== JSON.stringify({ state: "done", count: "6" })) {
+      bad("the open tabs row does not say 6 tabs came in", row);
+    }
+    const leaked = tabs.filter((t) =>
+      /older-session|tabs-file|apps-file/.test(t.url)
+    );
+    if (leaked.length) {
+      bad("an older session, Tabs_ or Apps_ file was read", leaked);
+    }
+    const after = await m.executeScript(COPIES) as string[];
+    const left = after.filter((n) => !before.includes(n));
+    d.copiesLeft = left.length;
+    if (left.length) bad("the temporary copies of the session are left", left);
   } finally {
     await unplant(s, base);
     await quit(s);

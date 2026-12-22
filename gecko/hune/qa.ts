@@ -35,6 +35,9 @@
 //               autofills the site typed most; Zen spaces, folders (one
 //               level) and essentials come in; old browsers wait behind
 //               "Show all browsers" (qa-import-structure.ts).
+//   import-chromium-tabs  #171: a Chrome session file brings exactly its
+//               open tabs (pinned, a collapsed group), never Tabs_ or Apps_
+//               (qa-import-structure.ts).
 //   onboarding-fit, import-progress, import-favicons, engines-logos, engines-brands,
 //   onboarding-spaces, onboarding-language   the first launch tour and the
 //               importer (v0.9 P1): every step fits with no scroll, no
@@ -442,6 +445,7 @@ import {
 } from "./qa-onboarding.ts";
 import {
   checkImportAutofill,
+  checkImportChromiumTabs,
   checkImportZenSpaces,
 } from "./qa-import-structure.ts";
 import { checkPacks, checkPacksDownload } from "./qa-packs.ts";
@@ -830,6 +834,10 @@ async function main(): Promise<void> {
     await go("import-progress", (d, f) => checkImportProgress(bin, d, f));
     await go("import-autofill", (d, f) => checkImportAutofill(bin, d, f));
     await go("import-zen-spaces", (d, f) => checkImportZenSpaces(bin, d, f));
+    await go(
+      "import-chromium-tabs",
+      (d, f) => checkImportChromiumTabs(bin, d, f),
+    );
     await go("import-favicons", (d, f) => checkImportFavicons(bin, d, f));
     await go("rc10-import", (d, f) => checkRc10Import(bin, d, f));
     await go(

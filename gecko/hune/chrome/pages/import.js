@@ -80,6 +80,13 @@
     if (c.notes.includes("visits") && c.can.includes("history")) parts.push(t("Pages without visits are not imported."));
     if (c.notes.includes("cookies") && c.can.includes("cookies")) parts.push(t("Only valid cookies of the default container come in."));
     if (c.notes.includes("defaultBookmarks") && c.can.includes("bookmarks")) parts.push(t("The browser's own default bookmarks are not imported."));
+    const tabs = c.can.includes("tabs") || c.can.includes("spaces");
+    if (c.notes.includes("groups") && tabs) parts.push(t("Tab group colours and saved groups are not kept."));
+    if (c.notes.includes("unnamedGroups") && tabs) parts.push(t("Tab groups without a name open as ordinary tabs."));
+    if (c.notes.includes("containers") && tabs) parts.push(t("Containers are not kept: their tabs open as ordinary tabs."));
+    if (c.notes.includes("edgeWorkspaces")) parts.push(t("Workspaces and collections are not kept."));
+    if (c.notes.includes("vivaldiWorkspaces")) parts.push(t("Workspaces and tab stacks are not kept."));
+    if (c.notes.includes("operaWorkspaces")) parts.push(t("Workspaces are not kept."));
     return parts.join(" ");
   }
 
@@ -293,6 +300,61 @@
     return entry.flat ? base : PathUtils.join(base, profileId || "Default");
   }
 
+  // The session files of a Chromium profile, newest first (names only, no
+  // content): `Sessions/Session_*` in clear, `Sessions_Encrypted/Session_*`
+  // encrypted with the system's keys; `Tabs_` and `Apps_` are never listed
+  // (core.newestSessionFiles). Arc's tabs are its sidebar (the spaces row).
+  async function chromiumSessionFiles(key, profileId) {
+    if (key === "arc") return [];
+    const dir = await chromiumProfileDir(key, profileId);
+    if (!dir) return [];
+    const names = async (sub, encrypted) => {
+      try {
+        return (await IOUtils.getChildren(PathUtils.join(dir, sub)))
+          .map((p) => ({ name: PathUtils.filename(p), dir: PathUtils.join(dir, sub), encrypted }));
+      } catch (_) {
+        return [];
+      }
+    };
+    const all = [...await names("Sessions", false), ...await names("Sessions_Encrypted", true)];
+    return core.newestSessionFiles(all).slice(0, core.SNSS_MAX_FILES);
+  }
+
+  // The open tabs of a Chromium profile ({ status, tabs }, core
+  // chromiumSessionTabs), read from copies of its session files in a
+  // temporary folder removed after; no address or title is logged.
+  async function chromiumSessionRead(key, profileId) {
+    const files = await chromiumSessionFiles(key, profileId);
+    // A file past SNSS_MAX_BYTES is not even copied.
+    const clear = [];
+    for (const f of files) {
+      if (f.encrypted) continue;
+      try {
+        if ((await IOUtils.stat(PathUtils.join(f.dir, f.name))).size <= core.SNSS_MAX_BYTES) clear.push(f);
+      } catch (_) { /* gone since it was listed */ }
+    }
+    if (!clear.length) {
+      return core.chromiumSessionTabs(files.map((f) => (f.encrypted ? { encrypted: true } : { bytes: null })), MAX_TABS);
+    }
+    return withCopies(clear[0].dir, clear.map((f) => f.name), async (tmp) => {
+      const read = [];
+      for (const f of files) {
+        if (f.encrypted) {
+          read.push({ encrypted: true });
+          continue;
+        }
+        let bytes = null;
+        if (clear.includes(f)) {
+          try {
+            bytes = await IOUtils.read(PathUtils.join(tmp, f.name));
+          } catch (_) { /* not copied: the next file is tried */ }
+        }
+        read.push({ bytes });
+      }
+      return core.chromiumSessionTabs(read, MAX_TABS);
+    });
+  }
+
   async function chromiumExtensionList(key, profileId) {
     try {
       const profileDir = await chromiumProfileDir(key, profileId);
@@ -348,6 +410,9 @@
           let kinds = chromiumTypes(MigrationUtils, bits);
           const sidebar = key === "arc" ? await arcSidebarFile() : null;
           if (sidebar && await arcHasSpaces(p?.id)) kinds.push("spaces");
+          // Offered when a session file is there, encrypted or not: the row
+          // then says what came in, or why nothing could.
+          if ((await chromiumSessionFiles(key, p?.id)).length) kinds.push("tabs");
           // No date for a browser whose folder is unknown: it stays shown.
           const dated = await chromiumUsed(key, p?.id);
           const used = dated === null && !sidebar
@@ -549,9 +614,11 @@
           const kinds = ["bookmarks", "history"];
           const session = await sessionFiles(dir);
           if (session) kinds.push("tabs");
-          // Zen's spaces live in its own session file; read at import time
-          // (spacesFromSessions), the open tabs row stands in if it has none.
-          if (browser.key === "zen" && session?.zen) kinds.push("spaces");
+          // Zen's spaces live in its own session file, or, in a Zen older
+          // than that file, in places.sqlite (zen_workspaces); read at import
+          // time (spacesFromSessions), the open tabs row stands in if neither
+          // has any.
+          if (browser.key === "zen" && session) kinds.push("spaces");
           if (await exists(PathUtils.join(dir, "cookies.sqlite"))) kinds.push("cookies");
           if (
             await exists(PathUtils.join(dir, "logins.json")) ||
@@ -783,6 +850,24 @@
     return count;
   }
 
+  // A Zen older than zen-sessions.jsonlz4 kept its spaces in places.sqlite
+  // (the table Zen's own ZenSessionManager migrates from, in the order it
+  // reads them): [{ uuid, name, position }], [] when there is no such table.
+  async function zenPlacesSpaces(db) {
+    try {
+      const rows = await db.execute("SELECT * FROM zen_workspaces ORDER BY created_at ASC");
+      return rows.map((r) => {
+        let position = null;
+        try {
+          position = r.getResultByName("position");
+        } catch (_) { /* a Zen before positions: the table's order */ }
+        return { uuid: r.getResultByName("uuid"), name: r.getResultByName("name"), position };
+      });
+    } catch (_) {
+      return [];
+    }
+  }
+
   // The tabs a profile's session files held (HuneFirstRun.tabsFromSessions);
   // a file that cannot be read is left out.
   async function sessionTabs(files) {
@@ -807,12 +892,12 @@
   // only), their tabs open in them: essentials and pinned tabs pinned,
   // folders as collapsed folders (top level only). A session without
   // spaces brings its tabs as the open tabs row does.
-  async function zenSpaces(files, win) {
+  async function zenSpaces(files, win, places = []) {
     if (!files) return 0;
     const read = (p) => IOUtils.readJSON(p, { decompress: true }).catch(() => null);
     const firefox = (await Promise.all(files.firefox.map(read))).filter(Boolean);
     const zen = files.zen ? await read(files.zen) : null;
-    const { spaces, tabs } = firstRun.spacesFromSessions({ firefox, zen }, MAX_TABS);
+    const { spaces, tabs } = firstRun.spacesFromSessions({ firefox, zen, places }, MAX_TABS);
     if (!spaces.length) return geckoTabs(files, win);
     firstRun.setupSpaces(spaces, tabs, { append: true });
     return tabs.length;
@@ -862,8 +947,10 @@
     const files = ["places.sqlite"];
     if (kinds.includes("bookmarks")) files.push("favicons.sqlite");
     if (kinds.includes("cookies")) files.push("cookies.sqlite");
+    const zenSpacesRow = source.key === "zen" && kinds.includes("spaces");
+    let placesSpaces = [];
     await withCopies(profile.dir, files, async (tmp) => {
-      if (kinds.includes("bookmarks") || kinds.includes("history")) {
+      if (kinds.includes("bookmarks") || kinds.includes("history") || zenSpacesRow) {
         let db;
         try {
           db = await openCopy(PathUtils.join(tmp, "places.sqlite"));
@@ -875,6 +962,7 @@
         }
         if (db) {
           try {
+            if (zenSpacesRow) placesSpaces = await zenPlacesSpaces(db);
             if (kinds.includes("bookmarks")) {
               await step("bookmarks", report, () => geckoBookmarks(db, source.name));
               await copySourceIcons(PathUtils.join(tmp, "favicons.sqlite"), "gecko");
@@ -904,7 +992,7 @@
     const tabsSkipped = core.skippedForSpaces(source.key, kinds) === "tabs";
     if (kinds.includes("spaces")) {
       await step("spaces", report, async () =>
-        zenSpaces(await sessionFiles(profile.dir) ?? profile.session, win));
+        zenSpaces(await sessionFiles(profile.dir) ?? profile.session, win, placesSpaces));
     }
     if (tabsSkipped) report("tabs", "skipped", t("Skipped"));
     if (kinds.includes("tabs") && !tabsSkipped) {
@@ -924,7 +1012,34 @@
     }
   }
 
-  async function runChromium(source, profile, kinds, report) {
+  // The tabs that were open in a Chromium browser, as sleeping tabs: pinned
+  // ones pinned, those of a named tab group in a collapsed folder of that
+  // name. An encrypted or unreadable session says so on its row, and a
+  // session with no web page open says there was nothing to import.
+  async function chromiumTabs(source, profile, win, report) {
+    report("tabs", null);
+    let outcome;
+    try {
+      const { status, tabs } = await chromiumSessionRead(source.key, profile.id);
+      const opened = tabs.length ? (win?.gBrowser ? firstRun.openTabs(win, tabs) : firstRun.addTabs(tabs)) : 0;
+      outcome = core.chromiumTabsOutcome(status, tabs.length, opened);
+    } catch (e) {
+      console.error("[HuneImport] tabs", e?.name ?? "error");
+      outcome = { row: "failed" };
+    }
+    if (outcome.row === "done") report("tabs", true, outcome.count);
+    else if (outcome.row === "nothing") report("tabs", "skipped", t("Nothing to import: no web page was open."));
+    else if (outcome.row === "encrypted") report("tabs", false, t("The browser encrypts its open tabs: they cannot be read."));
+    else if (outcome.row === "unreadable") report("tabs", false, t("Could not be read. Close the browser and try again."));
+    else report("tabs", false, t("Something went wrong."));
+  }
+
+  async function runChromium(source, profile, kinds, win, report) {
+    await chromiumMigrate(source, profile, kinds, report);
+    if (kinds.includes("tabs")) await chromiumTabs(source, profile, win, report);
+  }
+
+  async function chromiumMigrate(source, profile, kinds, report) {
     lastCopy = null;
     const { MigrationUtils } = load(MIGRATION);
     const R = MigrationUtils.resourceTypes;
@@ -961,7 +1076,7 @@
     if (arcSpaces) report("bookmarks", "skipped", t("Skipped"));
     let bits = 0;
     const direct = kinds.filter((k) =>
-      k !== "spaces" &&
+      k !== "spaces" && k !== "tabs" &&
       !(k === "passwords" && profile.csvPasswords) &&
       !(k === "bookmarks" && arcSpaces)
     );
@@ -1841,7 +1956,7 @@
               historyDays: historySelect.value === "all" ? null : core.HISTORY_DAYS_DEFAULT,
             });
           } else {
-            await runChromium(source, profile, kinds, report);
+            await runChromium(source, profile, kinds, win, report);
           }
         } catch (e) {
           console.error("[HuneImport] run", e?.name ?? "error");
@@ -2122,8 +2237,15 @@
         row.append(bar);
         if (kind === "tabs") {
           const mine = profile;
-          sessionTabs(profile.session).then((tabs) => {
-            if (state.profile === mine && !row.dataset.state) count.textContent = tabs.length.toLocaleString();
+          // A Chromium session that cannot be read shows no count: its row
+          // says why once the import runs. Read once per profile listed, not
+          // at each drawing of the row; the import reads it again.
+          if (source.family !== "gecko") profile.sessionCount ??= chromiumSessionRead(source.key, profile.id);
+          const found = source.family === "gecko"
+            ? sessionTabs(profile.session)
+            : profile.sessionCount.then((r) => (r.status === "ok" ? r.tabs : null));
+          found.then((tabs) => {
+            if (tabs && state.profile === mine && !row.dataset.state) count.textContent = tabs.length.toLocaleString();
           }).catch(() => {});
         }
         rows.set(kind, row);
@@ -2263,7 +2385,7 @@
             historyDays: days === "all" ? null : core.HISTORY_DAYS_DEFAULT,
           });
         } else {
-          await runChromium(source, profile, kinds, report);
+          await runChromium(source, profile, kinds, win, report);
         }
       } catch (e) {
         console.error("[HuneImport] run", e?.name ?? "error");

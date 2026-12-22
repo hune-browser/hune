@@ -66,6 +66,7 @@ export const ALL_CHECKS = [
   "import-progress",
   "import-autofill",
   "import-zen-spaces",
+  "import-chromium-tabs",
   "import-favicons",
   "engines-logos",
   "engines-brands",
