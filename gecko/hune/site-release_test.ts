@@ -127,6 +127,11 @@ Deno.test("site-release: the workflow site job waits for verify, skips dry runs,
   ).replaceAll("\r\n", "\n");
   const job = yml.slice(yml.indexOf("\n  site:\n"));
   assert(job.includes("needs: [guard, release, verify]"));
+  assert(job.includes("needs.verify.result == 'skipped'"));
+  assert(job.includes("needs.release.result == 'success'"));
+  assert(job.includes("curl -fsSL"));
+  assert(job.includes("releases/tag/v$VERSION"));
+  assert(yml.includes('site-release.ts --check "docs/notes-$VERSION.md"'));
   assert(job.includes("needs.guard.outputs.dry_run != 'true'"));
   assert(job.includes("https://hunebrowser.app/releases"));
   assert(job.includes("seq 1 45"));

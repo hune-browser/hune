@@ -125,7 +125,15 @@ export function insertRoadmap(roadmap: string, entry: string, version: string) {
   }
 }
 
-if (import.meta.main) {
+if (import.meta.main && Deno.args[0] === "--check") {
+  try {
+    const n = parseNotes(Deno.readTextFileSync(Deno.args[1]));
+    console.log(`${Deno.args[1]}: ${n.lines.length} note line(s)`);
+  } catch (e) {
+    console.error(`${Deno.args[1]}: ${e instanceof Error ? e.message : e}`);
+    Deno.exit(1);
+  }
+} else if (import.meta.main) {
   if (Deno.args.length !== 7) {
     console.error(
       "usage: site-release.ts <site/content dir> <version> <YYYY-MM-DD> <previous tag or -> <commit> <run id> <notes file>",

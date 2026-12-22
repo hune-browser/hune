@@ -270,6 +270,21 @@ jobs:
             cat "$RUNNER_TEMP/notes.md"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # The site job reads this file after publication: fail now, not then.
+      - name: The notes file of the version exists and parses
+        env:
+          DRY_RUN: ${{ steps.mode.outputs.dry_run }}
+          VERSION: ${{ steps.facts.outputs.version }}
+        run: |
+          if ! deno run -A hune/site-release.ts --check "docs/notes-$VERSION.md"; then
+            if [ "$DRY_RUN" = "true" ]; then
+              echo "::warning::gecko/docs/notes-$VERSION.md is missing or unreadable (a real release would stop here)."
+              exit 0
+            fi
+            echo "::error::gecko/docs/notes-$VERSION.md is missing or unreadable: the site pages are written from it. Add it (a summary line, then note: lines) before tagging."
+            exit 1
+          fi
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-notes
@@ -933,7 +948,8 @@ jobs:
 
   site:
     needs: [guard, release, verify]
-    if: ${{ needs.guard.outputs.dry_run != 'true' }}
+    # verify is skipped when HUNE_R2=off: that is fine, a failed one is not.
+    if: ${{ !cancelled() && needs.guard.outputs.dry_run != 'true' && needs.release.result == 'success' && (needs.verify.result == 'success' || needs.verify.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -972,7 +988,8 @@ jobs:
           # Idempotent: a branch or an entry that exists is left alone, and
           # the live check below still runs.
           if git -C site-branch ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
-            echo "::notice::$BRANCH already exists: no new pull request."
+            echo "::warning::$BRANCH already exists: the release pages were NOT regenerated. Check that its pull request holds Hune $VERSION and is merged."
+            echo "### Site: $BRANCH already exists, release pages not regenerated" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           (cd src/gecko && deno run -A hune/site-release.ts \
@@ -1009,7 +1026,7 @@ jobs:
           fi
           # Cloudflare builds the site branch after the merge: wait up to 15 minutes.
           for i in $(seq 1 45); do
-            if curl -fsS --max-time 20 "https://hunebrowser.app/releases?v=$GITHUB_RUN_ID" | grep -qF "$VERSION"; then
+            if curl -fsSL --max-time 20 "https://hunebrowser.app/releases?v=$GITHUB_RUN_ID" | grep -qF "releases/tag/v$VERSION\""; then
               echo "Hune $VERSION is on https://hunebrowser.app/releases"
               exit 0
             fi
