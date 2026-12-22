@@ -97,6 +97,10 @@ Deno.test("#154 the QA thresholds: a good pair passes, a bar and a moved card fa
     noticeCardFaults({ ...good, toolbar: 40 }, page),
     ["the notification toolbar keeps 40 px of height"],
   );
+  assertEquals(
+    noticeCardFaults({ ...good, toolbar: null }, page),
+    ["no #notifications-toolbar in the window: notices.css styles nothing"],
+  );
   // Just inside and just outside the tolerances: 3 px off the 8 px gap, 8 px
   // off the 12 px top pass; 4 and 9 px do not.
   assertEquals(

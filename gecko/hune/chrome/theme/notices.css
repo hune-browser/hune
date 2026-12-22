@@ -1,6 +1,9 @@
 /* The notices of a tab: Firefox's notification toolbar under the top bar
-   (browser.xhtml: #navigator-toolbox > #notifications-toolbar >
-   #tab-notification-deck > .notificationbox-stack > notification-message)
+   (#navigator-toolbox > #notifications-toolbar > #tab-notification-deck >
+   .notificationbox-stack > notification-message, as Firefox 162's
+   browser/base/content/browser.xhtml builds it, read in the runtime Hune
+   ships: chrome/browser/content/browser/browser.xhtml; the QA check
+   notices reports the toolbar missing if the id changes)
    (pop-up blocked, DRM, saved logins, extensions...), one
    <notification-message> per notice (#154). It used to be a bar across the
    whole window, with Firefox's blue info glyph and a gradient stripe, that
