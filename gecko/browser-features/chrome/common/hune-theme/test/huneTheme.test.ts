@@ -188,6 +188,11 @@ function testUrlbarAlignAndWidth(): void {
     "http://",
     "an unencrypted page keeps its scheme",
   );
+  assertEquals(
+    addressParts("https://example.org/caf%C3%A9")?.path,
+    "/café",
+    "a path is shown decoded",
+  );
   assertEquals(addressParts("about:newtab"), null, "nothing on about:");
 }
 

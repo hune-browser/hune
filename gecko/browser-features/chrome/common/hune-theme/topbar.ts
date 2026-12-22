@@ -56,7 +56,12 @@ export function addressParts(spec: string): AddressParts | null {
   const host = domainOf(spec);
   if (!host) return null;
   const u = new URL(spec);
-  const path = u.pathname === "/" ? "" : u.pathname.replace(/\/$/, "");
+  let path = u.pathname === "/" ? "" : u.pathname.replace(/\/$/, "");
+  try {
+    path = decodeURI(path);
+  } catch {
+    // A path that is not valid UTF-8 stays as written.
+  }
   return { scheme: u.protocol === "http:" ? "http://" : "", host, path };
 }
 

@@ -128,7 +128,7 @@ const GEOMETRY = `
     toolbox: r(tb), toolboxShown: getComputedStyle(tb).opacity !== "0",
     sidebar: r(sb), sidebarShown: getComputedStyle(sb).opacity !== "0",
     expanded: document.getElementById("tabbrowser-tabs").hasAttribute("expanded"),
-    gap: px("--hune-gap"), cardTop: px("--hune-card-top") || 4, inset: px("--hune-peek-inset"),
+    gap: px("--hune-gap"), cardTop: px("--hune-card-top") || 2, inset: px("--hune-peek-inset"),
     motion: root.getAttribute("hune-layout-motion"),
     bookmarks: document.getElementById("PersonalToolbar").getBoundingClientRect().height,
   };`;
@@ -693,7 +693,7 @@ export async function checkSplitHandles(
        const panes = [...tp.querySelectorAll(":scope > .split-view-panel")].filter((p) => p.getBoundingClientRect().width > 0);
        const grips = [...tp.querySelectorAll(".floorp-pane-drag-grip")].filter((g) => g.getBoundingClientRect().width > 0);
        return { panes: panes.map(box), grips: grips.map(box),
-         gap: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hune-gap")) || 8 };`,
+         gap: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hune-gap")) || 6 };`,
     );
     d.handles = r;
     if (r.panes.length !== 2 || r.grips.length !== 2) {

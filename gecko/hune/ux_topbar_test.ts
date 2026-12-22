@@ -34,7 +34,7 @@ Deno.test("02-1, 02-6: the address at rest is drawn in every layout, http writte
   const css = read(THEME + "topbar.css");
   assert(!/hune-urlbar-position="sidebar"\]\[hune-urlbar-domain\]/.test(css));
   assert(css.includes(".hune-urlbar-path {"));
-  assert(css.includes(".hune-urlbar-scheme"));
+  assert(/#hune-urlbar-domain > \.hune-urlbar-scheme,/.test(css));
   assert(css.includes("var(--danger)"));
 });
 
