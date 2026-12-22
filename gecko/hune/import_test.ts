@@ -3171,7 +3171,9 @@ Deno.test("CA-05 chromium tabs: the session is read from copies removed after, a
       "return withCopies(clear[0].dir, clear.map((f) => f.name), async (tmp) =>",
     ),
   );
-  assert(read.includes("IOUtils.read(copy)"));
+  assert(read.includes("IOUtils.read(PathUtils.join(tmp, f.name))"));
+  // A file past SNSS_MAX_BYTES is left out before it is copied.
+  assert(read.includes("size <= core.SNSS_MAX_BYTES) clear.push(f)"));
   assertEquals((read.match(/IOUtils\.read\(/g) ?? []).length, 1);
   assert(!/console\./.test(read));
   const tabs = src.slice(

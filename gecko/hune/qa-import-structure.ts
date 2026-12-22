@@ -462,6 +462,14 @@ const PLANT_CHROME = `
     for (const [name, bytes] of Object.entries(files)) {
       await IOUtils.write(PathUtils.join(dir, "Sessions", name), new Uint8Array(bytes));
     }
+    // Firefox's migrators keep what they found the first time they were
+    // asked (MigrationUtils' migrator instances, the Chrome migrator's
+    // __sourceProfiles and user data path): the welcome tab Hune opens by
+    // itself at a first start may have asked before this Chrome existed.
+    // A real Chrome is there before Hune starts; start the cache over.
+    const { MigrationUtils } = ChromeUtils.importESModule(
+      "moz-src:///browser/components/migration/MigrationUtils.sys.mjs");
+    MigrationUtils.finishMigration();
     return true;
   })();
 `;

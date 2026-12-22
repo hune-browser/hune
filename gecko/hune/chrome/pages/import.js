@@ -325,8 +325,17 @@
   // temporary folder removed after; no address or title is logged.
   async function chromiumSessionRead(key, profileId) {
     const files = await chromiumSessionFiles(key, profileId);
-    const clear = files.filter((f) => !f.encrypted);
-    if (!clear.length) return core.chromiumSessionTabs(files, MAX_TABS);
+    // A file past SNSS_MAX_BYTES is not even copied.
+    const clear = [];
+    for (const f of files) {
+      if (f.encrypted) continue;
+      try {
+        if ((await IOUtils.stat(PathUtils.join(f.dir, f.name))).size <= core.SNSS_MAX_BYTES) clear.push(f);
+      } catch (_) { /* gone since it was listed */ }
+    }
+    if (!clear.length) {
+      return core.chromiumSessionTabs(files.map((f) => (f.encrypted ? { encrypted: true } : { bytes: null })), MAX_TABS);
+    }
     return withCopies(clear[0].dir, clear.map((f) => f.name), async (tmp) => {
       const read = [];
       for (const f of files) {
@@ -335,10 +344,11 @@
           continue;
         }
         let bytes = null;
-        try {
-          const copy = PathUtils.join(tmp, f.name);
-          if ((await IOUtils.stat(copy)).size <= core.SNSS_MAX_BYTES) bytes = await IOUtils.read(copy);
-        } catch (_) { /* not copied: the next file is tried */ }
+        if (clear.includes(f)) {
+          try {
+            bytes = await IOUtils.read(PathUtils.join(tmp, f.name));
+          } catch (_) { /* not copied: the next file is tried */ }
+        }
         read.push({ bytes });
       }
       return core.chromiumSessionTabs(read, MAX_TABS);
