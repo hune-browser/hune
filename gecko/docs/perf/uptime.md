@@ -113,10 +113,36 @@ against 481 to 492).
 window. The machine was loaded (53 to 74 %): no latency from this run is
 quoted.
 
+## The closed-tab leak, narrowed (Thomas's PC, 2026-12-22 evening)
+
+Counts, not timings, so the PC's load does not change them. 40 tabs taken
+through one life each, closed, then 6 navigations, 3 s and three memory
+minimisations; closed tabs still alive counted with `WeakRef` (scratch scripts, not
+committed; Hune 1.0.3, Firefox 133.0.3 installed on the PC).
+
+| Life of each tab | Hune 1.0.3 | Firefox 133 |
+| --- | --- | --- |
+| loaded in the background, closed | 0 / 40 | 17 / 40 |
+| loaded, selected, left, closed | 40 / 40 | 40 / 40 |
+| loaded, put to sleep, closed | 0 / 40 | not run |
+| put to sleep, woken by selecting it, closed | 36 / 40 | not run |
+| selected, Hune with every feature off (`hune.features.enabled` empty) | 0 / 40 | |
+| selected, Hune with only `hune-theme` off | 0 / 40 | |
+| selected, `ui.prefersReducedMotion` 1 | 0 / 40 | |
+| selected, `hune.ui.animationMs` 0 | 37 / 40 | |
+
+So a tab that was once selected stays alive after it closes, while
+`hune-theme` runs and motion is allowed; Hune's own motion setting does
+not matter. A heap snapshot shows no JavaScript path to the kept tabs:
+something native holds them (a running transition or animation is the
+lead). Firefox 133 keeps selected tabs too in this test, yet Firefox 162
+stays flat over the full bench: the test is harsher than real use (each tab
+closed 100 ms after it is left).
+
 ## What these figures do not prove
 
 - Nothing about real sites, video, extensions (uBlock Origin was not
   installed), days of uptime or a visible window (#184).
-- The leak of the browser window is measured, its cause is not found.
+- The leak of the browser window is measured and narrowed to `hune-theme`with motion on; the object that holds the tabs is not found yet.
 - One runner per run: a gap smaller than about 15 % between two runs is
   noise.
