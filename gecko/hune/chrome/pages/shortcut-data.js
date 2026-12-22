@@ -231,7 +231,7 @@ globalThis.HuneShortcutList = [
         "Downloads"
       ],
       [
-        "Ctrl+Shift+A",
+        "Ctrl+Shift+F",
         "Extensions"
       ],
       [

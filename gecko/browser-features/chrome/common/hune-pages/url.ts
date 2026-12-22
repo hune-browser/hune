@@ -128,6 +128,21 @@ export function pageFor(name: string): string {
   return r.until ?? r.about;
 }
 
+/** Firefox's side panels that Hune has a page for (#281). */
+const PANEL_PAGES: Record<string, string> = {
+  viewHistorySidebar: "history",
+  viewBookmarksSidebar: "bookmarks",
+};
+
+/** The about: address of Hune's page standing for a Firefox side panel
+ *  (SidebarController command id), or null for any other panel (an
+ *  extension's, synced tabs). */
+export function panelPage(commandId: unknown): string | null {
+  return typeof commandId === "string" && Object.hasOwn(PANEL_PAGES, commandId)
+    ? pageFor(PANEL_PAGES[commandId])
+    : null;
+}
+
 /** A typed hune:// address: name, /section, ?query, #anchor. The new tab
  *  page's search (hune/chrome/pages/newtab.js) uses the same pattern. */
 export const HUNE_ADDRESS =

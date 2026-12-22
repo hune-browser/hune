@@ -52,7 +52,7 @@ export const PAGE_ITEMS: ReadonlyArray<
     id: "hune-appmenu-extensions",
     page: "extensions",
     label: "Extensions",
-    shortcut: "Ctrl+Shift+A",
+    shortcut: "Ctrl+Shift+F",
   },
 ];
 

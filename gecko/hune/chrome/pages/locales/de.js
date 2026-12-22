@@ -1017,6 +1017,8 @@ globalThis.HuneLocales.de = {
   "Undo after closing": "Schließen rückgängig machen",
   "A closed tab or folder can be brought back for a few seconds.": "Ein geschlossener Tab oder Ordner lässt sich einige Sekunden lang zurückholen.",
   "Show the New tab button": "Schaltfläche „Neuer Tab“ anzeigen",
+  "Use the History and Bookmarks side panels": "Seitenleisten für Verlauf und Lesezeichen verwenden",
+  "Ctrl+H, the View menu and the sidebar list open Hune's pages. Turn on to get the side panels back.": "Strg+H, das Menü Ansicht und die Liste der Seitenleiste öffnen die Seiten von Hune. Einschalten, um die Seitenleisten zurückzubekommen.",
   // RC6, agent P: icons pass, Extensions step, free space colour.
   "Hune asks each site once for its icon, without cookies.": "Hune fragt jede Website einmal nach ihrem Symbol, ohne Cookies.",
   "Search extensions": "Erweiterungen suchen",

@@ -1015,6 +1015,8 @@ globalThis.HuneLocales.pt = {
   "Undo after closing": "Desfazer após fechar",
   "A closed tab or folder can be brought back for a few seconds.": "Um separador ou pasta fechada pode voltar durante alguns segundos.",
   "Show the New tab button": "Mostrar o botão Nova aba",
+  "Use the History and Bookmarks side panels": "Usar os painéis laterais de histórico e favoritos",
+  "Ctrl+H, the View menu and the sidebar list open Hune's pages. Turn on to get the side panels back.": "Ctrl+H, o menu Exibir e a lista da barra lateral abrem as páginas do Hune. Ative para recuperar os painéis laterais.",
   // RC6, agent P: icons pass, Extensions step, free space colour.
   "Hune asks each site once for its icon, without cookies.": "O Hune pede o ícone a cada site uma só vez, sem cookies.",
   "Search extensions": "Procurar extensões",

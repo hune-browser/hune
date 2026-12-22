@@ -1015,6 +1015,8 @@ globalThis.HuneLocales.fr = {
   "Undo after closing": "Annuler après une fermeture",
   "A closed tab or folder can be brought back for a few seconds.": "Un onglet ou un dossier fermé peut revenir pendant quelques secondes.",
   "Show the New tab button": "Afficher le bouton Nouvel onglet",
+  "Use the History and Bookmarks side panels": "Utiliser les panneaux latéraux Historique et Favoris",
+  "Ctrl+H, the View menu and the sidebar list open Hune's pages. Turn on to get the side panels back.": "Ctrl+H, le menu Affichage et la liste de la barre latérale ouvrent les pages de Hune. Activez pour retrouver les panneaux latéraux.",
   // RC6, agent P: icons pass, Extensions step, free space colour.
   "Hune asks each site once for its icon, without cookies.": "Hune demande son icône à chaque site, une seule fois, sans cookies.",
   "Search extensions": "Chercher une extension",

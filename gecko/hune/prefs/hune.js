@@ -520,6 +520,10 @@ pref("hune.tabs.kept", "{}");
 // "New tab" at the head of the sidebar, hidden by a setting ("New folder"
 // is in the panel's right-click menu since RC6).
 pref("hune.sidebar.showNewTab", true);
+// Ctrl+H, the View menu and the sidebar picker open hune://history and
+// hune://bookmarks, never Firefox's History and Bookmarks side panels
+// (#281); on, the side panels come back (hune-pages/index.ts).
+pref("hune.sidebar.upstreamPanels", false);
 // RC6 (B6): a tab dragged onto the page shows the split's two drop zones,
 // left and right, and splits there (split-view-tab-drop.ts).
 pref("hune.splitView.dragToSplitCreate.enabled", true);

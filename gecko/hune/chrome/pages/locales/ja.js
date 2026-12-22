@@ -1010,6 +1010,8 @@ globalThis.HuneLocales.ja = {
   "Undo after closing": "閉じた後に元に戻す",
   "A closed tab or folder can be brought back for a few seconds.": "閉じたタブやフォルダーを数秒間は元に戻せます。",
   "Show the New tab button": "「新しいタブ」ボタンを表示",
+  "Use the History and Bookmarks side panels": "履歴とブックマークのサイドパネルを使う",
+  "Ctrl+H, the View menu and the sidebar list open Hune's pages. Turn on to get the side panels back.": "Ctrl+H、表示メニュー、サイドバーの一覧は Hune のページを開きます。オンにするとサイドパネルが戻ります。",
   // RC6, agent P: icons pass, Extensions step, free space colour.
   "Hune asks each site once for its icon, without cookies.": "Hune は各サイトにアイコンを一度だけ、Cookie なしで尋ねます。",
   "Search extensions": "拡張機能を検索",

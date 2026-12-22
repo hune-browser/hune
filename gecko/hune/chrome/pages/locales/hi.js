@@ -1016,6 +1016,8 @@ globalThis.HuneLocales.hi = {
   "Undo after closing": "बंद करने के बाद पूर्ववत करें",
   "A closed tab or folder can be brought back for a few seconds.": "बंद किया गया टैब या फ़ोल्डर कुछ सेकंड तक वापस लाया जा सकता है।",
   "Show the New tab button": "“नया टैब” बटन दिखाएँ",
+  "Use the History and Bookmarks side panels": "इतिहास और बुकमार्क के साइड पैनल इस्तेमाल करें",
+  "Ctrl+H, the View menu and the sidebar list open Hune's pages. Turn on to get the side panels back.": "Ctrl+H, दृश्य मेनू और साइडबार की सूची Hune के पेज खोलते हैं। साइड पैनल वापस पाने के लिए इसे चालू करें।",
   // RC6, agent P: icons pass, Extensions step, free space colour.
   "Hune asks each site once for its icon, without cookies.": "Hune हर साइट से उसका आइकन एक ही बार, बिना कुकी के माँगता है।",
   "Search extensions": "एक्सटेंशन खोजें",

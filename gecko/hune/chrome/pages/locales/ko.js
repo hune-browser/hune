@@ -1010,6 +1010,8 @@ globalThis.HuneLocales.ko = {
   "Undo after closing": "닫은 후 실행 취소",
   "A closed tab or folder can be brought back for a few seconds.": "닫은 탭이나 폴더를 몇 초 동안 되돌릴 수 있습니다.",
   "Show the New tab button": "'새 탭' 버튼 표시",
+  "Use the History and Bookmarks side panels": "기록 및 북마크 사이드 패널 사용",
+  "Ctrl+H, the View menu and the sidebar list open Hune's pages. Turn on to get the side panels back.": "Ctrl+H, 보기 메뉴, 사이드바 목록은 Hune의 페이지를 엽니다. 켜면 사이드 패널이 돌아옵니다.",
   // RC6, agent P: icons pass, Extensions step, free space colour.
   "Hune asks each site once for its icon, without cookies.": "Hune은 각 사이트에 아이콘을 한 번만, 쿠키 없이 요청합니다.",
   "Search extensions": "확장 기능 검색",
