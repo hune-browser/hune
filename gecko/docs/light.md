@@ -1239,15 +1239,18 @@ and handles flat, floor +6 MB (history).
    closed), nothing in Hune slows down: tab switch, wake, navigation, Ctrl+T
    and new tab are flat, as are threads, handles, ghost windows and idle
    CPU, as in Firefox on the same engine.
-2. **One slow growth, Hune's:** the browser window keeps about 1.7 KB per
-   tab closed (detached nodes), 12 MB in the hour of the bench. In real use
-   (a few hundred tabs closed a day) that is under 1 MB a day: not what
-   makes Hune feel slower, but a leak to close. Not pinned yet: a heap
-   snapshot shows no JavaScript path to the kept tabs (they are held from
-   native code), and a short test that closes tabs before they load keeps
-   them in plain Firefox too, so the cause needs the bench itself, with
-   Hune's features turned off in halves (`--prefs` with
-   `hune.features.enabled`).
+2. **One slow growth, Hune's, fixed:** the browser window kept about 1.7 KB
+   per tab closed (detached nodes), 12 MB in the hour of the bench, under
+   1 MB a day in real use. Cause, found by turning parts off in halves
+   (docs/perf/uptime.md, "The closed-tab leak"): a tab closed while a
+   transition of its parts runs (its background after a switch, its close
+   button: sidebar.css with the colours of rame.css) stays alive once
+   it leaves the window, held from native code (no JavaScript path in a heap
+   snapshot). Fix: hune-theme/closing-tabs.ts takes the transitions off a
+   closing tab's parts and drops what runs; the tab's own closing motion is
+   kept and nothing visible changes. Closed tabs still alive after GC, Hune
+   1.0.3 with the same handler added at run time: selected then closed 40
+   of 40 before, 0 after; woken then closed 36 of 40 before, 0 after.
 3. **What does cost, from the start and not with uptime:** a sleeping tab
    wakes in 143 ms against 50 for Firefox, and a navigation takes 105 ms
    against 42, on the same pages and engine. Firefox with all of Hune's
@@ -1259,9 +1262,8 @@ and handles flat, floor +6 MB (history).
    and 2 content processes and about 60 MB less (total as is 636 to 574
    MB; floors equal). The rest of the gap is in the other prefs (not split
    yet). This is the "smart cache" worth having: spare processes ready for
-   the next site or the next wake. Keeping 2 or 3 spares instead of 1 is a
-   memory trade-off and a behaviour change: for Thomas to decide, after the
-   same bench on 2 and on his PC.
+   the next site or the next wake. **Changed** (Thomas, 2026-12-22): three
+   spares, as in Firefox (hune/prefs/hune.js).
 4. **Idle reclaim** (`hune.memory.idleReclaim`, a memory minimisation after
    5 minutes away): the moves just after a minimisation are not slower in a
    way that repeats (navigation 46 to 70, 86 to 50, 110 to 93 ms over three
