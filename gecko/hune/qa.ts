@@ -304,6 +304,11 @@
 //               selected tab shows nothing else of it in icons only; the
 //               site panel's rows, buttons and back button small; the
 //               private window's icon (hune.exe's group 5) Hune's own.
+//   theme-media  a page's video controls, the picture-in-picture player
+//               and the PDF viewer in Hune's colours (hune/qa-theme-media.ts),
+//               day and night: the played part of the bar in dusk (read in
+//               the capture), the player's close button and type, pdf.js's
+//               toolbar and background; shots.
 //   video-click  one click is one click (issue #196, hune/qa-click.ts), real
 //               Windows clicks on CI: single clicks on a div and a playing
 //               video, each toggling full screen on dblclick as YouTube
@@ -586,6 +591,7 @@ import {
   checkRc19PrivateIcon,
   checkRc19SitePanel,
 } from "./qa-rc19.ts";
+import { checkThemeMedia } from "./qa-theme-media.ts";
 import { checkUpdatePopup } from "./qa-update.ts";
 import { checkScaleWarning } from "./qa-scale-warning.ts";
 import { checkInterfaceScale } from "./qa-scale.ts";
@@ -644,6 +650,7 @@ export * from "./qa-rc17urlbar.ts";
 export * from "./qa-scale.ts";
 export * from "./qa-rc18.ts";
 export * from "./qa-rc19.ts";
+export * from "./qa-theme-media.ts";
 export * from "./qa-update.ts";
 export * from "./qa-click.ts";
 export * from "./qa-rules.ts";
@@ -1028,6 +1035,7 @@ async function main(): Promise<void> {
     await go("rc19-folder-fold", (d, f) => checkRc19FolderFold(bin, d, f));
     await go("rc19-site-panel", (d, f) => checkRc19SitePanel(bin, d, f));
     await go("rc19-private-icon", (d, f) => checkRc19PrivateIcon(bin, d, f));
+    await go("theme-media", (d, f) => checkThemeMedia(bin, d, f));
     await go("video-click", (d, f) => checkVideoClick(bin, d, f));
     await go("update-popup", (d, f) => checkUpdatePopup(bin, d, f));
     await go("docs-media", (d, f) => checkDocsMedia(bin, d, f));
