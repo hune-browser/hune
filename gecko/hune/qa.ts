@@ -167,7 +167,10 @@
 //   nav-overlap  no control of the navigation covers another, is cut or
 //               leaves its column, in every layout of the address and the
 //               top bar, at 1280, 900 and 700 px, after a switch and after
-//               a restart (#122, #121, hune/qa-navoverlap.ts).
+//               a restart (#122, #121, hune/qa-navoverlap.ts); with the
+//               address in the sidebar, UX page 15: navigation in the top
+//               bar, bookmarks on its row, search for the field when away
+//               and the centred field it opens.
 //   compact-stays-hidden  compact "Hide the sidebar" from the sidebar's
 //               menu or Ctrl+B (from a tab or the address field in the
 //               sidebar): it stays hidden with no pointer, comes at the

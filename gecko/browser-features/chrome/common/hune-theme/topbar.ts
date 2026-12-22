@@ -247,6 +247,25 @@ export function alignTopBar(doc: Document): () => void {
           root.getBoundingClientRect().width,
         ).left;
         root.style.setProperty("--hune-url-left", `${Math.round(start)}px`);
+        // In the top bar's row the bookmarks start on the page's edge, or
+        // just after the navigation when that is further.
+        let before = marks?.closest("#nav-bar")
+          ? marks.previousElementSibling
+          : null;
+        while (before && before.getBoundingClientRect().width < 1) {
+          before = before.previousElementSibling;
+        }
+        if (before) {
+          const after = inlineSpan(
+            before.getBoundingClientRect(),
+            rtl,
+            root.getBoundingClientRect().width,
+          ).right;
+          root.style.setProperty(
+            "--hune-marks-start",
+            `${Math.max(8, Math.round(start - after))}px`,
+          );
+        }
       }
       return;
     }

@@ -1136,7 +1136,8 @@
   height: auto !important;
   align-self: center;
   margin: 0 !important;
-  padding: 0 8px !important;
+  /* On the page's edge, as under the field (hune-theme/topbar.ts). */
+  padding: 0 8px 0 var(--hune-marks-start, 8px) !important;
 }
 
 /* Firefox's spacer kept the field's place: the bookmarks follow the
