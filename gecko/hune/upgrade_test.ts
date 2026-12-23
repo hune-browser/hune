@@ -178,6 +178,13 @@ Deno.test("upgrade: a default this build changes is listed only when the user ne
   ]);
 });
 
-Deno.test("upgrade: every setting the check changes is compared, never taken for Hune's own state", () => {
-  assertEquals(Object.keys(SETTINGS).filter((n) => OWN_STATE.test(n)), []);
+Deno.test("upgrade: a user's setting is compared, never taken for Hune's own state", () => {
+  const names = [
+    ...Object.keys(SETTINGS),
+    "network.trr.mode",
+    "browser.safebrowsing.phishing.enabled",
+    "browser.newtabpage.pinned",
+    "browser.sessionstore.max_tabs_undo",
+  ];
+  assertEquals(names.filter((n) => OWN_STATE.test(n)), []);
 });

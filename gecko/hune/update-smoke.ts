@@ -374,9 +374,9 @@ await new Deno.Command("powershell", {
   args: [
     "-NoProfile",
     "-Command",
-    `Get-Process hune -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '${
-      path.join(install, "*").replaceAll("'", "''")
-    }' } | Stop-Process -Force`,
+    `Get-Process hune -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith('${
+      path.join(install, path.SEPARATOR).replaceAll("'", "''")
+    }', 'OrdinalIgnoreCase') } | Stop-Process -Force`,
   ],
   stdout: "null",
   stderr: "null",

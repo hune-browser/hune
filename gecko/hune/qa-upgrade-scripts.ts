@@ -241,6 +241,9 @@ export const SETTINGS: Record<string, string | number | boolean> = {
   "browser.search.suggest.enabled": false,
   "browser.download.useDownloadDir": false,
   "privacy.globalprivacycontrol.enabled": true,
+  "dom.security.https_only_mode": false,
+  // Secure DNS: off by the user's choice (5); the name is never resolved here.
+  "network.trr.mode": 5,
   "browser.ctrlTab.sortByRecentlyUsed": false,
   "accessibility.typeaheadfind": true,
 };

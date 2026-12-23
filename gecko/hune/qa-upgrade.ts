@@ -92,10 +92,11 @@ export interface Loss {
 export const OWN_STATE = new RegExp(
   "^(" + [
     "app\\.(normandy|update)\\.",
-    "browser\\.(aboutwelcome|contextual-services|laterrun|newtabpage|pagethumbnails|places|region|rights|safebrowsing|sessionstore|slowStartup|uiCustomization)\\.",
+    "browser\\.(aboutwelcome|contextual-services|laterrun|pagethumbnails|region|rights|slowStartup|uiCustomization)\\.",
+    "browser\\.(newtabpage\\.(activity|storageVersion)|safebrowsing\\.provider|sessionstore\\.upgradeBackup)",
     "browser\\.search\\.(region|totalSearches|serp)",
     "browser\\.startup\\.(lastCold|homepage_override)",
-    "(datareporting|distribution|dom\\.push|gfx|idle|marionette|media\\.gmp|network\\.trr|nimbus|sanity-test|security\\.sandbox|storage\\.vacuum)",
+    "(datareporting|distribution|dom\\.push|gfx|idle|marionette|media\\.gmp|network\\.trr\\.blocklist|nimbus|sanity-test|security\\.sandbox|storage\\.vacuum)",
     "extensions\\.(blocklist|databaseSchema|getAddons|last|pendingOperations|quarantined|signatureCheckpoint|systemAddonSet|webcompat|webextensions\\.uuids)",
     "privacy\\.(bounceTrackingProtection|purge_trackers|sanitize\\.pending)",
     "services\\.(settings|sync)\\.",
@@ -160,8 +161,10 @@ function tabForm(t: TabRead): Json {
 
 export function windowLosses(from: WindowRead[], to: WindowRead[]): Loss[] {
   const key = (w: WindowRead) => pagesOf(w).map((t) => t.url).sort().join(" ");
-  const a = [...from].sort((x, y) => key(x) < key(y) ? -1 : 1);
-  const b = [...to].sort((x, y) => key(x) < key(y) ? -1 : 1);
+  const order = (x: WindowRead, y: WindowRead) =>
+    key(x) < key(y) ? -1 : key(x) > key(y) ? 1 : 0;
+  const a = [...from].sort(order);
+  const b = [...to].sort(order);
   if (a.length !== b.length) {
     return [{
       item: "windows",
@@ -253,7 +256,9 @@ export function surprises(from: Snapshot, to: Snapshot): Loss[] {
       `shows by itself: ${k}`,
       from.surprises[k] as unknown[],
       to.surprises[k] as unknown[],
-    ).filter((l) => l.changed && l.changed.to !== "about:whatsnew")
+    ).filter((l) =>
+      l.item.endsWith(", new") && l.changed?.to !== "about:whatsnew"
+    )
   );
 }
 
@@ -711,7 +716,8 @@ async function previousRelease(d: Json): Promise<string> {
   if (!await verify(release, decodeBase64(key))) {
     throw new Error("the latest release's manifest is not signed by Hune");
   }
-  const zip = release.files.find((x) => x.name.endsWith("-portable.zip"))!;
+  const zip = release.files.find((x) => x.name.endsWith("-portable.zip"));
+  if (!zip) throw new Error("no -portable.zip in the latest release");
   const data = await get(zip.name);
   const sha256 = encodeHex(await crypto.subtle.digest("SHA-256", data));
   if (sha256 !== zip.sha256) throw new Error(`${zip.name}: wrong SHA-256`);
