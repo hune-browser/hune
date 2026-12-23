@@ -313,7 +313,11 @@ export async function changePrimaryPassword({ token, kek, isWrong }, old, next) 
     await token.changePassword(old, next);
     return "ok";
   } catch (e) {
-    if (moved) await kek.update(next, old).catch(() => {});
+    if (moved) {
+      await kek.update(next, old).catch((back) =>
+        console.error("[HuneSettings] primary password: key not put back", back?.name)
+      );
+    }
     return isWrong(e, moved) ? "wrong" : "failed";
   }
 }
