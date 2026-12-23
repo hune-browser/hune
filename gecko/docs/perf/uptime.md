@@ -301,6 +301,39 @@ prices Firefox's `:has()` rules (nothing), not Hune's: what in `hune-theme`
 costs the 20 ms per wake is still to find (its sheet in halves needs a
 build, or a way to reach that sheet from the bench).
 
+### The wake cost of `hune-theme`, profiled (Thomas's PC, 2026-12-23 07:30 to 07:55)
+
+A local package of this branch (with the start change above), 40 wakes of
+a sleeping tab then 40 navigations, Gecko profiler on the parent's main
+thread (1 ms samples, CPU per sample), Hune's sheet (`hune.css`) taken off
+and its parts loaded back but one at run time (`windowUtils`), load about
+20 %. Style computation of the browser window, ms for the 40 moves:
+
+| Hune's sheet | Wakes | Navigations |
+| --- | --- | --- |
+| all (six runs) | 463 to 621 (median about 525) | 83 to 118 (median about 102) |
+| none | 287 | 51 |
+| all but `misc.css` (three runs) | 388, 428 | 38, 47 |
+| all but `frame.css` | 375 | 66 |
+| all but `sidebar.css` | 420 | 93 |
+| all but `topbar.css` | 425 | 96 |
+| all but `folders.css` and `compact.css` | 439 | 97 |
+| all, without the loading gust's `:root:has(... [selected][busy])` rule (two runs) | 463, 491 | 79, 61 |
+
+Reading:
+
+- On the parent, Hune's whole sheet costs about 6 ms of style per wake
+  and 1.3 per navigation, its scripts about 5 ms per wake (sum of the
+  samples with a frame of Hune's layer: 205 ms for the 40 wakes). The 17 to
+  27 ms the runner gave per wake with `hune-theme` off are not all on this
+  thread: the feature also sets what web pages see (Hune's colours and
+  scheme), and its cost there is not profiled here.
+- `misc.css` is the most expensive part per navigation (more than half of
+  the sheet's style time); its `:has()` on the tabs' `busy` state accounts
+  for about a third of that (1 ms per wake, under 1 per navigation).
+  Replacing it with an attribute set from script is possible but buys
+  about 1 ms: not done.
+
 ## Start-up (#270): first launch and later launches
 
 `hune/perf-aged-profile.ts --levels first,fresh` (the endurance job with
