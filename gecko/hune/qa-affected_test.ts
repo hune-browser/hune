@@ -243,6 +243,21 @@ Deno.test("affected (today's map): never fewer checks than the smoke set and the
   assert(n > 100, `${n} runtime files`);
 });
 
+Deno.test("affected (today's map): the first frames are checked when a file they depend on changes", () => {
+  const theme = `${G}browser-features/chrome/common/hune-theme/`;
+  for (
+    const p of [
+      `${theme}topbar.ts`,
+      `${theme}layout.ts`,
+      `${theme}early.ts`,
+      `${G}hune/chrome/pages/newtab.js`,
+    ]
+  ) {
+    const reached = affected(realMap, [p]).files[0].checks;
+    assert(reached.includes("startup-frames"), p);
+  }
+});
+
 const shallow = (() => {
   try {
     const r = new Deno.Command("git", {
