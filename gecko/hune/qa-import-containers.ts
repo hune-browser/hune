@@ -263,7 +263,8 @@ export async function checkImportContainers(
           web.hits.slice(from).find((h) => h.query === "?tab") ?? null,
         ),
       (h) => h !== null,
-      20,
+      // A sleeping tab starts a content process, slow on a loaded runner (#49).
+      60,
     );
     d.tab = { tab, sid: hit?.sid ?? null };
     if (tab?.jar !== boulot?.jar || hit?.sid !== "office") {
