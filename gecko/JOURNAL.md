@@ -3533,3 +3533,19 @@ while it happens. Decisions in `docs/auto-update.md`.
 ## 2026-12-21 15:18 — release: 1.0.3
 
 - `deno task release`: hune/version.json 1.0.3, CHANGELOG.md, tag `v1.0.3` (first rollout 100 %).
+
+## 2026-12-23 — Streamed uploads off, as in Firefox 162.0.2 (#173), branch `fix/104-streaming-upload`
+
+- Mozilla bug 2106544, reproduced on the installed 1.0.3 (Firefox 162.0.1)
+  with a hand-made extension that listens to `webRequest.onBeforeRequest`
+  with `requestBody`: a `fetch()` upload of a 1000-byte stream over HTTP/2
+  reaches the server with 0 bytes; without the extension, 1000; a body that
+  is not a stream, always 1000.
+- `dom.fetch.streaming_upload` is `false` in `hune/prefs/hune.js`, the
+  default Mozilla shipped in 162.0.2: a site that asks whether the browser
+  streams uploads is told no and sends the body whole. A site that does not
+  ask sends the text "[object ReadableStream]", as in Firefox 162.0.2.
+- QA `stream-upload` (`hune/qa-stream-upload.ts`): fails on 1.0.3 (0 bytes),
+  passes on the package of this branch (1000 bytes).
+- `hune/upstream_prefs_test.ts` fails once the lock is on Firefox 162.0.2
+  or later, until the pref is removed.

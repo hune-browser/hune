@@ -77,6 +77,7 @@ export const ALL_CHECKS = [
   "sleeping-tabs",
   "spaces-locale",
   "site-panel-http",
+  "stream-upload",
   "compact-key",
   "rtl-chrome",
   "chrome-align",
@@ -244,7 +245,7 @@ export const PRESETS: Record<string, RegExp[]> = {
     /tint|^mica$|glow|seamless|theme|caption|^frame|^overlays$|^popup-|^menu-hover$|transparency|fades|^icon-fade$|^interface-scale$|^rule-|^rtl-chrome$|^chrome-align$|^edge-distance$|gaps|spacing|^window-default$|^loading-clean$/,
   ],
   system: [
-    /^(network|prefs|offline|reminder|prelaunch|sandbox-dirs|migration|no-dev-urls|adblock-unpinned|budget|media|video-click|tab-sleep|never-sleep|never-sleep-ring|sleeping-tabs|startup-theme)$/,
+    /^(network|prefs|offline|reminder|prelaunch|sandbox-dirs|migration|no-dev-urls|adblock-unpinned|budget|media|video-click|tab-sleep|never-sleep|never-sleep-ring|sleeping-tabs|startup-theme|stream-upload)$/,
   ],
   // The checks seen failing once and passing on a re-run (issue #49 and the
   // RC17 to RC19 runs): a quick way to see whether they are still flaky.
