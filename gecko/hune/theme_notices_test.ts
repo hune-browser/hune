@@ -33,6 +33,8 @@ const firefox: FindMeasure = {
   fieldHeight: 24,
   highlight: "#ef0fff",
   current: "#38d878",
+  on: "rgba(0, 0, 0, 0)",
+  onLabel: "rgb(43, 33, 24)",
 };
 
 const hune: FindMeasure = {
@@ -44,16 +46,25 @@ const hune: FindMeasure = {
   fieldHeight: 30,
   highlight: "#F3D2BC",
   current: "#E0763A",
+  on: "rgb(31, 26, 23)",
+  onLabel: "rgb(251, 246, 238)",
 };
 
 Deno.test("notices: Firefox's bar is a fault, Hune's docked bar is not", () => {
-  assertEquals(findFaults(firefox).length, 4);
-  assertEquals(findFaults(hune), []);
+  assertEquals(findFaults(firefox, "day").length, 5);
+  assertEquals(findFaults(hune, "day"), []);
   // A card floating in the corner (the first version of this change) is not
   // what is wanted either.
   assertEquals(
-    findFaults({ ...hune, position: "absolute", bottom: 16, share: 0.51 })
-      .length,
+    findFaults(
+      { ...hune, position: "absolute", bottom: 16, share: 0.51 },
+      "day",
+    ).length,
     3,
+  );
+  // An option that is on in the light press tint, as in the first push.
+  assertEquals(
+    findFaults({ ...hune, on: "rgba(43, 33, 24, 0.11)" }, "day").length,
+    1,
   );
 });
