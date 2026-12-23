@@ -37,6 +37,7 @@ Read every figure with its conditions:
 | 2026-12-23 | [51209669540](https://github.com/hune-browser/hune/actions/runs/51209669540) | this branch (51195476101) | none | one space; Hune's or Floorp's features off | 6 each | 5 to 6 % |
 | 2026-12-23 | [51216010770](https://github.com/hune-browser/hune/actions/runs/51216010770), [51222749456](https://github.com/hune-browser/hune/actions/runs/51222749456) | this branch (51195476101) | none | one space; Hune's features off by groups, then one by one | 6 each | 2 to 20 % |
 | 2026-12-23 | [51239408446](https://github.com/hune-browser/hune/actions/runs/51239408446) | this branch (51195476101) | none | one space; style rules deleted at run time | 6 each | 2 to 22 % |
+| 2026-12-23 | [51267236682](https://github.com/hune-browser/hune/actions/runs/51267236682) | before 51195476101, after 51265787271 (start change), alternated | Firefox 162.0.1 | start-up, first and later launches | 5 rounds each | runner |
 
 ## 51186361700: Hune, Floorp and Firefox on one runner; three spares
 
@@ -434,6 +435,23 @@ alternated, same PC, same hour; ms of parent main-thread samples to 1.3 s):
   done (until then a switch of the icons-only mode does not slide, which a
   starting window already did not do). About 20 ms less of main thread per
   window start, nothing visible changes.
+  On one CI runner, both builds in the same job, alternated (run
+  [51267236682](https://github.com/hune-browser/hune/actions/runs/51267236682):
+  before = build 51195476101, after = build 51265787271 of this branch;
+  5 rounds each, Firefox 162.0.1 measured in every pass as the control):
+
+  | Pass | Build | Later launch: window ready | Session restored | First launch: window ready | Session restored | Firefox later launch, same pass |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | 1 | before | 1660 | 853 | 2927 | 1322 | 1030 |
+  | 2 | after | 1331 | 760 | 2997 | 1249 | 825 |
+  | 3 | before | 1383 | 797 | 2966 | 1351 | 1014 |
+  | 4 | after | 1399 | 757 | 2866 | 1373 | 1303 |
+
+  Session restored on a later launch: 853 and 797 before, 760 and 757
+  after (about 65 ms earlier, both pairs). Window ready and the first
+  launch move within the runner's own noise (Firefox's control moves by
+  up to 480 ms between passes): the change is measured in the profiles
+  and in the session-restored time, not claimed beyond that.
 - **Tried and dropped**: deferring Floorp's workspace menu key to the end
   of the window's start. Its updates run after that point (the features
   start after the session store is ready), so nothing moved (20 and 16 ms
