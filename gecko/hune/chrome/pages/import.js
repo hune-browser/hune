@@ -1390,12 +1390,14 @@
   // with the key above ("v10") or not at all come in, session ones as
   // session cookies. "v20" cookies are app-bound (Chrome 127 and later):
   // only the browser itself can open them, and Hune does not try; they are
-  // counted, and the row says so. Partitioned cookies and local storage
-  // (LevelDB) stay behind. Returns { count, left }.
+  // counted, and the row says so. Partitioned cookies stay behind. Local
+  // storage, which Chromium does not encrypt, comes too (chromiumStorage).
+  // Returns { count, left }.
   async function chromiumSignins(source, profile) {
     const dir = await chromiumProfileDir(source.key, profile.id);
     const file = dir && await chromiumCookieFile(dir);
     if (!file) return { count: 0, left: 0 };
+    await chromiumStorage(dir);
     const userData = CHROMIUM_EXT_DATA[source.key]?.flat ? dir : PathUtils.parent(dir);
     const name = PathUtils.filename(file);
     return await withCopies(PathUtils.parent(file), [name], async (tmp) => {
@@ -1452,6 +1454,34 @@
       cookies.length = 0;
       return { count, left };
     });
+  }
+
+  // A Chromium profile's local storage (#333), read in memory from its LevelDB
+  // folder; a store that cannot be read is left out. Never logged; the bytes
+  // are wiped.
+  async function chromiumStorage(profileDir) {
+    const dir = PathUtils.join(profileDir, "Local Storage", "leveldb");
+    const files = [];
+    let store = new Map();
+    try {
+      const { chromiumLocalStorage, readLevelDB } = load("resource://hune-modules/HuneLevelDB.mjs");
+      const names = (await IOUtils.getChildren(dir).catch(() => [])).map((p) => PathUtils.filename(p));
+      store = await readLevelDB(names, async (n) => {
+        const bytes = await IOUtils.read(PathUtils.join(dir, n)).catch(() => null);
+        if (bytes) files.push(bytes);
+        return bytes;
+      });
+      for (const [origin, items] of chromiumLocalStorage(store)) {
+        storeInto(origin, 0, items);
+        // One site at a time: the import page keeps moving.
+        await new Promise((ok) => setTimeout(ok));
+      }
+    } catch (e) {
+      console.error("[HuneImport] local storage", e?.name ?? "error");
+    } finally {
+      // A value from a compressed block is a copy of its own.
+      for (const bytes of [...files, ...store.values()]) bytes.fill(0);
+    }
   }
 
   // The tabs that were open in a Chromium browser, as sleeping tabs: pinned
