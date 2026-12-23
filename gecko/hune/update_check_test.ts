@@ -25,7 +25,7 @@ const SEQ = 1_800_000_000_000;
 interface Updater {
   check(): Promise<void>;
   accept(): Promise<void>;
-  readonly state: { status: string; security: boolean };
+  readonly state: { status: string; version: string; security: boolean };
 }
 
 interface Run {
@@ -34,6 +34,10 @@ interface Run {
   removed: string[];
   fetched: string[];
   errors: string[];
+  /** What the server answers from now on; null: it cannot be reached. */
+  manifest: string | null;
+  /** Another release, signed with the build's key (or with another). */
+  publish(release: ReleaseBody, withKey?: Uint8Array): Promise<void>;
 }
 
 async function keys() {
@@ -119,6 +123,8 @@ function fakeBrowser(
     removed: [],
     fetched: [],
     errors: [],
+    manifest,
+    publish: () => Promise.resolve(),
   };
   const g = globalThis as unknown as Record<string, unknown>;
   g.ChromeUtils = {
@@ -157,7 +163,9 @@ function fakeBrowser(
   };
   g.fetch = (url: string) => {
     run.fetched.push(String(url));
-    return Promise.resolve(new Response(manifest));
+    return run.manifest === null
+      ? Promise.reject(new TypeError("NetworkError"))
+      : Promise.resolve(new Response(run.manifest));
   };
   return run;
 }
@@ -180,6 +188,9 @@ async function check(
       "hune.update.manifest": "",
       ...prefs,
     });
+    run.publish = async (r, withKey = k.pkcs8) => {
+      run.manifest = JSON.stringify(await sign(r, withKey));
+    };
     console.error = (...a: unknown[]) => run.errors.push(a.join(" "));
     console.info = () => {};
     const updater = await loadUpdater(dir, k.pub);
@@ -233,6 +244,65 @@ Deno.test("replay: a manifest signed before one already seen is refused", async 
   assertEquals(first.prefs.get("hune.update.seq"), String(SEQ));
 });
 
+/** What was fetched but the manifest. */
+function downloads(run: Run): string[] {
+  return run.fetched.filter((u) => !u.endsWith("/hune-release.json"));
+}
+
+Deno.test("#132 the yes reads the manifest again: a release withdrawn since is not installed", async () => {
+  await check(body("1.1.0", SEQ, 100), {}, async (updater, run) => {
+    assertEquals(updater.state.status, "offered");
+    await run.publish(body("1.1.0", SEQ + 1, 0));
+    await updater.accept();
+    assertEquals(downloads(run), []);
+    assertEquals(updater.state.status, "idle");
+    assert(run.removed.includes(UPDATE_DIR), "no copy is kept");
+  });
+});
+
+Deno.test("#132 the yes is for one version: one published since is offered in its turn", async () => {
+  await check(body("1.1.0", SEQ, 100), {}, async (updater, run) => {
+    await run.publish(body("1.1.1", SEQ + 1, 100));
+    await updater.accept();
+    assertEquals(downloads(run), []);
+    assertEquals(updater.state.status, "offered");
+    assertEquals(updater.state.version, "1.1.1");
+    await updater.accept();
+    assertEquals(downloads(run).length > 0, true);
+    assert(downloads(run).every((u) => u.includes("1.1.1")));
+  });
+});
+
+Deno.test("#132 the yes checks the signature and the order again, and says when it cannot", async () => {
+  await check(body("1.1.0", SEQ, 100), {}, async (updater, run) => {
+    await run.publish(body("1.1.0", SEQ + 1, 100), (await keys()).pkcs8);
+    await updater.accept();
+    assertEquals(downloads(run), []);
+    assertEquals(updater.state.status, "failed");
+  });
+  await check(body("1.1.0", SEQ, 100), {}, async (updater, run) => {
+    await run.publish(body("1.1.0", SEQ - 1, 100));
+    await updater.accept();
+    assertEquals(downloads(run), []);
+    assertEquals(updater.state.status, "failed");
+  });
+  // Offline: the user asked, so the card says it failed ("Try again").
+  await check(body("1.1.0", SEQ, 100), {}, async (updater, run) => {
+    run.manifest = null;
+    await updater.accept();
+    assertEquals(downloads(run), []);
+    assertEquals(updater.state.status, "failed");
+  });
+});
+
+Deno.test("#132 a yes counts with automatic checks turned off since the offer", async () => {
+  await check(body("1.1.0", SEQ, 100), {}, async (updater, run) => {
+    run.prefs.set("hune.update.enabled", false);
+    await updater.accept();
+    assert(downloads(run).length, "the download starts");
+  });
+});
+
 Deno.test("#132 a newer release is offered and nothing is downloaded before the yes", async () => {
   const release = body("1.1.0", SEQ, 100);
   const asked = await check(release, {}, async (updater, run) => {
@@ -245,7 +315,7 @@ Deno.test("#132 a newer release is offered and nothing is downloaded before the 
     );
     // The yes: the download starts (here it fails on the fake bytes).
     await updater.accept();
-    assert(run.fetched.length > 1, "the download starts after the yes");
+    assert(downloads(run).length, "the download starts after the yes");
   });
   assertEquals(asked.status, "failed");
 
