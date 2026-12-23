@@ -35,8 +35,9 @@ Linux package; Windows checks are pending (TESTER.md).
   only help, troubleshooting and About Hune.
 - Address field aligned with the page, address on the left, few icons:
   the shield (safety only: connection, tracking protection, the site's
-  permissions with Remove buttons), the extensions button, and copy and
-  the star on hover. A bookmarks bar under the field, as wide as it.
+  permissions with Remove buttons), and one button for the site's tools:
+  link, screenshot, eyedropper, bookmark, extensions and permissions. A
+  bookmarks bar under the field, as wide as it, can be turned off.
 - Compact modes on Ctrl+B: everything hidden, top bar only or tab list
   only; they slide back on hover at the window's edge.
 - Window controls in Hune's style; Hune's fonts (Red Hat Display,
@@ -88,8 +89,11 @@ Linux package; Windows checks are pending (TESTER.md).
   trackers).
 - Import from Firefox-family browsers (bookmarks, history, cookies,
   passwords, open tabs, including Firefox from the Microsoft Store) and
-  from Chromium browsers (bookmarks, history, passwords through a CSV);
+  from Chromium browsers (bookmarks, history, open and pinned tabs, tab
+  groups, passwords through a CSV);
   in onboarding and settings. Copies are temporary and deleted.
+- Passwords page, with an optional primary password that locks saved
+  passwords after 15 minutes idle or on sleep.
 - `hune://memory`: what each tab and extension costs in memory.
 - Hune's history and bookmarks pages.
 - Customisable context menus, short by default (no external browser,

@@ -154,3 +154,45 @@ the close button's size and end inset on the tab in front and on another row,
 its hover background (a tint, not a fill), and a sleeping tab's moon (a badge on
 the favicon, unchanged on hover). The tab's tooltip does not open over the close
 button, and icons only keeps its corner chip: hand test.
+
+## 12. Product taste
+
+What has been accepted and refused in review. Whoever changes the interface,
+person or agent, decides small points with this list and says what was
+decided. A change to a habit needs a mock-up first (section 13).
+
+Keep doing:
+
+- Room for the page: thin bars and gaps, no dead space, no empty reserved
+  slot that leaves an icon set in from the edge.
+- Calm: the address shows the domain and a short path at rest; a destructive
+  hover is a light rose tint, never a solid fill.
+- Small signals: a dot or badge on an icon (bookmarked, asleep, unread), at
+  its right, numbers at the bottom right; a space's name for a second after a
+  switch; counts on folded folders; confirmations in one place, at the bottom.
+- Direct gestures: drag a tab onto a space, wheel and right-click shortcuts.
+- Colour in menus only to carry meaning; a row of small icons at the top of a
+  context menu; toggles for on/off.
+- Short menus: group related actions, few separators.
+- Find in page is a bar docked at the bottom, never a card over the page.
+
+Do not:
+
+- Move or restyle what already works.
+- Put bookmarks beside the address field: the row stays under it.
+- Draw heavy plates or lines.
+- Turn on by default a layout change that hides something: a setting, off.
+- Stack navigation buttons or the address in the icons-only column.
+- Remove "Report a problem".
+- Let anything off by default show, even for a moment, at start-up.
+- Leave an upstream look: every window, dialog and notice looks like Hune.
+
+## 13. Method for an interface change
+
+1. Start from a real capture and the code behind it; name the defects.
+2. Judge with three rules: a state is drawn flat, only something clickable
+   looks like a button, nothing moves under the pointer.
+3. For a change of habit: one small HTML page, today beside proposed, with
+   real hover, by day and by night, and a short numbered list of changes.
+4. Capture after, by day and by night, with the address in the top bar and in
+   the sidebar. A passing check is not enough: look at the picture.

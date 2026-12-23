@@ -4,10 +4,10 @@ Status: decided (G11), CI part written, browser side built (2026-12-03),
 installer built and tested silently in CI (2026-12-03), updates that
 download only changed files built (2026-12-03, no update server yet),
 release workflow on `v*` tags with publishing to R2, update test,
-staged rollout and upstream watch written (2026-12-06, not run yet),
-release key made (2026-12-06: private key only in the environment
-`release`, public key in `hune/release-public-key.txt`), no release made
-yet.
+staged rollout and upstream watch written (2026-12-06), release key made
+(2026-12-06: private key only in the environment `release`, public key in
+`hune/release-public-key.txt`). Releases 1.0.0 to 1.0.4 are out. `main`
+takes pull requests only: see "How to ship" for the release commit.
 
 ## What Hune ships
 
