@@ -33,7 +33,10 @@ export function iconsOnlyMotion(
   const tabs = doc.getElementById("tabbrowser-tabs");
   if (!box || !tabs) return () => {};
   const width = () => Math.round(box.getBoundingClientRect().width);
-  let last = width();
+  // Read by the observer below once the first layout is done, not here: a
+  // read now laid the whole window out early, during start (#270, 26 ms
+  // in a start profile). Until then a switch does not slide (from <= 0).
+  let last = 0;
   let timer = 0;
   let frame = 0;
   // The width the slide in flight is heading to.

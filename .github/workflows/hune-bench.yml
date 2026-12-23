@@ -21,13 +21,37 @@ on:
         type: string
         default: "v1.0.0"
       hune_run:
-        description: "With aged: take Hune from this Windows build run (id) instead of the release"
+        description: "With aged or endurance: take Hune from this Windows build run (id) instead of the release"
+        type: string
+        default: ""
+      hune_run_b:
+        description: "With endurance: a second Windows build run (id); a configuration with --build-b runs it instead, for a before/after on one runner"
         type: string
         default: ""
       aged:
         description: "Aged profiles (issue 203) instead of the browser bench"
         type: boolean
         default: false
+      endurance:
+        description: "Long uptime (issue 203) instead of the browser bench"
+        type: boolean
+        default: false
+      minutes:
+        description: "With endurance: minutes per browser"
+        type: string
+        default: "45"
+      startup:
+        description: "With endurance: measure start-up instead (first launch and later launches, perf-aged-profile.ts --levels first,fresh)"
+        type: boolean
+        default: false
+      floorp_tag:
+        description: "With endurance: also Floorp at this release (Hune's base: gecko/hune/upstream.json)"
+        type: string
+        default: ""
+      endurance_args:
+        description: "With endurance: more arguments of perf-endurance.ts (--only hune, --prefs hune/prefs/hune.js)"
+        type: string
+        default: ""
       rounds:
         description: "Rounds per browser"
         type: string
@@ -48,7 +72,7 @@ concurrency:
 
 jobs:
   bench:
-    if: ${{ !inputs.aged }}
+    if: ${{ !inputs.aged && !inputs.endurance }}
     runs-on: windows-latest
     timeout-minutes: 180
     strategy:
@@ -269,4 +293,151 @@ jobs:
         with:
           name: hune-perf-aged
           path: gecko/_dist/aged/
+          if-no-files-found: warn
+
+  # Long uptime (issue #203): an accelerated day of tabs, navigations, sleeps,
+  # wakes and space switches, sampled every few minutes, on Hune and on the
+  # Firefox of Hune's own runtime (same engine: what grows in Hune only is
+  # Hune's). Dispatch with endurance = true. Method: gecko/docs/light.md,
+  # "Long uptime".
+  endurance:
+    if: ${{ inputs.endurance }}
+    runs-on: windows-latest
+    timeout-minutes: 200
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: gecko
+    env:
+      HUNE_TAG: ${{ inputs.hune_tag || 'v1.0.0' }}
+      HUNE_RUN: ${{ inputs.hune_run }}
+      HUNE_RUN_B: ${{ inputs.hune_run_b }}
+      MINUTES: ${{ inputs.minutes || '45' }}
+      ROUNDS: ${{ inputs.rounds || '5' }}
+      ENDURANCE_ARGS: ${{ inputs.endurance_args }}
+      FLOORP_TAG: ${{ inputs.floorp_tag }}
+      BENCH: C:\bench
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Keep line endings as committed
+        working-directory: .
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: gecko
+          persist-credentials: false
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+
+      - name: Install dependencies
+        run: deno install
+
+      - name: Get Hune
+        run: |
+          New-Item -ItemType Directory -Force "$env:BENCH\dl\hune", "$env:BENCH\hune" | Out-Null
+          if ($env:HUNE_RUN) {
+            gh run download $env:HUNE_RUN -R ${{ github.repository }} -p '*portable*' -D "$env:BENCH\dl\hune"
+          } else {
+            gh release download $env:HUNE_TAG -R ${{ github.repository }} -p '*portable.zip' -D "$env:BENCH\dl\hune"
+          }
+          $zip = Get-ChildItem "$env:BENCH\dl\hune" -Recurse -File -Filter *portable*.zip | Select-Object -First 1
+          Expand-Archive $zip.FullName "$env:BENCH\hune"
+          $exe = Get-ChildItem "$env:BENCH\hune" -Recurse -Filter hune.exe | Select-Object -First 1
+          if (-not $exe) { throw "hune.exe not in $($zip.Name)" }
+          $v = ((Get-Content (Join-Path $exe.DirectoryName application.ini)) | Select-String '^Version=(.+)$').Matches.Groups[1].Value
+          if (-not $v) { throw "no runtime version in application.ini" }
+          "HUNE_DIR=$($exe.DirectoryName)" >> $env:GITHUB_ENV
+          "RUNTIME_VERSION=$v" >> $env:GITHUB_ENV
+
+      - name: Get Hune B
+        if: ${{ inputs.hune_run_b != '' }}
+        run: |
+          New-Item -ItemType Directory -Force "$env:BENCH\dl\hune-b", "$env:BENCH\hune-b" | Out-Null
+          gh run download $env:HUNE_RUN_B -R ${{ github.repository }} -p '*portable*' -D "$env:BENCH\dl\hune-b"
+          $zip = Get-ChildItem "$env:BENCH\dl\hune-b" -Recurse -File -Filter *portable*.zip | Select-Object -First 1
+          Expand-Archive $zip.FullName "$env:BENCH\hune-b"
+          $exe = Get-ChildItem "$env:BENCH\hune-b" -Recurse -Filter hune.exe | Select-Object -First 1
+          if (-not $exe) { throw "hune.exe not in $($zip.Name)" }
+          "HUNE_DIR_B=$($exe.DirectoryName)" >> $env:GITHUB_ENV
+
+      - name: Get the Firefox of Hune's runtime
+        run: |
+          $setup = "$env:BENCH\dl\firefox-setup.exe"
+          Invoke-WebRequest "https://download.mozilla.org/?product=firefox-$env:RUNTIME_VERSION-SSL&os=win64&lang=en-US" -OutFile $setup
+          $sig = Get-AuthenticodeSignature $setup
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Mozilla') { throw "Firefox installer signature: $($sig.Status)" }
+          $p = Start-Process $setup -ArgumentList '/S', "/InstallDirectoryPath=$env:BENCH\firefox" -Wait -PassThru
+          if ($p.ExitCode) { throw "Firefox installer exit $($p.ExitCode)" }
+          "FIREFOX_EXE=$env:BENCH\firefox\firefox.exe" >> $env:GITHUB_ENV
+
+      # Floorp, Hune's base, on the same runtime: a third reference. Its
+      # installer is not ours to vouch for: its signature is printed, and a
+      # failed install only leaves Floorp out of the table.
+      - name: Get Floorp
+        if: ${{ inputs.floorp_tag != '' }}
+        continue-on-error: true
+        run: |
+          gh release download $env:FLOORP_TAG -R Floorp-Projects/Floorp -p 'floorp-windows-x86_64.installer.exe' -D "$env:BENCH\dl"
+          $setup = "$env:BENCH\dl\floorp-windows-x86_64.installer.exe"
+          "Floorp installer signature: $((Get-AuthenticodeSignature $setup).Status)"
+          $p = Start-Process $setup -ArgumentList '/S', "/InstallDirectoryPath=$env:BENCH\floorp" -Wait -PassThru
+          if ($p.ExitCode) { throw "Floorp installer exit $($p.ExitCode)" }
+          $exe = Get-ChildItem "$env:BENCH\floorp" -Recurse -Filter floorp.exe | Select-Object -First 1
+          if (-not $exe) { throw "floorp.exe not installed" }
+          Get-Content (Join-Path $exe.DirectoryName application.ini) | Select-String '^Version='
+          "FLOORP_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+
+      - name: Start-up
+        if: ${{ inputs.startup }}
+        run: |
+          $exes = "firefox=$env:FIREFOX_EXE" + $(if ($env:FLOORP_EXE) { ",floorp=$env:FLOORP_EXE" } else { "" })
+          # endurance_args here: start-up configurations separated by ";"
+          # (--also <prefs for Hune>, --levels), each on its own ports.
+          $runs = @(($env:ENDURANCE_ARGS -split ';') | ForEach-Object { $_.Trim() })
+          if (-not $runs.Count) { $runs = @('') }
+          $i = 0
+          foreach ($r in $runs) {
+            $i++
+            $out = if ($runs.Count -gt 1) { "_dist/endurance/startup/run$i" } else { "_dist/endurance/startup" }
+            $more = @($r -split ' ' | Where-Object { $_ -and $_ -notmatch '^--only$|^hune,' })
+            $levels = if ($r -match '--levels') { @() } else { @('--levels', 'first,fresh') }
+            $dir = if ($more -contains '--build-b') { $env:HUNE_DIR_B } else { $env:HUNE_DIR }
+            $more = @($more | Where-Object { $_ -ne '--build-b' })
+            deno run -A hune/perf-aged-profile.ts --hune $dir --exe $exes --rounds $env:ROUNDS --out $out --port-base (2900 + 100 * $i) @levels @more
+            if ($LASTEXITCODE) { throw "perf-aged-profile.ts $r exit $LASTEXITCODE" }
+            "## Start-up, Hune $(if ($env:HUNE_RUN) { "run $env:HUNE_RUN" } else { $env:HUNE_TAG }), Firefox $env:RUNTIME_VERSION, GitHub Windows runner, medians of $env:ROUNDS rounds $r" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+            Get-Content "$out/results.md" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          }
+
+      - name: Long uptime
+        if: ${{ !inputs.startup }}
+        run: |
+          # endurance_args: several runs one after another, separated by ";".
+          $runs = @(($env:ENDURANCE_ARGS -split ';') | ForEach-Object { $_.Trim() })
+          if (-not $runs.Count) { $runs = @('') }
+          $i = 0
+          foreach ($r in $runs) {
+            $i++
+            $out = if ($runs.Count -gt 1) { "_dist/endurance/run$i" } else { "_dist/endurance" }
+            $more = @($r -split ' ' | Where-Object { $_ })
+            $exes = "firefox=$env:FIREFOX_EXE" + $(if ($env:FLOORP_EXE) { ",floorp=$env:FLOORP_EXE" } else { "" })
+            # Each run on its own Marionette ports: a browser of the run before
+            # that is still closing must not answer this one (run 51234286533).
+            $ports = 2900 + 100 * $i
+            $dir = if ($more -contains '--build-b') { $env:HUNE_DIR_B } else { $env:HUNE_DIR }
+            $more = @($more | Where-Object { $_ -ne '--build-b' })
+            deno run -A hune/perf-endurance.ts --hune $dir --exe $exes --minutes $env:MINUTES --out $out --port-base $ports @more
+            if ($LASTEXITCODE) { throw "perf-endurance.ts $r exit $LASTEXITCODE" }
+            "## Long uptime, Hune $(if ($env:HUNE_RUN) { "run $env:HUNE_RUN" } else { $env:HUNE_TAG }) and Firefox $env:RUNTIME_VERSION, GitHub Windows runner, $env:MINUTES min each $r" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+            Get-Content "$out/results.md" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          }
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: hune-perf-endurance
+          path: gecko/_dist/endurance/
           if-no-files-found: warn

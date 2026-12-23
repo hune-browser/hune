@@ -1,0 +1,7 @@
+browser,minute,cycles,tabs,sleeping,processes,parentMB,contentMB,totalMB,floorParentMB,floorTotalMB,slept,ghostWindows,chromeNodes,threads,handles,idleCpuPct,switchMs,wakeMs,navMs,ctrlTMs,newTabMs,captureMs,syncStateKB,syncClosedTabs,otherMinimizes
+Firefox,0.2,0,1,0,9,337.9,177.5,515.3,215.4,323.9,,0,1834,222,2611,1.7,,,,16.4,76,,,,0
+Firefox,1.2,46,10,8,10,379,233.3,612.4,348.6,481.6,11,0,2023,240,2933,1.6,25.2,58.2,47.5,10.7,88,,,,0
+Firefox,2.4,109,10,8,10,399.6,235,634.6,355.6,488.8,11,0,2023,239,2913,1.5,22.3,54.8,45.1,10.6,74.9,,,,0
+Firefox,3.7,174,10,8,10,382.6,236.2,618.7,356.7,489.4,11,0,2023,231,2895,3.7,22,50.2,41.3,10,74.7,,,,0
+Firefox,4.9,234,10,8,10,387.5,236.5,624,359.3,492.4,11,0,2023,232,2888,1.6,23.5,51.6,47.2,10,95.9,,,,0
+Firefox,6.2,296,10,8,10,389.1,228.2,617.3,359.6,492.8,11,0,2023,239,2892,1.5,24.9,50.9,45.2,10.3,74.1,,,,0
