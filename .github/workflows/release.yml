@@ -1026,7 +1026,9 @@ jobs:
           fi
           # Cloudflare builds the site branch after the merge: wait up to 15 minutes.
           for i in $(seq 1 45); do
-            if curl -fsSL --max-time 20 "https://hunebrowser.app/releases?v=$GITHUB_RUN_ID" | grep -qF "releases/tag/v$VERSION\""; then
+            # The page is read whole first: under pipefail, grep -q leaving early would fail curl.
+            page=$(curl -fsSL --max-time 20 "https://hunebrowser.app/releases?v=$GITHUB_RUN_ID") || page=""
+            if grep -qF "releases/tag/v$VERSION\"" <<< "$page"; then
               echo "Hune $VERSION is on https://hunebrowser.app/releases"
               exit 0
             fi

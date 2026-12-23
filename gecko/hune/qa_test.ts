@@ -176,14 +176,20 @@ Deno.test("qa: merging shard artifacts fails when two jobs wrote the same result
     );
     assertEquals(mergeShardArtifacts(path.join(root, "none"), out), 0);
 
+    // Two shards with the same result file, into an empty folder: the
+    // message names the file and both shards.
     Deno.writeTextFileSync(
       path.join(shards, "hune-qa-shard-1", "qa-hune-qa-shard-0.json"),
       "{}",
     );
-    assertThrows(
-      () => mergeShardArtifacts(shards, out),
-      Error,
-      "qa-hune-qa-shard-0.json",
+    const fresh = path.join(root, "fresh");
+    Deno.mkdirSync(fresh);
+    const err = assertThrows(() => mergeShardArtifacts(shards, fresh), Error);
+    assert(
+      err.message.includes(
+        "qa-hune-qa-shard-0.json (hune-qa-shard-0 and hune-qa-shard-1)",
+      ),
+      err.message,
     );
   } finally {
     Deno.removeSync(root, { recursive: true });
