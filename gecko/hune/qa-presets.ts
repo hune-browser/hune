@@ -205,6 +205,7 @@ export const ALL_CHECKS = [
   "rc19-site-panel",
   "rc19-private-icon",
   "theme-dialogs",
+  "theme-security-dialogs",
   "video-click",
   "update-popup",
   "docs-media",

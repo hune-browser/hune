@@ -326,11 +326,15 @@
  * for all: the panels' surface, Hune's type, 32 px fields and buttons, the
  * main action in ink by day and sand at night. The same buttons, texts,
  * order, focus and keys as Firefox's. These documents read Firefox's
- * design tokens with light-dark(), which follows the theme. Measured by the
- * QA check `theme-dialogs`. */
+ * design tokens with light-dark(), which follows the theme. Also the
+ * certificate manager and its own dialogs (pippki), and the dialogs that
+ * open as windows of their own (the primary password prompt, the windows
+ * the certificate manager opens). Measured by the QA checks `theme-dialogs`
+ * and `theme-security-dialogs`. */
 @-moz-document url("chrome://global/content/commonDialog.xhtml"),
   url("chrome://browser/content/sanitize_v2.xhtml"),
-  url-prefix("chrome://global/content/print.html") {
+  url-prefix("chrome://global/content/print.html"),
+  url-prefix("chrome://pippki/content/") {
   @font-face {
     font-family: "Red Hat Display";
     src: url("chrome://hune-fonts/content/RedHatDisplay.ttf") format("truetype");
@@ -403,18 +407,124 @@
       padding: 0 16px !important;
       font: 500 13px "Red Hat Display", system-ui, sans-serif !important;
     }
+
+    /* A window of its own has no card behind it: it draws the surface, and
+       its main button is filled as it is in a tab's dialog. */
+    :root:not([subdialog]) {
+      background: var(--background-color-canvas) !important;
+    }
   }
 }
 
-/* The site's dialogs: the site in mono under its icon on a sand plate (it
+/* A window of its own gets none of the tab dialogs' styling of buttons,
+ * boxes and icons: the same fills, the main action in ink and sand. */
+@-moz-document url("chrome://global/content/commonDialog.xhtml"),
+  url-prefix("chrome://pippki/content/") {
+  @media not (forced-colors: active) {
+    button:not(.tree-columnpicker-button) {
+      appearance: none !important;
+      border: 1px solid transparent !important;
+      border-radius: 12px !important;
+      background-color: var(--button-background-color) !important;
+      color: var(--button-text-color) !important;
+    }
+    button:not(.tree-columnpicker-button):hover:not([disabled]) {
+      background-color: var(--button-background-color-hover) !important;
+    }
+    button[dlgtype="accept"] {
+      background-color: var(--color-accent-primary) !important;
+      color: var(--button-text-color-primary) !important;
+    }
+    button[dlgtype="accept"]:hover:not([disabled]) {
+      background-color: var(--color-accent-primary-hover) !important;
+    }
+    button[disabled] {
+      opacity: .45 !important;
+    }
+    button:focus-visible {
+      outline: 2px solid var(--focus-outline-color) !important;
+      outline-offset: 2px !important;
+    }
+    .checkbox-check {
+      accent-color: var(--color-accent-primary);
+    }
+  }
+}
+
+/* The certificate manager and its dialogs: Hune's buttons and lists. */
+@-moz-document url-prefix("chrome://pippki/content/") {
+  @media not (forced-colors: active) {
+    button:not([dlgtype], .tree-columnpicker-button) {
+      min-height: 32px !important;
+      padding: 0 14px !important;
+      border-radius: 12px !important;
+      font-size: 13px !important;
+      font-weight: 500 !important;
+    }
+
+    /* The warning of "Add Exception": Hune's sign in its sunset colour. */
+    img[src$="warning-large.png"] {
+      content: url("chrome://global/skin/icons/warning.svg");
+      box-sizing: border-box;
+      width: 32px;
+      height: 32px;
+      padding: 6px;
+      border-radius: 8px;
+      background-color: light-dark(#F6E3C8, #251E17);
+      -moz-context-properties: fill;
+      fill: light-dark(#B8561F, #A99BE6);
+    }
+
+    tab {
+      font: 500 13px "Red Hat Display", system-ui, sans-serif !important;
+    }
+
+    tree, richlistbox {
+      border: 1px solid var(--border-color-interactive) !important;
+      border-radius: 12px !important;
+      background-color: var(--input-background-color) !important;
+      color: var(--text-color) !important;
+    }
+    treecol, .tree-columnpicker-button {
+      border-color: var(--border-color) !important;
+      background-color: transparent !important;
+      color: var(--text-color-deemphasized) !important;
+      box-shadow: inset 0 -1px var(--border-color) !important;
+      font-size: 12px !important;
+    }
+    treechildren::-moz-tree-row {
+      min-height: 28px;
+      background-color: transparent !important;
+    }
+    treechildren::-moz-tree-row(hover) {
+      background-color: var(--button-background-color) !important;
+    }
+    treechildren::-moz-tree-row(selected) {
+      background-color: var(--button-background-color-active) !important;
+    }
+    treechildren::-moz-tree-row(current, focus) {
+      outline-color: var(--focus-outline-color) !important;
+    }
+    treechildren::-moz-tree-twisty(selected),
+    treechildren::-moz-tree-cell-text(selected) {
+      color: var(--text-color) !important;
+    }
+    richlistitem[selected] {
+      background-color: var(--button-background-color-active) !important;
+      color: var(--text-color) !important;
+    }
+  }
+}
+
+/* The site's dialogs (and the primary password prompt): the site in mono under its icon on a sand plate (it
    stays visible: no page can pass for a dialog of Hune). */
 @-moz-document url("chrome://global/content/commonDialog.xhtml") {
   @media not (forced-colors: active) {
-    :root[subdialog] {
+    :root {
       min-width: 380px !important;
     }
 
-    :root[subdialog] dialog {
+    :root dialog {
       --grid-padding: 20px !important;
       padding: 20px 16px !important;
     }
@@ -437,6 +547,17 @@
       color: light-dark(#4A3B2D, #DCD1C4) !important;
     }
 
+    #infoIcon {
+      box-sizing: border-box;
+      width: 32px !important;
+      height: 32px !important;
+      padding: 8px !important;
+      border-radius: 8px;
+      background-color: light-dark(#F6E3C8, #251E17) !important;
+      -moz-context-properties: fill;
+      fill: light-dark(#7A5A36, #D9B27E) !important;
+    }
+
     #infoTitle {
       font-weight: 600 !important;
       font-size: 16px !important;
@@ -445,7 +566,7 @@
     #infoBody, description, label, checkbox {
       font: inherit !important;
     }
-    :root[subdialog] .checkbox-label,
+    .checkbox-label,
     #loginLabel, #password1Label {
       font-size: 12px !important;
       line-height: 16px !important;
