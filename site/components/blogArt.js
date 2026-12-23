@@ -37,6 +37,8 @@ const PALETTES = {
 //   calendar (Arc): dusk. Day: light sand under a peach sky, the sun low; night: an orange horizon, stars.
 //   tabs: early morning. Day: a cool mist from sage to paper white, pale sage sand, a long diagonal light from the
 //   top left; night: a blue night, the light turned to moonlight, stars.
+//   crossing (Chrome to Hune): high morning. Day: a pale gold sky over warm sand, the sun high on the right; night: a
+//   deep teal sky, a low moon-white glow, stars.
 // Panels (p1 to p3) are the three tints of .da/tokens.css by day, lifted a little at night so they read on the
 // dark sand. Shadows and grain carry their opacity; `beam` is the diagonal light (transparent where there is none).
 const DUSK_PANELS = {
@@ -56,6 +58,20 @@ const COVERS = {
       sun1: '#D9805A', sun2: '#8E4458', halo: 'rgba(196,104,70,.42)', stars: '1', beam: 'rgba(255,255,255,0)',
       dune1: '#2A2333', dune2: '#1F1A28', dune3: '#14111A', shadow: 'rgba(0,0,0,.62)', contact: 'rgba(0,0,0,.7)', grain: 'rgba(255,240,225,.05)',
       accent: '#A99BE6', tile: '#3E3546', rim: 'rgba(255,255,255,.16)', ...DUSK_PANELS.night,
+    },
+  },
+  crossing: {
+    day: {
+      sky1: '#D5E3E6', sky2: '#F1E9D3', sky3: '#FBF1DD', glow: 'rgba(255,226,160,.7)', glow2: 'rgba(214,226,214,.55)',
+      sun1: '#FFE3A8', sun2: '#F2B96A', halo: 'rgba(255,214,140,.6)', stars: '0', beam: 'rgba(255,255,255,0)',
+      dune1: '#EBD6AE', dune2: '#E0C493', dune3: '#CDA66C', shadow: 'rgba(86,58,24,.32)', contact: 'rgba(86,58,24,.40)', grain: 'rgba(74,50,22,.09)',
+      accent: '#E0763A', tile: '#FFFBF3', rim: 'rgba(255,255,255,.88)', ...DUSK_PANELS.day,
+    },
+    night: {
+      sky1: '#040A0E', sky2: '#0A1A20', sky3: '#16302F', glow: 'rgba(120,170,160,.26)', glow2: 'rgba(110,100,170,.28)',
+      sun1: '#DCE8E4', sun2: '#9FB8B4', halo: 'rgba(160,200,196,.30)', stars: '1', beam: 'rgba(255,255,255,0)',
+      dune1: '#1C2A2D', dune2: '#142022', dune3: '#0B1315', shadow: 'rgba(0,0,0,.62)', contact: 'rgba(0,0,0,.7)', grain: 'rgba(230,245,240,.05)',
+      accent: '#A99BE6', tile: '#2F3B40', rim: 'rgba(255,255,255,.16)', ...DUSK_PANELS.night,
     },
   },
   tabs: {
@@ -222,7 +238,31 @@ ${space(k, x, y, w, h, k.p1, k.p1ink, true)}
 <path d="M514 236 C 536 230, 552 228, 570 230" fill="none" style="stroke:${k.accent}" stroke-width="6" stroke-linecap="round" stroke-dasharray="0.5 12"/>`;
 };
 
-const HEADERS = { calendar, tabs };
+// Crossing: a row of loose tabs climbs a dotted path from the left dune and reaches a tile that carries Hune's mark.
+const crossing = (k) => {
+  const id = 'cv-cross';
+  const x = 704; const y = 136; const w = 330; const h = 330; const r = 70;
+  const tint = (n) => [[k.p1, k.p1ink], [k.p2, k.p2ink], [k.p3, k.p3ink]][n - 1];
+  // centre x, y, angle, length, tint
+  const row = [[120, 410, -12, 70, 1], [226, 352, -8, 86, 2], [336, 306, -4, 70, 3], [446, 276, -1, 96, 1], [552, 262, 2, 64, 2]];
+  return `${scene(k, id, {
+    glow: [820, 280], sun: [1040, 120, 66],
+    back: 'M0 480 C 220 446, 480 452, 700 476 S 1000 452, 1200 470 V630 H0 Z',
+    front: 'M0 550 C 250 512, 500 524, 720 546 S 1040 568, 1200 530 V630 H0 Z',
+  })}
+${contact(k, id, x + w / 2 + 20, y + h + 22, w * 0.7)}
+<path d="M80 440 C 220 360, 380 300, 560 268 S 660 250, 690 262" fill="none" style="stroke:${k.accent}" stroke-width="6" stroke-linecap="round" stroke-dasharray="0.5 13"/>
+<g filter="url(#${id}-lift)">
+${row.map(([cx, cy, a, len, n]) => { const [f, ink] = tint(n); return `<g transform="rotate(${a} ${cx} ${cy})"><rect x="${cx - len / 2 - 26}" y="${cy - 22}" width="${len + 52}" height="44" rx="15" style="fill:${f}"/><path d="M${cx - len / 2 - 11} ${cy - 20.5} H${cx + len / 2 + 11}" style="stroke:${k.rim}" stroke-width="1.5" stroke-linecap="round"/><circle cx="${cx - len / 2 - 4}" cy="${cy}" r="7.5" style="fill:${ink}" opacity=".75"/><rect x="${cx - len / 2 + 12}" y="${cy - 5}" width="${len - 12}" height="10" rx="5" style="fill:${ink}" opacity=".45"/></g>`; }).join('')}
+<g transform="rotate(2 ${x + w / 2} ${y + h / 2})">
+<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" style="fill:${k.tile};stroke:${k.rim}" stroke-width="1" stroke-opacity=".5"/>
+<path d="M${x + r} ${y + 1.5} H${x + w - r}" style="stroke:${k.rim}" stroke-width="2" stroke-linecap="round"/>
+${hune({ ink: k.p1ink }, x + w / 2, y + h / 2, 190)}
+</g>
+</g>`;
+};
+
+const HEADERS = { calendar, tabs, crossing };
 
 // ---------- Figures ----------
 
@@ -247,6 +287,28 @@ ${[0, 1, 2, 3, 4].map((i) => { const y = 214 + i * 50; const hot = k === 1 && i 
   move: (c) => `${tile(c, 270, 130, 260, 260, PAPER.tile)}${arc(400, 260, 170)}
 <path d="M580 260 H648" style="stroke:${c.accent}" stroke-width="8" stroke-linecap="round"/><path d="M626 236 L652 260 L626 284" fill="none" style="stroke:${c.accent}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
 ${tile(c, 670, 130, 260, 260)}${hune(c, 800, 260, 150)}`,
+  // What crosses and what stays: two tiles, ticks and dotted circles; the first thing left behind (cookies) marked
+  carry: (c) => [['COMES OVER', 255, tick, 6], ['STAYS BEHIND', 655, open, 3]].map(([name, x, mark, n], k) => `${tile(c, x, 110, 290, 350)}
+${text(c, x + 40, 166, name, { anchor: 'start', size: 26 })}
+${Array.from({ length: n }, (_, i) => { const y = 214 + i * 40; const hot = k === 1 && i === 0; return `${mark(c, x + 56, y, hot)}${pill(c, x + 92, y, [150, 120, 160, 100, 140, 110, 130][(i + k * 2) % 7], hot)}`; }).join('')}`).join(''),
+  // Tabs from a strip to Hune's list: pinned stay pinned, a named group becomes a folded folder, the rest asleep
+  groups: (c) => {
+    const strip = [[0, 'pin'], [1, 'pin'], [2, 'g'], [3, 'g'], [4, 't'], [5, 't'], [6, 't']].map(([i, kind]) => {
+      const x = 106 + i * 48;
+      return `<rect x="${x}" y="250" width="${kind === 'pin' ? 38 : 42}" height="44" rx="14" style="fill:${kind === 'g' ? c.sand : c.tile};stroke:${c.ink}" stroke-width="3" opacity="${kind === 't' ? 0.7 : 1}"/><circle cx="${x + (kind === 'pin' ? 19 : 21)}" cy="272" r="7" style="fill:${kind === 'g' ? c.sandInk : c.ink}" opacity=".6"/>`;
+    }).join('');
+    const bar = `<path d="M202 234 H298" style="stroke:${c.sandInk}" stroke-width="6" stroke-linecap="round"/>`;
+    const lines = [[0, 'pin'], [1, 'pin'], [2, 'folder'], [3, 'sleep'], [4, 'sleep'], [5, 'sleep']].map(([i, kind]) => {
+      const y = 176 + i * 42; const x = 740;
+      const mark = kind === 'folder' ? folder(x, y - 8, c.sandInk) : kind === 'sleep' ? moon(x + 10, y, 8, c.ink, 0.6) : `<circle cx="${x + 10}" cy="${y}" r="8" style="fill:${c.ink}" opacity=".8"/>`;
+      return `${mark}<rect x="${x + 38}" y="${y - 6}" width="${[150, 120, 140, 160, 110, 130][i]}" height="12" rx="6" style="fill:${kind === 'folder' ? c.sandInk : c.ink}" opacity="${kind === 'sleep' ? 0.25 : 0.55}"/>`;
+    }).join('');
+    return `${tile(c, 80, 110, 400, 340)}${bar}${strip}
+${text(c, 280, 340, 'PINNED, GROUP, TABS', { size: 16, spacing: 2 })}
+<path d="M520 280 H600" style="stroke:${c.accent}" stroke-width="8" stroke-linecap="round"/><path d="M578 256 L604 280 L578 304" fill="none" style="stroke:${c.accent}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+${tile(c, 650, 110, 470, 340)}${lines}
+${text(c, 885, 424, 'PINNED, FOLDED FOLDER, ASLEEP', { size: 16, spacing: 2, color: c.accent })}`;
+  },
   // A pile of tabs, then the same tabs in three spaces: one strip squeezed to slivers and a heap, against three
   // columns with a folder each, a few tabs and the ones asleep. The tab you were looking for is orange in both.
   pile: (c) => {

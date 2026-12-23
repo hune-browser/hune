@@ -44,6 +44,7 @@ export const defaultLocale = 'en';
 
 // Newest first; on the same day, the order here decides (the first one is featured on the index)
 export const posts = [
+  { slug: 'switch-from-chrome-to-hune', date: '2026-12-22', updated: '2026-12-22', motif: 'crossing', related: ['how-to-organize-browser-tabs', 'arc-browser-closing-alternatives'] },
   { slug: 'how-to-organize-browser-tabs', date: '2026-12-09', updated: '2026-12-09', motif: 'tabs', related: ['arc-browser-closing-alternatives'] },
   { slug: 'arc-browser-closing-alternatives', date: '2026-12-09', updated: '2026-12-22', motif: 'calendar', related: ['how-to-organize-browser-tabs'] },
 ];
@@ -78,6 +79,10 @@ const H = {
   features: `${repo}/blob/gecko/gecko/FEATURES.md`, // spaces (icon, colour, own container, snapshots), folders that sleep when folded, Essentials, sleeping tabs (grey favicon, moon), Today / Earlier
   shortcuts: `${repo}/blob/gecko/gecko/docs/shortcuts.md`, // Ctrl+B compact mode, Ctrl+Alt+Right/Left, Ctrl+1 to 9, right-click the space bar for snapshots
   light: `${repo}/blob/gecko/gecko/docs/light.md`, // hune.tabs.autoUnload (gecko branch, since 2026-12-07): 30 min unused, or one tab per 30 s unused for a minute above 1.5 GB; keeps history, scroll position and form data; low-memory unloading; sites that never sleep
+  importer: `${repo}/blob/main/gecko/hune/chrome/pages/import.js`, // what each browser brings, the CSV step and the file deletion, extension list in Settings, Import, "nothing is sent anywhere"
+  core: `${repo}/blob/main/gecko/hune/chrome/modules/HuneImportCore.mjs`, // AMO_EQUIVALENTS (extensions with a version on addons.mozilla.org), per-browser notes
+  importDoc: `${repo}/blob/main/gecko/docs/arc-import.md`, // section 7: the other browsers
+  tabsPr: `${repo}/pull/285`, // open tabs, pinned tabs, named groups from Chromium browsers; ships in 1.0.4
   arcImport: `${repo}/blob/v1.0.3/gecko/docs/arc-import.md`, // Hune 1.0.3: what the Arc import reads and brings (section 4), and what was not verified (section 5)
 };
 const issue = (n) => `${repo}/issues/${n}`;
@@ -347,6 +352,108 @@ const en = {
       ['What the Arc import brings, and what is unverified (arc-import.md, Hune 1.0.3)', H.arcImport],
       ['Issue #80, import from Arc', issue(80)],
       ['Issue #76, checking the history import on real Chromium profiles', issue(76)],
+    ],
+  },
+  'switch-from-chrome-to-hune': {
+    title: 'From Chrome to Hune without losing your tabs.',
+    seoTitle: 'Switch from Chrome to Hune: bring your tabs and data',
+    description: 'How to move from Chrome to Hune on Windows: bookmarks, history, open and pinned tabs, tab groups and passwords come over; cookies do not. Step by step.',
+    lead: 'Leaving a browser is easy. Leaving it with forty tabs open, six of them pinned and three in a group you named last spring, is the part people put off. This is how the move to Hune works on Windows, step by step: what comes over, what does not, and what we have not checked yet.',
+    tag: 'Switching',
+    alt: 'A row of coloured tabs on a dotted path crossing the dunes toward a tile that carries Hune’s two strokes, under a pale morning sun.',
+    body: [
+      ['keyfacts', { title: 'The short version', items: [
+        'Hune imports from **Chrome, Edge, Brave, Vivaldi and Opera**: bookmarks with their folders, and history ({the importer|' + H.importer + '}).',
+        '**Since Hune 1.0.4**, it also brings the tabs you had open: pinned tabs stay pinned, and named tab groups become folders, folded ({pull request #285|' + H.tabsPr + '}).',
+        '**Passwords come through a file** you export from the browser. On Windows that is always the case, and Hune offers to delete the file once it has read it ({the importer|' + H.importer + '}).',
+        '**Cookies do not come over**, so you sign in to your sites again ({the importer|' + H.importer + '}).',
+        'Everything is read on your computer and written into your Hune profile. Nothing is sent anywhere, and the temporary copies are deleted ({the importer|' + H.importer + '}).',
+      ] }],
+      ['p', 'A browser is where your small decisions pile up: the tabs you keep for later, the pages you pinned so they stop moving, the passwords you stopped typing years ago. Moving them is what makes people stay on a browser they no longer like.'],
+      ['p', 'We wanted that move to cost an afternoon at most. So we built the import to bring the things you would miss first, and to say plainly what it leaves behind.'],
+      ['figure', { name: 'carry', label: 'The move, in one look', alt: 'Two tiles. The left one, titled comes over, lists ticked lines. The right one, titled stays behind, lists dotted circles, the first of them marked in orange.', caption: 'What crosses and what stays. The orange one, cookies, is the one you will notice on day one: you sign in again.' }],
+
+      ['h', 'What you need before you start'],
+      ['ul', [
+        'Hune on Windows. It does not run on macOS or Linux yet ({the compare page|/compare}).',
+        'Your old browser still installed. Hune reads its files on your computer and writes into your Hune profile only.',
+        'A few minutes for the passwords file, if you want your passwords.',
+      ]],
+
+      ['h', 'The move, step by step'],
+      ['p', 'Hune offers the import in its welcome tour on first launch, and again in Settings, Import, so nothing here is a one-time chance. The steps are the same in both places.'],
+      ['steps', [
+        ['Export your passwords, if you want them', 'Chrome’s password export is in Settings, Passwords, Export passwords, and it writes a .csv file ({the importer|' + H.importer + '}). Hune has to ask for that file: on Windows, Chrome and Edge lock their saved passwords so that other programs cannot read them directly. Save the file somewhere you will find it, and keep in mind it holds every password in clear text.', 'Before you install'],
+        ['Install Hune and open the tour', 'The tour finds the browsers on your computer. It puts your default browser first, then the ones you used most recently, and the first is already chosen ({the importer|' + H.importer + '}). Pick Chrome, or your own.', 'Day one'],
+        ['Choose what to bring', 'A row per kind of data: bookmarks, history, open tabs, passwords and form data when the browser has some. Tick what you want. The open tabs row needs Hune 1.0.4 or later.', 'Day one'],
+        ['Bring the passwords last', 'Tick passwords and run the import. A button then asks for the file you exported. Hune tells you how many passwords were added and how many updated, and offers a button to delete the file. Press it.', 'Day one, last'],
+        ['Look at the extensions in Settings', 'In Settings, Import, Hune lists the extensions it found in your browser. For the ones that have a version on addons.mozilla.org, it ticks the box, and nothing installs until you confirm. The rest are greyed, with the reason ({the importer|' + H.importer + '}).', 'Day one'],
+        ['Sign in again', 'Hune does not bring cookies from Chromium browsers. The first visit to each site you use asks you to sign in. Your password manager, if it is in the list above, makes that a few clicks.', 'First day'],
+      ]],
+
+      ['h', 'What happens to your tabs'],
+      ['p', 'This part is new in Hune 1.0.4. Chrome keeps your open tabs in session files in its profile. Hune reads copies of them, in a temporary folder it deletes after, and logs no address or title ({pull request #285|' + H.tabsPr + '}).'],
+      ['figure', { name: 'groups', label: 'Tabs, before and after', alt: 'Left, a strip of tabs with two pinned ones and a coloured group. Right, the same tabs down the side of Hune: two pinned, a folded folder, and the other tabs asleep.', caption: 'Pinned tabs stay pinned and a named group becomes a folded folder. The tabs sleep until you click them. A drawing with invented tabs.' }],
+      ['ul', [
+        '**Open windows only.** Hune takes the normal windows still open when you last used the browser, in the order of the windows and their tabs ({pull request #285|' + H.tabsPr + '}).',
+        '**Pinned tabs stay pinned.** They go to the pinned row of the tab list.',
+        '**Named tab groups become folders.** Each one comes in folded, under the name you gave it. Chrome groups tabs the same way, with a name and a colour ({Chrome help|' + L.chromeHelp + '}), but Hune’s folders do not keep the colour.',
+        '**Every tab comes in asleep.** It loads when you click it, so importing forty tabs does not open forty pages at once ({pull request #285|' + H.tabsPr + '}).',
+        '**Only web pages.** Addresses that start with http, https, ftp or file come over; internal pages of the old browser do not.',
+        '**At most 300 tabs.**',
+      ]],
+      ['callout', { kind: 'note', title: 'If a row says the tabs cannot be read', text: 'Two cases are spelled out on the row. If the browser encrypts its session, Hune says so and brings nothing. If the files could not be read, it says to close the browser and try again. We never show “done” with zero tabs.' }],
+
+      ['h', 'What comes over, and what does not'],
+      ['table', {
+        head: ['', 'Comes over', 'Good to know'],
+        rows: [
+          ['Bookmarks', 'Yes', 'With their folders, from the bar and from other bookmarks.'],
+          ['History', 'Yes', 'Pages without a visit are not imported.'],
+          ['Open tabs', 'Yes, since 1.0.4', 'Asleep, pinned ones pinned, at most 300.'],
+          ['Tab groups', 'Named ones, as folded folders', 'Colours and saved groups are not kept. A group with no name opens as ordinary tabs.'],
+          ['Passwords', 'Through a .csv file', 'On Windows, always. Delete the file afterwards.'],
+          ['Extensions', 'A short list, with your confirmation', 'From addons.mozilla.org. The others are listed, greyed.'],
+          ['Cookies', 'No', 'You sign in again.'],
+        ],
+        caption: 'From the importer’s own notes, in {import.js|' + H.importer + '}, and from {pull request #285|' + H.tabsPr + '}.',
+      }],
+      ['p', 'On extensions: Chrome’s extensions are not Firefox’s. Hune checks the ones it found against a short list of well-known ones that have a version on addons.mozilla.org, among them uBlock Origin, Bitwarden, 1Password and Dark Reader ({the importer|' + H.core + '}). An extension that is not on that list is shown, but cannot be installed from there.'],
+
+      ['h', 'Where it falls short'],
+      ['p', 'We would rather you hear this from us.'],
+      ['ul', [
+        '**Not tried on every real profile.** The tab import was tested on hand-made profiles and session files, and by a Windows check on a hand-made Chrome profile. We have not yet checked it on real installs of each browser, and we have not confirmed whether current versions encrypt their sessions ({pull request #285|' + H.tabsPr + '}).',
+        '**Edge workspaces and collections, Vivaldi workspaces and stacks, and Opera workspaces are not kept.** Their tabs come over; the structure around them does not ({pull request #285|' + H.tabsPr + '}).',
+        '**Hune stays on Windows for now.** macOS and Linux come after ({the compare page|/compare}).',
+        '**No sync.** Nothing keeps your tabs in step between devices, and none is planned for now.',
+      ]],
+      ['p', 'If something you rely on does not cross, tell us in {an issue|' + repo + '/issues}, with the browser and its version. It decides what we fix next.'],
+
+      ['h', 'Next steps'],
+      ['next', [
+        ['Download Hune', 'Free, for Windows, with no account.', '/download'],
+        ['See how Hune compares', 'Cell by cell, each with its source.', '/compare'],
+      ]],
+    ],
+    faq: [
+      ['Can I move from Chrome to Hune without losing my tabs?', 'Yes, from Hune 1.0.4. The importer reads the tabs open in your Chrome windows and brings them in asleep, with pinned tabs pinned and named tab groups as folded folders. It takes at most 300 tabs. See {pull request #285|' + H.tabsPr + '} for the details.'],
+      ['Does Hune import Chrome bookmarks and history?', 'Yes. Bookmarks come with their folders, and history comes over, except pages that have no visits ({the importer|' + H.importer + '}).'],
+      ['How do I move my Chrome passwords to Hune?', 'Export them from Chrome (Settings, Passwords, Export passwords, a .csv file), then choose that file when Hune asks for it. On Windows this is always how it works. Hune then offers to delete the file, which holds every password in clear text ({the importer|' + H.importer + '}).'],
+      ['Do I stay signed in to my sites after the move?', 'No. Cookies do not come over from Chromium browsers, so you sign in to each site once more ({the importer|' + H.importer + '}).'],
+      ['Do my Chrome extensions work in Hune?', 'Some have a version for Hune. Hune lists the extensions it finds and matches them against a short list of well-known ones that are on addons.mozilla.org, among them uBlock Origin and Bitwarden; it installs only what you confirm. A Chrome extension is not a Firefox extension, so only the ones with a version on addons.mozilla.org can be installed from there.'],
+      ['Which browsers can Hune import from?', 'Chrome, Edge, Brave, Vivaldi and Opera, among the Chromium browsers; Firefox, LibreWolf, Waterfox and Zen among the Firefox family ({the importer|' + H.importer + '}). For the Chromium ones, open tabs need Hune 1.0.4.'],
+      ['Is my data sent anywhere during the import?', 'No. The importer reads your old browser’s files on your computer and writes into your Hune profile. Copies it makes are temporary and deleted ({the importer|' + H.importer + '}). The only network use is installing an extension you confirmed, from addons.mozilla.org.'],
+      ['Does the import change anything in Chrome?', 'No. The importer reads your old browser’s files and writes into your Hune profile ({the importer|' + H.importer + '}).'],
+    ],
+    cta: { text: 'Hune brings your bookmarks, history, passwords and, from 1.0.4, your open tabs, and keeps what it reads on your computer.', link: ['Discover Hune', '/'] },
+    sources: [
+      ['Hune’s importer: what each browser brings (import.js)', H.importer],
+      ['Hune’s importer: extension matching and notes (HuneImportCore.mjs)', H.core],
+      ['Pull request #285: open tabs, pinned tabs and tab groups from Chromium browsers', H.tabsPr],
+      ['Import from other browsers: investigation notes (arc-import.md)', H.importDoc],
+      ['Manage tabs in Chrome (computer), Google Chrome Help', L.chromeHelp],
+      ['Hune next to other browsers, with sources per column', '/compare'],
     ],
   },
 };
