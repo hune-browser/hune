@@ -63,6 +63,7 @@
   const core = ChromeUtils.importESModule(
     "resource://hune-modules/HuneSettingsCore.mjs",
   );
+  const primaryPassword = globalThis.HunePrimaryPassword;
   const IS_WINDOWS = Services.appinfo.OS === "WINNT";
 
   // Floorp's inactivity unloading is one JSON pref.
@@ -1217,6 +1218,22 @@
               hint: "Asks for a password before showing or filling the others.",
               render: renderPrimaryPassword,
               keywords: "master primary password lock",
+            },
+            {
+              kind: "select",
+              label: "Lock them again",
+              hint: "When the computer is left alone. Hune then asks for the primary password at the next site that needs it.",
+              pref: "hune.passwords.lockAfterMinutes",
+              type: "int",
+              fallback: 15,
+              options: [
+                [5, "After 5 minutes"],
+                [15, "After 15 minutes"],
+                [60, "After 1 hour"],
+                [0, "Only when Hune closes"],
+              ],
+              enabled: () => primaryPassword.isSet(),
+              keywords: "lock idle inactivity primary password",
             },
             {
               kind: "custom",
@@ -2603,20 +2620,16 @@
     box.append(state, b);
   }
 
-  function primaryToken() {
-    return Cc["@mozilla.org/security/internalkeytoken;1"].createInstance(Ci.nsIPKCS11Token);
-  }
-
   function renderPrimaryPassword(box) {
     let shown = [];
     const draw = () => {
       for (const node of shown) node.remove();
       const act = (label, mode) => {
         const b = button(t(label));
-        b.addEventListener("click", () => primaryPasswordDialog(mode, draw));
+        b.addEventListener("click", () => primaryPassword.ask(mode, done));
         return b;
       };
-      shown = primaryToken().hasPassword
+      shown = primaryPassword.isSet()
         ? [make("span", "state", t("On")), act("Change…", "change")]
         : [act("Set…", "set")];
       if (shown.length > 1 && Services.policies.isAllowed("removeMasterPassword")) {
@@ -2624,104 +2637,12 @@
       }
       box.append(...shown);
     };
-    draw();
-  }
-
-  /** Sets, changes or removes the primary password; `done` runs once it is. */
-  function primaryPasswordDialog(mode, done) {
-    const { ProfileKekPassword } = ChromeUtils.importESModule(
-      "resource://gre/modules/ProfileKekPassword.sys.mjs",
-    );
-    const nssErrors = Cc["@mozilla.org/nss_errors_service;1"]
-      .getService(Ci.nsINSSErrorsService);
-    // SEC_ERROR_BAD_PASSWORD
-    const badPassword = nssErrors.getXPCOMFromNSSError(
-      Ci.nsINSSErrorsService.NSS_SEC_ERROR_BASE + 15,
-    );
-
-    const dialog = make("dialog", "set-dialog");
-    const form = make("form");
-    const title = make(
-      "h2",
-      "",
-      mode === "set"
-        ? t("Set a primary password")
-        : mode === "change"
-        ? t("Change the primary password")
-        : t("Remove the primary password"),
-    );
-    title.id = "set-dialog-title";
-    dialog.setAttribute("aria-labelledby", title.id);
-    const note = make(
-      "p",
-      "",
-      mode === "remove"
-        ? t("Your saved passwords stay, without this protection.")
-        : t("Hune asks for it once each time it runs, before it fills or shows a password. If you forget it, the saved passwords are lost: nobody can recover it."),
-    );
-    form.append(title, note);
-    const field = (label) => {
-      const box = make("label", "", label);
-      const input = make("input", "field");
-      input.type = "password";
-      input.autocomplete = "off";
-      box.append(input);
-      form.append(box);
-      return input;
+    // The rows that need one ("Lock them again") follow.
+    const done = () => {
+      draw();
+      for (const [, refresh] of refreshers) refresh();
     };
-    const old = mode === "set" ? null : field(t("Current password"));
-    const next = mode === "remove" ? null : field(t("New password"));
-    const again = mode === "remove" ? null : field(t("New password, again"));
-    const error = make("p", "error");
-    error.setAttribute("role", "alert");
-    const foot = make("div", "foot");
-    const cancel = button(t("Cancel"), "btn quiet");
-    cancel.addEventListener("click", () => dialog.close());
-    const ok = mode === "remove"
-      ? button(t("Remove"), "btn danger")
-      : button(t("Save"), "btn primary");
-    ok.type = "submit";
-    foot.append(cancel, ok);
-    form.append(error, foot);
-    dialog.append(form);
-
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      error.textContent = "";
-      if (next && !next.value) return next.focus();
-      if (next && next.value !== again.value) {
-        error.textContent = t("The two passwords are not the same.");
-        return again.focus();
-      }
-      ok.disabled = true;
-      const result = await core.changePrimaryPassword(
-        {
-          token: primaryToken(),
-          kek: ProfileKekPassword,
-          isWrong: core.wrongPrimaryPassword({ badPassword, abort: Cr.NS_ERROR_ABORT }),
-        },
-        old?.value ?? "",
-        next?.value ?? "",
-      );
-      ok.disabled = false;
-      if (result === "ok") {
-        dialog.close();
-        done();
-        return;
-      }
-      error.textContent = result === "wrong"
-        ? t("This is not the current password.")
-        : t("That did not work. Try again.");
-      old?.focus();
-      old?.select();
-    });
-    // Whatever closes it, no password stays in the page.
-    dialog.addEventListener("close", () => {
-      for (const input of dialog.querySelectorAll("input")) input.value = "";
-      dialog.remove();
-    });
-    document.body.append(dialog);
-    dialog.showModal();
+    draw();
   }
 
   function renderSavedPasswords(box, el) {

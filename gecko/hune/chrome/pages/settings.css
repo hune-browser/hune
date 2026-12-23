@@ -299,22 +299,3 @@ kbd { font: 500 var(--t-xs)/1 var(--font-mono); color: var(--muted); letter-spac
   .set-nav ul { display: flex; flex-wrap: wrap; }
   .set-nav li.after-sep { margin: 0; padding: 0; box-shadow: none; }
 }
-
-/* A question of the page itself (the primary password): Hune's card. */
-.set-dialog {
-  width: min(420px, calc(100% - 32px));
-  padding: var(--s-5);
-  border: 0;
-  border-radius: var(--r-card);
-  background: var(--raised);
-  color: var(--text);
-  box-shadow: var(--shadow-2);
-}
-.set-dialog::backdrop { background: rgba(20, 14, 8, .35); }
-.set-dialog form { display: grid; gap: var(--s-3); }
-.set-dialog h2 { margin: 0; font: 600 var(--t-lg)/var(--l-lg) var(--font-sans); }
-.set-dialog p { margin: 0; color: var(--muted); font-size: var(--t-ui); line-height: var(--l-ui); }
-.set-dialog p.error { color: var(--danger); }
-.set-dialog p.error:empty { display: none; }
-.set-dialog label { display: grid; gap: 6px; color: var(--text-2); font-size: var(--t-ui); }
-.set-dialog .foot { display: flex; justify-content: flex-end; gap: var(--s-2); margin-top: var(--s-2); }

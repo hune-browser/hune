@@ -336,6 +336,8 @@ html.in-window .ob {
 }
 
 .srow + .srow { box-shadow: inset 0 1px 0 var(--line); }
+.srow.plain { cursor: default; }
+.srow.plain > .d:empty { display: none; }
 .srow .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .srow .main .t { font-size: var(--t-body); line-height: var(--l-body); font-weight: 500; }
 .srow .main .d { color: var(--muted); font-size: var(--t-sm); line-height: var(--l-sm); margin-top: 2px; }

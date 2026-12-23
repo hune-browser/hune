@@ -81,6 +81,7 @@ export const ALL_CHECKS = [
   "never-sleep",
   "never-sleep-ring",
   "settings-dialogs",
+  "password-lock",
   "passwords-page",
   "sleeping-tabs",
   "pages-awake",
