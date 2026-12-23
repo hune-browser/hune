@@ -227,7 +227,11 @@ release that has the same file), and the list
 `{ product, version, target, files: [{ path, size, sha256, compressed }] }`.
 The list is not signed on its own: it is a file of the signed manifest,
 so its size and SHA-256 are signed, and with them every file's SHA-256.
-The manifest fetched at each launch stays a few hundred bytes. The
+The manifest fetched at each launch holds the notes of every language and
+stays under 64 KiB: an installed Hune reads no further ("manifest is too
+large") and would never update, so `release.ts sign` writes it on one line and
+refuses a longer one (shorten the notes; `release_test.ts` checks the notes
+file of the next release). The
 workflow adds the list to the manifest, attaches it to the draft release,
 copies the zip and the manifest next to it and keeps `_dist/hune-updates/`
 as the artifact `hune-updates` (30 days): that folder is the server's

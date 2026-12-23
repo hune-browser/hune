@@ -4,13 +4,17 @@ import { RELEASE_NOTES } from "./chrome/modules/HuneReleaseNotes.mjs";
 import { assert, assertEquals, assertThrows } from "@std/assert";
 import { encodeBase64 } from "@std/encoding/base64";
 import { fromFileUrl } from "@std/path";
+import VERSION from "./version.json" with { type: "json" };
 import {
+  compareVersions,
+  MANIFEST_MAX_BYTES,
   parseManifest,
   validChanges,
 } from "./chrome/modules/HuneUpdateCore.mjs";
 import {
   canonical,
   initialRollout,
+  manifestText,
   type ReleaseBody,
   releaseLinks,
   releaseNotesFromTag,
@@ -374,5 +378,90 @@ Deno.test("release.ts sign without --notes keeps the languages already in the bo
     assertEquals(out.code, 0, out.stderr);
   } finally {
     await Deno.remove(dir, { recursive: true });
+  }
+});
+
+/** The tag message of a big release: `n` typed lines in 12 languages. */
+function bigTag(n: number): string {
+  const text = "Опубликовано: ".padEnd(90, "много слов ");
+  return ["", ".fr", ".de", ".es", ".it", ".pt", ".ru", ".ja", ".ko", ".zh"]
+    .concat(".ar", ".hi")
+    .flatMap((l) =>
+      Array.from({ length: n }, (_, i) => `note${l}: fixed: ${text}. (#${i})`)
+    ).join("\n").replaceAll("(#0)", "(#99)");
+}
+
+async function signTag(tag: string) {
+  const k = await pair();
+  const dir = await Deno.makeTempDir({ prefix: "hune-release-test-" });
+  try {
+    await Deno.writeTextFile(
+      `${dir}/body.json`,
+      JSON.stringify({
+        ...body,
+        version: "0.0.1",
+        files: [{ name: "Hune.zip", size: 3, sha256: "a".repeat(64) }],
+      }),
+    );
+    await Deno.writeTextFile(`${dir}/tag.txt`, tag);
+    return await cli(
+      ["sign", `${dir}/body.json`, "--notes", `${dir}/tag.txt`],
+      encodeBase64(k.priv),
+    );
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+}
+
+const size = (text: string) => new TextEncoder().encode(text).length;
+
+Deno.test("release.ts sign: the published manifest fits in what every Hune reads (64 KiB)", async () => {
+  const out = await signTag(bigTag(20));
+  assertEquals(out.code, 0, out.stderr);
+  // Indented, it would be past the limit: an installed Hune stops reading
+  // there, says "manifest is too large" and never updates.
+  assert(
+    size(JSON.stringify(JSON.parse(out.stdout), null, 2)) > MANIFEST_MAX_BYTES,
+  );
+  assert(
+    size(out.stdout) <= MANIFEST_MAX_BYTES,
+    `${size(out.stdout)} bytes, ${MANIFEST_MAX_BYTES} at most`,
+  );
+  parseManifest(out.stdout);
+});
+
+Deno.test("release.ts sign refuses a manifest no installed Hune would read", async () => {
+  const out = await signTag(bigTag(30));
+  assertEquals(out.code, 1, out.stderr);
+  assertEquals(out.stdout, "");
+  assert(/shorten the notes/.test(out.stderr), out.stderr);
+});
+
+Deno.test("release.ts: the notes file of the next release makes a manifest that fits", async () => {
+  const docs = fromFileUrl(new URL("../docs/", import.meta.url));
+  for (const e of Deno.readDirSync(docs)) {
+    const version = /^notes-(\d+\.\d+\.\d+)\.md$/.exec(e.name)?.[1];
+    // The releases already published are what they are.
+    if (!version || compareVersions(version, VERSION.version) < 0) continue;
+    const { notes, changes } = releaseNotesFromTag(
+      Deno.readTextFileSync(`${docs}/${e.name}`),
+      releaseLinks("hune-browser/hune", version, "v1.0.0", "9".repeat(12)),
+    );
+    const file = (kind: string) => ({
+      name: `Hune-${version}-windows-x86_64-${kind}`,
+      size: 999_999_999,
+      sha256: "a".repeat(64),
+    });
+    manifestText(
+      await sign({
+        ...body,
+        version,
+        files: [file("portable.zip"), file("setup.exe"), file("files.json.gz")],
+        rollout: 100,
+        seq: Date.now(),
+        notes,
+        changes,
+      }, (await pair()).priv),
+    );
   }
 });
