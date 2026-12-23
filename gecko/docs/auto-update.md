@@ -79,7 +79,7 @@ on top and why.
    is kept per version (`hune.update.accepted`), so the staged files are
    checked again at the next launch without asking a second time;
    "Check for updates automatically" (`hune.update.enabled`) off checks
-   nothing. The yes runs the whole check again (manifest, signature, order,
+   nothing by itself; "Check" then offers, and downloads only after the yes. The yes runs the whole check again (manifest, signature, order,
    rollout): a release withdrawn since the offer is not installed, another
    one is offered in its turn. Then the card says "Downloading", and only the
    files that differ from the install folder are fetched (next section).
@@ -178,7 +178,10 @@ keep a diff per pair of versions.
   The download requests only name content hashes. The staged rollout is
   drawn on the device and never sent.
 - Off switch: Settings, General, Updates, "Check for updates
-  automatically" (`hune.update.enabled`): no request at all.
+  automatically" (`hune.update.enabled`): no request by itself. The "Check"
+  button still asks; a newer release is offered with "Download and update",
+  nothing is downloaded before that yes (whatever `hune.update.auto` says),
+  and the setting stays off.
 - A build without a release key (`NONE-YET`) makes no request either.
 
 ## Checked

@@ -4,7 +4,8 @@
 // file Hune loads) run in Deno with the browser's services replaced by
 // small fakes: a replayed manifest (signed before one already seen) is
 // refused, and an install left out of a staged rollout removes a copy it
-// had already downloaded. Its resource:// imports are pointed at the real
+// had already downloaded, and with automatic updates off Check asks but
+// downloads nothing before the yes. Its resource:// imports are pointed at the real
 // HuneUpdateCore.mjs and at stand-ins for the build module (a test key)
 // and the wallpaper module (readCapped).
 //
@@ -24,6 +25,7 @@ const SEQ = 1_800_000_000_000;
 
 interface Updater {
   check(): Promise<void>;
+  startup(): void;
   accept(): Promise<void>;
   readonly state: { status: string; version: string; security: boolean };
 }
@@ -170,11 +172,12 @@ function fakeBrowser(
   return run;
 }
 
-async function check(
+async function withUpdater(
   release: ReleaseBody,
   prefs: Record<string, string | boolean>,
   after?: (updater: Updater, run: Run) => Promise<void>,
   lenient = false,
+  atLaunch = false,
 ): Promise<Run & { status: string }> {
   const dir = Deno.makeTempDirSync({ prefix: "hune-update-check-" });
   const realFetch = globalThis.fetch;
@@ -194,9 +197,14 @@ async function check(
     console.error = (...a: unknown[]) => run.errors.push(a.join(" "));
     console.info = () => {};
     const updater = await loadUpdater(dir, k.pub);
-    await updater.check().catch((e) => {
-      if (!lenient) throw e;
-    });
+    if (atLaunch) {
+      updater.startup();
+      await new Promise((r) => setTimeout(r, 50));
+    } else {
+      await updater.check().catch((e) => {
+        if (!lenient) throw e;
+      });
+    }
     await after?.(updater, run);
     return { ...run, status: updater.state.status };
   } finally {
@@ -206,6 +214,13 @@ async function check(
     Deno.removeSync(dir, { recursive: true });
   }
 }
+
+const check = (
+  release: ReleaseBody,
+  prefs: Record<string, string | boolean>,
+  after?: (updater: Updater, run: Run) => Promise<void>,
+  lenient?: boolean,
+) => withUpdater(release, prefs, after, lenient);
 
 Deno.test("held back by a staged rollout: a copy already downloaded is removed", async () => {
   // Drawn 80 for 1.1.0, which is now at 0 % (stopped) or 10 %.
@@ -365,4 +380,33 @@ Deno.test("#132 a version the user said yes to is not asked again at the next la
     await updater.accept();
     assertEquals(run.prefs.get("hune.update.accepted"), "1.1.0");
   }, true);
+});
+
+Deno.test("automatic updates off: nothing is asked at launch", async () => {
+  await withUpdater(
+    body("1.1.0", SEQ),
+    { "hune.update.enabled": false },
+    (_updater, run) => {
+      assertEquals(run.fetched, []);
+      return Promise.resolve();
+    },
+    false,
+    true,
+  );
+});
+
+Deno.test("automatic updates off: Check offers, downloads only after the yes, the setting stays off", async () => {
+  // Also with "without asking" on: it is for automatic updates.
+  for (const auto of [false, true]) {
+    await check(body("1.1.0", SEQ, 100), {
+      "hune.update.enabled": false,
+      "hune.update.auto": auto,
+    }, async (updater, run) => {
+      assertEquals(updater.state.status, "offered");
+      assertEquals(downloads(run), []);
+      await updater.accept();
+      assert(downloads(run).length, "the download starts after the yes");
+      assertEquals(run.prefs.get("hune.update.enabled"), false);
+    });
+  }
 });

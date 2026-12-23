@@ -262,7 +262,7 @@ function killUnder(dir: string): void {
 /**
  * `update-check-button`: Settings > General > "Check" says it is checking,
  * then what it found. With no server to reach, nothing changed on screen and
- * the button looked dead.
+ * the button looked dead; with automatic updates off it asked nothing.
  */
 export async function checkUpdateCheckButton(
   bin: string,
@@ -270,6 +270,17 @@ export async function checkUpdateCheckButton(
   f: Finding[],
 ): Promise<string | void> {
   if (!IS_WINDOWS) return "Windows only (the updater checks on Windows only)";
+  for (const automatic of [true, false]) {
+    await clickCheck(bin, automatic, d, f);
+  }
+}
+
+async function clickCheck(
+  bin: string,
+  automatic: boolean,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
   const s = await start(bin, {
     prefs: {
       "intl.locale.requested": "en-US",
@@ -278,6 +289,7 @@ export async function checkUpdateCheckButton(
       "hune.onboarding.done": true,
       // Nothing listens there: unreachable at once, never the real server.
       "hune.update.baseUrl": "https://127.0.0.1:1/",
+      "hune.update.enabled": automatic,
     },
   });
   try {
@@ -304,9 +316,10 @@ export async function checkUpdateCheckButton(
         v.at(-1)!.includes("did not work"),
       10,
     ) as string[];
-    d.said = said;
+    const key = automatic ? "automaticOn" : "automaticOff";
+    d[key] = said;
     if (!found) {
-      d.page = await s.m.executeScript(`
+      d[`${key} page`] = await s.m.executeScript(`
         return [location.href, document.readyState, document.documentElement.lang,
           [...document.querySelectorAll("button")].map((b) => b.textContent.trim())];`)
         .catch((e: Error) => String(e));
@@ -318,7 +331,9 @@ export async function checkUpdateCheckButton(
       f.push(
         finding(
           "update-check-button",
-          "Settings > Check for updates gives no answer",
+          `Settings > Check for updates gives no answer (automatic updates ${
+            automatic ? "on" : "off"
+          })`,
           JSON.stringify(said),
           "visible bug",
           "hune/chrome/pages/settings.js",

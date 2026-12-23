@@ -50,7 +50,9 @@
 //
 // Nothing is offered without a valid signature and a matching file. A
 // failure is written to the browser console ("[hune-update]").
-// hune.update.enabled = false turns it all off.
+// hune.update.enabled = false turns off the check at launch. Settings'
+// "Check" still asks; a newer release is then offered, downloaded only
+// after "Download and update", and the pref stays off.
 
 import { PUBLIC_KEY, VERSION } from "resource://hune-modules/HuneBuild.mjs";
 import { readCapped } from "resource://hune-modules/HuneWallpaper.sys.mjs";
@@ -766,7 +768,7 @@ export const HuneUpdate = {
       { observe: renderAll },
       "intl:app-locales-changed",
     );
-    this.check().catch((e) => fail(`check failed: ${e}`));
+    this.check({ atLaunch: true }).catch((e) => fail(`check failed: ${e}`));
   },
 
   /** "Later" (or "Close"): no card until the next check. */
@@ -784,7 +786,9 @@ export const HuneUpdate = {
   accept() {
     if (state.status !== "offered" || running) return Promise.resolve();
     Services.prefs.setStringPref(PREF_ACCEPTED, state.version);
-    running = this._check(true).catch((e) => fail(`update failed: ${e}`))
+    running = this._check({ asked: true }).catch((e) =>
+      fail(`update failed: ${e}`)
+    )
       .finally(() => {
         running = null;
         renderAll();
@@ -809,25 +813,29 @@ export const HuneUpdate = {
    * release already downloaded and checked stays as it is until the
    * restart (a newer one is found at the next launch).
    */
-  check() {
+  check({ atLaunch = false } = {}) {
     if (state.status === "ready" || state.status === "downloading") {
       return running ?? Promise.resolve();
     }
-    running ??= this._check().finally(() => {
+    running ??= this._check({ atLaunch }).finally(() => {
       running = null;
       renderAll();
     });
     return running;
   },
 
-  /** `asked`: the user's yes; the card stays, and says when it fails. */
-  async _check(asked = false) {
+  /**
+   * atLaunch: the check Hune makes by itself. asked: the user's yes to an
+   * offered release; the card stays, and says when it fails.
+   */
+  async _check({ atLaunch = false, asked = false } = {}) {
     dismissed = false;
     cardShown = asked;
     // `checked`: what the last check got from the server, "ok",
     // "unreachable" or "" (none made): Settings answers its button with it.
     Object.assign(state, { done: 0, total: 0, security: false, checked: "" });
-    if (!asked && !Services.prefs.getBoolPref(PREF_ENABLED, true)) {
+    const automatic = Services.prefs.getBoolPref(PREF_ENABLED, true);
+    if (atLaunch && !automatic) {
       console.info(`${TAG} off (${PREF_ENABLED} = false)`);
       return;
     }
@@ -977,9 +985,10 @@ export const HuneUpdate = {
     }
     const ctx = { body, urls, url, text, file, dir, zip, reason };
     // Nothing is downloaded before the user says yes, unless they chose
-    // to download updates without asking. A copy already downloaded and
-    // checked needs no download: it is ready as it is.
-    const wanted = Services.prefs.getBoolPref(PREF_AUTO, false) ||
+    // to download updates without asking (and automatic updates are on). A
+    // copy already downloaded and checked needs no download: it is ready.
+    const wanted =
+      (automatic && Services.prefs.getBoolPref(PREF_AUTO, false)) ||
       Services.prefs.getStringPref(PREF_ACCEPTED, "") === body.version;
     if (reason && !wanted) {
       Object.assign(state, {
@@ -1219,7 +1228,10 @@ export const HuneUpdate = {
         Services.obs.removeObserver(observer, "quit-application-granted");
         Services.prefs.setStringPref(PREF_ATTEMPT, state.version);
         // The next start runs this version: What's new opens there (#252).
-        Services.prefs.setStringPref("hune.update.pendingWhatsNew", state.version);
+        Services.prefs.setStringPref(
+          "hune.update.pendingWhatsNew",
+          state.version,
+        );
         try {
           launchScript(script, args);
         } catch (e) {
