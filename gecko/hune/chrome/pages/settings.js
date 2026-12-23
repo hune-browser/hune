@@ -406,14 +406,14 @@
               kind: "choice",
               sub: true,
               label: "Top bar",
-              hint: "When the address is on the side: reduced to 32 px, or hidden to leave the room to the page.",
+              hint: "When the address is on the side: normal, or reduced to 32 px.",
               pref: "hune.topbar.mode",
               type: "string",
               fallback: "normal",
-              options: [["normal", "Normal"], ["reduced", "Reduced"], ["hidden", "Hidden"]],
+              options: [["normal", "Normal"], ["reduced", "Reduced"]],
               enabled: sideTop,
               watch: [URLBAR_POSITION, "hune.topbar.mode"],
-              keywords: "topbar toolbar hide reduce",
+              keywords: "topbar toolbar reduce",
             },
             {
               // RC10 (C3): always on the left (default), in the address

@@ -779,7 +779,7 @@ globalThis.HuneLocales.hi = {
   "What adds to Hune. Each extension can read some pages: install only those you trust.": "Hune में जोड़ने वाली चीज़ें। हर एक्सटेंशन कुछ पेज पढ़ सकता है: केवल भरोसेमंद ही इंस्टॉल करें।",
   "What this page counts": "यह पेज क्या गिनता है",
   "What you type in the address bar goes to this engine. Hune sees nothing and keeps nothing.": "एड्रेस बार में आप जो टाइप करते हैं वह इस इंजन पर जाता है। Hune कुछ नहीं देखता और कुछ नहीं रखता।",
-  "When the address is on the side: reduced to 32 px, or hidden to leave the room to the page.": "पता बगल में हो: 32 px तक छोटा, या पेज को जगह देने के लिए छिपा हुआ।",
+  "When the address is on the side: normal, or reduced to 32 px.": "पता बगल में हो: सामान्य, या 32 px तक छोटा।",
   "Where files go and how they open.": "फ़ाइलें कहाँ जाती हैं और कैसे खुलती हैं।",
   "Where the address bar starts when it is on top.": "जब एड्रेस बार ऊपर हो, तो वह कहाँ से शुरू होती है।",
   "Which language?": "कौन-सी भाषा?",

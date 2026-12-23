@@ -779,7 +779,7 @@ globalThis.HuneLocales.ar = {
   "What adds to Hune. Each extension can read some pages: install only those you trust.": "ما يضاف إلى Hune. يمكن لكل امتداد قراءة بعض الصفحات: ثبّت ما تثق به فقط.",
   "What this page counts": "ما تحصيه هذه الصفحة",
   "What you type in the address bar goes to this engine. Hune sees nothing and keeps nothing.": "ما تكتبه في شريط العناوين يُرسل إلى هذا المحرك. لا يرى Hune شيئا ولا يحتفظ بشيء.",
-  "When the address is on the side: reduced to 32 px, or hidden to leave the room to the page.": "عند وجود العنوان بجانب الشريط: مصغَّر إلى 32 بكسل، أو مخفي لإفساح المجال للصفحة.",
+  "When the address is on the side: normal, or reduced to 32 px.": "عند وجود العنوان في الجانب: عادي، أو مصغَّر إلى 32 بكسل.",
   "Where files go and how they open.": "أين تُحفظ الملفات وكيف تُفتح.",
   "Where the address bar starts when it is on top.": "أين يبدأ شريط العناوين عندما يكون في الأعلى.",
   "Which language?": "أي لغة؟",

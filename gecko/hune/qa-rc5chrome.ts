@@ -13,7 +13,7 @@
 //                    native fill before any CSS is the frame's day and night.
 //   bookmarks-layout the bookmarks bar never overlaps the page card or the
 //                    sidebar, sidebar left or right, address on top or in the
-//                    sidebar, top bar normal, reduced or hidden.
+//                    sidebar, top bar normal or reduced.
 
 /// <reference path="../libs/@types/gecko/index.d.ts" />
 
@@ -119,7 +119,6 @@ export async function checkLayoutMenu(
         "hune-layout-urlbar-sidebar",
         "hune-layout-topbar-normal",
         "hune-layout-topbar-reduced",
-        "hune-layout-topbar-hidden",
         "hune-layout-more",
       ]
     ) {
@@ -130,7 +129,7 @@ export async function checkLayoutMenu(
       }
     }
     const english =
-      /\b(Sidebar|Address|Top bar|Left|Right|On top|In the|Normal|Hidden|Reduced|Compact|Off|Hide|Icons)\b/;
+      /\b(Sidebar|Address|Top bar|Left|Right|On top|In the|Normal|Reduced|Compact|Off|Hide|Icons)\b/;
     const left = rows.filter((r) => english.test(r.label));
     if (left.length) fail("English words left in the French layout menu", left);
   } finally {
@@ -447,7 +446,7 @@ export async function checkBookmarksLayout(
     const combos: [boolean, string, string][] = [];
     for (const side of [true, false]) {
       combos.push([side, "top", "normal"]);
-      for (const bar of ["normal", "reduced", "hidden"]) {
+      for (const bar of ["normal", "reduced"]) {
         combos.push([side, "sidebar", bar]);
       }
     }

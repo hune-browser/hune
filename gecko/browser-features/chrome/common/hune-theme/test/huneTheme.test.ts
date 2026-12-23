@@ -355,7 +355,8 @@ function testLayoutMenuChoices(): void {
   assertEquals(compactChoice(true, "left", true), "sidebar", "compact wins");
   assertEquals(parseUrlbarPosition("sidebar"), "sidebar", "address side");
   assertEquals(parseUrlbarPosition("bottom"), "top", "unknown: on top");
-  assertEquals(parseTopbarMode("hidden"), "hidden", "hidden");
+  assertEquals(parseTopbarMode("reduced"), "reduced", "reduced");
+  assertEquals(parseTopbarMode("hidden"), "normal", "gone: migrated before");
   assertEquals(parseTopbarMode("slim"), "normal", "unknown: normal");
 }
 

@@ -11,6 +11,7 @@ import {
   FIRST_PAINT_DAY,
   FIRST_PAINT_NIGHT,
   firstPaintCss,
+  migrateTopbarMode,
   NATIVE_FILL_PREFS,
   registerFirstPaint,
   syncNativeFill,
@@ -186,13 +187,13 @@ Deno.test("first paint: Firefox's own bars are hidden, then shown anyway after 4
       getStringPref: (name) =>
         ({
           "hune.urlbar.position": "sidebar",
-          "hune.topbar.mode": "hidden",
+          "hune.topbar.mode": "reduced",
           "hune.compact.sidebarMode": "float",
         })[name] ?? "left",
     },
   );
   assertEquals(attrs.get("hune-urlbar-position"), "sidebar");
-  assertEquals(attrs.get("hune-topbar-mode"), "hidden");
+  assertEquals(attrs.get("hune-topbar-mode"), "reduced");
   assertEquals(attrs.get("hune-compact-sidebar"), "float");
   assertEquals(attrs.get("sidebar-positionend"), "true");
   assertEquals(attrs.has("hune-early-layout"), true);
@@ -240,4 +241,24 @@ Deno.test("first paint: the compact sidebar comes back after 4 s without the the
   };
   assertEquals(run(false), true);
   assertEquals(run(true), false);
+});
+
+Deno.test("a hidden top bar saved by 1.0.3 becomes reduced, the other modes stay", () => {
+  for (
+    const [saved, want] of [
+      ["hidden", "reduced"],
+      ["reduced", "reduced"],
+      ["normal", "normal"],
+    ]
+  ) {
+    let value = saved;
+    migrateTopbarMode({
+      getStringPref: () => value,
+      setStringPref: (name, v) => {
+        assertEquals(name, "hune.topbar.mode");
+        value = v;
+      },
+    });
+    assertEquals(value, want, saved);
+  }
 });

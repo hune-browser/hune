@@ -4,7 +4,7 @@
 // (#122, #121, 1.0.4 lot 10), and the layout of UX page 15 with the
 // address in the sidebar (page15()).
 //   nav-overlap  in every layout of the address and the top bar (address on
-//                top or in the sidebar; top bar normal, reduced or hidden;
+//                top or in the sidebar; top bar normal or reduced;
 //                sidebar left or right, full or icons only; compact peeks),
 //                at 1280, 900 and 700 px, first switched to while the window
 //                is open and then after a restart on that profile: the
@@ -103,6 +103,8 @@ export const BASE: Record<string, Pref> = {
 const SIDE = { "hune.urlbar.position": "sidebar" };
 const MARKS = { "browser.toolbars.bookmarks.visibility": "always" };
 
+export const LEFT_HIDDEN = "sidebar address, top bar left hidden by 1.0.3";
+
 export const LAYOUTS: Layout[] = [
   { name: "top", prefs: {} },
   { name: "top, bookmarks", prefs: { ...MARKS } },
@@ -118,14 +120,10 @@ export const LAYOUTS: Layout[] = [
     prefs: { ...SIDE, "hune.topbar.mode": "reduced" },
   },
   {
-    name: "sidebar address, hidden bar",
-    prefs: { ...SIDE, "hune.topbar.mode": "hidden" },
-  },
-  {
-    name: "sidebar address, hidden bar, sidebar right",
+    name: "sidebar address, reduced bar, sidebar right",
     prefs: {
       ...SIDE,
-      "hune.topbar.mode": "hidden",
+      "hune.topbar.mode": "reduced",
       "sidebar.position_start": false,
     },
   },
@@ -135,27 +133,33 @@ export const LAYOUTS: Layout[] = [
     iconsOnly: true,
   },
   {
-    name: "sidebar address, hidden bar, icons only",
-    prefs: { ...SIDE, "hune.topbar.mode": "hidden" },
-    iconsOnly: true,
-  },
-  {
-    name: "sidebar address, hidden bar, icons only, sidebar right",
+    name: "sidebar address, reduced bar, icons only, sidebar right",
     prefs: {
       ...SIDE,
-      "hune.topbar.mode": "hidden",
+      "hune.topbar.mode": "reduced",
       "sidebar.position_start": false,
     },
     iconsOnly: true,
   },
   {
-    name: "sidebar address, hidden bar, icons only, bookmarks",
-    prefs: { ...SIDE, ...MARKS, "hune.topbar.mode": "hidden" },
+    name: "sidebar address, reduced bar, icons only, bookmarks",
+    prefs: { ...SIDE, ...MARKS, "hune.topbar.mode": "reduced" },
     iconsOnly: true,
   },
   {
     name: "sidebar address, reduced bar, bookmarks",
     prefs: { ...SIDE, ...MARKS, "hune.topbar.mode": "reduced" },
+  },
+  // A profile 1.0.3 left with the top bar hidden: reduced after the restart,
+  // bookmarks and sidebar side kept (migrateTopbarMode).
+  {
+    name: LEFT_HIDDEN,
+    prefs: {
+      ...SIDE,
+      ...MARKS,
+      "hune.topbar.mode": "hidden",
+      "sidebar.position_start": false,
+    },
   },
   { name: "sidebar address, bookmarks", prefs: { ...SIDE, ...MARKS } },
   {
@@ -200,10 +204,10 @@ export const LAYOUTS: Layout[] = [
     peek: "hune-topbar-peek",
   },
   {
-    name: "compact, sidebar address, hidden bar, sidebar peeking",
+    name: "compact, sidebar address, reduced bar, sidebar peeking",
     prefs: {
       ...SIDE,
-      "hune.topbar.mode": "hidden",
+      "hune.topbar.mode": "reduced",
       "hune.compact.enabled": true,
     },
     peek: "hune-sidebar-peek",
@@ -214,9 +218,9 @@ export const LAYOUTS: Layout[] = [
 export const AFTER_RESTART = [
   "sidebar address",
   "sidebar address, reduced bar",
-  "sidebar address, hidden bar",
-  "sidebar address, hidden bar, icons only",
-  "sidebar address, hidden bar, icons only, sidebar right",
+  LEFT_HIDDEN,
+  "sidebar address, reduced bar, icons only",
+  "sidebar address, reduced bar, icons only, sidebar right",
   "sidebar address, bookmarks",
   "compact, sidebar address, bookmarks",
   "top, icons only",
@@ -370,6 +374,7 @@ const STATE = `
     width: innerWidth,
     urlbar: root.getAttribute("hune-urlbar-position"),
     topbar: root.getAttribute("hune-topbar-mode"),
+    savedTopbar: Services.prefs.getStringPref("hune.topbar.mode"),
     right: root.hasAttribute("sidebar-positionend"),
     iconsOnly: !tabs.hasAttribute("expanded"),
     fieldAway: root.hasAttribute("hune-field-away"),
@@ -509,6 +514,12 @@ async function measure(
       ? drawn.filter((x) => x !== field && !field?.holds.includes(x.name))
       : drawn;
     const wrong = [...overlaps(onScreen), ...page15(onScreen, state)];
+    if (
+      layout.name === LEFT_HIDDEN && when === RESTART &&
+      state.savedTopbar !== "reduced"
+    ) {
+      wrong.push("the hidden top bar saved by 1.0.3 is not reduced");
+    }
     if (state.fieldAway && drawn.some((x) => x.name === "search" && x.seen)) {
       const c = await centred(m);
       d[`${key}, centred field`] = c;
