@@ -79,7 +79,8 @@ on top and why.
    is kept per version (`hune.update.accepted`), so the staged files are
    checked again at the next launch without asking a second time;
    "Check for updates automatically" (`hune.update.enabled`) off checks
-   nothing by itself; "Check" then offers, and downloads only after the yes. The yes runs the whole check again (manifest, signature, order,
+   nothing by itself (but an accepted update that still waits, see "Off
+   switch"); "Check" then offers, and downloads only after the yes. The yes runs the whole check again (manifest, signature, order,
    rollout): a release withdrawn since the offer is not installed, another
    one is offered in its turn. Then the card says "Downloading", and only the
    files that differ from the install folder are fetched (next section).
@@ -181,7 +182,11 @@ keep a diff per pair of versions.
   automatically" (`hune.update.enabled`): no request by itself. The "Check"
   button still asks; a newer release is offered with "Download and update",
   nothing is downloaded before that yes (whatever `hune.update.auto` says),
-  and the setting stays off.
+  and the setting stays off. An update accepted that way is still finished
+  after a restart without "Restart to update": as long as it waits
+  (`hune.update.accepted` newer than this build, `hune-update/` present), the
+  launch reads the manifest again, so a withdrawn release is dropped, and the
+  card comes back (#366). A newer release found then is offered once.
 - A build without a release key (`NONE-YET`) makes no request either.
 
 ## Checked
