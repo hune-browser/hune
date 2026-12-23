@@ -15,6 +15,8 @@
 //                   site is visited again: the server records which cookie
 //                   came back, the pages report their storage. IndexedDB
 //                   is recorded, not required: it does not come in.
+//                   Then the user signs in again in Hune and imports a
+//                   second time: what Hune has since stays as it is.
 //                   The same profile is imported from each place the
 //                   importer looks on Windows: Zen, Firefox, the Microsoft
 //                   Store Firefox, LibreWolf (absolute path), Waterfox.
@@ -51,6 +53,7 @@ const HOSTS = [
   "qa-embed.test",
   "qa-idp.test",
   "qa-ls.test",
+  "qa-anon.test",
   "qa-chrome.test",
   "qa-chrome-session.test",
   "qa-chrome-plain.test",
@@ -71,10 +74,16 @@ interface Hit {
 const LS_PAGE = `<!doctype html><title>ls</title><script>
 (async () => {
   const set = location.search.includes("set=1");
-  if (set) localStorage.setItem("token", "ls-ok");
-  if (set) localStorage.setItem("long", "x".repeat(5000) + "ok");
+  // Text that has no UTF-8 form (binary packed in a string).
+  const odd = { odd: "a\\ud800b", oddLong: "\\ud800" + "ab".repeat(200) };
+  if (set) {
+    localStorage.setItem("token", new URLSearchParams(location.search).get("t") ?? "ls-ok");
+    localStorage.setItem("long", "x".repeat(5000) + "ok");
+    for (const [k, v] of Object.entries(odd)) localStorage.setItem(k, v);
+  }
   const ls = localStorage.getItem("token");
   const long = localStorage.getItem("long");
+  const oddOk = Object.entries(odd).every(([k, v]) => localStorage.getItem(k) === v);
   const idb = await new Promise((res) => {
     const r = indexedDB.open("qa", 1);
     r.onupgradeneeded = () => r.result.createObjectStore("s");
@@ -88,7 +97,7 @@ const LS_PAGE = `<!doctype html><title>ls</title><script>
     r.onerror = () => res("error");
   });
   await fetch("/report?ls=" + encodeURIComponent(ls) + "&idb=" + encodeURIComponent(idb) +
-    "&long=" + (long ? long.length + long.slice(-2) : "null"));
+    "&long=" + (long ? long.length + long.slice(-2) : "null") + "&odd=" + (oddOk ? "ok" : "wrong"));
 })();
 </script>`;
 
@@ -110,6 +119,24 @@ function sites() {
           headers: {
             ...html,
             "set-cookie": `sid=${v}; Max-Age=${MONTH}; Path=/`,
+          },
+        });
+      }
+      // A sign-in as most sites keep one: the page cannot read it.
+      if (url.pathname === "/sethttponly") {
+        return new Response("<!doctype html>set", {
+          headers: {
+            ...html,
+            "set-cookie": `sid=${v}; Max-Age=${MONTH}; Path=/; HttpOnly`,
+          },
+        });
+      }
+      // A visit without an account: a preference of the page.
+      if (url.pathname === "/setseen") {
+        return new Response("<!doctype html>set", {
+          headers: {
+            ...html,
+            "set-cookie": `seen=1; Max-Age=${MONTH}; Path=/`,
           },
         });
       }
@@ -199,6 +226,12 @@ async function probe(m: M, hits: Hit[], port: number, containerOf = 0) {
       at("qa-container.test", "/whoami"),
       containerOf,
     ),
+    // Seen without an account in the default container.
+    anonymous: await sid(
+      "qa-anon.test",
+      at("qa-anon.test", "/whoami"),
+      containerOf,
+    ),
     session: await sid("qa-session.test", at("qa-session.test", "/whoami")),
     partitioned: await sid(
       "qa-embed.test",
@@ -211,6 +244,7 @@ async function probe(m: M, hits: Hit[], port: number, containerOf = 0) {
     localStorage: q.get("ls"),
     // Over 16 bytes and repetitive: stored compressed (Snappy).
     localStorageLong: q.get("long"),
+    localStorageOdd: q.get("odd"),
     indexedDB: q.get("idb"),
   };
 }
@@ -232,6 +266,12 @@ async function signIn(m: M, hits: Hit[], port: number) {
   await set(
     at("qa-container.test", "/set?v=work"),
     "qa-container.test",
+    CONTAINER,
+  );
+  await set(at("qa-anon.test", "/setseen"), "qa-anon.test");
+  await set(
+    at("qa-anon.test", "/sethttponly?v=work"),
+    "qa-anon.test",
     CONTAINER,
   );
   // An embed of the container-only site in the default container: its
@@ -357,6 +397,35 @@ async function importSignins(m: M) {
 }
 
 /**
+ * Newer sign-ins made in Hune since the import, and a storage access the
+ * user has refused since; the second import must keep them.
+ */
+async function signInAgain(m: M, hits: Hit[], port: number) {
+  const at = (host: string, p: string) => `http://${host}:${port}${p}`;
+  await visit(
+    m,
+    hits,
+    at("qa-plain.test", "/set?v=newer"),
+    (h) => h.host === "qa-plain.test" && h.path === "/set",
+  );
+  await visit(
+    m,
+    hits,
+    at("qa-ls.test", "/ls?set=1&t=newer"),
+    (h) => h.host === "qa-ls.test" && h.path === "/report",
+  );
+  await m.setContext("chrome");
+  await m.executeScript(
+    `const [port] = arguments;
+     const top = Services.scriptSecurityManager.createContentPrincipalFromOrigin("http://qa-top.test:" + port);
+     Services.perms.addFromPrincipal(top, "3rdPartyStorage^http://qa-idp.test:" + port,
+       Services.perms.DENY_ACTION, Services.perms.EXPIRE_NEVER);
+     return true;`,
+    [port],
+  );
+}
+
+/**
  * A Chrome profile made by hand in the browser that imports it: Local State
  * holds a random test key protected by Windows for this user (DPAPI, as
  * Chrome does), Network/Cookies (database version 24: the value follows a
@@ -445,11 +514,13 @@ export async function checkImportSignins(
     plain: "plain",
     multi: "default",
     container: "work",
+    anonymous: "work",
     session: "session",
     partitioned: "embed",
     storageAccess: "idp",
     localStorage: "ls-ok",
     localStorageLong: "5002ok",
+    localStorageOdd: "ok",
   };
   try {
     zen = await start(bin, { prefs: PREFS });
@@ -493,7 +564,7 @@ export async function checkImportSignins(
       await m.setContext("chrome");
       await m.executeScript(POINT_APPDATA, [base]);
       if (layout.label === "zen") {
-        // The long value must be stored compressed, or the Snappy path is not tested.
+        // The two long values must be stored compressed, or the Snappy path is not tested.
         d.compressed = await m.executeScript(
           `const f = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
            f.initWithPath(arguments[0]);
@@ -509,9 +580,9 @@ export async function checkImportSignins(
             "data.sqlite",
           )],
         );
-        if (d.compressed !== 1) {
+        if (d.compressed !== 2) {
           bad(
-            "the long local storage value is not stored compressed",
+            "the long local storage values are not stored compressed",
             d.compressed,
           );
         }
@@ -519,6 +590,34 @@ export async function checkImportSignins(
       const run = await importSignins(m);
       const got = await probe(m, web.hits, web.port);
       after[layout.label] = { ...run, got };
+      if (layout.label === "zen") {
+        await signInAgain(m, web.hits, web.port);
+        const again = await importSignins(m);
+        const kept = await probe(m, web.hits, web.port);
+        await m.setContext("chrome");
+        const refused = await m.executeScript(
+          `const [port] = arguments;
+           const top = Services.scriptSecurityManager.createContentPrincipalFromOrigin("http://qa-top.test:" + port);
+           return Services.perms.testExactPermissionFromPrincipal(top, "3rdPartyStorage^http://qa-idp.test:" + port) ===
+             Services.perms.DENY_ACTION;`,
+          [web.port],
+        );
+        d.secondImport = { ...again, kept, refused };
+        const wantKept: Record<string, string | null> = {
+          ...want,
+          plain: "newer",
+          localStorage: "newer",
+        };
+        delete wantKept.storageAccess;
+        for (const [k, v] of Object.entries(wantKept)) {
+          if (kept[k as keyof typeof kept] !== v) {
+            bad(`a second import changed ${k}`, { kept, want: v });
+          }
+        }
+        if (!refused) {
+          bad("a second import gave back a refused storage access", refused);
+        }
+      }
       await quit(hune);
       hune = undefined;
       for (const [k, v] of Object.entries(want)) {

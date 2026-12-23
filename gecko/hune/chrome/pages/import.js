@@ -771,12 +771,14 @@
   }
 
   // Cookies into Hune's default container, partitioned ones in their
-  // partition; returns how many the cookie service took.
+  // partition; one Hune already has stays as it is, newer than the
+  // profile's. Returns how many the cookie service took.
   function addCookies(list) {
     let count = 0;
     for (const c of list) {
       const oa = c.partitionKey ? { partitionKey: c.partitionKey } : {};
       try {
+        if (Services.cookies.cookieExists(c.host, c.path, c.name, oa)) continue;
         const cv = Services.cookies.add(
           c.host, c.path, c.name, c.value, c.secure, c.httpOnly, c.session,
           c.expiry, oa, c.sameSite, c.schemeMap, !!c.partitioned,
@@ -874,8 +876,14 @@
       stores.push({ ...where, ...j, data, site: siteOf(new URL(where.origin).hostname), last: await mtime(data) });
     }
     const chosen = core.chooseJars([
-      ...cookies.map((c) => ({ site: siteOf(c.host), jar: c.jar, partitioned: c.partitioned, last: c.last })),
-      ...stores.map((s) => ({ site: s.site, jar: s.jar, last: s.last })),
+      ...cookies.map((c) => ({
+        site: siteOf(c.host),
+        jar: c.jar,
+        partitioned: c.partitioned,
+        last: c.last,
+        httpOnly: c.httpOnly,
+      })),
+      ...stores.map((s) => ({ site: s.site, jar: s.jar, last: s.last, storage: true })),
     ]);
     const count = addCookies(cookies.filter((c) => core.jarKept(chosen, siteOf(c.host), c.jar)));
     cookies.length = 0;
@@ -896,7 +904,8 @@
   }
 
   // One origin's local storage, read from a copy of its data.sqlite, written
-  // through Hune's storage service.
+  // through Hune's storage service. An origin Hune already holds data for
+  // keeps it: it is newer, and two halves of a site's state do not mix.
   async function localStorageInto(store, copy) {
     for (const suffix of ["", "-wal"]) {
       if (await exists(store.data + suffix)) await IOUtils.copy(store.data + suffix, copy + suffix);
@@ -915,9 +924,13 @@
     try {
       browser.docShell.createAboutBlankDocumentViewer(principal, principal);
       const storage = browser.document.defaultView.localStorage;
+      if (storage.length) return;
       for (const r of rows) {
         try {
-          storage.setItem(col(r, "key"), core.storageValue(col(r, "value"), col(r, "compression_type", 0)));
+          storage.setItem(
+            col(r, "key"),
+            core.storageValue(col(r, "value"), col(r, "compression_type", 0), col(r, "conversion_type", 1)),
+          );
         } catch (_) {
           // A value over the quota or unreadable is skipped, never logged.
         }
@@ -929,7 +942,8 @@
   }
 
   // Cookie exceptions and storage access grants (core.isSigninPermission)
-  // that have not expired, for the container chosen for their site.
+  // that have not expired, for the container chosen for their site. One the
+  // user already decided in Hune stays.
   async function permissionsInto(copy, chosen, now) {
     if (!(await exists(copy))) return;
     let rows;
@@ -954,6 +968,7 @@
         const j = core.storedJar(source.originAttributes);
         if (!j || j.partitionKey || !core.jarKept(chosen, siteOf(source.host), j.jar)) continue;
         const principal = Services.scriptSecurityManager.createContentPrincipal(source.URI, {});
+        if (P.getPermissionObject(principal, type, true)) continue;
         P.addFromPrincipal(principal, type, col(r, "permission"), expireType, expireTime);
       } catch (_) {
         // An origin Hune cannot hold is skipped.
@@ -1109,12 +1124,10 @@
     return null;
   }
 
-  // Chromium's cookie cipher (a constant, not a word of the interface).
-  const GCM = "AES-GCM";
-
   // The key a Chromium browser encrypts its "v10" cookies with: in Local
   // State, protected by Windows for this user (DPAPI), the key Firefox's
-  // own migrator opens for Chromium passwords. Never logged.
+  // own migrator opens for Chromium passwords. Never logged; its bytes are
+  // wiped once imported.
   async function chromiumKey(userDataDir) {
     const state = await IOUtils.readJSON(PathUtils.join(userDataDir, "Local State")).catch(() => null);
     const b64 = state?.os_crypt?.encrypted_key;
@@ -1124,8 +1137,7 @@
     const { OSCrypto } = load("resource://gre/modules/OSCrypto_win.sys.mjs");
     const os = new OSCrypto();
     try {
-      const bytes = os.decryptData(raw.slice(5), null, "bytes");
-      return await crypto.subtle.importKey("raw", new Uint8Array(bytes), GCM, false, ["decrypt"]);
+      return await core.chromiumAesKey(os.decryptData(raw.slice(5), null, "bytes"));
     } catch (_) {
       return null;
     } finally {
@@ -1175,13 +1187,7 @@
             continue;
           }
           try {
-            const plain = new Uint8Array(await crypto.subtle.decrypt(
-              { name: GCM, iv: bytes.subarray(3, 15) },
-              key,
-              bytes.subarray(15),
-            ));
-            // From database version 24 on, the value follows a SHA-256 of its host.
-            value = new TextDecoder().decode(version >= 24 ? plain.subarray(32) : plain);
+            value = await core.chromiumCookieValue(bytes, key, version);
           } catch (_) {
             left++;
             continue;
