@@ -251,6 +251,7 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
     "cmd": "robocopy and tar: copies the build, rewrites its omni.ja",
     '"powershell"': "stops the updated Hune of the scratch copy",
   },
+  "qa-upgrade.ts": { "tar": "unpacks the published release" },
   "qa-theme.ts": {
     '"powershell"':
       "reads the screen under the window, sets the CI runner's desktop colour",
@@ -265,7 +266,9 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
   "release-cut.ts": { "cmd": "git, gh and deno (`deno task release`)" },
   "release-upload.ts": { '"aws"': "uploads to the R2 bucket" },
   "residue.ts": { "unpacker()": "tar or unzip, opens omni.ja to count names" },
-  "update-smoke.ts": { '"taskkill"': "stops the updated Hune" },
+  "update-smoke.ts": {
+    '"powershell"': "stops the updated Hune of the scratch folder",
+  },
   "upstream.ts": { '"git"': "git" },
   "visual.ts": { '"powershell"': "screen capture" },
 };

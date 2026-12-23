@@ -383,9 +383,16 @@ if (!oldExited) {
 }
 await Promise.race([exited, sleep(30_000)]);
 await sleep(5000);
-// The restarted Hune is not this script's child: stop any Hune left.
-await new Deno.Command("taskkill", {
-  args: ["/F", "/T", "/IM", "hune.exe"],
+// The restarted Hune is not this script's child: stop the ones of the scratch
+// folder, never another Hune of the PC (the user's own, another check's).
+await new Deno.Command("powershell", {
+  args: [
+    "-NoProfile",
+    "-Command",
+    `Get-Process hune -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith('${
+      path.join(install, path.SEPARATOR).replaceAll("'", "''")
+    }', 'OrdinalIgnoreCase') } | Stop-Process -Force`,
+  ],
   stdout: "null",
   stderr: "null",
 }).output();

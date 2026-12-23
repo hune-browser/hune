@@ -205,6 +205,8 @@
   "undo-toast": 26,
   "ux-pages": 40,
   "update-popup": 240,
+  "upgrade": 300,
+  "upgrade-variants": 300,
   "urlbar-focus": 11,
   "urlbar-loader": 10,
   "urlbar-outline": 12,
