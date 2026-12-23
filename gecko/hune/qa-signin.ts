@@ -12,6 +12,10 @@
 //     cookie only (14-2)
 //   - in Personal, the list under the sign-in field offers "Signed in from
 //     Work · Open there", which opens the page in Work's cookies (14-1)
+//   - the offer is reached with the arrow keys and opened with Enter, and the
+//     list's own rows still follow it (#334)
+//   - a sign-in form in a frame of another origin leaves a note for the
+//     page's site (#334)
 //   - the site panel says it too (14-4)
 //   - a tab of Personal moved to Work: the menu says "Reopen in Work" and
 //     the tab comes back in Work's cookies, the server sees Work's cookie
@@ -65,6 +69,28 @@ const SHOW_ALONE = `
   return true;
 `;
 
+/** Presses a key in the window, as the keyboard does (it goes on to the page). */
+const PRESS = `
+  const [key, code, keyCode] = arguments;
+  const tip = Cc["@mozilla.org/text-input-processor;1"].createInstance(Ci.nsITextInputProcessor);
+  tip.beginInputTransactionForTests(window);
+  const ev = new window.KeyboardEvent("", { key, code, keyCode, bubbles: true });
+  tip.keydown(ev);
+  tip.keyup(ev);
+  return true;
+`;
+const KEYS = { ArrowDown: 40, ArrowUp: 38, Enter: 13 };
+
+/** What the list under the sign-in field has selected. */
+const LIST_STATE = `
+  const p = document.getElementById("PopupAutoComplete");
+  return {
+    open: p?.state === "open",
+    offer: document.querySelector("#hune-signin-offer [selected]")?.className ?? "",
+    row: p?.selectedIndex ?? -1,
+  };
+`;
+
 interface SpaceRow {
   id: string;
   name: string;
@@ -112,6 +138,19 @@ export async function checkSpaceSignin(
         return new Response(
           `<!doctype html><title>${sid ? "in" : "out"}</title><p>echo`,
           { headers: { "content-type": "text/html" } },
+        );
+      }
+      if (url.pathname === "/framed") {
+        // The page is on "localhost", its sign-in form on 127.0.0.1.
+        return new Response(
+          `<!doctype html><title>framed</title><p>Comptoir des dunes
+<iframe src="http://127.0.0.1:${url.port}/login"></iframe>`,
+          {
+            headers: {
+              "content-type": "text/html",
+              "set-cookie": "page=qa-made-up; Path=/; Max-Age=3600",
+            },
+          },
         );
       }
       return new Response(LOGIN_PAGE(sid), {
@@ -363,6 +402,41 @@ export async function checkSpaceSignin(
       fail("the sign-in's cookie is not in Work's cookies only", jars);
     }
 
+    // A sign-in form in a frame: the note is for the page's site.
+    const framed = `http://localhost:${server.addr.port}/framed`;
+    await openHere(framed, work.uc);
+    await toSelected();
+    const frame = await m.send("WebDriver:FindElement", {
+      using: "css selector",
+      value: "iframe",
+    });
+    const frameRef = Object.values(frame.value ?? frame)[0];
+    await m.send("WebDriver:SwitchToFrame", { element: frameRef });
+    d.framedSent = await m.executeScript(
+      `document.getElementById("u").value = "qa-user";
+       document.getElementById("p").value = "made-up-secret";
+       document.querySelector("form").requestSubmit(); return location.href;`,
+      [],
+    );
+    await m.send("WebDriver:SwitchToFrame", { id: null });
+    d.framedNotes = await poll(
+      () =>
+        run<string>(
+          `return Services.prefs.getStringPref("hune.spaces.signinNotes", "[]");`,
+        ),
+      (v) => (v ?? "").includes("localhost"),
+      8,
+    );
+    if (
+      !(JSON.parse(d.framedNotes as string) as Array<Record<string, unknown>>)
+        .some((n) => n.site === "localhost" && n.space === work.id)
+    ) {
+      fail(
+        "no note of the sign-in sent from a frame of Work's page",
+        d.framedNotes,
+      );
+    }
+
     // Personal: the list under the sign-in field offers Work.
     await goToSpace(personal.name);
     await sleep(800);
@@ -376,23 +450,79 @@ export async function checkSpaceSignin(
     if ((await title()) !== "out") {
       fail("Personal's tab sees Work's sign-in", await title());
     }
-    await toSelected();
-    const field = await m.send("WebDriver:FindElement", {
-      using: "css selector",
-      value: "#u",
-    });
-    const ref = field.value ?? field;
-    await m.send("WebDriver:ElementClick", { id: Object.values(ref)[0] });
-    const offer = await poll(
-      () =>
-        run<{ state: string; styles: string; text: string }>(
-          `const p = document.getElementById("PopupAutoComplete");
-           return { state: p?.state ?? "none", styles: p?.getAttribute("resultstyles") ?? "",
-             text: document.getElementById("hune-signin-offer")?.textContent ?? "" };`,
-        ),
-      (v) => !!v?.text,
-      10,
-    );
+    const openList = async () => {
+      await content(`document.activeElement?.blur(); return true;`);
+      const field = await m.send("WebDriver:FindElement", {
+        using: "css selector",
+        value: "#u",
+      });
+      const ref = field.value ?? field;
+      await m.send("WebDriver:ElementClick", { id: Object.values(ref)[0] });
+      return await poll(
+        () =>
+          run<{ state: string; styles: string; text: string }>(
+            `const p = document.getElementById("PopupAutoComplete");
+             return { state: p?.state ?? "none", styles: p?.getAttribute("resultstyles") ?? "",
+               text: document.getElementById("hune-signin-offer")?.textContent ?? "" };`,
+          ),
+        (v) => !!v?.text,
+        10,
+      );
+    };
+    const front = () =>
+      run<{ url: string; space: string; uc: number }>(
+        `const t = gBrowser.selectedTab;
+         return { url: t.linkedBrowser.currentURI.spec, space: t.getAttribute("floorpWorkspaceId"), uc: t.userContextId ?? 0 };`,
+      );
+
+    // The keyboard: down through the offer to the list's first row, back up,
+    // Enter.
+    await openList();
+    const press = async (key: keyof typeof KEYS) => {
+      await run(PRESS, [key, key, KEYS[key]]);
+      await sleep(250);
+      return await run<{ open: boolean; offer: string; row: number }>(
+        LIST_STATE,
+      );
+    };
+    const walk = {
+      down1: await press("ArrowDown"),
+      down2: await press("ArrowDown"),
+      down3: await press("ArrowDown"),
+      up1: await press("ArrowUp"),
+      up2: await press("ArrowUp"),
+    };
+    d.keys = walk;
+    const at = (s: { offer: string; row: number }) => s.offer || s.row;
+    const want = [
+      "hune-signin-go",
+      "hune-signin-never",
+      0,
+      "hune-signin-never",
+      "hune-signin-go",
+    ];
+    if (JSON.stringify(Object.values(walk).map(at)) !== JSON.stringify(want)) {
+      fail("the arrow keys do not walk through the offer and the list", walk);
+    }
+    await shotAlone("hune-signin-offer", 300, "offer-keys");
+    await press("Enter");
+    const byKeys = await poll(front, (v) => v?.space === work.id, 8);
+    d.openedByKeys = byKeys;
+    if (
+      byKeys?.space !== work.id || byKeys.uc !== work.uc ||
+      byKeys.url !== `${origin}/login`
+    ) {
+      fail("Enter on the offer did not open the page in Work", byKeys);
+    }
+    // The page the user came from: still there, its form not sent.
+    await goToSpace(personal.name);
+    await sleep(800);
+    d.afterKeys = await front();
+    if ((await title()) !== "out") {
+      fail("Enter on the offer sent the form of the page", d.afterKeys);
+    }
+
+    const offer = await openList();
     d.offer = offer;
     await shotAlone("hune-signin-offer", 300, "offer");
     if (!/Signed in from Work/.test(offer?.text ?? "")) {

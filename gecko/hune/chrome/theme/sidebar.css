@@ -1364,7 +1364,7 @@
   border-radius: var(--r-sm);
 }
 
-#hune-signin-offer .hune-signin-go:hover { background: var(--hune-hover); }
+#hune-signin-offer .hune-signin-go:is(:hover, [selected]) { background: var(--hune-hover); }
 
 #hune-signin-offer .hune-signin-dot {
   width: 8px;
@@ -1388,12 +1388,12 @@
   font-size: var(--t-xs);
 }
 
-#hune-signin-offer .hune-signin-never:hover {
+#hune-signin-offer .hune-signin-never:is(:hover, [selected]) {
   color: var(--hune-text);
   text-decoration: underline;
 }
 
-#hune-signin-offer button:focus-visible {
+#hune-signin-offer button:is(:focus-visible, [selected]) {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }

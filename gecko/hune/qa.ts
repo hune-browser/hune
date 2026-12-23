@@ -175,6 +175,8 @@
 //               space isolated like "+", a sign-in noted for its space, the
 //               offer under the sign-in field and in the site panel, a moved
 //               tab reopened in its new space's cookies (hune/qa-signin.ts).
+//               The offer is walked with the arrow keys, and a sign-in form
+//               in a frame is noted for its page's site (#334).
 //   space-signin-clear  the sign-in notes and the ignored sites go with
 //               "Clear ... when Hune closes", also after a crash.
 //   newtab-links five pages visited once each, with no bookmark, all show as
