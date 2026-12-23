@@ -187,6 +187,9 @@
 //               primary password is set, changed, removed (a wrong one is
 //               refused), the certificate manager shows
 //               (hune/qa-settings-dialogs.ts).
+//   passwords-page  hune://passwords shows, edits and deletes a login once
+//               the sign-in is accepted, nothing when it is refused; Firefox's
+//               password sidebar asks too (hune/qa-passwords-page.ts).
 //   spaces-locale  hot language changes in two spaces keep every tab in its
 //               own space (v0.9 behaviour test, defect 4, hune/qa-spaces.ts).
 //   spaces-windows  closing one of two windows moves its tabs, each in its
@@ -624,6 +627,7 @@ import { checkFolders } from "./qa-folders.ts";
 import { checkTabSleep } from "./qa-sleep.ts";
 import { checkNeverSleep, checkNeverSleepRing } from "./qa-never-sleep.ts";
 import { checkSettingsDialogs } from "./qa-settings-dialogs.ts";
+import { checkPasswordsPage } from "./qa-passwords-page.ts";
 import { checkSleepingTabs } from "./qa-sleeping-tabs.ts";
 import { checkPagesAwake } from "./qa-pages-awake.ts";
 import {
@@ -1085,6 +1089,7 @@ async function main(): Promise<void> {
     await go("never-sleep", (d, f) => checkNeverSleep(bin, d, f));
     await go("never-sleep-ring", (d, f) => checkNeverSleepRing(bin, d, f));
     await go("settings-dialogs", (d, f) => checkSettingsDialogs(bin, d, f));
+    await go("passwords-page", (d, f) => checkPasswordsPage(bin, d, f));
     await go("sleeping-tabs", (d, f) => checkSleepingTabs(bin, d, f));
     await go("pages-awake", (d, f) => checkPagesAwake(bin, d, f));
     await go("folders-rc5", (d, f) => checkFoldersRc5(bin, d, f));

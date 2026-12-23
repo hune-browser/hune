@@ -458,6 +458,13 @@ pref("browser.migrate.content-modal.about-welcome-behavior", "default");
 // remember them); passwords stay on, local only.
 pref("extensions.formautofill.addresses.enabled", false);
 pref("extensions.formautofill.creditCards.enabled", false);
+// Firefox's own password sidebar (View > Sidebar > Passwords) asks for the
+// Windows sign-in before it shows, copies, edits or exports a password, as
+// Hune's page does; Firefox leaves it off.
+pref("signon.management.page.os-auth.locked.enabled", true);
+// Set once per profile by HunePasswordGuard, which takes back the "off"
+// Firefox writes into a new profile.
+pref("hune.passwords.osAuthDefaultKept", false);
 // PDF viewer: no "PDFs just got easier" promo bar.
 pref("pdfjs.featuresNotificationDismissed", true);
 // Firefox 161 decides with an impression budget, not the pref above
