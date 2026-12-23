@@ -271,7 +271,7 @@ export async function checkPrivateAllow(
 
     const allow = await chrome<Click>(m, CLICK_ALLOW, [NAME]);
     d.allowClick = allow;
-    if (allow.error || allow.before !== "false") {
+    if (allow.error || allow.before !== "false" || allow.after === null) {
       bad("harness: no switch to turn on", allow);
       return;
     }
@@ -331,7 +331,7 @@ export async function checkPrivateAllow(
 
     const deny = await chrome<Click>(m, CLICK_ALLOW, [NAME]);
     d.denyClick = deny;
-    if (deny.error || deny.before !== "true") {
+    if (deny.error || deny.before !== "true" || deny.after === null) {
       bad("harness: no switch to turn off", deny);
       return;
     }

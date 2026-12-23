@@ -209,8 +209,10 @@
       sel.addEventListener("change", async () => {
         const c = M.siteAccessChange(asked, sel.value);
         const change = { permissions: c.permissions, origins: c.origins };
-        if (c.grant) await ExtensionPermissions.add(addon.id, change);
-        else await ExtensionPermissions.remove(addon.id, change);
+        // Without the running extension the change is stored, not applied.
+        const running = policyOf(addon)?.extension;
+        if (c.grant) await ExtensionPermissions.add(addon.id, change, running);
+        else await ExtensionPermissions.remove(addon.id, change, running);
       });
       box.append(optionRow(t("Site access"), sel));
     }
