@@ -786,9 +786,7 @@ export const HuneUpdate = {
   accept() {
     if (state.status !== "offered" || running) return Promise.resolve();
     Services.prefs.setStringPref(PREF_ACCEPTED, state.version);
-    running = this._check({ asked: true }).catch((e) =>
-      fail(`update failed: ${e}`)
-    )
+    running = this._check({ asked: true }).catch((e) => fail(`update failed: ${e}`))
       .finally(() => {
         running = null;
         renderAll();
@@ -1228,10 +1226,7 @@ export const HuneUpdate = {
         Services.obs.removeObserver(observer, "quit-application-granted");
         Services.prefs.setStringPref(PREF_ATTEMPT, state.version);
         // The next start runs this version: What's new opens there (#252).
-        Services.prefs.setStringPref(
-          "hune.update.pendingWhatsNew",
-          state.version,
-        );
+        Services.prefs.setStringPref("hune.update.pendingWhatsNew", state.version);
         try {
           launchScript(script, args);
         } catch (e) {
