@@ -268,10 +268,14 @@ export async function checkUpdateCheckButton(
   bin: string,
   d: Record<string, unknown>,
   f: Finding[],
-): Promise<void> {
+): Promise<string | void> {
+  if (!IS_WINDOWS) return "Windows only (the updater checks on Windows only)";
   const s = await start(bin, {
     prefs: {
       "intl.locale.requested": "en-US",
+      // No welcome tab opening by itself next to the settings page.
+      "browser.aboutwelcome.enabled": false,
+      "hune.onboarding.done": true,
       // Nothing listens there: unreachable at once, never the real server.
       "hune.update.baseUrl": "https://127.0.0.1:1/",
     },
@@ -301,6 +305,12 @@ export async function checkUpdateCheckButton(
       10,
     ) as string[];
     d.said = said;
+    if (!found) {
+      d.page = await s.m.executeScript(`
+        return [location.href, document.readyState, document.documentElement.lang,
+          [...document.querySelectorAll("button")].map((b) => b.textContent.trim())];`)
+        .catch((e: Error) => String(e));
+    }
     if (
       !found || !said.some((t) => t.includes("Checking")) ||
       !said.at(-1)?.includes("did not work")
