@@ -18,6 +18,8 @@ export const READY_ATTR = "hune-ready";
 export const NAMED_PLACEHOLDER = "urlbar-placeholder-with-name";
 /** The longest a window waits for its layout to settle before showing (ms). */
 export const READY_MAX_MS = 1500;
+/** The part of it the tabs' icons can hold (ms): with 30 tabs they are in after about 150. */
+export const ICONS_MAX_MS = 250;
 export const TOPBAR_MODE_PREF = "hune.topbar.mode";
 export const SIDEBAR_START_PREF = "sidebar.position_start";
 export const THEME_SHEET = "chrome://hune/content/hune.css";

@@ -9,7 +9,12 @@
 // rises into the empty space left of the bookmarks bar. Sizes are measured live because the
 // sidebar can be resized, hidden or folded away (compact mode).
 
-import { NAMED_PLACEHOLDER, READY_ATTR, READY_MAX_MS } from "./types.ts";
+import {
+  ICONS_MAX_MS,
+  NAMED_PLACEHOLDER,
+  READY_ATTR,
+  READY_MAX_MS,
+} from "./types.ts";
 import type { Span, UrlbarPlace } from "./types.ts";
 
 /**
@@ -479,13 +484,16 @@ export function alignTopBar(doc: Document): () => void {
   };
   // The texts and icons of the first visible frame (#357): Hune's font has
   // arrived, the address field has its plain placeholder (layout.ts), and the
-  // tabs' icons have loaded.
+  // tabs' icons have loaded. An icon can be long (an extension's page before
+  // its extension has started): only for a moment.
+  const iconsUntil = Date.now() + ICONS_MAX_MS;
   const contentSettled = () =>
     doc.fonts.status === "loaded" &&
     doc.getElementById("urlbar-input")?.getAttribute("data-l10n-id") !==
       NAMED_PLACEHOLDER &&
-    Array.from(doc.querySelectorAll(".tab-icon-image"))
-      .every((icon) => (icon as { complete?: boolean }).complete !== false);
+    (Date.now() > iconsUntil ||
+      Array.from(doc.querySelectorAll(".tab-icon-image"))
+        .every((icon) => (icon as { complete?: boolean }).complete !== false));
   const place = () => {
     frame = 0;
     measure();

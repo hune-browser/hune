@@ -49,7 +49,8 @@ against Firefox 162.0.1 says how:
   140 ms transition ran on the first frame). `startup.js` fetches the font
   and two icons while the window loads, `layout.ts` asks for the placeholder
   as it loads, the transition waits for `hune-fades` like the others, and
-  `hune-ready` waits for the font, the placeholder and the icons.
+  `hune-ready` waits for the font, the placeholder and the icons (250 ms at
+  most for these).
   `startup-frames` checks it: the first visible frame has the settled
   window's font, placeholder, icons and close button.
 - `chrome-css/service.tsx`: Floorp's "style sheet rebuilt" status message no
@@ -71,6 +72,9 @@ process start (from the call for a new window); "ready" is `hune-ready`,
 | interface shown | 813 (790-854) | 750 (729-771) | - |
 | New window: interface ready | 425 (366-502) | 315 (258-382) | - |
 | First launch: interface ready | 1101 (1085-1129) | 1162 (1135-1235) | - |
+
+With 30 restored tabs that each have a site icon (6 rounds), interface ready:
+805 (778-877) before, 763 (731-797) after, every icon in at that moment.
 
 Firefox: same procedure, another series of 10 rounds the same afternoon.
 
