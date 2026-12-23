@@ -243,6 +243,9 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
     "Deno.execPath()":
       "runs session-smoke.ts, which starts Hune through launchHune",
   },
+  "qa-stream-upload.ts": {
+    '"openssl"': "makes the certificate of the check's local HTTPS server",
+  },
   "qa-system.ts": { "Deno.execPath()": "runs prefcheck.ts" },
   "qa-update.ts": {
     "cmd": "robocopy and tar: copies the build, rewrites its omni.ja",

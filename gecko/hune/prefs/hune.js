@@ -300,6 +300,15 @@ pref("permissions.manager.defaultsUrl", "");
 pref("webchannel.allowObject.urlWhitelist", "");
 
 // ---------------------------------------------------------------------------
+// Mozilla's fixes that Hune's Firefox does not have yet
+// ---------------------------------------------------------------------------
+// Uploads streamed by fetch() reach the server empty when an extension reads
+// request bodies (Mozilla bug 2106544). Firefox 162.0.2 turns them off, as
+// here; sites then send the upload whole. Remove with a runtime of Firefox
+// 162.0.2 or later (hune/upstream_prefs_test.ts fails until it is).
+pref("dom.fetch.streaming_upload", false);
+
+// ---------------------------------------------------------------------------
 // DRM: off by default, switchable in settings. Hune requests no licence.
 // ---------------------------------------------------------------------------
 pref("media.eme.enabled", false);

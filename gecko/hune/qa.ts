@@ -222,6 +222,8 @@
 //               menu or Ctrl+B (from a tab or the address field in the
 //               sidebar): it stays hidden with no pointer, comes at the
 //               edge and goes, left and right (#139, hune/qa-navoverlap.ts).
+//   stream-upload  an upload arrives whole with an extension that reads request
+//               bodies (Mozilla bug 2106544, hune/qa-stream-upload.ts).
 //   layout-menu, frame-seamless, startup-theme, bookmarks-layout  the
 //               browser chrome after the RC4 test (RC5, hune/qa-rc5chrome.ts):
 //               one clear translated layout menu; one background behind the
@@ -636,6 +638,7 @@ import { checkSpaceSignin, checkSpaceSigninClear } from "./qa-signin.ts";
 import { checkSitePanelHttp } from "./qa-site.ts";
 import { checkSiteTools } from "./qa-sitetools.ts";
 import { checkCompactStaysHidden, checkNavOverlap } from "./qa-navoverlap.ts";
+import { checkStreamUpload } from "./qa-stream-upload.ts";
 import {
   checkFolderStays,
   checkSidebarRc6,
@@ -1120,6 +1123,7 @@ async function main(): Promise<void> {
       "compact-stays-hidden",
       (d, f) => checkCompactStaysHidden(bin, d, f),
     );
+    await go("stream-upload", (d, f) => checkStreamUpload(bin, d, f));
     await go("compact-margins", (d, f) => checkCompactMargins(bin, d, f));
     await go("split-handles", (d, f) => checkSplitHandles(bin, d, f));
     await go("split-symmetry", (d, f) => checkSplitSymmetry(bin, d, f));

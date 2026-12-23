@@ -114,6 +114,7 @@ const STEPS: [string, string[]][] = [
   ["report relay tests", ["test", "-A", "hune/report_worker_test.ts"]],
   ["report queue tests", ["test", "-A", "hune/report_queue_test.ts"]],
   ["speed prefs tests", ["test", "-A", "hune/speed_prefs_test.ts"]],
+  ["upstream prefs tests", ["test", "-A", "hune/upstream_prefs_test.ts"]],
   ["idle tests", ["test", "-A", "hune/idle_test.ts"]],
   ["never sleep tests", ["test", "-A", SLOPPY, "hune/never_sleep_test.ts"]],
   ["spaces windows tests", [
