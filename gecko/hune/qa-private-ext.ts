@@ -271,16 +271,18 @@ export async function checkPrivateAllow(
 
     const allow = await chrome<Click>(m, CLICK_ALLOW, [NAME]);
     d.allowClick = allow;
-    if (allow.error || allow.before !== "false" || allow.after !== "true") {
-      bad("harness: the switch did not turn on", allow);
+    if (allow.error || allow.before !== "false") {
+      bad("harness: no switch to turn on", allow);
+      return;
+    }
+    // The page turns a switch back when its change throws.
+    if (allow.after !== "true") {
+      bad("#201: the switch turned itself back off", allow);
       return;
     }
     d.permission = await chrome(m, PERMS, [ID]);
     if (d.permission !== true) {
-      bad(
-        "harness: the switch did not grant the private permission",
-        d.allowClick,
-      );
+      bad("#201: the switch did not grant the private permission", allow);
       return;
     }
 
@@ -329,8 +331,12 @@ export async function checkPrivateAllow(
 
     const deny = await chrome<Click>(m, CLICK_ALLOW, [NAME]);
     d.denyClick = deny;
-    if (deny.error || deny.before !== "true" || deny.after !== "false") {
-      bad("harness: the switch did not turn off", deny);
+    if (deny.error || deny.before !== "true") {
+      bad("harness: no switch to turn off", deny);
+      return;
+    }
+    if (deny.after !== "false") {
+      bad("#201: the switch turned itself back on", deny);
       return;
     }
     const denied = await read(m, "new");
