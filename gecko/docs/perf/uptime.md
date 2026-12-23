@@ -358,6 +358,38 @@ feature. Next: a Gecko profile of a later launch (`hune/idle-probe.ts
 --warm 75 --gecko-profile`) to name what the loader spends those 330 ms
 on; nothing changed for the start in this PR.
 
+### Where the start goes: a Gecko profile of a later launch
+
+Thomas's PC, 2026-12-23 06:30, load about 20 %: the build of this branch
+(51195476101), `hune/idle-probe.ts --warm 25 --gecko-profile`, parent main
+thread, 2 ms samples, from the process start to 1.3 s (the first page is
+in by then). The profile is not committed (14 MB); the scripts that read it
+are described here. One run on a PC in use: proportions, not a timing.
+
+- 1 248 ms of samples, 220 ms of them with a frame of Hune's or Floorp's
+  layer (`chrome://noraneko`, `resource://noraneko`, `resource://hune*`).
+- Most of the layer's own time is in the features' `init`, run one after
+  the other after the session store is ready (`initializeModules`, 74 ms),
+  and under them SolidJS (`createRoot`, `runUpdates`) and i18next
+  (`translate`, 16 ms).
+- Largest single items, by the deepest script frame: `hune-theme`'s
+  icons-only motion reading the sidebar's width at start (`width`, 26 ms:
+  it lays the whole window out early), Floorp's workspace tab menu
+  choosing its access key while the menu is closed
+  (`getWorkspaceMenuAccessKey`, 20 ms: it reads the style of every row of
+  the closed tab menu each time the menu changes during start), the loader's
+  `preload` (12 ms), `hune-theme`'s `init` (10 ms), Floorp's spaces Sync
+  controller (10 ms).
+- The features are 44 module scripts of `browser.xhtml`
+  (`chrome://noraneko/content/core.js`, then `assets/js/*.js`), and every
+  one of them is compiled again at every launch (`ScriptCompileOffThread`
+  markers, 491 to 756 ms after the process start): Firefox's own chrome
+  scripts come from its startup cache; module scripts of a chrome document
+  do not. Off the main thread, but the features wait for it. This, and not
+  one feature, is the fixed cost that any set of features pays.
+
+What came of it: below.
+
 ## What these figures do not prove
 
 - Nothing about real sites, video, extensions (uBlock Origin was not
