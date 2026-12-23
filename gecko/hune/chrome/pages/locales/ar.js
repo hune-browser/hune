@@ -713,7 +713,6 @@ globalThis.HuneLocales.ar = {
   "New password, again": "كلمة المرور الجديدة مرة أخرى",
   "The two passwords are not the same.": "كلمتا المرور غير متطابقتين.",
   "This is not the current password.": "هذه ليست كلمة المرور الحالية.",
-  "The change stopped halfway. Nothing is lost: keep both passwords.": "توقف التغيير في منتصف الطريق. لم يُفقد شيء: احتفظ بكلمتي المرور.",
   "Proxy address": "عنوان الوكيل",
   "Proxy": "وكيل",
   "Put all to sleep": "إنامة الكل",

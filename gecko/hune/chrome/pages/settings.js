@@ -2571,8 +2571,7 @@
         {
           token: primaryToken(),
           kek: ProfileKekPassword,
-          isWrong: (err, moved) =>
-            err?.result === badPassword || (!moved && err?.result === Cr.NS_ERROR_ABORT),
+          isWrong: core.wrongPrimaryPassword({ badPassword, abort: Cr.NS_ERROR_ABORT }),
         },
         old?.value ?? "",
         next?.value ?? "",
@@ -2585,8 +2584,6 @@
       }
       error.textContent = result === "wrong"
         ? t("This is not the current password.")
-        : result === "halfway"
-        ? t("The change stopped halfway. Nothing is lost: keep both passwords.")
         : t("That did not work. Try again.");
       old?.focus();
       old?.select();

@@ -707,7 +707,6 @@ globalThis.HuneLocales.ja = {
   "New password, again": "新しいパスワード（確認）",
   "The two passwords are not the same.": "2 つのパスワードが一致しません。",
   "This is not the current password.": "現在のパスワードと一致しません。",
-  "The change stopped halfway. Nothing is lost: keep both passwords.": "変更が途中で止まりました。何も失われていません。両方のパスワードを保管してください。",
   "Proxy address": "プロキシのアドレス",
   "Proxy": "プロキシ",
   "Put all to sleep": "すべてスリープ",

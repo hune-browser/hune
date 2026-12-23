@@ -36,6 +36,7 @@ import {
   sortBackups,
   SPACES_CONFIG_PREF,
   UNLOAD_PREF,
+  wrongPrimaryPassword,
 } from "./chrome/modules/HuneSettingsCore.mjs";
 import {
   PREFERENCE_ANCHORS as URL_ANCHORS,
@@ -609,8 +610,10 @@ Deno.test("primary password: the key goes back when the token refuses", async ()
   assertEquals(f.state, { token: "one", kek: "one" });
 });
 
-Deno.test("primary password: a key that cannot go back is said, not hidden", async () => {
+Deno.test("primary password: a key that could not go back is put back by the next try", async () => {
   const f = primaryFixture("one", "one");
+  const { changePassword } = f.token;
+  const { update } = f.kek;
   f.token.changePassword = () => {
     f.kek.update = () => Promise.reject({ name: "disk" });
     return Promise.reject({ result: "disk" });
@@ -619,12 +622,32 @@ Deno.test("primary password: a key that cannot go back is said, not hidden", asy
   const lines: string[] = [];
   console.error = (...args: unknown[]) => lines.push(args.join(" "));
   try {
-    assertEquals(await changePrimaryPassword(f, "one", "two"), "halfway");
+    assertEquals(await changePrimaryPassword(f, "one", "two"), "failed");
+    assertEquals(f.state, { token: "one", kek: "two" });
+    assertEquals(await changePrimaryPassword(f, "one", "two"), "failed");
+    f.token.changePassword = changePassword;
+    f.kek.update = update;
+    assertEquals(await changePrimaryPassword(f, "one", "two"), "ok");
   } finally {
     console.error = error;
   }
-  assertEquals(f.state, { token: "one", kek: "two" });
-  assert(lines.length === 1 && !/one|two/.test(lines[0]), "no password logged");
+  assertEquals(f.state, { token: "two", kek: "two" });
+  assert(!/one|two/.test(lines.join()), "no password logged");
+});
+
+Deno.test("primary password: which errors mean a wrong current password", () => {
+  const wrong = wrongPrimaryPassword({ badPassword: 7, abort: 9 });
+  assertEquals(
+    [
+      wrong({ result: 7 }, false),
+      wrong({ result: 7 }, true),
+      wrong({ result: 9 }, false),
+      wrong({ result: 9 }, true),
+      wrong({ result: 1 }, false),
+      wrong(undefined, false),
+    ],
+    [true, true, true, false, false, false],
+  );
 });
 
 Deno.test("Settings: no call Gecko refuses or no longer has", () => {

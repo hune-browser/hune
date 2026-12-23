@@ -714,7 +714,6 @@ globalThis.HuneLocales.ru = {
   "New password, again": "Новый пароль ещё раз",
   "The two passwords are not the same.": "Пароли не совпадают.",
   "This is not the current password.": "Это не текущий пароль.",
-  "The change stopped halfway. Nothing is lost: keep both passwords.": "Изменение остановилось на полпути. Ничего не потеряно: сохраните оба пароля.",
   "Proxy address": "Адрес прокси",
   "Proxy": "Прокси",
   "Put all to sleep": "Усыпить все",

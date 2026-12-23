@@ -713,7 +713,6 @@ globalThis.HuneLocales.hi = {
   "New password, again": "नया पासवर्ड, फिर से",
   "The two passwords are not the same.": "दोनों पासवर्ड एक जैसे नहीं हैं।",
   "This is not the current password.": "यह मौजूदा पासवर्ड नहीं है।",
-  "The change stopped halfway. Nothing is lost: keep both passwords.": "बदलाव बीच में रुक गया। कुछ खोया नहीं है: दोनों पासवर्ड संभाल कर रखें।",
   "Proxy address": "प्रॉक्सी पता",
   "Proxy": "प्रॉक्सी",
   "Put all to sleep": "सबको स्लीप में डालें",
