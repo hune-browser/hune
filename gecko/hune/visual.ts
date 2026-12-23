@@ -348,9 +348,17 @@ function serveLocal(port: number): Deno.HttpServer<Deno.NetAddr> {
         "/reading": "Reading list",
         "/recipes": "Recipes",
         "/slow": "Slow page",
+        "/geo": "Weather",
+        "/login": "Sign in",
       };
       const body = p === "/"
         ? `<p>Some text to read.</p><p><a id="link" href="/docs">A link to the docs</a></p><input id="field" placeholder="A field">`
+        : p === "/geo"
+        // The site's location request (panel-permission).
+        ? `<p>Some text to read.</p><script>setTimeout(() => navigator.geolocation.getCurrentPosition(() => {}, () => {}), 300)</script>`
+        : p === "/login"
+        // A made-up sign-in sent: the save password request (panel-password).
+        ? `<form id="l" action="/docs" method="post"><input name="u" autocomplete="username"><input name="p" type="password" autocomplete="current-password"><button>Go</button></form><script>setTimeout(() => { const f = document.getElementById("l"); f.u.value = "traveller"; f.p.value = "warm-sand-42"; f.requestSubmit(); }, 400)</script>`
         : "<p>Some text to read.</p>";
       return new Response(page(titles[p] ?? "Not found", body), {
         headers: { "content-type": "text/html; charset=utf-8" },
@@ -388,6 +396,31 @@ interface Ctx {
   open: (url: string, ready?: string) => Promise<void>;
   /** Script to run once the screen is set; the capture waits for it. */
   settle: number;
+}
+
+// A page with a link and a free area, right-clicked for real (the popup is
+// initialised by Firefox for its target, as for a user).
+const MENU_PAGE = encodeURI(
+  `data:text/html,<title>Menu</title><body style="margin:0;height:900px"><a href="https://example.com/" style="position:absolute;left:60px;top:60px;font:30px sans-serif">a link</a>`,
+);
+
+async function openMenuPage(c: Ctx): Promise<void> {
+  await c.chrome(
+    `const t = gBrowser.addTrustedTab(arguments[0]); gBrowser.selectedTab = t;`,
+    [MENU_PAGE],
+  );
+  await sleep(2500);
+}
+
+async function rightClickPage(c: Ctx, x: number, y: number): Promise<void> {
+  await c.chrome(
+    `const [x, y] = arguments;
+     const b = gBrowser.selectedBrowser.getBoundingClientRect();
+     window.synthesizeMouseEvent("contextmenu", b.left + x, b.top + y,
+       { button: 2, clickCount: 1 }, { toWindow: true, isAsyncEnabled: false });`,
+    [x, y],
+  );
+  await sleep(1200);
 }
 
 /**
@@ -1642,17 +1675,6 @@ export const SCREENS: Screen[] = [
     },
   },
   {
-    id: "address-side-hidden",
-    title: "Address in the sidebar, top bar hidden",
-    group: "window",
-    async prep(c) {
-      await setPref(c, "hune.urlbar.position", "sidebar");
-      await setPref(c, "hune.topbar.mode", "hidden");
-      await sidebarMockup(c);
-    },
-  },
-
-  {
     id: "address-side-reduced",
     title: "Address in the sidebar, reduced top bar",
     group: "window",
@@ -1759,7 +1781,7 @@ export const SCREENS: Screen[] = [
     },
     async after(c) {
       await clearPref(c, "hune.tabs.undoClose");
-      await c.chrome(`document.getElementById("hune-undo-toast")?.remove();`);
+      await c.chrome(`document.getElementById("hune-toast")?.remove();`);
     },
   },
   {
@@ -1984,13 +2006,17 @@ export const SCREENS: Screen[] = [
     title: "Page context menu",
     group: "popups",
     async prep(c) {
-      await c.open(c.base);
-      await c.chrome(
-        `const b = gBrowser.selectedBrowser.getBoundingClientRect();
-         document.getElementById("contentAreaContextMenu")
-           .openPopupAtScreen(window.screenX + b.x + 200, window.screenY + b.y + 200, true);`,
-      );
-      await sleep(1200);
+      await openMenuPage(c);
+      await rightClickPage(c, 400, 500);
+    },
+  },
+  {
+    id: "menu-link",
+    title: "Link context menu",
+    group: "popups",
+    async prep(c) {
+      await openMenuPage(c);
+      await rightClickPage(c, 80, 80);
     },
   },
   {
@@ -2136,6 +2162,42 @@ export const SCREENS: Screen[] = [
       await c.open(c.base);
       await c.chrome(`gTrustPanelHandler.showPopup({});`);
       await sleep(1800);
+    },
+  },
+  {
+    id: "panel-permission",
+    title: "A site's request (location)",
+    group: "popups",
+    async prep(c) {
+      await c.open(c.base + "geo");
+      await sleep(2000);
+    },
+  },
+  {
+    id: "panel-password",
+    title: "Save password request",
+    group: "popups",
+    async prep(c) {
+      await c.chrome(
+        `Services.prefs.setBoolPref("signon.rememberSignons", true);
+         Services.prefs.setBoolPref("signon.userInputRequiredToCapture.enabled", false);`,
+      );
+      await c.open(c.base + "login");
+      await sleep(2500);
+      await c.chrome(
+        `PopupNotifications.getNotification("password", gBrowser.selectedBrowser)?.reshow();`,
+      );
+      await sleep(1500);
+    },
+  },
+  {
+    id: "panel-bookmark",
+    title: "Bookmark panel",
+    group: "popups",
+    async prep(c) {
+      await c.open(c.base);
+      await c.chrome(`PlacesCommandHook.bookmarkPage();`);
+      await sleep(1500);
     },
   },
   {

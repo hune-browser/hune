@@ -43,7 +43,7 @@
   --panel-background: var(--hune-popup) !important;
   --panel-border-color: var(--hune-popup-line) !important;
   --panel-border-radius: var(--hune-r-panel) !important;
-  --focus-outline-color: var(--hune-dusk) !important;
+  --focus-outline-color: var(--focus) !important;
   color: var(--hune-text) !important;
 }
 
@@ -93,17 +93,24 @@
   margin-top: 0 !important;
 }
 
+/* The keyboard's only mark here: a fill a step deeper than a menu's hover
+   (1.43:1 by day, 1.66 at night; 10 % was 1.22) and the page's name in bold,
+   still no line around it. */
 :root[hune-theme] .ctrlTab-preview:is(:focus, [selected]) > .ctrlTab-preview-inner {
-  background: var(--hune-menu-hover) !important;
+  background: color-mix(in srgb, var(--hune-text) 18%, var(--hune-panel)) !important;
   color: var(--hune-text) !important;
   outline: none !important;
   box-shadow: none !important;
 }
 
+:root[hune-theme] .ctrlTab-preview:is(:focus, [selected]) .ctrlTab-label {
+  font-weight: 700 !important;
+}
+
 :root[hune-theme] #ctrlTab-panel,
 :root[hune-theme] #ctrlTab-panel * {
-  --focus-outline-color: var(--hune-dusk) !important;
-  outline-color: var(--hune-dusk) !important;
+  --focus-outline-color: var(--focus) !important;
+  outline-color: var(--focus) !important;
 }
 
 /* Firefox draws the selected preview and "Show all" with a 2px blue
@@ -222,6 +229,12 @@
 }
 
 :root[hune-theme][hune-launcher] #urlbar {
+  /* #190: one shadow, the same on both halves of the open surface (the
+     field's box and the results' box, each clipped to its half by Firefox
+     and meeting at the seam). The results' box is clipped 32 px past its
+     edge, so the shadow stays inside that: a wider one (it was 24px down, 64px blur)
+     stopped at a hard rounded edge, the pale frame round the panel. */
+  --hune-launcher-shadow: 0 12px 32px -12px var(--hune-card-shadow);
   /* A large field, 42 % of the window wide (440 px at least), centred, its
      middle a third of the way down (RC4 test: it was too small; RC10, C4:
      46 % and 52 px were a little too big). */
@@ -241,7 +254,7 @@
   /* Opaque: the blurred page and greeting must not read through the field
      at night (v0.9 RC2 test, shot 31; QA chrome-align). */
   background: var(--hune-panel) !important;
-  box-shadow: 0 24px 64px var(--hune-card-shadow), 0 2px 8px var(--hune-card-shadow) !important;
+  box-shadow: var(--hune-launcher-shadow) !important;
 }
 
 /* RC10 (C4): the field alone holds the focus here; the popups' quiet line
@@ -253,13 +266,10 @@
   border: 1px solid var(--hune-popup-line) !important;
 }
 
-:root[hune-theme][hune-launcher] #urlbar[open] > :is(#urlbar-background, .urlbar-background) {
-  box-shadow: none !important;
-}
-
+:root[hune-theme][hune-launcher] #urlbar[open] > :is(#urlbar-background, .urlbar-background),
 :root[hune-theme][hune-launcher] #urlbar[open] .urlbarView-background {
   background: var(--hune-panel) !important;
-  box-shadow: 0 24px 64px var(--hune-card-shadow), 0 2px 8px var(--hune-card-shadow) !important;
+  box-shadow: var(--hune-launcher-shadow) !important;
 }
 
 :root[hune-theme][hune-launcher] #urlbar-input {
@@ -271,7 +281,7 @@
   height: var(--urlbar-height) !important;
 }
 
-:root[hune-theme][hune-launcher] #urlbar :is(#unified-extensions-button, #page-action-buttons, #identity-box, #tracking-protection-icon-container, #trust-icon-container) {
+:root[hune-theme][hune-launcher] #urlbar :is(#unified-extensions-button, #hune-site-tools-button, #page-action-buttons, #identity-box, #tracking-protection-icon-container, #trust-icon-container) {
   display: none !important;
 }
 
@@ -279,9 +289,32 @@
   padding-inline: 14px !important;
 }
 
+/* UX page 15: opened by Ctrl+L or the search button while the address
+   field is away, the centred field is the address field of this page: its
+   shield on the left and its buttons on the right stay. */
+:root[hune-theme][hune-launcher="here"] #urlbar :is(#trust-icon-container, #page-action-buttons, #hune-site-tools-button) {
+  display: flex !important;
+}
+
 :root[hune-theme][hune-launcher] .urlbarView-row {
   font-size: 16px !important;
   min-height: 40px !important;
+}
+
+/* UX 02-5: the keys, once, at the foot of the launcher's results; never in
+   the top bar's own list (hune-launcher/index.ts). */
+#hune-launcher-hint {
+  display: none;
+}
+
+:root[hune-theme][hune-launcher] #urlbar[open] #hune-launcher-hint {
+  display: block;
+  position: relative;
+  padding: 8px 14px 10px;
+  font: 500 12px/1.3 var(--hune-font, sans-serif);
+  color: var(--hune-muted);
+  text-align: center;
+  pointer-events: none;
 }
 
 @keyframes hune-launcher-in {
@@ -725,7 +758,7 @@
 }
 
 @starting-style {
-  :root[hune-theme][hune-fades] #urlbar :is(#hune-copy-button, #star-button-box, #hune-urlbar-reload, #hune-zoom-indicator, .urlbar-go-button) {
+  :root[hune-theme][hune-fades] #urlbar :is(#hune-urlbar-reload, #hune-zoom-indicator, .urlbar-go-button) {
     opacity: 0;
   }
 
@@ -927,10 +960,6 @@
 /* A page saved to bookmarks: the star fills with a small lift. */
 :root[hune-theme] #star-button-animatable-box {
   display: none !important;
-}
-
-:root[hune-theme] #star-button-box[starred] > #star-button {
-  fill: var(--hune-dusk) !important;
 }
 
 /* Pressing a button gives a little. */

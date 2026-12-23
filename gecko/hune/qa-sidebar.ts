@@ -14,9 +14,15 @@ import {
   tr,
 } from "../browser-features/chrome/common/hune-theme/locale.ts";
 import {
+  CONTENT_MORE_ID,
+  CONTENT_MORE_ITEMS,
+  TAB_MENU_GROUPS,
+} from "../browser-features/chrome/common/hune-theme/controller.ts";
+import {
   type Finding,
   finding,
   IS_WINDOWS,
+  openTab,
   poll,
   quit,
   type Session,
@@ -692,10 +698,148 @@ export async function checkTabMenuContext(
          { detail: JSON.stringify(["Work", "Home"]) }));`,
     );
     await sleep(2500);
+    // On a page that can sleep: "Put to sleep" is not for Hune's own pages.
+    await chrome(
+      m,
+      `gBrowser.selectedTab = [...gBrowser.tabs].find((t) =>
+         t.linkedBrowser.currentURI.spec === "about:robots");`,
+    );
+    await sleep(500);
     const spaces = await tabMenuShown(s);
     d.twoSpaces = spaces;
     if (!has(spaces, "context_MoveTabToOtherWorkspace")) {
       fail('two spaces: "Move to another space" is not shown', spaces);
+    }
+
+    // #104: four groups in the approved order, every other entry hidden by
+    // default and back when the user turns it on.
+    const grouped = TAB_MENU_GROUPS.flat();
+    const entries = spaces.filter((id) => !id.startsWith("hune-tab-sep-"));
+    d.entries = entries;
+    for (const id of entries) {
+      if (!grouped.includes(id)) {
+        fail(`the tab menu shows ${id}, in no group`, entries);
+      }
+    }
+    for (
+      const id of [
+        "context_reloadTab",
+        "context_toggleMuteTab",
+        "context_duplicateTab",
+        "hune-tab-copy-link",
+        "context_pinTab",
+        "hune-folder-tab-new",
+        "hune-tab-sleep",
+        "hune-tab-never-sleep",
+        "context_closeTab",
+        "context_closeTabOptions",
+        "context_undoCloseTab",
+      ]
+    ) {
+      if (!has(entries, id)) fail(`the tab menu lost ${id}`, entries);
+    }
+    const rank = entries.map((id) => grouped.indexOf(id));
+    if (rank.some((r, i) => i > 0 && r < rank[i - 1])) {
+      fail("the tab menu is not in the approved order", entries);
+    }
+    const lines = spaces.filter((id) => id.startsWith("hune-tab-sep-")).length;
+    if (lines !== 3) {
+      fail("the four groups are not set apart by three lines", spaces);
+    }
+    await setPref(m, "hune.menus.hidden", "");
+    const all = await tabMenuShown(s);
+    for (
+      const id of [
+        "context_bookmarkTab",
+        "context_selectAllTabs",
+        "context_openANewTab",
+      ]
+    ) {
+      if (!has(all, id)) fail(`${id} does not come back once shown again`, all);
+    }
+
+    // #104: the layout menu opens from the sidebar button, for the mouse and
+    // for the menu key, hung under the button.
+    for (const kind of ["mouse", "key"]) {
+      const opened = await chrome<
+        { prevented: boolean; state: string; anchored: boolean }
+      >(
+        m,
+        `return (async () => {
+           const wait = (t) => new Promise((r) => setTimeout(r, t));
+           const button = document.getElementById("sidebar-button");
+           const menu = document.getElementById("hune-layout-menu");
+           const shown = new Promise((ok) => menu.addEventListener("popupshown", ok, { once: true }));
+           const ev = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: ${
+          kind === "mouse" ? 2 : 0
+        } });
+           button.dispatchEvent(ev);
+           await Promise.race([shown, wait(3000)]);
+           const out = { prevented: ev.defaultPrevented, state: menu.state, anchored: menu.anchorNode === button };
+           menu.hidePopup();
+           await wait(300);
+           return out;
+         })();`,
+      );
+      d[`layoutMenu-${kind}`] = opened;
+      if (!opened.prevented || opened.state !== "open" || !opened.anchored) {
+        fail(
+          `the layout menu does not open from the sidebar button (${kind})`,
+          opened,
+        );
+      }
+    }
+
+    // #104: Copy link puts the tab's address on the clipboard without the
+    // user name and password written in it, and keeps a blank tab's
+    // address. Nothing listens on port 9: the error page keeps the address.
+    await setPref(m, "network.http.phishy-userpass-length", 255);
+    const copied: Record<string, string | null> = {};
+    for (
+      const [name, url] of [
+        ["credentials", "http://qa:secret@127.0.0.1:9/dune"],
+        ["blank", "about:blank"],
+      ]
+    ) {
+      await chrome(
+        m,
+        `gBrowser.selectedTab = gBrowser.addTrustedTab(arguments[0]);`,
+        [url],
+      );
+      await sleep(2500);
+      copied[name] = await chrome<string | null>(
+        m,
+        `const menu = document.getElementById("tabContextMenu");
+         const shown = new Promise((ok) => menu.addEventListener("popupshown", ok, { once: true }));
+         menu.openPopup(gBrowser.selectedTab, "after_start", 0, 0, true);
+         return shown.then(() => {
+           const entry = document.getElementById("hune-tab-copy-link");
+           if (!entry || entry.hidden) { menu.hidePopup(); return null; }
+           Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper).copyString("-");
+           entry.doCommand();
+           menu.hidePopup();
+           const t = Cc["@mozilla.org/widget/transferable;1"].createInstance(Ci.nsITransferable);
+           t.init(null);
+           t.addDataFlavor("text/plain");
+           Services.clipboard.getData(t, Ci.nsIClipboard.kGlobalClipboard, window.browsingContext.currentWindowContext);
+           const out = {};
+           t.getTransferData("text/plain", out);
+           return out.value.QueryInterface(Ci.nsISupportsString).data;
+         });`,
+      );
+    }
+    d.copyLink = copied;
+    if (
+      !copied.credentials?.startsWith("http://127.0.0.1:9/dune") ||
+      /qa|secret/.test(copied.credentials)
+    ) {
+      fail(
+        "Copy link does not give the address without its credentials",
+        copied,
+      );
+    }
+    if (copied.blank !== "about:blank") {
+      fail("Copy link does not give a blank tab's address", copied);
     }
   } finally {
     await quit(s);
@@ -1077,6 +1221,158 @@ export async function checkMenuHover(
       );
       await chrome(m, `document.getElementById("tabContextMenu").hidePopup();`);
       await sleep(400);
+    }
+  } finally {
+    await quit(s);
+  }
+}
+
+/** A page with a link and a free area, right-clicked at a point of the page. */
+const MENU_PAGE = encodeURI(
+  `data:text/html,<title>Menu</title><body style="margin:0;height:900px"><a href="https://example.com/" style="position:absolute;left:60px;top:60px;font:30px sans-serif">a link</a>`,
+);
+
+const OPEN_CONTENT_MENU = `
+  const [x, y] = arguments;
+  const b = gBrowser.selectedBrowser.getBoundingClientRect();
+  return (async () => {
+    const menu = document.getElementById("contentAreaContextMenu");
+    const shown = new Promise((ok) => menu.addEventListener("popupshown", ok, { once: true }));
+    window.synthesizeMouseEvent("contextmenu", b.left + x, b.top + y,
+      { button: 2, clickCount: 1 }, { toWindow: true, isAsyncEnabled: false });
+    await Promise.race([shown, new Promise((ok) => setTimeout(ok, 4000))]);
+    const visible = (el) => !el.hidden && getComputedStyle(el).display !== "none";
+    const more = document.getElementById("${CONTENT_MORE_ID}");
+    const out = {
+      state: menu.state,
+      shown: [...menu.children].filter(visible).map((el) => el.id || el.localName),
+      moreLabel: more?.getAttribute("label") ?? null,
+      moreShown: !!more && visible(more),
+      inMore: ${JSON.stringify(CONTENT_MORE_ITEMS)}.filter((id) =>
+        document.getElementById(id)?.parentElement?.id === "${CONTENT_MORE_ID}-popup"),
+      moreKids: [...(more?.querySelector("menupopup")?.children ?? [])].filter(visible).length,
+      keys: Object.fromEntries(["context-savepage", "context-selectall", "context-take-screenshot", "context-viewsource"]
+        .map((id) => [id, document.getElementById(id)?.getAttribute("key") ?? null])),
+    };
+    menu.hidePopup();
+    await new Promise((ok) => setTimeout(ok, 300));
+    return out;
+  })();`;
+
+interface ContentMenu {
+  state: string;
+  shown: string[];
+  moreLabel: string | null;
+  moreShown: boolean;
+  inMore: string[];
+  moreKids: number;
+  keys: Record<string, string | null>;
+}
+
+/**
+ * #104: the page and link right-click menus. A link: open entries, then
+ * copy, save, bookmark in that order, the rare actions under "More". The
+ * page: the shortcuts next to Save, Select all, Screenshot and Page source,
+ * "More tools" only when it holds something, and no line first, last or
+ * doubled.
+ */
+export async function checkContentMenu(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const s = await start(bin, { prefs: QUIET_START });
+  const { m } = s;
+  const fail = (what: string, got: unknown) =>
+    f.push(finding("content-menu", what, JSON.stringify(got), "visible bug"));
+  const lines = (shown: string[]) => {
+    for (let i = 0; i < shown.length; i++) {
+      const sep = /sep/.test(shown[i]) || shown[i] === "menuseparator";
+      if (
+        sep && (i === 0 || i === shown.length - 1 || /sep/.test(shown[i - 1]))
+      ) {
+        return false;
+      }
+    }
+    return true;
+  };
+  try {
+    await sleep(3000);
+    await openTab(m, MENU_PAGE);
+    await m.setContext("chrome");
+    await sleep(2500);
+    const link = await chrome<ContentMenu>(m, OPEN_CONTENT_MENU, [80, 80]);
+    d.link = link;
+    if (link.state !== "open") fail("the link menu did not open", link);
+    const at = (id: string) => link.shown.indexOf(id);
+    for (
+      const id of [
+        "context-openlinkintab",
+        "context-copylink",
+        "context-savelink",
+        "context-bookmarklink",
+      ]
+    ) {
+      if (at(id) < 0) fail(`the link menu lost ${id}`, link.shown);
+    }
+    if (
+      !(at("context-openlinkintab") < at("context-copylink") &&
+        at("context-copylink") < at("context-savelink") &&
+        at("context-savelink") < at("context-bookmarklink"))
+    ) {
+      fail("the link menu is not open, copy, save, bookmark", link.shown);
+    }
+    if (!lines(link.shown)) {
+      fail("a line is first, last or doubled on a link", link.shown);
+    }
+    if (link.moreShown !== link.moreKids > 0) {
+      fail("More is shown with nothing in it, or hidden with something", link);
+    }
+    if (
+      link.moreShown &&
+      link.moreLabel !==
+        tr(
+          "More",
+          pickLang(
+            await chrome<string>(m, "return Services.locale.appLocaleAsBCP47;"),
+          ),
+        )
+    ) {
+      fail("More has the wrong label on a link", link);
+    }
+    const page = await chrome<ContentMenu>(m, OPEN_CONTENT_MENU, [400, 500]);
+    d.page = page;
+    if (page.state !== "open") fail("the page menu did not open", page);
+    for (const id of ["context-savepage", "context-selectall"]) {
+      if (!page.shown.includes(id)) {
+        fail(`the page menu lost ${id}`, page.shown);
+      }
+    }
+    if (
+      page.shown.includes("context-viewsource") ||
+      page.shown.includes("context-inspect")
+    ) {
+      fail("Page source or Inspect is still at the first level", page.shown);
+    }
+    for (const id of CONTENT_MORE_ITEMS) {
+      if (!page.inMore.includes(id)) {
+        fail(`${id} is not under More tools`, page.inMore);
+      }
+    }
+    if (
+      page.keys["context-savepage"] !== "key_savePage" ||
+      page.keys["context-selectall"] !== "key_selectAll"
+    ) {
+      fail("Save and Select all show no shortcut", page.keys);
+    }
+    if (page.moreShown !== page.moreKids > 0) {
+      fail(
+        "More tools is shown with nothing in it, or hidden with something",
+        page,
+      );
+    }
+    if (!lines(page.shown)) {
+      fail("a line is first, last or doubled on the page", page.shown);
     }
   } finally {
     await quit(s);

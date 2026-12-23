@@ -37,6 +37,50 @@ export function writeField(prefs, name, field, value) {
   prefs.setStringPref(name, JSON.stringify(all));
 }
 
+// --- restart ----------------------------------------------------------------
+
+// The settings that only apply after a restart, and were changed since this
+// run began. The module lives as long as the browser, so the list survives a
+// reload of the settings page and starts empty after a restart.
+const restartFirst = new Map();
+const restartPending = new Set();
+
+/**
+ * Notes a change of a setting that needs a restart: `before` is the value it
+ * had, `after` the one it has now. Putting it back where it was in this run
+ * cancels it. Returns how many settings wait for a restart.
+ */
+export function noteRestart(key, before, after) {
+  if (!restartFirst.has(key)) restartFirst.set(key, before);
+  if (restartFirst.get(key) === after) restartPending.delete(key);
+  else restartPending.add(key);
+  return restartPending.size;
+}
+
+/**
+ * Reset…: reads every restart setting (`read(row)`, keyed by `row.label`),
+ * runs `clear()`, then notes each against the value it had before, so a
+ * setting the reset changes counts even if this run never touched it.
+ * Returns how many settings wait for a restart.
+ */
+export function resetAndNoteRestart(rows, read, clear) {
+  const before = rows.map((row) => read(row));
+  clear();
+  rows.forEach((row, i) => noteRestart(row.label, before[i], read(row)));
+  return restartPending.size;
+}
+
+/** How many noted settings wait for a restart. */
+export function restartCount() {
+  return restartPending.size;
+}
+
+/** Forgets every noted setting (tests). */
+export function resetRestart() {
+  restartFirst.clear();
+  restartPending.clear();
+}
+
 // --- backup ---------------------------------------------------------------
 
 export function readBackupConfig(prefs) {
@@ -262,7 +306,11 @@ export const PROXY = { none: 0, manual: 1, system: 5 };
 
 export function readProxy(prefs) {
   const type = prefs.getIntPref("network.proxy.type", PROXY.system);
-  return type === PROXY.none ? "none" : type === PROXY.manual ? "manual" : "system";
+  return type === PROXY.none
+    ? "none"
+    : type === PROXY.manual
+    ? "manual"
+    : "system";
 }
 
 /**
@@ -294,4 +342,52 @@ export const KEEP_ON_RESET = [
 export function prefsToReset(listed) {
   return [...new Set(listed)].filter((p) => p && !KEEP_ON_RESET.includes(p))
     .sort();
+}
+
+/** Whether an error of the change means "that is not the current password". */
+export function wrongPrimaryPassword({ badPassword, abort }) {
+  return (e, moved) => e?.result === badPassword || (!moved && e?.result === abort);
+}
+
+/** A key left on the new password by a failed change: put back first. */
+let stuck = null;
+
+/**
+ * Sets (old ""), changes, or removes (next "") the primary password, in the
+ * order of Firefox's own dialog (changemp.js): the lockstore's key first
+ * when there is one, put back if Gecko's token then refuses. When it cannot
+ * be put back, the next try starts with that. `kek` is ProfileKekPassword,
+ * `isWrong` is wrongPrimaryPassword().
+ * Returns "ok", "wrong" (the current password) or "failed": try again.
+ */
+export async function changePrimaryPassword({ token, kek, isWrong }, old, next) {
+  if (stuck) {
+    try {
+      await kek.update(stuck.next, stuck.old);
+      stuck = null;
+    } catch (e) {
+      console.error("[HuneSettings] primary password: key not put back", e?.name);
+      return "failed";
+    }
+  }
+  let moved = false;
+  try {
+    if (!token.hasPassword || await kek.exists()) {
+      await kek.update(old, next);
+      moved = true;
+    }
+    await token.changePassword(old, next);
+    return "ok";
+  } catch (e) {
+    if (moved) {
+      try {
+        await kek.update(next, old);
+      } catch (back) {
+        console.error("[HuneSettings] primary password: key not put back", back?.name);
+        stuck = { old, next };
+        return "failed";
+      }
+    }
+    return isWrong(e, moved) ? "wrong" : "failed";
+  }
 }

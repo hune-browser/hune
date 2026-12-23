@@ -33,6 +33,7 @@ import { tr } from "./locale.ts";
 import { syncChromeScheme, syncNativeFill } from "./early.ts";
 import { isUntouched } from "../hune-launcher/keys.ts";
 import { sleepingTitles } from "./sleeping-titles.ts";
+import { releaseClosingTabs } from "./closing-tabs.ts";
 import { isEnabled as paletteEnabled } from "../command-palette/config.ts";
 import { takeKeyCommands } from "./keys.ts";
 import { applyShortcuts } from "./shortcuts.ts";
@@ -54,6 +55,7 @@ import { responsiveModeCleanup } from "./devtools.ts";
 import { popupOpenMark } from "./popups.ts";
 import { huneAppMenu } from "./appmenu.ts";
 import { compactPeek, SIDEBAR_PEEK, TOPBAR_PEEK } from "./peek.ts";
+import { contentMenuByContext } from "./content-menu.ts";
 import { tabMenuByContext } from "./tab-menu.ts";
 import { reduceTransparency } from "./transparency.ts";
 import {
@@ -261,8 +263,21 @@ export default class HuneTheme extends NoraComponentBase {
       const first = compactNow === null;
       compactNow = key;
       if (!after) root.removeAttribute(SIDEBAR_PEEK);
-      if (!hiddenBars(enabled === "true", mode).topbar) {
+      const hides = hiddenBars(enabled === "true", mode);
+      if (!hides.topbar) {
         root.removeAttribute(TOPBAR_PEEK);
+      }
+      // #139: the focus left in a bar that goes (the address field in the
+      // sidebar, then Ctrl+B) held it out with no pointer near it
+      // (compact.css :focus-within): it goes back to the page.
+      const active = document.activeElement;
+      const holders = [
+        hides.sidebar ? document.getElementById("sidebar-container") : null,
+        hides.topbar ? document.getElementById("navigator-toolbox") : null,
+      ];
+      if (!first && active && holders.some((el) => el?.contains(active))) {
+        (win as unknown as { gBrowser?: { selectedBrowser?: HTMLElement } })
+          .gBrowser?.selectedBrowser?.focus();
       }
       if (first || before === after || animMs === 0 || reduce) {
         settle(change);
@@ -413,6 +428,8 @@ export default class HuneTheme extends NoraComponentBase {
       document,
       () => spacesEnabled() ? workspacesDataStore.order.length : 0,
     );
+    // The page and link menus: ordered, with shortcuts, the rare actions under "More".
+    const contentMenuBack = contentMenuByContext(document);
 
     // Ctrl+K: Floorp's command palette (also on F2), in place of
     // Firefox's "web search" (the address bar, which the palette covers);
@@ -562,6 +579,8 @@ export default class HuneTheme extends NoraComponentBase {
     const titlesBack = gb
       ? sleepingTitles(gb as Parameters<typeof sleepingTitles>[0])
       : () => {};
+    // A closed tab must not stay alive behind a transition (#203).
+    const closingBack = gb ? releaseClosingTabs(gb.tabContainer) : () => {};
     // The same fold from the tab menu, for the keyboard (menu key).
     const tabMenu = document.getElementById("tabContextMenu");
     const foldItem = document.createXULElement("menuitem");
@@ -683,6 +702,7 @@ export default class HuneTheme extends NoraComponentBase {
       iconsMotionBack();
       expandObserver.disconnect();
       tabMenuBack();
+      contentMenuBack();
       win.clearTimeout(motionTimer);
       win.cancelAnimationFrame(motionFrame);
       root.removeAttribute(MOTION);
@@ -705,6 +725,7 @@ export default class HuneTheme extends NoraComponentBase {
       for (const p of foldPrefs) Services.prefs.removeObserver(p, relabel);
       Services.obs.removeObserver(localeObserver, "intl:app-locales-changed");
       titlesBack();
+      closingBack();
       win.clearInterval(dayTimer);
       win.clearTimeout(iconTimer);
       Services.prefs.removeObserver(THEME_MODE_PREF, themeObserver);

@@ -25,7 +25,9 @@
   url-prefix("about:privatebrowsing"), url-prefix("about:sessionrestore"),
   url-prefix("about:tabcrashed"), url-prefix("about:restartrequired"),
   url-prefix("about:blocked"), url-prefix("about:certificate"),
-  url-prefix("about:sync-log"), url-prefix("about:robots") {
+  url-prefix("about:sync-log"), url-prefix("about:robots"),
+  url-prefix("about:about"), url-prefix("about:processes"),
+  url-prefix("about:policies") {
   @font-face {
     font-family: "Red Hat Display";
     src: url("chrome://hune-fonts/content/RedHatDisplay.ttf") format("truetype");
@@ -44,7 +46,9 @@
   url-prefix("about:privatebrowsing"), url-prefix("about:sessionrestore"),
   url-prefix("about:tabcrashed"), url-prefix("about:restartrequired"),
   url-prefix("about:blocked"), url-prefix("about:certificate"),
-  url-prefix("about:sync-log"), url-prefix("about:robots") {
+  url-prefix("about:sync-log"), url-prefix("about:robots"),
+  url-prefix("about:about"), url-prefix("about:processes"),
+  url-prefix("about:policies") {
 
   @media not (forced-colors: active) {
     :root {
@@ -177,15 +181,19 @@
   }
 }
 
-/* Hune's error pages (about:neterror, about:certerror, about:httpsonlyerror),
- * design/refonte/09-error.html. Firefox draws an illustration beside the
- * text (a background on #errorPageContainer, an icon on .title); here the
- * page is one calm column with Hune's mark, the colours of pages.css
- * (light-dark(), so day and night follow the theme) and the retry button
- * under the text. The colour variables come from the block above. */
+/* Hune's error pages (about:neterror, about:certerror, about:httpsonlyerror,
+ * about:tabcrashed), design/refonte/09-error.html and the error-page mockup
+ * of lot 13. Firefox draws an illustration beside the text (a background on
+ * #errorPageContainer, an icon on .title); here the page is one calm
+ * 520 px column at 22 % of the height, under the gust line in dusk (violet
+ * at night), with the colours of pages.css (light-dark(), so day and night
+ * follow the theme) and the buttons under the text, on the left. The newer
+ * pages draw it in net-error-card's shadow tree, which a user sheet
+ * reaches. The colour variables come from the block above. Measured by the
+ * QA check `theme-errors`. */
 
 @-moz-document url-prefix("about:neterror"), url-prefix("about:certerror"),
-  url-prefix("about:httpsonlyerror") {
+  url-prefix("about:httpsonlyerror"), url-prefix("about:tabcrashed") {
 
   @media not (forced-colors: active) {
     html, body {
@@ -197,7 +205,10 @@
 
     body {
       display: grid !important;
-      place-items: center !important;
+      place-items: start center !important;
+      align-content: start !important;
+      box-sizing: border-box;
+      padding: 22vh 24px 48px !important;
       font-size: 14px;
       line-height: 20px;
     }
@@ -231,21 +242,87 @@
     }
 
     .felt-privacy-body { justify-content: center !important; }
+    net-error-card { margin: 0 !important; }
+
+    /* The crashed tab's page. */
+    body > #main.container {
+      width: min(520px, calc(100vw - 48px)) !important;
+      max-width: none !important;
+      min-width: 0 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+    body > #main.container h2 {
+      margin: 24px 0 8px !important;
+      font-size: 16px !important;
+      line-height: 22px !important;
+      font-weight: 600 !important;
+    }
 
     /* The illustration of the newer page is an image of its own. */
     .img-container, .img-container > img { display: none !important; }
 
     #text-container { margin: 0 !important; width: 100% !important; }
 
-    /* Hune's mark, in the text colour. */
-    #errorPageContainer::before, .felt-privacy-container::before {
+    /* The gust line, Hune's motif, in dusk by day and violet at night. */
+    #errorPageContainer::before, .felt-privacy-container::before,
+    body > #main.container::before {
       content: "";
       display: block;
-      width: 44px;
-      height: 40px;
+      width: 120px;
+      height: 24px;
       margin-bottom: 24px;
-      background: var(--text-color) !important;
-      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 408 372'%3E%3Cpath d='M361.882 0.192827L373.169 3.3673C376.179 4.17065 377.967 7.26171 377.164 10.2714L344.194 133.794C344.194 133.794 324.955 205.871 403.071 230.147C406.046 231.072 407.888 234.164 407.085 237.174L406 242.184C405.197 245.193 402.059 246.951 399.009 246.321C330.018 232.06 283.945 301.471 277 322.184C276.01 325.137 272.906 326.867 269.897 326.064L261.918 323.329C258.908 322.525 257.132 319.439 257.793 316.395C267.934 269.703 252.116 210.733 202.133 193.729C199.421 192.806 197.68 190.133 198.043 187.369C198.107 186.882 198.187 186.395 198.187 185.903L198.187 182.155C198.187 181.664 198.236 181.168 198.425 180.715C199.499 178.139 202.409 176.706 205.203 177.338C303.418 199.54 331.233 95.8437 355 4.18372C355.782 1.16838 358.872 -0.610515 361.882 0.192827Z'/%3E%3Cpath d='M44.3606 371.591L34.1041 367.6C31.0944 366.797 29.3058 363.706 30.1092 360.696L63.0797 237.174C63.0797 237.174 82.3186 165.096 4.20219 140.82C1.22748 139.896 -0.614711 136.803 0.188631 133.794L1.5 128.684C2.30335 125.674 5.44035 123.917 8.49303 124.537C77.8726 138.633 119.821 63.6219 126.912 42.0787C127.886 39.1198 130.99 37.3804 134 38.1837L147.052 41.2811C150.062 42.0845 151.84 45.1686 151.177 48.2123C140.912 95.3261 155.253 159.837 205.146 177.219C207.852 178.161 209.593 180.834 209.23 183.598C209.166 184.085 209.086 184.573 209.086 185.064L209.086 188.813C209.086 189.304 209.037 189.8 208.848 190.253C207.774 192.828 204.864 194.261 202.07 193.63C103.855 171.428 75.0091 275.94 51.2422 367.6C50.4604 370.616 47.3703 372.395 44.3606 371.591Z'/%3E%3C/svg%3E") center / contain no-repeat;
+      background: var(--link-color) !important;
+      /* A chrome: file: the pages' policy (default-src chrome:) refuses data:. */
+      mask: url("chrome://hune/content/gust.svg") center / contain no-repeat;
+    }
+
+    /* One icon per kind of error, Hune's own line drawings with the gust
+       under them (hune/chrome/theme/errors/): the lines in the text's
+       colour, the gust in dusk (violet at night), through SVG context
+       properties. Firefox's illustration tells the kind: no-connection
+       (the server or the network cannot be reached), security-error (a
+       certificate, a refused secure connection, and every error Firefox
+       gives no illustration of its own, a refused port for one:
+       net-error-card.mjs falls back to it); the crashed tab has its own.
+       The network error pages replace their body with net-error-card:
+       .felt-privacy-container and its image are inside its shadow tree,
+       and these selectors match them there (this sheet's rules reach
+       shadow trees; theme-errors reads the element through shadowRoot).
+       body > #main.container is the crashed tab's page
+       (aboutTabCrashed.xhtml); its icon is in a block of its own, below.
+       Pages without an illustration keep the gust line alone. */
+    .felt-privacy-container:has(> .img-container img.no-connection)::before,
+    .felt-privacy-container:has(> .img-container img[src*="security-error"])::before,
+    body > #main.container::before {
+      width: 64px;
+      height: 64px;
+      margin-bottom: 20px;
+      mask: none !important;
+      background: center / contain no-repeat !important;
+      -moz-context-properties: fill, stroke;
+      fill: var(--text-color);
+      stroke: var(--link-color);
+    }
+    .felt-privacy-container:has(> .img-container img.no-connection)::before {
+      background-image: url("chrome://hune/content/errors/offline.svg") !important;
+    }
+    .felt-privacy-container:has(> .img-container img[src*="security-error"])::before {
+      background-image: url("chrome://hune/content/errors/security.svg") !important;
+    }
+    /* A tighter column: what to do in 14 px, the list close to it. */
+    .felt-privacy-container h3, #errorWhatToDoTitle {
+      margin: 20px 0 6px !important;
+      font-size: 14px !important;
+      line-height: 20px !important;
+      font-weight: 600 !important;
+    }
+    .what-can-you-do-list, #errorWhatToDo ul {
+      margin: 0 !important;
+      padding-inline-start: 18px !important;
+    }
+    .what-can-you-do-list li, #errorWhatToDo li {
+      margin-block: 4px !important;
     }
 
     .title { margin: 0 0 8px !important; padding: 0 !important; border: 0 !important; }
@@ -270,6 +347,11 @@
     #errorWhatToDoTitle, #errorWhatToDo ul { margin-inline: 0; }
 
     /* Retry and the others, under the text. */
+    moz-button-group {
+      justify-content: flex-start !important;
+      margin-top: 24px !important;
+    }
+
     #netErrorButtonContainer, .button-container {
       display: flex !important;
       flex-wrap: wrap;
@@ -304,17 +386,333 @@
   }
 }
 
+/* The crashed tab's icon, scoped to its page so no other error page can get
+   it. After the error block: the background shorthand there resets the
+   image, and the same selector here comes later. */
+@-moz-document url-prefix("about:tabcrashed") {
+  @media not (forced-colors: active) {
+    body > #main.container::before {
+      background-image: url("chrome://hune/content/errors/crashed.svg") !important;
+    }
+  }
+}
+
 /* agent L (RC6, D1): at night a dark logo (GitHub, X, Notion) sits on a
    light plate, so it stays readable on the dark glass. RC10 (E4): only the
    icons too dark to read (hune-dark-icon, newtab.js), as on the tabs and
    the bookmarks bar; the others have no plate. By day the pill's sand
-   carries them all. */
+   carries them all. #159: a background and a spread shadow, so the icon
+   keeps its box. */
 @-moz-document url-prefix("chrome://hune-pages/content/newtab.html"),
   url-prefix("about:newtab"), url-prefix("about:home") {
   :root[hune-theme="night"] .sites img[hune-dark-icon] {
-    box-sizing: content-box !important;
-    padding: var(--icon-plate-pad, 2px) !important;
-    border-radius: var(--icon-plate-r, 5px) !important;
-    background: var(--icon-plate, #F5ECDF) !important;
+    border-radius: calc(var(--icon-plate-r, 5px) - var(--icon-plate-pad, 2px)) !important;
+    background-color: var(--icon-plate, #F5ECDF) !important;
+    box-shadow: 0 0 0 var(--icon-plate-pad, 2px) var(--icon-plate, #F5ECDF) !important;
+  }
+}
+
+/* Dialogs: what is inside the box of the dialogs Firefox draws in the
+ * window: a site's alert, confirm and prompt, leaving a page, the sign-in a
+ * site asks for (commonDialog), clear data (sanitize_v2) and the print
+ * settings (print.html). The box and the veil are dialogs.css. One card
+ * for all: the panels' surface, Hune's type, 32 px fields and buttons, the
+ * main action in ink by day and sand at night. The same buttons, texts,
+ * order, focus and keys as Firefox's. These documents read Firefox's
+ * design tokens with light-dark(), which follows the theme. Also the
+ * certificate manager and its own dialogs (pippki), and the dialogs that
+ * open as windows of their own (the primary password prompt, the windows
+ * the certificate manager opens). Measured by the QA checks `theme-dialogs`
+ * and `theme-security-dialogs`. */
+@-moz-document url("chrome://global/content/commonDialog.xhtml"),
+  url("chrome://browser/content/sanitize_v2.xhtml"),
+  url-prefix("chrome://global/content/print.html"),
+  url-prefix("chrome://pippki/content/") {
+  @font-face {
+    font-family: "Red Hat Display";
+    src: url("chrome://hune-fonts/content/RedHatDisplay.ttf") format("truetype");
+    font-weight: 300 900;
+  }
+  @font-face {
+    font-family: "JetBrains Mono";
+    src: url("chrome://hune-fonts/content/JetBrainsMono-Regular.woff2") format("woff2");
+    font-weight: 400;
+  }
+
+  @media not (forced-colors: active) {
+    :root {
+      --background-color-canvas: light-dark(#FFFAF3, #1A1720) !important;
+      --background-color-box: light-dark(#FFFAF3, #1A1720) !important;
+      --text-color: light-dark(#2B2118, #F3EADF) !important;
+      --text-color-deemphasized: light-dark(#7A6A58, #B3A69A) !important;
+      --border-color: light-dark(rgba(43, 33, 24, .09), rgba(243, 234, 223, .08)) !important;
+      --border-color-interactive: light-dark(rgba(43, 33, 24, .16), rgba(243, 234, 223, .15)) !important;
+      --input-background-color: light-dark(rgba(255, 253, 249, .72), rgba(243, 234, 223, .055)) !important;
+      --input-text-color: light-dark(#2B2118, #F3EADF) !important;
+      --color-accent-primary: light-dark(#1F1A17, #F3EADF) !important;
+      --color-accent-primary-hover: light-dark(#3A2F27, #FFFFFF) !important;
+      --color-accent-primary-active: light-dark(#4A3B2D, #DCD1C4) !important;
+      --button-text-color-primary: light-dark(#FBF6EE, #15121A) !important;
+      --button-text-color-primary-hover: light-dark(#FBF6EE, #15121A) !important;
+      --button-text-color-primary-active: light-dark(#FBF6EE, #15121A) !important;
+      /* Clear data's main button is Firefox's red: Hune's ink, like the others. */
+      --button-background-color-destructive: light-dark(#1F1A17, #F3EADF) !important;
+      --button-background-color-destructive-hover: light-dark(#3A2F27, #FFFFFF) !important;
+      --button-background-color-destructive-active: light-dark(#4A3B2D, #DCD1C4) !important;
+      --button-text-color-destructive: light-dark(#FBF6EE, #15121A) !important;
+      --button-background-color: light-dark(rgba(43, 33, 24, .055), rgba(243, 234, 223, .06)) !important;
+      --button-background-color-hover: light-dark(rgba(43, 33, 24, .09), rgba(243, 234, 223, .1)) !important;
+      --button-background-color-active: light-dark(rgba(43, 33, 24, .13), rgba(243, 234, 223, .14)) !important;
+      --button-text-color: light-dark(#2B2118, #F3EADF) !important;
+      --button-border-radius: 12px !important;
+      --button-min-height: 32px !important;
+      --border-radius-small: 8px !important;
+      --border-radius-medium: 12px !important;
+      --focus-outline-color: light-dark(#B8561F, #A99BE6) !important;
+      --checkbox-checked-bgcolor: light-dark(#1F1A17, #F3EADF) !important;
+      --checkbox-checked-color: light-dark(#FBF6EE, #15121A) !important;
+      --in-content-page-background: light-dark(#FFFAF3, #1A1720) !important;
+      --in-content-page-color: light-dark(#2B2118, #F3EADF) !important;
+      background: transparent !important;
+      color: var(--text-color) !important;
+      font: 400 14px/20px "Red Hat Display", system-ui, sans-serif !important;
+    }
+
+    body, dialog, description, label, checkbox, menulist, select, input,
+    textarea, button, moz-button, moz-checkbox, h1, h2, h3 {
+      font-family: "Red Hat Display", system-ui, sans-serif !important;
+    }
+
+    input:not([type="checkbox"], [type="radio"]) {
+      min-height: 32px !important;
+      padding: 0 12px !important;
+      border: 1px solid var(--border-color-interactive) !important;
+      border-radius: 12px !important;
+      background-color: var(--input-background-color) !important;
+      color: var(--input-text-color) !important;
+      font-size: 13px !important;
+    }
+
+    /* A dialog's own buttons are in its shadow tree, which a user sheet
+       reaches. */
+    button[dlgtype] {
+      min-height: 32px !important;
+      padding: 0 16px !important;
+      font: 500 13px "Red Hat Display", system-ui, sans-serif !important;
+    }
+
+    /* A window of its own has no card behind it: it draws the surface, and
+       its main button is filled as it is in a tab's dialog. */
+    :root:not([subdialog]) {
+      background: var(--background-color-canvas) !important;
+    }
+  }
+}
+
+/* A window of its own gets none of the tab dialogs' styling of buttons,
+ * boxes and icons: the same fills, the main action in ink and sand. */
+@-moz-document url("chrome://global/content/commonDialog.xhtml"),
+  url-prefix("chrome://pippki/content/") {
+  @media not (forced-colors: active) {
+    button:not(.tree-columnpicker-button) {
+      appearance: none !important;
+      border: 1px solid transparent !important;
+      border-radius: 12px !important;
+      background-color: var(--button-background-color) !important;
+      color: var(--button-text-color) !important;
+    }
+    button:not(.tree-columnpicker-button):hover:not([disabled]) {
+      background-color: var(--button-background-color-hover) !important;
+    }
+    button[dlgtype="accept"] {
+      background-color: var(--color-accent-primary) !important;
+      color: var(--button-text-color-primary) !important;
+    }
+    button[dlgtype="accept"]:hover:not([disabled]) {
+      background-color: var(--color-accent-primary-hover) !important;
+    }
+    button[disabled] {
+      opacity: .45 !important;
+    }
+    button:focus-visible {
+      outline: 2px solid var(--focus-outline-color) !important;
+      outline-offset: 2px !important;
+    }
+    .checkbox-check {
+      accent-color: var(--color-accent-primary);
+    }
+  }
+}
+
+/* The certificate manager and its dialogs: Hune's buttons and lists. */
+@-moz-document url-prefix("chrome://pippki/content/") {
+  @media not (forced-colors: active) {
+    button:not([dlgtype], .tree-columnpicker-button) {
+      min-height: 32px !important;
+      padding: 0 14px !important;
+      border-radius: 12px !important;
+      font-size: 13px !important;
+      font-weight: 500 !important;
+    }
+
+    /* The room Hune's other dialogs leave around what is in them. */
+    dialog {
+      padding: 20px !important;
+    }
+
+    /* The warning of "Add Exception": Hune's sign in its sunset colour. */
+    img[src$="warning-large.png"] {
+      content: url("chrome://global/skin/icons/warning.svg");
+      box-sizing: border-box;
+      width: 32px;
+      height: 32px;
+      padding: 6px;
+      border-radius: 8px;
+      background-color: light-dark(#F6E3C8, #251E17);
+      -moz-context-properties: fill;
+      fill: light-dark(#B8561F, #A99BE6);
+    }
+
+    tab {
+      font: 500 13px "Red Hat Display", system-ui, sans-serif !important;
+    }
+
+    tree, richlistbox {
+      border: 1px solid var(--border-color-interactive) !important;
+      border-radius: 12px !important;
+      background-color: var(--input-background-color) !important;
+      color: var(--text-color) !important;
+    }
+    treecol, .tree-columnpicker-button {
+      border-color: var(--border-color) !important;
+      background-color: transparent !important;
+      color: var(--text-color-deemphasized) !important;
+      box-shadow: inset 0 -1px var(--border-color) !important;
+      font-size: 12px !important;
+    }
+    treechildren::-moz-tree-row {
+      min-height: 28px;
+      background-color: transparent !important;
+    }
+    treechildren::-moz-tree-row(hover) {
+      background-color: var(--button-background-color) !important;
+    }
+    treechildren::-moz-tree-row(selected) {
+      background-color: var(--button-background-color-active) !important;
+    }
+    treechildren::-moz-tree-row(current, focus) {
+      outline-color: var(--focus-outline-color) !important;
+    }
+    treechildren::-moz-tree-twisty(selected),
+    treechildren::-moz-tree-cell-text(selected) {
+      color: var(--text-color) !important;
+    }
+    richlistitem[selected] {
+      background-color: var(--button-background-color-active) !important;
+      color: var(--text-color) !important;
+    }
+  }
+}
+
+/* The site's dialogs (and the primary password prompt): the site in mono under its icon on a sand plate (it
+   stays visible: no page can pass for a dialog of Hune). */
+@-moz-document url("chrome://global/content/commonDialog.xhtml") {
+  @media not (forced-colors: active) {
+    :root {
+      min-width: 380px !important;
+    }
+
+    :root dialog {
+      --grid-padding: 20px !important;
+      padding: 20px 16px !important;
+    }
+
+    #titleContainer {
+      align-items: center !important;
+      gap: 12px;
+    }
+    .titleIcon {
+      box-sizing: border-box;
+      width: 32px !important;
+      height: 32px !important;
+      padding: 8px !important;
+      border-radius: 8px;
+      background-color: light-dark(#F6E3C8, #251E17) !important;
+      fill: light-dark(#7A5A36, #D9B27E) !important;
+    }
+    #titleText {
+      font: 500 12px/16px "JetBrains Mono", ui-monospace, monospace !important;
+      color: light-dark(#4A3B2D, #DCD1C4) !important;
+    }
+
+    #infoIcon {
+      box-sizing: border-box;
+      width: 32px !important;
+      height: 32px !important;
+      padding: 8px !important;
+      border-radius: 8px;
+      background-color: light-dark(#F6E3C8, #251E17) !important;
+      -moz-context-properties: fill;
+      fill: light-dark(#7A5A36, #D9B27E) !important;
+    }
+
+    #infoTitle {
+      font-weight: 600 !important;
+      font-size: 16px !important;
+      line-height: 22px !important;
+    }
+    #infoBody, description, label, checkbox {
+      font: inherit !important;
+    }
+    .checkbox-label,
+    #loginLabel, #password1Label {
+      font-size: 12px !important;
+      line-height: 16px !important;
+    }
+    #loginLabel, #password1Label {
+      font-weight: 500 !important;
+      color: light-dark(#4A3B2D, #DCD1C4) !important;
+    }
+  }
+}
+
+/* Media: the picture-in-picture player in Hune's colours (a page's video and
+ * audio controls are videocontrols.css, the PDF viewer pdfviewer.css). Skipped in
+ * forced colours (high contrast) so the system colours stay. The player's
+ * document does not have the window's tokens (tokens.css is the browser window's), so
+ * the values are written here, as in the rest of this file: tokens.css's
+ * --dusk (#E0763A, night #A99BE6), --bg #FBF6EE and the night --surface
+ * #1A1720 and --text #F3EADF (theme_media_test.ts fails if one of them
+ * changes). Measured by the QA check `theme-media`. */
+@-moz-document url("chrome://global/content/pictureinpicture/player.xhtml") {
+  @font-face {
+    font-family: "Red Hat Display";
+    src: url("chrome://hune-fonts/content/RedHatDisplay.ttf") format("truetype");
+    font-weight: 300 900;
+  }
+  body, #timestamp, #settings {
+    font-family: "Red Hat Display", system-ui, sans-serif !important;
+  }
+  @media not (forced-colors: active) {
+    :root {
+      --settings-panel-background-color: #1A1720 !important;
+      --settings-panel-text-color: #F3EADF !important;
+      --scrubber-thumb-background-color: #FBF6EE !important;
+    }
+    #close, #unpip {
+      background-color: rgba(251, 246, 238, .85) !important;
+      border-radius: 12px !important;
+    }
+    #close:is(:hover, :focus-visible), #unpip:is(:hover, :focus-visible) {
+      background-color: #FBF6EE !important;
+    }
+    input[type="range"]::-moz-range-progress {
+      background-color: #E0763A !important;
+    }
+    @media (prefers-color-scheme: dark) {
+      input[type="range"]::-moz-range-progress {
+        background-color: #A99BE6 !important;
+      }
+    }
   }
 }

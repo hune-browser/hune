@@ -52,3 +52,19 @@ export function indicatorLabel(
     ? null
     : zoomLabel(total);
 }
+
+/** How long after a zoom key or a navigation a change still counts, in ms. */
+export const GESTURE_MS = 400;
+
+/**
+ * Whether a new level gets a message near the page (UX 09-5): only a level
+ * that changed, and only when the user made the change (Ctrl +/-, a wheel
+ * or a pinch), not when a page or a tab restores its own.
+ */
+export function announcesZoom(
+  previous: string | null,
+  next: string | null,
+  byUser: boolean,
+): boolean {
+  return next !== null && next !== previous && byUser;
+}

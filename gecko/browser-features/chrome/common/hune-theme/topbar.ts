@@ -49,6 +49,23 @@ export function domainOf(spec: string): string {
   }
 }
 
+/** What the field says at rest: the host, the start of the path, and "http://" only when the page is not encrypted. */
+export type AddressParts = { scheme: string; host: string; path: string };
+
+export function addressParts(spec: string): AddressParts | null {
+  const host = domainOf(spec);
+  if (!host) return null;
+  const u = new URL(spec);
+  let path = u.pathname === "/" ? "" : u.pathname.replace(/\/$/, "");
+  try {
+    path = decodeURI(path);
+  } catch {
+    // A path that is not valid UTF-8 stays as written.
+  }
+  const shown = u.port ? `${host}:${u.port}` : host;
+  return { scheme: u.protocol === "http:" ? "http://" : "", host: shown, path };
+}
+
 export const DOMAIN_ID = "hune-urlbar-domain";
 
 /**
@@ -127,8 +144,25 @@ export function opensLayoutMenu(
   return !!target.closest("#nav-bar, #TabsToolbar, #titlebar");
 }
 
+/** The sidebar button, whose right-click (or menu key) opens the same menu (#104). */
+export const SIDEBAR_BUTTON_ID = "sidebar-button";
+
+/** The sidebar button `target` is, or is inside; null for anything else. */
+export function sidebarButtonOf<
+  T extends { closest(selector: string): unknown },
+>(target: T | null): Element | null {
+  return (target?.closest(`#${SIDEBAR_BUTTON_ID}`) as Element | null) ?? null;
+}
+
 type PopupMenu = Element & {
   openPopupAtScreen(x: number, y: number, isContext: boolean): void;
+  openPopup(
+    anchor: Element,
+    position: string,
+    x: number,
+    y: number,
+    isContext: boolean,
+  ): void;
 };
 
 /**
@@ -139,11 +173,15 @@ type PopupMenu = Element & {
 function layoutMenuOnRightClick(doc: Document): () => void {
   const onContext = (e: Event) => {
     const ev = e as MouseEvent;
-    if (!opensLayoutMenu(ev.target as Element | null)) return;
+    const button = sidebarButtonOf(ev.target as Element | null);
+    if (!button && !opensLayoutMenu(ev.target as Element | null)) return;
     ev.preventDefault();
     ev.stopPropagation();
     const menu = doc.getElementById(LAYOUT_MENU_ID) as PopupMenu | null;
-    menu?.openPopupAtScreen(ev.screenX, ev.screenY, true);
+    // On the button the menu hangs under it, for the mouse and for the
+    // menu key alike; elsewhere it opens at the pointer.
+    if (button) menu?.openPopup(button, "after_start", 0, 0, true);
+    else menu?.openPopupAtScreen(ev.screenX, ev.screenY, true);
   };
   // A right mouse-up on the draggable titlebar is what Windows turns into
   // its system menu: take it first.
@@ -168,8 +206,9 @@ type Browser = {
 };
 
 /**
- * With the address in the sidebar the field shows the domain only: a label
- * over the text (hidden by topbar.css) while the field is not being edited.
+ * At rest the field shows the domain and the start of the path (no
+ * "https://", no query): a label over the text (hidden by topbar.css) while
+ * the field is not being edited; the whole address comes back on focus.
  * Returns the function that stops it.
  */
 function domainLabel(doc: Document): () => void {
@@ -183,11 +222,26 @@ function domainLabel(doc: Document): () => void {
       label.id = DOMAIN_ID;
       box.append(label);
     }
-    const domain = domainOf(
+    const parts = addressParts(
       win.gBrowser?.selectedBrowser?.currentURI?.spec ?? "",
     );
-    label.textContent = domain;
-    doc.documentElement!.toggleAttribute("hune-urlbar-domain", domain !== "");
+    label.replaceChildren();
+    if (parts) {
+      const part = (cls: string, text: string) => {
+        if (!text) return;
+        const span = doc.createElementNS(
+          "http://www.w3.org/1999/xhtml",
+          "span",
+        );
+        span.className = cls;
+        span.textContent = text;
+        label!.append(span);
+      };
+      part("hune-urlbar-scheme", parts.scheme);
+      part("hune-urlbar-host", parts.host);
+      part("hune-urlbar-path", parts.path);
+    }
+    doc.documentElement!.toggleAttribute("hune-urlbar-domain", !!parts);
   };
   const listener = { onLocationChange: update };
   win.gBrowser?.addTabsProgressListener(listener);
@@ -230,7 +284,9 @@ export function alignTopBar(doc: Document): () => void {
       // empty band sits above the address field (RC6, C2).
       root.removeAttribute(PLACED_ATTR);
       const marks = doc.getElementById("PersonalToolbar");
-      const marksH = marks && visible(marks)
+      // UX page 15: the bookmarks have risen into the top bar's row; no
+      // row of their own to rise beside.
+      const marksH = marks && visible(marks) && !marks.closest("#nav-bar")
         ? Math.round(marks.getBoundingClientRect().height)
         : 0;
       root.style.setProperty("--hune-bookmarks-h", `${marksH}px`);
@@ -245,6 +301,25 @@ export function alignTopBar(doc: Document): () => void {
           root.getBoundingClientRect().width,
         ).left;
         root.style.setProperty("--hune-url-left", `${Math.round(start)}px`);
+        // In the top bar's row the bookmarks start on the page's edge, or
+        // just after the navigation when that is further.
+        let before = marks?.closest("#nav-bar")
+          ? marks.previousElementSibling
+          : null;
+        while (before && before.getBoundingClientRect().width < 1) {
+          before = before.previousElementSibling;
+        }
+        if (before) {
+          const after = inlineSpan(
+            before.getBoundingClientRect(),
+            rtl,
+            root.getBoundingClientRect().width,
+          ).right;
+          root.style.setProperty(
+            "--hune-marks-start",
+            `${Math.max(8, Math.round(start - after))}px`,
+          );
+        }
       }
       return;
     }

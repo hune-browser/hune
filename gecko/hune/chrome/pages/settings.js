@@ -63,6 +63,7 @@
   const core = ChromeUtils.importESModule(
     "resource://hune-modules/HuneSettingsCore.mjs",
   );
+  const primaryPassword = globalThis.HunePrimaryPassword;
   const IS_WINDOWS = Services.appinfo.OS === "WINNT";
 
   // Floorp's inactivity unloading is one JSON pref.
@@ -131,6 +132,14 @@
     ["context_createAITab", "Create Smart Page"],
     ["context_selectAllTabs", "Select All Tabs"],
     ["context_shareSelectedTabs", "Share"],
+    ["context_openANewTab", "New Tab"],
+    ["context_bookmarkSelectedTabs", "Bookmark Selected Tabs"],
+    ["context_editNote", "Edit Note"],
+    ["context_moveTabOptions", "Move Tab"],
+    ["context_sendTabToDevice", "Send Tab to Device"],
+    ["context_closeDuplicateTabs", "Close Duplicate Tabs"],
+    ["context_toggleToPrivateContainer", "Open in Private Container"],
+    ["context_openInExternalBrowser", "Open in External Browser"],
   ];
 
   // Sections of the nav, each its own page at hune://settings/<id>
@@ -313,9 +322,16 @@
             {
               kind: "toggle",
               label: "Check for updates automatically",
-              hint: "Updates are signed. Hune downloads one in the background and installs it when you restart.",
+              hint: "Updates are signed. Hune looks for one each time it starts.",
               pref: "hune.update.enabled",
               fallback: true,
+            },
+            {
+              kind: "toggle",
+              label: "Download updates without asking",
+              hint: "Off, Hune asks before downloading an update. On, it downloads in the background and installs it when you restart.",
+              pref: "hune.update.auto",
+              fallback: false,
             },
           ],
         },
@@ -406,14 +422,14 @@
               kind: "choice",
               sub: true,
               label: "Top bar",
-              hint: "When the address is on the side: reduced to 32 px, or hidden to leave the room to the page.",
+              hint: "When the address is on the side: normal, or reduced to 32 px.",
               pref: "hune.topbar.mode",
               type: "string",
               fallback: "normal",
-              options: [["normal", "Normal"], ["reduced", "Reduced"], ["hidden", "Hidden"]],
+              options: [["normal", "Normal"], ["reduced", "Reduced"]],
               enabled: sideTop,
               watch: [URLBAR_POSITION, "hune.topbar.mode"],
-              keywords: "topbar toolbar hide reduce",
+              keywords: "topbar toolbar reduce",
             },
             {
               // RC10 (C3): always on the left (default), in the address
@@ -430,6 +446,22 @@
                 ["hidden", "Hidden"],
               ],
               keywords: "reload refresh button f5 address",
+            },
+            {
+              // UX 07-2: the row of bookmarks under the address bar, hidden
+              // unless asked; "newtab" shows it on a new tab only.
+              kind: "select",
+              label: "Bookmarks bar",
+              hint: "The row of bookmarks under the address bar.",
+              pref: "browser.toolbars.bookmarks.visibility",
+              type: "string",
+              fallback: "never",
+              options: [
+                ["never", "Hidden"],
+                ["always", "Always shown"],
+                ["newtab", "Only on a new tab"],
+              ],
+              keywords: "bookmarks bar toolbar favorites new tab",
             },
             {
               kind: "select",
@@ -705,6 +737,14 @@
             },
             {
               kind: "toggle",
+              label: "Use the History and Bookmarks side panels",
+              hint: "Ctrl+H, the View menu and the sidebar list open Hune's pages. Turn on to get the side panels back.",
+              pref: "hune.sidebar.upstreamPanels",
+              fallback: false,
+              keywords: "history bookmarks side panel sidebar upstream firefox ctrl+h shortcut",
+            },
+            {
+              kind: "toggle",
               label: "Fold old sleeping tabs",
               hint: "Tabs asleep since before today, outside folders, gather under Earlier; click the heading to show them.",
               pref: "hune.tabs.foldEarlier",
@@ -842,8 +882,26 @@
               label: "Each new space has its own cookies",
               hint: "Sign in to the same site with different accounts in different spaces.",
               pref: "hune.spaces.ownContainer",
-              fallback: true,
+              fallback: false,
               keywords: "workspaces containers accounts cookies",
+            },
+            {
+              kind: "toggle",
+              label: "Offer the space where I'm already signed in",
+              hint: "In the list under a sign-in field, in spaces with their own cookies. Hune keeps only the site and the space, on this device.",
+              pref: "hune.spaces.signinOffer",
+              fallback: true,
+              keywords: "sign in login account cookies containers workspaces",
+            },
+            {
+              kind: "custom",
+              stack: true,
+              label: "Sites not offered",
+              hint: "The sites where you chose “Don't offer for this site”.",
+              render: renderSigninIgnored,
+              enabled: () => prefs.getBoolPref("hune.spaces.signinOffer", true),
+              watch: ["hune.spaces.signinOffer"],
+              keywords: "sign in login ignored sites",
             },
             {
               kind: "custom",
@@ -1162,6 +1220,22 @@
               keywords: "master primary password lock",
             },
             {
+              kind: "select",
+              label: "Lock them again",
+              hint: "When the computer is left alone. Hune then asks for the primary password at the next site that needs it.",
+              pref: "hune.passwords.lockAfterMinutes",
+              type: "int",
+              fallback: 15,
+              options: [
+                [5, "After 5 minutes"],
+                [15, "After 15 minutes"],
+                [60, "After 1 hour"],
+                [0, "Only when Hune closes"],
+              ],
+              enabled: () => primaryPassword.isSet(),
+              keywords: "lock idle inactivity primary password",
+            },
+            {
               kind: "custom",
               label: "Saved passwords",
               render: renderSavedPasswords,
@@ -1307,7 +1381,8 @@
             {
               kind: "toggle",
               label: "Hardware acceleration",
-              hint: "Uses the graphics card to draw pages. Applies after a restart.",
+              hint: "Uses the graphics card to draw pages.",
+              restart: true,
               get: () => !prefs.getBoolPref("layers.acceleration.disabled", false),
               set: (on) => {
                 prefs.setBoolPref("layers.acceleration.disabled", !on);
@@ -1595,6 +1670,51 @@
     addEventListener("unload", () => prefs.removeObserver(UNLOAD_PREF, observer));
     draw();
     box.append(input, list, unit);
+  }
+
+  /** The sites the sign-in offer leaves alone, each with "Offer again". */
+  function renderSigninIgnored(box) {
+    const PREF = "hune.spaces.signinIgnored";
+    const read = () => {
+      try {
+        const v = JSON.parse(prefs.getStringPref(PREF, "[]"));
+        return Array.isArray(v) ? v.filter((x) => typeof x === "string" && x) : [];
+      } catch (_) {
+        return [];
+      }
+    };
+    const list = document.createElement("div");
+    list.className = "signin-ignored";
+    const draw = () => {
+      const sites = read();
+      if (!sites.length) {
+        const none = document.createElement("span");
+        none.className = "state";
+        none.textContent = t("None");
+        list.replaceChildren(none);
+        return;
+      }
+      list.replaceChildren(...sites.map((site) => {
+        const row = document.createElement("div");
+        row.className = "signin-site";
+        const name = document.createElement("span");
+        name.textContent = site;
+        const again = document.createElement("button");
+        again.className = "btn sm";
+        again.textContent = t("Offer again");
+        again.setAttribute("aria-label", `${t("Offer again")}: ${site}`);
+        again.addEventListener("click", () => {
+          prefs.setStringPref(PREF, JSON.stringify(read().filter((x) => x !== site)));
+        });
+        row.append(name, again);
+        return row;
+      }));
+    };
+    draw();
+    const observer = { observe: draw };
+    prefs.addObserver(PREF, observer);
+    addEventListener("unload", () => prefs.removeObserver(PREF, observer));
+    box.append(list);
   }
 
   /** Resets the spaces (the workspaces feature listens for the topic). */
@@ -2107,7 +2227,12 @@
   const showValue = (select, value, format = String) => {
     const v = String(value);
     if (select.options.some((o) => o.value === v)) select.value = v;
-    else select.setOptions([...select.options, { value: v, label: format(v) }], v);
+    else {
+      select.setOptions(
+        HuneScalePair.withOption(select.options, { value: v, label: format(v) }),
+        v,
+      );
+    }
   };
   /** The grey line under a row's title, made when the row has none. */
   function hintOf(rowEl) {
@@ -2143,13 +2268,15 @@
       new CustomEvent("hune-space-theme-open", { detail: request.id ?? "" }),
     );
   }
-  /** A chrome dialog of Firefox's own (certificates, primary password). */
+  /**
+   * A dialog of Firefox's own (certificates), over this tab. Gecko refuses
+   * openDialog() called from a page in a tab (NS_ERROR_ILLEGAL_VALUE): the
+   * window's own tab dialogs draw it.
+   */
   function openDialog(url) {
-    try {
-      globalThis.openDialog(url, "", "chrome,centerscreen,resizable,dialog=no");
-    } catch (e) {
-      console.error("[HuneSettings] dialog", url, e);
-    }
+    const browser = globalThis.browsingContext.embedderElement;
+    chromeWindow().gBrowser.getTabDialogBox(browser)
+      .open(url, { allowDuplicateDialogs: false, sizeTo: "available" });
   }
   /** An armed button: the first click asks, the second within 5 s does. */
   function confirmButton(label, ask, run) {
@@ -2200,11 +2327,21 @@
     act.addEventListener("click", () => {
       const s = update?.state;
       if (s?.status === "ready") update.restartToUpdate();
+      else if (s?.status === "offered") update.accept();
       else if (s?.status === "available" && s.page) {
         Services.wm.getMostRecentWindow("navigator:browser")
           ?.openTrustedLinkIn(s.page, "tab");
       }
     });
+    // When the button was last answered: the line changes at each click,
+    // even when the answer is the same (it looked dead).
+    let asked = "";
+    const idle = (s) => {
+      if (!asked || !s.checked) return t("Up to date. Updates are signed.");
+      return s.checked === "unreachable"
+        ? t("The check did not work. Try again later.")
+        : `${t("Up to date. Updates are signed.")} · ${asked}`;
+    };
     const draw = () => {
       const s = update?.state ?? { status: "idle" };
       title.textContent = build?.VERSION
@@ -2215,26 +2352,32 @@
         checking: t("Checking…"),
         downloading: t("Downloading the update…") + pct,
         available: t("Hune {v} is available.").replace("{v}", s.version ?? ""),
+        offered: t("Hune {v} is available.").replace("{v}", s.version ?? ""),
         ready: t("Hune {v} is ready. It installs when you restart.")
           .replace("{v}", s.version ?? ""),
         failed: t("The check did not work. Try again later."),
-      }[s.status] ?? t("Up to date. Updates are signed.");
+      }[s.status] ?? idle(s);
       check.disabled = !update || s.status === "checking" ||
         s.status === "downloading";
-      check.hidden = s.status === "ready" || s.status === "available";
+      check.hidden = s.status === "ready" || s.status === "available" ||
+        s.status === "offered";
       act.hidden = !check.hidden;
       act.textContent = s.status === "ready"
         ? t("Restart to update")
+        : s.status === "offered"
+        ? t("Download and update")
         : t("Download");
     };
     check.addEventListener("click", async () => {
       try {
         const done = update.check();
-        draw();
+        hint.textContent = t("Checking…");
+        check.disabled = true;
         await done;
       } catch (e) {
         console.error("[HuneSettings] update check", e);
       }
+      asked = new Date().toLocaleTimeString(globalThis.HuneI18n?.lang);
       draw();
     });
     box.append(check, act);
@@ -2321,7 +2464,10 @@
           const percent = String(Math.round(Number(pref.value) * 100));
           if (!select.options.some((o) => o.value === percent)) {
             select.setOptions(
-              [...select.options, { value: percent, label: `${percent} %` }],
+              HuneScalePair.withOption(select.options, {
+                value: percent,
+                label: `${percent} %`,
+              }),
               percent,
             );
           }
@@ -2475,20 +2621,37 @@
   }
 
   function renderPrimaryPassword(box) {
-    const b = button(t("Change…"));
-    b.addEventListener("click", () =>
-      openDialog("chrome://mozapps/content/preferences/changemp.xhtml"));
-    box.append(b);
+    let shown = [];
+    const draw = () => {
+      for (const node of shown) node.remove();
+      const act = (label, mode) => {
+        const b = button(t(label));
+        b.addEventListener("click", () => primaryPassword.ask(mode, done));
+        return b;
+      };
+      shown = primaryPassword.isSet()
+        ? [make("span", "state", t("On")), act("Change…", "change")]
+        : [act("Set…", "set")];
+      if (shown.length > 1 && Services.policies.isAllowed("removeMasterPassword")) {
+        shown.push(act("Remove", "remove"));
+      }
+      box.append(...shown);
+    };
+    // The rows that need one ("Lock them again") follow.
+    const done = () => {
+      draw();
+      for (const [, refresh] of refreshers) refresh();
+    };
+    draw();
   }
 
   function renderSavedPasswords(box, el) {
-    let n = 0;
-    try {
-      n = Services.logins.countLogins("", "", "");
-    } catch (_) { /* no login manager */ }
-    el.querySelector(".t").textContent = n === 1
-      ? t("1 saved password")
-      : t("{n} saved passwords").replace("{n}", n);
+    // Counts without decrypting: the primary password is not asked here.
+    Services.logins.countLoginsAsync("", "", "").then((n) => {
+      el.querySelector(".t").textContent = n === 1
+        ? t("1 saved password")
+        : t("{n} saved passwords").replace("{n}", n);
+    }).catch((e) => console.error("[HuneSettings] saved passwords", e?.name));
     const b = button(t("Show"));
     b.addEventListener("click", () => openTab("about:logins"));
     box.append(b);
@@ -2572,13 +2735,21 @@
     const state = make("span", "state");
     state.setAttribute("role", "status");
     const b = confirmButton("Reset…", "Click again to confirm", () => {
-      for (const name of core.prefsToReset(listedPrefs())) {
-        try {
-          prefs.clearUserPref(name);
-        } catch (e) {
-          console.error("[HuneSettings] reset", name, e);
+      // A restart setting counts again only if its value now differs from
+      // the one this run started with: read before, compared after.
+      const restartRows = SECTIONS.flatMap((s) =>
+        s.groups.flatMap((g) => (g.rows ?? []).filter((row) => row.restart))
+      );
+      core.resetAndNoteRestart(restartRows, valueOf, () => {
+        for (const name of core.prefsToReset(listedPrefs())) {
+          try {
+            prefs.clearUserPref(name);
+          } catch (e) {
+            console.error("[HuneSettings] reset", name, e);
+          }
         }
-      }
+      });
+      drawRestartBar();
       state.textContent = t("Settings reset.");
     });
     b.classList.add("danger");
@@ -2603,13 +2774,10 @@
   /**
    * The language of the menus and of Hune's pages, one setting with
    * about:preferences (intl.locale.requested, empty: the system's; see
-   * HuneLanguages.sys.mjs). The page reloads in it; a restart button stays
-   * while some menus still show the language Hune started in.
+   * HuneLanguages.sys.mjs). The page reloads in it; the restart bar counts
+   * it while some menus still show the language Hune started in.
    */
-  function renderLanguage(box, el) {
-    const languages = ChromeUtils.importESModule(
-      "resource://hune-modules/HuneLanguages.sys.mjs",
-    );
+  function renderLanguage(box) {
     const select = themedSelect(
       [
         ["", t("Automatic")],
@@ -2623,11 +2791,6 @@
       location.reload();
     });
     box.append(select);
-    if (!languages.restartNeeded()) return;
-    hintOf(el).textContent = t("Some menus switch language after a restart.");
-    const restart = button(t("Restart Hune"));
-    restart.addEventListener("click", () => languages.restart());
-    box.append(restart);
   }
 
   function renderDefaultBrowser(box, el) {
@@ -2760,8 +2923,36 @@
   }
 
   function setValue(row, v) {
-    if (row.set) return row.set(v);
-    write[row.type ?? "bool"](row.pref, row.invert ? !v : v);
+    const before = row.restart ? valueOf(row) : null;
+    if (row.set) row.set(v);
+    else write[row.type ?? "bool"](row.pref, row.invert ? !v : v);
+    // A setting that applies at the next start: one line for all of them.
+    if (row.restart) {
+      core.noteRestart(row.label, before, v);
+      drawRestartBar();
+    }
+  }
+
+  // ----- The restart bar: "Restart to apply n settings", at the bottom.
+
+  const languages = ChromeUtils.importESModule(
+    "resource://hune-modules/HuneLanguages.sys.mjs",
+  );
+  const restartBar = make("div", "restart-bar");
+  restartBar.setAttribute("role", "status");
+  restartBar.hidden = true;
+  const restartText = make("span");
+  const restartNow = button(t("Restart Hune"), "btn sm primary");
+  restartNow.addEventListener("click", () => languages.restart());
+  restartBar.append(restartText, restartNow);
+  document.body.append(restartBar);
+
+  function drawRestartBar() {
+    const n = core.restartCount() + (languages.restartNeeded() ? 1 : 0);
+    restartBar.hidden = n === 0;
+    restartText.textContent = n === 1
+      ? t("Restart to apply 1 setting")
+      : t("Restart to apply {n} settings").replace("{n}", String(n));
   }
 
   const svg = (name, extra = "") => {
@@ -3122,6 +3313,7 @@
     });
   }
 
+  drawRestartBar();
   show(sectionOf(location.hash));
   if (location.hash === "#wallpaper") openWallpaper();
 })();

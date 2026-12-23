@@ -1008,156 +1008,28 @@ async function testEditUserCSSConstructsCorrectPath(): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
-// Tests: ChromeCSSService — uninit disabled list pref saving
+// Tests: ChromeCSSService — the disabled list outlives a stale window
 // ---------------------------------------------------------------------------
 
-async function testUninitSavesDisabledListPref(): Promise<void> {
+async function testUninitKeepsDisabledListPref(): Promise<void> {
   await resetServiceSingleton();
   const { ChromeCSSService } = await import("../service.tsx");
   const svc = ChromeCSSService.getInstance();
 
-  // Load multiple CSS files with different enabled states
-  svc.loadCSS("enabled-file-1.css", TEST_CSS_FOLDER);
-  svc.loadCSS("enabled-file-2.css", TEST_CSS_FOLDER);
-  svc.loadCSS("disabled-file-1.css", TEST_CSS_FOLDER);
-  svc.loadCSS("disabled-file-2.css", TEST_CSS_FOLDER);
-
-  // Manually set some entries as disabled
-  svc.readCSS["disabled-file-1.css"].enabled = false;
-  svc.readCSS["disabled-file-2.css"].enabled = false;
-  svc.readCSS["enabled-file-1.css"].enabled = true;
-  svc.readCSS["enabled-file-2.css"].enabled = true;
-
-  // Set initialized to true so uninit runs the full cleanup
-  svc.initialized = true;
-
-  // Clear any existing pref
-  try {
-    Services.prefs.clearUserPref("UserCSSLoader.disabled_list");
-  } catch {
-    // Ignore if pref doesn't exist
-  }
-
-  // Call uninit which should save the disabled list
-  svc.uninit();
-
-  // Verify the pref was saved with correct disabled file names
-  const savedPref = Services.prefs.getStringPref(
-    "UserCSSLoader.disabled_list",
-    "",
-  );
-  const decodedPref = decodeURIComponent(savedPref);
-
-  // The pref should contain the disabled files separated by |
-  assert(
-    decodedPref.includes("disabled-file-1.css"),
-    "pref should contain disabled-file-1.css",
-  );
-  assert(
-    decodedPref.includes("disabled-file-2.css"),
-    "pref should contain disabled-file-2.css",
-  );
-  assert(
-    !decodedPref.includes("enabled-file-1.css"),
-    "pref should not contain enabled-file-1.css",
-  );
-  assert(
-    !decodedPref.includes("enabled-file-2.css"),
-    "pref should not contain enabled-file-2.css",
-  );
-
-  // Cleanup
-  try {
-    Services.prefs.clearUserPref("UserCSSLoader.disabled_list");
-  } catch {
-    // Ignore cleanup errors
-  }
-}
-
-async function testUninitSavesEmptyDisabledListWhenAllEnabled(): Promise<void> {
-  await resetServiceSingleton();
-  const { ChromeCSSService } = await import("../service.tsx");
-  const svc = ChromeCSSService.getInstance();
-
-  // Load CSS files that are all enabled
-  svc.loadCSS("file-1.css", TEST_CSS_FOLDER);
-  svc.loadCSS("file-2.css", TEST_CSS_FOLDER);
-  svc.readCSS["file-1.css"].enabled = true;
-  svc.readCSS["file-2.css"].enabled = true;
-
+  svc.loadCSS("late.css", TEST_CSS_FOLDER);
+  // Turned off from another window, after this one loaded it.
+  Services.prefs.setStringPref("UserCSSLoader.disabled_list", "late.css");
   svc.initialized = true;
 
   try {
+    svc.uninit();
+    assertEquals(
+      Services.prefs.getStringPref("UserCSSLoader.disabled_list", ""),
+      "late.css",
+      "closing a window should not write its own list over the choice",
+    );
+  } finally {
     Services.prefs.clearUserPref("UserCSSLoader.disabled_list");
-  } catch {
-    // Ignore if pref doesn't exist
-  }
-
-  svc.uninit();
-
-  // Verify the pref exists but is empty (or contains only the separator)
-  const savedPref = Services.prefs.getStringPref(
-    "UserCSSLoader.disabled_list",
-    "",
-  );
-  const decodedPref = decodeURIComponent(savedPref);
-
-  assertEquals(
-    decodedPref,
-    "",
-    "pref should be empty when all files are enabled",
-  );
-
-  // Cleanup
-  try {
-    Services.prefs.clearUserPref("UserCSSLoader.disabled_list");
-  } catch {
-    // Ignore cleanup errors
-  }
-}
-
-async function testUninitSavesAllFilesWhenAllDisabled(): Promise<void> {
-  await resetServiceSingleton();
-  const { ChromeCSSService } = await import("../service.tsx");
-  const svc = ChromeCSSService.getInstance();
-
-  // Load CSS files that are all disabled
-  svc.loadCSS("all-disabled-1.css", TEST_CSS_FOLDER);
-  svc.loadCSS("all-disabled-2.css", TEST_CSS_FOLDER);
-  svc.readCSS["all-disabled-1.css"].enabled = false;
-  svc.readCSS["all-disabled-2.css"].enabled = false;
-
-  svc.initialized = true;
-
-  try {
-    Services.prefs.clearUserPref("UserCSSLoader.disabled_list");
-  } catch {
-    // Ignore if pref doesn't exist
-  }
-
-  svc.uninit();
-
-  // Verify the pref contains both disabled files
-  const savedPref = Services.prefs.getStringPref(
-    "UserCSSLoader.disabled_list",
-    "",
-  );
-  const decodedPref = decodeURIComponent(savedPref);
-
-  assert(
-    decodedPref.includes("all-disabled-1.css"),
-    "pref should contain all-disabled-1.css",
-  );
-  assert(
-    decodedPref.includes("all-disabled-2.css"),
-    "pref should contain all-disabled-2.css",
-  );
-
-  // Cleanup
-  try {
-    Services.prefs.clearUserPref("UserCSSLoader.disabled_list");
-  } catch {
-    // Ignore cleanup errors
   }
 }
 
@@ -1178,8 +1050,8 @@ async function testLoadCSSReEnablesExistingEntry(): Promise<void> {
     "first load should be enabled by default",
   );
 
-  // Manually disable it
-  firstLoad.enabled = false;
+  // Turn it off
+  svc.toggle("reenable-test.css");
   assertEquals(
     firstLoad.enabled,
     false,
@@ -1992,17 +1864,8 @@ export async function runAllTests(): Promise<void> {
       fn: testUninitClearsCssFilesButPreservesReadCSS,
     },
     {
-      name: "ChromeCSSService: uninit saves disabled list pref",
-      fn: testUninitSavesDisabledListPref,
-    },
-    {
-      name:
-        "ChromeCSSService: uninit saves empty disabled list when all enabled",
-      fn: testUninitSavesEmptyDisabledListWhenAllEnabled,
-    },
-    {
-      name: "ChromeCSSService: uninit saves all files when all disabled",
-      fn: testUninitSavesAllFilesWhenAllDisabled,
+      name: "ChromeCSSService: uninit keeps the disabled list pref",
+      fn: testUninitKeepsDisabledListPref,
     },
     {
       name: "ChromeCSSService: cleanupExistingElements can be called",

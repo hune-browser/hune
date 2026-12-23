@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 //
-// QA module of hune/qa.ts: check `update-popup` (docs/auto-update.md).
+// QA module of hune/qa.ts: checks `update-popup` and `update-check-button`
+// (docs/auto-update.md).
 //
 // The real update path, end to end, on a scratch copy of the Hune under
 // test, against a local update server (never dl.hunebrowser.app) with a
@@ -258,6 +259,92 @@ function killUnder(dir: string): void {
   }).outputSync();
 }
 
+/**
+ * `update-check-button`: Settings > General > "Check" says it is checking,
+ * then what it found. With no server to reach, nothing changed on screen and
+ * the button looked dead; with automatic updates off it asked nothing.
+ */
+export async function checkUpdateCheckButton(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<string | void> {
+  if (!IS_WINDOWS) return "Windows only (the updater checks on Windows only)";
+  for (const automatic of [true, false]) {
+    await clickCheck(bin, automatic, d, f);
+  }
+}
+
+async function clickCheck(
+  bin: string,
+  automatic: boolean,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const s = await start(bin, {
+    prefs: {
+      "intl.locale.requested": "en-US",
+      // No welcome tab opening by itself next to the settings page.
+      "browser.aboutwelcome.enabled": false,
+      "hune.onboarding.done": true,
+      // Nothing listens there: unreachable at once, never the real server.
+      "hune.update.baseUrl": "https://127.0.0.1:1/",
+      "hune.update.enabled": automatic,
+    },
+  });
+  try {
+    await openTab(s.m, "about:settings#general");
+    const found = await poll(
+      () =>
+        s.m.executeScript(`
+          const b = [...document.querySelectorAll("button")]
+            .find((e) => e.textContent.trim() === "Check");
+          if (!b) return false;
+          const row = b.closest(".row");
+          window.__said = [];
+          new MutationObserver(() => window.__said.push(row.textContent))
+            .observe(row, { subtree: true, childList: true, characterData: true });
+          b.click();
+          return true;`),
+      Boolean,
+      20,
+    );
+    const said = await poll(
+      () => s.m.executeScript("return window.__said ?? [];"),
+      (v: string[]) =>
+        v.some((t) => t.includes("Checking")) &&
+        v.at(-1)!.includes("did not work"),
+      10,
+    ) as string[];
+    const key = automatic ? "automaticOn" : "automaticOff";
+    d[key] = said;
+    if (!found) {
+      d[`${key} page`] = await s.m.executeScript(`
+        return [location.href, document.readyState, document.documentElement.lang,
+          [...document.querySelectorAll("button")].map((b) => b.textContent.trim())];`)
+        .catch((e: Error) => String(e));
+    }
+    if (
+      !found || !said.some((t) => t.includes("Checking")) ||
+      !said.at(-1)?.includes("did not work")
+    ) {
+      f.push(
+        finding(
+          "update-check-button",
+          `Settings > Check for updates gives no answer (automatic updates ${
+            automatic ? "on" : "off"
+          })`,
+          JSON.stringify(said),
+          "visible bug",
+          "hune/chrome/pages/settings.js",
+        ),
+      );
+    }
+  } finally {
+    await quit(s);
+  }
+}
+
 export async function checkUpdatePopup(
   bin: string,
   d: Record<string, unknown>,
@@ -426,6 +513,9 @@ export async function checkUpdatePopup(
         "hune.onboarding.done": true,
         "hune.onboarding.shown": true,
         "hune.update.baseUrl": base,
+        // The failed-download steps below expect the download at once; the
+        // ask-first step turns this off (the default).
+        "hune.update.auto": true,
         "hune.theme.mode": "day",
         "intl.locale.requested": "en-US",
       },
@@ -547,10 +637,45 @@ export async function checkUpdatePopup(
       bad("Close did not hide the card", "still shown", "visible bug");
     }
 
-    // 3. The good release: progress, then ready.
+    // 3. The good release. First it asks: nothing but the manifest is
+    // fetched until the user says yes (#132); then progress, then ready.
     mode = "good";
     log = [];
-    await exec(`${UPDATE}.check(); return true;`);
+    await exec(
+      `Services.prefs.setBoolPref("hune.update.auto", false); ${UPDATE}.check(); return true;`,
+    );
+    const sOffer = await poll(
+      state,
+      (v) => v?.status === "offered" || v?.status === "failed",
+      60,
+    );
+    await sleep(3000);
+    const cOffer = await card();
+    d.offered = { status: sOffer?.status, card: cOffer, requests: log.length };
+    if (sOffer?.status !== "offered") {
+      bad("a newer release was not offered before downloading", sOffer?.status);
+      return;
+    }
+    if (log.some((x) => x.path !== "hune-release.json")) {
+      bad(
+        "something was downloaded before the user said yes",
+        log.map((x) => x.path),
+      );
+    }
+    if (
+      cOffer?.kind !== "offered" ||
+      !cOffer.buttons.some((b) => b.includes("hune-update-accept"))
+    ) {
+      bad(
+        'the card does not offer "Download and update"',
+        JSON.stringify(cOffer),
+        "visible bug",
+      );
+    }
+    if (cOffer) await shoot("update-offered-day-en");
+    await exec(
+      `document.querySelector("#hune-update-card .hune-update-accept")?.click(); return true;`,
+    );
     const progress: Array<{ value: string; amount: string }> = [];
     let shotDownloading = false;
     const end = Date.now() + 240_000;

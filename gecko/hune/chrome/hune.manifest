@@ -7,8 +7,12 @@ resource hune-modules modules/
 category browser-idle-startup resource://hune-modules/HuneUpdate.sys.mjs HuneUpdate.startup
 category browser-idle-startup resource://hune-modules/HuneWhatsNew.sys.mjs HuneWhatsNew.startup
 category browser-window-delayed-startup resource://hune-modules/HuneUpdate.sys.mjs HuneUpdate.initWindow
+category browser-first-window-ready resource://hune-modules/HuneSigninNotes.sys.mjs HuneSigninNotes.startup
+category browser-idle-startup resource://hune-modules/HuneSigninNotes.sys.mjs HuneSigninNotes.watchSender
 category browser-idle-startup resource://hune-modules/HuneDefaultReminder.sys.mjs HuneDefaultReminder.startup
 category browser-window-delayed-startup resource://hune-modules/HuneDefaultBrowser.sys.mjs HuneDefaultBrowser.startup
 category browser-idle-startup resource://hune-modules/HuneStartupCache.sys.mjs HuneStartupCache.startup
 category browser-idle-startup resource://hune-modules/HunePacks.sys.mjs HunePacks.startup
 category browser-idle-startup resource://hune-modules/HuneBookmarkDefaults.sys.mjs HuneBookmarkDefaults.startup
+category browser-idle-startup resource://hune-modules/HunePasswordLock.sys.mjs HunePasswordLock.startup
+category browser-before-ui-startup resource://hune-modules/HunePasswordGuard.sys.mjs HunePasswordGuard.beforeUI

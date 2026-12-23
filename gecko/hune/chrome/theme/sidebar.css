@@ -57,13 +57,10 @@
 }
 
 /* Firefox pulls the x over the row's edge with a negative margin: it keeps
-   clear of the edge here, and sits further in on the selected tab (#138). */
+   clear of the edge here, one inset on every row, the selected one too, so
+   the x does not jump sideways from row to row (#231). */
 :root[hune-theme] #vertical-tabs .tabbrowser-tab:not([pinned]) .tab-close-button {
-  margin-inline-end: 6px !important;
-}
-
-:root[hune-theme] #vertical-tabs .tabbrowser-tab[selected]:not([pinned]) .tab-close-button {
-  margin-inline-end: 12px !important;
+  margin-inline-end: 8px !important;
 }
 
 /* No hover on touch: the x is never shown there, a tap on the row must not
@@ -107,16 +104,28 @@
   color: var(--hune-text) !important;
 }
 
+/* The full list's close control (#231): an action, so a 22 px button with
+   a 7 px radius, only the glyph at rest. Hovered, a faint tint of the close
+   colour behind the glyph in that colour, never a solid fill. */
 :root[hune-theme] .tab-close-button {
-  border-radius: 8px !important;
+  border-radius: 7px !important;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] .tabbrowser-tab:not([pinned]) .tab-close-button {
+  box-sizing: border-box !important;
+  width: 22px !important;
+  height: 22px !important;
+  min-width: 22px !important;
+  padding: 3px !important;
+  align-items: center;
+  justify-content: center;
 }
 
 :root[hune-theme] .tab-close-button:hover {
-  background-color: var(--hune-close-hover) !important;
-  fill: var(--hune-on-accent) !important;
-  color: var(--hune-on-accent) !important;
+  background-color: color-mix(in srgb, var(--hune-close-hover) 22%, transparent) !important;
+  fill: var(--hune-close-hover) !important;
+  color: var(--hune-close-hover) !important;
 }
-
 
 /* Top to bottom (mock-up 01): "New tab", the pinned sites, then folders
    and tabs. Firefox's own second "New tab" button, outside the scrolling
@@ -168,10 +177,27 @@
   gap: 0;
 }
 
-/* RC17: in the full sidebar, 8 px from "New tab" to the next pill (it was
-   6), the next row's own half gap included. */
+/* RC17: in the full sidebar, 6 px under "New tab", to the pinned sites;
+   the first pill adds the empty pinned box's 1 px and its own half gap
+   (UX 03-6: 3 px), 10 px. */
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] > #vertical-tabs-newtab-button {
-  margin-block-end: calc(var(--s-2) - var(--hune-row-space) / 2) !important;
+  margin-block-end: calc(var(--s-2) - 2px) !important;
+}
+
+/* UX 03-6: "New tab" says its shortcut on hover, in the free end of its
+   row (hune-tabs sets the key's name); nothing moves. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] > #vertical-tabs-newtab-button[hune-keys]::after {
+  content: attr(hune-keys);
+  margin-inline-start: auto;
+  padding-inline-end: 4px;
+  font: 500 var(--t-xs)/1 var(--font-mono);
+  color: var(--hune-muted);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--hune-ease-fade);
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] > #vertical-tabs-newtab-button[hune-keys]:hover::after {
+  opacity: 1;
 }
 
 :root[hune-theme] #vertical-tabs #vertical-tabs-newtab-button > .toolbarbutton-icon {
@@ -261,6 +287,11 @@
 
 /* The tab menu's items that do not apply (hune-theme/tab-menu.ts, CA-23). */
 #tabContextMenu > [hune-hide] {
+  display: none !important;
+}
+
+/* The page menu's lines left with nothing to separate (hune-theme/content-menu.ts, #104). */
+#contentAreaContextMenu > [hune-hide] {
   display: none !important;
 }
 
@@ -442,6 +473,17 @@
   background-image: radial-gradient(calc(var(--sb-w) * 1.2) 40% at 100% 100%, var(--hune-glow), transparent 70%) !important;
 }
 
+/* Icons only (#267): the glow fades out inside the column. Sized by the full
+   width it was cut at the column's edge, and the strip under the page card,
+   which is the plain frame, began with a hard vertical edge. */
+:root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #sidebar-container {
+  background-image: radial-gradient(60px 40% at 0% 100%, var(--hune-glow), transparent 65%) !important;
+}
+
+:root[hune-theme][sidebar-positionend]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #sidebar-container {
+  background-image: radial-gradient(60px 40% at 100% 100%, var(--hune-glow), transparent 65%) !important;
+}
+
 :root[hune-theme] #sidebar-container > sidebar-main {
   flex: 1 1 auto !important;
   min-height: 0 !important;
@@ -530,8 +572,7 @@
 }
 
 /* The sidebar's head, with the address in the sidebar (layout.ts moves the
-   address field and, top bar hidden, its buttons here; topbar.css (T1)
-   styles them). */
+   address field here; topbar.css (T1) styles it). */
 :root[hune-theme] #hune-sidebar-head {
   padding: 4px 8px 0;
   gap: 4px;
@@ -683,6 +724,13 @@
 
 :root[hune-theme="night"][hune-space-tinted] #hune-spaces .hune-spaces-mark {
   color: var(--hune-space-night);
+}
+
+/* Icons only, by day: the mark alone says where you are, on a frame tinted
+   with its own colour (ochre 2.16:1, dusk 2.40:1). Mixed with the day's ink
+   it reads 3.5 to 5.3:1; the frame's tint and the glow keep the raw colour. */
+:root[hune-theme="day"][hune-space-tinted]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #hune-spaces .hune-spaces-mark {
+  color: color-mix(in srgb, var(--hune-space) 70%, #2B2118);
 }
 
 :root[hune-theme] #hune-spaces .hune-spaces-dots {
@@ -839,6 +887,44 @@
 
 :root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #hune-spaces:not([data-count="1"]) .hune-spaces-name:is(:hover, :focus-visible) .hune-spaces-arrow {
   display: block;
+}
+
+/* UX 10-1: icons only, after a change of space, its name and place for a
+   moment at the bottom left of the page card, on the page
+   (hune-spaces/index.ts places it). */
+:root[hune-theme] #hune-space-flash {
+  position: absolute;
+  z-index: 20;
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  background: var(--hune-panel);
+  color: var(--hune-text);
+  box-shadow: var(--shadow-2);
+  font: 500 var(--t-ui)/1.2 var(--hune-font);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: hune-space-flash-in var(--dur-fast) var(--hune-ease-soft);
+}
+
+:root[hune-theme] #hune-space-flash[hidden] {
+  display: none;
+}
+
+@keyframes hune-space-flash-in {
+  from { opacity: 0; }
+}
+
+/* UX 03-3: the spaces at the top of the space menu (icons only), each with
+   its colour's dot before its name. */
+#hune-spaces-menu .hune-spaces-pick > .menu-text::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 8px;
+  border-radius: 50%;
+  background: var(--dot, var(--hune-muted));
+  vertical-align: 1px;
 }
 
 /* RC12 (Thomas): the container's name next to the address: the space's
@@ -1237,6 +1323,80 @@
 
 #hune-space-card .hsc-own strong { font-weight: 600; }
 
+/* Editing: which cookies the space uses, said, not a choice (UX 14-5):
+   one line at the start of the buttons' row, the why in its tooltip. */
+#hune-space-card .hsc-own-read {
+  min-width: 0;
+  margin-inline-end: auto;
+  font-size: var(--t-sm);
+  color: var(--hune-muted);
+}
+
+#hune-space-card .hsc-own-read strong { font-weight: 600; }
+
+/* UX 14-1: "Signed in from Work · Open there", first in the list under a
+   sign-in field (hune-spaces/signin-ui.ts), "Don't offer for this site"
+   under it. The list's own rows follow, unchanged. */
+#hune-signin-offer {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 4px 0;
+  border-block-end: 1px solid var(--hune-line, var(--line));
+  font: 400 var(--t-ui)/var(--l-ui, 20px) var(--hune-font);
+}
+
+#hune-signin-offer button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+#hune-signin-offer .hune-signin-go {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: var(--r-sm);
+}
+
+#hune-signin-offer .hune-signin-go:is(:hover, [selected]) { background: var(--hune-hover); }
+
+#hune-signin-offer .hune-signin-dot {
+  width: 8px;
+  height: 8px;
+  margin-inline: 4px;
+  border-radius: 50%;
+  background: var(--dot, currentColor);
+  flex: none;
+}
+
+#hune-signin-offer .hune-signin-where { flex: 1; }
+
+#hune-signin-offer .hune-signin-open {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+#hune-signin-offer .hune-signin-never {
+  padding: 0 10px 6px 34px;
+  color: var(--hune-muted);
+  font-size: var(--t-xs);
+}
+
+#hune-signin-offer .hune-signin-never:is(:hover, [selected]) {
+  color: var(--hune-text);
+  text-decoration: underline;
+}
+
+#hune-signin-offer button:is(:focus-visible, [selected]) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
 #hune-space-card .hsc-hint {
   font-size: 12px;
   color: var(--hune-muted);
@@ -1351,18 +1511,21 @@
   list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='context-fill'%3E%3Cpath d='M2 6h2.4L8 3v10L4.4 10H2z'/%3E%3Cpath d='M10.5 6l4 4M14.5 6l-4 4' fill='none' stroke='context-fill' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") !important;
 }
 
-:root[hune-theme] #vertical-tabs .tabbrowser-tab[pending]:not([pinned]) .tab-icon-image {
+:root[hune-theme] #vertical-tabs .tabbrowser-tab[pending]:not([pinned], [hune-page]) .tab-icon-image {
   filter: grayscale(1);
   opacity: .5;
 }
 
-:root[hune-theme] #vertical-tabs .tabbrowser-tab[pending]:not([pinned]) .tab-label {
-  opacity: .62;
+:root[hune-theme] #vertical-tabs .tabbrowser-tab[pending]:not([pinned], [hune-page]) .tab-label {
+  /* 5.08:1 by day (.62 was 3.28:1), still quieter than an awake title. */
+  opacity: .8;
 }
 
 /* "Never sleep" (#223): a small dot in the day's sunset orange (violet at
    night) at the bottom right of the favicon, on a marked tab and on the tabs
-   of a marked folder. The sound badge keeps the top right. */
+   of a marked folder. The sound badge keeps the top right. The orange is the
+   focus rings' deeper one: --hune-dusk was 2.46:1 on the frame by day, under
+   the 3:1 a sign that carries a state needs. */
 :root[hune-theme] #vertical-tabs :is(.tabbrowser-tab[hune-never-sleep], tab-group[hune-never-sleep] > .tabbrowser-tab):not([pinned]) .tab-icon-stack {
   position: relative;
 }
@@ -1376,7 +1539,7 @@
   border: 1.5px solid transparent;
   border-radius: 50%;
   background:
-    linear-gradient(var(--hune-dusk), var(--hune-dusk)) padding-box,
+    linear-gradient(var(--focus), var(--focus)) padding-box,
     var(--hune-frame);
   pointer-events: none;
 }
@@ -1386,7 +1549,7 @@
    frame-coloured box. */
 :root[hune-theme] #vertical-tabs :is(.tabbrowser-tab[hune-never-sleep], tab-group[hune-never-sleep] > .tabbrowser-tab)[selected]:not([pinned]) .tab-icon-stack::after {
   background:
-    linear-gradient(var(--hune-dusk), var(--hune-dusk)) padding-box,
+    linear-gradient(var(--focus), var(--focus)) padding-box,
     linear-gradient(var(--hune-tab-active), var(--hune-tab-active)),
     var(--hune-frame);
 }
@@ -1576,7 +1739,7 @@
   max-width: 280px;
 }
 
-#hune-layout-menu .hune-layout-head {
+:is(#hune-layout-menu, #hune-spaces-menu) .hune-layout-head {
   min-height: var(--hune-menu-head) !important;
   padding-block: var(--s-1) 0 !important;
   padding-inline: var(--s-2) !important;
@@ -1588,7 +1751,7 @@
   opacity: 1 !important;
 }
 
-#hune-layout-menu .hune-layout-head > :is(.menu-icon, .menu-accel) {
+:is(#hune-layout-menu, #hune-spaces-menu) .hune-layout-head > :is(.menu-icon, .menu-accel) {
   display: none !important;
 }
 

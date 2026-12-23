@@ -3533,3 +3533,96 @@ while it happens. Decisions in `docs/auto-update.md`.
 ## 2026-12-21 15:18 — release: 1.0.3
 
 - `deno task release`: hune/version.json 1.0.3, CHANGELOG.md, tag `v1.0.3` (first rollout 100 %).
+
+## 2026-12-22 — Floorp v12.21.6 (#173), branch `upstream/floorp-12.21.6-104`
+
+- **Signal**: `hune/upstream.ts status` on `main` (1.0.3, exit 10): Floorp
+  v12.21.5 pinned, v12.21.6 latest; runtime daily-1237 (Firefox 162.0.1),
+  newest Floorp-Runtime daily-1246, not locked by Floorp; Firefox latest
+  162.0.2.
+- **162.0.2: no MFSA.** Mozilla's known vulnerabilities page for Firefox
+  (read 2026-12-22) lists nothing after MFSA 2026-142 (fixed in 162.0.1):
+  162.0.2 is a stability release. Nothing to ship for it; no Floorp runtime
+  carries it (the Windows `application.ini` of daily-1244 and daily-1246,
+  the newest builds with one, both say 162.0.1), and Hune does not relock ahead of a Floorp release
+  (`docs/upstream.md`, "Check", step 1). #173 stays open until one does.
+- **Floorp v12.21.6** (commit `826d753e`, equal to `git ls-remote`) locks
+  daily-1240 (Firefox 162.0.1, build 20261216170733): "Use the verified PGO
+  build of Firefox 162.0.1" (Floorp pull request 3337), so the PGO that
+  daily-1237 lacked is back. Same Firefox as 1.0.3, so the language packs
+  stay 162.0.1.
+- Redone from `main` (draft pull request #222, 40 commits behind, closed):
+  `update v12.21.6 --write`: take 130, delete 2, merged 4, conflict 5.
+  - `floorp-runtime.lock.json`, `tools/src/runtime_lock.test.ts`: Floorp's
+    files byte for byte (`git diff --no-index` empty); the `TOUCHED.md` row
+    for the early relock is gone.
+  - `bridge/startup/src/about-preferences.ts`: Floorp's structure (listeners
+    removed on unload), Hune's handler `applyFloorpStartWarningTexts`.
+  - `NoranekoStartup.sys.mts`: Hune's empty `RELEASE_NOTES_URL` kept,
+    Floorp's `releaseNotesUrl` import dropped.
+  - `FloorpRemoteNotificationService.sys.mts`: Hune's feed URL and cache
+    file kept, the `notificationFeedUrl` import dropped. Floorp's
+    snapshot-channel history pref is renamed by a new prefix
+    (`floorp.notifications.history.v2`); `floorp.desktop` (a Linux template
+    name) joins the kept file names (`rename.json`).
+  - New Floorp host test `tools/src/channel_machine_versions.test.ts`
+    imports the update checker, whose `update.xml` path Hune keeps for dev
+    builds only (`import.meta.env.MODE`): 7 tests failed under Deno (no
+    `import.meta.env`). It now loads the module with `MODE` set to
+    `"development"`, as tsdown's define does in a dev build; assertions
+    unchanged (`TOUCHED.md`).
+- Taken as Floorp wrote them, never run by Hune's CI (no root workflow,
+  `hune/` script or task names them): Floorp's Daylight and Starlight
+  snapshot tooling (`gecko/.github/daylight/`, `gecko/.github/workflows/`,
+  which GitHub does not run from a subfolder, its patches and two signing
+  certificates), its stable promotion and release provenance tools, and
+  its Firefox product cohort (`tools/firefox-product-tests/`), which moved
+  to Daily Debug sources: `product-build-runtime.sh`, the runtime pin of
+  the cohort plan and its two pin tests are removed upstream. Hune's own
+  edit there stays the renamed pref `hune.notifications.enabled`.
+- Floorp's snapshot paths in the notification service and the release
+  notes guards never run: Hune's runtime is the `release` channel
+  (`MOZ_UPDATE_CHANNEL` of the packaged `AppConstants.sys.mjs`); written in
+  `TOUCHED.md`.
+- Local (Windows): `strings.ts --check` 0 visible names, `rename.ts
+  --check` clean, `hune/check.ts` all passed (Git Bash), `deno task
+  test:host` 645 passed. `package.ts --target windows`: runtime sha256 ok,
+  33 Floorp runtime patches checked, 10 `[hune] runtime fix` applied, none
+  skipped; stopped first on the residue ratchet (binaries 4844 > 4843, text
+  3415 > 3377), measured file by file against the installed 1.0.3 (build
+  paths in the PGO runtime, Floorp's workspace icon picker URLs and ids),
+  baseline raised with that reason (`docs/branding-residue.md`), then done,
+  140.0 MB. `session-smoke.ts` OK (0 console errors), `smoke.ts` OK,
+  `prefcheck.ts` 324 of 324 prefs applied.
+- `netlog.ts --headless`, 120 s on an empty profile: the same 8 hosts as
+  the installed 1.0.3 measured the same way (Remote Settings and its
+  attachments and signatures, push, `aus5`, OpenH264, `dl.hunebrowser.app`,
+  and `a.nel.cloudflare.com`, which is only named in a `report-to` header of
+  that update server's answer). No `updates.floorp.app`, no notifications
+  feed.
+
+## 2026-12-23 — Firefox and Floorp checked again for 1.0.4 (#173), branch `upstream/104-latest`
+
+- `hune/upstream.ts status` (exit 10): Floorp v12.21.6 pinned and latest;
+  runtime daily-1240 locked, newest daily-1246, the same commit `75ca0d64`
+  built again (Firefox 162.0.1); Firefox latest 162.0.2, no advisory. No
+  newer runtime to take: docs only. What is missing upstream, what Hune
+  lacks and how to check again: `docs/upstream.md`, "State on 2026-12-23".
+- Corrected above: the build of daily-1240 is 20261216170733 (its lock and
+  `application.ini`), not daily-1237's 20261216073925.
+
+## 2026-12-23 — Streamed uploads off, as in Firefox 162.0.2 (#173), branch `fix/104-streaming-upload`
+
+- Mozilla bug 2106544, reproduced on the installed 1.0.3 (Firefox 162.0.1)
+  with a hand-made extension that listens to `webRequest.onBeforeRequest`
+  with `requestBody`: a `fetch()` upload of a 1000-byte stream over HTTP/2
+  reaches the server with 0 bytes; without the extension, 1000; a body that
+  is not a stream, always 1000.
+- `dom.fetch.streaming_upload` is `false` in `hune/prefs/hune.js`, the
+  default Mozilla shipped in 162.0.2: a site that asks whether the browser
+  streams uploads is told no and sends the body whole. A site that does not
+  ask sends the text "[object ReadableStream]", as in Firefox 162.0.2.
+- QA `stream-upload` (`hune/qa-stream-upload.ts`): fails on 1.0.3 (0 bytes),
+  passes on the package of this branch (1000 bytes).
+- `hune/upstream_prefs_test.ts` fails once the lock is on Firefox 162.0.2
+  or later, until the pref is removed.

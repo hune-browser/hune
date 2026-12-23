@@ -5,6 +5,11 @@ State of the `gecko` branch for whoever picks it up next. Plan:
 milestone: `PROGRESS.md`. Windows checks for Thomas: `TESTER.md`.
 
 
+## Where it stands (2026-12-22, Floorp v12.21.6 for 1.0.4, #173)
+
+- **Floorp v12.21.6** on branch `upstream/floorp-12.21.6-104` (pull request, not merged): runtime daily-1240, Firefox 162.0.1 with PGO, the lock byte for byte Floorp's. Same Firefox as 1.0.3: not a security release. Details: `JOURNAL.md`, 2026-12-22.
+- **Firefox 162.0.2** (2026-12-21) has no Mozilla advisory: stability fixes only. **No Floorp runtime carries 162.0.2** (newest Floorp-Runtime build daily-1246, not locked by any Floorp release), so Hune stays on 162.0.1 and the 1.0.4 notes announce no security fix. #173 stays open until a Floorp release locks a 162.0.2 runtime.
+
 ## Where it stands (2026-12-16 night, Firefox 162.0.1, #173)
 
 - **Security signal**: Firefox 162.0.1 (MFSA 2026-142, 2026-12-15) fixes one bug rated high, CVE-2026-151049, an invalid pointer in layout (generated content, lists, counters), reachable from any web page. Hune 1.0.1 runs Firefox 162.0: affected.
@@ -409,7 +414,8 @@ Thomas: "not a stable v1". The interface is too busy and inconsistent, and
 Firefox's own pages are still visible. The core bugs he hit are fixed and merged
 into `gecko`: Ctrl+T and the new-tab button on a fresh profile, "Make default"
 opening Explorer, two tabs at first launch, the full-screen transition (now a
-1.5 s notice), videos pausing on space switch, floating player off by default.
+1.5 s notice; 2.5 s since #300, 2026-12-22), videos pausing on space switch,
+floating player off by default.
 Also merged today: the v1 verification (#49 worked around on the QA side), Q1 to
 Q5, the 4-shard visual CI (40 to 19 min), the visual finishing, and the redesign
 mock-ups with their plan.

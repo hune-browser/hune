@@ -158,7 +158,7 @@ export function renderMarkdown(
   return out.join("\n").trimEnd() + "\n";
 }
 
-function jsString(text: string): string {
+export function jsString(text: string): string {
   return `'${
     text.replaceAll("\\", "\\\\").replaceAll("'", "\\'").replace(
       /[\r\n]+/g,

@@ -7,6 +7,11 @@ export const LAUNCHER_ATTR = "hune-launcher";
 /** Off: Ctrl+T opens a plain new tab, as the "+" button does. */
 export const LAUNCHER_PREF = "hune.launcher.enabled";
 export const BACKDROP_ID = "hune-launcher-backdrop";
+export const HINT_ID = "hune-launcher-hint";
+/** The launcher's value when Ctrl+L opened it: a pick loads in this tab. */
+export const HERE = "here";
+/** Set by hune-theme/layout.ts while the address field is away (UX page 15). */
+export const FIELD_AWAY_ATTR = "hune-field-away";
 
 /** The parts of a key event the shortcut looks at. */
 export type KeyLike = {
@@ -16,3 +21,13 @@ export type KeyLike = {
   shiftKey?: boolean;
   altKey?: boolean;
 };
+
+/** How many recent links the empty launcher lists (the new tab's own is 5). */
+export const MAX_LINKS = 8;
+
+/** A row of Firefox's top sites, as the address bar reads it. */
+export interface LauncherLink {
+  url: string;
+  title?: string;
+  hostname?: string;
+}

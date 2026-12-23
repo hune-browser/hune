@@ -1,0 +1,744 @@
+{
+  "rounds": 5,
+  "idleSec": 10,
+  "rows": [
+    {
+      "browser": "Hune",
+      "level": "first",
+      "runs": [
+        {
+          "readyMs": 3399,
+          "firstPaintMs": null,
+          "restoredMs": 1590,
+          "usableMs": 3404,
+          "newTabMs": 88.85649999999805,
+          "newTabLinksMs": null,
+          "newTabWarmMs": 63.4,
+          "topSitesMs": 1.018000000000029,
+          "launcherMs": 9.965299999999843,
+          "urlbarFirstMs": 45.032500000001164,
+          "urlbarDoneMs": 92.41210000000137,
+          "urlbarMissMs": 74.1394999999975,
+          "paletteHistoryMs": 0.5939999999973224,
+          "paletteBookmarksMs": 0.5164000000004307,
+          "idleMB": 587.75,
+          "quitMs": 467,
+          "counts": {
+            "pages": 0,
+            "visits": 0,
+            "bookmarks": 0,
+            "stale": 0,
+            "tabs": 1,
+            "sleeping": 0,
+            "processes": 4
+          },
+          "files": {
+            "placesKB": 5120,
+            "placesWalKB": 0,
+            "faviconsKB": 5120,
+            "sessionKB": 1
+          }
+        },
+        {
+          "readyMs": 3384,
+          "firstPaintMs": null,
+          "restoredMs": 1632,
+          "usableMs": 3389,
+          "newTabMs": 88.36099999999897,
+          "newTabLinksMs": null,
+          "newTabWarmMs": 61.7,
+          "topSitesMs": 0.9457999999976892,
+          "launcherMs": 8.779300000001967,
+          "urlbarFirstMs": 42.688500000000204,
+          "urlbarDoneMs": 89.98319999999876,
+          "urlbarMissMs": 73.36330000000089,
+          "paletteHistoryMs": 0.42699999999967986,
+          "paletteBookmarksMs": 0.5992000000005646,
+          "idleMB": 590.94140625,
+          "quitMs": 471,
+          "counts": {
+            "pages": 0,
+            "visits": 0,
+            "bookmarks": 0,
+            "stale": 0,
+            "tabs": 1,
+            "sleeping": 0,
+            "processes": 4
+          },
+          "files": {
+            "placesKB": 5120,
+            "placesWalKB": 0,
+            "faviconsKB": 5120,
+            "sessionKB": 1
+          }
+        },
+        {
+          "readyMs": 3330,
+          "firstPaintMs": null,
+          "restoredMs": 1512,
+          "usableMs": 3338,
+          "newTabMs": 98.4341000000004,
+          "newTabLinksMs": null,
+          "newTabWarmMs": 66.7,
+          "topSitesMs": 1.0408000000024913,
+          "launcherMs": 9.030399999999645,
+          "urlbarFirstMs": 37.00230000000374,
+          "urlbarDoneMs": 85.4210000000021,
+          "urlbarMissMs": 74.03360000000248,
+          "paletteHistoryMs": 0.3992999999973108,
+          "paletteBookmarksMs": 0.4938000000001921,
+          "idleMB": 590.625,
+          "quitMs": 502,
+          "counts": {
+            "pages": 0,
+            "visits": 0,
+            "bookmarks": 0,
+            "stale": 0,
+            "tabs": 1,
+            "sleeping": 0,
+            "processes": 4
+          },
+          "files": {
+            "placesKB": 5120,
+            "placesWalKB": 0,
+            "faviconsKB": 5120,
+            "sessionKB": 1
+          }
+        },
+        {
+          "readyMs": 3382,
+          "firstPaintMs": null,
+          "restoredMs": 1571,
+          "usableMs": 3392,
+          "newTabMs": 86.1994999999988,
+          "newTabLinksMs": null,
+          "newTabWarmMs": 67.6,
+          "topSitesMs": 0.8130000000019209,
+          "launcherMs": 9.296000000002095,
+          "urlbarFirstMs": 42.826499999999214,
+          "urlbarDoneMs": 90.66960000000108,
+          "urlbarMissMs": 73.88220000000001,
+          "paletteHistoryMs": 0.41860000000087894,
+          "paletteBookmarksMs": 0.5399999999972351,
+          "idleMB": 590.8203125,
+          "quitMs": 472,
+          "counts": {
+            "pages": 0,
+            "visits": 0,
+            "bookmarks": 0,
+            "stale": 0,
+            "tabs": 1,
+            "sleeping": 0,
+            "processes": 4
+          },
+          "files": {
+            "placesKB": 5120,
+            "placesWalKB": 0,
+            "faviconsKB": 5120,
+            "sessionKB": 1
+          }
+        },
+        {
+          "readyMs": 3413,
+          "firstPaintMs": null,
+          "restoredMs": 1595,
+          "usableMs": 3428,
+          "newTabMs": 96.51790000000074,
+          "newTabLinksMs": null,
+          "newTabWarmMs": 69.1,
+          "topSitesMs": 0.8687000000027183,
+          "launcherMs": 8.795399999999063,
+          "urlbarFirstMs": 43.713800000001356,
+          "urlbarDoneMs": 90.73530000000028,
+          "urlbarMissMs": 74.32189999999537,
+          "paletteHistoryMs": 0.41010000000096625,
+          "paletteBookmarksMs": 0.5257000000019616,
+          "idleMB": 580.58203125,
+          "quitMs": 517,
+          "counts": {
+            "pages": 0,
+            "visits": 0,
+            "bookmarks": 0,
+            "stale": 0,
+            "tabs": 1,
+            "sleeping": 0,
+            "processes": 4
+          },
+          "files": {
+            "placesKB": 5120,
+            "placesWalKB": 0,
+            "faviconsKB": 5120,
+            "sessionKB": 1
+          }
+        }
+      ],
+      "counts": {
+        "pages": 0,
+        "visits": 0,
+        "bookmarks": 0,
+        "stale": 0,
+        "tabs": 1,
+        "sleeping": 0,
+        "processes": 4
+      },
+      "files": {
+        "placesKB": 5120,
+        "placesWalKB": 0,
+        "faviconsKB": 5120,
+        "sessionKB": 1
+      }
+    },
+    {
+      "browser": "Hune",
+      "level": "fresh",
+      "runs": [
+        {
+          "readyMs": 2045,
+          "firstPaintMs": null,
+          "restoredMs": 1195,
+          "usableMs": 2050,
+          "newTabMs": 76.78629999999976,
+          "newTabLinksMs": null,
+          "newTabWarmMs": 70.6,
+          "topSitesMs": 0.9909999999981665,
+          "launcherMs": 8.701499999999214,
+          "urlbarFirstMs": 41.317699999999604,
+          "urlbarDoneMs": 89.0073999999986,
+          "urlbarMissMs": 73.68289999999615,
+          "paletteHistoryMs": 0.5429999999978463,
+          "paletteBookmarksMs": 0.6427000000003318,
+          "idleMB": 531.63671875,
+          "quitMs": 249,
+          "counts": {
+            "pages": 0,
+            "visits": 0,
+            "bookmarks": 0,
+            "stale": 0,
+            "tabs": 1,
+            "sleeping": 0,
+            "processes": 4
+          },
+          "files": {
+            "placesKB": 5120,
+            "placesWalKB": 0,
+            "faviconsKB": 5120
+          }
+        },
+        {
+          "readyMs": 1917,
+          "firstPaintMs": null,
+          "restoredMs": 960,
+          "usableMs": 1938,
+          "newTabMs": 76.6388999999981,
+          "newTabLinksMs": null,
+          "newTabWarmMs": 69.5,
+          "topSitesMs": 0.8693999999995867,
+          "launcherMs": 8.696700000004057,
+          "urlbarFirstMs": 42.600399999999354,
+          "urlbarDoneMs": 90.03470000000016,
+          "urlbarMissMs": 73.69029999999839,
+          "paletteHistoryMs": 0.5375999999996566,
+          "paletteBookmarksMs": 0.522000000000844,
+          "idleMB": 528.5390625,
+          "quitMs": 243,
+          "counts": {
+            "pages": 0,
+            "visits": 0,
+            "bookmarks": 0,
+            "stale": 0,
+            "tabs": 1,
+            "sleeping": 0,
+            "processes": 4
+          },
+          "files": {
+            "placesKB": 5120,
+            "placesWalKB": 0,
+            "faviconsKB": 5120
+          }
+        },
+        {
+          "readyMs": 1846,
+          "firstPaintMs": null,
+          "restoredMs": 1081,
+          "usableMs": 1854,
+          "newTabMs": 75.91159999999945,
+          "newTabLinksMs": null,
+          "newTabWarmMs": 74.9,
+          "topSitesMs": 0.8836000000010245,
+          "launcherMs": 9.765400000000227,
+          "urlbarFirstMs": 42.78040000000328,
+          "urlbarDoneMs": 90.04030000000057,
+          "urlbarMissMs": 75.50389999999607,
+          "paletteHistoryMs": 0.6483000000007451,
+          "paletteBookmarksMs": 0.5686000000023341,
+          "idleMB": 526.8984375,
+          "quitMs": 205,
+          "counts": {
+            "pages": 0,
+            "visits": 0,
+            "bookmarks": 0,
+            "stale": 0,
+            "tabs": 1,
+            "sleeping": 0,
+            "processes": 4
+          },
+          "files": {
+            "placesKB": 5120,
+            "placesWalKB": 0,
+            "faviconsKB": 5120
+          }
+        },
+        {
+          "readyMs": 1972,
+          "firstPaintMs": null,
+          "restoredMs": 1089,
+          "usableMs": 1980,
+          "newTabMs": 81.89439999999922,
+          "newTabLinksMs": null,
+          "newTabWarmMs": 69.2,
+          "topSitesMs": 0.877199999998993,
+          "launcherMs": 9.65139999999883,
+          "urlbarFirstMs": 40.988499999999476,
+          "urlbarDoneMs": 88.65380000000005,
+          "urlbarMissMs": 73.43799999999828,
+          "paletteHistoryMs": 0.5972000000001572,
+          "paletteBookmarksMs": 0.8981999999996333,
+          "idleMB": 534.11328125,
+          "quitMs": 239,
+          "counts": {
+            "pages": 0,
+            "visits": 0,
+            "bookmarks": 0,
+            "stale": 0,
+            "tabs": 1,
+            "sleeping": 0,
+            "processes": 4
+          },
+          "files": {
+            "placesKB": 5120,
+            "placesWalKB": 0,
+            "faviconsKB": 5120
+          }
+        },
+        {
+          "readyMs": 1948,
+          "firstPaintMs": null,
+          "restoredMs": 1008,
+          "usableMs": 1952,
+          "newTabMs": 74.51559999999881,
+          "newTabLinksMs": null,
+          "newTabWarmMs": 68.9,
+          "topSitesMs": 0.8191999999980908,
+          "launcherMs": 9.0070999999989,
+          "urlbarFirstMs": 47.364400000002206,
+          "urlbarDoneMs": 91.88690000000133,
+          "urlbarMissMs": 72.88180000000284,
+          "paletteHistoryMs": 0.433099999998376,
+          "paletteBookmarksMs": 0.5040000000044529,
+          "idleMB": 530.97265625,
+          "quitMs": 191,
+          "counts": {
+            "pages": 0,
+            "visits": 0,
+            "bookmarks": 0,
+            "stale": 0,
+            "tabs": 1,
+            "sleeping": 0,
+            "processes": 4
+          },
+          "files": {
+            "placesKB": 5120,
+            "placesWalKB": 0,
+            "faviconsKB": 5120
+          }
+        }
+      ],
+      "counts": {
+        "pages": 0,
+        "visits": 0,
+        "bookmarks": 0,
+        "stale": 0,
+        "tabs": 1,
+        "sleeping": 0,
+        "processes": 4
+      },
+      "files": {
+        "placesKB": 5120,
+        "placesWalKB": 0,
+        "faviconsKB": 5120
+      }
+    },
+    {
+      "browser": "Firefox",
+      "level": "first",
+      "runs": [
+        {
+          "readyMs": 6914,
+          "firstPaintMs": null,
+          "restoredMs": 1129,
+          "usableMs": null,
+          "newTabMs": null,
+          "newTabLinksMs": null,
+          "newTabWarmMs": null,
+          "topSitesMs": null,
+          "launcherMs": null,
+          "urlbarFirstMs": 312.335699999996,
+          "urlbarDoneMs": 345.77440000000934,
+          "urlbarMissMs": 72.52370000000519,
+          "paletteHistoryMs": 0.4269999999960419,
+          "paletteBookmarksMs": 0.42990000000281725,
+          "idleMB": 500.55859375,
+          "quitMs": 465,
+          "counts": {
+            "pages": 4,
+            "visits": 0,
+            "bookmarks": 4,
+            "stale": 4,
+            "tabs": 1,
+            "sleeping": 0,
+            "processes": 1
+          },
+          "files": {
+            "placesKB": 5120,
+            "placesWalKB": 0,
+            "faviconsKB": 5120,
+            "sessionKB": 1
+          }
+        },
+        {
+          "readyMs": 2265,
+          "firstPaintMs": null,
+          "restoredMs": 1210,
+          "usableMs": 2269,
+          "newTabMs": null,
+          "newTabLinksMs": null,
+          "newTabWarmMs": null,
+          "topSitesMs": null,
+          "launcherMs": null,
+          "urlbarFirstMs": 39.88409999999567,
+          "urlbarDoneMs": 96.57819999999629,
+          "urlbarMissMs": 71.49550000000454,
+          "paletteHistoryMs": 0.5596000000077765,
+          "paletteBookmarksMs": 0.6528000000034808,
+          "idleMB": 523.16796875,
+          "quitMs": 513,
+          "counts": {
+            "pages": 4,
+            "visits": 0,
+            "bookmarks": 4,
+            "stale": 4,
+            "tabs": 1,
+            "sleeping": 0,
+            "processes": 6
+          },
+          "files": {
+            "placesKB": 5120,
+            "placesWalKB": 0,
+            "faviconsKB": 5120,
+            "sessionKB": 1
+          }
+        },
+        {
+          "readyMs": 6412,
+          "firstPaintMs": null,
+          "restoredMs": 3103,
+          "usableMs": 6419,
+          "newTabMs": null,
+          "newTabLinksMs": null,
+          "newTabWarmMs": null,
+          "topSitesMs": null,
+          "launcherMs": null,
+          "urlbarFirstMs": 38.379100000005565,
+          "urlbarDoneMs": 91.80370000000403,
+          "urlbarMissMs": 71.86670000000595,
+          "paletteHistoryMs": 0.4169000000038068,
+          "paletteBookmarksMs": 0.4262999999918975,
+          "idleMB": 497.76953125,
+          "quitMs": 497,
+          "counts": {
+            "pages": 4,
+            "visits": 0,
+            "bookmarks": 4,
+            "stale": 4,
+            "tabs": 1,
+            "sleeping": 0,
+            "processes": 6
+          },
+          "files": {
+            "placesKB": 5120,
+            "placesWalKB": 0,
+            "faviconsKB": 5120,
+            "sessionKB": 1
+          }
+        },
+        {
+          "readyMs": 2347,
+          "firstPaintMs": null,
+          "restoredMs": 1245,
+          "usableMs": 2352,
+          "newTabMs": null,
+          "newTabLinksMs": null,
+          "newTabWarmMs": null,
+          "topSitesMs": null,
+          "launcherMs": null,
+          "urlbarFirstMs": 37.204899999997,
+          "urlbarDoneMs": 90.25040000000445,
+          "urlbarMissMs": 71.25040000000445,
+          "paletteHistoryMs": 0.44219999999768334,
+          "paletteBookmarksMs": 0.6083999999973457,
+          "idleMB": 520.34375,
+          "quitMs": 564,
+          "counts": {
+            "pages": 4,
+            "visits": 0,
+            "bookmarks": 4,
+            "stale": 4,
+            "tabs": 1,
+            "sleeping": 0,
+            "processes": 6
+          },
+          "files": {
+            "placesKB": 5120,
+            "placesWalKB": 0,
+            "faviconsKB": 5120,
+            "sessionKB": 1
+          }
+        },
+        {
+          "readyMs": 2457,
+          "firstPaintMs": null,
+          "restoredMs": 1250,
+          "usableMs": 2462,
+          "newTabMs": null,
+          "newTabLinksMs": null,
+          "newTabWarmMs": null,
+          "topSitesMs": null,
+          "launcherMs": null,
+          "urlbarFirstMs": 36.615499999999884,
+          "urlbarDoneMs": 89.16399999999703,
+          "urlbarMissMs": 70.56920000000537,
+          "paletteHistoryMs": 0.35769999999320135,
+          "paletteBookmarksMs": 0.4503999999942607,
+          "idleMB": 526.09375,
+          "quitMs": 486,
+          "counts": {
+            "pages": 4,
+            "visits": 0,
+            "bookmarks": 4,
+            "stale": 4,
+            "tabs": 1,
+            "sleeping": 0,
+            "processes": 6
+          },
+          "files": {
+            "placesKB": 5120,
+            "placesWalKB": 0,
+            "faviconsKB": 5120,
+            "sessionKB": 1
+          }
+        }
+      ],
+      "counts": {
+        "pages": 4,
+        "visits": 0,
+        "bookmarks": 4,
+        "stale": 4,
+        "tabs": 1,
+        "sleeping": 0,
+        "processes": 6
+      },
+      "files": {
+        "placesKB": 5120,
+        "placesWalKB": 0,
+        "faviconsKB": 5120,
+        "sessionKB": 1
+      }
+    },
+    {
+      "browser": "Firefox",
+      "level": "fresh",
+      "runs": [
+        {
+          "readyMs": 1057,
+          "firstPaintMs": null,
+          "restoredMs": 576,
+          "usableMs": 1193,
+          "newTabMs": null,
+          "newTabLinksMs": null,
+          "newTabWarmMs": null,
+          "topSitesMs": null,
+          "launcherMs": null,
+          "urlbarFirstMs": 35.65610000000743,
+          "urlbarDoneMs": 88.18500000000495,
+          "urlbarMissMs": 71.97620000000461,
+          "paletteHistoryMs": 0.4323999999978696,
+          "paletteBookmarksMs": 0.36110000000189757,
+          "idleMB": 475.890625,
+          "quitMs": 199,
+          "counts": {
+            "pages": 4,
+            "visits": 0,
+            "bookmarks": 4,
+            "stale": 4,
+            "tabs": 1,
+            "sleeping": 0,
+            "processes": 6
+          },
+          "files": {
+            "placesKB": 5120,
+            "placesWalKB": 0,
+            "faviconsKB": 5120,
+            "sessionKB": 1
+          }
+        },
+        {
+          "readyMs": 999,
+          "firstPaintMs": null,
+          "restoredMs": 540,
+          "usableMs": 1007,
+          "newTabMs": null,
+          "newTabLinksMs": null,
+          "newTabWarmMs": null,
+          "topSitesMs": null,
+          "launcherMs": null,
+          "urlbarFirstMs": 42.57130000000325,
+          "urlbarDoneMs": 96.40869999999995,
+          "urlbarMissMs": 71.51909999999043,
+          "paletteHistoryMs": 0.5134000000034575,
+          "paletteBookmarksMs": 0.49179999999614665,
+          "idleMB": 491.8203125,
+          "quitMs": 860,
+          "counts": {
+            "pages": 4,
+            "visits": 0,
+            "bookmarks": 4,
+            "stale": 4,
+            "tabs": 1,
+            "sleeping": 0,
+            "processes": 6
+          },
+          "files": {
+            "placesKB": 5120,
+            "placesWalKB": 0,
+            "faviconsKB": 5120,
+            "sessionKB": 1
+          }
+        },
+        {
+          "readyMs": 1271,
+          "firstPaintMs": null,
+          "restoredMs": 532,
+          "usableMs": 1279,
+          "newTabMs": null,
+          "newTabLinksMs": null,
+          "newTabWarmMs": null,
+          "topSitesMs": null,
+          "launcherMs": null,
+          "urlbarFirstMs": 36.04030000000057,
+          "urlbarDoneMs": 88.11500000000524,
+          "urlbarMissMs": 70.85580000000482,
+          "paletteHistoryMs": 0.38280000000668224,
+          "paletteBookmarksMs": 0.3436999999976251,
+          "idleMB": 502.54296875,
+          "quitMs": 217,
+          "counts": {
+            "pages": 4,
+            "visits": 0,
+            "bookmarks": 4,
+            "stale": 4,
+            "tabs": 1,
+            "sleeping": 0,
+            "processes": 6
+          },
+          "files": {
+            "placesKB": 5120,
+            "placesWalKB": 0,
+            "faviconsKB": 5120,
+            "sessionKB": 1
+          }
+        },
+        {
+          "readyMs": 1415,
+          "firstPaintMs": null,
+          "restoredMs": 528,
+          "usableMs": 1455,
+          "newTabMs": null,
+          "newTabLinksMs": null,
+          "newTabWarmMs": null,
+          "topSitesMs": null,
+          "launcherMs": null,
+          "urlbarFirstMs": 36.69279999999708,
+          "urlbarDoneMs": 88.21379999999772,
+          "urlbarMissMs": 70.64270000000397,
+          "paletteHistoryMs": 0.40490000000136206,
+          "paletteBookmarksMs": 0.4161000000021886,
+          "idleMB": 478.05859375,
+          "quitMs": 199,
+          "counts": {
+            "pages": 4,
+            "visits": 0,
+            "bookmarks": 4,
+            "stale": 4,
+            "tabs": 1,
+            "sleeping": 0,
+            "processes": 6
+          },
+          "files": {
+            "placesKB": 5120,
+            "placesWalKB": 0,
+            "faviconsKB": 5120,
+            "sessionKB": 1
+          }
+        },
+        {
+          "readyMs": 1275,
+          "firstPaintMs": null,
+          "restoredMs": 512,
+          "usableMs": 1286,
+          "newTabMs": null,
+          "newTabLinksMs": null,
+          "newTabWarmMs": null,
+          "topSitesMs": null,
+          "launcherMs": null,
+          "urlbarFirstMs": 36.715400000000955,
+          "urlbarDoneMs": 91.37329999999929,
+          "urlbarMissMs": 70.98480000000563,
+          "paletteHistoryMs": 0.38919999999779975,
+          "paletteBookmarksMs": 0.3886999999958789,
+          "idleMB": 486.33984375,
+          "quitMs": 214,
+          "counts": {
+            "pages": 4,
+            "visits": 0,
+            "bookmarks": 4,
+            "stale": 4,
+            "tabs": 1,
+            "sleeping": 0,
+            "processes": 6
+          },
+          "files": {
+            "placesKB": 5120,
+            "placesWalKB": 0,
+            "faviconsKB": 5120,
+            "sessionKB": 1
+          }
+        }
+      ],
+      "counts": {
+        "pages": 4,
+        "visits": 0,
+        "bookmarks": 4,
+        "stale": 4,
+        "tabs": 1,
+        "sleeping": 0,
+        "processes": 6
+      },
+      "files": {
+        "placesKB": 5120,
+        "placesWalKB": 0,
+        "faviconsKB": 5120,
+        "sessionKB": 1
+      }
+    }
+  ]
+}

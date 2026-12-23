@@ -62,7 +62,13 @@ const PROBE = `
     out.at0 = read();
     await wait(delay + 300);
     out.after = read();
-    const c = box(chip);
+    // The drawn disc (UX 08-4): the button's box less the transparent
+    // border that widens its target and the 1 px ring inside it.
+    const cb = chip.getBoundingClientRect(), ccs = getComputedStyle(chip);
+    const bl = parseFloat(ccs.borderLeftWidth), bt = parseFloat(ccs.borderTopWidth);
+    const br = parseFloat(ccs.borderRightWidth), bb = parseFloat(ccs.borderBottomWidth);
+    const ring = bl || bt ? 1 : 0;
+    const c = [cb.left + bl + ring, cb.top + bt + ring, cb.width - bl - br - 2 * ring, cb.height - bt - bb - 2 * ring].map(Math.round);
     out.chip = c;
     out.corner = [c[0] - Math.round(tb.left), c[1] - Math.round(tb.top)];
     const stack = tab.querySelector(".tab-icon-stack");
@@ -159,7 +165,7 @@ const ROWBADGES_ON = `
     InspectorUtils.addPseudoClassLock(tab, ":hover");
     await wait(600);
     const abs = (el) => { const b = el.getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map(Math.round); };
-    const moonCs = getComputedStyle(tab.querySelector(".tab-content"), "::after");
+    const moonCs = getComputedStyle(tab.querySelector(".tab-icon-stack"), "::after");
     const content = tab.querySelector(".tab-content");
     const cb = abs(content);
     const sound = tab.querySelector(".tab-icon-overlay");
@@ -332,9 +338,9 @@ export async function checkTabCloseDelay(
         if (sound.after.visibility !== "visible") {
           bad("full list: the x never shows after the delay", sound);
         }
-        if (sound.after.margin !== "6px") {
+        if (sound.after.margin !== "8px") {
           bad(
-            `full list: the x's margin is ${sound.after.margin}, not 6px`,
+            `full list: the x's margin is ${sound.after.margin}, not 8px`,
             sound,
           );
         }
@@ -342,9 +348,9 @@ export async function checkTabCloseDelay(
         if (front.rest.visibility !== "visible") {
           bad("full list: the tab in front has no x at rest", front);
         }
-        if (front.after.margin !== "12px") {
+        if (front.after.margin !== "8px") {
           bad(
-            `full list: the front tab's margin is ${front.after.margin}, not 12px`,
+            `full list: the front tab's margin is ${front.after.margin}, not 8px (one inset on every row, #231)`,
             front,
           );
         }

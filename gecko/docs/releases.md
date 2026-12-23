@@ -194,7 +194,9 @@ an accent; good zip, wrong SHA-256, undeletable `.old`).
 Every failure (network, bad shape, bad signature, wrong size or SHA-256,
 unpack, swap) is one `[hune-update]` line in the browser console and shows
 nothing in the window, except a failure after the update card showed,
-which turns it into "Update stopped". `hune.update.enabled` = `false` turns it all off.
+which turns it into "Update stopped". `hune.update.enabled` = `false` turns off
+the check at launch; "Check" in Settings still asks and offers the release,
+downloaded only after "Download and update".
 Windows only for now; on Linux the updater only says so in the console.
 
 The release workflow fails if the tag's version differs from
@@ -227,7 +229,11 @@ release that has the same file), and the list
 `{ product, version, target, files: [{ path, size, sha256, compressed }] }`.
 The list is not signed on its own: it is a file of the signed manifest,
 so its size and SHA-256 are signed, and with them every file's SHA-256.
-The manifest fetched at each launch stays a few hundred bytes. The
+The manifest fetched at each launch holds the notes of every language and
+stays under 64 KiB: an installed Hune reads no further ("manifest is too
+large") and would never update, so `release.ts sign` writes it on one line and
+refuses a longer one (shorten the notes; `release_test.ts` checks the notes
+file of the next release). The
 workflow adds the list to the manifest, attaches it to the draft release,
 copies the zip and the manifest next to it and keeps `_dist/hune-updates/`
 as the artifact `hune-updates` (30 days): that folder is the server's
@@ -476,7 +482,14 @@ release when, since the previous release (`notes.ts securityReasons`):
    local copy of the update server (`hune/update-smoke.ts`: manifest,
    signature, download or changed files, restart, folder swapped, no
    leftover, "update installed", and the new Hune asks for the manifest
-   again and finds itself up to date); not for the first release. It adds the
+   again and finds itself up to date); not for the first release. That the
+   user's **profile** survives is checked earlier, by the QA checks `upgrade`
+   and `upgrade-variants` of every full Windows run (`hune/qa-upgrade.ts`):
+   the latest published release fills a profile (spaces and their cookies,
+   folders, split view, windows, settings, saved passwords, extension...) and
+   the new build must show every item of it, then after two more restarts.
+   By hand: `deno run -A hune/qa.ts --bin <new Hune folder> --old <previous
+   Hune folder> --only upgrade,upgrade-variants`. It adds the
    manifest to the draft, copies to the R2 bucket (`hune/release-upload.ts`)
    `packs/` (light builds), `updates/files/`, the list and the zip, the
    installer, zip, list and `SHA256SUMS` under `releases/<version>/`,
@@ -492,9 +505,15 @@ release when, since the previous release (`notes.ts securityReasons`):
    `files/<sha256>.gz` of the per-file list is there with its size, and
    that `SHA256SUMS` agrees. Red here: installs may fail to update; see
    "Rollback".
-5. **Site**: a pull request on the `site` branch adds the release on top
-   of the site's release notes (`site/content/roadmap.js`, `notes.ts
-   site`), to reword for people before merging.
+5. **Site**: after `verify`, a pull request on the `site` branch adds the
+   release on top of the site's "Every release" page (`releases.json`) and
+   its Changelog (`roadmap.js`), written by `hune/site-release.ts` from the
+   English `note:` lines of `gecko/docs/notes-<version>.md`, never from
+   commit subjects. A second run changes nothing (branch or entry already
+   there); the compare page is not touched. The pull request is merged by
+   hand; with the repository variable `SITE_AUTOMERGE=true` the job merges
+   it and then waits up to 15 minutes for `hunebrowser.app/releases` to
+   list the version, and fails with the branch to check if it does not.
 
 Nothing is published without such a tag. A re-run replaces its own draft
 and never touches a published release. The draft is made by a small Linux

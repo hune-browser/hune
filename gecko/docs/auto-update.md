@@ -65,8 +65,24 @@ on top and why.
 1. Launch, idle: one request for `hune-release.json` under
    `hune.update.baseUrl`. Not newer, refused, offline: nothing on screen
    (one console line).
-2. Newer and signed: the card appears with "Downloading". Only the files
-   that differ from the install folder are fetched (next section).
+2. Newer and signed: the card appears and asks first (state `offered`):
+   "Hune <v> is available", "Download it now. It installs when you
+   restart Hune.", with "Later" and "Download and update". Nothing but the
+   manifest has been fetched at this point (test: `update_check_test.ts`,
+   "#132"). A release whose signed `changes` has a `security` line reads
+   "Security update for Hune <v>" with the security wording instead. The
+   main menu button gets its dot and an entry "Update available, download
+   it" as soon as a release is offered; "Later" hides the card until the
+   next launch and the entry stays. Settings > General > Updates has
+   "Download updates without asking" (`hune.update.auto`, off by default):
+   on, the offer step is skipped and the download starts by itself; the yes
+   is kept per version (`hune.update.accepted`), so the staged files are
+   checked again at the next launch without asking a second time;
+   "Check for updates automatically" (`hune.update.enabled`) off checks
+   nothing by itself; "Check" then offers, and downloads only after the yes. The yes runs the whole check again (manifest, signature, order,
+   rollout): a release withdrawn since the offer is not installed, another
+   one is offered in its turn. Then the card says "Downloading", and only the
+   files that differ from the install folder are fetched (next section).
 3. Every file checked: the card says "ready". Nothing else happens. The
    update waits for the user, across launches if need be (the staged files
    are checked again at each launch).
@@ -162,7 +178,10 @@ keep a diff per pair of versions.
   The download requests only name content hashes. The staged rollout is
   drawn on the device and never sent.
 - Off switch: Settings, General, Updates, "Check for updates
-  automatically" (`hune.update.enabled`): no request at all.
+  automatically" (`hune.update.enabled`): no request by itself. The "Check"
+  button still asks; a newer release is offered with "Download and update",
+  nothing is downloaded before that yes (whatever `hune.update.auto` says),
+  and the setting stays off.
 - A build without a release key (`NONE-YET`) makes no request either.
 
 ## Checked

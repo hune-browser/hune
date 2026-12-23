@@ -13,14 +13,9 @@ spaces with their own colours, folders, a compact mode, day and night themes,
 and tracking blocked by default. It aims to be light, private, and good enough
 to be your main browser.
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/window-night.webp">
-    <img src="docs/media/window-day.webp" alt="The Hune window: a tab list on the left, the new tab page on the right" width="860">
-  </picture>
-</p>
+<p align="center"><a href="https://hunebrowser.app"><img src="docs/media/live-demo.webp" alt="The Hune window playing a loop: changing space, picking a colour, dragging a tab, finding an open page from the address bar, counting blocked trackers, tabs falling asleep, compact mode, then day turning to night" width="860"></a></p>
 
-<p align="center"><sub>The real browser, day and night, from the project's Windows test run.</sub></p>
+<p align="center"><sub>A recording of the interactive preview on <a href="https://hunebrowser.app">hunebrowser.app</a>. Sample sites and sample counts, not a measurement.</sub></p>
 
 ## Status
 
@@ -84,8 +79,9 @@ The full list is in [`gecko/FEATURES.md`](gecko/FEATURES.md).
   protection, "Forget this site". `hune://memory` shows what each tab and
   extension costs.
 - **Switching.** One-shot import of bookmarks, history, cookies, passwords and
-  open tabs from Firefox-family browsers, and of bookmarks, history and
-  passwords from Chromium browsers.
+  open tabs from Firefox-family browsers; from Arc and Zen (experimental) with
+  their spaces, pinned tabs and folders; from Chromium browsers, bookmarks and
+  history, and passwords through a CSV export (no cookies).
 - **Extensions and mods.** Firefox extensions run as they are. Mods (CSS for
   the interface or for sites) are managed in settings.
 - **Languages.** 12. Ten are machine drafts that need a native review.
@@ -132,7 +128,8 @@ faster and wins the JavaScript test; Zen is also faster on that test. Chrome
 and Edge use about a third of Hune's memory at idle and start nearly three
 times faster. On a brand new profile (another runner of the same run) Firefox
 uses slightly less memory than Hune (328 MB against 338 MB at idle). Hune
-1.0.0 runs Gecko 161, one version behind Firefox 162. The method, both tables
+1.0.0 runs Gecko 161, one version behind Firefox 162 (Hune 1.0.3 is built on
+Firefox 162.0.1). The method, both tables
 and what they do not show are on the
 [compare page](https://hunebrowser.app/compare) and in
 [`gecko/docs/bench-browsers.md`](gecko/docs/bench-browsers.md); the workflow

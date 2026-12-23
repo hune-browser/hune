@@ -51,6 +51,14 @@
   }
 
   const running = (d) => !d.stopped && !d.succeeded && !d.error && !d.canceled;
+  /** Takes a row off the list; "Undo" puts the same download back (6 s). */
+  const removeFromList = (d) => async () => {
+    await list.remove(d);
+    toast(t("Removed"), {
+      label: "Undo",
+      run: () => list.add(d).catch((e) => console.error("[HuneDownloads]", e)),
+    });
+  };
   const act = (fn) => async () => {
     try {
       await fn();
@@ -114,14 +122,14 @@
         acts.append(
           word("Open", "", () => d.launch()),
           ibtn("folder", "Show in folder", act(() => d.showContainingDirectory())),
-          ibtn("x", "Remove from the list", act(() => list.remove(d)), "xs"),
+          ibtn("x", "Remove from the list", act(removeFromList(d)), "xs"),
         );
         break;
       case "failed":
       case "canceled":
         acts.append(
           ibtn("reload", "Try again", act(() => d.start())),
-          ibtn("x", "Remove from the list", act(() => list.remove(d)), "xs"),
+          ibtn("x", "Remove from the list", act(removeFromList(d)), "xs"),
         );
         break;
       case "blocked":

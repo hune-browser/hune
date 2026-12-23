@@ -208,6 +208,9 @@ button.row.srow:hover { background: var(--hover); }
 .spaces { display: grid; gap: 2px; }
 .space-line { display: flex; align-items: center; gap: var(--s-3); min-height: var(--h-lg); }
 .space-line .space-name { flex: 1; font-weight: 500; }
+.signin-ignored { display: grid; gap: 2px; }
+.signin-site { display: flex; align-items: center; gap: var(--s-3); min-height: var(--h-lg); }
+.signin-site span { flex: 1; font-family: var(--font-mono); font-size: var(--t-sm); }
 .aliases { display: grid; gap: var(--s-2); }
 .alias-line { display: flex; align-items: center; gap: var(--s-3); }
 .alias-line span { flex: 1; }
@@ -270,6 +273,25 @@ button.row.srow:hover { background: var(--hover); }
 kbd { font: 500 var(--t-xs)/1 var(--font-mono); color: var(--muted); letter-spacing: .02em; }
 
 .about-line { font-family: var(--font-mono); font-size: 13px; color: var(--text-2); }
+
+/* "Restart to apply n settings": one line for every setting that applies at
+   the next start, at the bottom of the page. */
+.restart-bar {
+  position: fixed;
+  z-index: 40;
+  left: 50%;
+  bottom: var(--s-5);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-1) var(--s-1) var(--s-1) var(--s-4);
+  border-radius: var(--r-control);
+  background: var(--raised);
+  box-shadow: var(--shadow-2);
+  font: 400 var(--t-ui)/var(--l-ui) var(--font-sans);
+}
+.restart-bar[hidden] { display: none; }
 
 @media (max-width: 860px) {
   .set { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 24px 16px 64px; }

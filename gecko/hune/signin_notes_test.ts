@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: MPL-2.0
+//
+// The sign-in notes and the ignored sites go with what the user clears
+// (hune-modules/HuneSigninNotes.sys.mjs), with no window open.
+
+import { assertEquals } from "@std/assert";
+import {
+  HuneSigninNotes,
+  IGNORED_PREF,
+  NOTES_PREF,
+} from "./chrome/modules/HuneSigninNotes.sys.mjs";
+
+const NOTES = [
+  { site: "a.example", space: "work", at: 1000 },
+  { site: "b.example", space: "work", at: 2000 },
+  { site: "127.0.0.1", space: "perso", at: 3000 },
+];
+
+/** The sites left in each list after `topic`, started with no window. */
+function after(topic: string, data: string | null, offer = true) {
+  const prefs = new Map<string, string>([
+    [NOTES_PREF, JSON.stringify(NOTES)],
+    [IGNORED_PREF, JSON.stringify(["a.example", "c.example"])],
+  ]);
+  const observers = new Map<string, typeof HuneSigninNotes>();
+  (globalThis as unknown as { Services: unknown }).Services = {
+    prefs: {
+      getStringPref: (p: string, d: string) => prefs.get(p) ?? d,
+      setStringPref: (p: string, v: string) => prefs.set(p, v),
+      clearUserPref: (p: string) => prefs.delete(p),
+      getBoolPref: () => offer,
+      addObserver: (_p: string, o: typeof HuneSigninNotes) =>
+        observers.set("nsPref:changed", o),
+    },
+    obs: {
+      addObserver: (o: typeof HuneSigninNotes, t: string) =>
+        observers.set(t, o),
+    },
+    eTLD: {
+      getBaseDomainFromHost: (h: string) => {
+        if (/^[\d.]+$/.test(h)) throw new Error("an address");
+        return h.split(".").slice(-2).join(".");
+      },
+    },
+  };
+  HuneSigninNotes.startup();
+  observers.get(topic)?.observe(null, topic, data);
+  const read = (p: string) => JSON.parse(prefs.get(p) ?? "null");
+  return {
+    notes: read(NOTES_PREF)?.map((n: { site: string }) => n.site) ?? null,
+    ignored: read(IGNORED_PREF),
+  };
+}
+
+const ALL = ["a.example", "b.example", "127.0.0.1"];
+const IGNORED = ["a.example", "c.example"];
+
+Deno.test("sign-in notes: all history cleared leaves nothing in the profile", () => {
+  assertEquals(after("browser:purge-session-history", null), {
+    notes: null,
+    ignored: null,
+  });
+});
+
+Deno.test("sign-in notes: history cleared since a time (microseconds)", () => {
+  assertEquals(after("browser:purge-session-history", "2000000"), {
+    notes: ["a.example"],
+    ignored: IGNORED,
+  });
+});
+
+Deno.test("sign-in notes: a site forgotten goes from both lists", () => {
+  assertEquals(
+    after("browser:purge-session-history-for-domain", "www.a.example"),
+    { notes: ["b.example", "127.0.0.1"], ignored: ["c.example"] },
+  );
+});
+
+Deno.test("sign-in notes: site data cleared takes the notes only", () => {
+  assertEquals(after("extension:purge-localStorage", null), {
+    notes: null,
+    ignored: IGNORED,
+  });
+  assertEquals(after("extension:purge-localStorage", "127.0.0.1"), {
+    notes: ["a.example", "b.example"],
+    ignored: IGNORED,
+  });
+});
+
+Deno.test("sign-in notes: the offer turned off takes the notes", () => {
+  assertEquals(after("nsPref:changed", null, false), {
+    notes: null,
+    ignored: IGNORED,
+  });
+  assertEquals(after("nsPref:changed", null).notes, ALL);
+});
+
+Deno.test("sign-in notes: the browser a form was sent from is known while the form is told, only then", () => {
+  const seen: unknown[] = [];
+  class LoginManagerParent {
+    constructor(public browsingContext: unknown) {}
+    receiveMessage(msg: { name: string }) {
+      seen.push([msg.name, HuneSigninNotes.sender]);
+      return msg.name;
+    }
+  }
+  (globalThis as unknown as { ChromeUtils: unknown }).ChromeUtils = {
+    importESModule: () => ({ LoginManagerParent }),
+  };
+  HuneSigninNotes.watchSender();
+  const page = new LoginManagerParent({ top: { embedderElement: "tab" } });
+  const gone = new LoginManagerParent(null);
+  const sent = { name: "PasswordManager:onFormSubmit" };
+  assertEquals(page.receiveMessage(sent), sent.name);
+  assertEquals(HuneSigninNotes.sender, null);
+  page.receiveMessage({ name: "PasswordManager:findLogins" });
+  gone.receiveMessage(sent);
+  assertEquals(seen, [
+    [sent.name, "tab"],
+    ["PasswordManager:findLogins", null],
+    [sent.name, null],
+  ]);
+});

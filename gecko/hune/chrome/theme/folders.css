@@ -90,6 +90,27 @@
   display: block;
 }
 
+/* UX 08-5: icons only, a folded folder says how many tabs it holds, a small
+   ink badge at the bottom right of its tile (RC6 B10 had no number there:
+   it was the full list's text, cut by the column). An open folder shows
+   its tabs: no badge. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) tab-group[hune-folder][collapsed]:not([hune-folder-away]) .hune-folder-count {
+  display: block;
+  /* The tile's right edge: the tab column cuts anything past it. */
+  inset: auto 4px 2px auto;
+  z-index: 2;
+  box-sizing: border-box;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: var(--hune-accent);
+  color: var(--hune-on-accent);
+  font: 600 9px/14px var(--font-mono);
+  text-align: center;
+  box-shadow: 0 0 0 1.5px var(--hune-frame);
+}
+
 /* RC11 (C1, Thomas: the open folder's box, the selected tab's brown plate
    in it and the orange bar beside it looked wrong): one look, open or
    folded. The folder is its own row (icon, name, chevron), its tabs sit a
@@ -596,6 +617,13 @@
   border-radius: var(--r-sm);
 }
 
+/* Hovered, the folder's row deepens its own tint (16 to 26 %): the grey
+   wash of the other rows was barely seen on a tinted plate. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder]:not([hune-folder-away]) > .tab-group-label-container:hover {
+  background-color: transparent;
+  background-image: linear-gradient(color-mix(in oklab, var(--hune-folder-ink) 26%, transparent), color-mix(in oklab, var(--hune-folder-ink) 26%, transparent));
+}
+
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] tab-group[hune-folder] > .tabbrowser-tab {
   margin-inline-start: 0 !important;
   padding-inline-start: var(--hune-folder-step) !important;
@@ -714,9 +742,10 @@
 }
 
 /* A sleeping tab keeps its icon, quieter, and says it sleeps with a small
-   moon: at the end of its row in the full list (where the close button
-   comes on hover), at the top right of the icon in icons only. */
-:root[hune-theme] #vertical-tabs .tabbrowser-tab:is([pending], [hune-closed]):not([pinned]) .tab-icon-image {
+   moon: a badge at the top right of the icon, in the full list and in icons
+   only, the sound badge's place and style (#231). Hune's own pages
+   (hune-page) never look asleep: hune-theme/sleeping-titles.ts. */
+:root[hune-theme] #vertical-tabs .tabbrowser-tab:is([pending]:not([hune-page]), [hune-closed]):not([pinned]) .tab-icon-image {
   display: block !important;
   visibility: visible !important;
   /* Quieter but readable: night lifts it so a grey icon keeps 3:1 on the
@@ -729,49 +758,18 @@
 /* RC10 (D4): a folder's tab closed by the user that Firefox could not
    unload (the new tab page) is drawn as the sleeping tabs are. */
 :root[hune-theme] #vertical-tabs .tabbrowser-tab[hune-closed]:not([pinned]) .tab-label {
-  opacity: .62;
+  opacity: .8;
 }
 
 :root[hune-theme] #vertical-tabs .tabbrowser-tab[pending]:not([pinned]) .tab-icon-pending {
   display: none !important;
 }
 
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] .tabbrowser-tab:is([pending], [hune-closed]):not([pinned]) .tab-content::after {
-  content: "";
-  position: absolute;
-  inset-inline-end: 10px;
-  top: calc(50% - 6.5px);
-  width: 13px;
-  height: 13px;
-  box-sizing: border-box;
-  border-radius: 50%;
-  /* The sound badge's disc, the moon inside. */
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='context-fill' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'/%3E%3C/svg%3E") center / 9px no-repeat, var(--hune-frame);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--hune-text) 10%, transparent);
-  -moz-context-properties: fill;
-  fill: var(--hune-text-2);
-  pointer-events: none;
-}
-
-/* RC13 (B7, Thomas: the close button hid the moon): hovered, the moon
-   steps left of the close button instead of going: both are flex items of
-   the row, the moon first, so neither covers the other and the title gives
-   up the room. */
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] .tabbrowser-tab:is([pending], [hune-closed]):not([pinned]):hover .tab-content::after {
-  position: static;
-  flex: none;
-  margin-inline: 4px 2px;
-}
-
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] .tabbrowser-tab:is([pending], [hune-closed]):not([pinned]):hover .tab-close-button {
-  order: 1;
-}
-
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:is([pending], [hune-closed]):not([pinned]) .tab-icon-stack {
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:is([pending]:not([hune-page]), [hune-closed]):not([pinned]) .tab-icon-stack {
   position: relative;
 }
 
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:is([pending], [hune-closed]):not([pinned]) .tab-icon-stack::after {
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:is([pending]:not([hune-page]), [hune-closed]):not([pinned]) .tab-icon-stack::after {
   content: "";
   position: absolute;
   top: -6px;
@@ -791,23 +789,28 @@
   z-index: 2;
 }
 
+/* The selected pill's colour laid over the frame, as under the sound badge. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] .tabbrowser-tab[selected]:is([pending]:not([hune-page]), [hune-closed]):not([pinned]) .tab-icon-stack::after {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='context-fill' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'/%3E%3C/svg%3E") center / 9px no-repeat, linear-gradient(var(--hune-tab-active), var(--hune-tab-active)), var(--hune-frame);
+}
+
 /* Asleep and making sound: the sound badge keeps the top right, the sleep
    badge drops to the bottom right, same size, so they never meet. */
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:is([pending], [hune-closed]):is([soundplaying], [muted], [activemedia-blocked]):not([pinned]) .tab-icon-stack::after {
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:is([pending]:not([hune-page]), [hune-closed]):is([soundplaying], [muted], [activemedia-blocked]):not([pinned]) .tab-icon-stack::after {
   top: auto;
   bottom: -6px;
 }
 
 /* RC13 (B7): hovered in icons only, the moon stays above the close button
    that takes the icon's place. */
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:is([pending], [hune-closed]):not([pinned]):hover .tab-icon-stack::after {
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:is([pending]:not([hune-page]), [hune-closed]):not([pinned]):hover .tab-icon-stack::after {
   z-index: 4;
 }
 
 /* Hovered, the tile's tint is the disc's own colour: the sleep badge steps
    one shade darker, as the sound badge does, so it stays a disc. */
 @media (hover: hover) {
-  :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:is([pending], [hune-closed]):not([pinned], [selected]):hover .tab-icon-stack::after {
+  :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:is([pending]:not([hune-page]), [hune-closed]):not([pinned], [selected]):hover .tab-icon-stack::after {
     background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='context-fill' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'/%3E%3C/svg%3E") center / 9px no-repeat, color-mix(in srgb, var(--hune-frame), var(--hune-text) 8%);
   }
 }
@@ -828,15 +831,24 @@
   display: flex !important;
   visibility: visible !important;
   position: absolute;
-  inset: 1px auto auto 1px;
+  /* UX 08-4: the disc and its ring are the padding box (13 px and 1 px
+     around it, where they were); a transparent border widens the target
+     outwards, never over the favicon: 5 px up, to the top of the tab's row,
+     and 1 px before it, to the row's edge (the tab's box cuts anything past
+     it). Each corner's radius is the border's width more than the disc's,
+     so the padding box stays round. Physical, like the place. */
+  inset: -5px auto auto -1px;
   margin: 0 !important;
-  padding: 1.5px !important;
+  padding: 2.5px !important;
   box-sizing: border-box;
-  width: 13px;
-  height: 13px;
+  width: 16px;
+  height: 20px;
   align-items: center;
   justify-content: center;
-  border-radius: 50%;
+  border: solid transparent !important;
+  border-width: 5px 0 0 1px !important;
+  border-radius: 8.5px 7.5px 7.5px 8.5px / 12.5px 12.5px 7.5px 7.5px !important;
+  background-clip: padding-box !important;
   background-color: color-mix(in srgb, var(--hune-frame), var(--hune-text) 8%) !important;
   /* The x is the button's list-style-image: Firefox's own background layers
      (a solid colour 10 px wide) would draw a rectangle behind it. */
@@ -846,19 +858,12 @@
   background-size: 8px !important;
   background-position: center !important;
   background-repeat: no-repeat !important;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--hune-text) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hune-text) 10%, transparent);
   -moz-context-properties: fill !important;
   fill: var(--hune-text) !important;
   opacity: 0;
   z-index: 6;
   transition: opacity 140ms var(--hune-ease-fade) !important;
-}
-
-/* A larger target than the 13 px it draws. */
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]) .tab-close-button::before {
-  content: "";
-  position: absolute;
-  inset: -3px;
 }
 
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned])[selected] .tab-close-button {
@@ -872,7 +877,7 @@
 
   :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]) .tab-close-button:hover {
     opacity: 1;
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--hune-text) 24%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hune-text) 24%, transparent);
   }
 }
 
@@ -880,6 +885,41 @@
   :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]) .tab-close-button {
     visibility: hidden !important;
   }
+}
+
+/* UX 08-3: icons only, a title that starts "(3)" (mail, chat) gives a small
+   ink badge at the bottom right of the favicon (hune-tabs/unread.ts). Thomas:
+   a number always sits at the bottom right, like the folder's count, whatever
+   else the tab shows; the never-sleep dot of that corner gives way (below).
+   Physical, like the other badges. Not on the tab in front, which you are
+   reading. */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab[hune-unread]:not([pinned], [selected]) .tab-icon-stack {
+  position: relative;
+}
+
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab[hune-unread]:not([pinned], [selected]) .tab-icon-stack::before {
+  content: var(--hune-unread);
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  z-index: 4;
+  box-sizing: border-box;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: var(--hune-accent);
+  color: var(--hune-on-accent);
+  font: 600 9px/14px var(--font-mono);
+  text-align: center;
+  box-shadow: 0 0 0 1.5px var(--hune-frame);
+  pointer-events: none;
+}
+
+/* The number takes the corner: a never-sleep tab with a count hides its dot
+   while the count shows (the tab's menu still says it never sleeps). */
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) :is(.tabbrowser-tab[hune-never-sleep], tab-group[hune-never-sleep] > .tabbrowser-tab)[hune-unread]:not([pinned], [selected], [pending], [hune-closed]) .tab-icon-stack::after {
+  display: none;
 }
 
 /* RC13 (B7, Thomas): the badges stay drawn above the close chip. */
@@ -922,13 +962,15 @@
 }
 
 /* A favicon too dark for the night sidebar (hune-tabs/icons.ts) sits on
-   the light plate of the new tab's shortcuts. */
+   the light plate of the new tab's shortcuts. #159: the plate is the icon's
+   own background plus a shadow spread by the pad, so the icon's box, and the
+   row around it, do not change: the icon stays centred and the title stays
+   where it was. The corner radius is the plate's, less the pad the shadow
+   adds back. */
 :root[hune-theme="night"] #vertical-tabs .tabbrowser-tab[hune-dark-icon] .tab-icon-image {
-  box-sizing: content-box;
-  padding: var(--icon-plate-pad, 2px);
-  margin: calc(-1 * var(--icon-plate-pad, 2px));
-  border-radius: var(--icon-plate-r, 5px);
+  border-radius: calc(var(--icon-plate-r, 5px) - var(--icon-plate-pad, 2px));
   background-color: var(--icon-plate, #F3EADF);
+  box-shadow: 0 0 0 var(--icon-plate-pad, 2px) var(--icon-plate, #F3EADF);
 }
 
 :root[hune-theme] #tab-preview-panel .tab-preview-thumbnail-container {
@@ -943,37 +985,45 @@
   font-size: var(--t-ui);
 }
 
-/* ------------------------------------------------------------ RC6: undo */
+/* ------------------------------------------------------------ the toast */
 
-/* "Closed - Undo" (hune-tabs/undo.ts): a small toast at the bottom right
-   of the page card, in the popups' surface, day and night. */
-#hune-undo-toast {
+/* The one place Hune confirms something (hune-theme/toast.ts: copy, tabs
+   closed, a download done, the zoom level): a message and at most one
+   button, centred at the bottom of the page card, in the menus' surface,
+   day and night. --hune-toast-x and -y are set from the card's box. */
+#hune-toast {
   position: fixed;
   z-index: var(--z-toast, 40);
-  inset-block-end: calc(var(--hune-gap, 8px) + var(--s-4));
-  inset-inline-end: calc(var(--hune-gap, 8px) + var(--s-4));
+  inset-block-end: var(--hune-toast-y, var(--s-5, 24px));
+  inset-inline-start: var(--hune-toast-x, 50%);
+  transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: var(--s-3);
+  max-width: min(480px, calc(100vw - 2 * var(--s-5, 24px)));
   min-height: var(--h-md);
   padding-block: var(--s-1);
-  padding-inline: var(--s-4) var(--s-1);
+  padding-inline: var(--s-4) var(--s-4);
   border-radius: var(--r-control);
   background: var(--hune-popup, var(--raised));
   box-shadow: var(--shadow-2);
   color: var(--hune-text);
   font: 400 var(--t-ui)/var(--l-ui, 20px) var(--hune-font);
-  animation: hune-undo-in var(--dur) var(--hune-ease-wind) both;
+  animation: hune-toast-in var(--dur) var(--hune-ease-wind) both;
 }
 
-#hune-undo-toast.closing {
-  animation: hune-undo-out var(--dur-fast) var(--hune-ease-soft) both;
+#hune-toast:has(> .hune-toast-button) {
+  padding-inline-end: var(--s-1);
 }
 
-@keyframes hune-undo-in { from { opacity: 0; transform: translateY(8px); } }
-@keyframes hune-undo-out { to { opacity: 0; transform: translateY(4px); } }
+#hune-toast.closing {
+  animation: hune-toast-out var(--dur-fast) var(--hune-ease-soft) both;
+}
 
-#hune-undo-toast .hune-undo-button {
+@keyframes hune-toast-in { from { opacity: 0; transform: translateX(-50%) translateY(8px); } }
+@keyframes hune-toast-out { to { opacity: 0; transform: translateX(-50%) translateY(4px); } }
+
+#hune-toast .hune-toast-button {
   appearance: none;
   height: var(--h-sm);
   padding: 0 var(--s-3);
@@ -984,18 +1034,18 @@
   font: 600 var(--t-ui)/1 var(--hune-font);
 }
 
-#hune-undo-toast .hune-undo-button:hover {
+#hune-toast .hune-toast-button:hover {
   background: var(--hune-hover);
 }
 
-#hune-undo-toast .hune-undo-button:focus-visible {
+#hune-toast .hune-toast-button:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #hune-undo-toast,
-  #hune-undo-toast.closing {
+  #hune-toast,
+  #hune-toast.closing {
     animation: none;
   }
 }

@@ -350,3 +350,45 @@ export function panelMenuEntries(
     for (const el of [newTab, newFolder, sep]) el.remove();
   };
 }
+
+/** The tab menu's "Copy link" entry (#104). */
+export const TAB_ITEM_COPY = "hune-tab-copy-link";
+
+export interface CopyMenuHooks {
+  /** The addresses of the tabs the menu is on. */
+  urls: () => string[];
+  copy: (text: string) => void;
+}
+
+/**
+ * "Copy link" in the tab menu: the address of the tab, or one per line for
+ * several. Returns the function that removes it.
+ */
+export function copyLinkTabMenu(
+  doc: Document,
+  hooks: CopyMenuHooks,
+): () => void {
+  const menu = doc.getElementById("tabContextMenu");
+  if (!menu) return () => {};
+  const entry = item(doc, TAB_ITEM_COPY, () => {
+    const urls = hooks.urls().filter(Boolean);
+    if (urls.length) hooks.copy(urls.join("\n"));
+  });
+  const onShowing = (e: Event) => {
+    if (e.target !== menu) return;
+    if (!entry.isConnected) {
+      const tcm = (doc.defaultView as unknown as {
+        TabContextMenu?: { _ensureMenuArranged?(m: Element): void };
+      }).TabContextMenu;
+      tcm?._ensureMenuArranged?.(menu);
+      menu.append(entry);
+    }
+    entry.setAttribute("label", tr("Copy link"));
+    entry.hidden = !hooks.urls().some(Boolean);
+  };
+  menu.addEventListener("popupshowing", onShowing);
+  return () => {
+    menu.removeEventListener("popupshowing", onShowing);
+    entry.remove();
+  };
+}

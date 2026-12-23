@@ -15,6 +15,7 @@ import {
 import { huneAboutPages } from "../../chrome/common/hune-pages/url.ts";
 import {
   FIRST_SIZE_PREF,
+  migrateTopbarMode,
   registerFirstPaint,
   seedWindowSize,
   syncChromeScheme,
@@ -93,6 +94,7 @@ try {
 // Hune: the saved compact choice on each window's root before its first
 // frame (#125).
 try {
+  migrateTopbarMode(Services.prefs);
   watchEarlyLayout(Services.ww, Services.prefs);
 } catch (error) {
   console.error("[Hune] early layout not watched:", error);
@@ -306,6 +308,7 @@ export function onFinalUIStartup(): void {
 }
 
 async function openReleaseNotesInRecentWindow(): Promise<void> {
+  if (RELEASE_NOTES_URL === null) return;
   const { SessionStore } = await ChromeUtils.importESModule(
     "moz-src:///browser/components/sessionstore/SessionStore.sys.mjs",
   );
@@ -385,6 +388,7 @@ async function openReleaseNotesInRecentWindow(): Promise<void> {
 }
 
 function showReleaseNotesChoice(): void {
+  if (RELEASE_NOTES_URL === null) return;
   if (
     !shouldShowReleaseNotesChoice(
       Services.prefs.getStringPref(RELEASE_NOTES_PREFS.audience, "existing"),

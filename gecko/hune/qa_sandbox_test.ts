@@ -194,6 +194,10 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
   "notes.ts": { '"git"': "git" },
   "omni.ts": { "cmd": "zip or tar" },
   "qa-affected.ts": { '"git"': "reads the diff and the history" },
+  "qa-import-history.ts": {
+    "Deno.execPath()":
+      "a second deno process that only holds a lock on a fixture database",
+  },
   "package.ts": { "cmd": "build tools", '"git"': "git" },
   "perfmon.ts": {
     '"powershell"':
@@ -202,6 +206,10 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
     '"taskkill"': "stops the bench browsers",
   },
   "prefcheck.ts": { '"deno"': "runs deno" },
+  "perf-endurance.ts": {
+    '"powershell"':
+      "reads the handle count of the bench browser's processes and the machine's load",
+  },
   "qa-packs.ts": { '"pwsh"': "lists loaded DLLs" },
   "qa-rc13.ts": {
     '"powershell"': "moves and clicks the cursor (user32), CI runner only",
@@ -239,11 +247,15 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
     "Deno.execPath()":
       "runs session-smoke.ts, which starts Hune through launchHune",
   },
+  "qa-stream-upload.ts": {
+    '"openssl"': "makes the certificate of the check's local HTTPS server",
+  },
   "qa-system.ts": { "Deno.execPath()": "runs prefcheck.ts" },
   "qa-update.ts": {
     "cmd": "robocopy and tar: copies the build, rewrites its omni.ja",
     '"powershell"': "stops the updated Hune of the scratch copy",
   },
+  "qa-upgrade.ts": { "tar": "unpacks the published release" },
   "qa-theme.ts": {
     '"powershell"':
       "reads the screen under the window, sets the CI runner's desktop colour",
@@ -258,7 +270,9 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
   "release-cut.ts": { "cmd": "git, gh and deno (`deno task release`)" },
   "release-upload.ts": { '"aws"': "uploads to the R2 bucket" },
   "residue.ts": { "unpacker()": "tar or unzip, opens omni.ja to count names" },
-  "update-smoke.ts": { '"taskkill"': "stops the updated Hune" },
+  "update-smoke.ts": {
+    '"powershell"': "stops the updated Hune of the scratch folder",
+  },
   "upstream.ts": { '"git"': "git" },
   "visual.ts": { '"powershell"': "screen capture" },
 };

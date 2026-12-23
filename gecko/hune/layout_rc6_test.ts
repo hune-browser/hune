@@ -116,22 +116,6 @@ Deno.test("C1 (RC10): the floating compact top bar comes out of the window's top
   assert(!css("tokens.css").includes("--hune-float-inset"));
 });
 
-Deno.test("G1: a hidden top bar keeps the Windows buttons in a strip", () => {
-  const top = css("topbar.css");
-  const hidden = '[hune-urlbar-position="sidebar"][hune-topbar-mode="hidden"]';
-  const rules = top.split("\n}").filter((r) => r.includes(hidden)).join("}");
-  assert(rules.includes("height: var(--hune-caption-strip) !important;"));
-  assert(!/opacity:\s*0/.test(rules), "never faded out");
-  assert(!rules.includes("position: fixed"), "in the strip, not over the page");
-  assert(
-    rules.includes(
-      "#nav-bar > .titlebar-buttonbox-container {\n  margin-inline-start: auto",
-    ),
-    "at the strip's end",
-  );
-  assert(css("tokens.css").includes("--hune-caption-strip: 32px;"));
-});
-
 Deno.test("B3: position, address bar and top bar wait in a Layout submenu", () => {
   const src = Deno.readTextFileSync(
     new URL(
@@ -166,11 +150,11 @@ Deno.test("B3: position, address bar and top bar wait in a Layout submenu", () =
 
 Deno.test("G1: the caption check walks every layout of the menu", () => {
   const combos = captionCombos();
-  // Address on top: 2 sides x 4 compact; in the sidebar: 3 top bars more.
-  assertEquals(combos.length, 8 + 24);
+  // Address on top: 2 sides x 4 compact; in the sidebar: 2 top bars more.
+  assertEquals(combos.length, 8 + 16);
   assert(
     combos.some((c) =>
-      c.urlbar === "sidebar" && c.topbar === "hidden" && c.compact === "off"
+      c.urlbar === "sidebar" && c.topbar === "reduced" && c.compact === "off"
     ),
   );
 });

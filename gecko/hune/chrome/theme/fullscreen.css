@@ -1,0 +1,86 @@
+/* The notice a site gets when it goes full screen ("<site> is now full
+   screen", the Exit button) and the pointer-lock one (#136). Firefox keeps
+   it against a page drawing a fake browser bar, so it stays; here it is a
+   card in Hune's language: the panel surface, a 16 px radius, a sand plate
+   with the full-screen glyph, a quiet button. It fades and slides 16 px in
+   and out in 140 ms (from 48 px down to 64 px). Firefox's script
+   (browser-fullScreenAndPointerLock.js) waits for `transitionend` to hide
+   the element, so a transition always runs on it, with reduced motion too
+   (a fade only). It sits at the top centre of the page, 64 px down, where a
+   video's controls are not. How long it stays is
+   full-screen-api.warning.timeout (prefs/hune.js). */
+
+:root[hune-theme] .pointerlockfswarning {
+  gap: 12px;
+  padding: 8px 8px 8px 10px;
+  border: none !important;
+  border-radius: var(--hune-r-tile);
+  background: var(--hune-panel) !important;
+  color: var(--hune-text) !important;
+  color-scheme: inherit;
+  box-shadow: 0 18px 48px var(--hune-card-shadow), 0 0 0 1px var(--hune-card-ring) !important;
+  font: 400 13px/1.35 var(--hune-font) !important;
+  opacity: 0;
+  translate: 0 48px;
+  transition: translate 140ms var(--hune-ease-fade), opacity 140ms var(--hune-ease-fade);
+
+  @starting-style {
+    opacity: 0;
+    translate: 0 48px;
+  }
+
+  /* Both attributes mean "shown"; Firefox's flush-to-the-top "ontop" would
+     hide this card's corners. */
+  &:is([onscreen], [ontop]) {
+    opacity: 1;
+    translate: 0 64px;
+  }
+}
+
+:root[hune-theme] .pointerlockfswarning::before {
+  content: "";
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  border-radius: 8px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='context-stroke' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5L9 7M2.5 13.5L7 9'/%3E%3C/svg%3E") center / 16px no-repeat, var(--hune-tint-sand) !important;
+  -moz-context-properties: stroke;
+  stroke: var(--hune-text);
+  fill: none;
+}
+
+:root[hune-theme] .pointerlockfswarning :is(.pointerlockfswarning-domain-text, .pointerlockfswarning-generic-text) {
+  margin: 0;
+}
+
+:root[hune-theme] .pointerlockfswarning-domain {
+  font-weight: 600;
+}
+
+:root[hune-theme] #fullscreen-exit-button {
+  height: 28px;
+  min-height: 0;
+  margin: 0 0 0 8px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--hune-text-2);
+  font: 500 13px/1 var(--hune-font);
+  cursor: pointer;
+}
+
+:root[hune-theme] #fullscreen-exit-button:hover {
+  background: var(--hune-hover);
+  color: var(--hune-text);
+}
+
+/* Reduced motion: a fade only. compact.css cuts every transition on the
+   window, which would stop `transitionend`; this rule is more specific. */
+@media (prefers-reduced-motion: reduce) {
+  :root[hune-theme] .pointerlockfswarning {
+    translate: 0 64px;
+    transition: opacity 140ms var(--hune-ease-fade) !important;
+  }
+}

@@ -47,7 +47,7 @@
   --h-md: 32px;   /* button, field, tab row, address bar */
   --h-lg: 40px;   /* large button, list row */
   --h-xl: 48px;   /* first-launch button */
-  --h-top: 44px;  /* top bar */
+  --h-top: 36px;  /* top bar */
   --h-item: 30px; /* menu item */
 
   /* Radii */
@@ -86,7 +86,7 @@
   --border: #E8D9C4;
   --text: #2B2118;
   --text-2: #4A3B2D;
-  --muted: #7A6A58;
+  --muted: #6A5B4B; /* 4.75:1 on the least favourable space tint */
 
   /* Tinted cards */
   --tint-sand: #F6E3C8; --tint-sand-ink: #7A5A36;
@@ -214,9 +214,6 @@
 /* agent G1 (RC6): window buttons, the compact top bar's card and the scrim
    behind modal cards. */
 :root {
-  /* With the address in the sidebar and the top bar hidden, the Windows
-     buttons keep a slim strip of their own above the page card. */
-  --hune-caption-strip: 32px;
   /* Behind the space card: the page under it reads as a hint, never as
      text or controls (day and night, with or without the blur). The
      frame's own alpha is replaced: a see-through space frame (Windows 11
@@ -233,8 +230,9 @@
   /* RC17 (Thomas: "a hair more room between things"): the space between
      two rows of the full sidebar, half above and half below each row; it
      was 2 px. The rows themselves (32 px pills) do not change, nor the
-     rows inside a folder's plate or a split card. */
-  --hune-row-space: 4px;
+     rows inside a folder's plate or a split card. UX 03-6 (Thomas: "a
+     little more space between the tabs"): 6 px. */
+  --hune-row-space: 6px;
 }
 
 :root[hune-theme="night"] {

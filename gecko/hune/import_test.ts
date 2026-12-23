@@ -26,9 +26,19 @@ import {
   arcUserDataCandidates,
   bestIcon,
   browserKeyOfProgId,
+  chooseJars,
+  chromiumAesKey,
+  chromiumCipher,
+  chromiumCookieValue,
   chromiumExtension,
   chromiumExtensionName,
   chromiumPasswordsViaCsv,
+  chromiumSameSite,
+  chromiumSchemeMap,
+  chromiumSessionTabs,
+  chromiumTabsOutcome,
+  chromiumTimeMs,
+  containerName,
   createIconTally,
   createPasswordStep,
   dataUrlOf,
@@ -64,27 +74,49 @@ import {
   isLoopbackHost,
   isPublicAddress,
   isPublicHost,
+  isSigninPermission,
+  jarKept,
   linkSpacesRows,
   mapArcSidebar,
   MAX_VISITS_PER_PAGE,
   mergeArcSeen,
   newArcSalt,
+  newestSessionFiles,
   normalizePasswordCsv,
   parseArcSidebar,
   parseIconLinks,
   rankSources,
   readBounded,
+  readSnss,
   RECENT_USE_DAYS,
   rowState,
   rowToUntick,
   sameSiteRedirect,
+  secondJars,
   skippedForSpaces,
+  snappyUncompress,
   sniffImage,
+  SNSS_MAX_BYTES,
+  SNSS_MAX_COMMANDS,
+  SNSS_MAX_FILES,
+  snssTabs,
+  storageOrigin,
+  storageValue,
+  storedJar,
   summarize,
+  toMs,
   topFolder,
   uniqueNames,
   unseenArcTabs,
 } from "./chrome/modules/HuneImportCore.mjs";
+import { MAX_TABS } from "./chrome/modules/HuneFirstRun.sys.mjs";
+import {
+  chromiumSession,
+  chromiumSessionTabs as expectedChromiumTabs,
+  GROUP,
+  OTHER_GROUP,
+  Snss,
+} from "./snss_fixture.ts";
 
 const NOW = Date.UTC(2026, 11, 5, 12);
 const DAY = 864e5;
@@ -2768,7 +2800,8 @@ Deno.test("import: every browser the importer can list has a capability entry, a
       `no capability entry for ${k}`,
     );
   }
-  // Chromium: bookmarks, history and a password file; no cookies, no open tabs.
+  // Chromium without a session file: bookmarks, history and a password
+  // file; no cookies, no open tabs.
   assertEquals(
     importCapabilities("chrome", ["bookmarks", "history", "passwords"], true),
     {
@@ -2777,9 +2810,26 @@ Deno.test("import: every browser the importer can list has a capability entry, a
       can: ["bookmarks", "history", "passwords"],
       cannot: ["tabs", "cookies"],
       csv: true,
-      notes: ["visits"],
+      notes: ["visits", "groups", "unnamedGroups", "lockedSignins"],
     },
   );
+  // With one, the open tabs come in, and only the cookies cannot.
+  const withTabs = importCapabilities("chrome", ["bookmarks", "tabs"], false);
+  assertEquals([withTabs.can, withTabs.cannot], [["bookmarks", "tabs"], [
+    "cookies",
+  ]]);
+  // What each browser keeps that Hune does not (#171): Edge's workspaces
+  // and collections, Vivaldi's workspaces and stacks, Opera's workspaces,
+  // Firefox's containers.
+  assert(IMPORT_CAPABILITIES["chromium-edge"].notes.includes("edgeWorkspaces"));
+  assert(IMPORT_CAPABILITIES.vivaldi.notes.includes("vivaldiWorkspaces"));
+  assert(IMPORT_CAPABILITIES.opera.notes.includes("operaWorkspaces"));
+  assert(IMPORT_CAPABILITIES["opera-gx"].notes.includes("operaWorkspaces"));
+  for (const k of ["firefox", "librewolf", "waterfox", "zen"] as const) {
+    assert(IMPORT_CAPABILITIES[k].notes.includes("containers"), k);
+  }
+  // Arc's tabs are its sidebar: no note about Chromium's tab groups.
+  assertEquals(IMPORT_CAPABILITIES.arc.notes, ["visits", "lockedSignins"]);
   // Arc: experimental, one level of folders.
   const arc = importCapabilities("arc", ["spaces", "history"], false);
   assertEquals([arc.experimental, arc.topFolders, arc.csv], [
@@ -2806,13 +2856,22 @@ Deno.test("import: every browser the importer can list has a capability entry, a
 Deno.test("import: the capability note strings are in every language", () => {
   const keys = [
     "Pages without visits are not imported.",
-    "Only valid cookies of the default container come in.",
+    "Sign-ins come in from every container; a second account of a site goes to a space with its own cookies.",
+    "Sign-ins the browser locks to itself stay behind: sign in again on those sites.",
     "The browser's own default bookmarks are not imported.",
     "Experimental.",
     "Can come in: {list}.",
     "Cannot come in: {list}.",
     "Passwords come in through a file you export from the browser.",
     "Folders keep only their top level.",
+    "Tab group colours and saved groups are not kept.",
+    "Tab groups without a name open as ordinary tabs.",
+    "Containers are not kept: their tabs open as ordinary tabs.",
+    "Workspaces and collections are not kept.",
+    "Workspaces and tab stacks are not kept.",
+    "Workspaces are not kept.",
+    "Nothing to import: no web page was open.",
+    "The browser encrypts its open tabs: they cannot be read.",
   ];
   for (
     const l of [
@@ -2886,4 +2945,618 @@ Deno.test("import: a passwords file with a byte-order mark or semicolons is put 
   );
   assertEquals(normalizePasswordCsv("").rows, 0);
   assertEquals(normalizePasswordCsv(undefined).changed, false);
+});
+
+// ------------------------------------------- Chromium session files (#171)
+
+const ok = (bytes: Uint8Array) => chromiumSessionTabs([{ bytes }], MAX_TABS);
+
+Deno.test("CA-01 chromium tabs: two windows, six open tabs, pinned, a collapsed group, a tab and a window closed: exactly the open tabs, in order, at the right address", () => {
+  const got = ok(chromiumSession());
+  assertEquals(got.status, "ok");
+  assertEquals(got.tabs, expectedChromiumTabs());
+  // The tab gone back in its history opens where it was, not forward.
+  assert(!got.tabs.some((t) => t.url.includes("forward")));
+  // Closed tab, closed window and pop-up left out.
+  for (const gone of ["closed-tab", "closed-window", "popup"]) {
+    assert(!got.tabs.some((t) => t.url.includes(gone)), gone);
+  }
+});
+
+Deno.test("CA-01 chromium tabs: a window without a type (not restored by Chromium) and a tab without an address are left out; a group without a name gives plain tabs", () => {
+  const bytes = new Snss()
+    .windowType(1)
+    .tab(1, 1, 0, "https://a.example/")
+    .tab(9, 2, 0, "https://no-type.example/")
+    .tabWindow(1, 3).tabIndex(3, 1)
+    .tab(1, 4, 2, "https://unnamed.example/").group(4, OTHER_GROUP)
+    .tab(1, 5, 3, "https://ungrouped.example/").group(5, GROUP).group(5, null)
+    .groupMeta(GROUP, "  Named  ")
+    .marker().bytes();
+  assertEquals(ok(bytes).tabs, [
+    {
+      url: "https://a.example/",
+      title: "https://a.example/",
+      pinned: false,
+      folder: "",
+    },
+    {
+      url: "https://unnamed.example/",
+      title: "https://unnamed.example/",
+      pinned: false,
+      folder: "",
+    },
+    {
+      url: "https://ungrouped.example/",
+      title: "https://ungrouped.example/",
+      pinned: false,
+      folder: "",
+    },
+  ]);
+});
+
+Deno.test("CA-02 chromium tabs: only http(s), ftp and file addresses; at most MAX_TABS", () => {
+  const urls = [
+    "https://web.example/",
+    "http://plain.example/",
+    "ftp://files.example/a.txt",
+    "file:///C:/Users/test/page.html",
+    "chrome://settings/",
+    "edge://favorites/",
+    "javascript:alert(1)",
+    "data:text/html,x",
+    "about:blank",
+    "chrome-extension://abc/page.html",
+  ];
+  const s = new Snss().windowType(1);
+  urls.forEach((u, i) => s.tab(1, i + 1, i, u, "T" + i));
+  assertEquals(ok(s.marker().bytes()).tabs.map((t) => t.url), urls.slice(0, 4));
+  const many = new Snss().windowType(1);
+  for (let i = 0; i < MAX_TABS + 5; i++) {
+    many.tab(1, i + 1, i, `https://m.example/${i}`);
+  }
+  const got = ok(many.marker().bytes()).tabs;
+  assertEquals(got.length, MAX_TABS);
+  assertEquals(got[MAX_TABS - 1].url, `https://m.example/${MAX_TABS - 1}`);
+  assertEquals(snssTabs(readSnss(many.marker().bytes()).commands, 3).length, 3);
+});
+
+Deno.test("CA-03 chromium tabs: a file cut anywhere never throws, and keeps the tabs read before the cut", () => {
+  const full = chromiumSession();
+  for (let n = 0; n <= full.length; n++) {
+    const got = ok(full.subarray(0, n));
+    assert(["ok", "unreadable"].includes(got.status), `${n}: ${got.status}`);
+    assert(got.tabs.length <= 6);
+  }
+  // Commands written after the marker and cut short (here the address of
+  // the last tab): the tabs before stay.
+  const s = new Snss().windowType(1).tab(1, 1, 0, "https://kept.example/")
+    .marker()
+    .tabWindow(1, 2).tabIndex(2, 1).nav(2, 0, "https://cut.example/");
+  const bytes = s.bytes();
+  const cut = ok(bytes.subarray(0, bytes.length - 3));
+  assertEquals([cut.status, cut.tabs.map((t) => t.url)], ["ok", [
+    "https://kept.example/",
+  ]]);
+  // Garbage in a command (a size past the end, a broken pickle) is skipped.
+  const broken = new Snss().windowType(1)
+    .command(6, new Uint8Array([0xff, 0xff, 0xff, 0x7f, 1, 2]))
+    .tab(1, 1, 0, "https://after.example/").marker().bytes();
+  assertEquals(ok(broken).tabs.map((t) => t.url), ["https://after.example/"]);
+  // Not arrays, not session files.
+  for (
+    const bad of [
+      undefined,
+      null,
+      "SNSS",
+      new Uint8Array(3),
+      new Uint8Array(64),
+    ]
+  ) {
+    assertEquals(
+      chromiumSessionTabs([{ bytes: bad as Uint8Array }], MAX_TABS).status,
+      "unreadable",
+    );
+  }
+  assertEquals(
+    chromiumSessionTabs(undefined as unknown as [], MAX_TABS).status,
+    "none",
+  );
+});
+
+Deno.test("CA-03 chromium tabs: only Session_ files are listed, newest first; Tabs_ and Apps_ never", () => {
+  const names = [
+    "Tabs_13399999999999999",
+    "Session_13300000000000001",
+    "Apps_13399999999999999",
+    "Session_13300000000000010",
+    "Session_13300000000000002.tmp",
+    "Session_",
+    "session_13300000000000011",
+    "Session_9",
+  ];
+  // Timestamps past 2^53 still sort right (BigInt).
+  assertEquals(newestSessionFiles(names), [
+    "Session_13300000000000010",
+    "Session_13300000000000001",
+    "Session_9",
+  ]);
+  const objects = newestSessionFiles([{ name: "Tabs_2" }, {
+    name: "Session_1",
+    x: 1,
+  }]);
+  assertEquals(objects, [{ name: "Session_1", x: 1 }]);
+  assertEquals(newestSessionFiles(undefined as unknown as []), []);
+  // import.js lists the folder through newestSessionFiles only, and reads
+  // nothing else of it.
+  const src = Deno.readTextFileSync(
+    new URL("./chrome/pages/import.js", import.meta.url),
+  );
+  assert(
+    src.includes("core.newestSessionFiles(all).slice(0, core.SNSS_MAX_FILES)"),
+  );
+  assert(
+    !/Tabs_|Apps_|"Current Session"|"Last Session"/.test(
+      src.replace(/\/\/.*$/gm, ""),
+    ),
+  );
+});
+
+Deno.test("CA-03 chromium tabs: the newest complete file decides; one without its marker is passed over, as Chromium does", () => {
+  const old = new Snss().windowType(1).tab(1, 1, 0, "https://old.example/")
+    .marker().bytes();
+  const half = new Snss().windowType(1).tab(1, 1, 0, "https://half.example/")
+    .bytes();
+  const fresh = new Snss().windowType(1).tab(1, 1, 0, "https://new.example/")
+    .marker().bytes();
+  const urls = (files: Array<{ bytes: Uint8Array | null }>) =>
+    chromiumSessionTabs(files, MAX_TABS).tabs.map((t) => t.url);
+  assertEquals(urls([{ bytes: fresh }, { bytes: old }]), [
+    "https://new.example/",
+  ]);
+  assertEquals(urls([{ bytes: half }, { bytes: old }]), [
+    "https://old.example/",
+  ]);
+  // The newest file could not be copied or is too large: an older one
+  // would bring back tabs closed since, so nothing is read.
+  assertEquals(
+    chromiumSessionTabs([{ bytes: null }, { bytes: old }], MAX_TABS).status,
+    "unreadable",
+  );
+  assertEquals(
+    chromiumSessionTabs([{ bytes: half }], MAX_TABS).status,
+    "unreadable",
+  );
+  // At most SNSS_MAX_FILES files are tried.
+  const files = [...Array(SNSS_MAX_FILES).fill({ bytes: half }), {
+    bytes: old,
+  }];
+  assertEquals(chromiumSessionTabs(files, MAX_TABS).status, "unreadable");
+});
+
+Deno.test("CA-04 chromium tabs: an encrypted session says so, an unreadable one too, never an import of 0", () => {
+  // command_storage_backend.cc reads 3 (clear) and 5 (encrypted with
+  // OSCrypt); 1, 2 and 4 it refuses, and so does Hune.
+  assertEquals(ok(new Snss(5).bytes()).status, "encrypted");
+  for (const version of [1, 2, 4, 6]) {
+    assertEquals(
+      ok(new Snss(version).bytes()).status,
+      "unreadable",
+      String(version),
+    );
+  }
+  assertEquals(
+    chromiumSessionTabs([{ encrypted: true }], MAX_TABS).status,
+    "encrypted",
+  );
+  // The newest file encrypted: an older clear one would bring closed tabs back.
+  const old = new Snss().windowType(1).tab(1, 1, 0, "https://old.example/")
+    .marker().bytes();
+  assertEquals(
+    chromiumSessionTabs([{ encrypted: true }, { bytes: old }], MAX_TABS).status,
+    "encrypted",
+  );
+  assertEquals(chromiumTabsOutcome("encrypted", 0, 0).row, "encrypted");
+  assertEquals(chromiumTabsOutcome("unreadable", 0, 0).row, "unreadable");
+  assertEquals(chromiumTabsOutcome("none", 0, 0).row, "unreadable");
+  assertEquals(chromiumTabsOutcome("ok", 0, 0).row, "nothing");
+  assertEquals(chromiumTabsOutcome("ok", 3, 0).row, "failed");
+  assertEquals(chromiumTabsOutcome("ok", 3, 3), { row: "done", count: 3 });
+  // The row of each outcome says what happened in words; "done" only with
+  // tabs opened.
+  const src = Deno.readTextFileSync(
+    new URL("./chrome/pages/import.js", import.meta.url),
+  );
+  const body = src.slice(
+    src.indexOf("async function chromiumTabs("),
+    src.indexOf("async function runChromium("),
+  );
+  assert(body.includes('report("tabs", true, outcome.count)'));
+  assert(
+    body.includes(
+      't("The browser encrypts its open tabs: they cannot be read.")',
+    ),
+  );
+  assert(body.includes('t("Nothing to import: no web page was open.")'));
+  assert(!/report\("tabs", true, 0\)/.test(body));
+});
+
+// CA-05 (copies removed, nothing logged) is a behaviour of the page's file
+// access: the Windows QA check import-chromium-tabs measures it (no
+// hune-import-* folder left after the import).
+
+Deno.test("chromium tabs: a history cut by Chromium (from the back, from the front past 50 entries, or in the middle) opens the right entry", () => {
+  const u = (p: string) => `https://${p}.example/`;
+  const one = (s: Snss) => ok(s.marker().bytes()).tabs.map((t) => t.url);
+  const navs = (s: Snss, n: number) => {
+    for (let i = 0; i < n; i++) s.nav(1, i, u("a" + i));
+    return s;
+  };
+  const base = () => new Snss().windowType(1).tabWindow(1, 1).tabIndex(1, 0);
+  // From the front: a0..a4, the oldest two dropped (a2..a4 now 0..2), a new
+  // page b at 3, then back one: a4, not the stale a2.
+  assertEquals(
+    one(
+      navs(base(), 5).selected(1, 4).prunedFromFront(1, 2)
+        .prunedFromBack(1, 3).nav(1, 3, u("b")).selected(1, 3).selected(1, 2),
+    ),
+    [u("a4")],
+  );
+  // From the back: a0..a2 on a2, the entries from 1 cut: the closest left
+  // is a0 (Chromium keeps the current index, then takes the last entry).
+  assertEquals(
+    one(navs(base(), 3).selected(1, 2).prunedFromBack(1, 1)),
+    [u("a0")],
+  );
+  // In the middle: a1 and a2 removed from a0..a4; a3 moves to 1.
+  assertEquals(
+    one(navs(base(), 5).selected(1, 4).pruned(1, 1, 2).selected(1, 1)),
+    [u("a3")],
+  );
+  // The current entry removed: the one before it.
+  assertEquals(
+    one(navs(base(), 5).selected(1, 2).pruned(1, 1, 3)),
+    [u("a0")],
+  );
+  // Commands Chromium refuses change nothing.
+  assertEquals(
+    one(
+      navs(base(), 3).selected(1, 2).prunedFromFront(1, 0).pruned(1, -1, 2)
+        .pruned(1, 0, 0),
+    ),
+    [u("a2")],
+  );
+});
+
+Deno.test("chromium tabs: memory stays bounded: unused commands are not kept, and a file with too many commands is not read", () => {
+  // Commands snssTabs never reads (21: last active time) are skipped.
+  const noise = new Snss().windowType(1).tab(1, 1, 0, "https://a.example/");
+  for (let i = 0; i < 1000; i++) noise.command(21, new Uint8Array(12));
+  const read = readSnss(noise.marker().bytes());
+  assertEquals([read.status, read.commands.length], ["ok", 5]);
+  const many = new Snss().windowType(1);
+  for (let i = 0; i < SNSS_MAX_COMMANDS; i++) many.tabIndex(1, i);
+  assertEquals(readSnss(many.marker().bytes()).status, "unreadable");
+  assert(SNSS_MAX_BYTES <= 16 * 1024 * 1024);
+});
+
+Deno.test("zen import (#171): an older Zen's spaces are read from the copy of its places.sqlite", () => {
+  const src = Deno.readTextFileSync(
+    new URL("./chrome/pages/import.js", import.meta.url),
+  );
+  // Offered with any session file, not only zen-sessions.jsonlz4.
+  assert(
+    src.includes('if (browser.key === "zen" && session) kinds.push("spaces");'),
+  );
+  // The table Zen's own migration reads, from the copy runGecko opens.
+  assert(
+    src.includes(
+      'db.execute("SELECT * FROM zen_workspaces ORDER BY created_at ASC")',
+    ),
+  );
+  assert(
+    src.includes("if (zenSpacesRow) placesSpaces = await zenPlacesSpaces(db);"),
+  );
+  assert(
+    src.includes(
+      "zenSpaces(await sessionFiles(profile.dir) ?? profile.session, win, containers, placesSpaces)",
+    ),
+  );
+  assert(
+    src.includes(
+      "firstRun.spacesFromSessions({ firefox, zen, places }, MAX_TABS)",
+    ),
+  );
+});
+
+Deno.test("qa-import-history: the three fixture states are what they claim (#76)", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const { buildHistory, FIXTURE_PAGES } = await import(
+    "./qa-import-history.ts"
+  );
+  const count = (file: string, immutable: boolean) => {
+    const url = "file:" + file.replaceAll("\\", "/") +
+      (immutable ? "?immutable=1" : "");
+    const db = new DatabaseSync(url, { readOnly: true });
+    try {
+      return Number(
+        (db.prepare("SELECT count(*) AS n FROM urls").get() as { n: number }).n,
+      );
+    } finally {
+      db.close();
+    }
+  };
+  const root = Deno.makeTempDirSync({ prefix: "hune-history-test-" });
+  const built: Awaited<ReturnType<typeof buildHistory>>[] = [];
+  try {
+    for (const kind of ["journal", "wal", "locked"] as const) {
+      const sub = path.join(root, kind);
+      const b = await buildHistory(sub, kind);
+      built.push(b);
+      const file = path.join(b.dir, "History");
+      assertEquals(count(file, true), kind === "wal" ? 0 : FIXTURE_PAGES, kind);
+      if (kind === "wal") {
+        assert(
+          Deno.statSync(file + "-wal").size > 0,
+          "the rows are in History-wal",
+        );
+        assertEquals(
+          count(file, false),
+          FIXTURE_PAGES,
+          "a reader that reads the WAL sees them",
+        );
+      }
+      if (kind === "locked") {
+        const other = new DatabaseSync(file, { timeout: 0 });
+        let busy = false;
+        try {
+          other.exec("INSERT INTO meta(key, value) VALUES ('x', 'y')");
+        } catch {
+          busy = true;
+        } finally {
+          other.close();
+        }
+        assert(busy, "another process holds the lock");
+      }
+    }
+  } finally {
+    for (const b of built) await b.release();
+    try {
+      Deno.removeSync(root, { recursive: true });
+    } catch { /* a handle may linger on Windows */ }
+  }
+});
+
+// #174: the sign-ins of a Firefox-family profile.
+Deno.test("import: stored origin attributes give a container and a partition, or nothing", () => {
+  assertEquals(storedJar({ userContextId: 0, partitionKey: "" }), {
+    jar: 0,
+    partitionKey: "",
+  });
+  assertEquals(storedJar({ userContextId: 2 }), { jar: 2, partitionKey: "" });
+  assertEquals(
+    storedJar({ userContextId: 0, partitionKey: "(https,example.com)" }),
+    { jar: 0, partitionKey: "(https,example.com)" },
+  );
+  // A private window's, first-party isolation's: Hune never holds them.
+  assertEquals(storedJar({ privateBrowsingId: 1 }), null);
+  assertEquals(storedJar({ firstPartyDomain: "example.com" }), null);
+  assertEquals(storedJar({ userContextId: -1 }), null);
+  assertEquals(storedJar(null as unknown as object), null);
+});
+
+Deno.test("import: one container per site, the default one first, else the one used last", () => {
+  const chosen = chooseJars([
+    // In both: the default container wins, whatever was used last.
+    { site: "both.example", jar: 0, last: 1 },
+    { site: "both.example", jar: 2, last: 9 },
+    // Only in containers: the one used last.
+    { site: "work.example", jar: 2, last: 5 },
+    { site: "work.example", jar: 3, last: 7 },
+    { site: "work.example", jar: 2, last: 6 },
+    // Embedded in the default container, signed in in a container: the
+    // partitioned cookie does not hide the sign-in.
+    { site: "video.example", jar: 0, partitioned: true, last: 9 },
+    { site: "video.example", jar: 4, last: 1 },
+    // Only partitioned: nothing chosen, the default container stays.
+    { site: "embed.example", jar: 2, partitioned: true, last: 3 },
+  ]);
+  // The containers with a second account (#332): "both" in 2, "work" in 2;
+  // an embed's partitioned cookie is no account.
+  assertEquals(
+    secondJars([
+      { site: "both.example", jar: 0 },
+      { site: "both.example", jar: 2 },
+      { site: "work.example", jar: 2 },
+      { site: "work.example", jar: 3 },
+      { site: "both.example", jar: 5, partitioned: true },
+    ], chosen),
+    [2],
+  );
+  assertEquals(secondJars([{ site: "work.example", jar: 3 }], chosen), []);
+  assertEquals(chosen.get("both.example"), 0);
+  assertEquals(chosen.get("work.example"), 3);
+  assertEquals(chosen.get("video.example"), 4);
+  assertEquals(chosen.has("embed.example"), false);
+  assert(jarKept(chosen, "both.example", 0));
+  assert(!jarKept(chosen, "both.example", 2));
+  assert(jarKept(chosen, "video.example", 4));
+  assert(!jarKept(chosen, "video.example", 0));
+  assert(jarKept(chosen, "embed.example", 0));
+  assert(!jarKept(chosen, "embed.example", 2));
+  // A visit without an account in the default container (cookies the page
+  // reads) does not hide a sign-in kept in a container.
+  const anonymous = { site: "s", jar: 0, last: 9 };
+  const signedIn = { site: "s", jar: 2, last: 1, httpOnly: true };
+  assertEquals(chooseJars([anonymous, signedIn]).get("s"), 2);
+  assertEquals(
+    chooseJars([anonymous, { site: "s", jar: 3, last: 5 }, signedIn]).get("s"),
+    2,
+    "not a container without a sign-in either",
+  );
+  // The default container stays when it may hold a sign-in itself.
+  assertEquals(
+    chooseJars([{ ...anonymous, httpOnly: true }, signedIn]).get("s"),
+    0,
+  );
+  assertEquals(
+    chooseJars([anonymous, { site: "s", jar: 0, storage: true }, signedIn])
+      .get("s"),
+    0,
+    "a sign-in kept in local storage",
+  );
+  // A tie goes to the lower container.
+  assertEquals(
+    chooseJars([{ site: "t", jar: 5, last: 1 }, { site: "t", jar: 3, last: 1 }])
+      .get("t"),
+    3,
+  );
+});
+
+Deno.test("import: times in microseconds or milliseconds", () => {
+  assertEquals(toMs(1_765_000_000_000_000), 1_765_000_000_000);
+  assertEquals(toMs(1_765_000_000_000), 1_765_000_000_000);
+  assertEquals(toMs(null), 0);
+});
+
+Deno.test("import: the origin of a storage folder", () => {
+  assertEquals(storageOrigin("https+++www.example.com"), {
+    origin: "https://www.example.com",
+    suffix: "",
+  });
+  assertEquals(storageOrigin("http+++qa.test+8080^userContextId=2"), {
+    origin: "http://qa.test:8080",
+    suffix: "^userContextId=2",
+  });
+  assertEquals(
+    storageOrigin("https+++a.example^partitionKey=%28https%2Cb.example%29")
+      ?.suffix,
+    "^partitionKey=%28https%2Cb.example%29",
+  );
+  for (
+    const other of [
+      "file++++C++x",
+      "moz-extension+++abc",
+      "http+++[++1]+80",
+      "chrome",
+    ]
+  ) {
+    assertEquals(storageOrigin(other), null, other);
+  }
+});
+
+Deno.test("import: local storage values, plain or Snappy-compressed", () => {
+  // "abc" then a copy of 9 bytes 3 back: "abcabcabcabc".
+  const packed = Uint8Array.of(0x0c, 0x08, 0x61, 0x62, 0x63, 0x15, 0x03);
+  assertEquals(
+    new TextDecoder().decode(snappyUncompress(packed)),
+    "abcabcabcabc",
+  );
+  assertEquals(storageValue(packed, 1), "abcabcabcabc");
+  assertEquals(storageValue(new TextEncoder().encode("jeton é"), 0), "jeton é");
+  assertEquals(storageValue([0x6f, 0x6b], 0), "ok");
+  assertEquals(storageValue("older text column", 0), "older text column");
+  // conversion_type 0: UTF-16 code units, for a text with no UTF-8 form.
+  const units = () => Uint8Array.of(0x61, 0, 0, 0xd8, 0x62, 0);
+  assertEquals(storageValue(units(), 0, 0), "a\ud800b");
+  assertEquals(
+    storageValue(Uint8Array.of(6, 5 << 2, ...units()), 1, 0),
+    "a\ud800b",
+    "compressed too",
+  );
+  // The bytes are wiped, the row's and the uncompressed ones.
+  const row = [0x6f, 0x6b];
+  const typed = new TextEncoder().encode("secret");
+  storageValue(row, 0);
+  storageValue(typed, 0);
+  assertEquals([...row, ...typed].some(Boolean), false);
+  // A literal of 61 bytes takes one more length byte.
+  const long = "y".repeat(61);
+  const lit = Uint8Array.of(61, 60 << 2, 60, ...new TextEncoder().encode(long));
+  assertEquals(storageValue(lit, 1), long);
+  let threw = false;
+  try {
+    snappyUncompress(Uint8Array.of(0x05, 0x05, 0x09));
+  } catch {
+    threw = true;
+  }
+  assert(threw, "a copy before any byte is refused");
+});
+
+Deno.test("import: only the permissions that keep a sign-in come in", () => {
+  assert(isSigninPermission("cookie"));
+  assert(isSigninPermission("3rdPartyStorage^https://accounts.example"));
+  assert(isSigninPermission("3rdPartyFrameStorage^https://accounts.example"));
+  for (
+    const t of [
+      "camera",
+      "desktop-notification",
+      "geo",
+      "3rdPartyStorage^chrome://x",
+    ]
+  ) {
+    assert(!isSigninPermission(t), t);
+  }
+});
+
+Deno.test("import: a Chromium cookie opened with its key; the key's bytes and the opened ones are wiped", async () => {
+  const text = new TextEncoder();
+  const raw = Uint8Array.from({ length: 32 }, (_, i) => i + 1);
+  const iv = Uint8Array.from({ length: 12 }, (_, i) => i + 1);
+  const seal = async (plain: Uint8Array) => {
+    const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, [
+      "encrypt",
+    ]);
+    const sealed = new Uint8Array(
+      await crypto.subtle.encrypt(
+        { name: "AES-GCM", iv },
+        key,
+        plain as BufferSource,
+      ),
+    );
+    return Uint8Array.of(...text.encode("v10"), ...iv, ...sealed);
+  };
+  // Keeps the buffer the cipher gives back, to look at it afterwards.
+  let opened = new Uint8Array(0);
+  const subtle = {
+    importKey: crypto.subtle.importKey.bind(crypto.subtle),
+    decrypt: async (...a: Parameters<SubtleCrypto["decrypt"]>) => {
+      const buffer = await crypto.subtle.decrypt(...a);
+      opened = new Uint8Array(buffer);
+      return buffer;
+    },
+  } as unknown as SubtleCrypto;
+  const v23 = await seal(text.encode("value-é"));
+  const v24 = await seal(
+    Uint8Array.of(...new Uint8Array(32).fill(7), ...text.encode("newer")),
+  );
+  const bytes = raw.slice();
+  const key = await chromiumAesKey(bytes, subtle);
+  assertEquals(bytes.some(Boolean), false, "the key's bytes");
+  assertEquals(await chromiumCookieValue(v23, key, 23, subtle), "value-é");
+  assertEquals([opened.length > 0, opened.some(Boolean)], [true, false]);
+  assertEquals(await chromiumCookieValue(v24, key, 24, subtle), "newer");
+  assertEquals([opened.length > 0, opened.some(Boolean)], [true, false]);
+});
+
+Deno.test("import: a Chromium cookie's time, cipher, SameSite and scheme", () => {
+  // 2026-12-23T00:00:00Z in microseconds since 1601.
+  const ms = Date.UTC(2026, 11, 23);
+  assertEquals(chromiumTimeMs((ms + 11644473600000) * 1000), ms);
+  assertEquals(chromiumTimeMs(0), 0);
+  assertEquals(chromiumCipher(new TextEncoder().encode("v10xxxx")), "v10");
+  assertEquals(chromiumCipher(new TextEncoder().encode("v20xxxx")), "v20");
+  assertEquals(chromiumCipher(new TextEncoder().encode("v11xxxx")), "other");
+  assertEquals(chromiumCipher(Uint8Array.of(1, 0, 0, 0)), "other");
+  assertEquals([-1, 0, 1, 2, 7].map(chromiumSameSite), [256, 0, 1, 2, 256]);
+  assertEquals([0, 1, 2].map(chromiumSchemeMap), [3, 1, 2]);
+});
+
+Deno.test("#332: a container's name: the user's, or Firefox's own four by number", () => {
+  const label = (id: number) => `<${id}>`;
+  const file = [{ userContextId: 2 }, { userContextId: 7, name: " Boulot " }];
+  assertEquals(containerName(file, 7, label), "Boulot");
+  assertEquals(containerName(file, 2, label), "<2>");
+  assertEquals(containerName([], 4, label), "<4>");
+  assertEquals(containerName(file, 9, label), "");
 });

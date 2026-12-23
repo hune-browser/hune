@@ -211,8 +211,13 @@ export const EDGE_ZONE_PX = 24;
 /** Height in px of the zone along the top edge that reveals the top bar. */
 export const EDGE_TOP_PX = 16;
 
-/** How long the pointer rests in that zone before the bar comes, in ms. */
-export const EDGE_DWELL_MS = 30;
+/**
+ * How long the pointer rests in that zone before the bar comes, in ms. UX
+ * 04-3: long enough that a pointer passing to another screen or the task bar
+ * does not open it (30 did); CA-20 measures 80 at most with the timer's
+ * own delay, so 60.
+ */
+export const EDGE_DWELL_MS = 60;
 
 /** How long a revealed bar stays after the pointer leaves it, in ms. */
 export const PEEK_LINGER_MS = 450;
@@ -268,41 +273,184 @@ export function tabMenuHidden(state: TabMenuState): string[] {
   ];
 }
 
+// Hune's own entries (hune-tabs/menus.ts, same ids: sidebar_test.ts checks).
+const TAB_ITEM_COPY = "hune-tab-copy-link";
+const TAB_ITEM_NEW = "hune-folder-tab-new";
+const TAB_ITEM_MOVE = "hune-folder-tab-move";
+const TAB_ITEM_OUT = "hune-folder-tab-out";
+const TAB_ITEM_DELETE = "hune-folder-tab-delete";
+const TAB_ITEM_SLEEP = "hune-tab-sleep";
+const TAB_ITEM_AWAKE = "hune-tab-never-sleep";
+
+/**
+ * The tab menu in four groups (#104): the everyday actions, where the tab
+ * goes, sleep, then close. Several ids at one place are the same entry for
+ * one tab and for several, or only for the tabs it fits (Firefox shows one).
+ * Whatever the groups do not name stays after them, hidden by default
+ * (hune.menus.hidden, Settings > Menus).
+ */
+export const TAB_MENU_GROUPS: readonly (readonly string[])[] = [
+  [
+    "context_reloadTab",
+    "context_reloadSelectedTabs",
+    "context_toggleMuteTab",
+    "context_toggleMuteSelectedTabs",
+    "context_playTab",
+    "context_playSelectedTabs",
+    "context_duplicateTab",
+    "context_duplicateTabs",
+    TAB_ITEM_COPY,
+  ],
+  [
+    "context_pinTab",
+    "context_unpinTab",
+    "context_pinSelectedTabs",
+    "context_unpinSelectedTabs",
+    TAB_ITEM_NEW,
+    TAB_ITEM_MOVE,
+    TAB_ITEM_OUT,
+    "context_MoveTabToOtherWorkspace",
+    "context_moveTabToSplitView",
+    "context_separateSplitView",
+    "context_reverseSplitView",
+  ],
+  [TAB_ITEM_SLEEP, TAB_ITEM_AWAKE, "hune-earlier-fold-item"],
+  [
+    "context_closeTab",
+    TAB_ITEM_DELETE,
+    "context_closeTabOptions",
+    "context_undoCloseTab",
+  ],
+];
+
+/** The id of the line between group `n` and the one before it. */
+export const TAB_SEPARATOR_PREFIX = "hune-tab-sep-";
+
+/** The keys the menu shows next to an entry (Firefox's own key elements). */
+export const TAB_MENU_KEYS: Readonly<Record<string, string>> = {
+  context_reloadTab: "key_reload",
+  context_reloadSelectedTabs: "key_reload",
+  context_toggleMuteTab: "key_toggleMute",
+  context_toggleMuteSelectedTabs: "key_toggleMute",
+  context_closeTab: "key_close",
+  context_undoCloseTab: "key_undoCloseTab",
+};
+
+/**
+ * The ids the tab menu starts with, top to bottom, out of those it holds:
+ * each group's entries in order, a separator id between two groups that
+ * have any.
+ */
+export function tabMenuOrder(present: Iterable<string>): string[] {
+  const have = new Set(present);
+  const out: string[] = [];
+  TAB_MENU_GROUPS.forEach((group, i) => {
+    const ids = group.filter((id) => have.has(id));
+    if (!ids.length) return;
+    if (out.length) out.push(`${TAB_SEPARATOR_PREFIX}${i}`);
+    out.push(...ids);
+  });
+  return out;
+}
+
+/** The page menu's "More" entry (content-menu.ts, #104). */
+export const CONTENT_MORE_ID = "hune-content-more";
+
+/**
+ * What the page and link menus keep one level down, under "More" on a link
+ * and "More tools" elsewhere: the rare actions (split view, preview, the
+ * page source, the inspector).
+ */
+export const CONTENT_MORE_ITEMS: readonly string[] = [
+  "context-openlinkinsplitview",
+  "context-previewlink",
+  "context-viewpartialsource-selection",
+  "context-viewsource",
+  "context-inspect",
+];
+
+/**
+ * A link's copy and save entries in the approved order: copy, save, then
+ * bookmark. Firefox puts bookmark and save before the copy ones, with the
+ * open entries above all of them.
+ */
+export const LINK_COPY_ORDER: readonly string[] = [
+  "context-copyemail",
+  "context-copyphone",
+  "context-copylink",
+  "context-stripOnShareLink",
+  "context-savelink",
+  "context-bookmarklink",
+];
+
+/** The keys the page menu shows next to an entry (Firefox's own key elements). */
+export const CONTENT_MENU_KEYS: Readonly<Record<string, string>> = {
+  "context-savepage": "key_savePage",
+  "context-selectall": "key_selectAll",
+  "context-take-screenshot": "key_screenshot",
+  "context-viewsource": "key_viewSource",
+};
+
+/** "More" under a link, "More tools" under the page. */
+export function contentMoreLabel(onLink: boolean): "More" | "More tools" {
+  return onLink ? "More" : "More tools";
+}
+
+/** Whether "More" has anything to open: one entry Firefox shows and the user did not hide. */
+export function contentMoreVisible(
+  entries: readonly { id: string; hidden: boolean }[],
+  userHidden: ReadonlySet<string>,
+): boolean {
+  return entries.some((e) => !e.hidden && !userHidden.has(e.id));
+}
+
 /** Where the address field sits: on top (default) or at the sidebar's head. */
 export function parseUrlbarPosition(value: unknown): "top" | "sidebar" {
   return value === "sidebar" ? "sidebar" : "top";
 }
 
 /** The top bar's mode, used only while the address is in the sidebar. */
-export function parseTopbarMode(
-  value: unknown,
-): "normal" | "reduced" | "hidden" {
-  return value === "reduced" || value === "hidden" ? value : "normal";
+export function parseTopbarMode(value: unknown): "normal" | "reduced" {
+  return value === "reduced" ? value : "normal";
 }
 
-/** Top bar buttons that move to the sidebar's head when the top bar hides. */
-export const TOP_BAR_BUTTONS = [
-  "sidebar-button",
-  "back-button",
-  "forward-button",
-  "stop-reload-button",
-  "PanelUI-menu-button",
-];
+/** The search button that stands for the address field when it is away. */
+export const SEARCH_BUTTON_ID = "hune-sidebar-search";
+
+/** How the sidebar shows: full, icons only, or hidden by compact mode. */
+export type SidebarShape = "full" | "icons" | "hidden";
 
 /**
- * What the sidebar's head holds, top to bottom: the top bar's buttons when
- * it is hidden, then the address field when it is in the sidebar.
+ * Where things go with the address in the sidebar (UX page 15, Thomas,
+ * 2026-12-22). Back, forward and reload never leave the top bar. The field
+ * is the sidebar's first row; the bookmarks rise into the top bar's row, so
+ * there is one row on top. With the sidebar icons only or hidden the field
+ * is away: a search button stands for it, first in the icons column, or in
+ * the top bar after the navigation; it opens the centred field (Ctrl+L
+ * too). With the address on top nothing moves.
  */
 export function sidebarHead(
   position: unknown,
-  topbar: unknown,
-): { buttons: string[]; urlbar: boolean } {
+  shape: SidebarShape = "full",
+): {
+  buttons: string[];
+  urlbar: boolean;
+  search: "column" | "bar" | null;
+  marks: boolean;
+} {
   if (parseUrlbarPosition(position) !== "sidebar") {
-    return { buttons: [], urlbar: false };
+    return { buttons: [], urlbar: false, search: null, marks: false };
   }
+  const search = shape === "icons"
+    ? "column"
+    : shape === "hidden"
+    ? "bar"
+    : null;
   return {
-    buttons: parseTopbarMode(topbar) === "hidden" ? [...TOP_BAR_BUTTONS] : [],
+    buttons: search === "column" ? [SEARCH_BUTTON_ID] : [],
     urlbar: true,
+    search,
+    marks: true,
   };
 }
 

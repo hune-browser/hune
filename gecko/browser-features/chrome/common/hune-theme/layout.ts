@@ -14,12 +14,20 @@ import {
   compactPrefs,
   dayGroups,
   earlierSleepers,
+  hiddenBars,
   parseTopbarMode,
   parseUrlbarPosition,
+  SEARCH_BUTTON_ID,
   sidebarHead,
+  type SidebarShape,
 } from "./controller.ts";
 import { huneLang, tr, trCount } from "./locale.ts";
+import { HERE, LAUNCHER_ATTR } from "../hune-launcher/types.ts";
+import { SIDEBAR_PEEK } from "./peek.ts";
 import {
+  CAPSULE_EVENT,
+  CAPSULE_ID,
+  CAPSULE_ON,
   EARLIER_FOLDED_PREF,
   FOLD_EARLIER_PREF,
   LAYOUT_PREF,
@@ -520,7 +528,6 @@ export function layoutMenu(
   const topbarItems = section("Top bar", "hune-layout-topbar", [
     ["normal", "Normal"],
     ["reduced", "Reduced"],
-    ["hidden", "Hidden"],
   ], (v) => prefs.setStringPref(LAYOUT_PREFS.topbar, v));
   const sep = () => doc.createXULElement("menuseparator");
   const topbarSep = sep();
@@ -580,7 +587,7 @@ export function layoutMenu(
     const topbar = parseTopbarMode(
       prefs.getStringPref(LAYOUT_PREFS.topbar, "normal"),
     );
-    for (const m of ["normal", "reduced", "hidden"]) {
+    for (const m of ["normal", "reduced"]) {
       check(`hune-layout-topbar-${m}`, m === topbar);
     }
     for (const el of [topbarSep, ...topbarItems]) {
@@ -621,12 +628,15 @@ export function layoutMenu(
 
 /** The sidebar's head: the top bar's buttons, then the address field. */
 export const SIDEBAR_HEAD_ID = "hune-sidebar-head";
+/** The field is away (icons only, or sidebar hidden): search stands for it. */
+export const SLIM_ATTR = "hune-field-away";
+/** The bookmarks sit in the top bar's row (address in the sidebar). */
+export const MARKS_ATTR = "hune-marks-in-bar";
 const SIDEBAR_SIDE = SIDEBAR_START_PREF;
 
 /**
- * Moves the address field (hune.urlbar.position = "sidebar") and, with the
- * top bar hidden (hune.topbar.mode = "hidden"), the top bar's buttons to
- * the head of the sidebar; puts them back otherwise. The root gets
+ * Moves the address field (hune.urlbar.position = "sidebar") to the head
+ * of the sidebar and puts it back otherwise. The root gets
  * hune-urlbar-position and hune-topbar-mode for the top bar's styles (T1).
  * Moved in the DOM only, as the extensions button is: CustomizableUI keeps
  * them in the top bar, and they go back there while the toolbar is being
@@ -682,16 +692,91 @@ export function sidebarHeadLayout(doc: Document): () => void {
     else if (!atStart && !after) parent.insertBefore(button, field.nextSibling);
   };
 
+  // The search button (UX page 15): it stands for the field when the field
+  // is away and opens it centred, as Ctrl+L does (hune-launcher, "here").
+  let search: Element | null = null;
+  const searchButton = () => {
+    if (search) return search;
+    search = doc.createXULElement("toolbarbutton");
+    search.id = SEARCH_BUTTON_ID;
+    search.setAttribute(
+      "class",
+      "toolbarbutton-1 chromeclass-toolbar-additional",
+    );
+    search.setAttribute("tooltiptext", tr("Search or enter address"));
+    search.addEventListener(
+      "command",
+      () => (win as unknown as { openLocation(): void }).openLocation(),
+    );
+    return search;
+  };
+
+  // The field away takes its shield and its site tools with it: they stand in
+  // the top bar instead, in the field's order (UX page 15, #335), and go
+  // back into the field when it shows, opened centred or in the sidebar
+  // peeking in compact mode. The site tools place themselves (hune-tools).
+  const capsule = doc.createXULElement("hbox");
+  capsule.id = CAPSULE_ID;
+  capsule.setAttribute("overflows", "false");
+  let shieldHome: { parent: Node; next: Node | null } | null = null;
+  const fillCapsule = () => {
+    const on = capsule.isConnected && root.hasAttribute(SLIM_ATTR) &&
+      root.getAttribute(LAUNCHER_ATTR) !== HERE &&
+      !root.hasAttribute(SIDEBAR_PEEK);
+    if (on === capsule.hasAttribute(CAPSULE_ON)) return;
+    capsule.toggleAttribute(CAPSULE_ON, on);
+    const shield = doc.getElementById("trust-icon-container");
+    if (on && shield?.parentNode) {
+      shieldHome = { parent: shield.parentNode, next: shield.nextSibling };
+      capsule.prepend(shield);
+    } else if (!on && shield && shieldHome) {
+      const { parent, next } = shieldHome;
+      parent.insertBefore(shield, next?.parentNode === parent ? next : null);
+      shieldHome = null;
+    }
+    win.dispatchEvent(new win.CustomEvent(CAPSULE_EVENT));
+  };
+  const emptyCapsule = () => {
+    root.removeAttribute(SLIM_ATTR);
+    fillCapsule();
+    capsule.remove();
+  };
+  const fieldShows = new win.MutationObserver(fillCapsule);
+  fieldShows.observe(root, {
+    attributes: true,
+    attributeFilter: [LAUNCHER_ATTR, SIDEBAR_PEEK],
+  });
+
+  const shapeNow = (): SidebarShape => {
+    const compact = hiddenBars(
+      Services.prefs.getBoolPref(LAYOUT_PREFS.compact, false),
+      Services.prefs.getStringPref(LAYOUT_PREFS.compactMode, "left"),
+    );
+    if (compact.sidebar) return "hidden";
+    return isIconsOnly(doc) ? "icons" : "full";
+  };
+
   const apply = () => {
-    const position = Services.prefs.getStringPref(LAYOUT_PREFS.urlbar, "top");
-    const topbar = Services.prefs.getStringPref(LAYOUT_PREFS.topbar, "normal");
-    const want = sidebarHead(position, topbar);
+    // A pop-up window has no sidebar to hold the field (#134).
+    const popup = root.hasAttribute("popup-window");
+    const position = popup
+      ? "top"
+      : Services.prefs.getStringPref(LAYOUT_PREFS.urlbar, "top");
+    const topbar = popup ? "normal" : parseTopbarMode(
+      Services.prefs.getStringPref(LAYOUT_PREFS.topbar, "normal"),
+    );
+    const want = sidebarHead(position, shapeNow());
     root.setAttribute("hune-urlbar-position", parseUrlbarPosition(position));
-    root.setAttribute("hune-topbar-mode", parseTopbarMode(topbar));
+    root.setAttribute("hune-topbar-mode", topbar);
+    emptyCapsule();
+    root.toggleAttribute(SLIM_ATTR, want.search !== null);
+    root.toggleAttribute(MARKS_ATTR, false);
     putBack();
-    if (customizing || (!want.urlbar && !want.buttons.length)) {
+    search?.remove();
+    if (customizing || !want.urlbar) {
       head?.remove();
       head = null;
+      sideButtonHome();
       return;
     }
     const sidebar = doc.getElementById("sidebar-container");
@@ -703,20 +788,58 @@ export function sidebarHeadLayout(doc: Document): () => void {
       sidebar.prepend(head);
     }
     const nav = head.querySelector("#hune-sidebar-nav")!;
-    for (const id of want.buttons) move(doc.getElementById(id), nav);
-    nav.toggleAttribute("hidden", want.buttons.length === 0);
-    if (want.urlbar) {
-      move(
-        doc.getElementById("urlbar-container"),
-        head.querySelector("#hune-sidebar-urlbar")!,
-      );
+    if (want.search === "column") nav.append(searchButton());
+    nav.toggleAttribute("hidden", want.search !== "column");
+    // Where the field was in the top bar: the search button (sidebar
+    // hidden), then the bookmarks, which rise into that row.
+    const field = doc.getElementById("urlbar-container");
+    const row = field?.parentNode;
+    const after = field?.nextSibling ?? null;
+    move(field, head.querySelector("#hune-sidebar-urlbar")!);
+    if (row) {
+      if (want.search === "bar") row.insertBefore(searchButton(), after);
+      const marks = doc.getElementById("PersonalToolbar");
+      if (want.marks && marks?.parentNode) {
+        homes.push([marks, {
+          parent: marks.parentNode,
+          next: marks.nextSibling,
+        }]);
+        row.insertBefore(marks, after);
+        root.toggleAttribute(MARKS_ATTR, true);
+      }
+      // Firefox moves what a row has no room for into its overflow list,
+      // which Hune does not show: these keep their place.
+      for (const el of [marks, search]) el?.setAttribute("overflows", "false");
+      if (want.search) {
+        row.insertBefore(capsule, after);
+        fillCapsule();
+      }
     }
     sideButtonHome();
   };
 
   const observer = { observe: apply };
-  for (const p of [LAYOUT_PREFS.urlbar, LAYOUT_PREFS.topbar, SIDEBAR_SIDE]) {
-    Services.prefs.addObserver(p, observer);
+  const watched = [
+    LAYOUT_PREFS.urlbar,
+    LAYOUT_PREFS.topbar,
+    SIDEBAR_SIDE,
+    LAYOUT_PREFS.compact,
+    LAYOUT_PREFS.compactMode,
+  ];
+  for (const p of watched) Services.prefs.addObserver(p, observer);
+  // Icons only comes and goes with the tab list's "expanded" attribute.
+  let iconsOnly = isIconsOnly(doc);
+  const expanded = new win.MutationObserver(() => {
+    if (isIconsOnly(doc) === iconsOnly) return;
+    iconsOnly = !iconsOnly;
+    apply();
+  });
+  const tabList = doc.getElementById("tabbrowser-tabs");
+  if (tabList) {
+    expanded.observe(tabList, {
+      attributes: true,
+      attributeFilter: ["expanded", "orient"],
+    });
   }
   const before = () => {
     customizing = true;
@@ -737,14 +860,17 @@ export function sidebarHeadLayout(doc: Document): () => void {
 
   return () => {
     stopped = true;
-    for (const p of [LAYOUT_PREFS.urlbar, LAYOUT_PREFS.topbar, SIDEBAR_SIDE]) {
-      Services.prefs.removeObserver(p, observer);
-    }
+    for (const p of watched) Services.prefs.removeObserver(p, observer);
     win.removeEventListener("beforecustomization", before);
     win.removeEventListener("aftercustomization", after);
+    expanded.disconnect();
+    fieldShows.disconnect();
+    emptyCapsule();
     putBack();
+    search?.remove();
     head?.remove();
     root.removeAttribute("hune-urlbar-position");
     root.removeAttribute("hune-topbar-mode");
+    root.removeAttribute(MARKS_ATTR);
   };
 }

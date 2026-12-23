@@ -844,9 +844,9 @@ export async function explore(o: PhaseOptions): Promise<void> {
          menu.hidePopup();
          await new Promise((r) => setTimeout(r, 900));
          const deleted = gBrowser.getAllTabGroups().length;
-         const toast = [...document.querySelectorAll("#hune-undo-toast")]
+         const toast = [...document.querySelectorAll("#hune-toast")]
            .find((e) => e.getBoundingClientRect().width > 0);
-         const undo = toast?.querySelector(".hune-undo-button");
+         const undo = toast?.querySelector(".hune-toast-button");
          undo?.click();
          await new Promise((r) => setTimeout(r, 900));
          return { undoPrefs, before, deleted, toast: !!toast, undone: gBrowser.getAllTabGroups().length };`,
@@ -1394,13 +1394,17 @@ export async function explore(o: PhaseOptions): Promise<void> {
       await act(`sidebar-${view}`, async (m) => {
         const r = await chrome<string>(
           m,
-          `try { await SidebarController.show(arguments[0]); } catch (e) { return "error " + e; }
+          `Services.prefs.setBoolPref("hune.sidebar.upstreamPanels", true);
+           try { await SidebarController.show(arguments[0]); } catch (e) { return "error " + e; }
            await new Promise((r) => setTimeout(r, 1200));
            return SidebarController.isOpen ? SidebarController.currentID : "closed";`,
           [view],
         );
         await shot(m, shots, view);
-        await chrome(m, "SidebarController.hide(); return true;");
+        await chrome(
+          m,
+          `SidebarController.hide(); Services.prefs.clearUserPref("hune.sidebar.upstreamPanels"); return true;`,
+        );
         if (r !== view) {
           rec.add("bars", `the ${view} panel does not open`, "visible bug", {
             error: r,

@@ -16,7 +16,6 @@ const { FileUtils } = ChromeUtils.importESModule(
 );
 
 const MODS_EVENT = "hune-mods";
-const DISABLED_PREF = "UserCSSLoader.disabled_list";
 
 interface ModsRequest {
   action: "rebuild" | "set" | "open";
@@ -37,6 +36,9 @@ export default class HuneMods extends NoraComponentBase {
           await service.openFolder();
           return;
         }
+        if (req.action === "set" && req.name) {
+          service.setDisabled(req.name, !req.enabled);
+        }
         await service.rebuild();
         if (req.action === "set" && req.name) {
           // Floorp's setter registers and unregisters asynchronously, and a
@@ -55,14 +57,6 @@ export default class HuneMods extends NoraComponentBase {
             if (!on && registered) sss.unregisterSheet(uri, entry.SHEET);
             service.updateCssFilesList();
           }
-          // Keep the choice now, not only when the window closes.
-          const disabled = Object.keys(service.readCSS)
-            .filter((k) => !service.readCSS[k].enabled)
-            .join("|");
-          Services.prefs.setStringPref(
-            DISABLED_PREF,
-            encodeURIComponent(disabled),
-          );
         }
       } catch (err) {
         console.error("[HuneMods]", err);

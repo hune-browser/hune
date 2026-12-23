@@ -14,7 +14,8 @@
 //   history and bookmark queries, idle memory, shutdown time, file sizes.
 //
 //   deno run -A hune/perf-aged-profile.ts --hune <Hune folder>
-//       [--exe firefox=<firefox.exe>,zen=<zen.exe>] [--levels fresh,10k,50k,200k]
+//       [--exe firefox=<firefox.exe>,zen=<zen.exe>] [--levels first,fresh,10k,50k,200k]
+//       [--also <prefs for Hune, JSON>]
 //       [--rounds 3] [--idle 10] [--quick] [--out <dir>]
 //
 // "-stale" levels are the same profile before Places had time to recalculate
@@ -390,13 +391,20 @@ const MEMORY = `return (async () => {
   return (p.memory + p.children.reduce((s, c) => s + c.memory, 0)) / 1048576;
 })();`;
 
+/** --also: prefs (a JSON object) for Hune only, such as hune.features.enabled. */
+const HUNE_ALSO: Record<string, string | number | boolean> = JSON.parse(
+  arg("--also", "") || "{}",
+);
+
 export interface Browser {
   name: string;
   exe: string;
   hune: boolean;
 }
 
-function prefsOf(b: Browser): Record<string, string | number | boolean> {
+export function prefsOf(
+  b: Browser,
+): Record<string, string | number | boolean> {
   return {
     "browser.shell.checkDefaultBrowser": false,
     "browser.startup.page": 3,
@@ -422,15 +430,16 @@ function prefsOf(b: Browser): Record<string, string | number | boolean> {
   };
 }
 
-async function open(
+export async function open(
   bin: string,
   b: Browser,
   profile: string,
+  extra: Record<string, string | number | boolean> = {},
 ): Promise<Session> {
   const s = await start(bin, {
     profile,
     exe: b.exe,
-    prefs: prefsOf(b),
+    prefs: { ...prefsOf(b), ...extra },
     coldStart: false,
   });
   await s.m.send("WebDriver:SetTimeouts", { script: 600_000 });
@@ -438,7 +447,7 @@ async function open(
   return s;
 }
 
-async function run<T>(
+export async function run<T>(
   s: Session,
   script: string,
   args: unknown[] = [],
@@ -497,7 +506,7 @@ async function measure(
   profile: string,
   idleSec: number,
 ): Promise<Metrics & { counts: unknown; files: Record<string, number> }> {
-  const s = await open(bin, b, profile);
+  const s = await open(bin, b, profile, b.hune ? HUNE_ALSO : {});
   const ready = Date.now() - s.started;
   const info = await run<
     {
@@ -626,15 +635,22 @@ async function main(): Promise<number> {
         await copy(cur, dir, { overwrite: true });
         masters.set(id, dir);
       };
+      // "first": a profile never started, copied empty for every round (a
+      // new user's first launch; "fresh" is the same profile once started).
+      if (wanted.includes("first")) {
+        const dir = path.join(work, `${b.name}-first`);
+        await ensureDir(dir);
+        masters.set("first", dir);
+      }
       for (const level of levels) {
-        let s = await open(bin, b, cur);
+        let s = await open(bin, b, cur, b.hune ? HUNE_ALSO : {});
         if (level.id !== "fresh") await feed(s, level, have);
         have = level;
         if (level.stale) {
           await sleep(1500);
           await quit(s);
           await snapshot(`${level.id}-stale`);
-          s = await open(bin, b, cur);
+          s = await open(bin, b, cur, b.hune ? HUNE_ALSO : {});
         }
         if (level.id !== "fresh") {
           const left = await run<number>(s, SETTLE, [240]);

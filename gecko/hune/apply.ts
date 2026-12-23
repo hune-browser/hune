@@ -817,6 +817,31 @@ function applyPolicies(binDir: string, options: ApplyOptions): void {
   log("[hune] policies: distribution/policies.json written");
 }
 
+/** The engine's sheets that Hune's own colours are appended to. */
+export const ENGINE_SHEETS = {
+  // The sheet of a video's controls, inside their shadow tree.
+  "contentaccessible/media/videocontrols.css": "videocontrols.css",
+  // The built-in PDF viewer's; web pages cannot load it.
+  "chrome/pdfjs/content/web/viewer.css": "pdfviewer.css",
+};
+
+/**
+ * Appends Hune's colours to the engine's own sheets, so that no web page can
+ * receive them (chrome/theme/videocontrols.css, pdfviewer.css). Fails if the
+ * runtime moved one.
+ */
+export function applyEngineSheets(binDir: string): void {
+  const mark = "/* Hune */";
+  for (const [sheet, own] of Object.entries(ENGINE_SHEETS)) {
+    const file = path.join(binDir, sheet);
+    const engine = Deno.readTextFileSync(file).split(mark)[0];
+    const hune = Deno.readTextFileSync(
+      path.join(HUNE_DIR, "chrome/theme", own),
+    );
+    Deno.writeTextFileSync(file, `${engine.trimEnd()}\n\n${mark}\n${hune}`);
+  }
+}
+
 export function applyChrome(binDir: string, options: ApplyOptions): void {
   const log = options.log ?? console.log;
   const src = path.join(HUNE_DIR, "chrome");
@@ -1128,6 +1153,7 @@ export function applyHune(binDir: string, options: ApplyOptions): void {
   applyPrefs(binDir, options);
   applyPolicies(binDir, options);
   applyChrome(binDir, options);
+  applyEngineSheets(binDir);
   applyBuildModule(binDir, options);
   applyRuntimeFixes(binDir, options);
   cleanInstallFolder(binDir, options);

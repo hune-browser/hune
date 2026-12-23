@@ -32,6 +32,7 @@ import {
   openModal,
   openTabs,
   remoteAction,
+  resolveJars,
   setupSpaces,
   shouldOpen,
   SHOWN_PREF,
@@ -397,6 +398,60 @@ Deno.test("zen import: spaces in Zen's order, essentials and spaceless tabs in t
     }],
   };
   assertEquals(spacesFromSessions({ firefox: [old] }).spaces, [{ name: "A" }]);
+  // A Zen older still (#171): no spaces in its session files, only in its
+  // places.sqlite table zen_workspaces (uuid, name, position); its tabs name
+  // their space by uuid.
+  const before = {
+    session: { lastUpdate: 5 },
+    windows: [{
+      tabs: [
+        tab("https://work.example/", { zenWorkspace: "{w}" }),
+        tab("https://home.example/", { zenWorkspace: "{h}", pinned: true }),
+        tab("https://none.example/"),
+      ],
+    }],
+  };
+  const places = [
+    { uuid: "{w}", name: "Work", position: 2000 },
+    { uuid: "{h}", name: "Home", position: 1000 },
+  ];
+  assertEquals(spacesFromSessions({ firefox: [before], places }), {
+    spaces: [{ name: "Home" }, { name: "Work" }],
+    tabs: [
+      {
+        url: "https://work.example/",
+        title: "https://work.example/",
+        space: "Work",
+        pinned: false,
+        folder: "",
+      },
+      {
+        url: "https://home.example/",
+        title: "https://home.example/",
+        space: "Home",
+        pinned: true,
+        folder: "",
+      },
+      {
+        url: "https://none.example/",
+        title: "https://none.example/",
+        space: "Home",
+        pinned: false,
+        folder: "",
+      },
+    ],
+  });
+  // Without positions, the table's order; the session's own spaces win.
+  assertEquals(
+    spacesFromSessions({
+      firefox: [before],
+      places: places.map(({ uuid, name }) => ({ uuid, name, position: null })),
+    }).spaces,
+    [{ name: "Work" }, { name: "Home" }],
+  );
+  assertEquals(spacesFromSessions({ firefox: [old], places }).spaces, [{
+    name: "A",
+  }]);
   // No space: nothing here (the open tabs row still brings the tabs).
   assertEquals(
     spacesFromSessions({ zen: { tabs: [tab("https://x.example/")] } }),
@@ -1362,6 +1417,94 @@ Deno.test("Arc: importing into existing spaces adds only the missing ones, never
   assertEquals(missingSpaceSpecs(full, [{ name: "New" }]), []);
 });
 
+Deno.test("#332: a space with imported cookies never takes over an existing one of its name", () => {
+  const store = JSON.stringify({
+    data: [["w1", { name: "Personal" }], ["w2", { name: "Work" }]],
+    order: ["w1", "w2"],
+  });
+  const tab = { url: "https://a.example/", space: "Work", jar: 7 };
+  const first = resolveJars(store, [{ name: "Work", jar: 7 }], [
+    tab,
+    { url: "https://b.example/", space: "Work" },
+  ]);
+  assertEquals(first.specs, [{ name: "Work 2", jar: 7 }]);
+  assertEquals(first.tabs.map((t: { space: string }) => t.space), [
+    "Work 2",
+    "Work",
+  ]);
+  assertEquals([...first.found], []);
+
+  // Imported again: the space in that cookie jar is the one meant, even
+  // renamed; nothing is made.
+  for (const name of ["Work 2", "Office"]) {
+    const again = resolveJars(
+      JSON.stringify({
+        data: [["w2", { name: "Work" }], ["w3", { name, userContextId: 7 }]],
+      }),
+      [{ name: "Work", jar: 7 }],
+      [tab],
+    );
+    assertEquals(again.specs, []);
+    assertEquals(again.tabs[0].space, name);
+    assertEquals([...again.found], [7]);
+  }
+
+  // The tour's own "Work" and an imported one: two spaces; the same import
+  // twice: one.
+  const work = { name: "Work", jar: 7 };
+  const merged = mergeSpaceSpecs([{ name: "Work" }], [work, work]);
+  assertEquals(merged, [{ name: "Work" }, {
+    name: "Work 2",
+    jar: 7,
+    was: "Work",
+  }]);
+  assertEquals(resolveJars("{}", merged, [tab]).tabs[0].space, "Work 2");
+});
+
+Deno.test("#332: the window gets the cookie jar of each new space; one with no room is removed", () => {
+  const removed: number[] = [];
+  const g = globalThis as unknown as { ChromeUtils?: unknown };
+  const before = g.ChromeUtils;
+  g.ChromeUtils = {
+    importESModule: () => ({
+      ContextualIdentityService: { remove: (j: number) => removed.push(j) },
+    }),
+  };
+  try {
+    const f = fakeGecko(true, (detail, prefs) => {
+      const s = JSON.parse(prefs.get(WORKSPACES_PREF) ?? "{}");
+      for (const name of JSON.parse(detail).names) {
+        s.data.push([`w${s.data.length + 1}`, { name }]);
+        s.order.push(`w${s.data.length}`);
+      }
+      prefs.set(WORKSPACES_PREF, JSON.stringify(s));
+    });
+    const five = ["1", "2", "3", "4", "5"];
+    f.prefs.set(
+      WORKSPACES_PREF,
+      JSON.stringify({
+        data: five.map((n) => [`w${n}`, { name: `S${n}` }]),
+        order: five,
+      }),
+    );
+    setupSpaces(
+      [{ name: "Work", jar: 7 }, { name: "Shop", jar: 8 }],
+      [
+        { url: "https://work.example/", title: "W", space: "Work", jar: 7 },
+        { url: "https://shop.example/", title: "S", space: "Shop", jar: 8 },
+      ],
+      { append: true },
+    );
+    assertEquals(f.events, [
+      `${SPACES_EVENT} {"append":true,"names":["Work"],"jars":{"Work":7}}`,
+    ]);
+    assertEquals(removed, [8]);
+    assertEquals(f.added, ["https://work.example/", "https://shop.example/"]);
+  } finally {
+    g.ChromeUtils = before;
+  }
+});
+
 Deno.test("Arc: a tab is only reported placed once it was really opened", () => {
   const g = globalThis as { Services?: unknown };
   g.Services = { scriptSecurityManager: { getSystemPrincipal: () => ({}) } };
@@ -1607,6 +1750,10 @@ Deno.test("hune-spaces: the plan of the tour's spaces and of appended spaces", (
     names: ["Arc"],
     append: true,
   });
+  assertEquals(
+    parseSetupEvent('{"append":true,"names":["W"],"jars":{"W":7,"X":"8"}}'),
+    { names: ["W"], append: true, jars: { W: 7 } },
+  );
   assertEquals(parseSetupEvent('{"names":["Arc"]}')?.append, false);
   assertEquals(
     parseSetupEvent('["a","b","c","d","e","f","g"]')?.names.length,
@@ -1736,6 +1883,7 @@ async function loadWelcome(onboardingDone: boolean) {
     "innerHeight",
     "HuneImport",
     "HuneI18n",
+    "HunePrimaryPassword",
   ];
   const saved = Object.fromEntries(keys.map((k) => [k, g[k]]));
   const firstRun = {
@@ -1756,6 +1904,7 @@ async function loadWelcome(onboardingDone: boolean) {
     innerHeight: 700,
     HuneImport: undefined,
     HuneI18n: undefined,
+    HunePrimaryPassword: { isSet: () => false, ask: () => {} },
     Ci: { mozIOSPreferences: {} },
     Cc: {
       "@mozilla.org/intl/ospreferences;1": {

@@ -44,6 +44,17 @@
     query = q;
     redraw();
   });
+  function importBookmarks() {
+    const { MigrationUtils } = ChromeUtils.importESModule(
+      "moz-src:///browser/components/migration/MigrationUtils.sys.mjs",
+    );
+    MigrationUtils.showMigrationWizard(chromeWindow(), {
+      entrypoint: MigrationUtils.MIGRATION_ENTRYPOINTS.PLACES,
+    });
+  }
+  const nothingHelp = document.getElementById("nothing-help");
+  const nothingImport = document.getElementById("nothing-import");
+  nothingImport.addEventListener("click", importBookmarks);
   const newFolder = ibtn("folderplus", "New folder", async () => {
     const parent = selected === "all" ? B.unfiledGuid : selected;
     const folder = await B.insert({
@@ -57,14 +68,7 @@
   const tools = [
     search.field,
     newFolder,
-    ibtn("import", "Import bookmarks…", () => {
-      const { MigrationUtils } = ChromeUtils.importESModule(
-        "moz-src:///browser/components/migration/MigrationUtils.sys.mjs",
-      );
-      MigrationUtils.showMigrationWizard(chromeWindow(), {
-        entrypoint: MigrationUtils.MIGRATION_ENTRYPOINTS.PLACES,
-      });
-    }, "boxed md"),
+    ibtn("import", "Import bookmarks…", importBookmarks, "boxed md"),
     ibtn("external", "Export bookmarks…", async () => {
       const path = await pickFile(
         "save",
@@ -261,7 +265,7 @@
       const acts = el("span", "acts");
       if (!folder) {
         acts.append(
-          ibtn("plus", "Open in a new tab", () => open(node.uri, { ctrlKey: true }), "xs"),
+          ibtn("external", "Open in a new tab", () => open(node.uri, { ctrlKey: true }), "xs"),
         );
       }
       acts.append(
@@ -270,11 +274,20 @@
           editLine(row, node);
         }, "xs"),
         ibtn("trash", "Delete", async () => {
-          if (
-            folder && node.children?.length &&
-            !confirm(t("Delete this folder and everything in it?"))
-          ) return;
+          // No question: "Undo" brings back the bookmark, or the folder with
+          // everything in it, where it was, for 6 s.
+          const { parentGuid: parent, index } = await B.fetch(node.guid);
+          const restore = core.restorableBookmark(node, B);
           await B.remove(node.guid);
+          toast(t("Removed"), {
+            label: "Undo",
+            run: async () => {
+              await B.insertTree({ guid: parent, children: [restore] });
+              if (Number.isInteger(index)) {
+                await B.update({ guid: node.guid, parentGuid: parent, index });
+              }
+            },
+          });
         }, "xs"),
       );
       row.append(acts);
@@ -363,6 +376,11 @@
     items.append(heading);
     for (const n of shown) items.append(itemLine(n));
     nothing.hidden = shown.length > 0;
+    // No bookmark at all (not a search or a folder with nothing in it): say
+    // how to get some.
+    const bare = !query && core.countBookmarks(tree) === 0;
+    nothingHelp.hidden = !bare;
+    nothingImport.hidden = !bare;
     newFolder.hidden = !!query;
   }
 

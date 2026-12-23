@@ -16,6 +16,7 @@ import {
   NARROW_WINDOW_PX,
   tooNarrow,
 } from "../browser-features/chrome/common/hune-theme/controller.ts";
+import { iconsOnlyMotion } from "../browser-features/chrome/common/hune-theme/icons-motion.ts";
 import { narrowFaults, ringOnSide } from "./qa-rc13.ts";
 import {
   badgeFaults,
@@ -194,11 +195,11 @@ Deno.test("B5 and B6: no slide, and the arrow takes the mark's slot", () => {
   );
 });
 
-Deno.test("B7: hovered, the moon steps aside and the badges stay over the close button", () => {
+Deno.test("B7: the moon is a badge on the favicon, in the full list too (#231), and stays over the close button", () => {
   const css = read("hune/chrome/theme/folders.css");
   assert(
-    /:hover \.tab-content::after \{\s*position: static;/.test(css),
-    "the moon is a row item on hover, not hidden",
+    !css.includes(".tab-content::after"),
+    "no moon at the end of the row: the close button's end holds only the close button",
   );
   assert(
     /\.tab-icon-stack::after \{\s*visibility: visible;\s*z-index: 4;/.test(css),
@@ -249,3 +250,94 @@ Deno.test("B9: the compact sidebar pushes by default, floats on request", () => 
     assert(s.includes('[hune-compact-sidebar="float"]'), s);
   }
 });
+
+// #216: a compact switch in the middle of the icons-only slide settles the
+// sidebar's width on the one it was heading to, whatever compact mode hides
+// (the window's side is the QA check compact-quick-switch).
+function fakeWindow(width: { v: number }) {
+  type Cb = () => void;
+  const observers: { kind: string; cb: Cb }[] = [];
+  const attrs = new Map<string, string>();
+  const props = new Map<string, string>();
+  const timers = new Map<number, Cb>();
+  let next = 1;
+  const make = (kind: string) =>
+    class {
+      cb: Cb;
+      constructor(cb: Cb) {
+        this.cb = cb;
+        observers.push({ kind, cb });
+      }
+      observe() {}
+      disconnect() {}
+    };
+  const root = {
+    style: {
+      setProperty: (k: string, v: string) => props.set(k, v),
+      removeProperty: (k: string) => props.delete(k),
+      getPropertyValue: (k: string) => props.get(k) ?? "",
+    },
+    hasAttribute: (k: string) => attrs.has(k),
+    setAttribute: (k: string, v: string) => attrs.set(k, v),
+    removeAttribute: (k: string) => attrs.delete(k),
+  };
+  const win = {
+    setTimeout: (cb: Cb) => {
+      timers.set(next, cb);
+      return next++;
+    },
+    clearTimeout: (id: number) => timers.delete(id),
+    requestAnimationFrame: (cb: Cb) => {
+      timers.set(next, cb);
+      return next++;
+    },
+    cancelAnimationFrame: (id: number) => timers.delete(id),
+    matchMedia: () => ({ matches: false }),
+    ResizeObserver: make("resize"),
+    MutationObserver: make("mutation"),
+  };
+  const box = { getBoundingClientRect: () => ({ width: width.v }) };
+  const doc = {
+    defaultView: win,
+    documentElement: root,
+    getElementById: (id: string) =>
+      id === "sidebar-container" ? box : id === "tabbrowser-tabs" ? {} : null,
+  };
+  // The mutation observers are made in this order: switched, modes.
+  const mutations = () => observers.filter((o) => o.kind === "mutation");
+  // A ResizeObserver reports what it watches once the first layout is done.
+  const laidOut = () =>
+    observers.filter((o) => o.kind === "resize").forEach((o) => o.cb());
+  return { doc, attrs, props, mutations, laidOut };
+}
+
+for (const mode of ["left", "full"]) {
+  Deno.test(`#216: compact mode cutting the icons-only slide settles the width (hides ${mode})`, () => {
+    // Nothing is laid out yet when the motion starts.
+    const width = { v: 0 };
+    const w = fakeWindow(width);
+    w.attrs.set("hune-fades", "");
+    const settled: number[] = [];
+    iconsOnlyMotion(
+      w.doc as unknown as Document,
+      () => 320,
+      () => w.attrs.get("hune-compact") === "true",
+      (px) => settled.push(px),
+    );
+    width.v = 48;
+    w.laidOut();
+    const [switched, modes] = w.mutations();
+    // Icons only to full: the box is already 240 px wide when the slide
+    // begins, with --hune-sb-w still at the 48 px it had; compact mode comes
+    // within the slide.
+    width.v = 240;
+    switched.cb();
+    assert(w.attrs.has("hune-icons-motion"), "the slide has begun");
+    w.attrs.set("hune-compact", "true");
+    w.attrs.set("hune-compact-mode", mode);
+    width.v = 0; // the sidebar is out of the layout
+    modes.cb();
+    assert(!w.attrs.has("hune-icons-motion"), "the slide has ended");
+    assertEquals(settled, [240], "the width the slide was heading to");
+  });
+}

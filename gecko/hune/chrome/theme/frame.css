@@ -20,11 +20,11 @@
   --hune-ease-wind: cubic-bezier(.16, .9, .24, 1);
   --hune-ease-soft: cubic-bezier(.2, .8, .2, 1);
   --hune-ease-fade: cubic-bezier(.25, .1, .25, 1);
-  --hune-bar: 44px;
-  --hune-gap: 8px;
-  /* The page card's distance from what is above it: 4 px under the top
+  --hune-bar: 36px;
+  --hune-gap: 6px;
+  /* The page card's distance from what is above it: 2 px under the top
      bar, a whole gap when the top bar hides (compact.css). */
-  --hune-card-top: 4px;
+  --hune-card-top: 2px;
   /* Set from hune.ui.animationMs by hune-theme (240ms by default). */
   --hune-anim: 220ms;
 }
@@ -35,7 +35,8 @@
   --hune-dusk: #E0763A;
   --hune-text: #2B2118;
   --hune-text-2: #4A3B2D;
-  --hune-muted: #7A6A58;
+  /* 4.75:1 on the least favourable space tint (#7A6A58 was 3.78:1). */
+  --hune-muted: #6A5B4B;
   --hune-border: #E8D9C4;
   --hune-frame: #F1E4D1;
   --hune-tile: #F6E3C8;
@@ -150,7 +151,8 @@
   --urlbarView-hover-background: var(--hune-hover) !important;
   --urlbar-box-bgcolor: var(--hune-hover) !important;
   --urlbar-box-hover-bgcolor: var(--hune-press) !important;
-  --focus-outline-color: var(--hune-dusk) !important;
+  /* The address field's deeper sunset (3.82:1 by day; --hune-dusk is 2.46:1). */
+  --focus-outline-color: var(--focus) !important;
   --button-primary-bgcolor: var(--hune-accent) !important;
   --button-primary-color: var(--hune-on-accent) !important;
   --color-accent-primary: var(--hune-accent) !important;
@@ -168,7 +170,7 @@
 /* ------------------------------------------------------------ type */
 
 :root[hune-theme] :is(#navigator-toolbox, sidebar-main, #sidebar-box,
-  menupopup, panel, panelview, .tabbrowser-tab, #urlbar, tooltip),
+  menupopup:where(:not(#ContentSelectDropdownPopup)), panel, panelview, .tabbrowser-tab, #urlbar, tooltip),
 :root[hune-theme] {
   font-family: var(--hune-font) !important;
 }
@@ -259,21 +261,26 @@
   box-shadow: none !important;
 }
 
-/* The full-screen notice, kept against fake browser bars but small and
-   calm: a pill that fades in and out at the top, in Hune's colours. */
-:root[hune-theme] .pointerlockfswarning {
-  padding: 6px 14px !important;
-  border: 1px solid var(--hune-border) !important;
-  border-radius: 999px !important;
-  background: color-mix(in srgb, var(--hune-surface) 88%, transparent) !important;
-  color: var(--hune-text-2) !important;
-  font-size: 12px !important;
-  box-shadow: none !important;
-  backdrop-filter: blur(12px);
-  transition-property: opacity, transform !important;
-  transition-duration: 240ms !important;
-  transition-timing-function: var(--hune-ease-soft) !important;
+/* A pop-up window (window.open with a size: sign-in, payment, OAuth) is a
+   small window with the address row and the page, nothing else. Firefox
+   marks it popup-window and sets `hidden` on the sidebar, but the
+   `display: flex !important` of the sidebar column (sidebar.css) cancels
+   `hidden` (#134): the column, the space switcher and the page's inset came
+   back. The rules are limited to [popup-window]: no rule on [hidden], which
+   would change the first paint of normal windows. `:not(#popup)` only raises
+   the specificity (it matches nothing by id): the compact layout's rules
+   (compact.css) are more specific and would bring the inset back. */
+:root[hune-theme][popup-window]:not(#popup) :is(#sidebar-container, #sidebar-launcher-splitter, #sidebar-splitter, #sidebar-box) {
+  display: none !important;
 }
+
+:root[hune-theme][popup-window]:not(#popup) #tabbrowser-tabbox {
+  margin: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+/* The full-screen notice: fullscreen.css. */
 
 :root[hune-theme] #sidebar-launcher-splitter,
 :root[hune-theme] #sidebar-splitter {

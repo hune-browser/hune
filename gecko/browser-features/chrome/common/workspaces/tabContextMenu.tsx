@@ -67,6 +67,8 @@ export class WorkspacesTabContextMenu {
         this.updateContextMenu();
       }
     };
+    // Hune (#270): also as the menu opens, when the rows' style is read.
+    parentElem.addEventListener("popupshowing", onPopupShown);
     parentElem.addEventListener("popupshown", onPopupShown);
 
     // Native Fluent strings are lazy, and selection changes hide/show commands.
@@ -89,6 +91,7 @@ export class WorkspacesTabContextMenu {
     });
     onCleanup(() => {
       parentElem.removeEventListener("popupshown", onPopupShown);
+      parentElem.removeEventListener("popupshowing", onPopupShown);
       observer.disconnect();
     });
   }

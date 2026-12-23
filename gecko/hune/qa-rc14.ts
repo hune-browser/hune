@@ -1282,7 +1282,8 @@ export async function checkIconsPeek(
           : full.card.l - full.sidebar.r;
         if (
           !full.expanded || Math.abs(edge - 4) > 0.5 ||
-          Math.abs(gap - 8) > 0.5 ||
+          // 6 px: the window's gap since the UX round (07-5, frame.css).
+          Math.abs(gap - 6) > 0.5 ||
           Math.abs(full.sidebar.b - full.card.b) > 0.5
         ) {
           bad(`${pass}: the full sidebar's peek moved`, { full, edge, gap });

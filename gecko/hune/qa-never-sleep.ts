@@ -342,9 +342,9 @@ export async function checkNeverSleep(
          document.getElementById("hune-folder-delete")?.doCommand();
          menu.hidePopup();
          await wait(1200);
-         const toast = [...document.querySelectorAll("#hune-undo-toast")]
+         const toast = [...document.querySelectorAll("#hune-toast")]
            .find((e) => e.getBoundingClientRect().width > 0);
-         toast?.querySelector(".hune-undo-button")?.click();
+         toast?.querySelector(".hune-toast-button")?.click();
          await wait(2000);
          const back = gBrowser.getAllTabGroups().find((x) => x.label === "Awake");
          const ids = JSON.parse(Services.prefs.getStringPref("hune.tabs.awakeFolders", "[]"));
@@ -445,7 +445,8 @@ const RING_PIXELS = `
   const at = (x, y) => Array.from(g.getImageData(Math.round(x * d), Math.round(y * d), 1, 1).data.slice(0, 3));
   const cx = r.right - 1, cy = r.bottom - 1;
   const probe = document.documentElement.appendChild(document.createElement("span"));
-  probe.style.color = "var(--hune-dusk)";
+  // The dot is the focus rings' deeper sunset by day (UX 08-6), violet at night.
+  probe.style.color = "var(--focus)";
   const cc = getComputedStyle(probe).color;
   g.clearRect(0, 0, 4, 4); g.fillStyle = cc; g.fillRect(0, 0, 4, 4);
   const want = Array.from(g.getImageData(0, 0, 1, 1).data.slice(0, 3));
@@ -469,7 +470,7 @@ export function ringFaults(
     Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
   const out: string[] = [];
   if (apart(p.dot, p.want) > RING_TOLERANCE) {
-    out.push(`the dot is ${p.dot}, not the dusk colour ${p.want}`);
+    out.push(`the dot is ${p.dot}, not the focus colour ${p.want}`);
   }
   if (apart(p.ring, p.pill) > RING_TOLERANCE) {
     out.push(`the ring under the dot ${p.ring} is not the pill ${p.pill}`);

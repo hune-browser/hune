@@ -15,12 +15,21 @@
 import { noraComponent, NoraComponentBase } from "#features-chrome/utils/base";
 import { onCleanup } from "solid-js";
 import { isNewTabKey } from "./keys.ts";
+import { launcherLinks } from "./links.ts";
 import {
   type FullScreenWindow,
   inFullScreen,
   leaveFullScreen,
 } from "../hune-theme/fullscreen.ts";
-import { BACKDROP_ID, LAUNCHER_ATTR, LAUNCHER_PREF } from "./types.ts";
+import { tr } from "../hune-theme/locale.ts";
+import {
+  BACKDROP_ID,
+  FIELD_AWAY_ATTR,
+  HERE,
+  HINT_ID,
+  LAUNCHER_ATTR,
+  LAUNCHER_PREF,
+} from "./types.ts";
 
 interface UrlbarController {
   whereToOpen(event?: Event): string;
@@ -38,6 +47,9 @@ interface BrowserWindow {
     value: string;
     inputField?: HTMLInputElement;
     view?: { isOpen: boolean; close(): void };
+    startQuery?(
+      options: { searchString?: string; allowAutofill?: boolean },
+    ): void;
     controller?: UrlbarController;
     handleRevert?(): void;
   };
@@ -52,6 +64,7 @@ export default class HuneLauncher extends NoraComponentBase {
     const mac = Services.appinfo.OS === "Darwin";
 
     let tabsBefore = 0;
+    const links = launcherLinks();
 
     const backdrop = doc.createElementNS(
       "http://www.w3.org/1999/xhtml",
@@ -81,8 +94,9 @@ export default class HuneLauncher extends NoraComponentBase {
       controller.whereToOpen = (event?: Event) => {
         const where = askedWhere(event);
         if (!isOpen() && !going) return where;
+        const here = root.getAttribute(LAUNCHER_ATTR) === HERE;
         win.setTimeout(finish, 0);
-        return where === "current" ? "tab" : where;
+        return where === "current" && !here ? "tab" : where;
       };
     }
 
@@ -100,12 +114,33 @@ export default class HuneLauncher extends NoraComponentBase {
       win.gBrowser?.selectedBrowser.focus();
     };
 
+    /** The line of keys at the foot of the results, drawn only while the launcher is up (topbar.css hides it elsewhere). */
+    const ensureHint = () => {
+      const view = doc.querySelector("#urlbar .urlbarView");
+      if (!view || doc.getElementById(HINT_ID)) return;
+      const hint = doc.createElementNS("http://www.w3.org/1999/xhtml", "div");
+      hint.id = HINT_ID;
+      hint.textContent = tr("↑ ↓ choose · Enter open · Esc close");
+      view.append(hint);
+    };
+
     const show = () => {
       if (!win.gURLBar || !win.gBrowser) return;
+      ensureHint();
       tabsBefore = win.gBrowser.tabs.length;
       root.setAttribute(LAUNCHER_ATTR, "true");
       win.gURLBar.value = "";
       win.gURLBar.focus();
+      // Firefox opens the results on a focus only when the field was
+      // clicked (focusedViaMousedown), and its list of links came from the
+      // activity stream, which Hune does not run: the links showed only
+      // sometimes (#190). They are read from the history now (links.ts) and
+      // the empty query is asked for here, every time.
+      void links.refresh().then(() => {
+        if (isOpen() && !win.gURLBar?.value) {
+          win.gURLBar?.startQuery?.({ searchString: "", allowAutofill: false });
+        }
+      });
     };
 
     // In full screen the toolbars are collapsed and the field would not
@@ -163,6 +198,17 @@ export default class HuneLauncher extends NoraComponentBase {
     const field = win.gURLBar?.inputField;
     field?.addEventListener("blur", onBlur);
 
+    // UX page 15: with the address in the sidebar and the sidebar icons only
+    // or hidden, the field is away (hune-theme/layout.ts). Ctrl+L or the
+    // search button standing for it opens it centred, as Ctrl+T does, but
+    // what is chosen there loads in this tab (Ctrl+L's meaning).
+    const onFocus = () => {
+      if (isOpen() || !root.hasAttribute(FIELD_AWAY_ATTR)) return;
+      tabsBefore = win.gBrowser?.tabs.length ?? 0;
+      root.setAttribute(LAUNCHER_ATTR, HERE);
+    };
+    field?.addEventListener("focus", onFocus);
+
     // Another tab chosen (Ctrl+Tab, a click), or the one the pick opened.
     const onSelect = () => {
       if (!isOpen()) return;
@@ -173,10 +219,13 @@ export default class HuneLauncher extends NoraComponentBase {
 
     onCleanup(() => {
       finish();
+      links.restore();
       if (controller && askedWhere) controller.whereToOpen = askedWhere;
       win.removeEventListener("keydown", onKey, true);
       field?.removeEventListener("blur", onBlur);
+      field?.removeEventListener("focus", onFocus);
       win.gBrowser?.tabContainer.removeEventListener("TabSelect", onSelect);
+      doc.getElementById(HINT_ID)?.remove();
       backdrop.remove();
     });
   }

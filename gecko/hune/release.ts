@@ -36,6 +36,8 @@
 // characters); `notes` is then made from the first four. `--previous` and
 // `--run` (the workflow run's id) add the page's three signed links.
 //
+// `sign` refuses a manifest longer than an installed Hune reads (64 KiB).
+//
 // `files` writes the per-file set for updates that download only changed
 // files (docs/releases.md): every file of the folder compressed on its own
 // as <out>/files/<sha256>.gz (one copy per content), and the list
@@ -52,6 +54,7 @@ import {
   type ChangeLine,
   type ChangeLinks,
   type IndexFile,
+  MANIFEST_MAX_BYTES,
   NOTES_MAX_CHARS,
   NOTES_MAX_LINES,
   parseIndex,
@@ -199,6 +202,25 @@ export async function sign(
   );
   const sig = await crypto.subtle.sign("Ed25519", key, canonical(body));
   return { ...body, signature: encodeBase64(new Uint8Array(sig)) };
+}
+
+/**
+ * The manifest as published. Every installed Hune stops reading at
+ * MANIFEST_MAX_BYTES ("manifest is too large") and then never updates, so it
+ * is written without indentation and a longer one is refused here.
+ */
+export function manifestText(release: SignedRelease): string {
+  const text = JSON.stringify(release);
+  // One more for the line's end.
+  const size = new TextEncoder().encode(text).length + 1;
+  if (size > MANIFEST_MAX_BYTES) {
+    throw new Error(
+      `the manifest is ${size} bytes, installed copies of Hune read ${MANIFEST_MAX_BYTES} at most and would not update: shorten the notes by ${
+        size - MANIFEST_MAX_BYTES
+      } bytes (all languages together)`,
+    );
+  }
+  return text;
 }
 
 export async function verify(
@@ -602,9 +624,13 @@ async function main(args: string[]): Promise<number> {
         return 1;
       }
     }
-    console.log(
-      JSON.stringify(await sign(stampSeq(body), decodeBase64(secret)), null, 2),
-    );
+    const signed = await sign(stampSeq(body), decodeBase64(secret));
+    try {
+      console.log(manifestText(signed));
+    } catch (e) {
+      console.error(`sign: ${e instanceof Error ? e.message : e}`);
+      return 1;
+    }
     return 0;
   }
   if (cmd === "files" && rest.length === 3) {

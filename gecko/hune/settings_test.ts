@@ -11,7 +11,9 @@ import { assert, assertEquals } from "@std/assert";
 import {
   BACKUP_CONFIG_PREF,
   backupApi,
+  changePrimaryPassword,
   IDLE_RECLAIM_PREF,
+  noteRestart,
   parseLanguages,
   PREFERENCE_ANCHORS,
   PREFERENCE_PANES,
@@ -23,6 +25,9 @@ import {
   readProxy,
   readSleepEnabled,
   readSleepMinutes,
+  resetAndNoteRestart,
+  resetRestart,
+  restartCount,
   SECTION_IDS,
   sectionFor,
   setAutoBackup,
@@ -35,6 +40,7 @@ import {
   sortBackups,
   SPACES_CONFIG_PREF,
   UNLOAD_PREF,
+  wrongPrimaryPassword,
 } from "./chrome/modules/HuneSettingsCore.mjs";
 import {
   PREFERENCE_ANCHORS as URL_ANCHORS,
@@ -559,4 +565,203 @@ Deno.test("#261: Interface size shows a percent sign and its warning, in the 12 
     assert(text.includes("{w} %"), `${f.name} has the warning`);
     assert(!text.includes("Sets one fixed scale"), `${f.name} has no old hint`);
   }
+});
+
+Deno.test("#225: a size or zoom set elsewhere is listed in its numeric place, Like Windows stays first", async () => {
+  await import(new URL("scale-pair.js", pagesDir).href);
+  // deno-lint-ignore no-explicit-any
+  const { withOption } = (globalThis as any).HuneScalePair;
+  const list = (...v: string[]) =>
+    v.map((value) => ({
+      value,
+      label: value === "auto" ? "Like Windows" : `${value} %`,
+    }));
+  const values = (o: { value: string }[]) => o.map((x) => x.value);
+  const zoom = list(
+    "80",
+    "90",
+    "100",
+    "110",
+    "120",
+    "133",
+    "150",
+    "170",
+    "200",
+    "240",
+    "300",
+  );
+  assertEquals(
+    values(
+      withOption(zoom.filter((o) => o.value !== "90"), {
+        value: "90",
+        label: "90 %",
+      }),
+    ),
+    values(zoom),
+  );
+  const sizes = list("auto", "100", "125", "150", "175", "200");
+  assertEquals(
+    values(withOption(sizes, { value: "70", label: "70 %" })),
+    ["auto", "70", "100", "125", "150", "175", "200"],
+  );
+  assertEquals(
+    values(withOption(sizes, { value: "140", label: "140 %" })),
+    ["auto", "100", "125", "140", "150", "175", "200"],
+  );
+  assertEquals(
+    values(withOption(sizes, { value: "250", label: "250 %" })).at(-1),
+    "250",
+  );
+  assertEquals(values(withOption(list("a", "b"), { value: "c", label: "c" })), [
+    "a",
+    "b",
+    "c",
+  ]);
+  assert(
+    !settingsJs.includes("[...select.options, {"),
+    "no value is appended at the end",
+  );
+});
+
+Deno.test("UX 06-4 : settings that need a restart are counted, and put back they cancel", () => {
+  resetRestart();
+  assertEquals(restartCount(), 0);
+  assertEquals(noteRestart("Hardware acceleration", true, false), 1);
+  assertEquals(noteRestart("Another", "a", "b"), 2);
+  assertEquals(restartCount(), 2);
+  assertEquals(
+    noteRestart("Hardware acceleration", false, true),
+    1,
+    "back to the value of this run: nothing to restart for",
+  );
+  assertEquals(noteRestart("Hardware acceleration", true, false), 2);
+  resetRestart();
+  assertEquals(restartCount(), 0);
+  // Reset in a run that never touched the setting: it was off at the start
+  // (changed in an earlier run), Reset puts it on, the browser still runs off.
+  assertEquals(noteRestart("Hardware acceleration", false, true), 1);
+  resetRestart();
+});
+
+Deno.test("UX 06-4 : Reset counts what it changes against the value read before it clears", () => {
+  resetRestart();
+  // Hand-made prefs: hardware acceleration was turned off in an earlier run,
+  // the other restart setting is at its default.
+  const values = new Map<string, boolean>([["Hardware acceleration", false], [
+    "Another",
+    true,
+  ]]);
+  const rows = [{ label: "Hardware acceleration" }, { label: "Another" }];
+  const order: string[] = [];
+  const read = (row: { label: string }) => {
+    order.push("read");
+    return values.get(row.label);
+  };
+  const count = resetAndNoteRestart(rows, read, () => {
+    order.push("clear");
+    values.set("Hardware acceleration", true);
+  });
+  assertEquals(
+    count,
+    1,
+    "the setting Reset turned back on waits for a restart",
+  );
+  assertEquals(order, ["read", "read", "clear", "read", "read"]);
+  // Reset again: nothing changes, the count stays.
+  assertEquals(resetAndNoteRestart(rows, read, () => {}), 1);
+  resetRestart();
+});
+
+/** Gecko's token and the lockstore's key, each with its own password. */
+function primaryFixture(password: string, kekPassword: string | null) {
+  const state = { token: password, kek: kekPassword };
+  const bad = () => Promise.reject({ result: "bad" });
+  return {
+    state,
+    token: {
+      get hasPassword() {
+        return state.token !== "";
+      },
+      changePassword(old: string, next: string) {
+        if (old !== state.token) return bad();
+        state.token = next;
+        return Promise.resolve();
+      },
+    },
+    kek: {
+      exists: () => Promise.resolve(state.kek !== null),
+      update(old: string, next: string) {
+        if (state.kek !== null && old !== state.kek) return bad();
+        state.kek = next === "" ? null : next;
+        return Promise.resolve();
+      },
+    },
+    isWrong: (e: { result: string }) => e.result === "bad",
+  };
+}
+
+Deno.test("primary password: set, change and remove move the token and the key together", async () => {
+  const f = primaryFixture("", null);
+  assertEquals(await changePrimaryPassword(f, "", "one"), "ok");
+  assertEquals(f.state, { token: "one", kek: "one" });
+  assertEquals(await changePrimaryPassword(f, "nope", "two"), "wrong");
+  assertEquals(f.state, { token: "one", kek: "one" });
+  assertEquals(await changePrimaryPassword(f, "one", "two"), "ok");
+  assertEquals(f.state, { token: "two", kek: "two" });
+  assertEquals(await changePrimaryPassword(f, "two", ""), "ok");
+  assertEquals(f.state, { token: "", kek: null });
+});
+
+Deno.test("primary password: the key goes back when the token refuses", async () => {
+  const f = primaryFixture("one", "one");
+  f.token.changePassword = () => Promise.reject({ result: "disk" });
+  assertEquals(await changePrimaryPassword(f, "one", "two"), "failed");
+  assertEquals(f.state, { token: "one", kek: "one" });
+});
+
+Deno.test("primary password: a key that could not go back is put back by the next try", async () => {
+  const f = primaryFixture("one", "one");
+  const { changePassword } = f.token;
+  const { update } = f.kek;
+  f.token.changePassword = () => {
+    f.kek.update = () => Promise.reject({ name: "disk" });
+    return Promise.reject({ result: "disk" });
+  };
+  const error = console.error;
+  const lines: string[] = [];
+  console.error = (...args: unknown[]) => lines.push(args.join(" "));
+  try {
+    assertEquals(await changePrimaryPassword(f, "one", "two"), "failed");
+    assertEquals(f.state, { token: "one", kek: "two" });
+    assertEquals(await changePrimaryPassword(f, "one", "two"), "failed");
+    f.token.changePassword = changePassword;
+    f.kek.update = update;
+    assertEquals(await changePrimaryPassword(f, "one", "two"), "ok");
+  } finally {
+    console.error = error;
+  }
+  assertEquals(f.state, { token: "two", kek: "two" });
+  assert(!/one|two/.test(lines.join()), "no password logged");
+});
+
+Deno.test("primary password: which errors mean a wrong current password", () => {
+  const wrong = wrongPrimaryPassword({ badPassword: 7, abort: 9 });
+  assertEquals(
+    [
+      wrong({ result: 7 }, false),
+      wrong({ result: 7 }, true),
+      wrong({ result: 9 }, false),
+      wrong({ result: 9 }, true),
+      wrong({ result: 1 }, false),
+      wrong(undefined, false),
+    ],
+    [true, true, true, false, false, false],
+  );
+});
+
+Deno.test("Settings: no call Gecko refuses or no longer has", () => {
+  // openDialog() from a page in a tab throws NS_ERROR_ILLEGAL_VALUE.
+  assert(!/(globalThis|window)\.openDialog\(/.test(settingsJs));
+  // Firefox 162's login manager only counts with countLoginsAsync.
+  assert(!settingsJs.includes("logins.countLogins("));
 });

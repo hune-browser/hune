@@ -66,7 +66,12 @@ Linux package; Windows checks are pending (TESTER.md).
 - Creating a space asks what it is for, a name, an icon (16 of Hune's
   own) and a colour (8); the window takes the colour, which glides on
   switch.
-- A space can keep its own cookies and sign-ins (its own container).
+- Spaces share cookies and sign-ins; one can keep its own (its own
+  container), a box to tick when it is made; its card says which. Under a sign-in
+  field, and in the site panel, Hune offers the space where the site is
+  already signed in ("Signed in from Work · Open there"; it keeps only
+  the site and the space). A tab moved to a space with other cookies is
+  reopened in them ("Reopen in Work").
 - Space snapshots: save the tabs, open them later asleep.
 
 ## New tab and launcher

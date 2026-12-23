@@ -369,6 +369,8 @@ const SAME_AS_ENGLISH: Record<string, string[]> = {
     "Normal",
     "Details",
     "Zoom",
+    "Link",
+    "Screenshot",
   ],
   es: [
     "Personal",
@@ -379,7 +381,15 @@ const SAME_AS_ENGLISH: Record<string, string[]> = {
     "Zoom",
     "Experimental.",
   ],
-  it: ["In {folder}", "{n} password", "Chat", "Password", "Zoom"],
+  it: [
+    "In {folder}",
+    "{n} password",
+    "Chat",
+    "Password",
+    "Zoom",
+    "Link",
+    "Screenshot",
+  ],
   pt: [
     "Layout",
     "Downloads",
@@ -388,6 +398,7 @@ const SAME_AS_ENGLISH: Record<string, string[]> = {
     "Zoom",
     "Chat",
     "Experimental.",
+    "Link",
   ],
 };
 

@@ -1,0 +1,31 @@
+/* Hune browser chrome theme, dialogs: the box and the veil of the dialogs
+ * Firefox draws in the window (a site's alert, confirm and prompt, leaving
+ * a page, the sign-in a site asks for, clear data, print). What is inside
+ * the box is its own document, styled by pages.css (the "Dialogs" block).
+ * Part of hune.css. Measured by the QA check `theme-dialogs`
+ * (hune/qa-theme-dialogs.ts). Nothing here changes what a dialog does. */
+
+/* The card: the panels' surface, line and shadow, rounded like Hune's
+   cards (--r-card). */
+:root[hune-theme] .dialogBox:not(.spotlightBox) {
+  border-radius: var(--r-card) !important;
+  background-color: var(--hune-panel) !important;
+  outline: 1px solid var(--hune-popup-line) !important;
+  outline-offset: -1px;
+  box-shadow: 0 18px 48px var(--hune-card-shadow) !important;
+}
+
+/* The veil: the window's sand (its night at night) over the page, which
+   stays readable under it, instead of Firefox's grey. A window-modal
+   dialog's veil is its backdrop, so its overlay stays clear. */
+:root[hune-theme] :not(#window-modal-dialog) > .dialogOverlay[topmost="true"],
+:root[hune-theme] #window-modal-dialog::backdrop {
+  background-color: rgb(from var(--hune-frame) r g b / 62%) !important;
+}
+
+/* A tab's dialog that takes the room it is given (the certificate manager):
+   centred over the page, not pushed up under the top bar with its rounded
+   corners cut. */
+:root[hune-theme] .tab-dialog-box .dialogBox[sizeto="available"] {
+  margin-block: auto !important;
+}

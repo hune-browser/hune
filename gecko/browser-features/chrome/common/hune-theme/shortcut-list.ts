@@ -324,10 +324,9 @@ export const SHORTCUT_LIST: ShortcutEntry[] = [
     action: "Downloads",
     ids: ["key_openDownloads"],
   },
-  { section: "Library", keys: "Ctrl+Shift+Y", action: "Downloads", ids: [] },
   {
     section: "Library",
-    keys: "Ctrl+Shift+A",
+    keys: "Ctrl+Shift+F",
     action: "Extensions",
     ids: ["key_openAddons"],
   },

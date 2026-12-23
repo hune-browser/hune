@@ -28,6 +28,8 @@ html.ui body.hp-page {
 .hp-page button.ib[hidden],
 .hp-page .btn[hidden],
 .hp-page .more[hidden],
+.hp-page .empty[hidden],
+.hp-page .empty-help[hidden],
 .hp-page .empty-note[hidden],
 .hp-page .sheet-back[hidden],
 .hp-page .check[hidden],
@@ -35,7 +37,13 @@ html.ui body.hp-page {
 .hp-page .detail[hidden],
 .hp-page .list[hidden] { display: none; }
 
-.hp-page .empty-note { margin: var(--s-6) 0; color: var(--muted); text-align: center; }
+/* An empty list: the gust line, one sentence, and the one action that helps. */
+.hp-page .empty { margin: var(--s-6) 0; text-align: center; color: var(--muted); }
+.hp-page .empty .gust { display: block; margin: 0 auto var(--s-2); width: 96px; height: 20px; }
+.hp-page .empty .gust path { stroke: var(--dusk); stroke-width: 1.5; fill: none; stroke-linecap: round; opacity: .8; }
+.hp-page .empty-note { margin: 0; color: var(--text); font-weight: 500; }
+.hp-page .empty-help { margin: var(--s-1) 0 0; }
+.hp-page .empty .btn { margin-top: var(--s-3); }
 .hp-page .more { margin: var(--s-4) auto 0; display: flex; }
 
 /* Site icons: 16 px, drawn from the 32 px source. */
@@ -49,7 +57,15 @@ html.ui body.hp-page {
   overflow: hidden;
   color: var(--icon);
 }
-.hp-page .fav img { width: 16px; height: 16px; object-fit: contain; }
+.hp-page .fav img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  /* A site with no icon gets the browser's globe: drawn in the text colour,
+     not black, which the night hides. A site's own icon keeps its colours. */
+  -moz-context-properties: fill;
+  fill: currentColor;
+}
 .hp-page .fav svg.i { width: 14px; height: 14px; }
 .hp-page .fav.letter {
   background: color-mix(in oklab, var(--tint) 22%, transparent);
@@ -166,6 +182,7 @@ html.ui body.hp-page {
 .hp-page .detail .head b { display: block; font: 600 var(--t-lg)/var(--l-lg) var(--font-sans); overflow: hidden; text-overflow: ellipsis; }
 .hp-page .detail .head span { color: var(--muted); font-size: var(--t-sm); }
 .hp-page .kv { display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--s-4); }
+.hp-page .kv .clip-note { font-size: var(--t-sm); color: var(--muted); }
 .hp-page .kv label { font-size: var(--t-sm); color: var(--muted); font-weight: 500; }
 .hp-page .kv .field { background: var(--hover); box-shadow: none; color: var(--text); font-size: var(--t-body); }
 .hp-page .kv .field:focus-within { box-shadow: inset 0 0 0 1px var(--focus); }
@@ -235,6 +252,21 @@ html.ui body.hp-page {
   transition: opacity var(--dur) var(--ease-soft), transform var(--dur) var(--ease-soft);
 }
 .hp-page .toast.on { opacity: 1; transform: translate(-50%, 0); }
+/* With a button ("Removed - Undo"): the message waits for the pointer. */
+.hp-page .toast.act { display: flex; align-items: center; gap: var(--s-3); padding-inline-end: var(--s-1); }
+.hp-page .toast.act.on { pointer-events: auto; }
+.hp-page .toast .toast-act {
+  appearance: none;
+  height: var(--h-sm);
+  padding: 0 var(--s-3);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: color-mix(in oklab, var(--on-accent) 18%, transparent);
+  color: inherit;
+  font: 600 var(--t-ui)/1 var(--font-sans);
+}
+.hp-page .toast .toast-act:hover { background: color-mix(in oklab, var(--on-accent) 30%, transparent); }
+.hp-page .toast .toast-act:focus-visible { outline: 2px solid var(--on-accent); outline-offset: 1px; }
 
 @media (max-width: 720px) {
   .hp-page .two,

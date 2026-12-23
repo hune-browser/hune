@@ -213,6 +213,7 @@ const EXCLUDED_PALETTE_ACTIONS: ReadonlySet<string> = new Set([
   // Add action IDs here to exclude them from the command palette, e.g.:
   "floorp-toggle-command-palette", // This would be redundant to include in the palette
   "gecko-search-the-web", // This is already available as a step command, and may not work well as a gesture
+  "gecko-show-synced-tabs-sidebar", // Hune: no synced tabs panel (#281)
 ]);
 
 const cachedCommands: Record<string, PaletteCommand[]> = {};
