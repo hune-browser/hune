@@ -425,6 +425,9 @@
 //               day and night: the played part of the bar in dusk (read in
 //               the capture), the player's close button and type, pdf.js's
 //               toolbar and background; shots.
+//   theme-security-dialogs  the certificate manager, the windows it opens
+//               and the question for the primary password wear Hune's design
+//               (hune/qa-theme-security.ts), day and night; shots.
 //   video-click  one click is one click (issue #196, hune/qa-click.ts), real
 //               Windows clicks on CI: single clicks on a div and a playing
 //               video, each toggling full screen on dblclick as YouTube
@@ -755,6 +758,7 @@ import { checkUpdateCheckButton, checkUpdatePopup } from "./qa-update.ts";
 import { checkNotices } from "./qa-notices.ts";
 import { checkFullscreenNotice } from "./qa-fullscreen.ts";
 import { checkUpgrade, checkUpgradeVariants } from "./qa-upgrade.ts";
+import { checkThemeSecurityDialogs } from "./qa-theme-security.ts";
 import { checkScaleWarning } from "./qa-scale-warning.ts";
 import { checkPanelShortcuts } from "./qa-shortcuts.ts";
 import { checkInterfaceScale } from "./qa-scale.ts";
@@ -824,6 +828,7 @@ export * from "./qa-theme-panels.ts";
 export * from "./qa-theme-notices.ts";
 export * from "./qa-theme-errors.ts";
 export * from "./qa-theme-media.ts";
+export * from "./qa-theme-security.ts";
 export * from "./qa-update.ts";
 export * from "./qa-notices.ts";
 export * from "./qa-fullscreen.ts";
@@ -1282,6 +1287,10 @@ async function main(): Promise<void> {
     await go("theme-notices", (d, f) => checkThemeNotices(bin, d, f));
     await go("theme-errors", (d, f) => checkThemeErrors(bin, d, f));
     await go("theme-media", (d, f) => checkThemeMedia(bin, d, f));
+    await go(
+      "theme-security-dialogs",
+      (d, f) => checkThemeSecurityDialogs(bin, d, f),
+    );
     await go("video-click", (d, f) => checkVideoClick(bin, d, f));
     await go("update-popup", (d, f) => checkUpdatePopup(bin, d, f));
     await go("notices", (d, f) => checkNotices(bin, d, f));

@@ -245,6 +245,7 @@ export const ALL_CHECKS = [
   "theme-notices",
   "theme-errors",
   "theme-media",
+  "theme-security-dialogs",
   "video-click",
   "update-popup",
   "notices",

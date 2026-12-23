@@ -10,6 +10,7 @@ import {
   dialogFaults,
   type DialogMeasure,
 } from "./qa-theme-dialogs.ts";
+import { securityFaults, type SecurityMeasure } from "./qa-theme-security.ts";
 
 const THEME = new URL("./chrome/theme/", import.meta.url);
 const read = (f: string) => Deno.readTextFileSync(new URL(f, THEME));
@@ -115,5 +116,51 @@ Deno.test("dialogs: the veil is read in both forms the browser computes", () => 
       true,
     ),
     [],
+  );
+});
+
+Deno.test("dialogs: the certificate windows and the password question", () => {
+  const css = read("pages.css");
+  assert(css.includes('url-prefix("chrome://pippki/content/")'));
+  assert(css.includes("treechildren::-moz-tree-row(selected)"));
+  const look: SecurityMeasure = {
+    surface: "rgb(255, 250, 243)",
+    font: "Red Hat Display, system-ui, sans-serif",
+    primary: {
+      bg: "rgb(31, 26, 23)",
+      radius: "12px",
+      height: 32,
+      font: "Red Hat Display, system-ui, sans-serif",
+    },
+    buttons: ["12px"],
+    lists: ["12px"],
+  };
+  assertEquals(securityFaults(look, "day"), []);
+  // Card and main button are the day's.
+  assertEquals(securityFaults(look, "night").length, 2);
+  assertEquals(
+    securityFaults({
+      surface: "rgb(255, 255, 255)",
+      font: "Segoe UI",
+      buttons: ["4px"],
+      lists: ["0px"],
+    }, "day").length,
+    4,
+  );
+});
+
+Deno.test("dialogs: room around the content, and a card that is not cut", () => {
+  const look: SecurityMeasure = {
+    surface: "rgb(255, 250, 243)",
+    font: "Red Hat Display",
+    buttons: [],
+    lists: [],
+    padding: 20,
+    cut: false,
+  };
+  assertEquals(securityFaults(look, "day"), []);
+  assertEquals(
+    securityFaults({ ...look, padding: 0, cut: true }, "day").length,
+    2,
   );
 });
