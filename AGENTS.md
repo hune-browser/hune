@@ -12,16 +12,16 @@ Code, comments, commits and documentation are in English.
 
 ## Status
 
-Hune 1.0.0 is published (2026-12-12), unsigned: GitHub release `v1.0.0` and
+Hune 1.0.4 is the current release (2026-12-23; 1.0.0 was 2026-12-12), unsigned: GitHub release `v1.0.0` and
 the update server at `dl.hunebrowser.app`. `main` is the default branch and
 holds everything; the `gecko` branch stays a few days, then goes. `gecko/`
-holds Floorp v12.21.4 plus Hune's layer, packaged on Floorp's prebuilt Firefox
-161 runtime with no Gecko compile (milestones G0 to G15 of
+holds Floorp v12.21.6 plus Hune's layer, packaged on Floorp's prebuilt Firefox
+162.0.1 runtime with no Gecko compile (milestones G0 to G15 of
 `docs/plans/gecko.md`, results in `gecko/PROGRESS.md`, history in
 `gecko/JOURNAL.md`, state in `gecko/HANDOFF.md`, Windows checks in
 `gecko/TESTER.md`). Build instructions: `docs/building.md`. Releases are made
 with `deno task release <version>` (`gecko/docs/releases.md`: patch releases
-need no click, minor, major and security releases one approval); Hune 1.0.1 (Firefox 162, Floorp 12.21.5) is out. The installer is not
+need no click, minor, major and security releases one approval). The installer is not
 code-signed: the SignPath Foundation declined on 2026-12-13 (too little public
 visibility), so a paid certificate or a later reapplication is the way to sign. The
 site (`site` branch, built by Cloudflare; previews of other branches are off)
