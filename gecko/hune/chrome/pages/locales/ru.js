@@ -1113,7 +1113,7 @@ globalThis.HuneLocales.ru = {
   "Passwords come in through a file you export from the browser.": "Пароли переносятся через файл, который вы экспортируете из браузера.",
   "Folders keep only their top level.": "Папки сохраняют только верхний уровень.",
   "Pages without visits are not imported.": "Страницы без посещений не импортируются.",
-  "Sign-ins come in from every container, one account per site.": "Импортируются входы в аккаунты из всех контейнеров, по одной учётной записи на сайт.",
+  "Sign-ins come in from every container; a second account of a site goes to a space with its own cookies.": "Импортируются входы в аккаунты из всех контейнеров; вторая учётная запись сайта попадает в пространство с собственными cookie.",
   "Sign-ins the browser locks to itself stay behind: sign in again on those sites.": "Входы, которые браузер запирает только для себя, не переносятся: войдите на этих сайтах заново.",
   "Locked by the browser: sign in again on those sites.": "Заблокировано браузером: войдите на этих сайтах заново.",
   "{count}, {left} locked by the browser": "{count}, {left} заблокировано браузером",

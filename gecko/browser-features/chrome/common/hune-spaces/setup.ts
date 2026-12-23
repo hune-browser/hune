@@ -122,11 +122,14 @@ export function applySpacesPlan<Look>(
 /**
  * The names and the mode of a "hune-spaces-setup" event: a plain list (the
  * tour's first spaces) or { append: true, names } (an import's spaces).
- * null for anything else.
+ * `jars`: the cookie jar (container) of the new spaces that have their own,
+ * by name (#332). null for anything else.
  */
 export function parseSetupEvent(
   detail: string,
-): { names: string[]; append: boolean } | null {
+):
+  | { names: string[]; append: boolean; jars?: Record<string, number> }
+  | null {
   let raw: unknown;
   try {
     raw = JSON.parse(detail);
@@ -135,11 +138,15 @@ export function parseSetupEvent(
   }
   const record = Array.isArray(raw)
     ? null
-    : raw as { append?: unknown; names?: unknown } | null;
+    : raw as { append?: unknown; names?: unknown; jars?: unknown } | null;
   const list = Array.isArray(raw) ? raw : record?.names;
   if (!Array.isArray(list)) return null;
+  const jars = Object.entries(record?.jars ?? {}).filter(([, j]) =>
+    Number.isInteger(j) && j > 0
+  );
   return {
     names: list.map(String).filter(Boolean).slice(0, MAX_SPACES),
     append: record?.append === true,
+    ...(jars.length ? { jars: Object.fromEntries(jars) } : {}),
   };
 }

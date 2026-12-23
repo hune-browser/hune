@@ -1113,7 +1113,7 @@ globalThis.HuneLocales.es = {
   "Passwords come in through a file you export from the browser.": "Las contraseñas llegan por un archivo que exportas desde el navegador.",
   "Folders keep only their top level.": "Las carpetas solo conservan su primer nivel.",
   "Pages without visits are not imported.": "Las páginas sin visitas no se importan.",
-  "Sign-ins come in from every container, one account per site.": "Se importan los inicios de sesión de todos los contenedores, una cuenta por sitio.",
+  "Sign-ins come in from every container; a second account of a site goes to a space with its own cookies.": "Se importan los inicios de sesión de todos los contenedores; la segunda cuenta de un sitio va a un espacio con sus propias cookies.",
   "Sign-ins the browser locks to itself stay behind: sign in again on those sites.": "Los inicios de sesión que el navegador bloquea para sí mismo se quedan atrás: vuelve a iniciar sesión en esos sitios.",
   "Locked by the browser: sign in again on those sites.": "Bloqueados por el navegador: vuelve a iniciar sesión en esos sitios.",
   "{count}, {left} locked by the browser": "{count}, {left} bloqueados por el navegador",

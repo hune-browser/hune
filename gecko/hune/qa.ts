@@ -92,6 +92,11 @@
 //               work after the import from every Firefox-family layout;
 //               Chrome's v10 cookies come in, v20 ones are said locked
 //               (qa-import-signins.ts).
+//   import-containers  #332 (hune/qa-import-containers.ts): two accounts of
+//               one site in two containers of a Zen profile both arrive, the
+//               second in a new space with its own cookies; the spaces that
+//               existed keep theirs, importing again makes no other, and a
+//               Zen space on that container gets its cookies with its tabs.
 //   long-address   a long address: the sidebar field shows its domain whole, never
 //               under a button; a 600 px window keeps 100 px for the address (X1).
 //   split-handles   the split panes' reorder grips lie in the gap between the panes,
@@ -745,6 +750,7 @@ import {
   checkSpaceColour,
 } from "./qa-theme.ts";
 import { checkImportSignins } from "./qa-import-signins.ts";
+import { checkImportContainers } from "./qa-import-containers.ts";
 export * from "./qa-theme.ts";
 export * from "./qa-sidebar.ts";
 export * from "./qa-chrome.ts";
@@ -985,6 +991,10 @@ async function main(): Promise<void> {
     await go("import-card-ring", (d, f) => checkImportCardRing(bin, d, f));
     await go("import-names", (d, f) => checkImportNames(bin, d, f));
     await go("import-signins", (d, f) => checkImportSignins(bin, d, f));
+    await go(
+      "import-containers",
+      (d, f) => checkImportContainers(bin, d, f),
+    );
     await go("onboarding-rings", (d, f) => checkOnboardingRings(bin, d, f));
     await go("urlbar-loader", (d, f) => checkUrlbarLoader(bin, d, f));
     await go("translations-name", (d, f) => checkTranslationsName(bin, d, f));

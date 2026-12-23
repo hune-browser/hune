@@ -1106,7 +1106,7 @@ globalThis.HuneLocales.ja = {
   "Passwords come in through a file you export from the browser.": "パスワードは、ブラウザーから書き出したファイルを通して取り込みます。",
   "Folders keep only their top level.": "フォルダーは最上位の階層のみ引き継がれます。",
   "Pages without visits are not imported.": "訪問のないページはインポートされません。",
-  "Sign-ins come in from every container, one account per site.": "すべてのコンテナーのログイン状態をインポートします（サイトごとに1つのアカウント）。",
+  "Sign-ins come in from every container; a second account of a site goes to a space with its own cookies.": "すべてのコンテナーのログイン状態をインポートします。同じサイトの2つ目のアカウントは、独自のCookieを持つスペースに入ります。",
   "Sign-ins the browser locks to itself stay behind: sign in again on those sites.": "ブラウザーが自分専用にロックしているログイン状態は移せません。それらのサイトでもう一度ログインしてください。",
   "Locked by the browser: sign in again on those sites.": "ブラウザーがロックしています。それらのサイトでもう一度ログインしてください。",
   "{count}, {left} locked by the browser": "{count}（{left} はブラウザーがロック）",

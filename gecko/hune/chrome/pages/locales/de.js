@@ -1113,7 +1113,7 @@ globalThis.HuneLocales.de = {
   "Passwords come in through a file you export from the browser.": "Passwörter kommen über eine Datei, die Sie aus dem Browser exportieren.",
   "Folders keep only their top level.": "Ordner behalten nur ihre oberste Ebene.",
   "Pages without visits are not imported.": "Seiten ohne Besuch werden nicht importiert.",
-  "Sign-ins come in from every container, one account per site.": "Anmeldungen aus allen Containern werden importiert, ein Konto pro Website.",
+  "Sign-ins come in from every container; a second account of a site goes to a space with its own cookies.": "Anmeldungen aus allen Containern werden importiert; das zweite Konto einer Website kommt in einen Bereich mit eigenen Cookies.",
   "Sign-ins the browser locks to itself stay behind: sign in again on those sites.": "Anmeldungen, die der Browser für sich sperrt, bleiben zurück: Melden Sie sich auf diesen Websites erneut an.",
   "Locked by the browser: sign in again on those sites.": "Vom Browser gesperrt: Melden Sie sich auf diesen Websites erneut an.",
   "{count}, {left} locked by the browser": "{count}, {left} vom Browser gesperrt",

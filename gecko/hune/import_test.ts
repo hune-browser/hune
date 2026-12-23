@@ -38,6 +38,7 @@ import {
   chromiumSameSite,
   chromiumSchemeMap,
   chromiumTimeMs,
+  containerName,
   createIconTally,
   createPasswordStep,
   dataUrlOf,
@@ -91,6 +92,7 @@ import {
   rowState,
   rowToUntick,
   sameSiteRedirect,
+  secondJars,
   skippedForSpaces,
   snappyUncompress,
   sniffImage,
@@ -2854,7 +2856,7 @@ Deno.test("import: every browser the importer can list has a capability entry, a
 Deno.test("import: the capability note strings are in every language", () => {
   const keys = [
     "Pages without visits are not imported.",
-    "Sign-ins come in from every container, one account per site.",
+    "Sign-ins come in from every container; a second account of a site goes to a space with its own cookies.",
     "Sign-ins the browser locks to itself stay behind: sign in again on those sites.",
     "The browser's own default bookmarks are not imported.",
     "Experimental.",
@@ -3359,6 +3361,19 @@ Deno.test("import: one container per site, the default one first, else the one u
     // Only partitioned: nothing chosen, the default container stays.
     { site: "embed.example", jar: 2, partitioned: true, last: 3 },
   ]);
+  // The containers with a second account (#332): "both" in 2, "work" in 2;
+  // an embed's partitioned cookie is no account.
+  assertEquals(
+    secondJars([
+      { site: "both.example", jar: 0 },
+      { site: "both.example", jar: 2 },
+      { site: "work.example", jar: 2 },
+      { site: "work.example", jar: 3 },
+      { site: "both.example", jar: 5, partitioned: true },
+    ], chosen),
+    [2],
+  );
+  assertEquals(secondJars([{ site: "work.example", jar: 3 }], chosen), []);
   assertEquals(chosen.get("both.example"), 0);
   assertEquals(chosen.get("work.example"), 3);
   assertEquals(chosen.get("video.example"), 4);
@@ -3535,4 +3550,13 @@ Deno.test("import: a Chromium cookie's time, cipher, SameSite and scheme", () =>
   assertEquals(chromiumCipher(Uint8Array.of(1, 0, 0, 0)), "other");
   assertEquals([-1, 0, 1, 2, 7].map(chromiumSameSite), [256, 0, 1, 2, 256]);
   assertEquals([0, 1, 2].map(chromiumSchemeMap), [3, 1, 2]);
+});
+
+Deno.test("#332: a container's name: the user's, or Firefox's own four by number", () => {
+  const label = (id: number) => `<${id}>`;
+  const file = [{ userContextId: 2 }, { userContextId: 7, name: " Boulot " }];
+  assertEquals(containerName(file, 7, label), "Boulot");
+  assertEquals(containerName(file, 2, label), "<2>");
+  assertEquals(containerName([], 4, label), "<4>");
+  assertEquals(containerName(file, 9, label), "");
 });

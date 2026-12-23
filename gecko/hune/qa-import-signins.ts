@@ -61,7 +61,7 @@ const HOSTS = [
 ];
 
 /** The container a Zen space would have (Firefox's "Work"). */
-const CONTAINER = 2;
+export const CONTAINER = 2;
 const MONTH = 30 * 86400;
 
 interface Hit {
@@ -101,8 +101,9 @@ const LS_PAGE = `<!doctype html><title>ls</title><script>
 })();
 </script>`;
 
-/** The test sites, on one port for both browsers (storage is per origin). */
-function sites() {
+/** The test sites, on one port for both browsers (storage is per origin);
+ *  `pages`: more pages, by path. */
+export function sites(pages: Record<string, string> = {}) {
   const hits: Hit[] = [];
   const server: Deno.HttpServer<Deno.NetAddr> = Deno.serve(
     { hostname: "127.0.0.1", port: 0, onListen: () => {} },
@@ -153,6 +154,9 @@ function sites() {
           { headers: html },
         );
       }
+      if (pages[url.pathname]) {
+        return new Response(pages[url.pathname], { headers: html });
+      }
       if (url.pathname === "/ls") {
         return new Response(LS_PAGE, { headers: html });
       }
@@ -163,7 +167,7 @@ function sites() {
   return { port, hits, close: () => server.shutdown() };
 }
 
-const PREFS = {
+export const PREFS = {
   "network.dns.localDomains": HOSTS.join(","),
   "dom.security.https_only_mode": false,
   "dom.security.https_first": false,
@@ -173,7 +177,7 @@ const PREFS = {
 };
 
 /** Opens a tab (in a container when given) and waits for the server hit. */
-async function visit(
+export async function visit(
   m: M,
   hits: Hit[],
   url: string,
@@ -308,7 +312,7 @@ async function signIn(m: M, hits: Hit[], port: number) {
 }
 
 /** Points the browser's AppData at `base`, where the source profile was put. */
-const POINT_APPDATA = `
+export const POINT_APPDATA = `
   const [base] = arguments;
   for (const [key, dir] of [["AppData", PathUtils.join(base, "Roaming")], ["LocalAppData", PathUtils.join(base, "Local")]]) {
     const f = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
@@ -318,7 +322,7 @@ const POINT_APPDATA = `
   }
   return true;`;
 
-const LOCKS = new Set(["parent.lock", "lock", ".parentlock", "user.js"]);
+export const LOCKS = new Set(["parent.lock", "lock", ".parentlock", "user.js"]);
 
 /**
  * Where each Firefox-family browser keeps its profiles on Windows (the
@@ -361,8 +365,8 @@ const GECKO_LAYOUTS = [
   },
 ];
 
-/** Ticks only the "Cookies" row, imports, and returns the step's rows and summary. */
-async function importSignins(m: M) {
+/** Ticks only these rows, imports, and returns the step's rows and summary. */
+export async function importSignins(m: M, kinds = ["cookies"]) {
   await openWelcome(m, "import");
   await poll(
     () =>
@@ -377,10 +381,11 @@ async function importSignins(m: M) {
   );
   await m.executeScript(
     `for (const input of document.querySelectorAll(".what input.check")) {
-       if (input.checked !== (input.value === "cookies")) input.click();
+       if (input.checked !== arguments[0].includes(input.value)) input.click();
      }
      document.getElementById("next").click();
      return true;`,
+    [kinds],
   );
   const summary = await poll(
     () =>

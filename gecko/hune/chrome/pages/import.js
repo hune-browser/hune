@@ -78,7 +78,7 @@
     if (c.csv) parts.push(t("Passwords come in through a file you export from the browser."));
     if (c.topFolders) parts.push(t("Folders keep only their top level."));
     if (c.notes.includes("visits") && c.can.includes("history")) parts.push(t("Pages without visits are not imported."));
-    if (c.notes.includes("cookies") && c.can.includes("cookies")) parts.push(t("Sign-ins come in from every container, one account per site."));
+    if (c.notes.includes("cookies") && c.can.includes("cookies")) parts.push(t("Sign-ins come in from every container; a second account of a site goes to a space with its own cookies."));
     if (c.notes.includes("lockedSignins") && c.can.includes("cookies")) parts.push(t("Sign-ins the browser locks to itself stay behind: sign in again on those sites."));
     if (c.notes.includes("defaultBookmarks") && c.can.includes("bookmarks")) parts.push(t("The browser's own default bookmarks are not imported."));
     const tabs = c.can.includes("tabs") || c.can.includes("spaces");
@@ -900,13 +900,16 @@
     }
   }
 
-  // Cookies into Hune's default container, partitioned ones in their
-  // partition; one Hune already has stays as it is, newer than the
+  // Cookies into Hune's default container, or `jar`; partitioned ones in
+  // their partition; one Hune already has stays as it is, newer than the
   // profile's. Returns how many the cookie service took.
-  function addCookies(list) {
+  function addCookies(list, jar = 0) {
     let count = 0;
     for (const c of list) {
-      const oa = c.partitionKey ? { partitionKey: c.partitionKey } : {};
+      const oa = {
+        ...(jar ? { userContextId: jar } : {}),
+        ...(c.partitionKey ? { partitionKey: c.partitionKey } : {}),
+      };
       try {
         if (Services.cookies.cookieExists(c.host, c.path, c.name, oa)) continue;
         const cv = Services.cookies.add(
@@ -947,10 +950,12 @@
   // (kept by the newest session file, as the browser restores them), local
   // storage (storage/default/*/ls) and the permissions that keep a sign-in
   // working (permissions.sqlite). Containers come into the default one, one
-  // container per site (core.chooseJars). Values are never logged; the
-  // copies are in `tmp`, removed after. `db` is the copy of cookies.sqlite,
-  // closed here. Returns the cookies brought in.
-  async function geckoSignins(db, tmp, profile) {
+  // container per site (core.chooseJars); a container with a second account
+  // of a site also comes in whole, for a space with its own cookies (#332).
+  // Values are never logged; the copies are in `tmp`, removed after. `db` is
+  // the copy of cookies.sqlite, closed here. Returns the cookies brought in
+  // and those containers.
+  async function geckoSignins(db, tmp, source, profile) {
     const now = Date.now();
     // Expiry is in seconds in older profiles, milliseconds in newer ones;
     // Hune's cookie service takes milliseconds from Firefox 141 on.
@@ -1023,7 +1028,7 @@
       if (!j || j.partitionKey) continue;
       stores.push({ ...where, ...j, data, site: siteOf(new URL(where.origin).hostname), last: await mtime(data) });
     }
-    const chosen = core.chooseJars([
+    const entries = [
       ...cookies.map((c) => ({
         site: siteOf(c.host),
         jar: c.jar,
@@ -1032,29 +1037,70 @@
         httpOnly: c.httpOnly,
       })),
       ...stores.map((s) => ({ site: s.site, jar: s.jar, last: s.last, storage: true })),
-    ]);
-    const count = addCookies(cookies.filter((c) => core.jarKept(chosen, siteOf(c.host), c.jar)));
+    ];
+    const chosen = core.chooseJars(entries);
+    // Without them, the sign-ins of the default container still come in.
+    const containers = await containersFor(source, profile, core.secondJars(entries, chosen)).catch((e) => {
+      console.error("[HuneImport] containers", e?.name ?? "error");
+      return [];
+    });
+    // Where an entry of `site` in a container of the profile goes.
+    const homes = (site, from) => [
+      ...(core.jarKept(chosen, site, from) ? [0] : []),
+      ...containers.filter((c) => c.from === from).map((c) => c.jar),
+    ];
+    let count = 0;
+    for (const jar of [0, ...containers.map((c) => c.jar)]) {
+      count += addCookies(cookies.filter((c) => homes(siteOf(c.host), c.jar).includes(jar)), jar);
+    }
     cookies.length = 0;
     for (const [i, s] of stores.entries()) {
-      if (!core.jarKept(chosen, s.site, s.jar)) continue;
+      const jars = homes(s.site, s.jar);
+      if (!jars.length) continue;
       try {
-        await localStorageInto(s, PathUtils.join(tmp, `ls-${i}.sqlite`));
+        await localStorageInto(s, PathUtils.join(tmp, `ls-${i}.sqlite`), jars);
       } catch (e) {
         console.error("[HuneImport] local storage", e?.name ?? "error");
       }
     }
     try {
-      await permissionsInto(PathUtils.join(tmp, "permissions.sqlite"), chosen, now);
+      await permissionsInto(PathUtils.join(tmp, "permissions.sqlite"), homes, now);
     } catch (e) {
       console.error("[HuneImport] permissions", e?.name ?? "error");
     }
-    return count;
+    return { count, containers };
+  }
+
+  // Hune's container for each of these containers of the profile: made now,
+  // or the one an earlier import of the same profile made (kept in a pref:
+  // the profile's folder name and two numbers, nothing of its content).
+  // [{ from, jar, name }]; none with spaces turned off, nobody would see it.
+  const CONTAINERS_PREF = "hune.import.containers";
+  async function containersFor(source, profile, jars) {
+    if (!jars.length || !Services.prefs.getBoolPref("hune.workspaces.enabled", true)) return [];
+    const { ContextualIdentityService: ids } = load(
+      "moz-src:///toolkit/components/contextualidentity/ContextualIdentityService.sys.mjs",
+    );
+    const stored = await IOUtils.readJSON(PathUtils.join(profile.dir, "containers.json")).catch(() => null);
+    const known = JSON.parse(Services.prefs.getStringPref(CONTAINERS_PREF, "{}"));
+    const out = [];
+    for (const from of jars) {
+      const name = core.containerName(stored?.identities ?? [], from, (id) => ids.getUserContextLabel(id)) ||
+        source.name;
+      const key = `${source.key}/${PathUtils.filename(profile.dir)}/${from}`;
+      if (!ids.getPublicIdentityFromId(known[key])) {
+        known[key] = ids.create(name, "fingerprint", "orange").userContextId;
+      }
+      out.push({ from, jar: known[key], name });
+    }
+    Services.prefs.setBoolPref("privacy.userContext.enabled", true);
+    Services.prefs.setStringPref(CONTAINERS_PREF, JSON.stringify(known));
+    return out;
   }
 
   // One origin's local storage, read from a copy of its data.sqlite, written
-  // through Hune's storage service. An origin Hune already holds data for
-  // keeps it: it is newer, and two halves of a site's state do not mix.
-  async function localStorageInto(store, copy) {
+  // through Hune's storage service into each of `jars`.
+  async function localStorageInto(store, copy, jars) {
     for (const suffix of ["", "-wal"]) {
       if (await exists(store.data + suffix)) await IOUtils.copy(store.data + suffix, copy + suffix);
     }
@@ -1065,34 +1111,53 @@
     } finally {
       await db.close();
     }
-    // The storage service takes a value only from a document of the origin:
-    // an empty one, in a windowless browser, loads nothing from the site.
-    const principal = Services.scriptSecurityManager.createContentPrincipal(Services.io.newURI(store.origin), {});
+    // Read once for every jar: reading wipes the bytes.
+    const items = [];
+    for (const r of rows) {
+      try {
+        items.push([
+          col(r, "key"),
+          core.storageValue(col(r, "value"), col(r, "compression_type", 0), col(r, "conversion_type", 1)),
+        ]);
+      } catch (_) {
+        // An unreadable value is skipped, never logged.
+      }
+    }
+    rows = null;
+    for (const jar of jars) storeInto(store.origin, jar, items);
+  }
+
+  // [key, value] pairs into the local storage of an origin, in a cookie jar.
+  // An origin Hune already holds data for keeps it: it is newer, and two
+  // halves of a site's state do not mix. The storage service takes a value
+  // only from a document of the origin: an empty one, in a windowless
+  // browser, loads nothing from the site.
+  function storeInto(origin, jar, items) {
+    const principal = Services.scriptSecurityManager.createContentPrincipal(
+      Services.io.newURI(origin),
+      jar ? { userContextId: jar } : {},
+    );
     const browser = Services.appShell.createWindowlessBrowser(false);
     try {
       browser.docShell.createAboutBlankDocumentViewer(principal, principal);
       const storage = browser.document.defaultView.localStorage;
       if (storage.length) return;
-      for (const r of rows) {
+      for (const [key, value] of items) {
         try {
-          storage.setItem(
-            col(r, "key"),
-            core.storageValue(col(r, "value"), col(r, "compression_type", 0), col(r, "conversion_type", 1)),
-          );
+          storage.setItem(key, value);
         } catch (_) {
-          // A value over the quota or unreadable is skipped, never logged.
+          // A value over the quota is skipped, never logged.
         }
       }
     } finally {
-      rows = null;
       browser.close();
     }
   }
 
   // Cookie exceptions and storage access grants (core.isSigninPermission)
-  // that have not expired, for the container chosen for their site. One the
-  // user already decided in Hune stays.
-  async function permissionsInto(copy, chosen, now) {
+  // that have not expired, where `homes` says their site's container goes.
+  // One the user already decided in Hune stays.
+  async function permissionsInto(copy, homes, now) {
     if (!(await exists(copy))) return;
     let rows;
     const db = await openCopy(copy);
@@ -1114,10 +1179,15 @@
       try {
         const source = Services.scriptSecurityManager.createContentPrincipalFromOrigin(col(r, "origin", ""));
         const j = core.storedJar(source.originAttributes);
-        if (!j || j.partitionKey || !core.jarKept(chosen, siteOf(source.host), j.jar)) continue;
-        const principal = Services.scriptSecurityManager.createContentPrincipal(source.URI, {});
-        if (P.getPermissionObject(principal, type, true)) continue;
-        P.addFromPrincipal(principal, type, col(r, "permission"), expireType, expireTime);
+        if (!j || j.partitionKey) continue;
+        for (const jar of homes(siteOf(source.host), j.jar)) {
+          const principal = Services.scriptSecurityManager.createContentPrincipal(
+            source.URI,
+            jar ? { userContextId: jar } : {},
+          );
+          if (P.getPermissionObject(principal, type, true)) continue;
+          P.addFromPrincipal(principal, type, col(r, "permission"), expireType, expireTime);
+        }
       } catch (_) {
         // An origin Hune cannot hold is skipped.
       }
@@ -1146,15 +1216,23 @@
 
   // Zen's spaces become Hune's (added to the ones Hune has, missing names
   // only), their tabs open in them: essentials and pinned tabs pinned,
-  // folders as collapsed folders (top level only). A session without
-  // spaces brings its tabs as the open tabs row does.
-  async function zenSpaces(files, win, places = []) {
+  // folders as collapsed folders (top level only). A space of one of
+  // `containers` (containersFor) gets its cookies, its tabs with it. A
+  // session without spaces brings its tabs as the open tabs row does.
+  async function zenSpaces(files, win, containers, places = []) {
     if (!files) return 0;
     const read = (p) => IOUtils.readJSON(p, { decompress: true }).catch(() => null);
     const firefox = (await Promise.all(files.firefox.map(read))).filter(Boolean);
     const zen = files.zen ? await read(files.zen) : null;
     const { spaces, tabs } = firstRun.spacesFromSessions({ firefox, zen, places }, MAX_TABS);
     if (!spaces.length) return geckoTabs(files, win);
+    for (const space of spaces) {
+      const own = containers.find((c) => c.from === space.container);
+      if (!own) continue;
+      own.placed = true;
+      space.jar = own.jar;
+      for (const tab of tabs) if (tab.space === space.name) tab.jar = own.jar;
+    }
     firstRun.setupSpaces(spaces, tabs, { append: true });
     return tabs.length;
   }
@@ -1200,6 +1278,7 @@
 
   async function runGecko(source, profile, kinds, win, report, options = {}) {
     lastCopy = null;
+    let containers = [];
     const files = ["places.sqlite"];
     if (kinds.includes("bookmarks")) files.push("favicons.sqlite");
     if (kinds.includes("cookies")) files.push("cookies.sqlite", "permissions.sqlite");
@@ -1239,14 +1318,25 @@
         } catch (_) {
           report("cookies", false, t("Could not be read. Close the browser and try again."));
         }
-        if (db) await step("cookies", report, () => geckoSignins(db, tmp, profile));
+        if (db) {
+          await step("cookies", report, async () => {
+            const got = await geckoSignins(db, tmp, source, profile);
+            containers = got.containers;
+            return got.count;
+          });
+        }
       }
     });
     if (kinds.includes("bookmarks") || kinds.includes("history")) refreshFrecency();
     const tabsSkipped = core.skippedForSpaces(source.key, kinds) === "tabs";
     if (kinds.includes("spaces")) {
       await step("spaces", report, async () =>
-        zenSpaces(await sessionFiles(profile.dir) ?? profile.session, win, placesSpaces));
+        zenSpaces(await sessionFiles(profile.dir) ?? profile.session, win, containers, placesSpaces));
+    }
+    // The containers no imported space has: a space each.
+    const rest = containers.filter((c) => !c.placed);
+    if (rest.length) {
+      firstRun.setupSpaces(rest.map(({ name, jar }) => ({ name, jar })), [], { append: true });
     }
     if (tabsSkipped) report("tabs", "skipped", t("Skipped"));
     if (kinds.includes("tabs") && !tabsSkipped) {

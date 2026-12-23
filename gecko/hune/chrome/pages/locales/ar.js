@@ -1112,7 +1112,7 @@ globalThis.HuneLocales.ar = {
   "Passwords come in through a file you export from the browser.": "تأتي كلمات المرور عبر ملف تصدّره من المتصفح.",
   "Folders keep only their top level.": "تحتفظ المجلدات بمستواها الأعلى فقط.",
   "Pages without visits are not imported.": "لا يتم استيراد الصفحات التي لا زيارات لها.",
-  "Sign-ins come in from every container, one account per site.": "تُستورد عمليات تسجيل الدخول من جميع الحاويات، حساب واحد لكل موقع.",
+  "Sign-ins come in from every container; a second account of a site goes to a space with its own cookies.": "تُستورد عمليات تسجيل الدخول من جميع الحاويات؛ ويذهب الحساب الثاني للموقع إلى مساحة لها ملفات تعريف ارتباط خاصة بها.",
   "Sign-ins the browser locks to itself stay behind: sign in again on those sites.": "تبقى عمليات تسجيل الدخول التي يقفلها المتصفح لنفسه: سجّل الدخول مجددًا في تلك المواقع.",
   "Locked by the browser: sign in again on those sites.": "مقفلة من المتصفح: سجّل الدخول مجددًا في تلك المواقع.",
   "{count}, {left} locked by the browser": "{count}، و{left} مقفلة من المتصفح",

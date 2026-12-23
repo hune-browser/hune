@@ -1112,7 +1112,7 @@ globalThis.HuneLocales.hi = {
   "Passwords come in through a file you export from the browser.": "पासवर्ड उस फ़ाइल से आते हैं जिसे आप ब्राउज़र से निर्यात करते हैं।",
   "Folders keep only their top level.": "फ़ोल्डर केवल अपना शीर्ष स्तर रखते हैं।",
   "Pages without visits are not imported.": "बिना विज़िट वाले पेज आयात नहीं किए जाते।",
-  "Sign-ins come in from every container, one account per site.": "सभी कंटेनरों के साइन-इन आयात होते हैं, हर साइट के लिए एक खाता।",
+  "Sign-ins come in from every container; a second account of a site goes to a space with its own cookies.": "सभी कंटेनरों के साइन-इन आयात होते हैं; किसी साइट का दूसरा खाता अपनी अलग कुकीज़ वाले स्पेस में जाता है।",
   "Sign-ins the browser locks to itself stay behind: sign in again on those sites.": "जिन साइन-इन को ब्राउज़र ने अपने लिए लॉक किया है, वे नहीं आते: उन साइटों पर फिर से साइन इन करें।",
   "Locked by the browser: sign in again on those sites.": "ब्राउज़र ने लॉक किया है: उन साइटों पर फिर से साइन इन करें।",
   "{count}, {left} locked by the browser": "{count}, {left} ब्राउज़र ने लॉक किए",
