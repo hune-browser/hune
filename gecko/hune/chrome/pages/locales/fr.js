@@ -712,6 +712,7 @@ globalThis.HuneLocales.fr = {
   "New password, again": "Nouveau mot de passe, à nouveau",
   "The two passwords are not the same.": "Les deux mots de passe ne sont pas identiques.",
   "This is not the current password.": "Ce n'est pas le mot de passe actuel.",
+  "The change stopped halfway. Nothing is lost: keep both passwords.": "Le changement s'est arrêté à mi-chemin. Rien n'est perdu : gardez les deux mots de passe.",
   "Proxy address": "Adresse du proxy",
   "Proxy": "Proxy",
   "Put all to sleep": "Tout mettre en veille",

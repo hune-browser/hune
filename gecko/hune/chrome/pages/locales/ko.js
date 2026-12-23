@@ -707,6 +707,7 @@ globalThis.HuneLocales.ko = {
   "New password, again": "새 비밀번호 다시 입력",
   "The two passwords are not the same.": "두 비밀번호가 같지 않습니다.",
   "This is not the current password.": "현재 비밀번호가 아닙니다.",
+  "The change stopped halfway. Nothing is lost: keep both passwords.": "변경이 중간에 멈췄습니다. 잃은 것은 없습니다. 두 비밀번호를 모두 보관하세요.",
   "Proxy address": "프록시 주소",
   "Proxy": "프록시",
   "Put all to sleep": "모두 절전",

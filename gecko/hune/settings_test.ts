@@ -609,6 +609,24 @@ Deno.test("primary password: the key goes back when the token refuses", async ()
   assertEquals(f.state, { token: "one", kek: "one" });
 });
 
+Deno.test("primary password: a key that cannot go back is said, not hidden", async () => {
+  const f = primaryFixture("one", "one");
+  f.token.changePassword = () => {
+    f.kek.update = () => Promise.reject({ name: "disk" });
+    return Promise.reject({ result: "disk" });
+  };
+  const error = console.error;
+  const lines: string[] = [];
+  console.error = (...args: unknown[]) => lines.push(args.join(" "));
+  try {
+    assertEquals(await changePrimaryPassword(f, "one", "two"), "halfway");
+  } finally {
+    console.error = error;
+  }
+  assertEquals(f.state, { token: "one", kek: "two" });
+  assert(lines.length === 1 && !/one|two/.test(lines[0]), "no password logged");
+});
+
 Deno.test("Settings: no call Gecko refuses or no longer has", () => {
   // openDialog() from a page in a tab throws NS_ERROR_ILLEGAL_VALUE.
   assert(!/(globalThis|window)\.openDialog\(/.test(settingsJs));

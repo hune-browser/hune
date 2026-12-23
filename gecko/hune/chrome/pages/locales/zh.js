@@ -705,6 +705,7 @@ globalThis.HuneLocales.zh = {
   "New password, again": "再次输入新密码",
   "The two passwords are not the same.": "两次输入的密码不一致。",
   "This is not the current password.": "这不是当前密码。",
+  "The change stopped halfway. Nothing is lost: keep both passwords.": "更改中途停止。没有丢失任何内容：请保留两个密码。",
   "Proxy address": "代理地址",
   "Proxy": "代理",
   "Put all to sleep": "全部休眠",

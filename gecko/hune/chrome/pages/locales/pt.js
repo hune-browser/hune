@@ -712,6 +712,7 @@ globalThis.HuneLocales.pt = {
   "New password, again": "Nova senha, outra vez",
   "The two passwords are not the same.": "As duas senhas não são iguais.",
   "This is not the current password.": "Esta não é a senha atual.",
+  "The change stopped halfway. Nothing is lost: keep both passwords.": "A alteração parou a meio. Nada se perdeu: guarde as duas senhas.",
   "Proxy address": "Endereço do proxy",
   "Proxy": "Proxy",
   "Put all to sleep": "Pôr tudo em repouso",
