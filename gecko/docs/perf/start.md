@@ -56,6 +56,31 @@ against Firefox 162.0.1 says how:
 - `chrome-css/service.tsx`: Floorp's "style sheet rebuilt" status message no
   longer shows over the page at every launch.
 
+## One CI runner, both builds alternated
+
+Run [51352894891](https://github.com/hune-browser/hune/actions/runs/51352894891),
+passes before, after, before, after, 7 rounds each; before = the build of
+#329 (run 51279901952), after = run 51351073690 of this branch (same start,
+without the 250 ms limit on icons), both on the runtime without PGO. The
+start-up recorder is on in every pass. Medians and ranges of the 14 rounds,
+ms from the process start; "interface shown" is the first frame with the
+bars.
+
+| | before | after | Firefox 162.0.1 |
+| --- | --- | --- | --- |
+| Later launch: interface shown | 692 (653-724) | 634 (619-870) | - |
+| Later launch: session restored | 593 (543-626) | 542 (515-753) | 339 (301-456) |
+| First launch: interface shown | 1391 (1328-1440) | 1427 (1382-1852) | - |
+| First launch: session restored | 920 (897-1038) | 1112 (1091-1661) | 794 (731-1394) |
+| Idle memory, later launch (MB) | 568 | 563 | 482 |
+
+By pass, later launch, interface shown: 670 and 702 before, 638 and 630
+after. An earlier run of the first version of the change (51335876673, a
+slower runner) gave 1022 and 922 before, 872 and 871 after. On a first
+launch the session is restored later because Places creates its database
+before it instead of after (the bookmarks bar's question is asked earlier):
+what the user sees moves by 36 ms.
+
 ## Local figures
 
 A Windows 11 laptop in use, 2026-12-23, headless, builds alternated, 10
