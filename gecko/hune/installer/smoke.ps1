@@ -4,7 +4,8 @@
 # window: install, check the files, the registration as a browser and the
 # Start menu shortcut, that no default (default value, UserChoice) was
 # written and that a .html key another program owns stays as it was, add
-# files as an automatic update would, uninstall and check that nothing is
+# files as an automatic update would, that a start gives PDF and HTML files
+# their icons over 1.0.3's registry, uninstall and check that nothing is
 # left; then
 # install, install again over it (an upgrade must remove a file the
 # previous version had and keep the uninstaller), uninstall and check
@@ -117,11 +118,38 @@ function CountValues([string]$key) {
 $ablazeBefore = CountValues 'HKCU:\Software\Ablaze\Floorp'
 $engineProfile = Join-Path $env:TEMP 'hune-smoke-engine-profile'
 Remove-Item $engineProfile -Recurse -Force -ErrorAction SilentlyContinue
+# #153: an update from inside Hune keeps the registry 1.0.3's installer
+# wrote, Hune's app icon on PDF and HTML files. The same start corrects it
+# (HuneDefaultBrowser.fixFileIcons) and tells Windows; its console line is
+# read from the log. The uninstall below then removes these keys.
+function DocumentIcons {
+  return (('HTML', 'PDF' | ForEach-Object { Value "HKCU:\Software\Classes\Hune$_\DefaultIcon" '(default)' }) -join '; ')
+}
+foreach ($k in 'HTML', 'PDF') {
+  Set-ItemProperty -Path "HKCU:\Software\Classes\Hune$k\DefaultIcon" -Name '(default)' -Value "$Dir\hune.exe,0"
+}
+Check ((DocumentIcons) -eq "$Dir\hune.exe,0; $Dir\hune.exe,0") "document icons put back to 1.0.3's"
+$engineLog = Join-Path $env:TEMP 'hune-smoke-engine-log'
+Remove-Item "$engineLog*" -Force -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Path $engineProfile | Out-Null
+Set-Content -Path "$engineProfile\user.js" -Value 'user_pref("devtools.console.stdout.chrome", true);'
+$env:MOZ_LOG = 'Dump:5'
+$env:MOZ_LOG_FILE = $engineLog
 $engine = Start-Process -FilePath "$Dir\hune.exe" -ArgumentList @('-headless', '-no-remote', '-profile', "`"$engineProfile`"") -PassThru -WindowStyle Hidden
+$env:MOZ_LOG = $null
+$env:MOZ_LOG_FILE = $null
 Start-Sleep -Seconds 15
+$told = $false
+for ($i = 0; $i -lt 45 -and -not $told; $i++) {
+  $told = [bool](Get-ChildItem "$engineLog*" | Select-String -SimpleMatch '[hune-icons] document icons set, Windows told')
+  if (-not $told) { Start-Sleep -Seconds 1 }
+}
 Get-Process -ErrorAction SilentlyContinue | Where-Object { $p = $_.Path; $p -and $p.StartsWith($Dir, [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force -ErrorAction SilentlyContinue
 for ($i = 0; $i -lt 20 -and (Get-Process -ErrorAction SilentlyContinue | Where-Object { $p = $_.Path; $p -and $p.StartsWith($Dir, [StringComparison]::OrdinalIgnoreCase) }); $i++) { Start-Sleep -Milliseconds 500 }
 Remove-Item $engineProfile -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item "$engineLog*" -Force -ErrorAction SilentlyContinue
+Check ((DocumentIcons) -eq "$Dir\hune-html.ico; $Dir\hune-pdf.ico") "a start gives PDF and HTML files their own icons over 1.0.3's (#153)"
+Check $told 'Windows told that the icons changed (#153)'
 Check ((CountValues 'HKCU:\Software\Ablaze\Floorp') -eq $ablazeBefore) 'a start writes nothing under Software\Ablaze\Floorp'
 Write-Host ("     engine state under Software\Hune\Hune-Web: " + (CountValues 'HKCU:\Software\Hune\Hune-Web') + ' value(s)')
 $version = Value $Uninstall 'DisplayVersion'
