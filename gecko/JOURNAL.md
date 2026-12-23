@@ -3626,3 +3626,7 @@ while it happens. Decisions in `docs/auto-update.md`.
   passes on the package of this branch (1000 bytes).
 - `hune/upstream_prefs_test.ts` fails once the lock is on Firefox 162.0.2
   or later, until the pref is removed.
+
+## 2026-12-23 14:15 — release: 1.0.4
+
+- `deno task release`: hune/version.json 1.0.4, CHANGELOG.md, tag `v1.0.4` (first rollout 100 %).
