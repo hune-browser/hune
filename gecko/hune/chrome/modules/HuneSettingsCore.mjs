@@ -295,3 +295,25 @@ export function prefsToReset(listed) {
   return [...new Set(listed)].filter((p) => p && !KEEP_ON_RESET.includes(p))
     .sort();
 }
+
+/**
+ * Sets (old ""), changes, or removes (next "") the primary password, in the
+ * order of Firefox's own dialog (changemp.js): the lockstore's key first
+ * when there is one, put back if Gecko's token then refuses. `kek` is
+ * ProfileKekPassword, `isWrong` says an error means a wrong password.
+ * Returns "ok", "wrong" (the current password) or "failed".
+ */
+export async function changePrimaryPassword({ token, kek, isWrong }, old, next) {
+  let moved = false;
+  try {
+    if (!token.hasPassword || await kek.exists()) {
+      await kek.update(old, next);
+      moved = true;
+    }
+    await token.changePassword(old, next);
+    return "ok";
+  } catch (e) {
+    if (moved) await kek.update(next, old).catch(() => {});
+    return isWrong(e, moved) ? "wrong" : "failed";
+  }
+}

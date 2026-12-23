@@ -2143,13 +2143,15 @@
       new CustomEvent("hune-space-theme-open", { detail: request.id ?? "" }),
     );
   }
-  /** A chrome dialog of Firefox's own (certificates, primary password). */
+  /**
+   * A dialog of Firefox's own (certificates), over this tab. Gecko refuses
+   * openDialog() called from a page in a tab (NS_ERROR_ILLEGAL_VALUE): the
+   * window's own tab dialogs draw it.
+   */
   function openDialog(url) {
-    try {
-      globalThis.openDialog(url, "", "chrome,centerscreen,resizable,dialog=no");
-    } catch (e) {
-      console.error("[HuneSettings] dialog", url, e);
-    }
+    const browser = globalThis.browsingContext.embedderElement;
+    chromeWindow().gBrowser.getTabDialogBox(browser)
+      .open(url, { allowDuplicateDialogs: false, sizeTo: "available" });
   }
   /** An armed button: the first click asks, the second within 5 s does. */
   function confirmButton(label, ask, run) {
@@ -2474,21 +2476,135 @@
     box.append(state, b);
   }
 
+  function primaryToken() {
+    return Cc["@mozilla.org/security/internalkeytoken;1"].createInstance(Ci.nsIPKCS11Token);
+  }
+
   function renderPrimaryPassword(box) {
-    const b = button(t("Change…"));
-    b.addEventListener("click", () =>
-      openDialog("chrome://mozapps/content/preferences/changemp.xhtml"));
-    box.append(b);
+    let shown = [];
+    const draw = () => {
+      for (const node of shown) node.remove();
+      const act = (label, mode) => {
+        const b = button(t(label));
+        b.addEventListener("click", () => primaryPasswordDialog(mode, draw));
+        return b;
+      };
+      shown = primaryToken().hasPassword
+        ? [make("span", "state", t("On")), act("Change…", "change")]
+        : [act("Set…", "set")];
+      if (shown.length > 1 && Services.policies.isAllowed("removeMasterPassword")) {
+        shown.push(act("Remove", "remove"));
+      }
+      box.append(...shown);
+    };
+    draw();
+  }
+
+  /** Sets, changes or removes the primary password; `done` runs once it is. */
+  function primaryPasswordDialog(mode, done) {
+    const { ProfileKekPassword } = ChromeUtils.importESModule(
+      "resource://gre/modules/ProfileKekPassword.sys.mjs",
+    );
+    const nssErrors = Cc["@mozilla.org/nss_errors_service;1"]
+      .getService(Ci.nsINSSErrorsService);
+    // SEC_ERROR_BAD_PASSWORD
+    const badPassword = nssErrors.getXPCOMFromNSSError(
+      Ci.nsINSSErrorsService.NSS_SEC_ERROR_BASE + 15,
+    );
+
+    const dialog = make("dialog", "set-dialog");
+    const form = make("form");
+    const title = make(
+      "h2",
+      "",
+      mode === "set"
+        ? t("Set a primary password")
+        : mode === "change"
+        ? t("Change the primary password")
+        : t("Remove the primary password"),
+    );
+    title.id = "set-dialog-title";
+    dialog.setAttribute("aria-labelledby", title.id);
+    const note = make(
+      "p",
+      "",
+      mode === "remove"
+        ? t("Your saved passwords stay, without this protection.")
+        : t("Hune asks for it once each time it runs, before it fills or shows a password. If you forget it, the saved passwords are lost: nobody can recover it."),
+    );
+    form.append(title, note);
+    const field = (label) => {
+      const box = make("label", "", label);
+      const input = make("input", "field");
+      input.type = "password";
+      input.autocomplete = "off";
+      box.append(input);
+      form.append(box);
+      return input;
+    };
+    const old = mode === "set" ? null : field(t("Current password"));
+    const next = mode === "remove" ? null : field(t("New password"));
+    const again = mode === "remove" ? null : field(t("New password, again"));
+    const error = make("p", "error");
+    error.setAttribute("role", "alert");
+    const foot = make("div", "foot");
+    const cancel = button(t("Cancel"), "btn quiet");
+    cancel.addEventListener("click", () => dialog.close());
+    const ok = mode === "remove"
+      ? button(t("Remove"), "btn danger")
+      : button(t("Save"), "btn primary");
+    ok.type = "submit";
+    foot.append(cancel, ok);
+    form.append(error, foot);
+    dialog.append(form);
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      error.textContent = "";
+      if (next && !next.value) return next.focus();
+      if (next && next.value !== again.value) {
+        error.textContent = t("The two passwords are not the same.");
+        return again.focus();
+      }
+      ok.disabled = true;
+      const result = await core.changePrimaryPassword(
+        {
+          token: primaryToken(),
+          kek: ProfileKekPassword,
+          isWrong: (err, moved) =>
+            err?.result === badPassword || (!moved && err?.result === Cr.NS_ERROR_ABORT),
+        },
+        old?.value ?? "",
+        next?.value ?? "",
+      );
+      ok.disabled = false;
+      if (result === "ok") {
+        dialog.close();
+        done();
+        return;
+      }
+      error.textContent = result === "wrong"
+        ? t("This is not the current password.")
+        : t("That did not work. Try again.");
+      old?.focus();
+      old?.select();
+    });
+    // Whatever closes it, no password stays in the page.
+    dialog.addEventListener("close", () => {
+      for (const input of dialog.querySelectorAll("input")) input.value = "";
+      dialog.remove();
+    });
+    document.body.append(dialog);
+    dialog.showModal();
   }
 
   function renderSavedPasswords(box, el) {
-    let n = 0;
-    try {
-      n = Services.logins.countLogins("", "", "");
-    } catch (_) { /* no login manager */ }
-    el.querySelector(".t").textContent = n === 1
-      ? t("1 saved password")
-      : t("{n} saved passwords").replace("{n}", n);
+    // Counts without decrypting: the primary password is not asked here.
+    Services.logins.countLoginsAsync("", "", "").then((n) => {
+      el.querySelector(".t").textContent = n === 1
+        ? t("1 saved password")
+        : t("{n} saved passwords").replace("{n}", n);
+    }).catch((e) => console.error("[HuneSettings] saved passwords", e?.name));
     const b = button(t("Show"));
     b.addEventListener("click", () => openTab("about:logins"));
     box.append(b);
