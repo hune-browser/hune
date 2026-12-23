@@ -19,7 +19,8 @@ to be your main browser.
 
 ## Status
 
-**Version 1.** Hune is ready for daily use and passes the project's checks on
+**Version 1.** The current release is Hune 1.0.4
+([changelog](CHANGELOG.md)). Hune is ready for daily use and passes the project's checks on
 Windows (more than 190 automated checks, run in a real window on CI).
 Download the installer from the
 [latest release](https://github.com/hune-browser/hune/releases/latest).
@@ -72,16 +73,19 @@ The full list is in [`gecko/FEATURES.md`](gecko/FEATURES.md).
   Ctrl+B with the list sliding back over the page. Split view (2 to 4 panes)
   and Glance, to peek at a link in a card.
 - **Quick access.** A launcher (Ctrl+T), a command palette (Ctrl+K) and
-  Ctrl+Tab with page previews. Shortcuts are in
+  Ctrl+Tab with page previews. One button by the address holds the tools of a
+  site: link, screenshot, bookmarks, extensions and permissions. Shortcuts are in
   [`gecko/docs/shortcuts.md`](gecko/docs/shortcuts.md).
 - **Privacy.** Strict tracking protection, no telemetry, uBlock Origin offered
   on first start, a site panel (the shield) with a switch for tracking
-  protection, "Forget this site". `hune://memory` shows what each tab and
+  protection, "Forget this site". A primary password can lock saved passwords. `hune://memory` shows what each tab and
   extension costs.
 - **Switching.** One-shot import of bookmarks, history, cookies, passwords and
   open tabs from Firefox-family browsers; from Arc and Zen (experimental) with
-  their spaces, pinned tabs and folders; from Chromium browsers, bookmarks and
-  history, and passwords through a CSV export (no cookies).
+  their spaces, pinned tabs and folders; from Chromium browsers, bookmarks,
+  history, open and pinned tabs and tab groups, and passwords through a CSV
+  export. Sign-ins a browser locks to itself, as recent Chrome does, stay
+  behind.
 - **Extensions and mods.** Firefox extensions run as they are. Mods (CSS for
   the interface or for sites) are managed in settings.
 - **Languages.** 12. Ten are machine drafts that need a native review.
@@ -128,7 +132,7 @@ faster and wins the JavaScript test; Zen is also faster on that test. Chrome
 and Edge use about a third of Hune's memory at idle and start nearly three
 times faster. On a brand new profile (another runner of the same run) Firefox
 uses slightly less memory than Hune (328 MB against 338 MB at idle). Hune
-1.0.0 runs Gecko 161, one version behind Firefox 162 (Hune 1.0.3 is built on
+1.0.0 runs Gecko 161, one version behind Firefox 162 (Hune 1.0.4 is built on
 Firefox 162.0.1). The method, both tables
 and what they do not show are on the
 [compare page](https://hunebrowser.app/compare) and in
