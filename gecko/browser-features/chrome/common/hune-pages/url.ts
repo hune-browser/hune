@@ -214,3 +214,15 @@ export function huneAboutPages(): Record<string, string> {
   }
   return pages;
 }
+
+const OWN_PAGES = new Set([
+  "about:home",
+  ...Object.values(HUNE_ROUTES).flatMap((
+    r,
+  ) => [r.about, ...(r.redirects ?? [])]),
+]);
+
+/** Whether an address is the new tab page or another of Hune's own pages. */
+export function isHunePage(spec: string): boolean {
+  return OWN_PAGES.has(spec.split(/[?#]/)[0].toLowerCase());
+}
