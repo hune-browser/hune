@@ -313,7 +313,7 @@ function testAnimationAndSpaceKeys(): void {
     "hune-key-space-next,hune-key-space-prev,hune-key-space-new",
     "space keys",
   );
-  assertEquals(SPACE_KEYS[2].keycode, "VK_SPACE", "Ctrl+Shift+Space");
+  assertEquals(SPACE_KEYS[2].key, " ", "Ctrl+Shift+Space");
   assertEquals(SPACE_KEYS[2].modifiers, "accel,shift", "new space");
   assertEquals(SPACE_KEYS[0].modifiers, "accel,alt", "Ctrl+Alt+arrows");
 }

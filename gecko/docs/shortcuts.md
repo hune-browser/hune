@@ -106,7 +106,6 @@ previews (`browser.ctrlTab.sortByRecentlyUsed`). A page that uses Ctrl+H
 | Ctrl+H | History (Hune) |
 | Ctrl+Shift+H | History |
 | Ctrl+J | Downloads |
-| Ctrl+Shift+Y | Downloads |
 | Ctrl+Shift+A | Extensions |
 | Ctrl+Shift+Delete | Clear recent history |
 
