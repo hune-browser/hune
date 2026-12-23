@@ -3547,7 +3547,7 @@ while it happens. Decisions in `docs/auto-update.md`.
   the newest builds with one, both say 162.0.1), and Hune does not relock ahead of a Floorp release
   (`docs/upstream.md`, "Check", step 1). #173 stays open until one does.
 - **Floorp v12.21.6** (commit `826d753e`, equal to `git ls-remote`) locks
-  daily-1240 (Firefox 162.0.1, build 20261216073925): "Use the verified PGO
+  daily-1240 (Firefox 162.0.1, build 20261216170733): "Use the verified PGO
   build of Firefox 162.0.1" (Floorp pull request 3337), so the PGO that
   daily-1237 lacked is back. Same Firefox as 1.0.3, so the language packs
   stay 162.0.1.
@@ -3600,3 +3600,13 @@ while it happens. Decisions in `docs/auto-update.md`.
   and `a.nel.cloudflare.com`, which is only named in a `report-to` header of
   that update server's answer). No `updates.floorp.app`, no notifications
   feed.
+
+## 2026-12-23 — Firefox and Floorp checked again for 1.0.4 (#173), branch `upstream/104-latest`
+
+- `hune/upstream.ts status` (exit 10): Floorp v12.21.6 pinned and latest;
+  runtime daily-1240 locked, newest daily-1246, the same commit `75ca0d64`
+  built again (Firefox 162.0.1); Firefox latest 162.0.2, no advisory. No
+  newer runtime to take: docs only. What is missing upstream, what Hune
+  lacks and how to check again: `docs/upstream.md`, "State on 2026-12-23".
+- Corrected above: the build of daily-1240 is 20261216170733 (its lock and
+  `application.ini`), not daily-1237's 20261216073925.
