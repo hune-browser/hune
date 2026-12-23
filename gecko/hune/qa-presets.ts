@@ -78,6 +78,7 @@ export const ALL_CHECKS = [
   "spaces-locale",
   "space-signin",
   "space-signin-clear",
+  "space-signin-private",
   "site-panel-http",
   "compact-key",
   "rtl-chrome",

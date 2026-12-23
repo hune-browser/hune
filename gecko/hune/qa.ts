@@ -159,6 +159,8 @@
 //               in a frame is noted for its page's site (#334).
 //   space-signin-clear  the sign-in notes and the ignored sites go with
 //               "Clear ... when Hune closes", also after a crash.
+//   space-signin-private  a sign-in in a private window behind a normal
+//               one of the same site leaves no note.
 //   newtab-links five pages visited once each, with no bookmark, all show as
 //               recent links (RC2 test, defect G, hune/qa-newtab-page.ts).
 //   space-tint  by day each space colour tints the frame visibly and in its
@@ -526,7 +528,11 @@ import {
   checkSpacesSwitcher,
   checkSpaceTint,
 } from "./qa-spaces.ts";
-import { checkSpaceSignin, checkSpaceSigninClear } from "./qa-signin.ts";
+import {
+  checkSpaceSignin,
+  checkSpaceSigninClear,
+  checkSpaceSigninPrivate,
+} from "./qa-signin.ts";
 import { checkSitePanelHttp } from "./qa-site.ts";
 import {
   checkFolderStays,
@@ -926,6 +932,10 @@ async function main(): Promise<void> {
     await go(
       "space-signin-clear",
       (d, f) => checkSpaceSigninClear(bin, d, f),
+    );
+    await go(
+      "space-signin-private",
+      (d, f) => checkSpaceSigninPrivate(bin, d, f),
     );
     await go("spaces-switcher", (d, f) => checkSpacesSwitcher(bin, d, f));
     await go("space-tint", (d, f) => checkSpaceTint(bin, d, f));
