@@ -128,6 +128,7 @@ export const ALL_CHECKS = [
   "onboarding-rings",
   "import-names",
   "import-signins",
+  "import-containers",
   "long-address",
   "split-handles",
   "ext-empty-card",

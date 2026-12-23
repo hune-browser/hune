@@ -1095,7 +1095,7 @@ globalThis.HuneLocales.fr = {
   "Passwords come in through a file you export from the browser.": "Les mots de passe passent par un fichier que vous exportez depuis le navigateur.",
   "Folders keep only their top level.": "Les dossiers ne gardent que leur premier niveau.",
   "Pages without visits are not imported.": "Les pages sans visite ne sont pas importées.",
-  "Sign-ins come in from every container, one account per site.": "Les connexions de tous les conteneurs sont importées, un compte par site.",
+  "Sign-ins come in from every container; a second account of a site goes to a space with its own cookies.": "Les connexions de tous les conteneurs sont importées ; le deuxième compte d'un site va dans un espace avec ses propres cookies.",
   "Sign-ins the browser locks to itself stay behind: sign in again on those sites.": "Les connexions que le navigateur verrouille pour lui seul restent sur place : reconnectez-vous sur ces sites.",
   "Locked by the browser: sign in again on those sites.": "Verrouillées par le navigateur : reconnectez-vous sur ces sites.",
   "{count}, {left} locked by the browser": "{count}, {left} verrouillées par le navigateur",

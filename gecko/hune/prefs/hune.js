@@ -546,6 +546,10 @@ pref("hune.glance.modifier", "alt");
 // keeps its own), select all tabs, bookmark tab (the star).
 pref("hune.menus.hidden", "context_reopenInContainer,context-openlinkinusercontext-menu,context_selectAllTabs,context_bookmarkTab,context-sendimage,context-sendvideo,context-sendaudio,context-setDesktopBackground,context-sendlinktodevice,context-sendpagetodevice,context-openlinksmartwindow,context-create-aitab,context_createAITab,context-use-mini-window,context-inspect-a11y,use-relay-mask,context_askChat,context_askChatSummarize");
 
+// Spaces on. Off, the sidebar shows no space, and an import makes no space
+// for a container with a second account of a site (#332): nobody would see it.
+pref("hune.workspaces.enabled", true);
+
 // Space snapshots (right click the space's name): addresses and titles of a
 // space's tabs, at most five per space, kept in the profile. JSON.
 pref("hune.spaces.snapshots", "");
@@ -559,6 +563,11 @@ pref("hune.import.arcTabs", "[]");
 // The salt of those digests: random, made at the first Arc import, never
 // logged. It stops a table of digests worked out in advance from matching.
 pref("hune.import.arcSalt", "");
+// The containers an import made for spaces with their own cookies (#332), as
+// JSON: "<browser>/<profile folder>/<its container>" to Hune's container, so
+// that importing the same profile again fills the same ones. No site, no
+// account.
+pref("hune.import.containers", "{}");
 // A browser key (firefox, zen, chrome...) shown as the default browser in the
 // import step instead of the one Windows reports. Empty: read Windows. Only
 // QA sets it: the runner's own default browser is not one of the planted ones.

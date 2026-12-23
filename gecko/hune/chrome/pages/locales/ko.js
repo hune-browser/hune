@@ -1090,7 +1090,7 @@ globalThis.HuneLocales.ko = {
   "Passwords come in through a file you export from the browser.": "비밀번호는 브라우저에서 내보낸 파일로 가져옵니다.",
   "Folders keep only their top level.": "폴더는 최상위 단계만 유지됩니다.",
   "Pages without visits are not imported.": "방문 기록이 없는 페이지는 가져오지 않습니다.",
-  "Sign-ins come in from every container, one account per site.": "모든 컨테이너의 로그인 상태를 가져옵니다(사이트당 계정 하나).",
+  "Sign-ins come in from every container; a second account of a site goes to a space with its own cookies.": "모든 컨테이너의 로그인 상태를 가져옵니다. 같은 사이트의 두 번째 계정은 자체 쿠키를 가진 공간으로 들어갑니다.",
   "Sign-ins the browser locks to itself stay behind: sign in again on those sites.": "브라우저가 자체적으로 잠근 로그인 정보는 가져올 수 없습니다. 해당 사이트에 다시 로그인하세요.",
   "Locked by the browser: sign in again on those sites.": "브라우저가 잠갔습니다. 해당 사이트에 다시 로그인하세요.",
   "{count}, {left} locked by the browser": "{count}개, {left}개는 브라우저가 잠금",

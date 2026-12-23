@@ -189,16 +189,21 @@ function ownContainer(id: string, wanted?: boolean, color?: string): void {
       (color && CONTAINER_COLOR_OF[color]) ||
         CONTAINER_COLORS[count % CONTAINER_COLORS.length],
     ) as { userContextId: number };
-    setWorkspacesDataStore("data", (prev) => {
-      const map = new Map(prev as unknown as typeof data);
-      const ws = map.get(id);
-      if (!ws) return prev;
-      map.set(id, { ...ws, userContextId: identity.userContextId });
-      return map as unknown as typeof prev;
-    });
+    setContainer(id, identity.userContextId);
   } catch (e) {
     console.error("[HuneSpaces] container", e);
   }
+}
+
+/** Gives a space just made its container. */
+function setContainer(id: string, userContextId: number): void {
+  setWorkspacesDataStore("data", (prev) => {
+    const map = new Map(prev as unknown as Map<string, { name: string }>);
+    const ws = map.get(id);
+    if (!ws) return prev;
+    map.set(id, { ...ws, userContextId } as typeof ws);
+    return map as unknown as typeof prev;
+  });
 }
 
 const SPACES_SETUP_EVENT = "hune-spaces-setup";
@@ -211,12 +216,14 @@ type SpacesService = NonNullable<ReturnType<typeof Workspaces.getCtx>>;
  * Applies a plan of setup.ts to the workspaces store: the tour's first
  * spaces rename the first space and create the others; appended spaces (an
  * import) only create the missing names, up to six, and leave the existing
- * spaces, their looks and the selected space as they are.
+ * spaces, their looks and the selected space as they are. `jars`: the
+ * cookie jar of the new spaces that have their own, by name.
  */
 function setupSpaces(
   names: string[],
   service: SpacesService | null,
   append = false,
+  jars: Record<string, number> = {},
 ): void {
   if (!service || names.length === 0) return;
   // Names that match a purpose (Work, Studies...) get its look.
@@ -237,7 +244,16 @@ function setupSpaces(
         map.set(id, { ...ws, name });
         return map as unknown as typeof prev;
       }),
-    create: (name) => service.createWorkspace(name),
+    create: (name) => {
+      const id = service.createWorkspace(name);
+      // A space made for an imported container takes the cookies the import
+      // brought for it (#332): only a new space, never one that exists.
+      if (jars[name]) {
+        setContainer(id, jars[name]);
+        reopenInContainer(id);
+      }
+      return id;
+    },
     // The plan keeps the ids as plain strings; the store's are branded.
     select: (id) =>
       service.changeWorkspace(
@@ -651,7 +667,7 @@ export default class HuneSpaces extends NoraComponentBase {
           String((e as CustomEvent).detail ?? "[]"),
         );
         if (!setup) return;
-        setupSpaces(setup.names, ctx(), setup.append);
+        setupSpaces(setup.names, ctx(), setup.append, setup.jars);
       } catch (err) {
         console.error("[HuneSpaces] setup", err);
       }

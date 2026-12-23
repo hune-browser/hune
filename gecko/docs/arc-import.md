@@ -92,7 +92,7 @@ What each browser keeps and what Hune brings, as of 2026-12-16. "Tested" means a
 | Firefox, LibreWolf, Waterfox | `sessionstore` files (`windows[].groups`, tabs' `groupId`) | open tabs, pinned tabs, tab groups as collapsed folders; bookmarks with their folders (Places nests them), history, sign-ins (see below) | unit tests; QA `import-signins` |
 | Chrome, Edge, Brave, Vivaldi, Opera | `Bookmarks`, `History` (Firefox's Chromium migrator) | bookmarks with their folders (bar and other bookmarks), history; passwords through a CSV export; sign-ins on Windows (see below) | QA `import-signins` (Chrome) |
 
-Not brought (yet): Chromium tab groups and open tabs (kept in the binary `Sessions/` files), Edge workspaces and collections, Vivaldi stacks and workspaces, Opera workspaces, Firefox containers as containers (their sign-ins come in, below). Zen spaces kept only in an old `places.sqlite` table (`zen_workspaces`, before Zen moved them to its session file) are not read: the open tabs come, without spaces.
+Not brought (yet): Chromium tab groups and open tabs (kept in the binary `Sessions/` files), Edge workspaces and collections, Vivaldi stacks and workspaces, Opera workspaces, Firefox containers as containers (their sign-ins come in, below; one with a second account of a site becomes a space). Zen spaces kept only in an old `places.sqlite` table (`zen_workspaces`, before Zen moved them to its session file) are not read: the open tabs come, without spaces.
 
 Sign-ins of a Firefox-family profile (#174), with the "Cookies" row, measured on 2026-12-23 by QA `import-signins` (a first Hune stands in for Zen: same engine, same profile files). Before, only the unexpired cookies of the default container came in. Now:
 
@@ -100,7 +100,7 @@ Sign-ins of a Firefox-family profile (#174), with the "Cookies" row, measured on
 | --- | --- |
 | cookies of the default container (`cookies.sqlite`) | yes, as before |
 | cookies of a container (a Zen space's own, `^userContextId=N`) | yes, into the default container, where Hune opens imported tabs and spaces |
-| the same site in the default container and a container | the default container's only: one container per site (`chooseJars`), the default first, else the one used last, so two accounts are never mixed |
+| the same site in the default container and a container | the default container's only: one container per site (`chooseJars`), the default first, else the one used last, so two accounts are never mixed. The other container comes in whole as well, into a space with its own cookies (#332): the Zen space that uses it when Zen's spaces are imported too, else a new space with the container's name. A space that exists never changes cookies; with no room for one more space (six) the second account stays behind |
 | session cookies (no expiry, kept by `sessionstore` and `recovery.jsonlz4` `cookies`) | yes, as session cookies; Hune's own session keeps them |
 | partitioned cookies (an embedded site, `^partitionKey=`) | yes, in the same partition |
 | storage access granted to an embedded site, cookie exceptions (`permissions.sqlite`: `3rdPartyStorage^`, `3rdPartyFrameStorage^`, `cookie`) | yes; other site permissions (camera, notifications...) do not |

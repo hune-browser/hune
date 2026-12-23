@@ -1088,7 +1088,7 @@ globalThis.HuneLocales.zh = {
   "Passwords come in through a file you export from the browser.": "密码通过你从浏览器导出的文件导入。",
   "Folders keep only their top level.": "文件夹只保留最上层。",
   "Pages without visits are not imported.": "没有访问记录的页面不会导入。",
-  "Sign-ins come in from every container, one account per site.": "导入所有容器中的登录状态，每个网站一个账户。",
+  "Sign-ins come in from every container; a second account of a site goes to a space with its own cookies.": "导入所有容器中的登录状态；同一网站的第二个账户会放入拥有独立 Cookie 的空间。",
   "Sign-ins the browser locks to itself stay behind: sign in again on those sites.": "浏览器为自身锁定的登录状态无法导入：请在这些网站上重新登录。",
   "Locked by the browser: sign in again on those sites.": "已被浏览器锁定：请在这些网站上重新登录。",
   "{count}, {left} locked by the browser": "{count}，{left} 个被浏览器锁定",

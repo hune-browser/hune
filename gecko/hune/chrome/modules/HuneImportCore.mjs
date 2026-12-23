@@ -1682,6 +1682,38 @@ export function jarKept(chosen, site, jar) {
   return (chosen.get(site) ?? 0) === jar;
 }
 
+/**
+ * The containers holding a second account: something of a site whose
+ * sign-in comes from another container (chooseJars). Each gets a space with
+ * its own cookies (#332).
+ *
+ * @param {Array<{ site: string, jar: number, partitioned?: boolean }>} entries
+ * @param {Map<string, number>} chosen
+ * @returns {number[]}
+ */
+export function secondJars(entries, chosen) {
+  const out = new Set();
+  for (const e of entries) {
+    if (e.jar && !e.partitioned && !jarKept(chosen, e.site, e.jar)) out.add(e.jar);
+  }
+  return [...out].sort((a, b) => a - b);
+}
+
+/**
+ * The name of container `id` of a profile: the user's, kept in its
+ * containers.json (`identities`). Firefox's own four (1 to 4: Personal,
+ * Work, Banking, Shopping) have none there: `label` gives Hune's, the same.
+ * "" for none.
+ *
+ * @param {Array<{ userContextId?: number, name?: string }>} identities
+ * @param {number} id
+ * @param {(id: number) => string} label
+ */
+export function containerName(identities, id, label) {
+  const name = String(identities.find((c) => c?.userContextId === id)?.name ?? "").trim();
+  return name.slice(0, 40) || (id <= 4 ? label(id) : "");
+}
+
 /** A time in milliseconds, from microseconds (PRTime) or milliseconds. */
 export function toMs(t) {
   const n = Number(t) || 0;
