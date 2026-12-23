@@ -177,6 +177,7 @@ async function runPage(
     board: "",
     prompts: 0,
     removed: [] as string[],
+    modified: [] as string[],
   };
   const buttons = new Map<string, () => unknown>();
   const items = new Map<string, FakeEl>();
@@ -301,6 +302,10 @@ async function runPage(
         ),
       removeLoginAsync: (l: { guid: string }) => {
         log.removed.push(l.guid);
+        return Promise.resolve();
+      },
+      modifyLoginAsync: (_old: unknown, next: { password: string }) => {
+        log.modified.push(next.password);
         return Promise.resolve();
       },
     },
@@ -487,6 +492,20 @@ Deno.test("passwords page: delete goes through Gecko's login manager", async () 
   try {
     await page.buttons.get("Delete")!();
     assertEquals(page.log.removed, ["g1"]);
+  } finally {
+    page.restore();
+  }
+});
+
+Deno.test("passwords page: a saved edit goes through Gecko's login manager", async () => {
+  const page = await runPage("allow");
+  try {
+    await page.buttons.get("Edit")!();
+    await tick();
+    page.all.find((e) => e.value === "s3cret")!.value = "n3w";
+    const form = page.all.find((e) => e.handlers.submit)!;
+    await form.handlers.submit({ preventDefault() {} });
+    assertEquals(page.log.modified, ["n3w"]);
   } finally {
     page.restore();
   }
