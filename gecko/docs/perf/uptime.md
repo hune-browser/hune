@@ -457,6 +457,14 @@ alternated, same PC, same hour; ms of parent main-thread samples to 1.3 s):
   start after the session store is ready), so nothing moved (20 and 16 ms
   after, against 20 and 14); and moving them later still would break
   Floorp's own tests, which expect the key to follow a closed menu at once.
+- **Kept instead**: while the tab menu is closed, the workspace key checks
+  the other rows by their attributes only (`hidden`, `collapsed`) and reads
+  their style as the menu opens (`popupshowing`, `popupshown`), where a row
+  hidden by CSS is seen again. Floorp's tests keep their order: the key
+  still follows a closed menu at once, and its CSS check runs once it opens.
+  Profiles, same procedure, a local package of each: the key's time at start
+  20, 16 and 14 ms before (three profiles), none after (two); the layer's
+  samples 238, 246, 218 ms before, 220 and 214 after.
 - **Not touched**: the 44 module scripts compiled at every launch. Cutting
   that cost means loading the features in a way Gecko caches (its startup
   cache keeps system modules and classic chrome scripts, not the module
