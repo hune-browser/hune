@@ -69,8 +69,10 @@ export async function checkModsTwoWindows(
       { detail: JSON.stringify({ action: "set", name: "qa-off.css", enabled: false }) }));`);
     await sleep(1500);
     await expectOff("once switched off");
-    await run(`window.__second.dispatchEvent(new window.__second.CustomEvent("hune-mods",
-      { detail: JSON.stringify({ action: "rebuild" }) }));`);
+    await run(
+      `window.__second.dispatchEvent(new window.__second.CustomEvent("hune-mods",
+      { detail: JSON.stringify({ action: "rebuild" }) }));`,
+    );
     await sleep(1500);
     await expectOff("after the other window rebuilt its list");
     // Quit with both windows open, as the user did.
