@@ -155,6 +155,8 @@
 //               space isolated like "+", a sign-in noted for its space, the
 //               offer under the sign-in field and in the site panel, a moved
 //               tab reopened in its new space's cookies (hune/qa-signin.ts).
+//               The offer is walked with the arrow keys, and a sign-in form
+//               in a frame is noted for its page's site (#334).
 //   newtab-links five pages visited once each, with no bookmark, all show as
 //               recent links (RC2 test, defect G, hune/qa-newtab-page.ts).
 //   space-tint  by day each space colour tints the frame visibly and in its
