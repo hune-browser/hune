@@ -337,7 +337,26 @@ Reading:
   to 1286) is the figure to read.
 - Between 1.0.3 and this branch the runners differ (Firefox's later launch
   827 against 1271 ms): no before/after can be read across these two runs.
-  Which features cost the start: run 51253855834, below when it is in.
+
+Which part costs the start (run
+[51253855834](https://github.com/hune-browser/hune/actions/runs/51253855834),
+this branch's build, later launch, 5 rounds each; features turned off with
+`hune.features.enabled`, `static` ones kept):
+
+| Hune's features on | Hune window ready | Hune session restored | Firefox window ready (same job) |
+| --- | --- | --- | --- |
+| all | 1452 | 816 | 1068 |
+| Floorp's only (the 15 `hune-*` off) | 1434 | 731 | 1086 |
+| Hune's only (Floorp's 10 off) | 1511 | 705 | 1034 |
+| none | 1107 | 612 | 984 |
+
+Reading: with no feature Hune starts within about 100 ms of Firefox. Any
+one set of features (Hune's or Floorp's) costs about 330 ms, and both
+together cost the same: the price is in loading features at all (the
+loader, its bundle and the libraries every feature shares), not in one
+feature. Next: a Gecko profile of a later launch (`hune/idle-probe.ts
+--warm 75 --gecko-profile`) to name what the loader spends those 330 ms
+on; nothing changed for the start in this PR.
 
 ## What these figures do not prove
 
