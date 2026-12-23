@@ -119,6 +119,52 @@ requests", the branch is pushed but the pull request is refused and the run
 fails with that hint; the next run finds the branch without a pull request
 and opens it (a draft) once the setup is fixed.
 
+## State on 2026-12-23: nothing newer than Floorp v12.21.6, for 1.0.4 (#173)
+
+`deno run -A hune/upstream.ts status` with v12.21.6 pinned (exit 10):
+
+| | Pinned in Hune | Newest upstream |
+| --- | --- | --- |
+| Floorp | v12.21.6 | [v12.21.6](https://github.com/Floorp-Projects/Floorp/releases/tag/v12.21.6) (2026-12-17); Floorp's `main` locks the same runtime |
+| Runtime | daily-1240, Firefox 162.0.1 (build 20261216170733) | [daily-1246](https://github.com/Floorp-Projects/Floorp-Runtime/releases/tag/daily-1246), Firefox 162.0.1 (build 20261219114206) |
+| Firefox | 162.0.1 | [162.0.2](https://www.firefox.com/en-US/firefox/162.0.2/releasenotes/) (2026-12-21) |
+
+- **The newer runtimes bring nothing.** daily-1240, 1244 and 1246 are three
+  builds of the same commit, `75ca0d64`. No reason to relock.
+- **Advisories**: none is open for Hune. The newest is
+  [MFSA 2026-142](https://www.mozilla.org/en-US/security/advisories/mfsa2026-142/)
+  (CVE-2026-151049, high), fixed in 162.0.1 and shipped in Hune 1.0.3.
+  Mozilla lists none for 162.0.2. That release also refreshes the built-in
+  certificate revocation list, which Hune gets from Remote Settings anyway
+  (`docs/connections.md`).
+- **What Hune lacks without 162.0.2**: reversed letters in some right-to-left
+  text, incoming WebRTC calls failing in some web phones, a tab crash on
+  some SVG text, some blank pages after a link, and `fetch()` stream uploads
+  that arrive empty when an extension reads request bodies
+  ([bug 2106544](https://bugzilla.mozilla.org/show_bug.cgi?id=2106544)).
+  For the last one Mozilla turned the pref `dom.fetch.streaming_upload` off;
+  it is still on in daily-1240. Hune could set the same pref in
+  `hune/prefs/hune.js` without a new runtime: not done, to be decided.
+- **What is missing upstream**, in order: Floorp-Runtime merges Firefox
+  162.0.2 (its sync pull request
+  [131](https://github.com/Floorp-Projects/Floorp-Runtime/pull/131) is open;
+  it reads 162.0.3, the number Mozilla's branch took after the 162.0.2 tag),
+  a daily build of it succeeds on every platform (the PGO builds of
+  2026-12-20, 21 and 22 failed on Linux or macOS), and a Floorp release
+  locks that build.
+
+To check again: the scheduled watch does it every 6 hours and comments on
+#173. By hand, `status` as above, then the Firefox version of the newest
+runtime (N is the number `status` prints):
+
+```
+gh release download daily-N -R Floorp-Projects/Floorp-Runtime -p windows-x86_64-application-ini.zip -D _dist/ini-N
+unzip -p _dist/ini-N/windows-x86_64-application-ini.zip
+```
+
+`Version=162.0.2` or later in a build that a Floorp release locks means
+"Update to a new Floorp release" above.
+
 ## State on 2026-12-13: Floorp v12.21.5, Firefox 162.0, for 1.0.1
 
 The update of `upstream-162` is merged with `main` (Hune 1.0.0) on the
