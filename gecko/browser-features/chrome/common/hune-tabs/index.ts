@@ -55,6 +55,7 @@ import {
 } from "../tab-auto-unload/types.ts";
 import { closedKept, parseKept } from "./kept.ts";
 import { closedByButton, folderAway } from "./folders.ts";
+import { onHunePage } from "../hune-theme/sleeping-titles.ts";
 import { folderDropTarget } from "./drop.ts";
 import {
   closeFolderEditor,
@@ -407,8 +408,9 @@ export default class HuneTabs extends NoraComponentBase {
 
     const staysInFolder = (tab: StripTab) =>
       !!tab.group && !tab.pinned && !win.closing && !deleting.has(tab.group.id);
-    // A page Firefox cannot unload (the new tab page and Hune's own pages
-    // live in the main process) is drawn asleep all the same, until opened.
+    // A page Firefox cannot unload (it lives in the main process) is drawn
+    // asleep all the same, until opened. Not Hune's own pages, the new tab
+    // page among them: they never sleep nor look so, and their x closes them.
     const closeAsleep = (tab: StripTab) => {
       if (tab.hasAttribute("pending")) return;
       void Promise.resolve(gb.explicitUnloadTabs?.([tab])).catch((err) => {
@@ -424,7 +426,10 @@ export default class HuneTabs extends NoraComponentBase {
     strip.addEventListener("TabSelect", onSelectClosed);
     const firefoxRemoveTab = gb.removeTab;
     const removeTab: Browser["removeTab"] = function (this: Browser, tab, o) {
-      if (closedByButton(o) && !o?.inMultiselection && staysInFolder(tab)) {
+      if (
+        closedByButton(o) && !o?.inMultiselection && staysInFolder(tab) &&
+        !onHunePage(tab as Parameters<typeof onHunePage>[0])
+      ) {
         return closeAsleep(tab);
       }
       return firefoxRemoveTab.call(this, tab, o);
@@ -830,7 +835,11 @@ export default class HuneTabs extends NoraComponentBase {
     // ---- the tab menu's "Put to sleep" (B5)
 
     const removeSleepItem = sleepTabMenu(doc, {
-      tabs: contextTabs,
+      // Hune's own pages cannot sleep: not offered on them.
+      tabs: () =>
+        contextTabs().filter((t) =>
+          !onHunePage(t as Parameters<typeof onHunePage>[0])
+        ),
       sleep: (tabs) => {
         // The tab in front cannot sleep: another one comes forward first,
         // and the unload waits for the switch to end (the runtime does not

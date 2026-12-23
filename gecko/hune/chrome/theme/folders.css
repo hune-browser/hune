@@ -743,8 +743,9 @@
 
 /* A sleeping tab keeps its icon, quieter, and says it sleeps with a small
    moon: a badge at the top right of the icon, in the full list and in icons
-   only, the sound badge's place and style (#231). */
-:root[hune-theme] #vertical-tabs .tabbrowser-tab:is([pending], [hune-closed]):not([pinned]) .tab-icon-image {
+   only, the sound badge's place and style (#231). Hune's own pages
+   (hune-page) never look asleep: hune-theme/sleeping-titles.ts. */
+:root[hune-theme] #vertical-tabs .tabbrowser-tab:is([pending]:not([hune-page]), [hune-closed]):not([pinned]) .tab-icon-image {
   display: block !important;
   visibility: visible !important;
   /* Quieter but readable: night lifts it so a grey icon keeps 3:1 on the
@@ -764,11 +765,11 @@
   display: none !important;
 }
 
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:is([pending], [hune-closed]):not([pinned]) .tab-icon-stack {
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:is([pending]:not([hune-page]), [hune-closed]):not([pinned]) .tab-icon-stack {
   position: relative;
 }
 
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:is([pending], [hune-closed]):not([pinned]) .tab-icon-stack::after {
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:is([pending]:not([hune-page]), [hune-closed]):not([pinned]) .tab-icon-stack::after {
   content: "";
   position: absolute;
   top: -6px;
@@ -789,27 +790,27 @@
 }
 
 /* The selected pill's colour laid over the frame, as under the sound badge. */
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] .tabbrowser-tab[selected]:is([pending], [hune-closed]):not([pinned]) .tab-icon-stack::after {
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"][expanded] .tabbrowser-tab[selected]:is([pending]:not([hune-page]), [hune-closed]):not([pinned]) .tab-icon-stack::after {
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='context-fill' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'/%3E%3C/svg%3E") center / 9px no-repeat, linear-gradient(var(--hune-tab-active), var(--hune-tab-active)), var(--hune-frame);
 }
 
 /* Asleep and making sound: the sound badge keeps the top right, the sleep
    badge drops to the bottom right, same size, so they never meet. */
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:is([pending], [hune-closed]):is([soundplaying], [muted], [activemedia-blocked]):not([pinned]) .tab-icon-stack::after {
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:is([pending]:not([hune-page]), [hune-closed]):is([soundplaying], [muted], [activemedia-blocked]):not([pinned]) .tab-icon-stack::after {
   top: auto;
   bottom: -6px;
 }
 
 /* RC13 (B7): hovered in icons only, the moon stays above the close button
    that takes the icon's place. */
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:is([pending], [hune-closed]):not([pinned]):hover .tab-icon-stack::after {
+:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:is([pending]:not([hune-page]), [hune-closed]):not([pinned]):hover .tab-icon-stack::after {
   z-index: 4;
 }
 
 /* Hovered, the tile's tint is the disc's own colour: the sleep badge steps
    one shade darker, as the sound badge does, so it stays a disc. */
 @media (hover: hover) {
-  :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:is([pending], [hune-closed]):not([pinned], [selected]):hover .tab-icon-stack::after {
+  :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:is([pending]:not([hune-page]), [hune-closed]):not([pinned], [selected]):hover .tab-icon-stack::after {
     background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='context-fill' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'/%3E%3C/svg%3E") center / 9px no-repeat, color-mix(in srgb, var(--hune-frame), var(--hune-text) 8%);
   }
 }

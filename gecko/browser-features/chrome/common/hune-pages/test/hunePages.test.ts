@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // @colocated-env browser
 
-import { huneToAbout, trustedHuneTarget } from "../url.ts";
+import { huneToAbout, isHunePage, trustedHuneTarget } from "../url.ts";
 import {
   assertEquals,
   runTests,
@@ -63,8 +63,33 @@ function testWebPrincipalNotRedirected(): void {
   );
 }
 
+/** The pages that never look asleep: every hune:// page, the new tab. */
+function testIsHunePage(): void {
+  for (
+    const url of [
+      "about:newtab",
+      "about:home",
+      "about:welcome",
+      "about:settings#privacy",
+      "about:history?q=a",
+      "about:addons",
+      "about:HUNE-passwords",
+    ]
+  ) assertEquals(isHunePage(url), true, url);
+  for (
+    const url of [
+      "",
+      "about:blank",
+      "about:support",
+      "https://about.example/about:newtab",
+      "moz-extension://a/newtab.html",
+    ]
+  ) assertEquals(isHunePage(url), false, url || "no address");
+}
+
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
+    { name: "isHunePage", fn: testIsHunePage },
     { name: "huneToAbout", fn: testHuneToAbout },
     { name: "web principal not redirected", fn: testWebPrincipalNotRedirected },
   ];

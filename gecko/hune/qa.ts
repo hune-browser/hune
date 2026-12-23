@@ -147,6 +147,9 @@
 //   never-sleep a tab and a folder marked "Never sleep" from their menus stay
 //               loaded while an unmarked tab sleeps; the marks and the checked
 //               entry survive a restart (#223, hune/qa-never-sleep.ts).
+//   pages-awake the new tab page and Hune's own pages never look asleep, after
+//               a restored session too, in the full list and in icons only; a
+//               site does (hune/qa-pages-awake.ts).
 //   never-sleep-ring  the dot of a marked tab has no box around it on the
 //               selected row, day and night, 100, 175 and 200 % (#251).
 //   spaces-locale  hot language changes in two spaces keep every tab in its
@@ -507,6 +510,7 @@ import { checkFolders } from "./qa-folders.ts";
 import { checkTabSleep } from "./qa-sleep.ts";
 import { checkNeverSleep, checkNeverSleepRing } from "./qa-never-sleep.ts";
 import { checkSleepingTabs } from "./qa-sleeping-tabs.ts";
+import { checkPagesAwake } from "./qa-pages-awake.ts";
 import {
   checkFoldersRc5,
   checkLauncherSearch,
@@ -625,6 +629,7 @@ export * from "./qa-folders.ts";
 export * from "./qa-sleep.ts";
 export * from "./qa-never-sleep.ts";
 export * from "./qa-sleeping-tabs.ts";
+export * from "./qa-pages-awake.ts";
 export * from "./qa-rc5tabs.ts";
 export * from "./qa-rc6sidebar.ts";
 export * from "./qa-spaces.ts";
@@ -905,6 +910,7 @@ async function main(): Promise<void> {
     await go("never-sleep", (d, f) => checkNeverSleep(bin, d, f));
     await go("never-sleep-ring", (d, f) => checkNeverSleepRing(bin, d, f));
     await go("sleeping-tabs", (d, f) => checkSleepingTabs(bin, d, f));
+    await go("pages-awake", (d, f) => checkPagesAwake(bin, d, f));
     await go("folders-rc5", (d, f) => checkFoldersRc5(bin, d, f));
     await go("folder-kept", (d, f) => checkFolderStays(bin, d, f));
     await go("sidebar-rc6", (d, f) => checkSidebarRc6(bin, d, f));
