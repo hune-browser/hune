@@ -80,6 +80,7 @@ export const ALL_CHECKS = [
   "tab-sleep",
   "never-sleep",
   "never-sleep-ring",
+  "settings-dialogs",
   "sleeping-tabs",
   "pages-awake",
   "spaces-locale",

@@ -183,6 +183,10 @@
 //               site does (hune/qa-pages-awake.ts).
 //   never-sleep-ring  the dot of a marked tab has no box around it on the
 //               selected row, day and night, 100, 175 and 200 % (#251).
+//   settings-dialogs  the buttons of Settings that open a dialog open it: the
+//               primary password is set, changed, removed (a wrong one is
+//               refused), the certificate manager shows
+//               (hune/qa-settings-dialogs.ts).
 //   spaces-locale  hot language changes in two spaces keep every tab in its
 //               own space (v0.9 behaviour test, defect 4, hune/qa-spaces.ts).
 //   spaces-windows  closing one of two windows moves its tabs, each in its
@@ -619,6 +623,7 @@ import {
 import { checkFolders } from "./qa-folders.ts";
 import { checkTabSleep } from "./qa-sleep.ts";
 import { checkNeverSleep, checkNeverSleepRing } from "./qa-never-sleep.ts";
+import { checkSettingsDialogs } from "./qa-settings-dialogs.ts";
 import { checkSleepingTabs } from "./qa-sleeping-tabs.ts";
 import { checkPagesAwake } from "./qa-pages-awake.ts";
 import {
@@ -1079,6 +1084,7 @@ async function main(): Promise<void> {
     await go("tab-sleep", (d, f) => checkTabSleep(bin, d, f));
     await go("never-sleep", (d, f) => checkNeverSleep(bin, d, f));
     await go("never-sleep-ring", (d, f) => checkNeverSleepRing(bin, d, f));
+    await go("settings-dialogs", (d, f) => checkSettingsDialogs(bin, d, f));
     await go("sleeping-tabs", (d, f) => checkSleepingTabs(bin, d, f));
     await go("pages-awake", (d, f) => checkPagesAwake(bin, d, f));
     await go("folders-rc5", (d, f) => checkFoldersRc5(bin, d, f));

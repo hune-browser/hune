@@ -11,6 +11,7 @@ import { assert, assertEquals } from "@std/assert";
 import {
   BACKUP_CONFIG_PREF,
   backupApi,
+  changePrimaryPassword,
   IDLE_RECLAIM_PREF,
   noteRestart,
   parseLanguages,
@@ -39,6 +40,7 @@ import {
   sortBackups,
   SPACES_CONFIG_PREF,
   UNLOAD_PREF,
+  wrongPrimaryPassword,
 } from "./chrome/modules/HuneSettingsCore.mjs";
 import {
   PREFERENCE_ANCHORS as URL_ANCHORS,
@@ -668,4 +670,98 @@ Deno.test("UX 06-4 : Reset counts what it changes against the value read before 
   // Reset again: nothing changes, the count stays.
   assertEquals(resetAndNoteRestart(rows, read, () => {}), 1);
   resetRestart();
+});
+
+/** Gecko's token and the lockstore's key, each with its own password. */
+function primaryFixture(password: string, kekPassword: string | null) {
+  const state = { token: password, kek: kekPassword };
+  const bad = () => Promise.reject({ result: "bad" });
+  return {
+    state,
+    token: {
+      get hasPassword() {
+        return state.token !== "";
+      },
+      changePassword(old: string, next: string) {
+        if (old !== state.token) return bad();
+        state.token = next;
+        return Promise.resolve();
+      },
+    },
+    kek: {
+      exists: () => Promise.resolve(state.kek !== null),
+      update(old: string, next: string) {
+        if (state.kek !== null && old !== state.kek) return bad();
+        state.kek = next === "" ? null : next;
+        return Promise.resolve();
+      },
+    },
+    isWrong: (e: { result: string }) => e.result === "bad",
+  };
+}
+
+Deno.test("primary password: set, change and remove move the token and the key together", async () => {
+  const f = primaryFixture("", null);
+  assertEquals(await changePrimaryPassword(f, "", "one"), "ok");
+  assertEquals(f.state, { token: "one", kek: "one" });
+  assertEquals(await changePrimaryPassword(f, "nope", "two"), "wrong");
+  assertEquals(f.state, { token: "one", kek: "one" });
+  assertEquals(await changePrimaryPassword(f, "one", "two"), "ok");
+  assertEquals(f.state, { token: "two", kek: "two" });
+  assertEquals(await changePrimaryPassword(f, "two", ""), "ok");
+  assertEquals(f.state, { token: "", kek: null });
+});
+
+Deno.test("primary password: the key goes back when the token refuses", async () => {
+  const f = primaryFixture("one", "one");
+  f.token.changePassword = () => Promise.reject({ result: "disk" });
+  assertEquals(await changePrimaryPassword(f, "one", "two"), "failed");
+  assertEquals(f.state, { token: "one", kek: "one" });
+});
+
+Deno.test("primary password: a key that could not go back is put back by the next try", async () => {
+  const f = primaryFixture("one", "one");
+  const { changePassword } = f.token;
+  const { update } = f.kek;
+  f.token.changePassword = () => {
+    f.kek.update = () => Promise.reject({ name: "disk" });
+    return Promise.reject({ result: "disk" });
+  };
+  const error = console.error;
+  const lines: string[] = [];
+  console.error = (...args: unknown[]) => lines.push(args.join(" "));
+  try {
+    assertEquals(await changePrimaryPassword(f, "one", "two"), "failed");
+    assertEquals(f.state, { token: "one", kek: "two" });
+    assertEquals(await changePrimaryPassword(f, "one", "two"), "failed");
+    f.token.changePassword = changePassword;
+    f.kek.update = update;
+    assertEquals(await changePrimaryPassword(f, "one", "two"), "ok");
+  } finally {
+    console.error = error;
+  }
+  assertEquals(f.state, { token: "two", kek: "two" });
+  assert(!/one|two/.test(lines.join()), "no password logged");
+});
+
+Deno.test("primary password: which errors mean a wrong current password", () => {
+  const wrong = wrongPrimaryPassword({ badPassword: 7, abort: 9 });
+  assertEquals(
+    [
+      wrong({ result: 7 }, false),
+      wrong({ result: 7 }, true),
+      wrong({ result: 9 }, false),
+      wrong({ result: 9 }, true),
+      wrong({ result: 1 }, false),
+      wrong(undefined, false),
+    ],
+    [true, true, true, false, false, false],
+  );
+});
+
+Deno.test("Settings: no call Gecko refuses or no longer has", () => {
+  // openDialog() from a page in a tab throws NS_ERROR_ILLEGAL_VALUE.
+  assert(!/(globalThis|window)\.openDialog\(/.test(settingsJs));
+  // Firefox 162's login manager only counts with countLoginsAsync.
+  assert(!settingsJs.includes("logins.countLogins("));
 });

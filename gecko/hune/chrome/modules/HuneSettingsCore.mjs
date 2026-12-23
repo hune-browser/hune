@@ -343,3 +343,51 @@ export function prefsToReset(listed) {
   return [...new Set(listed)].filter((p) => p && !KEEP_ON_RESET.includes(p))
     .sort();
 }
+
+/** Whether an error of the change means "that is not the current password". */
+export function wrongPrimaryPassword({ badPassword, abort }) {
+  return (e, moved) => e?.result === badPassword || (!moved && e?.result === abort);
+}
+
+/** A key left on the new password by a failed change: put back first. */
+let stuck = null;
+
+/**
+ * Sets (old ""), changes, or removes (next "") the primary password, in the
+ * order of Firefox's own dialog (changemp.js): the lockstore's key first
+ * when there is one, put back if Gecko's token then refuses. When it cannot
+ * be put back, the next try starts with that. `kek` is ProfileKekPassword,
+ * `isWrong` is wrongPrimaryPassword().
+ * Returns "ok", "wrong" (the current password) or "failed": try again.
+ */
+export async function changePrimaryPassword({ token, kek, isWrong }, old, next) {
+  if (stuck) {
+    try {
+      await kek.update(stuck.next, stuck.old);
+      stuck = null;
+    } catch (e) {
+      console.error("[HuneSettings] primary password: key not put back", e?.name);
+      return "failed";
+    }
+  }
+  let moved = false;
+  try {
+    if (!token.hasPassword || await kek.exists()) {
+      await kek.update(old, next);
+      moved = true;
+    }
+    await token.changePassword(old, next);
+    return "ok";
+  } catch (e) {
+    if (moved) {
+      try {
+        await kek.update(next, old);
+      } catch (back) {
+        console.error("[HuneSettings] primary password: key not put back", back?.name);
+        stuck = { old, next };
+        return "failed";
+      }
+    }
+    return isWrong(e, moved) ? "wrong" : "failed";
+  }
+}
