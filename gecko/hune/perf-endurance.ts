@@ -21,6 +21,7 @@
 //       [--idle 10] [--tabs 10] [--warmup 3] [--quick] [--out <dir>]
 //       [--prefs <json or prefs .js file, for every browser>] [--only hune,firefox]
 //       [--spaces off] [--also <json over --prefs>] [--drop-css <text||text>]
+//       [--without-sheets misc.css,folders.css]
 //
 // Pages are served by this script on 127.0.0.1 and localhost (two sites, so
 // two content processes at least); nothing reaches the network. Method and
@@ -318,6 +319,16 @@ for (const needle of JSON.parse(arguments[0] || "[]")) {
       }
     }
   }
+}
+// --without-sheets: Hune's sheet (hune.css) is taken off and its parts
+// loaded back but these ones, to price a part of the look without a build.
+const without = JSON.parse(arguments[1] || "[]");
+if (without.length) {
+  const u = window.windowUtils;
+  const parts = ["tokens.css", "frame.css", "topbar.css", "sidebar.css", "menus.css", "compact.css", "misc.css", "space-theme.css", "private.css", "folders.css", "overlays.css", "perf.css", "update.css"];
+  u.removeSheetUsingURIString("chrome://hune/content/hune.css", u.AUTHOR_SHEET);
+  for (const f of parts) if (!without.includes(f)) u.loadSheetUsingURIString("chrome://hune/content/" + f, u.AUTHOR_SHEET);
+  dropped.push(...without);
 }
 window.__hnEndurance = {
   async cycle(urls, cap, withSpaces) {
@@ -657,6 +668,7 @@ async function endure(
     cap: number;
     spaces: boolean;
     dropCss: string[];
+    withoutSheets: string[];
     prefs: Record<string, string | number | boolean>;
   },
   port: number,
@@ -676,7 +688,10 @@ async function endure(
   const s: Session = await open(bin, b, profile, opts.prefs);
   try {
     const drop = opts.dropCss;
-    const removed = await run<number>(s, INSTALL, [JSON.stringify(drop)]);
+    const removed = await run<number>(s, INSTALL, [
+      JSON.stringify(drop),
+      JSON.stringify(opts.withoutSheets),
+    ]);
     if (drop.length) {
       console.log(
         `[endurance] ${b.name}: ${removed} rules dropped for ${
@@ -852,6 +867,8 @@ async function main(): Promise<number> {
     // Style rules of the window holding one of these are deleted; several
     // separated by "||" (no JSON: quotes do not survive the workflow's shell).
     dropCss: arg("--drop-css", "").split("||").filter(Boolean),
+    // Parts of hune.css left out, comma separated (misc.css,folders.css).
+    withoutSheets: arg("--without-sheets", "").split(",").filter(Boolean),
     // --also: a JSON object applied over --prefs (a prefs file with one changed).
     prefs: { ...prefsArg(arg("--prefs", "")), ...prefsArg(arg("--also", "")) },
   };
