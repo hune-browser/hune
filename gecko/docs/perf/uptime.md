@@ -35,6 +35,7 @@ Read every figure with its conditions:
 | 2026-12-22 | [51186361700](https://github.com/hune-browser/hune/actions/runs/51186361700) | 1.0.3, then 1.0.3 with three spares | Firefox 162.0.1, Floorp 12.21.5 (Firefox 162.0) | one space; then Firefox with Hune's prefs (three spares) and by group | 6 each | 2 to 17 % |
 | 2026-12-23 | [51197394664](https://github.com/hune-browser/hune/actions/runs/51197394664) | this branch at f7332ac4 (build [51195476101](https://github.com/hune-browser/hune/actions/runs/51195476101)): three spares, closed-tab fix | Firefox 162.0.1, Floorp 12.21.5 | default (Hune: 2 spaces) | 20 each | 1 to 7 % |
 | 2026-12-23 | [51209669540](https://github.com/hune-browser/hune/actions/runs/51209669540) | this branch (51195476101) | none | one space; Hune's or Floorp's features off | 6 each | 5 to 6 % |
+| 2026-12-23 | [51216010770](https://github.com/hune-browser/hune/actions/runs/51216010770), [51222749456](https://github.com/hune-browser/hune/actions/runs/51222749456) | this branch (51195476101) | none | one space; Hune's features off by groups, then one by one | 6 each | 2 to 20 % |
 
 ## 51186361700: Hune, Floorp and Firefox on one runner; three spares
 
@@ -253,7 +254,33 @@ stay). Machine load 5 to 6 %. Start and end medians.
 Reading: Floorp's features cost nothing here. Hune's cost about 17 ms per
 wake, 8 per navigation and 14 per new tab, and buy back 10 ms per tab
 switch and 8 per Ctrl+T (the launcher is faster than a new tab). Which of
-the 15: run 51216010770, below when it is in.
+the 15, below.
+
+## 51216010770 and 51222749456: which of Hune's features (this branch, one space, 6 minutes)
+
+Each run has its own baseline: these two runners were slower than the one
+above (baseline wake 114 and 139 ms), so compare inside a run only. Start
+and end medians, ms. Machine load 2 to 20 %.
+
+| Run | Features off | Wake | Navigation | Switch | New tab |
+| --- | --- | --- | --- | --- | --- |
+| 51216010770 | none (baseline) | 124 to 114 | 81 to 76 | 28 | 86 to 99 |
+| 51216010770 | `hune-copy`, `hune-glance`, `hune-launcher`, `hune-media` | 132 to 123 | 99 to 85 | 32 to 30 | 97 to 94 |
+| 51216010770 | `hune-menus`, `hune-mods`, `hune-pages`, `hune-privacy` | 117 to 115 | 83 to 78 | 28 | 93 to 87 |
+| 51216010770 | `hune-site`, `hune-space-theme`, `hune-spaces`, `hune-split` | 116 to 115 | 77 to 79 | 28 to 24 | 87 to 100 |
+| 51216010770 | `hune-tabs`, `hune-theme`, `hune-zoom` | 98 to 100 | 72 to 71 | 21 to 28 | 79 to 86 |
+| 51222749456 | none (baseline) | 143 to 139 | 96 to 94 | 35 to 33 | 118 to 103 |
+| 51222749456 | `hune-tabs` | 141 to 138 | 109 to 86 | 33 to 30 | 101 to 106 |
+| 51222749456 | `hune-theme` | 115 to 112 | 82 to 76 | 27 to 26 | 84 to 99 |
+| 51222749456 | `hune-zoom` | 120 to 126 | 83 to 81 | 33 to 32 | 93 to 100 |
+
+Reading: the cost is in `hune-theme` (about 27 ms per wake and 18 per
+navigation on that runner), with `hune-zoom` second and within the noise.
+`hune-theme` is Hune's look (its style sheet, `hune.css`) and the scripts
+around it. Its sheet holds 37 `:has()` selectors; one of them,
+`:root:has(#tabbrowser-tabs .tabbrowser-tab[selected][busy])` (the loading
+gust, `misc.css`), hangs on the `busy` attribute of every tab, which changes
+at every load. Priced next by deleting rules at run time (`--drop-css`).
 
 ## What these figures do not prove
 
