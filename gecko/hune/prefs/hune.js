@@ -438,6 +438,10 @@ pref("browser.migrate.content-modal.about-welcome-behavior", "default");
 
 // G10: no saved addresses or cards by default (Firefox would offer to
 // remember them); passwords stay on, local only.
+// Firefox's own password sidebar (View > Sidebar > Passwords) asks for the
+// Windows sign-in before it shows, copies, edits or exports a password, as
+// Hune's page does; Firefox leaves it off.
+pref("signon.management.page.os-auth.locked.enabled", true);
 pref("extensions.formautofill.addresses.enabled", false);
 pref("extensions.formautofill.creditCards.enabled", false);
 // PDF viewer: no "PDFs just got easier" promo bar.
