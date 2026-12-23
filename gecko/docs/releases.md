@@ -476,7 +476,14 @@ release when, since the previous release (`notes.ts securityReasons`):
    local copy of the update server (`hune/update-smoke.ts`: manifest,
    signature, download or changed files, restart, folder swapped, no
    leftover, "update installed", and the new Hune asks for the manifest
-   again and finds itself up to date); not for the first release. It adds the
+   again and finds itself up to date); not for the first release. That the
+   user's **profile** survives is checked earlier, by the QA checks `upgrade`
+   and `upgrade-variants` of every full Windows run (`hune/qa-upgrade.ts`):
+   the latest published release fills a profile (spaces and their cookies,
+   folders, split view, windows, settings, saved passwords, extension...) and
+   the new build must show every item of it, then after two more restarts.
+   By hand: `deno run -A hune/qa.ts --bin <new Hune folder> --old <previous
+   Hune folder> --only upgrade,upgrade-variants`. It adds the
    manifest to the draft, copies to the R2 bucket (`hune/release-upload.ts`)
    `packs/` (light builds), `updates/files/`, the list and the zip, the
    installer, zip, list and `SHA256SUMS` under `releases/<version>/`,

@@ -15,6 +15,7 @@
 //       [--no-retry]    keep a failed check's first result (by default it
 //                       runs once more, alone, after the others: passing
 //                       then, it is recorded as flaky and stays green)
+//       [--old <Hune folder>]  the previous release (upgrade checks)
 //       [--langs en-US,fr,de] [--themes day,night] [--network-seconds 120]
 //   deno run -A hune/qa.ts report [--out _dist/hune-qa] [--summary file.md]
 //   deno run -A hune/qa.ts weights [--out _dist/hune-qa]
@@ -317,6 +318,10 @@
 //               quietly; the card's progress, notes and buttons, day and
 //               night, English and French; only the changed files fetched;
 //               "Restart to update" swaps them and the new Hune starts.
+//   upgrade, upgrade-variants  a profile made by the previous release (the
+//               latest published one, or --old <Hune folder>) opened by this
+//               build loses nothing, now and after two restarts (Windows,
+//               hune/qa-upgrade.ts).
 //   docs-media  only with --only docs-media: the real browser, day and night,
 //               saved as stills and frames for the README and the site
 //               (hune/qa-media.ts); it never fails a run.
@@ -587,6 +592,7 @@ import {
   checkRc19SitePanel,
 } from "./qa-rc19.ts";
 import { checkUpdatePopup } from "./qa-update.ts";
+import { checkUpgrade, checkUpgradeVariants } from "./qa-upgrade.ts";
 import { checkScaleWarning } from "./qa-scale-warning.ts";
 import { checkInterfaceScale } from "./qa-scale.ts";
 import { checkVideoClick } from "./qa-click.ts";
@@ -645,6 +651,7 @@ export * from "./qa-scale.ts";
 export * from "./qa-rc18.ts";
 export * from "./qa-rc19.ts";
 export * from "./qa-update.ts";
+export * from "./qa-upgrade.ts";
 export * from "./qa-click.ts";
 export * from "./qa-rules.ts";
 
@@ -1030,6 +1037,8 @@ async function main(): Promise<void> {
     await go("rc19-private-icon", (d, f) => checkRc19PrivateIcon(bin, d, f));
     await go("video-click", (d, f) => checkVideoClick(bin, d, f));
     await go("update-popup", (d, f) => checkUpdatePopup(bin, d, f));
+    await go("upgrade", (d, f) => checkUpgrade(bin, d, f));
+    await go("upgrade-variants", (d, f) => checkUpgradeVariants(bin, d, f));
     await go("docs-media", (d, f) => checkDocsMedia(bin, d, f));
     await go("docs-matrix", (d, f) => checkDocsMatrix(bin, d, f));
     await go("docs-video", (d, f) => checkDocsVideo(bin, d, f));
