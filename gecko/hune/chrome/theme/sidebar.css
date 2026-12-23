@@ -1242,7 +1242,7 @@
 #hune-space-card .hsc-own-read {
   min-width: 0;
   margin-inline-end: auto;
-  font-size: 12px;
+  font-size: var(--t-sm);
   color: var(--hune-muted);
 }
 
@@ -1298,7 +1298,7 @@
 #hune-signin-offer .hune-signin-never {
   padding: 0 10px 6px 34px;
   color: var(--hune-muted);
-  font-size: 11px;
+  font-size: var(--t-xs);
 }
 
 #hune-signin-offer .hune-signin-never:hover {

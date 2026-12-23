@@ -1615,7 +1615,6 @@
     box.append(input, list, unit);
   }
 
-  /** Resets the spaces (the workspaces feature listens for the topic). */
   /** The sites the sign-in offer leaves alone, each with "Offer again". */
   function renderSigninIgnored(box) {
     const PREF = "hune.spaces.signinIgnored";
@@ -1661,6 +1660,7 @@
     box.append(list);
   }
 
+  /** Resets the spaces (the workspaces feature listens for the topic). */
   function renderResetSpaces(box) {
     const state = document.createElement("span");
     state.className = "state";
