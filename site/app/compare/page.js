@@ -65,7 +65,7 @@ export default function Compare() {
       <Nav home={false} />
 
       <main className="m-wrap c-page">
-        <header className="ms-head">
+        <header className="p-head">
           <h1 className="m-title">Hune next to the others</h1>
           <p className="m-lede">Where it is ahead, where it is behind, and what it does not have yet.</p>
         </header>

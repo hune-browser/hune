@@ -1,7 +1,4 @@
 /* /compare: the drawn figures (components/pages/MeasureScene.js), then the page's own blocks. ms- prefix. */
-.r-page main.c-page { padding-top: clamp(116px, 14svh, 156px); }
-.ms-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px 48px; margin-bottom: clamp(28px, 3.4vw, 44px); }
-.ms-head .m-lede { max-width: 32ch; }
 .ms-stage { height: clamp(360px, 50svh, 470px); padding: 24px clamp(16px, 4vw, 56px) 20px; box-sizing: border-box; display: flex; flex-direction: column; }
 .ms-stage .p-orb { top: 13%; right: 5%; }
 .ms-h { position: relative; margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }

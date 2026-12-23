@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from 'react';
 
-// Left table of contents with scroll-spy: the section nearest the top of the window is marked.
-export function DocsNav({ items }) {
-  const [active, setActive] = useState(items[0][0]);
+// Table of contents by theme, with the section nearest the top of the window marked. On a narrow screen it is one block to open.
+export function DocsNav({ groups }) {
+  const [active, setActive] = useState(groups[0][1][0][0]);
 
   useEffect(() => {
-    const els = items.map(([id]) => document.getElementById(id)).filter(Boolean);
+    const els = groups.flatMap(([, items]) => items).map(([id]) => document.getElementById(id)).filter(Boolean);
     const io = new IntersectionObserver(
       (entries) => {
         const seen = entries.filter((e) => e.isIntersecting);
@@ -17,18 +17,23 @@ export function DocsNav({ items }) {
     );
     els.forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, [items]);
+  }, [groups]);
 
+  const list = groups.map(([group, items]) => (
+    <div key={group}>
+      <p>{group}</p>
+      <ul>
+        {items.map(([id, name]) => <li key={id}><a href={`#${id}`} aria-current={active === id ? 'true' : undefined}>{name}</a></li>)}
+      </ul>
+    </div>
+  ));
   return (
     <nav className="d-nav" aria-label="On this page">
-      <p className="d-nav-h">On this page</p>
-      <ol>
-        {items.map(([id, name]) => (
-          <li key={id}>
-            <a href={`#${id}`} aria-current={active === id ? 'true' : undefined}>{name}</a>
-          </li>
-        ))}
-      </ol>
+      <div className="d-nav-wide">{list}</div>
+      <details className="d-nav-small" onClick={(e) => { if (e.target.closest('a')) e.currentTarget.open = false; }}>
+        <summary>On this page</summary>
+        <div>{list}</div>
+      </details>
     </nav>
   );
 }
