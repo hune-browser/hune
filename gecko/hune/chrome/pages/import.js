@@ -79,6 +79,7 @@
     if (c.topFolders) parts.push(t("Folders keep only their top level."));
     if (c.notes.includes("visits") && c.can.includes("history")) parts.push(t("Pages without visits are not imported."));
     if (c.notes.includes("cookies") && c.can.includes("cookies")) parts.push(t("Sign-ins come in from every container, one account per site."));
+    if (c.notes.includes("lockedSignins") && c.can.includes("cookies")) parts.push(t("Sign-ins the browser locks to itself stay behind: sign in again on those sites."));
     if (c.notes.includes("defaultBookmarks") && c.can.includes("bookmarks")) parts.push(t("The browser's own default bookmarks are not imported."));
     return parts.join(" ");
   }
@@ -353,6 +354,10 @@
           const used = dated === null && !sidebar
             ? undefined
             : Math.max(dated ?? 0, sidebar ? await mtime(sidebar) : 0);
+          // Sign-ins: Windows only, where the key that opens them is the
+          // user's (chromiumKey).
+          const profileDir = OS === "WINNT" ? await chromiumProfileDir(key, p?.id) : null;
+          if (profileDir && await chromiumCookieFile(profileDir)) kinds.push("cookies");
           const csv = core.chromiumPasswordsViaCsv(OS, migrator.showsManualPasswordImport);
           if (csv && !kinds.includes("passwords")) kinds.push("passwords");
           kinds = KINDS.map(([k]) => k).filter((k) => kinds.includes(k));
@@ -765,6 +770,28 @@
     }
   }
 
+  // Cookies into Hune's default container, partitioned ones in their
+  // partition; returns how many the cookie service took.
+  function addCookies(list) {
+    let count = 0;
+    for (const c of list) {
+      const oa = c.partitionKey ? { partitionKey: c.partitionKey } : {};
+      try {
+        const cv = Services.cookies.add(
+          c.host, c.path, c.name, c.value, c.secure, c.httpOnly, c.session,
+          c.expiry, oa, c.sameSite, c.schemeMap, !!c.partitioned,
+        );
+        if (!cv || cv.result === undefined || cv.result === Ci.nsICookieValidation.eOK) {
+          count++;
+        }
+      } catch (_) {
+        // A cookie the service refuses (bad host, too big) is skipped;
+        // its value is never logged.
+      }
+    }
+    return count;
+  }
+
   // The sign-ins of a profile (#174), with the "Cookies" row: cookies of
   // every container and partitioned ones (cookies.sqlite), session cookies
   // (kept by the newest session file, as the browser restores them), local
@@ -850,23 +877,7 @@
       ...cookies.map((c) => ({ site: siteOf(c.host), jar: c.jar, partitioned: c.partitioned, last: c.last })),
       ...stores.map((s) => ({ site: s.site, jar: s.jar, last: s.last })),
     ]);
-    let count = 0;
-    for (const c of cookies) {
-      if (!core.jarKept(chosen, siteOf(c.host), c.jar)) continue;
-      const oa = c.partitionKey ? { partitionKey: c.partitionKey } : {};
-      try {
-        const cv = Services.cookies.add(
-          c.host, c.path, c.name, c.value, c.secure, c.httpOnly, c.session,
-          c.expiry, oa, c.sameSite, c.schemeMap, c.partitioned,
-        );
-        if (!cv || cv.result === undefined || cv.result === Ci.nsICookieValidation.eOK) {
-          count++;
-        }
-      } catch (_) {
-        // A cookie the service refuses (bad host, too big) is skipped;
-        // its value is never logged.
-      }
-    }
+    const count = addCookies(cookies.filter((c) => core.jarKept(chosen, siteOf(c.host), c.jar)));
     cookies.length = 0;
     for (const [i, s] of stores.entries()) {
       if (!core.jarKept(chosen, s.site, s.jar)) continue;
@@ -1089,6 +1100,113 @@
     }
   }
 
+  // A Chromium profile's cookie database: Network/Cookies since Chrome 96,
+  // Cookies before; null when there is none.
+  async function chromiumCookieFile(dir) {
+    for (const p of [PathUtils.join(dir, "Network", "Cookies"), PathUtils.join(dir, "Cookies")]) {
+      if (await exists(p)) return p;
+    }
+    return null;
+  }
+
+  // Chromium's cookie cipher (a constant, not a word of the interface).
+  const GCM = "AES-GCM";
+
+  // The key a Chromium browser encrypts its "v10" cookies with: in Local
+  // State, protected by Windows for this user (DPAPI), the key Firefox's
+  // own migrator opens for Chromium passwords. Never logged.
+  async function chromiumKey(userDataDir) {
+    const state = await IOUtils.readJSON(PathUtils.join(userDataDir, "Local State")).catch(() => null);
+    const b64 = state?.os_crypt?.encrypted_key;
+    if (typeof b64 !== "string") return null;
+    const raw = atob(b64);
+    if (!raw.startsWith("DPAPI")) return null;
+    const { OSCrypto } = load("resource://gre/modules/OSCrypto_win.sys.mjs");
+    const os = new OSCrypto();
+    try {
+      const bytes = os.decryptData(raw.slice(5), null, "bytes");
+      return await crypto.subtle.importKey("raw", new Uint8Array(bytes), GCM, false, ["decrypt"]);
+    } catch (_) {
+      return null;
+    } finally {
+      os.finalize();
+    }
+  }
+
+  // Chromium sign-ins (#174), Windows only: cookies the browser encrypted
+  // with the key above ("v10") or not at all come in, session ones as
+  // session cookies. "v20" cookies are app-bound (Chrome 127 and later):
+  // only the browser itself can open them, and Hune does not try; they are
+  // counted, and the row says so. Partitioned cookies and local storage
+  // (LevelDB) stay behind. Returns { count, left }.
+  async function chromiumSignins(source, profile) {
+    const dir = await chromiumProfileDir(source.key, profile.id);
+    const file = dir && await chromiumCookieFile(dir);
+    if (!file) return { count: 0, left: 0 };
+    const userData = CHROMIUM_EXT_DATA[source.key]?.flat ? dir : PathUtils.parent(dir);
+    const name = PathUtils.filename(file);
+    return await withCopies(PathUtils.parent(file), [name], async (tmp) => {
+      const db = await openCopy(PathUtils.join(tmp, name));
+      let rows;
+      let version = 0;
+      try {
+        rows = await db.execute("SELECT * FROM cookies");
+        const meta = await db.execute("SELECT value FROM meta WHERE key = 'version'").catch(() => []);
+        version = Number(meta[0] ? col(meta[0], "value", 0) : 0);
+      } finally {
+        await db.close();
+      }
+      const key = await chromiumKey(userData);
+      const now = Date.now();
+      const msService = Services.vc.compare(Services.appinfo.platformVersion, "141") >= 0;
+      const cookies = [];
+      let left = 0;
+      for (const r of rows) {
+        if (col(r, "top_frame_site_key", "")) continue;
+        const session = !col(r, "is_persistent", 1);
+        const ms = core.chromiumTimeMs(col(r, "expires_utc", 0));
+        if (!session && ms <= now) continue;
+        let value = col(r, "value", "") ?? "";
+        const enc = col(r, "encrypted_value", null);
+        const bytes = enc?.length ? (enc instanceof Uint8Array ? enc : Uint8Array.from(enc)) : null;
+        if (bytes) {
+          if (core.chromiumCipher(bytes) !== "v10" || !key) {
+            left++;
+            continue;
+          }
+          try {
+            const plain = new Uint8Array(await crypto.subtle.decrypt(
+              { name: GCM, iv: bytes.subarray(3, 15) },
+              key,
+              bytes.subarray(15),
+            ));
+            // From database version 24 on, the value follows a SHA-256 of its host.
+            value = new TextDecoder().decode(version >= 24 ? plain.subarray(32) : plain);
+          } catch (_) {
+            left++;
+            continue;
+          }
+        }
+        cookies.push({
+          host: col(r, "host_key"),
+          path: col(r, "path", "/"),
+          name: col(r, "name", ""),
+          value,
+          secure: !!col(r, "is_secure"),
+          httpOnly: !!col(r, "is_httponly"),
+          session,
+          expiry: session ? Number.MAX_SAFE_INTEGER : msService ? ms : Math.floor(ms / 1000),
+          sameSite: core.chromiumSameSite(col(r, "samesite", -1)),
+          schemeMap: core.chromiumSchemeMap(col(r, "source_scheme", 0)),
+        });
+      }
+      rows = null;
+      const count = addCookies(cookies);
+      cookies.length = 0;
+      return { count, left };
+    });
+  }
+
   async function runChromium(source, profile, kinds, report) {
     lastCopy = null;
     const { MigrationUtils } = load(MIGRATION);
@@ -1118,6 +1236,21 @@
       else if (outcome.row === "nothing") {
         report("spaces", "skipped", t("Nothing to import: Arc has no spaces for this profile."));
       }
+    }
+    if (kinds.includes("cookies")) {
+      report("cookies", null);
+      try {
+        const { count, left } = await chromiumSignins(source, profile);
+        if (left && !count) report("cookies", false, t("Locked by the browser: sign in again on those sites."));
+        else {
+          report("cookies", true, left
+            ? fmt("{count}, {left} locked by the browser", { count: count.toLocaleString(), left: left.toLocaleString() })
+            : count);
+        }
+      } catch (_) {
+        report("cookies", false, t("Could not be read. Close the browser and try again."));
+      }
+      kinds = kinds.filter((k) => k !== "cookies");
     }
     // Arc's bookmarks are its sidebar (Firefox's Arc migrator turns the
     // spaces and Favorites into bookmark folders): with the spaces brought

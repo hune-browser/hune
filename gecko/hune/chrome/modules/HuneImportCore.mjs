@@ -1762,6 +1762,34 @@ export function storageValue(value, compression) {
   return new TextDecoder().decode(bytes);
 }
 
+/** A Chromium time (microseconds since 1601) in milliseconds since 1970; 0 for none. */
+export function chromiumTimeMs(us) {
+  const n = Number(us) || 0;
+  return n > 0 ? Math.floor(n / 1000) - 11644473600000 : 0;
+}
+
+/**
+ * How a Chromium cookie is encrypted: "v10" with the user's key (DPAPI on
+ * Windows), "v20" app-bound (Chrome 127 and later, only the browser opens
+ * it), "other" for anything else (Linux's v11, an older DPAPI blob).
+ */
+export function chromiumCipher(bytes) {
+  const head = String.fromCharCode(...(bytes ?? []).slice(0, 3));
+  return head === "v10" ? "v10" : head === "v20" ? "v20" : "other";
+}
+
+/** Chromium's SameSite (-1 unspecified, 0 none, 1 lax, 2 strict) as Gecko's (unset is 256). */
+export function chromiumSameSite(v) {
+  const n = Number(v);
+  return n === 0 || n === 1 || n === 2 ? n : 256;
+}
+
+/** Chromium's source scheme (1 http, 2 https, 0 unset) as Gecko's scheme map (bits: 1 http, 2 https). */
+export function chromiumSchemeMap(v) {
+  const n = Number(v);
+  return n === 1 ? 1 : n === 2 ? 2 : 3;
+}
+
 /**
  * Permissions that keep a sign-in working: the user's cookie exceptions and
  * the storage access an embedded site was granted (a sign-in button, a
@@ -1784,7 +1812,7 @@ export const IMPORT_KIND_ORDER = [
 ];
 
 const CHROMIUM_CANNOT = ["cookies", "tabs"];
-const CHROMIUM = { cannot: CHROMIUM_CANNOT, notes: ["visits"] };
+const CHROMIUM = { cannot: CHROMIUM_CANNOT, notes: ["visits", "lockedSignins"] };
 const GECKO_NOTES = ["cookies", "defaultBookmarks"];
 
 /**

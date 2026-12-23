@@ -74,7 +74,9 @@
 //               1135 px, in English, French and German, with no scroll (X1).
 //   import-signins  #174: a Zen-like profile's sign-ins (containers, session
 //               and partitioned cookies, storage access, local storage)
-//               work after the import (qa-import-signins.ts).
+//               work after the import from every Firefox-family layout;
+//               Chrome's v10 cookies come in, v20 ones are said locked
+//               (qa-import-signins.ts).
 //   long-address   a long address: the sidebar field shows its domain whole, never
 //               under a button; a 600 px window keeps 100 px for the address (X1).
 //   split-handles   the split panes' reorder grips lie in the gap between the panes,

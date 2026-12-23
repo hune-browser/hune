@@ -90,7 +90,7 @@ What each browser keeps and what Hune brings, as of 2026-12-16. "Tested" means a
 | Arc | `StorableSidebar.json` beside `User Data` | spaces, Favorites (pinned, first space), pinned tabs, folders (one level), bookmarks and history through Firefox's Arc migrator | unit tests on fixtures built from Firefox's migrator and two exporters; **no real file seen** |
 | Zen | `zen-sessions.jsonlz4` (`spaces`, `folders`, `groups`, `tabs` with `zenWorkspace`, `zenEssential`, `groupId`), read from Zen's source (`ZenSessionManager.sys.mjs`, `ZenFolders.mjs`) | spaces (Zen's order, six at most; a seventh space's tabs go into a folder of that name in the first space), essentials and pinned tabs pinned, folders one level and collapsed, split views as plain tabs; bookmarks, history, sign-ins (see below) | unit tests; QA `import-zen-spaces`, `import-signins` |
 | Firefox, LibreWolf, Waterfox | `sessionstore` files (`windows[].groups`, tabs' `groupId`) | open tabs, pinned tabs, tab groups as collapsed folders; bookmarks with their folders (Places nests them), history, sign-ins (see below) | unit tests; QA `import-signins` |
-| Chrome, Edge, Brave, Vivaldi, Opera | `Bookmarks`, `History` (Firefox's Chromium migrator) | bookmarks with their folders (bar and other bookmarks), history; passwords through a CSV export | none new |
+| Chrome, Edge, Brave, Vivaldi, Opera | `Bookmarks`, `History` (Firefox's Chromium migrator) | bookmarks with their folders (bar and other bookmarks), history; passwords through a CSV export; sign-ins on Windows (see below) | QA `import-signins` (Chrome) |
 
 Not brought (yet): Chromium tab groups and open tabs (kept in the binary `Sessions/` files), Edge workspaces and collections, Vivaldi stacks and workspaces, Opera workspaces, Firefox containers as containers (their sign-ins come in, below). Zen spaces kept only in an old `places.sqlite` table (`zen_workspaces`, before Zen moved them to its session file) are not read: the open tabs come, without spaces.
 
@@ -106,6 +106,23 @@ Sign-ins of a Firefox-family profile (#174), with the "Cookies" row, measured on
 | storage access granted to an embedded site, cookie exceptions (`permissions.sqlite`: `3rdPartyStorage^`, `3rdPartyFrameStorage^`, `cookie`) | yes; other site permissions (camera, notifications...) do not |
 | local storage (`storage/default/<origin>/ls/data.sqlite`, Snappy-compressed values included) | yes, written from an empty document of the origin in a windowless browser (nothing is loaded from the site); an embed's partitioned storage does not |
 | IndexedDB, Cache API, service workers | no: reading them means decoding Gecko's structured-clone records and their side files, and copying the files into a running profile would bypass its storage manager. A site that keeps its sign-in there asks to sign in again |
+
+The same code reads every Firefox-family source: QA `import-signins` imports the same profile from each place the importer looks on Windows (Zen `%APPDATA%\zen`, Firefox `%APPDATA%\Mozilla\Firefox`, which also holds the Beta, Developer Edition and Nightly profiles, the Microsoft Store Firefox under `%LOCALAPPDATA%\Packages\Mozilla.Firefox_*`, LibreWolf `%APPDATA%\librewolf` with an absolute `Path=` in `profiles.ini`, Waterfox `%APPDATA%\Waterfox`), and every case above comes in from each. Floorp is not a source the importer offers (its folder, `%APPDATA%\Floorp`, is not in the list).
+
+Chromium browsers (Chrome, Edge, Brave, Vivaldi, Opera, Opera GX, Chromium, Arc), Windows only:
+
+| Kept by the source | Comes in |
+| --- | --- |
+| cookies encrypted "v10" (AES-GCM with the key in `Local State`, protected by Windows for the user: DPAPI, the key Firefox's own migrator opens for Chromium passwords), persistent and session, database version 24 (value after a SHA-256 of its host) included | yes |
+| cookies with no encryption (`value` column) | yes |
+| cookies encrypted "v20", app-bound (Chrome 127 and later): only the browser's own elevated service can open the key | no, never tried; the row says how many stay locked, and the note says to sign in again on those sites |
+| partitioned cookies (`top_frame_site_key`) | no |
+| local storage (`Local Storage/leveldb`) | no: not encrypted, but kept in LevelDB, which Gecko has no reader for, and of little use when the sign-in cookies are locked |
+| Chrome Beta, Dev, Canary, Edge Beta, 360 | no: the importer does not know their profile folders (their bookmarks and history still come through Firefox's migrators) |
+| macOS and Linux | no: the key is in the Keychain or the desktop's secret store |
+
+QA `import-signins` makes a Chrome profile by hand in the browser that imports it (a random test key protected with DPAPI, a v10 persistent and a v10 session cookie, a plain one, a v20 one): the three come in, the v20 one does not, and the row reads "3, 1 locked by the browser". Which real browsers use v20 for cookies (Chrome since 127; Edge, Brave, Vivaldi, Opera unknown) is not verified here.
+
 
 Which browsers are offered first (`rankSources`): the system's default browser (the https handler in `HKCU...UrlAssociationshttpsUserChoice` or `UserChoiceLatest`, `browserKeyOfProgId`), then the most recently used, by the dates of the files browsing changes (`places.sqlite`, session files, Chromium's `History`, `Bookmarks`, `Cookies`, `Preferences`, Arc's sidebar), never their content. A browser not used for `RECENT_USE_DAYS` (90) waits behind "Show all browsers", unless it is the default; when none is recent, all are shown. The first one is chosen.
 

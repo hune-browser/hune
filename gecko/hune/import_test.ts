@@ -27,9 +27,13 @@ import {
   bestIcon,
   browserKeyOfProgId,
   chooseJars,
+  chromiumCipher,
   chromiumExtension,
   chromiumExtensionName,
   chromiumPasswordsViaCsv,
+  chromiumSameSite,
+  chromiumSchemeMap,
+  chromiumTimeMs,
   createIconTally,
   createPasswordStep,
   dataUrlOf,
@@ -2785,7 +2789,7 @@ Deno.test("import: every browser the importer can list has a capability entry, a
       can: ["bookmarks", "history", "passwords"],
       cannot: ["tabs", "cookies"],
       csv: true,
-      notes: ["visits"],
+      notes: ["visits", "lockedSignins"],
     },
   );
   // Arc: experimental, one level of folders.
@@ -2815,6 +2819,7 @@ Deno.test("import: the capability note strings are in every language", () => {
   const keys = [
     "Pages without visits are not imported.",
     "Sign-ins come in from every container, one account per site.",
+    "Sign-ins the browser locks to itself stay behind: sign in again on those sites.",
     "The browser's own default bookmarks are not imported.",
     "Experimental.",
     "Can come in: {list}.",
@@ -3018,4 +3023,17 @@ Deno.test("import: only the permissions that keep a sign-in come in", () => {
   ) {
     assert(!isSigninPermission(t), t);
   }
+});
+
+Deno.test("import: a Chromium cookie's time, cipher, SameSite and scheme", () => {
+  // 2026-12-23T00:00:00Z in microseconds since 1601.
+  const ms = Date.UTC(2026, 11, 23);
+  assertEquals(chromiumTimeMs((ms + 11644473600000) * 1000), ms);
+  assertEquals(chromiumTimeMs(0), 0);
+  assertEquals(chromiumCipher(new TextEncoder().encode("v10xxxx")), "v10");
+  assertEquals(chromiumCipher(new TextEncoder().encode("v20xxxx")), "v20");
+  assertEquals(chromiumCipher(new TextEncoder().encode("v11xxxx")), "other");
+  assertEquals(chromiumCipher(Uint8Array.of(1, 0, 0, 0)), "other");
+  assertEquals([-1, 0, 1, 2, 7].map(chromiumSameSite), [256, 0, 1, 2, 256]);
+  assertEquals([0, 1, 2].map(chromiumSchemeMap), [3, 1, 2]);
 });

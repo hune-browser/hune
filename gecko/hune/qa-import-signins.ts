@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 //
-// QA module of hune/qa.ts: the sign-ins an import from a Zen profile carries
-// (#174).
+// QA module of hune/qa.ts: the sign-ins an import carries (#174), from
+// every Firefox-family layout the importer reads and from Chrome.
 //
 //   import-signins  A first Hune, standing in for Zen (same engine, same
 //                   profile files), signs in to local test sites in each way
@@ -15,6 +15,13 @@
 //                   site is visited again: the server records which cookie
 //                   came back, the pages report their storage. IndexedDB
 //                   is recorded, not required: it does not come in.
+//                   The same profile is imported from each place the
+//                   importer looks on Windows: Zen, Firefox, the Microsoft
+//                   Store Firefox, LibreWolf (absolute path), Waterfox.
+//                   Then a Chrome profile made by hand (a DPAPI-protected
+//                   test key, v10 cookies, a plain one, an app-bound v20 one):
+//                   the first three come in, the v20 one is counted as
+//                   locked by the browser.
 //
 // Every profile here is a temporary test profile; nothing is read from a
 // real one. The cookies and stored values are fixed test strings.
@@ -44,6 +51,10 @@ const HOSTS = [
   "qa-embed.test",
   "qa-idp.test",
   "qa-ls.test",
+  "qa-chrome.test",
+  "qa-chrome-session.test",
+  "qa-chrome-plain.test",
+  "qa-chrome-locked.test",
 ];
 
 /** The container a Zen space would have (Firefox's "Work"). */
@@ -256,7 +267,7 @@ async function signIn(m: M, hits: Hit[], port: number) {
   );
 }
 
-/** Points the browser's AppData at `base`, where the Zen profile was put. */
+/** Points the browser's AppData at `base`, where the source profile was put. */
 const POINT_APPDATA = `
   const [base] = arguments;
   for (const [key, dir] of [["AppData", PathUtils.join(base, "Roaming")], ["LocalAppData", PathUtils.join(base, "Local")]]) {
@@ -268,6 +279,150 @@ const POINT_APPDATA = `
   return true;`;
 
 const LOCKS = new Set(["parent.lock", "lock", ".parentlock", "user.js"]);
+
+/**
+ * Where each Firefox-family browser keeps its profiles on Windows (the
+ * importer's GECKO list and the Microsoft Store Firefox), under the
+ * temporary AppData; LibreWolf's profiles.ini gives an absolute path.
+ */
+const GECKO_LAYOUTS = [
+  { label: "zen", key: "zen", root: ["Roaming", "zen"], absolute: false },
+  {
+    label: "firefox",
+    key: "firefox",
+    root: ["Roaming", "Mozilla", "Firefox"],
+    absolute: false,
+  },
+  {
+    label: "firefox-store",
+    key: "firefox",
+    root: [
+      "Local",
+      "Packages",
+      "Mozilla.Firefox_qa",
+      "LocalCache",
+      "Roaming",
+      "Mozilla",
+      "Firefox",
+    ],
+    absolute: false,
+  },
+  {
+    label: "librewolf",
+    key: "librewolf",
+    root: ["Roaming", "librewolf"],
+    absolute: true,
+  },
+  {
+    label: "waterfox",
+    key: "waterfox",
+    root: ["Roaming", "Waterfox"],
+    absolute: false,
+  },
+];
+
+/** Ticks only the "Cookies" row, imports, and returns the step's rows and summary. */
+async function importSignins(m: M) {
+  await openWelcome(m, "import");
+  await poll(
+    () =>
+      m.executeScript(
+        "return document.querySelectorAll('.what .srow').length;",
+      ),
+    (n: number) => n > 0,
+    30,
+  );
+  const rows = await m.executeScript(
+    `return [...document.querySelectorAll(".what input.check")].map((i) => i.value);`,
+  );
+  await m.executeScript(
+    `for (const input of document.querySelectorAll(".what input.check")) {
+       if (input.checked !== (input.value === "cookies")) input.click();
+     }
+     document.getElementById("next").click();
+     return true;`,
+  );
+  const summary = await poll(
+    () =>
+      m.executeScript(
+        "return document.querySelector('.imp-summary')?.textContent ?? '';",
+      ),
+    (t: string) => t.length > 0,
+    120,
+  );
+  const steps = await m.executeScript(
+    `return [...document.querySelectorAll(".imp-count")].map((e) => e.textContent);`,
+  );
+  return { rows, summary, steps };
+}
+
+/**
+ * A Chrome profile made by hand in the browser that imports it: Local State
+ * holds a random test key protected by Windows for this user (DPAPI, as
+ * Chrome does), Network/Cookies (database version 24: the value follows a
+ * SHA-256 of its host) holds a "v10" cookie encrypted with it, a "v10"
+ * session cookie, a plain one, and a "v20" (app-bound) one that cannot be
+ * opened.
+ */
+const PLANT_CHROME = `
+  const [base] = arguments;
+  return (async () => {
+    const userData = PathUtils.join(base, "Local", "Google", "Chrome", "User Data");
+    const dir = PathUtils.join(userData, "Default");
+    await IOUtils.makeDirectory(PathUtils.join(dir, "Network"), { createAncestors: true });
+    // OSCrypto.encryptData takes text and protects its UTF-8: key bytes
+    // under 128 are their own UTF-8, so the protected bytes are the key's,
+    // as Chrome protects them.
+    const raw = crypto.getRandomValues(new Uint8Array(32)).map((b) => b & 0x7f);
+    const { OSCrypto } = ChromeUtils.importESModule("resource://gre/modules/OSCrypto_win.sys.mjs");
+    const os = new OSCrypto();
+    const wrapped = os.encryptData(String.fromCharCode(...raw));
+    os.finalize();
+    await IOUtils.writeJSON(PathUtils.join(userData, "Local State"), {
+      os_crypt: { encrypted_key: btoa("DPAPI" + wrapped) },
+      profile: { info_cache: { Default: { name: "Fixture" } }, last_used: "Default" },
+    });
+    await IOUtils.writeJSON(PathUtils.join(dir, "Bookmarks"), {
+      // Chrome's migrator offers a profile only when it holds something.
+      roots: { bookmark_bar: { children: [{ type: "url", name: "QA", url: "https://qa-chrome.example/",
+                 date_added: "13300000000000000" }], type: "folder", name: "Bar" },
+               other: { children: [], type: "folder", name: "Other" } },
+      version: 1,
+    });
+    const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt"]);
+    const v10 = async (host, value) => {
+      const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(host)));
+      const plain = new Uint8Array([...hash, ...new TextEncoder().encode(value)]);
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plain));
+      return [...new TextEncoder().encode("v10"), ...iv, ...sealed];
+    };
+    const f = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+    f.initWithPath(PathUtils.join(dir, "Network", "Cookies"));
+    const conn = Services.storage.openUnsharedDatabase(f);
+    conn.executeSimpleSQL("CREATE TABLE meta (key LONGVARCHAR PRIMARY KEY, value LONGVARCHAR)");
+    conn.executeSimpleSQL("INSERT INTO meta VALUES ('version', '24')");
+    conn.executeSimpleSQL("CREATE TABLE cookies (creation_utc INTEGER, host_key TEXT, top_frame_site_key TEXT, name TEXT, value TEXT, encrypted_value BLOB, path TEXT, expires_utc INTEGER, is_secure INTEGER, is_httponly INTEGER, last_access_utc INTEGER, has_expires INTEGER, is_persistent INTEGER, priority INTEGER, samesite INTEGER, source_scheme INTEGER)");
+    const month = (Date.now() + 30 * 864e5 + 11644473600000) * 1000;
+    const rows = [
+      ["qa-chrome.test", "", await v10("qa-chrome.test", "chrome"), 1],
+      ["qa-chrome-session.test", "", await v10("qa-chrome-session.test", "csession"), 0],
+      ["qa-chrome-plain.test", "plain-chrome", [], 1],
+      ["qa-chrome-locked.test", "", [...new TextEncoder().encode("v20"), ...crypto.getRandomValues(new Uint8Array(40))], 1],
+    ];
+    for (const [host, value, enc, persistent] of rows) {
+      const st = conn.createStatement("INSERT INTO cookies VALUES (0, :host, '', 'sid', :value, :enc, '/', :exp, 0, 0, 0, :persistent, :persistent, 1, -1, 1)");
+      st.params.host = host;
+      st.params.value = value;
+      st.bindBlobByName("enc", enc);
+      st.params.exp = persistent ? month : 0;
+      st.params.persistent = persistent;
+      st.execute();
+      st.finalize();
+    }
+    conn.close();
+    return true;
+  })();`;
 
 export async function checkImportSignins(
   bin: string,
@@ -283,110 +438,154 @@ export async function checkImportSignins(
       "hune/chrome/pages/import.js",
     ));
   const web = sites();
-  const base = Deno.makeTempDirSync({ prefix: "hune-qa-signins-" });
+  const work = Deno.makeTempDirSync({ prefix: "hune-qa-signins-" });
   let zen: Session | undefined;
   let hune: Session | undefined;
+  const want: Record<string, string | null> = {
+    plain: "plain",
+    multi: "default",
+    container: "work",
+    session: "session",
+    partitioned: "embed",
+    storageAccess: "idp",
+    localStorage: "ls-ok",
+    localStorageLong: "5002ok",
+  };
   try {
     zen = await start(bin, { prefs: PREFS });
     await signIn(zen.m, web.hits, web.port);
-    d.before = await probe(zen.m, web.hits, web.port, CONTAINER);
+    const before = await probe(zen.m, web.hits, web.port, CONTAINER) as Record<
+      string,
+      string | null
+    >;
+    d.before = before;
     await quit(zen);
-    const dir = path.join(base, "Roaming", "zen", "Profiles", "qa.fixture");
-    Deno.mkdirSync(dir, { recursive: true });
-    for (const e of Deno.readDirSync(zen.profile)) {
-      if (LOCKS.has(e.name)) continue;
-      await copy(path.join(zen.profile, e.name), path.join(dir, e.name));
-    }
-    Deno.mkdirSync(path.join(base, "Local"), { recursive: true });
-    Deno.writeTextFileSync(
-      path.join(base, "Roaming", "zen", "profiles.ini"),
-      "[Profile0]\nName=Fixture\nIsRelative=1\nPath=Profiles/qa.fixture\nDefault=1\n",
-    );
-
-    hune = await start(bin, {
-      prefs: { ...PREFS, "hune.import.defaultBrowser": "zen" },
-    });
-    const { m } = hune;
-    await m.setContext("chrome");
-    await m.executeScript(POINT_APPDATA, [base]);
-    // The long value must be stored compressed, or the Snappy path is not tested.
-    d.compressed = await m.executeScript(
-      `const f = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
-       f.initWithPath(arguments[0]);
-       const conn = Services.storage.openDatabase(f);
-       const st = conn.createStatement("SELECT count(*) AS n FROM data WHERE compression_type = 1");
-       try { st.executeStep(); return st.row.n; } finally { st.finalize(); conn.close(); }`,
-      [path.join(
-        dir,
-        "storage",
-        "default",
-        `http+++qa-ls.test+${web.port}`,
-        "ls",
-        "data.sqlite",
-      )],
-    );
-    if (d.compressed !== 1) {
-      bad(
-        "the long local storage value is not stored compressed",
-        d.compressed,
-      );
-    }
-    await openWelcome(m, "import");
-    await poll(
-      () =>
-        m.executeScript(
-          "return document.querySelectorAll('.what .srow').length;",
-        ),
-      (n: number) => n > 0,
-      30,
-    );
-    d.rows = await m.executeScript(
-      `return [...document.querySelectorAll(".what input.check")].map((i) => i.value);`,
-    );
-    await m.executeScript(
-      `for (const input of document.querySelectorAll(".what input.check")) {
-         if (input.checked !== (input.value === "cookies")) input.click();
-       }
-       document.getElementById("next").click();
-       return true;`,
-    );
-    d.summary = await poll(
-      () =>
-        m.executeScript(
-          "return document.querySelector('.imp-summary')?.textContent ?? '';",
-        ),
-      (t: string) => t.length > 0,
-      120,
-    );
-    const after = await probe(m, web.hits, web.port);
-    d.after = after;
-    const want: Record<string, string | null> = {
-      plain: "plain",
-      multi: "default",
-      container: "work",
-      session: "session",
-      partitioned: "embed",
-      storageAccess: "idp",
-      localStorage: "ls-ok",
-      localStorageLong: "5002ok",
-    };
-    const before = d.before as Record<string, string | null>;
     for (const [k, v] of Object.entries(want)) {
       if (before[k] !== v) {
         bad(
           `the first browser did not keep ${k}: the test itself is broken`,
           before,
         );
-      } else if (after[k as keyof typeof after] !== v) {
-        bad(`${k}: the sign-in did not come with the import`, after);
       }
+    }
+    const after: Record<string, unknown> = {};
+    d.after = after;
+    for (const layout of GECKO_LAYOUTS) {
+      const base = path.join(work, layout.label);
+      const root = path.join(base, ...layout.root);
+      const dir = path.join(root, "Profiles", "qa.fixture");
+      Deno.mkdirSync(dir, { recursive: true });
+      Deno.mkdirSync(path.join(base, "Local"), { recursive: true });
+      for (const e of Deno.readDirSync(zen.profile)) {
+        if (LOCKS.has(e.name)) continue;
+        await copy(path.join(zen.profile, e.name), path.join(dir, e.name));
+      }
+      Deno.writeTextFileSync(
+        path.join(root, "profiles.ini"),
+        layout.absolute
+          ? `[Profile0]\nName=Fixture\nIsRelative=0\nPath=${dir}\nDefault=1\n`
+          : "[Profile0]\nName=Fixture\nIsRelative=1\nPath=Profiles/qa.fixture\nDefault=1\n",
+      );
+      hune = await start(bin, {
+        prefs: { ...PREFS, "hune.import.defaultBrowser": layout.key },
+      });
+      const { m } = hune;
+      await m.setContext("chrome");
+      await m.executeScript(POINT_APPDATA, [base]);
+      if (layout.label === "zen") {
+        // The long value must be stored compressed, or the Snappy path is not tested.
+        d.compressed = await m.executeScript(
+          `const f = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+           f.initWithPath(arguments[0]);
+           const conn = Services.storage.openDatabase(f);
+           const st = conn.createStatement("SELECT count(*) AS n FROM data WHERE compression_type = 1");
+           try { st.executeStep(); return st.row.n; } finally { st.finalize(); conn.close(); }`,
+          [path.join(
+            dir,
+            "storage",
+            "default",
+            `http+++qa-ls.test+${web.port}`,
+            "ls",
+            "data.sqlite",
+          )],
+        );
+        if (d.compressed !== 1) {
+          bad(
+            "the long local storage value is not stored compressed",
+            d.compressed,
+          );
+        }
+      }
+      const run = await importSignins(m);
+      const got = await probe(m, web.hits, web.port);
+      after[layout.label] = { ...run, got };
+      await quit(hune);
+      hune = undefined;
+      for (const [k, v] of Object.entries(want)) {
+        if (before[k] === v && got[k as keyof typeof got] !== v) {
+          bad(
+            `${layout.label}: ${k}: the sign-in did not come with the import`,
+            { got, summary: run.summary },
+          );
+        }
+      }
+    }
+
+    // Chrome: what can be opened comes in, the app-bound cookie is counted.
+    const base = path.join(work, "chrome");
+    Deno.mkdirSync(path.join(base, "Roaming"), { recursive: true });
+    hune = await start(bin, {
+      prefs: { ...PREFS, "hune.import.defaultBrowser": "chrome" },
+    });
+    const { m } = hune;
+    await m.setContext("chrome");
+    await m.executeScript(POINT_APPDATA, [base]);
+    await m.executeScript(PLANT_CHROME, [base]);
+    const run = await importSignins(m);
+    const at = (host: string) => `http://${host}:${web.port}/whoami`;
+    const chrome: Record<string, unknown> = { ...run };
+    for (
+      const host of [
+        "qa-chrome.test",
+        "qa-chrome-session.test",
+        "qa-chrome-plain.test",
+        "qa-chrome-locked.test",
+      ]
+    ) {
+      chrome[host] = (await visit(m, web.hits, at(host), (h) =>
+        h.host === host && h.path === "/whoami"))?.sid ?? null;
+    }
+    d.chrome = chrome;
+    const wantChrome: Record<string, string | null> = {
+      "qa-chrome.test": "chrome",
+      "qa-chrome-session.test": "csession",
+      "qa-chrome-plain.test": "plain-chrome",
+      "qa-chrome-locked.test": null,
+    };
+    if (!(run.rows as string[]).includes("cookies")) {
+      bad("chrome: the Cookies row is not offered", run.rows);
+    }
+    for (const [host, v] of Object.entries(wantChrome)) {
+      if (chrome[host] !== v) {
+        bad(`chrome: ${host} came in as ${chrome[host]}, not ${v}`, chrome);
+      }
+    }
+    if (
+      !(run.steps as string[]).some((t) =>
+        t.includes("3, 1 locked by the browser")
+      )
+    ) {
+      bad(
+        "chrome: the row does not say one sign-in stays locked by the browser",
+        run.steps,
+      );
     }
   } finally {
     if (hune) await quit(hune);
     if (zen) await quit(zen).catch(() => false);
     await web.close();
     try {
-      Deno.removeSync(base, { recursive: true });
+      Deno.removeSync(work, { recursive: true });
     } catch { /* removed with the run's sandbox */ }
   }
 }
