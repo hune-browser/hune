@@ -1,8 +1,8 @@
 /* The notices of a tab: Firefox's notification toolbar under the top bar
    (#navigator-toolbox > #notifications-toolbar > #tab-notification-deck >
    .notificationbox-stack > notification-message, as Firefox 162's
-   browser/base/content/browser.xhtml builds it, read in the runtime pinned
-   in floorp-runtime.lock.json (daily-1237): chrome/browser/content/browser/
+   browser/base/content/browser.xhtml builds it, read in the pinned
+   runtime (daily-1237): chrome/browser/content/browser/
    browser.xhtml as the package unpacks it, line 4132, sha256
    9ac0b41a11e9b2fe40e125aee111fc46ad252965089479370f7471cc990da741; the
    file is not in this tree, and the QA check notices reports the toolbar
