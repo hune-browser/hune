@@ -318,3 +318,262 @@
     background: var(--icon-plate, #F5ECDF) !important;
   }
 }
+
+/* Dialogs: what is inside the box of the dialogs Firefox draws in the
+ * window: a site's alert, confirm and prompt, leaving a page, the sign-in a
+ * site asks for (commonDialog), clear data (sanitize_v2) and the print
+ * settings (print.html). The box and the veil are dialogs.css. One card
+ * for all: the panels' surface, Hune's type, 32 px fields and buttons, the
+ * main action in ink by day and sand at night. The same buttons, texts,
+ * order, focus and keys as Firefox's. These documents read Firefox's
+ * design tokens with light-dark(), which follows the theme. Also the
+ * certificate manager and its own dialogs (pippki), and the dialogs that
+ * open as windows of their own (the primary password prompt, the windows
+ * the certificate manager opens). Measured by the QA checks `theme-dialogs`
+ * and `theme-security-dialogs`. */
+@-moz-document url("chrome://global/content/commonDialog.xhtml"),
+  url("chrome://browser/content/sanitize_v2.xhtml"),
+  url-prefix("chrome://global/content/print.html"),
+  url-prefix("chrome://pippki/content/") {
+  @font-face {
+    font-family: "Red Hat Display";
+    src: url("chrome://hune-fonts/content/RedHatDisplay.ttf") format("truetype");
+    font-weight: 300 900;
+  }
+  @font-face {
+    font-family: "JetBrains Mono";
+    src: url("chrome://hune-fonts/content/JetBrainsMono-Regular.woff2") format("woff2");
+    font-weight: 400;
+  }
+
+  @media not (forced-colors: active) {
+    :root {
+      --background-color-canvas: light-dark(#FFFAF3, #1A1720) !important;
+      --background-color-box: light-dark(#FFFAF3, #1A1720) !important;
+      --text-color: light-dark(#2B2118, #F3EADF) !important;
+      --text-color-deemphasized: light-dark(#7A6A58, #B3A69A) !important;
+      --border-color: light-dark(rgba(43, 33, 24, .09), rgba(243, 234, 223, .08)) !important;
+      --border-color-interactive: light-dark(rgba(43, 33, 24, .16), rgba(243, 234, 223, .15)) !important;
+      --input-background-color: light-dark(rgba(255, 253, 249, .72), rgba(243, 234, 223, .055)) !important;
+      --input-text-color: light-dark(#2B2118, #F3EADF) !important;
+      --color-accent-primary: light-dark(#1F1A17, #F3EADF) !important;
+      --color-accent-primary-hover: light-dark(#3A2F27, #FFFFFF) !important;
+      --color-accent-primary-active: light-dark(#4A3B2D, #DCD1C4) !important;
+      --button-text-color-primary: light-dark(#FBF6EE, #15121A) !important;
+      --button-text-color-primary-hover: light-dark(#FBF6EE, #15121A) !important;
+      --button-text-color-primary-active: light-dark(#FBF6EE, #15121A) !important;
+      /* Clear data's main button is Firefox's red: Hune's ink, like the others. */
+      --button-background-color-destructive: light-dark(#1F1A17, #F3EADF) !important;
+      --button-background-color-destructive-hover: light-dark(#3A2F27, #FFFFFF) !important;
+      --button-background-color-destructive-active: light-dark(#4A3B2D, #DCD1C4) !important;
+      --button-text-color-destructive: light-dark(#FBF6EE, #15121A) !important;
+      --button-background-color: light-dark(rgba(43, 33, 24, .055), rgba(243, 234, 223, .06)) !important;
+      --button-background-color-hover: light-dark(rgba(43, 33, 24, .09), rgba(243, 234, 223, .1)) !important;
+      --button-background-color-active: light-dark(rgba(43, 33, 24, .13), rgba(243, 234, 223, .14)) !important;
+      --button-text-color: light-dark(#2B2118, #F3EADF) !important;
+      --button-border-radius: 12px !important;
+      --button-min-height: 32px !important;
+      --border-radius-small: 8px !important;
+      --border-radius-medium: 12px !important;
+      --focus-outline-color: light-dark(#B8561F, #A99BE6) !important;
+      --checkbox-checked-bgcolor: light-dark(#1F1A17, #F3EADF) !important;
+      --checkbox-checked-color: light-dark(#FBF6EE, #15121A) !important;
+      --in-content-page-background: light-dark(#FFFAF3, #1A1720) !important;
+      --in-content-page-color: light-dark(#2B2118, #F3EADF) !important;
+      background: transparent !important;
+      color: var(--text-color) !important;
+      font: 400 14px/20px "Red Hat Display", system-ui, sans-serif !important;
+    }
+
+    body, dialog, description, label, checkbox, menulist, select, input,
+    textarea, button, moz-button, moz-checkbox, h1, h2, h3 {
+      font-family: "Red Hat Display", system-ui, sans-serif !important;
+    }
+
+    input:not([type="checkbox"], [type="radio"]) {
+      min-height: 32px !important;
+      padding: 0 12px !important;
+      border: 1px solid var(--border-color-interactive) !important;
+      border-radius: 12px !important;
+      background-color: var(--input-background-color) !important;
+      color: var(--input-text-color) !important;
+      font-size: 13px !important;
+    }
+
+    /* A dialog's own buttons are in its shadow tree, which a user sheet
+       reaches. */
+    button[dlgtype] {
+      min-height: 32px !important;
+      padding: 0 16px !important;
+      font: 500 13px "Red Hat Display", system-ui, sans-serif !important;
+    }
+
+    /* A window of its own has no card behind it: it draws the surface, and
+       its main button is filled as it is in a tab's dialog. */
+    :root:not([subdialog]) {
+      background: var(--background-color-canvas) !important;
+    }
+  }
+}
+
+/* A window of its own gets none of the tab dialogs' styling of buttons,
+ * boxes and icons: the same fills, the main action in ink and sand. */
+@-moz-document url("chrome://global/content/commonDialog.xhtml"),
+  url-prefix("chrome://pippki/content/") {
+  @media not (forced-colors: active) {
+    button:not(.tree-columnpicker-button) {
+      appearance: none !important;
+      border: 1px solid transparent !important;
+      border-radius: 12px !important;
+      background-color: var(--button-background-color) !important;
+      color: var(--button-text-color) !important;
+    }
+    button:not(.tree-columnpicker-button):hover:not([disabled]) {
+      background-color: var(--button-background-color-hover) !important;
+    }
+    button[dlgtype="accept"] {
+      background-color: var(--color-accent-primary) !important;
+      color: var(--button-text-color-primary) !important;
+    }
+    button[dlgtype="accept"]:hover:not([disabled]) {
+      background-color: var(--color-accent-primary-hover) !important;
+    }
+    button[disabled] {
+      opacity: .45 !important;
+    }
+    button:focus-visible {
+      outline: 2px solid var(--focus-outline-color) !important;
+      outline-offset: 2px !important;
+    }
+    .checkbox-check {
+      accent-color: var(--color-accent-primary);
+    }
+  }
+}
+
+/* The certificate manager and its dialogs: Hune's buttons and lists. */
+@-moz-document url-prefix("chrome://pippki/content/") {
+  @media not (forced-colors: active) {
+    button:not([dlgtype], .tree-columnpicker-button) {
+      min-height: 32px !important;
+      padding: 0 14px !important;
+      border-radius: 12px !important;
+      font-size: 13px !important;
+      font-weight: 500 !important;
+    }
+
+    /* The warning of "Add Exception": Hune's sign in its sunset colour. */
+    img[src$="warning-large.png"] {
+      content: url("chrome://global/skin/icons/warning.svg");
+      box-sizing: border-box;
+      width: 32px;
+      height: 32px;
+      padding: 6px;
+      border-radius: 8px;
+      background-color: light-dark(#F6E3C8, #251E17);
+      -moz-context-properties: fill;
+      fill: light-dark(#B8561F, #A99BE6);
+    }
+
+    tab {
+      font: 500 13px "Red Hat Display", system-ui, sans-serif !important;
+    }
+
+    tree, richlistbox {
+      border: 1px solid var(--border-color-interactive) !important;
+      border-radius: 12px !important;
+      background-color: var(--input-background-color) !important;
+      color: var(--text-color) !important;
+    }
+    treecol, .tree-columnpicker-button {
+      border-color: var(--border-color) !important;
+      background-color: transparent !important;
+      color: var(--text-color-deemphasized) !important;
+      box-shadow: inset 0 -1px var(--border-color) !important;
+      font-size: 12px !important;
+    }
+    treechildren::-moz-tree-row {
+      min-height: 28px;
+      background-color: transparent !important;
+    }
+    treechildren::-moz-tree-row(hover) {
+      background-color: var(--button-background-color) !important;
+    }
+    treechildren::-moz-tree-row(selected) {
+      background-color: var(--button-background-color-active) !important;
+    }
+    treechildren::-moz-tree-row(current, focus) {
+      outline-color: var(--focus-outline-color) !important;
+    }
+    treechildren::-moz-tree-twisty(selected),
+    treechildren::-moz-tree-cell-text(selected) {
+      color: var(--text-color) !important;
+    }
+    richlistitem[selected] {
+      background-color: var(--button-background-color-active) !important;
+      color: var(--text-color) !important;
+    }
+  }
+}
+
+/* The site's dialogs (and the primary password prompt): the site in mono under its icon on a sand plate (it
+   stays visible: no page can pass for a dialog of Hune). */
+@-moz-document url("chrome://global/content/commonDialog.xhtml") {
+  @media not (forced-colors: active) {
+    :root {
+      min-width: 380px !important;
+    }
+
+    :root dialog {
+      --grid-padding: 20px !important;
+      padding: 20px 16px !important;
+    }
+
+    #titleContainer {
+      align-items: center !important;
+      gap: 12px;
+    }
+    .titleIcon {
+      box-sizing: border-box;
+      width: 32px !important;
+      height: 32px !important;
+      padding: 8px !important;
+      border-radius: 8px;
+      background-color: light-dark(#F6E3C8, #251E17) !important;
+      fill: light-dark(#7A5A36, #D9B27E) !important;
+    }
+    #titleText {
+      font: 500 12px/16px "JetBrains Mono", ui-monospace, monospace !important;
+      color: light-dark(#4A3B2D, #DCD1C4) !important;
+    }
+
+    #infoIcon {
+      box-sizing: border-box;
+      width: 32px !important;
+      height: 32px !important;
+      padding: 8px !important;
+      border-radius: 8px;
+      background-color: light-dark(#F6E3C8, #251E17) !important;
+      -moz-context-properties: fill;
+      fill: light-dark(#7A5A36, #D9B27E) !important;
+    }
+
+    #infoTitle {
+      font-weight: 600 !important;
+      font-size: 16px !important;
+      line-height: 22px !important;
+    }
+    #infoBody, description, label, checkbox {
+      font: inherit !important;
+    }
+    .checkbox-label,
+    #loginLabel, #password1Label {
+      font-size: 12px !important;
+      line-height: 16px !important;
+    }
+    #loginLabel, #password1Label {
+      font-weight: 500 !important;
+      color: light-dark(#4A3B2D, #DCD1C4) !important;
+    }
+  }
+}

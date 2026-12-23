@@ -314,6 +314,15 @@
 //               selected tab shows nothing else of it in icons only; the
 //               site panel's rows, buttons and back button small; the
 //               private window's icon (hune.exe's group 5) Hune's own.
+//   theme-dialogs  the dialogs Firefox draws in the window wear Hune's
+//               design (hune/qa-theme-dialogs.ts): a site's alert and
+//               prompt, HTTP sign-in, the print settings and clear data,
+//               day and night: a 24 px card on the panels' surface, the
+//               veil in the window's colour, Hune's type, the main button
+//               in ink by day and sand at night, 32 px fields; shots.
+//   theme-security-dialogs  the certificate manager, the windows it opens
+//               and the question for the primary password wear Hune's design
+//               (hune/qa-theme-security.ts), day and night; shots.
 //   video-click  one click is one click (issue #196, hune/qa-click.ts), real
 //               Windows clicks on CI: single clicks on a div and a playing
 //               video, each toggling full screen on dblclick as YouTube
@@ -599,6 +608,8 @@ import {
   checkRc19PrivateIcon,
   checkRc19SitePanel,
 } from "./qa-rc19.ts";
+import { checkThemeDialogs } from "./qa-theme-dialogs.ts";
+import { checkThemeSecurityDialogs } from "./qa-theme-security.ts";
 import { checkUpdatePopup } from "./qa-update.ts";
 import { checkScaleWarning } from "./qa-scale-warning.ts";
 import { checkInterfaceScale } from "./qa-scale.ts";
@@ -657,6 +668,8 @@ export * from "./qa-rc17urlbar.ts";
 export * from "./qa-scale.ts";
 export * from "./qa-rc18.ts";
 export * from "./qa-rc19.ts";
+export * from "./qa-theme-dialogs.ts";
+export * from "./qa-theme-security.ts";
 export * from "./qa-update.ts";
 export * from "./qa-click.ts";
 export * from "./qa-rules.ts";
@@ -1044,6 +1057,11 @@ async function main(): Promise<void> {
     await go("rc19-folder-fold", (d, f) => checkRc19FolderFold(bin, d, f));
     await go("rc19-site-panel", (d, f) => checkRc19SitePanel(bin, d, f));
     await go("rc19-private-icon", (d, f) => checkRc19PrivateIcon(bin, d, f));
+    await go("theme-dialogs", (d, f) => checkThemeDialogs(bin, d, f));
+    await go(
+      "theme-security-dialogs",
+      (d, f) => checkThemeSecurityDialogs(bin, d, f),
+    );
     await go("video-click", (d, f) => checkVideoClick(bin, d, f));
     await go("update-popup", (d, f) => checkUpdatePopup(bin, d, f));
     await go("docs-media", (d, f) => checkDocsMedia(bin, d, f));
