@@ -5,6 +5,11 @@ State of the `gecko` branch for whoever picks it up next. Plan:
 milestone: `PROGRESS.md`. Windows checks for Thomas: `TESTER.md`.
 
 
+## Where it stands (2026-12-23, 1.0.4 released)
+
+- **1.0.4** is published (rollout 100 %) and `main` holds all of it. Next patch: milestone `v1.0.5`; the memory and speed work is #374 (1.1).
+- Known after release: #367 (the release's `verify` job is skipped on a patch release: run `hune/release-verify.ts` by hand), #153 (an update from inside Hune does not write the file icons).
+
 ## Where it stands (2026-12-22, Floorp v12.21.6 for 1.0.4, #173)
 
 - **Floorp v12.21.6** on branch `upstream/floorp-12.21.6-104` (pull request, not merged): runtime daily-1240, Firefox 162.0.1 with PGO, the lock byte for byte Floorp's. Same Firefox as 1.0.3: not a security release. Details: `JOURNAL.md`, 2026-12-22.

@@ -12,7 +12,7 @@ Code, comments, commits and documentation are in English.
 
 ## Status
 
-Hune 1.0.4 is the current release (2026-12-23; 1.0.0 was 2026-12-12), unsigned: GitHub release `v1.0.0` and
+Hune 1.0.4 is the current release (2026-12-23; 1.0.0 was 2026-12-12), unsigned: GitHub release `v1.0.4` and
 the update server at `dl.hunebrowser.app`. `main` is the default branch and
 holds everything; the `gecko` branch stays a few days, then goes. `gecko/`
 holds Floorp v12.21.6 plus Hune's layer, packaged on Floorp's prebuilt Firefox
