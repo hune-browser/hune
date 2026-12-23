@@ -816,7 +816,7 @@ globalThis.HuneLocales.de = {
   "What adds to Hune. Each extension can read some pages: install only those you trust.": "Was Hune erweitert. Jede Erweiterung kann einige Seiten lesen: Installieren Sie nur vertrauenswürdige.",
   "What this page counts": "Was diese Seite zählt",
   "What you type in the address bar goes to this engine. Hune sees nothing and keeps nothing.": "Was Sie in die Adressleiste eingeben, geht an diese Suchmaschine. Hune sieht nichts und speichert nichts.",
-  "When the address is on the side: reduced to 32 px, or hidden to leave the room to the page.": "Ist die Adresse seitlich: auf 32 px verkleinert oder ausgeblendet, damit die Seite mehr Platz hat.",
+  "When the address is on the side: normal, or reduced to 32 px.": "Ist die Adresse seitlich: normal oder auf 32 px verkleinert.",
   "Where files go and how they open.": "Wohin Dateien gehen und wie sie geöffnet werden.",
   "Where the address bar starts when it is on top.": "Wo die Adressleiste beginnt, wenn sie oben ist.",
   "Which language?": "Welche Sprache?",

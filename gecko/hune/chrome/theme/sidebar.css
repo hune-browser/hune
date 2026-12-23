@@ -572,8 +572,7 @@
 }
 
 /* The sidebar's head, with the address in the sidebar (layout.ts moves the
-   address field and, top bar hidden, its buttons here; topbar.css (T1)
-   styles them). */
+   address field here; topbar.css (T1) styles it). */
 :root[hune-theme] #hune-sidebar-head {
   padding: 4px 8px 0;
   gap: 4px;

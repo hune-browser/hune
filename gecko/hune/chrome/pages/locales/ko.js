@@ -809,7 +809,7 @@ globalThis.HuneLocales.ko = {
   "What adds to Hune. Each extension can read some pages: install only those you trust.": "Hune에 추가하는 기능. 각 확장 기능은 일부 페이지를 읽을 수 있으니 신뢰하는 것만 설치하세요.",
   "What this page counts": "이 페이지가 집계하는 항목",
   "What you type in the address bar goes to this engine. Hune sees nothing and keeps nothing.": "주소 표시줄에 입력한 내용은 이 검색 엔진으로 갑니다. Hune은 아무것도 보지 않고 아무것도 저장하지 않습니다.",
-  "When the address is on the side: reduced to 32 px, or hidden to leave the room to the page.": "주소 표시줄이 옆에 있을 때: 32px로 줄이거나, 숨겨서 페이지에 자리를 내줍니다.",
+  "When the address is on the side: normal, or reduced to 32 px.": "주소 표시줄이 옆에 있을 때: 기본 또는 32px로 줄입니다.",
   "Where files go and how they open.": "파일이 저장되는 위치와 열리는 방식.",
   "Where the address bar starts when it is on top.": "주소 표시줄이 위에 있을 때 시작 위치.",
   "Which language?": "어떤 언어를 쓸까요?",

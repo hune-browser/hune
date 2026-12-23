@@ -528,7 +528,6 @@ export function layoutMenu(
   const topbarItems = section("Top bar", "hune-layout-topbar", [
     ["normal", "Normal"],
     ["reduced", "Reduced"],
-    ["hidden", "Hidden"],
   ], (v) => prefs.setStringPref(LAYOUT_PREFS.topbar, v));
   const sep = () => doc.createXULElement("menuseparator");
   const topbarSep = sep();
@@ -588,7 +587,7 @@ export function layoutMenu(
     const topbar = parseTopbarMode(
       prefs.getStringPref(LAYOUT_PREFS.topbar, "normal"),
     );
-    for (const m of ["normal", "reduced", "hidden"]) {
+    for (const m of ["normal", "reduced"]) {
       check(`hune-layout-topbar-${m}`, m === topbar);
     }
     for (const el of [topbarSep, ...topbarItems]) {
@@ -636,9 +635,8 @@ export const MARKS_ATTR = "hune-marks-in-bar";
 const SIDEBAR_SIDE = SIDEBAR_START_PREF;
 
 /**
- * Moves the address field (hune.urlbar.position = "sidebar") and, with the
- * top bar hidden (hune.topbar.mode = "hidden"), the top bar's buttons to
- * the head of the sidebar; puts them back otherwise. The root gets
+ * Moves the address field (hune.urlbar.position = "sidebar") to the head
+ * of the sidebar and puts it back otherwise. The root gets
  * hune-urlbar-position and hune-topbar-mode for the top bar's styles (T1).
  * Moved in the DOM only, as the extensions button is: CustomizableUI keeps
  * them in the top bar, and they go back there while the toolbar is being
@@ -769,12 +767,7 @@ export function sidebarHeadLayout(doc: Document): () => void {
     );
     const want = sidebarHead(position, shapeNow());
     root.setAttribute("hune-urlbar-position", parseUrlbarPosition(position));
-    // UX page 15: back, forward and reload never leave the top bar, so the
-    // hidden top bar (which sent them to the sidebar) keeps a reduced row.
-    root.setAttribute(
-      "hune-topbar-mode",
-      topbar === "hidden" ? "reduced" : topbar,
-    );
+    root.setAttribute("hune-topbar-mode", topbar);
     emptyCapsule();
     root.toggleAttribute(SLIM_ATTR, want.search !== null);
     root.toggleAttribute(MARKS_ATTR, false);

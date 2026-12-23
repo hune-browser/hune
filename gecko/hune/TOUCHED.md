@@ -184,7 +184,7 @@ Each later task of the redesign adds its own section below
 
 | File | Why | Milestone |
 | --- | --- | --- |
-| `hune/visual.ts` (screens `sidebar-mockup`, `sidebar-right`, `compact-peek`, `address-side`, `address-side-hidden`, `spaces-tip`, `spaces-icons`, `menu-layout`, `menu-layout-address-side`; `space-edit` through the space menu; `closeOverlays` resets T2's prefs) | T2's screens on the visual bench, compared with `design/refonte/shots/01-main-window-*` | Redesign T2 |
+| `hune/visual.ts` (screens `sidebar-mockup`, `sidebar-right`, `compact-peek`, `address-side`, `spaces-tip`, `spaces-icons`, `menu-layout`, `menu-layout-address-side`; `space-edit` through the space menu; `closeOverlays` resets T2's prefs) | T2's screens on the visual bench, compared with `design/refonte/shots/01-main-window-*` | Redesign T2 |
 | `hune/finitions_test.ts` (two tests) | The space shortcut and layout motion tests follow T2: Ctrl+1 to 9 go to spaces, the motion is one slide of the sidebar (`hune.ui.animationMs`) instead of a cross-fade | Redesign T2 |
 | `docs/shortcuts.md` | Ctrl+1 to Ctrl+9, the space bar's clicks and the layout menu | Redesign T2 |
 ## Redesign T1: top bar and caption buttons
@@ -199,7 +199,7 @@ No Floorp file touched: T1 edits Hune's own `hune/chrome/theme/topbar.css` (Wind
 | `hune/chrome/pages/welcome.{html,js,css}`, `hune/chrome/pages/import.{js,css}` (`mountWelcome`), `hune/chrome/pages/backgrounds/welcome-{day,night}.jpg` (from `design/brand/hero-*.jpg`) | The six steps of `design/refonte/02-first-launch.html`; the settings' importer (`mount`) unchanged | Redesign T8 |
 | `hune/installer/hune.iss` (`RemovePrivateShortcuts`), `hune/installer/smoke.ps1` | B8: the uninstaller removes the private browsing shortcuts Hune's first start made (Firefox's own are kept) | Redesign T8 |
 | `hune/qa.ts` (`checkOnboarding`, `checkNewTab`), `hune/visual.ts` (`WELCOME_STEPS`) | The QA drives the new steps and opens the real window day and night (`shots/firstrun-window-*.png`); the bench shoots the six steps | Redesign T8 |
-| `hune-theme/topbar.ts` (`placeUrlbar` alignment, `domainLabel`), `hune/chrome/theme/topbar.css` (top bar modes), `hune/prefs/topbar.js` (`hune.topbar.mode`, `hune.urlbar.align`, `hune.urlbar.width`), `hune/prefs/hune.js` (`hune.ui.animation.duration` removed) | T1b: top bar normal, reduced or hidden with the address in the sidebar, the domain only in the sidebar field, the address field aligned left (default), centre or right. No Floorp file touched | Redesign T1b |
+| `hune-theme/topbar.ts` (`placeUrlbar` alignment, `domainLabel`), `hune/chrome/theme/topbar.css` (top bar modes), `hune/prefs/topbar.js` (`hune.topbar.mode`, `hune.urlbar.align`, `hune.urlbar.width`), `hune/prefs/hune.js` (`hune.ui.animation.duration` removed) | T1b: top bar normal or reduced with the address in the sidebar, the domain only in the sidebar field, the address field aligned left (default), centre or right. No Floorp file touched | Redesign T1b |
 
 ## Redesign T12: space theme
 

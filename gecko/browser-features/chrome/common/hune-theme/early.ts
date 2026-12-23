@@ -103,6 +103,20 @@ export function firstPaintCss(mode: unknown = "system"): string {
 }
 
 /**
+ * Up to 1.0.3 the top bar could be "hidden"; that mode is gone and reduced
+ * is the closest one left. Before the first window, so Settings, the layout
+ * menu and the first frame all show it.
+ */
+export function migrateTopbarMode(prefs: {
+  getStringPref(name: string, fallback: string): string;
+  setStringPref(name: string, value: string): void;
+}): void {
+  if (prefs.getStringPref(TOPBAR_MODE_PREF, "normal") === "hidden") {
+    prefs.setStringPref(TOPBAR_MODE_PREF, "reduced");
+  }
+}
+
+/**
  * Writes the saved compact choice on a browser window's root as soon as its
  * document is parsed, before the theme feature (which sets the same
  * attributes again, with no motion on a window's first call) and before the

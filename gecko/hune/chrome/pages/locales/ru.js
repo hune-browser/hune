@@ -816,7 +816,7 @@ globalThis.HuneLocales.ru = {
   "What adds to Hune. Each extension can read some pages: install only those you trust.": "Что дополняет Hune. Каждое расширение может читать некоторые страницы: устанавливайте только доверенные.",
   "What this page counts": "Что учитывает эта страница",
   "What you type in the address bar goes to this engine. Hune sees nothing and keeps nothing.": "То, что вы вводите в адресную строку, уходит этой поисковой системе. Hune ничего не видит и ничего не хранит.",
-  "When the address is on the side: reduced to 32 px, or hidden to leave the room to the page.": "Когда адрес сбоку: уменьшен до 32 px или скрыт, чтобы освободить место для страницы.",
+  "When the address is on the side: normal, or reduced to 32 px.": "Когда адрес сбоку: обычный или уменьшенный до 32 px.",
   "Where files go and how they open.": "Куда сохраняются файлы и как они открываются.",
   "Where the address bar starts when it is on top.": "Где начинается адресная строка, когда она сверху.",
   "Which language?": "Какой язык?",

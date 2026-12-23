@@ -1675,17 +1675,6 @@ export const SCREENS: Screen[] = [
     },
   },
   {
-    id: "address-side-hidden",
-    title: "Address in the sidebar, top bar hidden",
-    group: "window",
-    async prep(c) {
-      await setPref(c, "hune.urlbar.position", "sidebar");
-      await setPref(c, "hune.topbar.mode", "hidden");
-      await sidebarMockup(c);
-    },
-  },
-
-  {
     id: "address-side-reduced",
     title: "Address in the sidebar, reduced top bar",
     group: "window",

@@ -807,7 +807,7 @@ globalThis.HuneLocales.zh = {
   "What adds to Hune. Each extension can read some pages: install only those you trust.": "为 Hune 添加的内容。每个扩展都可能读取部分页面：请只安装你信任的扩展。",
   "What this page counts": "此页面统计的内容",
   "What you type in the address bar goes to this engine. Hune sees nothing and keeps nothing.": "你在地址栏中输入的内容会发送给该搜索引擎。Hune 不会看到也不会保存任何内容。",
-  "When the address is on the side: reduced to 32 px, or hidden to leave the room to the page.": "地址位于侧边时：缩小到 32 px，或隐藏以便为页面留出空间。",
+  "When the address is on the side: normal, or reduced to 32 px.": "地址位于侧边时：正常，或缩小到 32 px。",
   "Where files go and how they open.": "文件保存到哪里，以及如何打开。",
   "Where the address bar starts when it is on top.": "地址栏位于顶部时的起始位置。",
   "Which language?": "使用哪种语言？",

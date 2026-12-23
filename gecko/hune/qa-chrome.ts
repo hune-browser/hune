@@ -283,8 +283,7 @@ export async function checkCaptionCorner(
       ));
     }
     // agent G1 (RC6): every layout the menu offers keeps the Windows buttons
-    // shown and clickable (the hidden top bar with the address in the
-    // sidebar lost them). Compact "hide the top bar too" hides them with the
+    // shown and clickable. Compact "hide the top bar too" hides them with the
     // bar on purpose: there they must come back with the bar's peek.
     const combos = captionCombos();
     const bad: Record<string, unknown>[] = [];
@@ -329,7 +328,7 @@ export function captionCombos(): CaptionCombo[] {
   const out: CaptionCombo[] = [];
   for (const urlbar of ["top", "sidebar"] as const) {
     const topbars = urlbar === "sidebar"
-      ? (["normal", "reduced", "hidden"] as const)
+      ? (["normal", "reduced"] as const)
       : (["normal"] as const);
     for (const topbar of topbars) {
       for (const left of [true, false]) {

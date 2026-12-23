@@ -809,7 +809,7 @@ globalThis.HuneLocales.ja = {
   "What adds to Hune. Each extension can read some pages: install only those you trust.": "Hune に追加する機能。各拡張機能は一部のページを読める可能性があるため、信頼できるものだけをインストールしてください。",
   "What this page counts": "このページが数えるもの",
   "What you type in the address bar goes to this engine. Hune sees nothing and keeps nothing.": "アドレスバーに入力した内容はこの検索エンジンに送られます。Hune は何も見ず、何も保存しません。",
-  "When the address is on the side: reduced to 32 px, or hidden to leave the room to the page.": "アドレスを横に置く場合：32 px に縮小するか、ページに場所を譲って非表示にします。",
+  "When the address is on the side: normal, or reduced to 32 px.": "アドレスを横に置く場合：標準、または 32 px に縮小します。",
   "Where files go and how they open.": "ファイルの保存先と開き方。",
   "Where the address bar starts when it is on top.": "アドレスバーが上部にあるときの開始位置。",
   "Which language?": "どの言語ですか？",

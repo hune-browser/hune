@@ -1665,39 +1665,10 @@
 /* ------------------------------------------------------------ top bar modes */
 
 /* With the address in the sidebar the top bar is normal (36 px), reduced
-   (32 px: navigation, menu, Windows buttons) or hidden (hune-topbar-mode,
-   set by hune-theme/layout.ts). Alone on top it is always normal. */
+   (32 px: navigation, menu, Windows buttons) (hune-topbar-mode, set by
+   hune-theme/layout.ts). Alone on top it is always normal. */
 :root[hune-theme][hune-urlbar-position="sidebar"][hune-topbar-mode="reduced"] {
   --hune-bar: 32px;
-}
-
-/* agent G1 (RC6): hidden, the top bar keeps a slim strip for the Windows
-   buttons, always shown, and for dragging the window. They were invisible
-   until the pointer found a 4 px edge, so the window could not be closed
-   or resized from Hune (verifier, finding 1). The strip holds nothing else:
-   the bar's buttons are at the sidebar's head. */
-:root[hune-theme][hune-urlbar-position="sidebar"][hune-topbar-mode="hidden"] #nav-bar {
-  min-height: var(--hune-caption-strip) !important;
-  height: var(--hune-caption-strip) !important;
-  max-height: var(--hune-caption-strip) !important;
-  padding: 0 !important;
-}
-
-:root[hune-theme][hune-urlbar-position="sidebar"][hune-topbar-mode="hidden"] #nav-bar > :not(.titlebar-buttonbox-container) {
-  display: none !important;
-}
-
-:root[hune-theme][hune-urlbar-position="sidebar"][hune-topbar-mode="hidden"] #nav-bar > .titlebar-buttonbox-container {
-  margin-inline-start: auto !important;
-}
-
-/* The sidebar on the window's start side rises beside the strip, to the
-   window's top: the strip is only over the page. On the end side it stays
-   under the strip, which holds the Windows buttons there. */
-:root[hune-theme][hune-urlbar-position="sidebar"][hune-topbar-mode="hidden"]:not([sidebar-positionend], [hune-compact="true"]) #sidebar-container {
-  margin-top: calc(-1 * (var(--hune-caption-strip) + var(--hune-bookmarks-h, 0px))) !important;
-  position: relative;
-  z-index: 1;
 }
 
 /* ------------------------------------------------------------ one row on top */

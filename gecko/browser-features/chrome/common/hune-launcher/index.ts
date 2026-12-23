@@ -204,6 +204,7 @@ export default class HuneLauncher extends NoraComponentBase {
     // what is chosen there loads in this tab (Ctrl+L's meaning).
     const onFocus = () => {
       if (isOpen() || !root.hasAttribute(FIELD_AWAY_ATTR)) return;
+      tabsBefore = win.gBrowser?.tabs.length ?? 0;
       root.setAttribute(LAUNCHER_ATTR, HERE);
     };
     field?.addEventListener("focus", onFocus);

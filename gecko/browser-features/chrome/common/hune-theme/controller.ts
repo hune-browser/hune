@@ -410,10 +410,8 @@ export function parseUrlbarPosition(value: unknown): "top" | "sidebar" {
 }
 
 /** The top bar's mode, used only while the address is in the sidebar. */
-export function parseTopbarMode(
-  value: unknown,
-): "normal" | "reduced" | "hidden" {
-  return value === "reduced" || value === "hidden" ? value : "normal";
+export function parseTopbarMode(value: unknown): "normal" | "reduced" {
+  return value === "reduced" ? value : "normal";
 }
 
 /** The search button that stands for the address field when it is away. */
