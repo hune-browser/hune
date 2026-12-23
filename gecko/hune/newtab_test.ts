@@ -53,7 +53,9 @@ Deno.test("the page is in its theme before it is styled, and nothing eases as it
   const html = read("./chrome/pages/newtab.html");
   const theme = html.indexOf("newtab-theme.js");
   assert(theme > 0 && theme < html.indexOf("newtab.css"));
-  assert(theme < html.indexOf("<body"));
+  // Before the title too: the page stops at a script, and the tab would show
+  // the English title until i18n.js translates it.
+  assert(theme < html.indexOf("<title>"));
   const css = read("./chrome/pages/newtab.css").replaceAll("\r\n", "\n");
   const still =
     /:root:not\(\[hune-settled\]\) :is\(([^{]+)\) \{ transition: none; \}/
