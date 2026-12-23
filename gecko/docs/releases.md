@@ -509,7 +509,8 @@ release when, since the previous release (`notes.ts securityReasons`):
    release on top of the site's "Every release" page (`releases.json`) and
    its Changelog (`roadmap.js`), written by `hune/site-release.ts` from the
    English `note:` lines of `gecko/docs/notes-<version>.md`, never from
-   commit subjects. A second run changes nothing (branch or entry already
+   commit subjects. It also moves the version the site shows (`builtOn` in
+   `site/content/site.js`, `PIN` of the docs page), never back. A second run changes nothing (branch or entry already
    there); the compare page is not touched. The pull request is merged by
    hand; with the repository variable `SITE_AUTOMERGE=true` the job merges
    it and then waits up to 15 minutes for `hunebrowser.app/releases` to
