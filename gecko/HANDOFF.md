@@ -409,7 +409,8 @@ Thomas: "not a stable v1". The interface is too busy and inconsistent, and
 Firefox's own pages are still visible. The core bugs he hit are fixed and merged
 into `gecko`: Ctrl+T and the new-tab button on a fresh profile, "Make default"
 opening Explorer, two tabs at first launch, the full-screen transition (now a
-1.5 s notice), videos pausing on space switch, floating player off by default.
+1.5 s notice; 2.5 s since #300, 2026-12-22), videos pausing on space switch,
+floating player off by default.
 Also merged today: the v1 verification (#49 worked around on the QA side), Q1 to
 Q5, the 4-shard visual CI (40 to 19 min), the visual finishing, and the redesign
 mock-ups with their plan.
