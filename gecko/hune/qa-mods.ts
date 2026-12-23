@@ -88,7 +88,7 @@ export async function checkModsTwoWindows(
     // A gallery mod that was off, its file removed, comes back on with Add.
     await run(`Services.prefs.setStringPref(
       "UserCSSLoader.disabled_list", "quiet-tabs.css");`);
-    await openTab(s.m, "about:hune-extensions");
+    await openTab(s.m, "about:hune-extensions#mods");
     await poll(
       () =>
         s.m.executeScript(`
