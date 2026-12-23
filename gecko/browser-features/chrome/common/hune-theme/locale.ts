@@ -162,6 +162,12 @@ const DICTS: Record<string, Dict> = {
     "Delete this space?": "Supprimer cet espace ?",
     "The space {name} and its tabs will be closed.":
       "L'espace {name} et ses onglets seront fermés.",
+    "Its cookies and site data are kept.":
+      "Ses cookies et les données de ses sites sont conservés.",
+    "Its cookies and site data are kept unless you tick the box.":
+      "Ses cookies et les données de ses sites sont conservés, sauf si vous cochez la case.",
+    "Also erase its cookies and site data":
+      "Effacer aussi ses cookies et les données de ses sites",
     // v0.9 P3: tab folders.
     "New folder": "Nouveau dossier",
     "Edit folder": "Modifier le dossier",
@@ -360,6 +366,12 @@ const DICTS: Record<string, Dict> = {
     "Delete this space?": "¿Eliminar este espacio?",
     "The space {name} and its tabs will be closed.":
       "El espacio {name} y sus pestañas se cerrarán.",
+    "Its cookies and site data are kept.":
+      "Sus cookies y los datos de sus sitios se conservan.",
+    "Its cookies and site data are kept unless you tick the box.":
+      "Sus cookies y los datos de sus sitios se conservan, salvo que marque la casilla.",
+    "Also erase its cookies and site data":
+      "Borrar también sus cookies y los datos de sus sitios",
     // v0.9 P3: tab folders.
     "New folder": "Nueva carpeta",
     "Edit folder": "Editar carpeta",
@@ -556,6 +568,12 @@ const DICTS: Record<string, Dict> = {
     "Delete this space?": "Diesen Bereich löschen?",
     "The space {name} and its tabs will be closed.":
       "Der Bereich {name} und seine Tabs werden geschlossen.",
+    "Its cookies and site data are kept.":
+      "Seine Cookies und Website-Daten bleiben erhalten.",
+    "Its cookies and site data are kept unless you tick the box.":
+      "Seine Cookies und Website-Daten bleiben erhalten, wenn Sie das Kästchen nicht ankreuzen.",
+    "Also erase its cookies and site data":
+      "Auch seine Cookies und Website-Daten löschen",
     // v0.9 P3: tab folders.
     "New folder": "Neuer Ordner",
     "Edit folder": "Ordner bearbeiten",
@@ -753,6 +771,12 @@ const DICTS: Record<string, Dict> = {
     "Delete this space?": "Eliminare questo spazio?",
     "The space {name} and its tabs will be closed.":
       "Lo spazio {name} e le sue schede verranno chiusi.",
+    "Its cookies and site data are kept.":
+      "I suoi cookie e dati dei siti vengono conservati.",
+    "Its cookies and site data are kept unless you tick the box.":
+      "I suoi cookie e dati dei siti vengono conservati, a meno che non spunti la casella.",
+    "Also erase its cookies and site data":
+      "Cancella anche i suoi cookie e dati dei siti",
     // v0.9 P3: tab folders.
     "New folder": "Nuova cartella",
     "Edit folder": "Modifica cartella",
@@ -948,6 +972,12 @@ const DICTS: Record<string, Dict> = {
     "Delete this space?": "Excluir este espaço?",
     "The space {name} and its tabs will be closed.":
       "O espaço {name} e as suas abas serão fechados.",
+    "Its cookies and site data are kept.":
+      "Os cookies e os dados dos sites dele são mantidos.",
+    "Its cookies and site data are kept unless you tick the box.":
+      "Os cookies e os dados dos sites dele são mantidos, a menos que marque a caixa.",
+    "Also erase its cookies and site data":
+      "Apagar também os cookies e os dados dos sites dele",
     // v0.9 P3: tab folders.
     "New folder": "Nova pasta",
     "Edit folder": "Editar pasta",
@@ -1150,6 +1180,12 @@ const DICTS: Record<string, Dict> = {
     "Delete this space?": "Удалить это пространство?",
     "The space {name} and its tabs will be closed.":
       "Пространство {name} и его вкладки будут закрыты.",
+    "Its cookies and site data are kept.":
+      "Его куки и данные сайтов сохранятся.",
+    "Its cookies and site data are kept unless you tick the box.":
+      "Его куки и данные сайтов сохранятся, если не установить флажок.",
+    "Also erase its cookies and site data":
+      "Также стереть его куки и данные сайтов",
     // v0.9 P3: tab folders.
     "New folder": "Новая папка",
     "Edit folder": "Изменить папку",
@@ -1344,6 +1380,12 @@ const DICTS: Record<string, Dict> = {
     "Delete this space?": "删除此空间？",
     "The space {name} and its tabs will be closed.":
       "空间 {name} 及其标签页将被关闭。",
+    "Its cookies and site data are kept.":
+      "其 Cookie 和网站数据将保留。",
+    "Its cookies and site data are kept unless you tick the box.":
+      "其 Cookie 和网站数据将保留，除非您勾选此框。",
+    "Also erase its cookies and site data":
+      "同时清除其 Cookie 和网站数据",
     // v0.9 P3: tab folders.
     "New folder": "新建文件夹",
     "Edit folder": "编辑文件夹",
@@ -1538,6 +1580,12 @@ const DICTS: Record<string, Dict> = {
     "Delete this space?": "このスペースを削除しますか？",
     "The space {name} and its tabs will be closed.":
       "スペース {name} とそのタブは閉じられます。",
+    "Its cookies and site data are kept.":
+      "このスペースの Cookie とサイトデータは残ります。",
+    "Its cookies and site data are kept unless you tick the box.":
+      "チェックを入れない限り、このスペースの Cookie とサイトデータは残ります。",
+    "Also erase its cookies and site data":
+      "Cookie とサイトデータも消去する",
     // v0.9 P3: tab folders.
     "New folder": "新しいフォルダー",
     "Edit folder": "フォルダーを編集",
@@ -1732,6 +1780,12 @@ const DICTS: Record<string, Dict> = {
     "Delete this space?": "이 공간을 삭제할까요?",
     "The space {name} and its tabs will be closed.":
       "{name} 공간과 그 탭이 닫힙니다.",
+    "Its cookies and site data are kept.":
+      "이 공간의 쿠키와 사이트 데이터는 유지됩니다.",
+    "Its cookies and site data are kept unless you tick the box.":
+      "상자를 선택하지 않으면 이 공간의 쿠키와 사이트 데이터는 유지됩니다.",
+    "Also erase its cookies and site data":
+      "쿠키와 사이트 데이터도 삭제",
     // v0.9 P3: tab folders.
     "New folder": "새 폴더",
     "Edit folder": "폴더 편집",
@@ -1926,6 +1980,12 @@ const DICTS: Record<string, Dict> = {
     "Delete this space?": "यह स्पेस हटाएँ?",
     "The space {name} and its tabs will be closed.":
       "स्पेस {name} और उसके टैब बंद हो जाएँगे।",
+    "Its cookies and site data are kept.":
+      "इसकी कुकी और साइट डेटा रखे जाएँगे।",
+    "Its cookies and site data are kept unless you tick the box.":
+      "बॉक्स पर निशान न लगाने पर इसकी कुकी और साइट डेटा रखे जाएँगे।",
+    "Also erase its cookies and site data":
+      "इसकी कुकी और साइट डेटा भी मिटाएँ",
     // v0.9 P3: tab folders.
     "New folder": "नया फ़ोल्डर",
     "Edit folder": "फ़ोल्डर संपादित करें",
@@ -2132,6 +2192,12 @@ const DICTS: Record<string, Dict> = {
     "Delete this space?": "أتريد حذف هذه المساحة؟",
     "The space {name} and its tabs will be closed.":
       "ستُغلق المساحة {name} وألسنتها.",
+    "Its cookies and site data are kept.":
+      "ستبقى ملفات تعريف الارتباط وبيانات المواقع الخاصة بها.",
+    "Its cookies and site data are kept unless you tick the box.":
+      "ستبقى ملفات تعريف الارتباط وبيانات المواقع الخاصة بها ما لم تحدّد المربع.",
+    "Also erase its cookies and site data":
+      "امسح أيضًا ملفات تعريف الارتباط وبيانات المواقع الخاصة بها",
     // v0.9 P3: tab folders.
     "New folder": "مجلد جديد",
     "Edit folder": "تعديل المجلد",

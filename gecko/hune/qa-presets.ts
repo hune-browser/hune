@@ -74,6 +74,7 @@ export const ALL_CHECKS = [
   "tab-sleep",
   "never-sleep",
   "never-sleep-ring",
+  "space-delete-data",
   "sleeping-tabs",
   "spaces-locale",
   "site-panel-http",
