@@ -12,3 +12,4 @@ category browser-window-delayed-startup resource://hune-modules/HuneDefaultBrows
 category browser-idle-startup resource://hune-modules/HuneStartupCache.sys.mjs HuneStartupCache.startup
 category browser-idle-startup resource://hune-modules/HunePacks.sys.mjs HunePacks.startup
 category browser-idle-startup resource://hune-modules/HuneBookmarkDefaults.sys.mjs HuneBookmarkDefaults.startup
+category browser-idle-startup resource://hune-modules/HunePasswordLock.sys.mjs HunePasswordLock.startup

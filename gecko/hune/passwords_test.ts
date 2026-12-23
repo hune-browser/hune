@@ -146,6 +146,8 @@ Deno.test("CA-01 : the clipboard clear removes only the copied password", () => 
   assertEquals(boom, 0, "an unreadable clipboard is left alone");
 });
 
+type Observe = (subject: unknown, topic: string) => unknown;
+
 class FakeEl {
   textContent = "";
   value = "";
@@ -164,7 +166,11 @@ class FakeEl {
   }
 }
 
-async function runPage(stub: "allow" | "deny", source?: string) {
+async function runPage(
+  stub: "allow" | "deny",
+  source?: string,
+  primary = false,
+) {
   const log = {
     copied: [] as string[],
     exported: 0,
@@ -177,6 +183,7 @@ async function runPage(stub: "allow" | "deny", source?: string) {
   const made = (e: FakeEl) => (all.push(e), e);
   const timers: Array<{ f: () => void; ms: number }> = [];
   const events = new Map<string, () => unknown>();
+  const topics = new Map<string, () => unknown>();
   const g = globalThis as Record<string, unknown>;
   const saved: Record<string, unknown> = {};
   const set = (k: string, v: unknown) => {
@@ -214,6 +221,7 @@ async function runPage(stub: "allow" | "deny", source?: string) {
   });
   set("HuneLibraryCore", core);
   set("HuneI18n", { lang: "en" });
+  set("HunePrimaryPassword", { isSet: () => primary, ask: () => {} });
   set("document", {
     getElementById: () => new FakeEl(),
     createElement: () => made(new FakeEl()),
@@ -276,7 +284,12 @@ async function runPage(stub: "allow" | "deny", source?: string) {
       },
     },
     logins: { getAllLogins: () => Promise.resolve([login]) },
-    obs: { addObserver() {}, removeObserver() {} },
+    obs: {
+      addObserver: (o: { observe: Observe }, topic: string) => {
+        topics.set(topic, () => o.observe(null, topic));
+      },
+      removeObserver() {},
+    },
   });
   const src = (source ??
     Deno.readTextFileSync(path.join(pagesDir, "passwords.js")))
@@ -289,6 +302,7 @@ async function runPage(stub: "allow" | "deny", source?: string) {
     all,
     timers,
     events,
+    topics,
     restore: () => {
       for (const [k, v] of Object.entries(saved)) g[k] = v;
     },
@@ -429,6 +443,32 @@ Deno.test("CA-01 : in a release build the stub pref changes nothing", async () =
     // which refuses.
     assertEquals(page.log.copied, []);
     assertEquals(plain(page.all).length, 0);
+  } finally {
+    page.restore();
+  }
+});
+
+Deno.test("passwords page: a primary password is offered, not when there is one", async () => {
+  for (const primary of [false, true]) {
+    const page = await runPage("allow", undefined, primary);
+    try {
+      assertEquals(page.items.has("Lock these passwords"), !primary);
+    } finally {
+      page.restore();
+    }
+  }
+});
+
+Deno.test("passwords page: once locked, nothing typed or shown stays and the sign-in is asked again", async () => {
+  const page = await runPage("allow", undefined, true);
+  try {
+    await page.buttons.get("Edit")!();
+    await tick();
+    assertEquals(plain(page.all).length, 1, "the edit form holds it");
+    page.topics.get("hune-passwords-locked")!();
+    assertEquals(plain(page.all).length, 0, "emptied");
+    assertEquals(page.items.has("Your passwords are locked"), true);
+    assertEquals(page.items.has("Unlock"), true);
   } finally {
     page.restore();
   }

@@ -440,6 +440,12 @@ pref("browser.migrate.content-modal.about-welcome-behavior", "default");
 // remember them); passwords stay on, local only.
 pref("extensions.formautofill.addresses.enabled", false);
 pref("extensions.formautofill.creditCards.enabled", false);
+// With a primary password: lock the saved passwords again after this many
+// minutes without a key or the mouse (HunePasswordLock); 0: never while
+// Hune runs. Firefox only locks when it closes.
+pref("hune.passwords.lockAfterMinutes", 15);
+// hune://passwords offers a primary password until "Not now".
+pref("hune.passwords.lockOfferClosed", false);
 // PDF viewer: no "PDFs just got easier" promo bar.
 pref("pdfjs.featuresNotificationDismissed", true);
 // Firefox 161 decides with an impression budget, not the pref above

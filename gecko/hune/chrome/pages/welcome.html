@@ -7,6 +7,7 @@
 <link rel="icon" href="chrome://hune-pages/content/favicon.svg">
 <link rel="stylesheet" href="chrome://hune-pages/content/base.css">
 <link rel="stylesheet" href="chrome://hune-pages/content/welcome.css">
+<link rel="stylesheet" href="chrome://hune-pages/content/primary-password.css">
 <link rel="stylesheet" href="chrome://hune-pages/content/import.css">
 </head>
 <body>
@@ -105,6 +106,12 @@
             <span class="main"><span class="t">Hide cookie banners</span><span class="d">Consent banners are not shown, and nothing is accepted for you.</span></span>
             <input type="checkbox" class="toggle" id="cookie-banners">
           </label>
+          <div class="srow plain">
+            <span class="shieldbig"><svg class="i s20" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg></span>
+            <span class="main"><span class="t">Lock saved passwords</span><span class="d">With a primary password, asked for when Hune needs them. Without one, anyone who copies Hune's files can read them.</span></span>
+            <span class="d" id="primary-state" role="status"></span>
+            <button type="button" class="btn sm" id="primary-set">Set…</button>
+          </div>
         </div>
       </div>
     </section>
@@ -133,6 +140,7 @@
   </div>
 </main>
 <script src="chrome://hune-pages/content/i18n.js"></script>
+<script src="chrome://hune-pages/content/primary-password.js"></script>
 <script src="chrome://hune-pages/content/engine-icons.js"></script>
 <script src="chrome://hune-pages/content/ui-select.js"></script>
 <script src="chrome://hune-pages/content/import.js"></script>

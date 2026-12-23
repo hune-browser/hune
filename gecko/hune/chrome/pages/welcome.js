@@ -358,6 +358,16 @@
   bannerBox.addEventListener("change", () =>
     Services.prefs.setBoolPref(BANNERS_PREF, bannerBox.checked));
 
+  // The primary password: offered, never set for the user.
+  const primarySet = document.getElementById("primary-set");
+  const drawPrimary = () => {
+    const on = globalThis.HunePrimaryPassword.isSet();
+    primarySet.hidden = on;
+    document.getElementById("primary-state").textContent = on ? t("On") : "";
+  };
+  primarySet.addEventListener("click", () => globalThis.HunePrimaryPassword.ask("set", drawPrimary));
+  drawPrimary();
+
   // --- spaces -----------------------------------------------------------
   // One card per space: a badge (its colour and icon, opening a small
   // picker), its name as plain text, a pencil that opens the name for

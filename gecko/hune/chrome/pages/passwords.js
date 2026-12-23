@@ -26,6 +26,8 @@
   let records = [];
   let selected = "";
   let query = "";
+  /** The primary password is needed again: nothing is listed. */
+  let locked = false;
   /** "view", "edit" or "new". */
   let mode = "view";
   let revealTimer = 0;
@@ -170,8 +172,11 @@
   function drawHead() {
     head.textContent = "";
     const n = records.length;
-    const lead = (n === 1 ? t("{n} password") : t("{n} passwords"))
-      .replace("{n}", String(n)) + t(", on this computer. Hune sends them nowhere.");
+    // Locked: how many there are is not known, and 0 would frighten.
+    const lead = locked
+      ? ""
+      : (n === 1 ? t("{n} password") : t("{n} passwords"))
+        .replace("{n}", String(n)) + t(", on this computer. Hune sends them nowhere.");
     const h = pageHead("Passwords", lead, [search.field, add, moreWrap]);
     head.append(h.head);
   }
@@ -217,6 +222,73 @@
     } catch (e) {
       console.error("[HunePasswords] export failed", e?.name);
       toast(t("The passwords could not be exported"));
+    }
+  }
+
+  // ----- The primary password: offered once, and the page while it is locked.
+
+  const OFFERED_PREF = "hune.passwords.lockOfferClosed";
+  const primaryPassword = globalThis.HunePrimaryPassword;
+  const lockBox = document.getElementById("lock-offer");
+
+  function drawLock() {
+    lockBox.textContent = "";
+    const offer = !locked && records.length > 0 && !primaryPassword.isSet() &&
+      !Services.prefs.getBoolPref(OFFERED_PREF, false);
+    if (!locked && !offer) return;
+    const card = el("div", "fav-offer");
+    const text = el("div", "fav-text");
+    text.append(
+      el("div", "fav-title", locked ? t("Your passwords are locked") : t("Lock these passwords")),
+      el(
+        "div",
+        "fav-detail",
+        locked
+          ? t("Hune needs the primary password to show them.")
+          : t("Without a primary password, anyone who copies Hune's files can read them, on any computer."),
+      ),
+    );
+    const acts = el("div", "fav-acts");
+    const act = (label, cls, fn) => {
+      const b = el("button", cls, label);
+      b.type = "button";
+      b.addEventListener("click", fn);
+      acts.append(b);
+    };
+    if (locked) act(t("Unlock"), "btn primary sm", () => load());
+    else {
+      act(t("Not now"), "btn quiet sm", () => {
+        Services.prefs.setBoolPref(OFFERED_PREF, true);
+        drawLock();
+      });
+      act(t("Set…"), "btn primary sm", () => primaryPassword.ask("set", drawLock));
+    }
+    card.append(text, acts);
+    lockBox.append(card);
+  }
+
+  /** Locked again (HunePasswordLock), or the primary password was refused. */
+  function lock() {
+    locked = true;
+    reauth.forget();
+    records = [];
+    selected = "";
+    mode = "view";
+    drawHead();
+    drawList();
+    drawDetail();
+    nothing.hidden = true;
+    drawLock();
+  }
+
+  /** Reads and draws; Gecko asks for the primary password when it needs it. */
+  async function load() {
+    try {
+      await refresh();
+    } catch (e) {
+      if (primaryPassword.isSet() && !Services.logins.isLoggedIn) return lock();
+      console.error("[HunePasswords] read failed", e?.name);
+      toast(t("The passwords could not be read"));
     }
   }
 
@@ -458,20 +530,24 @@
 
   async function refresh() {
     await readAll();
+    locked = false;
     if (selected && !records.some((r) => r.guid === selected)) selected = "";
     if (!selected && records.length && mode === "view") selected = records[0].guid;
     drawHead();
     drawList();
     drawDetail();
+    drawLock();
   }
 
   // A change from elsewhere waits while a login is being edited here.
   const observer = {
-    observe: () => {
-      if (mode === "view") refresh().catch(() => {});
+    observe: (_subject, topic) => {
+      if (topic === "hune-passwords-locked") lock();
+      else if (mode === "view" && !locked) refresh().catch(() => {});
     },
   };
   Services.obs.addObserver(observer, "passwordmgr-storage-changed");
+  Services.obs.addObserver(observer, "hune-passwords-locked");
   // Closing or putting the tab to sleep: the copied password leaves the
   // clipboard now (if it is still there) and nothing stays in the page.
   addEventListener("pagehide", () => {
@@ -485,12 +561,8 @@
     hide();
     reauth.forget();
     Services.obs.removeObserver(observer, "passwordmgr-storage-changed");
+    Services.obs.removeObserver(observer, "hune-passwords-locked");
   });
 
-  try {
-    await refresh();
-  } catch (e) {
-    console.error("[HunePasswords] read failed", e?.name);
-    toast(t("The passwords could not be read"));
-  }
+  await load();
 })();

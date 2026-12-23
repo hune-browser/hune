@@ -153,6 +153,9 @@
 //               primary password is set, changed, removed (a wrong one is
 //               refused), the certificate manager shows
 //               (hune/qa-settings-dialogs.ts).
+//   password-lock  a primary password is offered; the saved passwords lock
+//               when the computer is left alone and open again with it; the
+//               files copied elsewhere stay locked (hune/qa-password-lock.ts).
 //   spaces-locale  hot language changes in two spaces keep every tab in its
 //               own space (v0.9 behaviour test, defect 4, hune/qa-spaces.ts).
 //   newtab-links five pages visited once each, with no bookmark, all show as
@@ -511,6 +514,7 @@ import { checkFolders } from "./qa-folders.ts";
 import { checkTabSleep } from "./qa-sleep.ts";
 import { checkNeverSleep, checkNeverSleepRing } from "./qa-never-sleep.ts";
 import { checkSettingsDialogs } from "./qa-settings-dialogs.ts";
+import { checkPasswordLock } from "./qa-password-lock.ts";
 import { checkSleepingTabs } from "./qa-sleeping-tabs.ts";
 import {
   checkFoldersRc5,
@@ -908,6 +912,7 @@ async function main(): Promise<void> {
     await go("never-sleep", (d, f) => checkNeverSleep(bin, d, f));
     await go("never-sleep-ring", (d, f) => checkNeverSleepRing(bin, d, f));
     await go("settings-dialogs", (d, f) => checkSettingsDialogs(bin, d, f));
+    await go("password-lock", (d, f) => checkPasswordLock(bin, d, f));
     await go("sleeping-tabs", (d, f) => checkSleepingTabs(bin, d, f));
     await go("folders-rc5", (d, f) => checkFoldersRc5(bin, d, f));
     await go("folder-kept", (d, f) => checkFolderStays(bin, d, f));
