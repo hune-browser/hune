@@ -136,7 +136,91 @@ const PANEL = `
     saved: q('.hune-tools-tile[data-tile="bookmark"]')?.hasAttribute("saved") ?? null,
     focus: document.activeElement?.closest?.("#hune-site-tools-panel") ? (document.activeElement.dataset?.tile ?? document.activeElement.className) : (document.activeElement?.id ?? null),
     screen: { x: r.x, y: r.y, w: r.width, h: r.height, dpr: devicePixelRatio },
+    suggestions: !!document.getElementById("urlbar").view?.isOpen,
   };`;
+
+/**
+ * The ink of the button's icon in each quarter (its four squares), and the
+ * mean colour of the top left and bottom right ones (#368).
+ */
+const SQUARES = `
+  return (async () => {
+    const icon = document.querySelector("#hune-site-tools-button > .urlbar-icon");
+    const r = icon.getBoundingClientRect();
+    const shot = await window.browsingContext.currentWindowGlobal.drawSnapshot(
+      new DOMRect(r.x, r.y, r.width, r.height), 32 / r.width, "rgb(255,0,255)");
+    const c = document.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
+    c.width = c.height = 32;
+    const x = c.getContext("2d");
+    x.drawImage(shot, 0, 0);
+    const d = x.getImageData(0, 0, 32, 32).data;
+    const ink = [0, 0, 0, 0];
+    const sum = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    for (let j = 0; j < 32; j++) {
+      for (let i = 0; i < 32; i++) {
+        const k = (j * 32 + i) * 4;
+        if (Math.abs(d[k] - d[0]) + Math.abs(d[k + 1] - d[1]) + Math.abs(d[k + 2] - d[2]) < 30) continue;
+        const q = (j < 16 ? 0 : 2) + (i < 16 ? 0 : 1);
+        ink[q]++;
+        for (let n = 0; n < 3; n++) sum[q][n] += d[k + n];
+      }
+    }
+    const mean = (q) => sum[q].map((v) => Math.round(v / (ink[q] || 1)));
+    return { ink, outline: mean(0), filled: mean(3) };
+  })();`;
+
+/**
+ * On a bookmarked page the whole icon shows: four squares, the fourth in
+ * another colour, at rest, hovered and open (#368).
+ */
+async function savedIcon(
+  m: M,
+  tag: string,
+  d: Record<string, unknown>,
+  bad: (what: string, got: unknown) => void,
+): Promise<void> {
+  const button = `document.getElementById("hune-site-tools-button")`;
+  const saved = (on: boolean) =>
+    poll(
+      () => chrome<boolean>(m, `return ${button}.hasAttribute("saved");`),
+      (v) => v === on,
+      10,
+    );
+  await chrome(
+    m,
+    `return PlacesUtils.bookmarks.insert({ parentGuid: PlacesUtils.bookmarks.unfiledGuid, url: gBrowser.currentURI.spec, title: "QA" }).then(() => true);`,
+  );
+  await saved(true);
+  const states: [string, string][] = [
+    ["rest", ""],
+    ["hover", `InspectorUtils.addPseudoClassLock(${button}, ":hover");`],
+    ["open", `${button}.setAttribute("open", "true");`],
+  ];
+  for (const [state, set] of states) {
+    await chrome(m, `${set} return true;`);
+    await sleep(500);
+    const got = await chrome<
+      { ink: number[]; outline: number[]; filled: number[] }
+    >(m, SQUARES);
+    d[`${tag} saved icon ${state}`] = got;
+    if (got.ink.some((n) => n < 30)) {
+      bad(`${tag}, ${state}: the saved page's icon is not whole`, got);
+    } else if (
+      got.outline.reduce((s, v, n) => s + Math.abs(v - got.filled[n]), 0) < 40
+    ) {
+      bad(`${tag}, ${state}: the saved page's square is not tinted`, got);
+    }
+    await chrome(
+      m,
+      `InspectorUtils.clearPseudoClassLocks(${button}); ${button}.removeAttribute("open"); return true;`,
+    );
+  }
+  await chrome(
+    m,
+    `return PlacesUtils.bookmarks.fetch({ url: gBrowser.currentURI.spec }).then((b) => PlacesUtils.bookmarks.remove(b.guid)).then(() => true);`,
+  );
+  await saved(false);
+}
 
 const OPEN = `
   const b = document.getElementById("hune-site-tools-button");
@@ -168,6 +252,7 @@ type Panel = {
   saved: boolean | null;
   focus: string | null;
   screen: { x: number; y: number; w: number; h: number; dpr: number };
+  suggestions: boolean;
 };
 
 async function openPanel(m: M): Promise<Panel> {
@@ -308,9 +393,16 @@ export async function checkSiteTools(
           bad(`${tag}: ${others.join(", ")} in the field`, bar);
         }
 
+        // #368 (not in compact mode, where the bar is away).
+        if (tag !== "compact") await savedIcon(m, tag, d, bad);
+
         // The panel: tiles, the extension and its badge, "This site" folded.
         const p = await openPanel(m);
         d[`${tag} panel`] = p;
+        // #370: the panel alone, never the field's suggestions behind it.
+        if (p.suggestions) {
+          bad(`${tag}: a click also opens the address suggestions`, p);
+        }
         if (p.tiles.join() !== "link,screenshot,eyedropper,bookmark") {
           bad(`${tag}: the quick actions are ${p.tiles.join()}`, p);
         }
@@ -425,6 +517,20 @@ export async function checkSiteTools(
           if (top.bottom <= 0) {
             bad("compact: the top bar hid under the open panel", top);
           }
+        }
+        await closePanel(m);
+        // #370, by the keyboard.
+        await chrome(
+          m,
+          `document.getElementById("hune-site-tools-button").dispatchEvent(new KeyboardEvent("keypress", { key: "Enter", bubbles: true, cancelable: true })); return true;`,
+        );
+        const byKey = await poll(
+          () => chrome<Panel>(m, PANEL),
+          (v) => v.state === "open",
+          10,
+        );
+        if (byKey.suggestions) {
+          bad(`${tag}: Enter also opens the address suggestions`, byKey);
         }
         await closePanel(m);
         const again = await openPanel(m);
