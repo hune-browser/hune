@@ -386,7 +386,8 @@
         const css = await (await fetch(`chrome://hune-mods/content/${item.file}`)).text();
         await IOUtils.makeDirectory(modsFolder(), { ignoreExisting: true });
         await IOUtils.writeUTF8(PathUtils.join(modsFolder(), item.file), css);
-        askWindow({ action: "rebuild" });
+        // Added means on, also for a mod turned off before its file went.
+        askWindow({ action: "set", name: item.file, enabled: true });
         setTimeout(renderMods, 300);
       });
       row.append(el("span", "kind", t(item.kind)), main, add);

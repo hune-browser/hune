@@ -83,6 +83,7 @@ export const ALL_CHECKS = [
   "settings-dialogs",
   "password-lock",
   "passwords-page",
+  "mods-two-windows",
   "sleeping-tabs",
   "pages-awake",
   "spaces-locale",
@@ -276,7 +277,7 @@ export const PRESETS: Record<string, RegExp[]> = {
     /import|^onboarding|^engines-|^logo-plates$|tour|^bookmark-icons$|^favicons-auto$/,
   ],
   pages: [
-    /pages|^newtab|^routes$|^neterror$|^selects$|settings|history|^ext(ensions)?-|^test-page$|^translations-name$|^translate-page$|^extensions-icons$|^shortcuts$|bookmarks/,
+    /pages|^newtab|^routes$|^neterror$|^selects$|settings|history|^ext(ensions)?-|^test-page$|^translations-name$|^translate-page$|^extensions-icons$|^shortcuts$|bookmarks|^mods-/,
   ],
   urlbar: [
     /urlbar|address|site-panel|site-tools|star-panel|^reload-place$|^launcher-|^nav-overlap$/,
