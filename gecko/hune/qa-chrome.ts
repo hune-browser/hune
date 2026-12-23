@@ -795,6 +795,23 @@ export async function checkShortcuts(
         ),
       );
     }
+    // The key itself, not only its <key>: a space matches no keycode.
+    const card = `return !!document.getElementById("hune-space-card");`;
+    await m.executeScript(KEY, [" ", "Space", "SPACE", ["ctrl", "shift"]]);
+    const opened = await poll(() => m.executeScript(card), Boolean, 5);
+    d.newSpaceCard = opened;
+    if (!opened) {
+      f.push(
+        finding(
+          "shortcuts",
+          "Ctrl+Shift+Space does not open the new space card",
+          "no #hune-space-card",
+          "visible bug",
+          "browser-features/chrome/common/hune-theme/shortcuts.ts",
+        ),
+      );
+    }
+    await m.executeScript(KEY, ["Escape", "Escape", "ESCAPE", []]);
     const bar =
       `const t = document.getElementById("PersonalToolbar"); return t.collapsed || t.hasAttribute("collapsed");`;
     const before = await m.executeScript(bar) as boolean;
