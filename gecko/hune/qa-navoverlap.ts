@@ -464,6 +464,7 @@ async function centred(m: M): Promise<
     field: Rect | null;
     w: number;
     after: string | null;
+    kept: boolean;
   }
 > {
   const got = await run<
@@ -473,6 +474,7 @@ async function centred(m: M): Promise<
     `document.getElementById("hune-sidebar-search").doCommand();
      return new Promise((res) => setTimeout(() => {
        const b = document.getElementById("urlbar").getBoundingClientRect();
+       gURLBar.value = "qa abandoned";
        res({ launcher: document.documentElement.getAttribute("hune-launcher"),
          field: { l: b.left, t: b.top, r: b.right, b: b.bottom }, w: innerWidth });
      }, 700));`,
@@ -487,7 +489,12 @@ async function centred(m: M): Promise<
     (v) => v === null,
     3,
   );
-  return { ...got, after };
+  // Abandoned text does not come back in the field.
+  const kept = await run<boolean>(
+    m,
+    `return gURLBar.value === "qa abandoned";`,
+  );
+  return { ...got, after, kept };
 }
 
 async function measure(
@@ -533,6 +540,7 @@ async function measure(
       if (c.after !== null) {
         wrong.push("the centred field stays after a click away");
       }
+      if (c.kept) wrong.push("the abandoned text stays in the field");
     }
     d[key] = { wrong, state, at: short(drawn) };
     for (const w of wrong) bad(`${key}: ${w}`, { state, at: short(drawn) });
