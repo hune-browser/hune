@@ -103,6 +103,18 @@ export async function checkPasswordsPage(
       20,
     );
 
+    // The globe of a site with no icon: in the text colour, so seen at night.
+    const globe = await content<string[]>(
+      m,
+      `const i = document.querySelector("#detail .fav img");
+       const c = i && getComputedStyle(i);
+       return c ? [c.fill, c.color, c.getPropertyValue("-moz-context-properties")] : [];`,
+    );
+    d.globe = globe;
+    if (globe[0] !== globe[1] || globe[2] !== "fill") {
+      fail("the globe of a site with no icon is not in the text colour", globe);
+    }
+
     await press(m, "Show");
     await sleep(1000);
     const denied = await content<string>(m, SHOWN);

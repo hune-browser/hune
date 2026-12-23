@@ -49,7 +49,15 @@ html.ui body.hp-page {
   overflow: hidden;
   color: var(--icon);
 }
-.hp-page .fav img { width: 16px; height: 16px; object-fit: contain; }
+.hp-page .fav img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  /* A site with no icon gets the browser's globe: drawn in the text colour,
+     not black, which the night hides. A site's own icon keeps its colours. */
+  -moz-context-properties: fill;
+  fill: currentColor;
+}
 .hp-page .fav svg.i { width: 14px; height: 14px; }
 .hp-page .fav.letter {
   background: color-mix(in oklab, var(--tint) 22%, transparent);
