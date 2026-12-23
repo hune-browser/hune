@@ -11,7 +11,7 @@
 "use strict";
 
 (async () => {
-  const { t, el, ibtn, icon, favicon, pageHead, searchField, open, pickFile, toast } =
+  const { t, el, ibtn, icon, favicon, pageHead, searchField, open, pickFile, toast, chromeWindow } =
     globalThis.HuneLibrary;
   const core = globalThis.HuneLibraryCore;
   const lang = globalThis.HuneI18n?.lang ?? "en";
@@ -56,34 +56,25 @@
   // the stub below has no effect in a release.
   const TEST_BUILD = true;
   const TEST_PREF = "hune.test.reauth";
-  const OS_AUTH_PREF = "signon.management.page.os-auth.enabled";
 
   async function osAuthenticate() {
+    // Bound first: a build where Gecko's service moved fails here, stub or not.
+    const service = Cc["@mozilla.org/security/osreauthenticator;1"]
+      .getService(Ci.nsIOSReauthenticator);
+    const ask = service.asyncReauthenticateUser.bind(service);
     // Test-only stub: "allow" or "deny" stands in for the Windows prompt.
     if (TEST_BUILD) {
       const stub = Services.prefs.getStringPref(TEST_PREF, "");
       if (stub) return stub === "allow";
     }
-    if (!Services.prefs.getBoolPref(OS_AUTH_PREF, true)) return true;
-    // A Windows account with no password has nothing to ask (as in Firefox).
-    // Any doubt, or an error here, still goes to the prompt.
-    try {
-      const { OSKeyStore } = ChromeUtils.importESModule(
-        "resource://gre/modules/OSKeyStore.sys.mjs",
-      );
-      if (typeof OSKeyStore.isBlankPW === "function" && (await OSKeyStore.isBlankPW())) {
-        return true;
-      }
-    } catch (_) {
-      // not available: ask
-    }
-    const store = Cc["@mozilla.org/security/oskeystore;1"].getService(Ci.nsIOSKeyStore);
-    await store.asyncReauthenticateUser(
+    // [confirmed, no Windows password to ask for, …]: a cancelled prompt
+    // resolves too, with false.
+    const [confirmed] = await ask(
       t("Confirm it is you to see or copy your passwords"),
       t("Passwords"),
-      window,
+      chromeWindow(),
     );
-    return true;
+    return confirmed === true;
   }
 
   const reauth = core.createReauth({
@@ -120,8 +111,8 @@
 
   /** The login itself, read when its password is needed. */
   async function login(guid) {
-    const logins = await Services.logins.getAllLogins();
-    return logins.find((l) => l.guid === guid) ?? null;
+    // By guid: reading them all decrypts them all (7 s for 2000).
+    return (await Services.logins.searchLoginsAsync({ guid }))[0] ?? null;
   }
 
   const day = (ms) =>
@@ -417,7 +408,7 @@
       ibtn("trash", "Delete", async () => {
         if (!confirm(t("Delete this saved password?"))) return;
         const l = await login(r.guid);
-        if (l) Services.logins.removeLogin(l);
+        if (l) await Services.logins.removeLoginAsync(l);
         selected = "";
         await refresh();
       }, "danger"),
@@ -514,7 +505,7 @@
           const next = old.clone();
           next.username = user.value;
           if (pass.value) next.password = pass.value;
-          Services.logins.modifyLogin(old, next);
+          await Services.logins.modifyLoginAsync(old, next);
         }
         pass.value = "";
         mode = "view";

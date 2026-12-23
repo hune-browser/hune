@@ -76,6 +76,7 @@ export const ALL_CHECKS = [
   "never-sleep-ring",
   "settings-dialogs",
   "password-lock",
+  "passwords-page",
   "sleeping-tabs",
   "spaces-locale",
   "site-panel-http",

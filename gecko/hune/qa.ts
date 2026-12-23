@@ -156,6 +156,9 @@
 //   password-lock  a primary password is offered; the saved passwords lock
 //               when the computer is left alone and open again with it; the
 //               files copied elsewhere stay locked (hune/qa-password-lock.ts).
+//   passwords-page  hune://passwords shows, edits and deletes a login once
+//               the sign-in is accepted, nothing when it is refused; Firefox's
+//               password sidebar asks too (hune/qa-passwords-page.ts).
 //   spaces-locale  hot language changes in two spaces keep every tab in its
 //               own space (v0.9 behaviour test, defect 4, hune/qa-spaces.ts).
 //   newtab-links five pages visited once each, with no bookmark, all show as
@@ -515,6 +518,7 @@ import { checkTabSleep } from "./qa-sleep.ts";
 import { checkNeverSleep, checkNeverSleepRing } from "./qa-never-sleep.ts";
 import { checkSettingsDialogs } from "./qa-settings-dialogs.ts";
 import { checkPasswordLock } from "./qa-password-lock.ts";
+import { checkPasswordsPage } from "./qa-passwords-page.ts";
 import { checkSleepingTabs } from "./qa-sleeping-tabs.ts";
 import {
   checkFoldersRc5,
@@ -913,6 +917,7 @@ async function main(): Promise<void> {
     await go("never-sleep-ring", (d, f) => checkNeverSleepRing(bin, d, f));
     await go("settings-dialogs", (d, f) => checkSettingsDialogs(bin, d, f));
     await go("password-lock", (d, f) => checkPasswordLock(bin, d, f));
+    await go("passwords-page", (d, f) => checkPasswordsPage(bin, d, f));
     await go("sleeping-tabs", (d, f) => checkSleepingTabs(bin, d, f));
     await go("folders-rc5", (d, f) => checkFoldersRc5(bin, d, f));
     await go("folder-kept", (d, f) => checkFolderStays(bin, d, f));

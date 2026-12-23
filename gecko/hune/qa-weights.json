@@ -165,6 +165,7 @@
   "never-sleep-ring": 80,
   "settings-dialogs": 40,
   "password-lock": 50,
+  "passwords-page": 30,
   "sleeping-tabs": 40,
   "tab-sleep": 32,
   "tabs-rc6": 31,
