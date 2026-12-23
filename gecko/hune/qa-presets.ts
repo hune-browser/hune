@@ -74,6 +74,7 @@ export const ALL_CHECKS = [
   "tab-sleep",
   "never-sleep",
   "never-sleep-ring",
+  "mods-two-windows",
   "sleeping-tabs",
   "spaces-locale",
   "site-panel-http",
@@ -230,7 +231,7 @@ export const PRESETS: Record<string, RegExp[]> = {
     /import|^onboarding|^engines-|^logo-plates$|tour|^bookmark-icons$|^favicons-auto$/,
   ],
   pages: [
-    /pages|^newtab|^routes$|^neterror$|^selects$|settings|history|^ext(ensions)?-|^test-page$|^translations-name$|^shortcuts$|bookmarks/,
+    /pages|^newtab|^routes$|^neterror$|^selects$|settings|history|^ext(ensions)?-|^test-page$|^translations-name$|^shortcuts$|bookmarks|^mods-/,
   ],
   urlbar: [
     /urlbar|address|site-panel|star-panel|^reload-place$|^launcher-search$/,

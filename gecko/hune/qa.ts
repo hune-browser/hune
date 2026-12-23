@@ -149,6 +149,8 @@
 //               entry survive a restart (#223, hune/qa-never-sleep.ts).
 //   never-sleep-ring  the dot of a marked tab has no box around it on the
 //               selected row, day and night, 100, 175 and 200 % (#251).
+//   mods-two-windows  a mod turned off stays off when a window opened before
+//               closes, and after a restart (#350, hune/qa-mods.ts).
 //   spaces-locale  hot language changes in two spaces keep every tab in its
 //               own space (v0.9 behaviour test, defect 4, hune/qa-spaces.ts).
 //   newtab-links five pages visited once each, with no bookmark, all show as
@@ -507,6 +509,7 @@ import { checkFolders } from "./qa-folders.ts";
 import { checkTabSleep } from "./qa-sleep.ts";
 import { checkNeverSleep, checkNeverSleepRing } from "./qa-never-sleep.ts";
 import { checkSleepingTabs } from "./qa-sleeping-tabs.ts";
+import { checkModsTwoWindows } from "./qa-mods.ts";
 import {
   checkFoldersRc5,
   checkLauncherSearch,
@@ -623,6 +626,7 @@ export * from "./qa-folders.ts";
 export * from "./qa-sleep.ts";
 export * from "./qa-never-sleep.ts";
 export * from "./qa-sleeping-tabs.ts";
+export * from "./qa-mods.ts";
 export * from "./qa-rc5tabs.ts";
 export * from "./qa-rc6sidebar.ts";
 export * from "./qa-spaces.ts";
@@ -901,6 +905,7 @@ async function main(): Promise<void> {
     await go("folders", (d, f) => checkFolders(bin, d, f));
     await go("tab-sleep", (d, f) => checkTabSleep(bin, d, f));
     await go("never-sleep", (d, f) => checkNeverSleep(bin, d, f));
+    await go("mods-two-windows", (d, f) => checkModsTwoWindows(bin, d, f));
     await go("never-sleep-ring", (d, f) => checkNeverSleepRing(bin, d, f));
     await go("sleeping-tabs", (d, f) => checkSleepingTabs(bin, d, f));
     await go("folders-rc5", (d, f) => checkFoldersRc5(bin, d, f));
