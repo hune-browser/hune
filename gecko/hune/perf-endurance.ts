@@ -20,7 +20,7 @@
 //       [--exe firefox=<firefox.exe>] [--minutes 30] [--every 3]
 //       [--idle 10] [--tabs 10] [--warmup 3] [--quick] [--out <dir>]
 //       [--prefs <json or prefs .js file, for every browser>] [--only hune,firefox]
-//       [--spaces off] [--also <json over --prefs>] [--drop-css <json list>]
+//       [--spaces off] [--also <json over --prefs>] [--drop-css <text||text>]
 //
 // Pages are served by this script on 127.0.0.1 and localhost (two sites, so
 // two content processes at least); nothing reaches the network. Method and
@@ -849,8 +849,9 @@ async function main(): Promise<number> {
     cap: Number(arg("--tabs", "10")),
     // off: no second space, so Hune runs the very scenario Firefox runs.
     spaces: arg("--spaces", "on") !== "off",
-    // A JSON list: style rules of the window holding one of these are deleted.
-    dropCss: JSON.parse(arg("--drop-css", "[]")) as string[],
+    // Style rules of the window holding one of these are deleted; several
+    // separated by "||" (no JSON: quotes do not survive the workflow's shell).
+    dropCss: arg("--drop-css", "").split("||").filter(Boolean),
     // --also: a JSON object applied over --prefs (a prefs file with one changed).
     prefs: { ...prefsArg(arg("--prefs", "")), ...prefsArg(arg("--also", "")) },
   };
