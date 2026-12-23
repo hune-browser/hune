@@ -84,6 +84,7 @@ export const ALL_CHECKS = [
   "password-lock",
   "passwords-page",
   "mods-two-windows",
+  "space-delete-data",
   "sleeping-tabs",
   "pages-awake",
   "spaces-locale",

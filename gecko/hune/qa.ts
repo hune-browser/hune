@@ -196,6 +196,9 @@
 //               password sidebar asks too (hune/qa-passwords-page.ts).
 //   mods-two-windows  a mod turned off stays off with a window opened before,
 //               and after a quit and a restart (#350, hune/qa-mods.ts).
+//   space-delete-data  deleting a space says its cookies and site data are
+//               kept, and erases them only with a box ticked by hand (#100,
+//               hune/qa-space-delete.ts).
 //   spaces-locale  hot language changes in two spaces keep every tab in its
 //               own space (v0.9 behaviour test, defect 4, hune/qa-spaces.ts).
 //   spaces-windows  closing one of two windows moves its tabs, each in its
@@ -647,6 +650,7 @@ import { checkPasswordsPage } from "./qa-passwords-page.ts";
 import { checkSleepingTabs } from "./qa-sleeping-tabs.ts";
 import { checkPagesAwake } from "./qa-pages-awake.ts";
 import { checkModsTwoWindows } from "./qa-mods.ts";
+import { checkSpaceDeleteData } from "./qa-space-delete.ts";
 import {
   checkFoldersRc5,
   checkLauncherSearch,
@@ -800,6 +804,7 @@ export * from "./qa-never-sleep.ts";
 export * from "./qa-sleeping-tabs.ts";
 export * from "./qa-pages-awake.ts";
 export * from "./qa-mods.ts";
+export * from "./qa-space-delete.ts";
 export * from "./qa-rc5tabs.ts";
 export * from "./qa-rc6sidebar.ts";
 export * from "./qa-spaces.ts";
@@ -1114,6 +1119,7 @@ async function main(): Promise<void> {
     await go("tab-sleep", (d, f) => checkTabSleep(bin, d, f));
     await go("never-sleep", (d, f) => checkNeverSleep(bin, d, f));
     await go("mods-two-windows", (d, f) => checkModsTwoWindows(bin, d, f));
+    await go("space-delete-data", (d, f) => checkSpaceDeleteData(bin, d, f));
     await go("never-sleep-ring", (d, f) => checkNeverSleepRing(bin, d, f));
     await go("settings-dialogs", (d, f) => checkSettingsDialogs(bin, d, f));
     await go("password-lock", (d, f) => checkPasswordLock(bin, d, f));

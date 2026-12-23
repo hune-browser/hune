@@ -552,21 +552,46 @@ export default class HuneSpaces extends NoraComponentBase {
       renameSpace(id, result.name);
       saveLook(id, result.look);
     };
-    // Deleting a space closes its tabs: asked first.
+    // Deleting a space closes its tabs: asked first. Its cookies and site
+    // data stay, unless its box is ticked: offered only when the space has a
+    // container that no other space uses.
     const deleteCurrent = () => {
       const id = selectedWorkspaceID();
       const service = ctx();
       const current = spaces().find((s) => s.id === id);
       if (!id || !service || !current || spaces().length < 2) return;
-      const ok = Services.prompt.confirm(
-        window as unknown as mozIDOMWindowProxy,
-        tr("Delete this space?"),
-        tr("The space {name} and its tabs will be closed.").replace(
-          "{name}",
-          current.name,
-        ),
+      const userContextId = containerOfSpace(id);
+      const own = userContextId > 0 &&
+        !spaces().some((s) =>
+          s.id !== id && containerOfSpace(s.id) === userContextId
+        );
+      const win = window as unknown as mozIDOMWindowProxy;
+      const title = tr("Delete this space?");
+      const text = tr("The space {name} and its tabs will be closed.").replace(
+        "{name}",
+        current.name,
+      ) + " " + tr(
+        own
+          ? "Its cookies and site data are kept unless you tick the box."
+          : "Its cookies and site data are kept.",
       );
-      if (ok) service.deleteWorkspace(id);
+      const erase = { value: false };
+      const ok = own
+        ? Services.prompt.confirmCheck(
+          win,
+          title,
+          text,
+          tr("Also erase its cookies and site data"),
+          erase,
+        )
+        : Services.prompt.confirm(win, title, text);
+      if (!ok) return;
+      service.deleteWorkspace(id);
+      if (erase.value) {
+        Services.clearData.deleteDataFromOriginAttributesPattern({
+          userContextId,
+        });
+      }
     };
     // Settings asks for a space's look through the window (detail: a space
     // id, or nothing for the current one): the same card (RC6, B4).
