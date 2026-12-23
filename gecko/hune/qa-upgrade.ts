@@ -512,11 +512,21 @@ function tempDir(prefix: string): string {
   return dir;
 }
 
-function removeMade(): void {
+/** Removes them; a file still held by a quitting process gets 10 s. */
+async function removeMade(): Promise<void> {
   for (const dir of made.splice(0)) {
-    try {
-      Deno.removeSync(dir, { recursive: true });
-    } catch { /* still held by a process that is quitting */ }
+    for (let i = 0;; i++) {
+      try {
+        Deno.removeSync(dir, { recursive: true });
+        break;
+      } catch (e) {
+        if (i === 10) {
+          console.warn(`[upgrade] left behind: ${dir} (${e})`);
+          break;
+        }
+        await sleep(1000);
+      }
+    }
   }
 }
 
@@ -569,6 +579,16 @@ export async function upgradeFull(
         await quit(s);
       }
       console.log(`[upgrade] ${stage}: read`);
+      if (i === 0) {
+        // A value equal to the default would prove nothing.
+        const kept = reads[0].profile.userPrefs as Json;
+        report(
+          f,
+          "harness: a setting is not away from its default",
+          Object.keys(S.SETTINGS).filter((n) => !(n in kept))
+            .map((n) => ({ item: n })),
+        );
+      }
       if (i === 1) d.ownLosses = losses(reads[0], reads[1]);
       if (i > 1) {
         report(f, stage, [
@@ -695,13 +715,22 @@ export async function upgradeLayouts(
 
 const LATEST = "https://github.com/hune-browser/hune/releases/latest/download";
 
+let previous: Promise<{ version: string; dir: string }> | undefined;
+
 /**
  * The previous release's folder: `--old`, or the latest published release,
- * its zip checked against the manifest signed with Hune's release key.
+ * downloaded once per run and removed when it ends.
  */
 async function previousRelease(d: Json): Promise<string> {
   const given = arg("--old", "");
   if (given) return path.resolve(given);
+  const { version, dir } = await (previous ??= download());
+  d.previous = version;
+  return dir;
+}
+
+/** The latest release, its zip checked against the manifest Hune signed. */
+async function download(): Promise<{ version: string; dir: string }> {
   const get = async (name: string) => {
     const res = await fetch(`${LATEST}/${name}`);
     if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`);
@@ -721,7 +750,12 @@ async function previousRelease(d: Json): Promise<string> {
   const data = await get(zip.name);
   const sha256 = encodeHex(await crypto.subtle.digest("SHA-256", data));
   if (sha256 !== zip.sha256) throw new Error(`${zip.name}: wrong SHA-256`);
-  const dir = tempDir("hune-qa-previous-");
+  const dir = Deno.makeTempDirSync({ prefix: "hune-qa-previous-" });
+  addEventListener("unload", () => {
+    try {
+      Deno.removeSync(dir, { recursive: true });
+    } catch { /* no longer needed, and the run is over */ }
+  });
   const file = path.join(dir, zip.name);
   Deno.writeFileSync(file, data);
   const tar = path.join(
@@ -733,8 +767,7 @@ async function previousRelease(d: Json): Promise<string> {
     .output();
   if (!out.success) throw new Error(`${zip.name} did not unpack`);
   Deno.removeSync(file);
-  d.previous = release.version;
-  return path.join(dir, "Hune");
+  return { version: release.version, dir: path.join(dir, "Hune") };
 }
 
 export async function checkUpgrade(
@@ -746,7 +779,7 @@ export async function checkUpgrade(
   try {
     await upgradeFull(await previousRelease(d), bin, d, f);
   } finally {
-    removeMade();
+    await removeMade();
   }
 }
 
@@ -761,6 +794,6 @@ export async function checkUpgradeVariants(
     await upgradePrimary(old, bin, d, f);
     await upgradeLayouts(old, bin, d, f);
   } finally {
-    removeMade();
+    await removeMade();
   }
 }
