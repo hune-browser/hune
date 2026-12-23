@@ -65,7 +65,10 @@ async function shot(m: M, name: string): Promise<void> {
       path.join(OUT, "shots", `${name}.png`),
       await m.takeScreenshot({ full: false }),
     );
-  } catch { /* a shot is evidence, not the check */ }
+  } catch (e) {
+    // A shot is evidence, not the check: said, not failed.
+    console.warn(`[qa] shot ${name} not written: ${e}`);
+  }
 }
 
 async function withHune(
@@ -819,6 +822,15 @@ export async function checkBookmarkIcons(
       );
       d.marks = marks;
       await shot(m, "bookmark-icons-night");
+      await run(
+        m,
+        `return (async () => {
+           Services.prefs.setStringPref("hune.theme.mode", "day");
+           await new Promise((r) => setTimeout(r, 1200));
+           return true;
+         })();`,
+      );
+      await shot(m, "bookmark-icons-day");
       const bad = (what: string, where: string) =>
         f.push(
           finding(
