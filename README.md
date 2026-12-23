@@ -36,30 +36,6 @@ downloaded.
 - Linux builds for development and is not supported. macOS is not set up.
 - Known gaps are listed in [`gecko/HANDOFF.md`](gecko/HANDOFF.md).
 
-## What it looks like
-
-<p align="center"><img src="docs/media/tour.gif" alt="A new tab and an address typed in, a tab dragged onto another to make a folder that is named, folded and unfolded, then a switch to another space and back" width="860"></p>
-
-**A day of tabs.** Tabs run down the side. Group them in a folder, fold it and its tabs sleep, switch space.
-
-<p align="center"><img src="docs/media/spaces.gif" alt="The space menu opens the space card, five colours are picked in turn, then saved, and the sidebar and window frame take the colour" width="860"></p>
-
-**Spaces and colour.** Each space has its own icon and colour; the sidebar and the window frame follow it.
-
-<p align="center"><img src="docs/media/compact.gif" alt="The sidebar edge dragged in to fold the tab list to icons only and out again, then the sidebar hidden and shown again from the left edge of the window" width="860"></p>
-
-**Compact modes.** Fold the tab list to icons, or hide everything and let the page take the window (Ctrl+B).
-
-<p align="center"><img src="docs/media/panel.gif" alt="The shield in the address bar opens the site panel, and the tracking protection switch is turned off then on" width="860"></p>
-
-**Site panel.** The shield shows the connection and what was blocked, and holds the switch for this site.
-
-<p align="center"><img src="docs/media/theme.gif" alt="In Settings, Day or night is set to Night, then back to Day, and the whole window follows" width="860"></p>
-
-**Day and night.** Light sand by day, a dark desert by night, or follow Windows.
-
-<sub>These clips were recorded from the real browser on the project's Windows test run (<code>gecko/hune/qa-video.ts</code>). The pages inside them are test pages written for the run.</sub>
-
 ## Features
 
 The full list is in [`gecko/FEATURES.md`](gecko/FEATURES.md).

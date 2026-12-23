@@ -9,35 +9,46 @@ GitHub release and the site's release notes are made from the same text.
 
 Hune 1.0.4 brings a tidier design, a site tools button, a primary password, more of your old browser when you import, faster waking of sleeping tabs, and many fixes.
 
-note: added: Site tools: one button by the address for the link, screenshots, bookmarks, extensions and permissions. (#108)
-note: added: Primary password: offered in the welcome tour and passwords page. Saved passwords lock after 15 minutes idle or on sleep. (#104)
-note: added: Import from Chrome, Edge, Brave, Vivaldi and Opera can now bring your open tabs, pinned tabs and tab groups. (#171)
-note: added: Translate page is now in the main menu and in the page's right-click menu. (#101)
-note: changed: Hune now asks before downloading an update, and says when it fixes security problems. Automatic downloads can be turned on in Settings. (#132)
-note: changed: Import brings more of your sign-ins, from Zen, Firefox, LibreWolf, Waterfox and Chromium browsers. Those a browser locks to itself, as recent Chrome does, stay behind. (#174)
-note: changed: New spaces share your sign-ins by default. When a space keeps its own and you are signed in from another one, Hune offers to open the page there. (#315)
-note: changed: The tab, link and page right-click menus are shorter and grouped. Tab menu entries you miss can be turned back on in Settings. (#104)
-note: changed: Slimmer top bar, optional bookmarks bar. With the address in the sidebar, bookmarks move up. (#104)
-note: changed: Dialogs, panels, notices, find, error pages, video and PDF now match Hune. Confirmations show at the page's bottom. (#104)
-note: changed: Hune's pages can undo removals, and empty lists say what to do. (#104)
-note: changed: Sidebar and spaces: unread counts on icons, easier tab buttons, the space's name when you switch, and a compact sidebar that leaves when you press Escape or click the page. (#104)
-note: changed: Shortcuts for History, Bookmarks and Downloads open Hune's own pages. The old side panels can be turned back on in Settings. (#281)
-note: changed: Closing one of two windows now moves its tabs into the window that stays. (#303)
-note: changed: Waking a sleeping tab and loading pages are faster, for a little more memory. (#203)
-note: changed: Hune now runs a fully optimized build of its engine, Firefox 162.0.1. (#173)
-note: fixed: A slow memory leak when closing tabs is fixed. (#203)
-note: fixed: The passwords page shows, copies, edits, deletes and exports again, and the primary password can be changed. (#104)
-note: fixed: "Site access" now shows for more extensions and applies at once. (#328)
-note: fixed: Buttons, the address bar and bookmarks no longer overlap when the sidebar shows icons only or is compact. (#121)
-note: fixed: Pop-up windows open without the sidebar, and drop-down lists on web pages keep the page's colours. (#134)
-note: fixed: Extensions you allow in private windows now show there. (#201)
-note: fixed: Importing history from a Chromium browser no longer misses the most recent visits. (#76)
-note: fixed: Uploads could arrive empty on some sites when certain extensions were installed. This is fixed. (#338)
-note: fixed: The full screen message now fades and slides in. (#136)
-note: fixed: PDF and web page files now have their own icons in File Explorer. (#153)
-note: fixed: Some site icons, extension icons, the sidebar's glow and the Ctrl+T suggestions now display correctly. (#159)
+### Fixed
 
-Also in this release: deleting a space can now erase its cookies and site data (#356), and the hidden top bar mode is gone, a profile that had it gets the reduced bar (#121).
+- A slow memory leak when closing tabs is fixed. (#203)
+- The passwords page shows, copies, edits, deletes and exports again, and the primary password can be changed. (#104)
+- "Site access" now shows for more extensions and applies at once. (#328)
+- Buttons, the address bar and bookmarks no longer overlap when the sidebar shows icons only or is compact. (#121)
+- Pop-up windows open without the sidebar, and drop-down lists on web pages keep the page's colours. (#134)
+- Extensions you allow in private windows now show there. (#201)
+- Importing history from a Chromium browser no longer misses the most recent visits. (#76)
+- Uploads could arrive empty on some sites when certain extensions were installed. This is fixed. (#338)
+- The full screen message now fades and slides in. (#136)
+- PDF and web page files now have their own icons in File Explorer, on a fresh install or after running the installer; an update from inside Hune does not change them yet. (#153)
+- Some site icons, extension icons, the sidebar's glow and the Ctrl+T suggestions now display correctly. (#159)
+
+### Added
+
+- Site tools: one button by the address for the link, screenshots, bookmarks, extensions and permissions. (#108)
+- Primary password: offered in the welcome tour and passwords page. Saved passwords lock after 15 minutes idle or on sleep. (#104)
+- Import from Chrome, Edge, Brave, Vivaldi and Opera can now bring your open tabs, pinned tabs and tab groups. (#171)
+- Translate page is now in the main menu and in the page's right-click menu. (#101)
+- Deleting a space can now erase its cookies and site data. (#356)
+
+### Changed
+
+- Hune now asks before downloading an update, and says when it fixes security problems. Automatic downloads can be turned on in Settings. (#132)
+- Import brings more of your sign-ins, from Zen, Firefox, LibreWolf, Waterfox and Chromium browsers. Those a browser locks to itself, as recent Chrome does, stay behind. (#174)
+- New spaces share your sign-ins by default. When a space keeps its own and you are signed in from another one, Hune offers to open the page there. (#315)
+- The tab, link and page right-click menus are shorter and grouped. Tab menu entries you miss can be turned back on in Settings. (#104)
+- Slimmer top bar, optional bookmarks bar. With the address in the sidebar, bookmarks move up. (#104)
+- Dialogs, panels, notices, find, error pages, video and PDF now match Hune. Confirmations show at the page's bottom. (#104)
+- Hune's pages can undo removals, and empty lists say what to do. (#104)
+- Sidebar and spaces: unread counts on icons, easier tab buttons, the space's name when you switch, and a compact sidebar that leaves when you press Escape or click the page. (#104)
+- Shortcuts for History, Bookmarks and Downloads open Hune's own pages. The old side panels can be turned back on in Settings. (#281)
+- Closing one of two windows now moves its tabs into the window that stays. (#303)
+- Waking a sleeping tab and loading pages are faster, for a little more memory. (#203)
+- Hune now runs a fully optimized build of its engine, Firefox 162.0.1. (#173)
+
+### Removed
+
+- The hidden top bar mode; a profile that had it gets the reduced bar. (#121)
 
 ### Engine and security
 
@@ -107,17 +118,25 @@ Also in this release: deleting a space can now erase its cookies and site data (
 
 Hune 1.0.3 brings the Firefox 162.0.1 security update, a cleaner start-up, faster opening with many sleeping tabs, tabs that fall asleep only when Settings says so, and a warning about an interface size that looks wrong.
 
-note: security: Hune's engine moves to Firefox 162.0.1, which fixes a high-severity security flaw that a web page could trigger. (#173)
-note: fixed: Tabs fall asleep only after the delay set in Settings. Before, other tabs could fall asleep after about a minute when memory ran low. The memory rule and its setting are gone. (#259)
-note: fixed: In the icons-only sidebar, the tab in front shows the same small close mark in its corner as the other tabs, not a big x. (#250)
-note: fixed: With the sidebar set to icons only, Hune no longer opens with the wide sidebar for a moment before shrinking it to icons at start-up. (#260)
-note: fixed: In full compact mode, after restarting Hune the address bar no longer starts on top of the Reload button: Back, Forward and Reload stay visible in front of it. (#258)
-note: fixed: On a new profile, tracking protection no longer shows Standard for the first seconds. Strict applies from the first window, and a Standard you chose yourself is kept. (#188)
-note: fixed: In the icons-only sidebar, the small Never sleep dot on the selected tab no longer sits on a box of another colour, by day and by night. (#251)
-note: fixed: Opening Hune with many sleeping tabs is much faster and lighter: sleeping tabs no longer start a process each. In a test with 150 sleeping tabs, start-up took 1.4 s and 0.6 GB instead of 6.7 s and 3.9 GB. (#203)
-note: changed: Interface size now says that a fixed size ignores the Windows scale, and Settings warns when that size, with the default zoom, would make the interface too small or too big. (#261)
-note: changed: What's new now opens by itself right after Hune updates itself, even on an older profile. It starts with updates from 1.0.3 on. (#252)
-note: changed: Each release now carries its notes in every interface language, so What's new and the update notes appear in your language, not in English. (#249)
+### Security
+
+- Hune's engine moves to Firefox 162.0.1, which fixes a high-severity security flaw that a web page could trigger. (#173)
+
+### Fixed
+
+- Tabs fall asleep only after the delay set in Settings. Before, other tabs could fall asleep after about a minute when memory ran low. The memory rule and its setting are gone. (#259)
+- In the icons-only sidebar, the tab in front shows the same small close mark in its corner as the other tabs, not a big x. (#250)
+- With the sidebar set to icons only, Hune no longer opens with the wide sidebar for a moment before shrinking it to icons at start-up. (#260)
+- In full compact mode, after restarting Hune the address bar no longer starts on top of the Reload button: Back, Forward and Reload stay visible in front of it. (#258)
+- On a new profile, tracking protection no longer shows Standard for the first seconds. Strict applies from the first window, and a Standard you chose yourself is kept. (#188)
+- In the icons-only sidebar, the small Never sleep dot on the selected tab no longer sits on a box of another colour, by day and by night. (#251)
+- Opening Hune with many sleeping tabs is much faster and lighter: sleeping tabs no longer start a process each. In a test with 150 sleeping tabs, start-up took 1.4 s and 0.6 GB instead of 6.7 s and 3.9 GB. (#203)
+
+### Changed
+
+- Interface size now says that a fixed size ignores the Windows scale, and Settings warns when that size, with the default zoom, would make the interface too small or too big. (#261)
+- What's new now opens by itself right after Hune updates itself, even on an older profile. It starts with updates from 1.0.3 on. (#252)
+- Each release now carries its notes in every interface language, so What's new and the update notes appear in your language, not in English. (#249)
 
 Built on Firefox 162.0.1 (was 162.0), with its security fixes: https://www.mozilla.org/security/known-vulnerabilities/firefox/
 
