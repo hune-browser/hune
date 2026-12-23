@@ -565,7 +565,7 @@ pref("hune.import.arcTabs", "[]");
 pref("hune.import.arcSalt", "");
 // The containers an import made for spaces with their own cookies (#332), as
 // JSON: "<browser>/<profile folder>/<its container>" to Hune's container, so
-// that importing the same profile again fills the same ones. No site, no
+// that importing the same profile again finds the same ones. No site, no
 // account.
 pref("hune.import.containers", "{}");
 // A browser key (firefox, zen, chrome...) shown as the default browser in the

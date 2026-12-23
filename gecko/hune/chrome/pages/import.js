@@ -771,7 +771,8 @@
   }
 
   // Cookies into Hune's default container, or `jar`; partitioned ones in
-  // their partition; returns how many the cookie service took.
+  // their partition; one Hune already has stays as it is, newer than the
+  // profile's. Returns how many the cookie service took.
   function addCookies(list, jar = 0) {
     let count = 0;
     for (const c of list) {
@@ -780,6 +781,7 @@
         ...(c.partitionKey ? { partitionKey: c.partitionKey } : {}),
       };
       try {
+        if (Services.cookies.cookieExists(c.host, c.path, c.name, oa)) continue;
         const cv = Services.cookies.add(
           c.host, c.path, c.name, c.value, c.secure, c.httpOnly, c.session,
           c.expiry, oa, c.sameSite, c.schemeMap, !!c.partitioned,
@@ -879,8 +881,14 @@
       stores.push({ ...where, ...j, data, site: siteOf(new URL(where.origin).hostname), last: await mtime(data) });
     }
     const entries = [
-      ...cookies.map((c) => ({ site: siteOf(c.host), jar: c.jar, partitioned: c.partitioned, last: c.last })),
-      ...stores.map((s) => ({ site: s.site, jar: s.jar, last: s.last })),
+      ...cookies.map((c) => ({
+        site: siteOf(c.host),
+        jar: c.jar,
+        partitioned: c.partitioned,
+        last: c.last,
+        httpOnly: c.httpOnly,
+      })),
+      ...stores.map((s) => ({ site: s.site, jar: s.jar, last: s.last, storage: true })),
     ];
     const chosen = core.chooseJars(entries);
     // Without them, the sign-ins of the default container still come in.
@@ -955,10 +963,14 @@
     } finally {
       await db.close();
     }
+    // Read once for every jar: reading wipes the bytes.
     const items = [];
     for (const r of rows) {
       try {
-        items.push([col(r, "key"), core.storageValue(col(r, "value"), col(r, "compression_type", 0))]);
+        items.push([
+          col(r, "key"),
+          core.storageValue(col(r, "value"), col(r, "compression_type", 0), col(r, "conversion_type", 1)),
+        ]);
       } catch (_) {
         // An unreadable value is skipped, never logged.
       }
@@ -968,8 +980,10 @@
   }
 
   // [key, value] pairs into the local storage of an origin, in a cookie jar.
-  // The storage service takes a value only from a document of the origin: an
-  // empty one, in a windowless browser, loads nothing from the site.
+  // An origin Hune already holds data for keeps it: it is newer, and two
+  // halves of a site's state do not mix. The storage service takes a value
+  // only from a document of the origin: an empty one, in a windowless
+  // browser, loads nothing from the site.
   function storeInto(origin, jar, items) {
     const principal = Services.scriptSecurityManager.createContentPrincipal(
       Services.io.newURI(origin),
@@ -979,6 +993,7 @@
     try {
       browser.docShell.createAboutBlankDocumentViewer(principal, principal);
       const storage = browser.document.defaultView.localStorage;
+      if (storage.length) return;
       for (const [key, value] of items) {
         try {
           storage.setItem(key, value);
@@ -993,6 +1008,7 @@
 
   // Cookie exceptions and storage access grants (core.isSigninPermission)
   // that have not expired, where `homes` says their site's container goes.
+  // One the user already decided in Hune stays.
   async function permissionsInto(copy, homes, now) {
     if (!(await exists(copy))) return;
     let rows;
@@ -1021,6 +1037,7 @@
             source.URI,
             jar ? { userContextId: jar } : {},
           );
+          if (P.getPermissionObject(principal, type, true)) continue;
           P.addFromPrincipal(principal, type, col(r, "permission"), expireType, expireTime);
         }
       } catch (_) {
@@ -1197,12 +1214,10 @@
     return null;
   }
 
-  // Chromium's cookie cipher (a constant, not a word of the interface).
-  const GCM = "AES-GCM";
-
   // The key a Chromium browser encrypts its "v10" cookies with: in Local
   // State, protected by Windows for this user (DPAPI), the key Firefox's
-  // own migrator opens for Chromium passwords. Never logged.
+  // own migrator opens for Chromium passwords. Never logged; its bytes are
+  // wiped once imported.
   async function chromiumKey(userDataDir) {
     const state = await IOUtils.readJSON(PathUtils.join(userDataDir, "Local State")).catch(() => null);
     const b64 = state?.os_crypt?.encrypted_key;
@@ -1212,8 +1227,7 @@
     const { OSCrypto } = load("resource://gre/modules/OSCrypto_win.sys.mjs");
     const os = new OSCrypto();
     try {
-      const bytes = os.decryptData(raw.slice(5), null, "bytes");
-      return await crypto.subtle.importKey("raw", new Uint8Array(bytes), GCM, false, ["decrypt"]);
+      return await core.chromiumAesKey(os.decryptData(raw.slice(5), null, "bytes"));
     } catch (_) {
       return null;
     } finally {
@@ -1265,13 +1279,7 @@
             continue;
           }
           try {
-            const plain = new Uint8Array(await crypto.subtle.decrypt(
-              { name: GCM, iv: bytes.subarray(3, 15) },
-              key,
-              bytes.subarray(15),
-            ));
-            // From database version 24 on, the value follows a SHA-256 of its host.
-            value = new TextDecoder().decode(version >= 24 ? plain.subarray(32) : plain);
+            value = await core.chromiumCookieValue(bytes, key, version);
           } catch (_) {
             left++;
             continue;
@@ -1298,13 +1306,20 @@
   }
 
   // A Chromium profile's local storage (#333), read in memory from its LevelDB
-  // folder; a store that cannot be read is left out. Never logged.
+  // folder; a store that cannot be read is left out. Never logged; the bytes
+  // are wiped.
   async function chromiumStorage(profileDir) {
     const dir = PathUtils.join(profileDir, "Local Storage", "leveldb");
+    const files = [];
+    let store = new Map();
     try {
       const { chromiumLocalStorage, readLevelDB } = load("resource://hune-modules/HuneLevelDB.mjs");
       const names = (await IOUtils.getChildren(dir).catch(() => [])).map((p) => PathUtils.filename(p));
-      const store = await readLevelDB(names, (n) => IOUtils.read(PathUtils.join(dir, n)).catch(() => null));
+      store = await readLevelDB(names, async (n) => {
+        const bytes = await IOUtils.read(PathUtils.join(dir, n)).catch(() => null);
+        if (bytes) files.push(bytes);
+        return bytes;
+      });
       for (const [origin, items] of chromiumLocalStorage(store)) {
         storeInto(origin, 0, items);
         // One site at a time: the import page keeps moving.
@@ -1312,6 +1327,9 @@
       }
     } catch (e) {
       console.error("[HuneImport] local storage", e?.name ?? "error");
+    } finally {
+      // A value from a compressed block is a copy of its own.
+      for (const bytes of [...files, ...store.values()]) bytes.fill(0);
     }
   }
 
