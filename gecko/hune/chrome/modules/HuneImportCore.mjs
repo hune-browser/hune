@@ -1620,6 +1620,230 @@ export function arcBookmarksSkipped(sourceKey, kinds) {
   return sourceKey === "arc" && skippedForSpaces(sourceKey, kinds) === "bookmarks";
 }
 
+// ---------------------------------------------------------------------------
+// Sign-ins of a Firefox-family profile (#174): cookies of every container,
+// session cookies kept by the session file, partitioned cookies, local
+// storage and the grants that let an embedded site use its sign-in.
+
+/**
+ * The container of stored origin attributes (a cookie's, an origin's), and
+ * its partition: { jar, partitionKey }, or null for attributes Hune never
+ * holds (a private window's, first-party isolation's).
+ *
+ * @param {{ userContextId?: number, partitionKey?: string, privateBrowsingId?: number,
+ *   firstPartyDomain?: string, geckoViewSessionContextId?: string }} oa
+ */
+export function storedJar(oa) {
+  if (!oa || typeof oa !== "object") return null;
+  if (oa.privateBrowsingId || oa.firstPartyDomain || oa.geckoViewSessionContextId) return null;
+  const jar = Number(oa.userContextId ?? 0);
+  if (!Number.isInteger(jar) || jar < 0) return null;
+  return { jar, partitionKey: String(oa.partitionKey ?? "") };
+}
+
+/**
+ * The container each site's sign-in comes from. Hune opens imported tabs
+ * and spaces in the default container, so a sign-in kept in a container (a
+ * Zen space's own) is brought into it. One container per site, so two
+ * accounts of one site are never mixed: the default container when it holds
+ * the site (a cookie that is not partitioned, or local storage), else the
+ * container that used the site last. A visit without an account leaves only
+ * cookies the page can read (a preference, a counter): the default container
+ * then gives way to one with an HttpOnly cookie, as sign-ins are kept. A
+ * site seen only as an embed (partitioned) keeps the default container.
+ *
+ * @param {Array<{ site: string, jar: number, partitioned?: boolean, last?: number,
+ *   httpOnly?: boolean, storage?: boolean }>} entries
+ * @returns {Map<string, number>}
+ */
+export function chooseJars(entries) {
+  const seen = new Map();
+  for (const e of entries) {
+    if (e.partitioned) continue;
+    let jars = seen.get(e.site);
+    if (!jars) seen.set(e.site, jars = new Map());
+    const jar = jars.get(e.jar) ?? { last: -Infinity, httpOnly: false, storage: false };
+    jar.last = Math.max(jar.last, Number(e.last) || 0);
+    jar.httpOnly ||= !!e.httpOnly;
+    jar.storage ||= !!e.storage;
+    jars.set(e.jar, jar);
+  }
+  const out = new Map();
+  for (const [site, jars] of seen) {
+    let list = [...jars];
+    const own = jars.get(0);
+    const signedIn = list.filter(([, j]) => j.httpOnly);
+    if (own && (own.httpOnly || own.storage || !signedIn.length)) {
+      out.set(site, 0);
+      continue;
+    }
+    if (own) list = signedIn;
+    list.sort(([a, x], [b, y]) => y.last - x.last || a - b);
+    out.set(site, list[0][0]);
+  }
+  return out;
+}
+
+/** Whether an entry of `site` held in container `jar` comes in (chooseJars). */
+export function jarKept(chosen, site, jar) {
+  return (chosen.get(site) ?? 0) === jar;
+}
+
+/** A time in milliseconds, from microseconds (PRTime) or milliseconds. */
+export function toMs(t) {
+  const n = Number(t) || 0;
+  return n > 1e14 ? Math.floor(n / 1000) : n;
+}
+
+/**
+ * The origin of a folder of storage/default: "https+++example.com+8080^…"
+ * gives { origin: "https://example.com:8080", suffix: "^…" }; null for
+ * anything but a web origin (files, extensions, IPv6).
+ */
+export function storageOrigin(name) {
+  const at = name.indexOf("^");
+  const base = at < 0 ? name : name.slice(0, at);
+  const suffix = at < 0 ? "" : name.slice(at);
+  const m = /^(https?)\+\+\+([a-z0-9.-]+)(?:\+(\d+))?$/i.exec(base);
+  if (!m) return null;
+  return { origin: `${m[1]}://${m[2]}${m[3] ? `:${m[3]}` : ""}`, suffix };
+}
+
+/** Raw Snappy (no framing), as local storage compresses its values. */
+export function snappyUncompress(src) {
+  let pos = 0;
+  let length = 0;
+  for (let shift = 0;; shift += 7) {
+    if (pos >= src.length || shift > 28) throw new Error("bad snappy length");
+    const b = src[pos++];
+    length |= (b & 0x7f) << shift;
+    if (!(b & 0x80)) break;
+  }
+  const out = new Uint8Array(length);
+  let o = 0;
+  while (pos < src.length) {
+    const tag = src[pos++];
+    let len;
+    let offset;
+    if ((tag & 3) === 0) {
+      len = tag >> 2;
+      if (len >= 60) {
+        const bytes = len - 59;
+        len = 0;
+        for (let i = 0; i < bytes; i++) len |= src[pos++] << (8 * i);
+      }
+      len += 1;
+      if (pos + len > src.length || o + len > length) throw new Error("bad snappy literal");
+      out.set(src.subarray(pos, pos + len), o);
+      pos += len;
+      o += len;
+      continue;
+    }
+    if ((tag & 3) === 1) {
+      len = ((tag >> 2) & 7) + 4;
+      offset = ((tag >> 5) << 8) | src[pos++];
+    } else if ((tag & 3) === 2) {
+      len = (tag >> 2) + 1;
+      offset = src[pos] | (src[pos + 1] << 8);
+      pos += 2;
+    } else {
+      len = (tag >> 2) + 1;
+      offset = (src[pos] | (src[pos + 1] << 8) | (src[pos + 2] << 16) | (src[pos + 3] << 24)) >>> 0;
+      pos += 4;
+    }
+    if (!offset || offset > o || o + len > length) throw new Error("bad snappy copy");
+    for (let i = 0; i < len; i++, o++) out[o] = out[o - offset];
+  }
+  if (o !== length) throw new Error("bad snappy size");
+  return out;
+}
+
+/**
+ * The text of a row of local storage's data table: compressed with Snappy
+ * when compression_type is 1; UTF-8 bytes (or text, in older profiles), or,
+ * when conversion_type is 0, the UTF-16 code units of a text that has no
+ * UTF-8 form. The bytes are wiped.
+ */
+export function storageValue(value, compression, conversion = 1) {
+  if (typeof value === "string") return value;
+  const packed = value instanceof Uint8Array ? value : Uint8Array.from(value ?? []);
+  const bytes = Number(compression) === 1 ? snappyUncompress(packed) : packed;
+  let text = "";
+  if (Number(conversion) === 0) {
+    // Not TextDecoder: it replaces the lone surrogates kept this way.
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    for (let i = 0; i + 1 < bytes.length; i += 2) text += String.fromCharCode(view.getUint16(i, true));
+  } else {
+    text = new TextDecoder().decode(bytes);
+  }
+  for (const b of [value, packed, bytes]) b?.fill?.(0);
+  return text;
+}
+
+/** A Chromium time (microseconds since 1601) in milliseconds since 1970; 0 for none. */
+export function chromiumTimeMs(us) {
+  const n = Number(us) || 0;
+  return n > 0 ? Math.floor(n / 1000) - 11644473600000 : 0;
+}
+
+/**
+ * How a Chromium cookie is encrypted: "v10" with the user's key (DPAPI on
+ * Windows), "v20" app-bound (Chrome 127 and later, only the browser opens
+ * it), "other" for anything else (Linux's v11, an older DPAPI blob).
+ */
+export function chromiumCipher(bytes) {
+  const head = String.fromCharCode(...(bytes ?? []).slice(0, 3));
+  return head === "v10" ? "v10" : head === "v20" ? "v20" : "other";
+}
+
+// Chromium's cookie cipher (a constant, not a word of the interface).
+const GCM = "AES-GCM";
+
+/** The key of the "v10" cookies, from its bytes, which are wiped. */
+export async function chromiumAesKey(bytes, subtle = crypto.subtle) {
+  try {
+    return await subtle.importKey("raw", bytes, GCM, false, ["decrypt"]);
+  } finally {
+    bytes.fill(0);
+  }
+}
+
+/**
+ * The value of a "v10" cookie; the opened bytes are wiped. From database
+ * version 24 on, the value follows a SHA-256 of its host.
+ */
+export async function chromiumCookieValue(bytes, key, version, subtle = crypto.subtle) {
+  const plain = new Uint8Array(
+    await subtle.decrypt({ name: GCM, iv: bytes.subarray(3, 15) }, key, bytes.subarray(15)),
+  );
+  try {
+    return new TextDecoder().decode(version >= 24 ? plain.subarray(32) : plain);
+  } finally {
+    plain.fill(0);
+  }
+}
+
+/** Chromium's SameSite (-1 unspecified, 0 none, 1 lax, 2 strict) as Gecko's (unset is 256). */
+export function chromiumSameSite(v) {
+  const n = Number(v);
+  return n === 0 || n === 1 || n === 2 ? n : 256;
+}
+
+/** Chromium's source scheme (1 http, 2 https, 0 unset) as Gecko's scheme map (bits: 1 http, 2 https). */
+export function chromiumSchemeMap(v) {
+  const n = Number(v);
+  return n === 1 ? 1 : n === 2 ? 2 : 3;
+}
+
+/**
+ * Permissions that keep a sign-in working: the user's cookie exceptions and
+ * the storage access an embedded site was granted (a sign-in button, a
+ * comment box of another site).
+ */
+export function isSigninPermission(type) {
+  return type === "cookie" || /^3rdParty(Frame)?Storage\^https?:\/\//.test(type);
+}
+
 
 /** The kinds of data an import can bring, in the order they are listed. */
 export const IMPORT_KIND_ORDER = [
@@ -1633,7 +1857,7 @@ export const IMPORT_KIND_ORDER = [
 ];
 
 const CHROMIUM_CANNOT = ["cookies", "tabs"];
-const CHROMIUM_NOTES = ["visits", "groups", "unnamedGroups"];
+const CHROMIUM_NOTES = ["visits", "groups", "unnamedGroups", "lockedSignins"];
 const CHROMIUM = { cannot: CHROMIUM_CANNOT, notes: CHROMIUM_NOTES };
 const GECKO_NOTES = ["cookies", "defaultBookmarks", "unnamedGroups", "containers"];
 
@@ -1641,7 +1865,7 @@ const GECKO_NOTES = ["cookies", "defaultBookmarks", "unnamedGroups", "containers
  * What each browser's import cannot bring, and what to say about it: what
  * the code really does (Firefox-family browsers: the files of the profile;
  * Chromium browsers: Firefox's own migrators, which read bookmarks, history,
- * passwords and form data, never cookies, and Hune's reader of their session
+ * passwords and form data, and Hune's readers of their cookies and session
  * files for the open tabs, pinned tabs and named tab groups; Arc: its
  * sidebar as spaces, pinned tabs and one level of folders). `notes` name
  * what is lost on the way (the note shown, pages/import.js capabilityText).
@@ -1665,7 +1889,7 @@ export const IMPORT_CAPABILITIES = {
   opera: { ...CHROMIUM, notes: [...CHROMIUM_NOTES, "operaWorkspaces"] },
   "opera-gx": { ...CHROMIUM, notes: [...CHROMIUM_NOTES, "operaWorkspaces"] },
   safari: { cannot: CHROMIUM_CANNOT, notes: ["visits"] },
-  arc: { cannot: CHROMIUM_CANNOT, notes: ["visits"], experimental: true, topFolders: true },
+  arc: { cannot: CHROMIUM_CANNOT, notes: ["visits", "lockedSignins"], experimental: true, topFolders: true },
 };
 
 /**

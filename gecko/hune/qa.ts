@@ -87,6 +87,11 @@
 //               card in the dusk colour too, not near-white at night (X1).
 //   import-names   the import cards show their whole name and profile line at
 //               1135 px, in English, French and German, with no scroll (X1).
+//   import-signins  #174: a Zen-like profile's sign-ins (containers, session
+//               and partitioned cookies, storage access, local storage)
+//               work after the import from every Firefox-family layout;
+//               Chrome's v10 cookies come in, v20 ones are said locked
+//               (qa-import-signins.ts).
 //   long-address   a long address: the sidebar field shows its domain whole, never
 //               under a button; a 600 px window keeps 100 px for the address (X1).
 //   split-handles   the split panes' reorder grips lie in the gap between the panes,
@@ -739,6 +744,7 @@ import {
   checkReduceTransparency,
   checkSpaceColour,
 } from "./qa-theme.ts";
+import { checkImportSignins } from "./qa-import-signins.ts";
 export * from "./qa-theme.ts";
 export * from "./qa-sidebar.ts";
 export * from "./qa-chrome.ts";
@@ -978,6 +984,7 @@ async function main(): Promise<void> {
     await go("logo-plates", (d, f) => checkLogoPlates(bin, d, f));
     await go("import-card-ring", (d, f) => checkImportCardRing(bin, d, f));
     await go("import-names", (d, f) => checkImportNames(bin, d, f));
+    await go("import-signins", (d, f) => checkImportSignins(bin, d, f));
     await go("onboarding-rings", (d, f) => checkOnboardingRings(bin, d, f));
     await go("urlbar-loader", (d, f) => checkUrlbarLoader(bin, d, f));
     await go("translations-name", (d, f) => checkTranslationsName(bin, d, f));

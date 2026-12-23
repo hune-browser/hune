@@ -145,6 +145,7 @@ export const ALL_CHECKS = [
   "ext-site-access",
   "onboarding-rings",
   "import-names",
+  "import-signins",
   "long-address",
   "split-handles",
   "ext-empty-card",

@@ -78,7 +78,8 @@
     if (c.csv) parts.push(t("Passwords come in through a file you export from the browser."));
     if (c.topFolders) parts.push(t("Folders keep only their top level."));
     if (c.notes.includes("visits") && c.can.includes("history")) parts.push(t("Pages without visits are not imported."));
-    if (c.notes.includes("cookies") && c.can.includes("cookies")) parts.push(t("Only valid cookies of the default container come in."));
+    if (c.notes.includes("cookies") && c.can.includes("cookies")) parts.push(t("Sign-ins come in from every container, one account per site."));
+    if (c.notes.includes("lockedSignins") && c.can.includes("cookies")) parts.push(t("Sign-ins the browser locks to itself stay behind: sign in again on those sites."));
     if (c.notes.includes("defaultBookmarks") && c.can.includes("bookmarks")) parts.push(t("The browser's own default bookmarks are not imported."));
     const tabs = c.can.includes("tabs") || c.can.includes("spaces");
     if (c.notes.includes("groups") && tabs) parts.push(t("Tab group colours and saved groups are not kept."));
@@ -481,6 +482,10 @@
           const used = dated === null && !sidebar
             ? undefined
             : Math.max(dated ?? 0, sidebar ? await mtime(sidebar) : 0);
+          // Sign-ins: Windows only, where the key that opens them is the
+          // user's (chromiumKey).
+          const profileDir = OS === "WINNT" ? await chromiumProfileDir(key, p?.id) : null;
+          if (profileDir && await chromiumCookieFile(profileDir)) kinds.push("cookies");
           const csv = core.chromiumPasswordsViaCsv(OS, migrator.showsManualPasswordImport);
           if (csv && !kinds.includes("passwords")) kinds.push("passwords");
           kinds = KINDS.map(([k]) => k).filter((k) => kinds.includes(k));
@@ -869,38 +874,44 @@
     });
   }
 
-  // Cookies of the default container that have not expired. Expiry is in
-  // seconds in older profiles, milliseconds in newer ones; Hune's cookie
-  // service takes milliseconds from Firefox 141 on.
-  async function geckoCookies(db) {
-    const rows = await db.execute(
-      `SELECT name, value, host, path, expiry, isSecure, isHttpOnly, sameSite,
-              schemeMap, originAttributes
-         FROM moz_cookies`,
-    );
-    const now = Date.now();
-    const msService = Services.vc.compare(Services.appinfo.platformVersion, "141") >= 0;
+  // A column of a row, or `fallback` in a profile whose table has none.
+  function col(r, name, fallback = null) {
+    try {
+      return r.getResultByName(name) ?? fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  function storedJarOf(suffix) {
+    try {
+      return core.storedJar(ChromeUtils.CreateOriginAttributesFromOriginSuffix(suffix || ""));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function siteOf(host) {
+    const h = String(host ?? "").replace(/^\./, "");
+    try {
+      return Services.eTLD.getBaseDomainFromHost(h);
+    } catch (_) {
+      return h;
+    }
+  }
+
+  // Cookies into Hune's default container, partitioned ones in their
+  // partition; one Hune already has stays as it is, newer than the
+  // profile's. Returns how many the cookie service took.
+  function addCookies(list) {
     let count = 0;
-    for (const r of rows) {
-      if (r.getResultByName("originAttributes")) continue;
-      let expiry = Number(r.getResultByName("expiry"));
-      const ms = expiry > 1e11 ? expiry : expiry * 1000;
-      if (ms <= now) continue;
-      expiry = msService ? ms : Math.floor(ms / 1000);
+    for (const c of list) {
+      const oa = c.partitionKey ? { partitionKey: c.partitionKey } : {};
       try {
+        if (Services.cookies.cookieExists(c.host, c.path, c.name, oa)) continue;
         const cv = Services.cookies.add(
-          r.getResultByName("host"),
-          r.getResultByName("path"),
-          r.getResultByName("name"),
-          r.getResultByName("value"),
-          !!r.getResultByName("isSecure"),
-          !!r.getResultByName("isHttpOnly"),
-          false,
-          expiry,
-          {},
-          r.getResultByName("sameSite") ?? Ci.nsICookie.SAMESITE_NONE,
-          r.getResultByName("schemeMap") ?? Ci.nsICookie.SCHEME_HTTPS,
-          false,
+          c.host, c.path, c.name, c.value, c.secure, c.httpOnly, c.session,
+          c.expiry, oa, c.sameSite, c.schemeMap, !!c.partitioned,
         );
         if (!cv || cv.result === undefined || cv.result === Ci.nsICookieValidation.eOK) {
           count++;
@@ -928,6 +939,188 @@
       });
     } catch (_) {
       return [];
+    }
+  }
+
+  // The sign-ins of a profile (#174), with the "Cookies" row: cookies of
+  // every container and partitioned ones (cookies.sqlite), session cookies
+  // (kept by the newest session file, as the browser restores them), local
+  // storage (storage/default/*/ls) and the permissions that keep a sign-in
+  // working (permissions.sqlite). Containers come into the default one, one
+  // container per site (core.chooseJars). Values are never logged; the
+  // copies are in `tmp`, removed after. `db` is the copy of cookies.sqlite,
+  // closed here. Returns the cookies brought in.
+  async function geckoSignins(db, tmp, profile) {
+    const now = Date.now();
+    // Expiry is in seconds in older profiles, milliseconds in newer ones;
+    // Hune's cookie service takes milliseconds from Firefox 141 on.
+    const msService = Services.vc.compare(Services.appinfo.platformVersion, "141") >= 0;
+    const cookies = [];
+    try {
+      for (const r of await db.execute("SELECT * FROM moz_cookies")) {
+        const j = storedJarOf(col(r, "originAttributes", ""));
+        if (!j) continue;
+        const raw = Number(col(r, "expiry", 0));
+        const ms = raw > 1e11 ? raw : raw * 1000;
+        if (ms <= now) continue;
+        cookies.push({
+          host: col(r, "host"),
+          path: col(r, "path"),
+          name: col(r, "name"),
+          value: col(r, "value"),
+          secure: !!col(r, "isSecure"),
+          httpOnly: !!col(r, "isHttpOnly"),
+          session: false,
+          expiry: msService ? ms : Math.floor(ms / 1000),
+          sameSite: col(r, "sameSite", Ci.nsICookie.SAMESITE_NONE),
+          schemeMap: col(r, "schemeMap", Ci.nsICookie.SCHEME_HTTPS),
+          partitioned: !!j.partitionKey || !!col(r, "isPartitionedAttributeSet", 0),
+          ...j,
+          last: core.toMs(col(r, "lastAccessed", 0)),
+        });
+      }
+    } finally {
+      await db.close();
+    }
+    const files = await sessionFiles(profile.dir) ?? profile.session;
+    let newest = null;
+    for (const p of files?.firefox ?? []) {
+      const s = await IOUtils.readJSON(p, { decompress: true }).catch(() => null);
+      if (Array.isArray(s?.cookies) && (!newest || (s.session?.lastUpdate ?? 0) > (newest.session?.lastUpdate ?? 0))) {
+        newest = s;
+      }
+    }
+    for (const c of newest?.cookies ?? []) {
+      const j = core.storedJar(c?.originAttributes ?? {});
+      if (!j || typeof c.host !== "string") continue;
+      const raw = Number(c.expiry);
+      cookies.push({
+        host: c.host,
+        path: c.path || "",
+        name: c.name || "",
+        value: String(c.value ?? ""),
+        secure: !!c.secure,
+        httpOnly: !!c.httponly,
+        session: true,
+        expiry: Number.isFinite(raw) && raw > 0 ? raw : Number.MAX_SAFE_INTEGER,
+        sameSite: c.sameSite ?? Ci.nsICookie.SAMESITE_NONE,
+        schemeMap: c.schemeMap || Ci.nsICookie.SCHEME_HTTPS,
+        partitioned: !!c.isPartitioned || !!j.partitionKey,
+        ...j,
+        last: newest.session?.lastUpdate ?? 0,
+      });
+    }
+    newest = null;
+    const stores = [];
+    const storageDir = PathUtils.join(profile.dir, "storage", "default");
+    for (const dir of await IOUtils.getChildren(storageDir).catch(() => [])) {
+      const where = core.storageOrigin(PathUtils.filename(dir));
+      const data = PathUtils.join(dir, "ls", "data.sqlite");
+      if (!where || !(await exists(data))) continue;
+      // An embed's (partitioned) storage stays behind: the empty document
+      // that writes it below is a top-level one.
+      const j = storedJarOf(where.suffix);
+      if (!j || j.partitionKey) continue;
+      stores.push({ ...where, ...j, data, site: siteOf(new URL(where.origin).hostname), last: await mtime(data) });
+    }
+    const chosen = core.chooseJars([
+      ...cookies.map((c) => ({
+        site: siteOf(c.host),
+        jar: c.jar,
+        partitioned: c.partitioned,
+        last: c.last,
+        httpOnly: c.httpOnly,
+      })),
+      ...stores.map((s) => ({ site: s.site, jar: s.jar, last: s.last, storage: true })),
+    ]);
+    const count = addCookies(cookies.filter((c) => core.jarKept(chosen, siteOf(c.host), c.jar)));
+    cookies.length = 0;
+    for (const [i, s] of stores.entries()) {
+      if (!core.jarKept(chosen, s.site, s.jar)) continue;
+      try {
+        await localStorageInto(s, PathUtils.join(tmp, `ls-${i}.sqlite`));
+      } catch (e) {
+        console.error("[HuneImport] local storage", e?.name ?? "error");
+      }
+    }
+    try {
+      await permissionsInto(PathUtils.join(tmp, "permissions.sqlite"), chosen, now);
+    } catch (e) {
+      console.error("[HuneImport] permissions", e?.name ?? "error");
+    }
+    return count;
+  }
+
+  // One origin's local storage, read from a copy of its data.sqlite, written
+  // through Hune's storage service. An origin Hune already holds data for
+  // keeps it: it is newer, and two halves of a site's state do not mix.
+  async function localStorageInto(store, copy) {
+    for (const suffix of ["", "-wal"]) {
+      if (await exists(store.data + suffix)) await IOUtils.copy(store.data + suffix, copy + suffix);
+    }
+    const db = await openCopy(copy);
+    let rows;
+    try {
+      rows = await db.execute("SELECT * FROM data");
+    } finally {
+      await db.close();
+    }
+    // The storage service takes a value only from a document of the origin:
+    // an empty one, in a windowless browser, loads nothing from the site.
+    const principal = Services.scriptSecurityManager.createContentPrincipal(Services.io.newURI(store.origin), {});
+    const browser = Services.appShell.createWindowlessBrowser(false);
+    try {
+      browser.docShell.createAboutBlankDocumentViewer(principal, principal);
+      const storage = browser.document.defaultView.localStorage;
+      if (storage.length) return;
+      for (const r of rows) {
+        try {
+          storage.setItem(
+            col(r, "key"),
+            core.storageValue(col(r, "value"), col(r, "compression_type", 0), col(r, "conversion_type", 1)),
+          );
+        } catch (_) {
+          // A value over the quota or unreadable is skipped, never logged.
+        }
+      }
+    } finally {
+      rows = null;
+      browser.close();
+    }
+  }
+
+  // Cookie exceptions and storage access grants (core.isSigninPermission)
+  // that have not expired, for the container chosen for their site. One the
+  // user already decided in Hune stays.
+  async function permissionsInto(copy, chosen, now) {
+    if (!(await exists(copy))) return;
+    let rows;
+    const db = await openCopy(copy);
+    try {
+      rows = await db.execute("SELECT origin, type, permission, expireType, expireTime FROM moz_perms");
+    } catch (_) {
+      return;
+    } finally {
+      await db.close();
+    }
+    const P = Services.perms;
+    for (const r of rows) {
+      const type = col(r, "type", "");
+      const expireType = col(r, "expireType", P.EXPIRE_NEVER);
+      const expireTime = col(r, "expireTime", 0);
+      if (!core.isSigninPermission(type)) continue;
+      // Session ones are gone with the browser; policy ones belong to its policies.
+      if (expireType !== P.EXPIRE_NEVER && !(expireType === P.EXPIRE_TIME && expireTime > now)) continue;
+      try {
+        const source = Services.scriptSecurityManager.createContentPrincipalFromOrigin(col(r, "origin", ""));
+        const j = core.storedJar(source.originAttributes);
+        if (!j || j.partitionKey || !core.jarKept(chosen, siteOf(source.host), j.jar)) continue;
+        const principal = Services.scriptSecurityManager.createContentPrincipal(source.URI, {});
+        if (P.getPermissionObject(principal, type, true)) continue;
+        P.addFromPrincipal(principal, type, col(r, "permission"), expireType, expireTime);
+      } catch (_) {
+        // An origin Hune cannot hold is skipped.
+      }
     }
   }
 
@@ -1009,7 +1202,7 @@
     lastCopy = null;
     const files = ["places.sqlite"];
     if (kinds.includes("bookmarks")) files.push("favicons.sqlite");
-    if (kinds.includes("cookies")) files.push("cookies.sqlite");
+    if (kinds.includes("cookies")) files.push("cookies.sqlite", "permissions.sqlite");
     const zenSpacesRow = source.key === "zen" && kinds.includes("spaces");
     let placesSpaces = [];
     await withCopies(profile.dir, files, async (tmp) => {
@@ -1040,15 +1233,13 @@
         }
       }
       if (kinds.includes("cookies")) {
-        let db;
+        let db = null;
         try {
           db = await openCopy(PathUtils.join(tmp, "cookies.sqlite"));
-          await step("cookies", report, () => geckoCookies(db));
         } catch (_) {
           report("cookies", false, t("Could not be read. Close the browser and try again."));
-        } finally {
-          await db?.close();
         }
+        if (db) await step("cookies", report, () => geckoSignins(db, tmp, profile));
       }
     });
     if (kinds.includes("bookmarks") || kinds.includes("history")) refreshFrecency();
@@ -1073,6 +1264,104 @@
       console.error("[HuneImport]", kind, e?.name ?? "error");
       report(kind, false, t("Something went wrong."));
     }
+  }
+
+  // A Chromium profile's cookie database: Network/Cookies since Chrome 96,
+  // Cookies before; null when there is none.
+  async function chromiumCookieFile(dir) {
+    for (const p of [PathUtils.join(dir, "Network", "Cookies"), PathUtils.join(dir, "Cookies")]) {
+      if (await exists(p)) return p;
+    }
+    return null;
+  }
+
+  // The key a Chromium browser encrypts its "v10" cookies with: in Local
+  // State, protected by Windows for this user (DPAPI), the key Firefox's
+  // own migrator opens for Chromium passwords. Never logged; its bytes are
+  // wiped once imported.
+  async function chromiumKey(userDataDir) {
+    const state = await IOUtils.readJSON(PathUtils.join(userDataDir, "Local State")).catch(() => null);
+    const b64 = state?.os_crypt?.encrypted_key;
+    if (typeof b64 !== "string") return null;
+    const raw = atob(b64);
+    if (!raw.startsWith("DPAPI")) return null;
+    const { OSCrypto } = load("resource://gre/modules/OSCrypto_win.sys.mjs");
+    const os = new OSCrypto();
+    try {
+      return await core.chromiumAesKey(os.decryptData(raw.slice(5), null, "bytes"));
+    } catch (_) {
+      return null;
+    } finally {
+      os.finalize();
+    }
+  }
+
+  // Chromium sign-ins (#174), Windows only: cookies the browser encrypted
+  // with the key above ("v10") or not at all come in, session ones as
+  // session cookies. "v20" cookies are app-bound (Chrome 127 and later):
+  // only the browser itself can open them, and Hune does not try; they are
+  // counted, and the row says so. Partitioned cookies and local storage
+  // (LevelDB) stay behind. Returns { count, left }.
+  async function chromiumSignins(source, profile) {
+    const dir = await chromiumProfileDir(source.key, profile.id);
+    const file = dir && await chromiumCookieFile(dir);
+    if (!file) return { count: 0, left: 0 };
+    const userData = CHROMIUM_EXT_DATA[source.key]?.flat ? dir : PathUtils.parent(dir);
+    const name = PathUtils.filename(file);
+    return await withCopies(PathUtils.parent(file), [name], async (tmp) => {
+      const db = await openCopy(PathUtils.join(tmp, name));
+      let rows;
+      let version = 0;
+      try {
+        rows = await db.execute("SELECT * FROM cookies");
+        const meta = await db.execute("SELECT value FROM meta WHERE key = 'version'").catch(() => []);
+        version = Number(meta[0] ? col(meta[0], "value", 0) : 0);
+      } finally {
+        await db.close();
+      }
+      const key = await chromiumKey(userData);
+      const now = Date.now();
+      const msService = Services.vc.compare(Services.appinfo.platformVersion, "141") >= 0;
+      const cookies = [];
+      let left = 0;
+      for (const r of rows) {
+        if (col(r, "top_frame_site_key", "")) continue;
+        const session = !col(r, "is_persistent", 1);
+        const ms = core.chromiumTimeMs(col(r, "expires_utc", 0));
+        if (!session && ms <= now) continue;
+        let value = col(r, "value", "") ?? "";
+        const enc = col(r, "encrypted_value", null);
+        const bytes = enc?.length ? (enc instanceof Uint8Array ? enc : Uint8Array.from(enc)) : null;
+        if (bytes) {
+          if (core.chromiumCipher(bytes) !== "v10" || !key) {
+            left++;
+            continue;
+          }
+          try {
+            value = await core.chromiumCookieValue(bytes, key, version);
+          } catch (_) {
+            left++;
+            continue;
+          }
+        }
+        cookies.push({
+          host: col(r, "host_key"),
+          path: col(r, "path", "/"),
+          name: col(r, "name", ""),
+          value,
+          secure: !!col(r, "is_secure"),
+          httpOnly: !!col(r, "is_httponly"),
+          session,
+          expiry: session ? Number.MAX_SAFE_INTEGER : msService ? ms : Math.floor(ms / 1000),
+          sameSite: core.chromiumSameSite(col(r, "samesite", -1)),
+          schemeMap: core.chromiumSchemeMap(col(r, "source_scheme", 0)),
+        });
+      }
+      rows = null;
+      const count = addCookies(cookies);
+      cookies.length = 0;
+      return { count, left };
+    });
   }
 
   // The tabs that were open in a Chromium browser, as sleeping tabs: pinned
@@ -1131,6 +1420,21 @@
       else if (outcome.row === "nothing") {
         report("spaces", "skipped", t("Nothing to import: Arc has no spaces for this profile."));
       }
+    }
+    if (kinds.includes("cookies")) {
+      report("cookies", null);
+      try {
+        const { count, left } = await chromiumSignins(source, profile);
+        if (left && !count) report("cookies", false, t("Locked by the browser: sign in again on those sites."));
+        else {
+          report("cookies", true, left
+            ? fmt("{count}, {left} locked by the browser", { count: count.toLocaleString(), left: left.toLocaleString() })
+            : count);
+        }
+      } catch (_) {
+        report("cookies", false, t("Could not be read. Close the browser and try again."));
+      }
+      kinds = kinds.filter((k) => k !== "cookies");
     }
     // Arc's bookmarks are its sidebar (Firefox's Arc migrator turns the
     // spaces and Favorites into bookmark folders): with the spaces brought

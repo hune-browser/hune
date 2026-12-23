@@ -26,11 +26,18 @@ import {
   arcUserDataCandidates,
   bestIcon,
   browserKeyOfProgId,
+  chooseJars,
+  chromiumAesKey,
+  chromiumCipher,
+  chromiumCookieValue,
   chromiumExtension,
   chromiumExtensionName,
   chromiumPasswordsViaCsv,
   chromiumSessionTabs,
   chromiumTabsOutcome,
+  chromiumSameSite,
+  chromiumSchemeMap,
+  chromiumTimeMs,
   createIconTally,
   createPasswordStep,
   dataUrlOf,
@@ -66,6 +73,8 @@ import {
   isLoopbackHost,
   isPublicAddress,
   isPublicHost,
+  isSigninPermission,
+  jarKept,
   linkSpacesRows,
   mapArcSidebar,
   MAX_VISITS_PER_PAGE,
@@ -83,12 +92,17 @@ import {
   rowToUntick,
   sameSiteRedirect,
   skippedForSpaces,
+  snappyUncompress,
   sniffImage,
   SNSS_MAX_BYTES,
   SNSS_MAX_COMMANDS,
   SNSS_MAX_FILES,
   snssTabs,
+  storageOrigin,
+  storageValue,
+  storedJar,
   summarize,
+  toMs,
   topFolder,
   uniqueNames,
   unseenArcTabs,
@@ -2794,7 +2808,7 @@ Deno.test("import: every browser the importer can list has a capability entry, a
       can: ["bookmarks", "history", "passwords"],
       cannot: ["tabs", "cookies"],
       csv: true,
-      notes: ["visits", "groups", "unnamedGroups"],
+      notes: ["visits", "groups", "unnamedGroups", "lockedSignins"],
     },
   );
   // With one, the open tabs come in, and only the cookies cannot.
@@ -2813,7 +2827,7 @@ Deno.test("import: every browser the importer can list has a capability entry, a
     assert(IMPORT_CAPABILITIES[k].notes.includes("containers"), k);
   }
   // Arc's tabs are its sidebar: no note about Chromium's tab groups.
-  assertEquals(IMPORT_CAPABILITIES.arc.notes, ["visits"]);
+  assertEquals(IMPORT_CAPABILITIES.arc.notes, ["visits", "lockedSignins"]);
   // Arc: experimental, one level of folders.
   const arc = importCapabilities("arc", ["spaces", "history"], false);
   assertEquals([arc.experimental, arc.topFolders, arc.csv], [
@@ -2840,7 +2854,8 @@ Deno.test("import: every browser the importer can list has a capability entry, a
 Deno.test("import: the capability note strings are in every language", () => {
   const keys = [
     "Pages without visits are not imported.",
-    "Only valid cookies of the default container come in.",
+    "Sign-ins come in from every container, one account per site.",
+    "Sign-ins the browser locks to itself stay behind: sign in again on those sites.",
     "The browser's own default bookmarks are not imported.",
     "Experimental.",
     "Can come in: {list}.",
@@ -3308,4 +3323,216 @@ Deno.test("qa-import-history: the three fixture states are what they claim (#76)
       Deno.removeSync(root, { recursive: true });
     } catch { /* a handle may linger on Windows */ }
   }
+});
+
+// #174: the sign-ins of a Firefox-family profile.
+Deno.test("import: stored origin attributes give a container and a partition, or nothing", () => {
+  assertEquals(storedJar({ userContextId: 0, partitionKey: "" }), {
+    jar: 0,
+    partitionKey: "",
+  });
+  assertEquals(storedJar({ userContextId: 2 }), { jar: 2, partitionKey: "" });
+  assertEquals(
+    storedJar({ userContextId: 0, partitionKey: "(https,example.com)" }),
+    { jar: 0, partitionKey: "(https,example.com)" },
+  );
+  // A private window's, first-party isolation's: Hune never holds them.
+  assertEquals(storedJar({ privateBrowsingId: 1 }), null);
+  assertEquals(storedJar({ firstPartyDomain: "example.com" }), null);
+  assertEquals(storedJar({ userContextId: -1 }), null);
+  assertEquals(storedJar(null as unknown as object), null);
+});
+
+Deno.test("import: one container per site, the default one first, else the one used last", () => {
+  const chosen = chooseJars([
+    // In both: the default container wins, whatever was used last.
+    { site: "both.example", jar: 0, last: 1 },
+    { site: "both.example", jar: 2, last: 9 },
+    // Only in containers: the one used last.
+    { site: "work.example", jar: 2, last: 5 },
+    { site: "work.example", jar: 3, last: 7 },
+    { site: "work.example", jar: 2, last: 6 },
+    // Embedded in the default container, signed in in a container: the
+    // partitioned cookie does not hide the sign-in.
+    { site: "video.example", jar: 0, partitioned: true, last: 9 },
+    { site: "video.example", jar: 4, last: 1 },
+    // Only partitioned: nothing chosen, the default container stays.
+    { site: "embed.example", jar: 2, partitioned: true, last: 3 },
+  ]);
+  assertEquals(chosen.get("both.example"), 0);
+  assertEquals(chosen.get("work.example"), 3);
+  assertEquals(chosen.get("video.example"), 4);
+  assertEquals(chosen.has("embed.example"), false);
+  assert(jarKept(chosen, "both.example", 0));
+  assert(!jarKept(chosen, "both.example", 2));
+  assert(jarKept(chosen, "video.example", 4));
+  assert(!jarKept(chosen, "video.example", 0));
+  assert(jarKept(chosen, "embed.example", 0));
+  assert(!jarKept(chosen, "embed.example", 2));
+  // A visit without an account in the default container (cookies the page
+  // reads) does not hide a sign-in kept in a container.
+  const anonymous = { site: "s", jar: 0, last: 9 };
+  const signedIn = { site: "s", jar: 2, last: 1, httpOnly: true };
+  assertEquals(chooseJars([anonymous, signedIn]).get("s"), 2);
+  assertEquals(
+    chooseJars([anonymous, { site: "s", jar: 3, last: 5 }, signedIn]).get("s"),
+    2,
+    "not a container without a sign-in either",
+  );
+  // The default container stays when it may hold a sign-in itself.
+  assertEquals(
+    chooseJars([{ ...anonymous, httpOnly: true }, signedIn]).get("s"),
+    0,
+  );
+  assertEquals(
+    chooseJars([anonymous, { site: "s", jar: 0, storage: true }, signedIn])
+      .get("s"),
+    0,
+    "a sign-in kept in local storage",
+  );
+  // A tie goes to the lower container.
+  assertEquals(
+    chooseJars([{ site: "t", jar: 5, last: 1 }, { site: "t", jar: 3, last: 1 }])
+      .get("t"),
+    3,
+  );
+});
+
+Deno.test("import: times in microseconds or milliseconds", () => {
+  assertEquals(toMs(1_765_000_000_000_000), 1_765_000_000_000);
+  assertEquals(toMs(1_765_000_000_000), 1_765_000_000_000);
+  assertEquals(toMs(null), 0);
+});
+
+Deno.test("import: the origin of a storage folder", () => {
+  assertEquals(storageOrigin("https+++www.example.com"), {
+    origin: "https://www.example.com",
+    suffix: "",
+  });
+  assertEquals(storageOrigin("http+++qa.test+8080^userContextId=2"), {
+    origin: "http://qa.test:8080",
+    suffix: "^userContextId=2",
+  });
+  assertEquals(
+    storageOrigin("https+++a.example^partitionKey=%28https%2Cb.example%29")
+      ?.suffix,
+    "^partitionKey=%28https%2Cb.example%29",
+  );
+  for (
+    const other of [
+      "file++++C++x",
+      "moz-extension+++abc",
+      "http+++[++1]+80",
+      "chrome",
+    ]
+  ) {
+    assertEquals(storageOrigin(other), null, other);
+  }
+});
+
+Deno.test("import: local storage values, plain or Snappy-compressed", () => {
+  // "abc" then a copy of 9 bytes 3 back: "abcabcabcabc".
+  const packed = Uint8Array.of(0x0c, 0x08, 0x61, 0x62, 0x63, 0x15, 0x03);
+  assertEquals(
+    new TextDecoder().decode(snappyUncompress(packed)),
+    "abcabcabcabc",
+  );
+  assertEquals(storageValue(packed, 1), "abcabcabcabc");
+  assertEquals(storageValue(new TextEncoder().encode("jeton é"), 0), "jeton é");
+  assertEquals(storageValue([0x6f, 0x6b], 0), "ok");
+  assertEquals(storageValue("older text column", 0), "older text column");
+  // conversion_type 0: UTF-16 code units, for a text with no UTF-8 form.
+  const units = () => Uint8Array.of(0x61, 0, 0, 0xd8, 0x62, 0);
+  assertEquals(storageValue(units(), 0, 0), "a\ud800b");
+  assertEquals(
+    storageValue(Uint8Array.of(6, 5 << 2, ...units()), 1, 0),
+    "a\ud800b",
+    "compressed too",
+  );
+  // The bytes are wiped, the row's and the uncompressed ones.
+  const row = [0x6f, 0x6b];
+  const typed = new TextEncoder().encode("secret");
+  storageValue(row, 0);
+  storageValue(typed, 0);
+  assertEquals([...row, ...typed].some(Boolean), false);
+  // A literal of 61 bytes takes one more length byte.
+  const long = "y".repeat(61);
+  const lit = Uint8Array.of(61, 60 << 2, 60, ...new TextEncoder().encode(long));
+  assertEquals(storageValue(lit, 1), long);
+  let threw = false;
+  try {
+    snappyUncompress(Uint8Array.of(0x05, 0x05, 0x09));
+  } catch {
+    threw = true;
+  }
+  assert(threw, "a copy before any byte is refused");
+});
+
+Deno.test("import: only the permissions that keep a sign-in come in", () => {
+  assert(isSigninPermission("cookie"));
+  assert(isSigninPermission("3rdPartyStorage^https://accounts.example"));
+  assert(isSigninPermission("3rdPartyFrameStorage^https://accounts.example"));
+  for (
+    const t of [
+      "camera",
+      "desktop-notification",
+      "geo",
+      "3rdPartyStorage^chrome://x",
+    ]
+  ) {
+    assert(!isSigninPermission(t), t);
+  }
+});
+
+Deno.test("import: a Chromium cookie opened with its key; the key's bytes and the opened ones are wiped", async () => {
+  const text = new TextEncoder();
+  const raw = Uint8Array.from({ length: 32 }, (_, i) => i + 1);
+  const iv = Uint8Array.from({ length: 12 }, (_, i) => i + 1);
+  const seal = async (plain: Uint8Array) => {
+    const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, [
+      "encrypt",
+    ]);
+    const sealed = new Uint8Array(
+      await crypto.subtle.encrypt(
+        { name: "AES-GCM", iv },
+        key,
+        plain as BufferSource,
+      ),
+    );
+    return Uint8Array.of(...text.encode("v10"), ...iv, ...sealed);
+  };
+  // Keeps the buffer the cipher gives back, to look at it afterwards.
+  let opened = new Uint8Array(0);
+  const subtle = {
+    importKey: crypto.subtle.importKey.bind(crypto.subtle),
+    decrypt: async (...a: Parameters<SubtleCrypto["decrypt"]>) => {
+      const buffer = await crypto.subtle.decrypt(...a);
+      opened = new Uint8Array(buffer);
+      return buffer;
+    },
+  } as unknown as SubtleCrypto;
+  const v23 = await seal(text.encode("value-é"));
+  const v24 = await seal(
+    Uint8Array.of(...new Uint8Array(32).fill(7), ...text.encode("newer")),
+  );
+  const bytes = raw.slice();
+  const key = await chromiumAesKey(bytes, subtle);
+  assertEquals(bytes.some(Boolean), false, "the key's bytes");
+  assertEquals(await chromiumCookieValue(v23, key, 23, subtle), "value-é");
+  assertEquals([opened.length > 0, opened.some(Boolean)], [true, false]);
+  assertEquals(await chromiumCookieValue(v24, key, 24, subtle), "newer");
+  assertEquals([opened.length > 0, opened.some(Boolean)], [true, false]);
+});
+
+Deno.test("import: a Chromium cookie's time, cipher, SameSite and scheme", () => {
+  // 2026-12-23T00:00:00Z in microseconds since 1601.
+  const ms = Date.UTC(2026, 11, 23);
+  assertEquals(chromiumTimeMs((ms + 11644473600000) * 1000), ms);
+  assertEquals(chromiumTimeMs(0), 0);
+  assertEquals(chromiumCipher(new TextEncoder().encode("v10xxxx")), "v10");
+  assertEquals(chromiumCipher(new TextEncoder().encode("v20xxxx")), "v20");
+  assertEquals(chromiumCipher(new TextEncoder().encode("v11xxxx")), "other");
+  assertEquals(chromiumCipher(Uint8Array.of(1, 0, 0, 0)), "other");
+  assertEquals([-1, 0, 1, 2, 7].map(chromiumSameSite), [256, 0, 1, 2, 256]);
+  assertEquals([0, 1, 2].map(chromiumSchemeMap), [3, 1, 2]);
 });
