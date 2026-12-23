@@ -149,8 +149,8 @@
 //               entry survive a restart (#223, hune/qa-never-sleep.ts).
 //   never-sleep-ring  the dot of a marked tab has no box around it on the
 //               selected row, day and night, 100, 175 and 200 % (#251).
-//   mods-two-windows  a mod turned off stays off when a window opened before
-//               closes, and after a restart (#350, hune/qa-mods.ts).
+//   mods-two-windows  a mod turned off stays off with a window opened before,
+//               and after a quit and a restart (#350, hune/qa-mods.ts).
 //   spaces-locale  hot language changes in two spaces keep every tab in its
 //               own space (v0.9 behaviour test, defect 4, hune/qa-spaces.ts).
 //   newtab-links five pages visited once each, with no bookmark, all show as

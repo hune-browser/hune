@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 //
 // QA module of hune/qa.ts for mods with two windows (#350): a mod turned off
-// in one window stays off when the other, opened before, closes, and after a
-// restart. Each window has its own loader, which used to write its own list.
+// in one window stays off when the other, opened before, rebuilds its list,
+// and after a quit with both open and a restart. Each window has its own loader, which used to write its own list.
 
 import {
   type Finding,
@@ -73,9 +73,7 @@ export async function checkModsTwoWindows(
       { detail: JSON.stringify({ action: "rebuild" }) }));`);
     await sleep(1500);
     await expectOff("after the other window rebuilt its list");
-    await run(`window.__second.close();`);
-    await sleep(2000);
-    await expectOff("after the other window closed");
+    // Quit with both windows open, as the user did.
   } finally {
     await quit(s);
   }
