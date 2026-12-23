@@ -388,7 +388,29 @@ are described here. One run on a PC in use: proportions, not a timing.
   do not. Off the main thread, but the features wait for it. This, and not
   one feature, is the fixed cost that any set of features pays.
 
-What came of it: below.
+What came of it, measured the same way (two profiles of each build,
+alternated, same PC, same hour; ms of parent main-thread samples to 1.3 s):
+
+| Build | `hune-theme` icons-only motion, `width` | `HuneTheme` init | all features' `init` (`initializeModules`) | Floorp's workspace menu key |
+| --- | --- | --- | --- | --- |
+| this branch before (51195476101), two profiles | 26, 24 | 52, 38 | 74, 58 | 20, 14 |
+| with the change below (local package), two profiles | 6, 6 | 22, 20 | 42, 34 | 20, 16 |
+
+- **Kept**: `hune-theme/icons-motion.ts` no longer reads the sidebar's width
+  when it starts; its resize observer reads it once the first layout is
+  done (until then a switch of the icons-only mode does not slide, which a
+  starting window already did not do). About 20 ms less of main thread per
+  window start, nothing visible changes.
+- **Tried and dropped**: deferring Floorp's workspace menu key to the end
+  of the window's start. Its updates run after that point (the features
+  start after the session store is ready), so nothing moved (20 and 16 ms
+  after, against 20 and 14); and moving them later still would break
+  Floorp's own tests, which expect the key to follow a closed menu at once.
+- **Not touched**: the 44 module scripts compiled at every launch. Cutting
+  that cost means loading the features in a way Gecko caches (its startup
+  cache keeps system modules and classic chrome scripts, not the module
+  scripts of a document): a change to how Floorp's loader works, for later.
+
 
 ## What these figures do not prove
 

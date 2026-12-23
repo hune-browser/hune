@@ -24,6 +24,10 @@ on:
         description: "With aged or endurance: take Hune from this Windows build run (id) instead of the release"
         type: string
         default: ""
+      hune_run_b:
+        description: "With endurance: a second Windows build run (id); a configuration with --build-b runs it instead, for a before/after on one runner"
+        type: string
+        default: ""
       aged:
         description: "Aged profiles (issue 203) instead of the browser bench"
         type: boolean
@@ -307,6 +311,7 @@ jobs:
     env:
       HUNE_TAG: ${{ inputs.hune_tag || 'v1.0.0' }}
       HUNE_RUN: ${{ inputs.hune_run }}
+      HUNE_RUN_B: ${{ inputs.hune_run_b }}
       MINUTES: ${{ inputs.minutes || '45' }}
       ROUNDS: ${{ inputs.rounds || '5' }}
       ENDURANCE_ARGS: ${{ inputs.endurance_args }}
@@ -346,6 +351,17 @@ jobs:
           if (-not $v) { throw "no runtime version in application.ini" }
           "HUNE_DIR=$($exe.DirectoryName)" >> $env:GITHUB_ENV
           "RUNTIME_VERSION=$v" >> $env:GITHUB_ENV
+
+      - name: Get Hune B
+        if: ${{ inputs.hune_run_b != '' }}
+        run: |
+          New-Item -ItemType Directory -Force "$env:BENCH\dl\hune-b", "$env:BENCH\hune-b" | Out-Null
+          gh run download $env:HUNE_RUN_B -R ${{ github.repository }} -p '*portable*' -D "$env:BENCH\dl\hune-b"
+          $zip = Get-ChildItem "$env:BENCH\dl\hune-b" -Recurse -File -Filter *portable*.zip | Select-Object -First 1
+          Expand-Archive $zip.FullName "$env:BENCH\hune-b"
+          $exe = Get-ChildItem "$env:BENCH\hune-b" -Recurse -Filter hune.exe | Select-Object -First 1
+          if (-not $exe) { throw "hune.exe not in $($zip.Name)" }
+          "HUNE_DIR_B=$($exe.DirectoryName)" >> $env:GITHUB_ENV
 
       - name: Get the Firefox of Hune's runtime
         run: |
@@ -388,7 +404,9 @@ jobs:
             $out = if ($runs.Count -gt 1) { "_dist/endurance/startup/run$i" } else { "_dist/endurance/startup" }
             $more = @($r -split ' ' | Where-Object { $_ -and $_ -notmatch '^--only$|^hune,' })
             $levels = if ($r -match '--levels') { @() } else { @('--levels', 'first,fresh') }
-            deno run -A hune/perf-aged-profile.ts --hune $env:HUNE_DIR --exe $exes --rounds $env:ROUNDS --out $out --port-base (2900 + 100 * $i) @levels @more
+            $dir = if ($more -contains '--build-b') { $env:HUNE_DIR_B } else { $env:HUNE_DIR }
+            $more = @($more | Where-Object { $_ -ne '--build-b' })
+            deno run -A hune/perf-aged-profile.ts --hune $dir --exe $exes --rounds $env:ROUNDS --out $out --port-base (2900 + 100 * $i) @levels @more
             if ($LASTEXITCODE) { throw "perf-aged-profile.ts $r exit $LASTEXITCODE" }
             "## Start-up, Hune $(if ($env:HUNE_RUN) { "run $env:HUNE_RUN" } else { $env:HUNE_TAG }), Firefox $env:RUNTIME_VERSION, GitHub Windows runner, medians of $env:ROUNDS rounds $r" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
             Get-Content "$out/results.md" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
@@ -409,7 +427,9 @@ jobs:
             # Each run on its own Marionette ports: a browser of the run before
             # that is still closing must not answer this one (run 51234286533).
             $ports = 2900 + 100 * $i
-            deno run -A hune/perf-endurance.ts --hune $env:HUNE_DIR --exe $exes --minutes $env:MINUTES --out $out --port-base $ports @more
+            $dir = if ($more -contains '--build-b') { $env:HUNE_DIR_B } else { $env:HUNE_DIR }
+            $more = @($more | Where-Object { $_ -ne '--build-b' })
+            deno run -A hune/perf-endurance.ts --hune $dir --exe $exes --minutes $env:MINUTES --out $out --port-base $ports @more
             if ($LASTEXITCODE) { throw "perf-endurance.ts $r exit $LASTEXITCODE" }
             "## Long uptime, Hune $(if ($env:HUNE_RUN) { "run $env:HUNE_RUN" } else { $env:HUNE_TAG }) and Firefox $env:RUNTIME_VERSION, GitHub Windows runner, $env:MINUTES min each $r" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
             Get-Content "$out/results.md" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
