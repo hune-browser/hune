@@ -242,7 +242,7 @@ export async function checkSelectPopup(
           send("mousemove", 0); send("mousedown", 1); send("mouseup", 0);
           let pop = null;
           for (let i = 0; i < 50; i++) {
-            pop = document.getElementById("ContentSelectDropdownPopup");
+            pop = document.querySelector("#ContentSelectDropdown > menupopup");
             if (pop && pop.state === "open") break;
             await new Promise((r) => setTimeout(r, 100));
           }
@@ -251,6 +251,7 @@ export async function checkSelectPopup(
           const root = getComputedStyle(document.documentElement);
           const menu = getComputedStyle(document.getElementById("tabContextMenu"));
           return {
+            popupId: pop.id,
             scheme: getComputedStyle(pop).colorScheme,
             pageScheme: pop.style.colorScheme,
             panel: getComputedStyle(pop).getPropertyValue("--panel-background").trim(),
@@ -269,6 +270,12 @@ export async function checkSelectPopup(
       if (!seen) {
         bad("the dropdown did not open", null);
         return;
+      }
+      if (seen.popupId !== "ContentSelectDropdownPopup") {
+        bad(
+          "the select list's popup is not the #ContentSelectDropdownPopup that menus.css excludes",
+          seen,
+        );
       }
       if (seen.scheme !== scheme || seen.scheme !== seen.pageScheme) {
         bad("the list does not follow the page's colour scheme", seen);
