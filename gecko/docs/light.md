@@ -1269,6 +1269,16 @@ and handles flat, floor +6 MB (history).
    way that repeats (navigation 46 to 70, 86 to 50, 110 to 93 ms over three
    runs; Firefox the same order): nothing to change.
 
+5. **After** (run 51197394664, the build of this branch, 20 minutes,
+   against Floorp 12.21.5 and Firefox 162.0.1 on the same runner): the
+   browser window stays at 15.0 MB (detached nodes flat at 0.65 MB over 869
+   cycles); wake 91 ms and navigation 64 ms, about 40 % faster than 1.0.3
+   (143 to 151 and 105 to 110). Floorp: 68 and 51; Firefox: 52 and 43. With
+   three spares Hune's prefs cost nothing measurable (Firefox with all of
+   them: 74 and 57, run 51186361700): what is left is the layer, Hune's on
+   top of Floorp's. Every figure, with versions, runners and run ids:
+   `docs/perf/uptime.md`.
+
 Not covered: real sites (ads, video, heavy scripts), days of uptime, a
 visible window (#184: the stutter needs a window, not headless), GPU
 memory. The 8 to 24 hour run on Thomas's PC stays to do (#203), with the

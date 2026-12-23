@@ -33,6 +33,7 @@ Read every figure with its conditions:
 | 2026-12-22 | [51173456032](https://github.com/hune-browser/hune/actions/runs/51173456032) | none | Firefox 162.0.1 | plain, then Hune's prefs by group | 6 each | runner |
 | 2026-12-22 | local | 1.0.3 | none | 2 spaces | 30 | 53 to 74 % (Thomas's PC, other jobs running): counts only, no latency quoted |
 | 2026-12-22 | [51186361700](https://github.com/hune-browser/hune/actions/runs/51186361700) | 1.0.3, then 1.0.3 with three spares | Firefox 162.0.1, Floorp 12.21.5 (Firefox 162.0) | one space; then Firefox with Hune's prefs (three spares) and by group | 6 each | 2 to 17 % |
+| 2026-12-23 | [51197394664](https://github.com/hune-browser/hune/actions/runs/51197394664) | this branch at f7332ac4 (build [51195476101](https://github.com/hune-browser/hune/actions/runs/51195476101)): three spares, closed-tab fix | Firefox 162.0.1, Floorp 12.21.5 | default (Hune: 2 spaces) | 20 each | 1 to 7 % |
 
 ## 51186361700: Hune, Floorp and Firefox on one runner; three spares
 
@@ -194,10 +195,50 @@ and the close button's `visibility` and `opacity`. Cancelling them is not
 enough; taking the transitions off the parts before the tab leaves is.
 That is `hune-theme/closing-tabs.ts`.
 
+## After: 51197394664, the build of this branch against Floorp and Firefox, 20 minutes
+
+Hune: the Windows package of `perf/104-uptime` at f7332ac4 (run
+51195476101: three spares and the closed-tab fix), default scenario (two
+spaces). Floorp 12.21.5 (Firefox 162.0) and Firefox 162.0.1 on the same
+runner. Machine load 1 to 7 %. End values (median of the last third).
+
+| Metric | Hune 1.0.3 (before) | Hune, this branch | Floorp 12.21.5 | Firefox 162.0.1 |
+| --- | --- | --- | --- | --- |
+| Sleeping tab wake (ms) | 143 to 151 | 91 | 68 | 52 |
+| Navigation (ms) | 105 to 110 | 64 | 51 | 43 |
+| Tab switch (ms) | 21 | 19 | 23 | 22 |
+| Ctrl+T (ms) | 8.6 to 8.9 | 9.1 | 12.4 | 12.3 |
+| New tab (ms) | 69 to 75 | 71 | 53 | 82 |
+| Browser window's own memory, minute 3 to 20 (MB) | 15.5 to 18.5 | 14.9 to 15.0 | | |
+| of which detached nodes (MB) | 1.15 to 3.41 | 0.65 to 0.65 | | |
+| Memory floor, parent, per hour (MB) | +30 to +45 | +16 | +36 | +39 |
+| Memory floor, all processes (MB, end) | 571 (45 min run) | 552 | 526 | 500 |
+| Memory as is, all processes (MB, end) | 711 (45 min run) | 704 | 684 | 655 |
+| Processes | 9 | 11 | 11 | 10 |
+| Cycles in 20 minutes | about 700 | 869 | 993 | 1 170 |
+
+"Before" is Hune 1.0.3 in runs 51120321580 and 51150157905 (same scenario,
+other runners of the same kind: compare the order of magnitude, not the
+last digit). The minimisation probe: Hune switch 20.1 / 29.3, navigation
+48.3 / 59.2 ms; Floorp 16.1 / 16.9, 39.1 / 45.0; Firefox 13.8 / 20.5,
+31.8 / 34.9.
+
+Reading:
+
+- The leak is gone: the browser window stays at 15.0 MB and its detached
+  nodes at 0.65 MB over 869 cycles (about 2 600 tabs closed), where 1.0.3
+  gained about 0.4 MB of detached nodes per 100 cycles.
+- Wake and navigation are about 40 % faster than 1.0.3. Hune is still
+  behind Floorp (23 ms per wake, 13 per navigation) and Firefox (39, 21):
+  that is the layer, Hune's on top of Floorp's (Firefox with Hune's prefs is
+  at 74 and 57 in 51186361700). Next: the same bench with Hune's features
+  off in halves (`--also '{"hune.features.enabled": ...}'`).
+- About 35 MB more as is than with one spare (51186361700, same binary and runner), for the two
+  extra spare processes.
+
 ## What these figures do not prove
 
 - Nothing about real sites, video, extensions (uBlock Origin was not
   installed), days of uptime or a visible window (#184).
-- The leak's fix is proven by the in-place test above; its effect on the full bench is in the after run below.
 - One runner per run: a gap smaller than about 15 % between two runs is
   noise.
