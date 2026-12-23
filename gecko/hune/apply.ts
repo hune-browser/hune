@@ -817,19 +817,29 @@ function applyPolicies(binDir: string, options: ApplyOptions): void {
   log("[hune] policies: distribution/policies.json written");
 }
 
+/** The engine's sheets that Hune's own colours are appended to. */
+export const ENGINE_SHEETS = {
+  // The sheet of a video's controls, inside their shadow tree.
+  "contentaccessible/media/videocontrols.css": "videocontrols.css",
+  // The built-in PDF viewer's; web pages cannot load it.
+  "chrome/pdfjs/content/web/viewer.css": "pdfviewer.css",
+};
+
 /**
- * Appends Hune's video controls colours to the engine's own videocontrols.css
- * (the sheet of the controls' shadow tree), so no page element can match
- * them (chrome/theme/videocontrols.css). Fails if the runtime moved it.
+ * Appends Hune's colours to the engine's own sheets, so that no web page can
+ * receive them (chrome/theme/videocontrols.css, pdfviewer.css). Fails if the
+ * runtime moved one.
  */
-export function applyVideoControls(binDir: string): void {
-  const file = path.join(binDir, "contentaccessible/media/videocontrols.css");
-  const mark = "/* Hune: video controls */";
-  const engine = Deno.readTextFileSync(file).split(mark)[0];
-  const hune = Deno.readTextFileSync(
-    path.join(HUNE_DIR, "chrome/theme/videocontrols.css"),
-  );
-  Deno.writeTextFileSync(file, `${engine.trimEnd()}\n\n${mark}\n${hune}`);
+export function applyEngineSheets(binDir: string): void {
+  const mark = "/* Hune */";
+  for (const [sheet, own] of Object.entries(ENGINE_SHEETS)) {
+    const file = path.join(binDir, sheet);
+    const engine = Deno.readTextFileSync(file).split(mark)[0];
+    const hune = Deno.readTextFileSync(
+      path.join(HUNE_DIR, "chrome/theme", own),
+    );
+    Deno.writeTextFileSync(file, `${engine.trimEnd()}\n\n${mark}\n${hune}`);
+  }
 }
 
 export function applyChrome(binDir: string, options: ApplyOptions): void {
@@ -1143,7 +1153,7 @@ export function applyHune(binDir: string, options: ApplyOptions): void {
   applyPrefs(binDir, options);
   applyPolicies(binDir, options);
   applyChrome(binDir, options);
-  applyVideoControls(binDir);
+  applyEngineSheets(binDir);
   applyBuildModule(binDir, options);
   applyRuntimeFixes(binDir, options);
   cleanInstallFolder(binDir, options);

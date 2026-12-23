@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 //
 // Media in Hune's colours: videocontrols.css (appended to the engine's sheet
-// by apply.ts) styles the video controls, pages.css the picture-in-picture
-// player and the PDF viewer, and the QA check
+// by apply.ts) styles the video controls, pdfviewer.css (appended to pdf.js's)
+// the PDF viewer, pages.css the picture-in-picture player, and the QA check
 // `theme-media` (hune/qa-theme-media.ts) reads the played part of the bar
 // in a capture.
 
 import { assert, assertEquals } from "@std/assert";
-import { applyVideoControls } from "./apply.ts";
+import { applyEngineSheets, ENGINE_SHEETS } from "./apply.ts";
 import { countNear, onePagePdf, toneWav } from "./qa-theme-media.ts";
 
 const read = (f: string) =>
@@ -15,6 +15,7 @@ const read = (f: string) =>
     .replace(/\r\n/g, "\n");
 const css = read("pages.css");
 const controlsCss = read("videocontrols.css");
+const viewerCss = read("pdfviewer.css");
 
 /** The selectors of a sheet, one per rule. */
 const selectors = (text: string) =>
@@ -36,30 +37,49 @@ Deno.test("media: no rule for the video controls can reach a page's own elements
   }
 });
 
-Deno.test("media: apply appends the controls' colours to the engine's sheet, once", () => {
+Deno.test("media: no rule for the PDF viewer can reach a web page", () => {
+  // A page can put the viewer's attribute on its root: nothing of the viewer
+  // in a user sheet, which would match it.
+  assert(!selectors(css).some((t) => t.includes("mozdisallowselectionprint")));
+  assert(!css.includes("--toolbar-bg-color"));
+  assert(selectors(viewerCss).every((t) => t.startsWith(":root")));
+  assertEquals(
+    ENGINE_SHEETS["chrome/pdfjs/content/web/viewer.css"],
+    "pdfviewer.css",
+  );
+});
+
+Deno.test("media: apply appends Hune's colours to the engine's sheets, once", () => {
   const dir = Deno.makeTempDirSync();
   try {
-    const file = `${dir}/contentaccessible/media/videocontrols.css`;
-    Deno.mkdirSync(`${dir}/contentaccessible/media`, { recursive: true });
-    Deno.writeTextFileSync(file, ".controlBar {}\n");
-    applyVideoControls(dir);
-    const once = Deno.readTextFileSync(file);
-    applyVideoControls(dir);
-    assertEquals(Deno.readTextFileSync(file), once);
-    assert(once.startsWith(".controlBar {}\n"));
-    assert(once.replace(/\r\n/g, "\n").endsWith(controlsCss));
+    for (const sheet of Object.keys(ENGINE_SHEETS)) {
+      Deno.mkdirSync(`${dir}/${sheet}`.replace(/\/[^/]+$/, ""), {
+        recursive: true,
+      });
+      Deno.writeTextFileSync(`${dir}/${sheet}`, ".engine {}\n");
+    }
+    applyEngineSheets(dir);
+    const all = () =>
+      Object.keys(ENGINE_SHEETS).map((f) =>
+        Deno.readTextFileSync(`${dir}/${f}`).replace(/\r\n/g, "\n")
+      );
+    const once = all();
+    applyEngineSheets(dir);
+    assertEquals(all(), once);
+    assert(once.every((t) => t.startsWith(".engine {}\n")));
+    assert(once[0].endsWith(controlsCss));
+    assert(once[1].endsWith(viewerCss));
   } finally {
     Deno.removeSync(dir, { recursive: true });
   }
 });
 
-Deno.test("media: pages.css covers the player and the PDF viewer", () => {
+Deno.test("media: pages.css covers the player", () => {
   assert(
     css.includes(
       'url("chrome://global/content/pictureinpicture/player.xhtml")',
     ),
   );
-  assert(css.includes(":root[mozdisallowselectionprint] {"));
 });
 
 Deno.test("media: the fixtures are a WAV and a PDF", () => {
@@ -109,7 +129,6 @@ function guarded(text: string, at: number): string {
 
 const MEDIA = css.slice(css.indexOf("/* Media: the picture-in-picture"));
 const PLAYER_AT = MEDIA.indexOf("pictureinpicture/player.xhtml");
-const PDF_AT = MEDIA.indexOf("/* The PDF viewer");
 const VIDEO = guarded(controlsCss, 0);
 const PLAYER = guarded(MEDIA, PLAYER_AT);
 
@@ -135,10 +154,10 @@ Deno.test("media: every colour rule is inside its forced-colours guard", () => {
       "::-moz-range-progress",
     ]
   ) assert(PLAYER.includes(part), `the player's ${part} is outside the guard`);
-  const pdf = guarded(MEDIA, PDF_AT);
+  const pdf = guarded(viewerCss, 0);
   assertEquals(
     selectors(pdf),
-    selectors(MEDIA.slice(PDF_AT)),
+    selectors(viewerCss),
     "a PDF viewer rule outside the guard",
   );
   assert(pdf.includes("--toolbar-bg-color"));

@@ -319,10 +319,10 @@
   }
 }
 
-/* Media: the picture-in-picture player and the PDF viewer in Hune's colours
- * (a page's video and audio controls are videocontrols.css). Skipped in
- * forced colours (high contrast) so the system colours stay. These documents
- * do not have the window's tokens (tokens.css is the browser window's), so
+/* Media: the picture-in-picture player in Hune's colours (a page's video and
+ * audio controls are videocontrols.css, the PDF viewer pdfviewer.css). Skipped in
+ * forced colours (high contrast) so the system colours stay. The player's
+ * document does not have the window's tokens (tokens.css is the browser window's), so
  * the values are written here, as in the rest of this file: tokens.css's
  * --dusk (#E0763A, night #A99BE6), --bg #FBF6EE and the night --surface
  * #1A1720 and --text #F3EADF (theme_media_test.ts fails if one of them
@@ -357,35 +357,5 @@
         background-color: #A99BE6 !important;
       }
     }
-  }
-}
-
-/* The PDF viewer: pdf.js's own colour variables mapped to Hune's, day and
- * night (light-dark() follows the theme). The viewer keeps the PDF's own
- * address, so it is told by the attribute on its root, not by its URL. Its
- * policy allows fonts from resource: only, so its type stays the system's. */
-@media not (forced-colors: active) {
-  :root[mozdisallowselectionprint] {
-    --main-color: light-dark(#2B2118, #F3EADF) !important;
-    --body-bg-color: light-dark(#F3E7D6, #0E0C11) !important;
-    --progressBar-color: #E0763A !important;
-    --toolbar-bg-color: light-dark(#FFFAF3, #1A1720) !important;
-    --toolbar-border-color: light-dark(#E8D9C4, #2A2530) !important;
-    --toolbar-icon-bg-color: light-dark(#5C4C3C, #CFC3B5) !important;
-    --sidebar-toolbar-bg-color: light-dark(#FFFAF3, #1A1720) !important;
-    --sidebar-narrow-bg-color: light-dark(#FBF6EE, #15121A) !important;
-    --button-hover-color: light-dark(rgba(43, 33, 24, .09), rgba(243, 234, 223, .1)) !important;
-    --toggled-btn-bg-color: light-dark(rgba(43, 33, 24, .11), rgba(243, 234, 223, .14)) !important;
-    --dropdown-btn-bg-color: light-dark(rgba(43, 33, 24, .055), rgba(243, 234, 223, .06)) !important;
-    --separator-color: light-dark(rgba(43, 33, 24, .09), rgba(243, 234, 223, .08)) !important;
-    --field-color: light-dark(#2B2118, #F3EADF) !important;
-    --field-bg-color: light-dark(#FFFCF7, #15121A) !important;
-    --field-border-color: light-dark(rgba(43, 33, 24, .16), rgba(243, 234, 223, .15)) !important;
-    --doorhanger-bg-color: light-dark(#FFFAF3, #1A1720) !important;
-    --doorhanger-border-color: light-dark(#E8D9C4, #2A2530) !important;
-    --text-primary-color: light-dark(#2B2118, #F3EADF) !important;
-  }
-  :root[mozdisallowselectionprint] :is(.toolbarField, #numPages, select, .toolbarButton, .dropdownToolbarButton) {
-    border-radius: 8px !important;
   }
 }
