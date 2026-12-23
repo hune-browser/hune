@@ -634,8 +634,9 @@ See `gecko/HANDOFF.md`, section "Broken or unverified".
 - [ ] A tab playing sound shows a sound button.
 - [ ] `hune://memory`: total memory, tabs with their share; "Put the other
       tabs to sleep" works.
-- [ ] Create a new space with "+": sign in to a site in it, then check the
-      same site in the first space is still signed out (own cookies).
+- [ ] Create a new space with "+" and tick "Its own cookies and sign-ins"
+      (unticked by default): sign in to a site in it, then check the same
+      site in the first space is still signed out.
 - [ ] Right click the space name: "Save a snapshot of this space", close
       its tabs, then open the snapshot again: the tabs come back asleep.
 - [ ] The shield at the left of the address field: no fox picture, a
