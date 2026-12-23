@@ -59,16 +59,65 @@ Deno.test("release: only green checks let a commit ship", () => {
   assertEquals(checksVerdict([run("completed", "cancelled")]).state, "red");
 });
 
-Deno.test("release: the changelog section keeps the English note lines only", () => {
+Deno.test("release: typed notes go under headings, the developer changelog is folded (#377)", () => {
   const s = changelogSection(
-    "1.0.2",
-    "2026-12-17",
-    "### Tabs\n\n- Two",
-    [],
-    "Intro.\n\nnote: fixed: A (#1)\nnote.fr: fixed: B (#1)\nnote.pt: fixed: C (#1)",
+    "1.0.3",
+    "2026-12-21",
+    "### Tabs\n\n- One",
+    [{ number: 7, title: "tabs: one" }],
+    [
+      "Intro.",
+      "",
+      "note: removed: Gone.",
+      "note: added: New. (#2)",
+      "note: fixed: A (#1)",
+      "note.fr: fixed: B (#1)",
+      "note: A plain line.",
+      "note: security: Safe.",
+      "note: fixed: C",
+    ].join("\r\n"),
   );
-  assert(s.includes("note: fixed: A (#1)"));
-  assert(!s.includes("note.fr") && !s.includes("note.pt"));
+  assertEquals(
+    s,
+    `## 1.0.3 (2026-12-21)
+
+Intro.
+
+### Security
+
+- Safe.
+
+### Fixed
+
+- A (#1)
+- C
+
+### Added
+
+- New. (#2)
+
+### Changed
+
+- A plain line.
+
+### Removed
+
+- Gone.
+
+<details>
+<summary>Developer changelog</summary>
+
+### Tabs
+
+- One
+
+### Pull requests
+
+- tabs: one (#7)
+
+</details>
+`,
+  );
 });
 
 Deno.test("release: CHANGELOG.md gets the new section first, once", () => {
@@ -451,14 +500,7 @@ Deno.test("release: the tag carries every language of the notes file, the CHANGE
   const message = tagMessage("1.0.3", 100, false, tagNotes(entry, file));
   const { changes } = releaseNotesFromTag(message);
   assertEquals(Object.keys(changes!.lines!).sort(), ["de", "en", "fr"]);
-  // The old builder (CHANGELOG only) gave English alone.
-  assertEquals(
-    Object.keys(
-      releaseNotesFromTag(tagMessage("1.0.3", 100, false, entry)).changes!
-        .lines!,
-    ),
-    ["en"],
-  );
+  assertEquals(changes!.lines!.en.length, 1);
 });
 
 Deno.test("release: signing refuses a manifest with fewer languages than the build's notes", () => {
@@ -514,11 +556,13 @@ Deno.test("release: the pushed tag carries the notes of every language (#249)", 
       "v1.0.1",
     );
     assert(
-      /^note\.fr: /m.test(message) && /^note\.de: /m.test(message),
+      /^note: /m.test(message) && /^note\.fr: /m.test(message) &&
+        /^note\.de: /m.test(message),
       message,
     );
     const changelog = Deno.readTextFileSync(path.join(f.root, "CHANGELOG.md"));
-    assert(!changelog.includes("note.fr"));
+    assert(changelog.includes("### Fixed\n\n- A fix (#1)\n"), changelog);
+    assert(!/^note/m.test(changelog), changelog);
   } finally {
     cleanup(f);
   }

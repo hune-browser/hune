@@ -570,8 +570,9 @@ work). The command (`hune/release-cut.ts`):
 2. writes `hune/version.json`, TESTER.md's version line, a line in
    `JOURNAL.md` and the version's section at the top of `CHANGELOG.md`
    (repository root: the commit subjects since the last tag grouped by
-   area, plus the merged pull requests; `--notes <file>` puts your own
-   paragraph first), runs `check.ts` and `test:host`, then commits
+   area, plus the merged pull requests; with `--notes <file>`, its
+   paragraph, then its English `note:` lines under Security, Fixed, Added,
+   Changed and Removed, the commits and pull requests folded below), runs `check.ts` and `test:host`, then commits
    `release: 1.0.1`; failing tests leave the tree as it was;
 3. pushes it (only with `--yes`), waits for that commit's checks, runs the
    tests again on it, tags `v1.0.1` (annotated, `rollout: N`; `--rollout
@@ -580,8 +581,8 @@ work). The command (`hune/release-cut.ts`):
 Then the release workflow runs: download the draft from the run, install
 it, `TESTER.md`'s short list, and watch the verify job go green. A plain
 patch needs no approval; a security patch, a minor or a major waits for
-the click in `approve` (environment `release-approval`). To reword the notes, edit `CHANGELOG.md`
-before step 3 (run without `--yes` first: the commit stays local) or in a
+the click in `approve` (environment `release-approval`). To reword the GitHub release, edit `CHANGELOG.md`
+(the signed notes come from the notes file) before step 3 (run without `--yes` first: the commit stays local) or in a
 pull request; the workflow publishes CHANGELOG.md's section.
 
 If `main` requires pull requests, the push in step 3 is refused: the
@@ -595,7 +596,7 @@ ship the next number.
 
 The notes of a release are written once, in a file passed to the command:
 `deno task release 1.0.2 --notes docs/notes-1.0.2.md` (the file also
-opens CHANGELOG.md's section and the GitHub release). The file must be
+makes CHANGELOG.md's section and the GitHub release). The file must be
 `gecko/docs/notes-<version>.md`, committed: a unit test (`whats_new_test.ts`)
 reads it and fails if it is missing or differs from `HuneReleaseNotes.mjs`. Its `note:` lines
 become the signed notes of the manifest:
