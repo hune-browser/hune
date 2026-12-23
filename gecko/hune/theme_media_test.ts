@@ -90,7 +90,7 @@ Deno.test("media: every colour rule of the controls and the player is inside its
   const inGuard = VIDEO.split('.videocontrols[role="none"]').length - 1;
   const all = controls.split('.videocontrols[role="none"]').length - 1;
   assertEquals(inGuard, all, "a controls rule outside the guard");
-  assertEquals(inGuard, 6);
+  assertEquals(inGuard, 10);
   for (
     const part of [
       "--settings-panel-background-color",
@@ -116,6 +116,7 @@ Deno.test("media: each colour sits on its selector and is still the token it sta
       [day, "--bg", "#FBF6EE"],
       [night, "--surface", "#1A1720"],
       [night, "--text", "#F3EADF"],
+      [night, "--dusk", "#A99BE6"],
     ] as const
   ) {
     assert(block.includes(`${token}: ${value};`), `${token} is not ${value}`);
@@ -148,6 +149,36 @@ Deno.test("media: each colour sits on its selector and is still the token it sta
       [`${v} .clickToPlay`, "background-color: rgba(18, 16, 22, .85)"],
     ] as const
   ) assert(rule(VIDEO, selector, declaration), `${selector}: ${declaration}`);
+  // At night the controls are violet.
+  const dark = (block: string) =>
+    block.slice(block.indexOf("@media (prefers-color-scheme: dark) {"));
+  for (
+    const [selector, declaration] of [
+      [`${v} .progressBar::-moz-progress-bar`, "background-color: #A99BE6"],
+      [
+        `${v} :is(.scrubber, .volumeControl):hover::-moz-range-thumb`,
+        "background-color: #BDB2EE",
+      ],
+      [
+        `${v} :is(.scrubber, .volumeControl):active::-moz-range-thumb`,
+        "background-color: #8F7FD4",
+      ],
+      [
+        `${v} .textTrackList > .textTrackItem[aria-checked="true"]`,
+        "color: #BDB2EE",
+      ],
+    ] as const
+  ) {
+    assert(rule(dark(VIDEO), selector, declaration), `night ${selector}`);
+  }
+  assert(
+    rule(
+      dark(PLAYER),
+      'input[type="range"]::-moz-range-progress',
+      "background-color: #A99BE6",
+    ),
+    "the player's night progress",
+  );
   for (
     const [selector, declaration] of [
       [":root", "--settings-panel-background-color: #1A1720"],

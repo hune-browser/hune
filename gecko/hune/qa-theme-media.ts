@@ -5,8 +5,8 @@
 // "Media" block of hune/chrome/theme/pages.css), day and night.
 //   - Video controls: a video of a made-up sound, sought to half its length.
 //     Their shadow tree is closed to a test's script, so the window's
-//     capture is read: the played part of the bar is dusk, not Firefox's
-//     blue.
+//     capture is read: the played part of the bar is dusk (orange by day,
+//     violet at night), not Firefox's blue.
 //   - Picture-in-picture: the player's document, opened in a tab; its close
 //     button and font are read there.
 //   - PDF viewer: a one-page PDF made by hand; the toolbar's background and
@@ -79,8 +79,9 @@ export function onePagePdf(): Uint8Array {
   return new TextEncoder().encode(out);
 }
 
-/** Dusk (#E0763A) and Firefox's progress blue (#00B6F0). */
-const DUSK = [224, 118, 58];
+/** Dusk, orange by day (#E0763A) and violet at night (#A99BE6), and
+ * Firefox's progress blue (#00B6F0). */
+const DUSK = { day: [224, 118, 58], night: [169, 155, 230] };
 const BLUE = [0, 182, 240];
 
 /**
@@ -216,6 +217,7 @@ export async function checkThemeMedia(
         } else {
           const img = await decodePng(png);
           let dusk = 0;
+          let other = 0;
           let blue = 0;
           // The bar is the video's last 40 px; its track runs through the
           // middle of it.
@@ -223,15 +225,22 @@ export async function checkThemeMedia(
             const y = Math.round((page.y + box.bottom - dy) * page.scale);
             const x0 = Math.round((page.x + box.left) * page.scale);
             const x1 = Math.round((page.x + box.right) * page.scale);
-            dusk += countNear(img, y, x0, x1, DUSK);
+            dusk += countNear(img, y, x0, x1, DUSK[theme]);
+            other += countNear(
+              img,
+              y,
+              x0,
+              x1,
+              DUSK[theme === "day" ? "night" : "day"],
+            );
             blue += countNear(img, y, x0, x1, BLUE);
           }
-          rows.controls = { dusk, blue };
-          if (dusk < 20 || blue > 0) {
+          rows.controls = { dusk, other, blue };
+          if (dusk < 20 || other > 0 || blue > 0) {
             fault(
               theme,
               "video controls",
-              `played part of the bar: ${dusk} px of dusk, ${blue} px of Firefox's blue`,
+              `played part of the bar: ${dusk} px of the ${theme} dusk, ${other} px of the other theme's, ${blue} px of Firefox's blue`,
             );
           }
         }
