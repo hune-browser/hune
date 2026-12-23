@@ -23,7 +23,7 @@ export const metadata = {
 };
 
 // Every statement was checked against this tag, and every link points at it, so it still shows what the page describes later.
-const PIN = 'v1.0.3';
+const PIN = 'v1.0.4';
 const g = (path) => `${repo}/blob/${PIN}/${path}`;
 const EDIT = `${repo}/edit/site/site/app/docs/page.js`;
 
@@ -116,7 +116,7 @@ export default function Docs() {
               ]} />
             </Sec>
 
-            <Sec id="updates" title="Updates" lead="One question to the server at each launch. A small card says when a version is ready."
+            <Sec id="updates" title="Updates" lead="One question to the server at each launch. A small card says when a version is out, and Hune asks before downloading it."
               src={[['releases.md', 'gecko/docs/releases.md']]}>
               <Facts rows={[
                 ['What is downloaded', 'The files that changed, not the whole browser.'],
