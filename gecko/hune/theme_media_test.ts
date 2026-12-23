@@ -1,21 +1,59 @@
 // SPDX-License-Identifier: MPL-2.0
 //
-// Media in Hune's colours: pages.css styles the video controls, the
-// picture-in-picture player and the PDF viewer, and the QA check
+// Media in Hune's colours: videocontrols.css (appended to the engine's sheet
+// by apply.ts) styles the video controls, pages.css the picture-in-picture
+// player and the PDF viewer, and the QA check
 // `theme-media` (hune/qa-theme-media.ts) reads the played part of the bar
 // in a capture.
 
 import { assert, assertEquals } from "@std/assert";
+import { applyVideoControls } from "./apply.ts";
 import { countNear, onePagePdf, toneWav } from "./qa-theme-media.ts";
 
-const css = Deno.readTextFileSync(
-  new URL("./chrome/theme/pages.css", import.meta.url),
-);
+const read = (f: string) =>
+  Deno.readTextFileSync(new URL(`./chrome/theme/${f}`, import.meta.url))
+    .replace(/\r\n/g, "\n");
+const css = read("pages.css");
+const controlsCss = read("videocontrols.css");
 
-Deno.test("media: pages.css covers the controls, the player and the PDF viewer", () => {
-  assert(
-    css.includes('.videocontrols[role="none"] .progressBar::-moz-progress-bar'),
-  );
+/** The selectors of a sheet, one per rule. */
+const selectors = (text: string) =>
+  text.replace(/\/\*[\s\S]*?\*\//g, "").split("{")
+    .slice(0, -1)
+    .map((t) => t.slice(t.lastIndexOf("}") + 1).trim())
+    .filter((t) => t && !t.startsWith("@"));
+
+Deno.test("media: no rule for the video controls can reach a page's own elements", () => {
+  // A user sheet matches a page's markup: none of the controls' rules there.
+  assert(!selectors(css).some((t) => t.includes("videocontrols")));
+  const own = selectors(controlsCss);
+  assertEquals(own.length, 10);
+  for (const selector of own) {
+    assert(
+      selector.startsWith(":host(:is(video, audio)) .videocontrols "),
+      selector,
+    );
+  }
+});
+
+Deno.test("media: apply appends the controls' colours to the engine's sheet, once", () => {
+  const dir = Deno.makeTempDirSync();
+  try {
+    const file = `${dir}/contentaccessible/media/videocontrols.css`;
+    Deno.mkdirSync(`${dir}/contentaccessible/media`, { recursive: true });
+    Deno.writeTextFileSync(file, ".controlBar {}\n");
+    applyVideoControls(dir);
+    const once = Deno.readTextFileSync(file);
+    applyVideoControls(dir);
+    assertEquals(Deno.readTextFileSync(file), once);
+    assert(once.startsWith(".controlBar {}\n"));
+    assert(once.replace(/\r\n/g, "\n").endsWith(controlsCss));
+  } finally {
+    Deno.removeSync(dir, { recursive: true });
+  }
+});
+
+Deno.test("media: pages.css covers the player and the PDF viewer", () => {
   assert(
     css.includes(
       'url("chrome://global/content/pictureinpicture/player.xhtml")',
@@ -69,12 +107,10 @@ function guarded(text: string, at: number): string {
   throw new Error("unclosed guard");
 }
 
-const MEDIA = css.slice(css.indexOf("/* Media: a page's video")).replace(
-  /\r\n/g,
-  "\n",
-);
+const MEDIA = css.slice(css.indexOf("/* Media: the picture-in-picture"));
 const PLAYER_AT = MEDIA.indexOf("pictureinpicture/player.xhtml");
-const VIDEO = guarded(MEDIA, 0);
+const PDF_AT = MEDIA.indexOf("/* The PDF viewer");
+const VIDEO = guarded(controlsCss, 0);
 const PLAYER = guarded(MEDIA, PLAYER_AT);
 
 /** `selector {\n  property: value !important;` in a guarded block. */
@@ -85,12 +121,12 @@ function rule(block: string, selector: string, declaration: string): boolean {
   ).test(block);
 }
 
-Deno.test("media: every colour rule of the controls and the player is inside its forced-colours guard", () => {
-  const controls = MEDIA.slice(0, PLAYER_AT);
-  const inGuard = VIDEO.split('.videocontrols[role="none"]').length - 1;
-  const all = controls.split('.videocontrols[role="none"]').length - 1;
-  assertEquals(inGuard, all, "a controls rule outside the guard");
-  assertEquals(inGuard, 10);
+Deno.test("media: every colour rule is inside its forced-colours guard", () => {
+  assertEquals(
+    selectors(VIDEO).length,
+    selectors(controlsCss).length,
+    "a controls rule outside the guard",
+  );
   for (
     const part of [
       "--settings-panel-background-color",
@@ -99,6 +135,13 @@ Deno.test("media: every colour rule of the controls and the player is inside its
       "::-moz-range-progress",
     ]
   ) assert(PLAYER.includes(part), `the player's ${part} is outside the guard`);
+  const pdf = guarded(MEDIA, PDF_AT);
+  assertEquals(
+    selectors(pdf),
+    selectors(MEDIA.slice(PDF_AT)),
+    "a PDF viewer rule outside the guard",
+  );
+  assert(pdf.includes("--toolbar-bg-color"));
 });
 
 Deno.test("media: each colour sits on its selector and is still the token it stands for", () => {
@@ -128,7 +171,7 @@ Deno.test("media: each colour sits on its selector and is still the token it sta
     css.includes("--link-color: light-dark(#C8632B,"),
     "the link dusk moved",
   );
-  const v = '.videocontrols[role="none"]';
+  const v = ":host(:is(video, audio)) .videocontrols";
   for (
     const [selector, declaration] of [
       [`${v} .controlBar`, "background-color: rgba(18, 16, 22, .82)"],

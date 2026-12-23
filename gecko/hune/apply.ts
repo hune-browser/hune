@@ -817,6 +817,21 @@ function applyPolicies(binDir: string, options: ApplyOptions): void {
   log("[hune] policies: distribution/policies.json written");
 }
 
+/**
+ * Appends Hune's video controls colours to the engine's own videocontrols.css
+ * (the sheet of the controls' shadow tree), so no page element can match
+ * them (chrome/theme/videocontrols.css). Fails if the runtime moved it.
+ */
+export function applyVideoControls(binDir: string): void {
+  const file = path.join(binDir, "contentaccessible/media/videocontrols.css");
+  const mark = "/* Hune: video controls */";
+  const engine = Deno.readTextFileSync(file).split(mark)[0];
+  const hune = Deno.readTextFileSync(
+    path.join(HUNE_DIR, "chrome/theme/videocontrols.css"),
+  );
+  Deno.writeTextFileSync(file, `${engine.trimEnd()}\n\n${mark}\n${hune}`);
+}
+
 export function applyChrome(binDir: string, options: ApplyOptions): void {
   const log = options.log ?? console.log;
   const src = path.join(HUNE_DIR, "chrome");
@@ -1128,6 +1143,7 @@ export function applyHune(binDir: string, options: ApplyOptions): void {
   applyPrefs(binDir, options);
   applyPolicies(binDir, options);
   applyChrome(binDir, options);
+  applyVideoControls(binDir);
   applyBuildModule(binDir, options);
   applyRuntimeFixes(binDir, options);
   cleanInstallFolder(binDir, options);

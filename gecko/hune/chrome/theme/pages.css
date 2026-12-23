@@ -319,56 +319,14 @@
   }
 }
 
-/* Media: a page's video and audio controls, the picture-in-picture player
- * and the PDF viewer, in Hune's colours. The controls are a shadow tree the
- * engine draws in the page, which a user sheet reaches; .videocontrols with
- * role="none" is their root, so a page's own markup is not touched. Over a
- * video the controls stay dark, day and night: the bar in Hune's night,
- * the progress in dusk, orange by day and violet at night. Skipped in forced colours (high contrast) so the
- * system colours stay. These documents do not have the window's tokens
- * (tokens.css is the browser window's), so the values are written here, as
- * in the rest of this file: tokens.css's --dusk #E0763A, --sp-dusk
- * #F3D2BC, --bg #FBF6EE and the night --surface #1A1720 and --text
- * #F3EADF (theme_media_test.ts fails if one of them changes), the night
- * frame (18, 16, 22), and a lighter and a deeper dusk for the thumb's hover
- * and press. At night: tokens.css's night --dusk #A99BE6, --sp-dusk-ink,
- * with its lighter and deeper tones for hover (and the selected subtitle)
- * and press; the content colour scheme follows Hune's theme. Measured by the QA check `theme-media`. */
-@media not (forced-colors: active) {
-  .videocontrols[role="none"] .controlBar {
-    background-color: rgba(18, 16, 22, .82) !important;
-  }
-  .videocontrols[role="none"] .progressBar::-moz-progress-bar {
-    background-color: #E0763A !important;
-  }
-  .videocontrols[role="none"] :is(.scrubber, .volumeControl):hover::-moz-range-thumb {
-    background-color: #F0A070 !important;
-  }
-  .videocontrols[role="none"] :is(.scrubber, .volumeControl):active::-moz-range-thumb {
-    background-color: #C8632B !important;
-  }
-  .videocontrols[role="none"] .textTrackList > .textTrackItem[aria-checked="true"] {
-    color: #F3D2BC !important;
-  }
-  .videocontrols[role="none"] .clickToPlay {
-    background-color: rgba(18, 16, 22, .85) !important;
-  }
-  @media (prefers-color-scheme: dark) {
-    .videocontrols[role="none"] .progressBar::-moz-progress-bar {
-      background-color: #A99BE6 !important;
-    }
-    .videocontrols[role="none"] :is(.scrubber, .volumeControl):hover::-moz-range-thumb {
-      background-color: #BDB2EE !important;
-    }
-    .videocontrols[role="none"] :is(.scrubber, .volumeControl):active::-moz-range-thumb {
-      background-color: #8F7FD4 !important;
-    }
-    .videocontrols[role="none"] .textTrackList > .textTrackItem[aria-checked="true"] {
-      color: #BDB2EE !important;
-    }
-  }
-}
-
+/* Media: the picture-in-picture player and the PDF viewer in Hune's colours
+ * (a page's video and audio controls are videocontrols.css). Skipped in
+ * forced colours (high contrast) so the system colours stay. These documents
+ * do not have the window's tokens (tokens.css is the browser window's), so
+ * the values are written here, as in the rest of this file: tokens.css's
+ * --dusk (#E0763A, night #A99BE6), --bg #FBF6EE and the night --surface
+ * #1A1720 and --text #F3EADF (theme_media_test.ts fails if one of them
+ * changes). Measured by the QA check `theme-media`. */
 @-moz-document url("chrome://global/content/pictureinpicture/player.xhtml") {
   @font-face {
     font-family: "Red Hat Display";

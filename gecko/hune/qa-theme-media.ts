@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 //
 // QA module of hune/qa.ts: `theme-media`, a page's video controls, the
-// picture-in-picture player and the PDF viewer wear Hune's colours (the
-// "Media" block of hune/chrome/theme/pages.css), day and night.
+// picture-in-picture player and the PDF viewer wear Hune's colours
+// (hune/chrome/theme/videocontrols.css and the "Media" block of pages.css),
+// day and night, and a page's own elements with the controls' classes stay
+// untouched.
 //   - Video controls: a video of a made-up sound, sought to half its length.
 //     Their shadow tree is closed to a test's script, so the window's
 //     capture is read: the played part of the bar is dusk (orange by day,
@@ -109,6 +111,14 @@ const PAGE = (body: string, js = "") =>
     { headers: { "content-type": "text/html; charset=utf-8" } },
   );
 
+/** A page's own elements that wear the controls' classes and role. */
+const MIMIC =
+  `<div class="videocontrols" role="none"><div class="controlBar">mine</div></div>`;
+
+/** The background of the mimics' bar, in the page and in its shadow tree. */
+const MIMIC_BARS = `return [document, document.getElementById("own").shadowRoot]
+  .map((r) => getComputedStyle(r.querySelector(".controlBar")).backgroundColor);`;
+
 const ROUTES: Record<string, () => Response> = {
   "/tone.wav": () =>
     new Response(toneWav().slice().buffer as ArrayBuffer, {
@@ -120,8 +130,9 @@ const ROUTES: Record<string, () => Response> = {
     }),
   "/controls": () =>
     PAGE(
-      `<video id="v" controls src="/tone.wav" style="width:640px;height:360px;background:#333"></video>`,
-      `const v = document.getElementById("v");
+      `<video id="v" controls src="/tone.wav" style="width:640px;height:360px;background:#333"></video>${MIMIC}<div id="own"></div>`,
+      `document.getElementById("own").attachShadow({ mode: "open" }).innerHTML = '${MIMIC}';
+       const v = document.getElementById("v");
        v.addEventListener("loadedmetadata", () => { v.currentTime = v.duration / 2; });`,
     ),
 };
@@ -173,7 +184,7 @@ export async function checkThemeMedia(
       `${what} (${theme}) is not in Hune's colours`,
       error,
       "visible bug",
-      "hune/chrome/theme/pages.css",
+      "hune/chrome/theme/videocontrols.css, hune/chrome/theme/pages.css",
     ));
   try {
     for (const theme of ["day", "night"] as const) {
@@ -202,6 +213,15 @@ export async function checkThemeMedia(
           15,
         );
         await sleep(800);
+        const mimic = await s.m.executeScript(MIMIC_BARS) as string[];
+        rows.mimic = mimic;
+        if (mimic.some((c) => c !== "rgba(0, 0, 0, 0)")) {
+          fault(
+            theme,
+            "a page's own .videocontrols",
+            `restyled by the browser: ${mimic.join(", ")}`,
+          );
+        }
         await s.m.setContext("chrome");
         const page = await s.m.executeScript(
           `const r = gBrowser.selectedBrowser.getBoundingClientRect();
