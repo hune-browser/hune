@@ -79,6 +79,7 @@ export const ALL_CHECKS = [
   "site-panel-http",
   "nav-overlap",
   "compact-stays-hidden",
+  "site-tools",
   "compact-key",
   "rtl-chrome",
   "chrome-align",
@@ -235,7 +236,7 @@ export const PRESETS: Record<string, RegExp[]> = {
     /pages|^newtab|^routes$|^neterror$|^selects$|settings|history|^ext(ensions)?-|^test-page$|^translations-name$|^shortcuts$|bookmarks/,
   ],
   urlbar: [
-    /urlbar|address|site-panel|star-panel|^reload-place$|^launcher-search$|^nav-overlap$/,
+    /urlbar|address|site-panel|site-tools|star-panel|^reload-place$|^launcher-search$|^nav-overlap$/,
   ],
   folders: [/folder/],
   sidebar: [

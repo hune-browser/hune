@@ -17,9 +17,7 @@
 //                  the field, focused or not, address on top, in the
 //                  sidebar and in compact mode; a real click goes back to
 //                  100 % and the pill goes.
-//   icon-fade      icons that come and go fade, sampled every frame: the
-//                  address field's copy button and star on hover (in; Gecko
-//                  cannot hold a display change, out stays at once), a
+//   icon-fade      icons that come and go fade, sampled every frame: a
 //                  tab's close button on hover (in and out), the zoom pill
 //                  at a zoom change and back to 100 % (in and out); never
 //                  at full strength on their first frame, steadily up or
@@ -1156,20 +1154,6 @@ export async function checkIconFade(
     const TAB =
       "#tabbrowser-tabs .tabbrowser-tab:not([selected]) .tab-close-button";
     const cases: Array<[string, string, string, string, 1 | -1]> = [
-      [
-        "copy button, field hovered",
-        "#hune-copy-button",
-        "hover-urlbar",
-        "leave-urlbar",
-        1,
-      ],
-      [
-        "star, field hovered",
-        "#star-button-box",
-        "hover-urlbar",
-        "leave-urlbar",
-        1,
-      ],
       ["tab close button, tab hovered", TAB, "hover-tab", "leave-tab", 1],
       ["tab close button, tab left", TAB, "leave-tab", "hover-tab", -1],
       [

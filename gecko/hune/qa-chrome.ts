@@ -1385,7 +1385,8 @@ export async function checkLongAddress(
       labelCut: label ? label.scrollWidth > label.clientWidth + 1 : null,
       input: r(document.querySelector("#urlbar .urlbar-input-box")),
       copy: shown("hune-copy-button"), star: shown("star-button-box"),
-      ext: shown("unified-extensions-button"), win: innerWidth };
+      ext: shown("unified-extensions-button"),
+      tools: shown("hune-site-tools-button"), win: innerWidth };
   `;
   type Seen = {
     text: string | null;
@@ -1395,6 +1396,7 @@ export async function checkLongAddress(
     copy: { l: number; r: number } | null;
     star: { l: number; r: number } | null;
     ext: { l: number; r: number } | null;
+    tools: { l: number; r: number } | null;
     win: number;
   };
   try {
@@ -1445,7 +1447,7 @@ export async function checkLongAddress(
           bad("the domain label is not in the input's own box", rest);
         }
         if (rest.labelCut) bad("the domain is cut in the sidebar field", rest);
-        for (const b of [rest.copy, rest.star, rest.ext]) {
+        for (const b of [rest.tools, rest.ext]) {
           if (b && rest.label.r > b.l + 1) {
             bad("the domain is under a button at rest", rest);
           }
@@ -1461,13 +1463,14 @@ export async function checkLongAddress(
       await sleep(500);
       const hover = await m.executeScript(MEASURE) as Seen;
       d.sidebarHover = hover;
-      for (const b of [hover.copy, hover.star, hover.ext]) {
+      for (const b of [hover.tools, hover.ext]) {
         if (b && hover.label && hover.label.r > b.l + 1) {
           bad("the domain is under a button with the pointer over", hover);
         }
       }
-      if (!hover.copy && !hover.star) {
-        bad("the copy and star buttons did not show on hover", hover);
+      // #108: one site tools button; copy and the star are in its panel.
+      if (!hover.tools) {
+        bad("the site tools button is not in the sidebar field", hover);
       }
       await pointer(900, 400);
 
@@ -1480,7 +1483,7 @@ export async function checkLongAddress(
         bad("a 600 px window leaves under 100 px for the address", narrow);
       }
       if (narrow.copy || narrow.star) {
-        bad("the hover-only buttons keep their room at rest", narrow);
+        bad("copy or the star takes room in the field", narrow);
       }
     });
   } finally {

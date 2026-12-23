@@ -175,6 +175,10 @@
 //               menu or Ctrl+B (from a tab or the address field in the
 //               sidebar): it stays hidden with no pointer, comes at the
 //               edge and goes, left and right (#139, hune/qa-navoverlap.ts).
+//   site-tools  the site tools button and its panel (#108): one button in
+//               the field, quick actions, extensions with their badge,
+//               "This site" folded at every opening, keyboard, day, night,
+//               the address in the sidebar, compact (hune/qa-sitetools.ts).
 //   layout-menu, frame-seamless, startup-theme, bookmarks-layout  the
 //               browser chrome after the RC4 test (RC5, hune/qa-rc5chrome.ts):
 //               one clear translated layout menu; one background behind the
@@ -531,6 +535,7 @@ import {
 } from "./qa-spaces.ts";
 import { checkSitePanelHttp } from "./qa-site.ts";
 import { checkCompactStaysHidden, checkNavOverlap } from "./qa-navoverlap.ts";
+import { checkSiteTools } from "./qa-sitetools.ts";
 import {
   checkFolderStays,
   checkSidebarRc6,
@@ -950,6 +955,7 @@ async function main(): Promise<void> {
       "compact-stays-hidden",
       (d, f) => checkCompactStaysHidden(bin, d, f),
     );
+    await go("site-tools", (d, f) => checkSiteTools(bin, d, f));
     await go("compact-margins", (d, f) => checkCompactMargins(bin, d, f));
     await go("split-handles", (d, f) => checkSplitHandles(bin, d, f));
     await go("split-symmetry", (d, f) => checkSplitSymmetry(bin, d, f));

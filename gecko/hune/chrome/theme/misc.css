@@ -271,7 +271,7 @@
   height: var(--urlbar-height) !important;
 }
 
-:root[hune-theme][hune-launcher] #urlbar :is(#unified-extensions-button, #page-action-buttons, #identity-box, #tracking-protection-icon-container, #trust-icon-container) {
+:root[hune-theme][hune-launcher] #urlbar :is(#unified-extensions-button, #hune-site-tools-button, #page-action-buttons, #identity-box, #tracking-protection-icon-container, #trust-icon-container) {
   display: none !important;
 }
 
@@ -732,7 +732,7 @@
 }
 
 @starting-style {
-  :root[hune-theme][hune-fades] #urlbar :is(#hune-copy-button, #star-button-box, #hune-urlbar-reload, #hune-zoom-indicator, .urlbar-go-button) {
+  :root[hune-theme][hune-fades] #urlbar :is(#hune-urlbar-reload, #hune-zoom-indicator, .urlbar-go-button) {
     opacity: 0;
   }
 
@@ -934,10 +934,6 @@
 /* A page saved to bookmarks: the star fills with a small lift. */
 :root[hune-theme] #star-button-animatable-box {
   display: none !important;
-}
-
-:root[hune-theme] #star-button-box[starred] > #star-button {
-  fill: var(--hune-dusk) !important;
 }
 
 /* Pressing a button gives a little. */
