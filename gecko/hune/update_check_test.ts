@@ -4,7 +4,8 @@
 // file Hune loads) run in Deno with the browser's services replaced by
 // small fakes: a replayed manifest (signed before one already seen) is
 // refused, and an install left out of a staged rollout removes a copy it
-// had already downloaded. Its resource:// imports are pointed at the real
+// had already downloaded, and with automatic updates off Check asks but
+// downloads nothing. Its resource:// imports are pointed at the real
 // HuneUpdateCore.mjs and at stand-ins for the build module (a test key)
 // and the wallpaper module (readCapped).
 //
@@ -24,6 +25,7 @@ const SEQ = 1_800_000_000_000;
 
 interface Updater {
   check(): Promise<void>;
+  startup(): void;
   readonly state: { status: string };
 }
 
@@ -108,7 +110,10 @@ async function loadUpdater(dir: string, publicKey: string): Promise<Updater> {
 }
 
 /** Browser globals the check uses, faked; returns what it did. */
-function fakeBrowser(manifest: string, prefs: Record<string, string>): Run {
+function fakeBrowser(
+  manifest: string,
+  prefs: Record<string, string | boolean>,
+): Run {
   const run: Run = {
     prefs: new Map(Object.entries(prefs)),
     removed: [],
@@ -154,9 +159,10 @@ function fakeBrowser(manifest: string, prefs: Record<string, string>): Run {
   return run;
 }
 
-async function check(
+async function withUpdater(
   release: ReleaseBody,
-  prefs: Record<string, string>,
+  prefs: Record<string, string | boolean>,
+  act: (updater: Updater, run: Run) => Promise<void>,
 ): Promise<Run & { status: string }> {
   const dir = Deno.makeTempDirSync({ prefix: "hune-update-check-" });
   const realFetch = globalThis.fetch;
@@ -173,7 +179,7 @@ async function check(
     console.error = (...a: unknown[]) => run.errors.push(a.join(" "));
     console.info = () => {};
     const updater = await loadUpdater(dir, k.pub);
-    await updater.check();
+    await act(updater, run);
     return { ...run, status: updater.state.status };
   } finally {
     globalThis.fetch = realFetch;
@@ -182,6 +188,9 @@ async function check(
     Deno.removeSync(dir, { recursive: true });
   }
 }
+
+const check = (release: ReleaseBody, prefs: Record<string, string>) =>
+  withUpdater(release, prefs, (updater) => updater.check());
 
 Deno.test("held back by a staged rollout: a copy already downloaded is removed", async () => {
   // Drawn 80 for 1.1.0, which is now at 0 % (stopped) or 10 %.
@@ -218,4 +227,26 @@ Deno.test("replay: a manifest signed before one already seen is refused", async 
   // A first check keeps what it saw.
   const first = await check(body("0.9.0", SEQ), {});
   assertEquals(first.prefs.get("hune.update.seq"), String(SEQ));
+});
+
+Deno.test("automatic updates off: nothing is asked at launch", async () => {
+  await withUpdater(body("1.1.0", SEQ), {
+    "hune.update.enabled": false,
+  }, async (updater, run) => {
+    updater.startup();
+    await new Promise((r) => setTimeout(r, 50));
+    assertEquals(run.fetched, []);
+  });
+});
+
+Deno.test("automatic updates off: Check still asks, offers the newer release and downloads nothing", async () => {
+  await withUpdater(body("1.1.0", SEQ), {
+    "hune.update.enabled": false,
+    "hune.update.page": "https://example.org/releases",
+  }, async (updater, run) => {
+    await updater.check();
+    assertEquals(run.fetched.length, 1, run.fetched.join(", "));
+    assertEquals(updater.state.status, "available");
+    assertEquals(run.prefs.get("hune.update.enabled"), false);
+  });
 });

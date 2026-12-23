@@ -50,7 +50,9 @@
 //
 // Nothing is offered without a valid signature and a matching file. A
 // failure is written to the browser console ("[hune-update]").
-// hune.update.enabled = false turns it all off.
+// hune.update.enabled = false turns off the check at launch. Settings'
+// "Check" still asks; a newer release is then only offered (its release
+// page), never downloaded, and the pref stays off.
 
 import { PUBLIC_KEY, VERSION } from "resource://hune-modules/HuneBuild.mjs";
 import { readCapped } from "resource://hune-modules/HuneWallpaper.sys.mjs";
@@ -732,7 +734,7 @@ export const HuneUpdate = {
       { observe: renderAll },
       "intl:app-locales-changed",
     );
-    this.check().catch((e) => fail(`check failed: ${e}`));
+    this.check({ atLaunch: true }).catch((e) => fail(`check failed: ${e}`));
   },
 
   /** "Later" (or "Close"): no card until the next check. */
@@ -758,22 +760,23 @@ export const HuneUpdate = {
    * release already downloaded and checked stays as it is until the
    * restart (a newer one is found at the next launch).
    */
-  check() {
+  check({ atLaunch = false } = {}) {
     if (state.status === "ready") return Promise.resolve();
-    running ??= this._check().finally(() => {
+    running ??= this._check(atLaunch).finally(() => {
       running = null;
       renderAll();
     });
     return running;
   },
 
-  async _check() {
+  async _check(atLaunch) {
     dismissed = false;
     cardShown = false;
     // `checked`: what the last check got from the server, "ok",
     // "unreachable" or "" (none made): Settings answers its button with it.
     Object.assign(state, { done: 0, total: 0, checked: "" });
-    if (!Services.prefs.getBoolPref(PREF_ENABLED, true)) {
+    const automatic = Services.prefs.getBoolPref(PREF_ENABLED, true);
+    if (atLaunch && !automatic) {
       console.info(`${TAG} off (${PREF_ENABLED} = false)`);
       return;
     }
@@ -883,6 +886,15 @@ export const HuneUpdate = {
       body.version === Services.prefs.getStringPref(PREF_FAILED, "") &&
       offerInstaller(body.version, "its automatic install failed last time")
     ) {
+      return;
+    }
+    // Checked by hand with automatic updates off: nothing is downloaded.
+    if (!automatic) {
+      if (!offerInstaller(body.version, "automatic updates are off")) {
+        fail(
+          `${PREF_PAGE} is not an https address: Hune ${body.version} not offered`,
+        );
+      }
       return;
     }
     if (!(await installFolderReplaceable())) {

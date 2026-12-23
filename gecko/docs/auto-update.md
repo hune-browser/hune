@@ -162,7 +162,9 @@ keep a diff per pair of versions.
   The download requests only name content hashes. The staged rollout is
   drawn on the device and never sent.
 - Off switch: Settings, General, Updates, "Check for updates
-  automatically" (`hune.update.enabled`): no request at all.
+  automatically" (`hune.update.enabled`): no request by itself. The "Check"
+  button still asks; a newer release is offered as its release page, nothing
+  is downloaded and the setting stays off.
 - A build without a release key (`NONE-YET`) makes no request either.
 
 ## Checked
