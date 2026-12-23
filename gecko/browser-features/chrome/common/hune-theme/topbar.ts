@@ -12,6 +12,35 @@
 import { READY_ATTR, READY_MAX_MS } from "./types.ts";
 import type { Span, UrlbarPlace } from "./types.ts";
 
+/**
+ * Whether the bookmarks bar has a bookmark to show. Places answers from
+ * another thread and the window stays hidden until then (hune-ready below),
+ * so it is asked as this script loads, not once the theme starts (#357).
+ */
+const toolbarHasBookmarks = (async () => {
+  const { PlacesUtils } = globalThis as unknown as {
+    PlacesUtils?: {
+      bookmarks: {
+        toolbarGuid: string;
+        fetch(q: object, cb: () => void): Promise<unknown>;
+      };
+    };
+  };
+  if (!PlacesUtils) return false;
+  let found = false;
+  try {
+    await PlacesUtils.bookmarks.fetch(
+      { parentGuid: PlacesUtils.bookmarks.toolbarGuid },
+      () => {
+        found = true;
+      },
+    );
+  } catch {
+    return false;
+  }
+  return found;
+})();
+
 export const PLACED_ATTR = "hune-urlbar-placed";
 /** The address is in the sidebar and the sidebar rises beside the bookmarks bar. */
 export const RISES_ATTR = "hune-sidebar-rises";
@@ -431,26 +460,16 @@ export function alignTopBar(doc: Document): () => void {
     root.setAttribute(READY_ATTR, "");
   };
   const readyTimer = win.setTimeout(markReady, READY_MAX_MS);
-  const places = (win as Window & {
-    PlacesUtils?: {
-      bookmarks: {
-        toolbarGuid: string;
-        fetch(
-          q: object,
-          cb: () => void,
-        ): Promise<unknown>;
-      };
-    };
-  }).PlacesUtils;
-  if (places) {
-    let found = false;
-    places.bookmarks.fetch(
-      { parentGuid: places.bookmarks.toolbarGuid },
-      () => {
-        found = true;
-      },
-    ).then(() => (hasMarks = found), () => (hasMarks = false));
-  } else hasMarks = false;
+  toolbarHasBookmarks.then((has) => (hasMarks = has));
+  // Firefox fills the bookmarks bar in its idle start tasks, long after its
+  // first paint. The window waits for that bar when it is on (marksSettled),
+  // so it is filled now (#357); calling it again does nothing.
+  if (
+    doc.getElementById("PersonalToolbar")?.getAttribute("collapsed") !== "true"
+  ) {
+    (win as Window & { PlacesUIUtils?: { unblockToolbars?(): void } })
+      .PlacesUIUtils?.unblockToolbars?.();
+  }
   const marksSettled = () => {
     const bar = doc.getElementById("PersonalToolbar");
     if (!bar || !visible(bar) || hasMarks === false) return hasMarks !== null;
@@ -469,7 +488,7 @@ export function alignTopBar(doc: Document): () => void {
       container?.style.getPropertyValue("margin-inline-start"),
       container?.style.getPropertyValue("width"),
       root.style.getPropertyValue("--hune-bookmarks-h"),
-      root.style.getPropertyValue("--hune-sb-w"),
+      doc.getElementById("sidebar-container")?.getBoundingClientRect().width,
       root.hasAttribute(PLACED_ATTR),
     ].join("|");
     if (key === lastKey && marksSettled()) markReady();

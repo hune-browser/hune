@@ -465,7 +465,8 @@ alternated, same PC, same hour; ms of parent main-thread samples to 1.3 s):
   Profiles, same procedure, a local package of each: the key's time at start
   20, 16 and 14 ms before (three profiles), none after (two); the layer's
   samples 238, 246, 218 ms before, 220 and 214 after.
-- **Not touched**: the 44 module scripts compiled at every launch. Cutting
+- **Done since, for 1.0.5** (`start.md`, #357).
+- **Not touched here**: the 44 module scripts compiled at every launch. Cutting
   that cost means loading the features in a way Gecko caches (its startup
   cache keeps system modules and classic chrome scripts, not the module
   scripts of a document): a change to how Floorp's loader works, for later.
