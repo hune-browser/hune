@@ -192,9 +192,12 @@
       ));
     }
 
-    const asked = addon.userPermissions?.origins ?? [];
+    // The sites a Manifest V3 extension asks for can be taken back, so
+    // Firefox lists them with the optional permissions (#328).
+    const mv3 = addon.manifestVersion >= 3;
+    const asked =
+      (mv3 ? addon.optionalOriginsNormalized : addon.userPermissions?.origins) ?? [];
     if (M.asksAllSites(asked)) {
-      const mv3 = (policyOf(addon)?.extension?.manifestVersion ?? 2) >= 3;
       // A Manifest V2 extension holds its site access from install and
       // Firefox cannot take it back: shown, not editable.
       const sel = HuneSelect.create({
@@ -209,8 +212,10 @@
       sel.addEventListener("change", async () => {
         const c = M.siteAccessChange(asked, sel.value);
         const change = { permissions: c.permissions, origins: c.origins };
-        if (c.grant) await ExtensionPermissions.add(addon.id, change);
-        else await ExtensionPermissions.remove(addon.id, change);
+        // Without the running extension the change is stored, not applied.
+        const running = policyOf(addon)?.extension;
+        if (c.grant) await ExtensionPermissions.add(addon.id, change, running);
+        else await ExtensionPermissions.remove(addon.id, change, running);
       });
       box.append(optionRow(t("Site access"), sel));
     }
