@@ -292,7 +292,7 @@
 /* UX page 15: opened by Ctrl+L or the search button while the address
    field is away, the centred field is the address field of this page: its
    shield on the left and its buttons on the right stay. */
-:root[hune-theme][hune-launcher="here"] #urlbar :is(#trust-icon-container, #page-action-buttons) {
+:root[hune-theme][hune-launcher="here"] #urlbar :is(#trust-icon-container, #page-action-buttons, #hune-site-tools-button) {
   display: flex !important;
 }
 

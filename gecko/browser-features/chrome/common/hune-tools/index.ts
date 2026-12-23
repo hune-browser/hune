@@ -18,7 +18,9 @@
 
 import { noraComponent, NoraComponentBase } from "#features-chrome/utils/base";
 import { onCleanup } from "solid-js";
+import { CAPSULE_EVENT, CAPSULE_ID, CAPSULE_ON } from "../hune-theme/types.ts";
 import { tr, trCount } from "../hune-theme/locale.ts";
+import { LAUNCHER_ATTR } from "../hune-launcher/types.ts";
 import { type Permission, permissionRows } from "../hune-site/types.ts";
 import {
   currentSiteToForget,
@@ -209,7 +211,15 @@ export default class HuneTools extends NoraComponentBase {
     const image = doc.createXULElement("image");
     image.className = "urlbar-icon";
     button.append(image);
+    // In the field, or beside the shield in the top bar while the field is
+    // away (hune-theme/layout.ts, #335).
+    const inCapsule = () => button.parentElement?.id === CAPSULE_ID;
     const place = () => {
+      const capsule = doc.getElementById(CAPSULE_ID);
+      if (capsule?.hasAttribute(CAPSULE_ON)) {
+        if (!inCapsule()) capsule.append(button);
+        return;
+      }
       const field = doc.querySelector("#urlbar .urlbar-input-container");
       if (!field) return;
       const ext = doc.getElementById("unified-extensions-button");
@@ -218,6 +228,7 @@ export default class HuneTools extends NoraComponentBase {
     };
     place();
     win.addEventListener("aftercustomization", place);
+    win.addEventListener(CAPSULE_EVENT, place);
 
     // 13-1: a saved page fills the button's "+" square (topbar.css); Firefox
     // keeps marking its hidden star.
@@ -983,7 +994,10 @@ export default class HuneTools extends NoraComponentBase {
       drawZoom();
       panel.toggleAttribute(
         "narrow",
-        doc.documentElement.getAttribute("hune-urlbar-position") === "sidebar",
+        doc.documentElement.getAttribute("hune-urlbar-position") ===
+            "sidebar" &&
+          !inCapsule() &&
+          !doc.documentElement.hasAttribute(LAUNCHER_ATTR),
       );
     };
 
@@ -1004,7 +1018,7 @@ export default class HuneTools extends NoraComponentBase {
         }px`;
       } else body.style.removeProperty("width");
       panel.openPopup(
-        urlbar ?? button,
+        inCapsule() ? button : urlbar ?? button,
         narrow ? "after_start" : "after_end",
         0,
         narrow ? 6 : 8,
@@ -1128,6 +1142,7 @@ export default class HuneTools extends NoraComponentBase {
 
     onCleanup(() => {
       win.removeEventListener("aftercustomization", place);
+      win.removeEventListener(CAPSULE_EVENT, place);
       starWatch.disconnect();
       win.removeEventListener("FullZoomChange", onZoom);
       win.removeEventListener("HuneZoomScale", onZoom);

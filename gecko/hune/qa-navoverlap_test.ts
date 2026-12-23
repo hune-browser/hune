@@ -119,6 +119,8 @@ Deno.test("page 15: navigation in the sidebar, bookmarks off the row, no search"
       "back is in the sidebar, not in the top bar",
       "the bookmarks are not on the top bar's row",
       "the field is away and no search button stands for it",
+      "the field is away and trust is not in the top bar",
+      "the field is away and tools is not in the top bar",
     ],
   );
 });
@@ -129,6 +131,9 @@ Deno.test("page 15: one row, search on the column's axis", () => {
     shown("back", box(8, 2, 40, 34)),
     shown("reload", box(40, 2, 72, 34)),
     shown("bookmark", box(80, 5, 160, 31)),
+    shown("trust", box(900, 4, 928, 32)),
+    shown("tools", box(930, 4, 958, 32)),
+    shown("menu", box(966, 2, 998, 34)),
     { ...shown("tabs", box(8, 80, 40, 800)), column },
   ];
   assertEquals(
@@ -146,6 +151,35 @@ Deno.test("page 15: one row, search on the column's axis", () => {
       iconsOnly: true,
     }),
     ["search is 4 px off the icons column's axis"],
+  );
+  const search = { ...shown("search", box(8, 40, 40, 72)), column };
+  assertEquals(
+    page15(
+      [
+        ...row.filter((x) => x.name !== "tools"),
+        shown("tools", box(1000, 4, 1028, 32)),
+        search,
+      ],
+      { urlbar: "sidebar", fieldAway: true, iconsOnly: true },
+    ),
+    ["shield, site tools and menu are not in that order"],
+  );
+  assertEquals(
+    page15([...row, search], {
+      urlbar: "sidebar",
+      fieldAway: true,
+      iconsOnly: true,
+      width: 2000,
+    }),
+    ["shield and site tools are not at the end of the row"],
+  );
+  assertEquals(
+    page15(row.filter((x) => x.name !== "trust").concat(search), {
+      urlbar: "sidebar",
+      fieldAway: true,
+      peek: true,
+    }),
+    [],
   );
   assertEquals(
     page15([shown("back", box(8, 40, 40, 72))], { urlbar: "top" }),

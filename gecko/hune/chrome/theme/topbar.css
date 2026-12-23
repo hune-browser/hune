@@ -1742,6 +1742,47 @@
   list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='context-fill' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='4.5'/%3E%3Cpath d='m10.4 10.4 3.1 3.1'/%3E%3C/svg%3E");
 }
 
+/* The shield and the site tools while the field is away (#335): its two
+   ends on the field's surface, without the text between them. */
+:root[hune-theme] #hune-site-capsule {
+  flex: none;
+  align-items: center;
+  align-self: center;
+  box-sizing: border-box;
+  height: var(--h-md);
+  gap: 2px;
+  /* At the end of the row, before the extensions and the menu, with the
+     bookmarks off too; the sidebar button on the right follows it. */
+  margin-inline: auto 4px;
+  padding: 0 2px;
+  border-radius: var(--hune-r-control);
+  background: var(--hune-field);
+}
+
+:root[hune-theme][sidebar-positionend] #hune-site-capsule[filled] ~ #sidebar-button {
+  margin-inline-start: 0 !important;
+}
+
+:root[hune-theme] #hune-site-capsule:not([filled]) {
+  display: none;
+}
+
+:root[hune-theme] #hune-site-capsule > :is(#trust-icon-container, #hune-site-tools-button) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--h-sm);
+  height: var(--h-sm);
+  margin: 0;
+  padding: 0;
+  border-radius: var(--r-sm);
+}
+
+:root[hune-theme] #hune-site-capsule > #trust-icon-container > :not(#trust-icon) {
+  display: none !important;
+}
+
 /* In the icons column it is a row of the column: the tab icons' box, on
    their axis. */
 :root[hune-theme] #hune-sidebar-nav:has(> #hune-sidebar-search) {
