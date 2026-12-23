@@ -301,6 +301,44 @@ prices Firefox's `:has()` rules (nothing), not Hune's: what in `hune-theme`
 costs the 20 ms per wake is still to find (its sheet in halves needs a
 build, or a way to reach that sheet from the bench).
 
+## Start-up (#270): first launch and later launches
+
+`hune/perf-aged-profile.ts --levels first,fresh` (the endurance job with
+`startup = true`): "first" is a profile never started, new for every
+round (a new user's first launch); "fresh" is the same profile once
+started and closed (every later launch). Medians of 5 rounds, ms from the
+process start. Window ready: Marionette can drive the window
+(`gBrowser` and its tabs exist); session restored: Gecko's own clock;
+first tab usable: the selected tab has stopped loading. Two runs, two
+runners: compare inside a run.
+
+| Run | Browser | Launch | Window ready | Session restored | First tab usable | Idle memory (MB) | Shutdown |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [51249107023](https://github.com/hune-browser/hune/actions/runs/51249107023) | Hune 1.0.3 | first | 3384 | 1590 | 3392 | 591 | 472 |
+| 51249107023 | Hune 1.0.3 | later | 1948 | 1081 | 1952 | 531 | 239 |
+| 51249107023 | Firefox 162.0.1 | first | 2457 | 1245 | 2407 | 520 | 497 |
+| 51249107023 | Firefox 162.0.1 | later | 1271 | 532 | 1279 | 486 | 214 |
+| [51244026447](https://github.com/hune-browser/hune/actions/runs/51244026447) | Hune, this branch | first | 3033 | 1204 | 3042 | 623 | 561 |
+| 51244026447 | Hune, this branch | later | 1518 | 760 | 1546 | 562 | 286 |
+| 51244026447 | Firefox 162.0.1 | first | 2482 | 1131 | 2486 | 531 | 523 |
+| 51244026447 | Firefox 162.0.1 | later | 827 | 427 | 833 | 544 | 278 |
+| 51244026447 | Floorp 12.21.5 | first | 5270 | 1286 | (never) | 788 | 738 |
+| 51244026447 | Floorp 12.21.5 | later | 5549 | 965 | (never) | 572 | 520 |
+
+Reading:
+
+- Hune starts 0.6 to 0.7 s after Firefox on a later launch (1.5 to 1.8
+  times its time) and 0.5 to 0.9 s after it on a first launch. The session
+  is restored 0.3 to 0.5 s later: the gap is before the window is drawn,
+  in what Hune's layer does at start.
+- Floorp is not comparable here: its first run opens its own pages (3 tabs,
+  2 of them asleep) and its selected tab never reports a finished load in
+  this harness, so it waits its full 15 s. Its session-restored time (965
+  to 1286) is the figure to read.
+- Between 1.0.3 and this branch the runners differ (Firefox's later launch
+  827 against 1271 ms): no before/after can be read across these two runs.
+  Which features cost the start: run 51253855834, below when it is in.
+
 ## What these figures do not prove
 
 - Nothing about real sites, video, extensions (uBlock Origin was not
