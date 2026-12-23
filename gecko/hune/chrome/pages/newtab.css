@@ -81,9 +81,6 @@ body {
 
 [hidden] { display: none !important; }
 
-/* Nothing eases to its colour as the page opens (newtab.js, #372). */
-:root:not([hune-settled]) :is(.search, .sites a, .chip, .tune) { transition: none; }
-
 /* ------------------------------------------------------------ the picture */
 
 .backdrop {

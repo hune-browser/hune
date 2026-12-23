@@ -17,7 +17,7 @@ import Workspaces from "../workspaces/index.ts";
 import { workspacesDataStore } from "../workspaces/data/data.ts";
 import { enabled as spacesEnabled } from "../workspaces/data/config.ts";
 import {
-  clearTopBar,
+  applyDefaultToolbar,
   earlierFoldToggle,
   extensionsEmptyState,
   extensionsInUrlbar,
@@ -26,6 +26,7 @@ import {
   labelTabGroups,
   layoutMenu,
   plainPlaceholder,
+  removeSpacesTopBarButton,
   sidebarHeadLayout,
 } from "./layout.ts";
 import { tr } from "./locale.ts";
@@ -511,9 +512,9 @@ export default class HuneTheme extends NoraComponentBase {
     // tab list.
     const wait = (ms: number) =>
       new Promise<void>((resolve) => win.setTimeout(resolve, ms));
-    clearTopBar(root, wait).catch((e) =>
-      console.error("[HuneTheme] layout", e)
-    );
+    applyDefaultToolbar(wait)
+      .then(() => removeSpacesTopBarButton(wait))
+      .catch((e) => console.error("[HuneTheme] layout", e));
     hideSidebarTools(document, wait).catch((e) =>
       console.error("[HuneTheme] sidebar tools", e)
     );

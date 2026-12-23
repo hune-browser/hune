@@ -723,14 +723,6 @@
    window's first paint: the fades in start once the window has started
    (hune-fades, hune-theme/index.ts). Reduced motion: compact.css cuts
    every transition. */
-/* #372: nor does a button, a tab or the frame ease from Firefox's colours to
-   Hune's under the first visible frame (hune-ready, hune-theme/topbar.ts):
-   the sidebar button showed as if pressed. */
-:root[hune-theme]:not([hune-ready]) body,
-:root[hune-theme]:not([hune-ready]) :is(toolbarbutton :is(.toolbarbutton-icon, .toolbarbutton-badge-stack), .tab-background, .tab-close-button, #reload-button, #stop-button) {
-  transition: none !important;
-}
-
 /* RC18 (Thomas: "the icons still appear all at once"): copy, the star,
    the field's reload, back and forward now fold to no width instead of
    display: none (topbar.css), so they fade and open or give back their
