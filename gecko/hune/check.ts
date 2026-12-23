@@ -140,6 +140,7 @@ const STEPS: [string, string[]][] = [
     "test",
     "-A",
     "hune/import_test.ts",
+    "hune/leveldb_test.ts",
     "hune/engine_icons_test.ts",
     "hune/source_icons_test.ts",
     "hune/favicons_test.ts",

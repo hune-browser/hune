@@ -117,11 +117,11 @@ Chromium browsers (Chrome, Edge, Brave, Vivaldi, Opera, Opera GX, Chromium, Arc)
 | cookies with no encryption (`value` column) | yes |
 | cookies encrypted "v20", app-bound (Chrome 127 and later): only the browser's own elevated service can open the key | no, never tried; the row says how many stay locked, and the note says to sign in again on those sites |
 | partitioned cookies (`top_frame_site_key`) | no |
-| local storage (`Local Storage/leveldb`) | no: not encrypted, but kept in LevelDB, which Gecko has no reader for, and of little use when the sign-in cookies are locked |
+| local storage (`Local Storage/leveldb`) | yes (#333): not encrypted; read in memory by a small LevelDB reader (`HuneLevelDB.mjs`), the latest value of each key, written from an empty document of the origin as above. An embed's own storage (`https://embed/^0https://top`) does not come. A site that also needs a locked cookie still asks to sign in |
 | Chrome Beta, Dev, Canary, Edge Beta, 360 | no: the importer does not know their profile folders (their bookmarks and history still come through Firefox's migrators) |
 | macOS and Linux | no: the key is in the Keychain or the desktop's secret store |
 
-QA `import-signins` makes a Chrome profile by hand in the browser that imports it (a random test key protected with DPAPI, a v10 persistent and a v10 session cookie, a plain one, a v20 one): the three come in, the v20 one does not, and the row reads "3, 1 locked by the browser". Which real browsers use v20 for cookies (Chrome since 127; Edge, Brave, Vivaldi, Opera unknown) is not verified here.
+QA `import-signins` makes a Chrome profile by hand in the browser that imports it (a random test key protected with DPAPI, a v10 persistent and a v10 session cookie, a plain one, a v20 one): the three come in, the v20 one does not, and the row reads "3, 1 locked by the browser". Its LevelDB store is written by hand too (`leveldb-fixture.ts`); the reader was also checked on stores made by Chrome and Edge themselves, on throwaway headless profiles. Which real browsers use v20 for cookies (Chrome since 127; Edge, Brave, Vivaldi, Opera unknown) is not verified here.
 
 
 Which browsers are offered first (`rankSources`): the system's default browser (the https handler in `HKCU...UrlAssociationshttpsUserChoice` or `UserChoiceLatest`, `browserKeyOfProgId`), then the most recently used, by the dates of the files browsing changes (`places.sqlite`, session files, Chromium's `History`, `Bookmarks`, `Cookies`, `Preferences`, Arc's sidebar), never their content. A browser not used for `RECENT_USE_DAYS` (90) waits behind "Show all browsers", unless it is the default; when none is recent, all are shown. The first one is chosen.

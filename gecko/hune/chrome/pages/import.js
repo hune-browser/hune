@@ -955,29 +955,40 @@
     } finally {
       await db.close();
     }
-    // The storage service takes a value only from a document of the origin:
-    // an empty one, in a windowless browser, loads nothing from the site.
-    for (const jar of jars) {
-      const principal = Services.scriptSecurityManager.createContentPrincipal(
-        Services.io.newURI(store.origin),
-        jar ? { userContextId: jar } : {},
-      );
-      const browser = Services.appShell.createWindowlessBrowser(false);
+    const items = [];
+    for (const r of rows) {
       try {
-        browser.docShell.createAboutBlankDocumentViewer(principal, principal);
-        const storage = browser.document.defaultView.localStorage;
-        for (const r of rows) {
-          try {
-            storage.setItem(col(r, "key"), core.storageValue(col(r, "value"), col(r, "compression_type", 0)));
-          } catch (_) {
-            // A value over the quota or unreadable is skipped, never logged.
-          }
-        }
-      } finally {
-        browser.close();
+        items.push([col(r, "key"), core.storageValue(col(r, "value"), col(r, "compression_type", 0))]);
+      } catch (_) {
+        // An unreadable value is skipped, never logged.
       }
     }
     rows = null;
+    for (const jar of jars) storeInto(store.origin, jar, items);
+  }
+
+  // [key, value] pairs into the local storage of an origin, in a cookie jar.
+  // The storage service takes a value only from a document of the origin: an
+  // empty one, in a windowless browser, loads nothing from the site.
+  function storeInto(origin, jar, items) {
+    const principal = Services.scriptSecurityManager.createContentPrincipal(
+      Services.io.newURI(origin),
+      jar ? { userContextId: jar } : {},
+    );
+    const browser = Services.appShell.createWindowlessBrowser(false);
+    try {
+      browser.docShell.createAboutBlankDocumentViewer(principal, principal);
+      const storage = browser.document.defaultView.localStorage;
+      for (const [key, value] of items) {
+        try {
+          storage.setItem(key, value);
+        } catch (_) {
+          // A value over the quota is skipped, never logged.
+        }
+      }
+    } finally {
+      browser.close();
+    }
   }
 
   // Cookie exceptions and storage access grants (core.isSigninPermission)
@@ -1214,12 +1225,14 @@
   // with the key above ("v10") or not at all come in, session ones as
   // session cookies. "v20" cookies are app-bound (Chrome 127 and later):
   // only the browser itself can open them, and Hune does not try; they are
-  // counted, and the row says so. Partitioned cookies and local storage
-  // (LevelDB) stay behind. Returns { count, left }.
+  // counted, and the row says so. Partitioned cookies stay behind. Local
+  // storage, which Chromium does not encrypt, comes too (chromiumStorage).
+  // Returns { count, left }.
   async function chromiumSignins(source, profile) {
     const dir = await chromiumProfileDir(source.key, profile.id);
     const file = dir && await chromiumCookieFile(dir);
     if (!file) return { count: 0, left: 0 };
+    await chromiumStorage(dir);
     const userData = CHROMIUM_EXT_DATA[source.key]?.flat ? dir : PathUtils.parent(dir);
     const name = PathUtils.filename(file);
     return await withCopies(PathUtils.parent(file), [name], async (tmp) => {
@@ -1282,6 +1295,24 @@
       cookies.length = 0;
       return { count, left };
     });
+  }
+
+  // A Chromium profile's local storage (#333), read in memory from its LevelDB
+  // folder; a store that cannot be read is left out. Never logged.
+  async function chromiumStorage(profileDir) {
+    const dir = PathUtils.join(profileDir, "Local Storage", "leveldb");
+    try {
+      const { chromiumLocalStorage, readLevelDB } = load("resource://hune-modules/HuneLevelDB.mjs");
+      const names = (await IOUtils.getChildren(dir).catch(() => [])).map((p) => PathUtils.filename(p));
+      const store = await readLevelDB(names, (n) => IOUtils.read(PathUtils.join(dir, n)).catch(() => null));
+      for (const [origin, items] of chromiumLocalStorage(store)) {
+        storeInto(origin, 0, items);
+        // One site at a time: the import page keeps moving.
+        await new Promise((ok) => setTimeout(ok));
+      }
+    } catch (e) {
+      console.error("[HuneImport] local storage", e?.name ?? "error");
+    }
   }
 
   async function runChromium(source, profile, kinds, report) {

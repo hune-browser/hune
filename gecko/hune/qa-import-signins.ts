@@ -21,7 +21,9 @@
 //                   Then a Chrome profile made by hand (a DPAPI-protected
 //                   test key, v10 cookies, a plain one, an app-bound v20 one):
 //                   the first three come in, the v20 one is counted as
-//                   locked by the browser.
+//                   locked by the browser. Its local storage, a LevelDB store
+//                   written by hand (leveldb-fixture.ts), comes in too: the
+//                   latest values, not the deleted one (#333).
 //
 // Every profile here is a temporary test profile; nothing is read from a
 // real one. The cookies and stored values are fixed test strings.
@@ -38,6 +40,7 @@ import {
   type Session,
   start,
 } from "./qa-core.ts";
+import { item, levelDbFiles } from "./leveldb-fixture.ts";
 import { openWelcome } from "./qa-onboarding.ts";
 
 type M = Session["m"];
@@ -88,7 +91,7 @@ const LS_PAGE = `<!doctype html><title>ls</title><script>
     };
     r.onerror = () => res("error");
   });
-  await fetch("/report?ls=" + encodeURIComponent(ls) + "&idb=" + encodeURIComponent(idb) +
+  await fetch("/report?gone=" + localStorage.getItem("gone") + "&ls=" + encodeURIComponent(ls) + "&idb=" + encodeURIComponent(idb) +
     "&long=" + (long ? long.length + long.slice(-2) : "null"));
 })();
 </script>`;
@@ -543,6 +546,30 @@ export async function checkImportSignins(
     await m.setContext("chrome");
     await m.executeScript(POINT_APPDATA, [base]);
     await m.executeScript(PLANT_CHROME, [base]);
+    const store = path.join(
+      base,
+      "Local",
+      "Google",
+      "Chrome",
+      "User Data",
+      "Default",
+      "Local Storage",
+      "leveldb",
+    );
+    Deno.mkdirSync(store, { recursive: true });
+    const lsAt = `http://qa-ls.test:${web.port}`;
+    const files = levelDbFiles(
+      [
+        item(lsAt, "token", "chrome-old"),
+        item(lsAt, "gone", "chrome"),
+        item(lsAt, "long", "x".repeat(5000) + "ok"),
+      ],
+      [item(lsAt, "token", "chrome-ls é→"), item(lsAt, "gone", null)],
+      [item(lsAt, "token", "chrome-stale")],
+    );
+    for (const [name, bytes] of Object.entries(files)) {
+      Deno.writeFileSync(path.join(store, name), bytes);
+    }
     const run = await importSignins(m);
     const at = (host: string) => `http://${host}:${web.port}/whoami`;
     const chrome: Record<string, unknown> = { ...run };
@@ -557,7 +584,22 @@ export async function checkImportSignins(
       chrome[host] = (await visit(m, web.hits, at(host), (h) =>
         h.host === host && h.path === "/whoami"))?.sid ?? null;
     }
+    const ls = new URLSearchParams(
+      (await visit(
+        m,
+        web.hits,
+        `${lsAt}/ls`,
+        (h) => h.host === "qa-ls.test" && h.path === "/report",
+      ))?.query ?? "",
+    );
+    chrome.localStorage = [ls.get("ls"), ls.get("long"), ls.get("gone")];
     d.chrome = chrome;
+    if (
+      JSON.stringify(chrome.localStorage) !==
+        JSON.stringify(["chrome-ls é→", "5002ok", "null"])
+    ) {
+      bad("chrome: the local storage did not come in", chrome.localStorage);
+    }
     const wantChrome: Record<string, string | null> = {
       "qa-chrome.test": "chrome",
       "qa-chrome-session.test": "csession",
