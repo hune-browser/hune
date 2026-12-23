@@ -126,6 +126,7 @@ export const ALL_CHECKS = [
   "import-card-ring",
   "private-surfaces",
   "private-allow",
+  "ext-site-access",
   "onboarding-rings",
   "import-names",
   "long-address",
