@@ -36,6 +36,12 @@ const STEPS: [string, string[]][] = [
     ["check", SLOPPY, ...FEATURES.map((f) => `${f}/index.ts`), ...TOOLS],
   ],
   ["feature tests", ["test", "-A", SLOPPY, "hune/features_test.ts"]],
+  ["sign-in notes tests", [
+    "test",
+    "-A",
+    SLOPPY,
+    "hune/signin_notes_test.ts",
+  ]],
   ["main menu tests", ["test", "-A", SLOPPY, "hune/appmenu_test.ts"]],
   ["qa shard tests", [
     "test",

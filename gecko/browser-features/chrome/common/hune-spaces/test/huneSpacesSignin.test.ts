@@ -3,8 +3,6 @@
 
 import {
   addNote,
-  dropSince,
-  dropSite,
   keepSpaces,
   MAX_NOTES,
   offerFor,
@@ -80,8 +78,6 @@ function testDrop(): void {
     2,
     "a deleted space's notes go",
   );
-  assertEquals(dropSite(notes, "a.example").length, 1, "a forgotten site");
-  assertEquals(dropSince(notes, 2).length, 1, "history cleared since 2");
   assertEquals(setIgnored(["a"], "b", true).join(), "a,b", "ignore");
   assertEquals(setIgnored(["a", "b"], "a", false).join(), "b", "offer again");
 }

@@ -111,7 +111,13 @@ async function reopen(
   if (tab.pinned) gb.pinTab(fresh);
   gb.moveTabTo(fresh, { tabIndex: tab._tPos });
   if (gb.selectedTab === tab) gb.selectedTab = fresh;
-  gb.removeTab(tab, { animate: false, skipPermitUnload: true });
+  // Replaced, not closed: "Reopen closed tab" would bring it back in the
+  // new space with the old space's cookies.
+  gb.removeTab(tab, {
+    animate: false,
+    skipPermitUnload: true,
+    skipSessionStore: true,
+  });
   service.tabManagerCtx.updateTabsVisibility();
   return true;
 }

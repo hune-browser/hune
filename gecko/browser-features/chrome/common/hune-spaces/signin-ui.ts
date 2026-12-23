@@ -12,8 +12,8 @@
 //     in Work · Open there", with "Don't offer for this site" under it,
 //     both reached with the arrow keys before the list's own rows;
 //     never in a sign-in window (no toolbar) nor in a private window
-//   - history or site data cleared, a space deleted, the switch turned
-//     off: the notes go with them
+//   - a space deleted: its notes go with it; what the user clears is
+//     watched outside any window (hune-modules/HuneSigninNotes.sys.mjs)
 // signedInElsewhere() and openInSpace() also serve the site panel
 // (hune-site).
 
@@ -25,8 +25,6 @@ import { tr } from "../hune-theme/locale.ts";
 import { colorValue, LOOKS_PREF, parseLooks } from "./looks.ts";
 import {
   addNote,
-  dropSince,
-  dropSite,
   keepSpaces,
   offerFor,
   parseIgnored,
@@ -256,7 +254,7 @@ function ignoredToast(doc: Document, site: string): void {
   win.setTimeout(close, 4000);
 }
 
-/** The notes, kept in step with the spaces and the user's clears. */
+/** The notes, kept in step with the spaces. */
 export function pruneNotes(): void {
   const order = workspacesDataStore.order as readonly string[];
   if (!order.length) return; // not loaded yet
@@ -302,46 +300,6 @@ export function watchSignins(win: Window): () => void {
     },
   };
   Services.obs.addObserver(onSubmit, "passwordmgr-form-submission-detected");
-
-  // What the user clears goes with the notes: all history, history since a
-  // time (in microseconds), one site's history, site data and cookies.
-  const onClear = {
-    observe(_s: unknown, topic: string, data: string | null) {
-      try {
-        const notes = readNotes();
-        if (!notes.length) return;
-        if (topic === "browser:purge-session-history") {
-          const from = Number(data);
-          writeNotes(data && from > 0 ? dropSince(notes, from / 1000) : []);
-          return;
-        }
-        if (!data) {
-          writeNotes([]);
-          return;
-        }
-        let site = data;
-        try {
-          site = Services.eTLD.getBaseDomainFromHost(data);
-        } catch { /* an address without a base domain: the host itself */ }
-        writeNotes(dropSite(notes, site));
-      } catch (e) {
-        console.error("[HuneSpaces] clear sign-in notes", e);
-      }
-    },
-  };
-  const CLEAR_TOPICS = [
-    "browser:purge-session-history",
-    "browser:purge-session-history-for-domain",
-    "extension:purge-localStorage",
-  ];
-  for (const t of CLEAR_TOPICS) Services.obs.addObserver(onClear, t);
-
-  const onPref = {
-    observe() {
-      if (!isOn()) writeNotes([]);
-    },
-  };
-  Services.prefs.addObserver(SIGNIN_OFFER_PREF, onPref);
 
   // The list under a sign-in field.
   const popup = doc.getElementById("PopupAutoComplete") as
@@ -462,8 +420,6 @@ export function watchSignins(win: Window): () => void {
       onSubmit,
       "passwordmgr-form-submission-detected",
     );
-    for (const t of CLEAR_TOPICS) Services.obs.removeObserver(onClear, t);
-    Services.prefs.removeObserver(SIGNIN_OFFER_PREF, onPref);
     popup?.removeEventListener("popupshown", onShown);
     popup?.removeEventListener("popuphidden", onHidden);
     popup?.removeEventListener("select", onSelect);
