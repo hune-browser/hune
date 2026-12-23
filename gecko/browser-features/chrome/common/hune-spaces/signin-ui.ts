@@ -3,9 +3,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 // UX page 14 in the browser window (the rules are in signin.ts):
-//   - a form with a password sent from the tab in front: a note "this
-//     site, this space" (the password manager tells the origin only; the
-//     tab in front of the most recent window is the one that sent it)
+//   - a form with a password sent from a tab: a note "this site, this
+//     space" (the password manager tells the origin only; the tab comes
+//     from hune-modules/HuneSigninNotes.sys.mjs); never from a private
+//     window
 //   - the list under a sign-in field (the saved passwords' list), in a
 //     space whose cookies do not hold the sign-in: a first row "Signed in
 //     in Work · Open there", with "Don't offer for this site" under it;
@@ -45,7 +46,7 @@ type Tab = XULElement & {
   userContextId?: number;
   linkedBrowser: XULElement & {
     currentURI: nsIURI;
-    contentPrincipal?: { originNoSuffix?: string };
+    contentPrincipal?: nsIPrincipal;
   };
 };
 
@@ -53,6 +54,7 @@ interface SigninWindow {
   gBrowser: {
     selectedTab: Tab;
     addTab(url: string, opts: object): Tab;
+    getTabForBrowser(browser: Element): Tab | null;
   };
   toolbar: { visible: boolean };
 }
@@ -127,6 +129,14 @@ function isPrivate(win: Window): boolean {
   }
 }
 
+/** The <browser> the sign-in form being told was sent from. */
+function signinSender(): Element | null {
+  const { HuneSigninNotes } = ChromeUtils.importESModule(
+    "resource://hune-modules/HuneSigninNotes.sys.mjs",
+  ) as { HuneSigninNotes: { sender: Element | null } };
+  return HuneSigninNotes.sender;
+}
+
 /**
  * The space where the site of this tab is signed in while the tab's own
  * cookies are not, or null.
@@ -156,11 +166,25 @@ export function signedInElsewhere(
   };
 }
 
+/** The tab's page in another cookie jar (as Firefox's "Reopen in Container"). */
+function pageIn(tab: Tab, userContextId: number): nsIPrincipal {
+  const ssm = Services.scriptSecurityManager;
+  const page = tab.linkedBrowser.contentPrincipal;
+  return page?.isContentPrincipal
+    ? ssm.principalWithOA(page, { userContextId })
+    : ssm.createNullPrincipal({ userContextId });
+}
+
 /**
- * Opens `url` in a new tab of the space, inside its cookie jar, and goes
- * there; the tab the user came from stays.
+ * Opens `url`, the page of the tab `from`, in a new tab of the space, inside
+ * its cookie jar, and goes there; the tab the user came from stays.
  */
-export function openInSpace(win: Window, space: string, url: string): void {
+export function openInSpace(
+  win: Window,
+  space: string,
+  url: string,
+  from: Tab,
+): void {
   const service = Workspaces.getCtx(win);
   const uc = containerOf(space);
   if (!service || uc === null) return;
@@ -169,7 +193,7 @@ export function openInSpace(win: Window, space: string, url: string): void {
     gb.addTab(url, {
       userContextId: uc,
       inBackground: true,
-      triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
+      triggeringPrincipal: pageIn(from, uc),
     }));
   service.tabManagerCtx.setWorkspaceIdToAttribute(
     tab,
@@ -243,16 +267,16 @@ export function watchSignins(win: Window): () => void {
   const doc = win.document;
   const sw = win as unknown as SigninWindow;
 
-  // A sign-in form was sent. The password manager names the origin only:
-  // it is the tab in front of the most recent browser window when that
-  // tab shows the origin; otherwise nothing is noted.
+  // A sign-in form was sent. Every window is told: only the one with the tab
+  // it was sent from notes it, when that tab still shows the origin.
   const onSubmit = {
     observe(_s: unknown, _t: string, origin: string) {
       try {
         if (!isOn() || !enabled()) return;
-        if (Services.wm.getMostRecentBrowserWindow() !== win) return;
         if (isPrivate(win)) return;
-        const tab = sw.gBrowser.selectedTab;
+        const sender = signinSender();
+        const tab = sender && sw.gBrowser.getTabForBrowser(sender);
+        if (!tab) return;
         const uri = tab.linkedBrowser.currentURI;
         if (!uri || !origin || uri.prePath !== origin) return;
         const site = siteOf(uri);
@@ -307,7 +331,7 @@ export function watchSignins(win: Window): () => void {
       );
       go.addEventListener("click", () => {
         popup.hidePopup();
-        openInSpace(win, found.space, url);
+        openInSpace(win, found.space, url, tab);
       });
       const never = h(
         doc,

@@ -11,7 +11,8 @@
 //   - a sign-in form sent in Work leaves a note "site, Work" and Work's
 //     cookie only (14-2)
 //   - in Personal, the list under the sign-in field offers "Signed in from
-//     Work · Open there", which opens the page in Work's cookies (14-1)
+//     Work · Open there", which opens the page in Work's cookies (14-1), as
+//     a load of the page itself
 //   - the site panel says it too (14-4)
 //   - a tab of Personal moved to Work: the menu says "Reopen in Work" and
 //     the tab comes back in Work's cookies, the server sees Work's cookie
@@ -21,6 +22,9 @@
 //   - space-signin-clear: "Clear cookies, site data and history when Hune
 //     closes" takes the notes and the ignored sites with it, once the
 //     windows are gone, and at the next start after a crash
+//   - space-signin-private: a form sent from a private window behind a normal
+//     one that shows the same site leaves no note; the same form sent from
+//     the normal window does
 
 import * as path from "@std/path";
 import {
@@ -91,6 +95,8 @@ export async function checkSpaceSignin(
   d: Record<string, unknown>,
   f: Finding[],
 ): Promise<void> {
+  /** Who asked for the sign-in page last (Sec-Fetch-Site). */
+  let askedBy = "";
   const server = Deno.serve(
     { hostname: "127.0.0.1", port: 0, onListen() {} },
     async (req) => {
@@ -113,6 +119,9 @@ export async function checkSpaceSignin(
           `<!doctype html><title>${sid ? "in" : "out"}</title><p>echo`,
           { headers: { "content-type": "text/html" } },
         );
+      }
+      if (url.pathname === "/login") {
+        askedBy = req.headers.get("sec-fetch-site") ?? "";
       }
       return new Response(LOGIN_PAGE(sid), {
         headers: { "content-type": "text/html" },
@@ -424,6 +433,11 @@ export async function checkSpaceSignin(
       if ((await title()) !== "in") {
         fail('the page opened by "Open there" is not signed in', await title());
       }
+      // "none" is an address the user typed: this one came from the page.
+      d.openedBy = askedBy;
+      if (askedBy !== "same-origin") {
+        fail('"Open there" does not load the page as the page itself', askedBy);
+      }
       await goToSpace(personal.name);
       await sleep(800);
     }
@@ -648,4 +662,149 @@ export async function checkSpaceSigninClear(
   );
   await expect("at the start after a crash", false);
   await quit(third);
+}
+
+/** A sign-in form sent from a private window that is not in front. */
+export async function checkSpaceSigninPrivate(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  // The page of /private and /normal sends its form when the server says so.
+  let go = "";
+  const sent: string[] = [];
+  const server = Deno.serve(
+    { hostname: "127.0.0.1", port: 0, onListen() {} },
+    async (req) => {
+      const page = new URL(req.url).pathname;
+      const html = (body: string) =>
+        new Response(body, { headers: { "content-type": "text/html" } });
+      if (page === "/go") return new Response(go);
+      if (req.method === "POST") {
+        await req.text();
+        sent.push(new URL(req.headers.get("referer") ?? req.url).pathname);
+        return html("<!doctype html><title>in</title>");
+      }
+      if (page !== "/private" && page !== "/normal") {
+        return html("<!doctype html><title>same site</title>");
+      }
+      return html(`${LOGIN_PAGE(null)}
+<script>
+const timer = setInterval(async () => {
+  if (await (await fetch("/go")).text() !== location.pathname) return;
+  clearInterval(timer);
+  document.getElementById("u").value = "qa-user";
+  document.getElementById("p").value = "made-up-secret";
+  document.querySelector("form").requestSubmit();
+}, 300);
+</script>`);
+    },
+  );
+  const origin = `http://127.0.0.1:${server.addr.port}`;
+  const fail = (what: string, got: unknown) =>
+    f.push(
+      finding(
+        "space-signin-private",
+        what,
+        JSON.stringify(got),
+        "blocks daily use",
+        "browser-features/chrome/common/hune-spaces/signin-ui.ts",
+      ),
+    );
+  const s = await start(bin, {
+    prefs: {
+      "browser.aboutwelcome.enabled": false,
+      "hune.onboarding.done": true,
+      "hune.onboarding.shown": true,
+      "signon.rememberSignons": true,
+    },
+  });
+  const run = async <T>(script: string, args: unknown[] = []) => {
+    await s.m.setContext("chrome");
+    return await s.m.executeScript(script, args) as T;
+  };
+  /** Loads `url` in the tab in front of the window (the private one or not). */
+  const load = async (url: string, inPrivate: boolean) => {
+    const win = inPrivate ? "window.__qaPrivate" : "window";
+    await run(
+      `${win}.gBrowser.selectedBrowser.fixupAndLoadURIString(arguments[0], {
+         triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+       return true;`,
+      [url],
+    );
+    await poll(
+      () =>
+        run<string>(
+          `const b = ${win}.gBrowser.selectedBrowser;
+           return b.webProgress.isLoadingDocument ? "" : b.currentURI.spec;`,
+        ),
+      (v) => v === url,
+      20,
+    );
+    await sleep(1500);
+  };
+  /** Has `page` send its form; what the browser told and noted then. */
+  const send = async (page: string) => {
+    await run(`window.__qaTold = []; return true;`);
+    go = page;
+    await poll(
+      () => run<string[]>(`return window.__qaTold;`),
+      (v) => (v ?? []).length > 0 && sent.includes(page),
+      15,
+    );
+    await sleep(1000);
+    return await run<{ told: string[]; notes: string; front: boolean }>(
+      `return { told: window.__qaTold,
+         notes: Services.prefs.getStringPref(arguments[0], "[]"),
+         front: Services.wm.getMostRecentBrowserWindow() === window };`,
+      [NOTES],
+    );
+  };
+  try {
+    await sleep(3000);
+    await run(
+      `Services.obs.addObserver((_s, _t, origin) => window.__qaTold.push(origin),
+         "passwordmgr-form-submission-detected");
+       window.__qaPrivate = OpenBrowserWindow({ private: true });
+       return true;`,
+    );
+    await poll(
+      () =>
+        run<boolean>(
+          `const w = window.__qaPrivate;
+           return w.document.readyState === "complete" && !!w.gBrowserInit?.delayedStartupFinished;`,
+        ),
+      Boolean,
+      30,
+    );
+    await load(`${origin}/private`, true);
+    await load(`${origin}/same-site`, false);
+    await run(`window.focus(); return true;`);
+    await poll(
+      () =>
+        run<boolean>(
+          `return Services.wm.getMostRecentBrowserWindow() === window;`,
+        ),
+      Boolean,
+      10,
+    );
+    const hidden = await send("/private");
+    d.fromPrivate = hidden;
+    if (!hidden.front || !hidden.told.includes(origin)) {
+      fail("the form was not sent from a private window behind", hidden);
+    }
+    if (hidden.notes !== "[]") {
+      fail("a sign-in in a private window leaves a note", hidden.notes);
+    }
+
+    await load(`${origin}/normal`, false);
+    const shown = await send("/normal");
+    d.fromNormal = shown;
+    if (!shown.notes.includes("127.0.0.1")) {
+      fail("no note of the sign-in sent from the normal window", shown);
+    }
+  } finally {
+    await quit(s);
+    await server.shutdown();
+  }
 }
