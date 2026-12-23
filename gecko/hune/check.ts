@@ -109,6 +109,7 @@ const STEPS: [string, string[]][] = [
   ["default reminder tests", ["test", "-A", "hune/default_reminder_test.ts"]],
   ["default browser tests", ["test", "-A", "hune/default_browser_test.ts"]],
   ["omni tests", ["test", "-A", "hune/omni_test.ts"]],
+  ["dialog theme tests", ["test", "-A", "hune/theme_dialogs_test.ts"]],
   ["size tests", ["test", "-A", "hune/sizes_test.ts"]],
   ["qa tests", [
     "test",
