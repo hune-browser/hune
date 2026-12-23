@@ -1,0 +1,15 @@
+/* The page that is not there (components/pages/LostScene.js) */
+.lost { height: clamp(460px, 70svh, 680px); }
+.lost .p-orb { opacity: 0; }
+.lost-orb { position: absolute; right: 12%; top: 9%; width: clamp(52px, 13%, 96px); aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: var(--orb); box-shadow: 0 0 70px 10px color-mix(in srgb, var(--orb) 45%, transparent); cursor: pointer; transition: scale .7s var(--pop); }
+.lost-orb:hover { scale: 1.06; }
+.p-page .lost-orb:focus-visible { border-radius: 50%; }
+.lost-say { position: absolute; left: clamp(22px, 5vw, 64px); top: clamp(28px, 8svh, 72px); max-width: min(560px, calc(100% - 44px)); display: grid; gap: 16px; }
+.lost-say .m-title { max-width: 11ch; }
+.lost-say p { margin: 0; font-size: 17px; line-height: 1.5; color: var(--text-2); }
+.lost-say .lost-links { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+.lost-links a:not(.btn) { color: var(--text); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--line-2); }
+.lost-step { position: absolute; width: calc(17px * var(--s)); height: calc(8px * var(--s)); border-radius: 50%; rotate: -16deg; background: color-mix(in oklab, var(--text) 30%, var(--dune-b)); opacity: calc(.35 + .5 * var(--s)); animation: lost-in .5s calc(.4s + var(--n) * .16s) var(--pop) backwards; }
+@keyframes lost-in { from { scale: 0; opacity: 0; } }
+@media (max-width: 760px) { .lost-orb { top: 26px; right: 24px; width: 48px; } }
+@media (prefers-reduced-motion: reduce) { .lost-step { animation: none; } }

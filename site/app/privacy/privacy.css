@@ -1,0 +1,39 @@
+/* /privacy: the drawing (components/pages/WindScene.js). wd- prefix; the lists are the docs' own (d-facts). */
+.wd-stage { height: clamp(380px, 52svh, 480px); }
+.wd-pc { position: absolute; z-index: 1; left: 6%; top: 50%; translate: 0 -50%; width: 21%; min-width: 150px; box-sizing: border-box; padding: 18px 20px 20px; border-radius: 18px; background: var(--page); box-shadow: var(--lift); transition: left .9s var(--spring), scale .9s var(--spring); }
+.wd-pc[data-calm] { left: 38%; scale: 1.12; }
+.wd-pc p { margin: 0 0 10px; font-size: 13.5px; font-weight: 500; color: var(--muted); }
+.wd-pc ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; font-size: 15.5px; }
+.wd-pc li { display: flex; align-items: center; gap: 10px; }
+.wd-pc li::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--dusk); transition: scale .5s calc(var(--n) * 60ms) var(--pop); }
+.wd-pc:not([data-calm]) li::before { scale: .6; }
+.wd-view { position: absolute; inset: 0; pointer-events: none; }
+.wd-view svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: color-mix(in oklab, var(--dusk) 70%, var(--text)); stroke-width: 2; stroke-linecap: round; }
+.wd-view path { vector-effect: non-scaling-stroke; opacity: 0; clip-path: inset(0 100% 0 0); transition: opacity .2s, clip-path .3s; }
+.wd-view[data-on] path { opacity: .75; clip-path: inset(0 -5% 0 0); transition: opacity .1s calc(.25s + var(--n) * 90ms), clip-path .8s calc(.25s + var(--n) * 90ms) cubic-bezier(.4, .1, .2, 1); }
+.wd-view ul { margin: 0; padding: 0; list-style: none; }
+.wd-view li { position: absolute; left: 61%; right: 7%; max-width: 300px; box-sizing: border-box; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 16px; border-radius: 13px; background: var(--page); box-shadow: 0 6px 18px -10px rgb(60 32 10 / .4); font-size: 15px; opacity: 0; transform: translate(26px, -50%) scale(.96); transition: opacity .2s, transform .3s; }
+.wd-view[data-on] li { opacity: 1; transform: translateY(-50%); transition: opacity .3s calc(.7s + var(--n) * 90ms), transform .8s calc(.7s + var(--n) * 90ms) var(--spring); }
+.wd-view b { font-weight: 500; white-space: nowrap; }
+.wd-view span { font-size: 13px; color: var(--muted); text-align: right; }
+
+.pv-sec { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); }
+.pv-sec .d-lead { margin: 6px 0 0; }
+.pv-sec .p-p { margin-top: 22px; }
+.pv-sec .p-fold .p-p { margin-top: 0; }
+.pv-sec .p-p strong { font-weight: 500; color: var(--text); }
+
+@media (max-width: 860px) { .pv-sec { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  /* On a phone the computer steps to the top and the connections stand under it */
+  .wd-stage { height: 520px; }
+  .wd-pc { left: 50%; top: 24px; translate: -50% 0; width: 230px; padding: 14px 18px; }
+  .wd-pc[data-calm] { left: 50%; top: 50%; translate: -50% -50%; }
+  .wd-pc { transition: top .9s var(--spring), translate .9s var(--spring), scale .9s var(--spring); }
+  .wd-pc:not([data-calm]) ul { display: none; }
+  .wd-pc:not([data-calm]) p { margin: 0; text-align: center; color: var(--text); }
+  .wd-view { top: 84px; bottom: 34px; }
+  .wd-view svg { display: none; }
+  .wd-view li { left: 20px; right: 20px; max-width: none; }
+}
+@media (prefers-reduced-motion: reduce) { .wd * { transition: none !important; } }

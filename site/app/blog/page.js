@@ -6,8 +6,9 @@ import { localePosts, listed } from '../../content/blog';
 import { siteUrl } from '../../content/site';
 import '../sections.css';
 import '../roadmap/roadmap.css';
-import '../compare/compare.css';
+import '../pages.css';
 import './blog.css';
+import './index.css';
 
 // Newest first; the newest is featured, the rest follow in a grid
 const [latest, ...older] = localePosts().filter(listed).sort((a, b) => b.date.localeCompare(a.date));
@@ -37,15 +38,14 @@ const data = [
 
 export default function Blog() {
   return (
-    <div className="m-sheet r-page" id="top">
+    <div className="m-sheet r-page p-page" id="top">
       <SmoothScroll />
       <Nav home={false} />
-      <main className="m-wrap c-page">
+      <main className="m-wrap b-index">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, '\\u003c') }} />
-        <header className="r-head">
-          <p className="m-kicker">Blog</p>
-          <h1 className="m-title">Notes from the mast.</h1>
-          <p className="m-lede">Long reads on switching browsers and on what Hune is, with a source behind every fact. Follow them by <a href="/blog/feed.xml">RSS</a>.</p>
+        <header className="p-head">
+          <h1 className="m-title">Notes from the mast</h1>
+          <p className="m-lede">Long reads on switching browsers and on what Hune is, with a source behind every fact. Also by <a href="/blog/feed.xml">RSS</a>.</p>
         </header>
         {latest && <div className="b-featured"><PostCard post={latest} featured /></div>}
         {older.length > 0 && (
