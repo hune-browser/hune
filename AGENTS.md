@@ -163,7 +163,7 @@ a pull request (human or agent) sets them before anything else:
   view <n> --json labels,milestone`). If it has no issue, set a type label
   (`bug`, `enhancement`, `documentation`), one `area:*`, a priority (`p1` for
   the next release, `p2` after, `p3` later) and a milestone.
-- Milestones (`gh api repos/hune-browser/hune/milestones`): `v1.0.x` for a
+- Milestones (`gh api repos/hune-browser/hune/milestones`): the next patch milestone (`v1.0.5`) for a
   patch that changes nothing a user must be told about (no approval click to
   release), `v1.1` for a feature or a platform, `v1.0 announcement` for the
   launch only.
