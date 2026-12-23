@@ -221,6 +221,9 @@ export const SETTINGS: Record<string, string | number | boolean> = {
   "hune.ui.animationMs": 160,
   "browser.toolbars.bookmarks.visibility": "always",
   "hune.update.enabled": false,
+  // The default browser reminder shows on the third launch, which is this
+  // build's first here: answered before, it must not come back.
+  "hune.defaultReminder.done": true,
   "hune.glance.modifier": "ctrl-alt",
   "hune.tabs.undoClose": true,
   "hune.tabs.folderSleepDelay": 1200,
