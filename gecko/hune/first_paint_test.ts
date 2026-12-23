@@ -18,6 +18,10 @@ import {
   watchEarlyLayout,
 } from "../browser-features/chrome/common/hune-theme/early.ts";
 import { STARTUP_FRAMES_PREF } from "../browser-features/chrome/common/hune-theme/startup-frames.ts";
+import {
+  LEAVING_ATTR,
+  SPACES_BUTTON,
+} from "../browser-features/chrome/common/hune-theme/types.ts";
 import { huneprefs } from "./apply.ts";
 
 Deno.test("first paint: the frame colours are the theme's own", () => {
@@ -241,6 +245,26 @@ Deno.test("first paint: the compact sidebar comes back after 4 s without the the
   };
   assertEquals(run(false), true);
   assertEquals(run(true), false);
+});
+
+Deno.test("the buttons Hune takes out of the top bar are hidden until it has (#372)", () => {
+  const read = (p: string) =>
+    Deno.readTextFileSync(new URL(p, import.meta.url)).replaceAll("\r\n", "\n");
+  const theme = "../browser-features/chrome/common/hune-theme/";
+  const layout = read(theme + "layout.ts");
+  const removed = [
+    ...layout.matchAll(/const REMOVED_\w+ = \[([^\]]+)\]/g),
+  ].flatMap((
+    m,
+  ) => [...m[1].matchAll(/^\s*"([\w-]+)"|(?<=, )"([\w-]+)"|^"([\w-]+)"/gm)])
+    .map((m) => m[1] ?? m[2] ?? m[3]);
+  removed.push(SPACES_BUTTON);
+  const css = read("./chrome/theme/topbar.css");
+  const rule = css.slice(css.indexOf(`[${LEAVING_ATTR}] :is(`)).split(")")[0];
+  assertEquals(
+    [...rule.matchAll(/#([\w-]+)/g)].map((m) => m[1]).sort(),
+    [...new Set(removed)].sort(),
+  );
 });
 
 Deno.test("a hidden top bar saved by 1.0.3 becomes reduced, the other modes stay", () => {

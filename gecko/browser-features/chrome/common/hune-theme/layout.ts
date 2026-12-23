@@ -32,6 +32,7 @@ import {
   FOLD_EARLIER_PREF,
   LAYOUT_PREF,
   LAYOUT_VERSION,
+  LEAVING_ATTR,
   SIDEBAR_START_PREF,
   SPACES_BUTTON,
   SPACES_BUTTON_PREF,
@@ -79,7 +80,7 @@ function removeFromTopBar(ids: string[]): void {
  * asynchronously after CustomizableUI is ready, so this waits for that,
  * then a little more, before moving anything.
  */
-export async function applyDefaultToolbar(
+async function applyDefaultToolbar(
   wait: (ms: number) => Promise<void>,
 ): Promise<void> {
   if (Services.prefs.getIntPref(LAYOUT_PREF, 0) >= LAYOUT_VERSION) return;
@@ -225,7 +226,7 @@ export function extensionsEmptyState(doc: Document): () => void {
  * at the bottom of the sidebar instead: remove the button the first time it
  * shows up, once, so a user who puts it back keeps it.
  */
-export async function removeSpacesTopBarButton(
+async function removeSpacesTopBarButton(
   wait: (ms: number) => Promise<void>,
 ): Promise<void> {
   if (Services.prefs.getBoolPref(SPACES_BUTTON_PREF, false)) return;
@@ -238,6 +239,28 @@ export async function removeSpacesTopBarButton(
     }
   } catch (e) {
     console.error("[HuneTheme] could not move", SPACES_BUTTON, e);
+  }
+}
+
+/**
+ * Takes out of the top bar what Hune's does not have. Floorp and Firefox add
+ * those buttons late, so both passes wait seconds: until they have run, the
+ * buttons are hidden (topbar.css), not shown and then taken away (#372).
+ */
+export async function clearTopBar(
+  root: Element,
+  wait: (ms: number) => Promise<void>,
+): Promise<void> {
+  if (
+    Services.prefs.getIntPref(LAYOUT_PREF, 0) >= LAYOUT_VERSION &&
+    Services.prefs.getBoolPref(SPACES_BUTTON_PREF, false)
+  ) return;
+  root.setAttribute(LEAVING_ATTR, "");
+  try {
+    await applyDefaultToolbar(wait);
+    await removeSpacesTopBarButton(wait);
+  } finally {
+    root.removeAttribute(LEAVING_ATTR);
   }
 }
 

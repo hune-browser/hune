@@ -50,6 +50,9 @@ export const SPACES_BUTTON = "workspaces-toolbar-button";
 /** Set once that button has been taken out of the top bar. */
 export const SPACES_BUTTON_PREF = "hune.layout.spacesButtonRemoved";
 
+/** On the root while buttons Hune takes out of the top bar are still in it. */
+export const LEAVING_ATTR = "hune-buttons-leaving";
+
 /** A horizontal span, in CSS pixels from the window's left edge. */
 export type Span = { left: number; right: number };
 
