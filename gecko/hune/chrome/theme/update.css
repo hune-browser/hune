@@ -114,12 +114,12 @@
   background: var(--hune-hover);
 }
 
-.hune-update-actions > :is(.hune-update-restart, .hune-update-download, .hune-update-retry) {
+.hune-update-actions > :is(.hune-update-restart, .hune-update-download, .hune-update-accept, .hune-update-retry) {
   background: var(--hune-accent);
   color: var(--hune-on-accent);
 }
 
-.hune-update-actions > :is(.hune-update-restart, .hune-update-download, .hune-update-retry):hover {
+.hune-update-actions > :is(.hune-update-restart, .hune-update-download, .hune-update-accept, .hune-update-retry):hover {
   background: color-mix(in oklab, var(--hune-accent) 88%, var(--hune-text));
 }
 

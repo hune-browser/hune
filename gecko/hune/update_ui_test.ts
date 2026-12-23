@@ -190,6 +190,22 @@ Deno.test("card: what it says in each state", () => {
     "restart",
     "Restart to update",
   ]]);
+  const offered = cardModel({ ...base, status: "offered" }, "en", true)!;
+  assertEquals(offered.kind, "offered");
+  assertEquals(offered.title, "Hune 1.1.0 is available");
+  assertEquals(offered.progress, null, "nothing downloads before the yes");
+  assertEquals(offered.actions, [["later", "Later"], [
+    "accept",
+    "Download and update",
+  ]]);
+  const security = cardModel(
+    { ...base, status: "offered", security: true },
+    "en",
+    true,
+  )!;
+  assertEquals(security.kind, "security");
+  assertEquals(security.title, "Security update for Hune 1.1.0");
+  assertEquals(security.actions, offered.actions);
   const available = cardModel({ ...base, status: "available" }, "en", true)!;
   assertEquals(available.actions.map((a: string[]) => a[0]), [
     "later",
@@ -257,7 +273,7 @@ Deno.test("settings row: its new strings in every page language", async () => {
 Deno.test("card: it never shows the release notes, in any state or language (#255)", () => {
   const notes = { en: ["Manifest line EN"], fr: ["Ligne du manifeste FR"] };
   for (const locale of ["en", "fr", "de"]) {
-    for (const status of ["available", "downloading", "ready"]) {
+    for (const status of ["available", "offered", "downloading", "ready"]) {
       const m = cardModel(
         { version: "1.1.0", status, total: 10, done: 5, ...{ notes } },
         locale,

@@ -195,8 +195,8 @@ Every failure (network, bad shape, bad signature, wrong size or SHA-256,
 unpack, swap) is one `[hune-update]` line in the browser console and shows
 nothing in the window, except a failure after the update card showed,
 which turns it into "Update stopped". `hune.update.enabled` = `false` turns off
-the check at launch and every download; "Check" in Settings still asks and
-offers the release page.
+the check at launch; "Check" in Settings still asks and offers the release,
+downloaded only after "Download and update".
 Windows only for now; on Linux the updater only says so in the console.
 
 The release workflow fails if the tag's version differs from
