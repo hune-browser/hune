@@ -414,7 +414,7 @@ export const READ_WINDOWS = `
 
 /** What the profile holds: everything but the windows. Never prints a real value: all is invented. */
 export const READ_PROFILE = `
-  const [password, extension, widget] = arguments;
+  const [password, extension, widget, names] = arguments;
   return (async () => {
     ${WAIT}
     ${CONTAINERS}
@@ -472,6 +472,9 @@ export const READ_PROFILE = `
     const value = (b, n) => { const t = b.getPrefType(n); return t === b.PREF_BOOL ? b.getBoolPref(n) : t === b.PREF_INT ? b.getIntPref(n) : t === b.PREF_STRING ? b.getStringPref(n) : null; };
     out.userPrefs = Object.fromEntries(Services.prefs.getChildList("").filter((n) => Services.prefs.prefHasUserValue(n)).sort().map((n) => [n, value(Services.prefs, n)]));
     out.hunePrefs = Object.fromEntries(Services.prefs.getChildList("hune.").sort().map((n) => [n, value(Services.prefs, n)]));
+    // The value in force of settings read before: a user's value equal to a
+    // new default is no longer written, and nothing is lost.
+    out.inForce = Object.fromEntries((names ?? []).map((n) => [n, value(Services.prefs, n)]).filter(([, v]) => v !== null));
     return out;
   })();`;
 

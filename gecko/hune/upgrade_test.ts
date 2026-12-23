@@ -145,6 +145,21 @@ Deno.test("upgrade: lost data and settings are found by name", () => {
   assertEquals(items((s) => delete p(s).userPrefs["hune.theme.mode"]), [
     "setting: hune.theme.mode",
   ]);
+  // Its value is now the default: no longer written, still in force.
+  assertEquals(
+    items((s) => {
+      delete p(s).userPrefs["hune.theme.mode"];
+      s.profile.inForce = { "hune.theme.mode": "night" };
+    }),
+    [],
+  );
+  assertEquals(
+    items((s) => {
+      delete p(s).userPrefs["hune.theme.mode"];
+      s.profile.inForce = { "hune.theme.mode": "system" };
+    }),
+    ["setting: hune.theme.mode"],
+  );
   assertEquals(items((s) => s.stores["jar 0"] = ""), ["site data: jar 0"]);
   assertEquals(items((s) => s.private.runs = false), [
     "extension in private: runs",

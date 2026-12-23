@@ -216,12 +216,13 @@ export function losses(from: Snapshot, to: Snapshot): Loss[] {
   const out = windowLosses(from.windows, to.windows);
   const p = from.profile, q = to.profile;
   for (const [k, v] of Object.entries(p)) {
-    if (k === "hunePrefs" || k === "closedTabs") continue;
+    if (["hunePrefs", "inForce", "closedTabs"].includes(k)) continue;
     if (k === "userPrefs") {
       const own = Object.fromEntries(
         Object.entries(v as Json).filter(([n]) => !OWN_STATE.test(n)),
       );
-      out.push(...lostKeys("setting", own, q[k] as Json));
+      const now = { ...(q.inForce as Json), ...(q[k] as Json) };
+      out.push(...lostKeys("setting", own, now));
     } else if (Array.isArray(v)) {
       out.push(...lostEntries(k, v, q[k] as unknown[]));
     } else if (v && typeof v === "object") {
@@ -411,11 +412,21 @@ function siteData(m: M, base: string, uc: number, value = ""): Promise<string> {
   ]);
 }
 
-async function read(r: Run, s: Session, jars: number[]): Promise<Snapshot> {
+async function read(
+  r: Run,
+  s: Session,
+  jars: number[],
+  before?: Snapshot,
+): Promise<Snapshot> {
   const { m } = s;
   const surprises = await chrome<Json>(m, S.READ_SURPRISES);
   const windows = await chrome<WindowRead[]>(m, S.READ_WINDOWS);
-  const profile = await chrome<Json>(m, S.READ_PROFILE, [PRIMARY, EXT, WIDGET]);
+  const profile = await chrome<Json>(m, S.READ_PROFILE, [
+    PRIMARY,
+    EXT,
+    WIDGET,
+    Object.keys(before?.profile.userPrefs ?? {}),
+  ]);
   const stores: Json = {};
   for (const uc of [0, ...jars]) {
     stores[`jar ${uc}`] = await siteData(m, r.base, uc);
@@ -564,7 +575,7 @@ export async function upgradeFull(
       const s = await startOn(r, i < 2 ? old : bin, i === 0);
       try {
         if (i === 0) jars = await build(r, s.m, d);
-        reads.push(await read(r, s, jars));
+        reads.push(await read(r, s, jars, reads[i - 1]));
         if (i === 1 || i === 2) {
           Deno.writeFileSync(
             path.join(
