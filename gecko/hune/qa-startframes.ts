@@ -10,7 +10,11 @@
 //                   sidebar is visible, no frame may differ from the saved
 //                   state (bookmarks bar height, sidebar width, icons only)
 //                   (#260), and the address field never overlaps the
-//                   buttons before it (#258).
+//                   buttons before it (#258). Nothing that is off
+//                   shows and leaves (a button of Firefox's or Floorp's
+//                   bar), and nothing eases from another colour: the round
+//                   buttons of the new tab page started white by night, as
+//                   if pressed (#372).
 
 /// <reference path="../libs/@types/gecko/index.d.ts" />
 
@@ -45,8 +49,18 @@ export interface Frame {
   urlLeft: string;
   expanded: boolean | null;
   orient: string | null;
+  parts?: string[];
   boxes: Record<string, Box>;
   attrs: string;
+}
+
+/** A colour or a size that eased while the window recorded. */
+export interface Eased {
+  t: number;
+  type: string;
+  page: string;
+  what: string;
+  property: string;
 }
 
 async function run<T>(m: M, script: string, args: unknown[] = []): Promise<T> {
@@ -55,6 +69,8 @@ async function run<T>(m: M, script: string, args: unknown[] = []): Promise<T> {
 
 const FRAMES =
   `return Services.wm.getMostRecentWindow("navigator:browser").huneStartupFrames ?? null;`;
+const EASED =
+  `return Services.wm.getMostRecentWindow("navigator:browser").huneStartupTransitions ?? [];`;
 
 /** Frames where the top bar or the sidebar can be seen. */
 export function shown(frames: Frame[]): Frame[] {
@@ -77,6 +93,43 @@ export function layoutShifts(frames: Frame[]): Frame[] {
 /** Visible frames drawn before the address field has its first placement. */
 export function unplaced(frames: Frame[]): Frame[] {
   return shown(frames).filter((fr) => !/\bhune-urlbar-placed\b/.test(fr.attrs));
+}
+
+/** The parts of the window seen in a visible frame and gone from the settled one, with when (#372). */
+export function leavers(frames: Frame[]): string[] {
+  const kept = new Set(frames.at(-1)?.parts);
+  const seen = new Map<string, [number, number]>();
+  for (const fr of shown(frames)) {
+    for (const part of fr.parts ?? []) {
+      if (kept.has(part)) continue;
+      seen.set(part, [seen.get(part)?.[0] ?? fr.t, fr.t]);
+    }
+  }
+  return [...seen].map(([part, [from, to]]) => `${part} ${from}-${to} ms`);
+}
+
+const NEW_TAB = /^about:(home|newtab|privatebrowsing)|\/newtab\.html/;
+
+/**
+ * What starts in another colour or size than its own and eases to it before
+ * anyone touched it (#372): anything on the new tab page as it opens, and in
+ * the window what was still easing at the first visible frame. The loading
+ * line is a pseudo-element of the field and is meant to fade.
+ */
+export function easing(frames: Frame[], eased: Eased[]): string[] {
+  const first = shown(frames)[0]?.t ?? Infinity;
+  const running = new Map<string, number>();
+  const out = new Set<string>();
+  for (const e of eased) {
+    const key = `${e.what} ${e.property}`;
+    if (NEW_TAB.test(e.page)) {
+      if (e.type === "transitionrun") out.add(`new tab page: ${key}`);
+    } else if (!e.what.includes("::")) {
+      if (e.type === "transitionrun" && e.t <= first) running.set(key, e.t);
+      else if (e.t < first) running.delete(key);
+    }
+  }
+  return [...out, ...[...running.keys()].map((key) => `window: ${key}`)];
 }
 
 const BEFORE = ["back-button", "forward-button", "stop-reload-button"];
@@ -110,7 +163,7 @@ async function relaunch(
   bin: string,
   prefs: Record<string, string | number | boolean>,
   save: (m: M) => Promise<void>,
-): Promise<{ frames: Frame[]; s: Session }> {
+): Promise<{ frames: Frame[]; eased: Eased[]; s: Session }> {
   const profile = Deno.makeTempDirSync({ prefix: "hune-qa-startup-" });
   const first = await start(bin, { profile, prefs: { ...QUIET, ...prefs } });
   try {
@@ -121,12 +174,22 @@ async function relaunch(
   } finally {
     await quit(first);
   }
+  return await record(bin, prefs, profile);
+}
+
+/** Starts Hune and reads what its first window recorded. */
+async function record(
+  bin: string,
+  prefs: Record<string, string | number | boolean>,
+  profile?: string,
+): Promise<{ frames: Frame[]; eased: Eased[]; s: Session }> {
   const s = await start(bin, { profile, prefs: { ...QUIET, ...prefs } });
   await s.m.setContext("chrome");
   // The window records 9 s from its DOMContentLoaded.
   await sleep(10000);
   const frames = (await run<Frame[] | null>(s.m, FRAMES)) ?? [];
-  return { frames, s };
+  const eased = await run<Eased[]>(s.m, EASED);
+  return { frames, eased, s };
 }
 
 export async function checkStartupFrames(
@@ -138,10 +201,12 @@ export async function checkStartupFrames(
     f.push(
       finding("startup-frames", what, JSON.stringify(got), "visible bug", file),
     );
-  const report = (name: string, frames: Frame[]) => {
+  const report = (name: string, frames: Frame[], eased: Eased[]) => {
     const vis = shown(frames);
     d[`${name} frames`] = frames.length;
     d[`${name} first visible`] = vis[0] ? line(vis[0]) : null;
+    d[`${name} eased`] = eased.filter((e) => e.type === "transitionrun")
+      .map((e) => `t=${e.t} ${e.page} ${e.what} ${e.property}`).slice(0, 60);
     d[`${name} last`] = frames.at(-1) ? line(frames.at(-1)!) : null;
     // Every frame where something changed, for the record.
     const changes: string[] = [];
@@ -162,6 +227,22 @@ export async function checkStartupFrames(
         `${THEME}/topbar.ts`,
       );
     }
+    const off = leavers(frames);
+    if (off.length) {
+      bad(
+        `${name}: something the settled window does not have shows, then leaves`,
+        off,
+        "browser-features/chrome/common/hune-theme/layout.ts",
+      );
+    }
+    const fades = easing(frames, eased);
+    if (fades.length) {
+      bad(
+        `${name}: a button or a field starts in another colour, as if pressed, then fades to its own`,
+        fades,
+        "hune/chrome/pages/newtab.js",
+      );
+    }
     const last = frames.at(-1);
     if (last && overlaps([last]).length) {
       bad(
@@ -172,9 +253,18 @@ export async function checkStartupFrames(
     }
   };
 
+  // #372: a new profile's first window, with the bar Firefox and Floorp give it.
+  {
+    const { frames, eased, s } = await record(bin, {
+      "hune.theme.mode": "night",
+    });
+    await quit(s);
+    report("first launch", frames, eased);
+  }
+
   // #260: the bookmarks bar shown then hidden, the sidebar in icons only.
   {
-    const { frames, s } = await relaunch(bin, {}, async (m) => {
+    const { frames, eased, s } = await relaunch(bin, {}, async (m) => {
       await run(
         m,
         `const bar = document.getElementById("PersonalToolbar");
@@ -185,7 +275,7 @@ export async function checkStartupFrames(
       );
     });
     await quit(s);
-    report("icons", frames);
+    report("icons", frames, eased);
     if (!frames.length) {
       bad("the window recorded no frame", {}, `${THEME}/startup-frames.ts`);
     }
@@ -210,7 +300,7 @@ export async function checkStartupFrames(
   // #260: the bookmarks bar on the new tab only (Firefox's choice from the
   // bar's menu), the session on a page.
   {
-    const { frames, s } = await relaunch(bin, {}, async (m) => {
+    const { frames, eased, s } = await relaunch(bin, {}, async (m) => {
       await run(
         m,
         `setToolbarVisibility(document.getElementById("PersonalToolbar"), "newtab", false);
@@ -220,7 +310,7 @@ export async function checkStartupFrames(
       );
     });
     await quit(s);
-    report("newtab", frames);
+    report("newtab", frames, eased);
     const shifts = layoutShifts(frames);
     if (shifts.length) {
       bad(
@@ -248,7 +338,7 @@ export async function checkStartupFrames(
   for (const theme of ["day", "night"]) {
     for (const [id, extra, script] of cases) {
       const name = `${id}-${theme}`;
-      const { frames, s } = await relaunch(
+      const { frames, eased, s } = await relaunch(
         bin,
         { "hune.theme.mode": theme, ...extra },
         async (m) => {
@@ -256,7 +346,7 @@ export async function checkStartupFrames(
         },
       );
       await quit(s);
-      report(name, frames);
+      report(name, frames, eased);
       const last = frames.at(-1);
       if (id === "bmon" && last && !(last.bookmarks && last.bookmarks > 0)) {
         bad(
@@ -294,9 +384,9 @@ export async function checkStartupFrames(
   // #258: compact "full" saved, relaunched.
   {
     const prefs = { "hune.compact.enabled": true, "hune.compact.mode": "full" };
-    const { frames, s } = await relaunch(bin, prefs, async () => {});
+    const { frames, eased, s } = await relaunch(bin, prefs, async () => {});
     try {
-      report("full", frames);
+      report("full", frames, eased);
       // The same bar after a live toggle, for comparison.
       const BAR =
         `const r = (id) => { const e = document.getElementById(id); if (!e) return null; const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right), Math.round(b.height)]; };

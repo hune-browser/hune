@@ -43,7 +43,14 @@ import {
 } from "./chrome/modules/HuneFaviconsCore.mjs";
 import { shouldMinify } from "./minify.ts";
 import { contrast } from "./qa-rc6layout.ts";
-import { type Frame, layoutShifts, overlaps } from "./qa-startframes.ts";
+import {
+  type Eased,
+  easing,
+  type Frame,
+  layoutShifts,
+  leavers,
+  overlaps,
+} from "./qa-startframes.ts";
 import { captionCombos } from "./qa-chrome.ts";
 import { SCRIM_MIN, scrimAlpha } from "./qa-rc6sidebar.ts";
 
@@ -410,6 +417,49 @@ Deno.test("startup-frames: a visible frame in another layout than the settled on
   assertEquals(layoutShifts([hidden, settled]).length, 0);
   assertEquals(layoutShifts([frame({ sidebar: 251 }), settled]).length, 1);
   assertEquals(layoutShifts([frame({ bookmarks: 32 }), settled]).length, 1);
+});
+
+Deno.test("startup-frames: a button that shows, then leaves, is caught (#372)", () => {
+  const settled = frame({ t: 900, parts: ["urlbar-container"] });
+  const early = frame({ t: 400, parts: ["urlbar-container", "spaces"] });
+  const hidden = { ...early, t: 100, opacity: 0, sidebarOpacity: 0 };
+  assertEquals(leavers([hidden, settled]), []);
+  assertEquals(leavers([hidden, early, { ...early, t: 700 }, settled]), [
+    "spaces 400-700 ms",
+  ]);
+});
+
+Deno.test("startup-frames: a colour still easing at the first visible frame, or on the new tab page, is caught (#372)", () => {
+  const at = (t: number, type: string, page: string, what: string): Eased => ({
+    t,
+    type: `transition${type}`,
+    page,
+    what,
+    property: "background-color",
+  });
+  const chrome = "chrome://browser/content/browser.xhtml";
+  const frames = [frame({ t: 400 })];
+  assertEquals(
+    easing(frames, [
+      at(200, "run", chrome, "done"),
+      at(350, "end", chrome, "done"),
+      at(200, "run", chrome, "field::after"),
+      at(800, "run", chrome, "later"),
+    ]),
+    [],
+  );
+  assertEquals(
+    easing(frames, [
+      at(300, "run", chrome, "sidebar-button"),
+      at(450, "end", chrome, "sidebar-button"),
+      at(460, "run", "about:home", "tune"),
+      at(600, "end", "about:home", "tune"),
+    ]),
+    [
+      "new tab page: tune background-color",
+      "window: sidebar-button background-color",
+    ],
+  );
 });
 
 Deno.test("startup-frames: the field over Reload is an overlap, a folded button is not (#258)", () => {
