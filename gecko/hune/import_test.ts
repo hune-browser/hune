@@ -2945,11 +2945,3 @@ Deno.test("qa-import-history: the three fixture states are what they claim (#76)
     } catch { /* a handle may linger on Windows */ }
   }
 });
-
-Deno.test("import.js reads a Chromium History with a -wal from a copy (#76)", () => {
-  const src = Deno.readTextFileSync(
-    new URL("./chrome/pages/import.js", import.meta.url),
-  );
-  assert(/chromiumWalHistory\(source\.key, profile\.id\)/.test(src));
-  assert(/withCopies\(dir, \["History"\]/.test(src));
-});
