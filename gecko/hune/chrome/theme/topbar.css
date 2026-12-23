@@ -253,6 +253,12 @@
   pointer-events: none;
 }
 
+/* Buttons Hune takes out of the bar a few seconds into a first start
+   (hune-theme/layout.ts, clearTopBar): never seen meanwhile (#372). */
+:root[hune-theme][hune-buttons-leaving] :is(#fxa-toolbar-menu-button, #alltabs-button, #profile-manager-button, #undo-closed-tab, #ai-window-toggle, #smartwindow-group-tabs-button, #hune-theme-button, #preferences-button, #workspaces-toolbar-button) {
+  display: none !important;
+}
+
 /* ------------------------------------------------------------ Floorp parts */
 
 /* Window controls: Gecko's own Windows buttons, not restyled (Segoe Fluent
