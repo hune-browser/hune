@@ -21,14 +21,11 @@ against Firefox 162.0.1 says how:
   79 ms: one pending module is enough.
 - 2.1 MB of Lepton's style sheets were in the `designs` chunk as text, for
   dev builds only.
-- The bars stay hidden until the layout has settled (`hune-ready`, #260).
-  The compared key held `--hune-sb-w`, which a resize observer writes after
-  the first pass, so the second pass always differed and a third frame was
-  needed; and Places was asked about the bookmarks bar only once the theme
-  started.
-- With the bookmarks bar always on, the bars also wait for its bookmarks
-  (#260), and Firefox fills that bar in its idle start tasks
-  (`PlacesUIUtils.unblockToolbars`): Hune's whole interface came with them.
+- The bars stay hidden until the layout has settled (`hune-ready`, #260),
+  and that waited for Places to say whether the bookmarks bar has bookmarks,
+  asked only once the theme started. With the bar always on, it also waited
+  for Firefox's idle start tasks, which fill it
+  (`PlacesUIUtils.unblockToolbars`): the whole interface came with them.
 
 ## What changed
 
@@ -44,28 +41,42 @@ against Firefox 162.0.1 says how:
   them whenever the fetches ended, usually just after that event: the order
   is now fixed.
 - `designs/utils/css.ts`: the sheets' text only in dev builds.
-- `hune-theme/topbar.ts`: the key holds the sidebar's real width, and
-  Places is asked as the script loads. When the bookmarks bar is on, the
-  theme calls `unblockToolbars` itself. The rule of #260 is the same: two
-  passes in a row must agree, and the bar must have its bookmarks.
+- `hune-theme/topbar.ts`: Places is asked as the script loads, and a
+  bookmarks bar that is on is filled at once. The rule of #260 is unchanged.
+- Shown earlier, the first frames lacked what used to arrive during the wait:
+  the texts (the font was fetched at its first use), the plain placeholder of
+  the address field, the tabs' icons, the selected tab's close button (its
+  140 ms transition ran on the first frame). `startup.js` fetches the font
+  and two icons while the window loads, `layout.ts` asks for the placeholder
+  as it loads, the transition waits for `hune-fades` like the others, and
+  `hune-ready` waits for the font, the placeholder and the icons.
+  `startup-frames` checks it: the first visible frame has the settled
+  window's font, placeholder, icons and close button.
+- `chrome-css/service.tsx`: Floorp's "style sheet rebuilt" status message no
+  longer shows over the page at every launch.
 
 ## Local figures
 
-A Windows 11 laptop in use, 2026-12-23, headless, builds alternated, 8 rounds, each
-profile started twice for 12 s before (so its caches exist), the runtime
-with PGO of #284 (daily-1240). Medians, ms from the process start; "shown"
-is two frames after `hune-ready`.
+A Windows 11 laptop in use, 2026-12-23, headless, builds alternated, 10
+rounds, each profile started twice for 10 s before (so its caches exist),
+the runtime with PGO of #284 (daily-1240). Medians and ranges, ms from the
+process start (from the call for a new window); "ready" is `hune-ready`,
+"shown" two frames later.
 
-| Later launch | Load event | Session restored | Interface ready | Interface shown | New window: ready |
-| --- | --- | --- | --- | --- | --- |
-| before (#329) | 490 | 665 | 720 | 813 | 440 |
-| the loader and the sheets only | 424 | 639 | 693 | 782 | 280 |
-| all of it | 433 | 648 | 628 | 700 | 284 |
-| Firefox 162.0.1 | 411 | 483 | - | - | - |
+| | before (#329) | after | Firefox 162.0.1 |
+| --- | --- | --- | --- |
+| Later launch: load event | 498 | 431 | 408 |
+| session restored | 667 (653-704) | 652 (632-667) | 483 |
+| interface ready | 720 (696-761) | 661 (640-677) | - |
+| interface shown | 813 (790-854) | 750 (729-771) | - |
+| New window: interface ready | 425 (366-502) | 315 (258-382) | - |
+| First launch: interface ready | 1101 (1085-1129) | 1162 (1135-1235) | - |
 
-First launch (new profile, no cache, 6 rounds): interface ready 1103 before,
-1090 after; session restored 940 and 997: the scripts are compiled on the
-main thread that once, what the interface shows does not move.
+Firefox: same procedure, another series of 10 rounds the same afternoon.
+
+**The first launch of a profile, and the first one after each update (Gecko
+drops its caches then), is about 60 ms slower**: the scripts are compiled on
+the main thread that once, not off it. Every launch after it gains.
 
 QA check `startup-frames`, one relaunch per saved layout, from the window's
 DOMContentLoaded to the first frame that shows the bars (nothing moves
@@ -73,10 +84,10 @@ after it, in any of them, before and after):
 
 | Saved layout | before | after |
 | --- | --- | --- |
-| bookmarks bar always on (day, night) | 886, 879 | 372, 373 |
-| compact (day, night) | 470, 407 | 342, 343 |
-| icons only (three relaunches) | 416, 421, 426 | 347, 304, 339 |
-| bookmarks bar on the new tab only, a page restored | 463 | 356 |
+| bookmarks bar always on (day, night) | 886, 879 | 380, 384 |
+| compact (day, night) | 470, 407 | 281, 282 |
+| icons only (three relaunches) | 416, 421, 426 | 337, 332, 331 |
+| bookmarks bar on the new tab only, a page restored | 463 | 324 |
 
 The PGO runtime is a gain of its own (same build of Hune on daily-1237 and
 daily-1240, 6 rounds): session restored 831 and 718.

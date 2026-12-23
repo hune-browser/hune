@@ -43,7 +43,12 @@ import {
 } from "./chrome/modules/HuneFaviconsCore.mjs";
 import { shouldMinify } from "./minify.ts";
 import { contrast } from "./qa-rc6layout.ts";
-import { type Frame, layoutShifts, overlaps } from "./qa-startframes.ts";
+import {
+  type Frame,
+  layoutShifts,
+  overlaps,
+  unfinished,
+} from "./qa-startframes.ts";
 import { captionCombos } from "./qa-chrome.ts";
 import { SCRIM_MIN, scrimAlpha } from "./qa-rc6sidebar.ts";
 
@@ -410,6 +415,14 @@ Deno.test("startup-frames: a visible frame in another layout than the settled on
   assertEquals(layoutShifts([hidden, settled]).length, 0);
   assertEquals(layoutShifts([frame({ sidebar: 251 }), settled]).length, 1);
   assertEquals(layoutShifts([frame({ bookmarks: 32 }), settled]).length, 1);
+});
+
+Deno.test("startup-frames: the first visible frame has the texts and icons of the settled one (#357)", () => {
+  const settled = frame({ content: "font loaded" });
+  const bare = frame({ content: "font loading" });
+  const hidden = { ...bare, opacity: 0, sidebarOpacity: 0 };
+  assertEquals(unfinished([hidden, settled, settled]), null);
+  assertEquals(unfinished([bare, settled]), bare);
 });
 
 Deno.test("startup-frames: the field over Reload is an overlap, a folded button is not (#258)", () => {

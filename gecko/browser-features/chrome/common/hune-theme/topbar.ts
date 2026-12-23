@@ -9,7 +9,7 @@
 // rises into the empty space left of the bookmarks bar. Sizes are measured live because the
 // sidebar can be resized, hidden or folded away (compact mode).
 
-import { READY_ATTR, READY_MAX_MS } from "./types.ts";
+import { NAMED_PLACEHOLDER, READY_ATTR, READY_MAX_MS } from "./types.ts";
 import type { Span, UrlbarPlace } from "./types.ts";
 
 /**
@@ -477,6 +477,15 @@ export function alignTopBar(doc: Document): () => void {
       doc.getElementById("personal-toolbar-empty")?.hasAttribute("hidden") ===
         true;
   };
+  // The texts and icons of the first visible frame (#357): Hune's font has
+  // arrived, the address field has its plain placeholder (layout.ts), and the
+  // tabs' icons have loaded.
+  const contentSettled = () =>
+    doc.fonts.status === "loaded" &&
+    doc.getElementById("urlbar-input")?.getAttribute("data-l10n-id") !==
+      NAMED_PLACEHOLDER &&
+    Array.from(doc.querySelectorAll(".tab-icon-image"))
+      .every((icon) => (icon as { complete?: boolean }).complete !== false);
   const place = () => {
     frame = 0;
     measure();
@@ -488,11 +497,12 @@ export function alignTopBar(doc: Document): () => void {
       container?.style.getPropertyValue("margin-inline-start"),
       container?.style.getPropertyValue("width"),
       root.style.getPropertyValue("--hune-bookmarks-h"),
-      doc.getElementById("sidebar-container")?.getBoundingClientRect().width,
+      root.style.getPropertyValue("--hune-sb-w"),
       root.hasAttribute(PLACED_ATTR),
     ].join("|");
-    if (key === lastKey && marksSettled()) markReady();
-    else {
+    if (key === lastKey && marksSettled() && contentSettled()) {
+      markReady();
+    } else {
       lastKey = key;
       schedule();
     }

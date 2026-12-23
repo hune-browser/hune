@@ -10,7 +10,8 @@
 //                   sidebar is visible, no frame may differ from the saved
 //                   state (bookmarks bar height, sidebar width, icons only)
 //                   (#260), and the address field never overlaps the
-//                   buttons before it (#258).
+//                   buttons before it (#258). The first visible frame has
+//                   its texts and icons (#357).
 
 /// <reference path="../libs/@types/gecko/index.d.ts" />
 
@@ -45,6 +46,7 @@ export interface Frame {
   urlLeft: string;
   expanded: boolean | null;
   orient: string | null;
+  content?: string;
   boxes: Record<string, Box>;
   attrs: string;
 }
@@ -79,6 +81,12 @@ export function unplaced(frames: Frame[]): Frame[] {
   return shown(frames).filter((fr) => !/\bhune-urlbar-placed\b/.test(fr.attrs));
 }
 
+/** The first visible frame when it lacks a text or an icon the settled window has. */
+export function unfinished(frames: Frame[]): Frame | null {
+  const first = shown(frames)[0];
+  return first && first.content !== frames.at(-1)?.content ? first : null;
+}
+
 const BEFORE = ["back-button", "forward-button", "stop-reload-button"];
 
 /** Frames, once the field is placed, where it starts before a visible button that comes before it ends. */
@@ -103,7 +111,7 @@ function line(fr: Frame): string {
     b("urlbar-container")
   } spring=${b("customizableui-special-spring1")} spacer=${
     b("vertical-spacer")
-  } [${fr.attrs}]`;
+  } {${fr.content}} [${fr.attrs}]`;
 }
 
 async function relaunch(
@@ -159,6 +167,14 @@ export async function checkStartupFrames(
       bad(
         `${name}: the address field overlaps the buttons before it in a visible frame`,
         over.slice(0, 8).map(line),
+        `${THEME}/topbar.ts`,
+      );
+    }
+    const bare = unfinished(frames);
+    if (bare) {
+      bad(
+        `${name}: the first visible frame lacks a text or an icon of the settled window`,
+        [bare.content, frames.at(-1)?.content],
         `${THEME}/topbar.ts`,
       );
     }

@@ -791,9 +791,10 @@
     visibility 0s linear 140ms;
 }
 
-:root[hune-theme] #vertical-tabs .tabbrowser-tab .tab-close-button {
+:root[hune-theme][hune-fades] #vertical-tabs .tabbrowser-tab .tab-close-button {
   /* Leaving the row: the x fades out, then stops being a target (sidebar.css
-     hides it with visibility, which must wait for the fade). */
+     hides it with visibility, which must wait for the fade). Not on the
+     window's first frames (hune-fades): the selected tab came without its x. */
   transition: opacity 140ms var(--hune-ease-fade), visibility 0s linear 140ms;
 }
 

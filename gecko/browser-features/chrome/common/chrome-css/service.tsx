@@ -150,6 +150,9 @@ export class ChromeCSSService {
   }
 
   async rebuild(): Promise<void> {
+    // Hune: read now, not once the files are listed. The first pass of a
+    // window ends after init() and said "rebuilt" at every launch.
+    const announce = this.initialized;
     const cssExtension = /\.css$/i;
     const excludeUcCss = /\.uc\.css/i;
 
@@ -196,7 +199,7 @@ export class ChromeCSSService {
       // Update the CSS files signal to trigger UI refresh
       this.updateCssFilesList();
 
-      if (this.initialized) {
+      if (announce) {
         try {
           const rebuildCompleteMsg = i18next.t("chrome_css.rebuild_complete") ??
             "CSS files rebuilt";

@@ -14,6 +14,8 @@ export const COMPACT_PREF = "hune.compact.enabled";
 export const URLBAR_POSITION_PREF = "hune.urlbar.position";
 /** Set on a window once its layout has settled; the first-paint sheet shows the bars then (early.ts, topbar.ts). */
 export const READY_ATTR = "hune-ready";
+/** Firefox's text id for an address field that names the search engine (layout.ts puts the plain one back). */
+export const NAMED_PLACEHOLDER = "urlbar-placeholder-with-name";
 /** The longest a window waits for its layout to settle before showing (ms). */
 export const READY_MAX_MS = 1500;
 export const TOPBAR_MODE_PREF = "hune.topbar.mode";
