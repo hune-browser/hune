@@ -22,7 +22,14 @@ import {
   leaveFullScreen,
 } from "../hune-theme/fullscreen.ts";
 import { tr } from "../hune-theme/locale.ts";
-import { BACKDROP_ID, HINT_ID, LAUNCHER_ATTR, LAUNCHER_PREF } from "./types.ts";
+import {
+  BACKDROP_ID,
+  FIELD_AWAY_ATTR,
+  HERE,
+  HINT_ID,
+  LAUNCHER_ATTR,
+  LAUNCHER_PREF,
+} from "./types.ts";
 
 interface UrlbarController {
   whereToOpen(event?: Event): string;
@@ -87,8 +94,9 @@ export default class HuneLauncher extends NoraComponentBase {
       controller.whereToOpen = (event?: Event) => {
         const where = askedWhere(event);
         if (!isOpen() && !going) return where;
+        const here = root.getAttribute(LAUNCHER_ATTR) === HERE;
         win.setTimeout(finish, 0);
-        return where === "current" ? "tab" : where;
+        return where === "current" && !here ? "tab" : where;
       };
     }
 
@@ -190,6 +198,16 @@ export default class HuneLauncher extends NoraComponentBase {
     const field = win.gURLBar?.inputField;
     field?.addEventListener("blur", onBlur);
 
+    // UX page 15: with the address in the sidebar and the sidebar icons only
+    // or hidden, the field is away (hune-theme/layout.ts). Ctrl+L or the
+    // search button standing for it opens it centred, as Ctrl+T does, but
+    // what is chosen there loads in this tab (Ctrl+L's meaning).
+    const onFocus = () => {
+      if (isOpen() || !root.hasAttribute(FIELD_AWAY_ATTR)) return;
+      root.setAttribute(LAUNCHER_ATTR, HERE);
+    };
+    field?.addEventListener("focus", onFocus);
+
     // Another tab chosen (Ctrl+Tab, a click), or the one the pick opened.
     const onSelect = () => {
       if (!isOpen()) return;
@@ -204,6 +222,7 @@ export default class HuneLauncher extends NoraComponentBase {
       if (controller && askedWhere) controller.whereToOpen = askedWhere;
       win.removeEventListener("keydown", onKey, true);
       field?.removeEventListener("blur", onBlur);
+      field?.removeEventListener("focus", onFocus);
       win.gBrowser?.tabContainer.removeEventListener("TabSelect", onSelect);
       doc.getElementById(HINT_ID)?.remove();
       backdrop.remove();

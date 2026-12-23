@@ -284,7 +284,9 @@ export function alignTopBar(doc: Document): () => void {
       // empty band sits above the address field (RC6, C2).
       root.removeAttribute(PLACED_ATTR);
       const marks = doc.getElementById("PersonalToolbar");
-      const marksH = marks && visible(marks)
+      // UX page 15: the bookmarks have risen into the top bar's row; no
+      // row of their own to rise beside.
+      const marksH = marks && visible(marks) && !marks.closest("#nav-bar")
         ? Math.round(marks.getBoundingClientRect().height)
         : 0;
       root.style.setProperty("--hune-bookmarks-h", `${marksH}px`);
@@ -299,6 +301,25 @@ export function alignTopBar(doc: Document): () => void {
           root.getBoundingClientRect().width,
         ).left;
         root.style.setProperty("--hune-url-left", `${Math.round(start)}px`);
+        // In the top bar's row the bookmarks start on the page's edge, or
+        // just after the navigation when that is further.
+        let before = marks?.closest("#nav-bar")
+          ? marks.previousElementSibling
+          : null;
+        while (before && before.getBoundingClientRect().width < 1) {
+          before = before.previousElementSibling;
+        }
+        if (before) {
+          const after = inlineSpan(
+            before.getBoundingClientRect(),
+            rtl,
+            root.getBoundingClientRect().width,
+          ).right;
+          root.style.setProperty(
+            "--hune-marks-start",
+            `${Math.max(8, Math.round(start - after))}px`,
+          );
+        }
       }
       return;
     }

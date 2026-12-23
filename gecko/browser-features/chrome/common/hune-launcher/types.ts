@@ -8,6 +8,10 @@ export const LAUNCHER_ATTR = "hune-launcher";
 export const LAUNCHER_PREF = "hune.launcher.enabled";
 export const BACKDROP_ID = "hune-launcher-backdrop";
 export const HINT_ID = "hune-launcher-hint";
+/** The launcher's value when Ctrl+L opened it: a pick loads in this tab. */
+export const HERE = "here";
+/** Set by hune-theme/layout.ts while the address field is away (UX page 15). */
+export const FIELD_AWAY_ATTR = "hune-field-away";
 
 /** The parts of a key event the shortcut looks at. */
 export type KeyLike = {
