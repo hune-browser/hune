@@ -285,10 +285,13 @@
        certificate, a refused secure connection, and every error Firefox
        gives no illustration of its own, a refused port for one:
        net-error-card.mjs falls back to it); the crashed tab has its own.
-       Its #main.container is only in aboutTabCrashed.xhtml: the network
-       error pages replace their body with net-error-card, whose shadow tree
-       holds .felt-privacy-container. Pages without an illustration keep
-       the gust line alone. */
+       The network error pages replace their body with net-error-card:
+       .felt-privacy-container and its image are inside its shadow tree,
+       and these selectors match them there (this sheet's rules reach
+       shadow trees; theme-errors reads the element through shadowRoot).
+       body > #main.container is the crashed tab's page
+       (aboutTabCrashed.xhtml); its icon is in a block of its own, below.
+       Pages without an illustration keep the gust line alone. */
     .felt-privacy-container:has(> .img-container img.no-connection)::before,
     .felt-privacy-container:has(> .img-container img[src*="security-error"])::before,
     body > #main.container::before {
@@ -307,10 +310,6 @@
     .felt-privacy-container:has(> .img-container img[src*="security-error"])::before {
       background-image: url("chrome://hune/content/errors/security.svg") !important;
     }
-    body > #main.container::before {
-      background-image: url("chrome://hune/content/errors/crashed.svg") !important;
-    }
-
     /* A tighter column: what to do in 14 px, the list close to it. */
     .felt-privacy-container h3, #errorWhatToDoTitle {
       margin: 20px 0 6px !important;
@@ -384,6 +383,17 @@
       box-shadow: none !important;
     }
     #errorLongContent { border: 0 !important; background: none !important; padding: 0 !important; }
+  }
+}
+
+/* The crashed tab's icon, scoped to its page so no other error page can get
+   it. After the error block: the background shorthand there resets the
+   image, and the same selector here comes later. */
+@-moz-document url-prefix("about:tabcrashed") {
+  @media not (forced-colors: active) {
+    body > #main.container::before {
+      background-image: url("chrome://hune/content/errors/crashed.svg") !important;
+    }
   }
 }
 

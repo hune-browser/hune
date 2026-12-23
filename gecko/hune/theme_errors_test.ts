@@ -37,10 +37,9 @@ Deno.test("errors: pages.css covers the crashed tab and the last about: pages", 
   }
 });
 
-// The look of main (1.0.3), written by hand from what theme-errors reported
-// on its package: the block in the middle of the page, Hune's mark not
-// drawn (a data: mask the page's policy refuses), the retry button on the
-// right.
+// Firefox's look as Hune 1.0.3 shows it, written by hand: the block in the
+// middle of the page, Hune's mark not drawn (a data: mask the page's policy
+// refuses), the retry button on the right.
 const firefox: ErrorMeasure = {
   top: 0.4,
   gust: 'url("data:image/svg+xml,%3Csvg")',
@@ -78,5 +77,24 @@ Deno.test("errors: Firefox's page is a fault, Hune's is not", () => {
       "errors/security.svg",
     ),
     [],
+  );
+});
+
+// What each kind of page gets is checked in the browser by theme-errors
+// (a refused connection, a refused port, a certificate error, the crashed
+// tab); these only pin where the rules are written.
+Deno.test("errors: the shield follows Firefox's security-error image, the torn page only the crashed tab", () => {
+  const css = read("pages.css").replaceAll("\r\n", "\n");
+  assert(
+    css.includes(
+      '.felt-privacy-container:has(> .img-container img[src*="security-error"])::before {\n      background-image: url("chrome://hune/content/errors/security.svg") !important;',
+    ),
+  );
+  const crashed = 'url("chrome://hune/content/errors/crashed.svg")';
+  assertEquals(css.split(crashed).length - 1, 1, "one crashed rule");
+  const block = css.lastIndexOf("@-moz-document", css.indexOf(crashed));
+  assert(
+    css.startsWith('@-moz-document url-prefix("about:tabcrashed") {', block),
+    "the crashed icon is in the crashed tab's own block",
   );
 });
