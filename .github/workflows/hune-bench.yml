@@ -378,9 +378,21 @@ jobs:
         if: ${{ inputs.startup }}
         run: |
           $exes = "firefox=$env:FIREFOX_EXE" + $(if ($env:FLOORP_EXE) { ",floorp=$env:FLOORP_EXE" } else { "" })
-          deno run -A hune/perf-aged-profile.ts --hune $env:HUNE_DIR --exe $exes --levels first,fresh --rounds $env:ROUNDS --out _dist/endurance/startup
-          "## Start-up, Hune $(if ($env:HUNE_RUN) { "run $env:HUNE_RUN" } else { $env:HUNE_TAG }), Firefox $env:RUNTIME_VERSION, GitHub Windows runner, medians of $env:ROUNDS rounds" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
-          Get-Content _dist/endurance/startup/results.md | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          # endurance_args here: start-up configurations separated by ";"
+          # (--also <prefs for Hune>, --levels), each on its own ports.
+          $runs = @(($env:ENDURANCE_ARGS -split ';') | ForEach-Object { $_.Trim() })
+          if (-not $runs.Count) { $runs = @('') }
+          $i = 0
+          foreach ($r in $runs) {
+            $i++
+            $out = if ($runs.Count -gt 1) { "_dist/endurance/startup/run$i" } else { "_dist/endurance/startup" }
+            $more = @($r -split ' ' | Where-Object { $_ -and $_ -notmatch '^--only$|^hune,' })
+            $levels = if ($r -match '--levels') { @() } else { @('--levels', 'first,fresh') }
+            deno run -A hune/perf-aged-profile.ts --hune $env:HUNE_DIR --exe $exes --rounds $env:ROUNDS --out $out --port-base (2900 + 100 * $i) @levels @more
+            if ($LASTEXITCODE) { throw "perf-aged-profile.ts $r exit $LASTEXITCODE" }
+            "## Start-up, Hune $(if ($env:HUNE_RUN) { "run $env:HUNE_RUN" } else { $env:HUNE_TAG }), Firefox $env:RUNTIME_VERSION, GitHub Windows runner, medians of $env:ROUNDS rounds $r" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+            Get-Content "$out/results.md" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          }
 
       - name: Long uptime
         if: ${{ !inputs.startup }}

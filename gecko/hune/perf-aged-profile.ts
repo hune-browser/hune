@@ -15,6 +15,7 @@
 //
 //   deno run -A hune/perf-aged-profile.ts --hune <Hune folder>
 //       [--exe firefox=<firefox.exe>,zen=<zen.exe>] [--levels first,fresh,10k,50k,200k]
+//       [--also <prefs for Hune, JSON>]
 //       [--rounds 3] [--idle 10] [--quick] [--out <dir>]
 //
 // "-stale" levels are the same profile before Places had time to recalculate
@@ -390,6 +391,11 @@ const MEMORY = `return (async () => {
   return (p.memory + p.children.reduce((s, c) => s + c.memory, 0)) / 1048576;
 })();`;
 
+/** --also: prefs (a JSON object) for Hune only, such as hune.features.enabled. */
+const HUNE_ALSO: Record<string, string | number | boolean> = JSON.parse(
+  arg("--also", "") || "{}",
+);
+
 export interface Browser {
   name: string;
   exe: string;
@@ -500,7 +506,7 @@ async function measure(
   profile: string,
   idleSec: number,
 ): Promise<Metrics & { counts: unknown; files: Record<string, number> }> {
-  const s = await open(bin, b, profile);
+  const s = await open(bin, b, profile, b.hune ? HUNE_ALSO : {});
   const ready = Date.now() - s.started;
   const info = await run<
     {
@@ -637,14 +643,14 @@ async function main(): Promise<number> {
         masters.set("first", dir);
       }
       for (const level of levels) {
-        let s = await open(bin, b, cur);
+        let s = await open(bin, b, cur, b.hune ? HUNE_ALSO : {});
         if (level.id !== "fresh") await feed(s, level, have);
         have = level;
         if (level.stale) {
           await sleep(1500);
           await quit(s);
           await snapshot(`${level.id}-stale`);
-          s = await open(bin, b, cur);
+          s = await open(bin, b, cur, b.hune ? HUNE_ALSO : {});
         }
         if (level.id !== "fresh") {
           const left = await run<number>(s, SETTLE, [240]);
