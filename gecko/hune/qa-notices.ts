@@ -43,7 +43,9 @@ const MEASURE = `
   probe.remove();
   return {
     panel,
-    toolbar: document.getElementById("notifications-toolbar").getBoundingClientRect().height,
+    // null when the runtime has no such toolbar: the id is Firefox's
+    // (browser.xhtml), not Hune's.
+    toolbar: document.getElementById("notifications-toolbar")?.getBoundingClientRect().height ?? null,
     cards: cards.map((e) => {
       const r = e.getBoundingClientRect();
       const cs = getComputedStyle(e);
@@ -68,11 +70,15 @@ interface Card {
 }
 
 export function noticeCardFaults(
-  m: { panel: string; toolbar?: number; cards: Card[] },
+  m: { panel: string; toolbar?: number | null; cards: Card[] },
   page: number[],
 ): string[] {
   const faults: string[] = [];
-  if (m.toolbar !== undefined && m.toolbar !== 0) {
+  if (m.toolbar === null) {
+    faults.push(
+      "no #notifications-toolbar in the window: notices.css styles nothing",
+    );
+  } else if (m.toolbar !== undefined && m.toolbar !== 0) {
     faults.push(`the notification toolbar keeps ${m.toolbar} px of height`);
   }
   if (m.cards.length !== 2) return [`${m.cards.length} notices, not 2`];
