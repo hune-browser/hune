@@ -167,6 +167,13 @@ Deno.test("upgrade: what opens by itself is named, the What's new page is expect
   ]);
 });
 
+Deno.test("upgrade: the same pages in another order did not open by themselves", () => {
+  const [before, after] = [made(), made()];
+  before.surprises.pages = ["about:newtab", "about:settings"];
+  after.surprises.pages = ["about:settings", "about:newtab"];
+  assertEquals(surprises(before, after), []);
+});
+
 Deno.test("upgrade: a default this build changes is listed only when the user never set it", () => {
   const after = made();
   after.profile.hunePrefs = {

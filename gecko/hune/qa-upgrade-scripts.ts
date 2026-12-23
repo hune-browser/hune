@@ -238,12 +238,13 @@ export const SETTINGS: Record<string, string | number | boolean> = {
   "hune.newtab.weather.city": "Le Havre",
   "hune.shortcuts": '{"palette":""}',
   "hune.launcher.enabled": false,
-  "browser.search.suggest.enabled": false,
+  "browser.search.suggest.enabled": true,
   "browser.download.useDownloadDir": false,
-  "privacy.globalprivacycontrol.enabled": true,
+  "privacy.globalprivacycontrol.enabled": false,
   "dom.security.https_only_mode": false,
-  // Secure DNS: off by the user's choice (5); the name is never resolved here.
-  "network.trr.mode": 5,
+  // Secure DNS by an address that does not exist: names go on resolving.
+  "network.trr.mode": 2,
+  "network.trr.uri": "https://dns.example.test/dns-query",
   "browser.ctrlTab.sortByRecentlyUsed": false,
   "accessibility.typeaheadfind": true,
 };
