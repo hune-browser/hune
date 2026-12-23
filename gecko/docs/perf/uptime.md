@@ -34,6 +34,7 @@ Read every figure with its conditions:
 | 2026-12-22 | local | 1.0.3 | none | 2 spaces | 30 | 53 to 74 % (Thomas's PC, other jobs running): counts only, no latency quoted |
 | 2026-12-22 | [51186361700](https://github.com/hune-browser/hune/actions/runs/51186361700) | 1.0.3, then 1.0.3 with three spares | Firefox 162.0.1, Floorp 12.21.5 (Firefox 162.0) | one space; then Firefox with Hune's prefs (three spares) and by group | 6 each | 2 to 17 % |
 | 2026-12-23 | [51197394664](https://github.com/hune-browser/hune/actions/runs/51197394664) | this branch at f7332ac4 (build [51195476101](https://github.com/hune-browser/hune/actions/runs/51195476101)): three spares, closed-tab fix | Firefox 162.0.1, Floorp 12.21.5 | default (Hune: 2 spaces) | 20 each | 1 to 7 % |
+| 2026-12-23 | [51209669540](https://github.com/hune-browser/hune/actions/runs/51209669540) | this branch (51195476101) | none | one space; Hune's or Floorp's features off | 6 each | 5 to 6 % |
 
 ## 51186361700: Hune, Floorp and Firefox on one runner; three spares
 
@@ -235,6 +236,24 @@ Reading:
   off in halves (`--also '{"hune.features.enabled": ...}'`).
 - About 35 MB more as is than with one spare (51186361700, same binary and runner), for the two
   extra spare processes.
+
+## 51209669540: which layer, Hune's or Floorp's (this branch, one space, 6 minutes)
+
+The build of this branch (51195476101), Hune's features or Floorp's turned
+off with `hune.features.enabled` (the loader's list; `static` features
+stay). Machine load 5 to 6 %. Start and end medians.
+
+| Features on | Wake (ms) | Navigation (ms) | Switch (ms) | Ctrl+T (ms) | New tab (ms) | Memory as is (MB) |
+| --- | --- | --- | --- | --- | --- | --- |
+| all | 93 to 94 | 68 to 62 | 20 to 17 | 8.7 to 8.6 | 70 to 66 | 658 to 649 |
+| Floorp's only (the 15 `hune-*` off) | 75 to 77 | 51 to 54 | 27 to 28 | 16.9 to 18.5 | 52 to 60 | 585 to 636 |
+| Hune's only (Floorp's 10 off) | 88 to 91 | 58 to 62 | 19 to 17 | 8.4 to 8.5 | 68 to 66 | 594 to 650 |
+| none | 73 to 75 | 50 to 54 | 36 to 27 | 15.9 to 16.6 | 51 to 53 | 605 to 607 |
+
+Reading: Floorp's features cost nothing here. Hune's cost about 17 ms per
+wake, 8 per navigation and 14 per new tab, and buy back 10 ms per tab
+switch and 8 per Ctrl+T (the launcher is faster than a new tab). Which of
+the 15: run 51216010770, below when it is in.
 
 ## What these figures do not prove
 
