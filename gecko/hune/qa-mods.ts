@@ -7,6 +7,8 @@
 import {
   type Finding,
   finding,
+  openTab,
+  poll,
   quit,
   type Session,
   sleep,
@@ -83,6 +85,36 @@ export async function checkModsTwoWindows(
   try {
     await sleep(4000);
     await expectOff("after a restart");
+    // A gallery mod that was off, its file removed, comes back on with Add.
+    await run(`Services.prefs.setStringPref(
+      "UserCSSLoader.disabled_list", "quiet-tabs.css");`);
+    await openTab(s.m, "about:hune-extensions");
+    await poll(
+      () =>
+        s.m.executeScript(`
+          const add = document.querySelector("#gallery .row button");
+          add?.click();
+          return !!add;`) as Promise<boolean>,
+      Boolean,
+      20,
+    );
+    const added = await poll(
+      () =>
+        run<{ applied: boolean; disabled: string }>(
+          STATE.replace("qa-off.css", "quiet-tabs.css"),
+        ),
+      (v) => v.applied && v.disabled === "",
+      10,
+    );
+    d.added = added;
+    if (!added.applied || added.disabled !== "") {
+      f.push(finding(
+        "mods-two-windows",
+        "a gallery mod added again stays off",
+        JSON.stringify(added),
+        "visible bug",
+      ));
+    }
   } finally {
     await quit(s);
   }
