@@ -1,4 +1,4 @@
-// The shortcuts of the docs page, from gecko/docs/shortcuts.md at v1.0.3 (generated there from hune-theme/shortcut-list.ts).
+// The shortcuts of the docs page, from gecko/docs/shortcuts.md at v1.0.4 (generated there from hune-theme/shortcut-list.ts).
 // [keys, action, true when it is Hune's own]
 export const shortcuts = [
   ['Spaces and layout', [
@@ -43,7 +43,7 @@ export const shortcuts = [
     ['Ctrl+Shift+O', 'Bookmarks'],
     ['Ctrl+H', 'History', true],
     ['Ctrl+J', 'Downloads'],
-    ['Ctrl+Shift+A', 'Extensions'],
+    ['Ctrl+Shift+F', 'Extensions'],
     ['Ctrl+Shift+Delete', 'Clear recent history'],
   ]],
 ];
