@@ -67,3 +67,10 @@ export const MODE_LABEL: Record<string, string> = {
 export const FOLD_EARLIER_PREF = "hune.tabs.foldEarlier";
 /** Whether that fold is closed (true) or open. */
 export const EARLIER_FOLDED_PREF = "hune.tabs.earlierFolded";
+
+/** The shield and the site tools, in the top bar while the field is away. */
+export const CAPSULE_ID = "hune-site-capsule";
+/** On the capsule while it holds them. */
+export const CAPSULE_ON = "filled";
+/** Sent on the window when the capsule fills or empties. */
+export const CAPSULE_EVENT = "hune-site-capsule";

@@ -297,11 +297,19 @@ const mid = (r: Rect) => ({ x: (r.l + r.r) / 2, y: (r.t + r.b) / 2 });
  * UX page 15 with the address in the sidebar (Thomas, 2026-12-22): back,
  * forward and reload stay in the top bar; the bookmarks share its row; when
  * the field is away a search button stands for it, on the icons column's
- * axis when it is in the column.
+ * axis when it is in the column, and its shield and site tools stand in the
+ * top bar, in that order, before the menu (#335); the sidebar peeking shows
+ * the field, with both in it.
  */
 export function page15(
   drawn: Drawn[],
-  state: { urlbar?: unknown; fieldAway?: unknown; iconsOnly?: unknown },
+  state: {
+    urlbar?: unknown;
+    fieldAway?: unknown;
+    iconsOnly?: unknown;
+    peek?: unknown;
+    width?: unknown;
+  },
 ): string[] {
   if (state.urlbar !== "sidebar") return [];
   const out: string[] = [];
@@ -316,6 +324,26 @@ export function page15(
   const search = at("search");
   if (state.fieldAway && !search) {
     out.push("the field is away and no search button stands for it");
+  }
+  if (state.fieldAway && !state.peek) {
+    const ends = ["trust", "tools"].map((n) => {
+      const d = at(n);
+      if (!d || d.column) {
+        out.push(`the field is away and ${n} is not in the top bar`);
+      } else if (nav && Math.abs(mid(d.seen!).y - mid(nav.seen!).y) > 3) {
+        out.push(`${n} is not on the top bar's row`);
+      }
+      return d;
+    });
+    const xs = [...ends, at("menu")].filter((d) => !!d).map((d) =>
+      mid(d.seen!).x
+    );
+    if (xs.some((x, i) => i > 0 && x <= xs[i - 1])) {
+      out.push("shield, site tools and menu are not in that order");
+    }
+    if (xs.length && xs[0] < Number(state.width ?? 0) / 2) {
+      out.push("shield and site tools are not at the end of the row");
+    }
   }
   const tabs = at("tabs");
   if (search?.column && tabs && state.iconsOnly) {
@@ -373,6 +401,7 @@ const STATE = `
     right: root.hasAttribute("sidebar-positionend"),
     iconsOnly: !tabs.hasAttribute("expanded"),
     fieldAway: root.hasAttribute("hune-field-away"),
+    peek: root.hasAttribute("hune-sidebar-peek"),
     compact: root.getAttribute("hune-compact"),
   };
 `;
@@ -451,25 +480,32 @@ async function withHistory(m: M): Promise<void> {
 
 /**
  * The search button standing for the field opens the centred field, in
- * this tab's mode ("here"), whole in the window; then it goes away.
+ * this tab's mode ("here"), whole in the window, with its shield and its
+ * site tools in it; then it goes away.
  */
 async function centred(m: M): Promise<
   {
     launcher: string | null;
     field: Rect | null;
+    ends: string[];
     w: number;
     after: string | null;
   }
 > {
   const got = await run<
-    { launcher: string | null; field: Rect | null; w: number }
+    { launcher: string | null; field: Rect | null; ends: string[]; w: number }
   >(
     m,
     `document.getElementById("hune-sidebar-search").doCommand();
      return new Promise((res) => setTimeout(() => {
        const b = document.getElementById("urlbar").getBoundingClientRect();
        res({ launcher: document.documentElement.getAttribute("hune-launcher"),
-         field: { l: b.left, t: b.top, r: b.right, b: b.bottom }, w: innerWidth });
+         field: { l: b.left, t: b.top, r: b.right, b: b.bottom },
+         ends: ["trust-icon-container", "hune-site-tools-button"].filter((id) => {
+           const el = document.getElementById(id), e = el?.getBoundingClientRect();
+           return e && e.width > 8 && el.closest("#urlbar") && e.left >= b.left && e.right <= b.right;
+         }),
+         w: innerWidth });
      }, 700));`,
   );
   await run(m, `gBrowser.selectedBrowser.focus(); return true;`);
@@ -518,6 +554,9 @@ async function measure(
         f.r > c.w || f.t < 0
       ) {
         wrong.push("search does not open the centred field whole");
+      }
+      if (c.ends.length !== 2) {
+        wrong.push("the centred field misses its shield or its site tools");
       }
       if (c.after !== null) {
         wrong.push("the centred field stays after a click away");

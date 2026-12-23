@@ -22,7 +22,12 @@ import {
   type SidebarShape,
 } from "./controller.ts";
 import { huneLang, tr, trCount } from "./locale.ts";
+import { HERE, LAUNCHER_ATTR } from "../hune-launcher/types.ts";
+import { SIDEBAR_PEEK } from "./peek.ts";
 import {
+  CAPSULE_EVENT,
+  CAPSULE_ID,
+  CAPSULE_ON,
   EARLIER_FOLDED_PREF,
   FOLD_EARLIER_PREF,
   LAYOUT_PREF,
@@ -708,6 +713,42 @@ export function sidebarHeadLayout(doc: Document): () => void {
     return search;
   };
 
+  // The field away takes its shield and its site tools with it: they stand in
+  // the top bar instead, in the field's order (UX page 15, #335), and go
+  // back into the field when it shows, opened centred or in the sidebar
+  // peeking in compact mode. The site tools place themselves (hune-tools).
+  const capsule = doc.createXULElement("hbox");
+  capsule.id = CAPSULE_ID;
+  capsule.setAttribute("overflows", "false");
+  let shieldHome: { parent: Node; next: Node | null } | null = null;
+  const fillCapsule = () => {
+    const on = capsule.isConnected && root.hasAttribute(SLIM_ATTR) &&
+      root.getAttribute(LAUNCHER_ATTR) !== HERE &&
+      !root.hasAttribute(SIDEBAR_PEEK);
+    if (on === capsule.hasAttribute(CAPSULE_ON)) return;
+    capsule.toggleAttribute(CAPSULE_ON, on);
+    const shield = doc.getElementById("trust-icon-container");
+    if (on && shield?.parentNode) {
+      shieldHome = { parent: shield.parentNode, next: shield.nextSibling };
+      capsule.prepend(shield);
+    } else if (!on && shield && shieldHome) {
+      const { parent, next } = shieldHome;
+      parent.insertBefore(shield, next?.parentNode === parent ? next : null);
+      shieldHome = null;
+    }
+    win.dispatchEvent(new win.CustomEvent(CAPSULE_EVENT));
+  };
+  const emptyCapsule = () => {
+    root.removeAttribute(SLIM_ATTR);
+    fillCapsule();
+    capsule.remove();
+  };
+  const fieldShows = new win.MutationObserver(fillCapsule);
+  fieldShows.observe(root, {
+    attributes: true,
+    attributeFilter: [LAUNCHER_ATTR, SIDEBAR_PEEK],
+  });
+
   const shapeNow = (): SidebarShape => {
     const compact = hiddenBars(
       Services.prefs.getBoolPref(LAYOUT_PREFS.compact, false),
@@ -730,6 +771,7 @@ export function sidebarHeadLayout(doc: Document): () => void {
       "hune-topbar-mode",
       topbar === "hidden" ? "reduced" : topbar,
     );
+    emptyCapsule();
     root.toggleAttribute(SLIM_ATTR, want.search !== null);
     root.toggleAttribute(MARKS_ATTR, false);
     putBack();
@@ -767,6 +809,13 @@ export function sidebarHeadLayout(doc: Document): () => void {
         }]);
         row.insertBefore(marks, after);
         root.toggleAttribute(MARKS_ATTR, true);
+      }
+      // Firefox moves what a row has no room for into its overflow list,
+      // which Hune does not show: these keep their place.
+      for (const el of [marks, search]) el?.setAttribute("overflows", "false");
+      if (want.search) {
+        row.insertBefore(capsule, after);
+        fillCapsule();
       }
     }
     sideButtonHome();
@@ -818,12 +867,13 @@ export function sidebarHeadLayout(doc: Document): () => void {
     win.removeEventListener("beforecustomization", before);
     win.removeEventListener("aftercustomization", after);
     expanded.disconnect();
+    fieldShows.disconnect();
+    emptyCapsule();
     putBack();
     search?.remove();
     head?.remove();
     root.removeAttribute("hune-urlbar-position");
     root.removeAttribute("hune-topbar-mode");
-    root.removeAttribute(SLIM_ATTR);
     root.removeAttribute(MARKS_ATTR);
   };
 }
