@@ -59,11 +59,11 @@ export const ahead = [
   {
     name: 'In progress', text: 'Being worked on for the next versions.',
     items: [
-      ['Import from every browser, with folders, spaces and pinned tabs', 171],
+      ['A faster start-up', 357],
       ['Sites that lose your sign-in', 174],
-      ['A question before an update downloads', 132],
-      ['One panel for the tools of a site', 108],
-      ['The next Firefox security update', 173],
+      ['Import from every browser, with its folders and spaces', 171],
+      ['The next Firefox update', 173],
+      ['Mods on a page of their own', 353],
     ],
   },
   {
