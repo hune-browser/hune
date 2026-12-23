@@ -20,7 +20,7 @@
 //       [--exe firefox=<firefox.exe>] [--minutes 30] [--every 3]
 //       [--idle 10] [--tabs 10] [--warmup 3] [--quick] [--out <dir>]
 //       [--prefs <json or prefs .js file, for every browser>] [--only hune,firefox]
-//       [--spaces off] [--also <json over --prefs>]
+//       [--spaces off] [--also <json over --prefs>] [--drop-css <json list>]
 //
 // Pages are served by this script on 127.0.0.1 and localhost (two sites, so
 // two content processes at least); nothing reaches the network. Method and
@@ -304,6 +304,21 @@ const nav = (tab, url) => {
   tab.linkedBrowser.fixupAndLoadURIString(url, { triggeringPrincipal: system });
   return p;
 };
+// --drop-css: the chrome's style rules whose text holds one of these
+// strings are deleted (every sheet of the window, Hune's included), to
+// measure what a rule costs without a new build.
+const dropped = [];
+for (const needle of JSON.parse(arguments[0] || "[]")) {
+  for (const sheet of InspectorUtils.getAllStyleSheets(document)) {
+    let rules;
+    try { rules = sheet.cssRules; } catch (_) { continue; }
+    for (let i = rules.length - 1; i >= 0; i--) {
+      if (rules[i].cssText.includes(needle)) {
+        try { sheet.deleteRule(i); dropped.push(needle); } catch (_) {}
+      }
+    }
+  }
+}
 window.__hnEndurance = {
   async cycle(urls, cap, withSpaces) {
     const out = { open: [], nav: [], switch: [], wake: [] };
@@ -495,7 +510,7 @@ window.__hnEndurance = {
     };
   },
 };
-return true;`;
+return dropped.length;`;
 
 // ---- Pages -------------------------------------------------------------------
 
@@ -641,6 +656,7 @@ async function endure(
     idleSec: number;
     cap: number;
     spaces: boolean;
+    dropCss: string[];
     prefs: Record<string, string | number | boolean>;
   },
   port: number,
@@ -659,7 +675,15 @@ async function endure(
   const samples: Sample[] = [];
   const s: Session = await open(bin, b, profile, opts.prefs);
   try {
-    await run(s, INSTALL);
+    const drop = opts.dropCss;
+    const removed = await run<number>(s, INSTALL, [JSON.stringify(drop)]);
+    if (drop.length) {
+      console.log(
+        `[endurance] ${b.name}: ${removed} rules dropped for ${
+          JSON.stringify(drop)
+        }`,
+      );
+    }
     await sleep(5000);
     const t0 = Date.now();
     let cycles = 0;
@@ -825,6 +849,8 @@ async function main(): Promise<number> {
     cap: Number(arg("--tabs", "10")),
     // off: no second space, so Hune runs the very scenario Firefox runs.
     spaces: arg("--spaces", "on") !== "off",
+    // A JSON list: style rules of the window holding one of these are deleted.
+    dropCss: JSON.parse(arg("--drop-css", "[]")) as string[],
     // --also: a JSON object applied over --prefs (a prefs file with one changed).
     prefs: { ...prefsArg(arg("--prefs", "")), ...prefsArg(arg("--also", "")) },
   };
