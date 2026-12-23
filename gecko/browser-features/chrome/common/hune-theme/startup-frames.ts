@@ -14,11 +14,6 @@ const RECORD_MS = 9000;
 
 /** What the recorder reads, so it type-checks without the DOM library. */
 interface Node {
-  id: string;
-  className: unknown;
-  localName: string;
-  ownerDocument: { documentURI: string };
-  checkVisibility(options: object): boolean;
   getBoundingClientRect(): {
     left: number;
     right: number;
@@ -32,41 +27,18 @@ interface Root extends Node {
   attributes: ArrayLike<{ name: string; value: string }>;
   style: { getPropertyValue(name: string): string };
 }
-interface FrameWindow extends Listenable {
+interface FrameWindow {
   document: {
     documentElement: Root;
     fonts: { status: string };
     getElementById(id: string): Node | null;
     querySelector(selector: string): Node | null;
-    querySelectorAll(
-      selector: string,
-    ): ArrayLike<Node & { complete?: boolean }>;
+    querySelectorAll(selector: string): ArrayLike<{ complete?: boolean }>;
   };
   performance: { now(): number };
   requestAnimationFrame(fn: () => void): number;
-  setTimeout(fn: () => void, ms: number): void;
-  Services: {
-    obs: {
-      addObserver(observer: object, topic: string): void;
-      removeObserver(observer: object, topic: string): void;
-    };
-  };
   getComputedStyle(el: Node): { getPropertyValue(name: string): string };
   huneStartupFrames?: Record<string, unknown>[];
-  huneStartupTransitions?: Record<string, unknown>[];
-}
-interface Listenable {
-  addEventListener(
-    type: string,
-    fn: (e: TransitionLike) => void,
-    capture: boolean,
-  ): void;
-}
-interface TransitionLike {
-  type: string;
-  composedTarget: Node;
-  propertyName: string;
-  pseudoElement: string;
 }
 
 const BOXES = [
@@ -79,13 +51,6 @@ const BOXES = [
   "sidebar-button",
 ];
 
-/** The items of the top bar, and what sits beside the page (#372). */
-const PARTS =
-  "#nav-bar > *, #nav-bar-customization-target > *, #browser > *:not(splitter)";
-
-const nameOf = (el: Node) =>
-  el.id || `${el.localName}.${String(el.className).split(" ")[0]}`;
-
 const ATTRS = /^(hune-|sidebar-|chromehidden|sizemode|inFullscreen)/;
 
 export function recordStartupFrames(win: FrameWindow): void {
@@ -94,39 +59,6 @@ export function recordStartupFrames(win: FrameWindow): void {
   const frames: Record<string, unknown>[] = [];
   win.huneStartupFrames = frames;
   const t0 = win.performance.now();
-  // Every colour or size that eases, in the window and in the pages of this
-  // process (the new tab page): only listened to, nothing is measured.
-  const eased: Record<string, unknown>[] = [];
-  win.huneStartupTransitions = eased;
-  const note = (e: TransitionLike) => {
-    const t = Math.round(win.performance.now() - t0);
-    if (t > RECORD_MS) return;
-    eased.push({
-      t,
-      type: e.type,
-      page: e.composedTarget.ownerDocument.documentURI,
-      what: nameOf(e.composedTarget) + e.pseudoElement,
-      property: e.propertyName,
-    });
-  };
-  const listen = (target: Listenable) => {
-    for (const type of ["transitionrun", "transitionend", "transitioncancel"]) {
-      target.addEventListener(type, note, true);
-    }
-  };
-  listen(win);
-  // Gecko sends these events only in a document that listens itself.
-  const pages = {
-    observe(page: unknown) {
-      const doc = page as Listenable & { documentURI?: string };
-      if (doc.documentURI?.startsWith("about:")) listen(doc);
-    },
-  };
-  win.Services.obs.addObserver(pages, "document-element-inserted");
-  win.setTimeout(
-    () => win.Services.obs.removeObserver(pages, "document-element-inserted"),
-    RECORD_MS,
-  );
   const box = (el: Node | null) => {
     if (!el) return null;
     const b = el.getBoundingClientRect();
@@ -180,15 +112,6 @@ export function recordStartupFrames(win: FrameWindow): void {
       expanded: tabs ? tabs.hasAttribute("expanded") : null,
       orient: tabs?.getAttribute("orient") ?? null,
       content: content(),
-      parts: Array.from(doc.querySelectorAll(PARTS)).filter((el) => {
-        const b = el.getBoundingClientRect();
-        return b.width > 0 && b.height > 0 &&
-          !/spring|spacer/.test(el.localName) &&
-          el.checkVisibility({
-            opacityProperty: true,
-            visibilityProperty: true,
-          });
-      }).map(nameOf),
       boxes,
       attrs: Array.from(root.attributes)
         .filter((a) => ATTRS.test(a.name))
