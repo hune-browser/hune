@@ -311,6 +311,7 @@
 //               the sidebar layout, each click bringing the window back
 //               from behind another one, in compact mode, on a page
 //               enlarged by Hune's zoom, and in full screen.
+//   update-check-button  Settings' "Check" says it checks and what it found
 //   update-popup  the in-app update end to end on a scratch copy (Windows,
 //               hune/qa-update.ts): a local update server and a throwaway
 //               key; a tampered manifest and a tampered file refused
@@ -586,7 +587,7 @@ import {
   checkRc19PrivateIcon,
   checkRc19SitePanel,
 } from "./qa-rc19.ts";
-import { checkUpdatePopup } from "./qa-update.ts";
+import { checkUpdateCheckButton, checkUpdatePopup } from "./qa-update.ts";
 import { checkScaleWarning } from "./qa-scale-warning.ts";
 import { checkInterfaceScale } from "./qa-scale.ts";
 import { checkVideoClick } from "./qa-click.ts";
@@ -1030,6 +1031,10 @@ async function main(): Promise<void> {
     await go("rc19-private-icon", (d, f) => checkRc19PrivateIcon(bin, d, f));
     await go("video-click", (d, f) => checkVideoClick(bin, d, f));
     await go("update-popup", (d, f) => checkUpdatePopup(bin, d, f));
+    await go(
+      "update-check-button",
+      (d, f) => checkUpdateCheckButton(bin, d, f),
+    );
     await go("docs-media", (d, f) => checkDocsMedia(bin, d, f));
     await go("docs-matrix", (d, f) => checkDocsMatrix(bin, d, f));
     await go("docs-video", (d, f) => checkDocsVideo(bin, d, f));

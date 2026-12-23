@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 //
-// QA module of hune/qa.ts: check `update-popup` (docs/auto-update.md).
+// QA module of hune/qa.ts: checks `update-popup` and `update-check-button`
+// (docs/auto-update.md).
 //
 // The real update path, end to end, on a scratch copy of the Hune under
 // test, against a local update server (never dl.hunebrowser.app) with a
@@ -256,6 +257,67 @@ function killUnder(dir: string): void {
     stdout: "null",
     stderr: "null",
   }).outputSync();
+}
+
+/**
+ * `update-check-button`: Settings > General > "Check" says it is checking,
+ * then what it found. With no server to reach, nothing changed on screen and
+ * the button looked dead.
+ */
+export async function checkUpdateCheckButton(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const s = await start(bin, {
+    prefs: {
+      "intl.locale.requested": "en-US",
+      // Nothing listens there: unreachable at once, never the real server.
+      "hune.update.baseUrl": "https://127.0.0.1:1/",
+    },
+  });
+  try {
+    await openTab(s.m, "about:settings#general");
+    const found = await poll(
+      () =>
+        s.m.executeScript(`
+          const b = [...document.querySelectorAll("button")]
+            .find((e) => e.textContent.trim() === "Check");
+          if (!b) return false;
+          const row = b.closest(".row");
+          window.__said = [];
+          new MutationObserver(() => window.__said.push(row.textContent))
+            .observe(row, { subtree: true, childList: true, characterData: true });
+          b.click();
+          return true;`),
+      Boolean,
+      20,
+    );
+    const said = await poll(
+      () => s.m.executeScript("return window.__said ?? [];"),
+      (v: string[]) =>
+        v.some((t) => t.includes("Checking")) &&
+        v.at(-1)!.includes("did not work"),
+      10,
+    ) as string[];
+    d.said = said;
+    if (
+      !found || !said.some((t) => t.includes("Checking")) ||
+      !said.at(-1)?.includes("did not work")
+    ) {
+      f.push(
+        finding(
+          "update-check-button",
+          "Settings > Check for updates gives no answer",
+          JSON.stringify(said),
+          "visible bug",
+          "hune/chrome/pages/settings.js",
+        ),
+      );
+    }
+  } finally {
+    await quit(s);
+  }
 }
 
 export async function checkUpdatePopup(

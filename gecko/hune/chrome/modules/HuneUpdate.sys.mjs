@@ -206,6 +206,7 @@ function fail(message) {
  */
 function unreachable(message) {
   state.status = "idle";
+  state.checked = "unreachable";
   console.warn(`${TAG} ${message}`);
   renderAll();
 }
@@ -769,7 +770,9 @@ export const HuneUpdate = {
   async _check() {
     dismissed = false;
     cardShown = false;
-    Object.assign(state, { done: 0, total: 0 });
+    // `checked`: what the last check got from the server, "ok",
+    // "unreachable" or "" (none made): Settings answers its button with it.
+    Object.assign(state, { done: 0, total: 0, checked: "" });
     if (!Services.prefs.getBoolPref(PREF_ENABLED, true)) {
       console.info(`${TAG} off (${PREF_ENABLED} = false)`);
       return;
@@ -828,6 +831,7 @@ export const HuneUpdate = {
       return;
     }
     Services.prefs.setStringPref(PREF_SEQ, seq.saved);
+    state.checked = "ok";
     if (compareVersions(body.version, VERSION) <= 0) {
       console.info(`${TAG} Hune ${VERSION} is up to date (${body.version})`);
       await IOUtils.remove(updateDir(), {
