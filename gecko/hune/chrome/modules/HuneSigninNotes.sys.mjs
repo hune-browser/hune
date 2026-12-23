@@ -6,6 +6,9 @@
 // user clears. Watched here, for the whole application, not from a window:
 // "Clear cookies, site data and history when Hune closes" runs once every
 // window is gone, and at the next start after a crash.
+//
+// It also knows which tab a sign-in form was sent from: the password manager
+// tells the windows the site only, which a private window may show too.
 
 export const NOTES_PREF = "hune.spaces.signinNotes";
 export const IGNORED_PREF = "hune.spaces.signinIgnored";
@@ -51,12 +54,34 @@ function siteOf(host) {
 }
 
 export const HuneSigninNotes = {
+  /** While "passwordmgr-form-submission-detected" goes out: the <browser> the form was sent from. */
+  sender: null,
+
   /** On the first window, before Firefox's own start-up clearing. */
   startup() {
     for (const t of [HISTORY, HISTORY_OF_SITE, SITE_DATA]) {
       Services.obs.addObserver(this, t);
     }
     Services.prefs.addObserver(OFFER_PREF, this);
+  },
+
+  /** Once Hune has started: keeps `sender`, from the page's own message. */
+  watchSender() {
+    const { LoginManagerParent } = ChromeUtils.importESModule(
+      "resource://gre/modules/LoginManagerParent.sys.mjs",
+    );
+    const receive = LoginManagerParent.prototype.receiveMessage;
+    LoginManagerParent.prototype.receiveMessage = function (msg) {
+      if (msg.name !== "PasswordManager:onFormSubmit") {
+        return receive.call(this, msg);
+      }
+      HuneSigninNotes.sender = this.browsingContext?.top?.embedderElement ?? null;
+      try {
+        return receive.call(this, msg);
+      } finally {
+        HuneSigninNotes.sender = null;
+      }
+    };
   },
 
   /**

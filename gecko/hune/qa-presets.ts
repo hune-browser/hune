@@ -89,6 +89,7 @@ export const ALL_CHECKS = [
   "spaces-windows",
   "space-signin",
   "space-signin-clear",
+  "space-signin-private",
   "site-panel-http",
   "site-tools",
   "nav-overlap",

@@ -94,3 +94,30 @@ Deno.test("sign-in notes: the offer turned off takes the notes", () => {
   });
   assertEquals(after("nsPref:changed", null).notes, ALL);
 });
+
+Deno.test("sign-in notes: the browser a form was sent from is known while the form is told, only then", () => {
+  const seen: unknown[] = [];
+  class LoginManagerParent {
+    constructor(public browsingContext: unknown) {}
+    receiveMessage(msg: { name: string }) {
+      seen.push([msg.name, HuneSigninNotes.sender]);
+      return msg.name;
+    }
+  }
+  (globalThis as unknown as { ChromeUtils: unknown }).ChromeUtils = {
+    importESModule: () => ({ LoginManagerParent }),
+  };
+  HuneSigninNotes.watchSender();
+  const page = new LoginManagerParent({ top: { embedderElement: "tab" } });
+  const gone = new LoginManagerParent(null);
+  const sent = { name: "PasswordManager:onFormSubmit" };
+  assertEquals(page.receiveMessage(sent), sent.name);
+  assertEquals(HuneSigninNotes.sender, null);
+  page.receiveMessage({ name: "PasswordManager:findLogins" });
+  gone.receiveMessage(sent);
+  assertEquals(seen, [
+    [sent.name, "tab"],
+    ["PasswordManager:findLogins", null],
+    [sent.name, null],
+  ]);
+});

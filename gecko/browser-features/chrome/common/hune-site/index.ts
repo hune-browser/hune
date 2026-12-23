@@ -175,7 +175,7 @@ export default class HuneSite extends NoraComponentBase {
           (doc.getElementById(TRUST_PANEL_ID) as
             | (Element & { hidePopup?: () => void })
             | null)?.hidePopup?.();
-          openInSpace(window, where.space, url);
+          openInSpace(window, where.space, url, tab);
         });
         signin.append(
           h(doc, "p", "hune-site-title", tr("Sign-in")),
