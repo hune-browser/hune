@@ -76,6 +76,7 @@
 /* Title on the left, one line about the page on the right */
 .p-page main { padding-top: clamp(116px, 14svh, 156px); }
 .p-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px 48px; margin-bottom: clamp(28px, 3.4vw, 44px); }
+.p-head .m-title { max-width: 26ch; }
 .p-head .m-lede { max-width: 38ch; }
 .p-head a { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--line-2); }
 .p-head a:hover { text-decoration-color: currentColor; }

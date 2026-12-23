@@ -2,7 +2,7 @@
 // add a release note by hand when something public lands, with the commit it points to.
 
 import { repo } from '../components/links';
-import { builtOn } from './site';
+import { onFirefox } from './site';
 import list from './releases.json';
 
 // The phases from AGENTS.md (Roadmap). Each one ends with something that can be shown publicly.
@@ -49,7 +49,7 @@ export const stops = [
   { name: 'Gecko', when: '3 December 2026', text: 'Hune moves to Firefox’s engine.', x: 20, y: 66, done: true },
   { name: 'Redesign', when: '6 December 2026', text: 'Vertical tabs, spaces with colours, twelve languages.', x: 35, y: 74, done: true },
   { name: 'Version 1', when: '12 December 2026', text: 'The first public build, for Windows.', x: 50, y: 59, done: true },
-  { name: `Hune ${list[0].version}`, when: 'Out now', text: `The current version, on Firefox ${builtOn.firefox}.`, x: 64, y: 66, done: true },
+  { name: `Hune ${list[0].version}`, when: 'Out now', text: `The current version${onFirefox(list[0].version)}.`, x: 64, y: 66, done: true },
   { name: 'Signed installer', when: 'Ahead', text: 'No more warning from Windows.', x: 79, y: 52 },
   { name: 'macOS and Linux', when: 'Further', text: 'The same Hune on other systems.', x: 93, y: 60 },
 ];
