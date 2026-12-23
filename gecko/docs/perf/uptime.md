@@ -36,6 +36,7 @@ Read every figure with its conditions:
 | 2026-12-23 | [51197394664](https://github.com/hune-browser/hune/actions/runs/51197394664) | this branch at f7332ac4 (build [51195476101](https://github.com/hune-browser/hune/actions/runs/51195476101)): three spares, closed-tab fix | Firefox 162.0.1, Floorp 12.21.5 | default (Hune: 2 spaces) | 20 each | 1 to 7 % |
 | 2026-12-23 | [51209669540](https://github.com/hune-browser/hune/actions/runs/51209669540) | this branch (51195476101) | none | one space; Hune's or Floorp's features off | 6 each | 5 to 6 % |
 | 2026-12-23 | [51216010770](https://github.com/hune-browser/hune/actions/runs/51216010770), [51222749456](https://github.com/hune-browser/hune/actions/runs/51222749456) | this branch (51195476101) | none | one space; Hune's features off by groups, then one by one | 6 each | 2 to 20 % |
+| 2026-12-23 | [51239408446](https://github.com/hune-browser/hune/actions/runs/51239408446) | this branch (51195476101) | none | one space; style rules deleted at run time | 6 each | 2 to 22 % |
 
 ## 51186361700: Hune, Floorp and Firefox on one runner; three spares
 
@@ -281,6 +282,24 @@ around it. Its sheet holds 37 `:has()` selectors; one of them,
 `:root:has(#tabbrowser-tabs .tabbrowser-tab[selected][busy])` (the loading
 gust, `misc.css`), hangs on the `busy` attribute of every tab, which changes
 at every load. Priced next by deleting rules at run time (`--drop-css`).
+
+Run 51239408446 (this branch, one space, 6 minutes, load 2 to 22 %) tried
+that with `--drop-css`, which deletes the window's rules through
+`InspectorUtils.getAllStyleSheets`:
+
+| Rules deleted | Rules found | Wake (ms) | Navigation (ms) | Switch (ms) |
+| --- | --- | --- | --- | --- |
+| none | | 92 to 93 | 70 to 67 | 21 |
+| text `[selected][busy])` | 0 | 96 to 85 | 72 to 64 | 21 to 19 |
+| text `:has(` | 40 | 90 to 92 | 67 | 20 to 19 |
+| text `hune-spin` | 0 | 89 | 66 | 21 to 21 |
+
+Hune's own sheet is loaded with `windowUtils.loadSheetUsingURIString` and
+is not among the sheets that call returns: the 40 rules found are
+Firefox's and Floorp's, and deleting them changes nothing. So this run
+prices Firefox's `:has()` rules (nothing), not Hune's: what in `hune-theme`
+costs the 20 ms per wake is still to find (its sheet in halves needs a
+build, or a way to reach that sheet from the bench).
 
 ## What these figures do not prove
 
