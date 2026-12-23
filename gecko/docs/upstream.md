@@ -143,8 +143,8 @@ and opens it (a draft) once the setup is fixed.
   that arrive empty when an extension reads request bodies
   ([bug 2106544](https://bugzilla.mozilla.org/show_bug.cgi?id=2106544)).
   For the last one Mozilla turned the pref `dom.fetch.streaming_upload` off;
-  it is still on in daily-1240. Hune could set the same pref in
-  `hune/prefs/hune.js` without a new runtime: not done, to be decided.
+  it is still on in daily-1240, so Hune turns it off itself
+  (`hune/prefs/hune.js`, pull request 338), until the runtime is 162.0.2.
 - **What is missing upstream**, in order: Floorp-Runtime merges Firefox
   162.0.2 (its sync pull request
   [131](https://github.com/Floorp-Projects/Floorp-Runtime/pull/131) is open;
