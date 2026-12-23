@@ -33,10 +33,10 @@ import {
   chromiumExtension,
   chromiumExtensionName,
   chromiumPasswordsViaCsv,
-  chromiumSessionTabs,
-  chromiumTabsOutcome,
   chromiumSameSite,
   chromiumSchemeMap,
+  chromiumSessionTabs,
+  chromiumTabsOutcome,
   chromiumTimeMs,
   containerName,
   createIconTally,
@@ -3259,7 +3259,7 @@ Deno.test("zen import (#171): an older Zen's spaces are read from the copy of it
   );
   assert(
     src.includes(
-      "zenSpaces(await sessionFiles(profile.dir) ?? profile.session, win, placesSpaces)",
+      "zenSpaces(await sessionFiles(profile.dir) ?? profile.session, win, containers, placesSpaces)",
     ),
   );
   assert(
