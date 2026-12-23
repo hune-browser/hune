@@ -148,3 +148,19 @@ Deno.test("dialogs: the certificate windows and the password question", () => {
     4,
   );
 });
+
+Deno.test("dialogs: room around the content, and a card that is not cut", () => {
+  const look: SecurityMeasure = {
+    surface: "rgb(255, 250, 243)",
+    font: "Red Hat Display",
+    buttons: [],
+    lists: [],
+    padding: 20,
+    cut: false,
+  };
+  assertEquals(securityFaults(look, "day"), []);
+  assertEquals(
+    securityFaults({ ...look, padding: 0, cut: true }, "day").length,
+    2,
+  );
+});
