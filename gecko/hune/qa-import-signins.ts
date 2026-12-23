@@ -71,8 +71,7 @@ interface Hit {
 const LS_PAGE = `<!doctype html><title>ls</title><script>
 (async () => {
   const set = location.search.includes("set=1");
-  const v = new URLSearchParams(location.search).get("v") ?? "ls-ok";
-  if (set) localStorage.setItem("token", v);
+  if (set) localStorage.setItem("token", "ls-ok");
   if (set) localStorage.setItem("long", "x".repeat(5000) + "ok");
   const ls = localStorage.getItem("token");
   const long = localStorage.getItem("long");
@@ -93,8 +92,9 @@ const LS_PAGE = `<!doctype html><title>ls</title><script>
 })();
 </script>`;
 
-/** The test sites, on one port for both browsers (storage is per origin). */
-export function sites() {
+/** The test sites, on one port for both browsers (storage is per origin);
+ *  `pages`: more pages, by path. */
+export function sites(pages: Record<string, string> = {}) {
   const hits: Hit[] = [];
   const server: Deno.HttpServer<Deno.NetAddr> = Deno.serve(
     { hostname: "127.0.0.1", port: 0, onListen: () => {} },
@@ -126,6 +126,9 @@ export function sites() {
           `<!doctype html><iframe src="http://${embed}:${port}/${p}"></iframe>`,
           { headers: html },
         );
+      }
+      if (pages[url.pathname]) {
+        return new Response(pages[url.pathname], { headers: html });
       }
       if (url.pathname === "/ls") {
         return new Response(LS_PAGE, { headers: html });

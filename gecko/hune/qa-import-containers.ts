@@ -40,6 +40,19 @@ type M = Session["m"];
 
 const HOST = "qa-multi.test";
 
+/** The site's storage page: each step tells the server, so a stuck one shows. */
+const STORAGE_PAGE = `<!doctype html><title>storage</title><script>
+(async () => {
+  const set = new URLSearchParams(location.search).get("set");
+  await fetch("/stage?start");
+  if (set) localStorage.setItem("token", set);
+  await fetch("/report?ls=" + encodeURIComponent(localStorage.getItem("token")));
+  const r = indexedDB.open("qa", 1);
+  r.onsuccess = () => fetch("/stage?idb");
+  r.onerror = () => fetch("/stage?idb-error");
+})();
+</script>`;
+
 interface Space {
   name: string;
   jar: number;
@@ -80,9 +93,26 @@ export async function checkImportContainers(
       "visible bug",
       "hune/chrome/pages/import.js",
     ));
-  const web = sites();
+  const web = sites({ "/storage": STORAGE_PAGE });
   const work = Deno.makeTempDirSync({ prefix: "hune-qa-containers-" });
   const at = (p: string) => `http://${HOST}:${web.port}${p}`;
+  /** Opens the storage page in a cookie jar; its token, once it has also
+   *  opened its database, else the steps it went through. */
+  const storage = async (m: M, jar: number, set = "") => {
+    const from = web.hits.length;
+    await visit(
+      m,
+      web.hits,
+      at(`/storage?set=${set}`),
+      (h) => h.host === HOST && h.query.startsWith("?idb"),
+      jar,
+    );
+    const steps = web.hits.slice(from).filter((h) => h.host === HOST);
+    const report = steps.find((h) => h.path === "/report");
+    return report && steps.some((h) => h.query === "?idb")
+      ? new URLSearchParams(report.query).get("ls")
+      : `stuck after ${steps.map((h) => h.path + h.query).join(", ")}`;
+  };
   /** The account the site sees, and its stored token, in a cookie jar. */
   const account = async (m: M, jar: number) => {
     const sid = (await visit(
@@ -92,14 +122,7 @@ export async function checkImportContainers(
       (h) => h.host === HOST && h.path === "/whoami",
       jar,
     ))?.sid ?? null;
-    const report = await visit(
-      m,
-      web.hits,
-      at("/ls"),
-      (h) => h.host === HOST && h.path === "/report",
-      jar,
-    );
-    return [sid, new URLSearchParams(report?.query ?? "").get("ls")];
+    return [sid, await storage(m, jar)];
   };
   const signIn = async (m: M, jar: number, v: string) => {
     await visit(
@@ -109,13 +132,7 @@ export async function checkImportContainers(
       (h) => h.host === HOST && h.path === "/set",
       jar,
     );
-    await visit(
-      m,
-      web.hits,
-      at(`/ls?set=1&v=ls-${v}`),
-      (h) => h.host === HOST && h.path === "/report",
-      jar,
-    );
+    await storage(m, jar, `ls-${v}`);
   };
   const same = (a: unknown, b: unknown) =>
     JSON.stringify(a) === JSON.stringify(b);
