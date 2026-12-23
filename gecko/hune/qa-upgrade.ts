@@ -498,8 +498,25 @@ export const STAGES = [
   "third start",
 ];
 
+/** The folders of this run: profiles, the unpacked release. */
+const made: string[] = [];
+
+function tempDir(prefix: string): string {
+  const dir = Deno.makeTempDirSync({ prefix });
+  made.push(dir);
+  return dir;
+}
+
+function removeMade(): void {
+  for (const dir of made.splice(0)) {
+    try {
+      Deno.removeSync(dir, { recursive: true });
+    } catch { /* still held by a process that is quitting */ }
+  }
+}
+
 function newRun(old: string, bin: string, base: string): Run {
-  const root = Deno.makeTempDirSync({ prefix: "hune-qa-upgrade-" });
+  const root = tempDir("hune-qa-upgrade-");
   const profile = path.join(root, "profile");
   Deno.mkdirSync(profile);
   return { old, bin, base, profile };
@@ -524,7 +541,6 @@ export async function upgradeFull(
 ): Promise<void> {
   const server = pages();
   const r = newRun(old, bin, `http://127.0.0.1:${server.addr.port}`);
-  d.profile = r.profile;
   const reads: Snapshot[] = [];
   d.reads = reads;
   try {
@@ -699,7 +715,7 @@ async function previousRelease(d: Json): Promise<string> {
   const data = await get(zip.name);
   const sha256 = encodeHex(await crypto.subtle.digest("SHA-256", data));
   if (sha256 !== zip.sha256) throw new Error(`${zip.name}: wrong SHA-256`);
-  const dir = Deno.makeTempDirSync({ prefix: "hune-qa-previous-" });
+  const dir = tempDir("hune-qa-previous-");
   const file = path.join(dir, zip.name);
   Deno.writeFileSync(file, data);
   const tar = path.join(
@@ -721,7 +737,11 @@ export async function checkUpgrade(
   f: Finding[],
 ): Promise<string | void> {
   if (!IS_WINDOWS) return "Windows only (the published release is)";
-  await upgradeFull(await previousRelease(d), bin, d, f);
+  try {
+    await upgradeFull(await previousRelease(d), bin, d, f);
+  } finally {
+    removeMade();
+  }
 }
 
 export async function checkUpgradeVariants(
@@ -730,7 +750,11 @@ export async function checkUpgradeVariants(
   f: Finding[],
 ): Promise<string | void> {
   if (!IS_WINDOWS) return "Windows only (the published release is)";
-  const old = await previousRelease(d);
-  await upgradePrimary(old, bin, d, f);
-  await upgradeLayouts(old, bin, d, f);
+  try {
+    const old = await previousRelease(d);
+    await upgradePrimary(old, bin, d, f);
+    await upgradeLayouts(old, bin, d, f);
+  } finally {
+    removeMade();
+  }
 }
