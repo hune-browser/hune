@@ -1736,6 +1736,7 @@ async function loadWelcome(onboardingDone: boolean) {
     "innerHeight",
     "HuneImport",
     "HuneI18n",
+    "HunePrimaryPassword",
   ];
   const saved = Object.fromEntries(keys.map((k) => [k, g[k]]));
   const firstRun = {
@@ -1756,6 +1757,7 @@ async function loadWelcome(onboardingDone: boolean) {
     innerHeight: 700,
     HuneImport: undefined,
     HuneI18n: undefined,
+    HunePrimaryPassword: { isSet: () => false, ask: () => {} },
     Ci: { mozIOSPreferences: {} },
     Cc: {
       "@mozilla.org/intl/ospreferences;1": {
