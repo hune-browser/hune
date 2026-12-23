@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 //
 // QA module of hune/qa.ts: `theme-media`, a page's video controls, the
-// picture-in-picture player and the PDF viewer wear Hune's colours (the
-// "Media" block of hune/chrome/theme/pages.css), day and night.
+// picture-in-picture player and the PDF viewer wear Hune's colours
+// (hune/chrome/theme/videocontrols.css, pdfviewer.css and the "Media" block
+// of pages.css), day and night, and a page's own elements with the controls'
+// classes or the viewer's root attribute stay untouched.
 //   - Video controls: a video of a made-up sound, sought to half its length.
 //     Their shadow tree is closed to a test's script, so the window's
-//     capture is read: the played part of the bar is dusk, not Firefox's
-//     blue.
+//     capture is read: the played part of the bar is dusk (orange by day,
+//     violet at night), not Firefox's blue.
 //   - Picture-in-picture: the player's document, opened in a tab; its close
 //     button and font are read there.
 //   - PDF viewer: a one-page PDF made by hand; the toolbar's background and
@@ -79,8 +81,9 @@ export function onePagePdf(): Uint8Array {
   return new TextEncoder().encode(out);
 }
 
-/** Dusk (#E0763A) and Firefox's progress blue (#00B6F0). */
-const DUSK = [224, 118, 58];
+/** Dusk, orange by day (#E0763A) and violet at night (#A99BE6), and
+ * Firefox's progress blue (#00B6F0). */
+const DUSK = { day: [224, 118, 58], night: [169, 155, 230] };
 const BLUE = [0, 182, 240];
 
 /**
@@ -108,6 +111,21 @@ const PAGE = (body: string, js = "") =>
     { headers: { "content-type": "text/html; charset=utf-8" } },
   );
 
+/** A page's own elements that wear the controls' classes and role. */
+const MIMIC =
+  `<div class="videocontrols" role="none"><div class="controlBar">mine</div></div>`;
+
+/** The background of the mimics' bar, in the page and in its shadow tree. */
+const MIMIC_BARS = `return [document, document.getElementById("own").shadowRoot]
+  .map((r) => getComputedStyle(r.querySelector(".controlBar")).backgroundColor);`;
+
+/** What the page, which wears the viewer's root attribute, got of its rules. */
+const MIMIC_VIEWER = `return {
+  toolbar: getComputedStyle(document.documentElement)
+    .getPropertyValue("--toolbar-bg-color").trim(),
+  radius: getComputedStyle(document.getElementById("sel")).borderTopLeftRadius,
+};`;
+
 const ROUTES: Record<string, () => Response> = {
   "/tone.wav": () =>
     new Response(toneWav().slice().buffer as ArrayBuffer, {
@@ -119,8 +137,10 @@ const ROUTES: Record<string, () => Response> = {
     }),
   "/controls": () =>
     PAGE(
-      `<video id="v" controls src="/tone.wav" style="width:640px;height:360px;background:#333"></video>`,
-      `const v = document.getElementById("v");
+      `<video id="v" controls src="/tone.wav" style="width:640px;height:360px;background:#333"></video>${MIMIC}<div id="own"></div><select id="sel"><option>mine</option></select>`,
+      `document.documentElement.setAttribute("mozdisallowselectionprint", "");
+       document.getElementById("own").attachShadow({ mode: "open" }).innerHTML = '${MIMIC}';
+       const v = document.getElementById("v");
        v.addEventListener("loadedmetadata", () => { v.currentTime = v.duration / 2; });`,
     ),
 };
@@ -172,7 +192,7 @@ export async function checkThemeMedia(
       `${what} (${theme}) is not in Hune's colours`,
       error,
       "visible bug",
-      "hune/chrome/theme/pages.css",
+      "hune/chrome/theme/{videocontrols,pdfviewer,pages}.css",
     ));
   try {
     for (const theme of ["day", "night"] as const) {
@@ -201,6 +221,27 @@ export async function checkThemeMedia(
           15,
         );
         await sleep(800);
+        const mimic = await s.m.executeScript(MIMIC_BARS) as string[];
+        rows.mimic = mimic;
+        if (mimic.some((c) => c !== "rgba(0, 0, 0, 0)")) {
+          fault(
+            theme,
+            "a page's own .videocontrols",
+            `restyled by the browser: ${mimic.join(", ")}`,
+          );
+        }
+        const viewer = await s.m.executeScript(MIMIC_VIEWER) as {
+          toolbar: string;
+          radius: string;
+        };
+        rows.mimicViewer = viewer;
+        if (viewer.toolbar || viewer.radius === "8px") {
+          fault(
+            theme,
+            "a page with the PDF viewer's root attribute",
+            `restyled by the browser: toolbar "${viewer.toolbar}", select radius ${viewer.radius}`,
+          );
+        }
         await s.m.setContext("chrome");
         const page = await s.m.executeScript(
           `const r = gBrowser.selectedBrowser.getBoundingClientRect();
@@ -216,6 +257,7 @@ export async function checkThemeMedia(
         } else {
           const img = await decodePng(png);
           let dusk = 0;
+          let other = 0;
           let blue = 0;
           // The bar is the video's last 40 px; its track runs through the
           // middle of it.
@@ -223,15 +265,22 @@ export async function checkThemeMedia(
             const y = Math.round((page.y + box.bottom - dy) * page.scale);
             const x0 = Math.round((page.x + box.left) * page.scale);
             const x1 = Math.round((page.x + box.right) * page.scale);
-            dusk += countNear(img, y, x0, x1, DUSK);
+            dusk += countNear(img, y, x0, x1, DUSK[theme]);
+            other += countNear(
+              img,
+              y,
+              x0,
+              x1,
+              DUSK[theme === "day" ? "night" : "day"],
+            );
             blue += countNear(img, y, x0, x1, BLUE);
           }
-          rows.controls = { dusk, blue };
-          if (dusk < 20 || blue > 0) {
+          rows.controls = { dusk, other, blue };
+          if (dusk < 20 || other > 0 || blue > 0) {
             fault(
               theme,
               "video controls",
-              `played part of the bar: ${dusk} px of dusk, ${blue} px of Firefox's blue`,
+              `played part of the bar: ${dusk} px of the ${theme} dusk, ${other} px of the other theme's, ${blue} px of Firefox's blue`,
             );
           }
         }
