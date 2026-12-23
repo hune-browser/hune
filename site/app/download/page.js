@@ -1,15 +1,18 @@
 import { Nav } from '../../components/Nav';
 import { Footer } from '../../components/sections/Footer';
-import { AppleIcon, LinuxIcon, WindowsIcon } from '../../components/OsIcons';
+import { WindowsIcon } from '../../components/OsIcons';
+import { InstallScene } from '../../components/pages/InstallScene';
+import { Icon } from '../../components/pages/Icon';
+import { CopyLine } from '../../components/pages/Copy';
 import { repo } from '../../components/links';
 import releases from '../../content/releases.json';
 import '../sections.css';
 import '../roadmap/roadmap.css';
-import '../compare/compare.css';
-import '../docs/docs.css';
+import '../pages.css';
+import './download.css';
 
-const title = 'Download Hune | Hune';
-const description = 'Download Hune for Windows 10 and 11: the installer, the portable zip, how to check the SHA-256 and what to expect from SmartScreen while builds are unsigned.';
+const title = 'Download Hune for Windows | Hune';
+const description = 'Download Hune for Windows 10 and 11: the installer or the portable zip, what Windows shows when you open it, and how to check the file.';
 
 export const metadata = {
   title: { absolute: title },
@@ -21,94 +24,92 @@ export const metadata = {
 
 const setup = 'https://dl.hunebrowser.app/Hune-setup.exe';
 const portable = 'https://dl.hunebrowser.app/Hune-portable.zip';
+const { version } = releases[0];
+const sums = `${repo}/releases/download/v${version}/SHA256SUMS`;
+
+const trust = [
+  ['device', 'Your data stays with you', <>Passwords, bookmarks, history and settings are not sent to us. No account, no sync service. What Hune does connect to is in the <a href="/privacy">privacy policy</a>.</>],
+  ['engine', 'Firefox’s engine', <>Hune is built on Gecko, through Floorp, a Firefox fork. What we changed is the interface, the pages and the privacy defaults.</>],
+  ['code', 'The code is public', <>All of it is on <a href={repo}>GitHub</a>, under the Mozilla Public License 2.0, for anyone to read.</>],
+  ['choice', 'No extension without you', <>The welcome tour offers uBlock Origin, ticked. Untick it and nothing is installed.</>],
+  ['shield', 'Updates are checked', <>Hune verifies the signature and the SHA-256 of an update before it installs it.</>],
+  ['door', 'Easy to remove', <>Uninstall it from Windows Settings. It asks what to do with your Hune data, and keeps it unless you say otherwise.</>],
+];
 
 export default function DownloadPage() {
   return (
-    <div className="m-sheet r-page" id="top">
+    <div className="m-sheet r-page p-page" id="top">
       <Nav home={false} />
 
-      <main className="m-wrap c-page d-page">
-        <header className="r-head">
-          <p className="m-kicker">Download</p>
-          <h1 className="m-title">Download Hune</h1>
-          <p className="m-lede">
-            Hune {releases[0].version} for Windows. Free and open source.
-          </p>
-          <p style={{ display: 'flex', flexWrap: 'wrap', gap: '12px 10px', alignItems: 'center', margin: '8px 0 0' }}>
-            <a className="btn" href={setup} aria-label="Download the Hune installer for Windows"><WindowsIcon />Download the installer</a>
-            <span className="btn btn-soft btn-disabled" role="link" aria-disabled="true" aria-label="Download Hune for macOS (coming soon)" title="Coming soon"><AppleIcon />macOS</span>
-            <span className="btn btn-soft btn-disabled" role="link" aria-disabled="true" aria-label="Download Hune for Linux (coming soon)" title="Coming soon"><LinuxIcon />Linux</span>
-            <a style={{ marginLeft: '10px' }} href={portable}>or the portable zip</a>
-          </p>
-          <p className="d-meta">
-            <span>Windows 10 and 11, x86_64</span>
-            <a href={`${repo}/releases`}>All releases on GitHub</a>
-          </p>
-        </header>
-
-        <div className="d-main" style={{ marginTop: 'clamp(40px, 6vw, 72px)' }}>
-          <section id="requirements" className="d-sec">
-            <h2>System requirements</h2>
-            <div className="d-prose">
-              <ul className="c-list">
-                <li>Windows 10 or Windows 11, 64-bit (x86_64).</li>
-                <li>Windows is the only platform for now.</li>
-              </ul>
-            </div>
-          </section>
-
-          <section id="checksum" className="d-sec">
-            <h2>Check the download</h2>
-            <div className="d-prose">
-              <p>
-                Each release publishes the SHA-256 of its files in a file named <code>SHA256SUMS</code>, on the{' '}
-                <a href={`${repo}/releases`}>release page</a>. To check the installer, open PowerShell in the folder where
-                you saved it and run:
-              </p>
-              <p><code>(Get-FileHash .\Hune-setup.exe).Hash</code></p>
-              <p>The result must match the line for that file in <code>SHA256SUMS</code>.</p>
-            </div>
-          </section>
-
-          <section id="smartscreen" className="d-sec">
-            <h2>Windows SmartScreen</h2>
-            <div className="d-prose">
-              <p>
-                Hune is not code-signed yet, so Windows SmartScreen shows &ldquo;Windows protected your PC&rdquo; when you open
-                the installer. Choose <strong>More info</strong>, then <strong>Run anyway</strong>. This stays true until
-                the first signed release; check the file&rsquo;s SHA-256 as above if you want to be sure of what you run.
-              </p>
-            </div>
-          </section>
-
-          <section id="signing" className="d-sec">
-            <h2>Code signing</h2>
-            <div className="d-prose">
-              <p>
-                Hune&rsquo;s Windows installer is not code-signed yet, so Windows SmartScreen warns on first run (see above).
-                Hune applied to the SignPath Foundation&rsquo;s free programme for open source projects; the application was not
-                accepted for now, because the project is still too recent to show the public visibility the programme
-                requires. Another way to sign the installer is being looked at. Until then, the SHA-256 check above is the way
-                to be sure of the file you run.
-              </p>
-              <p>Author, reviewer and approver: Thomas Devulder.</p>
-              <p>What Hune sends and receives is described in the <a href="/privacy">privacy policy</a>.</p>
-            </div>
-          </section>
-
-          <section id="updates" className="d-sec">
-            <h2>Updates</h2>
-            <div className="d-prose">
-              <p>
-                At each launch, Hune checks <code>dl.hunebrowser.app</code> for a newer version. The list of releases it
-                reads is signed, and Hune verifies the signature and the files&rsquo; SHA-256 before anything is shown or installed.
-                The check can be turned off in <code>hune://config</code> with{' '}
-                <code>hune.update.enabled</code>. Details are in the{' '}
-                <a href="/docs#updates">docs</a>.
-              </p>
-            </div>
-          </section>
+      <main className="m-wrap dl">
+        <div className="dl-hero" id="smartscreen">
+          <header className="dl-head">
+            <h1 className="m-title">Hune for Windows</h1>
+            <p className="m-lede">Free and open source. Version {version}, for Windows 10 and 11 (64-bit).</p>
+            <a className="btn dl-go" href={setup} aria-label="Download the Hune installer for Windows"><WindowsIcon />Download</a>
+            <p className="p-fine dl-alt"><a href={portable}>Portable zip</a><a href="/releases">What&rsquo;s new</a></p>
+            <p className="p-fine">Windows only for now. macOS and Linux are <a href="/roadmap">on the roadmap</a>.</p>
+          </header>
+          <InstallScene />
         </div>
+
+        <section id="trust" className="p-sec" aria-labelledby="trust-h">
+          <h2 className="p-h" id="trust-h">Can I trust it?</h2>
+          <ul className="p-grid">
+            {trust.map(([icon, h, text]) => (
+              <li key={h} className="p-cell"><Icon name={icon} /><h3>{h}</h3><p>{text}</p></li>
+            ))}
+          </ul>
+        </section>
+
+        <section id="checksum" className="p-sec p-two" aria-labelledby="sum-h">
+          <h2 className="p-h" id="sum-h">Check the file yourself</h2>
+          <div className="dl-check">
+            <p className="p-p">In PowerShell, in the folder where you saved it:</p>
+            <CopyLine code="(Get-FileHash .\Hune-setup.exe).Hash" />
+            <p className="p-p">
+              It must give the same letters and digits as the line ending in <code>setup.exe</code> in{' '}
+              <a href={sums}>SHA256SUMS</a>, published with the release. Capitals make no difference.
+            </p>
+          </div>
+        </section>
+
+        <section className="p-sec p-two" aria-labelledby="more-h">
+          <h2 className="p-h" id="more-h">Good to know</h2>
+          <div className="p-folds">
+            <details className="p-fold">
+              <summary>Installer or portable zip</summary>
+              <div id="requirements">
+                <div className="dl-kinds">
+                  <div><h4>Installer</h4><p>For you only by default, without administrator rights. It adds Hune to the Start menu and to Default apps, and never makes it the default by itself.</p></div>
+                  <div><h4>Portable zip</h4><p>Unzip it anywhere and run <code>hune.exe</code>. It is not listed in Default apps.</p></div>
+                </div>
+                <p className="p-p">Both keep your profile in <code>%APPDATA%\Hune</code>, outside the program&rsquo;s folder.</p>
+              </div>
+            </details>
+            <details className="p-fold">
+              <summary>How updates arrive</summary>
+              <div id="updates">
+                <p className="p-p">
+                  At each launch, Hune asks <code>dl.hunebrowser.app</code> if there is a newer version. If there is, it downloads
+                  the files that changed, checks them, and offers a restart. A copy installed for all users cannot replace itself: it points to the new installer instead.
+                </p>
+                <p className="p-p">To turn the check off, set <code>hune.update.enabled</code> to false in <code>hune://config</code>. More in the <a href="/docs#updates">docs</a>.</p>
+              </div>
+            </details>
+            <details className="p-fold">
+              <summary>Why the installer is not signed</summary>
+              <div id="signing">
+                <p className="p-p">
+                  Hune applied to the SignPath Foundation&rsquo;s free programme for open source projects. The answer was no for
+                  now: the project is too recent to show the public visibility the programme asks for. Another way to sign is
+                  being looked at. Until then, the SHA-256 above is the way to be sure of the file.
+                </p>
+                <p className="p-p">Author, reviewer and approver: Thomas Devulder.</p>
+              </div>
+            </details>
+          </div>
+        </section>
       </main>
 
       <Footer home={false} />

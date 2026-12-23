@@ -1,0 +1,68 @@
+/* The inner pages: the desert and the scenes drawn on it, shared by every page but the home page. p- prefix, plus one prefix
+   per scene. Colours come from tokens.css; the desert follows --dusk, so it is orange sand by day and violet by night. */
+.p-land, .p-scene {
+  --spring: linear(0, .064, .209, .383, .554, .703, .822, .911, .971, 1.009, 1.029, 1.038, 1.038, 1.034, 1.027, 1.02, 1.014, 1.009, 1.005, 1.002, 1);
+  --pop: linear(0, .074, .251, .474, .697, .889, 1.033, 1.126, 1.171, 1.178, 1.158, 1.123, 1.082, 1.043, 1.011, .988, .974, .968, .973, .988, .999, 1.005, 1);
+}
+.p-land {
+  --sky-a: color-mix(in oklab, var(--dusk) 22%, #FBEBD8); --sky-b: color-mix(in oklab, var(--dusk) 5%, #FDF6EA);
+  --dune-a: color-mix(in oklab, var(--dusk) 26%, #F6EADB); --dune-b: color-mix(in oklab, var(--dusk) 38%, #F6EADB); --dune-c: color-mix(in oklab, var(--dusk) 20%, #F6EADB);
+  --orb: color-mix(in oklab, var(--dusk) 10%, #FFF6E2);
+  --page: #FFFDF9; --lift: 0 30px 70px -30px rgb(60 32 10 / .5), 0 6px 18px -8px rgb(60 32 10 / .18);
+  position: relative; isolation: isolate; overflow: clip; border-radius: var(--r-panel);
+}
+[data-theme="night"] .p-land {
+  --sky-a: #07060C; --sky-b: color-mix(in oklab, var(--dusk) 20%, #181321);
+  --dune-a: color-mix(in oklab, var(--dusk) 18%, #1F1928); --dune-b: color-mix(in oklab, var(--dusk) 11%, #17131E); --dune-c: color-mix(in oklab, var(--dusk) 6%, #100D15);
+  --orb: #EFE6DA;
+  --page: #1B1721; --lift: 0 30px 80px -26px rgb(0 0 0 / .85), 0 0 0 1px rgb(243 234 223 / .08);
+}
+.p-sky { position: absolute; inset: 0; z-index: -1; background: linear-gradient(var(--sky-a), var(--sky-b) 72%); pointer-events: none; }
+.p-sky svg { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; fill: var(--dune-a); }
+.p-sky svg + svg { fill: var(--dune-b); }
+.p-sky svg + svg + svg { fill: var(--dune-c); }
+.p-orb { position: absolute; right: 12%; top: 9%; width: clamp(52px, 13%, 96px); aspect-ratio: 1; border-radius: 50%; background: var(--orb); box-shadow: 0 0 70px 10px color-mix(in srgb, var(--orb) 45%, transparent); }
+.p-stars { position: absolute; inset: 0 0 45%; opacity: 0; background-image: radial-gradient(1.3px 1.3px at 22px 34px, #fff, transparent), radial-gradient(1px 1px at 118px 12px, #fff, transparent), radial-gradient(1.6px 1.6px at 196px 58px, #fff, transparent), radial-gradient(1px 1px at 262px 22px, #fff, transparent); background-size: 290px 76px; }
+[data-theme="night"] .p-stars { opacity: .6; }
+
+.p-i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.p-play { position: absolute; right: 14px; bottom: 14px; z-index: 2; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: color-mix(in srgb, var(--text) 66%, transparent); cursor: pointer; transition: color .25s, background .25s; }
+.p-play:hover { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+.p-play svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Text blocks shared by the pages */
+.p-page main { padding-bottom: clamp(56px, 8vw, 112px); }
+.p-sec { margin-top: clamp(80px, 11vw, 152px); scroll-margin-top: 96px; }
+.p-h { margin: 0; max-width: 18ch; font-weight: 500; font-size: clamp(30px, 3.6vw, 48px); line-height: 1.04; letter-spacing: -.04em; text-wrap: balance; }
+.p-p { margin: 0; max-width: 58ch; font-size: 16px; line-height: 1.6; color: var(--text-2); text-wrap: pretty; }
+.p-fine { margin: 0; font: 13px/1.6 var(--font-mono); color: var(--muted); }
+.p-page :is(.p-p, .p-fine, .p-cell, .p-fold) a { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-2); transition: text-decoration-color .3s; }
+.p-page :is(.p-p, .p-fine, .p-cell, .p-fold) a:hover { text-decoration-color: currentColor; }
+.p-page :is(.p-p, .p-cell, .p-fold) code { font: 13px/1 var(--font-mono); padding: 2px 6px; border-radius: 6px; background: color-mix(in srgb, var(--text) 7%, transparent); overflow-wrap: anywhere; }
+.p-two { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 28px clamp(32px, 6vw, 96px); align-items: start; }
+@media (max-width: 860px) { .p-two { grid-template-columns: minmax(0, 1fr); } }
+
+/* Short facts in a grid: a small icon, a line, two sentences */
+.p-grid { margin: clamp(36px, 4vw, 56px) 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(36px, 4vw, 56px) clamp(28px, 4vw, 64px); }
+.p-cell .p-i { color: var(--dusk-ink); }
+.p-cell h3 { margin: 14px 0 6px; font-weight: 500; font-size: 19px; letter-spacing: -.02em; }
+.p-cell p { margin: 0; font-size: 15.5px; line-height: 1.55; color: var(--text-2); text-wrap: pretty; }
+@media (max-width: 860px) { .p-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .p-grid { grid-template-columns: minmax(0, 1fr); gap: 32px; } }
+
+/* A line that opens on its details */
+.p-folds { border-top: 1px solid var(--line); }
+.p-fold { border-bottom: 1px solid var(--line); }
+.p-fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 22px 0; font-weight: 500; font-size: clamp(18px, 1.5vw, 20px); letter-spacing: -.02em; cursor: pointer; list-style: none; }
+.p-fold > summary::-webkit-details-marker { display: none; }
+.p-fold > summary::after { content: ""; flex: none; width: 9px; height: 9px; margin-right: 4px; border: solid var(--muted); border-width: 0 1.6px 1.6px 0; rotate: 45deg; translate: 0 -2px; transition: rotate .3s var(--ease-soft), translate .3s var(--ease-soft); }
+.p-fold[open] > summary::after { rotate: 225deg; translate: 0 2px; }
+.p-fold > div { scroll-margin-top: 170px; padding: 0 0 28px; display: grid; gap: 14px; }
+.p-page :is(summary, button, a):focus-visible { outline: 2px solid var(--dusk-ink); outline-offset: 3px; border-radius: 6px; }
+
+.p-code { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 20px; border-radius: var(--r-tile); background: var(--deep); color: var(--deep-text); }
+[data-theme="night"] .p-code { background: var(--surface); }
+.p-code code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font: 14px/1.6 var(--font-mono); scrollbar-width: none; }
+.p-code button { flex: none; width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--deep-text-2); cursor: pointer; transition: background .2s; }
+.p-code button:hover, .p-code button[data-done] { background: rgb(243 234 223 / .1); color: var(--deep-text); }
+.p-page .p-code button:focus-visible { outline-color: var(--deep-text); outline-offset: -2px; }
