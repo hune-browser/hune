@@ -33,6 +33,10 @@ export interface SecurityMeasure {
   buttons: string[];
   /** Radii of the lists shown. */
   lists: string[];
+  /** The least room between the window's edges and what is in it. */
+  padding?: number;
+  /** A tab's dialog that starts above the page it covers. */
+  cut?: boolean;
 }
 
 /** What is not Hune's in one measure; empty when it is. */
@@ -57,6 +61,10 @@ export function securityFaults(
     if (p.height !== 32) out.push(`main button ${p.height} px high`);
   }
   for (const r of m.buttons) if (r !== "12px") out.push(`button radius ${r}`);
+  if (m.padding !== undefined && m.padding < 16) {
+    out.push(`${m.padding} px around the content`);
+  }
+  if (m.cut) out.push("the card's top is cut");
   for (const r of m.lists) if (r !== "12px") out.push(`list radius ${r}`);
   return out;
 }
@@ -100,6 +108,12 @@ const PROBE = `
       .map((b) => cs(b).borderTopLeftRadius),
     lists: [...d.querySelectorAll("tree, richlistbox")].filter(shown).map((e) => cs(e).borderTopLeftRadius),
   };
+  if (dlg && match !== "commonDialog.xhtml") {
+    const s = cs(dlg);
+    measure.padding = Math.min(...["Top", "Right", "Bottom", "Left"].map((n) => parseFloat(s["padding" + n])));
+  }
+  const stack = box?.closest(".dialogStack");
+  if (stack) measure.cut = box.getBoundingClientRect().top < stack.getBoundingClientRect().top;
   // A tab's dialog is drawn with the whole window, to see its card.
   const drawn = box ? window : win;
   const bmp = await drawn.browsingContext.currentWindowGlobal.drawSnapshot(

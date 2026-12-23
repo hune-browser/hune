@@ -22,3 +22,10 @@
 :root[hune-theme] #window-modal-dialog::backdrop {
   background-color: rgb(from var(--hune-frame) r g b / 62%) !important;
 }
+
+/* A tab's dialog that takes the room it is given (the certificate manager):
+   centred over the page, not pushed up under the top bar with its rounded
+   corners cut. */
+:root[hune-theme] .tab-dialog-box .dialogBox[sizeto="available"] {
+  margin-block: auto !important;
+}
