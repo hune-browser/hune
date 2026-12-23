@@ -34,9 +34,21 @@ const MAKE = `return (async () => {
   return { id, uc };
 })();`;
 
-/** "Delete this space…" on the current space; the dialog is left open. */
-const ASK = `return (async () => {
+/**
+ * "Delete this space…" on the current space, and the dialog answered. A job
+ * left running in the window reads, draws (day, night) and answers it:
+ * Marionette cuts a script short and dismisses a prompt it meets.
+ */
+const DELETE = `window.__deleted = undefined;
+(async () => {
+  const [tick, host, uc] = arguments;
   const wait = (t) => new Promise((r) => setTimeout(r, t));
+  const draw = () => {
+    const c = document.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
+    c.width = innerWidth; c.height = innerHeight;
+    c.getContext("2d").drawWindow(window, 0, 0, c.width, c.height, "white");
+    return c.toDataURL("image/png").split(",")[1];
+  };
   const sw = document.querySelector(".hune-spaces-name");
   sw.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true,
     screenX: window.screenX + 80, screenY: window.screenY + 600 }));
@@ -45,34 +57,39 @@ const ASK = `return (async () => {
   const menu = item.closest("menupopup");
   setTimeout(() => item.doCommand(), 0);
   menu.hidePopup();
-  await wait(1500);
-  const doc = gDialogBox.dialog?._frame?.contentDocument;
+  let doc = null;
+  for (let i = 0; i < 40 && !doc?.getElementById("infoBody")?.textContent; i++) {
+    await wait(100);
+    doc = gDialogBox.dialog?._frame?.contentDocument ?? null;
+  }
   if (!doc) return null;
+  await wait(800);
   const box = doc.getElementById("checkbox");
   const shown = !!box && box.getBoundingClientRect().height > 0;
-  return { text: doc.getElementById("infoBody").textContent, box: shown,
+  const out = { text: doc.getElementById("infoBody").textContent, box: shown,
     checked: shown && box.checked, label: shown ? box.label : "" };
-})();`;
-
-/** Answers the open dialog; what is left of the space and of its cookies. */
-const ANSWER = `return (async () => {
-  const [tick, host, uc] = arguments;
-  const wait = (t) => new Promise((r) => setTimeout(r, t));
-  const doc = gDialogBox.dialog._frame.contentDocument;
-  if (tick) doc.getElementById("checkbox").click();
+  out.day = draw();
+  Services.prefs.setStringPref("hune.theme.mode", "night");
+  await wait(1500);
+  out.night = draw();
+  Services.prefs.setStringPref("hune.theme.mode", "day");
+  await wait(800);
+  if (tick && shown) box.click();
   doc.querySelector("dialog").acceptDialog();
   await wait(2500);
-  return {
-    cookies: Services.cookies.getCookiesFromHost(host, { userContextId: uc }).length,
-    spaces: JSON.parse(Services.prefs.getStringPref("hune.workspaces.v4.store")).order.length,
-  };
-})();`;
+  out.cookies = Services.cookies.getCookiesFromHost(host, { userContextId: uc }).length;
+  return out;
+})().then((v) => (window.__deleted = v), (e) => (window.__deleted = { error: String(e) }));
+return true;`;
 
-interface Asked {
+interface Deleted {
   text: string;
   box: boolean;
   checked: boolean;
   label: string;
+  cookies: number;
+  day?: string;
+  night?: string;
 }
 
 export async function checkSpaceDeleteData(
@@ -95,34 +112,24 @@ export async function checkSpaceDeleteData(
   };
   const dir = path.join(OUT, "shots", "space-delete");
   Deno.mkdirSync(dir, { recursive: true });
-  const shot = async (name: string) => {
-    await s.m.setContext("chrome");
-    await Deno.writeFile(
-      path.join(dir, `${name}.png`),
-      await s.m.takeScreenshot({ full: false }),
-    );
-  };
-  /** Asks, shows the dialog day and night, answers. */
   const remove = async (name: string, uc: number, tick: boolean) => {
-    const asked = await run<Asked | null>(ASK);
-    d[`${name}: asked`] = asked;
-    if (!asked) {
-      fail(`${name}: deleting asks nothing`, asked);
+    await run(DELETE, [tick, `${name.toLowerCase()}.example`, uc]);
+    // No command while the dialog is open: Marionette would dismiss it.
+    await sleep(12_000);
+    const got = await run<Deleted | null>(`return window.__deleted ?? null;`);
+    if (!got) {
+      fail(`${name}: deleting asks nothing`, got);
       return null;
     }
-    await shot(`${name}-day`);
-    await run(`Services.prefs.setStringPref("hune.theme.mode", "night");`);
-    await sleep(1500);
-    await shot(`${name}-night`);
-    await run(`Services.prefs.setStringPref("hune.theme.mode", "day");`);
-    await sleep(800);
-    const after = await run<{ cookies: number; spaces: number }>(ANSWER, [
-      tick && asked.box,
-      `${name.toLowerCase()}.example`,
-      uc,
-    ]);
-    d[`${name}: after`] = after;
-    return { asked, after };
+    const { day, night, ...seen } = got;
+    for (const [mode, png] of [["day", day], ["night", night]]) {
+      Deno.writeFileSync(
+        path.join(dir, `${name}-${mode}.png`),
+        Uint8Array.from(atob(png!), (c) => c.charCodeAt(0)),
+      );
+    }
+    d[name] = seen;
+    return seen;
   };
   try {
     await run(`Services.prefs.setStringPref("hune.theme.mode", "day");`);
@@ -130,20 +137,20 @@ export async function checkSpaceDeleteData(
     const kept = await run<{ uc: number }>(MAKE, ["Kept"]);
     const first = await remove("Kept", kept.uc, false);
     if (first) {
-      if (!first.asked.box || first.asked.checked) {
-        fail("no unticked box to erase the space's data", first.asked);
+      if (!first.box || first.checked) {
+        fail("no unticked box to erase the space's data", first);
       }
-      if (!/kept/i.test(first.asked.text)) {
-        fail("the dialog does not say the data is kept", first.asked);
+      if (!/kept/i.test(first.text)) {
+        fail("the dialog does not say the data is kept", first);
       }
-      if (first.after.cookies !== 1) {
-        fail("the cookies are gone with the box not ticked", first.after);
+      if (first.cookies !== 1) {
+        fail("the cookies are gone with the box not ticked", first);
       }
     }
     const gone = await run<{ uc: number }>(MAKE, ["Gone"]);
     const second = await remove("Gone", gone.uc, true);
-    if (second && second.after.cookies !== 0) {
-      fail("the cookies stay with the box ticked", second.after);
+    if (second && second.cookies !== 0) {
+      fail("the cookies stay with the box ticked", second);
     }
     // A container two spaces use: nothing is offered to erase. The second
     // space is given the first's container in the store, read at a start.
@@ -169,17 +176,17 @@ export async function checkSpaceDeleteData(
     await sleep(1500);
     const third = await remove("One", one.uc, false);
     if (third) {
-      if (third.asked.box) {
+      if (third.box) {
         fail(
           "a container another space uses is offered for erasing",
-          third.asked,
+          third,
         );
       }
-      if (!/kept/i.test(third.asked.text)) {
-        fail("the dialog does not say the data is kept", third.asked);
+      if (!/kept/i.test(third.text)) {
+        fail("the dialog does not say the data is kept", third);
       }
-      if (third.after.cookies !== 1) {
-        fail("a shared container lost its cookies", third.after);
+      if (third.cookies !== 1) {
+        fail("a shared container lost its cookies", third);
       }
     }
   } finally {
