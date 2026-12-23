@@ -1,5 +1,152 @@
 [
   {
+    "version": "1.0.4",
+    "date": "2026-12-23",
+    "summary": "Hune 1.0.4 brings a tidier design, a site tools button, a primary password, more of your old browser when you import, faster waking of sleeping tabs, and many fixes.",
+    "links": {
+      "release": "https://github.com/hune-browser/hune/releases/tag/v1.0.4",
+      "run": "https://github.com/hune-browser/hune/actions/runs/51358164823",
+      "compare": "https://github.com/hune-browser/hune/compare/v1.0.3...v1.0.4"
+    },
+    "lines": [
+      {
+        "type": "added",
+        "text": "Site tools: one button by the address for the link, screenshots, bookmarks, extensions and permissions.",
+        "issue": 108
+      },
+      {
+        "type": "added",
+        "text": "Primary password: offered in the welcome tour and passwords page. Saved passwords lock after 15 minutes idle or on sleep.",
+        "issue": 104
+      },
+      {
+        "type": "added",
+        "text": "Import from Chrome, Edge, Brave, Vivaldi and Opera can now bring your open tabs, pinned tabs and tab groups.",
+        "issue": 171
+      },
+      {
+        "type": "added",
+        "text": "Translate page is now in the main menu and in the page's right-click menu.",
+        "issue": 101
+      },
+      {
+        "type": "changed",
+        "text": "Hune now asks before downloading an update, and says when it fixes security problems. Automatic downloads can be turned on in Settings.",
+        "issue": 132
+      },
+      {
+        "type": "changed",
+        "text": "Import brings more of your sign-ins, from Zen, Firefox, LibreWolf, Waterfox and Chromium browsers. Those a browser locks to itself, as recent Chrome does, stay behind.",
+        "issue": 174
+      },
+      {
+        "type": "changed",
+        "text": "New spaces share your sign-ins by default. When a space keeps its own and you are signed in from another one, Hune offers to open the page there.",
+        "issue": 315
+      },
+      {
+        "type": "changed",
+        "text": "The tab, link and page right-click menus are shorter and grouped. Tab menu entries you miss can be turned back on in Settings.",
+        "issue": 104
+      },
+      {
+        "type": "changed",
+        "text": "Slimmer top bar, optional bookmarks bar. With the address in the sidebar, bookmarks move up.",
+        "issue": 104
+      },
+      {
+        "type": "changed",
+        "text": "Dialogs, panels, notices, find, error pages, video and PDF now match Hune. Confirmations show at the page's bottom.",
+        "issue": 104
+      },
+      {
+        "type": "changed",
+        "text": "Hune's pages can undo removals, and empty lists say what to do.",
+        "issue": 104
+      },
+      {
+        "type": "changed",
+        "text": "Sidebar and spaces: unread counts on icons, easier tab buttons, the space's name when you switch, and a compact sidebar that leaves when you press Escape or click the page.",
+        "issue": 104
+      },
+      {
+        "type": "changed",
+        "text": "Shortcuts for History, Bookmarks and Downloads open Hune's own pages. The old side panels can be turned back on in Settings.",
+        "issue": 281
+      },
+      {
+        "type": "changed",
+        "text": "Closing one of two windows now moves its tabs into the window that stays.",
+        "issue": 303
+      },
+      {
+        "type": "changed",
+        "text": "Waking a sleeping tab and loading pages are faster, for a little more memory.",
+        "issue": 203
+      },
+      {
+        "type": "changed",
+        "text": "Hune now runs a fully optimized build of its engine, Firefox 162.0.1.",
+        "issue": 173
+      },
+      {
+        "type": "fixed",
+        "text": "A slow memory leak when closing tabs is fixed.",
+        "issue": 203
+      },
+      {
+        "type": "fixed",
+        "text": "The passwords page shows, copies, edits, deletes and exports again, and the primary password can be changed.",
+        "issue": 104
+      },
+      {
+        "type": "fixed",
+        "text": "\"Site access\" now shows for more extensions and applies at once.",
+        "issue": 328
+      },
+      {
+        "type": "fixed",
+        "text": "Buttons, the address bar and bookmarks no longer overlap when the sidebar shows icons only or is compact.",
+        "issue": 121
+      },
+      {
+        "type": "fixed",
+        "text": "Pop-up windows open without the sidebar, and drop-down lists on web pages keep the page's colours.",
+        "issue": 134
+      },
+      {
+        "type": "fixed",
+        "text": "Extensions you allow in private windows now show there.",
+        "issue": 201
+      },
+      {
+        "type": "fixed",
+        "text": "Importing history from a Chromium browser no longer misses the most recent visits.",
+        "issue": 76
+      },
+      {
+        "type": "fixed",
+        "text": "Uploads could arrive empty on some sites when certain extensions were installed. This is fixed.",
+        "issue": 338
+      },
+      {
+        "type": "fixed",
+        "text": "The full screen message now fades and slides in.",
+        "issue": 136
+      },
+      {
+        "type": "fixed",
+        "text": "PDF and web page files now have their own icons in File Explorer.",
+        "issue": 153
+      },
+      {
+        "type": "fixed",
+        "text": "Some site icons, extension icons, the sidebar's glow and the Ctrl+T suggestions now display correctly.",
+        "issue": 159
+      }
+    ]
+  },
+  {
     "version": "1.0.3",
     "date": "2026-12-21",
     "summary": "Hune 1.0.3 brings the Firefox 162.0.1 security update, a cleaner start-up, faster opening with many sleeping tabs, tabs that fall asleep only when Settings says so, and a warning about an interface size that looks wrong.",
