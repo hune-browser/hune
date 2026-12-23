@@ -14,7 +14,7 @@
 //   history and bookmark queries, idle memory, shutdown time, file sizes.
 //
 //   deno run -A hune/perf-aged-profile.ts --hune <Hune folder>
-//       [--exe firefox=<firefox.exe>,zen=<zen.exe>] [--levels fresh,10k,50k,200k]
+//       [--exe firefox=<firefox.exe>,zen=<zen.exe>] [--levels first,fresh,10k,50k,200k]
 //       [--rounds 3] [--idle 10] [--quick] [--out <dir>]
 //
 // "-stale" levels are the same profile before Places had time to recalculate
@@ -629,6 +629,13 @@ async function main(): Promise<number> {
         await copy(cur, dir, { overwrite: true });
         masters.set(id, dir);
       };
+      // "first": a profile never started, copied empty for every round (a
+      // new user's first launch; "fresh" is the same profile once started).
+      if (wanted.includes("first")) {
+        const dir = path.join(work, `${b.name}-first`);
+        await ensureDir(dir);
+        masters.set("first", dir);
+      }
       for (const level of levels) {
         let s = await open(bin, b, cur);
         if (level.id !== "fresh") await feed(s, level, have);

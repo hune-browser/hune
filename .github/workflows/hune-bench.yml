@@ -36,6 +36,10 @@ on:
         description: "With endurance: minutes per browser"
         type: string
         default: "45"
+      startup:
+        description: "With endurance: measure start-up instead (first launch and later launches, perf-aged-profile.ts --levels first,fresh)"
+        type: boolean
+        default: false
       floorp_tag:
         description: "With endurance: also Floorp at this release (Hune's base: gecko/hune/upstream.json)"
         type: string
@@ -304,6 +308,7 @@ jobs:
       HUNE_TAG: ${{ inputs.hune_tag || 'v1.0.0' }}
       HUNE_RUN: ${{ inputs.hune_run }}
       MINUTES: ${{ inputs.minutes || '45' }}
+      ROUNDS: ${{ inputs.rounds || '5' }}
       ENDURANCE_ARGS: ${{ inputs.endurance_args }}
       FLOORP_TAG: ${{ inputs.floorp_tag }}
       BENCH: C:\bench
@@ -369,7 +374,16 @@ jobs:
           Get-Content (Join-Path $exe.DirectoryName application.ini) | Select-String '^Version='
           "FLOORP_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
 
+      - name: Start-up
+        if: ${{ inputs.startup }}
+        run: |
+          $exes = "firefox=$env:FIREFOX_EXE" + $(if ($env:FLOORP_EXE) { ",floorp=$env:FLOORP_EXE" } else { "" })
+          deno run -A hune/perf-aged-profile.ts --hune $env:HUNE_DIR --exe $exes --levels first,fresh --rounds $env:ROUNDS --out _dist/endurance/startup
+          "## Start-up, Hune $(if ($env:HUNE_RUN) { "run $env:HUNE_RUN" } else { $env:HUNE_TAG }), Firefox $env:RUNTIME_VERSION, GitHub Windows runner, medians of $env:ROUNDS rounds" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          Get-Content _dist/endurance/startup/results.md | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+
       - name: Long uptime
+        if: ${{ !inputs.startup }}
         run: |
           # endurance_args: several runs one after another, separated by ";".
           $runs = @(($env:ENDURANCE_ARGS -split ';') | ForEach-Object { $_.Trim() })
