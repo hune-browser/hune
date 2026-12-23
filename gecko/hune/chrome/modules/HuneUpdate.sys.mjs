@@ -195,8 +195,6 @@ let running = null;
 let cardShown = false;
 /** "Later": no card until the next check. */
 let dismissed = false;
-/** What "Download and update" continues (set while a release is offered). */
-let offer = null;
 /** When the card was last repainted for progress (ms). */
 let lastPaint = 0;
 const CARD = "hune-update-card";
@@ -778,17 +776,14 @@ export const HuneUpdate = {
 
   /**
    * "Download and update": the user said yes to the release the card or the
-   * menu offers. Nothing was downloaded before this (state "offered").
+   * menu offers. Nothing was downloaded before this (state "offered"). The
+   * offer may be hours old: the whole check runs again, so a release
+   * withdrawn since is not installed and another one is offered in its turn.
    */
   accept() {
-    if (state.status !== "offered" || !offer || running) {
-      return Promise.resolve();
-    }
-    const { ctx } = offer;
-    offer = null;
-    Services.prefs.setStringPref(PREF_ACCEPTED, ctx.body.version);
-    dismissed = false;
-    running = this._install(ctx).catch((e) => fail(`update failed: ${e}`))
+    if (state.status !== "offered" || running) return Promise.resolve();
+    Services.prefs.setStringPref(PREF_ACCEPTED, state.version);
+    running = this._check(true).catch((e) => fail(`update failed: ${e}`))
       .finally(() => {
         running = null;
         renderAll();
@@ -824,12 +819,12 @@ export const HuneUpdate = {
     return running;
   },
 
-  async _check() {
+  /** `asked`: the user's yes; the card stays, and says when it fails. */
+  async _check(asked = false) {
     dismissed = false;
-    cardShown = false;
-    offer = null;
+    cardShown = asked;
     Object.assign(state, { done: 0, total: 0, security: false });
-    if (!Services.prefs.getBoolPref(PREF_ENABLED, true)) {
+    if (!asked && !Services.prefs.getBoolPref(PREF_ENABLED, true)) {
       console.info(`${TAG} off (${PREF_ENABLED} = false)`);
       return;
     }
@@ -853,7 +848,8 @@ export const HuneUpdate = {
       return;
     }
     const url = urls.manifest;
-    state.status = "checking";
+    state.status = asked ? "downloading" : "checking";
+    if (asked) renderAll();
     let text;
     try {
       text = await fetchManifest(url);
@@ -863,6 +859,7 @@ export const HuneUpdate = {
           e.message ?? e
         }); will look again at the next launch`,
       );
+      if (asked) fail("not downloaded: the release cannot be checked again");
       return;
     }
     let manifest;
@@ -978,14 +975,13 @@ export const HuneUpdate = {
     // Nothing is downloaded before the user says yes, unless they chose
     // to download updates without asking. A copy already downloaded and
     // checked needs no download: it is ready as it is.
-    const asked = Services.prefs.getBoolPref(PREF_AUTO, false) ||
+    const wanted = Services.prefs.getBoolPref(PREF_AUTO, false) ||
       Services.prefs.getStringPref(PREF_ACCEPTED, "") === body.version;
-    if (reason && !asked) {
+    if (reason && !wanted) {
       Object.assign(state, {
         status: "offered",
         security: isSecurityRelease(body),
       });
-      offer = { ctx };
       console.info(
         `${TAG} Hune ${body.version} is out; nothing is downloaded until the user accepts`,
       );

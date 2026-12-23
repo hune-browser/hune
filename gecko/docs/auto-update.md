@@ -79,8 +79,10 @@ on top and why.
    is kept per version (`hune.update.accepted`), so the staged files are
    checked again at the next launch without asking a second time;
    "Check for updates automatically" (`hune.update.enabled`) off checks
-   nothing. After the yes the card says "Downloading", and only the files
-   that differ from the install folder are fetched (next section).
+   nothing. The yes runs the whole check again (manifest, signature, order,
+   rollout): a release withdrawn since the offer is not installed, another
+   one is offered in its turn. Then the card says "Downloading", and only the
+   files that differ from the install folder are fetched (next section).
 3. Every file checked: the card says "ready". Nothing else happens. The
    update waits for the user, across launches if need be (the staged files
    are checked again at each launch).
