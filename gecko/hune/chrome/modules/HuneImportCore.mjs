@@ -1647,10 +1647,13 @@ export function storedJar(oa) {
  * Zen space's own) is brought into it. One container per site, so two
  * accounts of one site are never mixed: the default container when it holds
  * the site (a cookie that is not partitioned, or local storage), else the
- * container that used the site last. A site seen only as an embed
- * (partitioned) keeps the default container.
+ * container that used the site last. A visit without an account leaves only
+ * cookies the page can read (a preference, a counter): the default container
+ * then gives way to one with an HttpOnly cookie, as sign-ins are kept. A
+ * site seen only as an embed (partitioned) keeps the default container.
  *
- * @param {Array<{ site: string, jar: number, partitioned?: boolean, last?: number }>} entries
+ * @param {Array<{ site: string, jar: number, partitioned?: boolean, last?: number,
+ *   httpOnly?: boolean, storage?: boolean }>} entries
  * @returns {Map<string, number>}
  */
 export function chooseJars(entries) {
@@ -1659,20 +1662,24 @@ export function chooseJars(entries) {
     if (e.partitioned) continue;
     let jars = seen.get(e.site);
     if (!jars) seen.set(e.site, jars = new Map());
-    jars.set(e.jar, Math.max(jars.get(e.jar) ?? -Infinity, Number(e.last) || 0));
+    const jar = jars.get(e.jar) ?? { last: -Infinity, httpOnly: false, storage: false };
+    jar.last = Math.max(jar.last, Number(e.last) || 0);
+    jar.httpOnly ||= !!e.httpOnly;
+    jar.storage ||= !!e.storage;
+    jars.set(e.jar, jar);
   }
   const out = new Map();
   for (const [site, jars] of seen) {
-    if (jars.has(0)) {
+    let list = [...jars];
+    const own = jars.get(0);
+    const signedIn = list.filter(([, j]) => j.httpOnly);
+    if (own && (own.httpOnly || own.storage || !signedIn.length)) {
       out.set(site, 0);
       continue;
     }
-    let best = -1;
-    let at = -Infinity;
-    for (const [jar, t] of jars) {
-      if (t > at || (t === at && jar < best)) [best, at] = [jar, t];
-    }
-    out.set(site, best);
+    if (own) list = signedIn;
+    list.sort(([a, x], [b, y]) => y.last - x.last || a - b);
+    out.set(site, list[0][0]);
   }
   return out;
 }
@@ -1785,13 +1792,24 @@ export function snappyUncompress(src) {
 
 /**
  * The text of a row of local storage's data table: compressed with Snappy
- * when compression_type is 1, UTF-8 bytes (or text, in older profiles).
+ * when compression_type is 1; UTF-8 bytes (or text, in older profiles), or,
+ * when conversion_type is 0, the UTF-16 code units of a text that has no
+ * UTF-8 form. The bytes are wiped.
  */
-export function storageValue(value, compression) {
+export function storageValue(value, compression, conversion = 1) {
   if (typeof value === "string") return value;
-  let bytes = value instanceof Uint8Array ? value : Uint8Array.from(value ?? []);
-  if (Number(compression) === 1) bytes = snappyUncompress(bytes);
-  return new TextDecoder().decode(bytes);
+  const packed = value instanceof Uint8Array ? value : Uint8Array.from(value ?? []);
+  const bytes = Number(compression) === 1 ? snappyUncompress(packed) : packed;
+  let text = "";
+  if (Number(conversion) === 0) {
+    // Not TextDecoder: it replaces the lone surrogates kept this way.
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    for (let i = 0; i + 1 < bytes.length; i += 2) text += String.fromCharCode(view.getUint16(i, true));
+  } else {
+    text = new TextDecoder().decode(bytes);
+  }
+  for (const b of [value, packed, bytes]) b?.fill?.(0);
+  return text;
 }
 
 /** A Chromium time (microseconds since 1601) in milliseconds since 1970; 0 for none. */
@@ -1808,6 +1826,33 @@ export function chromiumTimeMs(us) {
 export function chromiumCipher(bytes) {
   const head = String.fromCharCode(...(bytes ?? []).slice(0, 3));
   return head === "v10" ? "v10" : head === "v20" ? "v20" : "other";
+}
+
+// Chromium's cookie cipher (a constant, not a word of the interface).
+const GCM = "AES-GCM";
+
+/** The key of the "v10" cookies, from its bytes, which are wiped. */
+export async function chromiumAesKey(bytes, subtle = crypto.subtle) {
+  try {
+    return await subtle.importKey("raw", bytes, GCM, false, ["decrypt"]);
+  } finally {
+    bytes.fill(0);
+  }
+}
+
+/**
+ * The value of a "v10" cookie; the opened bytes are wiped. From database
+ * version 24 on, the value follows a SHA-256 of its host.
+ */
+export async function chromiumCookieValue(bytes, key, version, subtle = crypto.subtle) {
+  const plain = new Uint8Array(
+    await subtle.decrypt({ name: GCM, iv: bytes.subarray(3, 15) }, key, bytes.subarray(15)),
+  );
+  try {
+    return new TextDecoder().decode(version >= 24 ? plain.subarray(32) : plain);
+  } finally {
+    plain.fill(0);
+  }
 }
 
 /** Chromium's SameSite (-1 unspecified, 0 none, 1 lax, 2 strict) as Gecko's (unset is 256). */

@@ -100,7 +100,7 @@ Sign-ins of a Firefox-family profile (#174), with the "Cookies" row, measured on
 | --- | --- |
 | cookies of the default container (`cookies.sqlite`) | yes, as before |
 | cookies of a container (a Zen space's own, `^userContextId=N`) | yes, into the default container, where Hune opens imported tabs and spaces |
-| the same site in the default container and a container | the default container's only: one container per site (`chooseJars`), the default first, else the one used last, so two accounts are never mixed. The other container comes in whole as well, into a space with its own cookies (#332): the Zen space that uses it when Zen's spaces are imported too, else a new space with the container's name. A space that exists never changes cookies; with no room for one more space (six) the second account stays behind |
+| the same site in the default container and a container | the default container's only: one container per site (`chooseJars`), the default first, else the one used last, so two accounts are never mixed. A default container with nothing but cookies a page can read (a visit without an account) gives way to one with an HttpOnly cookie. The other container comes in whole as well, into a space with its own cookies (#332): the Zen space that uses it when Zen's spaces are imported too, else a new space with the container's name. A space that exists never changes cookies; with no room for one more space (six) the second account stays behind |
 | session cookies (no expiry, kept by `sessionstore` and `recovery.jsonlz4` `cookies`) | yes, as session cookies; Hune's own session keeps them |
 | partitioned cookies (an embedded site, `^partitionKey=`) | yes, in the same partition |
 | storage access granted to an embedded site, cookie exceptions (`permissions.sqlite`: `3rdPartyStorage^`, `3rdPartyFrameStorage^`, `cookie`) | yes; other site permissions (camera, notifications...) do not |
@@ -108,6 +108,8 @@ Sign-ins of a Firefox-family profile (#174), with the "Cookies" row, measured on
 | IndexedDB, Cache API, service workers | no: reading them means decoding Gecko's structured-clone records and their side files, and copying the files into a running profile would bypass its storage manager. A site that keeps its sign-in there asks to sign in again |
 
 The same code reads every Firefox-family source: QA `import-signins` imports the same profile from each place the importer looks on Windows (Zen `%APPDATA%\zen`, Firefox `%APPDATA%\Mozilla\Firefox`, which also holds the Beta, Developer Edition and Nightly profiles, the Microsoft Store Firefox under `%LOCALAPPDATA%\Packages\Mozilla.Firefox_*`, LibreWolf `%APPDATA%\librewolf` with an absolute `Path=` in `profiles.ini`, Waterfox `%APPDATA%\Waterfox`), and every case above comes in from each. Floorp is not a source the importer offers (its folder, `%APPDATA%\Floorp`, is not in the list).
+
+What Hune already has is newer and stays: a cookie it holds, the local storage of an origin that has any, a permission already decided. The same check signs in again in Hune, imports a second time, and finds the newer values (the row then counts the cookies added, 0).
 
 Chromium browsers (Chrome, Edge, Brave, Vivaldi, Opera, Opera GX, Chromium, Arc), Windows only:
 

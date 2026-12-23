@@ -27,7 +27,9 @@ import {
   bestIcon,
   browserKeyOfProgId,
   chooseJars,
+  chromiumAesKey,
   chromiumCipher,
+  chromiumCookieValue,
   chromiumExtension,
   chromiumExtensionName,
   chromiumPasswordsViaCsv,
@@ -2960,6 +2962,27 @@ Deno.test("import: one container per site, the default one first, else the one u
   assert(!jarKept(chosen, "video.example", 0));
   assert(jarKept(chosen, "embed.example", 0));
   assert(!jarKept(chosen, "embed.example", 2));
+  // A visit without an account in the default container (cookies the page
+  // reads) does not hide a sign-in kept in a container.
+  const anonymous = { site: "s", jar: 0, last: 9 };
+  const signedIn = { site: "s", jar: 2, last: 1, httpOnly: true };
+  assertEquals(chooseJars([anonymous, signedIn]).get("s"), 2);
+  assertEquals(
+    chooseJars([anonymous, { site: "s", jar: 3, last: 5 }, signedIn]).get("s"),
+    2,
+    "not a container without a sign-in either",
+  );
+  // The default container stays when it may hold a sign-in itself.
+  assertEquals(
+    chooseJars([{ ...anonymous, httpOnly: true }, signedIn]).get("s"),
+    0,
+  );
+  assertEquals(
+    chooseJars([anonymous, { site: "s", jar: 0, storage: true }, signedIn])
+      .get("s"),
+    0,
+    "a sign-in kept in local storage",
+  );
   // A tie goes to the lower container.
   assertEquals(
     chooseJars([{ site: "t", jar: 5, last: 1 }, { site: "t", jar: 3, last: 1 }])
@@ -3011,6 +3034,20 @@ Deno.test("import: local storage values, plain or Snappy-compressed", () => {
   assertEquals(storageValue(new TextEncoder().encode("jeton é"), 0), "jeton é");
   assertEquals(storageValue([0x6f, 0x6b], 0), "ok");
   assertEquals(storageValue("older text column", 0), "older text column");
+  // conversion_type 0: UTF-16 code units, for a text with no UTF-8 form.
+  const units = () => Uint8Array.of(0x61, 0, 0, 0xd8, 0x62, 0);
+  assertEquals(storageValue(units(), 0, 0), "a\ud800b");
+  assertEquals(
+    storageValue(Uint8Array.of(6, 5 << 2, ...units()), 1, 0),
+    "a\ud800b",
+    "compressed too",
+  );
+  // The bytes are wiped, the row's and the uncompressed ones.
+  const row = [0x6f, 0x6b];
+  const typed = new TextEncoder().encode("secret");
+  storageValue(row, 0);
+  storageValue(typed, 0);
+  assertEquals([...row, ...typed].some(Boolean), false);
   // A literal of 61 bytes takes one more length byte.
   const long = "y".repeat(61);
   const lit = Uint8Array.of(61, 60 << 2, 60, ...new TextEncoder().encode(long));
@@ -3038,6 +3075,46 @@ Deno.test("import: only the permissions that keep a sign-in come in", () => {
   ) {
     assert(!isSigninPermission(t), t);
   }
+});
+
+Deno.test("import: a Chromium cookie opened with its key; the key's bytes and the opened ones are wiped", async () => {
+  const text = new TextEncoder();
+  const raw = Uint8Array.from({ length: 32 }, (_, i) => i + 1);
+  const iv = Uint8Array.from({ length: 12 }, (_, i) => i + 1);
+  const seal = async (plain: Uint8Array) => {
+    const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, [
+      "encrypt",
+    ]);
+    const sealed = new Uint8Array(
+      await crypto.subtle.encrypt(
+        { name: "AES-GCM", iv },
+        key,
+        plain as BufferSource,
+      ),
+    );
+    return Uint8Array.of(...text.encode("v10"), ...iv, ...sealed);
+  };
+  // Keeps the buffer the cipher gives back, to look at it afterwards.
+  let opened = new Uint8Array(0);
+  const subtle = {
+    importKey: crypto.subtle.importKey.bind(crypto.subtle),
+    decrypt: async (...a: Parameters<SubtleCrypto["decrypt"]>) => {
+      const buffer = await crypto.subtle.decrypt(...a);
+      opened = new Uint8Array(buffer);
+      return buffer;
+    },
+  } as unknown as SubtleCrypto;
+  const v23 = await seal(text.encode("value-é"));
+  const v24 = await seal(
+    Uint8Array.of(...new Uint8Array(32).fill(7), ...text.encode("newer")),
+  );
+  const bytes = raw.slice();
+  const key = await chromiumAesKey(bytes, subtle);
+  assertEquals(bytes.some(Boolean), false, "the key's bytes");
+  assertEquals(await chromiumCookieValue(v23, key, 23, subtle), "value-é");
+  assertEquals([opened.length > 0, opened.some(Boolean)], [true, false]);
+  assertEquals(await chromiumCookieValue(v24, key, 24, subtle), "newer");
+  assertEquals([opened.length > 0, opened.some(Boolean)], [true, false]);
 });
 
 Deno.test("import: a Chromium cookie's time, cipher, SameSite and scheme", () => {
