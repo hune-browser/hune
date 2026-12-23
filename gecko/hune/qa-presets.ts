@@ -244,6 +244,7 @@ export const ALL_CHECKS = [
   "update-popup",
   "notices",
   "fullscreen-notice",
+  "update-check-button",
   "docs-media",
   "docs-matrix",
   "docs-video",

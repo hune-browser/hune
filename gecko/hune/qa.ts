@@ -417,6 +417,7 @@
 //               the sidebar layout, each click bringing the window back
 //               from behind another one, in compact mode, on a page
 //               enlarged by Hune's zoom, and in full screen.
+//   update-check-button  Settings' "Check" says it checks and what it found
 //   update-popup  the in-app update end to end on a scratch copy (Windows,
 //               hune/qa-update.ts): a local update server and a throwaway
 //               key; a tampered manifest and a tampered file refused
@@ -723,7 +724,7 @@ import { checkThemePanels } from "./qa-theme-panels.ts";
 import { checkThemeNotices } from "./qa-theme-notices.ts";
 import { checkThemeErrors } from "./qa-theme-errors.ts";
 import { checkThemeMedia } from "./qa-theme-media.ts";
-import { checkUpdatePopup } from "./qa-update.ts";
+import { checkUpdateCheckButton, checkUpdatePopup } from "./qa-update.ts";
 import { checkNotices } from "./qa-notices.ts";
 import { checkFullscreenNotice } from "./qa-fullscreen.ts";
 import { checkScaleWarning } from "./qa-scale-warning.ts";
@@ -1247,6 +1248,10 @@ async function main(): Promise<void> {
     await go("update-popup", (d, f) => checkUpdatePopup(bin, d, f));
     await go("notices", (d, f) => checkNotices(bin, d, f));
     await go("fullscreen-notice", (d, f) => checkFullscreenNotice(bin, d, f));
+    await go(
+      "update-check-button",
+      (d, f) => checkUpdateCheckButton(bin, d, f),
+    );
     await go("docs-media", (d, f) => checkDocsMedia(bin, d, f));
     await go("docs-matrix", (d, f) => checkDocsMatrix(bin, d, f));
     await go("docs-video", (d, f) => checkDocsVideo(bin, d, f));

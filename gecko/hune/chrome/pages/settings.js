@@ -2314,6 +2314,15 @@
           ?.openTrustedLinkIn(s.page, "tab");
       }
     });
+    // When the button was last answered: the line changes at each click,
+    // even when the answer is the same (it looked dead).
+    let asked = "";
+    const idle = (s) => {
+      if (!asked || !s.checked) return t("Up to date. Updates are signed.");
+      return s.checked === "unreachable"
+        ? t("The check did not work. Try again later.")
+        : `${t("Up to date. Updates are signed.")} · ${asked}`;
+    };
     const draw = () => {
       const s = update?.state ?? { status: "idle" };
       title.textContent = build?.VERSION
@@ -2328,7 +2337,7 @@
         ready: t("Hune {v} is ready. It installs when you restart.")
           .replace("{v}", s.version ?? ""),
         failed: t("The check did not work. Try again later."),
-      }[s.status] ?? t("Up to date. Updates are signed.");
+      }[s.status] ?? idle(s);
       check.disabled = !update || s.status === "checking" ||
         s.status === "downloading";
       check.hidden = s.status === "ready" || s.status === "available" ||
@@ -2343,11 +2352,13 @@
     check.addEventListener("click", async () => {
       try {
         const done = update.check();
-        draw();
+        hint.textContent = t("Checking…");
+        check.disabled = true;
         await done;
       } catch (e) {
         console.error("[HuneSettings] update check", e);
       }
+      asked = new Date().toLocaleTimeString(globalThis.HuneI18n?.lang);
       draw();
     });
     box.append(check, act);
