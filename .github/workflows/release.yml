@@ -838,9 +838,11 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   # The release as installs see it, from the outside, after publishing.
+  # !cancelled(): without a status check, the approve job skipped by a patch
+  # release skips this one too (#367).
   verify:
     needs: [guard, release]
-    if: ${{ needs.guard.outputs.dry_run != 'true' && vars.HUNE_R2 != 'off' }}
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.guard.outputs.dry_run != 'true' && vars.HUNE_R2 != 'off' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
