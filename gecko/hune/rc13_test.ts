@@ -305,7 +305,10 @@ function fakeWindow(width: { v: number }) {
   };
   // The mutation observers are made in this order: switched, modes.
   const mutations = () => observers.filter((o) => o.kind === "mutation");
-  return { doc, attrs, props, mutations };
+  // A ResizeObserver reports what it watches once the first layout is done.
+  const laidOut = () =>
+    observers.filter((o) => o.kind === "resize").forEach((o) => o.cb());
+  return { doc, attrs, props, mutations, laidOut };
 }
 
 for (const mode of ["left", "full"]) {
@@ -320,6 +323,7 @@ for (const mode of ["left", "full"]) {
       () => w.attrs.get("hune-compact") === "true",
       (px) => settled.push(px),
     );
+    w.laidOut();
     const [switched, modes] = w.mutations();
     // Icons only to full: the box is already 240 px wide when the slide
     // begins, with --hune-sb-w still at the 48 px it had; compact mode comes
