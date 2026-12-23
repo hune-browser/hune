@@ -1380,12 +1380,10 @@ const DICTS: Record<string, Dict> = {
     "Delete this space?": "删除此空间？",
     "The space {name} and its tabs will be closed.":
       "空间 {name} 及其标签页将被关闭。",
-    "Its cookies and site data are kept.":
-      "其 Cookie 和网站数据将保留。",
+    "Its cookies and site data are kept.": "其 Cookie 和网站数据将保留。",
     "Its cookies and site data are kept unless you tick the box.":
       "其 Cookie 和网站数据将保留，除非您勾选此框。",
-    "Also erase its cookies and site data":
-      "同时清除其 Cookie 和网站数据",
+    "Also erase its cookies and site data": "同时清除其 Cookie 和网站数据",
     // v0.9 P3: tab folders.
     "New folder": "新建文件夹",
     "Edit folder": "编辑文件夹",
@@ -1584,8 +1582,7 @@ const DICTS: Record<string, Dict> = {
       "このスペースの Cookie とサイトデータは残ります。",
     "Its cookies and site data are kept unless you tick the box.":
       "チェックを入れない限り、このスペースの Cookie とサイトデータは残ります。",
-    "Also erase its cookies and site data":
-      "Cookie とサイトデータも消去する",
+    "Also erase its cookies and site data": "Cookie とサイトデータも消去する",
     // v0.9 P3: tab folders.
     "New folder": "新しいフォルダー",
     "Edit folder": "フォルダーを編集",
@@ -1784,8 +1781,7 @@ const DICTS: Record<string, Dict> = {
       "이 공간의 쿠키와 사이트 데이터는 유지됩니다.",
     "Its cookies and site data are kept unless you tick the box.":
       "상자를 선택하지 않으면 이 공간의 쿠키와 사이트 데이터는 유지됩니다.",
-    "Also erase its cookies and site data":
-      "쿠키와 사이트 데이터도 삭제",
+    "Also erase its cookies and site data": "쿠키와 사이트 데이터도 삭제",
     // v0.9 P3: tab folders.
     "New folder": "새 폴더",
     "Edit folder": "폴더 편집",
@@ -1980,12 +1976,10 @@ const DICTS: Record<string, Dict> = {
     "Delete this space?": "यह स्पेस हटाएँ?",
     "The space {name} and its tabs will be closed.":
       "स्पेस {name} और उसके टैब बंद हो जाएँगे।",
-    "Its cookies and site data are kept.":
-      "इसकी कुकी और साइट डेटा रखे जाएँगे।",
+    "Its cookies and site data are kept.": "इसकी कुकी और साइट डेटा रखे जाएँगे।",
     "Its cookies and site data are kept unless you tick the box.":
       "बॉक्स पर निशान न लगाने पर इसकी कुकी और साइट डेटा रखे जाएँगे।",
-    "Also erase its cookies and site data":
-      "इसकी कुकी और साइट डेटा भी मिटाएँ",
+    "Also erase its cookies and site data": "इसकी कुकी और साइट डेटा भी मिटाएँ",
     // v0.9 P3: tab folders.
     "New folder": "नया फ़ोल्डर",
     "Edit folder": "फ़ोल्डर संपादित करें",
