@@ -15,8 +15,12 @@
 //   - the site panel says it too (14-4)
 //   - a tab of Personal moved to Work: the menu says "Reopen in Work" and
 //     the tab comes back in Work's cookies, the server sees Work's cookie
-//     (14-6)
+//     (14-6); the tab it replaces is not a closed tab: Ctrl+Shift+T brings
+//     nothing of it back
 //   - clearing the site's data clears its notes
+//   - space-signin-clear: "Clear cookies, site data and history when Hune
+//     closes" takes the notes and the ignored sites with it, once the
+//     windows are gone, and at the next start after a crash
 
 import * as path from "@std/path";
 import {
@@ -514,6 +518,21 @@ export async function checkSpaceSignin(
         fail("the moved tab does not send Work's cookie", seen);
       }
     }
+    const closed = await run<string[]>(
+      `return SessionStore.getClosedTabDataForWindow(window)
+         .map((c) => c.state.entries.at(-1)?.url ?? "");`,
+    );
+    await run(
+      `document.getElementById("History:UndoCloseTab").doCommand(); return true;`,
+    );
+    await sleep(1000);
+    const undone = (await run<
+      Array<{ url: string; space: string; uc: number }>
+    >(TABS)).filter((t) => t.url === `${origin}/echo`);
+    d.undone = { closed, undone };
+    if (closed.includes(`${origin}/echo`) || undone.length !== 1) {
+      fail("the tab a move replaced comes back as a closed tab", d.undone);
+    }
 
     // Clearing the site's data (as "Forget this site" does) clears its
     // notes. (All of history is not cleared here: Gecko then clears things
@@ -535,4 +554,98 @@ export async function checkSpaceSignin(
     await quit(s);
     await server.shutdown();
   }
+}
+
+const NOTES = "hune.spaces.signinNotes";
+const IGNORED = "hune.spaces.signinIgnored";
+
+/** The setting "Clear cookies, site data and history when Hune closes". */
+export async function checkSpaceSigninClear(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const profile = Deno.makeTempDirSync({ prefix: "hune-qa-profile-" });
+  const prefs = {
+    "browser.aboutwelcome.enabled": false,
+    "hune.onboarding.done": true,
+    "hune.onboarding.shown": true,
+    // The Windows jump list is outside the profile: not touched here.
+    "browser.taskbar.lists.enabled": false,
+  };
+  /** A session with a note and an ignored site, the setting turned on. */
+  const open = async () => {
+    const s = await start(bin, { profile, prefs });
+    await s.m.setContext("chrome");
+    // Firefox watches the setting once it is up.
+    await sleep(3000);
+    await s.m.executeScript(
+      `const [notes, ignored] = arguments;
+       // A space that exists: the notes of the others go anyway.
+       const space = JSON.parse(Services.prefs.getStringPref("hune.workspaces.v4.store")).data[0][0];
+       Services.prefs.setStringPref(notes, JSON.stringify([{ site: "noted.example", space, at: Date.now() }]));
+       Services.prefs.setStringPref(ignored, JSON.stringify(["ignored.example"]));
+       // As Settings does (SHUTDOWN_PREFS in settings.js).
+       Services.prefs.setBoolPref("privacy.sanitize.sanitizeOnShutdown", true);
+       for (const k of ["cookiesAndStorage", "browsingHistoryAndDownloads", "formdata", "cache"])
+         Services.prefs.setBoolPref("privacy.clearOnShutdown_v2." + k, true);
+       Services.prefs.savePrefFile(null);
+       return true;`,
+      [NOTES, IGNORED],
+    );
+    return s;
+  };
+  // The file is written off the main thread: it is read until it is as
+  // wanted, five seconds at most.
+  const expect = async (when: string, want: boolean) => {
+    const got = await poll(
+      async () => {
+        const text = await Deno.readTextFile(path.join(profile, "prefs.js"));
+        return {
+          notes: text.includes("noted.example"),
+          ignored: text.includes("ignored.example"),
+        };
+      },
+      (v) => v?.notes === want && v.ignored === want,
+      5,
+    );
+    d[when] = got;
+    if (got.notes === want && got.ignored === want) return;
+    f.push(finding(
+      "space-signin-clear",
+      `${when}: the profile ${
+        want ? "does not name the test's sites" : "still names the sites"
+      }`,
+      JSON.stringify(got),
+      "blocks daily use",
+      "hune/chrome/modules/HuneSigninNotes.sys.mjs",
+    ));
+  };
+
+  const first = await open();
+  await expect("before closing", true);
+  await quit(first);
+  await expect("after closing", false);
+
+  // Closed by a crash: Firefox clears at the next start.
+  const second = await open();
+  await expect("before the crash", true);
+  second.child.kill();
+  await second.child.status;
+  const third = await start(bin, { profile, prefs });
+  await third.m.setContext("chrome");
+  await poll(
+    () =>
+      third.m.executeScript(
+        `return arguments[0].every((p) => !Services.prefs.prefHasUserValue(p));`,
+        [[NOTES, IGNORED]],
+      ),
+    Boolean,
+    20,
+  );
+  await third.m.executeScript(
+    `Services.prefs.savePrefFile(null); return true;`,
+  );
+  await expect("at the start after a crash", false);
+  await quit(third);
 }

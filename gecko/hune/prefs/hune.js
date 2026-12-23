@@ -513,9 +513,11 @@ pref("hune.spaces.ownContainer", false);
 // Settings > Tabs and spaces.
 pref("hune.spaces.signinOffer", true);
 // Its notes, JSON: site, space id and time only, on this device, cleared with
-// history or site data, a deleted space or the switch turned off.
+// history or site data (also when Hune closes, HuneSigninNotes.sys.mjs), a
+// deleted space or the switch turned off.
 pref("hune.spaces.signinNotes", "[]");
-// The sites the user chose "Don't offer for this site" for, JSON.
+// The sites the user chose "Don't offer for this site" for, JSON; cleared
+// with history.
 pref("hune.spaces.signinIgnored", "[]");
 // Videos and spaces (Thomas, 2026-12-05, bugs-coeur B7), both switches in
 // Settings > Tabs. Switching space pauses the videos playing in the space

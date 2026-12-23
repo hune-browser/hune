@@ -58,22 +58,6 @@ export function keepSpaces(
   return notes.filter((n) => alive.has(n.space));
 }
 
-/** The notes without this site. */
-export function dropSite(
-  notes: readonly SigninNote[],
-  site: string,
-): SigninNote[] {
-  return notes.filter((n) => n.site !== site);
-}
-
-/** The notes taken before `fromMs` (history cleared from then on). */
-export function dropSince(
-  notes: readonly SigninNote[],
-  fromMs: number,
-): SigninNote[] {
-  return notes.filter((n) => n.at < fromMs);
-}
-
 /** The sites the user asked not to be offered again. */
 export function parseIgnored(text: string): string[] {
   try {

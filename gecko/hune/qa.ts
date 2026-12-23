@@ -175,6 +175,8 @@
 //               space isolated like "+", a sign-in noted for its space, the
 //               offer under the sign-in field and in the site panel, a moved
 //               tab reopened in its new space's cookies (hune/qa-signin.ts).
+//   space-signin-clear  the sign-in notes and the ignored sites go with
+//               "Clear ... when Hune closes", also after a crash.
 //   newtab-links five pages visited once each, with no bookmark, all show as
 //               recent links (RC2 test, defect G, hune/qa-newtab-page.ts).
 //   space-tint  by day each space colour tints the frame visibly and in its
@@ -602,7 +604,7 @@ import {
   checkSpacesWindows,
   checkSpaceTint,
 } from "./qa-spaces.ts";
-import { checkSpaceSignin } from "./qa-signin.ts";
+import { checkSpaceSignin, checkSpaceSigninClear } from "./qa-signin.ts";
 import { checkSitePanelHttp } from "./qa-site.ts";
 import { checkSiteTools } from "./qa-sitetools.ts";
 import {
@@ -1049,6 +1051,10 @@ async function main(): Promise<void> {
     await go("spaces-locale", (d, f) => checkSpacesLocale(bin, d, f));
     await go("spaces-windows", (d, f) => checkSpacesWindows(bin, d, f));
     await go("space-signin", (d, f) => checkSpaceSignin(bin, d, f));
+    await go(
+      "space-signin-clear",
+      (d, f) => checkSpaceSigninClear(bin, d, f),
+    );
     await go("spaces-switcher", (d, f) => checkSpacesSwitcher(bin, d, f));
     await go("space-tint", (d, f) => checkSpaceTint(bin, d, f));
     await go("layout-menu", (d, f) => checkLayoutMenu(bin, d, f));
