@@ -1279,6 +1279,15 @@ and handles flat, floor +6 MB (history).
    top of Floorp's. Every figure, with versions, runners and run ids:
    `docs/perf/uptime.md`.
 
+6. **What is left against Floorp, and the start** (runs 51209669540,
+   51216010770, 51222749456, 51253855834): Floorp's features cost nothing
+   measurable per wake or navigation; Hune's cost about 17 ms per wake and
+   8 per navigation, mostly `hune-theme`, and buy back 10 ms per tab switch
+   and 8 per Ctrl+T. At a later launch Hune with no feature starts within
+   about 100 ms of Firefox (1107 against 984 ms); any set of features adds
+   about 330 ms, Hune's or Floorp's alike: the loader and what every feature
+   shares. Next: a Gecko profile of a later launch to name it.
+
 Not covered: real sites (ads, video, heavy scripts), days of uptime, a
 visible window (#184: the stutter needs a window, not headless), GPU
 memory. The 8 to 24 hour run on Thomas's PC stays to do (#203), with the
