@@ -5,8 +5,8 @@
 // searched for a word that is on it five times, with "Highlight all" on:
 // the bar stays docked at the bottom of the page, across its width (it
 // never floats over the page); a 30 px field; its options are pills, not
-// checkboxes; the matches are in Hune's dusk, not Firefox's magenta and
-// green. Shots in shots/theme-notices-find-<theme>.png.
+// checkboxes, one that is on filled with the accent; the matches are in
+// Hune's dusk, not Firefox's magenta and green. Shots in shots/theme-notices-find-<theme>.png.
 
 import * as path from "@std/path";
 import {
@@ -31,6 +31,9 @@ export interface FindMeasure {
   fieldHeight: number;
   highlight: string;
   current: string;
+  /** Fill and label of an option that is on. */
+  on: string;
+  onLabel: string;
 }
 
 export const MEASURE_FIND = `
@@ -40,7 +43,11 @@ export const MEASURE_FIND = `
   const r = fb.getBoundingClientRect();
   const field = fb.querySelector(".findbar-textbox");
   const check = fb.querySelector("checkbox .checkbox-check");
+  const option = fb.querySelector("checkbox");
+  option.setAttribute("checked", "true");
   return {
+    on: getComputedStyle(option).backgroundColor,
+    onLabel: getComputedStyle(option.querySelector(".checkbox-label")).color,
     position: getComputedStyle(fb).position,
     bottom: Math.round(box.bottom - r.bottom),
     share: Math.round((r.width / box.width) * 100) / 100,
@@ -54,8 +61,17 @@ export const MEASURE_FIND = `
     current: Services.prefs.getStringPref("ui.textSelectAttentionBackground", ""),
   };`;
 
+/** An option that is on: the accent's fill and its ink (frame.css). */
+export const OPTION_ON = {
+  day: { on: "rgb(31, 26, 23)", onLabel: "rgb(251, 246, 238)" },
+  night: { on: "rgb(243, 234, 223)", onLabel: "rgb(21, 18, 26)" },
+};
+
 /** What is not Hune's in the find bar; empty when it is. */
-export function findFaults(m: FindMeasure): string[] {
+export function findFaults(
+  m: FindMeasure,
+  theme: keyof typeof OPTION_ON,
+): string[] {
   const out: string[] = [];
   if (m.position === "absolute" || m.position === "fixed") {
     out.push(`floats over the page (${m.position}), not docked`);
@@ -76,6 +92,10 @@ export function findFaults(m: FindMeasure): string[] {
   }
   if (m.current.toUpperCase() !== "#E0763A") {
     out.push(`current match in "${m.current || "Firefox's green"}"`);
+  }
+  const want = OPTION_ON[theme];
+  if (m.on !== want.on || m.onLabel !== want.onLabel) {
+    out.push(`option on hardly visible: ${m.onLabel} on ${m.on}`);
   }
   return out;
 }
@@ -147,7 +167,7 @@ export async function checkThemeNotices(
           ));
           continue;
         }
-        const faults = findFaults(m);
+        const faults = findFaults(m, theme);
         d[theme] = { ...m, faults };
         if (faults.length) {
           f.push(finding(

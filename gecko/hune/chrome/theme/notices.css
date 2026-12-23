@@ -36,7 +36,8 @@
   border-radius: var(--r-sm, 8px) !important;
 }
 
-/* The options: pills instead of checkboxes, filled while on. */
+/* The options: pills instead of checkboxes; one that is on is filled with
+ * the accent (ink by day, sand by night). */
 :root[hune-theme] findbar checkbox {
   height: 28px;
   margin: 0 !important;
@@ -53,11 +54,11 @@
 }
 
 :root[hune-theme] findbar checkbox[checked] {
-  background-color: var(--hune-press);
+  background-color: var(--hune-accent);
 }
 
 :root[hune-theme] findbar checkbox[checked] .checkbox-label {
-  color: var(--hune-text) !important;
+  color: var(--hune-on-accent) !important;
 }
 
 :root[hune-theme] findbar .findbar-label {
