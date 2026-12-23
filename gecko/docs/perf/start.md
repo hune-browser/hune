@@ -104,8 +104,18 @@ With 30 restored tabs that each have a site icon (6 rounds), interface ready:
 Firefox: same procedure, another series of 10 rounds the same afternoon.
 
 **The first launch of a profile, and the first one after each update (Gecko
-drops its caches then), is about 60 ms slower**: the scripts are compiled on
-the main thread that once, not off it. Every launch after it gains.
+drops its caches then), is 50 to 60 ms slower**: the scripts are compiled on
+the main thread that once, not off it. Every launch after it gains. This cost
+is accepted: once per update, against every other launch.
+
+Measured after an update, on the same laptop, headless, the released 1.0.4
+against this change rebased on it, alternated, 12 rounds each, interface
+shown, medians and ranges, ms from the process start:
+
+| | 1.0.4 | after | |
+| --- | --- | --- | --- |
+| First launch once the caches are dropped | 1195 (1134-1275) | 1243 (1166-1506) | +48 |
+| Later launch | 880 (827-1025) | 847 (780-1072) | -33 |
 
 QA check `startup-frames`, one relaunch per saved layout, from the window's
 DOMContentLoaded to the first frame that shows the bars (nothing moves

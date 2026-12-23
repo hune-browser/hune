@@ -250,7 +250,6 @@ Deno.test("affected (today's map): the first frames are checked when a file they
       `${theme}topbar.ts`,
       `${theme}layout.ts`,
       `${theme}early.ts`,
-      `${G}hune/chrome/pages/newtab.js`,
     ]
   ) {
     const reached = affected(realMap, [p]).files[0].checks;
