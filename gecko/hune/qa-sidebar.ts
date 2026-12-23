@@ -698,6 +698,13 @@ export async function checkTabMenuContext(
          { detail: JSON.stringify(["Work", "Home"]) }));`,
     );
     await sleep(2500);
+    // On a page that can sleep: "Put to sleep" is not for Hune's own pages.
+    await chrome(
+      m,
+      `gBrowser.selectedTab = [...gBrowser.tabs].find((t) =>
+         t.linkedBrowser.currentURI.spec === "about:robots");`,
+    );
+    await sleep(500);
     const spaces = await tabMenuShown(s);
     d.twoSpaces = spaces;
     if (!has(spaces, "context_MoveTabToOtherWorkspace")) {
