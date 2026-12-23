@@ -97,8 +97,15 @@ export async function checkImportContainers(
   const work = Deno.makeTempDirSync({ prefix: "hune-qa-containers-" });
   const at = (p: string) => `http://${HOST}:${web.port}${p}`;
   /** Opens the storage page in a cookie jar; its token, once it has also
-   *  opened its database, else the steps it went through. */
-  const storage = async (m: M, jar: number, set = "") => {
+   *  opened its database, else the steps it went through. A page served that
+   *  never runs (#49: its content process is slow to start, seen before any
+   *  import too) is opened once more; one that runs and gets stuck is not. */
+  const storage = async (
+    m: M,
+    jar: number,
+    set = "",
+    again = true,
+  ): Promise<string | null> => {
     const from = web.hits.length;
     await visit(
       m,
@@ -108,6 +115,10 @@ export async function checkImportContainers(
       jar,
     );
     const steps = web.hits.slice(from).filter((h) => h.host === HOST);
+    if (again && !steps.some((h) => h.query === "?start")) {
+      d.neverRan = (d.neverRan as number ?? 0) + 1;
+      return await storage(m, jar, set, false);
+    }
     const report = steps.find((h) => h.path === "/report");
     return report && steps.some((h) => h.query === "?idb")
       ? new URLSearchParams(report.query).get("ls")
