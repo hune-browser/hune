@@ -32,6 +32,10 @@ const BETWEEN_MS = 2_000;
 /** A page with a form being filled or an upload is asked again after this. */
 const BUSY_MS = 5 * 60_000;
 const ANSWER_MS = 5_000;
+const TRIM_MS = 30_000;
+
+/** Processes of web pages (each site has its own). */
+const WEB = ["web", "webIsolated", "webCOOP+COEP"];
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -43,7 +47,9 @@ function quiet() {
 const frames = (browser) =>
   (browser.browsingContext?.getAllBrowsingContextsInSubtree() ?? [])
     .map((bc) => bc.currentWindowGlobal)
-    .filter((wg) => wg?.domProcess && wg.remoteType?.startsWith("web"));
+    .filter((wg) =>
+      wg?.domProcess && WEB.includes(wg.remoteType?.split("=")[0])
+    );
 
 const processIds = (browser) =>
   new Set(frames(browser).map((wg) => wg.domProcess.childID));
@@ -77,6 +83,7 @@ export const HuneTabTrim = {
         events: { input: { capture: true, passive: true } },
       },
       allFrames: true,
+      remoteTypes: WEB,
       safeForUntrustedWebProcess: true,
     });
     this.schedule(CHECK_MS);
@@ -196,7 +203,10 @@ export const HuneTabTrim = {
       .find((g) => g.domProcess.childID === p.id);
     const pid = wg.osPid;
     try {
-      const ms = await wg.getActor(ACTOR).sendQuery("Trim");
+      const ms = await Promise.race([
+        wg.getActor(ACTOR).sendQuery("Trim"),
+        wait(TRIM_MS), // a page that hangs never answers
+      ]);
       Services.obs.notifyObservers(
         null,
         DONE_TOPIC,

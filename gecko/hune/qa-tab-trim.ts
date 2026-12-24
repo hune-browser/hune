@@ -48,9 +48,9 @@ window.kept = "still here";
 window.garbage = new WeakRef({ big: new Array(1e6).fill(1) });
 const file = () => new Blob([new Uint8Array(${UPLOAD_BYTES})]);
 const send = (to) => fetch(to, { method: "POST", body: file() });
-if (document.title === "upload") send("/upload");
+if (document.title === "upload") send("/send");
 if (document.title === "worker") {
-  const run = (bytes) => fetch(origin + "/upload-worker",
+  const run = (bytes) => fetch(origin + "/send-worker",
     { method: "POST", body: new Uint8Array(bytes) });
   const src = "const origin = " + JSON.stringify(location.origin) +
     ";(" + run + ")(${UPLOAD_BYTES})";
@@ -98,18 +98,18 @@ export async function checkTabTrim(
   let release = () => {};
   const held = new Promise<void>((r) => release = r);
   let workerBytes = -1;
-  const server = Deno.serve(
+  const server: Deno.HttpServer<Deno.NetAddr> = Deno.serve(
     { hostname: "127.0.0.1", port: 0, onListen() {} },
-    async (req) => {
+    async (req): Promise<Response> => {
       const url = new URL(req.url);
-      if (url.pathname.startsWith("/upload")) {
+      if (url.pathname.startsWith("/send")) {
         // Read slowly to the end of the check: the body stays on its way.
         let bytes = 0;
         for await (const chunk of req.body!) {
           bytes += chunk.length;
           if (bytes > 200_000) await held;
         }
-        if (url.pathname === "/upload-worker") workerBytes = bytes;
+        if (url.pathname === "/send-worker") workerBytes = bytes;
         return new Response("ok");
       }
       if (url.pathname === "/download") {
@@ -138,7 +138,8 @@ export async function checkTabTrim(
       "hune.onboarding.shown": true,
       "hune.memory.idleReclaim": '{"enabled":false}',
       "media.navigator.streams.fake": true,
-      "media.navigator.permission.disabled": true,
+      "media.navigator.permission.fake": true,
+      "permissions.default.camera": 1,
       [AFTER_PREF]: 0,
     },
   });

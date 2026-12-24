@@ -19,6 +19,7 @@ turning it off is not considered.
 | `browser.tabs.min_inactive_duration_before_unload` | `600000` | `1800000` (30 min), then the Settings delay | A tab is a candidate only after this long without use. Firefox's `TabUnloader` reads it once, when its module loads (`kMinInactiveDurationInMs`), so Firefox's low-memory unloader keeps this delay (30 minutes) whatever the Settings delay says, and turning sleeping off does not turn it off. Hune's own sleep (`hune.tabs.autoUnload`) follows the Settings delay, capped at 35791 minutes. Hune writes nothing to this pref (whether the unloader's module loads before a write is not certain); making it follow the setting (wrapping `unloadTabAsync`) is a separate issue, and Settings says what Hune does under the delay. | Same module. |
 | `hune.tabs.autoUnload` | off | on, 30 min | Floorp's timer, one rule: a tab unused for the delay (30 min) is discarded, and never before; there is no memory rule (removed in 1.0.3, #259: memory cannot be read reliably per PC), and each sleep logs `[TabAutoUnload] sleep: age=<s> rule=delay`. Never the tab in front, a pinned tab, a tab with sound, a call or picture-in-picture, or a site on the "never sleep" list (the rest is Firefox's own `TabUnloader` rules; pinned tabs and listed sites are `undiscardable`, so Firefox's low-memory unloader skips them too). Before 2026-12-07 the delay only applied above the threshold. Uses `gBrowser.discardBrowser`, which keeps history, scroll position and form data through session restore. | `browser-features/chrome/common/tab-auto-unload/` |
 | `hune.memory.idleReclaim` | off | on | After 5 min of user idle and above 600 MB, asks Gecko to minimise memory (GC, CC, heap trim). | `browser-features/chrome/common/idle-memory-reclaim/` |
+| `hune.memory.tabTrimAfterSec` | none | `300` | A tab left for 5 minutes gives back, once, the memory it can do without, and stays loaded ("Tabs left awake" below). 0 turns it off. | `hune/chrome/modules/HuneTabTrim.sys.mjs`; measured. |
 | `browser.sessionstore.restore_on_demand` | `true` | `true` | At start, only the selected tab loads; others load when clicked. | Firefox session restore docs. |
 | `browser.sessionstore.restore_pinned_tabs_on_demand` | `false` | `true` | Same for pinned tabs. | Same. |
 | `browser.sessionstore.restore_tabs_lazily` | `true` | `true` | Restored tabs have no browser until shown. | Same. |
@@ -518,10 +519,8 @@ still reads the next page.
 
 1. **Trim tabs left awake**, about 85 MB for 10 pages (measured: 1053 to 967
    MB of page processes when each background process is told once to give
-   its memory back; the way back to the tab is as fast, 13 ms). To do after
-   a few minutes in the background, once, never on a tab with sound, a call
-   or a form being filled; to check first: scripts slower just after coming
-   back.
+   its memory back; the way back to the tab is as fast, 13 ms). Done:
+   "Tabs left awake" below.
 2. **Idle reclaim sooner** (5 min away and 600 MB today). A minimisation
    brings 745 to 469 MB here, of which 179 is the runner's software drawing
    and 58 the spares: about 40 MB on a PC beyond the spares. The spares are
@@ -550,6 +549,43 @@ revocation lists (19 MB, security), site isolation.
   to 281 MB asleep, Firefox's 274 to 348. Totals are not compared: once
   every tab has been shown, the Firefox of the runner had no process left
   for its awake tab (cause unknown), about 65 MB missing.
+
+## Tabs left awake (2026-12-24, issue #374)
+
+Between the moment a tab is left and the moment it sleeps (30 minutes), its
+page keeps memory it no longer needs: script garbage, compiled code, caches,
+freed pages of the allocator. Once a tab has been left for 5 minutes
+(`hune.memory.tabTrimAfterSec`), Hune asks its process to give that back,
+once, with about:memory's "Minimize memory usage" for that process alone. The
+page stays loaded and keeps running; nothing on it changes.
+
+`hune/chrome/modules/HuneTabTrim.sys.mjs` (one for the whole browser, a look
+at the tabs every 30 s, 0.2 ms for 9 tabs) decides by process, because sites
+share them: one tab to leave alone keeps every process it uses, its frames'
+included. The rules are in `HuneTabTrimCore.mjs`. Left alone:
+
+- a tab on screen: selected in any window, the other pane of a split view, and
+  any page outside the tabs (a peek, a panel);
+- a tab with sound or picture-in-picture, using the camera, the microphone or
+  the screen, or in a call (Firefox's own rules for unloading a tab);
+- a pinned tab, a tab or folder marked "Never sleep", a site on the never-sleep
+  list;
+- a tab still loading, one where the user changed a field that still holds
+  something, and one whose document is sending a body (a file, a form). The page
+  side (`HuneTabTrimChild.sys.mjs`) answers busy or not, never what was typed;
+  it is asked again 5 minutes later.
+
+When: one process at a time with 2 s between two, only when there was no key,
+click, wheel or mouse move for 3 s, and never while a download runs. Once: a
+process gives back again only after one of its tabs was used again.
+
+Not seen: a file sent from a page's worker. Giving memory back does not stop it
+(QA `tab-trim` checks that it arrives whole). Like the idle reclaim, it drops
+the past console messages of the page, which matter only if the developer tools
+are opened later. A `beforeunload` handler is not taken as unsaved work: six
+of the ten pages below have one all the time.
+
+Method and results: `hune/tab-trim-bench.ts` (`hune-bench.yml`, `mode = trim`).
 
 ## Package size
 

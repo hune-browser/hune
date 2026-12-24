@@ -29,9 +29,9 @@ on:
         type: string
         default: ""
       mode:
-        description: "bench: Hune against the others. measure: start and sleeping-tab memory by process, with and without extensions (issue 270). aged: aged profiles (issue 203). endurance: long uptime (issue 203)."
+        description: "bench: Hune against the others. measure: start and sleeping-tab memory by process, with and without extensions (issue 270). aged: aged profiles (issue 203). endurance: long uptime (issue 203). trim: tabs left awake, hune_run_b against hune_run (issue 374)."
         type: choice
-        options: [bench, measure, aged, endurance]
+        options: [bench, measure, aged, endurance, trim]
         default: bench
       minutes:
         description: "With endurance: minutes per browser"
@@ -325,6 +325,78 @@ jobs:
         with:
           name: hune-measure
           path: gecko/_dist/measure/
+          if-no-files-found: warn
+
+  # Tabs left awake (issue #374): the build without the change (hune_run_b)
+  # and the build with it (hune_run), in turn, two rounds on each of three
+  # runners. Dispatch with mode = trim; endurance_args goes to
+  # tab-trim-bench.ts. Method and results: gecko/docs/light.md, "Tabs left
+  # awake".
+  trim:
+    if: ${{ inputs.mode == 'trim' }}
+    runs-on: windows-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [1, 2, 3]
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: gecko
+    env:
+      HUNE_RUN: ${{ inputs.hune_run }}
+      HUNE_RUN_B: ${{ inputs.hune_run_b }}
+      TRIM_ARGS: ${{ inputs.endurance_args }}
+      BENCH: C:\bench
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Keep line endings as committed
+        working-directory: .
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: gecko
+          persist-credentials: false
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+
+      - name: Install dependencies
+        run: deno install
+
+      - name: Get both builds and uBlock Origin
+        run: |
+          foreach ($b in @(@('after', $env:HUNE_RUN), @('before', $env:HUNE_RUN_B))) {
+            gh run download $b[1] -R ${{ github.repository }} -p '*portable*' -D "$env:BENCH\dl\$($b[0])"
+            $zip = Get-ChildItem "$env:BENCH\dl\$($b[0])" -Recurse -File -Filter *portable*.zip | Select-Object -First 1
+            Expand-Archive $zip.FullName "$env:BENCH\$($b[0])"
+            $exe = Get-ChildItem "$env:BENCH\$($b[0])" -Recurse -Filter hune.exe | Select-Object -First 1
+            if (-not $exe) { throw "hune.exe not in $($zip.Name)" }
+            "$($b[0].ToUpper())_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+          }
+          # Signed by addons.mozilla.org, checked by the browser when installed.
+          Invoke-WebRequest "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi" -OutFile "$env:BENCH\ublock.xpi"
+
+      - name: Measure
+        run: |
+          $more = @($env:TRIM_ARGS -split ' ' | Where-Object { $_ })
+          deno run -A hune/tab-trim-bench.ts @more --exe "before=$env:BEFORE_EXE,after=$env:AFTER_EXE" --xpi "$env:BENCH\ublock.xpi" --rounds 2 --headed --out _dist/tab-trim
+          if ($LASTEXITCODE) { throw "tab-trim-bench.ts exit $LASTEXITCODE" }
+
+      - name: Summary
+        if: ${{ always() }}
+        run: |
+          "## Tabs left awake, run $env:HUNE_RUN_B (before) and run $env:HUNE_RUN (after), GitHub Windows runner ${{ matrix.runner }}" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          if (Test-Path _dist/tab-trim/results.md) { Get-Content _dist/tab-trim/results.md | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY }
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: hune-tab-trim-${{ matrix.runner }}
+          path: gecko/_dist/tab-trim/
           if-no-files-found: warn
 
   # Aged profiles (issue #203): the same browser on synthetic profiles of
