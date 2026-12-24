@@ -55,6 +55,10 @@ export interface SpacesRead {
     checked: number;
     keys: string[];
     picked: boolean;
+    /** Spaces whose label no longer draws its text (a sheet's ::before). */
+    erased: number;
+    /** What could still pop over the open menu (#371). */
+    tips: string[];
   };
   /** Whether a stack of spaces exists by the space bar (10-4, dropped). */
   stack: boolean;
@@ -93,6 +97,12 @@ export function spacesFaults(x: SpacesRead): string[] {
     out.push(`the spaces' keys are ${m.keys.join(",")}`);
   }
   if (!m.picked) out.push("a space picked in the menu is not opened");
+  if (m.erased) {
+    out.push(`${m.erased} spaces' names are not drawn in the menu`);
+  }
+  if (m.tips.length) {
+    out.push(`a tooltip can cover the open menu: ${m.tips.join(", ")}`);
+  }
   if (x.stack) out.push("a stack of spaces is drawn by the space bar");
   return out;
 }
@@ -147,12 +157,19 @@ const READ_SPACES = `
     const firstOther = items.find((i) => i.localName === "menuitem" && !i.classList.contains("hune-spaces-pick"));
     const target = picks.find((p) => p.getAttribute("checked") !== "true");
     const wantId = target?.getAttribute("data-space");
+    // Firefox draws the label's text in its ::before (content: attr(value)).
+    const erased = picks.filter((p) => { const l = p.querySelector(".menu-text"); return !l || getComputedStyle(l, "::before").content === '""'; }).length;
+    const tips = [name, document.querySelector("#hune-spaces .hune-spaces-add")].map((b) => b.getAttribute("title") ?? "").filter(Boolean);
+    const dot = document.querySelector("#hune-spaces .hune-spaces-dot");
+    dot.setAttribute("data-tip-shown", "");
+    if (getComputedStyle(dot.querySelector(".hune-spaces-tip")).display !== "none") tips.push("a dot's name");
+    dot.removeAttribute("data-tip-shown");
     target?.doCommand();
     menu.hidePopup();
     await wait(600);
     const m = { first: firstOther?.id ?? "", picks: picks.length,
       checked: picks.filter((p) => p.getAttribute("checked") === "true").length,
-      keys: picks.map((p) => p.getAttribute("acceltext") ?? ""), picked: !!wantId && f.getSelectedWorkspaceID() === wantId };
+      keys: picks.map((p) => p.getAttribute("acceltext") ?? ""), picked: !!wantId && f.getSelectedWorkspaceID() === wantId, erased, tips };
     const stack = !!document.getElementById("hune-spaces-tray");
     return { expanded, flash, flashLater, wheel, menu: m, stack };
   })();`;

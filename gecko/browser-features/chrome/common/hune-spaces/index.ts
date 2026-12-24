@@ -629,6 +629,16 @@ export default class HuneSpaces extends NoraComponentBase {
         }));
       },
     );
+    // #371: the titles of the bar would pop over the open menu and hide its
+    // last entry: taken off while it is open.
+    const menuOpen = (e: Event, open: boolean) => {
+      if (e.target !== menu.popup) return;
+      root.toggleAttribute("hune-menu-open", open);
+      name.title = open ? "" : spaces().find((s) => s.selected)?.name ?? "";
+      add.title = open ? "" : tr("New space");
+    };
+    menu.popup.addEventListener("popupshowing", (e) => menuOpen(e, true));
+    menu.popup.addEventListener("popuphidden", (e) => menuOpen(e, false));
     // A click on the name: the space's menu, above the name (#57). In the
     // icons-only column with more than one space (RC13, B6), the mark turns
     // into an arrow on hover, in the same place: a click goes to the next
@@ -774,7 +784,9 @@ export default class HuneSpaces extends NoraComponentBase {
         arrow.firstElementChild?.setAttribute("d", "M9 6l6 6-6 6");
         arrow.classList.add("hune-spaces-arrow");
         name.replaceChildren(mark, arrow, label);
-        name.title = current?.name ?? "";
+        if (!root.hasAttribute("hune-menu-open")) {
+          name.title = current?.name ?? "";
+        }
         // The dots and the name share one row: sidebar.css hides the name
         // (kept in the tooltip) when this many dots leave it under 8 letters.
         root.dataset.count = String(Math.min(list.length, 9));
