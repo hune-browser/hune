@@ -115,17 +115,61 @@ the load is caught in flight.
 
 ## Tried and dropped
 
-- **Lepton's sheets out of the script** (2.1 MB of text, for dev builds
-  only). It is not what delays the texts: they come after the first frame with
-  it as without it. But the theme then starts before Firefox gives a new
-  window its sidebar: the window shows a 27 px strip, then jumps (19 windows
-  of 20). Once in place, that window gains little: 3 ms in one bench of 9
-  rounds, 26 in one of 12, and nothing once it waits for its sidebar. Left as
-  it is on `main`.
 - Floorp's texts in one language instead of 30, and Places asked earlier
   whether the bookmarks bar has bookmarks: no measurable gain.
 - Every window waiting for the font: the interface shows later, and the texts
   no sooner.
+
+## Small tries, 25 December 2026
+
+One rule, written before the measures: kept if a start is 15 ms sooner at least,
+in 8 rounds of 10. Two changes pass it.
+
+- **The bars' fonts are loaded once.** The face fetched as the window opens
+  (`early.ts`) was in Gecko's font cache when the theme began, but the theme's
+  own face did not find it there and read the file again: 70 to 120 ms during
+  which the window was ready but for its fonts. Gecko's cache tells a width
+  written from one left out, and a face made by a script always has one:
+  `font-stretch: normal` in `theme/frame.css` and `theme/tokens.css` makes them
+  the same font (`first_paint_test.ts`).
+- **Lepton's sheets are no longer text in the script** of a release build: 2.1 MB
+  that only a dev build reads. A new window then waits for the sidebar Firefox
+  gives it in its delayed start; without that wait it showed a 27 px strip, then
+  jumped (19 windows of 20). `startup-frames` now asks it of every new window.
+
+Three CI runners, 10 rounds each, a round being the median of 3 launches; every
+build is `main` with that change alone
+([51681777711](https://github.com/hune-browser/hune/actions/runs/51681777711)).
+ms, median of the differences with `main`, rounds sooner:
+
+| | the same build again | fonts once | fonts once, bookmarks asked sooner | Lepton's text | palette on demand | the four |
+| --- | --- | --- | --- | --- | --- | --- |
+| Later launch: shown (743 on `main`) | -15, 18 of 30 | **-48, 24 of 30** | -37, 27 of 30 | **-25, 24 of 30** | -17, 22 of 30 | -51, 26 of 30 |
+| of which from the theme's start (128) | -6, 22 | -43, 29 | -44, 30 | +1, 12 | -2, 17 | -43, 30 |
+| Later launch: session restored (619) | -5, 17 | -5, 18 | -4, 17 | -26, 26 | -10, 22 | -13, 20 |
+| Later launch: document loaded (375) | -3, 17 | -4, 16 | +4, 13 | -19, 23 | -11, 20 | -17, 20 |
+| New window: shown (402) | -2, 16 | -9, 16 | -4, 16 | **+8, 12** | -26, 21 | -16, 19 |
+| New window: in place (403) | -4, 17 | -9, 17 | -4, 16 | **+6, 12** | -27, 25 | -16, 20 |
+
+The four together, one runner, 8 rounds: bookmarks bar always on, shown 67 ms
+sooner (7 of 8); first launch, shown 78 sooner (5 of 8), but **session restored
+192 ms later in 8 of 8**. That is the bookmarks asked sooner, taken out: on a PC,
+8 rounds, first launch, session restored +56 ms with it (later in 8 of 8), +16
+without (later in 5 of 8, within the noise), shown 62 ms sooner (5 of 8). The two
+kept changes were measured together there only, not on CI.
+
+Tried and dropped the same day:
+
+| Idea | Later launch: shown | Why not |
+| --- | --- | --- |
+| Hune's words in one language instead of 12 (the most it can give: none loaded) | +30, sooner in 7 of 20 | nothing to gain |
+| Floorp's dialog page not loaded with the window (the most it can give) | -17, 13 of 20 | under the rule |
+| The bookmarks bar's bookmarks asked for as the theme loads | nothing more than the fonts alone | first launch: session restored later |
+| The command palette loaded at its first use | -17, 22 of 30 | under the rule, and 70 to 90 ms at the first F2 of a window; a new window gains 27 ms in 25 of 30: worth taking up again |
+
+The two "most it can give" lines are from a first bench of 20 rounds of one
+launch, whose noise was large (two copies of one build: +1 ms, 10 of 20)
+([51675137822](https://github.com/hune-browser/hune/actions/runs/51675137822)).
 
 ## Left
 

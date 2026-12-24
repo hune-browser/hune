@@ -512,6 +512,10 @@ still reads the next page.
 | `memory.phc.enabled` = `false` (a crash detector whose reports Hune never sends) | 795 against 805 MB asleep, inside the spread |
 | `dom.memory.memory_pressure_on_background` = 1 (free pages given back when a tab is left) | 795 against 805 MB asleep, 1845 against 1849 awake: nothing |
 | The same = 2 (a full collection each time a tab is left) | 1672 against 1849 MB awake, but at every tab switch, on the page just left: going back at once would wait for it |
+| 18 of the 27 feeds of Firefox's new tab page off (widgets, ads, wallpapers, messages; not the top sites) | main process 284 against 287 MB asleep, 264 against 265 to 266 minimised (4 rounds, [51675137822](https://github.com/hune-browser/hune/actions/runs/51675137822)) |
+| Firefox's message router not started | 286 against 287 MB asleep, 264 against 265 to 266 minimised (same run) |
+| Floorp's dialog page not loaded with the window | 289 against 287 MB asleep: nothing (same run) |
+| Idle reclaim after 2 minutes away instead of 5 | 1601 against 1871 MB from the 150th to the 300th second (1090 to 970 for the pages, the rest mostly the runner's software drawing and the spares), 1606 against 1638 after; the way back to a tab as fast (12 ms against 11 to 12). But one reclaim blocks the window for 160 to 200 ms, and the page on screen loses one or two frames (longest gap 32 to 69 ms against 32 to 33, 12 reclaims, [51681777711](https://github.com/hune-browser/hune/actions/runs/51681777711)): at 2 minutes it would fall on people who read or watch a short video, for memory nobody asks for in those 3 minutes |
 | Not starting Firefox's new tab feeds | 5 to 10 MB in the main process after a minimisation (Hune 1.0.1's package with that start edited out, two sessions each, a new profile, headless, on a PC in use; not measured on the runner); also keeps Firefox's message router from starting: to do on its own, with its own checks |
 
 ### Next cuts, by estimated gain
@@ -526,10 +530,11 @@ still reads the next page.
    brings 745 to 469 MB here, of which 179 is the runner's software drawing
    and 58 the spares: about 40 MB on a PC beyond the spares. The spares are
    then missing for the first wake.
-3. **Firefox's new tab feeds**: 5 to 10 MB by that rough measure, and work
-   at every start.
-4. **Lepton's sheets kept as text**: 3.7 MB (#357).
-5. **Floorp's dialog page** loaded with every window: 1 MB per window.
+3. ~~Firefox's new tab feeds~~: 1 to 3 MB for the ones nothing reads ("Tried
+   and dropped" above).
+4. ~~Lepton's sheets kept as text~~: done in 1.0.5 for the start
+   (`docs/perf/start.md`), 3 to 4 MB less in the main process.
+5. ~~Floorp's dialog page loaded with every window~~: nothing measurable.
 
 Not proposed: fewer spare processes (58 MB, slower wakes, #203), the
 revocation lists (19 MB, security), site isolation.
