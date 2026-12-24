@@ -55,6 +55,13 @@ Deno.test("built-in pages (#412): every page a user can meet has Hune's colours"
   }
 });
 
+Deno.test("about:pdf (#420): the PDF editor card is dismissed from the start", () => {
+  const prefs = Deno.readTextFileSync(
+    new URL("./prefs/hune.js", import.meta.url),
+  );
+  assert(prefs.includes('pref("browser.aboutpdf.promo.dismissed", true);'));
+});
+
 // Firefox's look as Hune 1.0.3 shows it, written by hand: the block in the
 // middle of the page, Hune's mark not drawn (a data: mask the page's policy
 // refuses), the retry button on the right.
