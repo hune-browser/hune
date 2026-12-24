@@ -62,6 +62,10 @@ export const EXPECTED_HOSTS: Array<[RegExp, string]> = [
   [/^push\.services\.mozilla\.com$/, "web push"],
   [/^aus5\.mozilla\.org$/, "media plugin list"],
   [/^ciscobinary\.openh264\.org$/, "OpenH264"],
+  [
+    /^(easylist\.to|ublockorigin\.github\.io)$/,
+    "the lists of Hune's blocker (#407)",
+  ],
   // uBlock Origin is no longer installed at first start (it is offered in
   // the welcome tour, which an idle run never ends), so neither AMO's
   // download nor its filter lists belong here.
@@ -429,6 +433,9 @@ async function startOnce(
   const prefs = {
     "hune.ui.reduceTransparency": "off",
     "ui.prefersReducedMotion": 0,
+    // Hune's blocker is on, without lists: hundreds of starts must not each
+    // download them (hune/qa-blocker.ts serves its own).
+    "hune.blocker.sources": "https://lists.invalid/none.txt",
     ...opts.prefs,
   };
   for (const [k, v] of Object.entries(prefs)) {

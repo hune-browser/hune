@@ -603,10 +603,27 @@ export default class HuneTools extends NoraComponentBase {
       }
     };
 
+    /** Hune's own blocker is at work: what is stopped is not only trackers. */
+    const huneBlocks = () => {
+      try {
+        const { HuneBlocker } = ChromeUtils.importESModule(
+          "resource://hune-modules/HuneBlocker.sys.mjs",
+        ) as { HuneBlocker: { state(): string } };
+        return HuneBlocker.state() === "on";
+      } catch (_) {
+        return false;
+      }
+    };
+
     const trackersText = (n: number) =>
-      `${n.toLocaleString(doc.documentElement.lang || "en")} ${
-        trCount(n, "tracker blocked", "trackers blocked")
-      }`;
+      huneBlocks()
+        ? tr("Blocked: {n}").replace(
+          "{n}",
+          n.toLocaleString(doc.documentElement.lang || "en"),
+        )
+        : `${n.toLocaleString(doc.documentElement.lang || "en")} ${
+          trCount(n, "tracker blocked", "trackers blocked")
+        }`;
 
     const drawTiles = () => {
       const uri = win.gBrowser.currentURI;
@@ -794,12 +811,15 @@ export default class HuneTools extends NoraComponentBase {
       // Tracking protection: Firefox's site exception, as its own switch.
       const list = allowList();
       const on = protectionOn();
+      const protName = tr(
+        huneBlocks() ? "Ads and trackers" : "Tracking protection",
+      );
       const prot = row(
         "hune-tools-protection",
-        tr("Tracking protection"),
+        protName,
         on ? trackersText(trackers()) : tr("Protection off"),
       );
-      const protSwitch = toggle(on, tr("Tracking protection"), (next) => {
+      const protSwitch = toggle(on, protName, (next) => {
         if (next) list.remove(b);
         else list.add(b);
         panel.hidePopup();

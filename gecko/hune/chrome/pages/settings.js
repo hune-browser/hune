@@ -1056,8 +1056,15 @@
             },
             {
               kind: "custom",
+              label: "Block ads and trackers",
+              hint: "Built into Hune. Stops requests to the ad and tracking servers of public lists, and hides the frames they leave. Ads in YouTube videos, and ads a site serves itself, can still show.",
+              render: renderBlocker,
+              keywords: "ads adblock blocker trackers easylist",
+            },
+            {
+              kind: "custom",
               label: "Block ads (uBlock Origin)",
-              hint: "On downloads it from addons.mozilla.org. Off lets ads through on every site.",
+              hint: "Also blocks ads in YouTube videos, and more on each page. On downloads it from addons.mozilla.org.",
               render: renderUblock,
               keywords: "ublock ads adblock blocker",
             },
@@ -1512,6 +1519,43 @@
   }
 
   // --- custom rows ------------------------------------------------------------
+  /** Hune's own blocker on or off (HuneBlocker.sys.mjs), and its lists. */
+  function renderBlocker(box) {
+    const sw = document.createElement("button");
+    sw.className = "toggle";
+    sw.setAttribute("role", "switch");
+    sw.setAttribute("aria-label", t("Block ads and trackers"));
+    const state = document.createElement("span");
+    state.className = "state";
+    box.append(state, sw);
+    const { HuneBlocker } = ChromeUtils.importESModule(
+      "resource://hune-modules/HuneBlocker.sys.mjs",
+    );
+    const refresh = () => {
+      const now = HuneBlocker.state();
+      sw.setAttribute("aria-checked", String(now !== "off"));
+      state.textContent = now === "loading"
+        ? t("Getting the lists…")
+        : now === "failed"
+        ? t("The lists could not be loaded. Hune tries again by itself.")
+        : now === "ublock"
+        ? t("uBlock Origin does it now")
+        : "";
+    };
+    sw.addEventListener("click", () =>
+      Services.prefs.setBoolPref(
+        "hune.blocker.enabled",
+        sw.getAttribute("aria-checked") !== "true",
+      ));
+    Services.obs.addObserver(refresh, "hune-blocker-changed");
+    Services.prefs.addObserver("hune.blocker.enabled", refresh);
+    addEventListener("unload", () => {
+      Services.obs.removeObserver(refresh, "hune-blocker-changed");
+      Services.prefs.removeObserver("hune.blocker.enabled", refresh);
+    });
+    refresh();
+  }
+
   /**
    * uBlock Origin on or off (HuneAdblock.sys.mjs): on installs it from
    * addons.mozilla.org when missing, off disables it.

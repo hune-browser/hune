@@ -195,6 +195,15 @@ globalThis.HuneLocales.hi = {
   "Add to Split View": "स्प्लिट व्यू में जोड़ें",
   "Asleep": "स्लीप में",
   "Block ads (uBlock Origin)": "विज्ञापन ब्लॉक करें (uBlock Origin)",
+  "Block ads and trackers": "विज्ञापन और ट्रैकर ब्लॉक करें",
+  "Built into Hune. Stops requests to the ad and tracking servers of public lists, and hides the frames they leave. Ads in YouTube videos, and ads a site serves itself, can still show.": "Hune में पहले से मौजूद। सार्वजनिक सूचियों के विज्ञापन और ट्रैकिंग सर्वरों को जाने वाले अनुरोध रोकता है और उनके छोड़े खाली फ़्रेम छिपाता है। YouTube वीडियो के विज्ञापन और साइट के अपने विज्ञापन फिर भी दिख सकते हैं।",
+  "Also blocks ads in YouTube videos, and more on each page. On downloads it from addons.mozilla.org.": "YouTube वीडियो के विज्ञापन और हर पेज पर ज़्यादा विज्ञापन भी ब्लॉक करता है। चालू करने पर यह addons.mozilla.org से डाउनलोड होता है।",
+  "Getting the lists…": "सूचियाँ लाई जा रही हैं…",
+  "The lists could not be loaded. Hune tries again by itself.": "सूचियाँ लोड नहीं हो सकीं। Hune अपने आप फिर कोशिश करेगा।",
+  "uBlock Origin does it now": "अभी यह काम uBlock Origin कर रहा है",
+  "Built into Hune. Ads in YouTube videos can still show.": "Hune में पहले से मौजूद। YouTube वीडियो के विज्ञापन फिर भी दिख सकते हैं।",
+  "Add uBlock Origin": "uBlock Origin जोड़ें",
+  "A free extension that also blocks ads in YouTube videos. It comes from the official catalogue, and you can remove it in Extensions.": "मुफ़्त एक्सटेंशन, जो YouTube वीडियो के विज्ञापन भी ब्लॉक करता है। यह आधिकारिक कैटलॉग से आता है और आप इसे एक्सटेंशन में हटा सकते हैं।",
   "Bookmark Link…": "लिंक बुकमार्क करें…",
   "Bookmark Tab": "टैब बुकमार्क करें",
   "Built in": "अंतर्निहित",
@@ -468,8 +477,6 @@ globalThis.HuneLocales.hi = {
     "इंस्टॉल हो रहा है…",
   "Could not install. Check the connection and try again.":
     "इंस्टॉल नहीं हो सका। कनेक्शन जाँचें और फिर से कोशिश करें।",
-  "On downloads it from addons.mozilla.org. Off lets ads through on every site.":
-    "चालू करने पर addons.mozilla.org से डाउनलोड होता है। बंद करने पर हर साइट पर विज्ञापन दिखते हैं।",
   "uBlock Origin is turned on or off in Privacy & security.":
     "uBlock Origin को गोपनीयता और सुरक्षा में चालू या बंद करें।",
 
@@ -553,7 +560,6 @@ globalThis.HuneLocales.hi = {
   ", on this computer. Hune sends them nowhere.": ", इस कंप्यूटर पर ही। Hune इन्हें कहीं नहीं भेजता।",
   "1 extension": "1 एक्सटेंशन",
   "1 saved password": "1 सहेजा गया पासवर्ड",
-  "A free extension, installed from the official catalogue. It will show in Extensions, and you can remove it.": "आधिकारिक कैटलॉग से इंस्टॉल किया गया मुफ़्त एक्सटेंशन। यह एक्सटेंशन में दिखेगा और आप इसे हटा सकते हैं।",
   "A playing video continues in a small window above the pages. Off: changing tab leaves the video alone.": "चल रहा वीडियो पेजों के ऊपर एक छोटी विंडो में चलता रहता है। बंद: टैब बदलने पर वीडियो नहीं छेड़ा जाता।",
   "A sleeping tab keeps its place and gives back almost all of its memory.": "स्लीप में गया टैब अपनी जगह रखता है और लगभग पूरी मेमोरी लौटा देता है।",
   "About Hune": "Hune के बारे में",
@@ -583,7 +589,6 @@ globalThis.HuneLocales.hi = {
   "Autoscroll (middle click)": "ऑटोस्क्रॉल (मध्य क्लिक)",
   "B": "B",
   "Background": "पृष्ठभूमि",
-  "Block ads with uBlock Origin": "uBlock Origin से विज्ञापन ब्लॉक करें",
   "Block pop-up windows": "पॉप-अप विंडो ब्लॉक करें",
   "Blocked: parental controls do not allow this download": "अवरुद्ध: अभिभावक नियंत्रण इस डाउनलोड की अनुमति नहीं देते",
   "Blocked: this file is known to be dangerous": "अवरुद्ध: यह फ़ाइल खतरनाक मानी जाती है",

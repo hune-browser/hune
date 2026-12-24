@@ -80,6 +80,10 @@ function setNative(build) {
   defaults.setCharPref(NATIVE + "engines", "test_block");
   defaults.setCharPref(NATIVE + "engines.pbmode", "test_block");
   defaults.setBoolPref(NATIVE + "enabled", true);
+  // The thread requests are looked up on: not started yet at launch.
+  Cc["@mozilla.org/url-classifier/dbservice;1"].getService(
+    Ci.nsIUrlClassifierDBService,
+  );
   // Wakes the service, which reads the lists when their address changes.
   Cc["@mozilla.org/content-classifier-service;1"].getService(
     Ci.nsIContentClassifierService,
@@ -335,12 +339,8 @@ async function update(force) {
   } else if (await use(build)) {
     Services.prefs.setIntPref(BUILD, build);
     setActor(!withUblock());
-    failed = false;
     console.log(TAG, "lists", build, JSON.stringify(counts));
-  } else {
-    failed = true;
-    if (last) await use(last);
-  }
+  } else if (last) await use(last);
   await clean(Services.prefs.getIntPref(BUILD, 0));
   return errors.length === 0;
 }
@@ -352,6 +352,7 @@ function check(force) {
     return false;
   }).then((ok) => {
     updating = null;
+    failed = !Services.prefs.getIntPref(BUILD, 0);
     lazy.clearTimeout(timer);
     timer = lazy.setTimeout(() => enabled() && check(), ok ? CHECK_MS : RETRY_MS);
     Services.obs.notifyObservers(null, "hune-blocker-changed");

@@ -53,7 +53,7 @@ const perVariant = <T>() =>
   >;
 
 // A real ad host of the lists, resolved to this machine.
-const AD = "1-1ads.com";
+const AD = "adnxs.com";
 let hits: { host: string; path: string; t: number }[] = [];
 const server = Deno.serve(
   { hostname: "127.0.0.1", port: http, onListen() {} },
@@ -228,7 +228,7 @@ if (modes.includes("start")) {
       boxShown: unknown;
     }[]
   > = perVariant();
-  for (let r = 0; r < rounds + 2; r++) {
+  for (let r = 0; r < rounds; r++) {
     for (const v of order(r)) {
       hits = [];
       const b = await start(
@@ -489,78 +489,100 @@ if (modes.includes("sites")) {
 }
 
 // --------------------------------------------------------------- YouTube
+/** Seconds of ad in the first 25 s of the video now open. */
+async function watch(b: B) {
+  const s: { ad: boolean; t: number; err: string }[] = [];
+  for (let i = 0; i < 25; i++) {
+    s.push(
+      await b.m.executeScript(
+        `const p = document.querySelector("#movie_player"); const v = document.querySelector("video");
+         if (v && v.paused && !p?.classList.contains("ad-showing")) v.play().catch(() => 0);
+         return { ad: !!p?.classList.contains("ad-showing"), t: v ? Math.round(v.currentTime) : -1, err: (document.querySelector(".ytp-error, yt-playability-error-supported-renderers, ytd-enforcement-message-view-model")?.innerText || "").slice(0, 140) };`,
+      ) as { ad: boolean; t: number; err: string },
+    );
+    await sleep(1000);
+  }
+  return {
+    secondsOfAd: s.filter((x) => x.ad).length,
+    videoAt: s.filter((x) => !x.ad).at(-1)?.t ?? null,
+    adSlots: await b.m.executeScript(
+      `return [...document.querySelectorAll("ytd-ad-slot-renderer, #player-ads, ytd-companion-slot-renderer, #masthead-ad")].filter((e) => e.offsetWidth * e.offsetHeight > 5000).length;`,
+    ),
+    message: s.at(-1)!.err,
+  };
+}
+const VIDEOS = arg(
+  "--videos",
+  "9bZkp7q19f0,kJQP7kiw5Fk,JGwWNGJdvx8,RgKAFK5djSk",
+).split(",");
+/** Refuses YouTube's cookies: the page asks once per profile. */
+async function refuse(b: B) {
+  const c = await b.m.executeScript(
+    `if (!location.host.startsWith("consent.")) return location.host;
+     const b = [...document.querySelectorAll("button")].find((b) => /reject all|tout refuser/i.test(b.innerText + b.ariaLabel)); b?.click(); return "consent " + !!b;`,
+  );
+  if (String(c).startsWith("consent")) await sleep(8000);
+  await b.m.executeScript(
+    `const x = [...document.querySelectorAll("ytd-consent-bump-v2-lightbox button")].find((b) => /reject|refuser/i.test(b.innerText + b.ariaLabel)); x?.click(); return !!x;`,
+  );
+}
+
 if (modes.includes("youtube")) {
   const rows: Record<string, unknown>[] = [];
-  const videos = arg(
-    "--videos",
-    "9bZkp7q19f0,kJQP7kiw5Fk,JGwWNGJdvx8,RgKAFK5djSk",
-  ).split(",");
-  for (const v of VARIANTS) {
-    const b = await start(profiles[v]);
-    await sleep(6000);
-    await b.m.setContext("content");
-    const consent = () =>
-      b.m.executeScript(
-        `if (!location.host.startsWith("consent.")) return location.host;
-         const b = [...document.querySelectorAll("button")].find((b) => /reject all|tout refuser/i.test(b.innerText + b.ariaLabel)); b?.click(); return "consent " + !!b;`,
-      );
-    for (const id of videos) {
-      try {
-        await b.m.sendWithTimeout("WebDriver:Navigate", {
-          url: `https://www.youtube.com/watch?v=${id}`,
-        }, 45000);
-        await sleep(3000);
-        const c = await consent();
-        if (String(c).startsWith("consent")) await sleep(8000);
-        const inPage = await b.m.executeScript(
-          `const x = [...document.querySelectorAll("ytd-consent-bump-v2-lightbox button")].find((b) => /reject|refuser/i.test(b.innerText + b.ariaLabel)); x?.click(); return !!x;`,
-        );
-        const s: { ad: boolean; t: number; err: string }[] = [];
-        for (let i = 0; i < 25; i++) {
-          s.push(
-            await b.m.executeScript(
-              `const p = document.querySelector("#movie_player"); const v = document.querySelector("video");
-             if (v && v.paused && !p?.classList.contains("ad-showing")) v.play().catch(() => 0);
-             return { ad: !!p?.classList.contains("ad-showing"), t: v ? Math.round(v.currentTime) : -1, err: (document.querySelector(".ytp-error, yt-playability-error-supported-renderers, ytd-enforcement-message-view-model")?.innerText || "").slice(0, 140) };`,
-            ) as { ad: boolean; t: number; err: string },
-          );
-          await sleep(1000);
+  const open = async (b: B, id: string) => {
+    await b.m.sendWithTimeout("WebDriver:Navigate", {
+      url: `https://www.youtube.com/watch?v=${id}`,
+    }, 45000);
+    await sleep(3000);
+    await refuse(b);
+  };
+  // In a browser already up, then each video opened with the browser, as
+  // from a link or a restored session.
+  for (const launch of [false, true]) {
+    for (let r = 0; r < Number(arg("--youtube-rounds", "1")); r++) {
+      for (const v of order(r)) {
+        let b: B | null = null;
+        for (const id of VIDEOS) {
+          try {
+            if (launch) {
+              b = await start(
+                profiles[v],
+                `https://www.youtube.com/watch?v=${id}`,
+              );
+              await sleep(3000);
+              await b.m.setContext("content");
+            } else {
+              if (!b) {
+                b = await start(profiles[v]);
+                await sleep(20000);
+                await b.m.setContext("content");
+              }
+              await open(b, id);
+            }
+            rows.push({ variant: v, launch, id, ...await watch(b) });
+          } catch (e) {
+            rows.push({
+              variant: v,
+              launch,
+              id,
+              error: String(e).slice(0, 200),
+            });
+          }
+          console.log("youtube", JSON.stringify(rows.at(-1)));
+          results.youtube = rows;
+          save();
+          if (launch && b) {
+            await b.m.setContext("chrome");
+            await quit(b);
+            b = null;
+          }
         }
-        const slots = await b.m.executeScript(
-          `return [...document.querySelectorAll("ytd-ad-slot-renderer, #player-ads, ytd-companion-slot-renderer, #masthead-ad")].filter((e) => e.offsetWidth * e.offsetHeight > 5000).length;`,
-        );
-        if (id === videos[0]) {
-          const shot = await b.m.send("WebDriver:TakeScreenshot", {
-            full: false,
-            hash: false,
-          }) as { value?: string } | string;
-          Deno.writeFileSync(
-            path.join(out, `youtube-${v}.png`),
-            Uint8Array.from(
-              atob(typeof shot === "string" ? shot : shot.value!),
-              (c) => c.charCodeAt(0),
-            ),
-          );
+        if (b) {
+          await b.m.setContext("chrome");
+          await quit(b);
         }
-        rows.push({
-          variant: v,
-          id,
-          consent: c,
-          inPage,
-          secondsOfAd: s.filter((x) => x.ad).length,
-          videoAt: s.filter((x) => !x.ad).at(-1)?.t ?? null,
-          adSlots: slots,
-          message: s.at(-1)!.err,
-        });
-      } catch (e) {
-        rows.push({ variant: v, id, error: String(e).slice(0, 200) });
       }
-      console.log("youtube", JSON.stringify(rows.at(-1)));
-      results.youtube = rows;
-      save();
     }
-    await b.m.setContext("chrome");
-    await quit(b);
   }
 }
 

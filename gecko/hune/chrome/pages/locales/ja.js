@@ -194,6 +194,15 @@ globalThis.HuneLocales.ja = {
   "Add to Split View": "分割ビューに追加",
   "Asleep": "スリープ中",
   "Block ads (uBlock Origin)": "広告をブロック (uBlock Origin)",
+  "Block ads and trackers": "広告とトラッカーをブロック",
+  "Built into Hune. Stops requests to the ad and tracking servers of public lists, and hides the frames they leave. Ads in YouTube videos, and ads a site serves itself, can still show.": "Hune に内蔵。公開リストにある広告サーバーとトラッキングサーバーへの通信を止め、残った枠を隠します。YouTube 動画内の広告や、サイトが自ら配信する広告は表示されることがあります。",
+  "Also blocks ads in YouTube videos, and more on each page. On downloads it from addons.mozilla.org.": "YouTube 動画内の広告や、各ページのより多くの広告もブロックします。オンにすると addons.mozilla.org からダウンロードします。",
+  "Getting the lists…": "リストを取得しています…",
+  "The lists could not be loaded. Hune tries again by itself.": "リストを読み込めませんでした。Hune が自動で再試行します。",
+  "uBlock Origin does it now": "現在は uBlock Origin が担当しています",
+  "Built into Hune. Ads in YouTube videos can still show.": "Hune に内蔵。YouTube 動画内の広告は表示されることがあります。",
+  "Add uBlock Origin": "uBlock Origin を追加",
+  "A free extension that also blocks ads in YouTube videos. It comes from the official catalogue, and you can remove it in Extensions.": "YouTube 動画内の広告もブロックする無料の拡張機能です。公式カタログから入手し、「拡張機能」で削除できます。",
   "Bookmark Link…": "リンクをブックマーク…",
   "Bookmark Tab": "タブをブックマーク",
   "Built in": "組み込み",
@@ -467,8 +476,6 @@ globalThis.HuneLocales.ja = {
     "インストール中…",
   "Could not install. Check the connection and try again.":
     "インストールできませんでした。接続を確認して、もう一度お試しください。",
-  "On downloads it from addons.mozilla.org. Off lets ads through on every site.":
-    "オンにすると addons.mozilla.org からダウンロードされます。オフにするとすべてのサイトで広告が表示されます。",
   "uBlock Origin is turned on or off in Privacy & security.":
     "uBlock Origin は「プライバシーとセキュリティ」でオン・オフできます。",
 
@@ -547,7 +554,6 @@ globalThis.HuneLocales.ja = {
   ", on this computer. Hune sends them nowhere.": "、このコンピューター内のみ。Hune はどこにも送信しません。",
   "1 extension": "拡張機能 1 件",
   "1 saved password": "保存済みのパスワード 1 件",
-  "A free extension, installed from the official catalogue. It will show in Extensions, and you can remove it.": "公式カタログからインストールした無料の拡張機能です。「拡張機能」に表示され、削除もできます。",
   "A playing video continues in a small window above the pages. Off: changing tab leaves the video alone.": "再生中の動画はページの上の小さなウィンドウで続きます。オフ：タブを切り替えても動画はそのままです。",
   "A sleeping tab keeps its place and gives back almost all of its memory.": "スリープ中のタブは場所を保ったまま、メモリのほぼすべてを解放します。",
   "About Hune": "Hune について",
@@ -577,7 +583,6 @@ globalThis.HuneLocales.ja = {
   "Autoscroll (middle click)": "オートスクロール（中クリック）",
   "B": "B",
   "Background": "背景",
-  "Block ads with uBlock Origin": "uBlock Origin で広告をブロック",
   "Block pop-up windows": "ポップアップウィンドウをブロック",
   "Blocked: parental controls do not allow this download": "ブロック：ペアレンタルコントロールによりこのダウンロードは許可されていません",
   "Blocked: this file is known to be dangerous": "ブロック：このファイルは危険であることが知られています",

@@ -12,6 +12,9 @@ Linux package; Windows checks are pending (TESTER.md).
 - Privacy at LibreWolf's level: strict tracking protection, no telemetry,
   no Google or Microsoft services, Floorp's own services off; an empty
   profile talks to 6 hosts, all listed in `docs/connections.md`.
+- Ads and trackers blocked by Hune itself, on by default, without an
+  extension; off in Settings, or for one site from the shield. Ads in
+  YouTube videos still show (`docs/blocker.md`).
 - uBlock Origin offered in the welcome tour (ticked by default) and in
   settings; cookie banners hidden; "Forget this site"; DRM off until the
   user turns it on.

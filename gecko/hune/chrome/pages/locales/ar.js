@@ -195,6 +195,15 @@ globalThis.HuneLocales.ar = {
   "Add to Split View": "إضافة إلى العرض المقسّم",
   "Asleep": "في وضع السكون",
   "Block ads (uBlock Origin)": "حظر الإعلانات (uBlock Origin)",
+  "Block ads and trackers": "حظر الإعلانات والمتتبعات",
+  "Built into Hune. Stops requests to the ad and tracking servers of public lists, and hides the frames they leave. Ads in YouTube videos, and ads a site serves itself, can still show.": "مدمج في Hune. يوقف الطلبات إلى خوادم الإعلانات والتتبع الواردة في القوائم العامة، ويخفي الإطارات التي تتركها. قد تظل الإعلانات داخل فيديوهات YouTube والإعلانات التي يقدمها الموقع بنفسه ظاهرة.",
+  "Also blocks ads in YouTube videos, and more on each page. On downloads it from addons.mozilla.org.": "يحظر أيضًا الإعلانات داخل فيديوهات YouTube والمزيد في كل صفحة. عند تشغيله يُنزَّل من addons.mozilla.org.",
+  "Getting the lists…": "جارٍ جلب القوائم…",
+  "The lists could not be loaded. Hune tries again by itself.": "تعذر تحميل القوائم. سيعيد Hune المحاولة تلقائيًا.",
+  "uBlock Origin does it now": "يتولى uBlock Origin ذلك الآن",
+  "Built into Hune. Ads in YouTube videos can still show.": "مدمج في Hune. قد تظل الإعلانات داخل فيديوهات YouTube ظاهرة.",
+  "Add uBlock Origin": "إضافة uBlock Origin",
+  "A free extension that also blocks ads in YouTube videos. It comes from the official catalogue, and you can remove it in Extensions.": "امتداد مجاني يحظر أيضًا الإعلانات داخل فيديوهات YouTube. يأتي من الكتالوج الرسمي، ويمكنك إزالته من الامتدادات.",
   "Bookmark Link…": "إضافة الرابط إلى الإشارات المرجعية…",
   "Bookmark Tab": "إضافة علامة التبويب إلى الإشارات المرجعية",
   "Built in": "مدمج",
@@ -468,8 +477,6 @@ globalThis.HuneLocales.ar = {
     "جارٍ التثبيت…",
   "Could not install. Check the connection and try again.":
     "تعذّر التثبيت. تحقّق من الاتصال وحاول مرة أخرى.",
-  "On downloads it from addons.mozilla.org. Off lets ads through on every site.":
-    "عند التشغيل يُنزَّل من addons.mozilla.org. عند الإيقاف تظهر الإعلانات في كل المواقع.",
   "uBlock Origin is turned on or off in Privacy & security.":
     "يُشغَّل uBlock Origin أو يُوقَف من الخصوصية والأمان.",
 
@@ -558,7 +565,6 @@ globalThis.HuneLocales.ar = {
   ", on this computer. Hune sends them nowhere.": "، على هذا الكمبيوتر فقط. لا يرسل Hune شيئا إلى أي مكان.",
   "1 extension": "امتداد واحد",
   "1 saved password": "كلمة مرور محفوظة واحدة",
-  "A free extension, installed from the official catalogue. It will show in Extensions, and you can remove it.": "امتداد مجاني مثبت من الكتالوج الرسمي. سيظهر في الامتدادات، ويمكنك حذفه.",
   "A playing video continues in a small window above the pages. Off: changing tab leaves the video alone.": "يستمر الفيديو الجاري في نافذة صغيرة فوق الصفحات. إيقاف: تغيير اللسان لا يمس الفيديو.",
   "A sleeping tab keeps its place and gives back almost all of its memory.": "النائمة تحتفظ بمكانها وتعيد جلّ ذاكرتها تقريبا.",
   "About Hune": "حول Hune",
@@ -588,7 +594,6 @@ globalThis.HuneLocales.ar = {
   "Autoscroll (middle click)": "التمرير التلقائي (النقر الأوسط)",
   "B": "ب",
   "Background": "الخلفية",
-  "Block ads with uBlock Origin": "حظر الإعلانات بواسطة uBlock Origin",
   "Block pop-up windows": "حظر النوافذ المنبثقة",
   "Blocked: parental controls do not allow this download": "محظور: عناصر التحكم الأبوي لا تسمح بهذا التنزيل",
   "Blocked: this file is known to be dangerous": "محظور: هذا الملف معروف بأنه خطير",

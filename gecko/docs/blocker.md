@@ -1,0 +1,100 @@
+# Hune's blocker
+
+Hune blocks ads and trackers itself, without an extension, on by default
+(#407). This page says what it blocks, what still gets through, where its
+lists come from, and what to check when Firefox or the lists change.
+
+## What it does
+
+| Part | How | Where |
+| --- | --- | --- |
+| Requests | Gecko's own request classifier (`etp_engine`, the adblock-rust library), which Firefox ships and leaves off in its release channel, reads the filter lists kept in the profile. It runs off the main thread. | `hune/chrome/modules/HuneBlocker.sys.mjs` |
+| What the ads leave | The frames and pictures that were blocked, and the boxes the lists name, are hidden. The rules are compiled into small tables in memory shared by every process; a page reads the few that concern it, without a message to another process. | `hune/chrome/actors/HuneBlockerChild.sys.mjs`, `hune/chrome/modules/HuneBlockerCore.mjs` |
+| Lists | Downloaded, checked and compiled in a worker that then ends. | `hune/chrome/modules/HuneBlocker.worker.mjs` |
+| Launch | A page's requests to other sites wait until the rules are in place (3 s at most); the page itself is not held back. | `HuneBlocker.sys.mjs`, `hold()` |
+
+Off for every site: Settings > Privacy & security > "Block ads and
+trackers". Off for one site: the shield's switch, the same exception as
+Firefox's tracking protection. Everything is Hune's own code (MPL-2.0) or
+Gecko's; no code of uBlock Origin is used.
+
+The prefs of Gecko's classifier are set on the default branch at each start:
+nothing of it stays in a profile, and a value set by hand in `hune://config`
+wins.
+
+## What still gets through
+
+- **Ads in YouTube videos.** Only a script put in the page can remove them,
+  and YouTube changes often. uBlock Origin does it; Hune does not.
+- Ads a site serves from its own address: Gecko's classifier only stops
+  requests to other sites. Their boxes are hidden when a list names them.
+- Rules that need a stand-in script (`redirect=`), a script in the page
+  (`+js()`), or a selector CSS does not have (`:has-text()`, `:upward()`...)
+  are left out, not half applied. Pop-up windows are not blocked by the
+  lists (Firefox's own pop-up blocker is on).
+
+This is why uBlock Origin stays offered in the welcome tour.
+
+## With uBlock Origin
+
+Two blockers at work would undo what the user chooses in uBlock Origin. So
+when it is on, Hune only guards the start: it blocks until uBlock Origin is
+ready, then steps aside (15 s after the browser is idle). In exchange, uBlock
+Origin no longer holds back the first page: its setting "Suspend network
+activity until all filter lists are loaded" is given as off through its
+managed storage, which is meant for this. Nothing is written in the add-on.
+Ticking the box again in uBlock Origin wins, from the second start after.
+
+## The lists
+
+| List | From | Checked again after | Licence |
+| --- | --- | --- | --- |
+| EasyList, EasyPrivacy | `easylist.to` | 4 days | GPL-3.0-or-later or CC BY-SA 3.0-or-later |
+| uBlock filters, Privacy, Badware risks | `ublockorigin.github.io` | 4 days | GPL-3.0 |
+| uBlock Unbreak, Quick fixes | `ublockorigin.github.io` | 1 day | GPL-3.0 |
+
+Each user's browser downloads them from their authors, as uBlock Origin
+does; Hune ships and hosts none. The hosts see an IP address, a time and the
+user agent: no cookie, no referrer, nothing about the sites visited
+(`docs/connections.md`). An unchanged list answers "304" and costs nothing.
+
+A bad list never breaks browsing:
+
+- no answer, a page instead of a list, a list half its former size: the last
+  good copy stays;
+- a rule that would block nearly everything, or hide a whole page, is left
+  out when compiling;
+- a new build of the lists is used only once Gecko has it and it lets a few
+  ordinary requests through; otherwise the former build goes on;
+- two starts in a row that end before the lists are in place: they are
+  dropped and made again;
+- no list at all (first start without a network): pages open, nothing is
+  blocked, Settings says so, and Hune tries again every 10 minutes.
+
+## Risks and upkeep
+
+- **Prefs named "test".** Mozilla gives the classifier other lists only
+  through `privacy.trackingprotection.content.protection.test_list_urls`,
+  and says builds should not enable it. A Firefox update can rename or drop
+  it. The checks `blocker*` fail then; Hune goes on without its blocker and
+  Settings says the lists could not be loaded. Run them before every runtime
+  update (`docs/upstream.md`).
+- **Firefox's own blocker.** Mozilla mirrors its tracking protection onto the
+  same prefs in Nightly (`content.mirror.mode`) and turns the classic
+  classifier off there. Hune pins both off (`hune/prefs/hune.js`): look at
+  them again at each update.
+- **Sites that break.** The shield turns the blocker off for the site. A rule
+  at fault is fixed by the lists' authors; Hune has no list of its own.
+- **Lists.** The addresses are in `LISTS` (`HuneBlockerCore.mjs`). If one
+  moves, the last copy goes on until a Hune update.
+
+## Checks
+
+`hune/blocker_test.ts` (the lists' syntax), and in the browser, on made-up
+pages and lists only (`hune/qa-blocker.ts`): `blocker`, `blocker-launch`,
+`blocker-lists`, `blocker-ublock`. Every other check runs with the blocker on
+and no list, so that CI does not download them hundreds of times.
+
+`hune/blocker-bench.ts` compares nothing, uBlock Origin, both and Hune's
+blocker, in turn: first page at launch, cost of a request, memory, public
+sites, YouTube.
