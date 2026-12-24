@@ -1,0 +1,94 @@
+diff --git a/gecko/browser-features/chrome/common/designs/utils/css.ts b/gecko/browser-features/chrome/common/designs/utils/css.ts
+index 4629c187..1e818d8b 100644
+--- a/gecko/browser-features/chrome/common/designs/utils/css.ts
++++ b/gecko/browser-features/chrome/common/designs/utils/css.ts
+@@ -185,15 +185,17 @@ const getDevIconBasePath = (skin: string): string =>
+     ? launchDevPorts().httpOrigin("designs", `/${skin}/icons`)
+     : getIconBasePath(skin);
+ 
+-/** Lepton sheets with their Floorp overlays, in load order. */
+-const LEPTON_CHROME_STYLES_RAW = [
+-  leptonChromeStylesRaw,
+-  leptonChromeOverlayRaw,
+-];
+-const LEPTON_CONTENT_STYLES_RAW = [
+-  leptonContentStylesRaw,
+-  leptonContentOverlayRaw,
+-];
++/**
++ * Lepton sheets with their Floorp overlays, in load order. Hune: only a dev
++ * build reads them as text; a release build loads them by address and drops
++ * the text (2.1 MB of script in every window, hune/TOUCHED.md).
++ */
++const LEPTON_CHROME_STYLES_RAW = import.meta.env.DEV
++  ? [leptonChromeStylesRaw, leptonChromeOverlayRaw]
++  : [];
++const LEPTON_CONTENT_STYLES_RAW = import.meta.env.DEV
++  ? [leptonContentStylesRaw, leptonContentOverlayRaw]
++  : [];
+ const LEPTON_CHROME_STYLES = [
+   getStylePath("lepton/css/leptonChrome.css"),
+   getStylePath("lepton/overlay/leptonChromeOverlay.css"),
+diff --git a/gecko/browser-features/chrome/common/hune-theme/topbar.ts b/gecko/browser-features/chrome/common/hune-theme/topbar.ts
+index df19e072..2dc82376 100644
+--- a/gecko/browser-features/chrome/common/hune-theme/topbar.ts
++++ b/gecko/browser-features/chrome/common/hune-theme/topbar.ts
+@@ -146,6 +146,22 @@ export function askFirstFonts(
+   }
+ }
+ 
++interface SidebarWindow extends Window {
++  SidebarController?: {
++    initialized: boolean;
++    promiseInitialized: Promise<void>;
++    getUIState(): { launcherExpanded: boolean; launcherWidth?: number } | null;
++  };
++}
++
++/** The sidebar of a window as another one takes it over: open or icons only, and how wide. */
++function sidebarShape(
++  sidebar: NonNullable<SidebarWindow["SidebarController"]>,
++): string {
++  const state = sidebar.initialized ? sidebar.getUIState() : null;
++  return `${state?.launcherExpanded} ${state?.launcherWidth}`;
++}
++
+ function visible(el: Element): boolean {
+   const r = el.getBoundingClientRect();
+   return r.width > 0 && r.height > 0;
+@@ -502,6 +518,15 @@ export function alignTopBar(doc: Document): () => void {
+             (icon as { complete?: boolean }).complete !== false
+           ));
+   };
++  // Firefox gives a new window the sidebar of the window that opened it, but
++  // only in its delayed start: a narrow strip until then (#357).
++  const { SidebarController: own, opener } = win as SidebarWindow;
++  const from = (opener as SidebarWindow | null)?.SidebarController;
++  let adopted = !own || !from;
++  own?.promiseInitialized.then(() => (adopted = true));
++  const sidebarSettled = () =>
++    adopted ||
++    !!own?.initialized && sidebarShape(own) === sidebarShape(from!);
+   const place = () => {
+     frame = 0;
+     measure();
+@@ -514,6 +539,7 @@ export function alignTopBar(doc: Document): () => void {
+       container?.style.getPropertyValue("width"),
+       root.style.getPropertyValue("--hune-bookmarks-h"),
+       root.style.getPropertyValue("--hune-sb-w"),
++      doc.getElementById("sidebar-container")?.getBoundingClientRect().width,
+       root.hasAttribute(PLACED_ATTR),
+     ].join("|");
+     // The first window's fonts are fetched early (early.ts); the next window
+@@ -522,7 +548,10 @@ export function alignTopBar(doc: Document): () => void {
+       & Iterable<{ status: string }>
+       & Parameters<typeof askFirstFonts>[0];
+     askFirstFonts(fonts);
+-    if (key === lastKey && marksSettled() && fontsSettled(fonts)) markReady();
++    if (
++      key === lastKey && sidebarSettled() && marksSettled() &&
++      fontsSettled(fonts)
++    ) markReady();
+     else {
+       lastKey = key;
+       schedule();

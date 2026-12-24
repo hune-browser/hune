@@ -1,0 +1,84 @@
+diff --git a/gecko/browser-features/chrome/common/hune-theme/topbar.ts b/gecko/browser-features/chrome/common/hune-theme/topbar.ts
+index df19e072..b1854933 100644
+--- a/gecko/browser-features/chrome/common/hune-theme/topbar.ts
++++ b/gecko/browser-features/chrome/common/hune-theme/topbar.ts
+@@ -281,6 +281,27 @@ function domainLabel(doc: Document): () => void {
+   };
+ }
+ 
++/**
++ * Whether the bookmarks bar has bookmarks, asked as this script loads: the
++ * window waits for the answer, and the theme starts some 200 ms later (#357).
++ */
++const barBookmarks: Promise<boolean> = (async () => {
++  const { PlacesUtils: places } = globalThis as unknown as {
++    PlacesUtils?: {
++      bookmarks: {
++        toolbarGuid: string;
++        fetch(q: object, cb: () => void): Promise<unknown>;
++      };
++    };
++  };
++  let found = false;
++  await places?.bookmarks.fetch(
++    { parentGuid: places.bookmarks.toolbarGuid },
++    () => (found = true),
++  );
++  return found;
++})();
++
+ /** Starts placing the field; returns the function that stops it. */
+ export function alignTopBar(doc: Document): () => void {
+   const win = doc.defaultView as Window;
+@@ -457,26 +478,7 @@ export function alignTopBar(doc: Document): () => void {
+     root.setAttribute(READY_ATTR, "");
+   };
+   const readyTimer = win.setTimeout(markReady, READY_MAX_MS);
+-  const places = (win as Window & {
+-    PlacesUtils?: {
+-      bookmarks: {
+-        toolbarGuid: string;
+-        fetch(
+-          q: object,
+-          cb: () => void,
+-        ): Promise<unknown>;
+-      };
+-    };
+-  }).PlacesUtils;
+-  if (places) {
+-    let found = false;
+-    places.bookmarks.fetch(
+-      { parentGuid: places.bookmarks.toolbarGuid },
+-      () => {
+-        found = true;
+-      },
+-    ).then(() => (hasMarks = found), () => (hasMarks = false));
+-  } else hasMarks = false;
++  barBookmarks.then((found) => (hasMarks = found), () => (hasMarks = false));
+   // Firefox fills the bookmarks bar in its idle start tasks, long after its
+   // first paint, and a window with that bar on waits for it (marksSettled):
+   // filled now (#357). Calling it again does nothing.
+diff --git a/gecko/hune/chrome/theme/frame.css b/gecko/hune/chrome/theme/frame.css
+index 4ec882c8..9c5be58a 100644
+--- a/gecko/hune/chrome/theme/frame.css
++++ b/gecko/hune/chrome/theme/frame.css
+@@ -6,6 +6,7 @@
+   font-family: "Red Hat Display";
+   src: url("chrome://hune-fonts/content/RedHatDisplay.ttf") format("truetype");
+   font-weight: 300 900;
++  font-stretch: normal;
+   font-style: normal;
+ }
+ 
+diff --git a/gecko/hune/chrome/theme/tokens.css b/gecko/hune/chrome/theme/tokens.css
+index 03264926..0a6ef2c4 100644
+--- a/gecko/hune/chrome/theme/tokens.css
++++ b/gecko/hune/chrome/theme/tokens.css
+@@ -23,6 +23,7 @@
+   font-family: "JetBrains Mono";
+   src: url("chrome://hune-fonts/content/JetBrainsMono-Medium.woff2") format("woff2");
+   font-weight: 500;
++  font-stretch: normal;
+   font-style: normal;
+ }
+ 

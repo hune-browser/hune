@@ -224,6 +224,10 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
   },
   "notes.ts": { '"git"': "git" },
   "omni.ts": { "cmd": "zip or tar" },
+  "start-study.ts": {
+    "cmd": "git, tar",
+    '"deno"': "builds the UI, runs the bench",
+  },
   "qa-affected.ts": { '"git"': "reads the diff and the history" },
   "qa-import-history.ts": {
     "Deno.execPath()":

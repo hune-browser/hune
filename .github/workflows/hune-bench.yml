@@ -31,7 +31,7 @@ on:
       mode:
         description: "bench: Hune against the others. measure: start and sleeping-tab memory by process, with and without extensions (issue 270). aged: aged profiles (issue 203). endurance: long uptime (issue 203)."
         type: choice
-        options: [bench, measure, aged, endurance]
+        options: [bench, measure, aged, endurance, study]
         default: bench
       minutes:
         description: "With endurance: minutes per browser"
@@ -325,6 +325,183 @@ jobs:
         with:
           name: hune-measure
           path: gecko/_dist/measure/
+          if-no-files-found: warn
+
+  # Studies of #357 and #374, on this branch only (hune/start-study.ts,
+  # hune/idle-study.ts). mode = study, endurance_args = start, memory, idle.
+  study-start:
+    if: ${{ inputs.mode == 'study' && contains(inputs.endurance_args, 'start') }}
+    runs-on: windows-latest
+    timeout-minutes: 100
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: gecko
+    env:
+      HUNE_RUN: ${{ inputs.hune_run }}
+      ROUNDS: ${{ inputs.rounds }}
+      BENCH: C:\bench
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Keep line endings as committed
+        working-directory: .
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+
+      - name: Install dependencies
+        run: deno install
+
+      - name: Get Hune and uBlock Origin
+        run: |
+          gh run download $env:HUNE_RUN -R ${{ github.repository }} -p '*portable*' -D "$env:BENCH\dl"
+          $zip = Get-ChildItem "$env:BENCH\dl" -Recurse -File -Filter *portable*.zip | Select-Object -First 1
+          Expand-Archive $zip.FullName "$env:BENCH\hune"
+          $exe = Get-ChildItem "$env:BENCH\hune" -Recurse -Filter hune.exe | Select-Object -First 1
+          if (-not $exe) { throw "hune.exe not in $($zip.Name)" }
+          "HUNE_DIR=$($exe.DirectoryName)" >> $env:GITHUB_ENV
+          Get-Service MozillaMaintenance -ErrorAction SilentlyContinue | Stop-Service -Force -ErrorAction SilentlyContinue
+          Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.TaskName -match 'Firefox' } | ForEach-Object { $_ | Disable-ScheduledTask -ErrorAction SilentlyContinue | Out-Null }
+          New-Item -ItemType Directory -Force "$env:BENCH\xpi" | Out-Null
+          Invoke-WebRequest "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi" -OutFile "$env:BENCH\xpi\ublock-origin.xpi"
+
+      - name: Build the UI once
+        run: deno task feles-build build --phase before-mach
+
+      - name: Measure
+        run: |
+          deno run -A hune/start-study.ts $env:HUNE_DIR --rounds $env:ROUNDS --out _dist/study
+          if ($LASTEXITCODE) { throw "start-study.ts exit $LASTEXITCODE" }
+          Get-Content _dist/study/results.md | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: hune-study-start
+          path: gecko/_dist/study/
+          if-no-files-found: warn
+
+  study-memory:
+    if: ${{ inputs.mode == 'study' && contains(inputs.endurance_args, 'memory') }}
+    runs-on: windows-latest
+    timeout-minutes: 110
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: gecko
+    env:
+      HUNE_RUN: ${{ inputs.hune_run }}
+      ROUNDS: ${{ inputs.rounds }}
+      BENCH: C:\bench
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Keep line endings as committed
+        working-directory: .
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+
+      - name: Install dependencies
+        run: deno install
+
+      - name: Get Hune and uBlock Origin
+        run: |
+          gh run download $env:HUNE_RUN -R ${{ github.repository }} -p '*portable*' -D "$env:BENCH\dl"
+          $zip = Get-ChildItem "$env:BENCH\dl" -Recurse -File -Filter *portable*.zip | Select-Object -First 1
+          Expand-Archive $zip.FullName "$env:BENCH\hune"
+          $exe = Get-ChildItem "$env:BENCH\hune" -Recurse -Filter hune.exe | Select-Object -First 1
+          if (-not $exe) { throw "hune.exe not in $($zip.Name)" }
+          "HUNE_DIR=$($exe.DirectoryName)" >> $env:GITHUB_ENV
+          Get-Service MozillaMaintenance -ErrorAction SilentlyContinue | Stop-Service -Force -ErrorAction SilentlyContinue
+          Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.TaskName -match 'Firefox' } | ForEach-Object { $_ | Disable-ScheduledTask -ErrorAction SilentlyContinue | Out-Null }
+          New-Item -ItemType Directory -Force "$env:BENCH\xpi" | Out-Null
+          Invoke-WebRequest "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi" -OutFile "$env:BENCH\xpi\ublock-origin.xpi"
+
+      - name: Build the UI once
+        run: deno task feles-build build --phase before-mach
+
+      - name: Measure
+        run: |
+          deno run -A hune/start-study.ts $env:HUNE_DIR --memory "$env:BENCH\xpi" --rounds 4 --out _dist/study
+          if ($LASTEXITCODE) { throw "start-study.ts exit $LASTEXITCODE" }
+          Get-Content _dist/study/results.md | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: hune-study-memory
+          path: gecko/_dist/study/
+          if-no-files-found: warn
+
+  study-idle:
+    if: ${{ inputs.mode == 'study' && contains(inputs.endurance_args, 'idle') }}
+    runs-on: windows-latest
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        turn: [0, 1, 2]
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: gecko
+    env:
+      HUNE_RUN: ${{ inputs.hune_run }}
+      ROUNDS: ${{ inputs.rounds }}
+      BENCH: C:\bench
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Keep line endings as committed
+        working-directory: .
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+
+      - name: Install dependencies
+        run: deno install
+
+      - name: Get Hune and uBlock Origin
+        run: |
+          gh run download $env:HUNE_RUN -R ${{ github.repository }} -p '*portable*' -D "$env:BENCH\dl"
+          $zip = Get-ChildItem "$env:BENCH\dl" -Recurse -File -Filter *portable*.zip | Select-Object -First 1
+          Expand-Archive $zip.FullName "$env:BENCH\hune"
+          $exe = Get-ChildItem "$env:BENCH\hune" -Recurse -Filter hune.exe | Select-Object -First 1
+          if (-not $exe) { throw "hune.exe not in $($zip.Name)" }
+          "HUNE_DIR=$($exe.DirectoryName)" >> $env:GITHUB_ENV
+          Get-Service MozillaMaintenance -ErrorAction SilentlyContinue | Stop-Service -Force -ErrorAction SilentlyContinue
+          Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.TaskName -match 'Firefox' } | ForEach-Object { $_ | Disable-ScheduledTask -ErrorAction SilentlyContinue | Out-Null }
+          New-Item -ItemType Directory -Force "$env:BENCH\xpi" | Out-Null
+          Invoke-WebRequest "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi" -OutFile "$env:BENCH\xpi\ublock-origin.xpi"
+
+      - name: Measure
+        run: |
+          deno run -A hune/idle-study.ts --exe "$env:HUNE_DIR\hune.exe" --xpi "$env:BENCH\xpi\ublock-origin.xpi" --turn ${{ matrix.turn }} --headed --out _dist/study
+          if ($LASTEXITCODE) { throw "idle-study.ts exit $LASTEXITCODE" }
+          Get-Content _dist/study/results.md | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: hune-study-idle-${{ matrix.turn }}
+          path: gecko/_dist/study/
           if-no-files-found: warn
 
   # Aged profiles (issue #203): the same browser on synthetic profiles of
