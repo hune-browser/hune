@@ -36,82 +36,6 @@ function run(cmd: string, args: string[], cwd: string): void {
   }
 }
 
-function swap(file: string, from: RegExp, to: string): void {
-  const text = Deno.readTextFileSync(file);
-  if ((text.match(new RegExp(from, "g")) ?? []).length !== 1) {
-    throw new Error(`not once in ${file}: ${from}`);
-  }
-  Deno.writeTextFileSync(file, text.replace(from, () => to));
-}
-
-/** The one built script that holds `what`. */
-function script(dir: string, what: string): string {
-  const js = path.join(dir, "assets", "js");
-  const found = [...Deno.readDirSync(js)].filter((e) => e.name.endsWith(".js"))
-    .map((e) => path.join(js, e.name))
-    .filter((f) => Deno.readTextFileSync(f).includes(what));
-  if (found.length !== 1) throw new Error(`${what}: ${found.length} scripts`);
-  return found[0];
-}
-
-const without = (feature: string): Edit => (dir) =>
-  swap(
-    path.join(dir, "core.js"),
-    new RegExp(
-      `"\\./${feature}/index\\.ts": \\(\\) => __vitePreload\\([\\s\\S]*?:void 0\\),`,
-    ),
-    "",
-  );
-const noWords: Edit = (dir) => {
-  const file = script(dir, "const DICTS");
-  const text = Deno.readTextFileSync(file);
-  const codes = [...text.matchAll(/^ {4}(\w\w): \{$/gm)].map((m) => m[1]);
-  if (codes.length !== 11) throw new Error(`${codes.length} languages`);
-  swap(
-    file,
-    /const DICTS = \{[\s\S]*?\n\};/,
-    `const DICTS = {${codes.map((c) => `${c}: {}`).join()}};`,
-  );
-};
-const noDialog: Edit = (dir) => {
-  without("modal-parent")(dir);
-  swap(
-    script(dir, "this.modalParent.init();"),
-    /this\.modalParent\.init\(\);/,
-    "",
-  );
-};
-
-/** Firefox's message router (tips, badges), never started. */
-const noRouter = (loose: string) =>
-  swap(
-    path.join(loose, "moz-src/browser/components/BrowserGlue.sys.mjs"),
-    /lazy\.ASRouterNewTabHook\.createInstance\(lazy\.ASRouterDefaultConfig\(\)\)/,
-    "",
-  );
-
-/** Feeds of Firefox's new tab page that no page of Hune's, nor the address bar's list, reads. */
-const UNREAD = [
-  "sectionslayoutfeed",
-  "wallpaperfeed",
-  "webnotificationsfeed",
-  "stocksfeed",
-  "adsfeed",
-  "inferredpersonalizationfeed",
-  "smartshortcutsfeed",
-  "newtabattributionfeed",
-  "newtabmessaging",
-  "listsfeed",
-  "privacyfeed",
-  "recentsearchesfeed",
-  "pictureofthedayfeed",
-  "framedwidgetsfeed",
-  "timerfeed",
-  "travelfeed",
-  "externalcomponentsfeed",
-  "extensionwidgetsfeed",
-];
-
 interface Build {
   name: string;
   patches: string[];
@@ -124,19 +48,16 @@ interface Build {
 const BUILDS: Build[] = [
   { name: "today", patches: [], edits: [], memory: true },
   { name: "today-again", patches: [], edits: [], memory: true },
-  { name: "lepton", patches: ["lepton"], edits: [], memory: true },
-  { name: "gate", patches: ["gate"], edits: [] },
-  { name: "words-bound", patches: [], edits: [noWords] },
-  { name: "palette-bound", patches: [], edits: [without("command-palette")] },
-  { name: "dialog-bound", patches: [], edits: [noDialog], memory: true },
+  { name: "font", patches: ["font"], edits: [] },
+  { name: "font+marks", patches: ["font", "marks"], edits: [] },
+  { name: "lepton", patches: ["lepton"], edits: [] },
+  { name: "palette", patches: ["palette"], edits: [] },
   {
-    name: "router-bound",
-    patches: [],
+    name: "all",
+    patches: ["font", "marks", "lepton", "palette"],
     edits: [],
-    engine: noRouter,
     memory: true,
   },
-  { name: "lepton+gate", patches: ["lepton", "gate"], edits: [] },
 ];
 
 function tar(args: string[], cwd: string): void {
@@ -220,11 +141,7 @@ if (import.meta.main) {
   const xpis = arg("--memory", "");
   const out = arg("--out", path.join("_dist", "start-study"));
   const builds = BUILDS.filter((b) =>
-    only.length
-      ? only.includes(b.name)
-      : xpis
-      ? b.memory
-      : b.name !== "router-bound"
+    only.length ? only.includes(b.name) : xpis ? b.memory : true
   );
   const root = Deno.makeTempDirSync({ prefix: "hune-study-" });
   for (const b of builds) await build(hune, b, path.join(root, b.name));
@@ -235,11 +152,6 @@ if (import.meta.main) {
       "--exe",
       builds.map((b) => `${b.name}=${path.join(root, b.name, "hune.exe")}`)
         .join(),
-      "--variants",
-      `feeds:${
-        UNREAD.map((f) => `browser.newtabpage.activity-stream.feeds.${f}=false`)
-          .join("+")
-      }`,
       "--ext",
       `ublock=${xpis}`,
       "--sets",
@@ -256,6 +168,10 @@ if (import.meta.main) {
       builds.map((b) => `${b.name}=${path.join(root, b.name)}`).join(),
       "--cases",
       arg("--cases", "later"),
+      "--launches",
+      arg("--launches", "1"),
+      "--windows",
+      arg("--windows", "1"),
     ];
   const code = arg("--keep", "") ? 0 : new Deno.Command("deno", {
     args: [

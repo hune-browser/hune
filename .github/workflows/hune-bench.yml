@@ -333,6 +333,10 @@ jobs:
     if: ${{ inputs.mode == 'study' && contains(inputs.endurance_args, 'start') }}
     runs-on: windows-latest
     timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [1, 2, 3]
     defaults:
       run:
         shell: pwsh
@@ -376,14 +380,14 @@ jobs:
 
       - name: Measure
         run: |
-          deno run -A hune/start-study.ts $env:HUNE_DIR --rounds $env:ROUNDS --out _dist/study
+          deno run -A hune/start-study.ts $env:HUNE_DIR --rounds $env:ROUNDS --launches 3 --out _dist/study
           if ($LASTEXITCODE) { throw "start-study.ts exit $LASTEXITCODE" }
           Get-Content _dist/study/results.md | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
 
       - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
-          name: hune-study-start
+          name: hune-study-start-${{ matrix.runner }}
           path: gecko/_dist/study/
           if-no-files-found: warn
 
@@ -434,9 +438,12 @@ jobs:
 
       - name: Measure
         run: |
-          deno run -A hune/start-study.ts $env:HUNE_DIR --memory "$env:BENCH\xpi" --rounds 4 --out _dist/study
+          deno run -A hune/start-study.ts $env:HUNE_DIR --memory "$env:BENCH\xpi" --rounds 5 --out _dist/study
           if ($LASTEXITCODE) { throw "start-study.ts exit $LASTEXITCODE" }
           Get-Content _dist/study/results.md | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          deno run -A hune/start-study.ts $env:HUNE_DIR --only today,today-again,all --cases first,bar --rounds 8 --out _dist/study/first
+          if ($LASTEXITCODE) { throw "start-study.ts exit $LASTEXITCODE" }
+          Get-Content _dist/study/first/results.md | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
 
       - uses: actions/upload-artifact@v7
         if: ${{ always() }}
@@ -493,9 +500,8 @@ jobs:
 
       - name: Measure
         run: |
-          deno run -A hune/idle-study.ts --exe "$env:HUNE_DIR\hune.exe" --xpi "$env:BENCH\xpi\ublock-origin.xpi" --turn ${{ matrix.turn }} --headed --out _dist/study
+          deno run -A hune/idle-study.ts --exe "$env:HUNE_DIR\hune.exe" --xpi "$env:BENCH\xpi\ublock-origin.xpi" --turn ${{ matrix.turn }} --headed --hitch
           if ($LASTEXITCODE) { throw "idle-study.ts exit $LASTEXITCODE" }
-          Get-Content _dist/study/results.md | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
 
       - uses: actions/upload-artifact@v7
         if: ${{ always() }}

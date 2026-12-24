@@ -268,6 +268,41 @@ async function session(
     await sleep(15_000);
     await visit(pages.length);
 
+    if (Deno.args.includes("--hitch")) {
+      // What someone who reads or watches sees while it runs: the longest gap
+      // between two frames of the page on screen, 5 s without, 5 s with.
+      const gaps = (reclaim: boolean) =>
+        run<number>(
+          `return new Promise((done) => {
+            const mm = gBrowser.selectedBrowser.messageManager;
+            const on = (msg) => { mm.removeMessageListener("hune-hitch", on); done(msg.data); };
+            mm.addMessageListener("hune-hitch", on);
+            mm.loadFrameScript("data:,(" + encodeURIComponent(() => {
+              const w = content, from = w.performance.now();
+              let last = from, worst = 0;
+              const step = () => {
+                const now = w.performance.now();
+                worst = Math.max(worst, now - last);
+                last = now;
+                if (now - from < 5000) w.requestAnimationFrame(step);
+                else sendAsyncMessage("hune-hitch", worst);
+              };
+              w.requestAnimationFrame(step);
+            }) + ")()", false);
+            if (arguments[0]) setTimeout(() => ${B}.minimise(), 1500);
+          });`,
+          [reclaim],
+        );
+      for (let i = 0; i < 4; i++) {
+        await sleep(30_000);
+        const without = Math.round(await gaps(false));
+        const during = Math.round(await gaps(true));
+        console.log(
+          `[hitch] longest gap of the page on screen: ${without} ms, during a reclaim ${during} ms`,
+        );
+      }
+      Deno.exit(0);
+    }
     const rest = await phase(480);
     const back = await visit(pages.length);
     const short = await phase(150);

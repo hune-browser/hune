@@ -97,6 +97,7 @@ const READ =
     "interface shown": performance.timing.domContentLoadedEventStart + f.t - p,
     "session restored": i.sessionRestored ? i.sessionRestored.getTime() - p : NaN,
     "document loaded": performance.timing.domContentLoadedEventStart - p,
+    "from the theme's start to the interface": f.t - (window.huneStartupFrames.find((x) => /hune-theme=/.test(x.attrs))?.t ?? NaN),
   };`;
 
 /**
@@ -187,6 +188,8 @@ async function main(): Promise<void> {
   if (!builds.length) throw new Error("--builds name=<Hune folder>,... needed");
   const rounds = Number(arg("--rounds", "10"));
   const windows = Number(arg("--windows", "3"));
+  // Each round's figure is the median of that many launches, builds in turn.
+  const launches = Number(arg("--launches", "1"));
   const cases = arg("--cases", "first,later,bar").split(",");
   const out = path.resolve(arg("--out", path.join("_dist", "perf-start")));
   await ensureDir(out);
@@ -218,21 +221,40 @@ async function main(): Promise<void> {
     }
     for (let round = 0; round < rounds; round++) {
       for (const kase of cases) {
-        for (const { name, bin } of orderOf(builds, round)) {
-          const profile = path.join(work, "run");
-          await copy(master(name, kase), profile);
-          const sample = await measure(
-            bin,
-            profile,
-            kase === "later" ? windows : 0,
-          );
-          runs.push({ build: name, kase, round, sample });
-          console.log(
-            `[start] round ${round + 1} ${kase} ${name}: ${
-              JSON.stringify(sample)
-            }`,
-          );
-          await Deno.remove(profile, { recursive: true });
+        const got = new Map<string, Sample[]>(builds.map((b) => [b.name, []]));
+        for (let l = 0; l < launches; l++) {
+          for (
+            const { name, bin } of orderOf(builds, round * launches + l)
+          ) {
+            const profile = path.join(work, "run");
+            await copy(master(name, kase), profile);
+            const sample = await measure(
+              bin,
+              profile,
+              kase === "later" ? windows : 0,
+            );
+            got.get(name)!.push(sample);
+            console.log(
+              `[start] round ${round + 1} ${kase} ${name}: ${
+                JSON.stringify(sample)
+              }`,
+            );
+            await Deno.remove(profile, { recursive: true });
+          }
+        }
+        for (const { name } of builds) {
+          const all = got.get(name)!;
+          runs.push({
+            build: name,
+            kase,
+            round,
+            sample: Object.fromEntries(
+              Object.keys(all[0]).map((k) => [
+                k,
+                median(all.map((s) => s[k]).filter(Number.isFinite)),
+              ]),
+            ),
+          });
         }
       }
     }

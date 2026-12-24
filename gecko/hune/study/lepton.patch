@@ -30,7 +30,7 @@ index 4629c187..1e818d8b 100644
    getStylePath("lepton/css/leptonChrome.css"),
    getStylePath("lepton/overlay/leptonChromeOverlay.css"),
 diff --git a/gecko/browser-features/chrome/common/hune-theme/topbar.ts b/gecko/browser-features/chrome/common/hune-theme/topbar.ts
-index df19e072..2dc82376 100644
+index 4e6f23ed..7d089c5b 100644
 --- a/gecko/browser-features/chrome/common/hune-theme/topbar.ts
 +++ b/gecko/browser-features/chrome/common/hune-theme/topbar.ts
 @@ -146,6 +146,22 @@ export function askFirstFonts(
@@ -56,7 +56,7 @@ index df19e072..2dc82376 100644
  function visible(el: Element): boolean {
    const r = el.getBoundingClientRect();
    return r.width > 0 && r.height > 0;
-@@ -502,6 +518,15 @@ export function alignTopBar(doc: Document): () => void {
+@@ -504,6 +520,15 @@ export function alignTopBar(doc: Document): () => void {
              (icon as { complete?: boolean }).complete !== false
            ));
    };
@@ -72,7 +72,7 @@ index df19e072..2dc82376 100644
    const place = () => {
      frame = 0;
      measure();
-@@ -514,6 +539,7 @@ export function alignTopBar(doc: Document): () => void {
+@@ -516,6 +541,7 @@ export function alignTopBar(doc: Document): () => void {
        container?.style.getPropertyValue("width"),
        root.style.getPropertyValue("--hune-bookmarks-h"),
        root.style.getPropertyValue("--hune-sb-w"),
@@ -80,7 +80,7 @@ index df19e072..2dc82376 100644
        root.hasAttribute(PLACED_ATTR),
      ].join("|");
      // The first window's fonts are fetched early (early.ts); the next window
-@@ -522,7 +548,10 @@ export function alignTopBar(doc: Document): () => void {
+@@ -524,7 +550,10 @@ export function alignTopBar(doc: Document): () => void {
        & Iterable<{ status: string }>
        & Parameters<typeof askFirstFonts>[0];
      askFirstFonts(fonts);

@@ -1,0 +1,151 @@
+diff --git a/gecko/browser-features/chrome/common/command-palette/index.ts b/gecko/browser-features/chrome/common/command-palette/index.ts
+index 513d2ac8..6da2a544 100644
+--- a/gecko/browser-features/chrome/common/command-palette/index.ts
++++ b/gecko/browser-features/chrome/common/command-palette/index.ts
+@@ -1,33 +1,48 @@
+ // SPDX-License-Identifier: MPL-2.0
+ 
+-import { onCleanup } from "@nora/solid-xul";
++import { getOwner, onCleanup, runWithOwner } from "solid-js";
+ import {
+   noraComponent,
+   NoraComponentBase,
+ } from "#features-chrome/utils/base.ts";
+-import { commandPaletteService } from "./service.ts";
+-import { mountCommandPalette } from "./mount.ts";
+-import style from "./style.css?inline";
++import { gestureActions } from "../mouse-gesture/utils/gestures.ts";
++import { isEnabled } from "./config.ts";
++import {
++  COMMAND_PALETTE_TOGGLE_EVENT,
++  requestPaletteToggle,
++} from "./toggle.ts";
+ 
++/**
++ * Hune: a window starts with the palette's key alone. The palette, half a
++ * megabyte of script with its word splitters, loads the first time it is
++ * asked for (#357).
++ */
+ @noraComponent(import.meta.hot)
+ export default class CommandPalette extends NoraComponentBase {
+   init(): void {
+-    // Inject styles (idempotent)
+-    if (!document.getElementById("command-palette-style")) {
+-      const styleEl = document.createElement("style");
+-      styleEl.id = "command-palette-style";
+-      styleEl.textContent = style;
+-      document.head?.appendChild(styleEl);
+-    }
+-
+-    // Attach before rendering, and release this controller on component HMR.
+-    commandPaletteService.attachToWindow(window);
+-    onCleanup(() => commandPaletteService.detachFromWindow(window));
++    gestureActions.registerAction({
++      name: "floorp-toggle-command-palette",
++      fn: requestPaletteToggle,
++    });
+ 
+-    // Render the palette overlay
+-    const mainWindow = document.getElementById("main-window");
+-    if (mainWindow) {
+-      mountCommandPalette(mainWindow);
+-    }
++    const owner = getOwner();
++    const stop = () =>
++      window.removeEventListener(COMMAND_PALETTE_TOGGLE_EVENT, load);
++    const load = async () => {
++      if (!isEnabled()) return;
++      // From here on the service listens to the event itself.
++      stop();
++      try {
++        const { startCommandPalette } = await import("./start.ts");
++        if (window.closed) return;
++        runWithOwner(owner, startCommandPalette);
++        requestPaletteToggle(window);
++      } catch (error) {
++        console.error("[command-palette] not loaded", error);
++        window.addEventListener(COMMAND_PALETTE_TOGGLE_EVENT, load);
++      }
++    };
++    window.addEventListener(COMMAND_PALETTE_TOGGLE_EVENT, load);
++    onCleanup(stop);
+   }
+ }
+diff --git a/gecko/browser-features/chrome/common/command-palette/service.ts b/gecko/browser-features/chrome/common/command-palette/service.ts
+index a81cea59..977b6892 100644
+--- a/gecko/browser-features/chrome/common/command-palette/service.ts
++++ b/gecko/browser-features/chrome/common/command-palette/service.ts
+@@ -12,16 +12,13 @@ import {
+   untrack,
+ } from "solid-js";
+ import { gestureActions } from "../mouse-gesture/utils/gestures.ts";
++import {
++  COMMAND_PALETTE_TOGGLE_EVENT,
++  requestPaletteToggle,
++} from "./toggle.ts";
+ import type { CommandPaletteWindow } from "./types.ts";
+ 
+-export const COMMAND_PALETTE_TOGGLE_EVENT = "floorp-command-palette-toggle";
+-
+-// Keyboard shortcut controllers can execute an action registered in another
+-// window's realm. Route the request to the target instead of capturing a service.
+-function requestPaletteToggle(win: Window): void {
+-  if (win.closed) return;
+-  win.dispatchEvent(new Event(COMMAND_PALETTE_TOGGLE_EVENT));
+-}
++export { COMMAND_PALETTE_TOGGLE_EVENT };
+ 
+ /** Each browser window owns the service and controller loaded in its realm. */
+ export class CommandPaletteService {
+diff --git a/gecko/browser-features/chrome/common/command-palette/start.ts b/gecko/browser-features/chrome/common/command-palette/start.ts
+new file mode 100644
+index 00000000..7bee70b1
+--- /dev/null
++++ b/gecko/browser-features/chrome/common/command-palette/start.ts
+@@ -0,0 +1,27 @@
++// SPDX-License-Identifier: MPL-2.0
++
++import { onCleanup } from "@nora/solid-xul";
++import { commandPaletteService } from "./service.ts";
++import { mountCommandPalette } from "./mount.ts";
++import style from "./style.css?inline";
++
++/** The palette itself, in the owner of the feature (index.ts). */
++export function startCommandPalette(): void {
++  // Inject styles (idempotent)
++  if (!document.getElementById("command-palette-style")) {
++    const styleEl = document.createElement("style");
++    styleEl.id = "command-palette-style";
++    styleEl.textContent = style;
++    document.head?.appendChild(styleEl);
++  }
++
++  // Attach before rendering, and release this controller on component HMR.
++  commandPaletteService.attachToWindow(window);
++  onCleanup(() => commandPaletteService.detachFromWindow(window));
++
++  // Render the palette overlay
++  const mainWindow = document.getElementById("main-window");
++  if (mainWindow) {
++    mountCommandPalette(mainWindow);
++  }
++}
+diff --git a/gecko/browser-features/chrome/common/command-palette/toggle.ts b/gecko/browser-features/chrome/common/command-palette/toggle.ts
+new file mode 100644
+index 00000000..37e08a6d
+--- /dev/null
++++ b/gecko/browser-features/chrome/common/command-palette/toggle.ts
+@@ -0,0 +1,13 @@
++// SPDX-License-Identifier: MPL-2.0
++
++export const COMMAND_PALETTE_TOGGLE_EVENT = "floorp-command-palette-toggle";
++
++/**
++ * Keyboard shortcut controllers can execute an action registered in another
++ * window's realm. Route the request to the target instead of capturing a
++ * service.
++ */
++export function requestPaletteToggle(win: Window): void {
++  if (win.closed) return;
++  win.dispatchEvent(new Event(COMMAND_PALETTE_TOGGLE_EVENT));
++}
