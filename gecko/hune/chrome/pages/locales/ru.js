@@ -1175,4 +1175,13 @@ globalThis.HuneLocales.ru = {
   "Cleared from the clipboard in 30 s": "Будет удалено из буфера обмена через 30 с",
   "Restart to apply 1 setting": "Перезапустите, чтобы применить 1 настройку",
   "Restart to apply {n} settings": "Перезапустите, чтобы применить настройки: {n}",
+  "{n} tab": "{n} вкладка",
+  "{n} tab, asleep": "{n} вкладка, спит",
+  "your {n} space": "ваше {n} пространство",
+  "your {n} spaces": "ваши {n} пространств",
+  "{n} tabs|few": "{n} вкладки",
+  "{n} tabs, all asleep|one": "{n} вкладка, все спят",
+  "{n} tabs, all asleep|few": "{n} вкладки, все спят",
+  "your {n} spaces|one": "ваше {n} пространство",
+  "your {n} spaces|few": "ваши {n} пространства",
 };

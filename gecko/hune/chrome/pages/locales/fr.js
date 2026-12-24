@@ -1173,4 +1173,8 @@ globalThis.HuneLocales.fr = {
   "Cleared from the clipboard in 30 s": "Effacé du presse-papiers dans 30 s",
   "Restart to apply 1 setting": "Redémarrer pour appliquer 1 réglage",
   "Restart to apply {n} settings": "Redémarrer pour appliquer {n} réglages",
+  "{n} tab": "{n} onglet",
+  "{n} tab, asleep": "{n} onglet, en veille",
+  "your {n} space": "votre {n} espace",
+  "your {n} spaces": "vos {n} espaces",
 };

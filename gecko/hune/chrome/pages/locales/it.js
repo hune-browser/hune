@@ -1173,4 +1173,8 @@ globalThis.HuneLocales.it = {
   "Cleared from the clipboard in 30 s": "Cancellata dagli appunti tra 30 s",
   "Restart to apply 1 setting": "Riavvia per applicare 1 impostazione",
   "Restart to apply {n} settings": "Riavvia per applicare {n} impostazioni",
+  "{n} tab": "{n} scheda",
+  "{n} tab, asleep": "{n} scheda, in stop",
+  "your {n} space": "il tuo {n} spazio",
+  "your {n} spaces": "i tuoi {n} spazi",
 };

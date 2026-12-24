@@ -101,6 +101,21 @@
   }
 
   /**
+   * A count: `{n} tabs` in the language's plural form. `one` and `other`
+   * are the English texts; a language with more forms (Russian: few;
+   * Arabic: zero, two, few, many) adds keys such as "{n} tabs|few".
+   */
+  function tn(n, one, other) {
+    let category = "other";
+    try {
+      category = new Intl.PluralRules(current).select(n);
+    } catch (_) { /* "other" */ }
+    const key = `${other}|${category}`;
+    const text = has(key) ? dict[key] : t(category === "one" ? one : other);
+    return text.replace("{n}", n.toLocaleString(current));
+  }
+
+  /**
    * Switches the page to another language in place (the welcome tour's
    * language step): the same document, no reload. Text the page built
    * itself with t() keeps the old language until the page draws it again.
@@ -138,6 +153,7 @@
 
   globalThis.HuneI18n = {
     t,
+    tn,
     get lang() {
       return current;
     },

@@ -1168,4 +1168,8 @@ globalThis.HuneLocales.ko = {
   "Cleared from the clipboard in 30 s": "30초 후 클립보드에서 지워집니다",
   "Restart to apply 1 setting": "다시 시작하여 설정 1개 적용",
   "Restart to apply {n} settings": "다시 시작하여 설정 {n}개 적용",
+  "{n} tab": "탭 {n}개",
+  "{n} tab, asleep": "탭 {n}개, 절전 중",
+  "your {n} space": "공간 {n}개",
+  "your {n} spaces": "공간 {n}개",
 };
