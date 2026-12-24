@@ -33,21 +33,24 @@ On CI, two builds alternated on one runner:
 - **The bookmarks bar always on.** Firefox fills that bar in its idle start
   tasks (`PlacesUIUtils.unblockToolbars`), and the window waits for the bar
   (`hune-ready`, #260): everything came with it. It is filled as the theme
-  starts (`hune-theme/topbar.ts`). Such a window also waits for the fonts and
-  the tabs' icons (icons: 250 ms at most).
+  starts (`hune-theme/topbar.ts`). Such a window also waits for the tabs' icons,
+  250 ms at most.
 - **The first frame's texts.** The bars showed before the interface's font,
   1.0.4 included, on every first launch and most later ones: it was fetched at
   its first use. The fonts and the tab list's icons are fetched as the first
-  window opens (`hune-theme/early.ts`). Only a window with the bookmarks bar
-  on waits for them.
+  window opens (`hune-theme/early.ts`), and a window does not show while a font
+  is on its way (`hune-theme/topbar.ts`, face by face: the font set's own status
+  also says "loading" for a face already in Gecko's cache). It shows after
+  1.5 s at most, as before.
 - **The address field's text** is asked as `hune-theme/layout.ts` loads: the
   first visible frame could name the search engine ("Search with ..."), then
   took Hune's plain text.
 - **"Style sheet rebuilt"**, Floorp's status message, no longer shows over the
   page as a window starts (`chrome-css/service.tsx`).
 
-`startup-frames` asks a complete first frame of every launch and of three new
-windows.
+`startup-frames` asks the fonts and the address field's own text in the first
+frame of every launch and of three new windows, and the tabs' icons too with the
+bookmarks bar on, the only window that waits for them.
 
 ## Figures
 
@@ -81,6 +84,14 @@ local benches gave +8 and +16 ms.
 **In one round of 10, new windows showed 110 ms before they were in place**
 (391, then 501 ms). That was not reproduced on `main`, whose largest gap on CI
 was 17 ms (run 51623711406, 8 rounds).
+
+**The first new window after a launch.** The early fetch alone did not cover it:
+its first frame lacked a font in 2 of 24 passes of `startup-frames` on CI
+([51635237228](https://github.com/hune-browser/hune/actions/runs/51635237228)),
+and in 47 of 50 such windows on a busy laptop. With the wait, in none of 50. The
+wait came after the bench above, which was not run again. What it costs that
+window is not settled: the median went from 1071 to 1194 ms in one series of 30
+starts, and from 946 to 939 ms in one of 20, with ranges over 800 ms wide.
 
 ## Tried and dropped
 
