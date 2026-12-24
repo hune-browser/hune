@@ -189,7 +189,7 @@ const AD_BLOCKERS = [
  * report: Firefox's text showed). Returns the function that stops it.
  */
 export function extensionsEmptyState(doc: Document): () => void {
-  // Ads are named only with a blocker installed and on (#404).
+  // Ads are named only with a blocker at work, Hune's or another (#404).
   let blocker = false;
   const words = (): [string, string][] => [
     ["h2", "No extensions yet"],
@@ -204,8 +204,12 @@ export function extensionsEmptyState(doc: Document): () => void {
     const { AddonManager } = ChromeUtils.importESModule(
       "resource://gre/modules/AddonManager.sys.mjs",
     );
+    const { HuneBlocker } = ChromeUtils.importESModule(
+      "resource://hune-modules/HuneBlocker.sys.mjs",
+    ) as { HuneBlocker: { state(): string } };
     const found = await AddonManager.getAddonsByIDs(AD_BLOCKERS);
-    blocker = found.some((a: { isActive?: boolean } | null) => a?.isActive);
+    blocker = HuneBlocker.state() === "on" ||
+      found.some((a: { isActive?: boolean } | null) => a?.isActive);
     fill();
   };
   let watched: Element | null = null;
