@@ -37,7 +37,7 @@ interface Root extends Node {
 interface FrameWindow extends Listenable {
   document: {
     documentElement: Root;
-    fonts: { status: string };
+    fonts: Iterable<{ family: string; status: string }>;
     getElementById(id: string): Node | null;
     querySelector(selector: string): Node | null;
     querySelectorAll(selector: string): ArrayLike<Node>;
@@ -188,7 +188,12 @@ export function recordStartupFrames(win: FrameWindow): void {
       ".tabbrowser-tab[selected] .tab-close-button",
     );
     return [
-      `font ${doc.fonts.status}`,
+      // Face by face: the set's own status turns to "loading" for a face that
+      // is already in Gecko's cache, with nothing missing on screen.
+      `font ${
+        Array.from(doc.fonts).filter((f) => f.status === "loading")
+          .map((f) => `${f.family} loading`).join(" ") || "loaded"
+      }`,
       `placeholder "${
         doc.getElementById("urlbar-input")?.getAttribute("placeholder") ?? ""
       }"`,
