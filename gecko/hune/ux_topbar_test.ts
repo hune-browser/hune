@@ -24,9 +24,11 @@ Deno.test("07-4, 07-5: top bar 36 px, gaps 6 px, card 2 px under the bar", () =>
   assert(frame.includes("--hune-card-top: 2px;"));
 });
 
-Deno.test("07-3: the bookmarks row is 26 px, without the empty 4 px under its pills", () => {
+// 1.0.5: 2 px came back under the pills, the page was too close (hand test of 1.0.4).
+Deno.test("07-3: the bookmarks row is its 26 px pills and 2 px under them", () => {
   const css = read(THEME + "topbar.css");
-  assert(css.includes("--hune-bookmarks-height: 26px;"));
+  assert(css.includes("--hune-bookmarks-height: 28px;"));
+  assert(css.includes("padding: 0 12px 2px !important;"));
   assert(!css.includes("padding: 0 12px 4px !important;"));
 });
 
