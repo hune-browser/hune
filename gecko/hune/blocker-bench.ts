@@ -284,6 +284,7 @@ if (modes.includes("start")) {
 // 400 small third-party requests that no rule blocks: the cost of the check.
 if (modes.includes("latency")) {
   const rows = perVariant<number>();
+  const busy = perVariant<unknown>();
   for (let r = 0; r < rounds; r++) {
     for (const v of order(r)) {
       const b = await start(profiles[v]);
@@ -299,11 +300,32 @@ if (modes.includes("latency")) {
         ) as number;
         if (k) rows[v].push(Math.round(ms));
       }
+      // A busy page: 20,000 elements of 4,000 classes, added 200 at a time.
+      busy[v].push(
+        await b.m.executeScript(
+          `return (async () => {
+            const gaps = []; let last = performance.now(), on = true;
+            const tick = () => { const n = performance.now(); gaps.push(n - last); last = n; if (on) requestAnimationFrame(tick); };
+            requestAnimationFrame(tick);
+            const t = performance.now();
+            for (let i = 0; i < 100; i++) {
+              const f = document.createElement("div");
+              for (let j = 0; j < 200; j++) { const e = document.createElement("p"); e.className = "row c" + (i * 40 + j % 40) + (j % 50 ? "" : " ad-slot-" + j); e.id = "r" + i + "-" + j; e.textContent = "x"; f.append(e); }
+              document.body.append(f); await new Promise((r) => requestAnimationFrame(r));
+            }
+            const ms = performance.now() - t;
+            await new Promise((r) => setTimeout(r, 600)); on = false; gaps.sort((a, b) => b - a);
+            return { ms: Math.round(ms), worstFrame: Math.round(gaps[0]), over50: gaps.filter((g) => g > 50).length };
+          })();`,
+        ),
+      );
       await b.m.setContext("chrome");
       await quit(b);
     }
   }
   results.latency = rows;
+  results.busy = busy;
+  console.log("busy", JSON.stringify(busy));
   console.log("latency", JSON.stringify(rows));
   save();
 }
