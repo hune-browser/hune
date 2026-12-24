@@ -371,6 +371,10 @@ pref("browser.newtab.preload", false);
 // form data through session restore.
 pref("hune.tabs.autoUnload", '{"enabled":true,"minInactiveMinutes":30,"excludePatterns":[]}');
 pref("hune.memory.idleReclaim", '{"enabled":true,"idleThresholdSec":300,"pollIntervalSec":60,"minIntervalSec":600,"minResidentMB":600,"reclaimOnGhostWindows":true}');
+// A tab left for 5 minutes gives back, once, the memory it can do without and
+// stays loaded; it sleeps later (hune.tabs.autoUnload). In seconds, 0:
+// off (docs/light.md, "Tabs left awake").
+pref("hune.memory.tabTrimAfterSec", 300);
 // RC6 G2 (docs/light.md, "Page speed pass of RC6"): search results sorted
 // by topic, off. Firefox keeps a domain-to-category map, synced through
 // Remote Settings into the profile, and applies it to every search results
