@@ -35,8 +35,9 @@ On CI, two builds alternated on one runner:
   (`hune-ready`, #260): everything came with it. It is filled as the theme
   starts (`hune-theme/topbar.ts`). Such a window also waits for the fonts and
   the tabs' icons (icons: 250 ms at most).
-- **The first frame's texts.** Every launch, 1.0.4 included, showed the bars
-  before the interface's font: it was fetched at its first use. The fonts and
+- **The first frame's texts.** The bars showed before the interface's font,
+  1.0.4 included, on every first launch and most later ones: it was fetched at
+  its first use. The fonts and
   the tab list's icons are fetched as the first window opens
   (`hune-theme/early.ts`). No window waits longer for it.
 - **The address field's text** is asked as `hune-theme/layout.ts` loads: the
@@ -61,10 +62,10 @@ round by round.
 | --- | --- | --- | --- |
 | Later launch: shown | 837 (795-934) | 874 (839-904) | **+45, later in 8 of 10** |
 | Later launch: texts and icons in | 871 (835-937) | 874 (839-904) | -9, sooner in 6 of 10 |
-| Later launch: first frame incomplete | median 1 (0-1) | 0 | |
+| Later launch: first frame incomplete | in 6 of 10 | none | |
 | First launch: shown | 1575 (1486-1723) | 1572 (1461-1626) | -7, sooner in 5 of 10 |
 | First launch: texts and icons in | 1770 (1536-1920) | 1572 (1461-1626) | -177, sooner in 8 of 10 |
-| First launch: first frame incomplete | 1 in 10 of 10 | 0 | |
+| First launch: first frame incomplete | in 10 of 10 | none | |
 | New window: shown | 534 (510-556) | 525 (391-559) | -4, sooner in 7 of 10 |
 | New window: in place | 534 (510-556) | 525 (501-559) | -4, sooner in 7 of 10 |
 | Bookmarks bar always on: shown, complete | 1488 (1324-2256) | 1112 (924-1323) | **-411, sooner in 10 of 10** |
