@@ -28,18 +28,11 @@ on:
         description: "With endurance: a second Windows build run (id); a configuration with --build-b runs it instead, for a before/after on one runner"
         type: string
         default: ""
-      aged:
-        description: "Aged profiles (issue 203) instead of the browser bench"
-        type: boolean
-        default: false
-      measure:
-        description: "Start and sleeping-tab memory by process, with and without extensions (issue 270), instead of the browser bench"
-        type: boolean
-        default: false
-      endurance:
-        description: "Long uptime (issue 203) instead of the browser bench"
-        type: boolean
-        default: false
+      mode:
+        description: "bench: Hune against the others. measure: start and sleeping-tab memory by process, with and without extensions (issue 270). aged: aged profiles (issue 203). endurance: long uptime (issue 203)."
+        type: choice
+        options: [bench, measure, aged, endurance]
+        default: bench
       minutes:
         description: "With endurance: minutes per browser"
         type: string
@@ -76,7 +69,7 @@ concurrency:
 
 jobs:
   bench:
-    if: ${{ !inputs.aged && !inputs.endurance && !inputs.measure }}
+    if: ${{ inputs.mode == 'bench' }}
     runs-on: windows-latest
     timeout-minutes: 180
     strategy:
@@ -229,10 +222,10 @@ jobs:
   # Start-up and sleeping-tab memory, by process (issue #270): Hune and the
   # Firefox of its runtime, with no extension, with uBlock Origin and with
   # four common ones, a window drawn, one Gecko profile of a start per case.
-  # Dispatch with measure = true; about 45 minutes with 3 rounds. Method and
+  # Dispatch with mode = measure; about 45 minutes with 3 rounds. Method and
   # results: gecko/docs/light.md, "Start and sleeping tabs by process".
   measure:
-    if: ${{ inputs.measure }}
+    if: ${{ inputs.mode == 'measure' }}
     runs-on: windows-latest
     timeout-minutes: 90
     defaults:
@@ -309,10 +302,10 @@ jobs:
           if-no-files-found: warn
 
   # Aged profiles (issue #203): the same browser on synthetic profiles of
-  # growing history, bookmarks, icons and tabs. Dispatch with aged = true;
+  # growing history, bookmarks, icons and tabs. Dispatch with mode = aged;
   # the bench above is then skipped. Method: gecko/docs/perf/aged-profile.md.
   aged:
-    if: ${{ inputs.aged }}
+    if: ${{ inputs.mode == 'aged' }}
     runs-on: windows-latest
     timeout-minutes: 180
     defaults:
@@ -384,10 +377,10 @@ jobs:
   # Long uptime (issue #203): an accelerated day of tabs, navigations, sleeps,
   # wakes and space switches, sampled every few minutes, on Hune and on the
   # Firefox of Hune's own runtime (same engine: what grows in Hune only is
-  # Hune's). Dispatch with endurance = true. Method: gecko/docs/light.md,
+  # Hune's). Dispatch with mode = endurance. Method: gecko/docs/light.md,
   # "Long uptime".
   endurance:
-    if: ${{ inputs.endurance }}
+    if: ${{ inputs.mode == 'endurance' }}
     runs-on: windows-latest
     timeout-minutes: 200
     defaults:

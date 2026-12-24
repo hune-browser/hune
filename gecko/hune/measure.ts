@@ -142,25 +142,34 @@ async function quit(b: Browser): Promise<void> {
 }
 
 interface Start {
-  /** Null headless: nothing is painted. */
+  /** Null when Gecko reports no first paint (headless). */
   firstPaintMs: number | null;
   restoredMs: number;
 }
 
 /** First paint and session restored minus process creation, in ms. */
 async function startupTimes(m: MarionetteClient): Promise<Start> {
-  for (let i = 0; i < 150; i++) {
-    const v = await m.executeScript(
+  let v: Start | null = null;
+  // The first paint is waited for 5 s after the session: headless has none,
+  // and a window can be slow to report it.
+  for (let i = 0, late = 0; i < 300 && late < 25; i++) {
+    v = await m.executeScript(
       "const s = Services.startup.getStartupInfo();" +
-        "return s.sessionRestored && s.process && (s.firstPaint || arguments[0]) ? " +
+        "return s.sessionRestored && s.process ? " +
         "{ firstPaintMs: s.firstPaint ? s.firstPaint - s.process : null, " +
         "restoredMs: s.sessionRestored - s.process } : null;",
-      [!headed],
     ) as Start | null;
-    if (v) return v;
+    if (v && (v.firstPaintMs !== null || !headed)) break;
+    if (v) late++;
     await sleep(200);
   }
-  throw new Error("sessionRestored never came");
+  if (!v) {
+    const info = await m.executeScript(
+      "return Object.keys(Services.startup.getStartupInfo()).join();",
+    );
+    throw new Error(`sessionRestored never came in 60 s (startup: ${info})`);
+  }
+  return v;
 }
 
 /** One about:blank tab, so that nothing comes back at the next start. */
