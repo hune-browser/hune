@@ -268,7 +268,9 @@
 //               background, no hover under a menu, pages following the theme.
 //   startup-frames  a relaunched window in its saved layout from its first
 //               visible frame: bookmarks bar, icons only, compact "full" top
-//               bar (#260, #258, hune/qa-startframes.ts).
+//               bar (#260, #258); the window and its page area in Hune's
+//               colours from the first frame, by day, by night, private, in
+//               a coloured space (#372, hune/qa-startframes.ts).
 //   split-fullscreen  #185: in full screen the selected split pane alone, the
 //               split kept; "Fill the split" leaves it (hune/qa-geometry.ts).
 //   compact-margins, split-symmetry, folder-corners  geometry after the

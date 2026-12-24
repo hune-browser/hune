@@ -8,6 +8,7 @@
 import { assert, assertEquals } from "@std/assert";
 import {
   applyEarlyLayout,
+  EARLY_PRIVATE_ATTR,
   FIRST_PAINT_DAY,
   FIRST_PAINT_NIGHT,
   firstPaintCss,
@@ -52,22 +53,49 @@ Deno.test("first paint: day first, night only under a dark scheme, browser windo
   }
 });
 
-Deno.test("first paint: registered once as a user sheet", () => {
-  const seen: string[] = [];
-  let registered = false;
+Deno.test("first paint: one user sheet, replaced when the mode changes (#372)", () => {
+  const sheets: unknown[] = [];
+  let loads = 0;
   const sss = {
     USER_SHEET: 1,
-    sheetRegistered: () => registered,
+    sheetRegistered: (uri: unknown) => sheets.includes(uri),
     loadAndRegisterSheet: (uri: unknown, type: number) => {
       assertEquals(type, 1);
-      seen.push(String(uri));
-      registered = true;
+      loads++;
+      sheets.push(uri);
+    },
+    unregisterSheet: (uri: unknown, type: number) => {
+      assertEquals(type, 1);
+      sheets.splice(sheets.indexOf(uri), 1);
     },
   };
-  registerFirstPaint(sss, (s) => s);
-  registerFirstPaint(sss, (s) => s);
-  assertEquals(seen.length, 1);
-  assert(seen[0].startsWith("data:text/css,"));
+  const uriOf = (mode: string) =>
+    `data:text/css,${encodeURIComponent(firstPaintCss(mode))}`;
+  registerFirstPaint(sss, (s) => s, "day");
+  registerFirstPaint(sss, (s) => s, "day");
+  assertEquals(loads, 1);
+  assertEquals(sheets, [uriOf("day")]);
+  registerFirstPaint(sss, (s) => s, "night");
+  assertEquals(sheets, [uriOf("night")]);
+});
+
+Deno.test("first paint: the page area's own variable is the frame's colour, until the theme is on (#372)", () => {
+  for (
+    const [mode, colour] of [["day", FIRST_PAINT_DAY], [
+      "night",
+      FIRST_PAINT_NIGHT,
+    ]]
+  ) {
+    const rules = firstPaintCss(mode).split("}").filter((r) =>
+      r.includes("--tabpanel-background-color")
+    );
+    assert(rules[0].includes(`--tabpanel-background-color:${colour}`), mode);
+    for (const rule of rules) {
+      for (const selector of rule.split("{").at(-2)!.split(/,(?=:root)/)) {
+        assert(selector.includes(":not([hune-theme])"), selector);
+      }
+    }
+  }
 });
 
 Deno.test("first paint: the startup module registers the sheet", () => {
@@ -78,6 +106,7 @@ Deno.test("first paint: the startup module registers the sheet", () => {
     ),
   );
   assert(/registerFirstPaint\(\s*Cc\[/.test(startup));
+  assert(startup.includes('addObserver("hune.theme.mode", firstPaint)'));
 });
 
 function fakePrefs(user: Record<string, string> = {}) {
@@ -211,7 +240,7 @@ Deno.test("first paint: the compact sidebar comes back after 4 s without the the
       `:not([hune-early-expired])[hune-compact="true"]`,
     ),
   );
-  const run = (themed: boolean) => {
+  const run = (themed: boolean, hidden = false) => {
     const attrs = new Map<string, string>([[
       "windowtype",
       "navigator:browser",
@@ -249,10 +278,12 @@ Deno.test("first paint: the compact sidebar comes back after 4 s without the the
         getBoolPref: (k: string) => k !== STARTUP_FRAMES_PREF,
         getStringPref: () => "left",
       },
+      () => hidden,
     );
     observer!.observe(win, "domwindowopened");
     loaded();
     assertEquals(attrs.has("hune-early-expired"), false);
+    assertEquals(attrs.has(EARLY_PRIVATE_ATTR), hidden);
     // What the first visible frame draws is asked for by then (#357).
     assertEquals(fetched.length, FIRST_FONTS.length + 2);
     observer!.observe(win, "domwindowopened");
@@ -264,6 +295,13 @@ Deno.test("first paint: the compact sidebar comes back after 4 s without the the
   };
   assertEquals(run(false), true);
   assertEquals(run(true), false);
+  // A private window starts in the night's colour, whatever the mode (#372).
+  assertEquals(run(true, true), false);
+  assert(
+    firstPaintCss("day").includes(
+      `:is([privatebrowsingmode],[${EARLY_PRIVATE_ATTR}])`,
+    ),
+  );
 });
 
 Deno.test("the fonts fetched as a window opens are faces of the theme (#357)", () => {
