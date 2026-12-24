@@ -1173,4 +1173,8 @@ globalThis.HuneLocales.ja = {
   "On a page in another language, Hune asks to translate it. The translation happens on this computer.": "別の言語のページでは、Hune が翻訳を提案します。翻訳はこのコンピューター上で行われます。",
   "Languages translated automatically": "自動的に翻訳する言語",
   "The languages where you chose “Always translate”.": "「常に翻訳」を選んだ言語です。",
+  "{n} tab": "{n} 個のタブ",
+  "{n} tab, asleep": "{n} 件のタブ、スリープ中",
+  "your {n} space": "{n} 個のスペース",
+  "your {n} spaces": "{n} 個のスペース",
 };

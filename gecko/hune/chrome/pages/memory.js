@@ -15,6 +15,8 @@
     "resource://hune-modules/HuneMemoryCore.mjs",
   );
   const t = globalThis.HuneI18n?.t ?? ((s) => s);
+  const tn = globalThis.HuneI18n?.tn ??
+    ((n, one, other) => (n === 1 ? one : other).replace("{n}", n));
   const lang = globalThis.HuneI18n?.lang ?? "en";
   const root = document.documentElement;
   const $ = (id) => document.getElementById(id);
@@ -248,20 +250,14 @@
 
     const what = $("what");
     what.textContent = "";
-    const tabsText = fill(
-      t(report.tabCount === 1 ? "{n} tab" : "{n} tabs"),
-      { n: report.tabCount },
-    );
+    const tabsText = tn(report.tabCount, "{n} tab", "{n} tabs");
     what.append(t("All of Hune right now: "));
     if (named) {
       what.append(
         el(
           "b",
           "",
-          fill(
-            t(report.groups.length === 1 ? "your {n} space" : "your {n} spaces"),
-            { n: report.groups.length },
-          ),
+          tn(report.groups.length, "your {n} space", "your {n} spaces"),
         ),
         ", ",
       );
@@ -317,15 +313,14 @@
       head.append(dot);
       if (named) head.append(g.name || t("Tabs"));
       const asleepAll = g.tabs.length && !g.awake;
-      const count = fill(
-        t(g.tabs.length === 1 ? "{n} tab" : "{n} tabs"),
-        { n: g.tabs.length },
-      );
+      const count = asleepAll
+        ? tn(g.tabs.length, "{n} tab, asleep", "{n} tabs, all asleep")
+        : tn(g.tabs.length, "{n} tab", "{n} tabs");
       head.append(
         el(
           "span",
           "mono",
-          `${mb(g.memory)} · ${asleepAll ? fill(t("{n} tabs, all asleep"), { n: g.tabs.length }) : count}`,
+          `${mb(g.memory)} · ${count}`,
         ),
         el("span", "sp"),
       );

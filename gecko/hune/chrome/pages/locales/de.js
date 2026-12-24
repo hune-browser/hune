@@ -1180,4 +1180,8 @@ globalThis.HuneLocales.de = {
   "On a page in another language, Hune asks to translate it. The translation happens on this computer.": "Bei einer Seite in einer anderen Sprache bietet Hune an, sie zu übersetzen. Die Übersetzung geschieht auf diesem Computer.",
   "Languages translated automatically": "Automatisch übersetzte Sprachen",
   "The languages where you chose “Always translate”.": "Die Sprachen, für die Sie „Immer übersetzen“ gewählt haben.",
+  "{n} tab": "{n} Tab",
+  "{n} tab, asleep": "{n} Tab, schlafend",
+  "your {n} space": "dein {n} Bereich",
+  "your {n} spaces": "deine {n} Bereiche",
 };

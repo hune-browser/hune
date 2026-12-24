@@ -836,7 +836,7 @@ globalThis.HuneLocales.pt = {
   "{n} s left": "{n} s restantes",
   "{n} saved passwords": "{n} palavras-passe guardadas",
   "{n} selected": "{n} selecionado(s)",
-  "{n} tabs, all asleep": "{n} separadores, todos em repouso",
+  "{n} tabs, all asleep": "{n} abas, todas em repouso",
   "Cancel": "Cancelar",
   "Save": "Guardar",
   "Confirm it is you to see or copy your passwords":
@@ -1178,4 +1178,8 @@ globalThis.HuneLocales.pt = {
   "On a page in another language, Hune asks to translate it. The translation happens on this computer.": "Numa página noutro idioma, o Hune propõe traduzi-la. A tradução é feita neste computador.",
   "Languages translated automatically": "Idiomas traduzidos automaticamente",
   "The languages where you chose “Always translate”.": "Os idiomas para os quais escolheu «Traduzir sempre».",
+  "{n} tab": "{n} aba",
+  "{n} tab, asleep": "{n} aba, em repouso",
+  "your {n} space": "seu {n} espaço",
+  "your {n} spaces": "seus {n} espaços",
 };

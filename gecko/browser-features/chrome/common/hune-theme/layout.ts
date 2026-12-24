@@ -32,9 +32,11 @@ import {
   FOLD_EARLIER_PREF,
   LAYOUT_PREF,
   LAYOUT_VERSION,
+  LEAVING_ATTR,
   SIDEBAR_START_PREF,
   SPACES_BUTTON,
   SPACES_BUTTON_PREF,
+  SPACES_LEAVING_ATTR,
   TOPBAR_MODE_PREF,
   URLBAR_POSITION_PREF,
 } from "./types.ts";
@@ -79,7 +81,7 @@ function removeFromTopBar(ids: string[]): void {
  * asynchronously after CustomizableUI is ready, so this waits for that,
  * then a little more, before moving anything.
  */
-export async function applyDefaultToolbar(
+async function applyDefaultToolbar(
   wait: (ms: number) => Promise<void>,
 ): Promise<void> {
   if (Services.prefs.getIntPref(LAYOUT_PREF, 0) >= LAYOUT_VERSION) return;
@@ -225,7 +227,7 @@ export function extensionsEmptyState(doc: Document): () => void {
  * at the bottom of the sidebar instead: remove the button the first time it
  * shows up, once, so a user who puts it back keeps it.
  */
-export async function removeSpacesTopBarButton(
+async function removeSpacesTopBarButton(
   wait: (ms: number) => Promise<void>,
 ): Promise<void> {
   if (Services.prefs.getBoolPref(SPACES_BUTTON_PREF, false)) return;
@@ -238,6 +240,33 @@ export async function removeSpacesTopBarButton(
     }
   } catch (e) {
     console.error("[HuneTheme] could not move", SPACES_BUTTON, e);
+  }
+}
+
+/**
+ * Takes out of the top bar what Hune's does not have. Floorp and Firefox add
+ * those buttons late, so both passes wait seconds: until it has run, what a
+ * pending pass takes out is hidden (topbar.css), not shown and then taken
+ * away (#372). Nothing else is: a button the user put back stays.
+ */
+export async function clearTopBar(
+  root: Element,
+  wait: (ms: number) => Promise<void>,
+): Promise<void> {
+  if (Services.prefs.getIntPref(LAYOUT_PREF, 0) < LAYOUT_VERSION) {
+    root.setAttribute(LEAVING_ATTR, "");
+  }
+  // With spaces off Floorp never places it, so this stays pending.
+  if (!Services.prefs.getBoolPref(SPACES_BUTTON_PREF, false)) {
+    root.setAttribute(SPACES_LEAVING_ATTR, "");
+  }
+  try {
+    await applyDefaultToolbar(wait);
+    root.removeAttribute(LEAVING_ATTR);
+    await removeSpacesTopBarButton(wait);
+  } finally {
+    root.removeAttribute(LEAVING_ATTR);
+    root.removeAttribute(SPACES_LEAVING_ATTR);
   }
 }
 

@@ -1180,4 +1180,13 @@ globalThis.HuneLocales.ru = {
   "On a page in another language, Hune asks to translate it. The translation happens on this computer.": "На странице на другом языке Hune предлагает перевести её. Перевод выполняется на этом компьютере.",
   "Languages translated automatically": "Языки, переводимые автоматически",
   "The languages where you chose “Always translate”.": "Языки, для которых вы выбрали «Всегда переводить».",
+  "{n} tab": "{n} вкладка",
+  "{n} tab, asleep": "{n} вкладка, спит",
+  "your {n} space": "ваше {n} пространство",
+  "your {n} spaces": "ваши {n} пространств",
+  "{n} tabs|few": "{n} вкладки",
+  "{n} tabs, all asleep|one": "{n} вкладка, все спят",
+  "{n} tabs, all asleep|few": "{n} вкладки, все спят",
+  "your {n} spaces|one": "ваше {n} пространство",
+  "your {n} spaces|few": "ваши {n} пространства",
 };

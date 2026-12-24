@@ -49,6 +49,30 @@ Deno.test("the page's own panel and the Settings rows drive the same prefs", () 
   );
 });
 
+Deno.test("the page is in its theme before it is styled, and nothing eases as it opens (#372)", () => {
+  const html = read("./chrome/pages/newtab.html");
+  const theme = html.indexOf("newtab-theme.js");
+  assert(theme > 0 && theme < html.indexOf("newtab.css"));
+  // Before the title too: the page stops at a script, and the tab would show
+  // the English title until i18n.js translates it.
+  assert(theme < html.indexOf("<title>"));
+  const css = read("./chrome/pages/newtab.css").replaceAll("\r\n", "\n");
+  const still =
+    /:root:not\(\[hune-settled\]\) :is\(([^{]+)\) \{ transition: none; \}/
+      .exec(css)?.[1].split(", ");
+  assert(still, "no rule holds the transitions back");
+  // Every part of the resting page that eases its colour is in that rule.
+  const eases = [
+    ...css.matchAll(
+      /\n([^\n{}]+(?:,\n[^\n{}]+)*) \{[^}]*transition: background-color/g,
+    ),
+  ]
+    .flatMap((m) => m[1].split(",\n"))
+    .filter((s) => /^\.(search|sites|chip|tune)\b(?!-)/.test(s));
+  assertEquals(still.sort(), eases.sort());
+  assert(read("./chrome/pages/newtab.js").includes('"hune-settled"'));
+});
+
 Deno.test("the page offers no recently closed tabs and caps the links at five", () => {
   const html = read("./chrome/pages/newtab.html");
   const js = read("./chrome/pages/newtab.js");

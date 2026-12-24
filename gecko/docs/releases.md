@@ -59,6 +59,13 @@ Windows workflow.
   value on `.html` or `http` themselves, no UserChoice. The taskbar id
   `FlukxStudio.Hune` is written to `Software\Mozilla\Hune\TaskBarIDs`
   (read by `hune.exe` for its install folder) and set on the shortcut.
+- **Document icons after an in-app update** (#153). Only the installer writes
+  the registry, and before 1.0.4 it gave PDF and HTML files `hune.exe,0`. At
+  each launch `HuneDefaultBrowser.fixFileIcons` replaces that exact value by
+  `hune-html.ico` and `hune-pdf.ico` and tells Windows (`SHChangeNotify`),
+  for a per-user install only: nothing is written for an install for all
+  users (running its installer again does it), and an icon the user picked
+  stays. No new key, so the uninstaller removes the same ones.
 - **"Make default" in Hune** (welcome, settings) opens Settings > Default
   apps on Hune's entry (`ms-settings:defaultapps?registeredAppUser=Hune`,
   `HuneDefaultBrowser.sys.mjs`) when this `hune.exe` is the registered
@@ -196,7 +203,8 @@ unpack, swap) is one `[hune-update]` line in the browser console and shows
 nothing in the window, except a failure after the update card showed,
 which turns it into "Update stopped". `hune.update.enabled` = `false` turns off
 the check at launch; "Check" in Settings still asks and offers the release,
-downloaded only after "Download and update".
+downloaded only after "Download and update"; once accepted, the next launches
+finish it (`docs/auto-update.md`, "Off switch").
 Windows only for now; on Linux the updater only says so in the console.
 
 The release workflow fails if the tag's version differs from
@@ -509,7 +517,8 @@ release when, since the previous release (`notes.ts securityReasons`):
    release on top of the site's "Every release" page (`releases.json`) and
    its Changelog (`roadmap.js`), written by `hune/site-release.ts` from the
    English `note:` lines of `gecko/docs/notes-<version>.md`, never from
-   commit subjects. A second run changes nothing (branch or entry already
+   commit subjects. It also moves the version the site shows (`builtOn` in
+   `site/content/site.js`, `PIN` of the docs page), never back. A second run changes nothing (branch or entry already
    there); the compare page is not touched. The pull request is merged by
    hand; with the repository variable `SITE_AUTOMERGE=true` the job merges
    it and then waits up to 15 minutes for `hunebrowser.app/releases` to
@@ -570,8 +579,9 @@ work). The command (`hune/release-cut.ts`):
 2. writes `hune/version.json`, TESTER.md's version line, a line in
    `JOURNAL.md` and the version's section at the top of `CHANGELOG.md`
    (repository root: the commit subjects since the last tag grouped by
-   area, plus the merged pull requests; `--notes <file>` puts your own
-   paragraph first), runs `check.ts` and `test:host`, then commits
+   area, plus the merged pull requests; with `--notes <file>`, its
+   paragraph, then its English `note:` lines under Security, Fixed, Added,
+   Changed and Removed, the commits and pull requests folded below), runs `check.ts` and `test:host`, then commits
    `release: 1.0.1`; failing tests leave the tree as it was;
 3. pushes it (only with `--yes`), waits for that commit's checks, runs the
    tests again on it, tags `v1.0.1` (annotated, `rollout: N`; `--rollout
@@ -580,8 +590,8 @@ work). The command (`hune/release-cut.ts`):
 Then the release workflow runs: download the draft from the run, install
 it, `TESTER.md`'s short list, and watch the verify job go green. A plain
 patch needs no approval; a security patch, a minor or a major waits for
-the click in `approve` (environment `release-approval`). To reword the notes, edit `CHANGELOG.md`
-before step 3 (run without `--yes` first: the commit stays local) or in a
+the click in `approve` (environment `release-approval`). To reword the GitHub release, edit `CHANGELOG.md`
+(the signed notes come from the notes file) before step 3 (run without `--yes` first: the commit stays local) or in a
 pull request; the workflow publishes CHANGELOG.md's section.
 
 If `main` requires pull requests, the push in step 3 is refused: the
@@ -595,7 +605,7 @@ ship the next number.
 
 The notes of a release are written once, in a file passed to the command:
 `deno task release 1.0.2 --notes docs/notes-1.0.2.md` (the file also
-opens CHANGELOG.md's section and the GitHub release). The file must be
+makes CHANGELOG.md's section and the GitHub release). The file must be
 `gecko/docs/notes-<version>.md`, committed: a unit test (`whats_new_test.ts`)
 reads it and fails if it is missing or differs from `HuneReleaseNotes.mjs`. Its `note:` lines
 become the signed notes of the manifest:

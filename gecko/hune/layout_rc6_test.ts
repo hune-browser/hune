@@ -43,9 +43,78 @@ import {
 } from "./chrome/modules/HuneFaviconsCore.mjs";
 import { shouldMinify } from "./minify.ts";
 import { contrast } from "./qa-rc6layout.ts";
-import { type Frame, layoutShifts, overlaps } from "./qa-startframes.ts";
+import {
+  LAYOUT_PREF,
+  LAYOUT_VERSION,
+  LEAVING_ATTR,
+  SPACES_BUTTON_PREF,
+  SPACES_LEAVING_ATTR,
+} from "../browser-features/chrome/common/hune-theme/types.ts";
+import {
+  type Eased,
+  easing,
+  type Frame,
+  layoutShifts,
+  leavers,
+  overlaps,
+  recoloured,
+} from "./qa-startframes.ts";
 import { captionCombos } from "./qa-chrome.ts";
 import { SCRIM_MIN, scrimAlpha } from "./qa-rc6sidebar.ts";
+
+Deno.test("the top bar: only what a pending pass takes out is hidden (#372)", async () => {
+  const g = globalThis as Record<string, unknown>;
+  const saved = [g.ChromeUtils, g.Services];
+  let prefs: Record<string, number | boolean> = {};
+  g.ChromeUtils = {
+    importESModule: () => ({
+      CustomizableUI: {
+        getPlacementOfWidget: () => null,
+        removeWidgetFromArea() {},
+        addWidgetToArea() {},
+      },
+    }),
+  };
+  g.Services = {
+    prefs: {
+      getIntPref: (p: string, d: number) => prefs[p] ?? d,
+      getBoolPref: (p: string, d: boolean) => prefs[p] ?? d,
+      setIntPref: (p: string, v: number) => prefs[p] = v,
+      setBoolPref: (p: string, v: boolean) => prefs[p] = v,
+    },
+  };
+  try {
+    // Not a literal: the window code does not type-check against Deno's DOM.
+    const layout = "../browser-features/chrome/common/hune-theme/layout.ts";
+    const { clearTopBar } = await import(layout);
+    const run = async (start: Record<string, number | boolean>) => {
+      prefs = { ...start };
+      const set: string[] = [];
+      await clearTopBar(
+        {
+          setAttribute: (name: string) => set.push(name),
+          removeAttribute() {},
+        } as unknown as Element,
+        () => Promise.resolve(),
+      );
+      return set;
+    };
+    assertEquals(await run({}), [LEAVING_ATTR, SPACES_LEAVING_ATTR]);
+    // Spaces off: Floorp never places its button, at any start.
+    assertEquals(await run({ [LAYOUT_PREF]: LAYOUT_VERSION }), [
+      SPACES_LEAVING_ATTR,
+    ]);
+    assertEquals(
+      await run({
+        [LAYOUT_PREF]: LAYOUT_VERSION,
+        [SPACES_BUTTON_PREF]: true,
+      }),
+      [],
+    );
+  } finally {
+    [g.ChromeUtils, g.Services] = saved;
+  }
+});
 
 const css = (f: string) =>
   Deno.readTextFileSync(new URL(`./chrome/theme/${f}`, import.meta.url))
@@ -410,6 +479,91 @@ Deno.test("startup-frames: a visible frame in another layout than the settled on
   assertEquals(layoutShifts([hidden, settled]).length, 0);
   assertEquals(layoutShifts([frame({ sidebar: 251 }), settled]).length, 1);
   assertEquals(layoutShifts([frame({ bookmarks: 32 }), settled]).length, 1);
+});
+
+Deno.test("startup-frames: a button that shows, then leaves, is caught (#372)", () => {
+  const settled = frame({ t: 900, parts: ["urlbar-container"] });
+  const early = frame({ t: 400, parts: ["urlbar-container", "spaces"] });
+  const hidden = { ...early, t: 100, opacity: 0, sidebarOpacity: 0 };
+  assertEquals(leavers([hidden, settled]), []);
+  assertEquals(leavers([hidden, early, { ...early, t: 700 }, settled]), [
+    "spaces 400-700 ms",
+  ]);
+});
+
+Deno.test("startup-frames: a colour still easing at the first visible frame, or on the new tab page, is caught (#372)", () => {
+  const at = (
+    t: number,
+    type: string,
+    page: string,
+    what: string,
+    el = what,
+  ): Eased => ({
+    t,
+    type: `transition${type}`,
+    page,
+    what,
+    el,
+    property: "background-color",
+  });
+  const chrome = "chrome://browser/content/browser.xhtml";
+  const frames = [frame({ t: 400 })];
+  assertEquals(
+    easing(frames, [
+      at(200, "run", chrome, "done"),
+      at(350, "end", chrome, "done"),
+      at(200, "run", chrome, "urlbar-container::after"),
+      at(800, "run", chrome, "later"),
+    ]),
+    [],
+  );
+  assertEquals(
+    easing(frames, [
+      at(300, "run", chrome, "sidebar-button"),
+      at(450, "end", chrome, "sidebar-button"),
+      at(460, "run", "about:home", "tune"),
+      at(600, "end", "about:home", "tune"),
+    ]),
+    [
+      "new tab page: tune background-color",
+      "window: sidebar-button background-color",
+    ],
+  );
+  // Two elements of one name: the second that ends does not hide the first.
+  assertEquals(
+    easing(frames, [
+      at(200, "run", chrome, "tab.tab-background", "1"),
+      at(210, "run", chrome, "tab.tab-background", "2"),
+      at(350, "end", chrome, "tab.tab-background", "2"),
+    ]),
+    ["window: tab.tab-background background-color"],
+  );
+  // Only the field's loading line is meant to fade, no other pseudo-element.
+  assertEquals(
+    easing(frames, [
+      at(200, "run", chrome, "urlbar-container::after"),
+      at(200, "run", chrome, "sidebar-button::before"),
+    ]),
+    ["window: sidebar-button::before background-color"],
+  );
+});
+
+Deno.test("startup-frames: a new tab page painted in another theme than the settled one is caught (#372)", () => {
+  const look = (doc: number, t: number, theme: string, colour: string) => ({
+    doc,
+    t,
+    theme,
+    colour,
+  });
+  assertEquals(recoloured([look(1, 300, "night", "black")]), []);
+  assertEquals(
+    recoloured([
+      look(1, 300, "day", "white"),
+      look(2, 320, "night", "black"),
+      look(1, 340, "night", "black"),
+    ]),
+    ["day white at 300 ms, then night black at 340 ms"],
+  );
 });
 
 Deno.test("startup-frames: the field over Reload is an overlap, a folded button is not (#258)", () => {

@@ -1,5 +1,7 @@
 import { assert, assertEquals, assertThrows } from "@std/assert";
 import {
+  bumpBuiltOn,
+  bumpPin,
   insertRelease,
   insertRoadmap,
   parseNotes,
@@ -69,9 +71,31 @@ Deno.test("site-release: the roadmap.js entry comes from the notes, not from com
   assertEquals(insertRoadmap(out, entry, "9.9.9"), null);
 });
 
-Deno.test("site-release: the real notes file builds both pages, a second run and other files change nothing (#278)", async () => {
-  const dir = Deno.makeTempDirSync();
+const SITE =
+  "export const builtOn = { hune: '1.0.2', firefox: '161.0', floorp: '12.0.0' };\nexport const onFirefox = 1;\n";
+const DOCS = "const PIN = 'v1.0.2';\nconst g = 1;\n";
+
+Deno.test("site-release: the version shown by site.js and the docs page follows, never back (#278)", () => {
+  assertEquals(
+    bumpBuiltOn(SITE, "1.0.3", "162.0.1", "12.21.6"),
+    "export const builtOn = { hune: '1.0.3', firefox: '162.0.1', floorp: '12.21.6' };\nexport const onFirefox = 1;\n",
+  );
+  assertEquals(bumpPin(DOCS, "1.0.3"), "const PIN = 'v1.0.3';\nconst g = 1;\n");
+  // A re-run of an older release's job changes nothing.
+  assertEquals(bumpBuiltOn(SITE, "1.0.1", "162.0.1", "12.21.6"), SITE);
+  assertEquals(bumpPin(DOCS, "1.0.1"), DOCS);
+  assertThrows(() => bumpBuiltOn(DOCS, "1.0.3", "1", "1"), Error, "builtOn");
+  assertThrows(() => bumpPin(SITE, "1.0.3"), Error, "PIN");
+});
+
+Deno.test("site-release: the real notes file updates the site's pages, a second run and other files change nothing (#278)", async () => {
+  const root = Deno.makeTempDirSync();
+  const dir = `${root}/content`;
   try {
+    Deno.mkdirSync(dir);
+    Deno.mkdirSync(`${root}/app/docs`, { recursive: true });
+    Deno.writeTextFileSync(`${dir}/site.js`, SITE);
+    Deno.writeTextFileSync(`${root}/app/docs/page.js`, DOCS);
     Deno.writeTextFileSync(`${dir}/releases.json`, "[]\n");
     Deno.writeTextFileSync(
       `${dir}/roadmap.js`,
@@ -104,20 +128,24 @@ Deno.test("site-release: the real notes file builds both pages, a second run and
       assertEquals(r.code, 0, new TextDecoder().decode(r.stderr));
     };
     await run();
-    const [json, roadmap] = ["releases.json", "roadmap.js"].map((f) =>
-      Deno.readTextFileSync(`${dir}/${f}`)
-    );
+    const pages = () =>
+      ["releases.json", "roadmap.js", "site.js", "../app/docs/page.js"].map(
+        (f) => Deno.readTextFileSync(`${dir}/${f}`),
+      );
+    const written = pages();
+    const [json, roadmap, site, docs] = written;
+    assert(/hune: '1\.0\.3', firefox: '[\d.]+', floorp: '[\d.]+'/.test(site));
+    assert(docs.startsWith("const PIN = 'v1.0.3';"));
     const first = JSON.parse(json)[0];
     assertEquals(first.version, "1.0.3");
     assert(first.summary.startsWith("Hune 1.0.3 brings"));
     assert(first.lines.length > 5);
     assert(roadmap.indexOf("Hune 1.0.3") < roadmap.indexOf("Hune 1.0.2"));
     await run();
-    assertEquals(Deno.readTextFileSync(`${dir}/releases.json`), json);
-    assertEquals(Deno.readTextFileSync(`${dir}/roadmap.js`), roadmap);
+    assertEquals(pages(), written);
     assertEquals(Deno.readTextFileSync(`${dir}/compare.js`), "compare page\n");
   } finally {
-    Deno.removeSync(dir, { recursive: true });
+    Deno.removeSync(root, { recursive: true });
   }
 });
 
@@ -135,5 +163,6 @@ Deno.test("site-release: the workflow site job waits for verify, skips dry runs,
   assert(job.includes("needs.guard.outputs.dry_run != 'true'"));
   assert(job.includes("https://hunebrowser.app/releases"));
   assert(job.includes("seq 1 45"));
+  assert(job.includes("site/app/docs\n"), "the docs page is checked out");
   assert(!/"\$[A-Z_]+" {4,}\S/.test(job), "a continuation line was glued");
 });

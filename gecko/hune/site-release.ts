@@ -5,10 +5,13 @@
 //
 // Writes the entry of `releases.json` (page "Every release") and of the
 // `releases` list of `roadmap.js` (page "Changelog") from the English `note:`
-// lines of the notes file, never from commit subjects. A file that already
-// holds the version is left alone, so a second run does nothing (#278).
+// lines of the notes file, never from commit subjects. Also the version the
+// site shows (`builtOn` of site.js and the docs page's `PIN`), only upwards. A
+// file that already holds the version is left alone, so a second run does
+// nothing (#278).
 
-import { insertSiteEntry, jsString } from "./notes.ts";
+import { compareVersions } from "./chrome/modules/HuneUpdateCore.mjs";
+import { insertSiteEntry, jsString, runtimeOf } from "./notes.ts";
 
 const REPO = "https://github.com/hune-browser/hune";
 const TYPES = ["security", "added", "fixed", "changed", "removed"];
@@ -125,6 +128,36 @@ export function insertRoadmap(roadmap: string, entry: string, version: string) {
   }
 }
 
+const BUILT_ON = /^export const builtOn = \{ hune: '([\d.]+)',.*$/m;
+const PIN = /^const PIN = 'v([\d.]+)';/m;
+
+/** `text` with the match replaced, unless it holds a newer version. */
+function raise(text: string, re: RegExp, version: string, line: string) {
+  const m = re.exec(text);
+  if (!m) throw new Error(`not found: ${re.source}`);
+  return compareVersions(version, m[1]) > 0 ? text.replace(re, line) : text;
+}
+
+/** site.js with the release and its engine in `builtOn`. */
+export function bumpBuiltOn(
+  site: string,
+  version: string,
+  firefox: string,
+  floorp: string,
+): string {
+  return raise(
+    site,
+    BUILT_ON,
+    version,
+    `export const builtOn = { hune: '${version}', firefox: '${firefox}', floorp: '${floorp}' };`,
+  );
+}
+
+/** The docs page with its code links pinned to the release. */
+export function bumpPin(page: string, version: string): string {
+  return raise(page, PIN, version, `const PIN = 'v${version}';`);
+}
+
 if (import.meta.main && Deno.args[0] === "--check") {
   try {
     const n = parseNotes(Deno.readTextFileSync(Deno.args[1]));
@@ -153,8 +186,21 @@ if (import.meta.main && Deno.args[0] === "--check") {
     roadmapEntry(version, date, sha, notes),
     version,
   );
+  const gecko = (file: string) =>
+    Deno.readTextFileSync(new URL(`../${file}`, import.meta.url));
+  const siteFile = `${dir}/site.js`;
+  const docsFile = `${dir}/../app/docs/page.js`;
+  const site = bumpBuiltOn(
+    Deno.readTextFileSync(siteFile),
+    version,
+    runtimeOf(gecko("floorp-runtime.lock.json")).firefox,
+    JSON.parse(gecko("hune/upstream.json")).floorp.ref.replace(/^v/, ""),
+  );
+  const docs = bumpPin(Deno.readTextFileSync(docsFile), version);
   if (json) Deno.writeTextFileSync(jsonFile, json);
   if (roadmap) Deno.writeTextFileSync(roadmapFile, roadmap);
+  Deno.writeTextFileSync(siteFile, site);
+  Deno.writeTextFileSync(docsFile, docs);
   console.log(
     `${version}: releases.json ${
       json ? "written" : "already there"

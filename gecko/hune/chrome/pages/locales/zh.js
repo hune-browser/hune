@@ -1171,4 +1171,8 @@ globalThis.HuneLocales.zh = {
   "On a page in another language, Hune asks to translate it. The translation happens on this computer.": "当网页使用其他语言时，Hune 会提议翻译。翻译在这台电脑上完成。",
   "Languages translated automatically": "自动翻译的语言",
   "The languages where you chose “Always translate”.": "你选择过“总是翻译”的语言。",
+  "{n} tab": "{n} 个标签页",
+  "{n} tab, asleep": "{n} 个标签页，休眠",
+  "your {n} space": "你的 {n} 个空间",
+  "your {n} spaces": "你的 {n} 个空间",
 };
