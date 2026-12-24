@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { assertEquals } from "@std/assert";
 import {
+  MENU_ORDER,
   peekFaults,
   type PeekRead,
   spacesFaults,
@@ -21,10 +22,13 @@ const spaces: SpacesRead = {
   wheel: { moved: 1, flash: true },
   menu: {
     first: "hune-spaces-new",
+    order: MENU_ORDER,
     picks: 3,
     checked: 1,
     keys: ["Ctrl+1", "Ctrl+2", "Ctrl+3"],
     picked: true,
+    erased: 0,
+    tips: [],
   },
   stack: false,
 };
@@ -37,14 +41,17 @@ Deno.test("spacesFaults: the new space bar passes, today's does not", () => {
     wheel: { moved: 1, flash: false },
     menu: {
       first: "hune-spaces-edit",
+      order: ["hune-spaces-edit", "-", "item"],
       picks: 0,
       checked: 0,
       keys: [],
       picked: false,
+      erased: 3,
+      tips: ["Personal"],
     },
     stack: true,
   };
-  assertEquals(spacesFaults(old).length, 8);
+  assertEquals(spacesFaults(old).length, 11);
   // The first draft of #312: the name beside the mark, in the column.
   const beside = spacesFaults({
     ...spaces,
@@ -53,6 +60,17 @@ Deno.test("spacesFaults: the new space bar passes, today's does not", () => {
   assertEquals(beside, [
     "the name is not at the page card's bottom left, on the page",
   ]);
+});
+
+Deno.test("#371: no sheet replaces the text of a menu label", () => {
+  // Firefox draws a label's value in its ::before (xul.css): a rule that
+  // sets the content there erases the text.
+  const theme = new URL("./chrome/theme/", import.meta.url);
+  for (const e of Deno.readDirSync(theme)) {
+    if (!e.name.endsWith(".css")) continue;
+    const css = Deno.readTextFileSync(new URL(e.name, theme));
+    assertEquals(css.match(/\.menu-(text|accel)::before/g), null, e.name);
+  }
 });
 
 const peek: PeekRead = {

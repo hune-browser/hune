@@ -52,7 +52,8 @@
 // failure is written to the browser console ("[hune-update]").
 // hune.update.enabled = false turns off the check at launch. Settings'
 // "Check" still asks; a newer release is then offered, downloaded only
-// after "Download and update", and the pref stays off.
+// after "Download and update", and the pref stays off. An update accepted and
+// not installed yet is still finished at the next launch (acceptedWaits).
 
 import { PUBLIC_KEY, VERSION } from "resource://hune-modules/HuneBuild.mjs";
 import { readCapped } from "resource://hune-modules/HuneWallpaper.sys.mjs";
@@ -257,6 +258,19 @@ function offerInstaller(version, why) {
   console.warn(`${TAG} Hune ${version}: ${why}; the release page is offered`);
   renderAll();
   return true;
+}
+
+/**
+ * Whether an update the user said yes to still waits: newer than this build,
+ * its folder still there (a release withdrawn since removes it). One whose
+ * install failed no longer waits: the launch that finds the failure offers
+ * the installer, the next ones ask nothing.
+ */
+async function acceptedWaits() {
+  const version = Services.prefs.getStringPref(PREF_ACCEPTED, "");
+  return !!version && compareVersions(version, VERSION) > 0 &&
+    version !== Services.prefs.getStringPref(PREF_FAILED, "") &&
+    await IOUtils.exists(updateDir());
 }
 
 /** Everything in hune-update/ but the install script's last report. */
@@ -638,7 +652,7 @@ function button(doc, action, text, win) {
       win.openTrustedLinkIn(state.page, "tab");
       HuneUpdate.later();
     } else if (action === "retry") {
-      HuneUpdate.check().catch((e) => fail(`check failed: ${e}`));
+      HuneUpdate.check();
     } else {
       HuneUpdate.later();
     }
@@ -768,7 +782,7 @@ export const HuneUpdate = {
       { observe: renderAll },
       "intl:app-locales-changed",
     );
-    this.check({ atLaunch: true }).catch((e) => fail(`check failed: ${e}`));
+    this.check({ atLaunch: true });
   },
 
   /** "Later" (or "Close"): no card until the next check. */
@@ -815,10 +829,11 @@ export const HuneUpdate = {
     if (state.status === "ready" || state.status === "downloading") {
       return running ?? Promise.resolve();
     }
-    running ??= this._check({ atLaunch }).finally(() => {
-      running = null;
-      renderAll();
-    });
+    running ??= this._check({ atLaunch }).catch((e) => fail(`check failed: ${e}`))
+      .finally(() => {
+        running = null;
+        renderAll();
+      });
     return running;
   },
 
@@ -833,7 +848,7 @@ export const HuneUpdate = {
     // "unreachable" or "" (none made): Settings answers its button with it.
     Object.assign(state, { done: 0, total: 0, security: false, checked: "" });
     const automatic = Services.prefs.getBoolPref(PREF_ENABLED, true);
-    if (atLaunch && !automatic) {
+    if (atLaunch && !automatic && !(await acceptedWaits())) {
       console.info(`${TAG} off (${PREF_ENABLED} = false)`);
       return;
     }
@@ -989,6 +1004,9 @@ export const HuneUpdate = {
       (automatic && Services.prefs.getBoolPref(PREF_AUTO, false)) ||
       Services.prefs.getStringPref(PREF_ACCEPTED, "") === body.version;
     if (reason && !wanted) {
+      // A yes to another version is over: with automatic updates off, the
+      // next launch asks nothing.
+      Services.prefs.clearUserPref(PREF_ACCEPTED);
       Object.assign(state, {
         status: "offered",
         security: isSecurityRelease(body),

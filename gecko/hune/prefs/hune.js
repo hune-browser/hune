@@ -54,7 +54,8 @@ pref("hune.update.enabled", true);
 pref("hune.update.auto", false);
 // Set by Hune: the version the user said yes to ("Download and update"). The
 // files already staged are checked again at the next launch (and the
-// missing ones fetched) without asking a second time; another version asks.
+// missing ones fetched) without asking a second time, even with automatic
+// updates off; another version asks and clears it.
 pref("hune.update.accepted", "");
 pref("hune.update.manifest", "https://github.com/hune-browser/hune/releases/latest/download/hune-release.json");
 // Update server (https, ends with /): when set, the manifest, the zip and
@@ -255,7 +256,9 @@ pref("browser.region.network.url", "");
 pref("browser.region.update.enabled", false);
 pref("media.gmp-gmpopenh264.enabled", true);
 pref("media.gmp-manager.updateEnabled", true);
-pref("browser.translations.automaticallyPopup", false);
+// #101: on a page in another language, the translator's panel opens by
+// itself (once per site and session); Settings > General turns it off.
+pref("browser.translations.automaticallyPopup", true);
 pref("browser.contentanalysis.enabled", false);
 pref("dom.push.connection.enabled", true);
 pref("toolkit.backgroundtasks.enabled", false);

@@ -866,6 +866,11 @@
   transition: opacity 140ms var(--hune-ease-fade) !important;
 }
 
+/* Not on the window's first frames: the chip faded out over the favicon (#372). */
+:root[hune-theme]:not([hune-ready]) #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned]) .tab-close-button {
+  transition: none !important;
+}
+
 :root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tabbrowser-tab:not([pinned])[selected] .tab-close-button {
   background-color: color-mix(in srgb, var(--hune-tab-active), var(--hune-frame)) !important;
 }

@@ -1168,4 +1168,13 @@ globalThis.HuneLocales.ko = {
   "Cleared from the clipboard in 30 s": "30초 후 클립보드에서 지워집니다",
   "Restart to apply 1 setting": "다시 시작하여 설정 1개 적용",
   "Restart to apply {n} settings": "다시 시작하여 설정 {n}개 적용",
+  "Translation": "번역",
+  "Offer to translate pages": "페이지 번역 제안",
+  "On a page in another language, Hune asks to translate it. The translation happens on this computer.": "다른 언어로 된 페이지에서는 Hune이 번역을 제안합니다. 번역은 이 컴퓨터에서 이루어집니다.",
+  "Languages translated automatically": "자동으로 번역하는 언어",
+  "The languages where you chose “Always translate”.": "‘항상 번역’을 선택한 언어입니다.",
+  "{n} tab": "탭 {n}개",
+  "{n} tab, asleep": "탭 {n}개, 절전 중",
+  "your {n} space": "공간 {n}개",
+  "your {n} spaces": "공간 {n}개",
 };

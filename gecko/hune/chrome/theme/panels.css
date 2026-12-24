@@ -166,3 +166,96 @@
 :root[hune-theme] :is(#full-page-translations-panel, #select-translations-panel) :is(description, label, h1, h2) {
   font-family: var(--hune-font) !important;
 }
+
+/* #101: the offer to translate. Compact, and "always" / "never" are switches
+   in it, not only items of the gear menu (hune-tools/translate-panel.ts). */
+:root[hune-theme] #full-page-translations-panel .translations-panel-view {
+  width: 320px;
+}
+
+:root[hune-theme] #full-page-translations-panel h1 {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+:root[hune-theme] #full-page-translations-panel-lang-selection > label {
+  margin-block: 10px 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+:root[hune-theme] #full-page-translations-panel-lang-selection > label:first-child {
+  margin-block-start: 0;
+}
+
+:root[hune-theme] .hune-translate-choices {
+  display: flex;
+  flex-direction: column;
+  margin-block-start: 12px;
+  padding-block-start: 6px;
+  border-top: 1px solid var(--hune-card-ring);
+}
+
+:root[hune-theme] .hune-translate-choice {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  margin: 0 -8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--hune-r-control);
+  background: transparent;
+  color: inherit;
+  font: 400 13px var(--hune-font);
+  text-align: start;
+}
+
+:root[hune-theme] .hune-translate-choice[hidden] {
+  display: none;
+}
+
+:root[hune-theme] .hune-translate-choice:hover {
+  background: var(--hune-hover);
+}
+
+:root[hune-theme] .hune-translate-choice:focus-visible {
+  outline: var(--focus-outline);
+}
+
+:root[hune-theme] .hune-translate-choice > i {
+  flex: none;
+  position: relative;
+  width: 28px;
+  height: 16px;
+  border-radius: 8px;
+  background: var(--hune-press);
+  box-shadow: inset 0 0 0 1px var(--hune-card-ring);
+}
+
+:root[hune-theme] .hune-translate-choice > i::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  inset-inline-start: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: translate .15s var(--hune-ease-soft);
+}
+
+:root[hune-theme] .hune-translate-choice[aria-checked="true"] > i {
+  background: var(--button-background-color-primary);
+}
+
+:root[hune-theme] .hune-translate-choice[aria-checked="true"] > i::after {
+  background: var(--button-text-color-primary);
+  translate: 12px 0;
+}
+
+:root[hune-theme] .hune-translate-choice[aria-checked="true"]:-moz-locale-dir(rtl) > i::after {
+  translate: -12px 0;
+}

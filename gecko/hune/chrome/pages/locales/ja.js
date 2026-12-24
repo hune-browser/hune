@@ -1168,4 +1168,13 @@ globalThis.HuneLocales.ja = {
   "Cleared from the clipboard in 30 s": "30 秒後にクリップボードから消去されます",
   "Restart to apply 1 setting": "再起動して 1 件の設定を適用",
   "Restart to apply {n} settings": "再起動して {n} 件の設定を適用",
+  "Translation": "翻訳",
+  "Offer to translate pages": "ページの翻訳を提案する",
+  "On a page in another language, Hune asks to translate it. The translation happens on this computer.": "別の言語のページでは、Hune が翻訳を提案します。翻訳はこのコンピューター上で行われます。",
+  "Languages translated automatically": "自動的に翻訳する言語",
+  "The languages where you chose “Always translate”.": "「常に翻訳」を選んだ言語です。",
+  "{n} tab": "{n} 個のタブ",
+  "{n} tab, asleep": "{n} 件のタブ、スリープ中",
+  "your {n} space": "{n} 個のスペース",
+  "your {n} spaces": "{n} 個のスペース",
 };
