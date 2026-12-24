@@ -52,6 +52,7 @@ const BUILDS: Build[] = [
   { name: "font+marks", patches: ["font", "marks"], edits: [] },
   { name: "lepton", patches: ["lepton"], edits: [] },
   { name: "palette", patches: ["palette"], edits: [] },
+  { name: "font+lepton", patches: ["font", "lepton"], edits: [] },
   {
     name: "all",
     patches: ["font", "marks", "lepton", "palette"],
