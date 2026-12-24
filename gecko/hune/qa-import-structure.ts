@@ -16,6 +16,8 @@
 //                    window closed) brings exactly its open tabs, in order;
 //                    an older session file, Tabs_ and Apps_ are not read;
 //                    the temporary copies are gone after.
+//   import-opera-bookmarks #171: an Opera profile whose bookmarks are only
+//                    in custom_root brings them, in order, not the trash.
 //
 // Every browser profile here is made by hand (qa-onboarding.ts, plant);
 // nothing is read from a real profile.
@@ -596,6 +598,118 @@ export async function checkImportChromiumTabs(
     const left = after.filter((n) => !before.includes(n));
     d.copiesLeft = left.length;
     if (left.length) bad("the temporary copies of the session are left", left);
+  } finally {
+    await unplant(s, base);
+    await quit(s);
+  }
+}
+
+// An Opera profile made by hand: the bar, "other" and "mobile" empty (where
+// Firefox's migrator looks), the bookmarks in custom_root as Opera keeps
+// them, and one saved form value so that the migrator lists the browser.
+const PLANT_OPERA = `
+  const [base] = arguments;
+  return (async () => {
+    const dir = PathUtils.join(base, "Roaming", "Opera Software", "Opera Stable");
+    await IOUtils.makeDirectory(dir, { createAncestors: true });
+    await IOUtils.writeJSON(PathUtils.join(dir, "Local State"), { profile: { info_cache: {} } });
+    const url = (name, host) => ({ type: "url", name, url: "https://" + host + ".qa-opera.example/" });
+    const folder = (name, children) => ({ type: "folder", name, children });
+    await IOUtils.writeJSON(PathUtils.join(dir, "Bookmarks"), { version: 1, roots: {
+      bookmark_bar: folder("Bookmarks bar", []), other: folder("Other", []), synced: folder("Mobile", []),
+      custom_root: {
+        userRoot: folder("All bookmarks", [folder("QA Folder", [url("QA Nested", "nested")]), url("QA Top", "top"),
+          { type: "url", name: "Opera page", url: "opera://settings/" }]),
+        unsorted: folder("Unsorted", [url("QA Loose", "loose")]),
+        speedDial: folder("Speed Dial", [url("QA Dial", "dial")]),
+        trash: folder("Trash", [url("QA Deleted", "deleted")]),
+      } } });
+    const file = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+    file.initWithPath(PathUtils.join(dir, "Web Data"));
+    const db = Services.storage.openUnsharedDatabase(file);
+    db.executeSimpleSQL("CREATE TABLE autofill (name TEXT, value TEXT, count INTEGER, date_created INTEGER, date_last_used INTEGER)");
+    db.executeSimpleSQL("INSERT INTO autofill VALUES ('qa-field', 'qa-value', 1, 1700000000, 1700000000)");
+    db.close();
+    const { MigrationUtils } = ChromeUtils.importESModule(
+      "moz-src:///browser/components/migration/MigrationUtils.sys.mjs");
+    MigrationUtils.finishMigration();
+    return true;
+  })();
+`;
+
+/** The "other bookmarks" as "title" or "folder/title", in order. */
+const UNFILED = `
+  return (async () => {
+    const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
+    const tree = await PlacesUtils.promiseBookmarksTree(PlacesUtils.bookmarks.unfiledGuid);
+    const walk = (node, path) => (node.children ?? []).flatMap((c) =>
+      c.uri ? [path + c.title] : walk(c, path + c.title + "/"));
+    return walk(tree, "");
+  })();`;
+
+export async function checkImportOperaBookmarks(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const bad = (what: string, got: unknown) =>
+    f.push(finding(
+      "import-opera-bookmarks",
+      what,
+      JSON.stringify(got).slice(0, 3000),
+      "visible bug",
+      "hune/chrome/pages/import.js",
+    ));
+  const s = await start(bin, {
+    prefs: {
+      "browser.aboutwelcome.enabled": false,
+      "hune.import.defaultBrowser": "opera",
+    },
+  });
+  const { m } = s;
+  let base: string | undefined;
+  try {
+    base = await plant(s, {
+      browsers: [],
+      origins: ["http://127.0.0.1:9"],
+      bookmarks: 0,
+      history: 0,
+      cookies: 0,
+    });
+    await m.executeScript(PLANT_OPERA, [base]);
+    await openWelcome(m, "import");
+    await poll(() => m.executeScript(ROWS), (n: number) => n > 0, 30);
+    const list = await m.executeScript(`
+      return {
+        chosen: document.querySelector('.browsers .browser[aria-checked="true"]')?.dataset.key ?? null,
+        rows: [...document.querySelectorAll(".what input.check")].map((i) => i.value),
+      };`) as { chosen: string | null; rows: string[] };
+    d.list = list;
+    if (list.chosen !== "opera" || !list.rows.includes("bookmarks")) {
+      bad("Opera with bookmarks outside the bar does not offer them", list);
+      return;
+    }
+    d.summary = await importOnly(m, ["bookmarks"]);
+    const row = await m.executeScript(
+      `return document.querySelector('.what input.check[value="bookmarks"]')?.closest(".srow")?.dataset.state ?? null;`,
+    );
+    d.row = row;
+    if (row !== "done") bad("the bookmarks row does not say done", row);
+    await m.setContext("chrome");
+    const got = await m.executeScript(UNFILED) as string[];
+    d.bookmarks = got;
+    const want = [
+      "QA Folder/QA Nested",
+      "QA Top",
+      "QA Loose",
+      "Speed Dial/QA Dial",
+    ];
+    if (JSON.stringify(got) !== JSON.stringify(want)) {
+      bad("Opera's bookmarks did not come in, in order, without the trash", {
+        got,
+        want,
+      });
+    }
   } finally {
     await unplant(s, base);
     await quit(s);

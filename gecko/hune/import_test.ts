@@ -83,6 +83,7 @@ import {
   newArcSalt,
   newestSessionFiles,
   normalizePasswordCsv,
+  operaBookmarks,
   parseArcSidebar,
   parseIconLinks,
   rankSources,
@@ -3559,4 +3560,49 @@ Deno.test("#332: a container's name: the user's, or Firefox's own four by number
   assertEquals(containerName(file, 2, label), "<2>");
   assertEquals(containerName([], 4, label), "<4>");
   assertEquals(containerName(file, 9, label), "");
+});
+
+Deno.test("opera bookmarks: custom_root is read in order, the speed dial as a folder, never the trash", () => {
+  const url = (name: string, at: string) => ({ type: "url", name, url: at });
+  const folder = (name: string, children: unknown[]) => ({
+    type: "folder",
+    name,
+    children,
+  });
+  const json = {
+    roots: {
+      bookmark_bar: folder("Bar", [url("bar", "https://bar.example/")]),
+      custom_root: {
+        userRoot: folder("All", [
+          folder("F", [url("in", "https://in.example/"), folder("Empty", [])]),
+          url("top", " https://top.example/ "),
+          url("page", "opera://settings/"),
+          url("broken", "not an address"),
+        ]),
+        unsorted: folder("Unsorted", [url("loose", "https://loose.example/")]),
+        speedDial: folder("Speed Dial", [url("dial", "https://dial.example/")]),
+        trash: folder("Trash", [url("gone", "https://gone.example/")]),
+      },
+    },
+  };
+  assertEquals(operaBookmarks(json, 2), [
+    {
+      type: 2,
+      title: "F",
+      children: [
+        { url: "https://in.example/", title: "in" },
+        { type: 2, title: "Empty", children: [] },
+      ],
+    },
+    { url: "https://top.example/", title: "top" },
+    { url: "https://loose.example/", title: "loose" },
+    {
+      type: 2,
+      title: "Speed Dial",
+      children: [{ url: "https://dial.example/", title: "dial" }],
+    },
+  ]);
+  // A Chrome file, or a damaged one, brings nothing more.
+  assertEquals(operaBookmarks({ roots: { bookmark_bar: {} } }, 2), []);
+  assertEquals(operaBookmarks(null, 2), []);
 });
