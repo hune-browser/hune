@@ -34,7 +34,9 @@ On CI, two builds alternated on one runner:
   tasks (`PlacesUIUtils.unblockToolbars`), and the window waits for the bar
   (`hune-ready`, #260): everything came with it. It is filled as the theme
   starts (`hune-theme/topbar.ts`). Such a window also waits for the tabs' icons,
-  250 ms at most.
+  250 ms at most. Firefox's easing of the bar's height is off while the window
+  starts (`theme/topbar.css`): it began in 33 launches of 48 on CI, 191 ms at the
+  least before the window showed.
 - **The first frame's texts.** The bars showed before the interface's font,
   1.0.4 included, on every first launch and most later ones: it was fetched at
   its first use. The fonts and the tab list's icons are fetched as the first
