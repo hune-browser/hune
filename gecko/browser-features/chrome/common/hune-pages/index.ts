@@ -35,6 +35,7 @@ interface UrlbarResult {
 
 interface LoadRequest {
   name?: string;
+  originalURI?: { spec: string };
   cancel?(status: number): void;
   loadInfo?: { triggeringPrincipal?: { isSystemPrincipal?: boolean } };
 }
@@ -271,6 +272,15 @@ export default class HunePages extends NoraComponentBase {
         flags: number,
       ) {
         if (!(flags & STATE_START) || !(flags & STATE_IS_DOCUMENT)) return;
+        // about:rights leads to Firefox's Terms of Use, which are not Hune's:
+        // the licences instead (#412).
+        if (request?.originalURI?.spec === "about:rights") {
+          try {
+            request.cancel?.(NS_BINDING_ABORTED);
+          } catch { /* already done */ }
+          loadIn(browser, "about:license");
+          return;
+        }
         const target = trustedHuneTarget(
           request?.name,
           request?.loadInfo?.triggeringPrincipal,
