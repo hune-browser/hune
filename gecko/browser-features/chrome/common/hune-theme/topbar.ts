@@ -9,7 +9,7 @@
 // rises into the empty space left of the bookmarks bar. Sizes are measured live because the
 // sidebar can be resized, hidden or folded away (compact mode).
 
-import { READY_ATTR, READY_MAX_MS } from "./types.ts";
+import { ICONS_MAX_MS, READY_ATTR, READY_MAX_MS } from "./types.ts";
 import type { Span, UrlbarPlace } from "./types.ts";
 
 export const PLACED_ATTR = "hune-urlbar-placed";
@@ -118,6 +118,22 @@ export function inlineSpan(
 function px(win: Window, el: Element, prop: string): number {
   return parseFloat(win.getComputedStyle(el)?.getPropertyValue(prop) ?? "") ||
     0;
+}
+
+interface SidebarWindow extends Window {
+  SidebarController?: {
+    initialized: boolean;
+    promiseInitialized: Promise<void>;
+    getUIState(): { launcherExpanded: boolean; launcherWidth?: number } | null;
+  };
+}
+
+/** The sidebar of a window as another one takes it over: open or icons only, and how wide. */
+function sidebarShape(
+  sidebar: NonNullable<SidebarWindow["SidebarController"]>,
+): string {
+  const state = sidebar.initialized ? sidebar.getUIState() : null;
+  return `${state?.launcherExpanded} ${state?.launcherWidth}`;
 }
 
 function visible(el: Element): boolean {
@@ -451,13 +467,41 @@ export function alignTopBar(doc: Document): () => void {
       },
     ).then(() => (hasMarks = found), () => (hasMarks = false));
   } else hasMarks = false;
+  // Firefox fills the bookmarks bar in its idle start tasks, long after its
+  // first paint, and a window with that bar on waits for it (marksSettled):
+  // filled now (#357). Calling it again does nothing.
+  if (
+    doc.getElementById("PersonalToolbar")?.getAttribute("collapsed") !== "true"
+  ) {
+    (win as Window & { PlacesUIUtils?: { unblockToolbars?(): void } })
+      .PlacesUIUtils?.unblockToolbars?.();
+  }
+  // Filled this early, the bar can come before the font and the tabs' icons.
+  // An icon can be long (an extension's page before its extension has
+  // started): only for a moment.
+  const iconsUntil = Date.now() + ICONS_MAX_MS;
   const marksSettled = () => {
     const bar = doc.getElementById("PersonalToolbar");
     if (!bar || !visible(bar) || hasMarks === false) return hasMarks !== null;
     return hasMarks === true &&
       doc.getElementById("personal-toolbar-empty")?.hasAttribute("hidden") ===
-        true;
+        true &&
+      doc.fonts.status === "loaded" &&
+      (Date.now() > iconsUntil ||
+        Array.from(doc.querySelectorAll(".tab-icon-image"))
+          .every((icon) =>
+            (icon as { complete?: boolean }).complete !== false
+          ));
   };
+  // Firefox gives a new window the sidebar of the window that opened it, but
+  // only in its delayed start: a narrow strip until then (#357).
+  const { SidebarController: own, opener } = win as SidebarWindow;
+  const from = (opener as SidebarWindow | null)?.SidebarController;
+  let adopted = !own || !from;
+  own?.promiseInitialized.then(() => (adopted = true));
+  const sidebarSettled = () =>
+    adopted ||
+    !!own?.initialized && sidebarShape(own) === sidebarShape(from!);
   const place = () => {
     frame = 0;
     measure();
@@ -470,9 +514,10 @@ export function alignTopBar(doc: Document): () => void {
       container?.style.getPropertyValue("width"),
       root.style.getPropertyValue("--hune-bookmarks-h"),
       root.style.getPropertyValue("--hune-sb-w"),
+      doc.getElementById("sidebar-container")?.getBoundingClientRect().width,
       root.hasAttribute(PLACED_ATTR),
     ].join("|");
-    if (key === lastKey && marksSettled()) markReady();
+    if (key === lastKey && sidebarSettled() && marksSettled()) markReady();
     else {
       lastKey = key;
       schedule();

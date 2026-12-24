@@ -185,15 +185,17 @@ const getDevIconBasePath = (skin: string): string =>
     ? launchDevPorts().httpOrigin("designs", `/${skin}/icons`)
     : getIconBasePath(skin);
 
-/** Lepton sheets with their Floorp overlays, in load order. */
-const LEPTON_CHROME_STYLES_RAW = [
-  leptonChromeStylesRaw,
-  leptonChromeOverlayRaw,
-];
-const LEPTON_CONTENT_STYLES_RAW = [
-  leptonContentStylesRaw,
-  leptonContentOverlayRaw,
-];
+/**
+ * Lepton sheets with their Floorp overlays, in load order. Hune: only a dev
+ * build reads them as text; a release build loads them by address and drops
+ * the text (2.1 MB of script in every window, hune/TOUCHED.md).
+ */
+const LEPTON_CHROME_STYLES_RAW = import.meta.env.DEV
+  ? [leptonChromeStylesRaw, leptonChromeOverlayRaw]
+  : [];
+const LEPTON_CONTENT_STYLES_RAW = import.meta.env.DEV
+  ? [leptonContentStylesRaw, leptonContentOverlayRaw]
+  : [];
 const LEPTON_CHROME_STYLES = [
   getStylePath("lepton/css/leptonChrome.css"),
   getStylePath("lepton/overlay/leptonChromeOverlay.css"),
