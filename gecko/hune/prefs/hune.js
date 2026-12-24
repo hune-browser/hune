@@ -493,6 +493,8 @@ pref("pdfjs.featuresNotificationDismissed", true);
 // Firefox 161 decides with an impression budget, not the pref above
 // (chrome/pdfjs/content/PdfJsFeaturesNotification.sys.mjs): 0 means never.
 pref("pdfjs.featuresNotificationImpressionLimit", 0);
+// about:pdf: no "Make Hune your go-to PDF editor" card at its foot (#420).
+pref("browser.aboutpdf.promo.dismissed", true);
 
 // Ctrl+T opens the launcher (blurred window, floating address field) over the
 // current page and opens no tab until a destination is validated there
