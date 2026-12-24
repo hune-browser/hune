@@ -5,39 +5,90 @@
 // open (#405). Closing the last tab leaves a New Tab in its place, the
 // session keeps it, and the link came in beside it. The empty tabs go: at
 // start once the session is back, and in a running Hune whose window holds
-// one empty tab. Real tabs keep everything as it was; pinned tabs stay.
+// one empty tab. They go only once the link's page is there: a link that is
+// only a download has its tab closed by Firefox, and Hune must not be left
+// with none. A real page in any window keeps everything as it was; private
+// windows and popups are left alone.
 
 const TAG = "[HuneLinkStart]";
 const RESTORED = "sessionstore-windows-restored";
 const EMPTY = new Set(["", "about:blank", "about:newtab", "about:home"]);
+/** How long a link's page is waited for, in ms. */
+const LOAD_WAIT = 60_000;
+/** How long after a command line its tabs are expected to open, in ms. */
+const OPEN_WAIT = 5_000;
 
-/** True when a command line carries an address to open. */
-export function hasLink(args) {
-  return args.some((a, i) =>
-    /^-{1,2}url$/i.test(a) ? !!args[i + 1] : /^(https?|file):/i.test(a)
-  );
+/** The addresses a command line asks to open. */
+export function linkUrls(args) {
+  const urls = [];
+  for (let i = 0; i < args.length; i++) {
+    if (/^-{1,2}url$/i.test(args[i])) {
+      if (args[i + 1]) urls.push(args[++i]);
+    } else if (/^(https?|file):/i.test(args[i])) {
+      urls.push(args[i]);
+    }
+  }
+  return urls;
 }
 
-/** A tab with nothing in it, from its SessionStore state. */
-export function isEmptyTab({ pinned, entries, userTypedValue }) {
-  return !pinned && (entries ?? []).every((e) => EMPTY.has(e.url)) &&
+/** A tab with nothing in it, outside any folder. */
+export function isEmptyTab({ pinned, inFolder, entries, userTypedValue }) {
+  return !pinned && !inFolder &&
+    (entries ?? []).every((e) => EMPTY.has(e.url)) &&
     EMPTY.has(userTypedValue ?? "");
 }
 
-/**
- * The indexes of a window's tabs to drop after a start by a link: the empty
- * ones beside the selected tab (the link's), only if no other unpinned tab
- * holds a page.
- */
-export function emptyExtras(tabs) {
-  const others = tabs.map((t, i) => ({ ...t, i }))
-    .filter((t) => !t.selected && !t.pinned);
-  return others.every(isEmptyTab) ? others.map((t) => t.i) : [];
+/** A tab whose page is there. */
+export function hasDocument({ url, pending }) {
+  return !pending && !EMPTY.has(url ?? "");
 }
 
-function stateOf(sessionStore, tab) {
-  const state = JSON.parse(sessionStore.getTabState(tab));
-  return { ...state, pinned: tab.pinned, selected: tab.selected };
+/** The windows whose tabs count: no private window, no popup. */
+export function normalWindows(windows, isPrivate) {
+  return windows.filter((w) => !w.closed && w.toolbar.visible && !isPrivate(w));
+}
+
+const href = (url) => {
+  try {
+    return new URL(url).href;
+  } catch {
+    return url;
+  }
+};
+
+/**
+ * What a start by a link does, from the tabs of the normal windows (first
+ * opened first: the link lands there, selected). Returns the positions
+ * `[window, tab]` of the link's own tabs and of the empty tabs to drop;
+ * nothing to drop as soon as one unpinned tab of any window holds a page.
+ */
+export function startPlan(windows, urls) {
+  const wanted = new Set(urls.map(href));
+  const isLink = (tab, w) =>
+    !tab.pending &&
+    ((w === 0 && tab.selected) ||
+      [tab.url, tab.userTypedValue, tab.entries?.at(-1)?.url]
+        .some((u) => u && wanted.has(href(u))));
+  const link = [];
+  const drop = [];
+  for (const [w, tabs] of windows.entries()) {
+    for (const [i, tab] of tabs.entries()) {
+      if (isLink(tab, w)) link.push([w, i]);
+      else if (tab.pinned) continue;
+      else if (isEmptyTab(tab)) drop.push([w, i]);
+      else return { link: [], drop: [] };
+    }
+  }
+  return { link, drop };
+}
+
+/**
+ * In a running Hune: true when window `target` holds one empty tab, which
+ * the link's tab may replace, and no window holds a page.
+ */
+export function replaceable(windows, target) {
+  return windows[target]?.length === 1 && isEmptyTab(windows[target][0]) &&
+    windows.every((tabs) => tabs.every((t) => t.pinned || isEmptyTab(t)));
 }
 
 function sessionStore() {
@@ -46,17 +97,76 @@ function sessionStore() {
   ).SessionStore;
 }
 
-function atStart() {
+function stateOf(tab) {
+  const state = JSON.parse(sessionStore().getTabState(tab));
+  return {
+    entries: state.entries,
+    userTypedValue: state.userTypedValue,
+    pinned: tab.pinned,
+    selected: tab.selected,
+    inFolder: !!tab.group,
+    pending: tab.hasAttribute("pending"),
+    url: tab.linkedBrowser.currentURI.spec,
+  };
+}
+
+function browserWindows() {
+  const { PrivateBrowsingUtils } = ChromeUtils.importESModule(
+    "resource://gre/modules/PrivateBrowsingUtils.sys.mjs",
+  );
+  return normalWindows(
+    [...Services.wm.getEnumerator("navigator:browser")],
+    (w) => PrivateBrowsingUtils.isWindowPrivate(w),
+  );
+}
+
+/** Closes the tabs still empty; a window left with nothing closes. */
+function dropTabs(tabs, linkWindow) {
+  const live = tabs.filter((t) =>
+    t.isConnected && !t.closing && isEmptyTab(stateOf(t))
+  );
+  for (const win of new Set(live.map((t) => t.ownerGlobal))) {
+    const here = live.filter((t) => t.ownerGlobal === win);
+    if (win !== linkWindow && here.length === win.gBrowser.tabs.length) {
+      win.close();
+      continue;
+    }
+    for (const tab of here) {
+      if (win !== linkWindow || !tab.selected) win.gBrowser.removeTab(tab);
+    }
+  }
+}
+
+/** Calls `act` once, when a tab `isLink` accepts has its page. */
+function whenLoaded(win, isLink, act) {
+  const stop = () => win.gBrowser.removeTabsProgressListener(listener);
+  const listener = {
+    onLocationChange(browser, webProgress, _request, location) {
+      if (!webProgress.isTopLevel || EMPTY.has(location.spec)) return;
+      if (!isLink(win.gBrowser.getTabForBrowser(browser))) return;
+      stop();
+      win.setTimeout(act, 0);
+    },
+  };
+  win.gBrowser.addTabsProgressListener(listener);
+  win.setTimeout(stop, LOAD_WAIT);
+}
+
+function atStart(urls) {
   const observer = {
     observe() {
       Services.obs.removeObserver(observer, RESTORED);
       try {
-        const store = sessionStore();
-        for (const win of Services.wm.getEnumerator("navigator:browser")) {
-          const tabs = [...win.gBrowser.tabs];
-          const drop = emptyExtras(tabs.map((t) => stateOf(store, t)));
-          for (const i of drop) win.gBrowser.removeTab(tabs[i]);
-        }
+        const windows = browserWindows();
+        const tabs = windows.map((w) => [...w.gBrowser.tabs]);
+        const plan = startPlan(tabs.map((t) => t.map(stateOf)), urls);
+        const at = ([w, i]) => tabs[w][i];
+        const link = new Set(plan.link.map(at));
+        const drop = plan.drop.map(at);
+        if (!drop.length || !link.size) return;
+        const act = () => dropTabs(drop, windows[0]);
+        if ([...link].some((t) => hasDocument(stateOf(t)))) act();
+        else whenLoaded(windows[0], (t) => link.has(t), act);
       } catch (e) {
         console.error(TAG, "start", e);
       }
@@ -67,26 +177,31 @@ function atStart() {
 
 /** A running Hune: the window's only tab, empty, gives way to the link's. */
 function whileRunning() {
-  const win = Services.wm.getMostRecentBrowserWindow();
-  if (!win?.gBrowser || win.gBrowser.tabs.length !== 1) return;
-  const [only] = win.gBrowser.tabs;
-  if (!isEmptyTab(stateOf(sessionStore(), only))) return;
-  const container = win.gBrowser.tabContainer;
-  const stop = () => container.removeEventListener("TabOpen", onOpen);
-  const onOpen = () => {
-    stop();
-    win.setTimeout(() => {
-      if (only.isConnected && !only.selected) win.gBrowser.removeTab(only);
-    }, 0);
-  };
+  const { BrowserWindowTracker } = ChromeUtils.importESModule(
+    "resource:///modules/BrowserWindowTracker.sys.mjs",
+  );
+  const target = BrowserWindowTracker.getTopWindow({ private: false });
+  const windows = browserWindows();
+  const tabs = windows.map((w) => [...w.gBrowser.tabs]);
+  const index = windows.indexOf(target);
+  if (!replaceable(tabs.map((t) => t.map(stateOf)), index)) return;
+  const [only] = tabs[index];
+  const opened = new Set();
+  const container = target.gBrowser.tabContainer;
+  const onOpen = (e) => opened.add(e.target);
   container.addEventListener("TabOpen", onOpen);
-  win.setTimeout(stop, 5000);
+  target.setTimeout(
+    () => container.removeEventListener("TabOpen", onOpen),
+    OPEN_WAIT,
+  );
+  whenLoaded(target, (t) => opened.has(t), () => dropTabs([only], target));
 }
 
 export function onLinkCommandLine(cmdLine) {
   const args = [];
   for (let i = 0; i < cmdLine.length; i++) args.push(cmdLine.getArgument(i));
-  if (!hasLink(args)) return;
-  if (cmdLine.state === Ci.nsICommandLine.STATE_INITIAL_LAUNCH) atStart();
+  const urls = linkUrls(args);
+  if (!urls.length) return;
+  if (cmdLine.state === Ci.nsICommandLine.STATE_INITIAL_LAUNCH) atStart(urls);
   else whileRunning();
 }

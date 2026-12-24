@@ -2598,11 +2598,15 @@
       list.replaceChildren();
       let store = {};
       try {
-        store = JSON.parse(prefs.getStringPref(SPACES_STORE_PREF, "{}"));
+        store = JSON.parse(prefs.getStringPref(SPACES_STORE_PREF, "{}")) ?? {};
       } catch (_) { /* no spaces yet */ }
       const ids = Array.isArray(store.order) ? store.order : [];
-      // The store keeps its spaces as [id, space] pairs.
-      const spaces = new Map(Array.isArray(store.data) ? store.data : []);
+      // The store keeps its spaces as [id, space] pairs; broken ones are skipped.
+      const spaces = new Map(
+        (Array.isArray(store.data) ? store.data : []).filter((pair) =>
+          Array.isArray(pair) && typeof pair[1]?.name === "string"
+        ),
+      );
       const all = looks();
       ids.forEach((id, i) => {
         const space = spaces.get(id);

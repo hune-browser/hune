@@ -2,7 +2,8 @@
 //
 // QA module of hune/qa.ts for two 1.0.5 bugs. link-start (#405): after every
 // tab was closed, a start by a link holds the link's tab alone; real and
-// pinned tabs come back; a start with no link shows the New Tab page.
+// pinned tabs come back; a start with no link shows the New Tab page; a link
+// that is only a download leaves Hune open with it, and the file complete.
 // settings-spaces (#403): Settings lists the spaces the sidebar shows.
 
 import * as path from "@std/path";
@@ -17,6 +18,30 @@ import {
   start,
 } from "./qa-core.ts";
 import type { MarionetteClient } from "../tools/src/browser_connector.ts";
+
+/** The download served: its bytes come over about three seconds. */
+const CHUNK = 64 * 1024;
+const CHUNKS = 6;
+
+function download(): Response {
+  let sent = 0;
+  return new Response(
+    new ReadableStream({
+      async pull(c) {
+        await sleep(500);
+        c.enqueue(new Uint8Array(CHUNK));
+        if (++sent === CHUNKS) c.close();
+      },
+    }),
+    {
+      headers: {
+        "content-type": "application/zip",
+        "content-disposition": 'attachment; filename="qa.zip"',
+        "content-length": String(CHUNK * CHUNKS),
+      },
+    },
+  );
+}
 
 const PREFS = {
   "browser.aboutwelcome.enabled": false,
@@ -44,16 +69,26 @@ export async function checkLinkStart(
 ): Promise<void> {
   const server = Deno.serve(
     { hostname: "127.0.0.1", port: 0, onListen() {} },
-    () =>
-      new Response("<!doctype html><title>qa</title><p>link start qa</p>", {
-        headers: { "content-type": "text/html" },
-      }),
+    (req) =>
+      new URL(req.url).pathname.endsWith(".zip")
+        ? download()
+        : new Response("<!doctype html><title>qa</title><p>link start qa</p>", {
+          headers: { "content-type": "text/html" },
+        }),
   );
+  const downloads = Deno.makeTempDirSync({ prefix: "hune-qa-downloads-" });
+  const prefs = {
+    ...PREFS,
+    "browser.download.folderList": 2,
+    "browser.download.dir": downloads,
+    "browser.download.useDownloadDir": true,
+    "browser.download.always_ask_before_handling_new_types": false,
+  };
   const at = (p: string) => `http://127.0.0.1:${server.addr.port}/${p}`;
   let s: Session | null = null;
   let profile: string | undefined;
   const launch = async (args: string[] = []) => {
-    s = await start(bin, { prefs: PREFS, profile, args });
+    s = await start(bin, { prefs, profile, args });
     profile = s.profile;
     await sleep(4000);
     return s.m;
@@ -80,6 +115,76 @@ export async function checkLinkStart(
       ));
     }
   };
+  /** After a link that was only a download: the New Tab is still there, beside
+   * at most the empty tab Firefox may keep for the download. */
+  const expectKept = async (name: string) => {
+    const got = await chrome<string[]>(s!.m, TABS);
+    d[name] = got;
+    if (
+      !got.includes("about:newtab") ||
+      got.some((u) => u !== "about:newtab" && u !== "about:blank")
+    ) {
+      f.push(finding(
+        "link-start",
+        `${name}: unexpected tabs`,
+        JSON.stringify(got),
+        "visible bug",
+        "hune/chrome/modules/HuneLinkStart.sys.mjs",
+      ));
+    }
+  };
+  /** The session's downloads, once done: Hune must still answer. */
+  const downloaded = async (name: string) => {
+    const got = await poll(
+      () =>
+        chrome<{ done: boolean; size: number }[]>(
+          s!.m,
+          `return (async () => {
+             const { Downloads } = ChromeUtils.importESModule("resource://gre/modules/Downloads.sys.mjs");
+             const list = await (await Downloads.getList(Downloads.ALL)).getAll();
+             return list.map((d) => ({ done: d.succeeded, size: d.target.size }));
+           })();`,
+        ),
+      (v) => v.length > 0 && v.every((x) => x.done),
+      30,
+    ).catch((e) => String(e));
+    d[name] = got;
+    if (
+      !Array.isArray(got) || got.length !== 1 || !got[0].done ||
+      got[0].size !== CHUNK * CHUNKS
+    ) {
+      f.push(finding(
+        "link-start",
+        `${name}: the download did not complete`,
+        JSON.stringify(got),
+        "blocks daily use",
+        "hune/chrome/modules/HuneLinkStart.sys.mjs",
+      ));
+    }
+    await sleep(2000);
+  };
+  /** What a second launch does: Hune's command-line handler, then the
+   * browser's own way of opening an external link. */
+  const openRunning = (url: string) =>
+    chrome(
+      s!.m,
+      `const args = ["-url", "${url}"];
+       try {
+         ChromeUtils.importESModule("resource://hune-modules/HuneLinkStart.sys.mjs")
+           .onLinkCommandLine({ length: args.length, getArgument: (i) => args[i],
+             state: Ci.nsICommandLine.STATE_REMOTE_AUTO });
+       } catch (e) { /* a build without the fix */ }
+       window.browserDOMWindow.openURI(Services.io.newURI(args[1]), null,
+         Ci.nsIBrowserDOMWindow.OPEN_NEWTAB, Ci.nsIBrowserDOMWindow.OPEN_EXTERNAL,
+         Services.scriptSecurityManager.getSystemPrincipal());`,
+    );
+  const onlyNewTab = () =>
+    chrome(
+      s!.m,
+      `const old = [...gBrowser.tabs];
+       gBrowser.selectedTab = gBrowser.addTrustedTab("about:newtab");
+       for (const t of old) gBrowser.removeTab(t);`,
+    );
   try {
     await launch();
     await expect("first start", ["about:newtab"]);
@@ -89,29 +194,23 @@ export async function checkLinkStart(
     await expect("start with no link", ["about:newtab"]);
     await stop();
 
+    await launch(["-url", at("start.zip")]);
+    await downloaded("download at start");
+    await expectKept("after a download at start");
+    await stop();
+
     let m = await launch(["-url", at("one")]);
     await expect("link after everything was closed", [at("one")]);
 
-    // Running, with one empty tab in the window: the link takes its place.
-    await chrome(
-      m,
-      `const old = gBrowser.selectedTab;
-       gBrowser.selectedTab = gBrowser.addTrustedTab("about:newtab");
-       gBrowser.removeTab(old);`,
-    );
+    // Running, with one empty tab in the window.
+    await onlyNewTab();
     await sleep(2000);
-    // What a second launch does: Hune's command-line handler, then the
-    // browser's own way of opening an external link.
-    await chrome(
-      m,
-      `const args = ["-url", "${at("two")}"];
-       ChromeUtils.importESModule("resource://hune-modules/HuneLinkStart.sys.mjs")
-         .onLinkCommandLine({ length: args.length, getArgument: (i) => args[i],
-           state: Ci.nsICommandLine.STATE_REMOTE_AUTO });
-       window.browserDOMWindow.openURI(Services.io.newURI(args[1]), null,
-         Ci.nsIBrowserDOMWindow.OPEN_NEWTAB, Ci.nsIBrowserDOMWindow.OPEN_EXTERNAL,
-         Services.scriptSecurityManager.getSystemPrincipal());`,
-    );
+    await openRunning(at("running.zip"));
+    await downloaded("download into an empty window");
+    await expectKept("after a download into an empty window");
+    await onlyNewTab();
+    await sleep(2000);
+    await openRunning(at("two"));
     await expect("link into an empty window", [at("two")]);
 
     await chrome(
@@ -133,6 +232,7 @@ export async function checkLinkStart(
   } finally {
     if (s) await quit(s);
     await server.shutdown();
+    await Deno.remove(downloads, { recursive: true }).catch(() => {});
   }
 }
 

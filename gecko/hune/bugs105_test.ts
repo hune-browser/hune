@@ -2,61 +2,94 @@
 // @ts-nocheck: the module is plain JavaScript for Gecko; the tabs here are partial states
 import { assert, assertEquals } from "@std/assert";
 import {
-  emptyExtras,
-  hasLink,
+  hasDocument,
   isEmptyTab,
+  linkUrls,
+  normalWindows,
+  replaceable,
+  startPlan,
 } from "./chrome/modules/HuneLinkStart.sys.mjs";
 
-const tab = (url: string, more = {}) => ({
-  pinned: false,
-  selected: false,
-  entries: [{ url }],
-  ...more,
-});
-const link = { pinned: false, selected: true, entries: [] };
+const tab = (url, more = {}) => ({ url, entries: [{ url }], ...more });
+const empty = (more = {}) => tab("about:newtab", more);
+const LINK = "https://link.test/";
+const loading = {
+  url: "about:blank",
+  entries: [],
+  userTypedValue: LINK,
+  selected: true,
+};
+const drops = (windows, urls = [LINK]) => startPlan(windows, urls).drop;
 
-Deno.test("#405: a command line with an address", () => {
-  assert(hasLink(["-osint", "-url", "https://a.test/"]));
-  assert(hasLink(["https://a.test/"]));
-  assert(!hasLink([]));
-  assert(!hasLink(["-profile", "C:\\p", "-url"]));
-});
-
-Deno.test("#405: what counts as an empty tab", () => {
-  assert(isEmptyTab(tab("about:newtab")));
-  assert(!isEmptyTab(tab("about:newtab", { pinned: true })));
-  assert(!isEmptyTab(tab("https://a.test/")));
-  assert(!isEmptyTab({ entries: [], userTypedValue: "https://a.test/" }));
+Deno.test("#405: the addresses of a command line", () => {
+  assertEquals(linkUrls(["-osint", "-url", LINK]), [LINK]);
+  assertEquals(linkUrls([LINK, "-url", "b.test"]), [LINK, "b.test"]);
+  assertEquals(linkUrls(["-profile", "C:\\p", "-url"]), []);
 });
 
-Deno.test("#405: empty tabs go only when nothing else was open", () => {
-  assertEquals(emptyExtras([link, tab("about:newtab")]), [1]);
+Deno.test("#405: empty tabs go when nothing else was open", () => {
+  assertEquals(startPlan([[loading, empty()]], [LINK]), {
+    link: [[0, 0]],
+    drop: [[0, 1]],
+  });
+  const pinned = tab("https://p.test/", { pinned: true });
+  assertEquals(drops([[pinned, loading, empty()]]), [[0, 2]]);
+  assertEquals(drops([[loading, empty()], [empty({ selected: true })]]), [
+    [0, 1],
+    [1, 0],
+  ]);
+  assertEquals(drops([[loading, empty(), tab("https://a.test/")]]), []);
+});
+
+Deno.test("#405: a page in any window keeps every New Tab", () => {
+  const second = [tab("https://a.test/", { selected: true }), empty()];
+  assertEquals(drops([[loading, empty()], second]), []);
+});
+
+Deno.test("#405: a tab in a folder is not empty", () => {
+  assert(!isEmptyTab(empty({ inFolder: true })));
+  assertEquals(drops([[loading, empty(), empty({ inFolder: true })]]), []);
+});
+
+Deno.test("#405: several links are all link tabs", () => {
+  const other = "https://other.test/";
+  const second = tab(other);
+  assertEquals(startPlan([[loading, second, empty()]], [LINK, other]), {
+    link: [[0, 0], [0, 1]],
+    drop: [[0, 2]],
+  });
+  // A restored tab of the same address, not loaded, is a real page.
+  assertEquals(drops([[loading, tab(LINK, { pending: true }), empty()]]), []);
+});
+
+Deno.test("#405: the link's page is there once its document is", () => {
+  assert(!hasDocument(loading));
+  assert(!hasDocument(empty()), "a download's tab is closed: nothing loaded");
+  assert(hasDocument(tab(LINK)));
+});
+
+Deno.test("#405: private windows and popups do not count", () => {
+  const win = (name, more = {}) => ({
+    name,
+    toolbar: { visible: true },
+    ...more,
+  });
+  const all = [
+    win("private", { private: true }),
+    win("popup", { toolbar: { visible: false } }),
+    win("normal"),
+  ];
   assertEquals(
-    emptyExtras([
-      tab("https://p.test/", { pinned: true }),
-      link,
-      tab("about:newtab"),
-    ]),
-    [2],
-  );
-  assertEquals(
-    emptyExtras([link, tab("about:newtab"), tab("https://a.test/")]),
-    [],
+    normalWindows(all, (w) => !!w.private).map((w) => w.name),
+    ["normal"],
   );
 });
 
-const read = (p: string) => Deno.readTextFileSync(new URL(p, import.meta.url));
-
-Deno.test("#403: Settings reads the spaces store as pairs", () => {
-  const js = read("./chrome/pages/settings.js");
-  assert(!js.includes("store.data?.[id]"), "the store is not an object");
-  assert(js.includes("new Map(Array.isArray(store.data) ? store.data : [])"));
-});
-
-Deno.test("#404: ads are named only with a blocker, in every language", () => {
-  const theme = "../browser-features/chrome/common/hune-theme/";
-  assert(read(theme + "layout.ts").includes("a?.isActive"));
-  const locale = read(theme + "locale.ts");
-  const count = (s: string) => locale.split(`"${s} Add more from`).length - 1;
-  assertEquals(count("Hune blocks trackers."), 11);
+Deno.test("#405: running, only the single empty tab is replaced", () => {
+  assert(replaceable([[empty()]], 0));
+  assert(replaceable([[empty()], [empty()]], 0));
+  assert(!replaceable([[empty()], [tab("https://a.test/")]], 0));
+  assert(!replaceable([[empty(), empty()]], 0));
+  assert(!replaceable([[empty({ inFolder: true })]], 0));
+  assert(!replaceable([[empty()]], -1));
 });

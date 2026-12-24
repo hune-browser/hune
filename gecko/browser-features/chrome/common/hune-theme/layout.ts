@@ -171,9 +171,11 @@ export function extensionsInUrlbar(doc: Document): () => void {
   };
 }
 
-/** uBlock Origin, Adblock Plus, AdGuard. */
+/** uBlock Origin and Lite, AdBlock, Adblock Plus, AdGuard (ids from addons.mozilla.org). */
 const AD_BLOCKERS = [
   "uBlock0@raymondhill.net",
+  "uBOLiteRedux@raymondhill.net",
+  "jid1-NIfFY2CA8fy1tg@jetpack",
   "{d10d0bf8-f5b5-c8b4-a8b2-2b9879e08c5d}",
   "adguardadblocker@adguard.com",
 ];
