@@ -120,6 +120,14 @@ function px(win: Window, el: Element, prop: string): number {
     0;
 }
 
+/**
+ * No font is on its way. Face by face: the set's own status also says
+ * "loading" for a face already in Gecko's cache, with every text drawn (#357).
+ */
+export function fontsSettled(fonts: Iterable<{ status: string }>): boolean {
+  return Array.from(fonts).every((face) => face.status !== "loading");
+}
+
 function visible(el: Element): boolean {
   const r = el.getBoundingClientRect();
   return r.width > 0 && r.height > 0;
@@ -470,7 +478,7 @@ export function alignTopBar(doc: Document): () => void {
     return hasMarks === true &&
       doc.getElementById("personal-toolbar-empty")?.hasAttribute("hidden") ===
         true &&
-      doc.fonts.status === "loaded" &&
+      fontsSettled(doc.fonts as unknown as Iterable<{ status: string }>) &&
       (Date.now() > iconsUntil ||
         Array.from(doc.querySelectorAll(".tab-icon-image"))
           .every((icon) =>
