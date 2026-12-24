@@ -279,13 +279,10 @@ jobs:
           if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Mozilla') { throw "Firefox installer signature: $($sig.Status)" }
           $p = Start-Process $setup -ArgumentList '/S', "/InstallDirectoryPath=$env:BENCH\firefox" -Wait -PassThru
           if ($p.ExitCode) { throw "Firefox installer exit $($p.ExitCode)" }
-          # Firefox writes a first profiles.ini in the account's folder whatever
-          # the environment says: done once here, so that measure.ts's guard of
-          # the real folders only reports what a measure changes.
-          $p = Start-Process "$env:BENCH\firefox\firefox.exe" -ArgumentList '--headless', '--no-remote', '-profile', (New-Item -ItemType Directory "$env:BENCH\seed").FullName -PassThru
-          Start-Sleep 15
-          Stop-Process -Name firefox -Force
-          Start-Sleep 3
+          # Firefox's scheduled tasks (updates, default browser agent) run outside
+          # the measure's sandbox and load the machine.
+          Get-Service MozillaMaintenance -ErrorAction SilentlyContinue | Stop-Service -Force -ErrorAction SilentlyContinue
+          Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.TaskName -match 'Firefox' } | ForEach-Object { "disabled: $($_.TaskName)"; $_ | Disable-ScheduledTask -ErrorAction SilentlyContinue | Out-Null }
           "HUNE_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
           "FIREFOX_EXE=$env:BENCH\firefox\firefox.exe" >> $env:GITHUB_ENV
           "RUNTIME_VERSION=$v" >> $env:GITHUB_ENV

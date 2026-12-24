@@ -931,7 +931,7 @@ export const RUNTIME_FIXES = [
   {
     // The worker that guesses a page's language (translation offer) was only
     // stopped after a text of 1.5 MB: once a page had been read it held about
-    // 35 MB of the main process for the whole session. It now always stops
+    // 20 MB of the main process for the whole session. It now always stops
     // after its own 10 s without work; the next page starts it again in about
     // 25 ms, off the main thread (issue #374).
     file: path.join(
