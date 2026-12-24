@@ -381,6 +381,8 @@
 //               the window back and then act (the launcher's field is shown
 //               and focused); Ctrl+L stays in full screen with the field
 //               shown (hune/qa-rc17urlbar.ts).
+//   backup-thin  #411: 120 copies of tabs and spaces thinned at the next
+//               start, and listed in days (hune/qa-backup-thin.ts).
 //   urlbar-typed, zoom-pill-shown, icon-fade  Thomas's RC16 test (RC17,
 //               hune/qa-rc17urlbar.ts): the address field and the words
 //               typed in it painted sharp above their results in compact
@@ -787,6 +789,7 @@ import {
   checkUrlbarTyped,
   checkZoomPillShown,
 } from "./qa-rc17urlbar.ts";
+import { checkBackupThin } from "./qa-backup-thin.ts";
 import {
   checkRuleFieldGap,
   checkRuleHoverStatus,
@@ -840,6 +843,7 @@ export * from "./qa-rc16.ts";
 export * from "./qa-rc16misc.ts";
 export * from "./qa-rc17spacing.ts";
 export * from "./qa-rc17urlbar.ts";
+export * from "./qa-backup-thin.ts";
 export * from "./qa-scale.ts";
 export * from "./qa-rc18.ts";
 export * from "./qa-rc19.ts";
@@ -1279,6 +1283,7 @@ async function main(): Promise<void> {
     await go("zoom-pan-select", (d, f) => checkZoomPanSelect(bin, d, f));
     await go("rc17-spacing", (d, f) => checkRc17Spacing(bin, d, f));
     await go("urlbar-typed", (d, f) => checkUrlbarTyped(bin, d, f));
+    await go("backup-thin", (d, f) => checkBackupThin(bin, d, f));
     await go("fullscreen-keys", (d, f) => checkFullscreenKeys(bin, d, f));
     await go("zoom-pill-shown", (d, f) => checkZoomPillShown(bin, d, f));
     await go("icon-fade", (d, f) => checkIconFade(bin, d, f));

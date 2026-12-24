@@ -254,9 +254,13 @@ button.row.srow:hover { background: var(--hover); }
 
 .backup-auto, .backup-bar { display: flex; align-items: center; gap: 12px; }
 .backup-auto { justify-content: space-between; }
-.backups { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border-radius: var(--r-control); box-shadow: inset 0 0 0 1px var(--line); }
+/* Real borders (#411): Gecko snaps them to a device pixel; a 1px inset shadow
+   fell between two pixels and vanished at some display scales. */
+.backups { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border-radius: var(--r-control); border: 1px solid var(--line); }
 .backups li { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; }
-.backups li + li { box-shadow: inset 0 1px 0 var(--line); }
+.backups li + li { border-top: 1px solid var(--line); }
+.backups li.backup-day { padding: 6px 16px; color: var(--text-2); font-size: var(--t-ui); font-weight: 600; }
+.backup-more { justify-self: start; align-self: flex-start; }
 .backups li.empty { display: block; padding: 10px 16px; }
 .backup-text { display: grid; flex: 1; min-width: 0; }
 
