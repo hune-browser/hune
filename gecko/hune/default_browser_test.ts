@@ -20,6 +20,8 @@ let registry: Record<string, string> = {};
 /** Every registry write, and every SHChangeNotify call. */
 const written: string[] = [];
 const notified: unknown[][] = [];
+/** SHChangeNotify throws. */
+let notifyFails = false;
 /** Files next to hune.exe. */
 let files: string[] = [];
 
@@ -100,8 +102,10 @@ Object.assign(globalThis, {
     importESModule: () => ({
       ctypes: {
         open: () => ({
-          declare: (name: string) => (...args: unknown[]) =>
-            notified.push([name, ...args]),
+          declare: (name: string) => (...args: unknown[]) => {
+            if (notifyFails) throw new Error("not told");
+            notified.push([name, ...args]);
+          },
           close() {},
         }),
       },
@@ -211,6 +215,26 @@ Deno.test("#153 from 1.0.3's keys, a launch gives PDF and HTML their icons and t
   HuneDefaultBrowser.fixFileIcons();
   assertEquals(written.length, 2);
   assertEquals(notified.length, 1);
+});
+
+Deno.test("#153 the line installer/smoke.ps1 waits for is logged only once Windows is told", () => {
+  const lines: string[] = [];
+  const info = console.info;
+  console.info = (...args: unknown[]) => lines.push(args.join(" "));
+  try {
+    installed103("HKCU");
+    notifyFails = true;
+    assertThrows(() => HuneDefaultBrowser.fixFileIcons(), Error, "not told");
+    assertEquals(lines, []);
+    installed103("HKCU");
+    notifyFails = false;
+    HuneDefaultBrowser.fixFileIcons();
+    assertEquals(notified.length, 1);
+    assertEquals(lines, ["[hune-icons] document icons set, Windows told"]);
+  } finally {
+    notifyFails = false;
+    console.info = info;
+  }
 });
 
 Deno.test("#153 the launch writes what the installer writes", () => {
