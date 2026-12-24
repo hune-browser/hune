@@ -26,7 +26,25 @@ const QUIET = {
   "hune.onboarding.shown": true,
   "hune.favicons.auto": false,
   "hune.update.enabled": false,
+  "intl.locale.requested": "en-US",
 };
+
+/** Ctrl+T as typed: only a key opens the launcher. */
+const CTRL_T = `(() => {
+  window.focus();
+  const tip = Cc["@mozilla.org/text-input-processor;1"]
+    .createInstance(Ci.nsITextInputProcessor);
+  if (!tip.beginInputTransactionForTests(window)) return false;
+  const ctl = new KeyboardEvent("", { key: "Control", code: "ControlLeft",
+    keyCode: KeyboardEvent.DOM_VK_CONTROL });
+  const t = new KeyboardEvent("", { key: "t", code: "KeyT",
+    keyCode: KeyboardEvent.DOM_VK_T });
+  tip.keydown(ctl);
+  tip.keydown(t);
+  tip.keyup(t);
+  tip.keyup(ctl);
+  return true;
+})()`;
 
 /** Visited most; the address its icon is stored under; the icon drawn. */
 const SITES: [string, string | null, string][] = [
@@ -109,22 +127,25 @@ export async function checkUrlbarIcons(
         },
       });
       try {
-        // The top sites are computed after the window: wait for them.
-        await sleep(6000);
+        await sleep(2000);
         const where = `${theme}, address ${at}`;
+        // Ctrl+T first: the launcher reads the links of the empty list
+        // (hune-launcher/links.ts), the address field then shows the same.
+        await s.m.executeScript(`return ${CTRL_T};`);
+        await sleep(1500);
+        const launcher = await call<Row[]>(s, "read", "");
+        await shot(s, `urlbar-icons-${theme}-${at}-ctrlt`);
+        wanted(launcher, `${where}, Ctrl+T`);
+        await s.m.executeScript(
+          "gURLBar.view.close(); gURLBar.handleRevert(); gBrowser.selectedBrowser.focus();",
+        );
+        await sleep(500);
         const empty = await call<Row[]>(s, "read", "");
         await shot(s, `urlbar-icons-${theme}-${at}-empty`);
         wanted(empty, `${where}, nothing typed`);
         const typed = await call<Row[]>(s, "read", "example");
         await shot(s, `urlbar-icons-${theme}-${at}-typed`);
         wanted(typed, `${where}, typed`);
-        await s.m.executeScript(
-          "gURLBar.view.close(); gURLBar.blur(); BrowserCommands.openTab();",
-        );
-        await sleep(800);
-        const launcher = await call<Row[]>(s, "read", "");
-        await shot(s, `urlbar-icons-${theme}-${at}-ctrlt`);
-        wanted(launcher, `${where}, Ctrl+T`);
         details[where] = { empty, typed, launcher };
       } finally {
         await quit(s);

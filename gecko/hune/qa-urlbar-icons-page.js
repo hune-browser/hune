@@ -57,6 +57,8 @@ async function read(typed) {
   bar.value = typed;
   bar.startQuery({ searchString: typed, allowAutofill: false });
   await new Promise((r) => setTimeout(r, 1500));
+  // A closed list keeps its old rows: they prove nothing.
+  if (!bar.view.isOpen) return [];
   const c = new OffscreenCanvas(16, 16);
   const x = c.getContext("2d", { willReadFrequently: true });
   const luminance = (d, i) => {
