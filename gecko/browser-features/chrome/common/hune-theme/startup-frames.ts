@@ -14,6 +14,11 @@ const RECORD_MS = 9000;
 
 /** What the recorder reads, so it type-checks without the DOM library. */
 interface Node {
+  id: string;
+  className: unknown;
+  localName: string;
+  ownerDocument: { documentURI: string };
+  checkVisibility(options: object): boolean;
   getBoundingClientRect(): {
     left: number;
     right: number;
@@ -27,12 +32,48 @@ interface Root extends Node {
   attributes: ArrayLike<{ name: string; value: string }>;
   style: { getPropertyValue(name: string): string };
 }
-interface FrameWindow {
-  document: { documentElement: Root; getElementById(id: string): Node | null };
+interface FrameWindow extends Listenable {
+  document: {
+    documentElement: Root;
+    getElementById(id: string): Node | null;
+    querySelectorAll(selector: string): ArrayLike<Node>;
+  };
   performance: { now(): number };
   requestAnimationFrame(fn: () => void): number;
+  setTimeout(fn: () => void, ms: number): void;
+  Services: {
+    obs: {
+      addObserver(observer: object, topic: string): void;
+      removeObserver(observer: object, topic: string): void;
+    };
+  };
   getComputedStyle(el: Node): { getPropertyValue(name: string): string };
   huneStartupFrames?: Record<string, unknown>[];
+  huneStartupTransitions?: Record<string, unknown>[];
+  huneStartupPages?: Record<string, unknown>[];
+}
+/** A page of this process, as the observer hands it over. */
+interface PageDocument extends Listenable {
+  documentURI?: string;
+  documentElement: { getAttribute(name: string): string | null };
+  querySelector(selector: string): Node | null;
+  defaultView: Pick<
+    FrameWindow,
+    "requestAnimationFrame" | "getComputedStyle"
+  >;
+}
+interface Listenable {
+  addEventListener(
+    type: string,
+    fn: (e: TransitionLike) => void,
+    capture: boolean,
+  ): void;
+}
+interface TransitionLike {
+  type: string;
+  composedTarget: Node;
+  propertyName: string;
+  pseudoElement: string;
 }
 
 const BOXES = [
@@ -45,6 +86,13 @@ const BOXES = [
   "sidebar-button",
 ];
 
+/** The items of the top bar, and what sits beside the page (#372). */
+const PARTS =
+  "#nav-bar > *, #nav-bar-customization-target > *, #browser > *:not(splitter)";
+
+const nameOf = (el: Node) =>
+  el.id || `${el.localName}.${String(el.className).split(" ")[0]}`;
+
 const ATTRS = /^(hune-|sidebar-|chromehidden|sizemode|inFullscreen)/;
 
 export function recordStartupFrames(win: FrameWindow): void {
@@ -53,6 +101,77 @@ export function recordStartupFrames(win: FrameWindow): void {
   const frames: Record<string, unknown>[] = [];
   win.huneStartupFrames = frames;
   const t0 = win.performance.now();
+  // Every colour or size that eases, in the window and in the pages of this
+  // process (the new tab page): only listened to, nothing is measured.
+  const eased: Record<string, unknown>[] = [];
+  win.huneStartupTransitions = eased;
+  const ids = new WeakMap<Node, number>();
+  let elements = 0;
+  const idOf = (el: Node) => {
+    if (!ids.has(el)) ids.set(el, ++elements);
+    return String(ids.get(el));
+  };
+  const note = (e: TransitionLike) => {
+    const t = Math.round(win.performance.now() - t0);
+    if (t > RECORD_MS) return;
+    eased.push({
+      t,
+      type: e.type,
+      page: e.composedTarget.ownerDocument.documentURI,
+      what: nameOf(e.composedTarget) + e.pseudoElement,
+      el: idOf(e.composedTarget),
+      property: e.propertyName,
+    });
+  };
+  const listen = (target: Listenable) => {
+    for (const type of ["transitionrun", "transitionend", "transitioncancel"]) {
+      target.addEventListener(type, note, true);
+    }
+  };
+  listen(win);
+  // The theme and a round button's colour, in the frames a new tab page
+  // paints, each time they change: with nothing easing as it opens, a page
+  // styled for the day first would turn without a transition.
+  const looks: Record<string, unknown>[] = [];
+  win.huneStartupPages = looks;
+  let watched = 0;
+  const watch = (page: PageDocument) => {
+    const view = page.defaultView;
+    const doc = ++watched;
+    let last = "";
+    const look = () => {
+      const t = Math.round(win.performance.now() - t0);
+      const tune = page.querySelector(".tune");
+      const styled = tune &&
+        view.getComputedStyle(page.documentElement as Node)
+          .getPropertyValue("--glass");
+      if (styled) {
+        const theme = page.documentElement.getAttribute("hune-theme");
+        const colour = view.getComputedStyle(tune)
+          .getPropertyValue("background-color");
+        if (`${theme} ${colour}` !== last) {
+          looks.push({ doc, t, theme, colour });
+          last = `${theme} ${colour}`;
+        }
+      }
+      if (t < RECORD_MS) view.requestAnimationFrame(look);
+    };
+    view.requestAnimationFrame(look);
+  };
+  // Gecko sends these events only in a document that listens itself.
+  const pages = {
+    observe(subject: unknown) {
+      const page = subject as PageDocument;
+      if (!page.documentURI?.startsWith("about:")) return;
+      listen(page);
+      watch(page);
+    },
+  };
+  win.Services.obs.addObserver(pages, "document-element-inserted");
+  win.setTimeout(
+    () => win.Services.obs.removeObserver(pages, "document-element-inserted"),
+    RECORD_MS,
+  );
   const box = (el: Node | null) => {
     if (!el) return null;
     const b = el.getBoundingClientRect();
@@ -81,6 +200,15 @@ export function recordStartupFrames(win: FrameWindow): void {
       urlLeft: root.style.getPropertyValue("--hune-url-left"),
       expanded: tabs ? tabs.hasAttribute("expanded") : null,
       orient: tabs?.getAttribute("orient") ?? null,
+      parts: Array.from(doc.querySelectorAll(PARTS)).filter((el) => {
+        const b = el.getBoundingClientRect();
+        return b.width > 0 && b.height > 0 &&
+          !/spring|spacer/.test(el.localName) &&
+          el.checkVisibility({
+            opacityProperty: true,
+            visibilityProperty: true,
+          });
+      }).map(nameOf),
       boxes,
       attrs: Array.from(root.attributes)
         .filter((a) => ATTRS.test(a.name))
