@@ -283,6 +283,13 @@ jobs:
           }
           Copy-Item "$env:BENCH\xpi\four\ublock-origin.xpi" "$env:BENCH\xpi\ublock"
 
+      # A new Firefox writes the runner account's profiles.ini on its first
+      # start: before measure.ts's guard of the real folders looks.
+      - name: First start of Firefox
+        run: |
+          $dir = New-Item -ItemType Directory -Force "$env:BENCH\first-start"
+          Start-Process $env:FIREFOX_EXE -ArgumentList '--headless', '--no-remote', '-profile', "$dir", '--screenshot', "$dir\blank.png", 'about:blank' -Wait
+
       - name: Measure
         run: |
           deno run -A hune/measure.ts --exe "hune=$env:HUNE_EXE,firefox=$env:FIREFOX_EXE" --ext "ublock=$env:BENCH\xpi\ublock,four=$env:BENCH\xpi\four" --rounds $env:ROUNDS --starts 2 --counts 10 --headed --profile --out _dist/measure

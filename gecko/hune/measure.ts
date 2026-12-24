@@ -436,27 +436,32 @@ function report(cases: Case[]): string {
     ]),
   );
   for (const key of Object.keys(cases[0].memory)) {
+    // A session with no content process is not a browser with its pages
+    // open (seen on a runner, cause unknown): listed, not counted.
+    const sessions = (c: Case) =>
+      c.memory[key].filter((ps) => ps.some((p) => p.type === "web content"));
     md += `\n### ${key} (private MB, by process type)\n\n`;
     const types = [
-      ...new Set(cases.flatMap((c) => c.memory[key].flat().map((p) => p.type))),
+      ...new Set(cases.flatMap((c) => sessions(c).flat().map((p) => p.type))),
     ].sort();
-    const of = (c: Case, type: string) =>
+    const per = (c: Case, type: string, of: (ps: Proc[]) => number) =>
       Math.round(
-        median(
-          c.memory[key].map((ps) => total(ps.filter((p) => p.type === type))),
-        ),
-      );
-    const count = (c: Case, type: string) =>
-      median(
-        c.memory[key].map((ps) => ps.filter((p) => p.type === type).length),
+        median(sessions(c).map((ps) => of(ps.filter((p) => p.type === type)))),
       );
     md += table(["Process type", ...cases.map((c) => c.id)], [
       ...types.map((type) => [
         type,
-        ...cases.map((c) => `${of(c, type)} (${count(c, type)})`),
+        ...cases.map((c) =>
+          `${per(c, type, total)} (${per(c, type, (ps) => ps.length)})`
+        ),
       ]),
-      ["**Total**", ...cases.map((c) => range(c.memory[key].map(total)))],
+      ["**Total**", ...cases.map((c) => range(sessions(c).map(total)))],
     ]);
+    const left = cases.filter((c) => sessions(c).length < c.memory[key].length)
+      .map((c) => `${c.id}: ${c.memory[key].length - sessions(c).length}`);
+    if (left.length) {
+      md += `\nLeft out, no content process (${left.join(", ")}).\n`;
+    }
   }
   for (const c of cases.filter((c) => c.breakdown)) {
     const b = c.breakdown!;
