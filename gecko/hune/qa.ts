@@ -93,6 +93,9 @@
 //               work after the import from every Firefox-family layout;
 //               Chrome's v10 cookies come in, v20 ones are said locked
 //               (qa-import-signins.ts).
+//   import-providers  #174 (hune/qa-import-providers.ts): a sign-in provider
+//               the user clicked in the old browser keeps its cookies when a
+//               site only crosses it in Hune; one never clicked does not.
 //   import-containers  #332 (hune/qa-import-containers.ts): two accounts of
 //               one site in two containers of a Zen profile both arrive, the
 //               second in a new space with its own cookies; the spaces that
@@ -799,6 +802,7 @@ import {
 } from "./qa-theme.ts";
 import { checkImportSignins } from "./qa-import-signins.ts";
 import { checkImportContainers } from "./qa-import-containers.ts";
+import { checkImportProviders } from "./qa-import-providers.ts";
 export * from "./qa-theme.ts";
 export * from "./qa-sidebar.ts";
 export * from "./qa-chrome.ts";
@@ -1044,6 +1048,7 @@ async function main(): Promise<void> {
     await go("import-card-ring", (d, f) => checkImportCardRing(bin, d, f));
     await go("import-names", (d, f) => checkImportNames(bin, d, f));
     await go("import-signins", (d, f) => checkImportSignins(bin, d, f));
+    await go("import-providers", (d, f) => checkImportProviders(bin, d, f));
     await go(
       "import-containers",
       (d, f) => checkImportContainers(bin, d, f),
