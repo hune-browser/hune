@@ -923,7 +923,23 @@
 }
 
 :root[hune-theme] #hune-site-tools-button > .urlbar-icon {
+  /* The engine's .urlbar-icon takes the text's colour: the button's own. */
+  fill: inherit;
+  fill-opacity: 1;
   list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='context-fill' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='2.5' width='4.5' height='4.5' rx='1.4'/%3E%3Crect x='9' y='2.5' width='4.5' height='4.5' rx='1.4'/%3E%3Crect x='2.5' y='9' width='4.5' height='4.5' rx='1.4'/%3E%3Cpath d='M11.25 9.2v4.1M9.2 11.25h4.1'/%3E%3C/svg%3E");
+}
+
+/* #410: the shield beside it in the same colour, at rest and under the
+   pointer (Firefox draws it in its own text colour). */
+:root[hune-theme] #urlbar #trust-icon-container,
+:root[hune-theme] #hune-site-capsule > #trust-icon-container {
+  fill: var(--hune-muted);
+  fill-opacity: 1;
+}
+
+:root[hune-theme] #urlbar #trust-icon-container:is(:hover, [open]),
+:root[hune-theme] #hune-site-capsule > #trust-icon-container:is(:hover, [open]) {
+  fill: var(--hune-text);
 }
 
 /* 13-1: a saved page fills the "+" square in the detail colour (orange by
