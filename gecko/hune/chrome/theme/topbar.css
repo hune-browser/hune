@@ -1526,10 +1526,12 @@
 /* Right under the address field and exactly as wide (hune-theme/topbar.ts
    sets the two variables). */
 :root[hune-theme] #PersonalToolbar {
-  --hune-bookmarks-height: 26px;
+  --hune-bookmarks-height: 28px;
   min-height: var(--hune-bookmarks-height) !important;
   max-height: var(--hune-bookmarks-height) !important;
-  padding: 0 12px !important;
+  /* 2 px under the bookmarks: with the card's own 2 px, the room under
+     them matches the room between them and the address field. */
+  padding: 0 12px 2px !important;
 }
 
 /* The bookmarks start where the field does (over the page), or, with the
