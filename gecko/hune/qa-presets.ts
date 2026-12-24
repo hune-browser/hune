@@ -56,6 +56,8 @@ export const ALL_CHECKS = [
   "space-menu",
   "menu-hover",
   "extensions-empty",
+  "link-start",
+  "settings-spaces",
   "space-colour",
   "mica",
   "loading-clean",
