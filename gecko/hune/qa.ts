@@ -39,6 +39,8 @@
 //   import-chromium-tabs  #171: a Chrome session file brings exactly its
 //               open tabs (pinned, a collapsed group), never Tabs_ or Apps_
 //               (qa-import-structure.ts).
+//   import-opera-bookmarks  #171: Opera's bookmarks outside the bar come in
+//               (qa-import-structure.ts).
 //   import-chromium-history  #76: a Chromium History in rollback-journal, WAL
 //               (rows only in History-wal) and locked states imports every
 //               page (qa-import-history.ts).
@@ -574,6 +576,7 @@ import {
 import {
   checkImportAutofill,
   checkImportChromiumTabs,
+  checkImportOperaBookmarks,
   checkImportZenSpaces,
 } from "./qa-import-structure.ts";
 import { checkImportChromiumHistory } from "./qa-import-history.ts";
@@ -1024,6 +1027,10 @@ async function main(): Promise<void> {
     await go(
       "import-chromium-tabs",
       (d, f) => checkImportChromiumTabs(bin, d, f),
+    );
+    await go(
+      "import-opera-bookmarks",
+      (d, f) => checkImportOperaBookmarks(bin, d, f),
     );
     await go(
       "import-chromium-history",

@@ -1977,6 +1977,47 @@ export function topFolder(path) {
   return typeof first === "string" ? first.trim().slice(0, 80) : "";
 }
 
+// --------------------------------------------------- Opera bookmarks (#171)
+
+/** The browsers that keep bookmarks in `roots.custom_root`. */
+export const OPERA_KEYS = ["opera", "opera-gx"];
+
+/**
+ * Opera keeps most of its bookmarks outside the three roots Firefox's
+ * Chromium migrator reads (bookmark_bar, other, synced): in
+ * `roots.custom_root` of the same Bookmarks file, as `userRoot` (all
+ * bookmarks), `unsorted` and `speedDial`. Returns them as
+ * insertManyBookmarksWrapper takes them, in order: the first two as they
+ * are, the speed dial as a folder of its own. `trash` is not read, nor the
+ * browser's own pages (the migrator skips them too).
+ */
+export function operaBookmarks(json, folderType) {
+  const root = json?.roots?.custom_root;
+  const convert = (nodes) => {
+    const out = [];
+    for (const node of Array.isArray(nodes) ? nodes : []) {
+      const title = String(node?.name ?? "");
+      if (node?.type === "folder") {
+        out.push({ type: folderType, title, children: convert(node.children) });
+      } else if (node?.type === "url") {
+        const url = String(node.url ?? "").trim();
+        if (/^(chrome|edge|opera):/i.test(url) || url.length > 65536) continue;
+        // One address Places cannot read fails the whole insert.
+        if (URL.canParse(url)) out.push({ url, title });
+      }
+    }
+    return out;
+  };
+  const dial = convert(root?.speedDial?.children);
+  return [
+    ...convert(root?.userRoot?.children),
+    ...convert(root?.unsorted?.children),
+    ...(dial.length
+      ? [{ type: folderType, title: String(root.speedDial.name || "Speed Dial"), children: dial }]
+      : []),
+  ];
+}
+
 // ------------------------------------------------- Chromium sessions (#171)
 
 // Chromium browsers (Chrome, Edge, Brave, Vivaldi, Opera) keep the open tabs

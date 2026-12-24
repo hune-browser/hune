@@ -356,6 +356,21 @@
     });
   }
 
+  // Opera's bookmarks the migrator does not read (core.operaBookmarks), from
+  // its Bookmarks file; none for another browser.
+  async function chromiumOperaBookmarks(key, profileId) {
+    if (!core.OPERA_KEYS.includes(key)) return [];
+    try {
+      const dir = await chromiumProfileDir(key, profileId);
+      if (!dir) return [];
+      const { PlacesUtils } = load("resource://gre/modules/PlacesUtils.sys.mjs");
+      const json = await IOUtils.readJSON(PathUtils.join(dir, "Bookmarks"));
+      return core.operaBookmarks(json, PlacesUtils.bookmarks.TYPE_FOLDER);
+    } catch (_) {
+      return [];
+    }
+  }
+
   // A History in WAL mode keeps its latest visits in History-wal, which
   // Firefox's migrator never reads (it opens the file without locks, and the
   // file alone lacks them, #76). Such a profile is read from a copy of both
@@ -472,6 +487,9 @@
           const bits = await migrator.getMigrateData(p ?? "");
           let kinds = chromiumTypes(MigrationUtils, bits);
           if (!kinds.includes("history") && await chromiumWalHistory(key, p?.id)) kinds.push("history");
+          if (!kinds.includes("bookmarks") && (await chromiumOperaBookmarks(key, p?.id)).length) {
+            kinds.push("bookmarks");
+          }
           const sidebar = key === "arc" ? await arcSidebarFile() : null;
           if (sidebar && await arcHasSpaces(p?.id)) kinds.push("spaces");
           // Offered when a session file is there, encrypted or not: the row
@@ -1569,34 +1587,58 @@
     );
     const ownHistory = direct.includes("history") &&
       await chromiumWalHistory(source.key, profile.id);
-    const migrated = ownHistory ? direct.filter((k) => k !== "history") : direct;
+    // Opera: the migrator reads only part of the bookmarks, sometimes none.
+    const opera = direct.includes("bookmarks")
+      ? await chromiumOperaBookmarks(source.key, profile.id)
+      : [];
+    const ownBookmarks = opera.length > 0 &&
+      !(await source.migrator.getMigrateData(profile.raw) & R.BOOKMARKS);
+    const migrated = direct.filter((k) =>
+      !(k === "history" && ownHistory) && !(k === "bookmarks" && ownBookmarks)
+    );
     if (ownHistory) {
       await step("history", report, () =>
         chromiumHistory(source.key, profile.id, options.historyDays, (n) => report("history", null, n)));
       refreshFrecency();
     }
-    for (const k of migrated) bits |= map[k] ?? 0;
-    if (!bits) return;
-    const byBit = new Map(migrated.map((k) => [map[k], k]));
-    for (const k of migrated) report(k, null);
-    const done = new Set();
-    try {
-      await source.migrator.migrate(bits, false, profile.raw, (type, success, _details, count) => {
-      const kind = byBit.get(type);
-      if (!kind) return;
-      done.add(kind);
-      // The count is what the source held, not what came in: not shown.
-      report(kind, !!success, success ? "" : t("Something went wrong."));
-    });
-    } catch (e) {
-      console.error("[HuneImport] migrate", e?.name ?? "error");
-      for (const k of migrated) {
-        if (!done.has(k)) report(k, false, t("Something went wrong."));
+    let operaFailed = false;
+    if (opera.length) {
+      if (ownBookmarks) report("bookmarks", null);
+      try {
+        const { PlacesUtils } = load("resource://gre/modules/PlacesUtils.sys.mjs");
+        await MigrationUtils.insertManyBookmarksWrapper(opera, PlacesUtils.bookmarks.unfiledGuid);
+      } catch (e) {
+        console.error("[HuneImport] bookmarks", e?.name ?? "error");
+        operaFailed = true;
       }
-      done.clear();
-      for (const k of migrated) done.add(k);
+      if (ownBookmarks) report("bookmarks", !operaFailed, operaFailed ? t("Something went wrong.") : "");
     }
-    for (const k of migrated) if (!done.has(k)) report(k, true, "");
+    for (const k of migrated) bits |= map[k] ?? 0;
+    // Never migrate(0): 0 is every resource type.
+    if (!bits && !ownBookmarks) return;
+    if (bits) {
+      const byBit = new Map(migrated.map((k) => [map[k], k]));
+      for (const k of migrated) report(k, null);
+      const done = new Set();
+      try {
+        await source.migrator.migrate(bits, false, profile.raw, (type, success, _details, count) => {
+        const kind = byBit.get(type);
+        if (!kind) return;
+        done.add(kind);
+        // The count is what the source held, not what came in: not shown.
+        const ok = !!success && !(kind === "bookmarks" && operaFailed);
+        report(kind, ok, ok ? "" : t("Something went wrong."));
+      });
+      } catch (e) {
+        console.error("[HuneImport] migrate", e?.name ?? "error");
+        for (const k of migrated) {
+          if (!done.has(k)) report(k, false, t("Something went wrong."));
+        }
+        done.clear();
+        for (const k of migrated) done.add(k);
+      }
+      for (const k of migrated) if (!done.has(k)) report(k, true, "");
+    }
     if (direct.includes("bookmarks") || direct.includes("history")) refreshFrecency();
     // The migrator may bring some icons; the rest come from a copy of the
     // profile's own icon database.
