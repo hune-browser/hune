@@ -1,0 +1,135 @@
+# Start-up: what a window waits for before it shows (issue #357, part of #270)
+
+The figures before it are in `uptime.md`, "Start-up (#270)". This page holds
+the changes that leave alone how a window loads its features (the order, and
+Floorp's async module script). Changing that is pull request #358.
+
+## How it is measured
+
+`hune/perf-start.ts` starts several builds in turn, round after round, on
+the same machine: a first launch, later launches, new windows, and later
+launches with the bookmarks bar always on. It reads the start-up recorder
+(`hune-theme/startup-frames.ts`):
+
+- **shown**: the first frame with the bars;
+- **texts and icons in**: the frame from which the fonts, the address
+  field's text and the tabs' icons are all there;
+- **first frame incomplete**: 1 when something of these came after "shown";
+- **in place** (new windows): the frame from which nothing moves any more.
+
+Read them together: a window that shows sooner but bare, or in the wrong
+layout, has gained nothing.
+
+**Both builds need the same recorder.** The one of 1.0.4 does not note the
+texts and icons: against such a build the table leaves these lines empty.
+A first version of this tool counted it as complete, and a bench against 1.0.4
+(run 51616934264) wrongly read as if the texts had only started to come late.
+
+On CI, two builds alternated on one runner:
+`gh workflow run hune-bench.yml -f endurance=true -f startup=true -f hune_run=<run> -f hune_run_b=<run> -f rounds=10`.
+
+## What changed
+
+- **The bookmarks bar always on.** Firefox fills that bar in its idle start
+  tasks (`PlacesUIUtils.unblockToolbars`), and the window waits for the bar
+  (`hune-ready`, #260): everything came with it. It is filled as the theme
+  starts (`hune-theme/topbar.ts`). Such a window also waits for the tabs' icons,
+  250 ms at most. Firefox's easing of the bar's height is off while the window
+  starts (`theme/topbar.css`): it began in 33 launches of 48 on CI, 191 ms at the
+  least before the window showed.
+- **The first frame's texts.** The bars showed before the interface's font,
+  1.0.4 included, on every first launch and most later ones: it was fetched at
+  its first use. The fonts and the tab list's icons are fetched as the first
+  window opens (`hune-theme/early.ts`), and a window does not show while a font
+  is on its way (`hune-theme/topbar.ts`, face by face: the font set's own status
+  also says "loading" for a face already in Gecko's cache). Each window also
+  asks those fonts itself before it looks (`askFirstFonts`): see "The New tab
+  row's shortcut" below. It shows after 1.5 s at most, as before.
+- **The address field's text** is asked as `hune-theme/layout.ts` loads: the
+  first visible frame could name the search engine ("Search with ..."), then
+  took Hune's plain text.
+- **"Style sheet rebuilt"**, Floorp's status message, no longer shows over the
+  page as a window starts (`chrome-css/service.tsx`).
+
+`startup-frames` asks the fonts and the address field's own text in the first
+frame of every launch and of three new windows, and the tabs' icons too with the
+bookmarks bar on, the only window that waits for them.
+
+## Figures
+
+One CI runner, 10 rounds, 9 minutes
+([51629891024](https://github.com/hune-browser/hune/actions/runs/51629891024)):
+before = `main` with only the new recorder (run 51625243167), after = this
+change (run 51629285452). Medians and ranges, ms from the process start (from
+the call for a new window); the last column is the median of the differences,
+round by round.
+
+| | before | after | difference |
+| --- | --- | --- | --- |
+| Later launch: shown | 837 (795-934) | 874 (839-904) | **+45, later in 8 of 10** |
+| Later launch: texts and icons in | 871 (835-937) | 874 (839-904) | -9, sooner in 6 of 10 |
+| Later launch: document loaded | 479 (395-550) | 490 (478-541) | +10, later in 8 of 10 |
+| Later launch: first frame incomplete | in 6 of 10 | none | |
+| First launch: shown | 1575 (1486-1723) | 1572 (1461-1626) | -7, sooner in 5 of 10 |
+| First launch: texts and icons in | 1770 (1536-1920) | 1572 (1461-1626) | -177, sooner in 8 of 10 |
+| First launch: session restored | 1194 (1127-1260) | 1196 (1120-1231) | +15, later in 6 of 10 |
+| First launch: first frame incomplete | in 10 of 10 | none | |
+| New window: shown | 534 (510-556) | 525 (391-559) | -4, sooner in 7 of 10 |
+| New window: in place | 534 (510-556) | 525 (501-559) | -4, sooner in 7 of 10 |
+| Bookmarks bar always on: shown, complete | 1488 (1324-2256) | 1112 (924-1323) | **-411, sooner in 10 of 10** |
+| Bookmarks bar always on: session restored | 745 (703-1523) | 757 (745-1168) | +9, later in 7 of 10 |
+
+**What got worse: the bars of an ordinary later launch show about 40 ms
+later.** They now come with their texts, at the moment the texts came before:
+the work of the font is done before the first frame instead of after it. Two
+local benches gave +8 and +16 ms.
+
+**In one round of 10, new windows showed 110 ms before they were in place**
+(391, then 501 ms). That was not reproduced on `main`, whose largest gap on CI
+was 17 ms (run 51623711406, 8 rounds).
+
+**The first new window after a launch.** The early fetch alone did not cover it:
+its first frame lacked a font in 2 of 24 passes of `startup-frames` on CI
+([51635237228](https://github.com/hune-browser/hune/actions/runs/51635237228)),
+and in 47 of 50 such windows on a busy laptop. With the wait, in none of 50. The
+wait came after the bench above, which was not run again. What it costs that
+window is not settled: the median went from 1071 to 1194 ms in one series of 30
+starts, and from 946 to 939 ms in one of 20, with ranges over 800 ms wide.
+
+**The New tab row's shortcut.** That wait was not enough: with this change
+assembled with the other work of 1.0.5, `startup-frames` failed 9 times of 24
+on CI ([51654867228](https://github.com/hune-browser/hune/actions/runs/51654867228)),
+always a new window showing with JetBrains Mono loading. The wait only saw the
+fonts already asked for. The one element of the first frame in JetBrains Mono is
+the shortcut of the New tab row
+(`#vertical-tabs-newtab-button[hune-keys]::after`, "Ctrl+T", transparent until
+hover): its rule matches once the sidebar is expanded, which came after the
+window showed (about 35 ms after `hune-ready` here), so the face was still
+"unloaded" when the gate looked. Each window now asks the bars' fonts before the
+gate. Local, headless, a new window: the face was not there in the first frame
+in 12 of 12 and 20 of 20 before, 0 of 20 after; shown 352 ms after the call
+before (median of 12, 332 to 390), 336 after (20, 317 to 400): no cost that this
+measure can tell. `startup-frames` now also counts a face of the bars that was
+not asked for yet as missing, so it fails on every such window rather than when
+the load is caught in flight.
+
+## Tried and dropped
+
+- **Lepton's sheets out of the script** (2.1 MB of text, for dev builds
+  only). It is not what delays the texts: they come after the first frame with
+  it as without it. But the theme then starts before Firefox gives a new
+  window its sidebar: the window shows a 27 px strip, then jumps (19 windows
+  of 20). Once in place, that window gains little: 3 ms in one bench of 9
+  rounds, 26 in one of 12, and nothing once it waits for its sidebar. Left as
+  it is on `main`.
+- Floorp's texts in one language instead of 30, and Places asked earlier
+  whether the bookmarks bar has bookmarks: no measurable gain.
+- Every window waiting for the font: the interface shows later, and the texts
+  no sooner.
+
+## Left
+
+- What holds a later launch back is how the features load (65 ms of waiting
+  in Firefox's own `browser.js`): #358.
+- The new window that showed 110 ms before it was in place (above) is not
+  explained, and `startup-frames` does not check for it.

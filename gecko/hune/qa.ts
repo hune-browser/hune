@@ -28,6 +28,7 @@
 // `step --retry` runs a failed command once more after 15 s.
 //
 // Checks:
+//   link-start, settings-spaces  #405, #403 (hune/qa-105bugs.ts).
 //   pages       Hune's pages and the main about: pages, in each language and
 //               theme: loaded, 0 console errors from Hune, a screenshot.
 //   onboarding  welcome's language follows the system; "nl" falls back to
@@ -101,8 +102,9 @@
 //               Chrome's v10 cookies come in, v20 ones are said locked
 //               (qa-import-signins.ts).
 //   import-providers  #174 (hune/qa-import-providers.ts): a sign-in provider
-//               the user clicked in the old browser keeps its cookies when a
-//               site only crosses it in Hune; one never clicked does not.
+//               the user clicked in the old browser (Zen, Chrome) keeps its
+//               cookies when a site only crosses it in Hune; one never
+//               clicked does not.
 //   import-containers  #332 (hune/qa-import-containers.ts): two accounts of
 //               one site in two containers of a Zen profile both arrive, the
 //               second in a new space with its own cookies; the spaces that
@@ -483,6 +485,7 @@
 // writes step-<name>.json with its exit code and the end of its output, so
 // one report holds every step of the CI workflow.
 
+import { checkLinkStart, checkSettingsSpaces } from "./qa-105bugs.ts";
 import * as path from "@std/path";
 import { ALL_CHECKS, NAMED_ONLY, selectChecks, shardOf } from "./qa-presets.ts";
 import { checkSessionSmoke } from "./qa-session.ts";
@@ -1148,6 +1151,8 @@ async function main(): Promise<void> {
     await go("space-menu", (d, f) => checkSpaceMenu(bin, d, f));
     await go("menu-hover", (d, f) => checkMenuHover(bin, d, f));
     await go("extensions-empty", (d, f) => checkExtensionsEmpty(bin, d, f));
+    await go("link-start", (d, f) => checkLinkStart(bin, d, f));
+    await go("settings-spaces", (d, f) => checkSettingsSpaces(bin, d, f));
     await go("folders", (d, f) => checkFolders(bin, d, f));
     await go("tab-sleep", (d, f) => checkTabSleep(bin, d, f));
     await go("never-sleep", (d, f) => checkNeverSleep(bin, d, f));

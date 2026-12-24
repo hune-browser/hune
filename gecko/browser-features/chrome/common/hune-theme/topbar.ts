@@ -9,7 +9,12 @@
 // rises into the empty space left of the bookmarks bar. Sizes are measured live because the
 // sidebar can be resized, hidden or folded away (compact mode).
 
-import { READY_ATTR, READY_MAX_MS } from "./types.ts";
+import {
+  FIRST_FONTS,
+  ICONS_MAX_MS,
+  READY_ATTR,
+  READY_MAX_MS,
+} from "./types.ts";
 import type { Span, UrlbarPlace } from "./types.ts";
 
 export const PLACED_ATTR = "hune-urlbar-placed";
@@ -118,6 +123,27 @@ export function inlineSpan(
 function px(win: Window, el: Element, prop: string): number {
   return parseFloat(win.getComputedStyle(el)?.getPropertyValue(prop) ?? "") ||
     0;
+}
+
+/**
+ * No font is on its way. Face by face: the set's own status also says
+ * "loading" for a face already in Gecko's cache, with every text drawn (#357).
+ */
+export function fontsSettled(fonts: Iterable<{ status: string }>): boolean {
+  return Array.from(fonts).every((face) => face.status !== "loading");
+}
+
+/**
+ * Asks this window for the bars' faces. A face is otherwise asked by the first
+ * text that needs it: the New tab row's shortcut, in JetBrains Mono, matches
+ * once the sidebar is expanded, after the window showed (#357).
+ */
+export function askFirstFonts(
+  fonts: { load(font: string): Promise<unknown> },
+): void {
+  for (const [family, , weight] of FIRST_FONTS) {
+    fonts.load(`${parseInt(weight)} 1em "${family}"`).catch(console.error);
+  }
 }
 
 function visible(el: Element): boolean {
@@ -451,12 +477,30 @@ export function alignTopBar(doc: Document): () => void {
       },
     ).then(() => (hasMarks = found), () => (hasMarks = false));
   } else hasMarks = false;
+  // Firefox fills the bookmarks bar in its idle start tasks, long after its
+  // first paint, and a window with that bar on waits for it (marksSettled):
+  // filled now (#357). Calling it again does nothing.
+  if (
+    doc.getElementById("PersonalToolbar")?.getAttribute("collapsed") !== "true"
+  ) {
+    (win as Window & { PlacesUIUtils?: { unblockToolbars?(): void } })
+      .PlacesUIUtils?.unblockToolbars?.();
+  }
+  // Filled this early, the bar can come before the tabs' icons. An icon can be
+  // long (an extension's page before its extension has started): only for a
+  // moment.
+  const iconsUntil = Date.now() + ICONS_MAX_MS;
   const marksSettled = () => {
     const bar = doc.getElementById("PersonalToolbar");
     if (!bar || !visible(bar) || hasMarks === false) return hasMarks !== null;
     return hasMarks === true &&
       doc.getElementById("personal-toolbar-empty")?.hasAttribute("hidden") ===
-        true;
+        true &&
+      (Date.now() > iconsUntil ||
+        Array.from(doc.querySelectorAll(".tab-icon-image"))
+          .every((icon) =>
+            (icon as { complete?: boolean }).complete !== false
+          ));
   };
   const place = () => {
     frame = 0;
@@ -472,7 +516,13 @@ export function alignTopBar(doc: Document): () => void {
       root.style.getPropertyValue("--hune-sb-w"),
       root.hasAttribute(PLACED_ATTR),
     ].join("|");
-    if (key === lastKey && marksSettled()) markReady();
+    // The first window's fonts are fetched early (early.ts); the next window
+    // can still wait a few frames for its own (#357).
+    const fonts = doc.fonts as unknown as
+      & Iterable<{ status: string }>
+      & Parameters<typeof askFirstFonts>[0];
+    askFirstFonts(fonts);
+    if (key === lastKey && marksSettled() && fontsSettled(fonts)) markReady();
     else {
       lastKey = key;
       schedule();

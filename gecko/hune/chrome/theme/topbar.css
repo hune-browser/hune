@@ -1592,6 +1592,12 @@
   padding-inline-end: 12px !important;
 }
 
+/* Firefox eases this bar's height. Not while the window starts
+   (hune-fades): it could show before the end, with the bar still growing. */
+:root[hune-theme]:not([hune-fades]) #navigator-toolbox #PersonalToolbar {
+  transition: none;
+}
+
 :root[hune-theme][hune-urlbar-placed] #PersonalToolbar {
   padding-inline-end: 0 !important;
 }

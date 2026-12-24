@@ -1043,6 +1043,54 @@ export async function checkExtensionsEmpty(
        })();`,
     );
     d.seen = seen;
+    // Ads are named only with a blocker installed and on (#404).
+    const blocker = Deno.makeTempDirSync({ prefix: "hune-qa-blocker-" });
+    Deno.writeTextFileSync(
+      `${blocker}/manifest.json`,
+      JSON.stringify({
+        manifest_version: 2,
+        name: "qa blocker",
+        version: "1",
+        browser_specific_settings: {
+          gecko: { id: "uBlock0@raymondhill.net" },
+        },
+      }),
+    );
+    const blocked = await chrome<string>(
+      m,
+      `return (async () => {
+         const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
+         const { FileUtils } = ChromeUtils.importESModule("resource://gre/modules/FileUtils.sys.mjs");
+         const addon = await AddonManager.installTemporaryAddon(new FileUtils.File(${
+        JSON.stringify(blocker)
+      }));
+         await gUnifiedExtensions.togglePanel();
+         await new Promise((ok) => setTimeout(ok, 2500));
+         const text = document.getElementById("unified-extensions-empty-state")
+           ?.querySelector("description")?.textContent ?? "";
+         await gUnifiedExtensions.togglePanel();
+         await addon.uninstall();
+         return text;
+       })();`,
+    );
+    Deno.removeSync(blocker, { recursive: true });
+    d.blocked = blocked;
+    const lang = pickLang(seen.locale);
+    const more = " Add more from Manage extensions.";
+    if (
+      seen.text !== tr("Hune blocks trackers." + more, lang) ||
+      blocked !== tr("Hune already blocks ads and trackers." + more, lang)
+    ) {
+      f.push(
+        finding(
+          "extensions-empty",
+          "the extensions panel names ads without a blocker, or not with one",
+          JSON.stringify({ without: seen.text, with: blocked }),
+          "visible bug",
+          "browser-features/chrome/common/hune-theme/layout.ts",
+        ),
+      );
+    }
     // Hune's heading in the window's language ("Aucune extension" in French).
     if (seen.heading !== tr("No extensions yet", pickLang(seen.locale))) {
       f.push(
