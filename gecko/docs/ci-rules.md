@@ -46,6 +46,7 @@ Day-to-day commands: `dev-loop.md`.
 | The cheap gate runs on every push to any branch that touches `gecko/` or `.github/` | `hune-gecko-checks.yml`: the code health gate, check.ts and host tests on Windows and Linux, actionlint (about 4 min) |
 | A change never adds an import cycle, a pref without a default or a reason, a pref defined twice, a stale doc path, a Floorp change outside TOUCHED.md, or a host test check.ts never runs | `deno task health:gate` in the checks job, against `hune/health-baseline.json` (below) |
 | Every pull request says what it touches and which checks cover it | `pr-map.yml`: one comment, updated on each push |
+| `check.ts` runs once per commit on Windows: the package run and the on-demand pass wait for "checks (windows)" of the commit and run it only when that run did not finish | job `checks-gate` in `hune-gecko-windows.yml` and `hune-gecko-test.yml`, checked by `workflows_test.ts` |
 | A newer run on the same branch cancels the older one | `concurrency` in checks, Windows portable, Windows test |
 | A format, lint or type error stops a Windows test run in its first minutes | build job, "Format, lint and types first" (`check.ts --only format,lint,types`) |
 | Every workflow parses and holds together | `hune/workflows_test.ts` (in check.ts): YAML parse, `": "` or `" #"` in a plain `run:` line, a job reading an artifact's folder it never downloads, `needs` unknown or in a cycle, outputs read from a job or step that does not set them, unsafe caches, the triggers above |
@@ -244,7 +245,8 @@ which `check.ts` 2.4 min); a Windows portable 7 to 10 min.
 | Format, lint and types first in the build job | a run with such an error is red in about 2 minutes instead of 10 to 14 |
 | Visual bench only when asked (dispatch default `false`; the nightly and `qa:full` ask) | 4 Windows runners and about 9 minutes less per ordinary run |
 | No Windows run on pushes to feature branches (portable, bench) | fewer queued runners: GitHub gives 20 Windows runners to the whole repository |
-| `check.ts` once per commit on Windows (#263): the package run waits for "checks (windows)" of the same commit instead of running it again; it runs it itself only if no such run finished | Windows package run: `check.ts` (190 s) off its 593 s |
+| `check.ts` once per commit on Windows (#263): the package run and the on-demand pass wait for "checks (windows)" of the same commit instead of running it again; they run it themselves only if no such run finished | Windows package run: `check.ts` (190 s) off its 593 s; on-demand pass: one Windows job of about 4 min less |
+| Visual bench in 8 shards instead of 4: per theme and scale, the window screens on one runner, the pages and popups on another | 4 more Windows runners when the bench is asked; see "Results" |
 | A docs-only pull request gets the two required checks (`hune-gecko-checks-docs.yml`) | no more merge without a required check (#257) |
 
 Measured durations after: see "Results".
@@ -277,6 +279,17 @@ and check jobs gain the type check and module downloads. A cache is saved
 once per `deno.lock` and job; a branch with main's `deno.lock` restores
 main's cache and saves nothing.
 
+### `check.ts` once and the visual bench in 8 shards (24 December 2026)
+
+Before: 9 green Windows test runs with the bench in 4 shards. After: the two
+runs of the change (51492153187, 51494220765).
+
+| | Before (median) | After |
+| --- | --- | --- |
+| Longest visual shard (the bench's wall-clock time) | 576 s | 401 s, 391 s |
+| Windows `check` job of the test pass | 229 s | skipped (`checks-gate` on Linux: 273 s when the checks run was still going, 5 s when it had finished) |
+| Captures, errors | | 506, none, in both runs |
+
 ## Workflow audit (16 December 2026)
 
 Every file of `.github/workflows/` on `main` (17): what starts it, its last
@@ -292,7 +305,7 @@ in the Actions tab.
 | Hune Gecko: checks (`hune-gecko-checks.yml`) | push to any branch touching `gecko/` or `.github/`, pull request, dispatch | 16 Dec | 3.5 min, Windows and Linux | yes: `checks (linux)`, `checks (windows)` | keep; name and job names frozen |
 | Hune Gecko: checks (docs only) (`hune-gecko-checks-docs.yml`) | pull request touching only files outside `gecko/` and `.github/` | new | seconds for docs only, else waits for the real job, Linux | yes: `checks (linux)`, `checks (windows)` (same names) | keep; green on a pull request with no file under `gecko/` or `.github/`, otherwise it copies the result of the real job of the checks workflow (#263) |
 | Windows package and smoke (`hune-gecko-windows.yml`) | push to `main` and `release/*` touching `gecko/`, dispatch | 16 Dec | 9 min, Windows | no | keep; renamed (was "Hune Gecko: Windows portable") |
-| Windows QA (on demand) (`hune-gecko-test.yml`) | dispatch, called by the three below | 16 Dec | 12.7 min, Windows (up to 8 QA runners) | no | keep; renamed (was "Hune Gecko: Windows test") |
+| Windows QA (on demand) (`hune-gecko-test.yml`) | dispatch, called by the two below | 16 Dec | 12.7 min, Windows (up to 8 QA runners) | no | keep; renamed (was "Hune Gecko: Windows test") |
 | Windows QA on a labelled PR (`hune-gecko-pr-qa.yml`) | pull request `labeled` (`qa:smoke`, `qa:full`) | 16 Dec | 30 of its last 30 runs were skipped (another label) | no | keep; renamed (was "Hune Gecko: PR test pass") |
 | Nightly Windows QA (`hune-gecko-nightly.yml`) | schedule 02:17 UTC, dispatch | 16 Dec | 22 min | no | keep; renamed (was "Hune Gecko: nightly") |
 | Browser bench (Hune against others) (`hune-bench.yml`) | dispatch | 12 Dec (2 runs ever, 1 green) | 81 min, Windows | no | keep (the compare page figures come from it); renamed (was "Hune: browser bench") |
@@ -317,27 +330,24 @@ their pull requests.
 No workflow is dead: every file ran in December or is a documented manual
 tool (`release-rollout.yml`, `release-latest.yml`).
 
-**To validate (none of this is done):**
+**Decided on 24 December 2026 (#181):**
 
-- Rename `Hune Gecko: checks` ("Checks (Windows and Linux)", for instance).
-  Not done: its jobs carry the required checks, and the review prompt and
-  this page name it. Required contexts are job names, so a workflow rename
-  should not break them, but the ruleset would have to be read again after
-  the first push.
-- Remove the `test` input of `hune-gecko-windows.yml` ("Run the full Windows
-  test pass instead"): it duplicates `hune-gecko-test.yml`, the entry point
-  of the rules above.
-- `hune-gecko-pr-qa.yml` creates one skipped run for every label added to any
-  pull request (30 of 30). A label cannot be filtered in the `on:` block;
-  accept the noise or move the test to a step.
-- Fold `pr-review-tests.yml` (12 s) into the checks job: one workflow less,
-  but it adds a Node step to a required check.
+- The `test` input of `hune-gecko-windows.yml`, and the inputs only it used
+  (`visual`, `lang`, `qa_only`, `qa_preset`), are removed: the full or
+  targeted Windows pass is `hune-gecko-test.yml` only.
+- `pr-review-tests.yml` stays its own workflow: folding it would add a Node
+  step to a required check.
+- `update-real.yml` (real update test) is kept.
 - macOS: no `checks` matrix. A hosted macOS minute costs ten Linux minutes,
   the host tests are Deno and already run on Windows and Linux, and a
   required `checks (macos)` would block every merge while a macOS runner is
-  down. Keep `hune-gecko-macos.yml` as the build and smoke test on the
-  packaging files and on dispatch; reconsider when a macOS build ships. Give
-  `hune-gecko-linux.yml` the same scope (path filter and dispatch).
+  down. `hune-gecko-macos.yml` stays a build and smoke test on the packaging
+  files and on dispatch; reconsider when a macOS build ships.
+- The visual bench keeps its 8 shards (4 more runners when it is asked).
+
+Left as they are: the name `Hune Gecko: checks` (its jobs carry the required
+checks), and the skipped run `hune-gecko-pr-qa.yml` creates for every other
+label (a label cannot be filtered in the `on:` block).
 
 `hune/workflows_test.ts` checks that every workflow file is named in this
 section, so a new workflow cannot appear without a line here.
@@ -376,16 +386,14 @@ run: runs of one ref cancel each other (a first dispatch of the second run,
 | `logo-plates` | 24 | 100 % | [49920532070](https://github.com/hune-browser/hune/actions/runs/49920532070) |
 | `import-extensions` | 24 | 100 % | [49920532070](https://github.com/hune-browser/hune/actions/runs/49920532070) |
 | `rc18-fades` | 20 | 83 % (4 failures: r0.1, r3.1, r4.1, r7.1) | [49923636912](https://github.com/hune-browser/hune/actions/runs/49923636912) |
-| `urlbar-typed` | not measured here | 5 of 5 copies green after the fix of #198 (PR #199, `repeat=5`, one run per copy) | [49908144897](https://github.com/hune-browser/hune/actions/runs/49908144897) |
+| `urlbar-typed` | 24 | 100 % (24 December 2026) | [51489633809](https://github.com/hune-browser/hune/actions/runs/51489633809) |
 
 Before the fixes, from the issue: `onboarding-spaces` 23 of 24,
 `engines-brands` 21 of 24. Both are now 24 of 24: the welcome-tab fix
 holds, with the same inputs.
 
-- `urlbar-typed`: #198 is fixed (PR #199, green measure above). It was not
-  re-run with 24 copies in this pass: the run budget of the issue (4 runs)
-  went to the other six checks. Run `-f qa_only=urlbar-typed -f repeat=8
-  -f times=3 -f retry=false` to complete the row.
+- `urlbar-typed` was measured on 24 December 2026 with the same inputs, after
+  the fix of #198 (PR #199): no failure left.
 - `rc18-fades` stays open as #167 (4 flakes in 20 earlier, 4 in 24 now). The
   cause found there: gaps of more than 100 ms in the frame-by-frame
   sampling of `qa-rc18.ts` (lines 730 to 823). The fix is planned after

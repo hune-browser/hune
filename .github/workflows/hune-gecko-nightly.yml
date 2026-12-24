@@ -39,6 +39,9 @@ jobs:
   test:
     needs: changed
     if: ${{ needs.changed.outputs.run == 'true' }}
+    permissions:
+      actions: read
+      contents: read
     uses: ./.github/workflows/hune-gecko-test.yml
     with:
       visual: true

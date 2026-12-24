@@ -22,30 +22,10 @@ on:
         description: "Start hune.exe headless after packaging (screenshot + profile check)"
         type: boolean
         default: true
-      test:
-        description: "Run the full Windows test pass instead (hune-gecko-test.yml)"
-        type: boolean
-        default: false
       packs:
         description: "Light package: optional packs out of the package (package.ts --packs, docs/light.md)"
         type: boolean
         default: false
-      visual:
-        description: "With test: run the visual bench (4 more runners, about 9 minutes)"
-        type: boolean
-        default: false
-      lang:
-        description: "With test: interface language of the visual bench (en-US, fr-FR...)"
-        type: string
-        default: "en-US"
-      qa_only:
-        description: "With test: run only these QA checks, comma separated (empty = all), for a fast run of one fix"
-        type: string
-        default: ""
-      qa_preset:
-        description: "With test: run only an area (ui, zoom, import, pages, urlbar, folders, sidebar, private, theme, system, smoke, flaky)"
-        type: string
-        default: ""
       installer_bench:
         description: "Time the installer's run (packing variants, Defender on and off, omni.ja, Firefox's installer) and upload installer-bench"
         type: boolean
@@ -74,26 +54,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The full test pass, dispatched from here because GitHub only dispatches
-  # workflows that exist on the default branch.
-  test:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.test }}
-    uses: ./.github/workflows/hune-gecko-test.yml
-    with:
-      network_seconds: "120"
-      packs: ${{ inputs.packs }}
-      visual: ${{ inputs.visual }}
-      lang: ${{ inputs.lang }}
-      qa_only: ${{ inputs.qa_only }}
-      qa_preset: ${{ inputs.qa_preset }}
-
   # check.ts runs once per commit on Windows: in "Hune Gecko: checks" (every
   # push). This job waits for that run's "checks (windows)" and fails with
   # it. Only when no such run finished on this commit (superseded and
   # cancelled, never started, longer than 15 minutes) does `check` below run
   # check.ts itself, so the commit is never left unchecked.
   checks-gate:
-    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.test }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -174,7 +140,6 @@ jobs:
         run: deno run -A hune/check.ts
 
   windows-portable:
-    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.test }}
     runs-on: windows-latest
     timeout-minutes: 45
     defaults:
