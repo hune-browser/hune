@@ -266,6 +266,27 @@
           ],
         },
         {
+          title: "Translation",
+          rows: [
+            {
+              kind: "toggle",
+              label: "Offer to translate pages",
+              hint: "On a page in another language, Hune asks to translate it. The translation happens on this computer.",
+              pref: "browser.translations.automaticallyPopup",
+              fallback: true,
+              keywords: "translate translation language popup",
+            },
+            {
+              kind: "custom",
+              stack: true,
+              label: "Languages translated automatically",
+              hint: "The languages where you chose “Always translate”.",
+              render: renderAlwaysTranslated,
+              keywords: "translate translation always language",
+            },
+          ],
+        },
+        {
           title: "Your data",
           rows: [
             {
@@ -1670,6 +1691,52 @@
     addEventListener("unload", () => prefs.removeObserver(UNLOAD_PREF, observer));
     draw();
     box.append(input, list, unit);
+  }
+
+  /** The languages translated without asking, each with "Remove". */
+  function renderAlwaysTranslated(box) {
+    const PREF = "browser.translations.alwaysTranslateLanguages";
+    const names = new Intl.DisplayNames([globalThis.HuneI18n?.lang ?? "en"], {
+      type: "language",
+    });
+    const read = () =>
+      prefs.getStringPref(PREF, "").split(",").map((s) => s.trim()).filter(Boolean);
+    const list = document.createElement("div");
+    list.className = "signin-ignored";
+    const draw = () => {
+      const codes = read();
+      if (!codes.length) {
+        const none = document.createElement("span");
+        none.className = "state";
+        none.textContent = t("None");
+        list.replaceChildren(none);
+        return;
+      }
+      list.replaceChildren(...codes.map((code) => {
+        let shown = code;
+        try {
+          shown = names.of(code) ?? code;
+        } catch (_) { /* the code */ }
+        const row = document.createElement("div");
+        row.className = "signin-site";
+        const name = document.createElement("span");
+        name.textContent = shown;
+        const remove = document.createElement("button");
+        remove.className = "btn sm";
+        remove.textContent = t("Remove");
+        remove.setAttribute("aria-label", `${t("Remove")}: ${shown}`);
+        remove.addEventListener("click", () => {
+          prefs.setStringPref(PREF, read().filter((x) => x !== code).join(","));
+        });
+        row.append(name, remove);
+        return row;
+      }));
+    };
+    draw();
+    const observer = { observe: draw };
+    prefs.addObserver(PREF, observer);
+    addEventListener("unload", () => prefs.removeObserver(PREF, observer));
+    box.append(list);
   }
 
   /** The sites the sign-in offer leaves alone, each with "Offer again". */

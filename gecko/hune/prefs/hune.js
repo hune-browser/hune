@@ -256,7 +256,9 @@ pref("browser.region.network.url", "");
 pref("browser.region.update.enabled", false);
 pref("media.gmp-gmpopenh264.enabled", true);
 pref("media.gmp-manager.updateEnabled", true);
-pref("browser.translations.automaticallyPopup", false);
+// #101: on a page in another language, the translator's panel opens by
+// itself (once per site and session); Settings > General turns it off.
+pref("browser.translations.automaticallyPopup", true);
 pref("browser.contentanalysis.enabled", false);
 pref("dom.push.connection.enabled", true);
 pref("toolkit.backgroundtasks.enabled", false);
