@@ -138,6 +138,7 @@ export const ALL_CHECKS = [
   "urlbar-loader",
   "translations-name",
   "translate-page",
+  "translate-offer",
   "launcher-links",
   "extensions-icons",
   "private-extensions",
@@ -154,6 +155,7 @@ export const ALL_CHECKS = [
   "onboarding-rings",
   "import-names",
   "import-signins",
+  "import-providers",
   "import-containers",
   "long-address",
   "split-handles",
@@ -191,6 +193,7 @@ export const ALL_CHECKS = [
   "rc13-zoom",
   "labels-reveal",
   "tab-close-delay",
+  "tab-close-linger",
   "folder-plate",
   "folder-band",
   "topbar-push",
@@ -279,7 +282,7 @@ export const PRESETS: Record<string, RegExp[]> = {
     /import|^onboarding|^engines-|^logo-plates$|tour|^bookmark-icons$|^favicons-auto$/,
   ],
   pages: [
-    /pages|^newtab|^routes$|^neterror$|^selects$|settings|history|^ext(ensions)?-|^test-page$|^translations-name$|^translate-page$|^extensions-icons$|^shortcuts$|bookmarks|^mods-/,
+    /pages|^newtab|^routes$|^neterror$|^selects$|settings|history|^ext(ensions)?-|^test-page$|^translations-name$|^translate-page$|^translate-offer$|^extensions-icons$|^shortcuts$|bookmarks|^mods-/,
   ],
   urlbar: [
     /urlbar|address|site-panel|site-tools|star-panel|^reload-place$|^launcher-|^nav-overlap$/,

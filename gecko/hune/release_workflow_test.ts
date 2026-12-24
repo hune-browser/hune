@@ -303,6 +303,22 @@ Deno.test("release: approval is a separate job, needed only for minor, major and
   assert(guard.includes("Approval: "), "the decision is in the summary");
 });
 
+Deno.test("release: every job after the skippable approve job has its own status check (#367)", () => {
+  const all = jobs(read("release.yml"));
+  const head = (id: string) => (all.get(id) ?? "").split("\n    steps:\n")[0];
+  const needs = (id: string) =>
+    /^ {4}needs: \[?([^\]\n]+)/m.exec(head(id))?.[1].split(", ") ?? [];
+  // A skipped ancestor skips a job whose `if` leaves the implicit success().
+  const after = (id: string): boolean =>
+    needs(id).some((n) => n === "approve" || after(n));
+  const downstream = [...all.keys()].filter(after);
+  assertEquals(downstream, ["release", "verify", "site"]);
+  for (const id of downstream) {
+    assert(head(id).includes("!cancelled()"), `${id}: skipped with approve`);
+  }
+  assert(head("verify").includes("needs.release.result == 'success'"));
+});
+
 /** The guard's bump and approval rules, run for real in bash. */
 async function decide(
   version: string,

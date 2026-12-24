@@ -93,6 +93,9 @@
 //               work after the import from every Firefox-family layout;
 //               Chrome's v10 cookies come in, v20 ones are said locked
 //               (qa-import-signins.ts).
+//   import-providers  #174 (hune/qa-import-providers.ts): a sign-in provider
+//               the user clicked in the old browser keeps its cookies when a
+//               site only crosses it in Hune; one never clicked does not.
 //   import-containers  #332 (hune/qa-import-containers.ts): two accounts of
 //               one site in two containers of a Zen profile both arrive, the
 //               second in a new space with its own cookies; the spaces that
@@ -306,6 +309,8 @@
 //               others get a close chip in the corner (a click too soon
 //               selects the tab), clear of the sleep and sound badges, left
 //               to right and right to left; the full list's 150 ms wait.
+//   tab-close-linger  #184 (hune/qa-tab-close.ts): a closed tab leaves the
+//               list on the next frame and the row under it takes its place.
 //   icons-peek  Thomas's RC14 test (hune/qa-rc14.ts): icons only in compact
 //               mode, the column pushing the page is the icons-only
 //               sidebar's box (width, edge, page card, pills) with the same
@@ -663,6 +668,7 @@ import {
   checkPrivateExtensions,
   checkTranslatePage,
 } from "./qa-small104.ts";
+import { checkTranslateOffer } from "./qa-translate.ts";
 import {
   checkSpacesLocale,
   checkSpacesSwitcher,
@@ -686,6 +692,7 @@ import {
   checkUndoToast,
 } from "./qa-rc6sidebar.ts";
 import { checkTabCloseDelay } from "./qa-close-delay.ts";
+import { checkTabCloseLinger } from "./qa-tab-close.ts";
 import { checkZoomSiteOwns } from "./qa-zoom-site.ts";
 import { checkZoomDefault } from "./qa-zoom-default.ts";
 import { checkBudget } from "./qa-budget.ts";
@@ -795,6 +802,7 @@ import {
 } from "./qa-theme.ts";
 import { checkImportSignins } from "./qa-import-signins.ts";
 import { checkImportContainers } from "./qa-import-containers.ts";
+import { checkImportProviders } from "./qa-import-providers.ts";
 export * from "./qa-theme.ts";
 export * from "./qa-sidebar.ts";
 export * from "./qa-chrome.ts";
@@ -1040,6 +1048,7 @@ async function main(): Promise<void> {
     await go("import-card-ring", (d, f) => checkImportCardRing(bin, d, f));
     await go("import-names", (d, f) => checkImportNames(bin, d, f));
     await go("import-signins", (d, f) => checkImportSignins(bin, d, f));
+    await go("import-providers", (d, f) => checkImportProviders(bin, d, f));
     await go(
       "import-containers",
       (d, f) => checkImportContainers(bin, d, f),
@@ -1137,6 +1146,7 @@ async function main(): Promise<void> {
     await go("launcher-search", (d, f) => checkLauncherSearch(bin, d, f));
     await go("launcher-links", (d, f) => checkLauncherLinks(bin, d, f));
     await go("translate-page", (d, f) => checkTranslatePage(bin, d, f));
+    await go("translate-offer", (d, f) => checkTranslateOffer(bin, d, f));
     await go("extensions-icons", (d, f) => checkExtensionIcons(bin, d, f));
     await go(
       "private-extensions",
@@ -1230,6 +1240,7 @@ async function main(): Promise<void> {
     await go("zoom-pan", (d, f) => checkZoomPan(bin, d, f));
     await go("labels-reveal", (d, f) => checkLabelsReveal(bin, d, f));
     await go("tab-close-delay", (d, f) => checkTabCloseDelay(bin, d, f));
+    await go("tab-close-linger", (d, f) => checkTabCloseLinger(bin, d, f));
     await go("folder-plate", (d, f) => checkFolderPlate(bin, d, f));
     await go("folder-band", (d, f) => checkFolderBand(bin, d, f));
     await go("topbar-push", (d, f) => checkTopbarPush(bin, d, f));

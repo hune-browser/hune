@@ -18,6 +18,14 @@
   min-height: 0 !important;
 }
 
+/* A closed tab leaves on the next frame (#184). Firefox folds the row away
+   over 160 ms; the 32 px pill below keeps the row at its full height, so it
+   stood there, already closed, then vanished at once. No fold to wait for:
+   with no transition Firefox takes the tab out right away. */
+:root[hune-theme] #vertical-tabs .tabbrowser-tab[height-animating]:not([fadein]) {
+  display: none !important;
+}
+
 /* One rhythm in the tab list (mock-up 01): rows of 32px, --hune-row-space
    apart (4 px since RC17), no lines between them; the selected pill, "New
    tab" and the folders share their edges, icons one column. Inside a
@@ -915,16 +923,20 @@
 }
 
 /* UX 03-3: the spaces at the top of the space menu (icons only), each with
-   its colour's dot before its name. */
-#hune-spaces-menu .hune-spaces-pick > .menu-text::before {
-  content: "";
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-inline-end: 8px;
-  border-radius: 50%;
-  background: var(--dot, var(--hune-muted));
-  vertical-align: 1px;
+   its colour's dot before its name. The dot is a background: the label draws
+   its text in ::before, which must stay (#371). */
+#hune-spaces-menu .hune-spaces-pick > .menu-text {
+  padding-inline-start: 16px !important;
+  background: radial-gradient(circle, var(--dot, var(--hune-muted)) 70%, transparent 72%) left center / 8px 8px no-repeat;
+}
+
+#hune-spaces-menu .hune-spaces-pick > .menu-text:-moz-locale-dir(rtl) {
+  background-position: right center;
+}
+
+/* #371: no tooltip over the open menu. */
+:root[hune-theme] #hune-spaces[hune-menu-open] .hune-spaces-tip {
+  display: none !important;
 }
 
 /* RC12 (Thomas): the container's name next to the address: the space's

@@ -1174,4 +1174,13 @@ globalThis.HuneLocales.hi = {
   "Cleared from the clipboard in 30 s": "30 सेकंड में क्लिपबोर्ड से हट जाएगा",
   "Restart to apply 1 setting": "1 सेटिंग लागू करने के लिए पुनः आरंभ करें",
   "Restart to apply {n} settings": "{n} सेटिंग लागू करने के लिए पुनः आरंभ करें",
+  "Translation": "अनुवाद",
+  "Offer to translate pages": "पेज का अनुवाद करने का सुझाव दें",
+  "On a page in another language, Hune asks to translate it. The translation happens on this computer.": "दूसरी भाषा के पेज पर Hune अनुवाद करने का सुझाव देता है। अनुवाद इसी कंप्यूटर पर होता है।",
+  "Languages translated automatically": "अपने-आप अनुवाद होने वाली भाषाएँ",
+  "The languages where you chose “Always translate”.": "वे भाषाएँ जिनके लिए आपने “हमेशा अनुवाद करें” चुना है।",
+  "{n} tab": "{n} टैब",
+  "{n} tab, asleep": "{n} टैब, स्लीप में",
+  "your {n} space": "आपका {n} स्पेस",
+  "your {n} spaces": "आपके {n} स्पेस",
 };

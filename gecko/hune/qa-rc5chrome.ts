@@ -406,6 +406,7 @@ const BOOKMARKS_READ = `
   const r = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return b.width ? { l: b.left, r: b.right, t: b.top, b: b.bottom } : null; };
   const items = [...document.querySelectorAll("#PersonalToolbar .bookmark-item")].map(r).filter(Boolean);
   return { bar: r(document.getElementById("PersonalToolbar")), items, card: r(document.getElementById("tabbrowser-tabbox")),
+    field: r(document.querySelector("#nav-bar #urlbar-container .urlbar-background")),
     sidebar: r(document.getElementById("sidebar-container")), w: innerWidth };
 `;
 
@@ -464,6 +465,7 @@ export async function checkBookmarksLayout(
         bar: Box | null;
         items: Box[];
         card: Box | null;
+        field: Box | null;
         sidebar: Box | null;
         w: number;
       }>(s.m, BOOKMARKS_READ);
@@ -484,6 +486,13 @@ export async function checkBookmarksLayout(
       }
       if (g.bar.b > g.card.t + 1) {
         fail("the bookmarks bar runs into the page card");
+      }
+      // As much room under the bookmarks as over them: over them is the
+      // address field, or the window's edge when they are in its row.
+      const above = g.items[0].t - (g.field?.b ?? 0);
+      const below = g.card.t - g.items[0].b;
+      if (below < above - 0.5 || below > above + 2.5) {
+        fail(`${above} px over the bookmarks, ${below} px under them`);
       }
       for (const item of g.items) {
         if (g.sidebar && overlap(item, g.sidebar)) {
