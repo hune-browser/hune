@@ -1374,6 +1374,49 @@ export const SCREENS: Screen[] = [
     "about:preferences (Hune's settings)",
     "about:preferences",
   ),
+  pageScreen("pdf", "PDF editor (about:pdf)", "about:pdf"),
+  pageScreen(
+    "pdf-features",
+    "PDF tools (about:pdf#features)",
+    "about:pdf#features",
+  ),
+  pageScreen(
+    "translations",
+    "Translations (about:translations)",
+    "about:translations",
+  ),
+  pageScreen(
+    "protections",
+    "Protections (about:protections)",
+    "about:protections",
+  ),
+  pageScreen(
+    "private-about",
+    "Private browsing page (about:privatebrowsing)",
+    "about:privatebrowsing",
+  ),
+  pageScreen("license", "Licences (about:license)", "about:license"),
+  pageScreen(
+    "session-restore",
+    "Session restore (about:sessionrestore)",
+    "about:sessionrestore",
+  ),
+  pageScreen(
+    "tab-crashed",
+    "Crashed tab (about:tabcrashed)",
+    "about:tabcrashed",
+  ),
+  pageScreen(
+    "welcome-back",
+    "Profile refreshed (about:welcomeback)",
+    "about:welcomeback",
+  ),
+  pageScreen("studies", "Studies (about:studies)", "about:studies"),
+  pageScreen(
+    "shortcuts-firefox",
+    "Keyboard shortcuts page (about:keyboard)",
+    "about:keyboard",
+  ),
   ...HUNE_TEST_SECTIONS.map(([id, title]) => ({
     id: `hune-test-${id}`,
     title: `Components, ${title} (hune://test)`,

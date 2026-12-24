@@ -138,6 +138,30 @@ export async function checkThemeErrors(
       },
     });
     const rows: Record<string, unknown> = {};
+    // Shoots the PDF page, then looks for Firefox's "PDF editor" card (#420).
+    const noPromo = async (url: string, shot: string) => {
+      const height = Number(
+        await s.m.executeScript(
+          "return document.getElementById('promo')?.getBoundingClientRect().height ?? 0;",
+        ),
+      );
+      rows[`${url} card`] = height;
+      await s.m.setContext("chrome");
+      await Deno.writeFile(
+        path.join(OUT, "shots", `theme-errors-${shot}-${theme}.png`),
+        await s.m.takeScreenshot({ full: false }),
+      );
+      await s.m.setContext("content");
+      if (height > 0) {
+        f.push(finding(
+          "theme-errors",
+          `${url} (${theme}) shows the PDF editor card`,
+          `#promo is ${height} px high`,
+          "visible bug",
+          "hune/prefs/hune.js",
+        ));
+      }
+    };
     try {
       for (const [id, url, icon] of pages) {
         await openSettled(s.m, url);
@@ -198,6 +222,53 @@ export async function checkThemeErrors(
             "hune/chrome/theme/pages.css",
           ));
         }
+      }
+      // about:pdf wears Hune's canvas, and about:rights (Firefox's Terms of
+      // Use) opens the licences instead (#412).
+      await openSettled(s.m, "about:pdf");
+      await sleep(1500);
+      await noPromo("about:pdf", "pdf");
+      const canvas = String(
+        await s.m.executeScript(
+          "return getComputedStyle(document.documentElement).getPropertyValue('--background-color-canvas');",
+        ),
+      );
+      rows["about:pdf"] = canvas;
+      if (!/#FBF6EE|#0E0C11/i.test(canvas)) {
+        f.push(finding(
+          "theme-errors",
+          `about:pdf (${theme}) is in Firefox's colours`,
+          `canvas ${canvas}`,
+          "visible bug",
+          "hune/chrome/theme/pages.css",
+        ));
+      }
+      await openSettled(s.m, "about:pdf#features");
+      await sleep(1500);
+      await noPromo("about:pdf#features", "pdf-features");
+      await s.m.setContext("chrome");
+      await s.m.executeScript(
+        "gBrowser.selectedTab = gBrowser.addTrustedTab('about:blank'); " +
+          "gBrowser.selectedBrowser.fixupAndLoadURIString('about:rights', " +
+          "{ triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });",
+      );
+      const rights = await poll(
+        () =>
+          s.m.executeScript(
+            "return gBrowser.selectedBrowser.currentURI.spec;",
+          ) as Promise<string>,
+        (u) => u === "about:license",
+        15,
+      );
+      rows["about:rights"] = rights;
+      if (rights !== "about:license") {
+        f.push(finding(
+          "theme-errors",
+          `about:rights (${theme}) does not open the licences`,
+          `ended on ${rights}`,
+          "visible bug",
+          "browser-features/chrome/common/hune-pages/index.ts",
+        ));
       }
     } finally {
       d[theme] = rows;

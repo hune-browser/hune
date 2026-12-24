@@ -28,6 +28,7 @@
 // `step --retry` runs a failed command once more after 15 s.
 //
 // Checks:
+//   link-start, settings-spaces  #405, #403 (hune/qa-105bugs.ts).
 //   pages       Hune's pages and the main about: pages, in each language and
 //               theme: loaded, 0 console errors from Hune, a screenshot.
 //   onboarding  welcome's language follows the system; "nl" falls back to
@@ -96,8 +97,9 @@
 //               Chrome's v10 cookies come in, v20 ones are said locked
 //               (qa-import-signins.ts).
 //   import-providers  #174 (hune/qa-import-providers.ts): a sign-in provider
-//               the user clicked in the old browser keeps its cookies when a
-//               site only crosses it in Hune; one never clicked does not.
+//               the user clicked in the old browser (Zen, Chrome) keeps its
+//               cookies when a site only crosses it in Hune; one never
+//               clicked does not.
 //   import-containers  #332 (hune/qa-import-containers.ts): two accounts of
 //               one site in two containers of a Zen profile both arrive, the
 //               second in a new space with its own cookies; the spaces that
@@ -266,7 +268,9 @@
 //               background, no hover under a menu, pages following the theme.
 //   startup-frames  a relaunched window in its saved layout from its first
 //               visible frame: bookmarks bar, icons only, compact "full" top
-//               bar (#260, #258, hune/qa-startframes.ts).
+//               bar (#260, #258); the window and its page area in Hune's
+//               colours from the first frame, by day, by night, private, in
+//               a coloured space (#372, hune/qa-startframes.ts).
 //   split-fullscreen  #185: in full screen the selected split pane alone, the
 //               split kept; "Fill the split" leaves it (hune/qa-geometry.ts).
 //   compact-margins, split-symmetry, folder-corners  geometry after the
@@ -379,6 +383,11 @@
 //               the window back and then act (the launcher's field is shown
 //               and focused); Ctrl+L stays in full screen with the field
 //               shown (hune/qa-rc17urlbar.ts).
+//   urlbar-rest  #410: a text left unvalidated in the address field, and
+//               the page's address, shield and tools still shown out of it
+//               (hune/qa-urlbar-rest.ts).
+//   backup-thin  #411: 120 copies of tabs and spaces thinned at the next
+//               start, and listed in days (hune/qa-backup-thin.ts).
 //   urlbar-typed, zoom-pill-shown, icon-fade  Thomas's RC16 test (RC17,
 //               hune/qa-rc17urlbar.ts): the address field and the words
 //               typed in it painted sharp above their results in compact
@@ -478,6 +487,7 @@
 // writes step-<name>.json with its exit code and the end of its output, so
 // one report holds every step of the CI workflow.
 
+import { checkLinkStart, checkSettingsSpaces } from "./qa-105bugs.ts";
 import * as path from "@std/path";
 import { ALL_CHECKS, NAMED_ONLY, selectChecks, shardOf } from "./qa-presets.ts";
 import { checkSessionSmoke } from "./qa-session.ts";
@@ -785,6 +795,8 @@ import {
   checkZoomPillShown,
 } from "./qa-rc17urlbar.ts";
 import { checkUrlbarIcons } from "./qa-urlbar-icons.ts";
+import { checkUrlbarRest } from "./qa-urlbar-rest.ts";
+import { checkBackupThin } from "./qa-backup-thin.ts";
 import {
   checkRuleFieldGap,
   checkRuleHoverStatus,
@@ -838,6 +850,8 @@ export * from "./qa-rc16.ts";
 export * from "./qa-rc16misc.ts";
 export * from "./qa-rc17spacing.ts";
 export * from "./qa-rc17urlbar.ts";
+export * from "./qa-urlbar-rest.ts";
+export * from "./qa-backup-thin.ts";
 export * from "./qa-scale.ts";
 export * from "./qa-rc18.ts";
 export * from "./qa-rc19.ts";
@@ -1133,6 +1147,8 @@ async function main(): Promise<void> {
     await go("space-menu", (d, f) => checkSpaceMenu(bin, d, f));
     await go("menu-hover", (d, f) => checkMenuHover(bin, d, f));
     await go("extensions-empty", (d, f) => checkExtensionsEmpty(bin, d, f));
+    await go("link-start", (d, f) => checkLinkStart(bin, d, f));
+    await go("settings-spaces", (d, f) => checkSettingsSpaces(bin, d, f));
     await go("folders", (d, f) => checkFolders(bin, d, f));
     await go("tab-sleep", (d, f) => checkTabSleep(bin, d, f));
     await go("never-sleep", (d, f) => checkNeverSleep(bin, d, f));
@@ -1276,6 +1292,8 @@ async function main(): Promise<void> {
     await go("rc17-spacing", (d, f) => checkRc17Spacing(bin, d, f));
     await go("urlbar-typed", (d, f) => checkUrlbarTyped(bin, d, f));
     await go("urlbar-icons", (d, f) => checkUrlbarIcons(bin, d, f));
+    await go("urlbar-rest", (d, f) => checkUrlbarRest(bin, d, f));
+    await go("backup-thin", (d, f) => checkBackupThin(bin, d, f));
     await go("fullscreen-keys", (d, f) => checkFullscreenKeys(bin, d, f));
     await go("zoom-pill-shown", (d, f) => checkZoomPillShown(bin, d, f));
     await go("icon-fade", (d, f) => checkIconFade(bin, d, f));

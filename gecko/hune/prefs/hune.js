@@ -208,6 +208,9 @@ pref("browser.vpn_promo.enabled", false);
 pref("browser.promo.focus.enabled", false);
 pref("browser.promo.pin.enabled", false);
 pref("browser.contentblocking.report.vpn.enabled", false);
+// about:protections still drew Firefox's VPN banner and mobile app card (#412).
+pref("browser.contentblocking.report.hide_vpn_banner", true);
+pref("browser.contentblocking.report.show_mobile_app", false);
 // The local AI engine stays off. The page translator (hune://translations,
 // Translate in the site panel) runs on its own engine (Bergamot, WebAssembly,
 // not onnxruntime.dll), gated only by browser.translations.enable: on, set
@@ -490,6 +493,8 @@ pref("pdfjs.featuresNotificationDismissed", true);
 // Firefox 161 decides with an impression budget, not the pref above
 // (chrome/pdfjs/content/PdfJsFeaturesNotification.sys.mjs): 0 means never.
 pref("pdfjs.featuresNotificationImpressionLimit", 0);
+// about:pdf: no "Make Hune your go-to PDF editor" card at its foot (#420).
+pref("browser.aboutpdf.promo.dismissed", true);
 
 // Ctrl+T opens the launcher (blurred window, floating address field) over the
 // current page and opens no tab until a destination is validated there

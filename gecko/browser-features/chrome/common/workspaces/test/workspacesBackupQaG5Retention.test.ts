@@ -235,8 +235,8 @@ function assertSameNames(actual: string[], expected: string[], label: string) {
   );
 }
 
-// K-01: an auto/manual backup older than retentionDays is deleted once at
-// least MIN_KEEP_BACKUPS newer ones exist, both at service start-up and after
+// K-01: an automatic backup older than retentionDays is deleted once at
+// least MIN_KEEP_BACKUPS newer ones exist (one made by hand never is), both at service start-up and after
 // a backup is saved (captureAndWrite runs the same cleanup).
 async function testK01ExpiredBackupDeleted(): Promise<void> {
   await withIsolatedBackups(async () => {
@@ -244,7 +244,7 @@ async function testK01ExpiredBackupDeleted(): Promise<void> {
     const now = Date.now();
     const recent = [
       await writeBackup("auto", now - 1 * HOUR),
-      await writeBackup("manual", now - 2 * HOUR),
+      await writeBackup("auto", now - 2 * HOUR),
       await writeBackup("auto", now - 1 * DAY),
     ];
     const expired = await writeBackup("auto", now - 8 * DAY);
@@ -266,7 +266,7 @@ async function testK01ExpiredBackupDeleted(): Promise<void> {
       handle.dispose();
     }
     const names = await listNames();
-    assert(!names.includes(expiredManual), "30-day-old manual is deleted");
+    assert(names.includes(expiredManual), "30-day-old manual is kept");
     assert(names.includes(kept), "6-day-old manual is inside retention");
     assert(!names.includes(expired), "expired file stays deleted");
   });
@@ -279,9 +279,7 @@ async function testK02NewestThreeKept(): Promise<void> {
     const now = Date.now();
     const names: string[] = [];
     for (let age = 10; age <= 15; age++) {
-      names.push(
-        await writeBackup(age % 2 ? "auto" : "manual", now - age * DAY),
-      );
+      names.push(await writeBackup("auto", now - age * DAY));
     }
     await service.cleanupRetention();
     assertSameNames(
@@ -354,7 +352,7 @@ async function testK04RetentionChangeAppliesImmediately(): Promise<void> {
     const recent = [
       await writeBackup("auto", now - 1 * HOUR),
       await writeBackup("auto", now - 2 * HOUR),
-      await writeBackup("manual", now - 3 * HOUR),
+      await writeBackup("auto", now - 3 * HOUR),
     ];
     const twoDays = await writeBackup("auto", now - 2 * DAY);
     await new Promise((resolve) => setTimeout(resolve, 300));

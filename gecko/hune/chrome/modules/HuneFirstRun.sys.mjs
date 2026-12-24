@@ -899,7 +899,12 @@ function onCommandLine(cmdLine) {
     deferRemote(cmdLine);
     return;
   }
-  if (opensNow(initialLaunch)) openModal();
+  if (opensNow(initialLaunch)) {
+    openModal();
+    return;
+  }
+  ChromeUtils.importESModule("resource://hune-modules/HuneLinkStart.sys.mjs")
+    .onLinkCommandLine(cmdLine);
 }
 
 function opensNow(initialLaunch) {
