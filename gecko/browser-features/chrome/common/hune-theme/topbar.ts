@@ -9,7 +9,7 @@
 // rises into the empty space left of the bookmarks bar. Sizes are measured live because the
 // sidebar can be resized, hidden or folded away (compact mode).
 
-import { READY_ATTR, READY_MAX_MS } from "./types.ts";
+import { ICONS_MAX_MS, READY_ATTR, READY_MAX_MS } from "./types.ts";
 import type { Span, UrlbarPlace } from "./types.ts";
 
 export const PLACED_ATTR = "hune-urlbar-placed";
@@ -451,12 +451,31 @@ export function alignTopBar(doc: Document): () => void {
       },
     ).then(() => (hasMarks = found), () => (hasMarks = false));
   } else hasMarks = false;
+  // Firefox fills the bookmarks bar in its idle start tasks, long after its
+  // first paint, and a window with that bar on waits for it (marksSettled):
+  // filled now (#357). Calling it again does nothing.
+  if (
+    doc.getElementById("PersonalToolbar")?.getAttribute("collapsed") !== "true"
+  ) {
+    (win as Window & { PlacesUIUtils?: { unblockToolbars?(): void } })
+      .PlacesUIUtils?.unblockToolbars?.();
+  }
+  // Filled this early, the bar can come before the font and the tabs' icons.
+  // An icon can be long (an extension's page before its extension has
+  // started): only for a moment.
+  const iconsUntil = Date.now() + ICONS_MAX_MS;
   const marksSettled = () => {
     const bar = doc.getElementById("PersonalToolbar");
     if (!bar || !visible(bar) || hasMarks === false) return hasMarks !== null;
     return hasMarks === true &&
       doc.getElementById("personal-toolbar-empty")?.hasAttribute("hidden") ===
-        true;
+        true &&
+      doc.fonts.status === "loaded" &&
+      (Date.now() > iconsUntil ||
+        Array.from(doc.querySelectorAll(".tab-icon-image"))
+          .every((icon) =>
+            (icon as { complete?: boolean }).complete !== false
+          ));
   };
   const place = () => {
     frame = 0;

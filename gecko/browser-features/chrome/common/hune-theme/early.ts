@@ -157,6 +157,46 @@ export function applyEarlyLayout(
   root.setAttribute("hune-early-layout", "");
 }
 
+/** A browser window, for what its first visible frame draws. */
+interface DrawingWindow {
+  FontFace: new (family: string, source: string, descriptors: object) => {
+    load(): Promise<unknown>;
+  };
+  Image: new () => { src: string };
+  document: { fonts: { add(font: unknown): void } };
+}
+
+/** The faces of theme/frame.css the bars draw with: family, file, weight. */
+export const FIRST_FONTS = [
+  ["Red Hat Display", "RedHatDisplay.ttf", "300 900"],
+  ["JetBrains Mono", "JetBrainsMono-Medium.woff2", "500"],
+] as const;
+
+/**
+ * Fetches the fonts and the tab list's icons as the first window opens. Asked
+ * at their first use, the texts came after the first visible frame (#357).
+ * Later windows find them in Gecko's cache.
+ */
+export function fetchFirstFrame(win: DrawingWindow): void {
+  for (const [family, file, weight] of FIRST_FONTS) {
+    const font = new win.FontFace(
+      family,
+      `url("chrome://hune-fonts/content/${file}")`,
+      { weight, style: "normal" },
+    );
+    win.document.fonts.add(font);
+    font.load().catch(console.error);
+  }
+  for (
+    const src of [
+      "chrome://hune-pages/content/favicon.svg",
+      "resource://content-accessible/close-12.svg",
+    ]
+  ) {
+    new win.Image().src = src;
+  }
+}
+
 /** How long the first-frame rules hold without the theme feature (the CSS animation uses the same 4 s). */
 const REVEAL_MS = 4000;
 
@@ -172,6 +212,7 @@ export function watchEarlyLayout(
   },
   prefs: Parameters<typeof applyEarlyLayout>[1],
 ): void {
+  let fetched = false;
   const observer = {
     observe(subject: unknown, topic: string) {
       if (topic !== "domwindowopened") return;
@@ -199,6 +240,14 @@ export function watchEarlyLayout(
           applyEarlyLayout(root, prefs);
         } catch (error) {
           console.error("[Hune] early layout not set:", error);
+        }
+        if (!fetched) {
+          fetched = true;
+          try {
+            fetchFirstFrame(win as unknown as DrawingWindow);
+          } catch (error) {
+            console.error("[Hune] font and icons not fetched early:", error);
+          }
         }
         if (prefs.getBoolPref(STARTUP_FRAMES_PREF, false)) {
           recordStartupFrames(

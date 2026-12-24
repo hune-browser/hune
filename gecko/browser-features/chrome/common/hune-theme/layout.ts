@@ -373,6 +373,20 @@ export function earlierFoldToggle(
     container.removeEventListener("mousedown", onDown as EventListener, true);
 }
 
+const PLAIN_PLACEHOLDER = "urlbar-placeholder";
+
+/** The plain placeholder in the window's language, asked as this script loads (#357). */
+const plainText: Promise<string | null | undefined> = (async () => {
+  try {
+    const [message] = await globalThis.document?.l10n?.formatMessages([
+      { id: PLAIN_PLACEHOLDER },
+    ]) ?? [];
+    return message?.attributes?.find((a) => a.name === "placeholder")?.value;
+  } catch {
+    return null;
+  }
+})();
+
 /**
  * The address field says "Search or enter address", without the engine's
  * name: the engine was chosen in the onboarding, there is no need to repeat
@@ -385,7 +399,7 @@ export function plainPlaceholder(doc: Document): () => void {
   const NAMED = "urlbar-placeholder-with-name";
   const swap = () => {
     if (field.getAttribute("data-l10n-id") === NAMED) {
-      doc.l10n?.setAttributes(field, "urlbar-placeholder");
+      doc.l10n?.setAttributes(field, PLAIN_PLACEHOLDER);
     }
   };
   const observer = new MutationObserver(swap);
@@ -394,6 +408,13 @@ export function plainPlaceholder(doc: Document): () => void {
     attributeFilter: ["data-l10n-id"],
   });
   swap();
+  // Fluent translates the field some frames later: the first visible frame
+  // would still name the search engine.
+  plainText.then((text) => {
+    if (text && field.getAttribute("data-l10n-id") === PLAIN_PLACEHOLDER) {
+      field.setAttribute("placeholder", text);
+    }
+  });
   return () => observer.disconnect();
 }
 
