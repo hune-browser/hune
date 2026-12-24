@@ -226,7 +226,7 @@ jobs:
   # growing history, bookmarks, icons and tabs. Dispatch with aged = true;
   # the bench above is then skipped. Method: gecko/docs/perf/aged-profile.md.
   aged:
-    if: ${{ inputs.aged }}
+    if: ${{ inputs.aged && !inputs.endurance }}
     runs-on: windows-latest
     timeout-minutes: 180
     defaults:
@@ -301,7 +301,7 @@ jobs:
   # Hune's). Dispatch with endurance = true. Method: gecko/docs/light.md,
   # "Long uptime".
   endurance:
-    if: ${{ inputs.endurance }}
+    if: ${{ inputs.endurance && !inputs.aged }}
     runs-on: windows-latest
     timeout-minutes: 200
     defaults:
@@ -440,4 +440,83 @@ jobs:
         with:
           name: hune-perf-endurance
           path: gecko/_dist/endurance/
+          if-no-files-found: warn
+
+  # Starts with no content process (issue #398), hune/no-content-probe.ts.
+  # Dispatch with aged and endurance both true; endurance_args is the list of
+  # runners ("[1,2,3]"), hune_run the build to compare with the release.
+  no-content:
+    if: ${{ inputs.aged && inputs.endurance }}
+    runs-on: windows-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(inputs.endurance_args || '[1]') }}
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: gecko
+    env:
+      BENCH: C:\bench
+    steps:
+      - name: Keep line endings as committed
+        working-directory: .
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: gecko
+          persist-credentials: false
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+
+      - name: Install dependencies
+        run: deno install
+
+      - name: Get the browsers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HUNE_TAG: ${{ inputs.hune_tag }}
+          HUNE_RUN: ${{ inputs.hune_run }}
+        run: |
+          $dl = "$env:BENCH\dl"
+          New-Item -ItemType Directory -Force "$dl\tag", "$dl\main" | Out-Null
+          gh release download $env:HUNE_TAG -R ${{ github.repository }} -p '*portable.zip' -D "$dl\tag"
+          gh run download $env:HUNE_RUN -R ${{ github.repository }} -p '*portable*' -D "$dl\main"
+          $exes = @()
+          foreach ($arm in 'tag', 'main') {
+            $zip = Get-ChildItem "$dl\$arm" -Recurse -File -Filter *portable*.zip | Select-Object -First 1
+            7z x $zip.FullName "-o$env:BENCH\$arm" -y | Select-Object -Last 3
+            $exe = Get-ChildItem "$env:BENCH\$arm" -Recurse -Filter hune.exe | Select-Object -First 1
+            if (-not $exe) { throw "hune.exe not in $($zip.Name)" }
+            $exes += "$arm=$($exe.FullName)"
+          }
+          $v = ((Get-Content (Join-Path $exe.DirectoryName application.ini)) | Select-String '^Version=(.+)$').Matches.Groups[1].Value
+          $setup = "$dl\firefox-setup.exe"
+          Invoke-WebRequest "https://download.mozilla.org/?product=firefox-$v-SSL&os=win64&lang=en-US" -OutFile $setup
+          $sig = Get-AuthenticodeSignature $setup
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Mozilla') { throw "Firefox installer signature: $($sig.Status)" }
+          # Unpacked, not installed: no service, no scheduled task.
+          7z x $setup "-o$env:BENCH\firefox" -y | Select-Object -Last 3
+          $exe = Get-ChildItem "$env:BENCH\firefox" -Recurse -Filter firefox.exe | Select-Object -First 1
+          if (-not $exe) { throw "no firefox.exe" }
+          $exes += "firefox=$($exe.FullName)"
+          foreach ($e in $exes) {
+            $dir = Split-Path ($e -split '=', 2)[1]
+            "$e $(((Get-Content "$dir\application.ini", "$dir\platform.ini") | Select-String '^(Version|BuildID|Milestone|SourceStamp)=') -join ' ') xul $((Get-FileHash "$dir\xul.dll").Hash.Substring(0, 16))"
+          }
+          "EXES=$($exes -join ',')" >> $env:GITHUB_ENV
+
+      - name: Start them again and again
+        run: deno run -A hune/no-content-probe.ts --exe $env:EXES --minutes ${{ inputs.minutes }} --out C:\probe
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: no-content-${{ matrix.runner }}
+          path: C:\probe
+          retention-days: 7
           if-no-files-found: warn

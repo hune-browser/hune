@@ -191,6 +191,10 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
     '"tasklist"': "looks for running browsers",
     '"ps"': "same",
   },
+  "no-content-probe.ts": {
+    '"powershell"': "writes a shortcut",
+    '"taskkill"': "closes the probe's own browsers, CI runner only",
+  },
   "notes.ts": { '"git"': "git" },
   "omni.ts": { "cmd": "zip or tar" },
   "qa-affected.ts": { '"git"': "reads the diff and the history" },
