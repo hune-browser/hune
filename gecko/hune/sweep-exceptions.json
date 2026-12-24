@@ -7,8 +7,18 @@
     },
     {
       "check": "layout",
-      "match": "tabbrowser-tabs drawn past the window: -\\d+,\\d+,4,",
-      "reason": "compact mode keeps a 4 px edge of the hidden sidebar to call it back"
+      "match": "(tabbrowser-tabs|vertical-tabs-newtab-button) drawn past the window: -\\d+,\\d+,\\d,",
+      "reason": "compact mode keeps a few pixels of the hidden sidebar in the window to call it back"
+    },
+    {
+      "check": "session",
+      "match": "Hune restarted after",
+      "reason": "follows the crash or hang listed above"
+    },
+    {
+      "check": "pages",
+      "match": "titled \"about:translations\"",
+      "reason": "read before the page set its title: it shows \"Hune translations\" once loaded"
     }
   ]
 }

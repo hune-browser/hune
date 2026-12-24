@@ -54,6 +54,7 @@ const item = (over: Partial<Item> = {}): Item => ({
   disabled: false,
   layer: "",
   popup: false,
+  veiled: false,
   scrolls: false,
   cut: "",
   color: "rgb(20, 20, 20)",
@@ -207,6 +208,8 @@ Deno.test("contrast: from the screenshot, or from the style in a popup", () => {
   assertEquals(lowContrast(screen([pale])).map((d) => d.rule), ["contrast"]);
   assertEquals(lowContrast(screen([item()])), []);
   assertEquals(lowContrast(screen([{ ...pale, disabled: true }])), []);
+  // Under an open menu the screenshot shows the menu, not the text.
+  assertEquals(lowContrast(screen([{ ...pale, veiled: true }])), []);
   // The pixels decide in the window: pale on black reads well.
   const dark = {
     img: image(200, 100, [10, 10, 10]),

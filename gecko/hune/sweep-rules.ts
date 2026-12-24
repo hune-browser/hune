@@ -34,6 +34,8 @@ export interface Item {
   layer: string;
   /** In a menu or a panel: a window of its own, placed on the screen. */
   popup: boolean;
+  /** An open menu or panel is drawn over its text: the screenshot shows that. */
+  veiled: boolean;
   /** An ancestor scrolls it: being out of sight is not a defect. */
   scrolls: boolean;
   /** Its own box cuts its text: "ellipsis", "clip" or "" (not cut). */
@@ -158,6 +160,8 @@ export const COLLECT = `(win, userSelector) => {
     "[role=button], [role=switch], [role=checkbox], [role=tab], [role=menuitem], [role=option], [role=link], .tabbrowser-tab";
 
   const canvas = doc.createElementNS("http://www.w3.org/1999/xhtml", "canvas").getContext("2d");
+  const veils = all.filter((e) => (e.localName === "menupopup" || e.localName === "panel") && e.state === "open")
+    .map((e) => e.getBoundingClientRect());
   const items = [];
   for (const el of all) {
     if (!el.getBoundingClientRect) continue;
@@ -263,6 +267,10 @@ export const COLLECT = `(win, userSelector) => {
       disabled: !!(el.disabled || closestUp(el, "[disabled]:not([disabled=false]), [aria-disabled=true]")),
       layer,
       popup: !!popup,
+      veiled: !popup && veils.some((v) => {
+        const x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2;
+        return x >= v.left && x <= v.right && y >= v.top && y <= v.bottom;
+      }),
       scrolls,
       cut,
       color: css(painter).color,
@@ -564,7 +572,7 @@ export function lowContrast(
 ): Defect[] {
   const out: Defect[] = [];
   for (const i of s.items) {
-    if (!i.text || i.disabled || !i.textBox || !i.seen) continue;
+    if (!i.text || i.disabled || i.veiled || !i.textBox || !i.seen) continue;
     // Only letters and digits: an icon glyph or a separator is not read.
     if (!/[\p{L}\p{N}]{2}/u.test(i.text)) continue;
     const fg = parseRgb(i.color);
