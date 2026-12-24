@@ -5,6 +5,8 @@
 //   deno run -A hune/measure.ts --exe hune=<hune.exe>,firefox=<firefox.exe>
 //       [--ext ublock=<folder of .xpi>,four=<folder>] [--rounds 3]
 //       [--starts 2] [--counts 3,10] [--headed] [--profile] [--out <folder>]
+//       [--sets none,ublock] [--only hune]
+//       [--variants name:pref=value+pref=value,name:pref=value]
 //
 // Each browser is measured without extensions and once per --ext set. One
 // warm profile per case (the extensions installed in it), plus a new profile
@@ -13,10 +15,20 @@
 //
 // Start: Services.startup.getStartupInfo(), first paint and session restored
 // minus process creation.
+// Every page is shown once, then again to time the way back to it.
 // Memory: private bytes of every process started for the profile, per
 // process type (ChromeUtils.requestProcInfo), 20 s after the pages loaded,
 // then again 10 s after every background tab was put to sleep
 // (gBrowser.discardBrowser, what sleeping tabs do).
+// Then once more after a memory minimisation (what Hune's idle reclaim does),
+// and about:memory's reporters by process type, asleep and minimised.
+// Hune's own idle reclaim is off: a runner never sees input, so it would run
+// at a random moment of the measure.
+// --variants: the first browser is also measured with these prefs added to
+// its profile, one more case per name.
+// --sets and --only choose the extension sets and the browsers.
+// Marionette's recommended prefs are off: they turn off things that count
+// here (the priority of background processes, strict tracking protection).
 // --headed draws a window (GPU and compositor memory counted): CI only.
 // --profile takes one Gecko profile of a next start per case and sums the
 // parent process's main thread by category and script.
@@ -29,6 +41,7 @@
 import * as path from "@std/path";
 import { endGuard, launchHune, startGuard } from "./qa-sandbox.ts";
 import { NEUTRAL_PREFS } from "./bench-browsers-core.ts";
+import { parsePrefList } from "./perf-endurance.ts";
 import { MarionetteClient } from "../tools/src/browser_connector.ts";
 
 function arg(name: string, fallback: string): string {
@@ -54,6 +67,14 @@ const counts = arg("--counts", "3,10").split(",").map(Number);
 const headed = Deno.args.includes("--headed");
 const profiling = Deno.args.includes("--profile");
 const out = path.resolve(arg("--out", path.join("_dist", "measure")));
+const only = arg("--only", "").split(",").filter(Boolean);
+const browsers = exes.filter(([name]) => !only.length || only.includes(name));
+type Prefs = Record<string, string | number | boolean>;
+const variants: [string, Prefs][] = arg("--variants", "").split(",")
+  .filter(Boolean).map((v) => {
+    const at = v.indexOf(":");
+    return [v.slice(0, at), parsePrefList(v.slice(at + 1))];
+  });
 const port = 2900 + Math.floor(Math.random() * 90);
 
 const PAGES = [
@@ -76,13 +97,16 @@ const median = (xs: number[]) => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
-function newProfile(): string {
+function newProfile(more: Prefs = {}): string {
   const dir = Deno.makeTempDirSync({ prefix: "hune-measure-" });
   const prefs = {
     ...NEUTRAL_PREFS,
     "hune.onboarding.done": true,
     "hune.onboarding.shown": true,
+    "hune.memory.idleReclaim": '{"enabled":false}',
     "marionette.port": port,
+    "remote.prefs.recommended": false,
+    ...more,
   };
   Deno.writeTextFileSync(
     path.join(dir, "user.js"),
@@ -200,6 +224,75 @@ const TYPES: Record<string, string> = {
   webServiceWorker: "service workers",
 };
 
+/** Whether pages run in their own processes, and how many Gecko knows of. */
+interface Remote {
+  remote: boolean;
+  fission: boolean;
+  safeMode: boolean;
+  children: number;
+}
+
+async function remoteState(m: MarionetteClient): Promise<Remote> {
+  return await m.executeScript(
+    "const a = Services.appinfo; return ChromeUtils.requestProcInfo().then(" +
+      "(i) => ({ remote: a.browserTabsRemoteAutostart, " +
+      "fission: a.fissionAutostart, safeMode: a.inSafeMode, " +
+      "children: i.children.length }));",
+  ) as Remote;
+}
+
+/** MB per reporter, by process type ("parent", "extension", "GPU"...). */
+type Reports = Record<string, Record<string, number>>;
+
+/**
+ * about:memory's figures, summed by process type and by the first three parts
+ * of the reporter's path (seven for scripts' objects and strings, so that a
+ * big one is named). heap-unclassified is computed as about:memory does:
+ * the heap less every heap reporter.
+ */
+async function memoryReports(m: MarionetteClient): Promise<Reports> {
+  return await m.executeScript(
+    `const mgr = Cc["@mozilla.org/memory-reporter-manager;1"].getService(Ci.nsIMemoryReporterManager);
+    const out = {}, heap = {};
+    return new Promise((done) => {
+      mgr.getReports((proc, path, kind, units, amount) => {
+        if (units !== Ci.nsIMemoryReporter.UNITS_BYTES) return;
+        const type = proc.split(/[ =(]/)[0] || "parent";
+        const o = out[type] ??= {};
+        const add = (k, v) => o[k] = (o[k] ?? 0) + v / 1e6;
+        if (path === "heap-allocated") heap[type] = (heap[type] ?? 0) + amount / 1e6;
+        if (["heap-allocated", "resident-unique", "private"].includes(path)) add(path, amount);
+        if (!path.startsWith("explicit/")) return;
+        if (kind === Ci.nsIMemoryReporter.KIND_HEAP) heap[type] = (heap[type] ?? 0) - amount / 1e6;
+        add("explicit", amount);
+        const parts = path.split("/");
+        add(parts.slice(1, parts[2] === "zones" ? 7 : 4).join("/").replace(/, id=\\d+/g, "").replace(/0x[0-9a-f]+/g, "0x").slice(0, 160), amount);
+      }, null, () => {
+        for (const t in out) {
+          out[t]["heap-unclassified"] = heap[t] ?? 0;
+          out[t].explicit = (out[t].explicit ?? 0) + (heap[t] ?? 0);
+          for (const k in out[t]) {
+            if (Math.abs(out[t][k]) < 0.1) delete out[t][k];
+            else out[t][k] = Math.round(out[t][k] * 100) / 100;
+          }
+        }
+        done(out);
+      }, null, false);
+    });`,
+  ) as Reports;
+}
+
+/** What Hune's idle reclaim does: "Minimize memory usage", everywhere. */
+async function minimise(m: MarionetteClient): Promise<void> {
+  await m.executeScript(
+    "return new Promise((done) => " +
+      "Cc['@mozilla.org/memory-reporter-manager;1']" +
+      ".getService(Ci.nsIMemoryReporterManager)" +
+      ".minimizeMemoryUsage(() => done()));",
+  );
+  await sleep(5000);
+}
+
 /** Every process of this profile, its type and private bytes (MB). */
 async function processes(b: Browser, profile: string): Promise<Proc[]> {
   const info = await b.m.executeScript(
@@ -253,6 +346,36 @@ async function openPages(m: MarionetteClient, urls: string[]) {
   await sleep(20000);
 }
 
+/**
+ * Shows every tab once, as a person does: a page loaded in the background is
+ * not one that was used and left. Then, ms from the click to the page shown
+ * (TabSwitchDone), going back through them; ends on the tab it started from.
+ */
+async function visitTabs(m: MarionetteClient): Promise<number[]> {
+  return await m.executeScript(
+    `const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const show = (t) => new Promise((done) => {
+      const t0 = performance.now();
+      const end = () => done(performance.now() - t0);
+      gBrowser.addEventListener("TabSwitchDone", end, { once: true });
+      gBrowser.selectedTab = t;
+      setTimeout(end, 5000);
+    });
+    return (async () => {
+      const last = gBrowser.selectedTab;
+      const tabs = [...gBrowser.tabs].filter((t) => t !== last && t.linkedPanel);
+      for (const t of tabs) { await show(t); await wait(1500); }
+      await show(last);
+      await wait(8000);
+      const out = [];
+      for (const t of tabs) { out.push(await show(t)); await wait(700); }
+      await show(last);
+      await wait(8000);
+      return out;
+    })();`,
+  ) as number[];
+}
+
 async function sleepTabs(m: MarionetteClient): Promise<void> {
   await m.executeScript(
     "for (const t of gBrowser.tabs) if (!t.selected && t.linkedPanel) " +
@@ -266,11 +389,17 @@ interface Case {
   browser: string;
   exe: string;
   ext: string;
+  prefs: Prefs;
   profile: string;
   extensions: string[];
   firstStart: Start[];
   nextStart: Start[];
   memory: Record<string, Proc[][]>;
+  remote: Remote[];
+  /** Back to an awake tab already seen, ms, every tab of every round. */
+  switchMs: number[];
+  /** about:memory, by phase, one per round. */
+  reports: Record<string, Reports[]>;
   breakdown?: Breakdown;
 }
 
@@ -466,6 +595,47 @@ function report(cases: Case[]): string {
       md += `\nLeft out, no content process (${left.join(", ")}).\n`;
     }
   }
+  md += `\n### Back to an awake tab (ms to TabSwitchDone)\n\n`;
+  md += table(
+    ["Case", "median (range)", "90th centile"],
+    cases.map((c) => [
+      c.id,
+      range(c.switchMs),
+      Math.round(
+        [...c.switchMs].sort((a, b) => a - b)[
+          Math.floor(c.switchMs.length * 0.9)
+        ] ?? 0,
+      ),
+    ]),
+  );
+  for (const phase of Object.keys(cases[0].reports)) {
+    for (const type of ["parent", "extension", "GPU"]) {
+      const value = (c: Case, k: string) => {
+        const xs = c.reports[phase].filter((r) => r[type])
+          .map((r) => r[type][k] ?? 0);
+        return xs.length ? median(xs) : 0;
+      };
+      const keys = [
+        ...new Set(
+          cases.flatMap((c) =>
+            c.reports[phase].flatMap((r) => Object.keys(r[type] ?? {}))
+          ),
+        ),
+      ].map((k) => ({ k, max: Math.max(...cases.map((c) => value(c, k))) }))
+        .sort((a, b) => b.max - a.max).slice(0, 40);
+      if (!keys.length) continue;
+      md += `\n### about:memory, ${type}, ${phase} (MB)\n\n`;
+      md += table(
+        ["Reporter", ...cases.map((c) => c.id)],
+        keys.map((
+          { k },
+        ) => [
+          k.replaceAll("|", "/"),
+          ...cases.map((c) => value(c, k).toFixed(1)),
+        ]),
+      );
+    }
+  }
   for (const c of cases.filter((c) => c.breakdown)) {
     const b = c.breakdown!;
     md +=
@@ -494,22 +664,43 @@ for (const [name, exe] of exes) {
 }
 
 const cases: Case[] = [];
-for (const [ext, folder] of [["none", ""], ...sets]) {
-  for (const [browser, exe] of exes) {
+const wanted = arg("--sets", "").split(",").filter(Boolean);
+const extSets = [["none", ""], ...sets].filter(([name]) =>
+  !wanted.length || wanted.includes(name)
+);
+for (const [ext, folder] of extSets) {
+  const cased: [string, string, string, Prefs][] = [
+    ...browsers.map((
+      [b, e],
+    ): [string, string, string, Prefs] => [b, e, "", {}]),
+    ...variants.map(([v, p]): [string, string, string, Prefs] => [
+      ...browsers[0],
+      v,
+      p,
+    ]),
+  ];
+  for (const [browser, exe, variant, prefs] of cased) {
     const c: Case = {
-      id: `${browser}-${ext}`,
+      id: `${browser}-${ext}${variant && `-${variant}`}`,
       browser,
       exe,
       ext,
-      profile: newProfile(),
+      prefs,
+      profile: newProfile(prefs),
       extensions: [],
       firstStart: [],
       nextStart: [],
       memory: {},
+      remote: [],
+      switchMs: [],
+      reports: {},
     };
     for (const n of counts) {
       c.memory[`${n} pages, awake`] = [];
       c.memory[`${n} pages, background tabs asleep`] = [];
+      c.memory[`${n} pages, asleep, memory minimised`] = [];
+      c.reports[`${n} pages, background tabs asleep`] = [];
+      c.reports[`${n} pages, asleep, memory minimised`] = [];
     }
     const xpis = folder
       ? [...Deno.readDirSync(folder)]
@@ -537,7 +728,7 @@ const save = () => {
 for (let round = 0; round < rounds; round++) {
   for (const c of round % 2 ? [...cases].reverse() : cases) {
     if (c.ext === "none") {
-      const p = newProfile();
+      const p = newProfile(c.prefs);
       const b = await start(c.exe, p);
       c.firstStart.push(await startupTimes(b.m));
       await sleep(5000);
@@ -554,15 +745,31 @@ for (let round = 0; round < rounds; round++) {
       const b = await start(c.exe, c.profile);
       await startupTimes(b.m);
       await openPages(b.m, PAGES.slice(0, n));
+      c.switchMs.push(...await visitTabs(b.m));
       c.memory[`${n} pages, awake`].push(await processes(b, c.profile));
+      c.remote.push(await remoteState(b.m));
       await sleepTabs(b.m);
       c.memory[`${n} pages, background tabs asleep`].push(
         await processes(b, c.profile),
       );
+      c.reports[`${n} pages, background tabs asleep`].push(
+        await memoryReports(b.m),
+      );
+      await minimise(b.m);
+      c.memory[`${n} pages, asleep, memory minimised`].push(
+        await processes(b, c.profile),
+      );
+      c.reports[`${n} pages, asleep, memory minimised`].push(
+        await memoryReports(b.m),
+      );
       await oneBlankTab(b.m);
       await quit(b);
     }
-    console.log(`[measure] round ${round + 1}: ${c.id} done`);
+    console.log(
+      `[measure] round ${round + 1}: ${c.id} done, ${
+        JSON.stringify(c.remote.at(-1) ?? null)
+      }`,
+    );
   }
   save();
 }

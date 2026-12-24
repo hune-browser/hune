@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals, assertThrows } from "@std/assert";
 import {
   closedTabsIn,
   CSV_COLUMNS,
   growers,
   pageHtml,
+  parsePrefList,
   parsePrefsJs,
   reclaimSummary,
   type Sample,
@@ -150,4 +151,13 @@ pref("f", '{"k":1}');`),
 Deno.test("endurance: pages are local and the same every run", () => {
   assertEquals(pageHtml(3), pageHtml(3));
   assert(!/https?:\/\//.test(pageHtml(3)), "no absolute URL");
+});
+
+Deno.test("parsePrefList: booleans, numbers and text without quotes", () => {
+  assertEquals(parsePrefList("a.b=false+c=2+d.e=x"), {
+    "a.b": false,
+    c: 2,
+    "d.e": "x",
+  });
+  assertThrows(() => parsePrefList("a.b"));
 });
