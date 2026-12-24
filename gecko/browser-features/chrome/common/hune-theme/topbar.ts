@@ -281,6 +281,27 @@ function domainLabel(doc: Document): () => void {
   };
 }
 
+/**
+ * Whether the bookmarks bar has bookmarks, asked as this script loads: the
+ * window waits for the answer, and the theme starts some 200 ms later (#357).
+ */
+const barBookmarks = (async () => {
+  const { PlacesUtils: places } = globalThis as unknown as {
+    PlacesUtils?: {
+      bookmarks: {
+        toolbarGuid: string;
+        fetch(q: object, cb: () => void): Promise<unknown>;
+      };
+    };
+  };
+  let found = false;
+  await places?.bookmarks.fetch(
+    { parentGuid: places.bookmarks.toolbarGuid },
+    () => (found = true),
+  );
+  return found;
+})().catch(() => false);
+
 /** Starts placing the field; returns the function that stops it. */
 export function alignTopBar(doc: Document): () => void {
   const win = doc.defaultView as Window;
@@ -457,26 +478,7 @@ export function alignTopBar(doc: Document): () => void {
     root.setAttribute(READY_ATTR, "");
   };
   const readyTimer = win.setTimeout(markReady, READY_MAX_MS);
-  const places = (win as Window & {
-    PlacesUtils?: {
-      bookmarks: {
-        toolbarGuid: string;
-        fetch(
-          q: object,
-          cb: () => void,
-        ): Promise<unknown>;
-      };
-    };
-  }).PlacesUtils;
-  if (places) {
-    let found = false;
-    places.bookmarks.fetch(
-      { parentGuid: places.bookmarks.toolbarGuid },
-      () => {
-        found = true;
-      },
-    ).then(() => (hasMarks = found), () => (hasMarks = false));
-  } else hasMarks = false;
+  barBookmarks.then((found) => (hasMarks = found));
   // Firefox fills the bookmarks bar in its idle start tasks, long after its
   // first paint, and a window with that bar on waits for it (marksSettled):
   // filled now (#357). Calling it again does nothing.
