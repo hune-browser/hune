@@ -348,7 +348,9 @@ export function prefLine(
  * page stays about:blank. Seen on the Windows runner in 3 of the 3 failing
  * runs of 2026-12-08 (evidence: remote false, busy true, only the parent
  * process after 43 s, "remoteTab is null" and SanityTestChecks
- * "addMessageListener" TypeErrors), whichever check it hit.
+ * "addMessageListener" TypeErrors), whichever check it hit. The cause found
+ * since is the null device as the browser's standard output (#398, launchHune
+ * in qa-sandbox.ts): with pipes this should not come back.
  */
 export class ColdStartError extends Error {}
 

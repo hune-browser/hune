@@ -87,6 +87,13 @@ Deno.test("a sandbox moves every folder a browser reads, and is deleted at the e
   );
 });
 
+const printsNothing = () =>
+  ({
+    status: Promise.resolve({ success: true, code: 0, signal: null }),
+    stdout: ReadableStream.from([]),
+    stderr: ReadableStream.from([]),
+  }) as unknown as Deno.ChildProcess;
+
 Deno.test("launchHune: the browser gets the sandbox, and the caller cannot undo it", () => {
   let seen: Deno.CommandOptions | undefined;
   let exe = "";
@@ -103,7 +110,7 @@ Deno.test("launchHune: the browser gets the sandbox, and the caller cannot undo 
     (e, o) => {
       exe = e;
       seen = o;
-      return {} as Deno.ChildProcess;
+      return printsNothing();
     },
   );
   try {
@@ -116,10 +123,34 @@ Deno.test("launchHune: the browser gets the sandbox, and the caller cannot undo 
       assertEquals(seen?.env?.[key], sandbox[key], key);
     }
     assert(sandbox.APPDATA !== "C:/Users/someone/AppData/Roaming");
-    assertEquals(seen?.stdout, "null");
+    assertEquals([seen?.stdout, seen?.stderr], ["piped", "piped"]);
   } finally {
     cleanupSandboxes();
   }
+});
+
+// The null device here made about 1 start in 70 on the CI a browser with no
+// content process (#398).
+Deno.test({
+  name: "launchHune: the browser's standard output and error are pipes",
+  ignore: Deno.build.os !== "windows",
+  fn: async () => {
+    // The started program's exit code: GetFileType of both, 3 for a pipe.
+    const program = `const k = Deno.dlopen("kernel32.dll", {
+      GetStdHandle: { parameters: ["i32"], result: "usize" },
+      GetFileType: { parameters: ["usize"], result: "u32" },
+    }).symbols;
+    const type = (n) => k.GetFileType(k.GetStdHandle(n));
+    Deno.exit(10 * type(-11) + type(-12));`;
+    try {
+      const { child } = launchHune(Deno.execPath(), {
+        args: ["eval", program],
+      });
+      assertEquals((await child.status).code, 33);
+    } finally {
+      cleanupSandboxes();
+    }
+  },
 });
 
 Deno.test("launchHune: an existing sandbox is reused", () => {
@@ -131,7 +162,7 @@ Deno.test("launchHune: an existing sandbox is reused", () => {
       { args: [], sandbox: env },
       (_e, o) => {
         seen = o;
-        return {} as Deno.ChildProcess;
+        return printsNothing();
       },
     );
     assertEquals(sandbox, env);
