@@ -78,11 +78,36 @@ export default class HuneLauncher extends NoraComponentBase {
     let going = false;
     let goingTimer = 0;
 
+    // #391: the floating field leaves its row, which would shrink and move
+    // everything under it: the row keeps its height while the launcher is up.
+    const row = () => doc.getElementById("urlbar-container");
+    const up = (mode: string) => {
+      const box = row();
+      if (box) box.style.minHeight = `${box.getBoundingClientRect().height}px`;
+      root.setAttribute(LAUNCHER_ATTR, mode);
+    };
+
+    // In compact mode the sidebar stands, unseen, where the field floats: it
+    // goes back at once, or its contents would be seen sliding out (#391).
+    let stillTimer = 0;
+    const holdSidebar = () => {
+      const side = doc.getElementById("sidebar-container");
+      if (!side) return;
+      side.style.transition = "none";
+      win.clearTimeout(stillTimer);
+      stillTimer = win.setTimeout(
+        () => side.style.removeProperty("transition"),
+        200,
+      );
+    };
+
     /** Ends the launcher; what was chosen in it is already going its way. */
     const finish = () => {
       going = false;
       win.clearTimeout(goingTimer);
+      if (isOpen()) holdSidebar();
       root.removeAttribute(LAUNCHER_ATTR);
+      row()?.style.removeProperty("min-height");
     };
 
     // What the field validates opens in a new tab while the launcher is up
@@ -128,7 +153,7 @@ export default class HuneLauncher extends NoraComponentBase {
       if (!win.gURLBar || !win.gBrowser) return;
       ensureHint();
       tabsBefore = win.gBrowser.tabs.length;
-      root.setAttribute(LAUNCHER_ATTR, "true");
+      up("true");
       win.gURLBar.value = "";
       win.gURLBar.focus();
       // Firefox opens the results on a focus only when the field was
@@ -205,7 +230,7 @@ export default class HuneLauncher extends NoraComponentBase {
     const onFocus = () => {
       if (isOpen() || !root.hasAttribute(FIELD_AWAY_ATTR)) return;
       tabsBefore = win.gBrowser?.tabs.length ?? 0;
-      root.setAttribute(LAUNCHER_ATTR, HERE);
+      up(HERE);
     };
     field?.addEventListener("focus", onFocus);
 

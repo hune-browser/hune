@@ -1758,9 +1758,10 @@
    stands for it, first in the icons column or after the navigation in the
    top bar. The field keeps its place in the sidebar's head with no size,
    to take the focus: Ctrl+L or the button open it centred (hune-launcher,
-   "here", misc.css). The sidebar peeking in compact mode is the full panel:
+   "here", misc.css). The row stays empty under the floating field, so nothing
+   moves (#391). The sidebar peeking in compact mode is the full panel:
    its field shows, and a click on it opens the same centred field. */
-:root[hune-theme][hune-field-away]:not([hune-launcher], [hune-sidebar-peek]) #hune-sidebar-urlbar {
+:root[hune-theme][hune-field-away]:not([hune-sidebar-peek]) #hune-sidebar-urlbar {
   min-height: 0 !important;
   height: 0 !important;
   padding: 0 !important;
