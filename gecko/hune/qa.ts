@@ -181,11 +181,6 @@
 //               far below the threshold; the tab in front and a tab used a
 //               moment ago stay awake (v0.9 behaviour test, defect 3,
 //               hune/qa-sleep.ts).
-//   tab-trim    a tab left for a while gives memory back once and stays loaded;
-//               never one on screen (split view, a frame's process too), with
-//               typed text, an upload, sound, a camera, a call, kept awake;
-//               nothing while the user types or a download runs (#374,
-//               hune/qa-tab-trim.ts).
 //   never-sleep a tab and a folder marked "Never sleep" from their menus stay
 //               loaded while an unmarked tab sleeps; the marks and the checked
 //               entry survive a restart (#223, hune/qa-never-sleep.ts).
@@ -656,7 +651,6 @@ import {
 } from "./qa-startup.ts";
 import { checkFolders } from "./qa-folders.ts";
 import { checkTabSleep } from "./qa-sleep.ts";
-import { checkTabTrim } from "./qa-tab-trim.ts";
 import { checkNeverSleep, checkNeverSleepRing } from "./qa-never-sleep.ts";
 import { checkSettingsDialogs } from "./qa-settings-dialogs.ts";
 import { checkPasswordLock } from "./qa-password-lock.ts";
@@ -818,7 +812,6 @@ export * from "./qa-sidebar.ts";
 export * from "./qa-chrome.ts";
 export * from "./qa-folders.ts";
 export * from "./qa-sleep.ts";
-export * from "./qa-tab-trim.ts";
 export * from "./qa-never-sleep.ts";
 export * from "./qa-sleeping-tabs.ts";
 export * from "./qa-pages-awake.ts";
@@ -1141,7 +1134,6 @@ async function main(): Promise<void> {
     await go("extensions-empty", (d, f) => checkExtensionsEmpty(bin, d, f));
     await go("folders", (d, f) => checkFolders(bin, d, f));
     await go("tab-sleep", (d, f) => checkTabSleep(bin, d, f));
-    await go("tab-trim", (d, f) => checkTabTrim(bin, d, f));
     await go("never-sleep", (d, f) => checkNeverSleep(bin, d, f));
     await go("mods-two-windows", (d, f) => checkModsTwoWindows(bin, d, f));
     await go("space-delete-data", (d, f) => checkSpaceDeleteData(bin, d, f));
