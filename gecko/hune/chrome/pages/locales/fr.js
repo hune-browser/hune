@@ -517,9 +517,8 @@ globalThis.HuneLocales.fr = {
   "Your open tabs are saved first, then replaced by this copy.":
     "Vos onglets ouverts sont d'abord sauvegardés, puis remplacés par cette copie.",
   "No backup yet.": "Aucune sauvegarde pour l'instant.",
-  "1 tab": "1 onglet",
   "{n} tabs": "{n} onglets",
-  "1 space": "1 espace",
+  "{n} space": "{n} espace",
   "{n} spaces": "{n} espaces",
   "Not available in a private window.": "Indisponible dans une fenêtre privée.",
   "Another backup is running. Try again in a moment.":

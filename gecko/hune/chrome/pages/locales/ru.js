@@ -519,9 +519,9 @@ globalThis.HuneLocales.ru = {
   "Your open tabs are saved first, then replaced by this copy.":
     "Сначала открытые вкладки сохраняются, затем заменяются этой копией.",
   "No backup yet.": "Резервных копий пока нет.",
-  "1 tab": "1 вкладка",
   "{n} tabs": "{n} вкладок",
-  "1 space": "1 пространство",
+  "{n} space": "{n} пространство",
+  "{n} spaces|few": "{n} пространства",
   "{n} spaces": "{n} пространств",
   "Not available in a private window.": "Недоступно в приватном окне.",
   "Another backup is running. Try again in a moment.":

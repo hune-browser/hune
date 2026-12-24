@@ -518,9 +518,8 @@ globalThis.HuneLocales.es = {
   "Your open tabs are saved first, then replaced by this copy.":
     "Primero se guardan tus pestañas abiertas y luego se sustituyen por esta copia.",
   "No backup yet.": "Aún no hay copias de seguridad.",
-  "1 tab": "1 pestaña",
   "{n} tabs": "{n} pestañas",
-  "1 space": "1 espacio",
+  "{n} space": "{n} espacio",
   "{n} spaces": "{n} espacios",
   "Not available in a private window.": "No disponible en una ventana privada.",
   "Another backup is running. Try again in a moment.":

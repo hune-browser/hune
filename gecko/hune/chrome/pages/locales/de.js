@@ -519,9 +519,8 @@ globalThis.HuneLocales.de = {
   "Your open tabs are saved first, then replaced by this copy.":
     "Die offenen Tabs werden zuerst gesichert und dann durch diese Kopie ersetzt.",
   "No backup yet.": "Noch keine Sicherung.",
-  "1 tab": "1 Tab",
   "{n} tabs": "{n} Tabs",
-  "1 space": "1 Bereich",
+  "{n} space": "{n} Bereich",
   "{n} spaces": "{n} Bereiche",
   "Not available in a private window.": "In einem privaten Fenster nicht verfügbar.",
   "Another backup is running. Try again in a moment.":

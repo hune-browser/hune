@@ -517,9 +517,8 @@ globalThis.HuneLocales.it = {
   "Your open tabs are saved first, then replaced by this copy.":
     "Le schede aperte vengono prima salvate, poi sostituite da questa copia.",
   "No backup yet.": "Nessun backup per ora.",
-  "1 tab": "1 scheda",
   "{n} tabs": "{n} schede",
-  "1 space": "1 spazio",
+  "{n} space": "{n} spazio",
   "{n} spaces": "{n} spazi",
   "Not available in a private window.": "Non disponibile in una finestra privata.",
   "Another backup is running. Try again in a moment.":

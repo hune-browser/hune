@@ -518,9 +518,8 @@ globalThis.HuneLocales.hi = {
   "Your open tabs are saved first, then replaced by this copy.":
     "पहले आपके खुले टैब सहेजे जाते हैं, फिर इस प्रति से बदल दिए जाते हैं।",
   "No backup yet.": "अभी कोई बैकअप नहीं है।",
-  "1 tab": "1 टैब",
   "{n} tabs": "{n} टैब",
-  "1 space": "1 स्पेस",
+  "{n} space": "{n} स्पेस",
   "{n} spaces": "{n} स्पेस",
   "Not available in a private window.": "निजी विंडो में उपलब्ध नहीं।",
   "Another backup is running. Try again in a moment.":

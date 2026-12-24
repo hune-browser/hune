@@ -370,6 +370,9 @@
   height: 16px;
   margin: 0;
   border-radius: 3px;
+  /* The globe of a page with no icon is drawn in the text colour. */
+  -moz-context-properties: fill;
+  fill: currentColor;
 }
 :root[hune-theme] #hune-appmenu-historyView .hune-appmenu-page {
   flex: none;

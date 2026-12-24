@@ -22,6 +22,8 @@
   const root = document.documentElement;
   const prefs = Services.prefs;
   const t = globalThis.HuneI18n?.t ?? ((s) => s);
+  const tn = globalThis.HuneI18n?.tn ??
+    ((n, one, other) => (n === 1 ? one : other).replace("{n}", n));
 
   // --- theme (same rule as the other Hune pages) -------------------------
   const dark = matchMedia("(prefers-color-scheme: dark)");
@@ -1873,10 +1875,8 @@
       status.textContent = t(ERRORS[error] ?? "That did not work. Try again.");
     };
     const counts = (b) => {
-      const tabs = b.tabCount === 1 ? t("1 tab") : t("{n} tabs").replace("{n}", b.tabCount);
-      const spaces = b.workspaceCount === 1
-        ? t("1 space")
-        : t("{n} spaces").replace("{n}", b.workspaceCount);
+      const tabs = tn(b.tabCount, "{n} tab", "{n} tabs");
+      const spaces = tn(b.workspaceCount, "{n} space", "{n} spaces");
       return `${tabs} · ${spaces}`;
     };
 

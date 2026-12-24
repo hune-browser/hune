@@ -154,10 +154,14 @@ html.in-window .ob {
 
 .actions {
   display: flex;
+  /* A long "Import and continue" takes a second line rather than being cut. */
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding-top: 12px;
 }
+
+.actions #next { margin-inline-start: auto; }
 
 .actions .sp { flex: 1; }
 .actions [hidden] { display: none; }
