@@ -25,7 +25,7 @@ on:
         type: string
         default: ""
       hune_run_b:
-        description: "With endurance: a second Windows build run (id); a configuration with --build-b runs it instead, for a before/after on one runner"
+        description: "With endurance: a second Windows build run (id); a configuration with --build-b runs it instead, for a before/after on one runner. With measure: also measured, as 'before'"
         type: string
         default: ""
       mode:
@@ -238,6 +238,7 @@ jobs:
       HUNE_TAG: ${{ inputs.hune_tag || 'v1.0.0' }}
       ROUNDS: ${{ inputs.rounds || '3' }}
       HUNE_RUN: ${{ inputs.hune_run }}
+      HUNE_RUN_B: ${{ inputs.hune_run_b }}
       MEASURE_ARGS: ${{ inputs.endurance_args }}
       BENCH: C:\bench
       GH_TOKEN: ${{ github.token }}
@@ -289,6 +290,16 @@ jobs:
           "FIREFOX_EXE=$env:BENCH\firefox\firefox.exe" >> $env:GITHUB_ENV
           "RUNTIME_VERSION=$v" >> $env:GITHUB_ENV
 
+      - name: Get the build before
+        if: ${{ inputs.hune_run_b != '' }}
+        run: |
+          gh run download $env:HUNE_RUN_B -R ${{ github.repository }} -p '*portable*' -D "$env:BENCH\dl\before"
+          $zip = Get-ChildItem "$env:BENCH\dl\before" -Recurse -File -Filter *portable*.zip | Select-Object -First 1
+          Expand-Archive $zip.FullName "$env:BENCH\before"
+          $exe = Get-ChildItem "$env:BENCH\before" -Recurse -Filter hune.exe | Select-Object -First 1
+          if (-not $exe) { throw "hune.exe not in $($zip.Name)" }
+          "BEFORE_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+
       # Signed by addons.mozilla.org, checked by the browser when installed.
       - name: Get the extensions
         run: |
@@ -302,7 +313,8 @@ jobs:
         run: |
           $more = @($env:MEASURE_ARGS -split ' ' | Where-Object { $_ })
           $prof = if ($more) { @() } else { @('--profile') }
-          deno run -A hune/measure.ts @more --exe "hune=$env:HUNE_EXE,firefox=$env:FIREFOX_EXE" --ext "ublock=$env:BENCH\xpi\ublock,four=$env:BENCH\xpi\four" --rounds $env:ROUNDS --starts 2 --counts 10 --headed @prof --out _dist/measure
+          $exes = "hune=$env:HUNE_EXE,firefox=$env:FIREFOX_EXE" + $(if ($env:BEFORE_EXE) { ",before=$env:BEFORE_EXE" } else { "" })
+          deno run -A hune/measure.ts @more --exe $exes --ext "ublock=$env:BENCH\xpi\ublock,four=$env:BENCH\xpi\four" --rounds $env:ROUNDS --starts 2 --counts 10 --headed @prof --out _dist/measure
           if ($LASTEXITCODE) { throw "measure.ts exit $LASTEXITCODE" }
 
       - name: Summary
