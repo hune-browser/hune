@@ -9,7 +9,12 @@
 // rises into the empty space left of the bookmarks bar. Sizes are measured live because the
 // sidebar can be resized, hidden or folded away (compact mode).
 
-import { ICONS_MAX_MS, READY_ATTR, READY_MAX_MS } from "./types.ts";
+import {
+  FIRST_FONTS,
+  ICONS_MAX_MS,
+  READY_ATTR,
+  READY_MAX_MS,
+} from "./types.ts";
 import type { Span, UrlbarPlace } from "./types.ts";
 
 export const PLACED_ATTR = "hune-urlbar-placed";
@@ -126,6 +131,19 @@ function px(win: Window, el: Element, prop: string): number {
  */
 export function fontsSettled(fonts: Iterable<{ status: string }>): boolean {
   return Array.from(fonts).every((face) => face.status !== "loading");
+}
+
+/**
+ * Asks this window for the bars' faces. A face is otherwise asked by the first
+ * text that needs it: the New tab row's shortcut, in JetBrains Mono, matches
+ * once the sidebar is expanded, after the window showed (#357).
+ */
+export function askFirstFonts(
+  fonts: { load(font: string): Promise<unknown> },
+): void {
+  for (const [family, , weight] of FIRST_FONTS) {
+    fonts.load(`${parseInt(weight)} 1em "${family}"`).catch(console.error);
+  }
 }
 
 function visible(el: Element): boolean {
@@ -500,7 +518,10 @@ export function alignTopBar(doc: Document): () => void {
     ].join("|");
     // The first window's fonts are fetched early (early.ts); the next window
     // can still wait a few frames for its own (#357).
-    const fonts = doc.fonts as unknown as Iterable<{ status: string }>;
+    const fonts = doc.fonts as unknown as
+      & Iterable<{ status: string }>
+      & Parameters<typeof askFirstFonts>[0];
+    askFirstFonts(fonts);
     if (key === lastKey && marksSettled() && fontsSettled(fonts)) markReady();
     else {
       lastKey = key;

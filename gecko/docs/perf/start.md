@@ -42,8 +42,9 @@ On CI, two builds alternated on one runner:
   its first use. The fonts and the tab list's icons are fetched as the first
   window opens (`hune-theme/early.ts`), and a window does not show while a font
   is on its way (`hune-theme/topbar.ts`, face by face: the font set's own status
-  also says "loading" for a face already in Gecko's cache). It shows after
-  1.5 s at most, as before.
+  also says "loading" for a face already in Gecko's cache). Each window also
+  asks those fonts itself before it looks (`askFirstFonts`): see "The New tab
+  row's shortcut" below. It shows after 1.5 s at most, as before.
 - **The address field's text** is asked as `hune-theme/layout.ts` loads: the
   first visible frame could name the search engine ("Search with ..."), then
   took Hune's plain text.
@@ -94,6 +95,23 @@ and in 47 of 50 such windows on a busy laptop. With the wait, in none of 50. The
 wait came after the bench above, which was not run again. What it costs that
 window is not settled: the median went from 1071 to 1194 ms in one series of 30
 starts, and from 946 to 939 ms in one of 20, with ranges over 800 ms wide.
+
+**The New tab row's shortcut.** That wait was not enough: with this change
+assembled with the other work of 1.0.5, `startup-frames` failed 9 times of 24
+on CI ([51654867228](https://github.com/hune-browser/hune/actions/runs/51654867228)),
+always a new window showing with JetBrains Mono loading. The wait only saw the
+fonts already asked for. The one element of the first frame in JetBrains Mono is
+the shortcut of the New tab row
+(`#vertical-tabs-newtab-button[hune-keys]::after`, "Ctrl+T", transparent until
+hover): its rule matches once the sidebar is expanded, which came after the
+window showed (about 35 ms after `hune-ready` here), so the face was still
+"unloaded" when the gate looked. Each window now asks the bars' fonts before the
+gate. Local, headless, a new window: the face was not there in the first frame
+in 12 of 12 and 20 of 20 before, 0 of 20 after; shown 352 ms after the call
+before (median of 12, 332 to 390), 336 after (20, 317 to 400): no cost that this
+measure can tell. `startup-frames` now also counts a face of the bars that was
+not asked for yet as missing, so it fails on every such window rather than when
+the load is caught in flight.
 
 ## Tried and dropped
 

@@ -23,6 +23,7 @@ import {
   COMPACT_PREF,
   COMPACT_SIDEBAR_ATTR,
   COMPACT_SIDEBAR_PREF,
+  FIRST_FONTS,
   parseCompactSidebar,
   READY_ATTR,
   SIDEBAR_START_PREF,
@@ -165,12 +166,6 @@ interface DrawingWindow {
   Image: new () => { src: string };
   document: { fonts: { add(font: unknown): void } };
 }
-
-/** The faces of theme/frame.css the bars draw with: family, file, weight. */
-export const FIRST_FONTS = [
-  ["Red Hat Display", "RedHatDisplay.ttf", "300 900"],
-  ["JetBrains Mono", "JetBrainsMono-Medium.woff2", "500"],
-] as const;
 
 /**
  * Fetches the fonts and the tab list's icons as the first window opens. Asked

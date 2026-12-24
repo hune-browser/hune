@@ -7,6 +7,8 @@
 // every animation frame from its DOMContentLoaded on, so a start-up flash
 // can be measured. Off (the default), nothing runs.
 
+import { FIRST_FONTS } from "./types.ts";
+
 export const STARTUP_FRAMES_PREF = "hune.qa.startupFrames";
 
 /** How long a window records, from its DOMContentLoaded. */
@@ -37,7 +39,7 @@ interface Root extends Node {
 interface FrameWindow extends Listenable {
   document: {
     documentElement: Root;
-    fonts: Iterable<{ family: string; status: string }>;
+    fonts: Iterable<{ family: string; weight: string; status: string }>;
     getElementById(id: string): Node | null;
     querySelector(selector: string): Node | null;
     querySelectorAll(selector: string): ArrayLike<Node>;
@@ -189,10 +191,16 @@ export function recordStartupFrames(win: FrameWindow): void {
     );
     return [
       // Face by face: the set's own status turns to "loading" for a face that
-      // is already in Gecko's cache, with nothing missing on screen.
+      // is already in Gecko's cache, with nothing missing on screen. A face
+      // of the bars no one asked for yet counts too: its first text asks it.
       `font ${
-        Array.from(doc.fonts).filter((f) => f.status === "loading")
-          .map((f) => `${f.family} loading`).join(" ") || "loaded"
+        Array.from(doc.fonts).filter((f) =>
+          f.status === "loading" ||
+          (f.status !== "loaded" &&
+            FIRST_FONTS.some(([family, , weight]) =>
+              f.family === family && f.weight === weight
+            ))
+        ).map((f) => `${f.family} ${f.status}`).join(" ") || "loaded"
       }`,
       `placeholder "${
         doc.getElementById("urlbar-input")?.getAttribute("placeholder") ?? ""

@@ -8,7 +8,6 @@
 import { assert, assertEquals } from "@std/assert";
 import {
   applyEarlyLayout,
-  FIRST_FONTS,
   FIRST_PAINT_DAY,
   FIRST_PAINT_NIGHT,
   firstPaintCss,
@@ -20,6 +19,7 @@ import {
 } from "../browser-features/chrome/common/hune-theme/early.ts";
 import { STARTUP_FRAMES_PREF } from "../browser-features/chrome/common/hune-theme/startup-frames.ts";
 import {
+  FIRST_FONTS,
   LEAVING_ATTR,
   SPACES_BUTTON,
   SPACES_LEAVING_ATTR,

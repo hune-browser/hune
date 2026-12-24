@@ -28,6 +28,7 @@ import {
 import { isResponsiveNotice } from "../browser-features/chrome/common/hune-theme/devtools.ts";
 import { holdsPointer } from "../browser-features/chrome/common/hune-theme/popups.ts";
 import {
+  askFirstFonts,
   fontsSettled,
   parseUrlbarWidth,
   placeUrlbar,
@@ -609,4 +610,15 @@ Deno.test("startup-frames: the field over Reload is an overlap, a folded button 
   // Not placed yet: the unplaced layout is not measured.
   const unplaced = frame({ boxes: boxes(8), attrs: "hune-theme=day" });
   assertEquals(overlaps([unplaced]).length, 0);
+});
+
+Deno.test("topbar: a window asks its bars' faces before it shows (#357)", () => {
+  const asked: string[] = [];
+  askFirstFonts({
+    load: (font) => Promise.resolve(void asked.push(font)),
+  });
+  assertEquals(asked, [
+    '300 1em "Red Hat Display"',
+    '500 1em "JetBrains Mono"',
+  ]);
 });

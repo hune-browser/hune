@@ -82,3 +82,9 @@ export const CAPSULE_ID = "hune-site-capsule";
 export const CAPSULE_ON = "filled";
 /** Sent on the window when the capsule fills or empties. */
 export const CAPSULE_EVENT = "hune-site-capsule";
+
+/** The faces of theme/frame.css the bars draw with: family, file, weight. */
+export const FIRST_FONTS = [
+  ["Red Hat Display", "RedHatDisplay.ttf", "300 900"],
+  ["JetBrains Mono", "JetBrainsMono-Medium.woff2", "500"],
+] as const;
