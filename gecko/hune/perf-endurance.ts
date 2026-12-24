@@ -19,7 +19,7 @@
 //   deno run -A hune/perf-endurance.ts --hune <Hune folder>
 //       [--exe firefox=<firefox.exe>] [--minutes 30] [--every 3]
 //       [--idle 10] [--tabs 10] [--warmup 3] [--quick] [--out <dir>]
-//       [--prefs <json or prefs .js file, for every browser>] [--only hune,firefox]
+//       [--prefs <json, a=1+b=true or prefs .js file, for every browser>] [--only hune,firefox]
 //       [--spaces off] [--also <json over --prefs>] [--drop-css <text||text>]
 //       [--without-sheets misc.css,folders.css]
 //
@@ -841,12 +841,34 @@ export function parsePrefsJs(
   return out;
 }
 
-/** --prefs: a JSON object, or a prefs file (.js) such as hune/prefs/hune.js. */
+/** "name=value+name=value": no quotes, so it survives the workflow's shell. */
+export function parsePrefList(
+  text: string,
+): Record<string, string | number | boolean> {
+  return Object.fromEntries(
+    text.split("+").filter(Boolean).map((p) => {
+      const at = p.indexOf("=");
+      if (at < 1) throw new Error(`"${p}" is not <pref>=<value>`);
+      const v = p.slice(at + 1);
+      return [
+        p.slice(0, at),
+        v === "true" || v === "false"
+          ? v === "true"
+          : /^-?\d+$/.test(v)
+          ? Number(v)
+          : v,
+      ];
+    }),
+  );
+}
+
+/** --prefs: a JSON object, a=1+b=true, or a prefs file (.js) such as hune/prefs/hune.js. */
 function prefsArg(
   value: string,
 ): Record<string, string | number | boolean> {
   if (!value) return {};
   if (value.trim().startsWith("{")) return JSON.parse(value);
+  if (value.includes("=")) return parsePrefList(value);
   return parsePrefsJs(Deno.readTextFileSync(value));
 }
 

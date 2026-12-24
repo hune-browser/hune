@@ -25,7 +25,7 @@ on:
         type: string
         default: ""
       hune_run_b:
-        description: "With endurance: a second Windows build run (id); a configuration with --build-b runs it instead, for a before/after on one runner"
+        description: "With endurance: a second Windows build run (id); a configuration with --build-b runs it instead, for a before/after on one runner. With measure: also measured, as 'before'"
         type: string
         default: ""
       mode:
@@ -46,7 +46,7 @@ on:
         type: string
         default: ""
       endurance_args:
-        description: "With endurance: more arguments of perf-endurance.ts (--only hune, --prefs hune/prefs/hune.js)"
+        description: "With endurance or measure: more arguments of perf-endurance.ts or measure.ts (--only hune, --prefs a=1+b=true, --variants x:a=1)"
         type: string
         default: ""
       rounds:
@@ -222,8 +222,10 @@ jobs:
   # Start-up and sleeping-tab memory, by process (issue #270): Hune and the
   # Firefox of its runtime, with no extension, with uBlock Origin and with
   # four common ones, a window drawn, one Gecko profile of a start per case.
-  # Dispatch with mode = measure; about 45 minutes with 3 rounds. Method and
-  # results: gecko/docs/light.md, "Start and sleeping tabs by process".
+  # Dispatch with mode = measure; about 45 minutes with 3 rounds. With
+  # endurance_args (--sets ublock --starts 0 --variants name:pref=value), those
+  # come first and win, and no start is profiled. Method and results:
+  # gecko/docs/light.md, "Start and sleeping tabs by process".
   measure:
     if: ${{ inputs.mode == 'measure' }}
     runs-on: windows-latest
@@ -235,6 +237,9 @@ jobs:
     env:
       HUNE_TAG: ${{ inputs.hune_tag || 'v1.0.0' }}
       ROUNDS: ${{ inputs.rounds || '3' }}
+      HUNE_RUN: ${{ inputs.hune_run }}
+      HUNE_RUN_B: ${{ inputs.hune_run_b }}
+      MEASURE_ARGS: ${{ inputs.endurance_args }}
       BENCH: C:\bench
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -257,8 +262,12 @@ jobs:
       - name: Get Hune and the Firefox of its runtime
         run: |
           New-Item -ItemType Directory -Force "$env:BENCH\dl\hune", "$env:BENCH\hune" | Out-Null
-          gh release download $env:HUNE_TAG -R ${{ github.repository }} -p '*portable.zip' -D "$env:BENCH\dl\hune"
-          $zip = Get-ChildItem "$env:BENCH\dl\hune\*portable.zip" | Select-Object -First 1
+          if ($env:HUNE_RUN) {
+            gh run download $env:HUNE_RUN -R ${{ github.repository }} -p '*portable*' -D "$env:BENCH\dl\hune"
+          } else {
+            gh release download $env:HUNE_TAG -R ${{ github.repository }} -p '*portable.zip' -D "$env:BENCH\dl\hune"
+          }
+          $zip = Get-ChildItem "$env:BENCH\dl\hune" -Recurse -File -Filter *portable*.zip | Select-Object -First 1
           Expand-Archive $zip.FullName "$env:BENCH\hune"
           $exe = Get-ChildItem "$env:BENCH\hune" -Recurse -Filter hune.exe | Select-Object -First 1
           if (-not $exe) { throw "hune.exe not in $($zip.Name)" }
@@ -270,9 +279,23 @@ jobs:
           if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Mozilla') { throw "Firefox installer signature: $($sig.Status)" }
           $p = Start-Process $setup -ArgumentList '/S', "/InstallDirectoryPath=$env:BENCH\firefox" -Wait -PassThru
           if ($p.ExitCode) { throw "Firefox installer exit $($p.ExitCode)" }
+          # Firefox's scheduled tasks (updates, default browser agent) run outside
+          # the measure's sandbox and load the machine.
+          Get-Service MozillaMaintenance -ErrorAction SilentlyContinue | Stop-Service -Force -ErrorAction SilentlyContinue
+          Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.TaskName -match 'Firefox' } | ForEach-Object { "disabled: $($_.TaskName)"; $_ | Disable-ScheduledTask -ErrorAction SilentlyContinue | Out-Null }
           "HUNE_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
           "FIREFOX_EXE=$env:BENCH\firefox\firefox.exe" >> $env:GITHUB_ENV
           "RUNTIME_VERSION=$v" >> $env:GITHUB_ENV
+
+      - name: Get the build before
+        if: ${{ inputs.hune_run_b != '' }}
+        run: |
+          gh run download $env:HUNE_RUN_B -R ${{ github.repository }} -p '*portable*' -D "$env:BENCH\dl\before"
+          $zip = Get-ChildItem "$env:BENCH\dl\before" -Recurse -File -Filter *portable*.zip | Select-Object -First 1
+          Expand-Archive $zip.FullName "$env:BENCH\before"
+          $exe = Get-ChildItem "$env:BENCH\before" -Recurse -Filter hune.exe | Select-Object -First 1
+          if (-not $exe) { throw "hune.exe not in $($zip.Name)" }
+          "BEFORE_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
 
       # Signed by addons.mozilla.org, checked by the browser when installed.
       - name: Get the extensions
@@ -285,13 +308,16 @@ jobs:
 
       - name: Measure
         run: |
-          deno run -A hune/measure.ts --exe "hune=$env:HUNE_EXE,firefox=$env:FIREFOX_EXE" --ext "ublock=$env:BENCH\xpi\ublock,four=$env:BENCH\xpi\four" --rounds $env:ROUNDS --starts 2 --counts 10 --headed --profile --out _dist/measure
+          $more = @($env:MEASURE_ARGS -split ' ' | Where-Object { $_ })
+          $prof = if ($more) { @() } else { @('--profile') }
+          $exes = "hune=$env:HUNE_EXE,firefox=$env:FIREFOX_EXE" + $(if ($env:BEFORE_EXE) { ",before=$env:BEFORE_EXE" } else { "" })
+          deno run -A hune/measure.ts @more --exe $exes --ext "ublock=$env:BENCH\xpi\ublock,four=$env:BENCH\xpi\four" --rounds $env:ROUNDS --starts 2 --counts 10 --headed @prof --out _dist/measure
           if ($LASTEXITCODE) { throw "measure.ts exit $LASTEXITCODE" }
 
       - name: Summary
         if: ${{ always() }}
         run: |
-          "## Start and sleeping tabs, Hune $env:HUNE_TAG and Firefox $env:RUNTIME_VERSION, GitHub Windows runner" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          "## Start and sleeping tabs, Hune $(if ($env:HUNE_RUN) { "run $env:HUNE_RUN" } else { $env:HUNE_TAG }) and Firefox $env:RUNTIME_VERSION, GitHub Windows runner $env:MEASURE_ARGS" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
           if (Test-Path _dist/measure/results.md) { Get-Content _dist/measure/results.md | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY }
 
       - uses: actions/upload-artifact@v7

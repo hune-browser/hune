@@ -929,6 +929,22 @@ export const RUNTIME_FIXES = [
     to,
   })),
   {
+    // The worker that guesses a page's language (translation offer) was only
+    // stopped after a text of 1.5 MB: once a page had been read it held about
+    // 20 MB of the main process for the whole session. It now always stops
+    // after its own 10 s without work; the next page starts it again in about
+    // 25 ms, off the main thread (issue #374).
+    file: path.join(
+      "moz-src",
+      "toolkit",
+      "components",
+      "translations",
+      "LanguageDetector.sys.mjs",
+    ),
+    from: "LARGE_STRING = 1.5 * 1024 * 1024;",
+    to: "LARGE_STRING = 0;",
+  },
+  {
     // The About dialog's backdrop, renamed in the package (BRANDING_DROPPED).
     file: path.join(
       "browser",
