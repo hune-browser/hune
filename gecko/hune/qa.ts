@@ -784,6 +784,7 @@ import {
   checkUrlbarTyped,
   checkZoomPillShown,
 } from "./qa-rc17urlbar.ts";
+import { checkUrlbarIcons } from "./qa-urlbar-icons.ts";
 import {
   checkRuleFieldGap,
   checkRuleHoverStatus,
@@ -1274,6 +1275,7 @@ async function main(): Promise<void> {
     await go("zoom-pan-select", (d, f) => checkZoomPanSelect(bin, d, f));
     await go("rc17-spacing", (d, f) => checkRc17Spacing(bin, d, f));
     await go("urlbar-typed", (d, f) => checkUrlbarTyped(bin, d, f));
+    await go("urlbar-icons", (d, f) => checkUrlbarIcons(bin, d, f));
     await go("fullscreen-keys", (d, f) => checkFullscreenKeys(bin, d, f));
     await go("zoom-pill-shown", (d, f) => checkZoomPillShown(bin, d, f));
     await go("icon-fade", (d, f) => checkIconFade(bin, d, f));
