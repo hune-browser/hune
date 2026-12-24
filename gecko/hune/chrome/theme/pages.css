@@ -27,7 +27,20 @@
   url-prefix("about:blocked"), url-prefix("about:certificate"),
   url-prefix("about:sync-log"), url-prefix("about:robots"),
   url-prefix("about:about"), url-prefix("about:processes"),
-  url-prefix("about:policies") {
+  url-prefix("about:policies"),
+  url-prefix("about:pdf"), url-prefix("about:translations"),
+  url-prefix("about:firefoxview"), url-prefix("about:keyboard"),
+  url-prefix("about:loginsimportreport"), url-prefix("about:studies"),
+  url-prefix("about:welcomeback"), url-prefix("about:restricted"),
+  url-prefix("about:buildconfig"), url-prefix("about:cache"),
+  url-prefix("about:compat"), url-prefix("about:crashes"),
+  url-prefix("about:debugging"), url-prefix("about:logging"),
+  url-prefix("about:memory"), url-prefix("about:networking"),
+  url-prefix("about:serviceworkers"), url-prefix("about:telemetry"),
+  url-prefix("about:third-party"), url-prefix("about:unloads"),
+  url-prefix("about:url-classifier"), url-prefix("about:webrtc"),
+  url-prefix("about:windows-messages"), url-prefix("about:glean"),
+  url-prefix("about:checkerboard"), url-prefix("about:fingerprintingprotection") {
   @font-face {
     font-family: "Red Hat Display";
     src: url("chrome://hune-fonts/content/RedHatDisplay.ttf") format("truetype");
@@ -48,7 +61,20 @@
   url-prefix("about:blocked"), url-prefix("about:certificate"),
   url-prefix("about:sync-log"), url-prefix("about:robots"),
   url-prefix("about:about"), url-prefix("about:processes"),
-  url-prefix("about:policies") {
+  url-prefix("about:policies"),
+  url-prefix("about:pdf"), url-prefix("about:translations"),
+  url-prefix("about:firefoxview"), url-prefix("about:keyboard"),
+  url-prefix("about:loginsimportreport"), url-prefix("about:studies"),
+  url-prefix("about:welcomeback"), url-prefix("about:restricted"),
+  url-prefix("about:buildconfig"), url-prefix("about:cache"),
+  url-prefix("about:compat"), url-prefix("about:crashes"),
+  url-prefix("about:debugging"), url-prefix("about:logging"),
+  url-prefix("about:memory"), url-prefix("about:networking"),
+  url-prefix("about:serviceworkers"), url-prefix("about:telemetry"),
+  url-prefix("about:third-party"), url-prefix("about:unloads"),
+  url-prefix("about:url-classifier"), url-prefix("about:webrtc"),
+  url-prefix("about:windows-messages"), url-prefix("about:glean"),
+  url-prefix("about:checkerboard"), url-prefix("about:fingerprintingprotection") {
 
   @media not (forced-colors: active) {
     :root {
@@ -69,6 +95,7 @@
       --table-row-background-color: light-dark(#FBF6EE, #0E0C11) !important;
       --table-row-background-color-alternate: light-dark(#F6EDE0, #15121A) !important;
       --background-color-list-item-hover: light-dark(#F3E7D6, #221E29) !important;
+      --background-color-information: light-dark(#F3E7D6, #2A2530) !important;
       --border-radius-small: 8px !important;
       --border-radius-medium: 12px !important;
       --border-radius-large: 16px !important;
@@ -95,6 +122,17 @@
 
     #about-config-search {
       border-radius: 12px !important;
+    }
+  }
+}
+
+/* Firefox View names its own backgrounds (a grey night). */
+@-moz-document url-prefix("about:firefoxview") {
+  @media not (forced-colors: active) {
+    :root {
+      --newtab-background-color: light-dark(#FBF6EE, #0E0C11) !important;
+      --newtab-background-color-secondary: light-dark(#FFFCF7, #1A1720) !important;
+      --fxview-background-color-secondary: light-dark(#FFFCF7, #1A1720) !important;
     }
   }
 }

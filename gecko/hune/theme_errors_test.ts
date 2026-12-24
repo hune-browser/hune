@@ -37,6 +37,24 @@ Deno.test("errors: pages.css covers the crashed tab and the last about: pages", 
   }
 });
 
+Deno.test("built-in pages (#412): every page a user can meet has Hune's colours", () => {
+  const css = read("pages.css");
+  for (
+    const page of [
+      "about:pdf",
+      "about:translations",
+      "about:firefoxview",
+      "about:keyboard",
+      "about:loginsimportreport",
+      "about:studies",
+      "about:welcomeback",
+      "about:restricted",
+    ]
+  ) {
+    assert(css.split(`url-prefix("${page}")`).length - 1 >= 2, page);
+  }
+});
+
 // Firefox's look as Hune 1.0.3 shows it, written by hand: the block in the
 // middle of the page, Hune's mark not drawn (a data: mask the page's policy
 // refuses), the retry button on the right.
