@@ -2333,7 +2333,7 @@ export interface Rect {
  * The part of the screen that is the Hune window (menus open inside it),
  * never the whole desktop: the rectangle is clamped to the screen.
  */
-function osScreenshot(file: string, r: Rect): Promise<boolean> {
+export function osScreenshot(file: string, r: Rect): Promise<boolean> {
   const script = `
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing
     $v = [System.Windows.Forms.SystemInformation]::VirtualScreen
