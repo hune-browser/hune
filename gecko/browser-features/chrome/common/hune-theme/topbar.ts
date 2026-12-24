@@ -16,6 +16,7 @@ import {
   READY_MAX_MS,
 } from "./types.ts";
 import type { Span, UrlbarPlace } from "./types.ts";
+import { LAUNCHER_ATTR } from "../hune-launcher/types.ts";
 
 export const PLACED_ATTR = "hune-urlbar-placed";
 /** The address is in the sidebar and the sidebar rises beside the bookmarks bar. */
@@ -281,6 +282,81 @@ function domainLabel(doc: Document): () => void {
   };
 }
 
+type RestBar = {
+  inputField?: HTMLInputElement;
+  value: string;
+  setURI?(): void;
+  view?: { isResultMenuOpen?(): boolean };
+};
+
+/**
+ * #410: the label above covers the field's text at rest, so a text typed
+ * there and not validated was unseen while Firefox kept the page's shield,
+ * icon and tools away. Out of the field, the field takes the page's state
+ * again; the typed text stays on the tab (gBrowser.userTypedValue) and
+ * comes back with the focus, or with Firefox's own SetURI once focused.
+ * Returns the function that stops it.
+ */
+export function restAddress(doc: Document): () => void {
+  const win = doc.defaultView as unknown as Window & {
+    gURLBar?: RestBar;
+    gBrowser?: { userTypedValue: string | null };
+  };
+  let writing = false;
+  let timer = 0;
+  const covered = () =>
+    doc.documentElement!.hasAttribute("hune-urlbar-domain") &&
+    !doc.documentElement!.hasAttribute(LAUNCHER_ATTR);
+  /** Firefox writes the field again from the tab's state. */
+  const write = () => {
+    writing = true;
+    try {
+      win.gURLBar?.setURI?.();
+    } finally {
+      writing = false;
+    }
+  };
+  const rest = () => {
+    const bar = win.gURLBar;
+    const browser = win.gBrowser;
+    const typed = browser?.userTypedValue;
+    if (!bar || !browser || typed === null || typed === undefined) return;
+    // Still the focused element: another window or a result's menu has the
+    // focus for a moment, and the field is still being edited.
+    if (!covered() || doc.activeElement === bar.inputField) return;
+    if (bar.view?.isResultMenuOpen?.()) return;
+    browser.userTypedValue = null;
+    try {
+      write();
+    } finally {
+      browser.userTypedValue = typed;
+    }
+  };
+  const later = () => {
+    if (writing) return;
+    win.clearTimeout(timer);
+    timer = win.setTimeout(rest, 0);
+  };
+  const onBlur = (e: Event) => {
+    if (e.target === win.gURLBar?.inputField) later();
+  };
+  const onFocus = (e: Event) => {
+    const bar = win.gURLBar;
+    if (e.target !== bar?.inputField || !covered()) return;
+    const typed = win.gBrowser?.userTypedValue;
+    if (typed !== null && typed !== undefined && bar!.value !== typed) write();
+  };
+  doc.addEventListener("blur", onBlur, true);
+  doc.addEventListener("focus", onFocus, true);
+  win.addEventListener("SetURI", later, true);
+  return () => {
+    win.clearTimeout(timer);
+    doc.removeEventListener("blur", onBlur, true);
+    doc.removeEventListener("focus", onFocus, true);
+    win.removeEventListener("SetURI", later, true);
+  };
+}
+
 /** Starts placing the field; returns the function that stops it. */
 export function alignTopBar(doc: Document): () => void {
   const win = doc.defaultView as Window;
@@ -290,6 +366,7 @@ export function alignTopBar(doc: Document): () => void {
   let frame = 0;
   const stopMenu = layoutMenuOnRightClick(doc);
   const stopDomain = domainLabel(doc);
+  const stopRest = restAddress(doc);
 
   const measure = () => {
     const container = doc.getElementById("urlbar-container") as
@@ -577,6 +654,7 @@ export function alignTopBar(doc: Document): () => void {
   return () => {
     stopMenu();
     stopDomain();
+    stopRest();
     for (const p of [URLBAR_ALIGN_PREF, URLBAR_WIDTH_PREF]) {
       Services.prefs.removeObserver(p, prefObserver);
     }
