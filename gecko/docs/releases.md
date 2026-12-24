@@ -59,6 +59,13 @@ Windows workflow.
   value on `.html` or `http` themselves, no UserChoice. The taskbar id
   `FlukxStudio.Hune` is written to `Software\Mozilla\Hune\TaskBarIDs`
   (read by `hune.exe` for its install folder) and set on the shortcut.
+- **Document icons after an in-app update** (#153). Only the installer writes
+  the registry, and before 1.0.4 it gave PDF and HTML files `hune.exe,0`. At
+  each launch `HuneDefaultBrowser.fixFileIcons` replaces that exact value by
+  `hune-html.ico` and `hune-pdf.ico` and tells Windows (`SHChangeNotify`),
+  for a per-user install only: nothing is written for an install for all
+  users (running its installer again does it), and an icon the user picked
+  stays. No new key, so the uninstaller removes the same ones.
 - **"Make default" in Hune** (welcome, settings) opens Settings > Default
   apps on Hune's entry (`ms-settings:defaultapps?registeredAppUser=Hune`,
   `HuneDefaultBrowser.sys.mjs`) when this `hune.exe` is the registered
@@ -196,7 +203,8 @@ unpack, swap) is one `[hune-update]` line in the browser console and shows
 nothing in the window, except a failure after the update card showed,
 which turns it into "Update stopped". `hune.update.enabled` = `false` turns off
 the check at launch; "Check" in Settings still asks and offers the release,
-downloaded only after "Download and update".
+downloaded only after "Download and update"; once accepted, the next launches
+finish it (`docs/auto-update.md`, "Off switch").
 Windows only for now; on Linux the updater only says so in the console.
 
 The release workflow fails if the tag's version differs from
