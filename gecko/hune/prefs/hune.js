@@ -654,3 +654,25 @@ pref("ui.textHighlightBackground", "#F3D2BC");
 pref("ui.textHighlightForeground", "#2B2118");
 pref("ui.textSelectAttentionBackground", "#E0763A");
 pref("ui.textSelectAttentionForeground", "#FFFFFF");
+
+// ---------------------------------------------------------------------------
+// Hune's blocker (#407, docs/blocker.md)
+// ---------------------------------------------------------------------------
+// Ads and trackers blocked by Hune itself, without an extension
+// (HuneBlocker.sys.mjs); Settings > Privacy & security turns it off.
+pref("hune.blocker.enabled", true);
+// The compiled lists in use (0: none yet), and starts that ended before
+// they were in place: after two, they are made again.
+pref("hune.blocker.build", 0);
+pref("hune.blocker.tries", 0);
+// uBlock Origin was on when last seen: Hune then only guards the start.
+pref("hune.blocker.ublock", false);
+// The user ticked uBlock Origin's own "Suspend network activity": kept.
+pref("hune.blocker.ublockHolds", false);
+// "|" separated list addresses instead of the built-in ones (tests).
+pref("hune.blocker.sources", "");
+// Gecko's request classifier, used by the blocker, must stay its own: no
+// copy of the tracking protection prefs over it, and Firefox's tracking
+// protection goes on beside it (both are on in Nightly only).
+pref("privacy.trackingprotection.content.mirror.mode", 0);
+pref("privacy.trackingprotection.urlclassifier.disable_for_channel_classifier", false);
