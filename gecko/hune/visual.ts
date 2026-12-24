@@ -10,7 +10,7 @@
 //   deno run -A hune/visual.ts --merge <run folder>... --out <folder>
 //       [--baseline <folder>] [--fail-on-change]
 //
-// --merge joins runs made on separate machines (one per theme and scale, in
+// --merge joins runs made on separate machines (two per theme and scale, in
 // parallel on the CI) into one visual.json and one visual-report.html.
 //
 // Each screen is a full window capture (the interface and the page), taken
@@ -41,6 +41,7 @@ import { sessionKit } from "./qa.ts";
 import { endGuard, startGuard } from "./qa-sandbox.ts";
 import { diffPngs, encodePng, MIN_CHANGED_PIXELS } from "./visual-diff.ts";
 import { releaseNotesFromTag } from "./release.ts";
+import { retryLoad } from "./qa-core.ts";
 
 const { start, quit, poll, sleep, openTab, closeOtherTabs, consoleErrors } =
   sessionKit;
@@ -594,6 +595,33 @@ const setPref = (c: Ctx, name: string, value: string | number | boolean) =>
 const clearPref = (c: Ctx, name: string) =>
   c.chrome("Services.prefs.clearUserPref(arguments[0]);", [name]);
 
+/** An error page is drawn when its block is there. */
+const ERROR_BLOCK =
+  "#errorPageContainer, net-error-card, .felt-privacy-container";
+const ERROR_DRAWN = `return !!document.querySelector("${ERROR_BLOCK}");`;
+
+/**
+ * The load of a page that starts a content process sometimes never commits
+ * (#49, #320): the tab keeps a blank document for ever. One more load, said
+ * in the log; the screen's expectation still judges the result.
+ */
+async function loadAgainIfBlank(
+  c: Ctx,
+  id: string,
+  url: string,
+  ready: string,
+): Promise<void> {
+  await c.m.setContext("content");
+  if (!await c.m.executeScript(ready).catch(() => false)) {
+    const state = await retryLoad(c.m, url);
+    console.log(
+      `[visual] ${id}: not drawn, loaded once more: ${JSON.stringify(state)}`,
+    );
+    await poll(() => c.m.executeScript(ready), Boolean, 25);
+  }
+  await c.m.setContext("chrome");
+}
+
 function pageScreen(
   id: string,
   title: string,
@@ -610,6 +638,7 @@ function pageScreen(
     async prep(c) {
       await before?.(c);
       await c.open(url, ready);
+      if (expect?.errorPage) await loadAgainIfBlank(c, id, url, ready);
     },
   };
 }
@@ -1313,23 +1342,17 @@ export const SCREENS: Screen[] = [
     "error-cert",
     "Error page, certificate",
     "about:certerror?e=nssBadCert&u=https%3A//expired.example.org/&c=UTF-8&d=%20",
-    DRAWN,
+    ERROR_DRAWN,
     undefined,
-    {
-      errorPage: true,
-      selector: "#errorPageContainer, net-error-card, .felt-privacy-container",
-    },
+    { errorPage: true, selector: ERROR_BLOCK },
   ),
   pageScreen(
     "error-network",
     "Error page, network",
     "about:neterror?e=dnsNotFound&u=https%3A//no-such-host.invalid/&c=UTF-8&d=%20",
-    DRAWN,
+    ERROR_DRAWN,
     undefined,
-    {
-      errorPage: true,
-      selector: "#errorPageContainer, net-error-card, .felt-privacy-container",
-    },
+    { errorPage: true, selector: ERROR_BLOCK },
   ),
   pageScreen(
     "passwords",
@@ -2672,6 +2695,13 @@ async function runSession(
     // The runner's own default browser is not a planted one: Zen is named
     // the default, so the import lists show its outline and Default tag.
     await setPref(c, "hune.import.defaultBrowser", "zen");
+    // The window screens alone (a CI shard) show the same history and
+    // bookmarks as after the pages screens.
+    if (groups.includes("window") && !groups.includes("pages")) {
+      await seedLibrary(c).catch((e) =>
+        console.log(`[visual] library not seeded: ${e}`)
+      );
+    }
     await closeOverlays(c);
   };
   // After a Marionette read timeout the client answers out of step for the

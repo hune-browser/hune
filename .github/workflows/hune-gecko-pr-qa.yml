@@ -30,12 +30,18 @@ permissions:
 jobs:
   full:
     if: ${{ github.event.label.name == 'qa:full' && !github.event.pull_request.draft }}
+    permissions:
+      actions: read
+      contents: read
     uses: ./.github/workflows/hune-gecko-test.yml
     with:
       visual: true
 
   smoke:
     if: ${{ github.event.label.name == 'qa:smoke' && !github.event.pull_request.draft }}
+    permissions:
+      actions: read
+      contents: read
     uses: ./.github/workflows/hune-gecko-test.yml
     with:
       visual: false

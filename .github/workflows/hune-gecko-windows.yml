@@ -31,7 +31,7 @@ on:
         type: boolean
         default: false
       visual:
-        description: "With test: run the visual bench (4 more runners, about 9 minutes)"
+        description: "With test: run the visual bench (8 more runners)"
         type: boolean
         default: false
       lang:
@@ -78,6 +78,9 @@ jobs:
   # workflows that exist on the default branch.
   test:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.test }}
+    permissions:
+      actions: read
+      contents: read
     uses: ./.github/workflows/hune-gecko-test.yml
     with:
       network_seconds: "120"

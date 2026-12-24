@@ -46,6 +46,7 @@ Day-to-day commands: `dev-loop.md`.
 | The cheap gate runs on every push to any branch that touches `gecko/` or `.github/` | `hune-gecko-checks.yml`: the code health gate, check.ts and host tests on Windows and Linux, actionlint (about 4 min) |
 | A change never adds an import cycle, a pref without a default or a reason, a pref defined twice, a stale doc path, a Floorp change outside TOUCHED.md, or a host test check.ts never runs | `deno task health:gate` in the checks job, against `hune/health-baseline.json` (below) |
 | Every pull request says what it touches and which checks cover it | `pr-map.yml`: one comment, updated on each push |
+| `check.ts` runs once per commit on Windows: the package run and the on-demand pass wait for "checks (windows)" of the commit and run it only when that run did not finish | job `checks-gate` in `hune-gecko-windows.yml` and `hune-gecko-test.yml`, checked by `workflows_test.ts` |
 | A newer run on the same branch cancels the older one | `concurrency` in checks, Windows portable, Windows test |
 | A format, lint or type error stops a Windows test run in its first minutes | build job, "Format, lint and types first" (`check.ts --only format,lint,types`) |
 | Every workflow parses and holds together | `hune/workflows_test.ts` (in check.ts): YAML parse, `": "` or `" #"` in a plain `run:` line, a job reading an artifact's folder it never downloads, `needs` unknown or in a cycle, outputs read from a job or step that does not set them, unsafe caches, the triggers above |
@@ -244,7 +245,8 @@ which `check.ts` 2.4 min); a Windows portable 7 to 10 min.
 | Format, lint and types first in the build job | a run with such an error is red in about 2 minutes instead of 10 to 14 |
 | Visual bench only when asked (dispatch default `false`; the nightly and `qa:full` ask) | 4 Windows runners and about 9 minutes less per ordinary run |
 | No Windows run on pushes to feature branches (portable, bench) | fewer queued runners: GitHub gives 20 Windows runners to the whole repository |
-| `check.ts` once per commit on Windows (#263): the package run waits for "checks (windows)" of the same commit instead of running it again; it runs it itself only if no such run finished | Windows package run: `check.ts` (190 s) off its 593 s |
+| `check.ts` once per commit on Windows (#263): the package run and the on-demand pass wait for "checks (windows)" of the same commit instead of running it again; they run it themselves only if no such run finished | Windows package run: `check.ts` (190 s) off its 593 s; on-demand pass: one Windows job of about 4 min less |
+| Visual bench in 8 shards instead of 4: per theme and scale, the window screens on one runner, the pages and popups on another | 4 more Windows runners when the bench is asked; see "Results" |
 | A docs-only pull request gets the two required checks (`hune-gecko-checks-docs.yml`) | no more merge without a required check (#257) |
 
 Measured durations after: see "Results".

@@ -533,3 +533,20 @@ Deno.test("workflows: check.ts runs once per commit on Windows", () => {
   assert(!JSON.stringify(w.jobs["checks-gate"]).includes("continue-on-error"));
   assertEquals(w.jobs["checks-gate"].permissions.actions, "read");
 });
+
+Deno.test("workflows: the test pass runs check.ts only when the checks run did not (#263)", () => {
+  const test = byFile("hune-gecko-test.yml").doc.jobs;
+  const windows = byFile("hune-gecko-windows.yml").doc.jobs;
+  assertEquals(test.check.needs, "checks-gate");
+  assert(String(test.check.if).includes("covered"));
+  // One gate, the same steps in both workflows.
+  assertEquals(test["checks-gate"].steps, windows["checks-gate"].steps);
+  assert(test["qa-merge"].needs.includes("checks-gate"));
+  // A called workflow cannot read more than its caller grants.
+  for (const w of workflows) {
+    for (const job of Object.values(w.doc.jobs) as Y[]) {
+      if (job.uses !== "./.github/workflows/hune-gecko-test.yml") continue;
+      assertEquals(job.permissions?.actions, "read", w.file);
+    }
+  }
+});

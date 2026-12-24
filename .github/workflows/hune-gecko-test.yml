@@ -8,7 +8,8 @@
 #                 runners as the chosen checks need, at most 8) and uploads
 #                 the installer first.
 #   check         check.ts (format, lint, types, unit tests) on Windows, in
-#                 parallel with the build; its result joins the report.
+#                 parallel with the build, only when "Hune Gecko: checks"
+#                 did not finish on this commit (job checks-gate).
 #   test          (needs build) installer, HKCU, session, update steps, each
 #                 a result in gecko/_dist/hune-qa (hune/qa.ts step).
 #   qa            (needs build) the QA checks of hune/qa.ts in parallel
@@ -20,8 +21,8 @@
 #                 qa-report.json (artifact hune-qa), writes the job summary
 #                 (failures, flaky checks, slowest) and fails when a check
 #                 failed.
-#   visual        (needs build) the visual bench as 4 parallel shards, one
-#                 per theme and scale (hune/visual.ts --themes --scales).
+#   visual        (needs build) the visual bench as 8 parallel shards, two
+#                 per theme and scale (hune/visual.ts --themes --scales --only).
 #   visual-merge  (needs visual) joins the shards into one `visual`
 #                 artifact (visual.ts --merge): one report, every screen.
 #
@@ -56,7 +57,7 @@ on:
         type: boolean
         default: false
       visual:
-        description: "Run the visual bench (4 parallel shards, then one merged visual artifact)"
+        description: "Run the visual bench (8 parallel shards, then one merged visual artifact)"
         type: boolean
         default: false
       lang:
@@ -333,9 +334,56 @@ jobs:
           path: ${{ env.DENO_DIR }}
           key: ${{ steps.deno-cache.outputs.cache-primary-key }}
 
+  # check.ts runs once per commit on Windows (#263): the same gate as
+  # hune-gecko-windows.yml. `check` below runs it only when no run of "Hune
+  # Gecko: checks" finished on this commit.
+  checks-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      covered: ${{ steps.wait.outputs.covered }}
+    steps:
+      - name: Wait for the "checks (windows)" job of this commit (push run)
+        id: wait
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          deadline=$((SECONDS + 900))
+          while :; do
+            # The push run of the checks workflow itself, not a twin of it.
+            run_id="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/hune-gecko-checks.yml/runs?head_sha=$GITHUB_SHA&event=push" \
+              --jq '[.workflow_runs[]] | sort_by(.id) | (last // {}) | .id // empty')"
+            row=""
+            if [ -n "$run_id" ]; then
+              row="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?per_page=100" \
+                --jq '[.jobs[] | select(.name == "checks (windows)")] | (last // empty) | [.status, (.conclusion // "-")] | @tsv')"
+            fi
+            echo "checks (windows): ${row:-none yet}"
+            case "$row" in
+              completed*success)
+                echo "covered=true" >> "$GITHUB_OUTPUT"
+                exit 0 ;;
+              completed*failure | completed*timed_out)
+                echo "::error::checks (windows) failed on $GITHUB_SHA: see Hune Gecko: checks."
+                exit 1 ;;
+              completed*)
+                break ;;
+            esac
+            if [ -z "$row" ] && [ "$SECONDS" -gt 150 ]; then break; fi
+            if [ "$SECONDS" -gt "$deadline" ]; then break; fi
+            sleep 10
+          done
+          echo "::notice::No finished checks (windows) on this commit: check.ts runs in this workflow."
+          echo "covered=false" >> "$GITHUB_OUTPUT"
+
   # check.ts on Windows (the primary platform), next to the build instead
   # of before the test job's steps: about two minutes off a short run.
   check:
+    needs: checks-gate
+    if: ${{ needs.checks-gate.outputs.covered != 'true' }}
     runs-on: windows-latest
     timeout-minutes: 30
     defaults:
@@ -689,7 +737,7 @@ jobs:
   # Linux: it only reads JSON files (a Windows runner spent a minute and a
   # half restoring Deno's cache for nine seconds of work).
   qa-merge:
-    needs: [check, test, qa]
+    needs: [checks-gate, check, test, qa]
     if: ${{ !cancelled() && needs.qa.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -780,7 +828,7 @@ jobs:
           path: ${{ env.DENO_DIR }}
           key: ${{ steps.deno-cache.outputs.cache-primary-key }}
 
-  # The visual bench in 4 parallel shards (one per theme and scale); run
+  # The visual bench in 8 parallel shards (two per theme and scale); run
   # serially it took 26 minutes. Each shard installs the build and captures
   # its screens; visual-merge joins them. Never fails the pass: look at the
   # report.
@@ -794,6 +842,9 @@ jobs:
       matrix:
         theme: [day, night]
         scale: [1, 2]
+        # The window screens alone, the pages and popups together: about
+        # the same time each (popups exist at 1x only).
+        only: ["window", "pages,popups"]
     defaults:
       run:
         shell: bash
@@ -857,7 +908,7 @@ jobs:
       # Menus and panels are captured from the screen of the runner.
       - name: Visual bench (${{ matrix.theme }} ${{ matrix.scale }}x)
         continue-on-error: true
-        run: deno run -A hune/visual.ts --bin "${{ steps.install.outputs.dir }}" --out _dist/hune-visual --themes ${{ matrix.theme }} --scales ${{ matrix.scale }} --lang ${{ inputs.lang }}
+        run: deno run -A hune/visual.ts --bin "${{ steps.install.outputs.dir }}" --out _dist/hune-visual --themes ${{ matrix.theme }} --scales ${{ matrix.scale }} --only ${{ matrix.only }} --lang ${{ inputs.lang }}
 
       - name: Who wrote into the real browser folders (diagnostic)
         if: ${{ always() }}
@@ -868,7 +919,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
-          name: visual-shard-${{ matrix.theme }}-${{ matrix.scale }}x
+          name: visual-shard-${{ matrix.theme }}-${{ matrix.scale }}x-${{ strategy.job-index }}
           path: gecko/_dist/hune-visual
           retention-days: 1
           if-no-files-found: warn
