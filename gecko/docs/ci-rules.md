@@ -279,6 +279,17 @@ and check jobs gain the type check and module downloads. A cache is saved
 once per `deno.lock` and job; a branch with main's `deno.lock` restores
 main's cache and saves nothing.
 
+### `check.ts` once and the visual bench in 8 shards (24 December 2026)
+
+Before: 9 green Windows test runs with the bench in 4 shards. After: the two
+runs of the change (51492153187, 51494220765).
+
+| | Before (median) | After |
+| --- | --- | --- |
+| Longest visual shard (the bench's wall-clock time) | 576 s | 401 s, 391 s |
+| Windows `check` job of the test pass | 229 s | skipped (`checks-gate` on Linux: 273 s when the checks run was still going, 5 s when it had finished) |
+| Captures, errors | | 506, none, in both runs |
+
 ## Workflow audit (16 December 2026)
 
 Every file of `.github/workflows/` on `main` (17): what starts it, its last
@@ -378,16 +389,14 @@ run: runs of one ref cancel each other (a first dispatch of the second run,
 | `logo-plates` | 24 | 100 % | [49920532070](https://github.com/hune-browser/hune/actions/runs/49920532070) |
 | `import-extensions` | 24 | 100 % | [49920532070](https://github.com/hune-browser/hune/actions/runs/49920532070) |
 | `rc18-fades` | 20 | 83 % (4 failures: r0.1, r3.1, r4.1, r7.1) | [49923636912](https://github.com/hune-browser/hune/actions/runs/49923636912) |
-| `urlbar-typed` | not measured here | 5 of 5 copies green after the fix of #198 (PR #199, `repeat=5`, one run per copy) | [49908144897](https://github.com/hune-browser/hune/actions/runs/49908144897) |
+| `urlbar-typed` | 24 | 100 % (24 December 2026) | [51489633809](https://github.com/hune-browser/hune/actions/runs/51489633809) |
 
 Before the fixes, from the issue: `onboarding-spaces` 23 of 24,
 `engines-brands` 21 of 24. Both are now 24 of 24: the welcome-tab fix
 holds, with the same inputs.
 
-- `urlbar-typed`: #198 is fixed (PR #199, green measure above). It was not
-  re-run with 24 copies in this pass: the run budget of the issue (4 runs)
-  went to the other six checks. Run `-f qa_only=urlbar-typed -f repeat=8
-  -f times=3 -f retry=false` to complete the row.
+- `urlbar-typed` was measured on 24 December 2026 with the same inputs, after
+  the fix of #198 (PR #199): no failure left.
 - `rc18-fades` stays open as #167 (4 flakes in 20 earlier, 4 in 24 now). The
   cause found there: gaps of more than 100 ms in the frame-by-frame
   sampling of `qa-rc18.ts` (lines 730 to 823). The fix is planned after
