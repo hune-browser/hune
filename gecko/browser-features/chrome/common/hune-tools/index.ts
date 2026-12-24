@@ -1017,11 +1017,26 @@ export default class HuneTools extends NoraComponentBase {
           Math.round(urlbar.getBoundingClientRect().width)
         }px`;
       } else body.style.removeProperty("width");
+      // Never anchored on #urlbar itself: the engine puts [open] on a
+      // popup's anchor, and on the field that attribute opens the address
+      // suggestions (#370). Its input row stands in, with the offsets that
+      // keep the panel where it was.
+      const row = urlbar?.querySelector(".urlbar-input-container");
+      let anchor: Element = button;
+      let x = 0;
+      let y = narrow ? 6 : 8;
+      if (!inCapsule() && urlbar && row) {
+        const outer = urlbar.getBoundingClientRect();
+        const inner = row.getBoundingClientRect();
+        anchor = row;
+        x = narrow ? outer.left - inner.left : outer.right - inner.right;
+        y += outer.bottom - inner.bottom;
+      }
       panel.openPopup(
-        inCapsule() ? button : urlbar ?? button,
+        anchor,
         narrow ? "after_start" : "after_end",
-        0,
-        narrow ? 6 : 8,
+        x,
+        y,
         false,
         false,
         e,
