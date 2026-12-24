@@ -1855,12 +1855,31 @@
     const list = document.createElement("ul");
     list.className = "backups";
     list.setAttribute("aria-label", t("Backup of tabs and spaces"));
-    box.append(auto, bar, list);
-
-    const when = new Intl.DateTimeFormat(globalThis.HuneI18n?.lang ?? "en", {
-      dateStyle: "medium",
-      timeStyle: "short",
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "btn sm backup-more";
+    more.textContent = t("Show more");
+    more.hidden = true;
+    let all = false;
+    more.addEventListener("click", () => {
+      all = true;
+      draw();
     });
+    box.append(auto, bar, list, more);
+
+    const lang = globalThis.HuneI18n?.lang ?? "en";
+    const clock = new Intl.DateTimeFormat(lang, { timeStyle: "short" });
+    const near = new Intl.RelativeTimeFormat(lang, { numeric: "auto" });
+    const far = new Intl.DateTimeFormat(lang, {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+    });
+    const dayName = (at) => {
+      const offset = core.dayOffset(at, Date.now());
+      const name = offset === 0 || offset === -1 ? near.format(offset, "day") : far.format(at);
+      return name.charAt(0).toLocaleUpperCase(lang) + name.slice(1);
+    };
     const KIND = {
       auto: "Automatic",
       manual: "Saved by you",
@@ -1883,6 +1902,7 @@
     async function draw() {
       const r = await api.list();
       list.replaceChildren();
+      more.hidden = true;
       if (!r.ok) {
         fail(r.error);
         return;
@@ -1894,59 +1914,69 @@
         list.append(li);
         return;
       }
-      for (const b of r.data) {
-        const li = document.createElement("li");
-        const text = document.createElement("span");
-        text.className = "backup-text";
-        const date = document.createElement("strong");
-        date.textContent = when.format(b.capturedAt);
-        const meta = document.createElement("span");
-        meta.className = "hint";
-        meta.textContent = `${t(KIND[b.kind])} · ${counts(b)}`;
-        text.append(date, meta);
-
-        const restore = document.createElement("button");
-        restore.className = "btn sm";
-        restore.textContent = t("Restore");
-        let armed = null;
-        restore.addEventListener("click", async () => {
-          if (!armed) {
-            restore.textContent = t("Click again to confirm");
-            status.textContent = t("Your open tabs are saved first, then replaced by this copy.");
-            armed = setTimeout(() => {
-              armed = null;
-              restore.textContent = t("Restore");
-            }, 5000);
-            return;
-          }
-          clearTimeout(armed);
-          armed = null;
-          restore.disabled = true;
-          const done = await api.restore(b.fileName);
-          restore.disabled = false;
-          restore.textContent = t("Restore");
-          if (!done.ok) return fail(done.error);
-          status.textContent = done.data.skipped
-            ? t("Restored. {n} tabs could not be reopened.").replace("{n}", done.data.skipped)
-            : t("Restored.");
-          draw();
-        });
-
-        const del = document.createElement("button");
-        del.className = "remove";
-        del.type = "button";
-        del.textContent = "×";
-        del.title = t("Delete");
-        del.setAttribute("aria-label", `${t("Delete")} ${date.textContent}`);
-        del.addEventListener("click", async () => {
-          const done = await api.remove(b.fileName);
-          if (!done.ok) return fail(done.error);
-          status.textContent = "";
-          draw();
-        });
-        li.append(text, restore, del);
-        list.append(li);
+      more.hidden = all || r.data.length <= core.BACKUP_ROWS;
+      const rows = all ? r.data.length : core.BACKUP_ROWS;
+      for (const day of core.backupDays(r.data, rows)) {
+        const head = document.createElement("li");
+        head.className = "backup-day";
+        head.textContent = dayName(day.at);
+        list.append(head);
+        for (const b of day.items) row(b, head.textContent);
       }
+    }
+
+    function row(b, day) {
+      const li = document.createElement("li");
+      const text = document.createElement("span");
+      text.className = "backup-text";
+      const date = document.createElement("strong");
+      date.textContent = clock.format(b.capturedAt);
+      const meta = document.createElement("span");
+      meta.className = "hint";
+      meta.textContent = `${t(KIND[b.kind])} · ${counts(b)}`;
+      text.append(date, meta);
+
+      const restore = document.createElement("button");
+      restore.className = "btn sm";
+      restore.textContent = t("Restore");
+      let armed = null;
+      restore.addEventListener("click", async () => {
+        if (!armed) {
+          restore.textContent = t("Click again to confirm");
+          status.textContent = t("Your open tabs are saved first, then replaced by this copy.");
+          armed = setTimeout(() => {
+            armed = null;
+            restore.textContent = t("Restore");
+          }, 5000);
+          return;
+        }
+        clearTimeout(armed);
+        armed = null;
+        restore.disabled = true;
+        const done = await api.restore(b.fileName);
+        restore.disabled = false;
+        restore.textContent = t("Restore");
+        if (!done.ok) return fail(done.error);
+        status.textContent = done.data.skipped
+          ? t("Restored. {n} tabs could not be reopened.").replace("{n}", done.data.skipped)
+          : t("Restored.");
+        draw();
+      });
+
+      const del = document.createElement("button");
+      del.className = "remove";
+      del.type = "button";
+      del.textContent = "×";
+      del.title = t("Delete");
+      del.setAttribute("aria-label", `${t("Delete")} ${day} ${date.textContent}`);
+      del.addEventListener("click", async () => {
+        const done = await api.remove(b.fileName);
+        if (!done.ok) return fail(done.error);
+        status.textContent = "";
+        draw();
+      });
+      li.append(text, restore, del);
+      list.append(li);
     }
 
     now.addEventListener("click", async () => {

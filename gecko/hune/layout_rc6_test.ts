@@ -61,6 +61,7 @@ import {
   leavers,
   overlaps,
   recoloured,
+  strayGrounds,
   unfinished,
 } from "./qa-startframes.ts";
 import { captionCombos } from "./qa-chrome.ts";
@@ -533,6 +534,28 @@ Deno.test("startup-frames: a button that shows, then leaves, is caught (#372)", 
   assertEquals(leavers([hidden, early, { ...early, t: 700 }, settled]), [
     "spaces 400-700 ms",
   ]);
+});
+
+Deno.test("startup-frames: a colour that is not Hune's under the page is caught, before and after the theme (#372)", () => {
+  const early = {
+    t: 100,
+    attrs: "hune-early-layout",
+    frameColour: "rgb(241, 228, 209)",
+    pageColour: "rgb(241, 228, 209)",
+  };
+  const settled = { t: 900, pageColour: "rgb(251, 246, 238)" };
+  assertEquals(strayGrounds([frame(early), frame(settled)], "day"), []);
+  const grey = { ...early, t: 200, pageColour: "rgb(249, 249, 251)" };
+  assertEquals(
+    strayGrounds([frame(early), frame(grey), frame(settled)], "day"),
+    ["page area rgb(249, 249, 251) before the theme, 200-200 ms"],
+  );
+  // The first colour must not stay under the page once the theme is on.
+  assertEquals(
+    strayGrounds([frame({ ...settled, pageColour: early.pageColour })], "day"),
+    ["page area rgb(241, 228, 209) with the theme, 900-900 ms"],
+  );
+  assertEquals(strayGrounds([frame(early)], "night").length, 2);
 });
 
 Deno.test("startup-frames: a colour still easing at the first visible frame, or on the new tab page, is caught (#372)", () => {
