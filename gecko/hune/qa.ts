@@ -97,8 +97,9 @@
 //               Chrome's v10 cookies come in, v20 ones are said locked
 //               (qa-import-signins.ts).
 //   import-providers  #174 (hune/qa-import-providers.ts): a sign-in provider
-//               the user clicked in the old browser keeps its cookies when a
-//               site only crosses it in Hune; one never clicked does not.
+//               the user clicked in the old browser (Zen, Chrome) keeps its
+//               cookies when a site only crosses it in Hune; one never
+//               clicked does not.
 //   import-containers  #332 (hune/qa-import-containers.ts): two accounts of
 //               one site in two containers of a Zen profile both arrive, the
 //               second in a new space with its own cookies; the spaces that
@@ -383,6 +384,8 @@
 //   urlbar-rest  #410: a text left unvalidated in the address field, and
 //               the page's address, shield and tools still shown out of it
 //               (hune/qa-urlbar-rest.ts).
+//   backup-thin  #411: 120 copies of tabs and spaces thinned at the next
+//               start, and listed in days (hune/qa-backup-thin.ts).
 //   urlbar-typed, zoom-pill-shown, icon-fade  Thomas's RC16 test (RC17,
 //               hune/qa-rc17urlbar.ts): the address field and the words
 //               typed in it painted sharp above their results in compact
@@ -790,6 +793,7 @@ import {
   checkZoomPillShown,
 } from "./qa-rc17urlbar.ts";
 import { checkUrlbarRest } from "./qa-urlbar-rest.ts";
+import { checkBackupThin } from "./qa-backup-thin.ts";
 import {
   checkRuleFieldGap,
   checkRuleHoverStatus,
@@ -844,6 +848,7 @@ export * from "./qa-rc16misc.ts";
 export * from "./qa-rc17spacing.ts";
 export * from "./qa-rc17urlbar.ts";
 export * from "./qa-urlbar-rest.ts";
+export * from "./qa-backup-thin.ts";
 export * from "./qa-scale.ts";
 export * from "./qa-rc18.ts";
 export * from "./qa-rc19.ts";
@@ -1284,6 +1289,7 @@ async function main(): Promise<void> {
     await go("rc17-spacing", (d, f) => checkRc17Spacing(bin, d, f));
     await go("urlbar-typed", (d, f) => checkUrlbarTyped(bin, d, f));
     await go("urlbar-rest", (d, f) => checkUrlbarRest(bin, d, f));
+    await go("backup-thin", (d, f) => checkBackupThin(bin, d, f));
     await go("fullscreen-keys", (d, f) => checkFullscreenKeys(bin, d, f));
     await go("zoom-pill-shown", (d, f) => checkZoomPillShown(bin, d, f));
     await go("icon-fade", (d, f) => checkIconFade(bin, d, f));
