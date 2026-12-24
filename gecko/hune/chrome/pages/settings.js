@@ -2601,9 +2601,11 @@
         store = JSON.parse(prefs.getStringPref(SPACES_STORE_PREF, "{}"));
       } catch (_) { /* no spaces yet */ }
       const ids = Array.isArray(store.order) ? store.order : [];
+      // The store keeps its spaces as [id, space] pairs.
+      const spaces = new Map(Array.isArray(store.data) ? store.data : []);
       const all = looks();
       ids.forEach((id, i) => {
-        const space = store.data?.[id];
+        const space = spaces.get(id);
         if (!space) return;
         const line = make("div", "space-line");
         const name = make("span", "space-name", space.name);

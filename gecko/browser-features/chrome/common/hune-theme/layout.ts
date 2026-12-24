@@ -171,6 +171,13 @@ export function extensionsInUrlbar(doc: Document): () => void {
   };
 }
 
+/** uBlock Origin, Adblock Plus, AdGuard. */
+const AD_BLOCKERS = [
+  "uBlock0@raymondhill.net",
+  "{d10d0bf8-f5b5-c8b4-a8b2-2b9879e08c5d}",
+  "adguardadblocker@adguard.com",
+];
+
 /**
  * The extensions panel with no extension: Firefox's illustration and its
  * invitation to recommendations give way to Hune's words (the gust line is
@@ -180,17 +187,29 @@ export function extensionsInUrlbar(doc: Document): () => void {
  * report: Firefox's text showed). Returns the function that stops it.
  */
 export function extensionsEmptyState(doc: Document): () => void {
-  const words: [string, string][] = [
+  // Ads are named only with a blocker installed and on (#404).
+  let blocker = false;
+  const words = (): [string, string][] => [
     ["h2", "No extensions yet"],
     [
       "description",
-      "Hune already blocks ads and trackers. Add more from Manage extensions.",
+      blocker
+        ? "Hune already blocks ads and trackers. Add more from Manage extensions."
+        : "Hune blocks trackers. Add more from Manage extensions.",
     ],
   ];
+  const findBlocker = async () => {
+    const { AddonManager } = ChromeUtils.importESModule(
+      "resource://gre/modules/AddonManager.sys.mjs",
+    );
+    const found = await AddonManager.getAddonsByIDs(AD_BLOCKERS);
+    blocker = found.some((a: { isActive?: boolean } | null) => a?.isActive);
+    fill();
+  };
   let watched: Element | null = null;
   const fill = () => {
     if (!watched) return;
-    for (const [selector, text] of words) {
+    for (const [selector, text] of words()) {
       const el = watched.querySelector(selector);
       if (!el) continue;
       if (el.hasAttribute("data-l10n-id")) el.removeAttribute("data-l10n-id");
@@ -213,6 +232,7 @@ export function extensionsEmptyState(doc: Document): () => void {
       });
     }
     fill();
+    findBlocker().catch((e) => console.error("[HuneTheme] blocker", e));
   };
   doc.addEventListener("ViewShowing", onShowing);
   return () => {
