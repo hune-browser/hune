@@ -11,8 +11,10 @@
 //                   state (bookmarks bar height, sidebar width, icons only)
 //                   (#260), and the address field never overlaps the
 //                   buttons before it (#258). The first visible frame has
-//                   its font, its icons and the address field's own text, in
-//                   a launch as in a new window (#357). Nothing that is off
+//                   its fonts and the address field's own text, in a launch
+//                   as in a new window, and the tabs' icons too with the
+//                   bookmarks bar on: only that window waits for them (#357).
+//                   Nothing that is off
 //                   shows and leaves (a button of Firefox's or Floorp's
 //                   bar), and nothing eases from another colour: the round
 //                   buttons of the new tab page started white by night, as
@@ -119,10 +121,15 @@ export function unplaced(frames: Frame[]): Frame[] {
   return shown(frames).filter((fr) => !/\bhune-urlbar-placed\b/.test(fr.attrs));
 }
 
-/** The first visible frame when it lacks a text or an icon the settled window has (#357). */
-export function unfinished(frames: Frame[]): Frame | null {
+/**
+ * The first visible frame when it lacks a text the settled window has, or an
+ * icon when the window waits for them (`icons`) (#357).
+ */
+export function unfinished(frames: Frame[], icons: boolean): Frame | null {
   const first = shown(frames)[0];
-  return first && first.content !== frames.at(-1)?.content ? first : null;
+  const read = (fr?: Frame) =>
+    icons ? fr?.content : fr?.content?.replace(/icons \w+/, "");
+  return first && read(first) !== read(frames.at(-1)) ? first : null;
 }
 
 /** The parts of the window seen in a visible frame and gone from the settled one, with when (#372). */
@@ -297,7 +304,7 @@ export async function checkStartupFrames(
         `${THEME}/topbar.ts`,
       );
     }
-    const bare = unfinished(frames);
+    const bare = unfinished(frames, name.startsWith("bmon"));
     if (bare) {
       bad(
         `${name}: the first visible frame lacks a text or an icon of the settled window`,

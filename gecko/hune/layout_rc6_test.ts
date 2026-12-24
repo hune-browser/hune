@@ -503,8 +503,13 @@ Deno.test("startup-frames: the first visible frame has the texts and icons of th
   const settled = frame({ content: "font loaded" });
   const bare = frame({ content: "font loading" });
   const hidden = { ...bare, opacity: 0, sidebarOpacity: 0 };
-  assertEquals(unfinished([hidden, settled, settled]), null);
-  assertEquals(unfinished([bare, settled]), bare);
+  assertEquals(unfinished([hidden, settled, settled], false), null);
+  assertEquals(unfinished([bare, settled], false), bare);
+  // Only a window with the bookmarks bar on waits for the tabs' icons.
+  const iconless = frame({ content: "font loaded, icons loading" });
+  const whole = frame({ content: "font loaded, icons loaded" });
+  assertEquals(unfinished([iconless, whole], false), null);
+  assertEquals(unfinished([iconless, whole], true), iconless);
 });
 
 Deno.test("startup-frames: a button that shows, then leaves, is caught (#372)", () => {

@@ -468,9 +468,9 @@ export function alignTopBar(doc: Document): () => void {
     (win as Window & { PlacesUIUtils?: { unblockToolbars?(): void } })
       .PlacesUIUtils?.unblockToolbars?.();
   }
-  // Filled this early, the bar can come before the font and the tabs' icons.
-  // An icon can be long (an extension's page before its extension has
-  // started): only for a moment.
+  // Filled this early, the bar can come before the tabs' icons. An icon can be
+  // long (an extension's page before its extension has started): only for a
+  // moment.
   const iconsUntil = Date.now() + ICONS_MAX_MS;
   const marksSettled = () => {
     const bar = doc.getElementById("PersonalToolbar");
@@ -478,7 +478,6 @@ export function alignTopBar(doc: Document): () => void {
     return hasMarks === true &&
       doc.getElementById("personal-toolbar-empty")?.hasAttribute("hidden") ===
         true &&
-      fontsSettled(doc.fonts as unknown as Iterable<{ status: string }>) &&
       (Date.now() > iconsUntil ||
         Array.from(doc.querySelectorAll(".tab-icon-image"))
           .every((icon) =>
@@ -499,7 +498,10 @@ export function alignTopBar(doc: Document): () => void {
       root.style.getPropertyValue("--hune-sb-w"),
       root.hasAttribute(PLACED_ATTR),
     ].join("|");
-    if (key === lastKey && marksSettled()) markReady();
+    // The first window's fonts are fetched early (early.ts); the next window
+    // can still wait a few frames for its own (#357).
+    const fonts = doc.fonts as unknown as Iterable<{ status: string }>;
+    if (key === lastKey && marksSettled() && fontsSettled(fonts)) markReady();
     else {
       lastKey = key;
       schedule();

@@ -175,7 +175,8 @@ export const FIRST_FONTS = [
 /**
  * Fetches the fonts and the tab list's icons as the first window opens. Asked
  * at their first use, the texts came after the first visible frame (#357).
- * Later windows find them in Gecko's cache.
+ * A later window that does not find them in Gecko's cache waits for the font
+ * (topbar.ts).
  */
 export function fetchFirstFrame(win: DrawingWindow): void {
   for (const [family, file, weight] of FIRST_FONTS) {
