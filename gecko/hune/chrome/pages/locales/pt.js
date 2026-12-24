@@ -836,7 +836,7 @@ globalThis.HuneLocales.pt = {
   "{n} s left": "{n} s restantes",
   "{n} saved passwords": "{n} palavras-passe guardadas",
   "{n} selected": "{n} selecionado(s)",
-  "{n} tabs, all asleep": "{n} separadores, todos em repouso",
+  "{n} tabs, all asleep": "{n} abas, todas em repouso",
   "Cancel": "Cancelar",
   "Save": "Guardar",
   "Confirm it is you to see or copy your passwords":
@@ -1173,4 +1173,8 @@ globalThis.HuneLocales.pt = {
   "Cleared from the clipboard in 30 s": "Apagada da área de transferência em 30 s",
   "Restart to apply 1 setting": "Reinicie para aplicar 1 definição",
   "Restart to apply {n} settings": "Reinicie para aplicar {n} definições",
+  "{n} tab": "{n} aba",
+  "{n} tab, asleep": "{n} aba, em repouso",
+  "your {n} space": "seu {n} espaço",
+  "your {n} spaces": "seus {n} espaços",
 };

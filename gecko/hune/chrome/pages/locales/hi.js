@@ -1174,4 +1174,8 @@ globalThis.HuneLocales.hi = {
   "Cleared from the clipboard in 30 s": "30 सेकंड में क्लिपबोर्ड से हट जाएगा",
   "Restart to apply 1 setting": "1 सेटिंग लागू करने के लिए पुनः आरंभ करें",
   "Restart to apply {n} settings": "{n} सेटिंग लागू करने के लिए पुनः आरंभ करें",
+  "{n} tab": "{n} टैब",
+  "{n} tab, asleep": "{n} टैब, स्लीप में",
+  "your {n} space": "आपका {n} स्पेस",
+  "your {n} spaces": "आपके {n} स्पेस",
 };

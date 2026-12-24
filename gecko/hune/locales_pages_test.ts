@@ -77,6 +77,108 @@ Deno.test("every literal key the pages translate is in fr.js (and so in every lo
   assertGreater(seen, 100);
 });
 
+/**
+ * Every string literal between the parentheses of a t() call, so that a key
+ * chosen by a ternary is seen too, and both English texts of a tn() count.
+ */
+export function calledKeys(src: string): string[] {
+  const keys: string[] = [];
+  for (const call of src.matchAll(/(?<![\w$])(t|tn)\(/g)) {
+    let depth = 1;
+    let i = call.index! + call[0].length;
+    let code = "";
+    while (i < src.length && depth > 0) {
+      const c = src[i];
+      if (c === '"' || c === "`") {
+        let j = i + 1;
+        while (j < src.length && src[j] !== c) j += src[j] === "\\" ? 2 : 1;
+        // A literal compared with is not shown.
+        if (c === '"' && !/[=!]==\s*$/.test(code)) {
+          keys.push(JSON.parse(src.slice(i, j + 1)));
+        }
+        code += '""';
+        i = j + 1;
+        continue;
+      }
+      if (c === "(") depth++;
+      if (c === ")") depth--;
+      code += c;
+      i++;
+    }
+  }
+  return keys;
+}
+
+Deno.test("#376 : no string a page script can pass to t() or tn() is untranslated", () => {
+  const locales = loadLocales();
+  const pages = path.join(dir, "..");
+  const missing: string[] = [];
+  for (const entry of Deno.readDirSync(pages)) {
+    if (
+      !entry.name.endsWith(".js") || entry.name === "i18n.js" ||
+      entry.name.startsWith("hune-test")
+    ) continue;
+    const src = Deno.readTextFileSync(path.join(pages, entry.name));
+    for (const key of new Set(calledKeys(src))) {
+      for (const [lang, strings] of Object.entries(locales)) {
+        if (!(key in strings)) missing.push(`${entry.name} ${lang}: ${key}`);
+      }
+    }
+  }
+  assertEquals(missing, []);
+});
+
+/** tn() of i18n.js in a language, outside the browser. */
+function counter(lang: string) {
+  const g = globalThis as Record<string, unknown>;
+  const stubs = {
+    Services: {
+      locale: { appLocaleAsBCP47: lang },
+      scriptloader: {
+        loadSubScript() {},
+      },
+    },
+    document: {
+      title: "",
+      body: { querySelectorAll: () => [] },
+      documentElement: {},
+      createTreeWalker: () => ({ nextNode: () => false }),
+    },
+    NodeFilter: { SHOW_TEXT: 4 },
+    HuneLocales: { [lang]: loadLocales()[lang] },
+  };
+  Object.assign(g, stubs);
+  new Function(
+    Deno.readTextFileSync(path.join(dir, "..", "i18n.js")),
+  )();
+  const { tn } = g.HuneI18n as {
+    tn(n: number, one: string, other: string): string;
+  };
+  for (const name of [...Object.keys(stubs), "HuneI18n"]) delete g[name];
+  return tn;
+}
+
+Deno.test("#376 : the memory page's counts agree with their number", () => {
+  const tabs = (lang: string, n: number) =>
+    counter(lang)(n, "{n} tab", "{n} tabs");
+  const spaces = (lang: string, n: number) =>
+    counter(lang)(n, "your {n} space", "your {n} spaces");
+  assertEquals(tabs("fr", 1), "1 onglet");
+  assertEquals(tabs("fr", 4), "4 onglets");
+  assertEquals(spaces("fr", 2), "vos 2 espaces");
+  assertEquals(
+    counter("fr")(1, "{n} tab, asleep", "{n} tabs, all asleep"),
+    "1 onglet, en veille",
+  );
+  assertEquals([1, 2, 5, 21].map((n) => tabs("ru", n)), [
+    "1 вкладка",
+    "2 вкладки",
+    "5 вкладок",
+    "21 вкладка",
+  ]);
+  assertEquals(tabs("ar", 2), "لسانان");
+});
+
 Deno.test("CA-02 : a mouse word in a settings shortcut is translated", () => {
   const settings = Deno.readTextFileSync(
     path.join(dir, "..", "settings.js"),

@@ -1175,4 +1175,8 @@ globalThis.HuneLocales.es = {
   "Cleared from the clipboard in 30 s": "Se borra del portapapeles en 30 s",
   "Restart to apply 1 setting": "Reinicia para aplicar 1 ajuste",
   "Restart to apply {n} settings": "Reinicia para aplicar {n} ajustes",
+  "{n} tab": "{n} pestaña",
+  "{n} tab, asleep": "{n} pestaña, en reposo",
+  "your {n} space": "tu {n} espacio",
+  "your {n} spaces": "tus {n} espacios",
 };

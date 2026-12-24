@@ -1175,4 +1175,8 @@ globalThis.HuneLocales.de = {
   "Cleared from the clipboard in 30 s": "Wird in 30 s aus der Zwischenablage gelöscht",
   "Restart to apply 1 setting": "Neu starten, um 1 Einstellung anzuwenden",
   "Restart to apply {n} settings": "Neu starten, um {n} Einstellungen anzuwenden",
+  "{n} tab": "{n} Tab",
+  "{n} tab, asleep": "{n} Tab, schlafend",
+  "your {n} space": "dein {n} Bereich",
+  "your {n} spaces": "deine {n} Bereiche",
 };

@@ -1166,4 +1166,8 @@ globalThis.HuneLocales.zh = {
   "Cleared from the clipboard in 30 s": "30 秒后从剪贴板清除",
   "Restart to apply 1 setting": "重启以应用 1 项设置",
   "Restart to apply {n} settings": "重启以应用 {n} 项设置",
+  "{n} tab": "{n} 个标签页",
+  "{n} tab, asleep": "{n} 个标签页，休眠",
+  "your {n} space": "你的 {n} 个空间",
+  "your {n} spaces": "你的 {n} 个空间",
 };

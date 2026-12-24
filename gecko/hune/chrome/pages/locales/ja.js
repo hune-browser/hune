@@ -1168,4 +1168,8 @@ globalThis.HuneLocales.ja = {
   "Cleared from the clipboard in 30 s": "30 秒後にクリップボードから消去されます",
   "Restart to apply 1 setting": "再起動して 1 件の設定を適用",
   "Restart to apply {n} settings": "再起動して {n} 件の設定を適用",
+  "{n} tab": "{n} 個のタブ",
+  "{n} tab, asleep": "{n} 件のタブ、スリープ中",
+  "your {n} space": "{n} 個のスペース",
+  "your {n} spaces": "{n} 個のスペース",
 };
