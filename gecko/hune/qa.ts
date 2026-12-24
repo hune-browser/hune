@@ -306,6 +306,8 @@
 //               others get a close chip in the corner (a click too soon
 //               selects the tab), clear of the sleep and sound badges, left
 //               to right and right to left; the full list's 150 ms wait.
+//   tab-close-linger  #184 (hune/qa-tab-close.ts): a closed tab leaves the
+//               list on the next frame and the row under it takes its place.
 //   icons-peek  Thomas's RC14 test (hune/qa-rc14.ts): icons only in compact
 //               mode, the column pushing the page is the icons-only
 //               sidebar's box (width, edge, page card, pills) with the same
@@ -686,6 +688,7 @@ import {
   checkUndoToast,
 } from "./qa-rc6sidebar.ts";
 import { checkTabCloseDelay } from "./qa-close-delay.ts";
+import { checkTabCloseLinger } from "./qa-tab-close.ts";
 import { checkZoomSiteOwns } from "./qa-zoom-site.ts";
 import { checkZoomDefault } from "./qa-zoom-default.ts";
 import { checkBudget } from "./qa-budget.ts";
@@ -1230,6 +1233,7 @@ async function main(): Promise<void> {
     await go("zoom-pan", (d, f) => checkZoomPan(bin, d, f));
     await go("labels-reveal", (d, f) => checkLabelsReveal(bin, d, f));
     await go("tab-close-delay", (d, f) => checkTabCloseDelay(bin, d, f));
+    await go("tab-close-linger", (d, f) => checkTabCloseLinger(bin, d, f));
     await go("folder-plate", (d, f) => checkFolderPlate(bin, d, f));
     await go("folder-band", (d, f) => checkFolderBand(bin, d, f));
     await go("topbar-push", (d, f) => checkTopbarPush(bin, d, f));

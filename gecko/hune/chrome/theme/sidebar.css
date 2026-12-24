@@ -18,6 +18,14 @@
   min-height: 0 !important;
 }
 
+/* A closed tab leaves on the next frame (#184). Firefox folds the row away
+   over 160 ms; the 32 px pill below keeps the row at its full height, so it
+   stood there, already closed, then vanished at once. No fold to wait for:
+   with no transition Firefox takes the tab out right away. */
+:root[hune-theme] #vertical-tabs .tabbrowser-tab[height-animating]:not([fadein]) {
+  display: none !important;
+}
+
 /* One rhythm in the tab list (mock-up 01): rows of 32px, --hune-row-space
    apart (4 px since RC17), no lines between them; the selected pill, "New
    tab" and the folders share their edges, icons one column. Inside a
