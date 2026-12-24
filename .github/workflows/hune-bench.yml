@@ -38,7 +38,7 @@ on:
         type: string
         default: "45"
       startup:
-        description: "With endurance: measure start-up instead (first launch and later launches, perf-aged-profile.ts --levels first,fresh)"
+        description: "With endurance: measure start-up instead (first launch and later launches, perf-aged-profile.ts --levels first,fresh). With hune_run_b and no endurance_args: the two builds alternated round by round, without Firefox (perf-start.ts)"
         type: boolean
         default: false
       floorp_tag:
@@ -498,6 +498,13 @@ jobs:
       - name: Start-up
         if: ${{ inputs.startup }}
         run: |
+          if ($env:HUNE_RUN_B -and -not $env:ENDURANCE_ARGS) {
+            deno run -A hune/perf-start.ts --builds "before=$env:HUNE_DIR,after=$env:HUNE_DIR_B" --rounds $env:ROUNDS --out _dist/endurance/startup
+            if ($LASTEXITCODE) { throw "perf-start.ts exit $LASTEXITCODE" }
+            "## Start-up, before = run $env:HUNE_RUN, after = run $env:HUNE_RUN_B, GitHub Windows runner, alternated" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+            Get-Content _dist/endurance/startup/results.md | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+            exit 0
+          }
           $exes = "firefox=$env:FIREFOX_EXE" + $(if ($env:FLOORP_EXE) { ",floorp=$env:FLOORP_EXE" } else { "" })
           # endurance_args here: start-up configurations separated by ";"
           # (--also <prefs for Hune>, --levels), each on its own ports.

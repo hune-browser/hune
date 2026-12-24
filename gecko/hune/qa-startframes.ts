@@ -10,7 +10,11 @@
 //                   sidebar is visible, no frame may differ from the saved
 //                   state (bookmarks bar height, sidebar width, icons only)
 //                   (#260), and the address field never overlaps the
-//                   buttons before it (#258). Nothing that is off
+//                   buttons before it (#258). The first visible frame has
+//                   its fonts and the address field's own text, in a launch
+//                   as in a new window, and the tabs' icons too with the
+//                   bookmarks bar on: only that window waits for them (#357).
+//                   Nothing that is off
 //                   shows and leaves (a button of Firefox's or Floorp's
 //                   bar), and nothing eases from another colour: the round
 //                   buttons of the new tab page started white by night, as
@@ -49,6 +53,7 @@ export interface Frame {
   urlLeft: string;
   expanded: boolean | null;
   orient: string | null;
+  content?: string;
   parts?: string[];
   boxes: Record<string, Box>;
   attrs: string;
@@ -81,6 +86,15 @@ const FRAMES =
   `return Services.wm.getMostRecentWindow("navigator:browser").huneStartupFrames ?? null;`;
 const EASED =
   `return Services.wm.getMostRecentWindow("navigator:browser").huneStartupTransitions ?? [];`;
+/** Opens a second window, closes it, and returns the frames it recorded. */
+const NEW_WINDOW = `return (async () => {
+  const w = OpenBrowserWindow();
+  await new Promise((r) => setTimeout(r, 3000));
+  const frames = JSON.parse(JSON.stringify(w.huneStartupFrames ?? []));
+  w.close();
+  await new Promise((r) => setTimeout(r, 1000));
+  return frames;
+})();`;
 const LOOKS =
   `return Services.wm.getMostRecentWindow("navigator:browser").huneStartupPages ?? [];`;
 
@@ -105,6 +119,17 @@ export function layoutShifts(frames: Frame[]): Frame[] {
 /** Visible frames drawn before the address field has its first placement. */
 export function unplaced(frames: Frame[]): Frame[] {
   return shown(frames).filter((fr) => !/\bhune-urlbar-placed\b/.test(fr.attrs));
+}
+
+/**
+ * The first visible frame when it lacks a text the settled window has, or an
+ * icon when the window waits for them (`icons`) (#357).
+ */
+export function unfinished(frames: Frame[], icons: boolean): Frame | null {
+  const first = shown(frames)[0];
+  const read = (fr?: Frame) =>
+    icons ? fr?.content : fr?.content?.replace(/icons \w+/, "");
+  return first && read(first) !== read(frames.at(-1)) ? first : null;
 }
 
 /** The parts of the window seen in a visible frame and gone from the settled one, with when (#372). */
@@ -181,7 +206,7 @@ function line(fr: Frame): string {
     b("urlbar-container")
   } spring=${b("customizableui-special-spring1")} spacer=${
     b("vertical-spacer")
-  } [${fr.attrs}]`;
+  } {${fr.content}} [${fr.attrs}]`;
 }
 
 interface Recorded {
@@ -234,7 +259,10 @@ export async function checkStartupFrames(
     f.push(
       finding("startup-frames", what, JSON.stringify(got), "visible bug", file),
     );
-  const report = (name: string, { frames, eased, looks }: Recorded) => {
+  const report = (
+    name: string,
+    { frames, eased, looks }: Omit<Recorded, "s">,
+  ) => {
     if (!frames.length) {
       bad(
         `${name}: the window recorded no frame`,
@@ -276,6 +304,14 @@ export async function checkStartupFrames(
         `${THEME}/topbar.ts`,
       );
     }
+    const bare = unfinished(frames, name.startsWith("bmon"));
+    if (bare) {
+      bad(
+        `${name}: the first visible frame lacks a text or an icon of the settled window`,
+        [bare.content, frames.at(-1)?.content],
+        `${THEME}/early.ts`,
+      );
+    }
     const off = leavers(frames);
     if (off.length) {
       bad(
@@ -313,6 +349,21 @@ export async function checkStartupFrames(
         {},
         `${THEME}/startup-frames.ts`,
       );
+    }
+  }
+
+  // #357: a second window, three times.
+  {
+    const s = await start(bin, { prefs: QUIET });
+    try {
+      await s.m.setContext("chrome");
+      await sleep(4000);
+      for (let i = 1; i <= 3; i++) {
+        const frames = await run<Frame[]>(s.m, NEW_WINDOW);
+        report(`new window ${i}`, { frames, eased: [], looks: [] });
+      }
+    } finally {
+      await quit(s);
     }
   }
 
@@ -407,6 +458,17 @@ export async function checkStartupFrames(
           `${name}: the bookmarks bar saved on is not restored`,
           line(last),
           `${THEME}/early.ts`,
+        );
+      }
+      // Whenever it ends: shown a little sooner, the window would have it.
+      const grows = got.eased.filter((e) =>
+        e.type === "transitionrun" && e.what === "PersonalToolbar"
+      );
+      if (id === "bmon" && grows.length) {
+        bad(
+          `${name}: the bookmarks bar eases to its height as the window starts`,
+          grows.map((e) => `${e.property} ${e.t} ms`),
+          "hune/chrome/theme/topbar.css",
         );
       }
       if (id !== "compact" && last && last.expanded !== false) {

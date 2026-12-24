@@ -153,7 +153,9 @@ const STEPS: [string, string[]][] = [
   ["affected QA tests", ["test", "-A", "hune/qa-affected_test.ts"]],
   ["health gate tests", ["test", "-A", "hune/health-gate_test.ts"]],
   ["browser bench tests", ["test", "-A", "hune/bench-browsers_test.ts"]],
+  ["user style sheet tests", ["test", "-A", "hune/chrome_css_test.ts"]],
   ["aged profile tests", ["test", "-A", "hune/perf-aged-profile_test.ts"]],
+  ["start-up measure tests", ["test", "-A", "hune/perf-start_test.ts"]],
   ["endurance tests", ["test", "-A", "hune/perf-endurance_test.ts"]],
   ["visual tests", [
     "test",

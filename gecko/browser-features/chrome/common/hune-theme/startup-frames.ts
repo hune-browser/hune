@@ -7,6 +7,8 @@
 // every animation frame from its DOMContentLoaded on, so a start-up flash
 // can be measured. Off (the default), nothing runs.
 
+import { FIRST_FONTS } from "./types.ts";
+
 export const STARTUP_FRAMES_PREF = "hune.qa.startupFrames";
 
 /** How long a window records, from its DOMContentLoaded. */
@@ -18,6 +20,8 @@ interface Node {
   className: unknown;
   localName: string;
   ownerDocument: { documentURI: string };
+  /** An image's. */
+  complete?: boolean;
   checkVisibility(options: object): boolean;
   getBoundingClientRect(): {
     left: number;
@@ -35,7 +39,9 @@ interface Root extends Node {
 interface FrameWindow extends Listenable {
   document: {
     documentElement: Root;
+    fonts: Iterable<{ family: string; weight: string; status: string }>;
     getElementById(id: string): Node | null;
+    querySelector(selector: string): Node | null;
     querySelectorAll(selector: string): ArrayLike<Node>;
   };
   performance: { now(): number };
@@ -177,6 +183,41 @@ export function recordStartupFrames(win: FrameWindow): void {
     const b = el.getBoundingClientRect();
     return [Math.round(b.left), Math.round(b.right), Math.round(b.height)];
   };
+  // What the bars draw besides their boxes: the font, the address field's
+  // placeholder, the tabs' icons and the selected tab's close button (#357).
+  const content = () => {
+    const close = doc.querySelector(
+      ".tabbrowser-tab[selected] .tab-close-button",
+    );
+    return [
+      // Face by face: the set's own status turns to "loading" for a face that
+      // is already in Gecko's cache, with nothing missing on screen. A face
+      // of the bars no one asked for yet counts too: its first text asks it.
+      `font ${
+        Array.from(doc.fonts).filter((f) =>
+          f.status === "loading" ||
+          (f.status !== "loaded" &&
+            FIRST_FONTS.some(([family, , weight]) =>
+              f.family === family && f.weight === weight
+            ))
+        ).map((f) => `${f.family} ${f.status}`).join(" ") || "loaded"
+      }`,
+      `placeholder "${
+        doc.getElementById("urlbar-input")?.getAttribute("placeholder") ?? ""
+      }"`,
+      `icons ${
+        Array.from(doc.querySelectorAll(".tab-icon-image"))
+            .some((icon) => icon.complete === false)
+          ? "loading"
+          : "loaded"
+      }`,
+      `close ${
+        close
+          ? win.getComputedStyle(close).getPropertyValue("visibility")
+          : "none"
+      }`,
+    ].join(", ");
+  };
   const tick = () => {
     const t = Math.round(win.performance.now() - t0);
     const toolbox = doc.getElementById("navigator-toolbox");
@@ -200,6 +241,7 @@ export function recordStartupFrames(win: FrameWindow): void {
       urlLeft: root.style.getPropertyValue("--hune-url-left"),
       expanded: tabs ? tabs.hasAttribute("expanded") : null,
       orient: tabs?.getAttribute("orient") ?? null,
+      content: content(),
       parts: Array.from(doc.querySelectorAll(PARTS)).filter((el) => {
         const b = el.getBoundingClientRect();
         return b.width > 0 && b.height > 0 &&

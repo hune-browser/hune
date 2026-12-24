@@ -19,6 +19,7 @@ import {
 } from "../browser-features/chrome/common/hune-theme/early.ts";
 import { STARTUP_FRAMES_PREF } from "../browser-features/chrome/common/hune-theme/startup-frames.ts";
 import {
+  FIRST_FONTS,
   LEAVING_ATTR,
   SPACES_BUTTON,
   SPACES_LEAVING_ATTR,
@@ -223,8 +224,20 @@ Deno.test("first paint: the compact sidebar comes back after 4 s without the the
     };
     let loaded = () => {};
     let timer: [() => void, number] | null = null;
+    const fetched: string[] = [];
     const win = {
-      document: { documentElement: root },
+      document: { documentElement: root, fonts: { add: () => {} } },
+      FontFace: class {
+        constructor(family: string) {
+          fetched.push(family);
+        }
+        load = () => Promise.resolve();
+      },
+      Image: class {
+        set src(src: string) {
+          fetched.push(src);
+        }
+      },
       addEventListener: (_: string, fn: () => void) => (loaded = fn),
       setTimeout: (fn: () => void, ms: number) => (timer = [fn, ms]),
     };
@@ -240,12 +253,33 @@ Deno.test("first paint: the compact sidebar comes back after 4 s without the the
     observer!.observe(win, "domwindowopened");
     loaded();
     assertEquals(attrs.has("hune-early-expired"), false);
+    // What the first visible frame draws is asked for by then (#357).
+    assertEquals(fetched.length, FIRST_FONTS.length + 2);
+    observer!.observe(win, "domwindowopened");
+    loaded();
+    assertEquals(fetched.length, FIRST_FONTS.length + 2);
     assertEquals(timer![1], 4000);
     timer![0]();
     return attrs.has("hune-early-expired");
   };
   assertEquals(run(false), true);
   assertEquals(run(true), false);
+});
+
+Deno.test("the fonts fetched as a window opens are faces of the theme (#357)", () => {
+  const css = ["frame.css", "tokens.css"].map((f) =>
+    Deno.readTextFileSync(new URL(`./chrome/theme/${f}`, import.meta.url))
+  ).join("\n");
+  const faces = (css.match(/@font-face \{[^}]*\}/g) ?? []).map((face) =>
+    [
+      /font-family: "(.*?)"/.exec(face)?.[1],
+      /hune-fonts\/content\/(.*?)"/.exec(face)?.[1],
+      /font-weight: (.*?);/.exec(face)?.[1],
+    ].join(" | ")
+  );
+  for (const font of FIRST_FONTS) {
+    assert(faces.includes(font.join(" | ")), font.join(" | "));
+  }
 });
 
 Deno.test("the buttons Hune takes out of the top bar are hidden until it has (#372)", () => {

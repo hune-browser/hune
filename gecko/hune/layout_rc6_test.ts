@@ -28,6 +28,8 @@ import {
 import { isResponsiveNotice } from "../browser-features/chrome/common/hune-theme/devtools.ts";
 import { holdsPointer } from "../browser-features/chrome/common/hune-theme/popups.ts";
 import {
+  askFirstFonts,
+  fontsSettled,
   parseUrlbarWidth,
   placeUrlbar,
   URLBAR_MAX,
@@ -58,6 +60,7 @@ import {
   leavers,
   overlaps,
   recoloured,
+  unfinished,
 } from "./qa-startframes.ts";
 import { captionCombos } from "./qa-chrome.ts";
 import { SCRIM_MIN, scrimAlpha } from "./qa-rc6sidebar.ts";
@@ -481,6 +484,35 @@ Deno.test("startup-frames: a visible frame in another layout than the settled on
   assertEquals(layoutShifts([frame({ bookmarks: 32 }), settled]).length, 1);
 });
 
+Deno.test("a window waits for a font on its way, not for the set's own status (#357)", () => {
+  // What a FontFaceSet looks like while it announces a face from the cache.
+  const set = (...faces: string[]) =>
+    Object.assign(faces.map((status) => ({ status })), { status: "loading" });
+  assertEquals(fontsSettled(set("loaded", "loaded", "unloaded")), true);
+  assertEquals(fontsSettled(set("loaded", "error")), true);
+  assertEquals(fontsSettled(set("loaded", "loading")), false);
+  const topbar = Deno.readTextFileSync(
+    new URL(
+      "../browser-features/chrome/common/hune-theme/topbar.ts",
+      import.meta.url,
+    ),
+  );
+  assertEquals(/fonts\.status\b/.test(topbar), false);
+});
+
+Deno.test("startup-frames: the first visible frame has the texts and icons of the settled one (#357)", () => {
+  const settled = frame({ content: "font loaded" });
+  const bare = frame({ content: "font loading" });
+  const hidden = { ...bare, opacity: 0, sidebarOpacity: 0 };
+  assertEquals(unfinished([hidden, settled, settled], false), null);
+  assertEquals(unfinished([bare, settled], false), bare);
+  // Only a window with the bookmarks bar on waits for the tabs' icons.
+  const iconless = frame({ content: "font loaded, icons loading" });
+  const whole = frame({ content: "font loaded, icons loaded" });
+  assertEquals(unfinished([iconless, whole], false), null);
+  assertEquals(unfinished([iconless, whole], true), iconless);
+});
+
 Deno.test("startup-frames: a button that shows, then leaves, is caught (#372)", () => {
   const settled = frame({ t: 900, parts: ["urlbar-container"] });
   const early = frame({ t: 400, parts: ["urlbar-container", "spaces"] });
@@ -578,4 +610,15 @@ Deno.test("startup-frames: the field over Reload is an overlap, a folded button 
   // Not placed yet: the unplaced layout is not measured.
   const unplaced = frame({ boxes: boxes(8), attrs: "hune-theme=day" });
   assertEquals(overlaps([unplaced]).length, 0);
+});
+
+Deno.test("topbar: a window asks its bars' faces before it shows (#357)", () => {
+  const asked: string[] = [];
+  askFirstFonts({
+    load: (font) => Promise.resolve(void asked.push(font)),
+  });
+  assertEquals(asked, [
+    '300 1em "Red Hat Display"',
+    '500 1em "JetBrains Mono"',
+  ]);
 });
