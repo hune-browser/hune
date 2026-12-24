@@ -5,7 +5,9 @@
 //                 and left without Enter: out of the field the bar shows the
 //                 page's address with its shield, icon and tools, also after
 //                 history.pushState and a tab switch; back in the field the
-//                 typed text is there, as in Firefox.
+//                 typed text is there, as in Firefox. At rest the site tools
+//                 icon is drawn in the shield's colour, day and night,
+//                 address on top and in the sidebar.
 
 /// <reference path="../libs/@types/gecko/index.d.ts" />
 
@@ -29,6 +31,30 @@ type State = {
   trust: boolean;
   focused: boolean;
 };
+
+/**
+ * Each icon's drawn colour: the pixel of its box farthest from the box's most
+ * common one (its background).
+ */
+const COLOURS = `
+  return ["#trust-icon", "#hune-site-tools-button > .urlbar-icon"].map((sel) => {
+    const r = document.querySelector(sel).getBoundingClientRect();
+    const W = Math.round(r.width), H = Math.round(r.height);
+    const c = document.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
+    c.width = W; c.height = H;
+    const g = c.getContext("2d");
+    g.drawWindow(window, Math.floor(r.x), Math.floor(r.y), W, H, "rgb(255,0,255)");
+    const d = g.getImageData(0, 0, W, H).data;
+    const px = [], freq = new Map();
+    for (let i = 0; i < d.length; i += 4) {
+      const p = [d[i], d[i + 1], d[i + 2]];
+      px.push(p);
+      freq.set(p.join(), (freq.get(p.join()) ?? 0) + 1);
+    }
+    const bg = [...freq].sort((a, b) => b[1] - a[1])[0][0].split(",").map(Number);
+    const far = (p) => p.reduce((n, v, i) => n + Math.abs(v - bg[i]), 0);
+    return px.reduce((best, p) => far(p) > far(best) ? p : best, bg);
+  });`;
 
 export async function checkUrlbarRest(
   bin: string,
@@ -131,6 +157,34 @@ export async function checkUrlbarRest(
       }
       await leave();
     };
+
+    await load("icons");
+    for (const position of ["top", "sidebar"]) {
+      for (const [theme, dark] of [["day", 0], ["night", 1]] as const) {
+        await run(
+          "Services.prefs.setStringPref('hune.urlbar.position', arguments[0]); Services.prefs.setIntPref('ui.systemUsesDarkTheme', arguments[1]);",
+          [position, dark],
+        );
+        await sleep(1500);
+        const [shield, tools] = await run<number[][]>(COLOURS);
+        const apart = Math.max(...shield.map((v, i) => Math.abs(v - tools[i])));
+        data[`icons ${position} ${theme}`] = { shield, tools };
+        if (apart > 24) {
+          findings.push(
+            finding(
+              "urlbar-rest",
+              `site tools icon, ${position}, ${theme}`,
+              `drawn ${tools} beside the shield's ${shield}`,
+              "cosmetic",
+            ),
+          );
+        }
+      }
+    }
+    await run(
+      "Services.prefs.clearUserPref('hune.urlbar.position'); Services.prefs.clearUserPref('ui.systemUsesDarkTheme');",
+    );
+    await sleep(1500);
 
     await load("typed");
     await type(["x", "y"]);
