@@ -99,9 +99,14 @@ const READ =
     "document loaded": performance.timing.domContentLoadedEventStart - p,
   };`;
 
-/** When the last of the bars' texts and icons arrived, and the first visible frame. */
+/**
+ * When the last of the bars' texts and icons arrived, and the first visible
+ * frame. Null for a build whose recorder does not note them: it never counts
+ * as complete.
+ */
 const COMPLETE = `const all = window.huneStartupFrames;
   const seen = all.filter((x) => x.opacity > 0), last = all.at(-1).content;
+  if (last === undefined) return null;
   const bare = seen.filter((x) => x.content !== last).at(-1);
   const f = bare ? seen[seen.indexOf(bare) + 1] : seen[0];
   return { t: performance.timing.domContentLoadedEventStart + f.t - Services.startup.getStartupInfo().process.getTime(),
@@ -152,8 +157,13 @@ async function measure(
     );
     await sleep(1500);
     const whole = await s.m.executeScript(COMPLETE);
-    sample["texts and icons in"] = whole.t;
-    if (whole.first) console.log(`[start] first visible frame: ${whole.first}`);
+    if (whole) {
+      sample["texts and icons in"] = whole.t;
+      sample["first frame incomplete (1 = yes)"] = whole.first ? 1 : 0;
+      if (whole.first) {
+        console.log(`[start] first visible frame: ${whole.first}`);
+      }
+    }
     const opened: { shown: number; still: number }[] = [];
     for (let i = 0; i < windows; i++) {
       const w = await s.m.executeScript(NEW_WINDOW);
