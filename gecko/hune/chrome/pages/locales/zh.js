@@ -1166,4 +1166,9 @@ globalThis.HuneLocales.zh = {
   "Cleared from the clipboard in 30 s": "30 秒后从剪贴板清除",
   "Restart to apply 1 setting": "重启以应用 1 项设置",
   "Restart to apply {n} settings": "重启以应用 {n} 项设置",
+  "Translation": "翻译",
+  "Offer to translate pages": "提议翻译网页",
+  "On a page in another language, Hune asks to translate it. The translation happens on this computer.": "当网页使用其他语言时，Hune 会提议翻译。翻译在这台电脑上完成。",
+  "Languages translated automatically": "自动翻译的语言",
+  "The languages where you chose “Always translate”.": "你选择过“总是翻译”的语言。",
 };

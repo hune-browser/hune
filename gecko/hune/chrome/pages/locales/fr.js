@@ -1173,4 +1173,9 @@ globalThis.HuneLocales.fr = {
   "Cleared from the clipboard in 30 s": "Effacé du presse-papiers dans 30 s",
   "Restart to apply 1 setting": "Redémarrer pour appliquer 1 réglage",
   "Restart to apply {n} settings": "Redémarrer pour appliquer {n} réglages",
+  "Translation": "Traduction",
+  "Offer to translate pages": "Proposer de traduire les pages",
+  "On a page in another language, Hune asks to translate it. The translation happens on this computer.": "Sur une page dans une autre langue, Hune propose de la traduire. La traduction se fait sur cet ordinateur.",
+  "Languages translated automatically": "Langues traduites automatiquement",
+  "The languages where you chose “Always translate”.": "Les langues pour lesquelles vous avez choisi « Toujours traduire ».",
 };

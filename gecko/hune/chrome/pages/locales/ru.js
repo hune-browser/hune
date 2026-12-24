@@ -1175,4 +1175,9 @@ globalThis.HuneLocales.ru = {
   "Cleared from the clipboard in 30 s": "Будет удалено из буфера обмена через 30 с",
   "Restart to apply 1 setting": "Перезапустите, чтобы применить 1 настройку",
   "Restart to apply {n} settings": "Перезапустите, чтобы применить настройки: {n}",
+  "Translation": "Перевод",
+  "Offer to translate pages": "Предлагать перевод страниц",
+  "On a page in another language, Hune asks to translate it. The translation happens on this computer.": "На странице на другом языке Hune предлагает перевести её. Перевод выполняется на этом компьютере.",
+  "Languages translated automatically": "Языки, переводимые автоматически",
+  "The languages where you chose “Always translate”.": "Языки, для которых вы выбрали «Всегда переводить».",
 };

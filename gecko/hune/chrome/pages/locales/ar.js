@@ -1174,4 +1174,9 @@ globalThis.HuneLocales.ar = {
   "Cleared from the clipboard in 30 s": "تُمسح من الحافظة خلال 30 ثانية",
   "Restart to apply 1 setting": "أعد التشغيل لتطبيق إعداد واحد",
   "Restart to apply {n} settings": "أعد التشغيل لتطبيق الإعدادات ({n})",
+  "Translation": "الترجمة",
+  "Offer to translate pages": "اقتراح ترجمة الصفحات",
+  "On a page in another language, Hune asks to translate it. The translation happens on this computer.": "في صفحة بلغة أخرى، يقترح Hune ترجمتها. تتم الترجمة على هذا الحاسوب.",
+  "Languages translated automatically": "اللغات المترجمة تلقائيًا",
+  "The languages where you chose “Always translate”.": "اللغات التي اخترت لها «ترجم دائمًا».",
 };

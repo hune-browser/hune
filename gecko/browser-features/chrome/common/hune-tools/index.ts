@@ -321,6 +321,13 @@ export default class HuneTools extends NoraComponentBase {
     moreButton.title = tr("More");
     moreButton.setAttribute("aria-label", tr("More"));
     moreButton.setAttribute("aria-haspopup", "menu");
+    // #101: shown where the engine shows its own translate button, which is
+    // on a page in another language.
+    const translate = h(doc, "button", "hune-tools-translate");
+    translate.type = "button";
+    translate.title = tr("Translate page");
+    translate.setAttribute("aria-label", tr("Translate page"));
+    translate.hidden = true;
     // 13-6: the page's zoom, − 100 % +, beside the domain; a click on the
     // level goes back to 100 % (hune-zoom's own reset, visual zoom too).
     const zoom = h(doc, "div", "hune-tools-zoom");
@@ -336,7 +343,7 @@ export default class HuneTools extends NoraComponentBase {
     zoomIn.title = tr("Zoom in");
     zoomIn.setAttribute("aria-label", tr("Zoom in"));
     zoom.append(zoomOut, zoomLevel, zoomIn);
-    foot.append(host, zoom, moreButton);
+    foot.append(host, translate, zoom, moreButton);
 
     body.append(
       tiles,
@@ -962,6 +969,27 @@ export default class HuneTools extends NoraComponentBase {
     };
     siteRow.addEventListener("click", () => fold(siteBody.hidden === true));
 
+    const drawTranslate = () => {
+      const engine = doc.getElementById("translations-button");
+      translate.hidden = !engine || !!(engine as XULElement).hidden;
+    };
+    // The language is found after the page loads: the panel may be open.
+    const engineButton = doc.getElementById("translations-button");
+    const translateWatch = new MutationObserver(drawTranslate);
+    if (engineButton) {
+      translateWatch.observe(engineButton, {
+        attributes: true,
+        attributeFilter: ["hidden"],
+      });
+    }
+    translate.addEventListener("click", () => {
+      afterClose(() =>
+        (doc.getElementById("cmd_translate") as XULElement & {
+          doCommand(): void;
+        }).doCommand()
+      );
+    });
+
     const draw = () => {
       const uri = win.gBrowser.currentURI;
       const web = isWebPage(uri?.scheme ?? "");
@@ -976,6 +1004,7 @@ export default class HuneTools extends NoraComponentBase {
         name = uri?.host ?? "";
       } catch (_) { /* no host */ }
       host.textContent = footHost(name);
+      drawTranslate();
       const link = tileButtons.get("link")!;
       win.clearTimeout(copiedTimer);
       link.removeAttribute("copied");
@@ -1144,6 +1173,7 @@ export default class HuneTools extends NoraComponentBase {
       win.removeEventListener("aftercustomization", place);
       win.removeEventListener(CAPSULE_EVENT, place);
       starWatch.disconnect();
+      translateWatch.disconnect();
       win.removeEventListener("FullZoomChange", onZoom);
       win.removeEventListener("HuneZoomScale", onZoom);
       win.gBrowser.removeProgressListener(progress);

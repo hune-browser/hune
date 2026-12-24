@@ -213,8 +213,23 @@
    holds copy, the bookmark and the extensions. Zoom, reader view and translation are in
    the main menu (hune-theme/appmenu.ts); picture-in-picture is in the
    video itself. */
-:root[hune-theme] #urlbar :is(#reader-mode-button, #translations-button, #urlbar-zoom-button, #picture-in-picture-button, #pageActionButton, #share-button, #taskbar-tabs-button, #split-view-button) {
+:root[hune-theme] #urlbar :is(#reader-mode-button, #urlbar-zoom-button, #picture-in-picture-button, #pageActionButton, #share-button, #taskbar-tabs-button, #split-view-button) {
   display: none !important;
+}
+
+/* #101: the translator's button has no width but stays displayed: its panel
+   opens on it, and the engine shows it only on a page in another language
+   (the site tools panel reads that). Not visibility: hidden: Gecko closes a
+   panel whose anchor is. */
+:root[hune-theme] #urlbar #translations-button {
+  width: 0 !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: clip;
+  opacity: 0;
+  -moz-user-focus: none;
+  pointer-events: none;
 }
 
 /* ------------------------------------------------------------ toolbar buttons */
@@ -1423,7 +1438,7 @@
 }
 
 #hune-site-tools-panel .hune-tools-host {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   color: var(--muted);
   font: 400 var(--t-sm)/1 var(--font-mono);
@@ -1438,8 +1453,35 @@
   flex: none;
 }
 
-#hune-site-tools-panel .hune-tools-host[hidden] + .hune-tools-zoom {
+#hune-site-tools-panel .hune-tools-zoom {
   margin-inline-start: auto;
+}
+
+/* #101: beside the domain, on a page in another language only. */
+#hune-site-tools-panel .hune-tools-translate {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 28px;
+  margin-inline-start: -4px;
+  border-radius: var(--r-sm);
+}
+
+#hune-site-tools-panel .hune-tools-translate[hidden] {
+  display: none;
+}
+
+#hune-site-tools-panel .hune-tools-translate:hover {
+  background: var(--hover);
+}
+
+#hune-site-tools-panel .hune-tools-translate::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  background-color: var(--icon);
+  mask: url("chrome://browser/skin/translations.svg") center / 14px no-repeat;
 }
 
 #hune-site-tools-panel :is(.hune-tools-zoom-out, .hune-tools-zoom-in) {
