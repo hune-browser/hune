@@ -13,7 +13,8 @@
 //                   buttons before it (#258). The first visible frame has
 //                   its fonts and the address field's own text, in a launch
 //                   as in a new window, and the tabs' icons too with the
-//                   bookmarks bar on: only that window waits for them (#357).
+//                   bookmarks bar on: only that window waits for them; a new
+//                   window shows with its sidebar in place (#357).
 //                   Nothing that is off
 //                   shows and leaves (a button of Firefox's or Floorp's
 //                   bar), and nothing eases from another colour: the round
@@ -114,6 +115,11 @@ export function layoutShifts(frames: Frame[]): Frame[] {
     fr.expanded !== last.expanded ||
     Math.abs((fr.sidebar ?? 0) - (last.sidebar ?? 0)) > 1
   );
+}
+
+/** The visible frames where the page card, and the address field over it, start elsewhere than once settled (#357). */
+export function fieldMoves(frames: Frame[]): Frame[] {
+  return shown(frames).filter((fr) => fr.urlLeft !== frames.at(-1)?.urlLeft);
 }
 
 /** Visible frames drawn before the address field has its first placement. */
@@ -352,7 +358,9 @@ export async function checkStartupFrames(
     }
   }
 
-  // #357: a second window, three times.
+  // #357: a second window, three times. It takes the sidebar of the first one
+  // in Firefox's delayed start, and shows after that, never as a narrow strip
+  // that widens.
   {
     const s = await start(bin, { prefs: QUIET });
     try {
@@ -360,7 +368,20 @@ export async function checkStartupFrames(
       await sleep(4000);
       for (let i = 1; i <= 3; i++) {
         const frames = await run<Frame[]>(s.m, NEW_WINDOW);
-        report(`new window ${i}`, { frames, eased: [], looks: [] });
+        const name = `new window ${i}`;
+        report(name, { frames, eased: [], looks: [] });
+        const shifts = [
+          ...layoutShifts(frames),
+          ...unplaced(frames),
+          ...fieldMoves(frames),
+        ];
+        if (shifts.length) {
+          bad(
+            `${name}: it is visible before its sidebar and its address field are in place`,
+            shifts.slice(0, 8).map(line),
+            `${THEME}/topbar.ts`,
+          );
+        }
       }
     } finally {
       await quit(s);

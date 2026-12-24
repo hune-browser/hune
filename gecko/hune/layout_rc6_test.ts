@@ -55,6 +55,7 @@ import {
 import {
   type Eased,
   easing,
+  fieldMoves,
   type Frame,
   layoutShifts,
   leavers,
@@ -511,6 +512,17 @@ Deno.test("startup-frames: the first visible frame has the texts and icons of th
   const whole = frame({ content: "font loaded, icons loaded" });
   assertEquals(unfinished([iconless, whole], false), null);
   assertEquals(unfinished([iconless, whole], true), iconless);
+});
+
+Deno.test("startup-frames: a window shown before it has its sidebar is caught (#357)", () => {
+  // The sidebar has its width, the page card and the field not yet.
+  const strip = frame({ urlLeft: "31px" });
+  const settled = frame({ urlLeft: "259px" });
+  assertEquals(
+    fieldMoves([{ ...strip, opacity: 0, sidebarOpacity: 0 }, settled]),
+    [],
+  );
+  assertEquals(fieldMoves([strip, settled]), [strip]);
 });
 
 Deno.test("startup-frames: a button that shows, then leaves, is caught (#372)", () => {

@@ -228,6 +228,7 @@ No Floorp file. Hune's files:
 | `browser-features/modules/modules/BrowserGlue.sys.mts`, `actors/NRPluginStoreParent.sys.mts` | The dev web actors and the dev plugin store gate are `false` in a release build, whatever the prefs say | v0.9 P0 dev URLs |
 | `browser-features/modules/actors/NR{StartPage,SearchEngine,WelcomePage,Workspaces}Child.sys.mts`, `NR{WelcomePage,Workspaces}Parent.sys.mts` | Dev-port trust checks compiled out of release builds; debug lines no longer print the dev port | v0.9 P0 dev URLs |
 | `browser-features/modules/modules/NoranekoUpdateChecker.sys.mts`, `os-automotor/OSFrontEndManager.sys.mts` | Both always used a dev address (`update.xml` on port 5173, progress window on 5192); release builds have none, the checker returns nothing and no window opens (neither module is imported today) | v0.9 P0 dev URLs |
+| `browser-features/chrome/common/designs/utils/css.ts` (`LEPTON_CHROME_STYLES_RAW`, `LEPTON_CONTENT_STYLES_RAW`) | The text of Lepton's sheets only in dev builds: release builds load them by address and compiled 2.1 MB of unused text in every window (`docs/perf/start.md`, #357) | 1.0.5 start |
 | `browser-features/chrome/common/designs/utils/css.ts` (`getDevIconBasePath`) | The raw-CSS branch's icon base is the designs dev server only in a dev build | v0.9 P0 dev URLs |
 
 

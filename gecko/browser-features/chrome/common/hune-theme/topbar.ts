@@ -146,6 +146,22 @@ export function askFirstFonts(
   }
 }
 
+interface SidebarWindow extends Window {
+  SidebarController?: {
+    initialized: boolean;
+    promiseInitialized: Promise<void>;
+    getUIState(): { launcherExpanded: boolean; launcherWidth?: number } | null;
+  };
+}
+
+/** The sidebar of a window as another one takes it over: open or icons only, and how wide. */
+function sidebarShape(
+  sidebar: NonNullable<SidebarWindow["SidebarController"]>,
+): string {
+  const state = sidebar.initialized ? sidebar.getUIState() : null;
+  return `${state?.launcherExpanded} ${state?.launcherWidth}`;
+}
+
 function visible(el: Element): boolean {
   const r = el.getBoundingClientRect();
   return r.width > 0 && r.height > 0;
@@ -504,6 +520,15 @@ export function alignTopBar(doc: Document): () => void {
             (icon as { complete?: boolean }).complete !== false
           ));
   };
+  // Firefox gives a new window the sidebar of the window that opened it, but
+  // only in its delayed start: a narrow strip until then (#357).
+  const { SidebarController: own, opener } = win as SidebarWindow;
+  const from = (opener as SidebarWindow | null)?.SidebarController;
+  let adopted = !own || !from;
+  own?.promiseInitialized.then(() => (adopted = true));
+  const sidebarSettled = () =>
+    adopted ||
+    !!own?.initialized && sidebarShape(own) === sidebarShape(from!);
   const place = () => {
     frame = 0;
     measure();
@@ -516,6 +541,7 @@ export function alignTopBar(doc: Document): () => void {
       container?.style.getPropertyValue("width"),
       root.style.getPropertyValue("--hune-bookmarks-h"),
       root.style.getPropertyValue("--hune-sb-w"),
+      doc.getElementById("sidebar-container")?.getBoundingClientRect().width,
       root.hasAttribute(PLACED_ATTR),
     ].join("|");
     // The first window's fonts are fetched early (early.ts); the next window
@@ -524,7 +550,10 @@ export function alignTopBar(doc: Document): () => void {
       & Iterable<{ status: string }>
       & Parameters<typeof askFirstFonts>[0];
     askFirstFonts(fonts);
-    if (key === lastKey && marksSettled() && fontsSettled(fonts)) markReady();
+    if (
+      key === lastKey && sidebarSettled() && marksSettled() &&
+      fontsSettled(fonts)
+    ) markReady();
     else {
       lastKey = key;
       schedule();

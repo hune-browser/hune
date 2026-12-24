@@ -70,3 +70,24 @@ Deno.test("user style sheets: no 'rebuilt' message as a window starts, one when 
   await rebuild();
   assertEquals(said, ["rebuilt"]);
 });
+
+Deno.test("Lepton's sheets are text in the script of a dev build only (#357)", async () => {
+  const css = new URL(
+    "../browser-features/chrome/common/designs/utils/css.ts",
+    import.meta.url,
+  );
+  const text = async (dev: string) => {
+    const { code } = await transform(await Deno.readTextFile(css), {
+      loader: "ts",
+      format: "esm",
+      minifySyntax: true,
+      treeShaking: true,
+      define: { "import.meta.env.DEV": dev },
+    });
+    await stop();
+    return code.includes("leptonChromeStylesRaw") ||
+      code.includes("leptonContentStylesRaw");
+  };
+  assertEquals(await text("true"), true);
+  assertEquals(await text("false"), false);
+});
