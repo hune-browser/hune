@@ -4,7 +4,9 @@
 // uses, split by space, which tabs take it, and a way to give it back, all
 // on this page. Reads the process list every five seconds
 // (ChromeUtils.requestProcInfo); a tab's share is its process's memory
-// divided by the tabs that process holds (one process per site). Spaces are
+// divided by the tabs that process holds (one process per site). What each
+// extension takes needs the engine's full memory report, far dearer: it is
+// read only when asked, and never on a timer. Spaces are
 // read only (HuneMemoryCore.mjs). Sleeping a tab is Firefox's own unload:
 // the tab stays, its page is dropped and comes back when the tab is opened.
 
@@ -57,32 +59,36 @@
   }
   const allTabs = () => windows().flatMap((w) => [...w.gBrowser.tabs]);
   const self = () =>
-    window.browsingContext.top.embedderElement?.ownerDocument?.defaultView?.gBrowser
+    window.browsingContext.top.embedderElement?.ownerDocument?.defaultView
+      ?.gBrowser
       ?.getTabForBrowser(window.browsingContext.top.embedderElement);
 
   async function measure() {
     const info = await ChromeUtils.requestProcInfo();
     const byWindow = new Map(); // outerWindowId -> pid
-    const procs = new Map(); // pid -> bytes
-    let total = info.memory ?? 0;
+    const list = [{ pid: info.pid, type: "browser", memory: info.memory ?? 0 }];
     for (const p of info.children ?? []) {
-      total += p.memory ?? 0;
-      procs.set(p.pid, p.memory ?? 0);
+      list.push({ pid: p.pid, type: p.type, memory: p.memory ?? 0 });
       for (const w of p.windows ?? []) byWindow.set(w.outerWindowId, p.pid);
     }
+    const total = list.reduce((n, p) => n + p.memory, 0);
+    const { parts, tabProcs } = core.splitProcesses(list);
     const rows = allTabs().map((tab) => {
       const browser = tab.linkedBrowser;
       const asleep = tab.hasAttribute("pending") || !browser?.isConnected;
+      const pid = asleep ? null : (byWindow.get(browser.outerWindowID) ?? null);
       return {
         tab,
         asleep,
         spaceId: tab.getAttribute("floorpWorkspaceId") ?? "",
-        pid: asleep ? null : (byWindow.get(browser.outerWindowID) ?? null),
+        pid: tabProcs.has(pid) ? pid : null,
+        // An extension's own page: counted with the extensions.
+        inExtensions: pid != null && !tabProcs.has(pid),
       };
     });
-    const shares = core.shareMemory(rows, procs);
+    const shares = core.shareMemory(rows, tabProcs);
     rows.forEach((r, i) => r.memory = shares[i]);
-    return { total, rows };
+    return { total, parts, rows };
   }
 
   // Memory given back by tabs put to sleep from this page, measured: Hune's
@@ -106,11 +112,13 @@
       if (!byWin.has(w)) byWin.set(w, []);
       byWin.get(w).push(tab);
     }
-    await Promise.all([...byWin].map(([w, list]) =>
-      Promise.resolve(w.gBrowser.explicitUnloadTabs(list)).catch((e) =>
-        console.error("[HuneMemory]", e)
-      )
-    ));
+    await Promise.all(
+      [...byWin].map(([w, list]) =>
+        Promise.resolve(w.gBrowser.explicitUnloadTabs(list)).catch((e) =>
+          console.error("[HuneMemory]", e)
+        )
+      ),
+    );
     // Processes give memory back over a moment: measured after 3 s.
     await new Promise((r) => setTimeout(r, 3000));
     const after = await totalMemory();
@@ -131,7 +139,9 @@
   function hostOf(url) {
     try {
       const u = new URL(url);
-      return /^https?:$/.test(u.protocol) ? u.hostname.replace(/^www\./, "") : "";
+      return /^https?:$/.test(u.protocol)
+        ? u.hostname.replace(/^www\./, "")
+        : "";
     } catch (_) {
       return "";
     }
@@ -213,26 +223,236 @@
     if (host && !r.asleep && why !== "pinned" && why !== "marked") {
       acts.append(
         kept
-          ? iconButton(SUN, t("Let this site sleep"), () => setAwake(host, false))
-          : iconButton(SUN, t("Keep this site awake"), () => setAwake(host, true)),
+          ? iconButton(
+            SUN,
+            t("Let this site sleep"),
+            () => setAwake(host, false),
+          )
+          : iconButton(
+            SUN,
+            t("Keep this site awake"),
+            () => setAwake(host, true),
+          ),
       );
     }
     if (!r.asleep && !r.tab.selected && r.tab !== me) {
-      acts.append(iconButton(MOON, t("Put to sleep"), () => void sleep([r.tab])));
+      acts.append(
+        iconButton(MOON, t("Put to sleep"), () => void sleep([r.tab])),
+      );
     }
     row.append(acts);
     if (r.asleep) row.append(el("span", "tag", t("Asleep")));
     else if (r.tab.hasAttribute("soundplaying")) {
       row.append(el("span", "tag sand", t("Sound")));
     } else if (kept) row.append(el("span", "tag", t("Kept awake")));
-    row.append(el("span", "mb", r.asleep ? "" : r.pid == null ? t("Built in") : mb(r.memory)));
+    row.append(
+      el(
+        "span",
+        "mb",
+        r.asleep || r.inExtensions
+          ? ""
+          : r.pid == null
+          ? t("Built in")
+          : mb(r.memory),
+      ),
+    );
     return row;
   }
 
+  // Each extension's memory, as last measured: the engine's full memory
+  // report, about half a second of work, so only when asked.
+  let perExtension = null; // Map id -> { own, pages }
+  let measuredTime = "";
+  let measuring = false;
+
+  async function measureExtensions() {
+    if (measuring) return;
+    measuring = true;
+    await draw();
+    try {
+      const found = core.extensionAttributor(
+        WebExtensionPolicy.getActiveExtensions().map((p) => ({
+          id: p.id,
+          host: p.mozExtensionHostname,
+        })),
+      );
+      const manager = Cc["@mozilla.org/memory-reporter-manager;1"].getService(
+        Ci.nsIMemoryReporterManager,
+      );
+      await new Promise((done) =>
+        manager.getReports(
+          (process, path, _kind, units, amount) =>
+            found.add(process, path, units, amount),
+          null,
+          done,
+          null,
+          false,
+        )
+      );
+      perExtension = found.result();
+      measuredTime = new Intl.DateTimeFormat(lang, { timeStyle: "short" })
+        .format(new Date());
+    } finally {
+      measuring = false;
+      redraw();
+    }
+  }
+
+  const { AddonManager } = ChromeUtils.importESModule(
+    "resource://gre/modules/AddonManager.sys.mjs",
+  );
+  // Turned off from this page: its row stays, to turn it back on.
+  const turnedOff = new Set();
+
+  // The extensions the user added; Hune's own are part of the shared rest.
+  async function userExtensions() {
+    const all = await AddonManager.getAddonsByTypes(["extension"]);
+    return all.filter((a) =>
+      !a.isSystem && !a.isBuiltin && !a.hidden &&
+      (a.isActive || turnedOff.has(a.id))
+    );
+  }
+
+  async function setEnabled(addon, on) {
+    if (on) {
+      await addon.enable();
+      turnedOff.delete(addon.id);
+    } else {
+      turnedOff.add(addon.id);
+      await addon.disable();
+      perExtension?.delete(addon.id);
+    }
+    // The button that has the focus goes with its row.
+    document.activeElement?.blur();
+    redraw();
+  }
+
+  function extensionRow(addon, figure) {
+    const off = !addon.isActive;
+    const row = el("div", "row" + (off ? " off" : ""));
+    row.dataset.id = addon.id;
+    const fav = el("span", "fav");
+    if (addon.iconURL) {
+      const img = el("img");
+      img.alt = "";
+      img.src = addon.iconURL;
+      img.addEventListener("error", () => img.remove());
+      fav.append(img);
+    }
+    const main = el("div", "main");
+    main.append(el("span", "t", addon.name));
+    row.append(fav, main);
+    const flag = off
+      ? AddonManager.PERM_CAN_ENABLE
+      : AddonManager.PERM_CAN_DISABLE;
+    if (addon.permissions & flag) {
+      const acts = el("span", "acts");
+      const b = el("button", "btn sm quiet", t(off ? "Turn on" : "Turn off"));
+      b.type = "button";
+      b.addEventListener(
+        "click",
+        () =>
+          void setEnabled(addon, off).catch((e) =>
+            console.error("[HuneMemory]", e)
+          ),
+      );
+      acts.append(b);
+      row.append(acts);
+    }
+    if (off) row.append(el("span", "tag", t("Off")));
+    else if (figure?.pages >= 5e5) {
+      row.append(
+        el(
+          "span",
+          "tag",
+          fill(t("{size} more in your pages"), { size: mb(figure.pages) }),
+        ),
+      );
+    }
+    const own = !off && figure?.own >= 5e5 ? `≥ ${mb(figure.own)}` : "";
+    row.append(el("span", "mb", own));
+    return row;
+  }
+
+  function extensionsSection(addons, processMemory) {
+    const section = el("div");
+    section.id = "extensions";
+    const head = el("div", "gh");
+    const dot = el("span", "dot");
+    dot.style.setProperty("--ink", PARTS.extensions);
+    head.append(dot, t("Extensions"));
+    head.append(
+      el(
+        "span",
+        "mono",
+        perExtension
+          ? `${mb(processMemory)} · ${
+            fill(t("measured at {time}"), { time: measuredTime })
+          }`
+          : mb(processMemory),
+      ),
+      el("span", "sp"),
+    );
+    const ask = el(
+      "button",
+      "btn sm quiet",
+      t(measuring ? "Measuring…" : "Measure each"),
+    );
+    ask.type = "button";
+    ask.id = "measure-extensions";
+    ask.disabled = measuring;
+    ask.addEventListener("click", () => {
+      ask.blur();
+      void measureExtensions().catch((e) => console.error("[HuneMemory]", e));
+    });
+    head.append(ask);
+    const box = el("div", "list");
+    const figureOf = (a) => perExtension?.get(a.id);
+    const heaviest = [...addons].sort((a, b) =>
+      (figureOf(b)?.own ?? 0) - (figureOf(a)?.own ?? 0) ||
+      a.name.localeCompare(b.name, lang)
+    );
+    let counted = 0;
+    for (const a of heaviest) {
+      const figure = figureOf(a);
+      if (a.isActive) counted += figure?.own ?? 0;
+      box.append(extensionRow(a, figure));
+    }
+    if (perExtension) {
+      const rest = el("div", "row rest");
+      const main = el("div", "main");
+      main.append(el("span", "t", t("Shared, and built into Hune")));
+      rest.append(
+        el("span", "fav"),
+        main,
+        el("span", "mb", mb(Math.max(0, processMemory - counted))),
+      );
+      box.append(rest);
+    }
+    section.append(head);
+    if (box.childElementCount) section.append(box);
+    return section;
+  }
+
+  // The parts of Hune that are not tabs: neutral, the spaces keep the colour.
+  const tone = (share) =>
+    `color-mix(in srgb, var(--text) ${share}%, transparent)`;
+  const PARTS = {
+    interface: tone(60),
+    graphics: tone(42),
+    extensions: tone(28),
+    other: tone(15),
+  };
+
   let measuredAt = 0;
+  let draws = 0;
 
   async function draw() {
-    const { total, rows } = await measure();
+    const turn = ++draws;
+    const { total, parts, rows } = await measure();
+    const addons = await userExtensions();
+    // A later draw started while this one was reading: it wins.
+    if (turn !== draws) return;
     measuredAt = performance.now();
     tick();
     const { spaces, defaultId } = core.readSpaces(Services.prefs);
@@ -241,10 +461,12 @@
       tabs: rows,
       spaces,
       defaultId,
+      parts,
     });
     const named = report.groups.length > 1 || report.groups[0].name;
 
     const big = $("total");
+    big.dataset.bytes = String(total);
     big.textContent = amount(total);
     big.append(el("small", "", unit(total)));
 
@@ -278,8 +500,19 @@
         bytes: g.memory,
         color: g.color ?? FALLBACK[i % FALLBACK.length],
       })),
-      { label: t("Hune and extensions"), bytes: report.other, color: "var(--line-strong)" },
-    ];
+      {
+        label: t("Interface"),
+        bytes: report.interface,
+        color: PARTS.interface,
+      },
+      { label: t("Graphics"), bytes: report.graphics, color: PARTS.graphics },
+      {
+        label: t("Extensions"),
+        bytes: report.extensions,
+        color: PARTS.extensions,
+      },
+      { label: t("Other processes"), bytes: report.other, color: PARTS.other },
+    ].filter((s) => s.bytes > 0);
     for (const s of segments) {
       if (s.bytes > 0) {
         const i = el("i");
@@ -289,6 +522,7 @@
         stack.append(i);
       }
       const item = el("span");
+      item.dataset.bytes = String(s.bytes);
       const swatch = el("i");
       swatch.style.background = s.color;
       item.append(swatch, s.label + " ", el("b", "", mb(s.bytes)));
@@ -324,7 +558,9 @@
         ),
         el("span", "sp"),
       );
-      const targets = g.tabs.filter((r) => sleepable(r.tab, me)).map((r) => r.tab);
+      const targets = g.tabs.filter((r) => sleepable(r.tab, me)).map((r) =>
+        r.tab
+      );
       if (targets.length) {
         const all = el("button", "btn sm quiet", t("Put all to sleep"));
         all.type = "button";
@@ -338,6 +574,9 @@
         list.append(box);
       }
     });
+    if (addons.length || report.extensions) {
+      list.append(extensionsSection(addons, report.extensions));
+    }
   }
 
   // The colours of the tokens, for spaces that were never given a look.

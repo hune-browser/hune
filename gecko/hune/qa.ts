@@ -669,6 +669,7 @@ import {
   checkTranslatePage,
 } from "./qa-small104.ts";
 import { checkTranslateOffer } from "./qa-translate.ts";
+import { checkMemoryParts } from "./qa-memory.ts";
 import {
   checkSpacesLocale,
   checkSpacesSwitcher,
@@ -1147,6 +1148,7 @@ async function main(): Promise<void> {
     await go("launcher-links", (d, f) => checkLauncherLinks(bin, d, f));
     await go("translate-page", (d, f) => checkTranslatePage(bin, d, f));
     await go("translate-offer", (d, f) => checkTranslateOffer(bin, d, f));
+    await go("memory-parts", (d, f) => checkMemoryParts(bin, d, f));
     await go("extensions-icons", (d, f) => checkExtensionIcons(bin, d, f));
     await go(
       "private-extensions",

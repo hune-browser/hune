@@ -71,12 +71,58 @@ export function shareMemory(tabs, procs) {
 }
 
 /**
+ * The processes that are one part of Hune each, apart from the tabs':
+ * procs: [{ pid, type, memory }] as ChromeUtils.requestProcInfo names them,
+ * the parent typed "browser". tabProcs (pid -> bytes) holds the processes a
+ * tab's memory can be shared from.
+ */
+export function splitProcesses(procs) {
+  const parts = { interface: 0, graphics: 0, extensions: 0 };
+  const tabProcs = new Map();
+  for (const p of procs) {
+    if (p.type === "browser") parts.interface += p.memory;
+    else if (p.type === "gpu") parts.graphics += p.memory;
+    else if (p.type === "extension") parts.extensions += p.memory;
+    else tabProcs.set(p.pid, p.memory);
+  }
+  return { parts, tabProcs };
+}
+
+/**
+ * Sorts the engine's memory reports by extension, one report at a time so
+ * that none is kept. A report belongs to an extension when its path names
+ * the extension's moz-extension host: "own" in the extensions' process,
+ * "pages" in a page's process (its content scripts). Memory no path names
+ * cannot be told apart, so both figures are floors. extensions: [{ id, host }].
+ */
+export function extensionAttributor(extensions) {
+  const found = new Map(extensions.map((e) => [e.id, { own: 0, pages: 0 }]));
+  // Reports write "/" as a backslash inside a URL.
+  const marks = extensions.map((e) => [e.id, "moz-extension:\\\\" + e.host]);
+  return {
+    add(process, path, units, amount) {
+      // Bytes of the "explicit" tree only: the other trees count them again.
+      if (units !== 0 || !path.startsWith("explicit/")) return;
+      const mark = marks.find(([, text]) => path.includes(text));
+      if (!mark) return;
+      const figure = found.get(mark[0]);
+      if (process.startsWith("extension")) figure.own += amount;
+      else if (process.startsWith("web")) figure.pages += amount;
+    },
+    result: () => found,
+  };
+}
+
+/**
  * What the page draws. tabs: [{ spaceId, asleep, memory, ...}]; total: all
  * Hune processes, in bytes. A tab with no known space belongs to the
  * default one (or the first); with no space at all there is one nameless
- * group. Awake tabs come first, the heaviest first.
+ * group. Awake tabs come first, the heaviest first. parts: what
+ * splitProcesses counted; with the groups and "other" they add up to total.
  */
-export function buildReport({ total, tabs, spaces, defaultId }) {
+export function buildReport(
+  { total, tabs, spaces, defaultId, parts = {} },
+) {
   const groups = spaces.length
     ? spaces.map((s) => ({ ...s, tabs: [] }))
     : [{ id: "", name: "", color: null, tabs: [] }];
@@ -89,12 +135,16 @@ export function buildReport({ total, tabs, spaces, defaultId }) {
     g.awake = g.tabs.filter((t) => !t.asleep).length;
   }
   const tabsMemory = groups.reduce((n, g) => n + g.memory, 0);
+  const { interface: ui = 0, graphics = 0, extensions = 0 } = parts;
   return {
     total,
     groups,
     tabCount: tabs.length,
-    // The interface, the extensions and whatever no tab owns.
-    other: Math.max(0, total - tabsMemory),
+    interface: ui,
+    graphics,
+    extensions,
+    // Every other process, and a page's processes no tab is shown in.
+    other: Math.max(0, total - tabsMemory - ui - graphics - extensions),
   };
 }
 
