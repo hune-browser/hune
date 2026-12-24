@@ -28,6 +28,7 @@ import {
 } from "../hune-privacy/forget.ts";
 import { isCopyable } from "../hune-copy/link.ts";
 import { zoomLabel } from "../hune-zoom/types.ts";
+import { translatePanel } from "./translate-panel.ts";
 import {
   blockedTrackers,
   BUTTON_ID,
@@ -198,6 +199,10 @@ export default class HuneTools extends NoraComponentBase {
     const doc = document;
     const sp = () => win.SitePermissions;
     const browser = () => win.gBrowser.selectedBrowser;
+
+    const translatePanelBack = translatePanel(
+      win as unknown as Window & typeof globalThis,
+    );
 
     // ------------------------------------------------------------ button
     const button = doc.createXULElement("hbox");
@@ -1174,6 +1179,7 @@ export default class HuneTools extends NoraComponentBase {
       win.removeEventListener(CAPSULE_EVENT, place);
       starWatch.disconnect();
       translateWatch.disconnect();
+      translatePanelBack();
       win.removeEventListener("FullZoomChange", onZoom);
       win.removeEventListener("HuneZoomScale", onZoom);
       win.gBrowser.removeProgressListener(progress);

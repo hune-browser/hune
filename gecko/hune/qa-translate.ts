@@ -7,8 +7,11 @@
 //                    the domain in the site tools panel, which does not grow,
 //                    and opens it. Neither on a page in the user's language.
 //                    Settings has the offer's switch (on) and the languages
-//                    translated automatically, each removable. Day, night,
-//                    address in the sidebar; shots on the CI runner.
+//                    translated automatically, each removable. However it is
+//                    opened (by itself, the main menu, the site tools panel)
+//                    the panel is at the window's top right and the menu it
+//                    came from closes. Day, night, address in the sidebar,
+//                    compact mode; shots on the CI runner.
 //
 // Marionette empties Remote Settings, so the list of language models is a
 // fake one; the offer itself (language detected, popup) is the engine's.
@@ -80,8 +83,24 @@ const OFFER = `
   const panel = document.getElementById("full-page-translations-panel");
   const button = document.getElementById("translations-button");
   const gear = [...document.querySelectorAll("menuitem:not([hidden])")].map((i) => i.className);
+  const at = panel?.state === "open" ? panel.getOuterScreenRect() : null;
+  const menuButton = document.getElementById("PanelUI-menu-button")
+    ?.getBoundingClientRect();
   return {
+    switches: [...document.querySelectorAll(".hune-translate-choice")]
+      .filter((e) => e.getBoundingClientRect().height > 0)
+      .map((e) => ({ label: e.textContent, on: e.getAttribute("aria-checked") === "true" })),
+    button: menuButton && {
+      right: innerWidth - menuButton.right,
+      bottom: menuButton.bottom,
+    },
     open: panel?.state === "open",
+    gap: at && {
+      right: mozInnerScreenX + innerWidth - (at.x + at.width),
+      top: at.y - mozInnerScreenY,
+    },
+    menu: document.getElementById("appMenu-popup")?.state ?? "closed",
+    tools: document.getElementById("hune-site-tools-panel")?.state ?? "closed",
     anchor: panel?.anchorNode?.id ?? null,
     offered: !!button && !button.hidden,
     width: button?.getBoundingClientRect().width ?? null,
@@ -112,6 +131,31 @@ const TOOLS = `
     };
   })();`;
 
+const FROM_MENU = `
+  return (async () => {
+    PanelUI.show();
+    const menu = document.getElementById("appMenu-popup");
+    for (let i = 0; i < 40 && menu.state !== "open"; i++) await new Promise((r) => setTimeout(r, 150));
+    await new Promise((r) => setTimeout(r, 400));
+    document.getElementById("hune-appmenu-translate").click();
+    return true;
+  })();`;
+
+/**
+ * Under the main menu button when it is in sight; in the window's top right
+ * corner when it is not (compact mode).
+ */
+export function atTopRight(
+  o: Pick<Offer, "gap" | "button">,
+  compact: boolean,
+): boolean {
+  const { gap, button } = o;
+  if (!gap || gap.top > 64 || gap.top < -8) return false;
+  if (compact) return gap.right > -8 && gap.right <= 48;
+  return !!button && Math.abs(gap.right - button.right) <= 24 &&
+    gap.top >= button.bottom - 12;
+}
+
 const HIDE = `
   for (const id of ["full-page-translations-panel", "hune-site-tools-panel"]) {
     const p = document.getElementById(id);
@@ -122,6 +166,11 @@ const HIDE = `
 type Box = { x: number; width: number; height: number; right: number };
 type Offer = {
   open: boolean;
+  switches: { label: string; on: boolean }[];
+  button: { right: number; bottom: number } | null;
+  gap: { right: number; top: number } | null;
+  menu: string;
+  tools: string;
   anchor: string | null;
   offered: boolean;
   width: number | null;
@@ -193,6 +242,12 @@ export async function checkTranslateOffer(
       "hune.theme.mode": "day",
       "hune.urlbar.position": "sidebar",
     }],
+    ["compact", {
+      "hune.theme.mode": "night",
+      "hune.compact.enabled": true,
+      // The top bar hides too, the menu button with it.
+      "hune.compact.mode": "full",
+    }],
   ];
   try {
     for (const [tag, prefs] of variants) {
@@ -209,14 +264,37 @@ export async function checkTranslateOffer(
         if (!popup) {
           bad(`${tag}: the translator does not offer by itself`, popup);
         }
-        if (real) {
-          // Whole on the runner's 1024 x 768 screen, for the shots.
-          await chrome(
-            m,
-            "window.moveTo(0, 0); window.resizeTo(1000, 680); return true;",
+        // Whole on the runner's 1024 x 768 screen (and a headless one).
+        await chrome(
+          m,
+          "window.moveTo(0, 0); window.resizeTo(1000, 680); return true;",
+        );
+        if (real) await activate();
+
+        const from = async (what: string) => {
+          const opened = await poll(
+            () => chrome<Offer>(m, OFFER),
+            (v) => v.open && v.menu === "closed" && v.tools === "closed",
+            10,
           );
-          await activate();
-        }
+          await sleep(800);
+          const still = await chrome<Offer>(m, OFFER);
+          d[`${tag} from ${what}`] = still;
+          if (!opened.open || !still.open) {
+            bad(`${tag}: the ${what} does not open the translation`, still);
+          } else if (!atTopRight(still, tag === "compact")) {
+            bad(`${tag}: the panel is not at the top right (${what})`, still);
+          }
+          if (still.menu !== "closed" || still.tools !== "closed") {
+            bad(`${tag}: the ${what} stays open behind the translation`, still);
+          }
+          if (real) {
+            d[`${tag} ${what} shot`] = await shot(
+              still.win,
+              `${tag}-from-${what.replace(" ", "-")}`,
+            );
+          }
+        };
 
         await openTab(m, `${french.origin}/`);
         const offer = await poll(
@@ -231,11 +309,8 @@ export async function checkTranslateOffer(
             offer,
           );
         } else {
-          if (offer.anchor !== "translations-button") {
-            bad(
-              `${tag}: the panel does not open from the address field`,
-              offer,
-            );
+          if (!atTopRight(offer, tag === "compact")) {
+            bad(`${tag}: the panel is not at the top right (by itself)`, offer);
           }
           if (!offer.always || !offer.never) {
             bad(`${tag}: the panel's menu lacks always or never`, offer);
@@ -245,6 +320,11 @@ export async function checkTranslateOffer(
           bad(`${tag}: the translate button takes room in the field`, offer);
         }
         if (real) d[`${tag} shot`] = await shot(offer.win, `${tag}-popup`);
+        await chrome(m, HIDE);
+        await sleep(500);
+
+        await chrome(m, FROM_MENU);
+        await from("main menu");
         await chrome(m, HIDE);
         await sleep(500);
 
@@ -268,13 +348,27 @@ export async function checkTranslateOffer(
             m,
             `document.querySelector("#hune-site-tools-panel .hune-tools-translate").click(); return true;`,
           );
-          const opened = await poll(
-            () => chrome<Offer>(m, OFFER),
-            (v) => v.open,
-            10,
-          );
-          if (!opened.open) {
-            bad(`${tag}: the button does not open the translation`, opened);
+          await from("site tools");
+          const two = await chrome<Offer>(m, OFFER);
+          d[`${tag} switches`] = two.switches;
+          if (
+            two.switches.length !== 2 || two.switches.some((w) => w.on) ||
+            !two.switches.every((w) => w.label.includes("French"))
+          ) {
+            bad(`${tag}: no always and never switches in the panel`, two);
+          } else {
+            const never = await chrome<string>(
+              m,
+              `return (async () => { document.querySelectorAll(".hune-translate-choice")[1].click();
+               const pref = "browser.translations.neverTranslateLanguages";
+               await new Promise((r) => setTimeout(r, 800));
+               const value = Services.prefs.getStringPref(pref, "");
+               Services.prefs.clearUserPref(pref);
+               return value; })();`,
+            );
+            if (never !== "fr") {
+              bad(`${tag}: the never switch does nothing`, never);
+            }
           }
         }
         await chrome(m, HIDE);
@@ -299,7 +393,7 @@ export async function checkTranslateOffer(
         }
         await chrome(m, HIDE);
 
-        if (tag !== "sidebar") await settings(m, tag, offer.win);
+        if (tag === "day" || tag === "night") await settings(m, tag, offer.win);
       } finally {
         await quit(s);
       }
