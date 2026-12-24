@@ -1,22 +1,31 @@
-// Start time and memory of a Gecko browser on Windows (issues #5, #34),
-// headless, on throwaway profiles. Works for Hune and any Firefox-based
-// browser that has Marionette.
+// Start time and memory of Gecko browsers on Windows (issues #5, #34, #270),
+// on throwaway profiles. Works for Hune and any Firefox-based browser that
+// has Marionette; several are measured in turn, in the same session.
 //
-//   deno run -A hune/measure.ts --exe <hune.exe|firefox.exe> [--runs 5]
-//                               [--mem-runs 3] [--out result.json]
+//   deno run -A hune/measure.ts --exe hune=<hune.exe>,firefox=<firefox.exe>
+//       [--ext ublock=<folder of .xpi>,four=<folder>] [--rounds 3]
+//       [--starts 2] [--counts 3,10] [--headed] [--profile] [--out <folder>]
 //
-// Start: Services.startup.getStartupInfo(), sessionRestored minus process
-// creation, on the first start of a new profile and on the next starts of
-// the same profile (the files are then in the system cache).
-// Memory: private bytes of every process started for the profile, 20 s
-// after 3 and 10 pages loaded, then again 10 s after every background tab
-// was put to sleep (gBrowser.discardBrowser, what sleeping tabs do).
-// Numbers are headless: no window is drawn, so no GPU process memory.
+// Each browser is measured without extensions and once per --ext set. One
+// warm profile per case (the extensions installed in it), plus a new profile
+// per round without extensions for the first start. The order of the cases is
+// reversed every other round.
+//
+// Start: Services.startup.getStartupInfo(), first paint and session restored
+// minus process creation.
+// Memory: private bytes of every process started for the profile, per
+// process type (ChromeUtils.requestProcInfo), 20 s after the pages loaded,
+// then again 10 s after every background tab was put to sleep
+// (gBrowser.discardBrowser, what sleeping tabs do).
+// --headed draws a window (GPU and compositor memory counted): CI only.
+// --profile takes one Gecko profile of a next start per case and sums the
+// parent process's main thread by category and script.
 // Run it at low priority so the PC stays usable:
 //   cmd /c start /belownormal /b /wait deno run -A hune/measure.ts ...
 
 import * as path from "@std/path";
 import { endGuard, launchHune, startGuard } from "./qa-sandbox.ts";
+import { NEUTRAL_PREFS } from "./bench-browsers-core.ts";
 import { MarionetteClient } from "../tools/src/browser_connector.ts";
 
 function arg(name: string, fallback: string): string {
@@ -24,11 +33,24 @@ function arg(name: string, fallback: string): string {
   return i >= 0 && Deno.args[i + 1] ? Deno.args[i + 1] : fallback;
 }
 
-if (!arg("--exe", "")) throw new Error("--exe <browser.exe> is required");
-const exe = path.resolve(arg("--exe", ""));
-const runs = Number(arg("--runs", "5"));
-const memRuns = Number(arg("--mem-runs", "3"));
-const out = arg("--out", "");
+/** "a=x,b=y" → [["a", "x"], ["b", "y"]]. */
+function pairs(value: string): [string, string][] {
+  return value.split(",").filter(Boolean).map((p) => {
+    const [name, ...rest] = p.split("=");
+    if (!rest.length) throw new Error(`"${p}" is not <name>=<path>`);
+    return [name, path.resolve(rest.join("="))];
+  });
+}
+
+const exes = pairs(arg("--exe", ""));
+if (!exes.length) throw new Error("--exe <name>=<browser.exe> is required");
+const sets = pairs(arg("--ext", ""));
+const rounds = Number(arg("--rounds", "3"));
+const starts = Number(arg("--starts", "2"));
+const counts = arg("--counts", "3,10").split(",").map(Number);
+const headed = Deno.args.includes("--headed");
+const profiling = Deno.args.includes("--profile");
+const out = path.resolve(arg("--out", path.join("_dist", "measure")));
 const port = 2900 + Math.floor(Math.random() * 90);
 
 const PAGES = [
@@ -53,9 +75,17 @@ const median = (xs: number[]) => {
 
 function newProfile(): string {
   const dir = Deno.makeTempDirSync({ prefix: "hune-measure-" });
+  const prefs = {
+    ...NEUTRAL_PREFS,
+    "hune.onboarding.done": true,
+    "hune.onboarding.shown": true,
+    "marionette.port": port,
+  };
   Deno.writeTextFileSync(
     path.join(dir, "user.js"),
-    `user_pref("marionette.port", ${port});\n`,
+    Object.entries(prefs)
+      .map(([k, v]) => `user_pref("${k}", ${JSON.stringify(v)});\n`)
+      .join(""),
   );
   return dir;
 }
@@ -67,13 +97,24 @@ interface Browser {
 
 const guard = await startGuard();
 
-async function start(profile: string): Promise<Browser> {
+async function start(
+  exe: string,
+  profile: string,
+  env: Record<string, string> = {},
+): Promise<Browser> {
   const { child } = launchHune(exe, {
-    args: ["--headless", "--marionette", "--no-remote", "-profile", profile],
+    args: [
+      ...(headed ? [] : ["--headless"]),
+      "--marionette",
+      "--no-remote",
+      "-profile",
+      profile,
+    ],
     env: {
       MOZ_CRASHREPORTER_DISABLE: "1",
-      MOZ_HEADLESS: "1",
       MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: "1",
+      ...(headed ? {} : { MOZ_HEADLESS: "1" }),
+      ...env,
     },
   });
   for (let i = 0; i < 300; i++) {
@@ -100,35 +141,88 @@ async function quit(b: Browser): Promise<void> {
   await sleep(2000);
 }
 
-/** sessionRestored minus process creation, in ms. */
-async function startupMs(m: MarionetteClient): Promise<number> {
+interface Start {
+  /** Null headless: nothing is painted. */
+  firstPaintMs: number | null;
+  restoredMs: number;
+}
+
+/** First paint and session restored minus process creation, in ms. */
+async function startupTimes(m: MarionetteClient): Promise<Start> {
   for (let i = 0; i < 150; i++) {
     const v = await m.executeScript(
       "const s = Services.startup.getStartupInfo();" +
-        "return s.sessionRestored && s.process ? " +
-        "s.sessionRestored - s.process : 0;",
-    );
-    if (v > 0) return v;
+        "return s.sessionRestored && s.process && (s.firstPaint || arguments[0]) ? " +
+        "{ firstPaintMs: s.firstPaint ? s.firstPaint - s.process : null, " +
+        "restoredMs: s.sessionRestored - s.process } : null;",
+      [!headed],
+    ) as Start | null;
+    if (v) return v;
     await sleep(200);
   }
   throw new Error("sessionRestored never came");
 }
 
-/** Private bytes (MB) of every process started for this profile. */
-async function memoryMB(profile: string): Promise<{ mb: number; n: number }> {
+/** One about:blank tab, so that nothing comes back at the next start. */
+async function oneBlankTab(m: MarionetteClient): Promise<void> {
+  await m.executeScript(
+    "const t = gBrowser.addTrustedTab('about:blank'); gBrowser.selectedTab = t;" +
+      "for (const o of [...gBrowser.tabs]) if (o !== t) { " +
+      "if (o.pinned) gBrowser.unpinTab(o); gBrowser.removeTab(o); }",
+  );
+  await sleep(1000);
+}
+
+interface Proc {
+  pid: number;
+  type: string;
+  mb: number;
+}
+
+const TYPES: Record<string, string> = {
+  web: "web content",
+  webIsolated: "web content",
+  preallocated: "spare (preallocated)",
+  extension: "extensions",
+  privilegedabout: "about: pages",
+  webServiceWorker: "service workers",
+};
+
+/** Every process of this profile, its type and private bytes (MB). */
+async function processes(b: Browser, profile: string): Promise<Proc[]> {
+  const info = await b.m.executeScript(
+    "return ChromeUtils.requestProcInfo().then((i) => [[i.pid, 'parent'], " +
+      "...i.children.map((c) => [c.pid, c.type])]);",
+  ) as [number, string][];
+  const types = new Map(info);
+  // This PowerShell's own command line holds the profile's path: left out.
   const ps = `
-$all = Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,CommandLine,PrivatePageCount
+$all = Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,CommandLine,PrivatePageCount,Name | Where-Object { $_.ProcessId -ne $PID }
 $ids = @($all | Where-Object { $_.CommandLine -and $_.CommandLine.Contains('${profile}') } | ForEach-Object { $_.ProcessId })
 do { $before = $ids.Count; $ids = @($ids + @($all | Where-Object { $ids -contains $_.ParentProcessId } | ForEach-Object { $_.ProcessId })) | Sort-Object -Unique } while ($ids.Count -gt $before)
-$sum = ($all | Where-Object { $ids -contains $_.ProcessId } | Measure-Object PrivatePageCount -Sum).Sum
-"$sum $($ids.Count)"`;
+$all | Where-Object { $ids -contains $_.ProcessId } | ForEach-Object { "$($_.ProcessId)|$($_.PrivatePageCount)|$($_.Name)|$(("$($_.CommandLine)".Trim() -split ' ')[-1])" }`;
   const o = await new Deno.Command("powershell", {
     args: ["-NoProfile", "-Command", ps],
     stdout: "piped",
   }).output();
-  const [sum, n] = new TextDecoder().decode(o.stdout).trim().split(" ");
-  if (!Number(n)) throw new Error(`no process found for ${profile}`);
-  return { mb: Math.round(Number(sum) / 1e6), n: Number(n) };
+  const list = new TextDecoder().decode(o.stdout).trim().split(/\r?\n/)
+    .filter(Boolean).map((line) => {
+      const [pid, bytes, name, last] = line.split("|");
+      const raw = types.get(Number(pid)) ??
+        // Not in requestProcInfo: the launcher's command line ends with the
+        // profile, a Gecko child's with its type; a helper is named after
+        // its program.
+        (/^(hune|firefox)\.exe$/i.test(name)
+          ? (profile.endsWith(last.replaceAll('"', "")) ? "launcher" : last)
+          : name);
+      return {
+        pid: Number(pid),
+        type: TYPES[raw] ?? raw,
+        mb: Number(bytes) / 1e6,
+      };
+    });
+  if (!list.length) throw new Error(`no process found for ${profile}`);
+  return list;
 }
 
 async function openPages(m: MarionetteClient, urls: string[]) {
@@ -147,74 +241,321 @@ async function openPages(m: MarionetteClient, urls: string[]) {
   await sleep(20000);
 }
 
-async function sleepTabs(m: MarionetteClient): Promise<number> {
-  const n = await m.executeScript(
-    "let n = 0; for (const t of gBrowser.tabs) if (!t.selected && " +
-      "t.linkedPanel) { gBrowser.discardBrowser(t, true); n++; } return n;",
+async function sleepTabs(m: MarionetteClient): Promise<void> {
+  await m.executeScript(
+    "for (const t of gBrowser.tabs) if (!t.selected && t.linkedPanel) " +
+      "gBrowser.discardBrowser(t, true);",
   );
   await sleep(10000);
-  return n;
 }
 
-const result: Record<string, unknown> = { exe, date: new Date().toISOString() };
-const version = await new Deno.Command("powershell", {
-  args: [
-    "-NoProfile",
-    "-Command",
-    `(Get-Item '${exe}').VersionInfo.ProductVersion`,
-  ],
-  stdout: "piped",
-}).output();
-result.version = new TextDecoder().decode(version.stdout).trim();
-
-// Start: first start of new profiles, then next starts of one profile.
-const first: number[] = [];
-const next: number[] = [];
-let warmProfile = "";
-for (let i = 0; i < runs; i++) {
-  const p = newProfile();
-  const b = await start(p);
-  first.push(await startupMs(b.m));
-  await sleep(10000); // first-run work (add-on install, caches) settles
-  await quit(b);
-  if (!warmProfile) warmProfile = p;
-  else Deno.removeSync(p, { recursive: true });
+interface Case {
+  id: string;
+  browser: string;
+  exe: string;
+  ext: string;
+  profile: string;
+  extensions: string[];
+  firstStart: Start[];
+  nextStart: Start[];
+  memory: Record<string, Proc[][]>;
+  breakdown?: Breakdown;
 }
-for (let i = 0; i < runs; i++) {
-  const b = await start(warmProfile);
-  next.push(await startupMs(b.m));
-  await quit(b);
-}
-Deno.removeSync(warmProfile, { recursive: true });
-result.startFirstMs = { median: median(first), all: first };
-result.startNextMs = { median: median(next), all: next };
-console.log(JSON.stringify(result));
 
-// Memory: 3 and 10 pages, awake then asleep.
-for (const count of [3, 10]) {
-  const awake: number[] = [];
-  const asleep: number[] = [];
-  for (let i = 0; i < memRuns; i++) {
-    const p = newProfile();
-    let b = await start(p);
-    await sleep(15000);
-    await quit(b); // second start: no first-run page
-    b = await start(p);
-    await startupMs(b.m);
-    await openPages(b.m, PAGES.slice(0, count));
-    awake.push((await memoryMB(p)).mb);
-    await sleepTabs(b.m);
-    asleep.push((await memoryMB(p)).mb);
-    await quit(b);
-    Deno.removeSync(p, { recursive: true });
+/** The case's warm profile: its extensions installed, their tabs closed. */
+async function warm(c: Case, xpis: string[]): Promise<void> {
+  const b = await start(c.exe, c.profile);
+  for (const file of xpis) {
+    await b.m.send("Addon:Install", { path: file, temporary: false });
   }
-  result[`mem${count}PagesMB`] = {
-    awake: median(awake),
-    asleep: median(asleep),
-    all: { awake, asleep },
-  };
-  console.log(JSON.stringify(result));
+  // Filter lists and first-run work of the browser and the extensions.
+  await sleep(xpis.length ? 45000 : 15000);
+  c.extensions = await b.m.executeScript(
+    "const { AddonManager } = ChromeUtils.importESModule(" +
+      "'resource://gre/modules/AddonManager.sys.mjs');" +
+      "return AddonManager.getAddonsByTypes(['extension']).then((a) => a" +
+      ".filter((x) => !x.isSystem && !x.isBuiltin && x.isActive)" +
+      ".map((x) => x.name + ' ' + x.version));",
+  ) as string[];
+  if (c.extensions.length < xpis.length) {
+    throw new Error(`${c.id}: ${c.extensions.length} extensions active`);
+  }
+  await oneBlankTab(b.m);
+  await quit(b);
 }
 
-if (out) Deno.writeTextFileSync(out, JSON.stringify(result, null, 2));
+// ------------------------------------------------------- start-up profile
+
+interface Breakdown {
+  sampledMs: number;
+  byCategory: [string, number][];
+  byScript: [string, number][];
+}
+
+interface Table {
+  schema: Record<string, number>;
+  data: unknown[][];
+}
+
+interface GeckoProfile {
+  meta: {
+    interval: number;
+    startTime: number;
+    categories: { name: string; subcategories?: string[] }[];
+  };
+  shared?: { stringTable?: string[] };
+  threads: {
+    name: string;
+    processType?: string;
+    samples: Table;
+    stackTable: Table;
+    frameTable: Table;
+    stringTable?: string[];
+  }[];
+}
+
+const top = (m: Map<string, number>, n: number): [string, number][] =>
+  [...m].sort((a, b) => b[1] - a[1]).slice(0, n)
+    .map(([k, v]) => [k, Math.round(v)]);
+
+/**
+ * The parent process's main thread up to `until` (ms of the profile), its
+ * busy samples by the category of the innermost frame and by the innermost
+ * script on the stack.
+ */
+function breakdown(profile: GeckoProfile, until: number): Breakdown {
+  const t = profile.threads.find((x) =>
+    x.name === "GeckoMain" && (x.processType ?? "default") === "default"
+  );
+  if (!t) throw new Error("no parent main thread in the profile");
+  const strings = t.stringTable ?? profile.shared?.stringTable ?? [];
+  const { samples, stackTable, frameTable } = t;
+  const byCategory = new Map<string, number>();
+  const byScript = new Map<string, number>();
+  let sampledMs = 0;
+  const step = profile.meta.interval;
+  for (const s of samples.data) {
+    if (Number(s[samples.schema.time]) > until) break;
+    let stack = s[samples.schema.stack] as number | null;
+    let category: string | null = null;
+    let script: string | null = null;
+    while (stack !== null && stack !== undefined && !script) {
+      const row: unknown[] = stackTable.data[stack];
+      const frame = frameTable.data[row[stackTable.schema.frame] as number];
+      const cat = frame[frameTable.schema.category];
+      if (category === null && typeof cat === "number") {
+        category = profile.meta.categories[cat]?.name ?? null;
+      }
+      const where = strings[frame[frameTable.schema.location] as number] ?? "";
+      // "name (url:line:column)[source]" or "url:line:column".
+      const url =
+        /((?:chrome|resource|moz-src):\/\/[^\s)]+?):\d+(?::\d+)?\)?(?:\[\d+\])?$/
+          .exec(where);
+      if (url) script = url[1];
+      stack = row[stackTable.schema.prefix] as number | null;
+    }
+    if (category === "Idle" || category === "Profiler") continue;
+    sampledMs += step;
+    const c = category ?? "Other";
+    byCategory.set(c, (byCategory.get(c) ?? 0) + step);
+    const k = script ?? "(no script on the stack)";
+    byScript.set(k, (byScript.get(k) ?? 0) + step);
+  }
+  return {
+    sampledMs: Math.round(sampledMs),
+    byCategory: top(byCategory, 12),
+    byScript: top(byScript, 25),
+  };
+}
+
+async function profileStart(c: Case): Promise<void> {
+  const b = await start(c.exe, c.profile, {
+    MOZ_PROFILER_STARTUP: "1",
+    MOZ_PROFILER_STARTUP_INTERVAL: "1",
+    MOZ_PROFILER_STARTUP_ENTRIES: "16777216",
+    MOZ_PROFILER_STARTUP_FEATURES: "js,cpu,stackwalk",
+    MOZ_PROFILER_STARTUP_FILTERS: "GeckoMain",
+  });
+  await startupTimes(b.m);
+  const restored = await b.m.executeScript(
+    "return Services.startup.getStartupInfo().sessionRestored.getTime();",
+  ) as number;
+  const file = path.join(out, `profile-${c.id}.json`);
+  await b.m.executeScript(
+    "return Services.profiler.dumpProfileToFileAsync(arguments[0]);",
+    [file],
+  );
+  await quit(b);
+  const profile = JSON.parse(Deno.readTextFileSync(file)) as GeckoProfile;
+  c.breakdown = breakdown(profile, restored - profile.meta.startTime);
+}
+
+// ----------------------------------------------------------------- report
+
+function table(head: string[], rows: (string | number)[][]): string {
+  const line = (r: (string | number)[]) => `| ${r.join(" | ")} |\n`;
+  return line(head) + line(head.map(() => "---")) + rows.map(line).join("");
+}
+
+const range = (xs: number[]) =>
+  xs.length
+    ? `${Math.round(median(xs))} (${Math.round(Math.min(...xs))} to ${
+      Math.round(Math.max(...xs))
+    })`
+    : "";
+
+const total = (ps: Proc[]) => ps.reduce((s, p) => s + p.mb, 0);
+
+function report(cases: Case[]): string {
+  let md = `Medians (lowest to highest), ${rounds} rounds, ${
+    headed ? "with a window" : "headless"
+  }.\n\n### Start (ms after process creation)\n\n`;
+  md += table(
+    [
+      "Case",
+      "First start: paint",
+      "First start: restored",
+      "Next start: paint",
+      "Next start: restored",
+    ],
+    cases.map((c) => [
+      c.id,
+      range(c.firstStart.map((s) => s.firstPaintMs).filter((v) => v !== null)),
+      range(c.firstStart.map((s) => s.restoredMs)),
+      range(c.nextStart.map((s) => s.firstPaintMs).filter((v) => v !== null)),
+      range(c.nextStart.map((s) => s.restoredMs)),
+    ]),
+  );
+  for (const key of Object.keys(cases[0].memory)) {
+    md += `\n### ${key} (private MB, by process type)\n\n`;
+    const types = [
+      ...new Set(cases.flatMap((c) => c.memory[key].flat().map((p) => p.type))),
+    ].sort();
+    const of = (c: Case, type: string) =>
+      Math.round(
+        median(
+          c.memory[key].map((ps) => total(ps.filter((p) => p.type === type))),
+        ),
+      );
+    const count = (c: Case, type: string) =>
+      median(
+        c.memory[key].map((ps) => ps.filter((p) => p.type === type).length),
+      );
+    md += table(["Process type", ...cases.map((c) => c.id)], [
+      ...types.map((type) => [
+        type,
+        ...cases.map((c) => `${of(c, type)} (${count(c, type)})`),
+      ]),
+      ["**Total**", ...cases.map((c) => range(c.memory[key].map(total)))],
+    ]);
+  }
+  for (const c of cases.filter((c) => c.breakdown)) {
+    const b = c.breakdown!;
+    md +=
+      `\n### Next start of ${c.id}: parent main thread, ${b.sampledMs} ms ` +
+      "busy until session restored (one profiled start)\n\n";
+    md += table(["Category", "ms"], b.byCategory) + "\n";
+    md += table(["Innermost script", "ms"], b.byScript);
+  }
+  return md;
+}
+
+// -------------------------------------------------------------------- run
+
+await Deno.mkdir(out, { recursive: true });
+const versions: Record<string, string> = {};
+for (const [name, exe] of exes) {
+  const o = await new Deno.Command("powershell", {
+    args: [
+      "-NoProfile",
+      "-Command",
+      `(Get-Item '${exe}').VersionInfo.ProductVersion`,
+    ],
+    stdout: "piped",
+  }).output();
+  versions[name] = new TextDecoder().decode(o.stdout).trim();
+}
+
+const cases: Case[] = [];
+for (const [ext, folder] of [["none", ""], ...sets]) {
+  for (const [browser, exe] of exes) {
+    const c: Case = {
+      id: `${browser}-${ext}`,
+      browser,
+      exe,
+      ext,
+      profile: newProfile(),
+      extensions: [],
+      firstStart: [],
+      nextStart: [],
+      memory: {},
+    };
+    for (const n of counts) {
+      c.memory[`${n} pages, awake`] = [];
+      c.memory[`${n} pages, background tabs asleep`] = [];
+    }
+    const xpis = folder
+      ? [...Deno.readDirSync(folder)]
+        .filter((e) => e.name.endsWith(".xpi"))
+        .map((e) => path.join(folder, e.name))
+      : [];
+    await warm(c, xpis);
+    console.log(`[measure] ${c.id}: ${c.extensions.join(", ") || "-"}`);
+    cases.push(c);
+  }
+}
+
+const save = () => {
+  Deno.writeTextFileSync(
+    path.join(out, "results.json"),
+    JSON.stringify(
+      { date: new Date().toISOString(), versions, headed, rounds, cases },
+      null,
+      1,
+    ),
+  );
+  Deno.writeTextFileSync(path.join(out, "results.md"), report(cases));
+};
+
+for (let round = 0; round < rounds; round++) {
+  for (const c of round % 2 ? [...cases].reverse() : cases) {
+    if (c.ext === "none") {
+      const p = newProfile();
+      const b = await start(c.exe, p);
+      c.firstStart.push(await startupTimes(b.m));
+      await sleep(5000);
+      await quit(b);
+      Deno.removeSync(p, { recursive: true });
+    }
+    for (let i = 0; i < starts; i++) {
+      const b = await start(c.exe, c.profile);
+      c.nextStart.push(await startupTimes(b.m));
+      await sleep(3000);
+      await quit(b);
+    }
+    for (const n of counts) {
+      const b = await start(c.exe, c.profile);
+      await startupTimes(b.m);
+      await openPages(b.m, PAGES.slice(0, n));
+      c.memory[`${n} pages, awake`].push(await processes(b, c.profile));
+      await sleepTabs(b.m);
+      c.memory[`${n} pages, background tabs asleep`].push(
+        await processes(b, c.profile),
+      );
+      await oneBlankTab(b.m);
+      await quit(b);
+    }
+    console.log(`[measure] round ${round + 1}: ${c.id} done`);
+  }
+  save();
+}
+
+if (profiling) {
+  for (const c of cases) {
+    await profileStart(c);
+    save();
+  }
+}
+for (const c of cases) Deno.removeSync(c.profile, { recursive: true });
+console.log(report(cases));
 if (await endGuard(guard)) Deno.exitCode = 1;

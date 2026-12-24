@@ -32,6 +32,10 @@ on:
         description: "Aged profiles (issue 203) instead of the browser bench"
         type: boolean
         default: false
+      measure:
+        description: "Start and sleeping-tab memory by process, with and without extensions (issue 270), instead of the browser bench"
+        type: boolean
+        default: false
       endurance:
         description: "Long uptime (issue 203) instead of the browser bench"
         type: boolean
@@ -53,7 +57,7 @@ on:
         type: string
         default: ""
       rounds:
-        description: "Rounds per browser"
+        description: "Rounds per browser (measure: 3 is enough)"
         type: string
         default: "5"
 
@@ -72,7 +76,7 @@ concurrency:
 
 jobs:
   bench:
-    if: ${{ !inputs.aged && !inputs.endurance }}
+    if: ${{ !inputs.aged && !inputs.endurance && !inputs.measure }}
     runs-on: windows-latest
     timeout-minutes: 180
     strategy:
@@ -221,6 +225,88 @@ jobs:
         with:
           path: ${{ env.DENO_DIR }}
           key: ${{ steps.deno-cache.outputs.cache-primary-key }}
+
+  # Start-up and sleeping-tab memory, by process (issue #270): Hune and the
+  # Firefox of its runtime, with no extension, with uBlock Origin and with
+  # four common ones, a window drawn, one Gecko profile of a start per case.
+  # Dispatch with measure = true; about 45 minutes with 3 rounds. Method and
+  # results: gecko/docs/light.md, "Start and sleeping tabs by process".
+  measure:
+    if: ${{ inputs.measure }}
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: gecko
+    env:
+      HUNE_TAG: ${{ inputs.hune_tag || 'v1.0.0' }}
+      ROUNDS: ${{ inputs.rounds || '3' }}
+      BENCH: C:\bench
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Keep line endings as committed
+        working-directory: .
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: gecko
+          persist-credentials: false
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+
+      - name: Install dependencies
+        run: deno install
+
+      - name: Get Hune and the Firefox of its runtime
+        run: |
+          New-Item -ItemType Directory -Force "$env:BENCH\dl\hune", "$env:BENCH\hune" | Out-Null
+          gh release download $env:HUNE_TAG -R ${{ github.repository }} -p '*portable.zip' -D "$env:BENCH\dl\hune"
+          $zip = Get-ChildItem "$env:BENCH\dl\hune\*portable.zip" | Select-Object -First 1
+          Expand-Archive $zip.FullName "$env:BENCH\hune"
+          $exe = Get-ChildItem "$env:BENCH\hune" -Recurse -Filter hune.exe | Select-Object -First 1
+          if (-not $exe) { throw "hune.exe not in $($zip.Name)" }
+          $v = ((Get-Content (Join-Path $exe.DirectoryName application.ini)) | Select-String '^Version=(.+)$').Matches.Groups[1].Value
+          if (-not $v) { throw "no runtime version in application.ini" }
+          $setup = "$env:BENCH\dl\firefox-setup.exe"
+          Invoke-WebRequest "https://download.mozilla.org/?product=firefox-$v-SSL&os=win64&lang=en-US" -OutFile $setup
+          $sig = Get-AuthenticodeSignature $setup
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Mozilla') { throw "Firefox installer signature: $($sig.Status)" }
+          $p = Start-Process $setup -ArgumentList '/S', "/InstallDirectoryPath=$env:BENCH\firefox" -Wait -PassThru
+          if ($p.ExitCode) { throw "Firefox installer exit $($p.ExitCode)" }
+          "HUNE_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+          "FIREFOX_EXE=$env:BENCH\firefox\firefox.exe" >> $env:GITHUB_ENV
+          "RUNTIME_VERSION=$v" >> $env:GITHUB_ENV
+
+      # Signed by addons.mozilla.org, checked by the browser when installed.
+      - name: Get the extensions
+        run: |
+          New-Item -ItemType Directory -Force "$env:BENCH\xpi\ublock", "$env:BENCH\xpi\four" | Out-Null
+          foreach ($slug in 'ublock-origin', 'darkreader', 'bitwarden-password-manager', 'sponsorblock') {
+            Invoke-WebRequest "https://addons.mozilla.org/firefox/downloads/latest/$slug/latest.xpi" -OutFile "$env:BENCH\xpi\four\$slug.xpi"
+          }
+          Copy-Item "$env:BENCH\xpi\four\ublock-origin.xpi" "$env:BENCH\xpi\ublock"
+
+      - name: Measure
+        run: |
+          deno run -A hune/measure.ts --exe "hune=$env:HUNE_EXE,firefox=$env:FIREFOX_EXE" --ext "ublock=$env:BENCH\xpi\ublock,four=$env:BENCH\xpi\four" --rounds $env:ROUNDS --starts 2 --counts 10 --headed --profile --out _dist/measure
+          if ($LASTEXITCODE) { throw "measure.ts exit $LASTEXITCODE" }
+
+      - name: Summary
+        if: ${{ always() }}
+        run: |
+          "## Start and sleeping tabs, Hune $env:HUNE_TAG and Firefox $env:RUNTIME_VERSION, GitHub Windows runner" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          if (Test-Path _dist/measure/results.md) { Get-Content _dist/measure/results.md | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY }
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: hune-measure
+          path: gecko/_dist/measure/
+          if-no-files-found: warn
 
   # Aged profiles (issue #203): the same browser on synthetic profiles of
   # growing history, bookmarks, icons and tabs. Dispatch with aged = true;

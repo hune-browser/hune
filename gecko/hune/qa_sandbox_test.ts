@@ -186,7 +186,7 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
     '"git"': "lists the paths of the commit (a sparse checkout)",
   },
   "installer.ts": { "iscc": "Inno Setup compiler" },
-  "measure.ts": { '"powershell"': "reads a file version, takes a screenshot" },
+  "measure.ts": { '"powershell"': "reads a file version and processes" },
   "migrate-profile.ts": {
     '"tasklist"': "looks for running browsers",
     '"ps"': "same",
