@@ -21,6 +21,7 @@ import { STARTUP_FRAMES_PREF } from "../browser-features/chrome/common/hune-them
 import {
   LEAVING_ATTR,
   SPACES_BUTTON,
+  SPACES_LEAVING_ATTR,
 } from "../browser-features/chrome/common/hune-theme/types.ts";
 import { huneprefs } from "./apply.ts";
 
@@ -258,8 +259,10 @@ Deno.test("the buttons Hune takes out of the top bar are hidden until it has (#3
     m,
   ) => [...m[1].matchAll(/^\s*"([\w-]+)"|(?<=, )"([\w-]+)"|^"([\w-]+)"/gm)])
     .map((m) => m[1] ?? m[2] ?? m[3]);
-  removed.push(SPACES_BUTTON);
   const css = read("./chrome/theme/topbar.css");
+  assert(
+    css.includes(`[${SPACES_LEAVING_ATTR}] #${SPACES_BUTTON} {`),
+  );
   const rule = css.slice(css.indexOf(`[${LEAVING_ATTR}] :is(`)).split(")")[0];
   assertEquals(
     [...rule.matchAll(/#([\w-]+)/g)].map((m) => m[1]).sort(),

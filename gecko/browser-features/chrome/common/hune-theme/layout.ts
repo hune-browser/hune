@@ -36,6 +36,7 @@ import {
   SIDEBAR_START_PREF,
   SPACES_BUTTON,
   SPACES_BUTTON_PREF,
+  SPACES_LEAVING_ATTR,
   TOPBAR_MODE_PREF,
   URLBAR_POSITION_PREF,
 } from "./types.ts";
@@ -244,23 +245,28 @@ async function removeSpacesTopBarButton(
 
 /**
  * Takes out of the top bar what Hune's does not have. Floorp and Firefox add
- * those buttons late, so both passes wait seconds: until they have run, the
- * buttons are hidden (topbar.css), not shown and then taken away (#372).
+ * those buttons late, so both passes wait seconds: until it has run, what a
+ * pending pass takes out is hidden (topbar.css), not shown and then taken
+ * away (#372). Nothing else is: a button the user put back stays.
  */
 export async function clearTopBar(
   root: Element,
   wait: (ms: number) => Promise<void>,
 ): Promise<void> {
-  if (
-    Services.prefs.getIntPref(LAYOUT_PREF, 0) >= LAYOUT_VERSION &&
-    Services.prefs.getBoolPref(SPACES_BUTTON_PREF, false)
-  ) return;
-  root.setAttribute(LEAVING_ATTR, "");
+  if (Services.prefs.getIntPref(LAYOUT_PREF, 0) < LAYOUT_VERSION) {
+    root.setAttribute(LEAVING_ATTR, "");
+  }
+  // With spaces off Floorp never places it, so this stays pending.
+  if (!Services.prefs.getBoolPref(SPACES_BUTTON_PREF, false)) {
+    root.setAttribute(SPACES_LEAVING_ATTR, "");
+  }
   try {
     await applyDefaultToolbar(wait);
+    root.removeAttribute(LEAVING_ATTR);
     await removeSpacesTopBarButton(wait);
   } finally {
     root.removeAttribute(LEAVING_ATTR);
+    root.removeAttribute(SPACES_LEAVING_ATTR);
   }
 }
 

@@ -53,6 +53,9 @@ export const SPACES_BUTTON_PREF = "hune.layout.spacesButtonRemoved";
 /** On the root while buttons Hune takes out of the top bar are still in it. */
 export const LEAVING_ATTR = "hune-buttons-leaving";
 
+/** The same for Floorp's space button, which its own pass takes out. */
+export const SPACES_LEAVING_ATTR = "hune-spaces-button-leaving";
+
 /** A horizontal span, in CSS pixels from the window's left edge. */
 export type Span = { left: number; right: number };
 

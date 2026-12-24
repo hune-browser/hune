@@ -50,6 +50,17 @@ interface FrameWindow extends Listenable {
   getComputedStyle(el: Node): { getPropertyValue(name: string): string };
   huneStartupFrames?: Record<string, unknown>[];
   huneStartupTransitions?: Record<string, unknown>[];
+  huneStartupPages?: Record<string, unknown>[];
+}
+/** A page of this process, as the observer hands it over. */
+interface PageDocument extends Listenable {
+  documentURI?: string;
+  documentElement: { getAttribute(name: string): string | null };
+  querySelector(selector: string): Node | null;
+  defaultView: Pick<
+    FrameWindow,
+    "requestAnimationFrame" | "getComputedStyle"
+  >;
 }
 interface Listenable {
   addEventListener(
@@ -94,6 +105,12 @@ export function recordStartupFrames(win: FrameWindow): void {
   // process (the new tab page): only listened to, nothing is measured.
   const eased: Record<string, unknown>[] = [];
   win.huneStartupTransitions = eased;
+  const ids = new WeakMap<Node, number>();
+  let elements = 0;
+  const idOf = (el: Node) => {
+    if (!ids.has(el)) ids.set(el, ++elements);
+    return String(ids.get(el));
+  };
   const note = (e: TransitionLike) => {
     const t = Math.round(win.performance.now() - t0);
     if (t > RECORD_MS) return;
@@ -102,6 +119,7 @@ export function recordStartupFrames(win: FrameWindow): void {
       type: e.type,
       page: e.composedTarget.ownerDocument.documentURI,
       what: nameOf(e.composedTarget) + e.pseudoElement,
+      el: idOf(e.composedTarget),
       property: e.propertyName,
     });
   };
@@ -111,11 +129,42 @@ export function recordStartupFrames(win: FrameWindow): void {
     }
   };
   listen(win);
+  // The theme and a round button's colour, in the frames a new tab page
+  // paints, each time they change: with nothing easing as it opens, a page
+  // styled for the day first would turn without a transition.
+  const looks: Record<string, unknown>[] = [];
+  win.huneStartupPages = looks;
+  let watched = 0;
+  const watch = (page: PageDocument) => {
+    const view = page.defaultView;
+    const doc = ++watched;
+    let last = "";
+    const look = () => {
+      const t = Math.round(win.performance.now() - t0);
+      const tune = page.querySelector(".tune");
+      const styled = tune &&
+        view.getComputedStyle(page.documentElement as Node)
+          .getPropertyValue("--glass");
+      if (styled) {
+        const theme = page.documentElement.getAttribute("hune-theme");
+        const colour = view.getComputedStyle(tune)
+          .getPropertyValue("background-color");
+        if (`${theme} ${colour}` !== last) {
+          looks.push({ doc, t, theme, colour });
+          last = `${theme} ${colour}`;
+        }
+      }
+      if (t < RECORD_MS) view.requestAnimationFrame(look);
+    };
+    view.requestAnimationFrame(look);
+  };
   // Gecko sends these events only in a document that listens itself.
   const pages = {
-    observe(page: unknown) {
-      const doc = page as Listenable & { documentURI?: string };
-      if (doc.documentURI?.startsWith("about:")) listen(doc);
+    observe(subject: unknown) {
+      const page = subject as PageDocument;
+      if (!page.documentURI?.startsWith("about:")) return;
+      listen(page);
+      watch(page);
     },
   };
   win.Services.obs.addObserver(pages, "document-element-inserted");
