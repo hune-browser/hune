@@ -335,7 +335,9 @@ pref("dom.ipc.processPrelaunch.enabled", true);
 pref("dom.ipc.processPrelaunch.fission.number", 3);
 // Firefox keeps one "privileged about" process alive for about:newtab. Hune's
 // new tab and home pages are served in the main process, so it stayed empty:
-// about 20 MB for nothing (docs/light.md, "First cuts in memory").
+// about 20 MB for nothing. Private windows and about:protections still use
+// it and now start it: 25 to 50 ms more for a private window
+// (docs/light.md, "First cuts in memory").
 pref("dom.ipc.keepProcessesAlive.privilegedabout", 0);
 // The cached copy of Firefox's home page, built in that process during the
 // session and at exit: Hune never shows that page.
