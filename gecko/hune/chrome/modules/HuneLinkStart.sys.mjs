@@ -38,6 +38,15 @@ export function isEmptyTab({ pinned, inFolder, entries, userTypedValue }) {
     EMPTY.has(userTypedValue ?? "");
 }
 
+/**
+ * A restored tab that never had a page, only an address: what a link that
+ * was a download leaves in the session. It keeps no New Tab, and is kept.
+ */
+export function neverLoaded({ pending, url, entries, userTypedValue }) {
+  return !!pending && EMPTY.has(url ?? "") && !!userTypedValue &&
+    (entries ?? []).every((e) => EMPTY.has(e.url));
+}
+
 /** A tab whose page is there. */
 export function hasDocument({ url, pending }) {
   return !pending && !EMPTY.has(url ?? "");
@@ -74,7 +83,7 @@ export function startPlan(windows, urls) {
   for (const [w, tabs] of windows.entries()) {
     for (const [i, tab] of tabs.entries()) {
       if (isLink(tab, w)) link.push([w, i]);
-      else if (tab.pinned) continue;
+      else if (tab.pinned || neverLoaded(tab)) continue;
       else if (isEmptyTab(tab)) drop.push([w, i]);
       else return { link: [], drop: [] };
     }
@@ -120,13 +129,16 @@ function browserWindows() {
   );
 }
 
-/** Closes the tabs still empty; a window left with nothing closes. */
-function dropTabs(tabs, linkWindow) {
-  const live = tabs.filter((t) =>
-    t.isConnected && !t.closing && isEmptyTab(stateOf(t))
+/**
+ * Closes the tabs (`[window, tab]`) still empty; a window left with nothing
+ * closes, but for the link's own.
+ */
+function dropTabs(pairs, linkWindow) {
+  const live = pairs.filter(([win, t]) =>
+    !win.closed && t.isConnected && !t.closing && isEmptyTab(stateOf(t))
   );
-  for (const win of new Set(live.map((t) => t.ownerGlobal))) {
-    const here = live.filter((t) => t.ownerGlobal === win);
+  for (const win of new Set(live.map(([w]) => w))) {
+    const here = live.filter(([w]) => w === win).map(([, t]) => t);
     if (win !== linkWindow && here.length === win.gBrowser.tabs.length) {
       win.close();
       continue;
@@ -160,13 +172,19 @@ function atStart(urls) {
         const windows = browserWindows();
         const tabs = windows.map((w) => [...w.gBrowser.tabs]);
         const plan = startPlan(tabs.map((t) => t.map(stateOf)), urls);
-        const at = ([w, i]) => tabs[w][i];
-        const link = new Set(plan.link.map(at));
-        const drop = plan.drop.map(at);
-        if (!drop.length || !link.size) return;
+        if (!plan.drop.length || !plan.link.length) return;
+        const drop = plan.drop.map(([w, i]) => [windows[w], tabs[w][i]]);
+        // At this point the link's tab may be a stand-in that Firefox then
+        // replaces: any page arriving outside the tabs to drop is the sign,
+        // and it leaves the window with a tab.
+        const dropped = new Set(drop.map(([, tab]) => tab));
+        const arrived = (t) => !dropped.has(t);
         const act = () => dropTabs(drop, windows[0]);
-        if ([...link].some((t) => hasDocument(stateOf(t)))) act();
-        else whenLoaded(windows[0], (t) => link.has(t), act);
+        const there = [...windows[0].gBrowser.tabs].some((t) =>
+          arrived(t) && hasDocument(stateOf(t))
+        );
+        if (there) act();
+        else whenLoaded(windows[0], arrived, act);
       } catch (e) {
         console.error(TAG, "start", e);
       }
@@ -194,7 +212,11 @@ function whileRunning() {
     () => container.removeEventListener("TabOpen", onOpen),
     OPEN_WAIT,
   );
-  whenLoaded(target, (t) => opened.has(t), () => dropTabs([only], target));
+  whenLoaded(
+    target,
+    (t) => opened.has(t),
+    () => dropTabs([[target, only]], target),
+  );
 }
 
 export function onLinkCommandLine(cmdLine) {

@@ -5,6 +5,7 @@ import {
   hasDocument,
   isEmptyTab,
   linkUrls,
+  neverLoaded,
   normalWindows,
   replaceable,
   startPlan,
@@ -60,6 +61,18 @@ Deno.test("#405: several links are all link tabs", () => {
   });
   // A restored tab of the same address, not loaded, is a real page.
   assertEquals(drops([[loading, tab(LINK, { pending: true }), empty()]]), []);
+});
+
+Deno.test("#405: what a download by link left keeps no New Tab", () => {
+  const left = {
+    url: "about:blank",
+    entries: [{ url: "about:blank" }],
+    userTypedValue: "https://d.test/a.zip",
+    pending: true,
+  };
+  assert(neverLoaded(left));
+  assert(!neverLoaded({ ...left, pending: false }), "still loading");
+  assertEquals(drops([[loading, left, empty()]]), [[0, 2]]);
 });
 
 Deno.test("#405: the link's page is there once its document is", () => {

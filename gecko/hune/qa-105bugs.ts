@@ -194,13 +194,31 @@ export async function checkLinkStart(
     await expect("start with no link", ["about:newtab"]);
     await stop();
 
+    let m = await launch(["-url", at("one")]);
+    await expect("link after everything was closed", [at("one")]);
+    await onlyNewTab();
+    await sleep(2000);
+    await stop();
+
+    // A link that is only a download, at start, then the next link.
     await launch(["-url", at("start.zip")]);
     await downloaded("download at start");
     await expectKept("after a download at start");
     await stop();
-
-    let m = await launch(["-url", at("one")]);
-    await expect("link after everything was closed", [at("one")]);
+    m = await launch(["-url", at("after")]);
+    const after = await chrome<string[]>(m, TABS);
+    d["link after a download"] = after;
+    if (after.some((u) => u !== at("after") && u !== "about:blank")) {
+      f.push(finding(
+        "link-start",
+        "link after a download: a New Tab is left",
+        JSON.stringify(after),
+        "visible bug",
+        "hune/chrome/modules/HuneLinkStart.sys.mjs",
+      ));
+    }
+    await onlyNewTab();
+    await sleep(2000);
 
     // Running, with one empty tab in the window.
     await onlyNewTab();
