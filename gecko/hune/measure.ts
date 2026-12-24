@@ -5,7 +5,7 @@
 //   deno run -A hune/measure.ts --exe hune=<hune.exe>,firefox=<firefox.exe>
 //       [--ext ublock=<folder of .xpi>,four=<folder>] [--rounds 3]
 //       [--starts 2] [--counts 3,10] [--headed] [--profile] [--out <folder>]
-//       [--sets none,ublock] [--only hune] [--rest 90]
+//       [--sets none,ublock] [--only hune] [--rest 90] [--private 3]
 //       [--variants name:pref=value+pref=value,name:pref=value]
 //
 // Each browser is measured without extensions and once per --ext set. One
@@ -26,6 +26,9 @@
 // and about:memory's reporters by process type, asleep and minimised.
 // Hune's own idle reclaim is off: a runner never sees input, so it would run
 // at a random moment of the measure.
+// --private: that many private windows opened one after the other in a new
+// session, then about:protections twice, ms until each page is drawn: the
+// pages that use Firefox's "privileged about" process.
 // --variants: the first browser is also measured with these prefs added to
 // its profile, one more case per name.
 // --sets and --only choose the extension sets and the browsers.
@@ -65,7 +68,8 @@ if (!exes.length) throw new Error("--exe <name>=<browser.exe> is required");
 const sets = pairs(arg("--ext", ""));
 const rounds = Number(arg("--rounds", "3"));
 const starts = Number(arg("--starts", "2"));
-const counts = arg("--counts", "3,10").split(",").map(Number);
+const counts = arg("--counts", "3,10").split(",").map(Number).filter(Boolean);
+const privates = Number(arg("--private", "0"));
 const rest = Number(arg("--rest", "0"));
 const left = (n: number) => `${n} pages, awake, left ${rest} s`;
 const trimmed = (n: number) => `${left(n)}, background processes trimmed`;
@@ -305,6 +309,54 @@ async function minimise(m: MarionetteClient): Promise<void> {
   await sleep(5000);
 }
 
+interface AboutPage {
+  page: string;
+  /** The opening of the session: 1 is the first. */
+  nth: number;
+  ms: number;
+  remoteType: string | null;
+}
+
+/** ms from the command to the page loaded and drawn. */
+async function aboutPages(m: MarionetteClient, n: number) {
+  const out: AboutPage[] = [];
+  const open = async (page: string, nth: number) => {
+    const got = await m.executeScript(
+      `const page = arguments[0];
+      const until = async (f) => {
+        const end = performance.now() + 20000;
+        while (!f()) {
+          if (performance.now() > end) throw new Error(page + " not drawn in 20 s");
+          await new Promise((r) => setTimeout(r, 2));
+        }
+      };
+      return (async () => {
+        const t0 = performance.now();
+        const own = page === "about:privatebrowsing";
+        const w = own ? OpenBrowserWindow({ private: true }) : window;
+        if (own) await until(() => w.gBrowserInit?.delayedStartupFinished);
+        else gBrowser.selectedTab = gBrowser.addTrustedTab(page);
+        const tab = w.gBrowser.selectedTab, b = tab.linkedBrowser;
+        await until(() => b.currentURI?.spec === page &&
+          !b.webProgress?.isLoadingDocument && !tab.hasAttribute("busy") &&
+          (!b.isRemoteBrowser || b.frameLoader?.remoteTab?.hasLayers));
+        const ms = performance.now() - t0;
+        const remoteType = b.remoteType;
+        await new Promise((r) => setTimeout(r, 1500));
+        if (own) w.close();
+        else gBrowser.removeTab(tab);
+        return { ms, remoteType };
+      })();`,
+      [page],
+    ) as { ms: number; remoteType: string | null };
+    out.push({ page, nth, ...got });
+    await sleep(4000);
+  };
+  for (let i = 1; i <= n; i++) await open("about:privatebrowsing", i);
+  for (let i = 1; i <= 2; i++) await open("about:protections", i);
+  return out;
+}
+
 /** Every process of this profile, its type and private bytes (MB). */
 async function processes(b: Browser, profile: string): Promise<Proc[]> {
   const info = await b.m.executeScript(
@@ -435,6 +487,7 @@ interface Case {
   switchMs: number[];
   /** The same after its process gave its memory back. */
   trimmedMs: number[];
+  about: AboutPage[];
   /** about:memory, by phase, one per round. */
   reports: Record<string, Reports[]>;
   breakdown?: Breakdown;
@@ -632,6 +685,31 @@ function report(cases: Case[]): string {
       md += `\nLeft out, no content process (${left.join(", ")}).\n`;
     }
   }
+  if (privates) {
+    const keys = [
+      ...new Set(cases[0].about.map((a) => `${a.page} ${a.nth}`)),
+    ];
+    md += "\n### Private window and about:protections (ms until drawn)\n\n";
+    md += table(
+      ["Page, opening", ...cases.map((c) => c.id), "Process"],
+      keys.map((k) => [
+        k,
+        ...cases.map((c) =>
+          range(
+            c.about.filter((a) => `${a.page} ${a.nth}` === k).map((a) => a.ms),
+          )
+        ),
+        [
+          ...new Set(
+            cases.flatMap((c) =>
+              c.about.filter((a) => `${a.page} ${a.nth}` === k)
+                .map((a) => a.remoteType ?? "main")
+            ),
+          ),
+        ].join(", "),
+      ]),
+    );
+  }
   if (rest) {
     const top = (xs: number[]) =>
       Math.round([...xs].sort((a, b) => a - b)[Math.floor(xs.length * 0.9)]);
@@ -733,6 +811,7 @@ for (const [ext, folder] of extSets) {
       remote: [],
       switchMs: [],
       trimmedMs: [],
+      about: [],
       reports: {},
     };
     for (const n of counts) {
@@ -783,6 +862,13 @@ for (let round = 0; round < rounds; round++) {
       const b = await start(c.exe, c.profile);
       c.nextStart.push(await startupTimes(b.m));
       await sleep(3000);
+      await quit(b);
+    }
+    if (privates) {
+      const b = await start(c.exe, c.profile);
+      await startupTimes(b.m);
+      await sleep(8000);
+      c.about.push(...await aboutPages(b.m, privates));
       await quit(b);
     }
     for (const n of counts) {
