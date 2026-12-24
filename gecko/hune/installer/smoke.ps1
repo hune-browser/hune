@@ -131,25 +131,23 @@ foreach ($k in 'HTML', 'PDF') {
 Check ((DocumentIcons) -eq "$Dir\hune.exe,0; $Dir\hune.exe,0") "document icons put back to 1.0.3's"
 $engineLog = Join-Path $env:TEMP 'hune-smoke-engine-log'
 Remove-Item "$engineLog*" -Force -ErrorAction SilentlyContinue
-New-Item -ItemType Directory -Path $engineProfile | Out-Null
-Set-Content -Path "$engineProfile\user.js" -Value 'user_pref("devtools.console.stdout.chrome", true);'
-$env:MOZ_LOG = 'Dump:5'
+# The browser console, as Gecko's log module "console" writes it.
+$env:MOZ_LOG = 'console:5'
 $env:MOZ_LOG_FILE = $engineLog
 $engine = Start-Process -FilePath "$Dir\hune.exe" -ArgumentList @('-headless', '-no-remote', '-profile', "`"$engineProfile`"") -PassThru -WindowStyle Hidden
 $env:MOZ_LOG = $null
 $env:MOZ_LOG_FILE = $null
 Start-Sleep -Seconds 15
-$told = $false
-for ($i = 0; $i -lt 45 -and -not $told; $i++) {
-  $told = [bool](Get-ChildItem "$engineLog*" | Select-String -SimpleMatch '[hune-icons] document icons set, Windows told')
-  if (-not $told) { Start-Sleep -Seconds 1 }
-}
+function IconLines { return @(Get-ChildItem "$engineLog*" | Select-String 'hune-icons|HuneDefaultBrowser' | ForEach-Object { $_.Line }) }
+for ($i = 0; $i -lt 45 -and -not (IconLines); $i++) { Start-Sleep -Seconds 1 }
+$iconLines = IconLines
 Get-Process -ErrorAction SilentlyContinue | Where-Object { $p = $_.Path; $p -and $p.StartsWith($Dir, [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force -ErrorAction SilentlyContinue
 for ($i = 0; $i -lt 20 -and (Get-Process -ErrorAction SilentlyContinue | Where-Object { $p = $_.Path; $p -and $p.StartsWith($Dir, [StringComparison]::OrdinalIgnoreCase) }); $i++) { Start-Sleep -Milliseconds 500 }
 Remove-Item $engineProfile -Recurse -Force -ErrorAction SilentlyContinue
 Remove-Item "$engineLog*" -Force -ErrorAction SilentlyContinue
 Check ((DocumentIcons) -eq "$Dir\hune-html.ico; $Dir\hune-pdf.ico") "a start gives PDF and HTML files their own icons over 1.0.3's (#153)"
-Check $told 'Windows told that the icons changed (#153)'
+$iconLines | ForEach-Object { Write-Host "     $_" }
+Check ("$iconLines" -like '*document icons set, Windows told*') 'Windows told that the icons changed (#153)'
 Check ((CountValues 'HKCU:\Software\Ablaze\Floorp') -eq $ablazeBefore) 'a start writes nothing under Software\Ablaze\Floorp'
 Write-Host ("     engine state under Software\Hune\Hune-Web: " + (CountValues 'HKCU:\Software\Hune\Hune-Web') + ' value(s)')
 $version = Value $Uninstall 'DisplayVersion'
