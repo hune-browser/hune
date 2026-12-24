@@ -460,6 +460,17 @@ export async function checkStartupFrames(
           `${THEME}/early.ts`,
         );
       }
+      // Whenever it ends: shown a little sooner, the window would have it.
+      const grows = got.eased.filter((e) =>
+        e.type === "transitionrun" && e.what === "PersonalToolbar"
+      );
+      if (id === "bmon" && grows.length) {
+        bad(
+          `${name}: the bookmarks bar eases to its height as the window starts`,
+          grows.map((e) => `${e.property} ${e.t} ms`),
+          "hune/chrome/theme/topbar.css",
+        );
+      }
       if (id !== "compact" && last && last.expanded !== false) {
         bad(
           `${name}: the saved icons-only sidebar is not restored`,
