@@ -286,6 +286,96 @@ with uBlock Origin on 2026-12-04 (not measured again: that Firefox copy
 is not on this machine). Still done at Hune's start and not at Firefox's:
 spaces, i18next, Hune's policies and session restore (kept, table above).
 
+## Start and sleeping tabs by process (2026-12-24, issue #270)
+
+First measure for 1.1 (#374): where the start time and the memory of
+sleeping tabs go, with and without extensions, against Firefox. Nothing
+was cut here.
+
+- Run: `hune-bench.yml` with `mode = measure`
+  ([run 51495344917](https://github.com/hune-browser/hune/actions/runs/51495344917)),
+  a GitHub Windows runner, a window drawn, under Marionette. Hune 1.0.4
+  and Firefox 162.0.1 (Hune's runtime), alternated in one session, 3
+  rounds. The pages are ten real sites (`measure.ts`), so ads and content
+  change from run to run. Extensions: uBlock Origin alone; then uBlock
+  Origin, Dark Reader, Bitwarden and SponsorBlock ("four").
+- The runner has no graphics card: the GPU process figure is not a PC's.
+- Two of the nine Hune sessions (none and four, third round) had only the
+  launcher and a parent process of 430 to 740 MB, no content, GPU or
+  utility process. Cause unknown; Firefox had none. They are left out, so
+  "Hune, none" and "Hune, four" have two memory sessions.
+- Without an extension, Hune blocks trackers (strict protection) and this
+  Firefox does not: Hune has about 12 content processes against 21. Compare
+  engines on the uBlock Origin columns, where both have 12.
+
+Start, ms after process creation, median (lowest to highest). "Restored"
+is `sessionRestored`; first start 3 samples, next start 6.
+
+| Case | First start | Next start |
+| --- | --- | --- |
+| Hune, none | 883 (841 to 1056) | 603 (470 to 646) |
+| Firefox, none | 1065 (933 to 1237) | 444 (426 to 612) |
+| Hune, uBlock Origin | | 612 (581 to 667) |
+| Firefox, uBlock Origin | | 469 (421 to 661) |
+| Hune, four | | 630 (570 to 754) |
+| Firefox, four | | 485 (464 to 594) |
+
+- Hune's next start is about 145 to 160 ms behind Firefox's, its first
+  start about 180 ms ahead. Extensions add 10 to 40 ms to both.
+- Gecko recorded no first paint on Hune's next starts (it did on first
+  starts and on Firefox's).
+- One profiled next start per case: the parent's main thread is busy 700 to
+  735 ms before the session is restored in Hune, 465 to 545 ms in Firefox.
+  In Hune, about 100 ms of samples are under `_earlyBlankFirstPaint`
+  (`BrowserGlue.sys.mjs`, the early blank window), absent from Firefox's
+  profile; whether it is a cost or only where the first window is created is
+  not known. The chunk that holds the theme takes 35 to 40 ms, the spaces'
+  13 to 16 ms, every other script of Hune or Floorp about 10 ms or less.
+
+Memory with 10 pages, private MB, all background tabs asleep:
+
+| Process | Hune, none | Firefox, none | Hune, uBO | Firefox, uBO | Hune, four | Firefox, four |
+| --- | --- | --- | --- | --- | --- | --- |
+| parent | 293 | 361 | 266 | 313 | 298 | 294 |
+| GPU | 135 | 124 | 134 | 128 | 134 | 129 |
+| extensions | 53 | 52 | 138 | 120 | 319 | 233 |
+| the awake tab | 62 | 65 | 65 | 67 | 104 | 106 |
+| spare content processes | 29 | 0 | 0 | 56 | 29 | 57 |
+| service workers | 52 | 50 | 26 | 26 | 27 | 26 |
+| about: pages | 24 | 47 | 24 | 48 | 30 | 52 |
+| utility, RDD, launcher | 37 | 35 | 35 | 33 | 35 | 34 |
+| **Total** | **682** (618 to 746) | **737** (729 to 905) | **733** (690 to 1009) | **789** (728 to 812) | **976** (869 to 1083) | **934** (930 to 943) |
+
+The same 10 pages awake:
+
+| | Hune, none | Firefox, none | Hune, uBO | Firefox, uBO | Hune, four | Firefox, four |
+| --- | --- | --- | --- | --- | --- | --- |
+| web content | 1110 | 1667 | 1127 | 1152 | 1412 | 1436 |
+| **Total** | **1725** | **2376** | **1767** | **1884** | **2217** | **2286** |
+
+- Asleep, what is left is not the pages: parent, GPU and extension
+  processes are 540 of 733 MB with uBlock Origin.
+- Extensions cost twice: in their own process (uBlock Origin about +85 MB,
+  the four +180 to +265 MB over none, in Firefox too) and in the pages (in
+  Hune the four add about 300 MB to ten awake pages and 40 MB to the one
+  awake tab).
+
+Proposed budgets for 1.1, to check in CI against the Firefox of the same
+run (runner figures move from run to run):
+
+| Figure | Now | Budget |
+| --- | --- | --- |
+| Next start, restored, with uBlock Origin | Firefox + 143 ms | Firefox + 75 ms |
+| First start, restored, no extension | Firefox - 182 ms | not above Firefox |
+| Parent main thread busy at next start | Firefox + 200 ms | Firefox + 100 ms |
+| 10 pages asleep, uBlock Origin | 733 MB (Firefox - 56) | 600 MB |
+| Parent process, 10 pages asleep, uBlock Origin | 266 MB | 220 MB |
+| 10 pages awake, uBlock Origin | Firefox - 117 MB | not above Firefox - 100 MB |
+
+Figures of this file measured with `measure.ts` before this date also
+counted the measuring PowerShell process (its command line holds the
+profile's path), about 65 MB in every column.
+
 ## Package size
 
 Measured on this PC, 2026-12-03, Windows package 0.1.0-gecko.1 built by
