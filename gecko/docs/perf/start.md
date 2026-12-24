@@ -59,6 +59,23 @@ new window). "Text out" is `main` with only Lepton's text removed.
 Only the bookmarks bar's launch is faster (sooner in 12 rounds of 12). The
 later launch, the first one and the new window do not move beyond the noise.
 
+On one CI runner, 10 rounds, 10 minutes
+([51616934264](https://github.com/hune-browser/hune/actions/runs/51616934264)):
+before = `main` at e13a55f2 (run 51503954088), after = this change (run
+51616031876). The last column is the median of the differences, round by
+round.
+
+| | before | after | |
+| --- | --- | --- | --- |
+| Bookmarks bar always on: shown | 1658 (1606-2055) | **1153 (1060-1322)** | -537, sooner in 10 of 10 |
+| New window: in place | 609 (576-682) | 594 (566-721) | -15, sooner in 6 of 10 |
+| Later launch: shown | 961 (917-1388) | 944 (907-1312) | -21, sooner in 8 of 10 |
+| First launch: shown | 1800 (1676-2262) | 1749 (1703-7058) | +24, sooner in 4 of 10 |
+
+The 7058 ms is one start, in the last round, where the runner stalled: the
+window's document, before any of Hune's features, came 2 s late (3201 ms
+against about 1100), and the other build was slow in that round too.
+
 Memory of the parent process, three starts of each build, alternated:
 
 | | `main` | all |
