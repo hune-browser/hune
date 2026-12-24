@@ -223,6 +223,7 @@ export function recordStartupFrames(win: FrameWindow): void {
     const toolbox = doc.getElementById("navigator-toolbox");
     const sidebar = doc.getElementById("sidebar-container");
     const tabs = doc.getElementById("tabbrowser-tabs");
+    const page = doc.querySelector(".browserContainer");
     const boxes: Record<string, unknown> = {};
     for (const id of BOXES) boxes[id] = box(doc.getElementById(id));
     frames.push({
@@ -242,6 +243,11 @@ export function recordStartupFrames(win: FrameWindow): void {
       expanded: tabs ? tabs.hasAttribute("expanded") : null,
       orient: tabs?.getAttribute("orient") ?? null,
       content: content(),
+      // What fills the window: the frame, and the page area over it (#372).
+      frameColour: win.getComputedStyle(root)
+        .getPropertyValue("background-color"),
+      pageColour: page &&
+        win.getComputedStyle(page).getPropertyValue("background-color"),
       parts: Array.from(doc.querySelectorAll(PARTS)).filter((el) => {
         const b = el.getBoundingClientRect();
         return b.width > 0 && b.height > 0 &&

@@ -67,22 +67,28 @@ export function syncChromeScheme(prefs: {
 export const FIRST_PAINT_DAY = "#F1E4D1";
 export const FIRST_PAINT_NIGHT = "#121016";
 
+/** On a private window's root from its DOMContentLoaded on. */
+export const EARLY_PRIVATE_ATTR = "hune-early-private";
+
 /**
  * The only paint a browser window gets before the theme feature runs: the
  * frame's colour on the root and on the page area until `hune-theme` is
  * set. Without it the first frame is Firefox's own (a dark system showed a
  * dark window, then the day theme; the page area showed Firefox's dark
- * panel colour, RC6 O6). A fixed day or night mode paints that colour
+ * panel colour, RC6 O6). Firefox paints that panel colour again on the
+ * containers inside the page area, from a variable: it is set too, or they
+ * cover the frame's colour with Firefox's grey for 300 ms (#372). A fixed day or night mode paints that colour
  * whatever the system says; "system" follows the media query, which the
  * colour scheme prefs (`syncChromeScheme`, already set) drive. Private
- * windows are always night.
+ * windows are always night: Firefox's own attribute comes too late,
+ * EARLY_PRIVATE_ATTR with the document (watchEarlyLayout).
  */
 export function firstPaintCss(mode: unknown = "system"): string {
   const root = `:root[windowtype="navigator:browser"]:not([hune-theme])`;
   const paint = (colour: string, sel = root) =>
-    `${sel},${sel} #tabbrowser-tabpanels{background-color:${colour}!important}`;
+    `${sel},${sel} #tabbrowser-tabpanels{--tabpanel-background-color:${colour}!important;background-color:${colour}!important}`;
   const m = parseMode(mode);
-  const priv = `${root}[privatebrowsingmode]`;
+  const priv = `${root}:is([privatebrowsingmode],[${EARLY_PRIVATE_ATTR}])`;
   const night = paint(FIRST_PAINT_NIGHT, priv);
   // Compact mode that hides the sidebar: the first frame has no sidebar
   // either (the attributes come from watchEarlyLayout), not Firefox's own
@@ -207,6 +213,7 @@ export function watchEarlyLayout(
     }): void;
   },
   prefs: Parameters<typeof applyEarlyLayout>[1],
+  isPrivate: (win: unknown) => boolean,
 ): void {
   let fetched = false;
   const observer = {
@@ -234,6 +241,7 @@ export function watchEarlyLayout(
         }, REVEAL_MS);
         try {
           applyEarlyLayout(root, prefs);
+          if (isPrivate(win)) root.setAttribute(EARLY_PRIVATE_ATTR, "");
         } catch (error) {
           console.error("[Hune] early layout not set:", error);
         }
@@ -300,12 +308,19 @@ export function syncNativeFill(
   }
 }
 
-/** Registers that sheet for every browser window, once, before the first one opens. */
+let firstPaint: unknown = null;
+
+/**
+ * Registers that sheet for every browser window, before the first one opens,
+ * and again in place of the last one when the mode changes: a window opened
+ * after that starts in the new mode's colour.
+ */
 export function registerFirstPaint(
   sss: {
     USER_SHEET: number;
     sheetRegistered(uri: unknown, type: number): boolean;
     loadAndRegisterSheet(uri: unknown, type: number): void;
+    unregisterSheet(uri: unknown, type: number): void;
   },
   newURI: (spec: string) => unknown,
   mode: unknown = "system",
@@ -313,9 +328,10 @@ export function registerFirstPaint(
   const uri = newURI(
     `data:text/css,${encodeURIComponent(firstPaintCss(mode))}`,
   );
-  if (!sss.sheetRegistered(uri, sss.USER_SHEET)) {
-    sss.loadAndRegisterSheet(uri, sss.USER_SHEET);
-  }
+  if (sss.sheetRegistered(uri, sss.USER_SHEET)) return;
+  if (firstPaint) sss.unregisterSheet(firstPaint, sss.USER_SHEET);
+  sss.loadAndRegisterSheet(uri, sss.USER_SHEET);
+  firstPaint = uri;
 }
 
 /** Narrowest default window (RC6, C4): the sidebar, a page and its gaps. */
