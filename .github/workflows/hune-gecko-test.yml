@@ -2,7 +2,7 @@
 # part 2; speed-ups in gecko/docs/dev-loop.md, "CI"). Manual:
 # `gh workflow run hune-gecko-test.yml --ref <branch>` (add
 # `-f qa_preset=zoom -f visual=false` for a fast run of one area), also
-# called by hune-gecko-windows.yml (`-f test=true`) and the nightly.
+# called by the nightly and by a labelled pull request.
 #
 #   build         package, installer, sizes; plans the QA shards (as many
 #                 runners as the chosen checks need, at most 8) and uploads

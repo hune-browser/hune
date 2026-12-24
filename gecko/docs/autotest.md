@@ -246,7 +246,7 @@ shows in minutes:
 - On a build that holds the change (the last installer, or a local package),
   run only the checks it touches: `deno run -A hune/qa.ts --bin <Hune folder> --only <check,check> --out <dir>`.
   Replay the checks that were red in the last `qa-report.json` the same way.
-- On the CI, a fast run for one fix: `gh workflow run hune-gecko-windows.yml --ref gecko -f test=true -f visual=false -f qa_only=<check,check>`.
+- On the CI, a fast run for one fix: `gh workflow run hune-gecko-test.yml --ref <branch> -f qa_only=<check,check>`.
 - A check whose findings are all the first-page-blank signature (#49) is run a
   second time; the first attempt stays in the result as
   `details.retriedAfterBlankFirstPage`, so the flake is counted, not hidden.

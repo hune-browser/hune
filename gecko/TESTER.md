@@ -534,11 +534,10 @@ browsers is read. The importer still lists the browsers it finds on the
 computer (names and profile counts, seen on 2026-12-05); every profile
 name is replaced by "Profile N" before a capture, or no capture is taken.
 
-On GitHub (no build on your side): run the Windows workflow with the test
-pass, `gh run list --workflow hune-gecko-windows.yml`, then
-`gh workflow run hune-gecko-windows.yml --ref <branch> -f test=true`
-(the run has `build`, then `test` and four `visual` shards, theme by scale,
-in parallel, then `visual-merge`; add `-f visual=false` to skip the bench
+On GitHub (no build on your side):
+`gh workflow run hune-gecko-test.yml --ref <branch> -f visual=true`
+(the run has `build`, then `test` and eight `visual` shards, two per theme and
+scale, in parallel, then `visual-merge`; leave `visual` off to skip the bench
 when the interface is untouched). The
 artifact `visual` holds `visual-report.html` and the captures; download it
 and open `visual-report.html`.

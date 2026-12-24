@@ -305,7 +305,7 @@ in the Actions tab.
 | Hune Gecko: checks (`hune-gecko-checks.yml`) | push to any branch touching `gecko/` or `.github/`, pull request, dispatch | 16 Dec | 3.5 min, Windows and Linux | yes: `checks (linux)`, `checks (windows)` | keep; name and job names frozen |
 | Hune Gecko: checks (docs only) (`hune-gecko-checks-docs.yml`) | pull request touching only files outside `gecko/` and `.github/` | new | seconds for docs only, else waits for the real job, Linux | yes: `checks (linux)`, `checks (windows)` (same names) | keep; green on a pull request with no file under `gecko/` or `.github/`, otherwise it copies the result of the real job of the checks workflow (#263) |
 | Windows package and smoke (`hune-gecko-windows.yml`) | push to `main` and `release/*` touching `gecko/`, dispatch | 16 Dec | 9 min, Windows | no | keep; renamed (was "Hune Gecko: Windows portable") |
-| Windows QA (on demand) (`hune-gecko-test.yml`) | dispatch, called by the three below | 16 Dec | 12.7 min, Windows (up to 8 QA runners) | no | keep; renamed (was "Hune Gecko: Windows test") |
+| Windows QA (on demand) (`hune-gecko-test.yml`) | dispatch, called by the two below | 16 Dec | 12.7 min, Windows (up to 8 QA runners) | no | keep; renamed (was "Hune Gecko: Windows test") |
 | Windows QA on a labelled PR (`hune-gecko-pr-qa.yml`) | pull request `labeled` (`qa:smoke`, `qa:full`) | 16 Dec | 30 of its last 30 runs were skipped (another label) | no | keep; renamed (was "Hune Gecko: PR test pass") |
 | Nightly Windows QA (`hune-gecko-nightly.yml`) | schedule 02:17 UTC, dispatch | 16 Dec | 22 min | no | keep; renamed (was "Hune Gecko: nightly") |
 | Browser bench (Hune against others) (`hune-bench.yml`) | dispatch | 12 Dec (2 runs ever, 1 green) | 81 min, Windows | no | keep (the compare page figures come from it); renamed (was "Hune: browser bench") |
@@ -330,27 +330,24 @@ their pull requests.
 No workflow is dead: every file ran in December or is a documented manual
 tool (`release-rollout.yml`, `release-latest.yml`).
 
-**To validate (none of this is done):**
+**Decided on 24 December 2026 (#181):**
 
-- Rename `Hune Gecko: checks` ("Checks (Windows and Linux)", for instance).
-  Not done: its jobs carry the required checks, and the review prompt and
-  this page name it. Required contexts are job names, so a workflow rename
-  should not break them, but the ruleset would have to be read again after
-  the first push.
-- Remove the `test` input of `hune-gecko-windows.yml` ("Run the full Windows
-  test pass instead"): it duplicates `hune-gecko-test.yml`, the entry point
-  of the rules above.
-- `hune-gecko-pr-qa.yml` creates one skipped run for every label added to any
-  pull request (30 of 30). A label cannot be filtered in the `on:` block;
-  accept the noise or move the test to a step.
-- Fold `pr-review-tests.yml` (12 s) into the checks job: one workflow less,
-  but it adds a Node step to a required check.
+- The `test` input of `hune-gecko-windows.yml`, and the inputs only it used
+  (`visual`, `lang`, `qa_only`, `qa_preset`), are removed: the full or
+  targeted Windows pass is `hune-gecko-test.yml` only.
+- `pr-review-tests.yml` stays its own workflow: folding it would add a Node
+  step to a required check.
+- `update-real.yml` (real update test) is kept.
 - macOS: no `checks` matrix. A hosted macOS minute costs ten Linux minutes,
   the host tests are Deno and already run on Windows and Linux, and a
   required `checks (macos)` would block every merge while a macOS runner is
-  down. Keep `hune-gecko-macos.yml` as the build and smoke test on the
-  packaging files and on dispatch; reconsider when a macOS build ships. Give
-  `hune-gecko-linux.yml` the same scope (path filter and dispatch).
+  down. `hune-gecko-macos.yml` stays a build and smoke test on the packaging
+  files and on dispatch; reconsider when a macOS build ships.
+- The visual bench keeps its 8 shards (4 more runners when it is asked).
+
+Left as they are: the name `Hune Gecko: checks` (its jobs carry the required
+checks), and the skipped run `hune-gecko-pr-qa.yml` creates for every other
+label (a label cannot be filtered in the `on:` block).
 
 `hune/workflows_test.ts` checks that every workflow file is named in this
 section, so a new workflow cannot appear without a line here.
