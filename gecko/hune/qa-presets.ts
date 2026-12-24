@@ -192,6 +192,7 @@ export const ALL_CHECKS = [
   "rc13-zoom",
   "labels-reveal",
   "tab-close-delay",
+  "tab-close-linger",
   "folder-plate",
   "folder-band",
   "topbar-push",
