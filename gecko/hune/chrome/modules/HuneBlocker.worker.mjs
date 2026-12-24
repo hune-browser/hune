@@ -49,7 +49,7 @@ async function update({ dir, lists, force, last }) {
   const state = (await readJSON(statePath)) ?? { lists: {} };
   const now = Date.now();
   const errors = [];
-  let changed = state.format !== FORMAT || !last;
+  let changed = state.format !== FORMAT;
   await Promise.all(lists.map(async (list) => {
     const known = state.lists[list.id];
     const file = PathUtils.join(dir, list.id + ".txt.lz4");
@@ -76,9 +76,13 @@ async function update({ dir, lists, force, last }) {
       errors.push(list.id + ": " + e);
     }
   }));
+  // Lists that ended Hune twice are tried again once one of them changed.
+  if (changed) {
+    await IOUtils.remove(PathUtils.join(dir, "reading"), { ignoreAbsent: true });
+  }
   let build = 0;
   let counts = null;
-  if (changed) {
+  if (changed || !last) {
     const texts = [];
     for (const list of lists) {
       try {

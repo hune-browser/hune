@@ -38,12 +38,17 @@ This is why uBlock Origin stays offered in the welcome tour.
 ## With uBlock Origin
 
 Two blockers at work would undo what the user chooses in uBlock Origin. So
-when it is on, Hune only guards the start: it blocks until uBlock Origin is
-ready, then steps aside (15 s after the browser is idle). In exchange, uBlock
-Origin no longer holds back the first page: its setting "Suspend network
-activity until all filter lists are loaded" is given as off through its
-managed storage, which is meant for this. Nothing is written in the add-on.
-Ticking the box again in uBlock Origin wins, from the second start after.
+when it is on, Hune's steps aside: nothing is read at launch, nothing is
+downloaded. It goes on for 15 s after uBlock Origin is installed, the time it
+needs to load, and comes back when uBlock Origin is turned off or removed.
+
+Tried and left out (24 December 2026): letting Hune guard the launch so that
+uBlock Origin would not hold back the first page (its setting "Suspend
+network activity until all filter lists are loaded", given as off through its
+managed storage). The first page was not faster, because what it waits for is
+the start of the extension's own process, and three YouTube videos of four
+opened with the browser showed their ads, against none with uBlock Origin as
+it is.
 
 ## The lists
 
@@ -66,8 +71,8 @@ A bad list never breaks browsing:
   out when compiling;
 - a new build of the lists is used only once Gecko has it and it lets a few
   ordinary requests through; otherwise the former build goes on;
-- two starts in a row that end before the lists are in place: they are
-  dropped and made again;
+- lists during whose reading Hune ended twice in a row are not read again
+  until one of them changes;
 - no list at all (first start without a network): pages open, nothing is
   blocked, Settings says so, and Hune tries again every 10 minutes.
 
@@ -96,5 +101,5 @@ pages and lists only (`hune/qa-blocker.ts`): `blocker`, `blocker-launch`,
 and no list, so that CI does not download them hundreds of times.
 
 `hune/blocker-bench.ts` compares nothing, uBlock Origin, both and Hune's
-blocker, in turn: first page at launch, cost of a request, memory, public
-sites, YouTube.
+blocker, in turn (CI: "Browser bench", mode `blocker`): first page at launch, cost of a request, memory, public
+sites, pages that blockers break, YouTube.

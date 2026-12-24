@@ -10,9 +10,9 @@
 //   blocker-lists   no network, a page instead of a list, half a list, a
 //                   list that blocks everything, damaged files: the last
 //                   good lists stay and pages open
-//   blocker-ublock  with uBlock Origin on (a stand-in with its id): Hune
-//                   covers the start, steps aside, and leaves its user's
-//                   choice alone
+//   blocker-ublock  uBlock Origin on (a stand-in with its id, that blocks
+//                   nothing): Hune goes on while it installs, then steps
+//                   aside, and comes back when it is removed
 
 import * as path from "@std/path";
 import { zipSync } from "fflate";
@@ -26,6 +26,8 @@ import {
   sleep,
   start,
 } from "./qa-core.ts";
+import { screenPng } from "./qa-rc14.ts";
+import { realPointer } from "./qa-sidebar.ts";
 
 const FILE = "hune/chrome/modules/HuneBlocker.sys.mjs";
 const UBLOCK_ID = "uBlock0@raymondhill.net";
@@ -58,16 +60,11 @@ function serve() {
   const state = {
     list: () => new Response(LIST(), { headers: { etag: '"1"' } }),
     hits: [] as string[],
-    given: undefined as unknown,
   };
   const server: Deno.HttpServer<Deno.NetAddr> = Deno.serve(
     { hostname: "127.0.0.1", port: 0, onListen() {} },
-    async (req) => {
+    (req) => {
       const u = new URL(req.url);
-      if (u.pathname === "/given") {
-        state.given = await req.json();
-        return new Response();
-      }
       if (u.pathname === "/list.txt") return state.list();
       const port = server.addr.port;
       state.hits.push(u.hostname + u.pathname);
@@ -235,13 +232,55 @@ const judge = (check: string, f: Finding[]) =>
   ));
 };
 
+/** The site panel's blocking row, as read; shot where the screen is real. */
+async function panelRow(s: Session, name: string, real: boolean) {
+  await chrome(
+    s,
+    `Services.prefs.setStringPref("hune.theme.mode", arguments[0]);
+     document.getElementById("hune-site-tools-button").dispatchEvent(new MouseEvent("mousedown", { button: 0, bubbles: true, cancelable: true }));`,
+    [name],
+  );
+  await sleep(1200);
+  await chrome(
+    s,
+    `const b = document.querySelector("#hune-site-tools-panel .hune-tools-site"); if (b.getAttribute("aria-expanded") !== "true") b.click();`,
+  );
+  await sleep(600);
+  const seen = await chrome<{ row: string; box: number[] }>(
+    s,
+    `const p = document.getElementById("hune-site-tools-panel"); const r = p.getOuterScreenRect();
+     return { row: [...p.querySelectorAll(".hune-tools-protection .hune-tools-row-main > *")].map((e) => e.textContent).join("\\n") || p.state, box: [r.x, r.y, r.width, r.height].map((n) => Math.round(n * devicePixelRatio)) };`,
+  );
+  if (real) {
+    const [x, y, w, h] = seen.box;
+    const file = await screenPng(
+      Math.max(0, x - 20),
+      Math.max(0, y - 60),
+      w + 40,
+      h + 80,
+    );
+    Deno.mkdirSync(path.join(OUT, "shots"), { recursive: true });
+    await Deno.rename(
+      file,
+      path.join(OUT, "shots", `blocker-panel-${name}.png`),
+    );
+  }
+  await chrome(
+    s,
+    `document.getElementById("hune-site-tools-panel").hidePopup();`,
+  );
+  await sleep(400);
+  return seen.row;
+}
+
 const ALLOW = (method: string) =>
   `ChromeUtils.importESModule("moz-src:///toolkit/components/antitracking/ContentBlockingAllowList.sys.mjs").ContentBlockingAllowList.${method}(gBrowser.selectedBrowser);`;
 
 export const checkBlocker: Check = async (bin, d, f) => {
   const is = judge("blocker", f);
   const web = serve();
-  const s = await start(bin, { prefs: prefsFor(web.port) });
+  const real = realPointer() === null;
+  const s = await start(bin, { prefs: prefsFor(web.port), headed: real });
   try {
     is("the lists are not in place", d.state = await settled(s), "on");
     is(
@@ -249,6 +288,16 @@ export const checkBlocker: Check = async (bin, d, f) => {
       d.page = await visit(s, web),
       CLEAN,
     );
+
+    const panel = [
+      await panelRow(s, "day", real),
+      await panelRow(s, "night", real),
+    ];
+    const row = "Ads and trackers\nBlocked: 2";
+    is("the site panel does not say what is blocked", d.panel = panel, [
+      row,
+      row,
+    ]);
 
     const calm = d.calm = await visit(s, web, "calm.example");
     is(
@@ -436,6 +485,21 @@ export const checkBlockerLists: Check = async (bin, d, f) => {
     is("after a restart, offline: the state", await settled(s), "on");
     is("after a restart, offline", d.offline = await visit(s, web), CLEAN);
     await quit(s);
+    // Lists that ended Hune twice while Gecko read them: not read again
+    // until one of them changes.
+    Deno.writeTextFileSync(path.join(profile, "hune-blocker", "reading"), "2");
+    s = await start(bin, { profile, prefs });
+    is(
+      "lists that ended Hune: the state",
+      await settled(s, "failed"),
+      "failed",
+    );
+    is("lists that ended Hune", d.ended = await visit(s, web), OPEN);
+    web.state.list = () => new Response(LIST("||new.example^\n"));
+    await chrome(s, `return ${BLOCKER}.update();`);
+    is("one of them changed: the state", await settled(s), "on");
+    is("one of them changed", d.changed = await visit(s, web), CLEAN);
+    await quit(s);
     // Files damaged on disk: made again from the network, pages still open.
     const dir = path.join(profile, "hune-blocker");
     for (const e of Deno.readDirSync(dir)) {
@@ -451,30 +515,15 @@ export const checkBlockerLists: Check = async (bin, d, f) => {
   }
 };
 
-/**
- * Tells the test's server what managed storage gives it, and listens to
- * requests so that the first page starts it, as uBlock Origin does.
- */
-const STAND_IN = (id: string, port: number) =>
+/** Has uBlock Origin's id and does nothing. */
+const STAND_IN = () =>
   zipSync({
     "manifest.json": new TextEncoder().encode(JSON.stringify({
       manifest_version: 2,
       name: "Hune QA blocker stand-in",
       version: "1.0",
-      browser_specific_settings: { gecko: { id } },
-      permissions: [
-        "storage",
-        "unlimitedStorage",
-        "webRequest",
-        "webRequestBlocking",
-        "<all_urls>",
-      ],
-      background: { scripts: ["b.js"] },
+      browser_specific_settings: { gecko: { id: UBLOCK_ID } },
     })),
-    "b.js": new TextEncoder().encode(
-      `browser.webRequest.onBeforeRequest.addListener(() => {}, { urls: ["<all_urls>"] }, ["blocking"]);
-browser.storage.managed.get().catch(() => null).then((managed) => fetch("http://127.0.0.1:${port}/given", { method: "POST", body: JSON.stringify(managed) }));`,
-    ),
   });
 
 export const checkBlockerUblock: Check = async (bin, d, f) => {
@@ -483,35 +532,14 @@ export const checkBlockerUblock: Check = async (bin, d, f) => {
   const prefs = prefsFor(web.port);
   const dir = Deno.makeTempDirSync({ prefix: "hune-qa-407-" });
   const xpi = path.join(dir, "ublock.xpi");
-  Deno.writeFileSync(xpi, STAND_IN(UBLOCK_ID, web.port));
-  const local = (s: Session, set?: Record<string, unknown>) =>
-    chrome<Record<string, unknown>>(
-      s,
-      `return (async () => {
-        const { ExtensionStorageIDB } = ChromeUtils.importESModule("resource://gre/modules/ExtensionStorageIDB.sys.mjs");
-        for (let i = 0; i < 50 && !WebExtensionPolicy.getByID(arguments[0])?.extension; i++) await new Promise((r) => setTimeout(r, 200));
-        const e = WebExtensionPolicy.getByID(arguments[0]).extension;
-        const db = await ExtensionStorageIDB.open(ExtensionStorageIDB.getStoragePrincipal(e), true);
-        if (arguments[1]) await db.set(arguments[1]);
-        return JSON.parse(JSON.stringify(await db.get()));
-      })();`,
-      [UBLOCK_ID, set ?? null],
-    );
-  /** What the stand-in was given since the browser was last started. */
-  const given = async () => {
-    const seen = await poll(
-      () => Promise.resolve(web.state.given),
-      (v) => v !== undefined,
-      40,
-    );
-    web.state.given = undefined;
-    return seen === undefined ? "never started" : seen;
-  };
-  const HOLD_OFF = {
-    userSettings: [["suspendUntilListsAreLoaded", "false"]],
-  };
+  Deno.writeFileSync(xpi, STAND_IN());
   let s = await start(bin, { prefs });
   const profile = s.profile;
+  const native = () =>
+    chrome<boolean>(
+      s,
+      `return Services.prefs.getBoolPref("privacy.trackingprotection.content.protection.enabled");`,
+    );
   try {
     is("the lists are not in place", await settled(s), "on");
     await chrome(
@@ -523,66 +551,38 @@ export const checkBlockerUblock: Check = async (bin, d, f) => {
       })();`,
       [xpi],
     );
-    is("uBlock Origin just installed", await settled(s, "ublock"), "ublock");
-    // Hune's own work goes on until uBlock Origin has had time to load.
-    is("just after: the page", d.installed = await visit(s, web), CLEAN);
+    is(
+      "uBlock Origin installed: the state",
+      await settled(s, "ublock"),
+      "ublock",
+    );
+    is(
+      "while uBlock Origin gets ready: the page",
+      d.installed = await visit(s, web),
+      CLEAN,
+    );
+    is(
+      "Hune does not step aside",
+      await poll(native, (v) => v === false, 40),
+      false,
+    );
+    is("Hune aside: the page", d.aside = await visit(s, web), OPEN);
     await quit(s);
 
-    web.state.hits = [];
-    web.state.given = undefined;
     s = await start(bin, {
       profile,
       prefs,
       args: [`http://site.example:${web.port}/page`],
     });
     await sleep(4000);
-    is(
-      "with uBlock Origin, what left with the first page",
-      d.launch = web.state.hits.filter((h) => !h.startsWith("site.")).sort(),
-      CLEAN.out,
-    );
-    is(
-      "uBlock Origin is not told to let the first page through",
-      d.managed = await given(),
-      HOLD_OFF,
-    );
-    const native = () =>
-      chrome<boolean>(
-        s,
-        `return Services.prefs.getBoolPref("privacy.trackingprotection.content.protection.enabled");`,
-      );
-    is(
-      "Hune does not step aside",
-      await poll(native, (v) => v === false, 40),
-      false,
-    );
-    // The box ticked by hand in uBlock Origin wins from then on.
-    await local(s, { suspendUntilListsAreLoaded: true });
-    await quit(s);
-    for (let i = 0; i < 2; i++) {
-      s = await start(bin, {
-        profile,
-        prefs,
-        args: [`http://site.example:${web.port}/page`],
-      });
-      d[`managed${i}`] = await given();
-      await poll(
-        () =>
-          chrome<boolean>(
-            s,
-            `return Services.prefs.getBoolPref("hune.blocker.ublockHolds");`,
-          ),
-        Boolean,
-      );
-      if (i === 0) await quit(s);
-    }
-    is("the user's own choice in uBlock Origin is lost", d.managed1, null);
+    is("the next start: the state", await stateOf(s), "ublock");
+    is("the next start: Hune's blocker is at work", await native(), false);
     await chrome(
       s,
       `return ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs").AddonManager.getAddonByID(arguments[0]).then((a) => a.uninstall());`,
       [UBLOCK_ID],
     );
-    is("uBlock Origin removed: Hune's own", await settled(s), "on");
+    is("uBlock Origin removed: the state", await settled(s), "on");
     is(
       "uBlock Origin removed: the page",
       d.removed = await visit(s, web),

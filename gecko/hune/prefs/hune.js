@@ -661,14 +661,10 @@ pref("ui.textSelectAttentionForeground", "#FFFFFF");
 // Ads and trackers blocked by Hune itself, without an extension
 // (HuneBlocker.sys.mjs); Settings > Privacy & security turns it off.
 pref("hune.blocker.enabled", true);
-// The compiled lists in use (0: none yet), and starts that ended before
-// they were in place: after two, they are made again.
+// The compiled lists in use (0: none yet).
 pref("hune.blocker.build", 0);
-pref("hune.blocker.tries", 0);
-// uBlock Origin was on when last seen: Hune then only guards the start.
+// uBlock Origin was on when last seen: Hune's blocker then steps aside.
 pref("hune.blocker.ublock", false);
-// The user ticked uBlock Origin's own "Suspend network activity": kept.
-pref("hune.blocker.ublockHolds", false);
 // "|" separated list addresses instead of the built-in ones (tests).
 pref("hune.blocker.sources", "");
 // Gecko's request classifier, used by the blocker, must stay its own: no

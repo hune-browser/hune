@@ -10,10 +10,8 @@
 //     place only once Gecko has them and they let ordinary requests through.
 // Off for one site: Gecko's allow list, the shield's switch.
 //
-// With uBlock Origin on, Hune only guards the start: it blocks until uBlock
-// Origin is ready, which then no longer has to hold back the first page,
-// and steps aside. Two blockers at work would undo what the user chooses in
-// uBlock Origin.
+// With uBlock Origin on, Hune's blocker steps aside: two at work would undo
+// what the user chooses in uBlock Origin.
 //
 // Everything is set on the default branch, for this session: no pref of
 // Gecko's is left behind, and a value the user set in hune://config wins.
@@ -29,12 +27,8 @@ ChromeUtils.defineESModuleGetters(lazy, {
 const ENABLED = "hune.blocker.enabled";
 /** The number of the compiled lists in use; 0: none yet. */
 const BUILD = "hune.blocker.build";
-/** Starts in a row that ended before the lists were in place. */
-const TRIES = "hune.blocker.tries";
 /** uBlock Origin was on when last seen: known before add-ons start. */
 const UBLOCK = "hune.blocker.ublock";
-/** The user asked uBlock Origin itself to hold pages back: left alone. */
-const UBLOCK_HOLDS = "hune.blocker.ublockHolds";
 /** "|" separated addresses instead of the built-in lists (tests, a mirror). */
 const SOURCES = "hune.blocker.sources";
 
@@ -43,7 +37,7 @@ const NATIVE = "privacy.trackingprotection.content.protection.";
 const TAG = "[HuneBlocker]";
 /** Requests to other sites wait for the rules this long at most, at launch. */
 const HOLD_MS = 3000;
-/** uBlock Origin reads its lists in 1 to 3 s; Hune stays a little longer. */
+/** Just installed, uBlock Origin needs a moment: Hune goes on that long. */
 const HANDOVER_MS = 15000;
 const CHECK_MS = 6 * 60 * 60 * 1000;
 const RETRY_MS = 10 * 60 * 1000;
@@ -63,13 +57,14 @@ const dir = () => PathUtils.join(PathUtils.profileDir, "hune-blocker");
 const enabled = () => Services.prefs.getBoolPref(ENABLED, true);
 const withUblock = () => Services.prefs.getBoolPref(UBLOCK, false);
 
+/** Counts what starts and stops the blocker: a step overtaken gives up. */
+let turn = 0;
 let ready = false;
 let actorOn = false;
 let holding = null;
 let timer = 0;
 let updating = null;
 let failed = false;
-let handedOver = false;
 
 function setNative(build) {
   if (!build) {
@@ -238,53 +233,61 @@ function hold() {
   holding = release;
 }
 
-/** Puts a build in place; false leaves nothing of it. */
+/**
+ * A file that holds how many times in a row Hune ended while Gecko was
+ * reading the lists: after two, they are not read again until one changes.
+ */
+const marker = () => PathUtils.join(dir(), "reading");
+
+/**
+ * Puts a build in place. false: it does not work, nothing of it is left;
+ * null: overtaken meanwhile (turned off, another build).
+ */
 async function use(build) {
+  const mine = ++turn;
   ready = false;
-  setNative(build);
+  let good = false;
   try {
-    if (await inPlace(build)) {
-      if (!withUblock()) await share(build);
-      ready = true;
-      return true;
-    }
+    const tries = Number(
+      await IOUtils.readUTF8(marker()).catch(() => "0"),
+    );
+    if (tries < 2) {
+      await IOUtils.writeUTF8(marker(), String(tries + 1));
+      if (mine !== turn) return null;
+      setNative(build);
+      [good] = await Promise.all([inPlace(build), share(build)]);
+      await IOUtils.remove(marker(), { ignoreAbsent: true });
+    } else console.error(TAG, "these lists ended Hune twice: left out");
   } catch (e) {
-    console.error(TAG, e);
+    if (mine === turn) console.error(TAG, e);
   }
-  setNative(0);
-  await share(0);
-  return false;
+  if (mine !== turn) return null;
+  if (good) {
+    setActor(true);
+    ready = true;
+  } else {
+    setNative(0);
+    await share(0);
+  }
+  return good;
 }
 
 async function start({ launch = false } = {}) {
-  failed = false;
+  if (!enabled() || withUblock()) return;
   const build = Services.prefs.getIntPref(BUILD, 0);
   if (!build) return;
-  // Two starts that died here: these lists are not read a third time.
-  const tries = Services.prefs.getIntPref(TRIES, 0);
-  if (tries >= 2) {
-    await forget(build);
-    return;
-  }
-  Services.prefs.setIntPref(TRIES, tries + 1);
-  if (tries) Services.prefs.savePrefFile(null);
   if (launch) hold();
-  setActor(!withUblock());
+  setActor(true);
   const good = await use(build);
   holding?.();
-  Services.prefs.clearUserPref(TRIES);
-  if (!good) await forget(build);
-}
-
-/** Drops a build that does not work: the next check makes a new one. */
-async function forget(build) {
+  if (good !== false) return;
+  // The next check makes a new build.
   failed = true;
-  Services.prefs.clearUserPref(TRIES);
   Services.prefs.clearUserPref(BUILD);
-  await clean(0).catch((e) => console.error(TAG, "clean", build, e));
 }
 
 function stop() {
+  turn++;
   ready = false;
   holding?.();
   setNative(0);
@@ -332,103 +335,45 @@ async function update(force) {
     last,
   });
   for (const e of errors) console.warn(TAG, "list kept as it was:", e);
-  if (!build || !enabled()) return errors.length === 0;
-  if (handedOver) {
-    // Not in use now: tried at the next start, where a failure drops it.
+  if (!build || !enabled() || withUblock()) return;
+  const good = await use(build);
+  if (good) {
     Services.prefs.setIntPref(BUILD, build);
-  } else if (await use(build)) {
-    Services.prefs.setIntPref(BUILD, build);
-    setActor(!withUblock());
     console.log(TAG, "lists", build, JSON.stringify(counts));
-  } else if (last) await use(last);
+  } else if (good === false && last) await use(last);
   await clean(Services.prefs.getIntPref(BUILD, 0));
-  return errors.length === 0;
 }
 
 /** Checks the lists now, then every few hours; sooner after a failure. */
 function check(force) {
+  if (!enabled() || withUblock()) return updating;
   updating ??= update(force).catch((e) => {
     console.error(TAG, "update", e);
-    return false;
-  }).then((ok) => {
+  }).then(() => {
     updating = null;
     failed = !Services.prefs.getIntPref(BUILD, 0);
     lazy.clearTimeout(timer);
-    timer = lazy.setTimeout(() => enabled() && check(), ok ? CHECK_MS : RETRY_MS);
+    timer = lazy.setTimeout(check, failed ? RETRY_MS : CHECK_MS);
     Services.obs.notifyObservers(null, "hune-blocker-changed");
   });
   return updating;
 }
 
 // ------------------------------------------------------------ uBlock Origin
-/**
- * uBlock Origin's own setting "Suspend network activity until all filter
- * lists are loaded", off through its managed storage while Hune guards the
- * start. Nothing is written in the add-on.
- */
-function setUblockHold(off) {
-  const { EnterprisePoliciesManager } = ChromeUtils.importESModule(
-    "resource://gre/modules/EnterprisePoliciesParent.sys.mjs",
-  );
-  const active = Services.policies?.getActivePolicies()?.["3rdparty"]
-    ?.Extensions ?? {};
-  // An administrator's settings for uBlock Origin come first.
-  if (active[UBLOCK_ID]) return;
-  EnterprisePoliciesManager.prototype.setExtensionPolicies(
-    off
-      ? {
-        ...active,
-        [UBLOCK_ID]: {
-          userSettings: [["suspendUntilListsAreLoaded", "false"]],
-        },
-      }
-      : active,
-  );
-}
-
-/** The box ticked again by hand in uBlock Origin is stored as true there. */
-async function readUblockChoice() {
-  const extension = WebExtensionPolicy.getByID(UBLOCK_ID)?.extension;
-  if (!extension) return;
-  const { ExtensionStorageIDB } = ChromeUtils.importESModule(
-    "resource://gre/modules/ExtensionStorageIDB.sys.mjs",
-  );
-  const db = await ExtensionStorageIDB.open(
-    ExtensionStorageIDB.getStoragePrincipal(extension),
-    extension.hasPermission("unlimitedStorage"),
-  );
-  const { suspendUntilListsAreLoaded } = await db.get([
-    "suspendUntilListsAreLoaded",
-  ]);
-  Services.prefs.setBoolPref(
-    UBLOCK_HOLDS,
-    suspendUntilListsAreLoaded === true,
-  );
-}
-
-function handOver() {
-  if (!enabled() || !withUblock() || handedOver) return;
-  handedOver = true;
-  stop();
-  Services.obs.notifyObservers(null, "hune-blocker-changed");
-}
-
 async function watchUblock() {
-  const seen = async (first) => {
+  const seen = async () => {
     const addon = await lazy.AddonManager.getAddonByID(UBLOCK_ID);
     const on = !!addon?.isActive;
-    if (on === withUblock() && !first) return;
+    if (on === withUblock()) return;
     Services.prefs.setBoolPref(UBLOCK, on);
-    if (on) {
-      lazy.setTimeout(handOver, HANDOVER_MS);
-      readUblockChoice().catch((e) => console.error(TAG, "uBlock Origin", e));
-    } else if (enabled() && (handedOver || !actorOn)) {
-      handedOver = false;
+    if (on) lazy.setTimeout(() => withUblock() && stop(), HANDOVER_MS);
+    else {
       await start();
+      check();
     }
     Services.obs.notifyObservers(null, "hune-blocker-changed");
   };
-  await seen(true);
+  await seen();
   const again = (addon) => {
     if (addon.id === UBLOCK_ID) seen().catch((e) => console.error(TAG, e));
   };
@@ -443,25 +388,14 @@ async function watchUblock() {
 export const HuneBlocker = {
   /** Before the first window (category browser-before-ui-startup). */
   beforeUI() {
-    if (!enabled()) return;
-    if (
-      withUblock() && Services.prefs.getIntPref(BUILD, 0) &&
-      !Services.prefs.getBoolPref(UBLOCK_HOLDS, false)
-    ) {
-      try {
-        setUblockHold(true);
-      } catch (e) {
-        console.error(TAG, "uBlock Origin", e);
-      }
-    }
     start({ launch: true }).catch((e) => console.error(TAG, "start", e));
   },
 
   /** Once the browser is idle (category browser-idle-startup). */
   startup() {
-    watchUblock().catch((e) => console.error(TAG, "add-ons", e));
+    watchUblock().catch((e) => console.error(TAG, "add-ons", e))
+      .finally(() => check());
     Services.prefs.addObserver(ENABLED, async () => {
-      handedOver = false;
       if (!enabled()) {
         stop();
         Services.obs.notifyObservers(null, "hune-blocker-changed");
@@ -469,9 +403,7 @@ export const HuneBlocker = {
       }
       await start();
       check();
-      if (withUblock()) lazy.setTimeout(handOver, HANDOVER_MS);
     });
-    if (enabled()) check();
   },
 
   /** Downloads and compiles the lists again, now. */

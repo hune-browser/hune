@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 //
 // Hune's blocker against uBlock Origin (#407, docs/blocker.md): nothing,
-// uBlock Origin alone, both together, Hune's alone, in turn and in
+// uBlock Origin alone, both on (Hune's then steps aside), Hune's alone, in turn and in
 // alternating order, on throwaway profiles. Made-up pages for the launch and
 // the cost of a request; public sites and YouTube for what still shows.
 //   deno run -A hune/blocker-bench.ts --exe <hune.exe> --out <folder>
@@ -53,7 +53,7 @@ const perVariant = <T>() =>
   >;
 
 // A real ad host of the lists, resolved to this machine.
-const AD = "adnxs.com";
+const AD = "adsterra.com";
 let hits: { host: string; path: string; t: number }[] = [];
 const server = Deno.serve(
   { hostname: "127.0.0.1", port: http, onListen() {} },
@@ -175,7 +175,7 @@ const profiles = {} as Record<Variant, string>;
 for (const v of VARIANTS) {
   const hune = v === "hune" || v === "both";
   profiles[v] = newProfile({ "hune.blocker.enabled": hune });
-  // Twice: uBlock Origin reads a managed setting one start later.
+  // Twice: a second start reads what the first one kept.
   for (let i = 0; i < 2; i++) {
     const b = await start(profiles[v]);
     if (i === 0) {
@@ -204,7 +204,7 @@ for (const v of VARIANTS) {
       console.log(
         v,
         await b.m.executeScript(
-          `return [${BLOCKER}.state(), Services.prefs.getBoolPref("hune.blocker.ublock"), Services.prefs.getBoolPref("hune.blocker.ublockHolds")];`,
+          `return [${BLOCKER}.state(), Services.prefs.getBoolPref("hune.blocker.ublock")];`,
         ),
       );
     }
