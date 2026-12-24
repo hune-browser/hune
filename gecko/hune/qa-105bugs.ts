@@ -100,11 +100,17 @@ export async function checkLinkStart(
        gBrowser.removeTab(old);`,
     );
     await sleep(2000);
+    // What a second launch does: Hune's command-line handler, then the
+    // browser's own way of opening an external link.
     await chrome(
       m,
-      `const line = Cu.createCommandLine(["-url", "${at("two")}"], null,
-         Ci.nsICommandLine.STATE_REMOTE_AUTO);
-       line.QueryInterface(Ci.nsICommandLineRunner).run();`,
+      `const args = ["-url", "${at("two")}"];
+       ChromeUtils.importESModule("resource://hune-modules/HuneLinkStart.sys.mjs")
+         .onLinkCommandLine({ length: args.length, getArgument: (i) => args[i],
+           state: Ci.nsICommandLine.STATE_REMOTE_AUTO });
+       window.browserDOMWindow.openURI(Services.io.newURI(args[1]), null,
+         Ci.nsIBrowserDOMWindow.OPEN_NEWTAB, Ci.nsIBrowserDOMWindow.OPEN_EXTERNAL,
+         Services.scriptSecurityManager.getSystemPrincipal());`,
     );
     await expect("link into an empty window", [at("two")]);
 
