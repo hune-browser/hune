@@ -96,8 +96,9 @@
 //               Chrome's v10 cookies come in, v20 ones are said locked
 //               (qa-import-signins.ts).
 //   import-providers  #174 (hune/qa-import-providers.ts): a sign-in provider
-//               the user clicked in the old browser keeps its cookies when a
-//               site only crosses it in Hune; one never clicked does not.
+//               the user clicked in the old browser (Zen, Chrome) keeps its
+//               cookies when a site only crosses it in Hune; one never
+//               clicked does not.
 //   import-containers  #332 (hune/qa-import-containers.ts): two accounts of
 //               one site in two containers of a Zen profile both arrive, the
 //               second in a new space with its own cookies; the spaces that
