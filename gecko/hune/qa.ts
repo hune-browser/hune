@@ -671,6 +671,7 @@ import {
   checkPrivateExtensions,
   checkTranslatePage,
 } from "./qa-small104.ts";
+import { checkLauncherStill } from "./qa-launcher-still.ts";
 import { checkTranslateOffer } from "./qa-translate.ts";
 import {
   checkSpacesLocale,
@@ -1152,6 +1153,7 @@ async function main(): Promise<void> {
     await go("tab-favicons", (d, f) => checkTabFavicons(bin, d, f));
     await go("launcher-search", (d, f) => checkLauncherSearch(bin, d, f));
     await go("launcher-links", (d, f) => checkLauncherLinks(bin, d, f));
+    await go("launcher-still", (d, f) => checkLauncherStill(bin, d, f));
     await go("translate-page", (d, f) => checkTranslatePage(bin, d, f));
     await go("translate-offer", (d, f) => checkTranslateOffer(bin, d, f));
     await go("extensions-icons", (d, f) => checkExtensionIcons(bin, d, f));
