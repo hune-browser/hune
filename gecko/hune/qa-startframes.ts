@@ -10,7 +10,11 @@
 //                   sidebar is visible, no frame may differ from the saved
 //                   state (bookmarks bar height, sidebar width, icons only)
 //                   (#260), and the address field never overlaps the
-//                   buttons before it (#258). Nothing that is off
+//                   buttons before it (#258). The first visible frame never
+//                   names the search engine in the address field, and with
+//                   the bookmarks bar on it has all its texts and icons; a
+//                   new window shows in its settled layout (#357).
+//                   Nothing that is off
 //                   shows and leaves (a button of Firefox's or Floorp's
 //                   bar), and nothing eases from another colour: the round
 //                   buttons of the new tab page started white by night, as
@@ -49,6 +53,7 @@ export interface Frame {
   urlLeft: string;
   expanded: boolean | null;
   orient: string | null;
+  content?: string;
   parts?: string[];
   boxes: Record<string, Box>;
   attrs: string;
@@ -81,6 +86,15 @@ const FRAMES =
   `return Services.wm.getMostRecentWindow("navigator:browser").huneStartupFrames ?? null;`;
 const EASED =
   `return Services.wm.getMostRecentWindow("navigator:browser").huneStartupTransitions ?? [];`;
+/** Opens a second window, closes it, and returns the frames it recorded. */
+const NEW_WINDOW = `return (async () => {
+  const w = OpenBrowserWindow();
+  await new Promise((r) => setTimeout(r, 3000));
+  const frames = JSON.parse(JSON.stringify(w.huneStartupFrames ?? []));
+  w.close();
+  await new Promise((r) => setTimeout(r, 1000));
+  return frames;
+})();`;
 const LOOKS =
   `return Services.wm.getMostRecentWindow("navigator:browser").huneStartupPages ?? [];`;
 
@@ -105,6 +119,23 @@ export function layoutShifts(frames: Frame[]): Frame[] {
 /** Visible frames drawn before the address field has its first placement. */
 export function unplaced(frames: Frame[]): Frame[] {
   return shown(frames).filter((fr) => !/\bhune-urlbar-placed\b/.test(fr.attrs));
+}
+
+/** The first visible frame when it lacks a text or an icon the settled window has (#357). */
+export function unfinished(frames: Frame[]): Frame | null {
+  const first = shown(frames)[0];
+  return first && first.content !== frames.at(-1)?.content ? first : null;
+}
+
+const placeholder = (fr?: Frame) =>
+  /placeholder "(.*?)"/.exec(fr?.content ?? "")?.[1];
+
+/** The first visible frame when its address field reads otherwise than once settled (#357). */
+export function misnamed(frames: Frame[]): Frame | null {
+  const first = shown(frames)[0];
+  return first && placeholder(first) !== placeholder(frames.at(-1))
+    ? first
+    : null;
 }
 
 /** The parts of the window seen in a visible frame and gone from the settled one, with when (#372). */
@@ -181,7 +212,7 @@ function line(fr: Frame): string {
     b("urlbar-container")
   } spring=${b("customizableui-special-spring1")} spacer=${
     b("vertical-spacer")
-  } [${fr.attrs}]`;
+  } {${fr.content}} [${fr.attrs}]`;
 }
 
 interface Recorded {
@@ -234,7 +265,10 @@ export async function checkStartupFrames(
     f.push(
       finding("startup-frames", what, JSON.stringify(got), "visible bug", file),
     );
-  const report = (name: string, { frames, eased, looks }: Recorded) => {
+  const report = (
+    name: string,
+    { frames, eased, looks }: Omit<Recorded, "s">,
+  ) => {
     if (!frames.length) {
       bad(
         `${name}: the window recorded no frame`,
@@ -276,6 +310,14 @@ export async function checkStartupFrames(
         `${THEME}/topbar.ts`,
       );
     }
+    const named = misnamed(frames);
+    if (named) {
+      bad(
+        `${name}: the address field shows another text in the first visible frame than once settled`,
+        [named.content, frames.at(-1)?.content],
+        `${THEME}/layout.ts`,
+      );
+    }
     const off = leavers(frames);
     if (off.length) {
       bad(
@@ -313,6 +355,31 @@ export async function checkStartupFrames(
         {},
         `${THEME}/startup-frames.ts`,
       );
+    }
+  }
+
+  // #357: a second window takes the sidebar of the first one in Firefox's
+  // delayed start; it shows after that, never as a narrow strip that widens.
+  {
+    const s = await start(bin, { prefs: QUIET });
+    try {
+      await s.m.setContext("chrome");
+      await sleep(4000);
+      for (let i = 1; i <= 3; i++) {
+        const frames = await run<Frame[]>(s.m, NEW_WINDOW);
+        const name = `new window ${i}`;
+        report(name, { frames, eased: [], looks: [] });
+        const shifts = [...layoutShifts(frames), ...unplaced(frames)];
+        if (shifts.length) {
+          bad(
+            `${name}: it is visible before its sidebar and its address field are in place`,
+            shifts.slice(0, 8).map(line),
+            `${THEME}/topbar.ts`,
+          );
+        }
+      }
+    } finally {
+      await quit(s);
     }
   }
 
@@ -402,6 +469,14 @@ export async function checkStartupFrames(
       await quit(s);
       report(name, got);
       const last = frames.at(-1);
+      const bare = id === "bmon" && unfinished(frames);
+      if (bare) {
+        bad(
+          `${name}: the first visible frame lacks a text or an icon of the settled window`,
+          [bare.content, last?.content],
+          `${THEME}/topbar.ts`,
+        );
+      }
       if (id === "bmon" && last && !(last.bookmarks && last.bookmarks > 0)) {
         bad(
           `${name}: the bookmarks bar saved on is not restored`,

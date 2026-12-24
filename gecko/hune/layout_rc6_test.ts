@@ -56,8 +56,10 @@ import {
   type Frame,
   layoutShifts,
   leavers,
+  misnamed,
   overlaps,
   recoloured,
+  unfinished,
 } from "./qa-startframes.ts";
 import { captionCombos } from "./qa-chrome.ts";
 import { SCRIM_MIN, scrimAlpha } from "./qa-rc6sidebar.ts";
@@ -479,6 +481,22 @@ Deno.test("startup-frames: a visible frame in another layout than the settled on
   assertEquals(layoutShifts([hidden, settled]).length, 0);
   assertEquals(layoutShifts([frame({ sidebar: 251 }), settled]).length, 1);
   assertEquals(layoutShifts([frame({ bookmarks: 32 }), settled]).length, 1);
+});
+
+Deno.test("startup-frames: the first visible frame has the texts and icons of the settled one (#357)", () => {
+  const settled = frame({ content: "font loaded" });
+  const bare = frame({ content: "font loading" });
+  const hidden = { ...bare, opacity: 0, sidebarOpacity: 0 };
+  assertEquals(unfinished([hidden, settled, settled]), null);
+  assertEquals(unfinished([bare, settled]), bare);
+});
+
+Deno.test("startup-frames: a first visible frame that names the search engine is caught (#357)", () => {
+  const settled = frame({ content: `font loaded, placeholder "Search"` });
+  const early = frame({ content: `font loading, placeholder "Search"` });
+  const named = frame({ content: `font loading, placeholder "Search with X"` });
+  assertEquals(misnamed([early, settled]), null);
+  assertEquals(misnamed([named, settled]), named);
 });
 
 Deno.test("startup-frames: a button that shows, then leaves, is caught (#372)", () => {
