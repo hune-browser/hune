@@ -15,6 +15,10 @@
 //   update  as Hune's update script does: `start` in a hidden cmd.exe
 //   shell   ShellExecute, as another program opening the browser
 //   link    a shortcut opened by explorer.exe, as a person does
+//   terminal, powershell, startprocess   typed in a console
+//   restart  Hune's own "Restart", from a session started as "shell"
+//   script   the update script's way in full: a hidden cmd.exe started by the
+//            browser itself (nsIProcess), which waits, then `start`
 //
 // Suspect: the browser's standard output and error are numbers its launcher
 // gave without the handles behind them. When such a number names one of the
@@ -30,6 +34,15 @@ import { MarionetteClient } from "../tools/src/browser_connector.ts";
 const STUCK_MS = 20_000;
 const WATCH_MS = 60_000;
 const PORT = 2950;
+const UI = [
+  "shell",
+  "link",
+  "terminal",
+  "powershell",
+  "startprocess",
+  "restart",
+  "script",
+];
 const WAYS = ["null", "update", "null", "pipe", "null", "update", "null", "ui"];
 
 function arg(name: string, fallback: string): string {
@@ -58,6 +71,7 @@ if (!Deno.env.get("GITHUB_ACTIONS")) {
 // ShellExecute gives this process's environment to what it starts: the
 // sandbox of launchHune, for the browsers it does not start itself.
 for (const [k, v] of Object.entries(isolatedEnv())) Deno.env.set(k, v);
+Deno.env.set("MOZ_REMOTE_ALLOW_SYSTEM_ACCESS", "1");
 
 // -------------------------------------------------------------- processes
 
@@ -378,9 +392,20 @@ function launch(
   for (const [k, v] of Object.entries(log)) Deno.env.set(k, v);
   const args = `-profile "${profile}" "${url}"`;
   if (way === "shell") return shellExecute(exe, args, 1);
-  const file = path.join(out, "work", way === "update" ? "u.cmd" : "l.lnk");
-  if (way === "update") {
-    Deno.writeTextFileSync(file, `@echo off\r\nstart "" "${exe}" ${args}\r\n`);
+  if (way === "restart" || way === "script") {
+    return shellExecute(exe, `--marionette ${args}`, 1);
+  }
+  const line = {
+    update: `start "" "${exe}" ${args}`,
+    terminal: `"${exe}" ${args}`,
+    powershell:
+      `powershell -NoProfile -Command "& '${exe}' -profile '${profile}' '${url}'"`,
+    startprocess:
+      `powershell -NoProfile -Command "Start-Process '${exe}' -ArgumentList '-profile','${profile}','${url}'"`,
+  }[way];
+  const file = path.join(out, "work", line ? "u.cmd" : "l.lnk");
+  if (line) {
+    Deno.writeTextFileSync(file, `@echo off\r\n${line}\r\n`);
     return shellExecute(file, "", 0);
   }
   const link =
@@ -422,7 +447,7 @@ async function one(
     closeMs: 0,
     forced: false,
   };
-  const t0 = performance.now();
+  let t0 = performance.now();
   launch(
     way,
     exe,
@@ -436,9 +461,10 @@ async function one(
       }
       : {},
   );
+  let before: number | null = null;
   const look = async () => {
     const { browser } = family(name);
-    if (browser === null) return;
+    if (browser === null || browser === before) return;
     r.stdout = await standardHandle(browser, 0x28n) ?? r.stdout;
     r.stderr = await standardHandle(browser, 0x30n) ?? r.stderr;
     r.badSeen ||= !!(r.stdout?.bad || r.stderr?.bad);
@@ -449,8 +475,6 @@ async function one(
       await sleep(100);
     }
   };
-  await watch(STUCK_MS);
-  await look();
   let m: MarionetteClient | null = null;
   const ask = async (script: string, args: unknown[] = []) => {
     try {
@@ -465,6 +489,40 @@ async function one(
       return `error: ${e instanceof Error ? e.message : e}`;
     }
   };
+  await watch(STUCK_MS);
+  if ((way === "restart" || way === "script") && alive.has(id)) {
+    before = family(name).browser;
+    r.stdout = r.stderr = null;
+    await sleep(1500);
+    alive.delete(id);
+    const file = path.join(out, "work", "s.cmd");
+    Deno.writeTextFileSync(
+      file,
+      "@echo off\r\n%SystemRoot%\\System32\\PING.EXE -n 6 127.0.0.1 >nul\r\n" +
+        `start "" "${exe}" -profile "${profile}" "${origin}/?id=${id}"\r\n`,
+    );
+    const said = await ask(
+      way === "restart"
+        ? "Services.tm.dispatchToMainThread(() => Services.startup.quit(" +
+          "Services.startup.eAttemptQuit | Services.startup.eRestart)); return 'ok';"
+        : `const file = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+          file.initWithPath(arguments[0]);
+          const p = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
+          p.init(file);
+          p.startHidden = true;
+          p.noShell = true;
+          p.runw(false, [], 0);
+          Services.tm.dispatchToMainThread(() =>
+            Services.startup.quit(Services.startup.eAttemptQuit));
+          return "ok";`,
+      [file],
+    );
+    if (said !== "ok") console.log(`[probe] ${tag}: ${JSON.stringify(said)}`);
+    m = null;
+    t0 = performance.now();
+    await watch(STUCK_MS + 10_000);
+  }
+  await look();
   if (!alive.has(id)) {
     r.stuck = true;
     r.children.push(family(name).children);
@@ -545,7 +603,7 @@ let n = 0;
 for (let round = 0; performance.now() < end; round++) {
   const next = WAYS[round % WAYS.length];
   const cycle = Math.floor(round / WAYS.length);
-  const way = next === "ui" ? (cycle % 2 ? "link" : "shell") : next;
+  const way = next === "ui" ? UI[cycle % UI.length] : next;
   const order = arms.map((a) => ({ a, k: Math.random() }))
     .sort((x, y) => x.k - y.k).map((x) => x.a);
   for (const [arm, exe] of order) {
@@ -563,7 +621,7 @@ for (let round = 0; performance.now() < end; round++) {
   }
 }
 for (const [arm] of arms) {
-  for (const way of ["null", "pipe", "update", "shell", "link"]) {
+  for (const way of ["null", "pipe", "update", ...UI]) {
     const rs = results.filter((r) => r.arm === arm && r.way === way);
     const of = (bad: boolean) => rs.filter((r) => r.badSeen === bad);
     const stuck = (l: Result[]) => l.filter((r) => r.stuck).length;
