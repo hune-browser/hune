@@ -20,6 +20,9 @@
 // --headed draws a window (GPU and compositor memory counted): CI only.
 // --profile takes one Gecko profile of a next start per case and sums the
 // parent process's main thread by category and script.
+// Seen on a runner: Firefox writes the account's real profiles.ini despite
+// the sandbox, so the guard fails the run after the results are written. Do
+// not measure Firefox on a PC that has a Firefox profile.
 // Run it at low priority so the PC stays usable:
 //   cmd /c start /belownormal /b /wait deno run -A hune/measure.ts ...
 

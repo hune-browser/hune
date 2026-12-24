@@ -363,7 +363,16 @@ The same 10 pages awake:
 Proposed budgets for 1.1, to check in CI against the Firefox of the same
 run (runner figures move from run to run):
 
-| Figure | Now | Budget |
+A second run ([51500829617](https://github.com/hune-browser/hune/actions/runs/51500829617),
+1 round, a slower runner) had no lost session and moved a lot: next start
+restored Hune 806 to 943 against Firefox 740 to 770 (47 to 173 ms
+behind); 10 pages asleep with uBlock Origin 931 MB against 929, the
+extension process alone at 309 MB against 138 in the first run. A budget
+check needs several rounds and a margin of this size. Both runs end red:
+the guard of the real folders reports the runner's Firefox `profiles.ini`,
+written despite the sandbox (the results are complete before that).
+
+| Figure | First run | Budget |
 | --- | --- | --- |
 | Next start, restored, with uBlock Origin | Firefox + 143 ms | Firefox + 75 ms |
 | First start, restored, no extension | Firefox - 182 ms | not above Firefox |
