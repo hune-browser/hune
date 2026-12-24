@@ -37,9 +37,9 @@ On CI, two builds alternated on one runner:
   the tabs' icons (icons: 250 ms at most).
 - **The first frame's texts.** The bars showed before the interface's font,
   1.0.4 included, on every first launch and most later ones: it was fetched at
-  its first use. The fonts and
-  the tab list's icons are fetched as the first window opens
-  (`hune-theme/early.ts`). No window waits longer for it.
+  its first use. The fonts and the tab list's icons are fetched as the first
+  window opens (`hune-theme/early.ts`). Only a window with the bookmarks bar
+  on waits for them.
 - **The address field's text** is asked as `hune-theme/layout.ts` loads: the
   first visible frame could name the search engine ("Search with ..."), then
   took Hune's plain text.
@@ -51,7 +51,7 @@ windows.
 
 ## Figures
 
-One CI runner, 10 rounds
+One CI runner, 10 rounds, 9 minutes
 ([51629891024](https://github.com/hune-browser/hune/actions/runs/51629891024)):
 before = `main` with only the new recorder (run 51625243167), after = this
 change (run 51629285452). Medians and ranges, ms from the process start (from
@@ -62,20 +62,25 @@ round by round.
 | --- | --- | --- | --- |
 | Later launch: shown | 837 (795-934) | 874 (839-904) | **+45, later in 8 of 10** |
 | Later launch: texts and icons in | 871 (835-937) | 874 (839-904) | -9, sooner in 6 of 10 |
+| Later launch: document loaded | 479 (395-550) | 490 (478-541) | +10, later in 8 of 10 |
 | Later launch: first frame incomplete | in 6 of 10 | none | |
 | First launch: shown | 1575 (1486-1723) | 1572 (1461-1626) | -7, sooner in 5 of 10 |
 | First launch: texts and icons in | 1770 (1536-1920) | 1572 (1461-1626) | -177, sooner in 8 of 10 |
+| First launch: session restored | 1194 (1127-1260) | 1196 (1120-1231) | +15, later in 6 of 10 |
 | First launch: first frame incomplete | in 10 of 10 | none | |
 | New window: shown | 534 (510-556) | 525 (391-559) | -4, sooner in 7 of 10 |
 | New window: in place | 534 (510-556) | 525 (501-559) | -4, sooner in 7 of 10 |
 | Bookmarks bar always on: shown, complete | 1488 (1324-2256) | 1112 (924-1323) | **-411, sooner in 10 of 10** |
+| Bookmarks bar always on: session restored | 745 (703-1523) | 757 (745-1168) | +9, later in 7 of 10 |
 
 **What got worse: the bars of an ordinary later launch show about 40 ms
 later.** They now come with their texts, at the moment the texts came before:
 the work of the font is done before the first frame instead of after it. Two
-local benches gave +8 and +16 ms. In one round of 10 new windows showed before
-they were in place (391 ms, then 501): the jump listed under "Left", seen on
-`main` in 2 rounds of 8 (run 51623711406).
+local benches gave +8 and +16 ms.
+
+**In one round of 10, new windows showed 110 ms before they were in place**
+(391, then 501 ms). That was not reproduced on `main`, whose largest gap on CI
+was 17 ms (run 51623711406, 8 rounds).
 
 ## Tried and dropped
 
@@ -95,6 +100,5 @@ they were in place (391 ms, then 501): the jump listed under "Left", seen on
 
 - What holds a later launch back is how the features load (65 ms of waiting
   in Firefox's own `browser.js`): #358.
-- A new window can show before it has its sidebar, then jump to its width: on
-  `main` too, in 2 rounds of 8 on a CI runner. Not changed here, and
-  `startup-frames` does not check it.
+- The new window that showed 110 ms before it was in place (above) is not
+  explained, and `startup-frames` does not check for it.
