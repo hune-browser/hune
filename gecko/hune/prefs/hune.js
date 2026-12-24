@@ -333,6 +333,13 @@ pref("browser.eme.ui.enabled", true);
 // about 60 MB saved (docs/light.md, "Long uptime").
 pref("dom.ipc.processPrelaunch.enabled", true);
 pref("dom.ipc.processPrelaunch.fission.number", 3);
+// Firefox keeps one "privileged about" process alive for about:newtab. Hune's
+// new tab and home pages are served in the main process, so it stayed empty:
+// about 24 MB for nothing (docs/light.md, "First cuts in memory").
+pref("dom.ipc.keepProcessesAlive.privilegedabout", 0);
+// The cached copy of Firefox's home page, built in that process during the
+// session and at exit: Hune never shows that page.
+pref("browser.startup.homepage.abouthome_cache.enabled", false);
 pref("browser.tabs.unloadOnLowMemory", true);
 pref("browser.low_commit_space_threshold_percent", 20);
 // Firefox's low-memory unloader waits this long before unloading a tab (30
