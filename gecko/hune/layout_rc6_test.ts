@@ -53,6 +53,7 @@ import {
 import {
   type Eased,
   easing,
+  fieldMoves,
   type Frame,
   layoutShifts,
   leavers,
@@ -489,6 +490,17 @@ Deno.test("startup-frames: the first visible frame has the texts and icons of th
   const hidden = { ...bare, opacity: 0, sidebarOpacity: 0 };
   assertEquals(unfinished([hidden, settled, settled]), null);
   assertEquals(unfinished([bare, settled]), bare);
+});
+
+Deno.test("startup-frames: a window shown before it has its sidebar is caught (#357)", () => {
+  // The sidebar has its width, the page card and the field not yet.
+  const strip = frame({ urlLeft: "31px" });
+  const settled = frame({ urlLeft: "259px" });
+  assertEquals(
+    fieldMoves([{ ...strip, opacity: 0, sidebarOpacity: 0 }, settled]),
+    [],
+  );
+  assertEquals(fieldMoves([strip, settled]), [strip]);
 });
 
 Deno.test("startup-frames: a first visible frame that names the search engine is caught (#357)", () => {

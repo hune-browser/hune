@@ -116,6 +116,11 @@ export function layoutShifts(frames: Frame[]): Frame[] {
   );
 }
 
+/** The visible frames where the page card, and the address field over it, start elsewhere than once settled (#357). */
+export function fieldMoves(frames: Frame[]): Frame[] {
+  return shown(frames).filter((fr) => fr.urlLeft !== frames.at(-1)?.urlLeft);
+}
+
 /** Visible frames drawn before the address field has its first placement. */
 export function unplaced(frames: Frame[]): Frame[] {
   return shown(frames).filter((fr) => !/\bhune-urlbar-placed\b/.test(fr.attrs));
@@ -369,7 +374,11 @@ export async function checkStartupFrames(
         const frames = await run<Frame[]>(s.m, NEW_WINDOW);
         const name = `new window ${i}`;
         report(name, { frames, eased: [], looks: [] });
-        const shifts = [...layoutShifts(frames), ...unplaced(frames)];
+        const shifts = [
+          ...layoutShifts(frames),
+          ...unplaced(frames),
+          ...fieldMoves(frames),
+        ];
         if (shifts.length) {
           bad(
             `${name}: it is visible before its sidebar and its address field are in place`,
