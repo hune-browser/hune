@@ -51,10 +51,16 @@ export interface SpacesRead {
   wheel: { moved: number; flash: boolean };
   menu: {
     first: string;
+    /** The menu's rows: "pick", "-" for a separator, else the item's id. */
+    order: string[];
     picks: number;
     checked: number;
     keys: string[];
     picked: boolean;
+    /** Spaces whose label no longer draws its text (a sheet's ::before). */
+    erased: number;
+    /** What could still pop over the open menu (#371). */
+    tips: string[];
   };
   /** Whether a stack of spaces exists by the space bar (10-4, dropped). */
   stack: boolean;
@@ -87,15 +93,43 @@ export function spacesFaults(x: SpacesRead): string[] {
   if (m.first !== "hune-spaces-new") {
     out.push(`the space menu starts with ${m.first}, not "New space…"`);
   }
+  if (m.order.join() !== MENU_ORDER.join()) {
+    out.push(`the space menu reads ${m.order.join(" ")}`);
+  }
   if (m.picks !== 3) out.push(`the menu lists ${m.picks} spaces, not 3`);
   if (m.checked !== 1) out.push(`${m.checked} spaces are checked, not 1`);
   if (m.keys.join(",") !== "Ctrl+1,Ctrl+2,Ctrl+3") {
     out.push(`the spaces' keys are ${m.keys.join(",")}`);
   }
   if (!m.picked) out.push("a space picked in the menu is not opened");
+  if (m.erased) {
+    out.push(`${m.erased} spaces' names are not drawn in the menu`);
+  }
+  if (m.tips.length) {
+    out.push(`a tooltip can cover the open menu: ${m.tips.join(", ")}`);
+  }
   if (x.stack) out.push("a stack of spaces is drawn by the space bar");
   return out;
 }
+
+/**
+ * The menu in icons only, with one snapshot (#371): the spaces, the actions,
+ * the snapshots under them; a separator after the spaces and one between
+ * "Edit space…" and "Save a snapshot", no other.
+ */
+export const MENU_ORDER = [
+  "pick",
+  "pick",
+  "pick",
+  "-",
+  "hune-spaces-new",
+  "hune-spaces-edit",
+  "-",
+  "hune-spaces-save",
+  "hune-spaces-delete",
+  "hune-spaces-snapshots",
+  "item",
+];
 
 /** How far from the page card's bottom left corner the name may sit, in px. */
 export const FLASH_NEAR_PX = 24;
@@ -135,7 +169,8 @@ const READ_SPACES = `
     const now = f.getSelectedWorkspaceID();
     const wheel = { moved: now === before ? 0 : (now === start ? 2 : 1), flash: shown() };
     await wait(1800);
-    // The menu, by a right click on the mark.
+    // The menu, by a right click on the mark, with one snapshot to list.
+    Services.prefs.setStringPref("hune.spaces.snapshots", JSON.stringify({ [f.getSelectedWorkspaceID()]: [{ at: Date.now(), tabs: [{ url: "https://example.com/", title: "Example" }] }] }));
     const menu = document.getElementById("hune-spaces-menu");
     const opened = new Promise((ok) => menu.addEventListener("popupshown", ok, { once: true }));
     const name = document.querySelector("#hune-spaces .hune-spaces-name");
@@ -143,16 +178,24 @@ const READ_SPACES = `
     name.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: nb.left + 4, clientY: nb.top + 4, screenX: mozInnerScreenX + nb.left + 4, screenY: mozInnerScreenY + nb.top + 4 }));
     await Promise.race([opened, wait(3000)]);
     const items = [...menu.children];
+    const order = items.filter((i) => !i.hidden).map((i) => i.localName === "menuseparator" ? "-" : i.classList.contains("hune-spaces-pick") ? "pick" : i.id || "item");
     const picks = items.filter((i) => i.classList.contains("hune-spaces-pick"));
     const firstOther = items.find((i) => i.localName === "menuitem" && !i.classList.contains("hune-spaces-pick"));
     const target = picks.find((p) => p.getAttribute("checked") !== "true");
     const wantId = target?.getAttribute("data-space");
+    // Firefox draws the label's text in its ::before (content: attr(value)).
+    const erased = picks.filter((p) => { const l = p.querySelector(".menu-text"); return !l || getComputedStyle(l, "::before").content === '""'; }).length;
+    const tips = [name, document.querySelector("#hune-spaces .hune-spaces-add")].map((b) => b.getAttribute("title") ?? "").filter(Boolean);
+    const dot = document.querySelector("#hune-spaces .hune-spaces-dot");
+    dot.setAttribute("data-tip-shown", "");
+    if (getComputedStyle(dot.querySelector(".hune-spaces-tip")).display !== "none") tips.push("a dot's name");
+    dot.removeAttribute("data-tip-shown");
     target?.doCommand();
     menu.hidePopup();
     await wait(600);
-    const m = { first: firstOther?.id ?? "", picks: picks.length,
+    const m = { first: firstOther?.id ?? "", order, picks: picks.length,
       checked: picks.filter((p) => p.getAttribute("checked") === "true").length,
-      keys: picks.map((p) => p.getAttribute("acceltext") ?? ""), picked: !!wantId && f.getSelectedWorkspaceID() === wantId };
+      keys: picks.map((p) => p.getAttribute("acceltext") ?? ""), picked: !!wantId && f.getSelectedWorkspaceID() === wantId, erased, tips };
     const stack = !!document.getElementById("hune-spaces-tray");
     return { expanded, flash, flashLater, wheel, menu: m, stack };
   })();`;

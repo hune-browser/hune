@@ -119,8 +119,8 @@ min), not by the QA.
 - **Deno's cache on a Windows runner** takes about 50 s to restore in every
   job (94 MB of small files), with or without Defender. Skipping it means
   downloading the same packages, which measured no faster.
-- **The visual bench** (7 to 9 min per theme and scale) captures every
-  screen; it runs when asked (`visual=true`, the nightly, `qa:full`).
+- **The visual bench** (about 11 min per theme and scale on one runner,
+  split over two) captures every screen; it runs when asked (`visual=true`, the nightly, `qa:full`).
 - **The release build** keeps the shipping installer packing (about 2 min
   of lzma2/ultra64) and runs every check before signing: a release is not
   the place to save minutes.

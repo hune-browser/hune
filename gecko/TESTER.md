@@ -534,11 +534,10 @@ browsers is read. The importer still lists the browsers it finds on the
 computer (names and profile counts, seen on 2026-12-05); every profile
 name is replaced by "Profile N" before a capture, or no capture is taken.
 
-On GitHub (no build on your side): run the Windows workflow with the test
-pass, `gh run list --workflow hune-gecko-windows.yml`, then
-`gh workflow run hune-gecko-windows.yml --ref <branch> -f test=true`
-(the run has `build`, then `test` and four `visual` shards, theme by scale,
-in parallel, then `visual-merge`; add `-f visual=false` to skip the bench
+On GitHub (no build on your side):
+`gh workflow run hune-gecko-test.yml --ref <branch> -f visual=true`
+(the run has `build`, then `test` and eight `visual` shards, two per theme and
+scale, in parallel, then `visual-merge`; leave `visual` off to skip the bench
 when the interface is untouched). The
 artifact `visual` holds `visual-report.html` and the captures; download it
 and open `visual-report.html`.
@@ -604,6 +603,43 @@ Not covered:
 - the default browser reminder on a portable copy (it shows on a copy
   registered by the installer: on the installed copy of the CI it is taken);
 - animations, hover and focus states (one still capture per screen).
+
+## If a site shows without its styles (#197)
+
+Rare and not reproduced: 19 loads of YouTube signed out (reloads, sleep and
+wake, restarts, uBlock Origin on) all had their styles. What is known: one
+failed request is enough. With YouTube's main style sheet blocked
+(`/s/_/ytmainappweb/_/ss/...`), the page is the one of the report, the logo
+as wide as the window. Gecko does not keep a style sheet cut half way, so an
+ordinary reload brings the styles back, except when the server sent an empty
+one to be cached: then only `Ctrl+Shift+R` does.
+
+When it happens, **before reloading**:
+
+1. Take a screenshot, and note what came just before: a start of Hune, a
+   sleeping tab that woke, the PC out of sleep, a change of network or VPN.
+2. `F12`, "Console". Paste this (the console may ask to type
+   `allow pasting` first); the answer is then on the clipboard:
+
+   ```js
+   copy([...document.querySelectorAll("link[rel=stylesheet]")].map((l) => {
+     let rules = "no sheet";
+     try { if (l.sheet) rules = l.sheet.cssRules.length; } catch { rules = "other site"; }
+     const e = performance.getEntriesByName(l.href)[0];
+     return { rules, status: e?.responseStatus, received: e?.transferSize, size: e?.decodedBodySize, protocol: e?.nextHopProtocol, url: l.href.slice(0, 90) };
+   }))
+   ```
+
+   The line with `rules: 0` is the style sheet that failed. `status: 0` and
+   `size: 0`: the request failed or was blocked. `status: 200` and `size: 0`:
+   an empty answer. `rules: 0` with a size: cut on the way. `received: 0`
+   with a size: it came from the cache.
+3. In the same console, copy the red and yellow lines that name a `.css` or
+   `/ss/` address.
+4. `Ctrl+R`: styles back or not? If not, `Ctrl+Shift+R`: back or not? If
+   still not, turn uBlock Origin off for the site and reload.
+
+Post the four answers on #197, without account names or pictures.
 
 ## 4. Memory (20 min, later)
 

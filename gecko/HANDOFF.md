@@ -195,7 +195,7 @@ the README with GIFs (postponed).
   zh, ja, ko, ar is a machine draft.
 - **Windows test pass never run.** `.github/workflows/hune-gecko-test.yml` is
   written and its parts run on Linux, but it has not run on Windows:
-  `gh workflow run hune-gecko-windows.yml --ref gecko -f test=true`. Expect a
+  `gh workflow run hune-gecko-test.yml --ref gecko`. Expect a
   first-run fix or two (paths, PowerShell quoting).
 - **Installer LZMA settings** (256 MB dictionary, files sorted by extension):
   installer 106.2 MB in CI run 47280807395 (green, silent install smoke passed);

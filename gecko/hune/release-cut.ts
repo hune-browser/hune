@@ -93,7 +93,21 @@ export interface MergedPr {
   title: string;
 }
 
-/** The CHANGELOG.md section of a release. */
+/** The headings of the typed notes, in their order. */
+const HEADINGS = ["security", "fixed", "added", "changed", "removed"];
+const NOTE = new RegExp(
+  String.raw`^note:\s*(?:(${HEADINGS.join("|")})\s*:\s*)?(.*?)\s*$`,
+  "i",
+);
+
+/** Marks a section whose developer changelog is folded under typed notes. */
+const FOLDED = "<summary>Developer changelog</summary>";
+
+/**
+ * The CHANGELOG.md section of a release, also the body of its GitHub
+ * release. The `note:` lines of the intro go under their headings (a line
+ * with no type is "Changed") and the commits and pull requests are folded.
+ */
 export function changelogSection(
   version: string,
   date: string,
@@ -101,21 +115,47 @@ export function changelogSection(
   prs: MergedPr[] = [],
   intro = "",
 ): string {
-  const out = [`## ${version} (${date})`, ""];
   // Only the English "note:" lines: the other languages live in the signed
   // manifest and HuneReleaseNotes.mjs, not in the changelog.
-  const english = intro.split(/\r?\n/).filter((l) =>
-    !/^note\.[a-z]{2}:/i.test(l)
-  )
-    .join("\n").trim();
-  if (english) out.push(english, "");
-  // notes.ts headings are "###": one level under the version.
-  out.push(notes.trim(), "");
-  if (prs.length) {
-    out.push("### Pull requests", "");
-    for (const p of prs) out.push(`- ${p.title} (#${p.number})`);
-    out.push("");
+  const prose: string[] = [];
+  const typed = new Map(HEADINGS.map((h) => [h, [] as string[]]));
+  for (const line of intro.split(/\r?\n/)) {
+    if (/^note\.[a-z]{2}:/i.test(line)) continue;
+    const m = NOTE.exec(line);
+    if (!m) prose.push(line);
+    else if (m[2]) {
+      typed.get((m[1] ?? "changed").toLowerCase())!.push(`- ${m[2]}`);
+    }
   }
+  const headed = [...typed].filter(([, lines]) => lines.length).flatMap(
+    ([type, lines]) => [
+      `### ${type[0].toUpperCase()}${type.slice(1)}`,
+      "",
+      ...lines,
+      "",
+    ],
+  );
+  // notes.ts headings are "###": one level under the version.
+  const developer = [notes.trim(), ""];
+  if (prs.length) {
+    developer.push("### Pull requests", "");
+    for (const p of prs) developer.push(`- ${p.title} (#${p.number})`);
+    developer.push("");
+  }
+  const out = [`## ${version} (${date})`, ""];
+  const text = prose.join("\n").trim();
+  if (text) out.push(text, "");
+  if (headed.length) {
+    out.push(
+      ...headed,
+      "<details>",
+      FOLDED,
+      "",
+      ...developer,
+      "</details>",
+      "",
+    );
+  } else out.push(...developer);
   return out.join("\n");
 }
 
@@ -171,15 +211,15 @@ export function journalEntry(
 }
 
 /**
- * The tag's notes: the CHANGELOG entry (English only) plus every
- * `note.<lang>:` line of the release's notes file, which the signed manifest
- * is built from (release.ts).
+ * The tag's notes: the CHANGELOG entry plus every `note:` and `note.<lang>:`
+ * line of the release's notes file, which the signed manifest is built from
+ * (release.ts).
  */
 export function tagNotes(entry: string, notesFile: string): string {
-  const other = notesFile.split(/\r?\n/).map((l) => l.trim()).filter((l) =>
-    /^note\.[a-z]{2}:/i.test(l)
+  const lines = notesFile.split(/\r?\n/).map((l) => l.trim()).filter((l) =>
+    /^note(\.[a-z]{2})?:/i.test(l)
   );
-  return other.length ? `${entry.trim()}\n\n${other.join("\n")}` : entry;
+  return lines.length ? `${entry.trim()}\n\n${lines.join("\n")}` : entry;
 }
 
 /** The annotated tag's message: release.yml reads "rollout:" and "security:". */
@@ -736,22 +776,18 @@ async function pushAndTag(
   try {
     notes = changelogEntry(Deno.readTextFileSync(s.changelog), s.version);
   } catch { /* no changelog */ }
-  if (/^note:/m.test(notes)) {
-    const notesPath = path.join(
-      path.dirname(s.changelog),
-      "gecko",
-      "docs",
-      `notes-${s.version}.md`,
+  const notesPath = path.join(
+    path.dirname(s.changelog),
+    "gecko",
+    "docs",
+    `notes-${s.version}.md`,
+  );
+  if (existsSync(notesPath)) {
+    notes = tagNotes(notes, Deno.readTextFileSync(notesPath));
+  } else if (notes.includes(FOLDED)) {
+    throw new Stop(
+      `${notesPath} is missing: the signed manifest would carry no notes. Commit the notes file (gecko/docs/releases.md) and run this again.`,
     );
-    let file: string;
-    try {
-      file = Deno.readTextFileSync(notesPath);
-    } catch {
-      throw new Stop(
-        `${notesPath} is missing: the signed manifest would carry the English notes only. Commit the notes file (gecko/docs/releases.md) and run this again.`,
-      );
-    }
-    notes = tagNotes(notes, file);
   }
   const message = tagMessage(s.version, s.rollout, o.security, notes);
   const file = Deno.makeTempFileSync({ prefix: "hune-tag-", suffix: ".txt" });

@@ -5,7 +5,9 @@
 // small fakes: a replayed manifest (signed before one already seen) is
 // refused, and an install left out of a staged rollout removes a copy it
 // had already downloaded, and with automatic updates off Check asks but
-// downloads nothing before the yes. Its resource:// imports are pointed at the real
+// downloads nothing before the yes, a download that breaks never leaves the
+// check stuck, and an accepted update is finished at the next launch with
+// automatic updates off. Its resource:// imports are pointed at the real
 // HuneUpdateCore.mjs and at stand-ins for the build module (a test key)
 // and the wallpaper module (readCapped).
 //
@@ -14,6 +16,7 @@
 import { assert, assertEquals } from "@std/assert";
 import { encodeBase64 } from "@std/encoding/base64";
 import { toFileUrl } from "@std/path";
+import { createHash } from "node:crypto";
 import { type ReleaseBody, sign } from "./release.ts";
 
 const SOURCE = new URL("./chrome/modules/HuneUpdate.sys.mjs", import.meta.url);
@@ -36,6 +39,8 @@ interface Run {
   removed: string[];
   fetched: string[];
   errors: string[];
+  /** Files on disk, by path. */
+  disk: Map<string, Uint8Array>;
   /** What the server answers from now on; null: it cannot be reached. */
   manifest: string | null;
   /** Another release, signed with the build's key (or with another). */
@@ -125,6 +130,7 @@ function fakeBrowser(
     removed: [],
     fetched: [],
     errors: [],
+    disk: new Map(),
     manifest,
     publish: () => Promise.resolve(),
   };
@@ -154,12 +160,35 @@ function fakeBrowser(
     join: (...parts: string[]) => parts.join("\\"),
     filename: (p: string) => p.split("\\").at(-1),
   };
-  g.Ci = { nsIFile: {} };
+  g.Ci = { nsIFile: {}, nsICryptoHash: { SHA256: 4 } };
+  g.Cc = {
+    "@mozilla.org/security/hash;1": {
+      createInstance: () => {
+        const hash = createHash("sha256");
+        return {
+          init() {},
+          update: (bytes: Uint8Array) => hash.update(bytes),
+          finish: () => hash.digest().toString("latin1"),
+        };
+      },
+    },
+  };
+  const under = (p: string) =>
+    [...run.disk.keys()].filter((k) => k === p || k.startsWith(`${p}\\`));
   g.IOUtils = {
-    exists: () => Promise.resolve(false),
+    exists: (p: string) => Promise.resolve(under(p).length > 0),
     makeDirectory: () => Promise.resolve(),
+    stat: (p: string) => Promise.resolve({ size: run.disk.get(p)!.length }),
+    read: (p: string) => Promise.resolve(run.disk.get(p)!),
+    readUTF8: (p: string) =>
+      Promise.resolve(new TextDecoder().decode(run.disk.get(p)!)),
+    writeUTF8: (p: string, text: string) => {
+      run.disk.set(p, new TextEncoder().encode(text));
+      return Promise.resolve();
+    },
     remove: (p: string) => {
       run.removed.push(p);
+      for (const k of under(p)) run.disk.delete(k);
       return Promise.resolve();
     },
   };
@@ -172,12 +201,20 @@ function fakeBrowser(
   return run;
 }
 
+interface Options {
+  /** The check of a launch (startup()), not the Check button. */
+  atLaunch?: boolean;
+  /** What is on disk before the check. */
+  disk?: Record<string, Uint8Array>;
+  /** The file being downloaded cannot be touched (locked by another program). */
+  brokenDisk?: boolean;
+}
+
 async function withUpdater(
   release: ReleaseBody,
   prefs: Record<string, string | boolean>,
   after?: (updater: Updater, run: Run) => Promise<void>,
-  lenient = false,
-  atLaunch = false,
+  options: Options = {},
 ): Promise<Run & { status: string }> {
   const dir = Deno.makeTempDirSync({ prefix: "hune-update-check-" });
   const realFetch = globalThis.fetch;
@@ -191,19 +228,28 @@ async function withUpdater(
       "hune.update.manifest": "",
       ...prefs,
     });
+    run.disk = new Map(Object.entries(options.disk ?? {}));
+    if (options.brokenDisk) {
+      const io = (globalThis as unknown as {
+        IOUtils: { remove(p: string): Promise<void> };
+      }).IOUtils;
+      const remove = io.remove;
+      io.remove = (p) =>
+        p.endsWith(".part")
+          ? Promise.reject(new Error("disk error"))
+          : remove(p);
+    }
     run.publish = async (r, withKey = k.pkcs8) => {
       run.manifest = JSON.stringify(await sign(r, withKey));
     };
     console.error = (...a: unknown[]) => run.errors.push(a.join(" "));
     console.info = () => {};
     const updater = await loadUpdater(dir, k.pub);
-    if (atLaunch) {
+    if (options.atLaunch) {
       updater.startup();
       await new Promise((r) => setTimeout(r, 50));
     } else {
-      await updater.check().catch((e) => {
-        if (!lenient) throw e;
-      });
+      await updater.check();
     }
     await after?.(updater, run);
     return { ...run, status: updater.state.status };
@@ -219,8 +265,8 @@ const check = (
   release: ReleaseBody,
   prefs: Record<string, string | boolean>,
   after?: (updater: Updater, run: Run) => Promise<void>,
-  lenient?: boolean,
-) => withUpdater(release, prefs, after, lenient);
+  options?: Options,
+) => withUpdater(release, prefs, after, options);
 
 Deno.test("held back by a staged rollout: a copy already downloaded is removed", async () => {
   // Drawn 80 for 1.1.0, which is now at 0 % (stopped) or 10 %.
@@ -338,8 +384,6 @@ Deno.test("#132 a newer release is offered and nothing is downloaded before the 
   const auto = await check(
     release,
     { "hune.update.auto": true },
-    undefined,
-    true,
   );
   assert(auto.fetched.length > 1, "automatic download starts by itself");
   assert(auto.status !== "offered");
@@ -367,8 +411,6 @@ Deno.test("#132 a version the user said yes to is not asked again at the next la
   const accepted = await check(
     release,
     { "hune.update.accepted": "1.1.0" },
-    undefined,
-    true,
   );
   assert(accepted.status !== "offered", "already accepted");
   assert(accepted.fetched.length > 1, "it goes on: staged files are checked");
@@ -379,7 +421,7 @@ Deno.test("#132 a version the user said yes to is not asked again at the next la
   await check(release, {}, async (updater, run) => {
     await updater.accept();
     assertEquals(run.prefs.get("hune.update.accepted"), "1.1.0");
-  }, true);
+  });
 });
 
 Deno.test("automatic updates off: nothing is asked at launch", async () => {
@@ -390,8 +432,7 @@ Deno.test("automatic updates off: nothing is asked at launch", async () => {
       assertEquals(run.fetched, []);
       return Promise.resolve();
     },
-    false,
-    true,
+    { atLaunch: true },
   );
 });
 
@@ -409,4 +450,115 @@ Deno.test("automatic updates off: Check offers, downloads only after the yes, th
       assertEquals(run.prefs.get("hune.update.enabled"), false);
     });
   }
+});
+
+Deno.test("#366 a download that breaks ends in failed, and Check works again", async () => {
+  // The user said yes in an earlier launch; the disk then refuses the file.
+  await check(
+    body("1.1.0", SEQ, 100),
+    { "hune.update.accepted": "1.1.0" },
+    async (updater, run) => {
+      assertEquals(updater.state.status, "failed");
+      assert(
+        run.errors.some((e) => e.includes("disk error")),
+        run.errors.join(),
+      );
+      const before = run.fetched.length;
+      await updater.check();
+      assert(run.fetched.length > before, "a second check asks the server");
+    },
+    { brokenDisk: true },
+  );
+});
+
+/** A release whose zip is these bytes, and the copy downloaded for it. */
+function downloaded(version: string) {
+  const zip = new TextEncoder().encode(`zip of ${version}`);
+  const release = body(version, SEQ, 100);
+  release.files[0].size = zip.length;
+  release.files[0].sha256 = createHash("sha256").update(zip).digest("hex");
+  return {
+    release,
+    disk: { [`${UPDATE_DIR}\\${release.files[0].name}`]: zip },
+  };
+}
+
+Deno.test("#366 automatic updates off: an accepted update not installed yet is ready again at the next launch", async () => {
+  const { release, disk } = downloaded("1.1.0");
+  await withUpdater(
+    release,
+    { "hune.update.enabled": false, "hune.update.accepted": "1.1.0" },
+    (updater, run) => {
+      assertEquals(updater.state.status, "ready");
+      assertEquals(updater.state.version, "1.1.0");
+      assertEquals(downloads(run), [], "the copy on disk is used");
+      assertEquals(run.prefs.get("hune.update.enabled"), false);
+      return Promise.resolve();
+    },
+    { atLaunch: true, disk },
+  );
+});
+
+Deno.test("#366 automatic updates off: a launch asks nothing without an accepted update waiting", async () => {
+  const { release, disk } = downloaded("1.1.0");
+  for (
+    const [why, accepted, onDisk] of [
+      ["a copy downloaded without a yes", "", disk],
+      ["the accepted version is installed", "1.0.0", disk],
+      ["the accepted release was withdrawn", "1.1.0", {}],
+    ] as const
+  ) {
+    await withUpdater(
+      release,
+      { "hune.update.enabled": false, "hune.update.accepted": accepted },
+      (updater, run) => {
+        assertEquals(run.fetched, [], why);
+        assertEquals(updater.state.status, "idle", why);
+        return Promise.resolve();
+      },
+      { atLaunch: true, disk: onDisk },
+    );
+  }
+});
+
+Deno.test("#366 automatic updates off: a newer release than the accepted one is offered once", async () => {
+  const { disk } = downloaded("1.1.0");
+  await withUpdater(
+    body("1.1.1", SEQ, 100),
+    { "hune.update.enabled": false, "hune.update.accepted": "1.1.0" },
+    (updater, run) => {
+      assertEquals(updater.state.status, "offered");
+      assertEquals(updater.state.version, "1.1.1");
+      assertEquals(downloads(run), []);
+      // The yes was for 1.1.0: the next launch asks nothing.
+      assertEquals(run.prefs.has("hune.update.accepted"), false);
+      return Promise.resolve();
+    },
+    { atLaunch: true, disk },
+  );
+});
+
+Deno.test("#366 automatic updates off: an accepted update that failed to install is told once, then launches ask nothing", async () => {
+  const { release, disk } = downloaded("1.1.0");
+  const log = new TextEncoder().encode("start\r\nfailed: nothing changed\r\n");
+  const first = await withUpdater(
+    release,
+    {
+      "hune.update.enabled": false,
+      "hune.update.accepted": "1.1.0",
+      "hune.update.attempted": "1.1.0",
+      "hune.update.page": "https://example.org/releases",
+    },
+    undefined,
+    { atLaunch: true, disk: { ...disk, [`${UPDATE_DIR}\\install.log`]: log } },
+  );
+  assertEquals(first.status, "available", "the installer is offered");
+  const next = await withUpdater(
+    release,
+    Object.fromEntries(first.prefs),
+    undefined,
+    { atLaunch: true, disk },
+  );
+  assertEquals(next.fetched, []);
+  assertEquals(next.status, "idle");
 });

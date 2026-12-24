@@ -769,7 +769,13 @@
     // The pack is checked at most once a week, and only with an address set.
     wp.maybeRefreshPack();
   }
-  applyBackground();
+  // The buttons and fields ease between colours once the page has settled in
+  // its theme, never as it opens (#372): a wallpaper can turn it (its ink).
+  applyBackground().finally(() =>
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => root.setAttribute("hune-settled", ""))
+    )
+  );
 
   // ---------------------------------------------------------- what shows
 
