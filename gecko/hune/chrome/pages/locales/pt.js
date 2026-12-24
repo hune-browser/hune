@@ -517,9 +517,8 @@ globalThis.HuneLocales.pt = {
   "Your open tabs are saved first, then replaced by this copy.":
     "Suas abas abertas são salvas primeiro e depois substituídas por esta cópia.",
   "No backup yet.": "Nenhum backup ainda.",
-  "1 tab": "1 aba",
   "{n} tabs": "{n} abas",
-  "1 space": "1 espaço",
+  "{n} space": "{n} espaço",
   "{n} spaces": "{n} espaços",
   "Not available in a private window.": "Não disponível em uma janela privativa.",
   "Another backup is running. Try again in a moment.":

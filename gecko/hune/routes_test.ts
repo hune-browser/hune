@@ -9,7 +9,9 @@
 //   deno test -A hune/routes_test.ts
 
 import * as path from "@std/path";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import type { Finding, start } from "./qa-core.ts";
+import { checkRoutes } from "./qa-pages.ts";
 import {
   HUNE_ADDRESS,
   HUNE_ALIASES,
@@ -235,4 +237,22 @@ Deno.test("E2 : the page translator shows as hune://translations", () => {
     "hune://translations",
   );
   assertEquals(shownAddress("about:history#today"), "hune://history/today");
+});
+
+Deno.test("#399 : a stuck page fails the routes check within its limit, naming it", async () => {
+  let killed = false;
+  const never = () => new Promise<never>(() => {});
+  const open = () =>
+    Promise.resolve({
+      m: { executeScript: never, setContext: never, send: never },
+      child: {
+        kill: () => killed = true,
+        status: Promise.resolve({ success: false }),
+      },
+    } as unknown as Awaited<ReturnType<typeof start>>);
+  const findings: Finding[] = [];
+  await checkRoutes("", {}, findings, open, 100);
+  assertEquals(findings.length, 1);
+  assertStringIncludes(findings[0].what, "hune://settings is stuck");
+  assertEquals(killed, true);
 });

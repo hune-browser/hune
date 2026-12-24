@@ -329,12 +329,17 @@ export async function checkPages(
  */
 type Way = "row" | "command" | "load";
 
+/** The longest one address may take, its three attempts included (#399). */
+const ROUTE_LIMIT_MS = 45_000;
+
 export async function checkRoutes(
   bin: string,
   d: Record<string, unknown>,
   f: Finding[],
+  open: typeof start = start,
+  limitMs = ROUTE_LIMIT_MS,
 ): Promise<void> {
-  const s = await start(bin, {
+  const s = await open(bin, {
     prefs: { "browser.aboutwelcome.enabled": false },
   });
   const { m } = s;
@@ -411,8 +416,7 @@ export async function checkRoutes(
       triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
     }); return true;`,
   };
-  const results: Record<string, unknown>[] = [];
-  for (const [go, page, bar, way] of cases) {
+  const visit = async ([go, page, bar, way]: (typeof cases)[number]) => {
     await m.executeScript(`
       const tab = gBrowser.addTrustedTab("about:blank");
       gBrowser.selectedTab = tab;
@@ -445,6 +449,30 @@ export async function checkRoutes(
       );
       if (seen?.page === page) break;
     }
+    return seen;
+  };
+  // A browser stuck on a page answers no command, and each one waits 30 s:
+  // past the limit the browser is killed and the check fails, naming the page.
+  const stuck = async (what: string) => {
+    f.push(finding(
+      "routes",
+      `${what} is stuck: no answer within ${limitMs / 1000} s`,
+      "the browser is stopped; the addresses after this one were not tried",
+      "blocks daily use",
+      "browser-features/chrome/common/hune-pages/",
+    ));
+    try {
+      s.child.kill();
+    } catch { /* already gone */ }
+    await s.child.status;
+  };
+  const results: Record<string, unknown>[] = [];
+  for (const route of cases) {
+    const [go, page, bar, way] = route;
+    const seen = await within(visit(route), limitMs);
+    if (seen === LATE) {
+      return await stuck(`${go}${way ? ` (${way})` : ""}`);
+    }
     const ok = seen?.page === page && seen?.bar === bar;
     results.push({ go, way, page: seen?.page, bar: seen?.bar, ok });
     if (!ok) {
@@ -462,8 +490,20 @@ export async function checkRoutes(
     ).catch(() => {});
     await sleep(300);
   }
-  await checkWebCannotRoute(m, d, f);
+  if (await within(checkWebCannotRoute(m, d, f), limitMs) === LATE) {
+    return await stuck("a web page's link to hune://config");
+  }
   await quit(s);
+}
+
+const LATE = Symbol("late");
+
+function within<T>(work: Promise<T>, ms: number): Promise<T | typeof LATE> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    work,
+    new Promise<typeof LATE>((r) => timer = setTimeout(() => r(LATE), ms)),
+  ]).finally(() => clearTimeout(timer));
 }
 
 /**

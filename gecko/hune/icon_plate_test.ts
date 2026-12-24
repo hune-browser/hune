@@ -150,3 +150,21 @@ Deno.test("#159: the plate is drawn without padding or margin, so the icon box s
     assert(!/\b(padding|margin)/.test(body), `${selector} moves the layout`);
   }
 });
+
+Deno.test("the globe of a page with no icon is not drawn black at night", () => {
+  const read = (p: string) =>
+    Deno.readTextFileSync(new URL(p, import.meta.url)).replaceAll("\r\n", "\n");
+  for (
+    const [file, selector] of [
+      ["./chrome/pages/memory.html", ".row .fav img {"],
+      [
+        "./chrome/theme/menus.css",
+        ".hune-appmenu-page .toolbarbutton-icon {",
+      ],
+    ]
+  ) {
+    const rule = read(file).split(selector)[1]?.split("}")[0] ?? "";
+    assert(rule.includes("-moz-context-properties: fill;"), file);
+    assert(rule.includes("fill: currentColor;"), file);
+  }
+});

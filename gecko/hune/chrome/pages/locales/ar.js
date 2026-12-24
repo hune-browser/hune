@@ -518,9 +518,13 @@ globalThis.HuneLocales.ar = {
   "Your open tabs are saved first, then replaced by this copy.":
     "تُحفظ علامات التبويب المفتوحة أولًا، ثم تُستبدل بهذه النسخة.",
   "No backup yet.": "لا توجد نسخة احتياطية بعد.",
-  "1 tab": "علامة تبويب واحدة",
   "{n} tabs": "{n} علامات تبويب",
-  "1 space": "مساحة واحدة",
+  "{n} space": "مساحة واحدة",
+  "{n} spaces|zero": "لا مساحات",
+  "{n} spaces|two": "مساحتان",
+  "{n} spaces|few": "{n} مساحات",
+  "{n} spaces|many": "{n} مساحةً",
+  "{n} spaces|other": "{n} مساحة",
   "{n} spaces": "{n} مساحات",
   "Not available in a private window.": "غير متاحة في نافذة خاصة.",
   "Another backup is running. Try again in a moment.":

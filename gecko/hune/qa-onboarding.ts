@@ -511,6 +511,21 @@ const MEASURE_STEP = `
     window: innerWidth + "x" + innerHeight };
 `;
 
+/** The buttons under the step that reach out of the body's padding box. */
+const ACTIONS_CUT = `
+  const body = document.querySelector(".body");
+  const box = body.getBoundingClientRect(), pad = getComputedStyle(body);
+  const left = box.left + parseFloat(pad.paddingLeft);
+  const right = Math.min(box.right - parseFloat(pad.paddingRight), innerWidth);
+  const buttons = [...document.querySelectorAll(".actions button")]
+    .filter((b) => b.getClientRects().length);
+  return { buttons: buttons.map((b) => b.textContent.trim()),
+    cut: buttons.filter((b) => {
+      const r = b.getBoundingClientRect();
+      return r.left < left - 1 || r.right > right + 1 || b.scrollWidth > b.clientWidth + 1;
+    }).map((b) => b.textContent.trim()) };
+`;
+
 /**
  * CA-10 and CA-11: no native select in the tour, a themed menu that opens
  * and closes, and every step fits its window with no scroll (the import
@@ -655,6 +670,41 @@ export async function checkOnboardingFit(
         "hune/chrome/pages/ui-select.js",
       ));
     }
+
+    // The import step's buttons, with the longest labels, stay inside the
+    // card at every width. Last: it changes the profile's language.
+    const actions: Record<string, unknown> = {};
+    for (const [w, h] of sizes) {
+      for (const lang of ["de", "fr", "ru"]) {
+        await m.setContext("chrome");
+        await m.send("WebDriver:SetWindowRect", { width: w, height: h });
+        await openWelcome(m, "language");
+        await m.executeScript(
+          `document.querySelector('[data-lang="${lang}"]').click();
+          document.getElementById('skip').click();`,
+        );
+        await poll(
+          () =>
+            m.executeScript(
+              "return !!document.querySelector('.browsers .browser') && !document.getElementById('change-source').hidden;",
+            ),
+          Boolean,
+          30,
+        );
+        const bar = await m.executeScript(ACTIONS_CUT) as { cut: string[] };
+        actions[`${lang} ${w}x${h}`] = bar;
+        if (bar.cut.length) {
+          f.push(finding(
+            "onboarding-fit",
+            `the import step's buttons are cut at ${w}x${h} (${lang})`,
+            JSON.stringify(bar),
+            "visible bug",
+            "hune/chrome/pages/welcome.css",
+          ));
+        }
+      }
+    }
+    d.actions = actions;
   } finally {
     await unplant(s, base);
     await quit(s);
