@@ -6,6 +6,10 @@
   font-family: "Red Hat Display";
   src: url("chrome://hune-fonts/content/RedHatDisplay.ttf") format("truetype");
   font-weight: 300 900;
+  /* Said, though it is the default: Gecko's font cache tells a width left out
+     from one written, and the face fetched early (early.ts) has one. Without
+     it the file is read and checked twice, and each start waits for it (#357). */
+  font-stretch: normal;
   font-style: normal;
 }
 

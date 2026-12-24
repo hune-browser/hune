@@ -279,6 +279,11 @@ Deno.test("the fonts fetched as a window opens are faces of the theme (#357)", (
   );
   for (const font of FIRST_FONTS) {
     assert(faces.includes(font.join(" | ")), font.join(" | "));
+    // A FontFace made by a script always has a width: a face of a sheet that
+    // leaves it out is another font to Gecko's cache, loaded a second time.
+    const face = css.match(/@font-face \{[^}]*\}/g)!
+      .find((f) => f.includes(font[1]))!;
+    assert(face.includes("font-stretch: normal;"), `${font[1]}: width`);
   }
 });
 
