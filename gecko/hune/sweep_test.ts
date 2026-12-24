@@ -53,6 +53,7 @@ const item = (over: Partial<Item> = {}): Item => ({
   control: true,
   disabled: false,
   layer: "",
+  popup: false,
   scrolls: false,
   cut: "",
   color: "rgb(20, 20, 20)",
@@ -155,7 +156,7 @@ Deno.test("off the window, cut by its box, page scrolling sideways", () => {
   assertEquals(
     outside(screen([
       item({ box: { l: 10, t: 590, r: 90, b: 640 }, scrolls: true }),
-      item({ layer: "panel#x", box: { l: 760, t: 10, r: 860, b: 40 } }),
+      item({ popup: true, box: { l: 760, t: 10, r: 860, b: 40 } }),
     ])),
     [],
   );
@@ -217,7 +218,7 @@ Deno.test("contrast: from the screenshot, or from the style in a popup", () => {
   assertEquals(lowContrast(screen([item()]), dark).length, 1);
   assertEquals(dominant(dark.img, { l: 0, t: 0, r: 50, b: 50 }), [10, 10, 10]);
   assertEquals(
-    lowContrast(screen([{ ...pale, background: "", layer: "panel#p" }]), dark),
+    lowContrast(screen([{ ...pale, background: "", popup: true }]), dark),
     [],
   );
 });

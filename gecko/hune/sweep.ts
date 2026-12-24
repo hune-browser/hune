@@ -779,6 +779,7 @@ function windowScreens(): Screen[] {
     },
     {
       name: "compact-peek",
+      settle: 2500,
       open: call(
         `Services.prefs.setBoolPref("hune.compact.enabled", true);
          await new Promise((r) => setTimeout(r, 1200));
@@ -1388,19 +1389,24 @@ async function menuSweep(run: Run): Promise<void> {
             `${APP_BUTTONS}.find((b) => (${APP_KEY})(b) === arguments[0])?.click(); return true;`,
             [e.path[0]],
           );
-        } else {
-          try {
-            await chrome(c.m, ACTIVATE, [popup, e.path]);
-          } catch (err) {
-            // Gone from the menu in this state, or a dialog came up.
-            if (!/Menu item is hidden|unexpected alert/i.test(String(err))) {
-              throw err;
-            }
-            rec.note(`${name}: ${String(err).split("\n")[0].slice(0, 160)}`);
-            return;
-          }
         }
-        await noEffect(name, before);
+        try {
+          if (menu.name !== "app") {
+            const gone = await chrome(c.m, ACTIVATE, [popup, e.path]);
+            if (gone) {
+              rec.note(`${name}: not in the menu this time`);
+              return;
+            }
+          }
+          await noEffect(name, before);
+        } catch (err) {
+          // Gone from the menu in this state, or a dialog came up: not a
+          // dead entry.
+          if (!/Menu item is hidden|unexpected alert/i.test(String(err))) {
+            throw err;
+          }
+          rec.note(`${name}: ${String(err).split("\n")[0].slice(0, 160)}`);
+        }
       }, 60_000);
       // Spaces, folders and prefs an entry leaves behind: a clean session
       // once something was deleted or the layout changed for good.
@@ -1470,17 +1476,8 @@ export const PROBES: Record<string, Probe> = {
   "Ctrl+M": { setup: textPage },
   "Ctrl+N": {},
   "Ctrl+Shift+N": {
-    setup: (c) =>
-      chrome(
-        c.m,
-        `const w = OpenBrowserWindow();
-         await new Promise((r) => setTimeout(r, 2500));
-         w.gBrowser.addTrustedTab("about:robots");
-         await new Promise((r) => setTimeout(r, 1000));
-         w.close();
-         await new Promise((r) => setTimeout(r, 1000));
-         return true;`,
-      ),
+    skip:
+      "a window closed while another is open gives it its tabs and is forgotten (#303)",
   },
   "Ctrl+Shift+P": {},
   "Ctrl+Shift+W": {

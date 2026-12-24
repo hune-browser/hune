@@ -1,3 +1,14 @@
 {
-  "exceptions": []
+  "exceptions": [
+    {
+      "check": "untranslated",
+      "match": "button\\.lang",
+      "reason": "each language is named in its own language"
+    },
+    {
+      "check": "layout",
+      "match": "tabbrowser-tabs drawn past the window: -\\d+,\\d+,4,",
+      "reason": "compact mode keeps a 4 px edge of the hidden sidebar to call it back"
+    }
+  ]
 }

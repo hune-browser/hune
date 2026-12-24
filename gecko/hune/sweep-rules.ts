@@ -32,6 +32,8 @@ export interface Item {
   disabled: boolean;
   /** "" in the page or window itself, else the overlay that holds it. */
   layer: string;
+  /** In a menu or a panel: a window of its own, placed on the screen. */
+  popup: boolean;
   /** An ancestor scrolls it: being out of sight is not a defect. */
   scrolls: boolean;
   /** Its own box cuts its text: "ellipsis", "clip" or "" (not cut). */
@@ -91,7 +93,9 @@ export const COLLECT = `(win, userSelector) => {
     return s;
   };
   const shadowOf = (el) => el.openOrClosedShadowRoot || el.shadowRoot;
-  const up = (n) => n.parentElement || (n.getRootNode && n.getRootNode().host) || null;
+  // The tree as drawn: a slotted element is clipped and faded by the shadow
+  // tree that shows it (a scrolling tab list).
+  const up = (n) => n.assignedSlot || n.parentElement || (n.getRootNode && n.getRootNode().host) || null;
   const within = (n, root) => { for (; n; n = up(n)) if (n === root) return true; return false; };
   const closestUp = (el, sel) => {
     for (let n = el; n; n = up(n)) if (n.matches && n.matches(sel)) return n;
@@ -135,7 +139,7 @@ export const COLLECT = `(win, userSelector) => {
     return (p ? simple(p) + " " : "") + own;
   };
   const OVERLAY = "panel, menupopup, tooltip, dialog, [role=dialog], [role=alertdialog], #hune-toast, " +
-    "[id^=hune-][id$=-card], [id^=hune-][id$=-backdrop], [id^=hune-][id$=-layer], #hune-folder-editor, form.hsc-card, .hune-overlay, .hui-list";
+    "[id^=hune-][id$=-card], .urlbarView, [id^=hune-][id$=-backdrop], [id^=hune-][id$=-layer], #hune-folder-editor, form.hsc-card, .hune-overlay, .hui-list";
   const layers = new Map();
   const layerOf = (el) => {
     if (!el) return "";
@@ -258,6 +262,7 @@ export const COLLECT = `(win, userSelector) => {
       control,
       disabled: !!(el.disabled || closestUp(el, "[disabled]:not([disabled=false]), [aria-disabled=true]")),
       layer,
+      popup: !!popup,
       scrolls,
       cut,
       color: css(painter).color,
@@ -302,9 +307,10 @@ const cross = (a: Box, b: Box): Box => ({
 });
 const isUser = (i: Item) =>
   i.user || i.text.includes(SEEDED) ||
-  /:\/\/|127\.0\.0\.1|localhost|[\w-]+\.(example|com|org|net|app)\b/i.test(
-    i.text,
-  );
+  /:\/\/|^about:|127\.0\.0\.1|localhost|[\w-]+\.(example|com|org|net|app)\b/i
+    .test(
+      i.text,
+    );
 
 const defect = (
   rule: string,
@@ -346,7 +352,7 @@ export function cutText(s: Screenful): Defect[] {
 
 /** Latin words that stay as they are in every language. */
 const KEPT =
-  /\b(hune|ublock|origin|firefox|gecko|mozilla|floorp|github|windows|linux|macos|google|chrome|chromium|edge|brave|zen|opera|vivaldi|arc|duckduckgo|bing|qwant|ecosia|startpage|kagi|wikipedia|youtube|ctrl|shift|alt|esc|tab|enter|mica|webgl|webgpu|widevine|csv|json|pdf|url|https?|dns|mib?|gib?|kib?|[mgk]b|mpl|cpu|gpu|ram)\b/gi;
+  /\b(public license|hune|ublock|origin|firefox|gecko|mozilla|floorp|github|windows|linux|macos|google|chrome|chromium|edge|brave|zen|opera|vivaldi|arc|duckduckgo|bing|qwant|ecosia|startpage|kagi|wikipedia|youtube|ctrl|shift|alt|esc|tab|enter|mica|webgl|webgpu|widevine|csv|json|pdf|url|https?|dns|mib?|gib?|kib?|[mgk]b|mpl|cpu|gpu|ram)\b/gi;
 
 /** What shows when a string is missing or a value was not filled in. */
 const RAW =
@@ -427,9 +433,7 @@ export function outside(s: Screenful): Defect[] {
     });
   }
   for (const i of s.items) {
-    if (!i.control && !i.text) continue;
-    const popup = /panel|menupopup|tooltip|Popup|popup|-menu/.test(i.layer);
-    if (popup) continue;
+    if ((!i.control && !i.text) || i.popup) continue;
     const sideways = i.box.l < -2 || i.box.r > s.width + 2;
     // A page scrolls down: only the window's own interface must fit it.
     const vertically = s.scope === "chrome" &&
@@ -566,8 +570,7 @@ export function lowContrast(
     const fg = parseRgb(i.color);
     if (!fg || fg[3] < 0.05) continue;
     let bg: number[] | null = null;
-    const popup = /panel|menupopup|tooltip|popup|-menu/i.test(i.layer);
-    if (pixels && !popup) {
+    if (pixels && !i.popup) {
       const b = cross(i.textBox, i.seen);
       bg = dominant(pixels.img, {
         l: (b.l + pixels.dx) * pixels.scale,

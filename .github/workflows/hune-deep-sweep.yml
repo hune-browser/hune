@@ -16,9 +16,6 @@
 name: "Deep sweep"
 
 on:
-  # Temporary, until the workflow is on main: the first runs of the branch.
-  push:
-    branches: [ci/deep-sweep]
   workflow_dispatch:
     inputs:
       run_id:
@@ -84,7 +81,7 @@ jobs:
       - name: Plan the shards
         id: plan
         env:
-          ONLY: ${{ inputs.only || 'tour-day-en,tour-night-ar-200,menus,shortcuts,monkey-1' }}
+          ONLY: ${{ inputs.only }}
         run: |
           matrix="$(deno run -A hune/sweep.ts plan --only "$ONLY")"
           {
