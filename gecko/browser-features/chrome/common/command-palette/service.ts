@@ -12,13 +12,16 @@ import {
   untrack,
 } from "solid-js";
 import { gestureActions } from "../mouse-gesture/utils/gestures.ts";
-import {
-  COMMAND_PALETTE_TOGGLE_EVENT,
-  requestPaletteToggle,
-} from "./toggle.ts";
 import type { CommandPaletteWindow } from "./types.ts";
 
-export { COMMAND_PALETTE_TOGGLE_EVENT };
+export const COMMAND_PALETTE_TOGGLE_EVENT = "floorp-command-palette-toggle";
+
+// Keyboard shortcut controllers can execute an action registered in another
+// window's realm. Route the request to the target instead of capturing a service.
+function requestPaletteToggle(win: Window): void {
+  if (win.closed) return;
+  win.dispatchEvent(new Event(COMMAND_PALETTE_TOGGLE_EVENT));
+}
 
 /** Each browser window owns the service and controller loaded in its realm. */
 export class CommandPaletteService {

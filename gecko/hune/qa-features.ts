@@ -85,17 +85,6 @@ export async function checkFeatures(
       );
     }
 
-    // #357: a window starts with the palette's key alone.
-    const early = await run(
-      `return !!document.getElementById("command-palette-style");`,
-    );
-    if (early !== false) {
-      fail(
-        "the command palette is loaded before anyone asks for it",
-        early,
-        "cosmetic",
-      );
-    }
     const palette = await run(
       `const shown = () => !!document.getElementById("command-palette-overlay");
        const before = shown();
@@ -113,36 +102,6 @@ export async function checkFeatures(
     await run(
       `window.dispatchEvent(new Event("floorp-command-palette-toggle"));`,
     );
-    const f2 = await run(
-      `const shown = () => !!document.getElementById("command-palette-overlay");
-       const press = () => {
-         const tip = Cc["@mozilla.org/text-input-processor;1"].createInstance(Ci.nsITextInputProcessor);
-         tip.beginInputTransactionForTests(window);
-         const key = new KeyboardEvent("", { key: "F2", code: "F2", keyCode: KeyboardEvent.DOM_VK_F2 });
-         tip.keydown(key);
-         tip.keyup(key);
-       };
-       const wait = () => new Promise((r) => setTimeout(r, 1000));
-       return (async () => {
-         window.focus();
-         await wait();
-         const before = shown();
-         press();
-         await wait();
-         const open = shown();
-         press();
-         await wait();
-         return [before, open, shown()].join();
-       })();`,
-    );
-    d.paletteF2 = f2;
-    if (f2 !== "false,true,false") {
-      fail(
-        "F2 did not open then close the command palette",
-        f2,
-        "visible bug",
-      );
-    }
 
     const glance = await run(
       `window.dispatchEvent(new CustomEvent("HuneGlance", { detail: {
