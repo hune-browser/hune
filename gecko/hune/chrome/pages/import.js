@@ -948,10 +948,11 @@
   // The sign-ins of a profile (#174), with the "Cookies" row: cookies of
   // every container and partitioned ones (cookies.sqlite), session cookies
   // (kept by the newest session file, as the browser restores them), local
-  // storage (storage/default/*/ls) and the permissions that keep a sign-in
-  // working (permissions.sqlite). Containers come into the default one, one
-  // container per site (core.chooseJars); a container with a second account
-  // of a site also comes in whole, for a space with its own cookies (#332).
+  // storage (storage/default/*/ls) and the permissions and site use that keep
+  // a sign-in working (permissions.sqlite, BOUNCE_DB). Containers come into
+  // the default one, one container per site (core.chooseJars); a container
+  // with a second account of a site also comes in whole, for a space with its
+  // own cookies (#332).
   // Values are never logged; the copies are in `tmp`, removed after. `db` is
   // the copy of cookies.sqlite, closed here. Returns the cookies brought in
   // and those containers.
@@ -1068,6 +1069,12 @@
     } catch (e) {
       console.error("[HuneImport] permissions", e?.name ?? "error");
     }
+    try {
+      const sites = new Set(entries.filter((e) => !e.partitioned).map((e) => e.site));
+      await activationsInto(PathUtils.join(tmp, BOUNCE_DB), homes, sites, now);
+    } catch (e) {
+      console.error("[HuneImport] sites in use", e?.name ?? "error");
+    }
     return { count, containers };
   }
 
@@ -1151,6 +1158,45 @@
       }
     } finally {
       browser.close();
+    }
+  }
+
+  // When the user last clicked or typed on each site whose sign-in comes in,
+  // as the profile's bounce tracking protection remembers it. Without it, a
+  // sign-in provider crossed by a redirect before any click there in Hune
+  // counts as a tracker, and its cookies are deleted about an hour later
+  // (#174). The time stays the profile's, so it lapses when it would have
+  // there (45 days); a site never clicked brings nothing and stays purged.
+  // The service's one way in is a method named for tests.
+  const BOUNCE_DB = "bounce-tracking-protection.sqlite";
+  const USER_ACTIVATION = 1; // BounceTrackingProtectionStorage's EntryType
+  async function activationsInto(copy, homes, sites, now) {
+    if (!(await exists(copy))) return;
+    let rows;
+    const db = await openCopy(copy);
+    try {
+      rows = await db.execute("SELECT originAttributeSuffix, siteHost, timeStamp FROM sites WHERE entryType = :type", {
+        type: USER_ACTIVATION,
+      });
+    } catch (_) {
+      return;
+    } finally {
+      await db.close();
+    }
+    const service = Cc["@mozilla.org/bounce-tracking-protection;1"].getService(Ci.nsIBounceTrackingProtection);
+    const jarOf = (jar) => jar ? { userContextId: jar } : {};
+    const known = new Map(); // jar -> site -> time
+    for (const r of rows) {
+      const site = col(r, "siteHost", "");
+      const time = col(r, "timeStamp", 0); // microseconds
+      const j = storedJarOf(col(r, "originAttributeSuffix", ""));
+      if (!j || j.partitionKey || !sites.has(site) || !(time > 0 && time <= now * 1000)) continue;
+      for (const jar of homes(site, j.jar)) {
+        if (!known.has(jar)) {
+          known.set(jar, new Map(service.testGetUserActivationHosts(jarOf(jar)).map((e) => [e.siteHost, e.timeStamp])));
+        }
+        if (!(known.get(jar).get(site) >= time)) service.testAddUserActivation(jarOf(jar), site, time);
+      }
     }
   }
 
@@ -1281,7 +1327,7 @@
     let containers = [];
     const files = ["places.sqlite"];
     if (kinds.includes("bookmarks")) files.push("favicons.sqlite");
-    if (kinds.includes("cookies")) files.push("cookies.sqlite", "permissions.sqlite");
+    if (kinds.includes("cookies")) files.push("cookies.sqlite", "permissions.sqlite", BOUNCE_DB);
     const zenSpacesRow = source.key === "zen" && kinds.includes("spaces");
     let placesSpaces = [];
     await withCopies(profile.dir, files, async (tmp) => {
