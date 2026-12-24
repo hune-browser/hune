@@ -9,8 +9,8 @@
 //   click a dot: switch to that space (hover: its name and Ctrl+1...9)
 //   click or right click the name: the space's menu (#57, v0.9 P2):
 //   rename, icon, the entries other features add (api.ts: the theme),
-//   save a snapshot of its tabs, open a saved snapshot again (tabs come
-//   back asleep), delete the space
+//   save a snapshot of its tabs, delete the space, open a saved snapshot
+//   again (tabs come back asleep)
 //   "+": new space, from the space card (dialog.ts): what it is for, a
 //   name, an icon, a colour, its own cookies or not
 //   mouse wheel over the switcher: previous / next space
@@ -415,8 +415,8 @@ function spaceMenu(
         !t.pinned && isRestorable(t.linkedBrowser.currentURI.spec)
       );
     // One menu for a space, from the switcher or a right click: the space
-    // card edits name, icon, colour and theme (RC6, B4); snapshots and
-    // deleting follow. UX 03-3: in icons only, where the dots are hidden, it
+    // card edits name, icon, colour and theme (RC6, B4); saving a snapshot
+    // and deleting follow, the snapshots under them. UX 03-3: in icons only, where the dots are hidden, it
     // starts with the spaces themselves; UX 10-3: then "New space…", the
     // same card as the "+", which icons only hides too.
     popup.replaceChildren();
@@ -435,7 +435,6 @@ function spaceMenu(
     if (list.length) popup.append(document.createXULElement("menuseparator"));
     popup.append(
       item(tr("New space…"), create, false, "hune-spaces-new"),
-      document.createXULElement("menuseparator"),
       item(tr("Edit space…"), () => edit("name"), !id, "hune-spaces-edit"),
     );
     for (const extra of spaceMenuItems()) {
@@ -449,10 +448,22 @@ function spaceMenu(
         extra.id,
       ));
     }
+    // #371: two separators only, after the spaces and before the snapshot.
     popup.append(
       document.createXULElement("menuseparator"),
-      item(tr("Save a snapshot of this space"), save, !savable),
+      item(
+        tr("Save a snapshot of this space"),
+        save,
+        !savable,
+        "hune-spaces-save",
+      ),
     );
+    // The last space cannot go: the window always has one.
+    if (count() > 1) {
+      popup.append(
+        item(tr("Delete this space…"), remove, !id, "hune-spaces-delete"),
+      );
+    }
     if (snaps.length) {
       // A title, not a greyed-out button: 11 px, no hover (sidebar.css).
       const header = item(
@@ -471,13 +482,6 @@ function spaceMenu(
           () => restore(snap),
         ));
       }
-    }
-    // The last space cannot go: the window always has one.
-    if (count() > 1) {
-      popup.append(
-        document.createXULElement("menuseparator"),
-        item(tr("Delete this space…"), remove, !id, "hune-spaces-delete"),
-      );
     }
   };
 

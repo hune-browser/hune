@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { assertEquals } from "@std/assert";
 import {
+  MENU_ORDER,
   peekFaults,
   type PeekRead,
   spacesFaults,
@@ -21,6 +22,7 @@ const spaces: SpacesRead = {
   wheel: { moved: 1, flash: true },
   menu: {
     first: "hune-spaces-new",
+    order: MENU_ORDER,
     picks: 3,
     checked: 1,
     keys: ["Ctrl+1", "Ctrl+2", "Ctrl+3"],
@@ -39,6 +41,7 @@ Deno.test("spacesFaults: the new space bar passes, today's does not", () => {
     wheel: { moved: 1, flash: false },
     menu: {
       first: "hune-spaces-edit",
+      order: ["hune-spaces-edit", "-", "item"],
       picks: 0,
       checked: 0,
       keys: [],
@@ -48,7 +51,7 @@ Deno.test("spacesFaults: the new space bar passes, today's does not", () => {
     },
     stack: true,
   };
-  assertEquals(spacesFaults(old).length, 10);
+  assertEquals(spacesFaults(old).length, 11);
   // The first draft of #312: the name beside the mark, in the column.
   const beside = spacesFaults({
     ...spaces,
