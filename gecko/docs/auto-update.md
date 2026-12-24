@@ -186,7 +186,8 @@ keep a diff per pair of versions.
   after a restart without "Restart to update": as long as it waits
   (`hune.update.accepted` newer than this build, `hune-update/` present), the
   launch reads the manifest again, so a withdrawn release is dropped, and the
-  card comes back (#366). A newer release found then is offered once.
+  card comes back (#366). A newer release found then is offered once, and so
+  is the installer when the update failed to install.
 - A build without a release key (`NONE-YET`) makes no request either.
 
 ## Checked

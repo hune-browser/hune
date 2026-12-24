@@ -180,6 +180,8 @@ function fakeBrowser(
     makeDirectory: () => Promise.resolve(),
     stat: (p: string) => Promise.resolve({ size: run.disk.get(p)!.length }),
     read: (p: string) => Promise.resolve(run.disk.get(p)!),
+    readUTF8: (p: string) =>
+      Promise.resolve(new TextDecoder().decode(run.disk.get(p)!)),
     writeUTF8: (p: string, text: string) => {
       run.disk.set(p, new TextEncoder().encode(text));
       return Promise.resolve();
@@ -534,4 +536,29 @@ Deno.test("#366 automatic updates off: a newer release than the accepted one is 
     },
     { atLaunch: true, disk },
   );
+});
+
+Deno.test("#366 automatic updates off: an accepted update that failed to install is told once, then launches ask nothing", async () => {
+  const { release, disk } = downloaded("1.1.0");
+  const log = new TextEncoder().encode("start\r\nfailed: nothing changed\r\n");
+  const first = await withUpdater(
+    release,
+    {
+      "hune.update.enabled": false,
+      "hune.update.accepted": "1.1.0",
+      "hune.update.attempted": "1.1.0",
+      "hune.update.page": "https://example.org/releases",
+    },
+    undefined,
+    { atLaunch: true, disk: { ...disk, [`${UPDATE_DIR}\\install.log`]: log } },
+  );
+  assertEquals(first.status, "available", "the installer is offered");
+  const next = await withUpdater(
+    release,
+    Object.fromEntries(first.prefs),
+    undefined,
+    { atLaunch: true, disk },
+  );
+  assertEquals(next.fetched, []);
+  assertEquals(next.status, "idle");
 });

@@ -262,11 +262,14 @@ function offerInstaller(version, why) {
 
 /**
  * Whether an update the user said yes to still waits: newer than this build,
- * its folder still there (a release withdrawn since removes it).
+ * its folder still there (a release withdrawn since removes it). One whose
+ * install failed no longer waits: the launch that finds the failure offers
+ * the installer, the next ones ask nothing.
  */
 async function acceptedWaits() {
   const version = Services.prefs.getStringPref(PREF_ACCEPTED, "");
   return !!version && compareVersions(version, VERSION) > 0 &&
+    version !== Services.prefs.getStringPref(PREF_FAILED, "") &&
     await IOUtils.exists(updateDir());
 }
 
