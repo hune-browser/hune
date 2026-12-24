@@ -5,7 +5,7 @@
 // alternating order, on throwaway profiles. Made-up pages for the launch and
 // the cost of a request; public sites and YouTube for what still shows.
 //   deno run -A hune/blocker-bench.ts --exe <hune.exe> --out <folder>
-//     --xpi <ublock.xpi> [--mode start,latency,memory,sites,youtube]
+//     --xpi <ublock.xpi> [--mode start,latency,memory,sites,broken,youtube]
 //     [--variants none,ublock,both,hune] [--rounds 3] [--sites a,b]
 import * as path from "@std/path";
 import { endGuard, launchHune, startGuard } from "./qa-sandbox.ts";
@@ -507,6 +507,113 @@ if (modes.includes("sites")) {
       }
       await quit(b);
     }
+  }
+}
+
+// ------------------------------------------------------- things that break
+// Sign-in pages, demonstration payments, players, maps, captchas: is the
+// part people come for there? Nothing is typed, no account is used.
+const PARTS: [string, string, string][] = [
+  ["Google sign-in", "https://accounts.google.com/", "input[type=email]"],
+  ["GitHub sign-in", "https://github.com/login", "#login_field"],
+  [
+    "Microsoft sign-in",
+    "https://login.live.com/",
+    "input[type=email], input[name=loginfmt]",
+  ],
+  [
+    "Le Monde sign-in",
+    "https://secure.lemonde.fr/sfuser/connexion",
+    "input[type=email], input[name=email]",
+  ],
+  [
+    "Stripe payment (demo)",
+    "https://checkout.stripe.dev/preview",
+    "iframe, form, button",
+  ],
+  [
+    "Stripe Elements",
+    "https://docs.stripe.com/payments/elements",
+    "iframe[src*='js.stripe.com'], main",
+  ],
+  [
+    "PayPal buttons (demo)",
+    "https://developer.paypal.com/demo/checkout/",
+    "iframe[src*='paypal'], .paypal-buttons, main",
+  ],
+  [
+    "reCAPTCHA demo",
+    "https://www.google.com/recaptcha/api2/demo",
+    "iframe[src*='recaptcha']",
+  ],
+  [
+    "hCaptcha demo",
+    "https://accounts.hcaptcha.com/demo",
+    "iframe[src*='hcaptcha']",
+  ],
+  ["Vimeo", "https://vimeo.com/76979871", "video, iframe[src*='vimeo']"],
+  [
+    "Dailymotion",
+    "https://www.dailymotion.com/video/x8jpp1h",
+    "video, iframe[src*='dailymotion'], #player",
+  ],
+  ["Twitch", "https://www.twitch.tv/directory", "main a[href*='/directory/']"],
+  [
+    "France TV info video",
+    "https://www.francetvinfo.fr/",
+    "main article, article, main",
+  ],
+  ["OpenStreetMap", "https://www.openstreetmap.org/", "#map canvas, #map img"],
+  [
+    "Google Maps",
+    "https://www.google.com/maps",
+    "canvas, form[action*='consent']",
+  ],
+  ["Discourse", "https://meta.discourse.org/", ".topic-list-item"],
+];
+if (modes.includes("broken")) {
+  const rows: Record<string, unknown>[] = [];
+  for (const v of VARIANTS) {
+    const b = await start(profiles[v]);
+    await sleep(8000);
+    for (const [name, url, part] of PARTS) {
+      const row: Record<string, unknown> = { variant: v, name };
+      try {
+        await b.m.setContext("content");
+        await b.m.sendWithTimeout("WebDriver:Navigate", { url }, 45000);
+        for (let i = 0; i < 20; i++) {
+          row.there = await b.m.executeScript(
+            `return [...document.querySelectorAll(arguments[0])].some((e) => { const r = e.getBoundingClientRect(); return r.width > 20 && r.height > 10 && getComputedStyle(e).visibility !== "hidden"; });`,
+            [part],
+          );
+          if (row.there) break;
+          await sleep(500);
+        }
+        await sleep(1500);
+        row.text = await b.m.executeScript(
+          "return document.body.innerText.length;",
+        );
+        const shot = await b.m.send("WebDriver:TakeScreenshot", {
+          full: false,
+          hash: false,
+        }) as { value?: string } | string;
+        Deno.writeFileSync(
+          path.join(out, `part-${name.replace(/\W+/g, "-")}-${v}.png`),
+          Uint8Array.from(
+            atob(typeof shot === "string" ? shot : shot.value!),
+            (c) => c.charCodeAt(0),
+          ),
+        );
+      } catch (e) {
+        row.error = String(e).slice(0, 160);
+      }
+      rows.push(row);
+      console.log("part", JSON.stringify(row));
+      results.broken = rows;
+      save();
+    }
+    await b.m.setContext("chrome");
+    await quit(b);
   }
 }
 
