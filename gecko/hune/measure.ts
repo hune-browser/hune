@@ -352,28 +352,35 @@ async function openPages(m: MarionetteClient, urls: string[]) {
  * (TabSwitchDone), going back through them; ends on the tab it started from.
  */
 async function visitTabs(m: MarionetteClient): Promise<number[]> {
-  return await m.executeScript(
-    `const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    const show = (t) => new Promise((done) => {
-      const t0 = performance.now();
-      const end = () => done(performance.now() - t0);
-      gBrowser.addEventListener("TabSwitchDone", end, { once: true });
-      gBrowser.selectedTab = t;
-      setTimeout(end, 5000);
-    });
-    return (async () => {
-      const last = gBrowser.selectedTab;
-      const tabs = [...gBrowser.tabs].filter((t) => t !== last && t.linkedPanel);
-      for (const t of tabs) { await show(t); await wait(1500); }
-      await show(last);
-      await wait(8000);
-      const out = [];
-      for (const t of tabs) { out.push(await show(t)); await wait(700); }
-      await show(last);
-      await wait(8000);
-      return out;
-    })();`,
-  ) as number[];
+  const show = async (tab: number) =>
+    await m.executeScript(
+      `return new Promise((done) => {
+        const t0 = performance.now();
+        const end = () => done(performance.now() - t0);
+        gBrowser.addEventListener("TabSwitchDone", end, { once: true });
+        setTimeout(end, 5000);
+        gBrowser.selectedTab = gBrowser.tabs[arguments[0]];
+      });`,
+      [tab],
+    ) as number;
+  const [last, count] = await m.executeScript(
+    "return [gBrowser.tabs.indexOf(gBrowser.selectedTab), gBrowser.tabs.length];",
+  ) as [number, number];
+  // Tab 0 is the blank one the browser started with.
+  const others = Array.from({ length: count }, (_, i) => i)
+    .filter((i) => i && i !== last);
+  const round = async (pause: number) => {
+    const out: number[] = [];
+    for (const t of others) {
+      out.push(await show(t));
+      await sleep(pause);
+    }
+    await show(last);
+    await sleep(8000);
+    return out;
+  };
+  await round(1500);
+  return await round(700);
 }
 
 async function sleepTabs(m: MarionetteClient): Promise<void> {
