@@ -2,22 +2,28 @@
 
 The figures before it are in `uptime.md`, "Start-up (#270)". This page holds
 the changes that leave alone how a window loads its features (the order, and
-Floorp's async module script). Changing that is the larger gain and the
-larger risk: pull request #358.
+Floorp's async module script). Changing that is pull request #358.
 
 ## How it is measured
 
 `hune/perf-start.ts` starts several builds in turn, round after round, on
 the same machine: a first launch, later launches, new windows, and later
 launches with the bookmarks bar always on. It reads the start-up recorder
-(`hune-theme/startup-frames.ts`). Two times count for a new window:
+(`hune-theme/startup-frames.ts`):
 
 - **shown**: the first frame with the bars;
-- **in place**: the frame from which the sidebar, the bookmarks bar and the
-  address field no longer move.
+- **texts and icons in**: the frame from which the fonts, the address
+  field's text and the tabs' icons are all there;
+- **first frame incomplete**: 1 when something of these came after "shown";
+- **in place** (new windows): the frame from which nothing moves any more.
 
-A window that shows sooner but in the wrong layout has gained nothing: read
-both.
+Read them together: a window that shows sooner but bare, or in the wrong
+layout, has gained nothing.
+
+**Both builds need the same recorder.** The one of 1.0.4 does not note the
+texts and icons: against such a build the table leaves these lines empty.
+A first version of this tool counted it as complete, and a bench against 1.0.4
+(run 51616934264) wrongly read as if the texts had only started to come late.
 
 On CI, two builds alternated on one runner:
 `gh workflow run hune-bench.yml -f endurance=true -f startup=true -f hune_run=<run> -f hune_run_b=<run> -f rounds=10`.
@@ -27,78 +33,67 @@ On CI, two builds alternated on one runner:
 - **The bookmarks bar always on.** Firefox fills that bar in its idle start
   tasks (`PlacesUIUtils.unblockToolbars`), and the window waits for the bar
   (`hune-ready`, #260): everything came with it. It is filled as the theme
-  starts (`hune-theme/topbar.ts`). That is before the font and the tabs'
-  icons, so such a window waits for them too (icons: 250 ms at most).
-- **Lepton's sheets as text.** 2.1 MB of script in every window, for dev
-  builds only (`designs/utils/css.ts`): about 4 MB of memory per window.
-- **A new window's sidebar.** Without that text the theme starts sooner,
-  before Firefox gives the window the sidebar of the one that opened it: the
-  window showed a 27 px strip, then jumped to the sidebar's width in 19 of 20
-  windows (and in 1 of 20 on `main`, on a busy machine). `hune-ready` now
-  waits for that sidebar.
+  starts (`hune-theme/topbar.ts`). Such a window also waits for the fonts and
+  the tabs' icons (icons: 250 ms at most).
+- **The first frame's texts.** Every launch, 1.0.4 included, showed the bars
+  before the interface's font: it was fetched at its first use. The fonts and
+  the tab list's icons are fetched as the first window opens
+  (`hune-theme/early.ts`). No window waits longer for it.
 - **The address field's text** is asked as `hune-theme/layout.ts` loads: the
-  first visible frame named the search engine ("Search with ..."), then took
-  Hune's plain text.
+  first visible frame could name the search engine ("Search with ..."), then
+  took Hune's plain text.
 - **"Style sheet rebuilt"**, Floorp's status message, no longer shows over the
   page as a window starts (`chrome-css/service.tsx`).
 
+`startup-frames` asks a complete first frame of every launch and of three new
+windows.
+
 ## Figures
 
-A Windows 11 laptop in use, 2026-12-24, headless, builds alternated, 12
-rounds. Medians and ranges, ms from the process start (from the call for a
-new window). "Text out" is `main` with only Lepton's text removed.
+One CI runner, 10 rounds
+([51629891024](https://github.com/hune-browser/hune/actions/runs/51629891024)):
+before = `main` with only the new recorder (run 51625243167), after = this
+change (run 51629285452). Medians and ranges, ms from the process start (from
+the call for a new window); the last column is the median of the differences,
+round by round.
 
-| | `main` | text out | all |
+| | before | after | difference |
 | --- | --- | --- | --- |
-| Bookmarks bar always on: shown | 1364 (1301-1490) | 1357 (1295-1532) | **1056 (880-1131)** |
-| New window: shown | 462 (436-514) | 322 (301-344) | 463 (429-476) |
-| New window: in place | 462 (436-514) | 436 (413-467) | 463 (429-476) |
-| Later launch: shown | 821 (800-949) | 821 (778-895) | 806 (781-973) |
-| First launch: shown | 1320 (1276-1426) | 1337 (1247-1542) | 1352 (1236-1370) |
+| Later launch: shown | 837 (795-934) | 874 (839-904) | **+45, later in 8 of 10** |
+| Later launch: texts and icons in | 871 (835-937) | 874 (839-904) | -9, sooner in 6 of 10 |
+| Later launch: first frame incomplete | median 1 (0-1) | 0 | |
+| First launch: shown | 1575 (1486-1723) | 1572 (1461-1626) | -7, sooner in 5 of 10 |
+| First launch: texts and icons in | 1770 (1536-1920) | 1572 (1461-1626) | -177, sooner in 8 of 10 |
+| First launch: first frame incomplete | 1 in 10 of 10 | 0 | |
+| New window: shown | 534 (510-556) | 525 (391-559) | -4, sooner in 7 of 10 |
+| New window: in place | 534 (510-556) | 525 (501-559) | -4, sooner in 7 of 10 |
+| Bookmarks bar always on: shown, complete | 1488 (1324-2256) | 1112 (924-1323) | **-411, sooner in 10 of 10** |
 
-Only the bookmarks bar's launch is faster (sooner in 12 rounds of 12). The
-later launch, the first one and the new window do not move beyond the noise.
+**What got worse: the bars of an ordinary later launch show about 40 ms
+later.** They now come with their texts, at the moment the texts came before:
+the work of the font is done before the first frame instead of after it. Two
+local benches gave +8 and +16 ms. In one round of 10 new windows showed before
+they were in place (391 ms, then 501): the jump listed under "Left", seen on
+`main` in 2 rounds of 8 (run 51623711406).
 
-On one CI runner, 10 rounds, 10 minutes
-([51616934264](https://github.com/hune-browser/hune/actions/runs/51616934264)):
-before = `main` at e13a55f2 (run 51503954088), after = this change (run
-51616031876). The last column is the median of the differences, round by
-round.
+## Tried and dropped
 
-| | before | after | |
-| --- | --- | --- | --- |
-| Bookmarks bar always on: shown | 1658 (1606-2055) | **1153 (1060-1322)** | -537, sooner in 10 of 10 |
-| New window: in place | 609 (576-682) | 594 (566-721) | -15, sooner in 6 of 10 |
-| Later launch: shown | 961 (917-1388) | 944 (907-1312) | -21, sooner in 8 of 10 |
-| First launch: shown | 1800 (1676-2262) | 1749 (1703-7058) | +24, sooner in 4 of 10 |
-
-The 7058 ms is one start, in the last round, where the runner stalled: the
-window's document, before any of Hune's features, came 2 s late (3201 ms
-against about 1100), and the other build was slow in that round too.
-
-Memory of the parent process, three starts of each build, alternated:
-
-| | `main` | all |
-| --- | --- | --- |
-| One window (MB) | 253, 255, 255 | 250, 250, 252 |
-| Five windows (MB) | 576, 575, 573 | 553, 556, 558 |
-| Per window added (MB) | 80.9, 80.1, 79.5 | 75.8, 76.5, 76.4 |
-
-## Tried and dropped (no measurable gain)
-
-Same method, 12 rounds:
-
-- Floorp's texts in one language instead of 30 (`core.js` from 930 to 64 KB):
-  later launch 967 against 967, new window 384 against 392.
-- Places asked whether the bar has bookmarks as the script loads: with the
-  bar on, 1120 against 1109; not asked at all with the bar off: later launch
-  951 against 898, new window 374 against 348.
-- Every window waiting for the font, fetched early: the texts arrive no
-  sooner (994 against 970) and the interface shows about 95 ms later.
+- **Lepton's sheets out of the script** (2.1 MB of text, for dev builds
+  only). It is not what delays the texts: they come after the first frame with
+  it as without it. But the theme then starts before Firefox gives a new
+  window its sidebar: the window shows a 27 px strip, then jumps (19 windows
+  of 20). Once in place, that window gains little: 3 ms in one bench of 9
+  rounds, 26 in one of 12, and nothing once it waits for its sidebar. Left as
+  it is on `main`.
+- Floorp's texts in one language instead of 30, and Places asked earlier
+  whether the bookmarks bar has bookmarks: no measurable gain.
+- Every window waiting for the font: the interface shows later, and the texts
+  no sooner.
 
 ## Left
 
 - What holds a later launch back is how the features load (65 ms of waiting
   in Firefox's own `browser.js`): #358.
-- On a later launch the font still arrives about 60 ms after the first
-  visible frame, as before.
+- A new window can show before it has its sidebar, then jump to its width: on
+  `main` too, in 2 rounds of 8 on a CI runner. Not changed here, and
+  `startup-frames` does not check it.
