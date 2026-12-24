@@ -209,7 +209,14 @@ export async function checkTranslateOffer(
         if (!popup) {
           bad(`${tag}: the translator does not offer by itself`, popup);
         }
-        if (real) await activate();
+        if (real) {
+          // Whole on the runner's 1024 x 768 screen, for the shots.
+          await chrome(
+            m,
+            "window.moveTo(0, 0); window.resizeTo(1000, 680); return true;",
+          );
+          await activate();
+        }
 
         await openTab(m, `${french.origin}/`);
         const offer = await poll(
@@ -281,6 +288,9 @@ export async function checkTranslateOffer(
         }
         const en = await chrome<Tools>(m, TOOLS);
         d[`${tag} tools en`] = en;
+        if (real) {
+          d[`${tag} own shot`] = await shot(own.win, `${tag}-tools-own`);
+        }
         if (en.shown) {
           bad(`${tag}: translate button on a page in English`, en);
         }
