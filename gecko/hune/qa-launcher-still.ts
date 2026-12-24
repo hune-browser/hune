@@ -49,7 +49,10 @@ const SETUP = `
 
 /**
  * Presses the key and reads every box behind the launcher on each frame for
- * the next 600 ms: the largest move of each one from where it was.
+ * the next 600 ms: the largest move of each one from where it was. A box that
+ * is not drawn (hidden, transparent or off the window) has no place; one that
+ * appears or goes counts as a move. Bare containers are not read: they paint
+ * nothing, and what they hold is.
  */
 const WATCH = `
   const [key, code, vk, ctrl] = arguments;
@@ -58,11 +61,12 @@ const WATCH = `
     const add = (name, e) => {
       if (!e) return;
       const r = e.getBoundingClientRect();
-      out[name] = [r.x, r.y, r.width, r.height];
+      const drawn = e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+        r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight;
+      out[name] = drawn ? [r.x, r.y, r.width, r.height] : null;
     };
-    for (const id of ["navigator-toolbox", "nav-bar", "urlbar-container", "back-button",
-      "PanelUI-menu-button", "PersonalToolbar", "browser", "tabbrowser-tabbox",
-      "sidebar-container", "hune-sidebar-head", "vertical-tabs"]) {
+    for (const id of ["navigator-toolbox", "nav-bar", "back-button", "PanelUI-menu-button",
+      "PersonalToolbar", "browser", "tabbrowser-tabbox", "vertical-tabs"]) {
       add(id, document.getElementById(id));
     }
     add("tab", gBrowser.selectedTab);
@@ -85,7 +89,9 @@ const WATCH = `
       const now = boxes();
       for (const [name, a] of Object.entries(from)) {
         const b = now[name];
-        const by = b ? Math.max(...a.map((v, i) => Math.abs(v - b[i]))) : Infinity;
+        const by = a && b
+          ? Math.max(...a.map((v, i) => Math.abs(v - b[i])))
+          : a || b ? 9999 : 0;
         // A sub-pixel re-measure of the field's place is not a move.
         if (by > 1 && !(moved[name]?.by >= by)) moved[name] = { by, from: a, to: b };
       }

@@ -87,10 +87,25 @@ export default class HuneLauncher extends NoraComponentBase {
       root.setAttribute(LAUNCHER_ATTR, mode);
     };
 
+    // In compact mode the sidebar stands, unseen, where the field floats: it
+    // goes back at once, or its contents would be seen sliding out (#391).
+    let stillTimer = 0;
+    const holdSidebar = () => {
+      const side = doc.getElementById("sidebar-container");
+      if (!side) return;
+      side.style.transition = "none";
+      win.clearTimeout(stillTimer);
+      stillTimer = win.setTimeout(
+        () => side.style.removeProperty("transition"),
+        200,
+      );
+    };
+
     /** Ends the launcher; what was chosen in it is already going its way. */
     const finish = () => {
       going = false;
       win.clearTimeout(goingTimer);
+      if (isOpen()) holdSidebar();
       root.removeAttribute(LAUNCHER_ATTR);
       row()?.style.removeProperty("min-height");
     };
