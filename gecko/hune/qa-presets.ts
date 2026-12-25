@@ -305,7 +305,7 @@ export const PRESETS: Record<string, RegExp[]> = {
   ],
   folders: [/folder/],
   sidebar: [
-    /sidebar|compact|^icons-|labels|narrow|^ctrlb|^ctrltab|topbar|^tab|^undo-toast$|^sleep|^split-|^layout-menu$|^space|spaces|^rdm-close$/,
+    /sidebar|compact|^icons-|labels|narrow|^ctrlb|^ctrltab|topbar|^tab|^undo-toast$|^sleep|^split-|^layout-menu$|^newtab-click$|^space|spaces|^rdm-close$/,
   ],
   private: [/private/],
   theme: [

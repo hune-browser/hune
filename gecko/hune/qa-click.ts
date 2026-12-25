@@ -6,9 +6,9 @@
 // with user32, as a hand does, so the click goes through Windows' click
 // count, the widget, the chrome window and every Hune listener on its way
 // to the page.
-//   newtab-click  New tab clicked four times in a row, the cursor left on it:
-//                each click opens a tab and the row stays under the cursor,
-//                lit, with the bookmarks bar and in compact mode.
+//   newtab-click  New tab clicked four times in a row, at its middle, top and
+//                foot: each click opens a tab and the row stays under the
+//                cursor, lit; bookmarks bar shown, icons only and compact.
 //   video-click  on a local page that logs every mouse event in capture: a
 //                div over the page (YouTube's player surface) and a playing
 //                <video>, each toggling full screen on dblclick as YouTube
@@ -488,10 +488,10 @@ export async function checkVideoClick(
   }
 }
 
-/** New tab's centre on the screen (device px), and whether it is what the pointer finds there. */
+/** A point of New tab on the screen (device px), at a part of its height, and whether the row is what the pointer finds there. */
 const NEW_TAB = `
   const row = document.getElementById("vertical-tabs-newtab-button");
-  const b = row.getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+  const b = row.getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height * arguments[0];
   const at = document.elementFromPoint(x, y);
   return { screen: [(mozInnerScreenX + x) * devicePixelRatio, (mozInnerScreenY + y) * devicePixelRatio],
     found: !!at && row.contains(at), under: at ? at.id || at.localName : null, lit: row.matches(":hover"),
@@ -518,13 +518,25 @@ interface Row {
   tabs: number;
 }
 
-const ROW_LAYOUTS: { name: string; compact: string | null; float?: boolean }[] =
-  [
-    { name: "bookmarks shown", compact: null },
-    { name: "compact", compact: "left" },
-    { name: "compact, floating", compact: "left", float: true },
-    { name: "compact full", compact: "full" },
-  ];
+interface RowLayout {
+  name: string;
+  compact?: "left" | "full";
+  float?: boolean;
+  iconsOnly?: boolean;
+}
+
+const ROW_LAYOUTS: RowLayout[] = [
+  { name: "sidebar" },
+  { name: "icons only", iconsOnly: true },
+  { name: "compact", compact: "left" },
+  { name: "compact, icons only", compact: "left", iconsOnly: true },
+  { name: "compact, floating", compact: "left", float: true },
+  { name: "compact full", compact: "full" },
+  { name: "compact full, icons only", compact: "full", iconsOnly: true },
+];
+
+/** Where the row is clicked, as parts of its height (#423: only its foot answered). */
+const HEIGHTS = [0.5, 0.15, 0.85, 0.5];
 
 export async function checkNewTabClick(
   bin: string,
@@ -539,19 +551,27 @@ export async function checkNewTabClick(
     await sleep(3000);
     await chrome(
       m,
-      `setToolbarVisibility(document.getElementById("PersonalToolbar"), "always", true, false); return true;`,
+      `setToolbarVisibility(document.getElementById("PersonalToolbar"), "always", true, false);
+       const parentGuid = PlacesUtils.bookmarks.toolbarGuid;
+       return (async () => { for (let i = 0; i < 4; i++) await PlacesUtils.bookmarks.insert({ parentGuid, url: "https://example.org/" + i, title: "qa bookmark " + i }); return true; })();`,
     );
     await chrome(m, PEEK_LOG);
     for (const l of ROW_LAYOUTS) {
       await chrome(
         m,
-        `const [compact, float] = arguments;
+        `const [compact, float, iconsOnly] = arguments;
          if (compact) Services.prefs.setStringPref("hune.compact.mode", compact);
          Services.prefs.setStringPref("hune.compact.sidebarMode", float ? "float" : "push");
          Services.prefs.setBoolPref("hune.compact.enabled", !!compact);
          window.__peekLog.length = 0;
-         gBrowser.selectedBrowser.focus(); return true;`,
-        [l.compact, !!l.float],
+         return (async () => {
+           const tabs = document.getElementById("tabbrowser-tabs");
+           if (!tabs.hasAttribute("expanded") !== iconsOnly) {
+             await SidebarController.updateUIState({ ...SidebarController.getUIState(), launcherExpanded: !iconsOnly });
+           }
+           gBrowser.selectedBrowser.focus(); return true;
+         })();`,
+        [l.compact ?? null, !!l.float, !!l.iconsOnly],
       );
       await sleep(1200);
       await activate();
@@ -569,16 +589,28 @@ export async function checkNewTabClick(
         ]);
         await sleep(500);
       }
+      // The layout asked for, or the clicks prove nothing.
+      const drawn = await chrome<
+        { peek: boolean; iconsOnly: boolean; marks: number }
+      >(
+        m,
+        `return { peek: document.documentElement.hasAttribute("hune-sidebar-peek"),
+           iconsOnly: !document.getElementById("tabbrowser-tabs").hasAttribute("expanded"),
+           marks: document.getElementById("PersonalToolbar").getBoundingClientRect().height };`,
+      );
       const seen: unknown[] = [];
-      let bad = false;
-      let at = await chrome<Row>(m, NEW_TAB);
-      await user32([cursorTo(...at.screen), pause(300)]);
-      for (let i = 0; i < 4; i++) {
-        const before = await chrome<Row>(m, NEW_TAB);
+      let bad = drawn.peek !== !!l.compact ||
+        drawn.iconsOnly !== !!l.iconsOnly ||
+        // Compact full hides the top bar, bookmarks included.
+        (l.compact !== "full" && drawn.marks < 20);
+      for (const k of HEIGHTS) {
+        const to = await chrome<Row>(m, NEW_TAB, [k]);
+        await user32([cursorTo(...to.screen), pause(300)]);
+        const before = await chrome<Row>(m, NEW_TAB, [k]);
         await user32(leftClick);
         await sleep(900);
-        at = await chrome<Row>(m, NEW_TAB);
-        seen.push({ before, opened: at.tabs - before.tabs, after: at });
+        const at = await chrome<Row>(m, NEW_TAB, [k]);
+        seen.push({ k, before, opened: at.tabs - before.tabs, after: at });
         bad ||= !before.found || !before.lit || at.tabs !== before.tabs + 1 ||
           !at.found || !at.lit;
       }
@@ -586,7 +618,7 @@ export async function checkNewTabClick(
         m,
         "return window.__peekLog.slice(0, 80);",
       );
-      d[l.name] = { seen, log };
+      d[l.name] = { drawn, seen, log };
       try {
         Deno.mkdirSync(path.join(OUT, "shots"), { recursive: true });
         await Deno.writeFile(
@@ -603,7 +635,7 @@ export async function checkNewTabClick(
           finding(
             "newtab-click",
             `${l.name}: New tab does not answer every click`,
-            JSON.stringify({ seen, log }).slice(0, 3000),
+            JSON.stringify({ drawn, seen, log }).slice(0, 3000),
             "blocks daily use",
           ),
         );
