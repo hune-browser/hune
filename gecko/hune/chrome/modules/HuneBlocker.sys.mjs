@@ -6,12 +6,14 @@
 //   - requests: Gecko's native classifier (adblock-rust, off in Firefox's
 //     release channel) reads the filter lists kept in the profile;
 //   - what they leave on the page: HuneBlockerChild.sys.mjs hides it;
-//   - the lists: downloaded from their authors, compiled in a worker, put in
-//     place only once Gecko has them and they let ordinary requests through.
+//   - the lists: downloaded from their authors, compiled in a worker, tried
+//     beside the ones in use, and put in place only if ordinary requests and
+//     an ordinary page go through.
 // Off for one site: Gecko's allow list, the shield's switch.
 //
-// With uBlock Origin on, Hune's blocker steps aside: two at work would undo
-// what the user chooses in uBlock Origin.
+// With another ad blocker on, Hune's steps aside: two at work would undo
+// what the user chooses there. It goes on in private windows when the other
+// one may not run in them.
 //
 // Everything is set on the default branch, for this session: no pref of
 // Gecko's is left behind, and a value the user set in hune://config wins.
@@ -19,7 +21,9 @@
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
   AddonManager: "resource://gre/modules/AddonManager.sys.mjs",
+  ExtensionPermissions: "resource://gre/modules/ExtensionPermissions.sys.mjs",
   LISTS: "resource://hune-modules/HuneBlockerCore.mjs",
+  ORDINARY_PAGE: "resource://hune-modules/HuneBlockerCore.mjs",
   setTimeout: "resource://gre/modules/Timer.sys.mjs",
   clearTimeout: "resource://gre/modules/Timer.sys.mjs",
 });
@@ -27,20 +31,37 @@ ChromeUtils.defineESModuleGetters(lazy, {
 const ENABLED = "hune.blocker.enabled";
 /** The number of the compiled lists in use; 0: none yet. */
 const BUILD = "hune.blocker.build";
-/** uBlock Origin was on when last seen: known before add-ons start. */
-const UBLOCK = "hune.blocker.ublock";
+/** The id of another ad blocker, on when last seen; "": none. */
+const OTHER = "hune.blocker.other";
+/**
+ * Where Hune's blocker works beside it, known before add-ons start: "all"
+ * windows, "private" ones only, or "none".
+ */
+const WINDOWS = "hune.blocker.windows";
 /** "|" separated addresses instead of the built-in lists (tests, a mirror). */
 const SOURCES = "hune.blocker.sources";
 
-const UBLOCK_ID = "uBlock0@raymondhill.net";
+/** The other ad blockers, by their id on addons.mozilla.org. */
+const OTHERS = {
+  "uBlock0@raymondhill.net": "uBlock Origin",
+  "uBOLiteRedux@raymondhill.net": "uBlock Origin Lite",
+  "jid1-NIfFY2CA8fy1tg@jetpack": "AdBlock",
+  "{d10d0bf8-f5b5-c8b4-a8b2-2b9879e08c5d}": "Adblock Plus",
+  "adguardadblocker@adguard.com": "AdGuard",
+};
+
 const NATIVE = "privacy.trackingprotection.content.protection.";
+/** Gecko's engine that marks requests and stops none: new lists' trial. */
+const TRIAL = "privacy.trackingprotection.content.annotation.";
 const TAG = "[HuneBlocker]";
 /** Requests to other sites wait for the rules this long at most, at launch. */
 const HOLD_MS = 3000;
-/** Just installed, uBlock Origin needs a moment: Hune goes on that long. */
+/** Just installed, another blocker needs a moment: Hune goes on that long. */
 const HANDOVER_MS = 15000;
 const CHECK_MS = 6 * 60 * 60 * 1000;
 const RETRY_MS = 10 * 60 * 1000;
+/** One step of the worker: a download takes 60 s at most. */
+const WORKER_MS = 3 * 60 * 1000;
 
 /** Ordinary requests: lists that stop one of them are not used. */
 const ORDINARY = [
@@ -55,7 +76,10 @@ const ORDINARY = [
 const defaults = Services.prefs.getDefaultBranch("");
 const dir = () => PathUtils.join(PathUtils.profileDir, "hune-blocker");
 const enabled = () => Services.prefs.getBoolPref(ENABLED, true);
-const withUblock = () => Services.prefs.getBoolPref(UBLOCK, false);
+const windows = () => Services.prefs.getStringPref(WINDOWS, "all");
+const active = () => enabled() && windows() !== "none";
+const changed = () =>
+  Services.obs.notifyObservers(null, "hune-blocker-changed");
 
 /** Counts what starts and stops the blocker: a step overtaken gives up. */
 let turn = 0;
@@ -65,6 +89,13 @@ let holding = null;
 let timer = 0;
 let updating = null;
 let failed = false;
+let starting = Promise.resolve();
+/** The welcome tour is not past its blocker step: nothing is downloaded. */
+let touring = false;
+/** The browser is up and idle. */
+let idle = false;
+
+const fileOf = (name, build) => PathUtils.join(dir(), `${name}-${build}.txt`);
 
 function setNative(build) {
   if (!build) {
@@ -72,53 +103,78 @@ function setNative(build) {
     defaults.setCharPref(NATIVE + "test_list_urls", "");
     return;
   }
-  defaults.setCharPref(NATIVE + "engines", "test_block");
+  const everywhere = windows() === "all";
+  defaults.setCharPref(NATIVE + "engines", everywhere ? "test_block" : "");
   defaults.setCharPref(NATIVE + "engines.pbmode", "test_block");
+  wake();
+  defaults.setCharPref(
+    NATIVE + "test_list_urls",
+    PathUtils.toFileURI(fileOf("network", build)),
+  );
+}
+
+/** Starts Gecko's service: it reads lists when their address changes. */
+function wake() {
   defaults.setBoolPref(NATIVE + "enabled", true);
   // The thread requests are looked up on: not started yet at launch.
   Cc["@mozilla.org/url-classifier/dbservice;1"].getService(
     Ci.nsIUrlClassifierDBService,
   );
-  // Wakes the service, which reads the lists when their address changes.
   Cc["@mozilla.org/content-classifier-service;1"].getService(
     Ci.nsIContentClassifierService,
   );
-  defaults.setCharPref(
-    NATIVE + "test_list_urls",
-    PathUtils.toFileURI(PathUtils.join(dir(), `network-${build}.txt`)),
-  );
 }
 
-/** true when Gecko's classifier would stop this request of example.org. */
-async function stops(url, requestType) {
+/** Has Gecko read a build beside the one in use, or forget it. */
+function setTrial(build) {
+  defaults.setCharPref(TRIAL + "engines", "");
+  defaults.setCharPref(
+    TRIAL + "test_list_urls",
+    build ? PathUtils.toFileURI(fileOf("network", build)) : "",
+  );
+  if (build) wake();
+  defaults.setCharPref(TRIAL + "engines.pbmode", build ? "test_annotate" : "");
+}
+
+/** true when the lists in use, or on trial, stop this request of a page. */
+async function stops(url, requestType, onTrial) {
   const source = "https://www.example.org/";
-  const report = await Cc["@mozilla.org/content-classifier-service;1"]
-    .getService(Ci.nsIContentClassifierService)
-    .probeBlocking({
-      QueryInterface: ChromeUtils.generateQI([
-        "nsIContentClassifierProbeRequest",
-      ]),
-      url,
-      sourceUrl: source,
-      topWindowUrl: source,
-      requestType,
-      privateBrowsing: false,
-      forceThirdPartyToTop: false,
-      isNonRecommendedAddon: false,
-    });
+  const service = Cc["@mozilla.org/content-classifier-service;1"]
+    .getService(Ci.nsIContentClassifierService);
+  const report = await service[onTrial ? "probeAnnotate" : "probeBlocking"]({
+    QueryInterface: ChromeUtils.generateQI(["nsIContentClassifierProbeRequest"]),
+    url,
+    sourceUrl: source,
+    topWindowUrl: source,
+    requestType,
+    // Hune's lists are always there in private windows.
+    privateBrowsing: true,
+    forceThirdPartyToTop: false,
+    isNonRecommendedAddon: false,
+  });
   const S = Ci.nsIContentClassifierService;
   return report.status === S.Hit || report.status === S.ImportantHit;
 }
 
-/** Waits until Gecko uses this build; false if it does not, or stops too much. */
-async function inPlace(build) {
+/** The first line of a build: the host only it blocks, the mark of its rules. */
+async function headOf(build) {
+  const bytes = await IOUtils.read(fileOf("network", build), { maxBytes: 200 });
+  const [, host, mark] = new TextDecoder().decode(bytes).split("\n")[0]
+    .split(" ");
+  return { host, mark };
+}
+
+/** Waits until Gecko has this build; false if not, or if it stops too much. */
+async function letsThrough(build, onTrial) {
+  const mine = turn;
+  const { host } = await headOf(build);
   const until = Date.now() + 20000;
-  while (!(await stops(`https://hune-blocker-${build}.invalid/a.js`, "script"))) {
-    if (Date.now() > until) return false;
+  while (!(await stops(`https://${host}/a.js`, "script", onTrial))) {
+    if (Date.now() > until || mine !== turn) return false;
     await new Promise((r) => lazy.setTimeout(r, 25));
   }
   for (const [url, type] of ORDINARY) {
-    if (await stops(url, type)) {
+    if (await stops(url, type, onTrial)) {
       console.error(TAG, "the lists would block", url);
       return false;
     }
@@ -126,17 +182,30 @@ async function inPlace(build) {
   return true;
 }
 
+/** The first rule for every site that hides a part of an ordinary page. */
+async function hidesOrdinary(selectors) {
+  const doc = new DOMParser().parseFromString(lazy.ORDINARY_PAGE, "text/html");
+  for (let i = 0; i < selectors.length; i += 200) {
+    const some = selectors.slice(i, i + 200);
+    // Inside ":is()", a selector Gecko does not know drops alone.
+    if (doc.querySelector(`:is(${some.join()})`)) {
+      return some.find((s) => doc.querySelector(`:is(${s})`)) ?? some[0];
+    }
+    await new Promise((r) => Services.tm.idleDispatchToMainThread(r, 500));
+  }
+  return "";
+}
+
 /** Gives pages the tables of a build, or none. */
 async function share(build) {
   const data = Services.ppmm.sharedData;
+  data.set("hune-blocker/windows", windows());
   if (!build) {
     data.set("hune-blocker/build", "");
     data.flush();
     return;
   }
-  const text = await IOUtils.readUTF8(
-    PathUtils.join(dir(), `hiding-${build}.txt`),
-  );
+  const text = await IOUtils.readUTF8(fileOf("hiding", build));
   for (const line of text.split("\n")) {
     const at = line.indexOf(" ");
     const name = line.slice(0, at);
@@ -206,6 +275,8 @@ function hold() {
       if (
         type === Ci.nsIContentPolicy.TYPE_DOCUMENT ||
         !info.loadingPrincipal?.isContentPrincipal ||
+        windows() === "private" &&
+          !info.originAttributes.privateBrowsingId ||
         !info.isThirdPartyContextToTopWindow &&
           !info.loadingPrincipal.isThirdPartyURI(channel.URI)
       ) return;
@@ -234,10 +305,48 @@ function hold() {
 }
 
 /**
- * A file that holds how many times in a row Hune ended while Gecko was
- * reading the lists: after two, they are not read again until one changes.
+ * Runs `read`, during which Gecko reads a build. A file counts how many times
+ * in a row Hune ended there: after two, false, until the rules change. Hune
+ * being closed meanwhile does not count.
  */
-const marker = () => PathUtils.join(dir(), "reading");
+async function reading(build, read) {
+  const file = PathUtils.join(dir(), "reading.json");
+  const { mark } = await headOf(build);
+  const seen = await IOUtils.readJSON(file).catch(() => null);
+  const tries = seen?.mark === mark ? seen.tries : 0;
+  if (tries >= 2) {
+    console.error(TAG, "these lists ended Hune twice: left out");
+    return false;
+  }
+  const done = () =>
+    IOUtils.remove(file, { ignoreAbsent: true }).catch(() => {});
+  Services.obs.addObserver(done, "quit-application");
+  try {
+    await IOUtils.writeJSON(file, { mark, tries: tries + 1 });
+    return await read();
+  } finally {
+    Services.obs.removeObserver(done, "quit-application");
+    await done();
+  }
+}
+
+/** Tries a new build beside the one in use, which goes on meanwhile. */
+async function passes(build, everywhere) {
+  const hidden = await hidesOrdinary(everywhere);
+  if (hidden) {
+    console.error(TAG, "the lists would hide part of any page:", hidden);
+    return false;
+  }
+  return await reading(build, async () => {
+    try {
+      setTrial(build);
+      return await letsThrough(build, true);
+    } finally {
+      setTrial(0);
+      if (!ready) setNative(0);
+    }
+  });
+}
 
 /**
  * Puts a build in place. false: it does not work, nothing of it is left;
@@ -248,16 +357,11 @@ async function use(build) {
   ready = false;
   let good = false;
   try {
-    const tries = Number(
-      await IOUtils.readUTF8(marker()).catch(() => "0"),
-    );
-    if (tries < 2) {
-      await IOUtils.writeUTF8(marker(), String(tries + 1));
-      if (mine !== turn) return null;
+    good = await reading(build, async () => {
+      if (mine !== turn) return false;
       setNative(build);
-      [good] = await Promise.all([inPlace(build), share(build)]);
-      await IOUtils.remove(marker(), { ignoreAbsent: true });
-    } else console.error(TAG, "these lists ended Hune twice: left out");
+      return (await Promise.all([letsThrough(build), share(build)]))[0];
+    });
   } catch (e) {
     if (mine === turn) console.error(TAG, e);
   }
@@ -273,7 +377,7 @@ async function use(build) {
 }
 
 async function start({ launch = false } = {}) {
-  if (!enabled() || withUblock()) return;
+  if (!active()) return;
   const build = Services.prefs.getIntPref(BUILD, 0);
   if (!build) return;
   if (launch) hold();
@@ -295,6 +399,21 @@ function stop() {
   share(0);
 }
 
+/** Does what the switch and the other blockers ask for now. */
+async function follow() {
+  if (!active()) stop();
+  else if (ready) {
+    setNative(Services.prefs.getIntPref(BUILD, 0));
+    Services.ppmm.sharedData.set("hune-blocker/windows", windows());
+    Services.ppmm.sharedData.flush();
+  } else {
+    starting = start();
+    await starting;
+    check();
+  }
+  changed();
+}
+
 /** Removes the files of the builds not in use. */
 async function clean(build) {
   for (const path of await IOUtils.getChildren(dir(), { ignoreAbsent: true })) {
@@ -303,17 +422,31 @@ async function clean(build) {
   }
 }
 
-function runWorker(message) {
+function openWorker() {
   const worker = new ChromeWorker(
     "resource://hune-modules/HuneBlocker.worker.mjs",
     { type: "module" },
   );
-  return new Promise((resolve, reject) => {
-    worker.onmessage = ({ data }) =>
-      data.error ? reject(new Error(data.error)) : resolve(data.result);
-    worker.onerror = (e) => reject(new Error(e.message));
-    worker.postMessage(message);
-  }).finally(() => worker.terminate());
+  return {
+    ask: (step, message) =>
+      new Promise((resolve, reject) => {
+        const limit = lazy.setTimeout(
+          () => reject(new Error(step + ": too long")),
+          WORKER_MS,
+        );
+        const end = (settle, value) => {
+          lazy.clearTimeout(limit);
+          settle(value);
+        };
+        worker.onmessage = ({ data }) =>
+          data.error
+            ? end(reject, new Error(data.error))
+            : end(resolve, data.result);
+        worker.onerror = (e) => end(reject, new Error(e.message));
+        worker.postMessage({ step, ...message });
+      }),
+    close: () => worker.terminate(),
+  };
 }
 
 function lists() {
@@ -327,26 +460,59 @@ function lists() {
 }
 
 async function update(force) {
+  await starting;
   const last = Services.prefs.getIntPref(BUILD, 0);
-  const { build, counts, errors } = await runWorker({
-    dir: dir(),
-    lists: lists(),
-    force: !!force,
-    last,
-  });
-  for (const e of errors) console.warn(TAG, "list kept as it was:", e);
-  if (!build || !enabled() || withUblock()) return;
-  const good = await use(build);
-  if (good) {
-    Services.prefs.setIntPref(BUILD, build);
-    console.log(TAG, "lists", build, JSON.stringify(counts));
-  } else if (good === false && last) await use(last);
-  await clean(Services.prefs.getIntPref(BUILD, 0));
+  const worker = openWorker();
+  try {
+    const { ids, stale, build, errors } = await worker.ask("download", {
+      dir: dir(),
+      lists: lists(),
+      force: !!force,
+      last,
+    });
+    for (const e of errors) console.warn(TAG, "list kept as it was:", e);
+    let number = Math.max(last, build);
+    let counts;
+    /** The number of a build with these new lists, or 0 if it is refused. */
+    const attempt = async (some) => {
+      const made = await worker.ask("build", { build: ++number, ids: some });
+      if (!made || !active() || !(await passes(number, made.everywhere))) {
+        return 0;
+      }
+      counts = made.counts;
+      return number;
+    };
+    let kept = ids;
+    let good = ids.length || stale ? await attempt(ids) : 0;
+    if (!good && ids.length && active()) {
+      // One bad list must not hold back the others.
+      kept = [];
+      if (stale) good = await attempt([]);
+      for (const id of ids.length > 1 ? ids : []) {
+        const more = await attempt([...kept, id]);
+        if (!more) continue;
+        good = more;
+        kept.push(id);
+      }
+    }
+    if (!active()) return;
+    if (good) {
+      const used = await use(good);
+      if (used === false && last) await use(last);
+      if (!used) return;
+      Services.prefs.setIntPref(BUILD, good);
+      console.log(TAG, "lists", good, JSON.stringify(counts));
+    }
+    await worker.ask("keep", { build: good, ids: kept });
+  } finally {
+    worker.close();
+    await clean(Services.prefs.getIntPref(BUILD, 0));
+  }
 }
 
 /** Checks the lists now, then every few hours; sooner after a failure. */
 function check(force) {
-  if (!enabled() || withUblock()) return updating;
+  if (!active() || touring && !force) return updating;
   updating ??= update(force).catch((e) => {
     console.error(TAG, "update", e);
   }).then(() => {
@@ -354,28 +520,43 @@ function check(force) {
     failed = !Services.prefs.getIntPref(BUILD, 0);
     lazy.clearTimeout(timer);
     timer = lazy.setTimeout(check, failed ? RETRY_MS : CHECK_MS);
-    Services.obs.notifyObservers(null, "hune-blocker-changed");
+    changed();
   });
   return updating;
 }
 
-// ------------------------------------------------------------ uBlock Origin
-async function watchUblock() {
-  const seen = async () => {
-    const addon = await lazy.AddonManager.getAddonByID(UBLOCK_ID);
-    const on = !!addon?.isActive;
-    if (on === withUblock()) return;
-    Services.prefs.setBoolPref(UBLOCK, on);
-    if (on) lazy.setTimeout(() => withUblock() && stop(), HANDOVER_MS);
-    else {
-      await start();
-      check();
-    }
-    Services.obs.notifyObservers(null, "hune-blocker-changed");
-  };
-  await seen();
+// ------------------------------------------------------- other ad blockers
+/** Sees which ones are on, and whether one may run in private windows. */
+async function look() {
+  const found = await lazy.AddonManager.getAddonsByIDs(Object.keys(OTHERS));
+  const on = found.filter((addon) => addon?.isActive);
+  let other = on[0]?.id ?? "";
+  let now = on.length ? "private" : "all";
+  for (const { id } of on) {
+    const { permissions } = await lazy.ExtensionPermissions.get(id);
+    if (!permissions.includes("internal:privateBrowsingAllowed")) continue;
+    other = id;
+    now = "none";
+    break;
+  }
+  const before = windows();
+  Services.prefs.setStringPref(OTHER, other);
+  if (now === before) return;
+  Services.prefs.setStringPref(WINDOWS, now);
+  const steps = ["all", "private", "none"];
+  if (steps.indexOf(now) > steps.indexOf(before)) {
+    lazy.setTimeout(follow, HANDOVER_MS);
+    changed();
+  } else await follow();
+}
+
+async function watchOthers() {
+  // One look at a time: installing one is several events.
+  let looking = look();
   const again = (addon) => {
-    if (addon.id === UBLOCK_ID) seen().catch((e) => console.error(TAG, e));
+    if (!(addon.id in OTHERS)) return;
+    looking = looking.catch(() => {}).then(look);
+    looking.catch((e) => console.error(TAG, "add-ons", e));
   };
   lazy.AddonManager.addAddonListener({
     onEnabled: again,
@@ -383,40 +564,60 @@ async function watchUblock() {
     onInstalled: again,
     onUninstalled: again,
   });
+  await looking;
 }
 
 export const HuneBlocker = {
   /** Before the first window (category browser-before-ui-startup). */
   beforeUI() {
-    start({ launch: true }).catch((e) => console.error(TAG, "start", e));
+    // The tour opens once: the lists wait for its answer at that start only.
+    touring = !Services.prefs.getBoolPref("hune.onboarding.done", false) &&
+      !Services.prefs.getBoolPref("hune.onboarding.shown", false);
+    starting = start({ launch: true }).catch((e) =>
+      console.error(TAG, "start", e)
+    );
   },
 
   /** Once the browser is idle (category browser-idle-startup). */
   startup() {
-    watchUblock().catch((e) => console.error(TAG, "add-ons", e))
+    idle = true;
+    watchOthers().catch((e) => console.error(TAG, "add-ons", e))
       .finally(() => check());
-    Services.prefs.addObserver(ENABLED, async () => {
-      if (!enabled()) {
-        stop();
-        Services.obs.notifyObservers(null, "hune-blocker-changed");
-        return;
-      }
-      await start();
-      check();
+    Services.prefs.addObserver(ENABLED, () => {
+      touring = false;
+      follow();
     });
+  },
+
+  /** The welcome tour's blocker step was seen, or the tour closed. */
+  toured() {
+    if (!touring) return;
+    touring = false;
+    if (idle) check();
   },
 
   /** Downloads and compiles the lists again, now. */
   update: () => check(true),
 
   /**
-   * What the settings say: "off", "ublock" (uBlock Origin does the work),
-   * "on", "loading" (no lists yet) or "failed".
+   * What this kind of window gets: "off", "aside" (another blocker does the
+   * work, see `other`), "on", "loading" (no lists yet) or "failed".
    */
-  state() {
+  state(isPrivate = false) {
     if (!enabled()) return "off";
-    if (withUblock()) return "ublock";
+    if (windows() === "none" || windows() === "private" && !isPrivate) {
+      return "aside";
+    }
     if (ready) return "on";
     return failed && !updating ? "failed" : "loading";
   },
+
+  /** The ids of the other ad blockers Hune's steps aside for. */
+  others: Object.keys(OTHERS),
+
+  /** The one at work, and whether Hune's goes on in private windows. */
+  other: () => ({
+    name: OTHERS[Services.prefs.getStringPref(OTHER, "")] ?? "",
+    privateToo: windows() === "none",
+  }),
 };

@@ -43,6 +43,15 @@ function rules() {
   return hider;
 }
 
+/** "com" or "co.uk"; "" for an address without one (localhost, an IP). */
+function suffixOf(host) {
+  try {
+    return Services.eTLD.getPublicSuffixFromHost(host);
+  } catch {
+    return "";
+  }
+}
+
 const hide = (element) =>
   element?.style?.setProperty("display", "none", "important");
 
@@ -62,13 +71,16 @@ export class HuneBlockerChild extends JSWindowActorChild {
     const rulesNow = rules();
     if (
       !rulesNow || this.watcher || !doc?.documentElement ||
+      // Another blocker has the ordinary windows.
+      shared("windows") === "private" &&
+        !this.browsingContext.usePrivateBrowsing ||
       doc.contentType === "image/svg+xml" ||
       doc.cookieJarSettings.isOnContentBlockingAllowList
     ) return;
     const host = doc.location?.hostname;
     if (!host) return;
     this.seen = new Set();
-    this.site = rulesNow.forHost(host);
+    this.site = rulesNow.forHost(host, suffixOf(host));
     for (const [name, test] of this.site.stops?.names ?? []) {
       this.guard(name, test);
     }

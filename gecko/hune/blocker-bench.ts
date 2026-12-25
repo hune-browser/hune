@@ -204,7 +204,7 @@ for (const v of VARIANTS) {
       console.log(
         v,
         await b.m.executeScript(
-          `return [${BLOCKER}.state(), Services.prefs.getBoolPref("hune.blocker.ublock")];`,
+          `return [${BLOCKER}.state(), Services.prefs.getStringPref("hune.blocker.windows")];`,
         ),
       );
     }

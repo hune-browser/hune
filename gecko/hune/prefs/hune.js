@@ -668,8 +668,10 @@ pref("ui.textSelectAttentionForeground", "#FFFFFF");
 pref("hune.blocker.enabled", true);
 // The compiled lists in use (0: none yet).
 pref("hune.blocker.build", 0);
-// uBlock Origin was on when last seen: Hune's blocker then steps aside.
-pref("hune.blocker.ublock", false);
+// Another ad blocker that was on when last seen (its id), and where Hune's
+// goes on beside it: "all" windows, "private" ones only, or "none".
+pref("hune.blocker.other", "");
+pref("hune.blocker.windows", "all");
 // "|" separated list addresses instead of the built-in ones (tests).
 pref("hune.blocker.sources", "");
 // Gecko's request classifier, used by the blocker, must stay its own: no

@@ -608,8 +608,12 @@ export default class HuneTools extends NoraComponentBase {
       try {
         const { HuneBlocker } = ChromeUtils.importESModule(
           "resource://hune-modules/HuneBlocker.sys.mjs",
-        ) as { HuneBlocker: { state(): string } };
-        return HuneBlocker.state() === "on";
+        ) as { HuneBlocker: { state(isPrivate: boolean): string } };
+        const { PrivateBrowsingUtils } = ChromeUtils.importESModule(
+          "resource://gre/modules/PrivateBrowsingUtils.sys.mjs",
+        ) as { PrivateBrowsingUtils: { isWindowPrivate(w: Window): boolean } };
+        return HuneBlocker.state(PrivateBrowsingUtils.isWindowPrivate(win)) ===
+          "on";
       } catch (_) {
         return false;
       }
