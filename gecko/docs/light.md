@@ -515,8 +515,9 @@ still reads the next page.
 | 18 of the 27 feeds of Firefox's new tab page off (widgets, ads, wallpapers, messages; not the top sites) | main process 284 against 287 MB asleep, 264 against 265 to 266 minimised (4 rounds, [51675137822](https://github.com/hune-browser/hune/actions/runs/51675137822)) |
 | Firefox's message router not started | 286 against 287 MB asleep, 264 against 265 to 266 minimised (same run) |
 | Floorp's dialog page not loaded with the window | 289 against 287 MB asleep: nothing (same run) |
-| Idle reclaim after 2 minutes away instead of 5 | 1601 against 1871 MB from the 150th to the 300th second (1090 to 970 for the pages, the rest mostly the runner's software drawing and the spares), 1606 against 1638 after; the way back to a tab as fast (12 ms against 11 to 12). But one reclaim blocks the window for 160 to 200 ms, and the page on screen loses one or two frames (longest gap 32 to 69 ms against 32 to 33, 12 reclaims, [51681777711](https://github.com/hune-browser/hune/actions/runs/51681777711)): at 2 minutes it would fall on people who read or watch a short video, for memory nobody asks for in those 3 minutes |
+| Idle reclaim after 2 minutes away instead of 5 | 1601 against 1871 MB from the 150th to the 300th second (1090 to 970 for the pages, the rest mostly the runner's software drawing and the spares), 1606 against 1638 after; the way back to a tab as fast (tab shown, 2 against 5 minutes: 12.5 against 11.2 ms after 150 s away, 14.5 against 13.0 after 480 s). More processor time: 10543 against 9806 ms over 480 s, and 3387 against 1330 ms over the short rest (medians of three runners). But one reclaim blocks the window for 160 to 200 ms, and the page on screen loses one or two frames (longest gap 32 to 69 ms against 32 to 33, 12 reclaims). At 2 minutes it would fall on people who read or watch a short video, for memory nobody asks for in those 3 minutes. Memory, processor time and freezes: artifacts of [51675137822](https://github.com/hune-browser/hune/actions/runs/51675137822); page gaps: [51681777711](https://github.com/hune-browser/hune/actions/runs/51681777711) |
 | Not starting Firefox's new tab feeds | 5 to 10 MB in the main process after a minimisation (Hune 1.0.1's package with that start edited out, two sessions each, a new profile, headless, on a PC in use; not measured on the runner); also keeps Firefox's message router from starting: to do on its own, with its own checks |
+| The four small tries on the start together (`docs/perf/start.md`, "Small tries") | main process, `main` measured twice against the four: asleep 282 and 280 against 274 MB, minimised 265 and 263 against 257, awake 322 and 316 against 303 (5 rounds, [51681777711](https://github.com/hune-browser/hune/actions/runs/51681777711)). Which of the four does it is not known; only the fonts were kept, and their memory was not measured alone |
 
 ### Next cuts, by estimated gain
 
@@ -527,8 +528,9 @@ still reads the next page.
    brings 745 to 469 MB here, of which 179 is the runner's software drawing
    and 58 the spares: about 40 MB on a PC beyond the spares. The spares are
    then missing for the first wake.
-3. ~~Firefox's new tab feeds~~: 1 to 3 MB for the ones nothing reads ("Tried
-   and dropped" above).
+3. **Not starting Firefox's new tab feeds**: 5 to 10 MB, not measured on the
+   runner, to do. Only turning 18 of them off by pref is dropped (1 to 3 MB,
+   "Tried and dropped" above).
 4. **Lepton's sheets kept as text**: 3 to 4 MB in the main process, but a new
    window then comes later (`docs/perf/start.md`, "Small tries").
 5. ~~Floorp's dialog page loaded with every window~~: nothing measurable.

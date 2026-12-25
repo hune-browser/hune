@@ -143,6 +143,10 @@ face made by a script always has one: `font-stretch: normal` in
 Every figure is a difference with `main`, round by round, in ms, then the rounds
 where it is sooner. Each idea is `main` with that change alone.
 
+The fonts' gain is about 35 ms: the same build measured again already moves by
+-15 ms, and against it, paired over the 30 rounds, a later launch shows 35 ms
+sooner, in 24 (per runner -52, -35, -22).
+
 Later launches and new windows, three CI runners, 30 rounds, each the median of
 3 launches
 ([51681777711](https://github.com/hune-browser/hune/actions/runs/51681777711)):
