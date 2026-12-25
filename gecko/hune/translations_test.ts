@@ -72,10 +72,17 @@ const SAME: Record<string, string[]> = {
     "Zoom",
     "Container: {{name}}",
   ],
+  es: ["Error"],
   it: ["Chat", "Code", "Dollar", "Smartphone"],
   pt: ["Downloads", "Smartphone"],
   hi: ["A"],
 };
+
+/**
+ * Words of an older English wording (en-US now says "Space"): a text that
+ * still holds one was never translated, though it differs from today's.
+ */
+const OLD_ENGLISH = /workspace/i;
 
 type Json = Record<string, unknown>;
 
@@ -106,7 +113,9 @@ for (const [name, file] of Object.entries(FILES)) {
       const strings = existsSync(source) ? read(source) : {};
       for (const [key, text] of Object.entries(english)) {
         if (!(key in strings)) bad.push(`${lang} missing ${key}`);
-        else if (
+        else if (OLD_ENGLISH.test(strings[key])) {
+          bad.push(`${lang} old English ${key}: ${strings[key]}`);
+        } else if (
           strings[key] === text && !NAMES.has(text) &&
           !SAME[lang]?.includes(text) &&
           // hune/strings.ts writes this credit; checked there.

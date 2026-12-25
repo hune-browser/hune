@@ -7,7 +7,7 @@
     "tooltiptext": "إعادة فتح آخر لسان مغلق {{shortcut}}"
   },
   "floorpHubWarning": {
-    "message": "Hune-specific settings such as the panel sidebar, Workspaces, and mouse gestures are managed in Hune Hub.",
+    "message": "تُدار إعدادات Hune الخاصة، مثل شريط اللوحات والمساحات وإيماءات الفأرة، من Hune Hub.",
     "openButton": "فتح Hune Hub"
   },
   "floorpStartWarning": {
@@ -63,41 +63,41 @@
       "user": "مستخدم"
     },
     "service": {
-      "new-workspace": "New Workspace ({{count}})"
+      "new-workspace": "مساحة جديدة ({{count}})"
     },
     "sync": {
-      "help": "Sync this workspace and its web tabs with your Mozilla Account.",
-      "error-title": "Workspace Sync",
+      "help": "زامِن هذه المساحة وألسنة الويب فيها مع حساب Mozilla الخاص بك.",
+      "error-title": "مزامنة المساحات",
       "incoming-failed": "تعذرت قراءة بعض البيانات المزامَنة. تبقى الألسنة الحالية حتى تنجح المزامنة.",
-      "invalid-workspace": "This workspace could not sync. Use a name and icon of at most 256 characters, then try again. Other workspaces continue syncing.",
-      "deleted-workspace": "This workspace was deleted from Sync. Restore it from an archive or create a new workspace to sync it again.",
-      "indicator-selected": "{{name}} — Included in workspace sync",
-      "indicator-attention": "{{name}} — Workspace sync error: {{error}}",
+      "invalid-workspace": "تعذرت مزامنة هذه المساحة. استخدم اسمًا وأيقونة لا يتجاوزان 256 حرفًا ثم أعد المحاولة. تستمر مزامنة المساحات الأخرى.",
+      "deleted-workspace": "حُذفت هذه المساحة من Sync. استعدها من أرشيف أو أنشئ مساحة جديدة لمزامنتها من جديد.",
+      "indicator-selected": "{{name}} — مشمولة في مزامنة المساحات",
+      "indicator-attention": "{{name}} — خطأ في مزامنة المساحة: {{error}}",
       "status-selected": "مشمول في المزامنة",
       "status-error": "خطأ في المزامنة",
       "status-paused": "المزامنة متوقفة مؤقتًا",
-      "indicator-paused": "{{name}} — Workspace sync paused: {{error}}",
-      "engine-disabled": "Workspace sync is turned off. Choose Resume Workspace Sync in the workspace menu to sync your selected workspaces."
+      "indicator-paused": "{{name}} — مزامنة المساحة متوقفة مؤقتًا: {{error}}",
+      "engine-disabled": "مزامنة المساحات متوقفة. اختر استئناف مزامنة المساحات من قائمة المساحة لمزامنة المساحات المحددة."
     },
     "context-menu": {
-      "move-up": "Move this Workspace Up",
-      "move-down": "Move this Workspace Down",
-      "delete": "Delete Workspace",
-      "manage": "Manage Workspace",
-      "archive": "Archive Workspace",
-      "sync": "Sync This Workspace and Its Tabs",
-      "sync-paused": "Workspace Sync Needs Attention",
-      "sync-resume": "Resume Workspace Sync"
+      "move-up": "نقل هذه المساحة لأعلى",
+      "move-down": "نقل هذه المساحة لأسفل",
+      "delete": "حذف المساحة",
+      "manage": "إدارة المساحة",
+      "archive": "أرشفة المساحة",
+      "sync": "مزامنة هذه المساحة وألسنتها",
+      "sync-paused": "مزامنة المساحة تحتاج إلى انتباهك",
+      "sync-resume": "استئناف مزامنة المساحات"
     },
     "popup": {
-      "create-new": "Create New Workspace...",
-      "manage": "Manage Workspaces",
-      "restore": "Show Archived Workspaces",
+      "create-new": "إنشاء مساحة جديدة...",
+      "manage": "إدارة المساحات",
+      "restore": "عرض المساحات المؤرشفة",
       "restore-cancel": "الخروج من وضع الاستعادة",
-      "restore-title": "Archived Workspaces",
-      "restore-loading": "Loading archived workspaces…",
-      "restore-empty": "No archived workspaces",
-      "restore-error": "Failed to load archived workspaces",
+      "restore-title": "المساحات المؤرشفة",
+      "restore-loading": "جارٍ تحميل المساحات المؤرشفة…",
+      "restore-empty": "لا توجد مساحات مؤرشفة",
+      "restore-error": "تعذر تحميل المساحات المؤرشفة",
       "restore-tooltip": "تبديل وضع الاستعادة",
       "restore-item": "استعادة \"{{name}}\"",
       "restore-delete-tooltip": "حذف هذا الأرشيف",
@@ -112,7 +112,7 @@
       "restore-time-days_plural": "قبل {{days}} ي"
     },
     "menu": {
-      "moveTabToAnotherWorkspace": "نقل علامة التبويب إلى مساحة أخرى",
+      "moveTabToAnotherWorkspace": "نقل اللسان إلى مساحة أخرى",
       "moveTabToAnotherWorkspaceAccessKey": "ن",
       "openLinkInWorkspace": "فتح الرابط في مساحة أخرى",
       "noOtherWorkspace": "لا توجد مساحات أخرى"
@@ -121,34 +121,34 @@
       "invalidWorkspaceID": "معرّف غير صالح للمساحات (ربما لم يتم تحديث الترتيب)"
     },
     "containers": {
-      "title": "Workspace Containers",
-      "setup": "Set Up Workspace Containers…",
+      "title": "حاويات المساحات",
+      "setup": "إعداد حاويات المساحات…",
       "reopen": "إعادة فتح لسان في حاويته المزامَنة…",
       "status-pending": "يلزم إعداد الحاوية",
       "indicator-pending": "{{name}} — يلزم إعداد الحاوية: {{error}}",
       "definition-missing": "لم تصل معلومات الحاوية بعد. ستُفتح الألسنة عند توفرها.",
-      "legacy-unresolved": "Some older synced tabs have no container assignment. Use Set Up Workspace Containers to choose where they should open.",
+      "legacy-unresolved": "بعض الألسنة المزامَنة القديمة بلا حاوية. استخدم إعداد حاويات المساحات لتحديد مكان فتحها.",
       "confirmation": "اختر الحاوية المستخدمة لـ“{{name}}”. ستُستخدم عمليات تسجيل الدخول الموجودة فيها على هذا الجهاز.",
-      "deleted": "The container linked to “{{name}}” was deleted. Link another container, create one, or stop syncing this workspace.",
-      "creating": "The workspace container is being created. Its tabs are waiting.",
+      "deleted": "حُذفت الحاوية المرتبطة بـ“{{name}}”. اربط حاوية أخرى أو أنشئ واحدة أو أوقف مزامنة هذه المساحة.",
+      "creating": "يجري إنشاء حاوية المساحة. ألسنتها في الانتظار.",
       "disabled": "الحاويات معطلة على هذا الجهاز. فعّلها لفتح هذه الألسنة.",
       "deleting": "تجري إزالة الحاوية المرتبطة. ألسنتها في الانتظار.",
       "creation-failed": "تعذر إنشاء الحاوية “{{name}}” أو حفظها. اختر حاوية موجودة أو حاول إنشاءها مجددًا.",
       "confirm": "استخدام الحاوية الموجودة “{{name}}” لهذه الحاوية المزامَنة؟ ستستخدم الألسنة تسجيلات دخولها على هذا الجهاز.",
       "create": "إنشاء حاوية “{{name}}” جديدة (يلزم تسجيل الدخول)",
-      "unsubscribe": "Stop syncing this workspace",
-      "operation-failed": "The container operation could not be completed. Check its status in the workspace menu and try again.",
-      "reopen-needed": "Some existing tabs need to be reopened in their synced container. Choose the reopen action in the workspace menu.",
+      "unsubscribe": "إيقاف مزامنة هذه المساحة",
+      "operation-failed": "تعذر إكمال عملية الحاوية. تحقق من حالتها في قائمة المساحة وأعد المحاولة.",
+      "reopen-needed": "يلزم إعادة فتح بعض الألسنة في حاويتها المزامَنة. اختر إجراء إعادة الفتح من قائمة المساحة.",
       "reopen-select": "اختر لسانًا لإعادة فتحه في حاويته المزامَنة.",
       "reopen-confirm": "إعادة فتح هذا اللسان في حاويته المزامَنة؟ سيُستبدل اللسان الحالي بعد تحميل الصفحة الجديدة. قد تُفقد مدخلات النماذج غير المحفوظة وحالة الصفحة.",
-      "default-unavailable": "Container — use Set Up Workspace Containers in the workspace menu first.",
-      "legacy-scope": "Which missing container assignments should be set? Tabs means every tab in this workspace whose container is still unknown.",
-      "legacy-scope-default": "Workspace default only",
+      "default-unavailable": "الحاوية — استخدم أولًا إعداد حاويات المساحات في قائمة المساحة.",
+      "legacy-scope": "ما تعيينات الحاويات المفقودة التي تريد ضبطها؟ «الألسنة» تعني كل ألسنة هذه المساحة التي لا تزال حاويتها غير معروفة.",
+      "legacy-scope-default": "افتراضي المساحة فقط",
       "legacy-scope-tabs": "كل الألسنة ذات الحاويات غير المعروفة",
-      "legacy-scope-all": "Workspace default and all tabs with unknown containers",
+      "legacy-scope-all": "افتراضي المساحة وكل الألسنة ذات الحاويات غير المعروفة",
       "legacy-target": "اختر الحاوية للتعيينات المحددة. ستُستخدم تسجيلات الدخول الموجودة على هذا الجهاز.",
       "legacy-none": "بلا حاوية (تصفح عادي)",
-      "legacy-create": "Create a container using the workspace name (sign-in required)",
+      "legacy-create": "إنشاء حاوية باسم المساحة (يلزم تسجيل الدخول)",
       "choose-new-tab": "الحاوية الافتراضية للمساحة غير متاحة. اختر حاوية لهذا اللسان. ستُستخدم عمليات تسجيل الدخول الموجودة في تلك الحاوية."
     }
   },
