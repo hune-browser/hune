@@ -409,6 +409,18 @@
       font-weight: 500 !important;
     }
 
+    /* #432: in moz-button's shadow tree the button is a bare frame around
+       the drawn background: padded, it pushed the buttons off the text and
+       apart. */
+    button:has(> .button-background) {
+      padding: 0 !important;
+    }
+    .button-background {
+      padding-inline: 16px !important;
+      border-radius: 12px !important;
+    }
+    #hune-no-way-on { margin: 8px 0 0; }
+
     /* The advanced details, in a card. */
     #advancedPanelContainer, #badCertAdvancedPanel, #errorLongContent,
     .advanced-panel, #certErrorAndCaptivePortalAlert {

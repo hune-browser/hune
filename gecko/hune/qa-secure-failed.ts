@@ -21,7 +21,8 @@ import {
 } from "./qa-core.ts";
 
 /** A TLS alert "handshake_failure" to a ClientHello, a page to anything else. */
-function serve(): { port: number; close(): void } {
+function serve(): { port: number; refused(): number; close(): void } {
+  let refused = 0;
   const listener = Deno.listen({ hostname: "127.0.0.1", port: 0 });
   const port = (listener.addr as Deno.NetAddr).port;
   const page = `<!doctype html><title>start</title><a id="link" target="_blank"
@@ -30,6 +31,7 @@ function serve(): { port: number; close(): void } {
     const buffer = new Uint8Array(4096);
     const read = await conn.read(buffer);
     if (read && buffer[0] === 0x16) {
+      refused++;
       await conn.write(new Uint8Array([0x15, 3, 3, 0, 2, 2, 0x28]));
     } else if (read) {
       await conn.write(new TextEncoder().encode(
@@ -42,7 +44,7 @@ function serve(): { port: number; close(): void } {
   (async () => {
     for await (const conn of listener) answer(conn).catch(() => {});
   })();
-  return { port, close: () => listener.close() };
+  return { port, refused: () => refused, close: () => listener.close() };
 }
 
 /** Content script: the card's buttons and sentence, against its text. */
@@ -50,8 +52,10 @@ const MEASURE = `
   const root = document.querySelector("net-error-card")?.shadowRoot;
   const back = root?.querySelector("#returnButton");
   if (!back?.getBoundingClientRect().width) return null;
+  // The drawn button: moz-button's own background, not its host.
   const box = (e) => {
-    const r = e.getBoundingClientRect();
+    const r = (e.shadowRoot?.querySelector(".button-background") ?? e)
+      .getBoundingClientRect();
     return { id: e.id, x: Math.round(r.left), y: Math.round(r.top),
       w: Math.round(r.width), h: Math.round(r.height) };
   };
@@ -65,18 +69,18 @@ const MEASURE = `
     buttons,
   };`;
 
-/** Chrome script: the "Not secure" box and what it holds. */
+/** Chrome script: the "Not secure" pill and what it holds. */
 const LABEL = `
-  const box = document.getElementById("identity-box").getBoundingClientRect();
-  const label = document.getElementById("identity-icon-label");
-  const icon = document.getElementById("identity-icon").getBoundingClientRect();
-  const text = label.getBoundingClientRect();
-  if (!text.width) return null;
+  const [box, icon, label] = ["trust-icon-container", "trust-icon", "trust-label"]
+    .map((id) => document.getElementById(id));
+  const b = box.getBoundingClientRect(), i = icon.getBoundingClientRect(),
+    t = label.getBoundingClientRect();
+  if (!t.width) return null;
   const round = Math.round;
-  return { text: label.textContent || label.getAttribute("value"),
-    before: round(icon.left - box.left), after: round(box.right - text.right),
-    above: round(Math.min(icon.top, text.top) - box.top),
-    below: round(box.bottom - Math.max(icon.bottom, text.bottom)) };`;
+  return { text: label.value || label.textContent,
+    before: round(i.left - b.left), after: round(b.right - t.right),
+    above: round(Math.min(i.top, t.top) - b.top),
+    below: round(b.bottom - Math.max(i.bottom, t.bottom)) };`;
 
 interface Measure {
   title: number;
@@ -109,7 +113,10 @@ async function onErrorPage(m: MarionetteClient): Promise<Measure | null> {
       "return gBrowser.selectedBrowser.browsingContext.id;",
     ),
   );
-  await m.send("WebDriver:SwitchToWindow", { handle: id });
+  const handles: string[] = await m.send("WebDriver:GetWindowHandles");
+  await m.send("WebDriver:SwitchToWindow", {
+    handle: handles.includes(id) ? id : handles[handles.length - 1],
+  });
   await m.setContext("content");
   const measure = await poll(
     () => m.executeScript(MEASURE) as Promise<Measure | null>,
@@ -230,14 +237,27 @@ export async function checkSecureFailed(
             right = b.x + b.w;
           }
           if (
-            label &&
-            (label.after < 8 || Math.abs(label.after - label.before) > 2)
+            !label || label.before < 9 ||
+            Math.abs(label.after - label.before) > 1
           ) {
             fail(
-              `"${label.text}" is tight in its box (${name})`,
+              `"${label?.text}" is tight in its box (${name})`,
               JSON.stringify(label),
             );
           }
+          // "Try again" asks the server once more.
+          const before = server.refused();
+          await s.m.setContext("content");
+          await s.m.executeScript(
+            "document.querySelector('net-error-card').shadowRoot" +
+              ".querySelector('#tryAgainButton')?.click();",
+          );
+          await s.m.setContext("chrome");
+          await sleep(1500);
+          if (server.refused() === before) {
+            fail(`"Try again" does nothing (${name})`, "no new handshake");
+          }
+          await onErrorPage(s.m);
           rows.link = await goBack(s.m);
           if (rows.link !== `1 ${site}`) {
             fail(`Go back from a link's tab (${name})`, String(rows.link));

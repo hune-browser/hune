@@ -942,6 +942,15 @@
   fill: var(--hune-text);
 }
 
+/* #432: "Not secure" has the same room on both sides of its pill. */
+:root[hune-theme] #urlbar #trust-icon-container.insecure {
+  padding-inline: 10px !important;
+}
+
+:root[hune-theme] #urlbar #trust-icon-container.insecure > #trust-label {
+  margin-inline-end: 0 !important;
+}
+
 /* 13-1: a saved page fills the "+" square in the detail colour (orange by
    day, violet by night); the same icon, nothing moves. */
 :root[hune-theme] #hune-site-tools-button[saved] {
