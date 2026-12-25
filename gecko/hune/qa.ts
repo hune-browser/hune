@@ -467,6 +467,8 @@
 //   theme-security-dialogs  the certificate manager, the windows it opens
 //               and the question for the primary password wear Hune's design
 //               (hune/qa-theme-security.ts), day and night; shots.
+//   newtab-click  New tab answers every real click in a row, the cursor left on
+//               it, with the bookmarks bar and in compact mode (hune/qa-click.ts)
 //   video-click  one click is one click (issue #196, hune/qa-click.ts), real
 //               Windows clicks on CI: single clicks on a div and a playing
 //               video, each toggling full screen on dblclick as YouTube
@@ -828,7 +830,7 @@ import { checkThemeSecurityDialogs } from "./qa-theme-security.ts";
 import { checkScaleWarning } from "./qa-scale-warning.ts";
 import { checkPanelShortcuts } from "./qa-shortcuts.ts";
 import { checkInterfaceScale } from "./qa-scale.ts";
-import { checkVideoClick } from "./qa-click.ts";
+import { checkNewTabClick, checkVideoClick } from "./qa-click.ts";
 import {
   checkFullscreenKeys,
   checkIconFade,
@@ -1394,6 +1396,7 @@ async function main(): Promise<void> {
       "theme-security-dialogs",
       (d, f) => checkThemeSecurityDialogs(bin, d, f),
     );
+    await go("newtab-click", (d, f) => checkNewTabClick(bin, d, f));
     await go("video-click", (d, f) => checkVideoClick(bin, d, f));
     await go("update-popup", (d, f) => checkUpdatePopup(bin, d, f));
     await go("notices", (d, f) => checkNotices(bin, d, f));
