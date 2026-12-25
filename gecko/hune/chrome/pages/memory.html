@@ -39,6 +39,9 @@
   .row.off .main .t { color: var(--muted); }
   .row .main { min-width: 0; }
   #extensions .main { cursor: default; }
+  /* Unseen, not gone: the keyboard has nothing else to reach in the row. */
+  #extensions .acts { visibility: visible; opacity: 0; }
+  #extensions .row:is(:hover, :focus-within) .acts { opacity: 1; }
   .explain { border-radius: var(--r-tile); background: var(--tint-sand); color: var(--tint-sand-ink); padding: 16px; margin-top: 24px; font-size: var(--t-ui); line-height: 1.55; }
   .explain b { display: block; font-size: var(--t-body); margin-bottom: 6px; color: var(--text); }
   .explain ul { margin: 0; padding-left: 16px; color: var(--text-2); }

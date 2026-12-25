@@ -143,8 +143,10 @@ export async function checkMemoryParts(
       }
       await sleep(500);
       await shot("measured");
+      // By the keyboard: a button that cannot take the focus fails here.
       const press =
-        `${PAGE} d.querySelector('#extensions .row[data-id="${ID}"] button').click();`;
+        `${PAGE} const b = d.querySelector('#extensions .row[data-id="${ID}"] button');
+        b.focus(); if (d.activeElement !== b) throw new Error("the keyboard cannot reach the button"); b.click();`;
       const active = () =>
         run<boolean>(
           m,

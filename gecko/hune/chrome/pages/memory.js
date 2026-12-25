@@ -263,13 +263,16 @@
   // report, about half a second of work, so only when asked.
   let perExtension = null; // Map id -> { own, pages }
   let measuredTime = "";
+  // The extensions' process at that time; 0 once one was turned on or off
+  // since: what they share is then not known.
+  let measuredProcess = 0;
   let measuring = false;
 
   async function measureExtensions() {
     if (measuring) return;
     measuring = true;
-    await draw();
     try {
+      await draw();
       const found = core.extensionAttributor(
         WebExtensionPolicy.getActiveExtensions().map((p) => ({
           id: p.id,
@@ -279,7 +282,13 @@
       const manager = Cc["@mozilla.org/memory-reporter-manager;1"].getService(
         Ci.nsIMemoryReporterManager,
       );
-      await new Promise((done) =>
+      // Gecko drops a report asked for while another one is being made.
+      let timer;
+      await new Promise((done, failed) => {
+        timer = setTimeout(
+          () => failed(new Error("no memory report after 30 s")),
+          30_000,
+        );
         manager.getReports(
           (process, path, _kind, units, amount) =>
             found.add(process, path, units, amount),
@@ -287,9 +296,10 @@
           done,
           null,
           false,
-        )
-      );
+        );
+      }).finally(() => clearTimeout(timer));
       perExtension = found.result();
+      measuredProcess = (await measure()).parts.extensions;
       measuredTime = new Intl.DateTimeFormat(lang, { timeStyle: "short" })
         .format(new Date());
     } finally {
@@ -322,6 +332,7 @@
       await addon.disable();
       perExtension?.delete(addon.id);
     }
+    measuredProcess = 0;
     // The button that has the focus goes with its row.
     document.activeElement?.blur();
     redraw();
@@ -385,8 +396,8 @@
       el(
         "span",
         "mono",
-        perExtension
-          ? `${mb(processMemory)} · ${
+        measuredProcess
+          ? `${mb(measuredProcess)} · ${
             fill(t("measured at {time}"), { time: measuredTime })
           }`
           : mb(processMemory),
@@ -418,14 +429,14 @@
       if (a.isActive) counted += figure?.own ?? 0;
       box.append(extensionRow(a, figure));
     }
-    if (perExtension) {
+    if (measuredProcess) {
       const rest = el("div", "row rest");
       const main = el("div", "main");
       main.append(el("span", "t", t("Shared, and built into Hune")));
       rest.append(
         el("span", "fav"),
         main,
-        el("span", "mb", mb(Math.max(0, processMemory - counted))),
+        el("span", "mb", mb(Math.max(0, measuredProcess - counted))),
       );
       box.append(rest);
     }
