@@ -391,6 +391,8 @@
 //   urlbar-rest  #410: a text left unvalidated in the address field, and
 //               the page's address, shield and tools still shown out of it
 //               (hune/qa-urlbar-rest.ts).
+//   launcher-loading  #436: Ctrl+T while a page loads: the floating field
+//               holds only what is typed in it (hune/qa-launcher-loading.ts).
 //   backup-thin  #411: 120 copies of tabs and spaces thinned at the next
 //               start, and listed in days (hune/qa-backup-thin.ts).
 //   urlbar-typed, zoom-pill-shown, icon-fade  Thomas's RC16 test (RC17,
@@ -695,6 +697,7 @@ import {
   checkTranslatePage,
 } from "./qa-small104.ts";
 import { checkLauncherStill } from "./qa-launcher-still.ts";
+import { checkLauncherLoading } from "./qa-launcher-loading.ts";
 import { checkTranslateOffer } from "./qa-translate.ts";
 import {
   checkSpacesLocale,
@@ -869,6 +872,7 @@ export * from "./qa-rc16misc.ts";
 export * from "./qa-rc17spacing.ts";
 export * from "./qa-rc17urlbar.ts";
 export * from "./qa-urlbar-rest.ts";
+export * from "./qa-launcher-loading.ts";
 export * from "./qa-backup-thin.ts";
 export * from "./qa-scale.ts";
 export * from "./qa-rc18.ts";
@@ -1192,6 +1196,7 @@ async function main(): Promise<void> {
     await go("launcher-search", (d, f) => checkLauncherSearch(bin, d, f));
     await go("launcher-links", (d, f) => checkLauncherLinks(bin, d, f));
     await go("launcher-still", (d, f) => checkLauncherStill(bin, d, f));
+    await go("launcher-loading", (d, f) => checkLauncherLoading(bin, d, f));
     await go("translate-page", (d, f) => checkTranslatePage(bin, d, f));
     await go("translate-offer", (d, f) => checkTranslateOffer(bin, d, f));
     await go("extensions-icons", (d, f) => checkExtensionIcons(bin, d, f));
