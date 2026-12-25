@@ -88,6 +88,8 @@ let actorOn = false;
 let holding = null;
 let timer = 0;
 let updating = null;
+/** The next wait when only some of the first lists came: longer each time. */
+let soon = RETRY_MS;
 let failed = false;
 let starting = Promise.resolve();
 /** The welcome tour is not past its blocker step: nothing is downloaded. */
@@ -182,15 +184,23 @@ async function letsThrough(build, onTrial) {
   return true;
 }
 
-/** The first rule for every site that hides a part of an ordinary page. */
+/**
+ * The first rule for every site that hides a part of an ordinary page, or
+ * that Gecko cannot even look for.
+ */
 async function hidesOrdinary(selectors) {
   const doc = new DOMParser().parseFromString(lazy.ORDINARY_PAGE, "text/html");
+  // Inside ":is()", a selector Gecko does not know drops alone.
+  const hides = (some) => {
+    try {
+      return !!doc.querySelector(`:is(${some.join()})`);
+    } catch {
+      return true;
+    }
+  };
   for (let i = 0; i < selectors.length; i += 200) {
     const some = selectors.slice(i, i + 200);
-    // Inside ":is()", a selector Gecko does not know drops alone.
-    if (doc.querySelector(`:is(${some.join()})`)) {
-      return some.find((s) => doc.querySelector(`:is(${s})`)) ?? some[0];
-    }
+    if (hides(some)) return some.find((s) => hides([s])) ?? some[0];
     await new Promise((r) => Services.tm.idleDispatchToMainThread(r, 500));
   }
   return "";
@@ -305,59 +315,90 @@ function hold() {
 }
 
 /**
- * Runs `read`, during which Gecko reads a build. A file counts how many times
- * in a row Hune ended there: after two, false, until the rules change. Hune
- * being closed meanwhile does not count.
+ * How many times Hune ended while Gecko read these rules, by their mark: of a
+ * new list, or of a build made before. A count stays until those very rules
+ * work.
  */
-async function reading(build, read) {
-  const file = PathUtils.join(dir(), "reading.json");
-  const { mark } = await headOf(build);
-  const seen = await IOUtils.readJSON(file).catch(() => null);
-  const tries = seen?.mark === mark ? seen.tries : 0;
-  if (tries >= 2) {
+let ends = null;
+const endsPath = () => PathUtils.join(dir(), "reading.json");
+const loadEnds = async () =>
+  ends ??= await IOUtils.readJSON(endsPath()).catch(() => null) ?? {};
+
+/** `counts`: [mark, times] pairs. */
+function saveEnds(counts) {
+  for (const [mark, times] of counts) {
+    if (times) ends[mark] = times;
+    else delete ends[mark];
+  }
+  return Object.keys(ends).length
+    ? IOUtils.writeJSON(endsPath(), ends)
+    : IOUtils.remove(endsPath(), { ignoreAbsent: true });
+}
+
+/**
+ * Runs `read`, during which Gecko reads a build. Should Hune end there, that
+ * counts against `marks`, the new lists in it, or against the build when it
+ * has none: after two, false. Hune being closed does not count. Working
+ * forgets the count, but not in a trial (`onTrial`): the lists are still to
+ * be put to use.
+ */
+async function reading(build, marks, onTrial, read) {
+  if (!marks.length) marks = [(await headOf(build)).mark];
+  await loadEnds();
+  const before = marks.map((mark) => [mark, ends[mark] ?? 0]);
+  if (before.some(([, times]) => times >= 2)) {
     console.error(TAG, "these lists ended Hune twice: left out");
     return false;
   }
-  const done = () =>
-    IOUtils.remove(file, { ignoreAbsent: true }).catch(() => {});
-  Services.obs.addObserver(done, "quit-application");
+  const back = () => saveEnds(before).catch(() => {});
+  Services.obs.addObserver(back, "quit-application");
+  let good = false;
   try {
-    await IOUtils.writeJSON(file, { mark, tries: tries + 1 });
-    return await read();
+    await saveEnds(before.map(([mark, times]) => [mark, times + 1]));
+    return good = await read();
   } finally {
-    Services.obs.removeObserver(done, "quit-application");
-    await done();
+    Services.obs.removeObserver(back, "quit-application");
+    if (good && !onTrial) {
+      await saveEnds(marks.map((mark) => [mark, 0])).catch(() => {});
+    } else await back();
   }
 }
 
-/** Tries a new build beside the one in use, which goes on meanwhile. */
-async function passes(build, everywhere) {
+/**
+ * Tries a new build beside the one in use, which goes on meanwhile. `marks`:
+ * the lists not tried yet in it. Turned off meanwhile, it gives up and leaves
+ * the engine as it finds it.
+ */
+async function passes(build, everywhere, marks) {
+  const mine = turn;
   const hidden = await hidesOrdinary(everywhere);
   if (hidden) {
     console.error(TAG, "the lists would hide part of any page:", hidden);
     return false;
   }
-  return await reading(build, async () => {
+  return await reading(build, marks, true, async () => {
+    if (mine !== turn) return false;
     try {
       setTrial(build);
       return await letsThrough(build, true);
     } finally {
       setTrial(0);
-      if (!ready) setNative(0);
+      if (mine === turn && !ready) setNative(0);
     }
   });
 }
 
 /**
- * Puts a build in place. false: it does not work, nothing of it is left;
- * null: overtaken meanwhile (turned off, another build).
+ * Puts a build in place, `marks`: the new lists in it. false: it does not
+ * work, nothing of it is left; null: overtaken meanwhile (turned off, another
+ * build).
  */
-async function use(build) {
+async function use(build, marks = []) {
   const mine = ++turn;
   ready = false;
   let good = false;
   try {
-    good = await reading(build, async () => {
+    good = await reading(build, marks, false, async () => {
       if (mine !== turn) return false;
       setNative(build);
       return (await Promise.all([letsThrough(build), share(build)]))[0];
@@ -459,51 +500,62 @@ function lists() {
   }));
 }
 
+/** true when a list that never came yet failed again. */
 async function update(force) {
   await starting;
   const last = Services.prefs.getIntPref(BUILD, 0);
   const worker = openWorker();
   try {
-    const { ids, stale, build, errors } = await worker.ask("download", {
-      dir: dir(),
-      lists: lists(),
-      force: !!force,
-      last,
-    });
+    const { ids: fresh, marks, stale, build, errors, partial } = await worker
+      .ask("download", { dir: dir(), lists: lists(), force: !!force, last });
     for (const e of errors) console.warn(TAG, "list kept as it was:", e);
+    await loadEnds();
+    const ended = (id) => ends[marks[id]] ?? 0;
+    const marksOf = (some) => some.map((id) => marks[id]);
+    const ids = fresh.filter((id) => ended(id) < 2);
+    if (ids.length < fresh.length) {
+      console.error(TAG, "a new list ended Hune twice: left out");
+    }
     let number = Math.max(last, build);
     let counts;
-    /** The number of a build with these new lists, or 0 if it is refused. */
-    const attempt = async (some) => {
+    /**
+     * The number of a build with these new lists, or 0 if it is refused.
+     * `untried`: those of them that no trial has let through yet.
+     */
+    const attempt = async (some, untried = some) => {
       const made = await worker.ask("build", { build: ++number, ids: some });
-      if (!made || !active() || !(await passes(number, made.everywhere))) {
-        return 0;
-      }
+      if (
+        !made || !active() ||
+        !(await passes(number, made.everywhere, marksOf(untried)))
+      ) return 0;
       counts = made.counts;
       return number;
     };
     let kept = ids;
-    let good = ids.length || stale ? await attempt(ids) : 0;
+    // Hune ended with one of these: one by one at once, to know which.
+    const oneByOne = ids.length > 1 && ids.some(ended);
+    let good = !oneByOne && (ids.length || stale) ? await attempt(ids) : 0;
     if (!good && ids.length && active()) {
       // One bad list must not hold back the others.
       kept = [];
       if (stale) good = await attempt([]);
       for (const id of ids.length > 1 ? ids : []) {
-        const more = await attempt([...kept, id]);
+        const more = await attempt([...kept, id], [id]);
         if (!more) continue;
         good = more;
         kept.push(id);
       }
     }
-    if (!active()) return;
+    if (!active()) return partial;
     if (good) {
-      const used = await use(good);
+      const used = await use(good, marksOf(kept));
       if (used === false && last) await use(last);
-      if (!used) return;
+      if (!used) return partial;
       Services.prefs.setIntPref(BUILD, good);
       console.log(TAG, "lists", good, JSON.stringify(counts));
     }
     await worker.ask("keep", { build: good, ids: kept });
+    return partial;
   } finally {
     worker.close();
     await clean(Services.prefs.getIntPref(BUILD, 0));
@@ -515,11 +567,15 @@ function check(force) {
   if (!active() || touring && !force) return updating;
   updating ??= update(force).catch((e) => {
     console.error(TAG, "update", e);
-  }).then(() => {
+  }).then((partial) => {
     updating = null;
     failed = !Services.prefs.getIntPref(BUILD, 0);
     lazy.clearTimeout(timer);
-    timer = lazy.setTimeout(check, failed ? RETRY_MS : CHECK_MS);
+    timer = lazy.setTimeout(
+      check,
+      failed ? RETRY_MS : partial ? soon : CHECK_MS,
+    );
+    soon = partial ? Math.min(soon * 2, CHECK_MS) : RETRY_MS;
     changed();
   });
   return updating;

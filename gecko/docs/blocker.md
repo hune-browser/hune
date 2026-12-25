@@ -100,35 +100,44 @@ it is.
 | uBlock Unbreak, Quick fixes | `ublockorigin.github.io` | 1 day | GPL-3.0 |
 
 Each user's browser downloads them from their authors, as uBlock Origin
-does; Hune ships and hosts none. The hosts see an IP address, a time and the
-user agent: no cookie, no referrer, nothing about the sites visited
-(`docs/connections.md`). Hune does not send back the version mark a server
-gives with a list (its "ETag"), which could tell one browser from another: a
-list that is due is downloaded whole, about 2 MB in all. A redirect is
-refused, so no other host is reached.
+does; Hune ships and hosts none. The hosts see an IP address, a time, the
+user agent and the languages asked for (`Accept-Language`): no cookie, no
+referrer, nothing about the sites visited (`docs/connections.md`). Hune does
+not send back the version mark a server gives with a list (its "ETag"), which
+could tell one browser from another: a list that is due is downloaded whole,
+about 2 MB in all. A redirect is refused, so no other host is reached.
 
 **The first download** waits until the welcome tour's step about the blocker
 was seen, or the tour closed. After an update from a version without the
 blocker, it comes once the browser is idle. Until then nothing is blocked by
-Hune (Firefox's own protection is at work).
+Hune (Firefox's own protection is at work). If only some of the lists come,
+they are used, and the missing ones asked for again after 10 minutes, then 20,
+40... up to 6 hours.
 
 A bad list must not break browsing:
 
 - no answer, a page instead of a list, over 10 MB (reading stops there), less
   than half or more than twice the length of the copy in use: that copy
-  stays. After 30 days without an accepted copy, the length counts no more:
-  the list has really changed;
+  stays. Unbreak and Quick fixes, made of rules for a time, may shrink. After
+  30 days without an accepted copy, the length counts no more: the list has
+  really changed;
 - a rule that would block nearly everything is left out when compiling. So is
   a hiding rule whose target can be the page itself, and one for every site
-  that names nothing of its own (`[class]`, `div:not(.x)`);
+  that names nothing of its own (`[class]`, `div:not(.x)`), or whose brackets
+  are in disorder;
 - a new build is tried beside the one in use, which goes on meanwhile: Gecko
   must have read it, it must let a few ordinary requests through
   (`ORDINARY`), and its rules for every site must hide nothing of a small
-  ordinary page (`ORDINARY_PAGE`). Only then does it block, and only then do
-  the downloaded lists replace the copies on disk. If it fails, the new lists
-  are tried one by one, so that a bad one does not hold back the others;
-- lists during whose reading Hune ended twice in a row are not read again
-  until their rules change. Closing Hune does not count;
+  ordinary page (`ORDINARY_PAGE`; a rule Gecko cannot look for counts as one
+  that hides). Only then does it block, and only then do the downloaded lists
+  replace the copies on disk. If it fails, the new lists are tried one by one,
+  so that a bad one does not hold back the others;
+- a new list during whose reading Hune ended twice is not read again until
+  its rules change; the others are. When several were new the first time, they
+  are read one by one the second, to know which. The lists in use
+  are counted together, in the same way. Closing Hune does not count
+  (`reading.json`). Known limit: a list that passes its trial and ends Hune
+  only once in use also leaves out the lists that came with it;
 - no list at all (first start without a network): pages open, nothing is
   blocked, Settings says so, and Hune tries again every 10 minutes.
 
@@ -145,13 +154,16 @@ still:
   `com`, `co.uk` or `www.*` do nothing.
 
 They cannot make a page send or load anything, nor read anything. The
-patterns that find a script are limited so that a bad one does not freeze a
-tab: 500 characters at most, no repeated group that repeats inside, one part
-of free length at most and only after a word; scripts over 1 million
-characters (100,000 for a pattern with a free part) are left alone. On
-25 December 2026 that left out 11 script rules of 1508, on 18 sites
-(transfermarkt.*, neowin.net and minecraftskins.com among them). uBlock
-Origin trusts the same authors with more.
+patterns that find a script are limited, so that none takes a time that
+doubles with each part of it: 500 characters at most, four choices inside
+brackets (`(a|b)`) and three optional parts at most, none of either in a
+repeated group, one part of free length at most and only after a word (spaces
+between two letters, `a\s*b`, are not counted); scripts over 1 million
+characters (100,000 for a pattern with a free part) are left alone. Many such
+rules on one site can still slow its pages down. On 25 December 2026 that left
+out 11 script rules of 1508, on 18 sites (transfermarkt.*, neowin.net and
+minecraftskins.com among them). uBlock Origin trusts the same authors with
+more.
 
 ## Risks and upkeep
 
