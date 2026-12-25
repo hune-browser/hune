@@ -198,7 +198,7 @@ globalThis.HuneLocales.ja = {
   "Built into Hune. Stops requests to the ad and tracking servers of public lists, and hides the frames they leave. Ads in YouTube videos, and ads a site serves itself, can still show.": "Hune に内蔵。公開リストにある広告サーバーとトラッキングサーバーへの通信を止め、残った枠を隠します。YouTube 動画内の広告や、サイトが自ら配信する広告は表示されることがあります。",
   "Also blocks ads in YouTube videos, and more on each page. On downloads it from addons.mozilla.org.": "YouTube 動画内の広告や、各ページのより多くの広告もブロックします。オンにすると addons.mozilla.org からダウンロードします。",
   "Getting the lists…": "リストを取得しています…",
-  "The lists could not be loaded. Hune tries again by itself.": "リストを読み込めませんでした。Hune が自動で再試行します。",
+  "No lists yet, trying again": "リスト未取得、再試行中",
   "uBlock Origin does it now": "現在は uBlock Origin が担当しています",
   "Built into Hune. Ads in YouTube videos can still show.": "Hune に内蔵。YouTube 動画内の広告は表示されることがあります。",
   "Add uBlock Origin": "uBlock Origin を追加",

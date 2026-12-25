@@ -198,7 +198,7 @@ globalThis.HuneLocales.ko = {
   "Built into Hune. Stops requests to the ad and tracking servers of public lists, and hides the frames they leave. Ads in YouTube videos, and ads a site serves itself, can still show.": "Hune에 내장되어 있습니다. 공개 목록에 있는 광고 및 추적 서버로 가는 요청을 막고, 남은 빈 틀을 숨깁니다. YouTube 동영상 속 광고와 사이트가 직접 제공하는 광고는 계속 보일 수 있습니다.",
   "Also blocks ads in YouTube videos, and more on each page. On downloads it from addons.mozilla.org.": "YouTube 동영상 속 광고와 각 페이지의 더 많은 광고도 차단합니다. 켜면 addons.mozilla.org에서 다운로드합니다.",
   "Getting the lists…": "목록을 가져오는 중…",
-  "The lists could not be loaded. Hune tries again by itself.": "목록을 불러오지 못했습니다. Hune이 자동으로 다시 시도합니다.",
+  "No lists yet, trying again": "아직 목록 없음, 다시 시도 중",
   "uBlock Origin does it now": "지금은 uBlock Origin이 맡고 있습니다",
   "Built into Hune. Ads in YouTube videos can still show.": "Hune에 내장되어 있습니다. YouTube 동영상 속 광고는 계속 보일 수 있습니다.",
   "Add uBlock Origin": "uBlock Origin 추가",

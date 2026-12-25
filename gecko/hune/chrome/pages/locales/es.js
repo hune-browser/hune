@@ -199,7 +199,7 @@ globalThis.HuneLocales.es = {
   "Built into Hune. Stops requests to the ad and tracking servers of public lists, and hides the frames they leave. Ads in YouTube videos, and ads a site serves itself, can still show.": "Integrado en Hune. Detiene las solicitudes a los servidores de publicidad y rastreo de las listas públicas, y oculta los marcos que dejan. Los anuncios en los vídeos de YouTube, y los que un sitio sirve por sí mismo, pueden seguir apareciendo.",
   "Also blocks ads in YouTube videos, and more on each page. On downloads it from addons.mozilla.org.": "También bloquea los anuncios en los vídeos de YouTube, y más en cada página. Al activarlo se descarga de addons.mozilla.org.",
   "Getting the lists…": "Obteniendo las listas…",
-  "The lists could not be loaded. Hune tries again by itself.": "No se pudieron cargar las listas. Hune lo vuelve a intentar solo.",
+  "No lists yet, trying again": "Aún sin listas, reintentando",
   "uBlock Origin does it now": "uBlock Origin se encarga ahora",
   "Built into Hune. Ads in YouTube videos can still show.": "Integrado en Hune. Los anuncios en los vídeos de YouTube pueden seguir apareciendo.",
   "Add uBlock Origin": "Añadir uBlock Origin",

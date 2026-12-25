@@ -83,7 +83,7 @@ A bad list never breaks browsing:
   through `privacy.trackingprotection.content.protection.test_list_urls`,
   and says builds should not enable it. A Firefox update can rename or drop
   it. The checks `blocker*` fail then; Hune goes on without its blocker and
-  Settings says the lists could not be loaded. Run them before every runtime
+  Settings says there are no lists. Run them before every runtime
   update (`docs/upstream.md`).
 - **Firefox's own blocker.** Mozilla mirrors its tracking protection onto the
   same prefs in Nightly (`content.mirror.mode`) and turns the classic

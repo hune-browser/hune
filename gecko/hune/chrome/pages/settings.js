@@ -1537,7 +1537,7 @@
       state.textContent = now === "loading"
         ? t("Getting the lists…")
         : now === "failed"
-        ? t("The lists could not be loaded. Hune tries again by itself.")
+        ? t("No lists yet, trying again")
         : now === "ublock"
         ? t("uBlock Origin does it now")
         : "";

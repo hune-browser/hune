@@ -198,7 +198,7 @@ globalThis.HuneLocales.zh = {
   "Built into Hune. Stops requests to the ad and tracking servers of public lists, and hides the frames they leave. Ads in YouTube videos, and ads a site serves itself, can still show.": "内置于 Hune。阻止向公开列表中的广告和跟踪服务器发出请求，并隐藏它们留下的空框。YouTube 视频中的广告以及网站自行投放的广告仍可能显示。",
   "Also blocks ads in YouTube videos, and more on each page. On downloads it from addons.mozilla.org.": "还能拦截 YouTube 视频中的广告，并在每个页面上拦截更多内容。开启后会从 addons.mozilla.org 下载。",
   "Getting the lists…": "正在获取列表…",
-  "The lists could not be loaded. Hune tries again by itself.": "无法加载列表。Hune 会自动重试。",
+  "No lists yet, trying again": "暂无列表，正在重试",
   "uBlock Origin does it now": "现在由 uBlock Origin 处理",
   "Built into Hune. Ads in YouTube videos can still show.": "内置于 Hune。YouTube 视频中的广告仍可能显示。",
   "Add uBlock Origin": "添加 uBlock Origin",
