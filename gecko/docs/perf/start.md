@@ -127,6 +127,77 @@ the load is caught in flight.
 - Every window waiting for the font: the interface shows later, and the texts
   no sooner.
 
+## Small tries, 25 December 2026
+
+One rule, written before the measures: kept if a start is 15 ms sooner at least,
+in 8 rounds of 10. One change is kept.
+
+**The bars' fonts are loaded once.** The face fetched as the window opens
+(`early.ts`) was in Gecko's font cache when the theme began, but the theme's own
+face did not find it there and read the file again, while the window was ready
+but for its fonts. Gecko's cache tells a width written from one left out, and a
+face made by a script always has one: `font-stretch: normal` in
+`theme/frame.css` and `theme/tokens.css` makes them the same font
+(`first_paint_test.ts`).
+
+Every figure is a difference with `main`, round by round, in ms, then the rounds
+where it is sooner. Each idea is `main` with that change alone.
+
+The fonts' gain is about 35 ms: the same build measured again already moves by
+-15 ms, and against it, paired over the 30 rounds, a later launch shows 35 ms
+sooner, in 24 (per runner -52, -35, -22).
+
+Later launches and new windows, three CI runners, 30 rounds, each the median of
+3 launches
+([51681777711](https://github.com/hune-browser/hune/actions/runs/51681777711)):
+
+| | the same build again | **fonts once** | fonts once, bookmarks asked sooner | Lepton's text out | palette at its first use | the four |
+| --- | --- | --- | --- | --- | --- | --- |
+| Later launch: shown (743 on `main`) | -15, 18 | **-48, 24** | -37, 27 | -25, 24 | -17, 22 | -51, 26 |
+| of which from the theme's start (128) | -6, 22 | -43, 29 | -44, 30 | +1, 12 | -2, 17 | -43, 30 |
+| Later launch: session restored (619) | -5, 17 | -5, 18 | -4, 17 | -26, 26 | -10, 22 | -13, 20 |
+| Later launch: document loaded (375) | -3, 17 | -4, 16 | +4, 13 | -19, 23 | -11, 20 | -17, 20 |
+| New window: shown (402) | -2, 16 | -9, 16 | -4, 16 | +8, 12 | -26, 21 | -16, 19 |
+| New window: in place (403) | -4, 17 | -9, 17 | -4, 16 | +6, 12 | -27, 25 | -16, 20 |
+
+First launches, and Lepton's text on top of the fonts, two CI runners, 20 rounds,
+each the median of 2 launches
+([51692078604](https://github.com/hune-browser/hune/actions/runs/51692078604)):
+
+| | the same build again | fonts once, bookmarks asked sooner | fonts once, Lepton's text out |
+| --- | --- | --- | --- |
+| First launch: shown (1295) | -9, 11 | -78, 17 | -13, 13 |
+| First launch: session restored (930) | -3, 10 | **+85, 2** | +9, 10 |
+| First launch: document loaded (744) | -9, 11 | **+109, 0** | +9, 9 |
+| Later launch: shown (699) | -10, 13 | -46, 18 | -43, 16 |
+| Later launch: session restored (575) | -6, 11 | +1, 10 | -14, 13 |
+| Later launch: document loaded (355) | -3, 10 | -7, 11 | -3, 11 |
+| New window: shown (379) | -9, 16 | -6, 12 | **+21, 4** |
+| New window: in place (379) | -7, 15 | -6, 13 | **+21, 4** |
+
+The fonts alone were not measured on a first launch: both builds above have them.
+
+The four together, one runner, 8 rounds, one launch each (51681777711), all in ms:
+bookmarks bar always on, shown -67 (7 of 8), session restored -47 (8), document
+loaded -29 (5); first launch, shown -78 (5), session restored +192 (0), document
+loaded +219 (1).
+
+Dropped:
+
+| Idea | Why |
+| --- | --- |
+| Lepton's text out of the script of a release build (2.1 MB that only a dev build reads), with a new window that waits for its sidebar | passes the rule on its own, but gives nothing more once the fonts are loaded once, and a new window comes 21 ms later |
+| The bookmarks bar's bookmarks asked for as the theme loads | nothing more than the fonts; on a first launch the session is restored later |
+| The command palette loaded at its first use | 22 rounds of 30, under the rule, and the first F2 of a window then waits for the script; a new window gains 27 ms in 25 of 30: worth taking up again |
+| Hune's words in one language instead of 12 (measured with none at all: the most it can give) | +30, sooner in 7 of 20 |
+| Floorp's dialog page not loaded with the window (the most it can give) | -17, 13 of 20 |
+
+The last two lines are from a first bench, 20 rounds of one launch, whose noise
+was large (the same build again: +1, 10 of 20). The others there: Lepton -26, 11;
+fonts and bookmarks -31, 11; no palette at all -26, 14; Lepton, fonts and
+bookmarks -32, 13
+([51675137822](https://github.com/hune-browser/hune/actions/runs/51675137822)).
+
 ## Left
 
 - What holds a later launch back is how the features load (65 ms of waiting
