@@ -53,7 +53,7 @@ commentcamarche.net, ldlc.com) and have it back with these:
 
 | Let through | Why |
 | --- | --- |
-| `googletagmanager.com/gtm.js` | Google's tag manager loads the banner of many sites. EasyPrivacy blocks it everywhere; uBlock Origin puts a stand-in script instead, which Gecko's classifier cannot. Google gets the request (an IP address, the page's origin). What it then loads, such as Google Analytics or ads, is still blocked by its own rules. |
+| `googletagmanager.com/gtm.js` | Google's tag manager loads the banner of many sites. EasyPrivacy blocks it everywhere; uBlock Origin puts a stand-in script instead, which Gecko's classifier cannot. Google gets the request (an IP address, the page's origin). Its container then runs in the page; the requests the lists name, such as Google Analytics or ads, are still blocked. |
 | `collector.appconsent.io/hello`, `trustcommander.net/iab-tcfapi/tcfapi.js`, `cdn.tagcommander.com/cmp-api/cmp.js`, `cdn.privacy-mgmt.com` | Consent tools (AppConsent, Commanders Act, Sourcepoint) that the lists block in general, or on some sites, and let through on others. |
 
 A list's rule marked `important` still wins. Google's Funding Choices stays

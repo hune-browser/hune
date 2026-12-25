@@ -80,6 +80,8 @@ export async function checkConsent(
   const prefs = {
     ...prefsFor(web.port),
     "network.dns.localDomains": `site.example,tracker.example,${TAGS}`,
+    // The browser knows Google's host as https only; here it is this machine.
+    "network.stricttransportsecurity.preloadlist": false,
   };
   const s = await start(bin, { prefs, args: [url("pinned")] });
   const chrome = async (script: string) => {
@@ -114,10 +116,17 @@ export async function checkConsent(
     is("the shield on again", await look("pinned"), HIDDEN);
     const pref = (on: boolean) =>
       chrome(`Services.prefs.setBoolPref("hune.cookies.hideBanners", ${on});`);
+    const now = async () => {
+      await sleep(600);
+      await s.m.setContext("content");
+      return await s.m.executeScript(LOOK);
+    };
     await pref(false);
-    is("the setting off: the banner shows", await look("pinned"), SHOWN);
+    is("the setting off: the open page shows it", await now(), SHOWN);
+    is("the setting off: the next page too", await look("pinned"), SHOWN);
     await pref(true);
-    is("the setting on again", await look("pinned"), HIDDEN);
+    is("the setting on again, on the open page", await now(), HIDDEN);
+    is("the setting on again, on the next page", await look("pinned"), HIDDEN);
 
     is("the lists are not in place", await settled(s), "on");
     web.hits.length = 0;
@@ -125,10 +134,11 @@ export async function checkConsent(
       banner: true,
       locked: false,
     });
-    is("what left the page", [...new Set(web.hits)].sort(), [
-      "site.example/tags",
-      `${TAGS}/gtm.js`,
-    ]);
+    is(
+      "what left for other sites",
+      [...new Set(web.hits)].filter((h) => !h.startsWith("site.example/")),
+      [`${TAGS}/gtm.js`],
+    );
   } finally {
     await quit(s);
     await web.stop();

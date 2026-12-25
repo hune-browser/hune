@@ -9,16 +9,12 @@
 
 const PREF = "hune.cookies.hideBanners";
 const ACTOR = "HuneConsent";
-let on = false;
+let registered = false;
 
-function apply() {
-  const want = Services.prefs.getBoolPref(PREF, true);
-  if (want === on) return;
-  on = want;
-  if (!on) {
-    ChromeUtils.unregisterWindowActor(ACTOR);
-    return;
-  }
+/** Nothing runs in pages until the setting is on. */
+function register() {
+  if (registered || !Services.prefs.getBoolPref(PREF, true)) return;
+  registered = true;
   ChromeUtils.registerWindowActor(ACTOR, {
     child: {
       esModuleURI: "resource://hune-actors/HuneConsentChild.sys.mjs",
@@ -31,10 +27,28 @@ function apply() {
   });
 }
 
+/** The setting changed: the open pages follow, each reads it again. */
+function changed() {
+  register();
+  if (!registered) return;
+  for (const win of Services.wm.getEnumerator("navigator:browser")) {
+    for (const browser of win.gBrowser?.browsers ?? []) {
+      const all = browser.browsingContext?.getAllBrowsingContextsInSubtree();
+      for (const context of all ?? []) {
+        try {
+          context.currentWindowGlobal.getActor(ACTOR).sendAsyncMessage("apply");
+        } catch {
+          // The page is gone, or not a web page.
+        }
+      }
+    }
+  }
+}
+
 export const HuneConsent = {
   /** Before the first window, so that the first page has it too. */
   beforeUI() {
-    apply();
-    Services.prefs.addObserver(PREF, apply);
+    register();
+    Services.prefs.addObserver(PREF, changed);
   },
 };
