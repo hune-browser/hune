@@ -101,9 +101,27 @@ const CLICKABLE = MOUSE + `
   const el = all[Math.floor(r * all.length)];
   const b = el.getBoundingClientRect();
   const x = b.left + b.width / 2, y = b.top + b.height / 2;
+  // A tab scrolled out of its list lies under the top bar: the click would
+  // land on the window's close button, and Hune quit (#425, seed 22).
+  const hit = document.elementFromPoint(x, y);
+  if (!hit || hit.closest(".titlebar-buttonbox, .titlebar-close")) return "";
   for (const type of ["mousedown", "mouseup"]) mouse(type, x, y, 0);
   return el.id || el.localName;
 `;
+
+/**
+ * A session whose Marionette does not follow the windows: it would keep each
+ * closed private window (8 MB) in the memory measured at the end (#425).
+ */
+async function openMonkey(o: PhaseOptions): Promise<Session> {
+  const s = await open(o);
+  await chrome(
+    s.m,
+    `ChromeUtils.importESModule("chrome://remote/content/shared/WindowManager.sys.mjs")
+       .windowManager.stopTracking();`,
+  );
+  return s;
+}
 
 export async function monkey(o: PhaseOptions): Promise<void> {
   const t0 = Date.now();
@@ -134,7 +152,7 @@ export async function monkey(o: PhaseOptions): Promise<void> {
     start: null,
     end: null,
   };
-  let s: Session = await open(o);
+  let s: Session = await openMonkey(o);
   let exited = false;
   const watch = (x: Session) => void x.child.status.then(() => exited = true);
   watch(s);
@@ -342,7 +360,7 @@ export async function monkey(o: PhaseOptions): Promise<void> {
   const restart = async (why: string) => {
     restarts++;
     await close(s);
-    s = await open(o);
+    s = await openMonkey(o);
     exited = false;
     watch(s);
     rec.add("session", `Hune restarted after: ${why}`, "blocks daily use");
@@ -378,6 +396,8 @@ export async function monkey(o: PhaseOptions): Promise<void> {
         await sleep(40 + Math.floor(random() * 200));
       }
       const where = `burst ${b}, actions ${next - done.length}..${next - 1}`;
+      // A Hune that quits takes a moment to be gone: not a hang.
+      if (failed) { for (let i = 0; i < 20 && !exited; i++) await sleep(500); }
       if (exited) {
         rec.add(
           "crash",
