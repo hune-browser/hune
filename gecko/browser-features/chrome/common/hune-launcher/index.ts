@@ -45,6 +45,7 @@ interface BrowserWindow {
     focus(): void;
     select(): void;
     value: string;
+    getAttribute(name: string): string | null;
     inputField?: HTMLInputElement;
     view?: { isOpen: boolean; close(): void };
     startQuery?(
@@ -65,6 +66,11 @@ export default class HuneLauncher extends NoraComponentBase {
 
     let tabsBefore = 0;
     const links = launcherLinks();
+    const isPrivate = () =>
+      (ChromeUtils.importESModule(
+        "resource://gre/modules/PrivateBrowsingUtils.sys.mjs",
+      ) as { PrivateBrowsingUtils: { isWindowPrivate(w: Window): boolean } })
+        .PrivateBrowsingUtils.isWindowPrivate(win);
 
     const backdrop = doc.createElementNS(
       "http://www.w3.org/1999/xhtml",
@@ -161,6 +167,7 @@ export default class HuneLauncher extends NoraComponentBase {
       // activity stream, which Hune does not run: the links showed only
       // sometimes (#190). They are read from the history now (links.ts) and
       // the empty query is asked for here, every time.
+      if (isPrivate()) return;
       void links.refresh().then(() => {
         if (isOpen() && !win.gURLBar?.value) {
           win.gURLBar?.startQuery?.({ searchString: "", allowAutofill: false });
@@ -242,6 +249,24 @@ export default class HuneLauncher extends NoraComponentBase {
     };
     win.gBrowser?.tabContainer.addEventListener("TabSelect", onSelect);
 
+    // The first click in an empty field lists the usual sites too, not only
+    // after a Ctrl+T (#408's follow-up). Read on the click, never at
+    // start-up; a private window reads nothing. A right click, or a click in
+    // a field that already has the focus, opens no list.
+    const onClick = (e: MouseEvent) => {
+      if (e.button !== 0 || doc.activeElement === field) return;
+      if (isOpen() || isPrivate()) return;
+      void links.refresh().then((changed) => {
+        const bar = win.gURLBar;
+        if (!changed || isOpen() || !bar?.inputField) return;
+        if (doc.activeElement !== bar.inputField) return;
+        // Nothing typed: the field is empty or shows the page's address.
+        if (bar.value && bar.getAttribute("pageproxystate") !== "valid") return;
+        bar.startQuery?.({ searchString: "", allowAutofill: false });
+      });
+    };
+    field?.addEventListener("mousedown", onClick);
+
     onCleanup(() => {
       finish();
       links.restore();
@@ -249,6 +274,7 @@ export default class HuneLauncher extends NoraComponentBase {
       win.removeEventListener("keydown", onKey, true);
       field?.removeEventListener("blur", onBlur);
       field?.removeEventListener("focus", onFocus);
+      field?.removeEventListener("mousedown", onClick);
       win.gBrowser?.tabContainer.removeEventListener("TabSelect", onSelect);
       doc.getElementById(HINT_ID)?.remove();
       backdrop.remove();

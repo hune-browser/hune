@@ -7,6 +7,7 @@
 /// <reference path="../libs/@types/gecko/index.d.ts" />
 
 import { assertEquals } from "@std/assert";
+import { allowedLinks } from "../browser-features/chrome/common/hune-launcher/links.ts";
 import { init, siteForms } from "./chrome/modules/HuneTopSiteIcons.sys.mjs";
 import {
   darkIcon,
@@ -46,6 +47,18 @@ Deno.test("#408: a page with no icon of its own takes its site's", async () => {
     favicon: 1,
   });
   assertEquals(asked, ["https://a.example/", "https://www.a.example/"]);
+});
+
+Deno.test("#427: the address bar's settings keep links out of the empty field", () => {
+  const links = [{ url: "a", bookmarkGuid: "x" }, { url: "b" }];
+  const on = { topSites: true, history: true, bookmarks: true };
+  assertEquals(allowedLinks(links, on).length, 2);
+  assertEquals(allowedLinks(links, { ...on, topSites: false }), []);
+  assertEquals(allowedLinks(links, { ...on, history: false }), [links[0]]);
+  assertEquals(
+    allowedLinks(links, { ...on, history: false, bookmarks: false }),
+    [],
+  );
 });
 
 Deno.test("#408: only a white icon is too light for the day list", () => {

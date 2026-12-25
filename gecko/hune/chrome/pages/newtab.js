@@ -272,6 +272,13 @@
     const l = iconLightness(data);
     return l !== null && l < DARK_ICON && iconLightShare(data) < LIGHT_SHARE;
   }
+  // #408: and by day an ink plate under an icon too light to read.
+  const LIGHT_ICON = 0.8;
+  function lightIcon(data) {
+    const l = iconLightness(data);
+    return l !== null && l > LIGHT_ICON &&
+      iconLightShare(data) > 1 - LIGHT_SHARE;
+  }
   async function markDark(img, url) {
     try {
       // No icon stored: page-icon: draws Firefox's globe, in the text
@@ -280,19 +287,39 @@
         const { PlacesUtils } = ChromeUtils.importESModule(
           "resource://gre/modules/PlacesUtils.sys.mjs",
         );
-        const stored = await PlacesUtils.favicons.getFaviconForPage(
-          Services.io.newURI(url),
-        );
-        if (!stored) return;
+        const stored = (page) =>
+          PlacesUtils.favicons.getFaviconForPage(Services.io.newURI(page));
+        if (!await stored(url)) {
+          // page-icon: does not look under the site's other addresses
+          // (www or not), where the address list does (#408).
+          if (!img.src.startsWith("page-icon:")) return mark(img);
+          const { siteForms } = ChromeUtils.importESModule(
+            "resource://hune-modules/HuneTopSiteIcons.sys.mjs",
+          );
+          for (const form of siteForms(url)) {
+            const found = await stored(form);
+            if (found) {
+              img.src = found.dataURI.spec;
+              return;
+            }
+          }
+          return;
+        }
       }
+      mark(img);
+    } catch (_) {
+      // An icon that cannot be read: no plate.
+    }
+  }
+  function mark(img) {
+    try {
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = 16;
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
       ctx.drawImage(img, 0, 0, 16, 16);
-      img.toggleAttribute(
-        "hune-dark-icon",
-        darkIcon(ctx.getImageData(0, 0, 16, 16).data),
-      );
+      const data = ctx.getImageData(0, 0, 16, 16).data;
+      img.toggleAttribute("hune-dark-icon", darkIcon(data));
+      img.toggleAttribute("hune-light-icon", lightIcon(data));
     } catch (_) {
       // An icon that cannot be read: no plate.
     }
