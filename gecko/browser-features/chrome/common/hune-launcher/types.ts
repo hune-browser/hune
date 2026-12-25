@@ -24,10 +24,3 @@ export type KeyLike = {
 
 /** How many recent links the empty launcher lists (the new tab's own is 5). */
 export const MAX_LINKS = 8;
-
-/** A row of Firefox's top sites, as the address bar reads it. */
-export interface LauncherLink {
-  url: string;
-  title?: string;
-  hostname?: string;
-}

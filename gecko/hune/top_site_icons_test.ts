@@ -7,7 +7,7 @@
 /// <reference path="../libs/@types/gecko/index.d.ts" />
 
 import { assertEquals } from "@std/assert";
-import { allowedLinks } from "../browser-features/chrome/common/hune-launcher/links.ts";
+import { allowedLinks } from "./chrome/modules/HuneLauncherLinks.sys.mjs";
 import { init, siteForms } from "./chrome/modules/HuneTopSiteIcons.sys.mjs";
 import {
   darkIcon,
