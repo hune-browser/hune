@@ -235,6 +235,10 @@ interface Seen {
   out: string[];
 }
 /** Opens the page in the current tab: what shows, what reached the server. */
+/** The addresses asked for outside the page's own site, each once: Gecko may ask for a picture twice. */
+const left = (web: ReturnType<typeof serve>, own: RegExp) =>
+  [...new Set(web.state.hits.filter((h) => !own.test(h)))].sort();
+
 async function visit(
   s: Session,
   web: ReturnType<typeof serve>,
@@ -252,7 +256,7 @@ async function visit(
   await s.m.setContext("chrome");
   return {
     shown,
-    out: web.state.hits.filter((h) => !/^(site|calm)\.example/.test(h)).sort(),
+    out: left(web, /^(site|calm)\.example/),
   };
 }
 
@@ -277,7 +281,7 @@ async function visitPrivate(
   );
   return {
     shown: title.split(","),
-    out: web.state.hits.filter((h) => !h.startsWith("site.")).sort(),
+    out: left(web, /^site\./),
   };
 }
 
