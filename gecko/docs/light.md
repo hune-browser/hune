@@ -532,8 +532,8 @@ still reads the next page.
    then missing for the first wake.
 3. ~~Firefox's new tab feeds~~: 1 to 3 MB for the ones nothing reads ("Tried
    and dropped" above).
-4. ~~Lepton's sheets kept as text~~: done in 1.0.5 for the start
-   (`docs/perf/start.md`), 3 to 4 MB less in the main process.
+4. **Lepton's sheets kept as text**: 3 to 4 MB in the main process, but a new
+   window then comes later (`docs/perf/start.md`, "Small tries").
 5. ~~Floorp's dialog page loaded with every window~~: nothing measurable.
 
 Not proposed: fewer spare processes (58 MB, slower wakes, #203), the
