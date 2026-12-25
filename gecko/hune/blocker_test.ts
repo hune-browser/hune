@@ -244,6 +244,8 @@ Deno.test("patterns that could keep a page busy are refused", () => {
       "wall" + "\\s* ".repeat(9),
       "wall" + "\\s*\\B".repeat(9),
       "wall" + "\\s*\\x20".repeat(9),
+      "wall" + "\\s*\\ ".repeat(6) + "z",
+      "wall" + "\\s*\\\u00a0".repeat(6) + "z",
       "(?:\\s*x)",
       " \\s*x",
       "x".repeat(501),

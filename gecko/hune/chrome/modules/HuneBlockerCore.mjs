@@ -435,7 +435,7 @@ export function patternReach(source) {
         ? "\x01"
         : /[wWSD]/.test(e)
         ? "."
-        : /[bBtnrfv0cxupP]/.test(e[0])
+        : /[bBtnrfv0cxupP\s]/.test(e[0])
         ? "\x02"
         : "x")
     .replace(/\[[^\]]*\]/g, ".")

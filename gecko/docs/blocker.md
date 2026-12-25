@@ -107,7 +107,9 @@ A bad list must not break browsing:
 - a new list during whose reading Hune ended twice is not read again until
   its rules change; the others are. When several were new the first time, they
   are read one by one the second, to know which. The lists in use
-  are counted together, in the same way. Closing Hune does not count (`reading.json`);
+  are counted together, in the same way. Closing Hune does not count
+  (`reading.json`). Known limit: a list that passes its trial and ends Hune
+  only once in use also leaves out the lists that came with it;
 - no list at all (first start without a network): pages open, nothing is
   blocked, Settings says so, and Hune tries again every 10 minutes.
 
