@@ -234,11 +234,12 @@ interface Seen {
   shown: string[];
   out: string[];
 }
-/** Opens the page in the current tab: what shows, what reached the server. */
+
 /** The addresses asked for outside the page's own site, each once: Gecko may ask for a picture twice. */
 const left = (web: ReturnType<typeof serve>, own: RegExp) =>
   [...new Set(web.state.hits.filter((h) => !own.test(h)))].sort();
 
+/** Opens the page in the current tab: what shows, what reached the server. */
 async function visit(
   s: Session,
   web: ReturnType<typeof serve>,
