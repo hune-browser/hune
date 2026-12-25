@@ -53,7 +53,7 @@ const LIST = (extra = "") =>
 ${"! ............................................\n".repeat(8)}||ads.example^
 ||pics.example^$image
 @@||ads.example^*/allowed.js
-||partner.example/half.js$script,redirect=noopjs
+||partner.example^*/half.js$script,redirect=noopjs
 ##.ad-box
 ###ad-id
 ##a[href^="http://ads.example"]
@@ -563,7 +563,7 @@ export const checkBlockerLists: Check = async (bin, d, f) => {
       `window.__qaUsed = 0; Services.prefs.addObserver("privacy.trackingprotection.content.protection.test_list_urls", () => window.__qaUsed++);`,
     );
     // Taken, any of these would block this script too.
-    const wrong = "||partner.example/app.js\n";
+    const wrong = "||partner.example^*/app.js\n";
     const bad: [string, () => Response][] = [
       ["no answer", () => new Response("", { status: 500 })],
       [
@@ -642,7 +642,7 @@ export const checkBlockerLists: Check = async (bin, d, f) => {
     is("the build's own host", /^[a-z0-9]{16,}\.invalid$/.test(first), true);
 
     // Two lists, one of them bad: the other one is used all the same.
-    web.state.list = () => new Response(LIST("||partner.example/player^\n"));
+    web.state.list = () => new Response(LIST("||partner.example^*/player\n"));
     web.state.second = () => new Response(SECOND("||jquery.com^\n"));
     await chrome(
       s,
@@ -762,7 +762,8 @@ export const checkBlockerTour: Check = async (bin, d, f) => {
             "gBrowser.addTrustedTab('about:blank'); gBrowser.removeTab(tab); return '';",
           );}
         is(`${how}: the state`, await settled(s), "on");
-        is(`${how}: the page`, await visit(s, web), CLEAN);
+        // Closed, the tour takes this session's tab with it.
+        if (how === "step seen") is("the page", await visit(s, web), CLEAN);
       } finally {
         await quit(s);
       }
