@@ -3630,3 +3630,7 @@ while it happens. Decisions in `docs/auto-update.md`.
 ## 2026-12-23 14:15 — release: 1.0.4
 
 - `deno task release`: hune/version.json 1.0.4, CHANGELOG.md, tag `v1.0.4` (first rollout 100 %).
+
+## 2026-12-25 08:32 — release: 1.0.5
+
+- `deno task release`: hune/version.json 1.0.5, CHANGELOG.md, tag `v1.0.5` (first rollout 25 %).
