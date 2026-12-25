@@ -26,10 +26,10 @@ wins.
 
 ## What still gets through
 
-- **YouTube makes the viewer wait instead.** The ads of its videos are taken
-  out ("YouTube", below), but its servers hold the video back for part of
-  the time the ad would have lasted. uBlock Origin avoids most of that wait by
-  changing what the page asks YouTube; Hune does not.
+- **A wait on YouTube.** The ads of its videos are taken out ("YouTube",
+  below), but a video that had one starts a few seconds later than a video
+  without. The lists hold rules that shorten this wait by changing what the
+  page asks YouTube; uBlock Origin applies them, Hune does not.
 - Ads a site serves from its own address: Gecko's classifier only stops
   requests to other sites. Their boxes are hidden when a list names them.
 - Rules that need a stand-in script (`redirect=`), a script put in the page
