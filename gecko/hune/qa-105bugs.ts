@@ -314,3 +314,152 @@ export async function checkSettingsSpaces(
     await quit(s);
   }
 }
+
+/** Ctrl (and Shift, then Tab) pressed as the keyboard sends them; Ctrl held `hold` ms. */
+const CTRL_SHIFT_TAB = `
+  const [hold] = arguments;
+  const tip = Cc["@mozilla.org/text-input-processor;1"].createInstance(Ci.nsITextInputProcessor);
+  if (!tip.beginInputTransactionForTests(window)) return false;
+  const key = (name, code, keyCode) => new KeyboardEvent("", { key: name, code, keyCode });
+  const ctrl = key("Control", "ControlLeft", KeyboardEvent.DOM_VK_CONTROL);
+  const shift = key("Shift", "ShiftLeft", KeyboardEvent.DOM_VK_SHIFT);
+  const tab = key("Tab", "Tab", KeyboardEvent.DOM_VK_TAB);
+  tip.keydown(ctrl); tip.keydown(shift); tip.keydown(tab); tip.keyup(tab); tip.keyup(shift);
+  return new Promise((res) => setTimeout(() => {
+    const open = ctrlTab.panel.state === "open";
+    const picked = ctrlTab.isOpen ? ctrlTab.selected?._tab?.label : null;
+    res({ open, picked, tip: (tip.keyup(ctrl), true) });
+  }, hold));
+`;
+
+/**
+ * #424: Ctrl+Shift+Tab with the switcher closed opens it on the previous tab
+ * (the least recently used one), a quick press switches with no panel, and
+ * with the previews off the tab strip goes back one tab.
+ */
+export async function checkShiftTab(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const s = await start(bin, { prefs: PREFS });
+  const m = s.m;
+  try {
+    await sleep(2000);
+    // Four tabs, used in the order a, b, c, d: d is current, a the oldest.
+    await chrome(
+      m,
+      `const made = ["a", "b", "c", "d"].map((n) => gBrowser.addTrustedTab("data:text/html,<title>" + n + "</title>" + n));
+       for (const t of [...gBrowser.tabs]) if (!made.includes(t)) gBrowser.removeTab(t);
+       return (async () => {
+         for (const t of made) { gBrowser.selectedTab = t; await new Promise((r) => setTimeout(r, 400)); }
+         return true;
+       })();`,
+    );
+    const run = async (name: string, hold: number) => {
+      await m.setContext("chrome");
+      const seen = await m.executeScript(CTRL_SHIFT_TAB, [hold]) as {
+        open: boolean;
+        picked: string | null;
+      };
+      await sleep(800);
+      const tab = await chrome<string>(
+        m,
+        `return gBrowser.selectedTab.label;`,
+      );
+      return d[name] = { ...seen, tab };
+    };
+    const check = (name: string, ok: boolean) => {
+      if (ok) return;
+      f.push(finding(
+        "shift-tab",
+        name,
+        JSON.stringify(d),
+        "visible bug",
+        "browser-features/chrome/common/hune-tabs/ctrltab.ts",
+      ));
+    };
+    const held = await run("held", 700);
+    check(
+      "held, the switcher does not open on the oldest tab",
+      held.open && held.picked === "a" && held.tab === "a",
+    );
+    // Now a, then d, c, b.
+    const quick = await run("quick", 0);
+    check(
+      "a quick press does not switch to the oldest tab with no panel",
+      !quick.open && quick.tab === "b",
+    );
+    await chrome(
+      m,
+      `Services.prefs.setBoolPref("browser.ctrlTab.sortByRecentlyUsed", false);
+       gBrowser.selectedTab = gBrowser.tabs[2];`,
+    );
+    await sleep(800);
+    const off = await run("previews off", 0);
+    check(
+      "previews off, the tab strip does not go back one tab",
+      off.tab === "b",
+    );
+  } finally {
+    await quit(s);
+  }
+}
+
+/**
+ * #424: the command palette in Arabic has no English line left, day and
+ * night, the address on top and in the sidebar.
+ */
+export async function checkPaletteLanguage(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const s = await start(bin, {
+    prefs: { ...PREFS, "intl.locale.requested": "ar" },
+  });
+  const m = s.m;
+  const shots = path.join(OUT, "shots", "palette-ar");
+  Deno.mkdirSync(shots, { recursive: true });
+  try {
+    await sleep(3000);
+    for (const position of ["top", "sidebar"]) {
+      for (const mode of ["day", "night"]) {
+        await chrome(
+          m,
+          `Services.prefs.setStringPref("hune.urlbar.position", "${position}");
+           Services.prefs.setStringPref("hune.theme.mode", "${mode}");
+           if (!document.getElementById("command-palette-overlay")) window.dispatchEvent(new Event("floorp-command-palette-toggle"));`,
+        );
+        await sleep(2000);
+        const lines = await chrome<string[]>(
+          m,
+          `const o = document.getElementById("command-palette-overlay");
+           if (!o) return [];
+           return [o.querySelector("input")?.placeholder ?? "", ...[...o.querySelectorAll(".command-palette-item, [class*=category]")].map((e) => e.textContent.trim())];`,
+        );
+        d[`${position} ${mode}`] = lines.slice(0, 40);
+        await Deno.writeFile(
+          path.join(shots, `${position}-${mode}.png`),
+          await m.takeScreenshot({ full: false }),
+        );
+        // Latin letters and no Arabic one: a line left in English. "Hune" is
+        // the name.
+        const english = lines.filter((l) =>
+          l !== "Hune" && /[A-Za-z]/.test(l) && !/[\u0600-\u06FF]/.test(l)
+        );
+        if (!lines.length || english.length) {
+          f.push(finding(
+            "palette-language",
+            `${position} ${mode}: the palette has lines with no Arabic`,
+            JSON.stringify(english),
+            "visible bug",
+            "i18n/ar-SA/browser-chrome.json",
+          ));
+        }
+      }
+    }
+  } finally {
+    await quit(s);
+  }
+}

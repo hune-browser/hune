@@ -194,7 +194,9 @@
 :root[hune-theme][hune-sidebar-rises]:not([hune-compact="true"]) #sidebar-container {
   margin-top: calc(-1 * var(--hune-bookmarks-h, 0px)) !important;
   position: relative;
-  z-index: 1;
+  /* Over the toolbox (z-index 6, notices.css), whose bookmarks row it rises
+     into: under it, the row took the clicks of New tab (#423). */
+  z-index: 7;
 }
 
 :root[hune-theme] #urlbar-input,
@@ -1585,7 +1587,7 @@
 :root[hune-theme][hune-urlbar-placed] #sidebar-container {
   margin-top: calc(-1 * var(--hune-bookmarks-h, 0px)) !important;
   position: relative;
-  z-index: 1;
+  z-index: 7; /* over the toolbox, as above (#423) */
 }
 
 /* Right under the address field and exactly as wide (hune-theme/topbar.ts

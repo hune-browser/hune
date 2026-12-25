@@ -29,6 +29,7 @@
 //
 // Checks:
 //   link-start, settings-spaces  #405, #403 (hune/qa-105bugs.ts).
+//   shift-tab, palette-language  #424 (hune/qa-105bugs.ts).
 //   pages       Hune's pages and the main about: pages, in each language and
 //               theme: loaded, 0 console errors from Hune, a screenshot.
 //   onboarding  welcome's language follows the system; "nl" falls back to
@@ -246,6 +247,10 @@
 //               bar, bookmarks on its row, search for the field when away
 //               and the centred field it opens; the field away, its shield
 //               and site tools at the end of the top bar (#335).
+//   sidebar-hits  every control of the sidebar and of the bookmarks bar is
+//               what is under its own centre, in every layout, left to
+//               right and in Arabic; New tab answers both clicks (#423,
+//               hune/qa-navoverlap.ts).
 //   compact-stays-hidden  compact "Hide the sidebar" from the sidebar's
 //               menu or Ctrl+B (from a tab or the address field in the
 //               sidebar): it stays hidden with no pointer, comes at the
@@ -487,7 +492,12 @@
 // writes step-<name>.json with its exit code and the end of its output, so
 // one report holds every step of the CI workflow.
 
-import { checkLinkStart, checkSettingsSpaces } from "./qa-105bugs.ts";
+import {
+  checkLinkStart,
+  checkPaletteLanguage,
+  checkSettingsSpaces,
+  checkShiftTab,
+} from "./qa-105bugs.ts";
 import * as path from "@std/path";
 import { ALL_CHECKS, NAMED_ONLY, selectChecks, shardOf } from "./qa-presets.ts";
 import { checkSessionSmoke } from "./qa-session.ts";
@@ -697,7 +707,11 @@ import {
 } from "./qa-signin.ts";
 import { checkSitePanelHttp } from "./qa-site.ts";
 import { checkSiteTools } from "./qa-sitetools.ts";
-import { checkCompactStaysHidden, checkNavOverlap } from "./qa-navoverlap.ts";
+import {
+  checkCompactStaysHidden,
+  checkNavOverlap,
+  checkSidebarHits,
+} from "./qa-navoverlap.ts";
 import { checkStreamUpload } from "./qa-stream-upload.ts";
 import {
   checkFolderStays,
@@ -1150,6 +1164,8 @@ async function main(): Promise<void> {
     await go("menu-hover", (d, f) => checkMenuHover(bin, d, f));
     await go("extensions-empty", (d, f) => checkExtensionsEmpty(bin, d, f));
     await go("link-start", (d, f) => checkLinkStart(bin, d, f));
+    await go("shift-tab", (d, f) => checkShiftTab(bin, d, f));
+    await go("palette-language", (d, f) => checkPaletteLanguage(bin, d, f));
     await go("settings-spaces", (d, f) => checkSettingsSpaces(bin, d, f));
     await go("folders", (d, f) => checkFolders(bin, d, f));
     await go("tab-sleep", (d, f) => checkTabSleep(bin, d, f));
@@ -1213,6 +1229,7 @@ async function main(): Promise<void> {
     await go("site-panel-http", (d, f) => checkSitePanelHttp(bin, d, f));
     await go("site-tools", (d, f) => checkSiteTools(bin, d, f));
     await go("nav-overlap", (d, f) => checkNavOverlap(bin, d, f));
+    await go("sidebar-hits", (d, f) => checkSidebarHits(bin, d, f));
     await go(
       "compact-stays-hidden",
       (d, f) => checkCompactStaysHidden(bin, d, f),
