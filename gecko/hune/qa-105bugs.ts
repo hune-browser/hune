@@ -464,18 +464,22 @@ export async function checkPaletteLanguage(
   }
 }
 
-/** The whole screen: Marionette's screenshot leaves popups out. */
-async function screenShot(file: string): Promise<void> {
-  const script = `
-    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-    $v = [System.Windows.Forms.SystemInformation]::VirtualScreen
-    $b = New-Object System.Drawing.Bitmap $v.Width, $v.Height
-    [System.Drawing.Graphics]::FromImage($b).CopyFromScreen($v.Left, $v.Top, 0, 0, $b.Size)
-    $b.Save('${file.replaceAll("'", "''")}')`;
+/** Runs PowerShell on the CI runner's desktop. */
+async function desktop(script: string): Promise<void> {
   const out = await new Deno.Command("powershell", {
     args: ["-NoProfile", "-NonInteractive", "-Command", script],
   }).output();
   if (!out.success) throw new Error(new TextDecoder().decode(out.stderr));
+}
+
+/** The whole screen: Marionette's screenshot leaves popups out. */
+async function screenShot(file: string): Promise<void> {
+  await desktop(`
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    $v = [System.Windows.Forms.SystemInformation]::VirtualScreen
+    $b = New-Object System.Drawing.Bitmap $v.Width, $v.Height
+    [System.Drawing.Graphics]::FromImage($b).CopyFromScreen($v.Left, $v.Top, 0, 0, $b.Size)
+    $b.Save('${file.replaceAll("'", "''")}')`);
 }
 
 /**
@@ -489,8 +493,11 @@ export async function checkLanguageShots(
 ): Promise<void> {
   const shots = path.join(OUT, "shots", "languages");
   Deno.mkdirSync(shots, { recursive: true });
+  // The runner's console would cover the window.
+  await desktop("(New-Object -ComObject Shell.Application).MinimizeAll()");
   for (const lang of ["it", "ar", "hi"]) {
     const s = await start(bin, {
+      headed: true,
       prefs: { ...PREFS, "intl.locale.requested": lang },
     });
     const m = s.m;
