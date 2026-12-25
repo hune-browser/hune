@@ -23,7 +23,7 @@ export const metadata = {
 };
 
 // Every statement was checked against this tag, and every link points at it, so it still shows what the page describes later.
-const PIN = 'v1.0.4';
+const PIN = 'v1.0.5';
 const g = (path) => `${repo}/blob/${PIN}/${path}`;
 const EDIT = `${repo}/edit/site/site/app/docs/page.js`;
 

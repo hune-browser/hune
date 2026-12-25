@@ -30,5 +30,5 @@ export const maker = { name: 'Flukx Studio', href: 'https://flukxstudio.fr' };
 
 // What the released Hune is built on (gecko/floorp-runtime.lock.json, hune/upstream.json). Releases reach the site by
 // themselves (releases.json), this does not: until it is changed, the pages leave the engine out for a newer version.
-export const builtOn = { hune: '1.0.4', firefox: '162.0.1', floorp: '12.21.6' };
+export const builtOn = { hune: '1.0.5', firefox: '162.0.1', floorp: '12.21.6' };
 export const onFirefox = (version) => (version === builtOn.hune ? `, on Firefox ${builtOn.firefox}` : '');
