@@ -10,8 +10,8 @@ lists come from, and what to check when Firefox or the lists change.
 | --- | --- | --- |
 | Requests | Gecko's own request classifier (`etp_engine`, the adblock-rust library), which Firefox ships and leaves off in its release channel, reads the filter lists kept in the profile. It runs off the main thread. | `hune/chrome/modules/HuneBlocker.sys.mjs` |
 | What the ads leave | The frames and pictures that were blocked, and the boxes the lists name, are hidden. The rules are compiled into small tables in memory shared by every process; a page reads the few that concern it, without a message to another process. | `hune/chrome/actors/HuneBlockerChild.sys.mjs`, `hune/chrome/modules/HuneBlockerCore.mjs` |
-| Walls | Some sites turn away people who block ads with a script written in the page. When the lists name it, on that site only, it is emptied before it runs (`remove-node-text` on scripts) or ends when it touches the name it needs (`abort-current-script`, plain names). | `HuneBlockerChild.sys.mjs`, `stop()` and `guard()` |
-| Lists | Downloaded, checked and compiled in a worker that then ends. | `hune/chrome/modules/HuneBlocker.worker.mjs` |
+| Walls | Some sites turn away people who block ads with a script written in the page. When the lists name it, on that site only, it is emptied before it runs (`remove-node-text` on scripts) or ends when it touches the name it needs (`abort-current-script`, plain names). How far lists are trusted there: below. | `HuneBlockerChild.sys.mjs`, `stop()` and `guard()` |
+| Lists | Downloaded, checked and compiled in a worker that then ends, and tried before use. | `hune/chrome/modules/HuneBlocker.worker.mjs` |
 | Launch | A page's requests to other sites wait until the rules are in place (3 s at most); the page itself is not held back. | `HuneBlocker.sys.mjs`, `hold()` |
 
 Off for every site: Settings > Privacy & security > "Block ads and
@@ -36,12 +36,24 @@ wins.
 
 This is why uBlock Origin stays offered in the welcome tour.
 
-## With uBlock Origin
+Firefox's strict tracking protection goes on beside it, with its own lists:
+the check `blocker` has a tracker that only Firefox's lists name, and sees it
+blocked.
 
-Two blockers at work would undo what the user chooses in uBlock Origin. So
-when it is on, Hune's steps aside: nothing is read at launch, nothing is
-downloaded. It goes on for 15 s after uBlock Origin is installed, the time it
-needs to load, and comes back when uBlock Origin is turned off or removed.
+## With another ad blocker
+
+Two blockers at work would undo what the user chooses in the other one. So
+when uBlock Origin (or its Lite version), AdBlock, Adblock Plus or AdGuard is
+on (`OTHERS` in `HuneBlocker.sys.mjs`), Hune's steps aside: nothing is read
+at launch, nothing is downloaded. It goes on for 15 s after the other one is
+installed, the time it needs to load, and comes back when the other one is
+turned off or removed.
+
+**Private windows are seen apart.** An extension runs there only if the user
+allows it. Until then Hune's blocker goes on in private windows and leaves the
+others: Gecko has one list of engines for each kind of window. The lists are
+then kept up to date and read at launch as usual. Hune's own switch for uBlock
+Origin allows it in private windows, so nothing of Hune's runs beside it.
 
 Tried and left out (24 December 2026): letting Hune guard the launch so that
 uBlock Origin would not hold back the first page (its setting "Suspend
@@ -62,27 +74,64 @@ it is.
 Each user's browser downloads them from their authors, as uBlock Origin
 does; Hune ships and hosts none. The hosts see an IP address, a time and the
 user agent: no cookie, no referrer, nothing about the sites visited
-(`docs/connections.md`). An unchanged list answers "304" and costs nothing.
+(`docs/connections.md`). Hune does not send back the version mark a server
+gives with a list (its "ETag"), which could tell one browser from another: a
+list that is due is downloaded whole, about 2 MB in all. A redirect is
+refused, so no other host is reached.
 
-A bad list never breaks browsing:
+**The first download** waits until the welcome tour's step about the blocker
+was seen, or the tour closed. After an update from a version without the
+blocker, it comes once the browser is idle. Until then nothing is blocked by
+Hune (Firefox's own protection is at work).
 
-- no answer, a page instead of a list, a list half its former size: the last
-  good copy stays;
-- a rule that would block nearly everything, or hide a whole page, is left
-  out when compiling;
-- a new build of the lists is used only once Gecko has it and it lets a few
-  ordinary requests through; otherwise the former build goes on;
+A bad list must not break browsing:
+
+- no answer, a page instead of a list, over 10 MB (reading stops there), less
+  than half or more than twice the length of the copy in use: that copy
+  stays. After 30 days without an accepted copy, the length counts no more:
+  the list has really changed;
+- a rule that would block nearly everything is left out when compiling. So is
+  a hiding rule whose target can be the page itself, and one for every site
+  that names nothing of its own (`[class]`, `div:not(.x)`);
+- a new build is tried beside the one in use, which goes on meanwhile: Gecko
+  must have read it, it must let a few ordinary requests through
+  (`ORDINARY`), and its rules for every site must hide nothing of a small
+  ordinary page (`ORDINARY_PAGE`). Only then does it block, and only then do
+  the downloaded lists replace the copies on disk. If it fails, the new lists
+  are tried one by one, so that a bad one does not hold back the others;
 - lists during whose reading Hune ended twice in a row are not read again
-  until one of them changes;
+  until their rules change. Closing Hune does not count;
 - no list at all (first start without a network): pages open, nothing is
   blocked, Settings says so, and Hune tries again every 10 minutes.
+
+### What the lists' authors are trusted with
+
+The trial is a net for mistakes, not a proof. Someone who controls a list can
+still:
+
+- **stop any request to another site and hide any part of a page**, on the
+  sites a rule names, or everywhere for what the trial does not hold;
+- **stop scripts written in the page of a site the rule names**, its security
+  code included. They cannot add or change code: a script is emptied or ends,
+  nothing else. Such a rule must name a site (`shop.example`, `shop.*`);
+  `com`, `co.uk` or `www.*` do nothing.
+
+They cannot make a page send or load anything, nor read anything. The
+patterns that find a script are limited so that a bad one does not freeze a
+tab: 500 characters at most, no repeated group that repeats inside, one part
+of free length at most and only after a word; scripts over 1 million
+characters (100,000 for a pattern with a free part) are left alone. On
+25 December 2026 that left out 11 script rules of 1508, on 18 sites
+(transfermarkt.*, neowin.net and minecraftskins.com among them). uBlock
+Origin trusts the same authors with more.
 
 ## Risks and upkeep
 
 - **Prefs named "test".** Mozilla gives the classifier other lists only
   through `privacy.trackingprotection.content.protection.test_list_urls`,
   and says builds should not enable it. A Firefox update can rename or drop
-  it. The checks `blocker*` fail then; Hune goes on without its blocker and
+  it. The trial uses its twin that only marks requests
+  (`content.annotation.test_list_urls`), in private windows, for a second. The checks `blocker*` fail then; Hune goes on without its blocker and
   Settings says there are no lists. Run them before every runtime
   update (`docs/upstream.md`).
 - **Firefox's own blocker.** Mozilla mirrors its tracking protection onto the
@@ -98,7 +147,7 @@ A bad list never breaks browsing:
 
 `hune/blocker_test.ts` (the lists' syntax), and in the browser, on made-up
 pages and lists only (`hune/qa-blocker.ts`): `blocker`, `blocker-launch`,
-`blocker-lists`, `blocker-ublock`. Every other check runs with the blocker on
+`blocker-lists`, `blocker-tour`, `blocker-ublock`. Every other check runs with the blocker on
 and no list, so that CI does not download them hundreds of times.
 
 `hune/blocker-bench.ts` compares nothing, uBlock Origin, both and Hune's
