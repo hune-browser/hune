@@ -836,6 +836,16 @@ const HITS = `
     out.seen.push(name(el));
     if (at !== el && !el.contains(at)) out.covered.push(name(el) + " under " + (at ? name(at) : "nothing"));
   }
+  // The handle on the sidebar's edge, a few pixels wide (#440).
+  const edge = document.getElementById("sidebar-launcher-splitter");
+  if (edge.checkVisibility()) {
+    const b = edge.getBoundingClientRect();
+    for (const k of [0.1, 0.5, 0.9]) {
+      const at = document.elementFromPoint(b.x + b.width / 2, b.y + b.height * k);
+      out.seen.push(edge.id);
+      if (at !== edge) out.covered.push(edge.id + " under " + (at ? name(at) : "nothing"));
+    }
+  }
   return out;
 `;
 
