@@ -6,6 +6,9 @@
 // with user32, as a hand does, so the click goes through Windows' click
 // count, the widget, the chrome window and every Hune listener on its way
 // to the page.
+//   newtab-click  New tab clicked four times in a row, the cursor left on it:
+//                each click opens a tab and the row stays under the cursor,
+//                lit, with the bookmarks bar and in compact mode.
 //   video-click  on a local page that logs every mouse event in capture: a
 //                div over the page (YouTube's player surface) and a playing
 //                <video>, each toggling full screen on dblclick as YouTube
@@ -482,5 +485,135 @@ export async function checkVideoClick(
   } finally {
     await quit(s);
     await site.close();
+  }
+}
+
+/** New tab's centre on the screen (device px), and whether it is what the pointer finds there. */
+const NEW_TAB = `
+  const row = document.getElementById("vertical-tabs-newtab-button");
+  const b = row.getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+  const at = document.elementFromPoint(x, y);
+  return { screen: [(mozInnerScreenX + x) * devicePixelRatio, (mozInnerScreenY + y) * devicePixelRatio],
+    found: !!at && row.contains(at), under: at ? at.id || at.localName : null, lit: row.matches(":hover"),
+    peek: document.documentElement.hasAttribute("hune-sidebar-peek"), tabs: gBrowser.tabs.length };`;
+
+/** Logs what sends the compact sidebar away. */
+const PEEK_LOG = `
+  const log = window.__peekLog = [], t0 = Date.now(), root = document.documentElement;
+  const what = (e) => e ? e.id || e.localName || String(e) : null;
+  new MutationObserver(() => log.push([Date.now() - t0, "peek", root.hasAttribute("hune-sidebar-peek")]))
+    .observe(root, { attributes: true, attributeFilter: ["hune-sidebar-peek"] });
+  const side = document.getElementById("sidebar-container");
+  for (const t of ["mouseenter", "mouseleave", "focusin", "focusout"]) {
+    side.addEventListener(t, (e) => log.push([Date.now() - t0, t, what(e.target), what(e.relatedTarget), side.matches(":hover")]), true);
+  }
+  return true;`;
+
+interface Row {
+  screen: [number, number];
+  found: boolean;
+  under: string | null;
+  lit: boolean;
+  peek: boolean;
+  tabs: number;
+}
+
+const ROW_LAYOUTS: { name: string; compact: string | null; float?: boolean }[] =
+  [
+    { name: "bookmarks shown", compact: null },
+    { name: "compact", compact: "left" },
+    { name: "compact, floating", compact: "left", float: true },
+    { name: "compact full", compact: "full" },
+  ];
+
+export async function checkNewTabClick(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<string | void> {
+  const skip = realPointer();
+  if (skip) return skip;
+  const s = await start(bin, { headed: true, prefs: QUIET });
+  const { m } = s;
+  try {
+    await sleep(3000);
+    await chrome(
+      m,
+      `setToolbarVisibility(document.getElementById("PersonalToolbar"), "always", true, false); return true;`,
+    );
+    await chrome(m, PEEK_LOG);
+    for (const l of ROW_LAYOUTS) {
+      await chrome(
+        m,
+        `const [compact, float] = arguments;
+         if (compact) Services.prefs.setStringPref("hune.compact.mode", compact);
+         Services.prefs.setStringPref("hune.compact.sidebarMode", float ? "float" : "push");
+         Services.prefs.setBoolPref("hune.compact.enabled", !!compact);
+         window.__peekLog.length = 0;
+         gBrowser.selectedBrowser.focus(); return true;`,
+        [l.compact, !!l.float],
+      );
+      await sleep(1200);
+      await activate();
+      if (l.compact) {
+        // The cursor rests on the window's edge, then goes to the row.
+        const edge = await chrome<[number, number]>(
+          m,
+          `return [mozInnerScreenX * devicePixelRatio + 1, (mozInnerScreenY + innerHeight / 2) * devicePixelRatio];`,
+        );
+        await user32([
+          cursorTo(edge[0] + 300, edge[1]),
+          pause(200),
+          cursorTo(...edge),
+          pause(100),
+        ]);
+        await sleep(500);
+      }
+      const seen: unknown[] = [];
+      let bad = false;
+      let at = await chrome<Row>(m, NEW_TAB);
+      await user32([cursorTo(...at.screen), pause(300)]);
+      for (let i = 0; i < 4; i++) {
+        const before = await chrome<Row>(m, NEW_TAB);
+        await user32(leftClick);
+        await sleep(900);
+        at = await chrome<Row>(m, NEW_TAB);
+        seen.push({ before, opened: at.tabs - before.tabs, after: at });
+        bad ||= !before.found || !before.lit || at.tabs !== before.tabs + 1 ||
+          !at.found || !at.lit;
+      }
+      const log = await chrome<unknown[]>(
+        m,
+        "return window.__peekLog.slice(0, 80);",
+      );
+      d[l.name] = { seen, log };
+      try {
+        Deno.mkdirSync(path.join(OUT, "shots"), { recursive: true });
+        await Deno.writeFile(
+          path.join(
+            OUT,
+            "shots",
+            `newtab-click-${l.name.replace(/\W+/g, "-")}.png`,
+          ),
+          await m.takeScreenshot({ full: false }),
+        );
+      } catch { /* a shot is evidence, not the check */ }
+      if (bad) {
+        f.push(
+          finding(
+            "newtab-click",
+            `${l.name}: New tab does not answer every click`,
+            JSON.stringify({ seen, log }).slice(0, 3000),
+            "blocks daily use",
+          ),
+        );
+      }
+      await chrome(
+        m,
+        `while (gBrowser.tabs.length > 1) gBrowser.removeTab(gBrowser.tabs[gBrowser.tabs.length - 1], { animate: false }); return true;`,
+      );
+    }
+  } finally {
+    await quit(s);
   }
 }

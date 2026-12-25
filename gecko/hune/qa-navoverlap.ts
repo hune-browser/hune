@@ -1002,7 +1002,8 @@ export async function checkSidebarHits(
               bad(`${key}: New tab does not answer a click`, click);
             }
           }
-          const again = await run<
+          // The peek set by hand has no pointer to hold it: newtab-click.
+          const again = layout.peek === "hune-sidebar-peek" ? [] : await run<
             { found: boolean; lit: boolean; opened: number }[]
           >(m, NEW_TAB_AGAIN);
           d[`${key}, New tab again`] = again;
