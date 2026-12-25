@@ -211,6 +211,8 @@ Deno.test("#425: every language's fallback is the one line the window reads", ()
     languages++;
   }
   assert(languages >= 12);
+});
+
 // ---------------------------------------------------------------------------
 // #424: Ctrl+Shift+Tab with the switcher closed, and the command palette in
 // the languages it was left in English.
