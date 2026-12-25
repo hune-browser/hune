@@ -336,7 +336,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [1, 2, 3]
+        runner: [1, 2]
     defaults:
       run:
         shell: pwsh
@@ -380,7 +380,7 @@ jobs:
 
       - name: Measure
         run: |
-          deno run -A hune/start-study.ts $env:HUNE_DIR --rounds $env:ROUNDS --launches 3 --out _dist/study
+          deno run -A hune/start-study.ts $env:HUNE_DIR --only today,today-again,font+marks,font+lepton --cases first,later --rounds $env:ROUNDS --launches 2 --out _dist/study
           if ($LASTEXITCODE) { throw "start-study.ts exit $LASTEXITCODE" }
           Get-Content _dist/study/results.md | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
 
