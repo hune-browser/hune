@@ -83,6 +83,9 @@
 //               and lists: what is blocked, hidden and kept, the shield and
 //               Settings, no ad request at launch, a broken or missing list
 //               never breaks a page, and uBlock Origin beside it.
+//   blocker-video  #407 (hune/qa-blocker-video.ts): the ads YouTube's videos
+//               bring as data are taken out, on a made-up page; its requests
+//               stay the same, and other sites are left alone.
 //   tab-search-space  #219: a tab picked from another space through the
 //               address bar "switch to tab" path is selected and its space
 //               shown (normal, pinned and folder tabs; hune/qa-rc10spaces.ts).
@@ -724,6 +727,7 @@ import {
   checkBlockerLists,
   checkBlockerUblock,
 } from "./qa-blocker.ts";
+import { checkBlockerVideo } from "./qa-blocker-video.ts";
 import {
   checkPrivateSpaces,
   checkSpacesRc10,
@@ -852,6 +856,7 @@ export * from "./qa-private.ts";
 export * from "./qa-private-ext.ts";
 export * from "./qa-site-access.ts";
 export * from "./qa-blocker.ts";
+export * from "./qa-blocker-video.ts";
 export * from "./qa-rc10spaces.ts";
 export * from "./qa-rc10c.ts";
 export * from "./qa-rc13.ts";
@@ -1142,6 +1147,7 @@ async function main(): Promise<void> {
     await go("blocker-launch", (d, f) => checkBlockerLaunch(bin, d, f));
     await go("blocker-lists", (d, f) => checkBlockerLists(bin, d, f));
     await go("blocker-ublock", (d, f) => checkBlockerUblock(bin, d, f));
+    await go("blocker-video", (d, f) => checkBlockerVideo(bin, d, f));
     await go("spaces-rc10", (d, f) => checkSpacesRc10(bin, d, f));
     await go("private-spaces", (d, f) => checkPrivateSpaces(bin, d, f));
     await go("tab-search-space", (d, f) => checkTabSearchSpace(bin, d, f));

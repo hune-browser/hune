@@ -11,6 +11,7 @@ import {
   FORMAT,
   looksLikeList,
 } from "resource://hune-modules/HuneBlockerCore.mjs";
+import { videoTable } from "resource://hune-modules/HuneVideoRules.mjs";
 
 const TIMEOUT_MS = 60000;
 
@@ -99,6 +100,7 @@ async function update({ dir, lists, force, last }) {
     if (texts.length) {
       build = Math.max(last, state.build ?? 0) + 1;
       const made = compile(texts, [`||hune-blocker-${build}.invalid^`]);
+      made.tables.push(["video", videoTable(texts)]);
       counts = made.counts;
       const network = PathUtils.join(dir, `network-${build}.txt`);
       const tables = PathUtils.join(dir, `hiding-${build}.txt`);

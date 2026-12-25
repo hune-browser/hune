@@ -13,6 +13,7 @@ import {
   Hider,
   sheetOf,
 } from "resource://hune-modules/HuneBlockerCore.mjs";
+import { takeVideoAds } from "resource://hune-actors/HuneVideoAds.sys.mjs";
 
 /** New elements are looked at together, at most this often. */
 const EVERY_MS = 100;
@@ -69,6 +70,7 @@ export class HuneBlockerChild extends JSWindowActorChild {
     if (!host) return;
     this.seen = new Set();
     this.site = rulesNow.forHost(host);
+    takeVideoAds(this.contentWindow, host, () => shared("video"));
     for (const [name, test] of this.site.stops?.names ?? []) {
       this.guard(name, test);
     }

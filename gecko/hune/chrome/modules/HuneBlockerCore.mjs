@@ -8,7 +8,7 @@
 // blocker. Run by HuneBlocker.worker.mjs, tested by hune/blocker_test.ts.
 
 /** Raised when the files' format changes: the lists are compiled again. */
-export const FORMAT = 2;
+export const FORMAT = 3;
 
 const UBO = "https://ublockorigin.github.io/uAssets/filters/";
 const DAY = 24 * 60 * 60 * 1000;
