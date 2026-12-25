@@ -186,6 +186,9 @@ Deno.test("the command palette is in the interface's language (#424)", () => {
   const palette = [...english.keys()].filter((k) =>
     /^commandPalette\.|^mouseGesture\.(actions|descriptions)\./.test(k)
   );
+  // Floorp's earlier English, which en-US has since reworded ("Workspace").
+  const old =
+    /Workspace Default|Uses the workspace|to (Next|Previous) Workspace|Workspaces Preferences|^Scroll (Up|Down)$|^Workspaces$/;
   const left: string[] = [];
   for (
     const locale of [
@@ -206,7 +209,7 @@ Deno.test("the command palette is in the interface's language (#424)", () => {
     for (const key of palette) {
       const value = own.get(key);
       if (
-        value === undefined ||
+        value === undefined || old.test(value) ||
         (value === english.get(key) && !SAME_AS_ENGLISH.test(key))
       ) {
         left.push(`${locale} ${key}`);
@@ -214,4 +217,28 @@ Deno.test("the command palette is in the interface's language (#424)", () => {
     }
   }
   assertEquals(left, []);
+});
+
+Deno.test("every built-in language has Floorp's strings under the code it is asked for (#424)", () => {
+  const read = (path: string) =>
+    Deno.readTextFileSync(new URL(path, import.meta.url));
+  const map = read(
+    "../browser-features/modules/modules/i18n/I18n-Utils.sys.mts",
+  ).match(/localeMap: Record<string, string> = \{([\s\S]*?)\n {2}\};/)![1];
+  const regions = new Map(
+    [...map.matchAll(/^\s*(\w+): "([\w-]+)"/gm)].map((m) => [m[1], m[2]]),
+  );
+  const packs: { locale: string }[] = JSON.parse(read("./langpacks.lock.json"))
+    .locales;
+  assertEquals(
+    packs.map((p) => regions.get(p.locale) ?? p.locale).filter((l) => {
+      try {
+        chromeStrings(l);
+        return false;
+      } catch {
+        return true;
+      }
+    }),
+    [],
+  );
 });
