@@ -167,6 +167,7 @@ export default class HuneLauncher extends NoraComponentBase {
       // activity stream, which Hune does not run: the links showed only
       // sometimes (#190). They are read from the history now (links.ts) and
       // the empty query is asked for here, every time.
+      if (isPrivate()) return;
       void links.refresh().then(() => {
         if (isOpen() && !win.gURLBar?.value) {
           win.gURLBar?.startQuery?.({ searchString: "", allowAutofill: false });
@@ -250,8 +251,10 @@ export default class HuneLauncher extends NoraComponentBase {
 
     // The first click in an empty field lists the usual sites too, not only
     // after a Ctrl+T (#408's follow-up). Read on the click, never at
-    // start-up; a private window reads nothing.
-    const onClick = () => {
+    // start-up; a private window reads nothing. A right click, or a click in
+    // a field that already has the focus, opens no list.
+    const onClick = (e: MouseEvent) => {
+      if (e.button !== 0 || doc.activeElement === field) return;
       if (isOpen() || isPrivate()) return;
       void links.refresh().then((changed) => {
         const bar = win.gURLBar;

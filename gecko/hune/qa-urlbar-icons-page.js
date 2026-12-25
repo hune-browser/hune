@@ -54,7 +54,6 @@ async function seed(sites) {
     .wrappedJSObject.recalculateAnyOutdatedFrecencies();
 }
 
-/** In the browser: opens the list on `typed` and reads each row's icon. */
 /**
  * How one icon reads on its row: a globe when there is none stored, a plate,
  * and the share of its pixels at 2:1 or more against what is under it.

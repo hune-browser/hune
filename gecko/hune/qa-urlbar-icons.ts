@@ -33,7 +33,8 @@ const QUIET = {
 };
 
 /** Ctrl+T as typed: only a key opens the launcher. */
-const CTRL_T = `(() => {
+const ctrlT = (win: string) =>
+  `((window, KeyboardEvent) => {
   window.focus();
   const tip = Cc["@mozilla.org/text-input-processor;1"]
     .createInstance(Ci.nsITextInputProcessor);
@@ -47,7 +48,7 @@ const CTRL_T = `(() => {
   tip.keyup(t);
   tip.keyup(ctl);
   return true;
-})()`;
+})(${win}, ${win}.KeyboardEvent)`;
 
 /** Visited most; the address its icon is stored under; the icon drawn. */
 const SITES: [string, string | null, string][] = [
@@ -186,7 +187,7 @@ export async function checkUrlbarIcons(
         await sleep(500);
         // Ctrl+T first: the launcher reads the links of the empty list
         // (hune-launcher/links.ts), the address field then shows the same.
-        await s.m.executeScript(`return ${CTRL_T};`);
+        await s.m.executeScript(`return ${ctrlT("window")};`);
         await sleep(1500);
         const launcher = await call<Row[]>(s, "read", "");
         await shot(s, `urlbar-icons-${theme}-${at}-ctrlt`);
@@ -241,20 +242,77 @@ export async function checkUrlbarIcons(
     profile,
     prefs: { ...QUIET, "browser.urlbar.suggest.history": true },
   });
+  const chrome = <T>(script: string) => s.m.executeScript(script) as Promise<T>;
+  /** A mousedown on a window's address field, then what it held read. */
+  const press = async (win: string, button: number, focused: boolean) => {
+    await chrome(
+      `const w = ${win};
+       w.gURLBar.view.close();
+       if (${focused}) w.gURLBar.focus(); else w.gBrowser.selectedBrowser.focus();
+       w.gURLBar.inputField.dispatchEvent(
+         new w.MouseEvent("mousedown", { bubbles: true, button: ${button} }));`,
+    );
+    await sleep(1500);
+    return await held(s);
+  };
+  /** The sites a private window's empty field lists, after a Ctrl+T too. */
+  const privateRows = async (ctrl: boolean) => {
+    const w = "window.huneQaPrivate";
+    if (ctrl) {
+      await chrome(`return ${ctrlT(w)};`);
+      await sleep(1500);
+      const open = await chrome<boolean>(
+        `return ${w}.document.documentElement.hasAttribute("hune-launcher");`,
+      );
+      if (!open) bad("private window: no launcher", open);
+    }
+    await chrome(
+      `const bar = ${w}.gURLBar;
+       bar.focus();
+       bar.value = "";
+       bar.startQuery({ searchString: "", allowAutofill: false });`,
+    );
+    await sleep(1500);
+    const rows = await chrome<string[]>(
+      `const view = ${w}.gURLBar.view;
+       return !view.isOpen ? [] : [...view.panel.querySelectorAll(".urlbarView-row")]
+         .map((r) => r.result?.payload?.url).filter(Boolean);`,
+    );
+    await chrome(
+      `${w}.gURLBar.view.close(); ${w}.gURLBar.handleRevert();
+       ${w}.gBrowser.selectedBrowser.focus();`,
+    );
+    return rows;
+  };
   try {
     await sleep(2000);
-    await s.m.executeScript(
+    // A right click, and a click in a focused field, read and open nothing.
+    let n = await press("window", 2, false);
+    if (n) bad("right click", n);
+    n = await press("window", 0, true);
+    if (n) bad("click in a focused field", n);
+    await chrome(
       "window.huneQaPrivate = OpenBrowserWindow({ private: true }); return true;",
     );
     await sleep(3000);
-    await s.m.executeScript(
-      `const w = window.huneQaPrivate;
-       w.gURLBar.focus();
-       w.gURLBar.inputField.dispatchEvent(new w.MouseEvent("mousedown", { bubbles: true }));`,
+    n = await press("window.huneQaPrivate", 0, false);
+    if (n) bad("private window reads on a click", n);
+    let rows = await privateRows(true);
+    if (rows.length || await held(s)) bad("private window after Ctrl+T", rows);
+    // The control: the same press in a normal window does read.
+    await chrome("window.focus(); return true;");
+    n = await press("window", 0, false);
+    if (!n) bad("the same click in a normal window", n);
+    rows = await privateRows(false);
+    if (rows.length) bad("private window, links held", rows);
+    // Cleared history leaves nothing in memory.
+    await chrome(
+      `return ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs")
+         .PlacesUtils.history.clear().then(() => true);`,
     );
-    await sleep(1500);
-    const n = await held(s);
-    if (n) bad("private window", n);
+    await sleep(500);
+    n = await held(s);
+    if (n) bad("links held after history is cleared", n);
   } finally {
     await quit(s);
   }

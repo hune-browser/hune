@@ -50,6 +50,9 @@ Deno.test("E4: the new tab reads an icon as the tabs and the bookmarks do", () =
     pixels([255, 255, 255, 255]),
     pixels([24, 23, 21, 255]),
     pixels([200, 30, 30, 255]),
+    // One grey on each side of the light threshold (0.8).
+    pixels([200, 200, 200, 255]),
+    pixels([210, 210, 210, 255]),
     pixels([0, 0, 0, 10]),
     [...pixels([0, 0, 0, 255], 128), ...pixels([255, 255, 255, 255], 128)],
   ];
