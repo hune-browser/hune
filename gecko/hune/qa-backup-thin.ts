@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: MPL-2.0
+//
+// QA module of hune/qa.ts: #411.
+//   backup-thin  120 fabricated copies of tabs and spaces in a fresh profile:
+//                the next start thins them and keeps the one made by hand and
+//                each day's fullest; the settings show five rows in days,
+//                "Show more", and a line between every row at 125 %.
+
+/// <reference path="../libs/@types/gecko/index.d.ts" />
+
+import * as path from "@std/path";
+import {
+  type Finding,
+  finding,
+  OUT,
+  poll,
+  quit,
+  sleep,
+  start,
+} from "./qa-core.ts";
+
+const PREFS = {
+  "browser.aboutwelcome.enabled": false,
+  "hune.onboarding.done": true,
+  "hune.onboarding.shown": true,
+  "layout.css.devPixelsPerPx": "1.25",
+};
+
+/** Ten copies a day over twelve days, the seventh of each day the fullest. */
+const WRITE = `
+  const dir = PathUtils.join(PathUtils.profileDir, "workspaces", "backup");
+  return (async () => {
+    await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });
+    const noon = new Date();
+    noon.setHours(12, 0, 0, 0);
+    for (let i = 0; i < 120; i++) {
+      const day = Math.floor(i / 10) + 1, slot = i % 10;
+      const at = noon.getTime() - day * 86400000 - slot * 1800000;
+      const tabs = Array.from({ length: slot === 6 ? 9 : 2 }, (_, n) => ({
+        url: "https://example.com/" + i + "/" + n, title: "t", pinned: false,
+        isSelected: n === 0, userContextId: 0, lastShownWorkspaceId: null, state: null,
+      }));
+      const file = {
+        version: 2, kind: i === 3 ? "manual" : "auto", mode: "tabs",
+        capturedAt: at, windows: [{ isFocused: true, tabs }],
+      };
+      const iso = new Date(at).toISOString();
+      const stamp = iso.slice(0, 10).split("-").join("") + "-" + iso.slice(11, 19).split(":").join("");
+      await IOUtils.write(
+        PathUtils.join(dir, "backup-" + stamp + "-" + (0xa0000000 + i).toString(16) + ".jsonlz4"),
+        new TextEncoder().encode(JSON.stringify(file)),
+        { compress: true },
+      );
+    }
+    return (await IOUtils.getChildren(dir)).length;
+  })();`;
+
+const COUNT = `
+  return IOUtils.getChildren(
+    PathUtils.join(PathUtils.profileDir, "workspaces", "backup"),
+  ).then((all) => all.map((p) => PathUtils.filename(p)));`;
+
+export async function checkBackupThin(
+  bin: string,
+  data: Record<string, unknown>,
+  findings: Finding[],
+): Promise<void> {
+  const bad = (what: string, error: unknown) =>
+    findings.push(
+      finding("backup-thin", what, JSON.stringify(error), "visible bug"),
+    );
+  let s = await start(bin, { prefs: PREFS });
+  const profile = s.profile;
+  try {
+    await s.m.setContext("chrome");
+    data.written = await s.m.executeScript(WRITE);
+    await quit(s);
+    s = await start(bin, { prefs: PREFS, profile });
+    const m = s.m;
+    await m.setContext("chrome");
+    await sleep(5000);
+    const names = await m.executeScript(COUNT) as string[];
+    data.kept = names.length;
+    // Twelve days' fullest, the one by hand, a new one at this start.
+    if (names.length > 16) bad("the list was not thinned", names.length);
+    const has = (i: number) =>
+      names.some((n) => n.endsWith(`${(0xa0000000 + i).toString(16)}.jsonlz4`));
+    if (!has(3)) bad("the copy made by hand is gone", names);
+    const lost = Array.from({ length: 12 }, (_, d) => d * 10 + 6).filter((i) =>
+      !has(i)
+    );
+    if (lost.length) bad("a day's fullest copy is gone", lost);
+
+    await m.executeScript(
+      "openTrustedLinkIn('about:preferences#tabs', 'current');",
+    );
+    const list = await poll(
+      () =>
+        m.executeScript(`
+          const d = gBrowser.selectedBrowser.contentDocument;
+          const rows = [...(d?.querySelectorAll(".backups li") ?? [])];
+          if (rows.length < 2) return null;
+          d.querySelector(".backups").scrollIntoView({ block: "center" });
+          const line = (li) => parseFloat(d.defaultView.getComputedStyle(li).borderTopWidth) * d.defaultView.devicePixelRatio;
+          return {
+            days: rows.filter((li) => li.classList.contains("backup-day")).length,
+            copies: rows.filter((li) => !li.classList.contains("backup-day")).length,
+            more: d.querySelector(".backup-more")?.hidden === false,
+            thinnest: Math.min(...rows.slice(1).map(line)),
+          };`),
+      Boolean,
+      15,
+    ) as { days: number; copies: number; more: boolean; thinnest: number };
+    data.list = list;
+    if (list?.copies !== 5 || !list.more || !list.days) {
+      bad("not five rows in days with Show more", list);
+    }
+    if (!(list?.thinnest >= 0.99)) bad("a row has no line", list);
+    await sleep(500);
+    Deno.mkdirSync(path.join(OUT, "shots"), { recursive: true });
+    await Deno.writeFile(
+      path.join(OUT, "shots", "backup-thin.png"),
+      await m.takeScreenshot({ full: false }),
+    );
+  } finally {
+    await quit(s);
+  }
+}
