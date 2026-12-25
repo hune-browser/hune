@@ -234,6 +234,11 @@ interface Seen {
   shown: string[];
   out: string[];
 }
+
+/** The addresses asked for outside the page's own site, each once: Gecko may ask for a picture twice. */
+const left = (web: ReturnType<typeof serve>, own: RegExp) =>
+  [...new Set(web.state.hits.filter((h) => !own.test(h)))].sort();
+
 /** Opens the page in the current tab: what shows, what reached the server. */
 async function visit(
   s: Session,
@@ -252,7 +257,7 @@ async function visit(
   await s.m.setContext("chrome");
   return {
     shown,
-    out: web.state.hits.filter((h) => !/^(site|calm)\.example/.test(h)).sort(),
+    out: left(web, /^(site|calm)\.example/),
   };
 }
 
@@ -277,7 +282,7 @@ async function visitPrivate(
   );
   return {
     shown: title.split(","),
-    out: web.state.hits.filter((h) => !h.startsWith("site.")).sort(),
+    out: left(web, /^site\./),
   };
 }
 
@@ -693,11 +698,22 @@ export const checkBlockerLists: Check = async (bin, d, f) => {
     // line Hune waits for, the reading lasts 20 s.)
     const network = path.join(dir, names().find((n) => n[0] === "n")!);
     const text = Deno.readTextFileSync(network);
-    Deno.writeTextFileSync(
-      network,
-      text.replace(/^\|\|[a-z0-9-]+\.invalid\^\n/m, ""),
-    );
-    s = await start(bin, { profile, prefs });
+    const hiding = network.replace("network-", "hiding-");
+    const hidden = Deno.readTextFileSync(hiding);
+    const n = Number(/-(\d+)\.txt$/.exec(network)![1]);
+    // A start that did not end its reading leaves that build for a new one:
+    // the build is put back before each of them.
+    const again = async (lists: string) => {
+      Deno.writeTextFileSync(network, lists);
+      Deno.writeTextFileSync(hiding, hidden);
+      return await start(bin, {
+        profile,
+        prefs: { ...prefs, "hune.blocker.build": n },
+      });
+    };
+    const slow = text.replace(/^\|\|[a-z0-9-]+\.invalid\^\n/m, "");
+    is("the lists to read slowly", slow !== text, true);
+    s = await again(slow);
     const reads = () => names().some((n) => n.startsWith("reading"));
     is(
       "the lists are being read",
@@ -710,7 +726,7 @@ export const checkBlockerLists: Check = async (bin, d, f) => {
     // until one of them changes.
     const counted = path.join(dir, "reading.json");
     for (const times of [1, 2]) {
-      s = await start(bin, { profile, prefs });
+      s = await again(slow);
       const count = () =>
         Promise.resolve(
           Object.values(JSON.parse(Deno.readTextFileSync(counted))),
@@ -720,11 +736,15 @@ export const checkBlockerLists: Check = async (bin, d, f) => {
         await poll(count, (v) => same(v, [times]), 10),
         [times],
       );
+      is(
+        `Hune ended while reading, ${times}: the state`,
+        await stateOf(s),
+        "loading",
+      );
       s.child.kill();
       await s.child.status;
     }
-    Deno.writeTextFileSync(network, text);
-    s = await start(bin, { profile, prefs });
+    s = await again(text);
     is(
       "lists that ended Hune: the state",
       await settled(s, "failed"),
