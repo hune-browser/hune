@@ -16,11 +16,7 @@ import { noraComponent, NoraComponentBase } from "#features-chrome/utils/base";
 import { onCleanup } from "solid-js";
 import { siteToForget } from "./site.ts";
 import { currentSiteToForget, forgetCurrentSite } from "./forget.ts";
-import {
-  CATEGORY_PREF,
-  FORGET_BUTTON_ID,
-  STRICT_DONE_PREF,
-} from "./types.ts";
+import { CATEGORY_PREF, FORGET_BUTTON_ID, STRICT_DONE_PREF } from "./types.ts";
 import { tr } from "../hune-theme/locale.ts";
 
 interface CategoryPrefs {
