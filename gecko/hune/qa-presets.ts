@@ -265,6 +265,7 @@ export const ALL_CHECKS = [
   "secure-failed",
   "theme-media",
   "theme-security-dialogs",
+  "newtab-click",
   "video-click",
   "update-popup",
   "notices",
@@ -304,14 +305,14 @@ export const PRESETS: Record<string, RegExp[]> = {
   ],
   folders: [/folder/],
   sidebar: [
-    /sidebar|compact|^icons-|labels|narrow|^ctrlb|^ctrltab|topbar|^tab|^undo-toast$|^sleep|^split-|^layout-menu$|^space|spaces|^rdm-close$/,
+    /sidebar|compact|^icons-|labels|narrow|^ctrlb|^ctrltab|topbar|^tab|^undo-toast$|^sleep|^split-|^layout-menu$|^newtab-click$|^space|spaces|^rdm-close$/,
   ],
   private: [/private/],
   theme: [
     /tint|^mica$|glow|seamless|theme|caption|^frame|^overlays$|^popup-|^select-popup$|^menu-hover$|transparency|fades|^icon-fade$|^interface-scale$|^rule-|^rtl-chrome$|^chrome-align$|^edge-distance$|gaps|spacing|^window-default$|^loading-clean$/,
   ],
   system: [
-    /^(network|prefs|offline|reminder|prelaunch|sandbox-dirs|migration|no-dev-urls|adblock-unpinned|budget|closed-windows|media|video-click|tab-sleep|never-sleep|never-sleep-ring|sleeping-tabs|pages-awake|startup-theme|stream-upload|upgrade|upgrade-variants)$/,
+    /^(network|prefs|offline|reminder|prelaunch|sandbox-dirs|migration|no-dev-urls|adblock-unpinned|budget|closed-windows|media|newtab-click|video-click|tab-sleep|never-sleep|never-sleep-ring|sleeping-tabs|pages-awake|startup-theme|stream-upload|upgrade|upgrade-variants)$/,
   ],
   // The checks seen failing once and passing on a re-run (issue #49 and the
   // RC17 to RC19 runs): a quick way to see whether they are still flaky.
