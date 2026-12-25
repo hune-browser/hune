@@ -173,24 +173,40 @@ export function extensionsInUrlbar(doc: Document): () => void {
 
 /**
  * The extensions panel with no extension: Firefox's illustration and its
- * invitation to recommendations give way to Hune's words (the gust line is
- * drawn by hune.css). Firefox sets its Fluent ids in its own ViewShowing
- * handler, after this one, and Fluent writes its text later still: the
- * box is watched and Hune's words written back each time (#57, P5's
- * report: Firefox's text showed). Returns the function that stops it.
+ * invitation to recommendations give way to Hune's words. Firefox sets its
+ * Fluent ids in its own ViewShowing handler, after this one, and Fluent
+ * writes its text later still: the box is watched and Hune's words written
+ * back each time (#57, P5's report: Firefox's text showed). Returns the
+ * function that stops it.
  */
 export function extensionsEmptyState(doc: Document): () => void {
-  const words: [string, string][] = [
+  // Ads are named only with a blocker at work, Hune's or another (#404).
+  let blocker = false;
+  const words = (): [string, string][] => [
     ["h2", "No extensions yet"],
     [
       "description",
-      "Hune already blocks ads and trackers. Add more from Manage extensions.",
+      blocker
+        ? "Hune already blocks ads and trackers. Add more from Manage extensions."
+        : "Hune blocks trackers. Add more from Manage extensions.",
     ],
   ];
+  const findBlocker = async () => {
+    const { AddonManager } = ChromeUtils.importESModule(
+      "resource://gre/modules/AddonManager.sys.mjs",
+    );
+    const { HuneBlocker } = ChromeUtils.importESModule(
+      "resource://hune-modules/HuneBlocker.sys.mjs",
+    ) as { HuneBlocker: { state(): string; others: string[] } };
+    const found = await AddonManager.getAddonsByIDs(HuneBlocker.others);
+    blocker = HuneBlocker.state() === "on" ||
+      found.some((a: { isActive?: boolean } | null) => a?.isActive);
+    fill();
+  };
   let watched: Element | null = null;
   const fill = () => {
     if (!watched) return;
-    for (const [selector, text] of words) {
+    for (const [selector, text] of words()) {
       const el = watched.querySelector(selector);
       if (!el) continue;
       if (el.hasAttribute("data-l10n-id")) el.removeAttribute("data-l10n-id");
@@ -213,6 +229,7 @@ export function extensionsEmptyState(doc: Document): () => void {
       });
     }
     fill();
+    findBlocker().catch((e) => console.error("[HuneTheme] blocker", e));
   };
   doc.addEventListener("ViewShowing", onShowing);
   return () => {
@@ -373,6 +390,20 @@ export function earlierFoldToggle(
     container.removeEventListener("mousedown", onDown as EventListener, true);
 }
 
+const PLAIN_PLACEHOLDER = "urlbar-placeholder";
+
+/** The plain placeholder in the window's language, asked as this script loads (#357). */
+const plainText: Promise<string | null | undefined> = (async () => {
+  try {
+    const [message] = await globalThis.document?.l10n?.formatMessages([
+      { id: PLAIN_PLACEHOLDER },
+    ]) ?? [];
+    return message?.attributes?.find((a) => a.name === "placeholder")?.value;
+  } catch {
+    return null;
+  }
+})();
+
 /**
  * The address field says "Search or enter address", without the engine's
  * name: the engine was chosen in the onboarding, there is no need to repeat
@@ -385,7 +416,7 @@ export function plainPlaceholder(doc: Document): () => void {
   const NAMED = "urlbar-placeholder-with-name";
   const swap = () => {
     if (field.getAttribute("data-l10n-id") === NAMED) {
-      doc.l10n?.setAttributes(field, "urlbar-placeholder");
+      doc.l10n?.setAttributes(field, PLAIN_PLACEHOLDER);
     }
   };
   const observer = new MutationObserver(swap);
@@ -394,6 +425,13 @@ export function plainPlaceholder(doc: Document): () => void {
     attributeFilter: ["data-l10n-id"],
   });
   swap();
+  // Fluent translates the field some frames later: the first visible frame
+  // would still name the search engine.
+  plainText.then((text) => {
+    if (text && field.getAttribute("data-l10n-id") === PLAIN_PLACEHOLDER) {
+      field.setAttribute("placeholder", text);
+    }
+  });
   return () => observer.disconnect();
 }
 

@@ -323,6 +323,16 @@
     });
   }
 
+  // Hune's own blocker (HuneBlocker.sys.mjs, the same switch as Settings).
+  const { HuneBlocker } = load("resource://hune-modules/HuneBlocker.sys.mjs");
+  // Its lists are downloaded once this step was seen, or the tour closed.
+  addEventListener("unload", () => HuneBlocker.toured());
+  const BLOCKER_PREF = "hune.blocker.enabled";
+  const blockerBox = document.getElementById("blocker");
+  blockerBox.checked = Services.prefs.getBoolPref(BLOCKER_PREF, true);
+  blockerBox.addEventListener("change", () =>
+    Services.prefs.setBoolPref(BLOCKER_PREF, blockerBox.checked));
+
   // The category as Firefox's settings switch it (the same calls as
   // hune-privacy's first strict choice, which then stays out of the way).
   const CATEGORY_PREF = "browser.contentblocking.category";
@@ -680,6 +690,7 @@
 
   function show(i) {
     closeLook(false);
+    if (steps[index].dataset.step === "adblock") HuneBlocker.toured();
     index = Math.max(0, Math.min(steps.length - 1, i));
     steps.forEach((s, n) => {
       s.hidden = n !== index;

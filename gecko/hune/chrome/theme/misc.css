@@ -1005,7 +1005,7 @@
   initial-value: #E0763A;
 }
 
-:root[hune-theme] {
+:root[hune-theme][hune-fades] {
   transition: --hune-space var(--hune-anim) var(--hune-ease-soft);
 }
 

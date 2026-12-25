@@ -250,9 +250,17 @@
 }
 
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"])[hune-topbar-peek] #navigator-toolbox,
-:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"]) #navigator-toolbox:focus-within {
+:root[hune-theme]:not([hune-launcher])[hune-compact="true"]:not([hune-compact-mode="left"]) #navigator-toolbox:focus-within {
   opacity: 1;
   transition: top var(--hune-anim) var(--hune-ease-wind), opacity calc(var(--hune-anim) / 2) var(--hune-ease-soft);
+}
+
+/* #391: the launcher's field is in the bar, so the bar takes the focus. It
+   is drawn (the field with it) without coming out: nothing behind the
+   launcher moves. */
+:root[hune-theme][hune-launcher][hune-compact="true"]:not([hune-compact-mode="left"]) #navigator-toolbox {
+  opacity: 1;
+  transition: none;
 }
 
 /* RC14 (U4, Thomas: the top bar pushing the page looked bad with its own
@@ -263,7 +271,7 @@
    corners and its ring; it moves with the bar, in the same time and ease,
    so the two never overlap. "float" (hune.compact.sidebarMode) keeps the
    RC11 card over the page, below. */
-:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"], [hune-compact-sidebar="float"]):is([hune-topbar-peek], :has(#navigator-toolbox:focus-within)) {
+:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"], [hune-compact-sidebar="float"]):is([hune-topbar-peek], :not([hune-launcher]):has(#navigator-toolbox:focus-within)) {
   /* The bar's height, then the full layout's 4 px (frame.css). */
   --hune-card-top: calc(var(--hune-toolbox-h, calc(var(--hune-bar) + var(--hune-bookmarks-h, 0px))) + 4px);
 }
@@ -272,8 +280,19 @@
   transition: margin var(--hune-anim) var(--hune-ease-wind);
 }
 
+/* #423: with only the top bar hidden the sidebar stays, and the peeking bar
+   came down over its first rows. It gives up the bar's height too, as the
+   page card does (--hune-card-top above), in the same time and ease. */
+:root[hune-theme][hune-compact="true"][hune-compact-mode="top"] #sidebar-container {
+  transition: margin var(--hune-anim) var(--hune-ease-wind);
+}
+
+:root[hune-theme][hune-compact="true"][hune-compact-mode="top"]:not([hune-compact-sidebar="float"]):is([hune-topbar-peek], :not([hune-launcher]):has(#navigator-toolbox:focus-within)) #sidebar-container {
+  margin-top: var(--hune-toolbox-h, calc(var(--hune-bar) + var(--hune-bookmarks-h, 0px))) !important;
+}
+
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"], [hune-compact-sidebar="float"])[hune-topbar-peek] #navigator-toolbox,
-:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"], [hune-compact-sidebar="float"]) #navigator-toolbox:focus-within {
+:root[hune-theme]:not([hune-launcher])[hune-compact="true"]:not([hune-compact-mode="left"], [hune-compact-sidebar="float"]) #navigator-toolbox:focus-within {
   top: var(--hune-toolbox-h, calc(var(--hune-bar) + var(--hune-bookmarks-h, 0px)));
   background-color: transparent !important;
   background-image: none !important;
@@ -305,7 +324,7 @@
 }
 
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"])[hune-compact-sidebar="float"][hune-topbar-peek] #navigator-toolbox,
-:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"])[hune-compact-sidebar="float"] #navigator-toolbox:focus-within {
+:root[hune-theme]:not([hune-launcher])[hune-compact="true"]:not([hune-compact-mode="left"])[hune-compact-sidebar="float"] #navigator-toolbox:focus-within {
   /* Its own height, plus the inset from the window's top edge. */
   top: calc(var(--hune-toolbox-h, calc(var(--hune-bar) + var(--hune-bookmarks-h, 0px))) + var(--hune-peek-inset));
   /* Solid while it floats over the page: the frame behind may be see-through. */
@@ -321,13 +340,13 @@
    rounded top corners instead: two inverse corners in the bar's colour hang
    under its bottom edge. */
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"])[hune-compact-sidebar="float"][hune-topbar-peek] #navigator-toolbox,
-:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"])[hune-compact-sidebar="float"] #navigator-toolbox:focus-within {
+:root[hune-theme]:not([hune-launcher])[hune-compact="true"]:not([hune-compact-mode="left"])[hune-compact-sidebar="float"] #navigator-toolbox:focus-within {
   border-end-start-radius: 0 !important;
   border-end-end-radius: 0 !important;
 }
 
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"])[hune-compact-sidebar="float"][hune-topbar-peek] #navigator-toolbox::after,
-:root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"])[hune-compact-sidebar="float"] #navigator-toolbox:focus-within::after {
+:root[hune-theme]:not([hune-launcher])[hune-compact="true"]:not([hune-compact-mode="left"])[hune-compact-sidebar="float"] #navigator-toolbox:focus-within::after {
   content: "";
   position: absolute;
   inset-inline: 0;

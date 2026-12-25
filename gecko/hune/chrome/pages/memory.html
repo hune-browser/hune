@@ -29,7 +29,7 @@
   .gh .sp { flex: 1; }
   .gh .dot { width: 20px; height: 8px; border-radius: 4px; background: var(--ink, var(--muted)); flex: none; }
   .row .fav { width: 20px; height: 20px; border-radius: 6px; background: var(--tint-sand); display: grid; place-items: center; flex: none; overflow: hidden; }
-  .row .fav img { width: 14px; height: 14px; }
+  .row .fav img { width: 14px; height: 14px; -moz-context-properties: fill; fill: currentColor; }
   .row .main { cursor: pointer; }
   .row .acts { display: flex; gap: 2px; visibility: hidden; }
   .row:is(:hover, :focus-within) .acts { visibility: visible; }

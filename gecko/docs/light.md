@@ -13,6 +13,7 @@ turning it off is not considered.
 | Pref | Firefox default | Hune | What it does | Source |
 | --- | --- | --- | --- | --- |
 | `dom.ipc.processPrelaunch.enabled`, `dom.ipc.processPrelaunch.fission.number` | `true`, `3` | `true`, `3` (`false` until 2026-12-05, `1` until #203) | Three spare content processes wait in the background, as in Firefox (one from 2026-12-05 to #203; with one, a wake took 95 ms instead of 52 and a navigation to another site 74 instead of 44, "Long uptime" below): the first page of a session, the next site and a waking tab start in one. Turned off in G7 for memory; back on, with one spare, against the blank first pages of #49 (fewer on the CI, not gone) and the slow first YouTube load (B5): about 20 to 30 MB more at idle on a PC, nothing measurable on the runner, first page time unchanged (JOURNAL.md 2026-12-05 "B5"). | Firefox `modules/libpref/init/StaticPrefList.yaml`; the spare process is visible in `about:processes` as "Preallocated". `hune/qa.ts` check `prelaunch` measures both modes. |
+| `dom.ipc.keepProcessesAlive.privilegedabout`, `browser.startup.homepage.abouthome_cache.enabled` | `1`, `true` | `0`, `false` | No process kept for Firefox's new tab page, and no cached copy of its home page: Hune's own are in the main process; a private window starts it when opened ("First cuts in memory" below). | Firefox `modules/libpref/init/all.js`, `ContentParent.cpp`; measured. |
 | `browser.tabs.unloadOnLowMemory` | `true` on Windows, `false` on Linux (runtime's `firefox.js`) | `true` | When the system is low on memory, unload tabs least recently used first, skipping tabs with media, picture-in-picture or calls. | Firefox 93 release notes; Mozilla Hacks, "Reducing Out-of-Memory Crashes" (2021): it prevents crashes, did not lower average memory in Mozilla's tests (note 19 §1.4). |
 | `browser.low_commit_space_threshold_percent` | not set in `firefox.js` (built-in default, not checked) | `20` | Windows only: "low memory" starts when less than 20 % of commit space is left, so the unloading above starts earlier. | Firefox `browser/components/tabunloader/TabUnloader.sys.mjs` reads it. |
 | `browser.tabs.min_inactive_duration_before_unload` | `600000` | `1800000` (30 min), then the Settings delay | A tab is a candidate only after this long without use. Firefox's `TabUnloader` reads it once, when its module loads (`kMinInactiveDurationInMs`), so Firefox's low-memory unloader keeps this delay (30 minutes) whatever the Settings delay says, and turning sleeping off does not turn it off. Hune's own sleep (`hune.tabs.autoUnload`) follows the Settings delay, capped at 35791 minutes. Hune writes nothing to this pref (whether the unloader's module loads before a write is not certain); making it follow the setting (wrapping `unloadTabAsync`) is a separate issue, and Settings says what Hune does under the delay. | Same module. |
@@ -285,6 +286,342 @@ depending on the session; Firefox 161.0 measured 0.72 s plain and 0.77 s
 with uBlock Origin on 2026-12-04 (not measured again: that Firefox copy
 is not on this machine). Still done at Hune's start and not at Firefox's:
 spaces, i18next, Hune's policies and session restore (kept, table above).
+
+## Start and sleeping tabs by process (2026-12-24, issue #270)
+
+First measure for 1.1 (#374): where the start time and the memory of
+sleeping tabs go, with and without extensions, against Firefox. Nothing
+was cut here.
+
+- Run: `hune-bench.yml` with `mode = measure`
+  ([run 51495344917](https://github.com/hune-browser/hune/actions/runs/51495344917)),
+  a GitHub Windows runner, a window drawn, under Marionette. Hune 1.0.4
+  and Firefox 162.0.1 (Hune's runtime), alternated in one session, 3
+  rounds. The pages are ten real sites (`measure.ts`), so ads and content
+  change from run to run. Extensions: uBlock Origin alone; then uBlock
+  Origin, Dark Reader, Bitwarden and SponsorBlock ("four").
+- The runner has no graphics card: the GPU process figure is not a PC's.
+- Two of the nine Hune sessions (none and four, third round) had only the
+  launcher and a parent process of 430 to 740 MB, no content, GPU or
+  utility process. Cause unknown; Firefox had none. They are left out, so
+  "Hune, none" and "Hune, four" have two memory sessions.
+- Without an extension, Hune blocks trackers (strict protection) and this
+  Firefox does not: Hune has about 12 content processes against 21. Compare
+  engines on the uBlock Origin columns, where both have 12.
+
+Start, ms after process creation, median (lowest to highest). "Restored"
+is `sessionRestored`; first start 3 samples, next start 6.
+
+| Case | First start | Next start |
+| --- | --- | --- |
+| Hune, none | 883 (841 to 1056) | 603 (470 to 646) |
+| Firefox, none | 1065 (933 to 1237) | 444 (426 to 612) |
+| Hune, uBlock Origin | | 612 (581 to 667) |
+| Firefox, uBlock Origin | | 469 (421 to 661) |
+| Hune, four | | 630 (570 to 754) |
+| Firefox, four | | 485 (464 to 594) |
+
+- Hune's next start is about 145 to 160 ms behind Firefox's, its first
+  start about 180 ms ahead. Extensions add 10 to 40 ms to both.
+- Gecko recorded no first paint on Hune's next starts (it did on first
+  starts and on Firefox's).
+- One profiled next start per case: the parent's main thread is busy 700 to
+  735 ms before the session is restored in Hune, 465 to 545 ms in Firefox.
+  In Hune, about 100 ms of samples are under `_earlyBlankFirstPaint`
+  (`BrowserGlue.sys.mjs`, the early blank window), absent from Firefox's
+  profile; whether it is a cost or only where the first window is created is
+  not known. The chunk that holds the theme takes 35 to 40 ms, the spaces'
+  13 to 16 ms, every other script of Hune or Floorp about 10 ms or less.
+
+Memory with 10 pages, private MB, all background tabs asleep:
+
+| Process | Hune, none | Firefox, none | Hune, uBO | Firefox, uBO | Hune, four | Firefox, four |
+| --- | --- | --- | --- | --- | --- | --- |
+| parent | 293 | 361 | 266 | 313 | 298 | 294 |
+| GPU | 135 | 124 | 134 | 128 | 134 | 129 |
+| extensions | 53 | 52 | 138 | 120 | 319 | 233 |
+| the awake tab | 62 | 65 | 65 | 67 | 104 | 106 |
+| spare content processes | 29 | 0 | 0 | 56 | 29 | 57 |
+| service workers | 52 | 50 | 26 | 26 | 27 | 26 |
+| about: pages | 24 | 47 | 24 | 48 | 30 | 52 |
+| utility, RDD, launcher | 37 | 35 | 35 | 33 | 35 | 34 |
+| **Total** | **682** (618 to 746) | **737** (729 to 905) | **733** (690 to 1009) | **789** (728 to 812) | **976** (869 to 1083) | **934** (930 to 943) |
+
+The same 10 pages awake:
+
+| | Hune, none | Firefox, none | Hune, uBO | Firefox, uBO | Hune, four | Firefox, four |
+| --- | --- | --- | --- | --- | --- | --- |
+| web content | 1110 | 1667 | 1127 | 1152 | 1412 | 1436 |
+| **Total** | **1725** | **2376** | **1767** | **1884** | **2217** | **2286** |
+
+- Asleep, what is left is not the pages: parent, GPU and extension
+  processes are 540 of 733 MB with uBlock Origin.
+- Extensions cost twice: in their own process (uBlock Origin about +85 MB,
+  the four +180 to +265 MB over none, in Firefox too) and in the pages (in
+  Hune the four add about 300 MB to ten awake pages and 40 MB to the one
+  awake tab).
+
+Proposed budgets for 1.1, to check in CI against the Firefox of the same
+run (runner figures move from run to run):
+
+A second run ([51500829617](https://github.com/hune-browser/hune/actions/runs/51500829617),
+1 round, a slower runner) had no lost session and moved a lot: next start
+restored Hune 806 to 943 against Firefox 740 to 770 (47 to 173 ms
+behind); 10 pages asleep with uBlock Origin 931 MB against 929, the
+extension process alone at 309 MB against 138 in the first run. A budget
+check needs several rounds and a margin of this size. Both runs end red:
+the guard of the real folders reports the runner's Firefox `profiles.ini`,
+written despite the sandbox (the results are complete before that).
+
+| Figure | First run | Budget |
+| --- | --- | --- |
+| Next start, restored, with uBlock Origin | Firefox + 143 ms | Firefox + 75 ms |
+| First start, restored, no extension | Firefox - 182 ms | not above Firefox |
+| Parent main thread busy at next start | Firefox + 200 ms | Firefox + 100 ms |
+| 10 pages asleep, uBlock Origin | 733 MB (Firefox - 56) | 600 MB |
+| Parent process, 10 pages asleep, uBlock Origin | 266 MB | 220 MB |
+| 10 pages awake, uBlock Origin | Firefox - 117 MB | not above Firefox - 100 MB |
+
+Figures of this file measured with `measure.ts` before this date also
+counted the measuring PowerShell process (its command line holds the
+profile's path), about 65 MB in every column.
+
+## First cuts in memory (2026-12-24, issue #374)
+
+What each process holds with 10 real pages and uBlock Origin, what is
+Hune's and what is the engine's, and two cuts: 40 MB less when the browser
+is at rest, about 10 MB, within the noise, while it is used without a pause
+("Continuous use" below). Method: `hune-bench.yml`,
+`mode = measure`, the pages, the runner and the rounds of the section above,
+with four changes that matter when comparing with it: every page is shown
+once before the first reading; Marionette's recommended prefs are off (they
+turned off background process priorities and Firefox's new tab feeds, among
+others); the browser starts on its own home page; Hune's idle memory
+reclaim is off (a runner has no input, so it ran at a random moment and
+closed the spare processes of some rounds). Private MB, medians.
+
+### Where the memory is
+
+Hune 1.0.4, background tabs asleep (4 rounds, one left out,
+[run 51597052618](https://github.com/hune-browser/hune/actions/runs/51597052618)),
+from about:memory by process (`measure.ts` prints it):
+
+| Item | MB | Whose |
+| --- | --- | --- |
+| Main process | 296 (Firefox 264) | mostly the engine |
+| of which: startup caches (compiled scripts) | 38 (33) | engine |
+| certificate revocation lists | 19 (19) | engine, security: stays |
+| heap without a reporter | 50 (48) | engine |
+| the language worker (translation offer) | 18, about 20 private (0) | **cut 1** |
+| the window | 13.3 (11.4) | Hune: +2 per window |
+| Lepton's style sheets kept as text | 3.7 (0) | Floorp's layer, #357 |
+| Firefox's new tab feeds and their worker | 5 to 10 (rough, "Tried and dropped") | unused by Hune |
+| GPU process | 211, of which 181 is drawing in software | the runner has no graphics card: not a PC's figure |
+| Extensions | 118 (101) | uBlock Origin about 65, the rest built-in ones |
+| Three spare content processes | 58 (58) | a choice, same as Firefox (#203) |
+| The awake tab | 65 | the page |
+| "About" process | 24, holding no page | **cut 2** |
+| Utility, decoder, launcher | 37 (35) | engine |
+
+The Firefox column's window counted as covered in that run, so its GPU and
+page figures are left out.
+
+### The two cuts
+
+1. **The language worker stops when idle** (`RUNTIME_FIXES` in
+   `hune/apply.ts`). Firefox stops the worker that guesses a page's language
+   only after a text of 1.5 MB; otherwise it stays for the session. It now
+   stops after Firefox's own 10 s without work. The next page starts it
+   again in 20 to 26 ms, off the main thread (eight restarts of this
+   branch's build, a new profile, headless, on a PC in use; not measured on
+   the runner).
+2. **No empty "about" process** (`dom.ipc.keepProcessesAlive.privilegedabout`
+   = 0). Firefox keeps it for its new tab page; Hune's new tab and home are
+   in the main process, so it held nothing. The cached copy of Firefox's
+   home page, built in that process, is off too. The private window's page
+   and about:protections still use that process: it now starts when one
+   opens, and ends with it.
+
+Before and after, two builds in turn on one runner, 4 rounds
+([run 51606772547](https://github.com/hune-browser/hune/actions/runs/51606772547)):
+
+| | Before | After |
+| --- | --- | --- |
+| **10 pages, background tabs asleep** | **785** (782 to 831) | **745** (742 to 792) |
+| of which main process | 296 (293 to 297) | 275 (273 to 276) |
+| of which "about" process | 20 | 0 |
+| Asleep, after a memory minimisation | 520 (506 to 552) | 469 (467 to 497) |
+| 10 pages awake, left 90 s | 1791 (1747 to 1851) | 1745 (1700 to 1816) |
+| Back to an awake tab (ms until shown) | 14 (12 to 21) | 14 (13 to 21) |
+| Next start, session restored (ms) | 923 (903 to 943) | 919 (797 to 983) |
+
+Asleep, every round gained 38 to 40 MB.
+
+What the second cut costs, ms until the page is drawn, the two builds in
+turn, 6 sessions each
+([run 51631282271](https://github.com/hune-browser/hune/actions/runs/51631282271)):
+
+| Opening in the session | Before | After |
+| --- | --- | --- |
+| Private window, first | 560 (512 to 613) | 593 (572 to 628) |
+| Private window, second | 510 (498 to 535) | 562 (551 to 582) |
+| Private window, third | 522 (498 to 644) | 545 (499 to 583) |
+| about:protections, first | 113 (102 to 120) | 175 (159 to 206) |
+| about:protections, second | 66 (65 to 76) | 161 (149 to 185) |
+
+A private window takes 25 to 50 ms more on about 530, two or three frames:
+measurable, not judged visible, so the pref stays. about:protections takes
+60 to 95 ms more.
+
+Speed, `mode = endurance` on local pages, 6 minutes a run, after, before,
+before, after in one job
+([run 51615467055](https://github.com/hune-browser/hune/actions/runs/51615467055)),
+lowest to highest of the samples from minute 3:
+
+| ms | Before | After |
+| --- | --- | --- |
+| A sleeping tab wakes | 92 to 103 | 93 to 96 |
+| Navigation | 66 to 72 | 67 to 68 |
+| Tab switch | 19 to 27 | 19 to 22 |
+| New tab | 64 to 72 | 64 to 76 |
+| Ctrl+T | 8.6 to 10.0 | 8.4 to 10.2 |
+
+No difference beyond the spread.
+
+**Continuous use.** Memory in the same four runs, MB, median of the two
+samples (minutes 3 and 6) of the two runs of each build:
+
+| | Before | After |
+| --- | --- | --- |
+| All processes, as is | 757 (740 to 759) | 748 (726 to 755) |
+| Main process, as is | 544 (542 to 556) | 550 (543 to 566) |
+| All processes, after a memory minimisation | 602 (595 to 615) | 589 (586 to 592) |
+| Main process, after a memory minimisation | 476 (468 to 489) | 480 (477 to 483) |
+
+About 10 MB less, within the noise, and nothing in the main process, most
+likely because pages follow one another faster than the 10 s the language
+worker waits. The 40 MB are for tabs at rest.
+
+QA `budget` checks that the process is absent and that the worker stops and
+still reads the next page.
+
+### Tried and dropped
+
+| Candidate | Result |
+| --- | --- |
+| `memory.phc.enabled` = `false` (a crash detector whose reports Hune never sends) | 795 against 805 MB asleep, inside the spread |
+| `dom.memory.memory_pressure_on_background` = 1 (free pages given back when a tab is left) | 795 against 805 MB asleep, 1845 against 1849 awake: nothing |
+| The same = 2 (a full collection each time a tab is left) | 1672 against 1849 MB awake, but at every tab switch, on the page just left: going back at once would wait for it |
+| 18 of the 27 feeds of Firefox's new tab page off (widgets, ads, wallpapers, messages; not the top sites) | main process 284 against 287 MB asleep, 264 against 265 to 266 minimised (4 rounds, [51675137822](https://github.com/hune-browser/hune/actions/runs/51675137822)) |
+| Firefox's message router not started | 286 against 287 MB asleep, 264 against 265 to 266 minimised (same run) |
+| Floorp's dialog page not loaded with the window | 289 against 287 MB asleep: nothing (same run) |
+| Idle reclaim after 2 minutes away instead of 5 | 1601 against 1871 MB from the 150th to the 300th second (1090 to 970 for the pages, the rest mostly the runner's software drawing and the spares), 1606 against 1638 after; the way back to a tab as fast (tab shown, 2 against 5 minutes: 12.5 against 11.2 ms after 150 s away, 14.5 against 13.0 after 480 s). More processor time: 10543 against 9806 ms over 480 s, and 3387 against 1330 ms over the short rest (medians of three runners). But one reclaim blocks the window for 160 to 200 ms, and the page on screen loses one or two frames (longest gap 32 to 69 ms against 32 to 33, 12 reclaims). At 2 minutes it would fall on people who read or watch a short video, for memory nobody asks for in those 3 minutes. Memory, processor time and freezes: artifacts of [51675137822](https://github.com/hune-browser/hune/actions/runs/51675137822); page gaps: [51681777711](https://github.com/hune-browser/hune/actions/runs/51681777711) |
+| Not starting Firefox's new tab feeds | 5 to 10 MB in the main process after a minimisation (Hune 1.0.1's package with that start edited out, two sessions each, a new profile, headless, on a PC in use; not measured on the runner); also keeps Firefox's message router from starting: to do on its own, with its own checks |
+| The four small tries on the start together (`docs/perf/start.md`, "Small tries") | main process, `main` measured twice against the four: asleep 282 and 280 against 274 MB, minimised 265 and 263 against 257, awake 322 and 316 against 303 (5 rounds, [51681777711](https://github.com/hune-browser/hune/actions/runs/51681777711)). Which of the four does it is not known; only the fonts were kept, and their memory was not measured alone |
+
+### Next cuts, by estimated gain
+
+1. ~~Trim tabs left awake~~: built and measured, no gain after 5 minutes, not
+   shipped ("Tabs left awake" below). The 85 MB expected here (1053 to 967 MB
+   of page processes) were read 90 s after the tabs were left.
+2. **Idle reclaim sooner** (5 min away and 600 MB today). A minimisation
+   brings 745 to 469 MB here, of which 179 is the runner's software drawing
+   and 58 the spares: about 40 MB on a PC beyond the spares. The spares are
+   then missing for the first wake.
+3. **Not starting Firefox's new tab feeds**: 5 to 10 MB, not measured on the
+   runner, to do. Only turning 18 of them off by pref is dropped (1 to 3 MB,
+   "Tried and dropped" above).
+4. **Lepton's sheets kept as text**: 3 to 4 MB in the main process, but a new
+   window then comes later (`docs/perf/start.md`, "Small tries").
+5. ~~Floorp's dialog page loaded with every window~~: nothing measurable.
+
+Not proposed: fewer spare processes (58 MB, slower wakes, #203), the
+revocation lists (19 MB, security), site isolation.
+
+### Seen on the way
+
+- One session of 16 in the first run had no child process at all although
+  Gecko reported separate processes on (`browserTabsRemoteAutostart` true):
+  every page stays blank. The same thing as the two sessions left out above
+  and as QA's "cold start" retry (`qa-core.ts`). Cause unknown: issue #398.
+- The runner's real `profiles.ini`, which ended the measure job red, also
+  changed in a run without a measured Firefox (51606772547). Probably
+  written by Windows' two scheduled "Firefox Default Browser Agent" tasks:
+  with them off, the one run that measured Firefox ended green, 90 real
+  paths unchanged
+  ([51621540839](https://github.com/hune-browser/hune/actions/runs/51621540839)).
+- In that last run the main process of the build with the cuts holds 278
+  to 281 MB asleep, Firefox's 274 to 348. Totals are not compared: once
+  every tab has been shown, the Firefox of the runner had no process left
+  for its awake tab (cause unknown), about 65 MB missing.
+
+## Tabs left awake: measured, not shipped (2026-12-24, issue #374)
+
+The idea: a tab left for 5 minutes, still awake, gives back once the memory it
+can do without (about:memory's "Minimize memory usage" for its process alone),
+before it sleeps at 30 minutes. It worked and it was safe, but it gains nothing
+that lasts: **by then the pages have given most of it back by themselves.**
+
+The code (module, page actor, QA check `tab-trim`, bench) is in the history of
+pull request #402, commit 9ffcca52.
+
+Method: that build and the one before it, in turn, 2 rounds on each of 3
+runners, so 6 sessions each
+([run 51649661300](https://github.com/hune-browser/hune/actions/runs/51649661300)),
+uBlock Origin, the ten pages of the sections above, a window drawn, sleeping and
+the idle reclaim off. 8 minutes with nobody touching anything, then 8 minutes
+using three tabs without a stop. The run is red: its guard saw the runner's own
+Firefox folder change, which this job did not prevent as the `measure` job
+does; the measures were complete by then.
+
+Page processes, MB, median (lowest to highest):
+
+| Seconds after the tabs were left | Rest, before | Rest, after | Use, before | Use, after |
+| --- | --- | --- | --- | --- |
+| 90 | 1096 (1067 to 1116) | 1079 (1062 to 1114) | 1097 (1064 to 1125) | 1103 (1098 to 1118) |
+| 240 | 1097 (1073 to 1138) | 1083 (1067 to 1129) | 1181 (1168 to 1222) | 1177 (1135 to 1191) |
+| 270 | 1034 (1005 to 1049) | 1021 (1011 to 1046) | 1155 (1141 to 1188) | 1151 (1131 to 1153) |
+| 330 | 1003 (991 to 1028) | 1026 (1007 to 1028) | 1150 (1143 to 1165) | 1142 (1133 to 1157) |
+| 480 | 1012 (1002 to 1037) | 1014 (1005 to 1025) | 1173 (1156 to 1181) | 1152 (1108 to 1174) |
+
+- At rest, the build before loses 64 to 133 MB by itself between 240 and 330 s,
+  in each of its six sessions. What does it in the engine was not looked for. The trims
+  ran from 292 to 316 s: nothing was left to gain.
+- In use, 7 to 51 MB less at the end in each of the six pairs, but the ranges
+  overlap, and the pair with one of the two largest gaps already had it before
+  the first trim.
+
+Every other line, memory from 390 s into each phase:
+
+| | Before | After |
+| --- | --- | --- |
+| Rest: all processes, MB | 1790 (1770 to 1803) | 1782 (1774 to 1807) |
+| Rest: main process, MB | 339 (331 to 356) | 339 (334 to 353) |
+| Rest: processor time in 8 min, ms | 8025 (6271 to 9880) | 8515 (7283 to 10301) |
+| Use: all processes, MB | 1943 (1931 to 1947) | 1933 (1881 to 1939) |
+| Use: main process, MB | 343 (332 to 362) | 348 (336 to 370) |
+| Use: processor time in 8 min, ms | 53748 (42836 to 59202) | 54135 (47749 to 59724) |
+| Use: window frames, 99th centile, ms | 31.6 (31.4 to 31.7) | 31.6 (31.4 to 31.7) |
+| Use: window frames over 33 ms | 8 (4 to 21) | 5 (3 to 11) |
+| Use: window frames over 50 ms | 1 (0 to 2) | 0 (0 to 1) |
+| Use: longest window frame, ms | 51 (45 to 60) | 47 (38 to 52) |
+| Use: longest window frame during a trim, ms | - | 31 (31 to 32) |
+| Back to a tab after rest: shown, ms | 12 (9 to 26) | 12 (9 to 25) |
+| the page's first frame, ms | 12 (1 to 25) | 14 (1 to 29) |
+| its longest freeze in 2 s, ms | 32 (31 to 33) | 32 (31 to 33) |
+| processor time of the ten pages, 3 s each, ms | 437 (364 to 526) | 427 (369 to 492) |
+| Back to a tab after use: shown, ms | 12 (9 to 20) | 14 (10 to 21) |
+| the page's first frame, ms | 13 (1 to 26) | 13 (1 to 26) |
+| its longest freeze in 2 s, ms | 32 (31 to 33) | 32 (31 to 34) |
+| processor time of the ten pages, 3 s each, ms | 425 (281 to 448) | 449 (334 to 593) |
+
+Eleven processes gave memory back at rest and eight in use, 11 to 284 ms each. So it costs next to nothing, and gains next to nothing.
+
+Trimming after 1 minute instead was not measured. From these curves it could
+bring at most about 95 MB earlier by some 3 minutes, then nothing. Worth knowing
+before trying again: a `beforeunload` handler does not mean unsaved work (six of
+the ten pages have one all the time), and sites share processes, so a tab can
+only be trimmed when no tab on screen, nor any frame of one, uses its process.
 
 ## Package size
 

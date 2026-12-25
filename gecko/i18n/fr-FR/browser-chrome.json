@@ -23,7 +23,8 @@
       "icon": "Icône",
       "edit-title": "Modifier l'espace",
       "save": "Enregistrer les modifications",
-      "cancel": "Annuler"
+      "cancel": "Annuler",
+      "unavailable-container": "Conteneur indisponible (ID {{id}})"
     },
     "icons": {
       "article": "Article",
@@ -147,7 +148,8 @@
       "legacy-scope-all": "Conteneur par défaut de cet espace et tous les onglets dont le conteneur est inconnu",
       "legacy-target": "Choisissez le conteneur pour les tâches sélectionnées. Les identifiants de connexion existants sur cet appareil seront utilisés.",
       "legacy-none": "Aucun conteneur (navigation normale)",
-      "legacy-create": "Créer un conteneur en utilisant le nom de l'espace (connexion requise)"
+      "legacy-create": "Créer un conteneur en utilisant le nom de l'espace (connexion requise)",
+      "choose-new-tab": "Le conteneur par défaut de l’espace est indisponible. Choisissez un conteneur pour cet onglet. Les connexions existantes de ce conteneur seront utilisées."
     }
   },
   "profile-manager-button": {
@@ -353,7 +355,15 @@
       "sideBarTool": "Afficher outil barre latérale",
       "title": "Ajouter un panneau",
       "add": "Ajouter",
-      "cancel": "Annuler"
+      "cancel": "Annuler",
+      "staticPanels": {
+        "browser-manager-sidebar": "Gestionnaire du navigateur",
+        "bookmark-sidebar": "Marque-pages",
+        "history-sidebar": "Historique",
+        "download-sidebar": "Téléchargements",
+        "notes-sidebar": "Notes",
+        "floorp-os-sidebar": "Hune OS"
+      }
     },
     "contextMenu": {
       "unload": "Décharger ce panneau Web",

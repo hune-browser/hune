@@ -88,6 +88,8 @@ const DICTS: Record<string, Dict> = {
     "No extensions yet": "Aucune extension",
     "Hune already blocks ads and trackers. Add more from Manage extensions.":
       "Hune bloque déjà les publicités et les traqueurs. Ajoutez-en d’autres depuis Gérer les extensions.",
+    "Hune blocks trackers. Add more from Manage extensions.":
+      "Hune bloque les traqueurs. Ajoutez-en d’autres depuis Gérer les extensions.",
     "Remove": "Retirer",
     "Save": "Enregistrer",
     "Shopping": "Achats",
@@ -119,6 +121,8 @@ const DICTS: Record<string, Dict> = {
     "Custom colour": "Couleur personnalisée",
     "Hue": "Teinte",
     "Brightness": "Luminosité",
+    "Ads and trackers": "Publicités et traqueurs",
+    "Blocked: {n}": "Bloqués : {n}",
     "tracker blocked": "traqueur bloqué",
     "trackers blocked": "traqueurs bloqués",
     "Saturation and brightness": "Saturation et luminosité",
@@ -348,6 +352,8 @@ const DICTS: Record<string, Dict> = {
     "No extensions yet": "Aún no hay extensiones",
     "Hune already blocks ads and trackers. Add more from Manage extensions.":
       "Hune ya bloquea anuncios y rastreadores. Añade más desde Gestionar extensiones.",
+    "Hune blocks trackers. Add more from Manage extensions.":
+      "Hune bloquea rastreadores. Añade más desde Gestionar extensiones.",
     "Remove": "Quitar",
     "Save": "Guardar",
     "Shopping": "Compras",
@@ -379,6 +385,8 @@ const DICTS: Record<string, Dict> = {
     "Custom colour": "Color personalizado",
     "Hue": "Tono",
     "Brightness": "Brillo",
+    "Ads and trackers": "Anuncios y rastreadores",
+    "Blocked: {n}": "Bloqueados: {n}",
     "tracker blocked": "rastreador bloqueado",
     "trackers blocked": "rastreadores bloqueados",
     "Saturation and brightness": "Saturación y brillo",
@@ -610,6 +618,8 @@ const DICTS: Record<string, Dict> = {
     "No extensions yet": "Noch keine Erweiterungen",
     "Hune already blocks ads and trackers. Add more from Manage extensions.":
       "Hune blockiert bereits Werbung und Tracker. Weitere unter Erweiterungen verwalten.",
+    "Hune blocks trackers. Add more from Manage extensions.":
+      "Hune blockiert Tracker. Weitere unter Erweiterungen verwalten.",
     "Remove": "Entfernen",
     "Save": "Speichern",
     "Shopping": "Einkaufen",
@@ -639,6 +649,8 @@ const DICTS: Record<string, Dict> = {
     "Custom colour": "Eigene Farbe",
     "Hue": "Farbton",
     "Brightness": "Helligkeit",
+    "Ads and trackers": "Werbung und Tracker",
+    "Blocked: {n}": "Blockiert: {n}",
     "tracker blocked": "Tracker blockiert",
     "trackers blocked": "Tracker blockiert",
     "Saturation and brightness": "Sättigung und Helligkeit",
@@ -868,6 +880,8 @@ const DICTS: Record<string, Dict> = {
     "No extensions yet": "Nessuna estensione",
     "Hune already blocks ads and trackers. Add more from Manage extensions.":
       "Hune blocca già pubblicità e tracciatori. Aggiungine altre da Gestisci estensioni.",
+    "Hune blocks trackers. Add more from Manage extensions.":
+      "Hune blocca i tracciatori. Aggiungine altre da Gestisci estensioni.",
     "Remove": "Rimuovi",
     "Save": "Salva",
     "Shopping": "Acquisti",
@@ -898,6 +912,8 @@ const DICTS: Record<string, Dict> = {
     "Custom colour": "Colore personalizzato",
     "Hue": "Tonalità",
     "Brightness": "Luminosità",
+    "Ads and trackers": "Pubblicità e tracker",
+    "Blocked: {n}": "Bloccati: {n}",
     "tracker blocked": "tracker bloccato",
     "trackers blocked": "tracker bloccati",
     "Saturation and brightness": "Saturazione e luminosità",
@@ -1128,6 +1144,8 @@ const DICTS: Record<string, Dict> = {
     "No extensions yet": "Ainda sem extensões",
     "Hune already blocks ads and trackers. Add more from Manage extensions.":
       "O Hune já bloqueia anúncios e rastreadores. Adicione mais em Gerir extensões.",
+    "Hune blocks trackers. Add more from Manage extensions.":
+      "O Hune bloqueia rastreadores. Adicione mais em Gerir extensões.",
     "Remove": "Remover",
     "Save": "Salvar",
     "Shopping": "Compras",
@@ -1157,6 +1175,8 @@ const DICTS: Record<string, Dict> = {
     "Custom colour": "Cor personalizada",
     "Hue": "Matiz",
     "Brightness": "Brilho",
+    "Ads and trackers": "Anúncios e rastreadores",
+    "Blocked: {n}": "Bloqueados: {n}",
     "tracker blocked": "rastreador bloqueado",
     "trackers blocked": "rastreadores bloqueados",
     "Saturation and brightness": "Saturação e brilho",
@@ -1384,6 +1404,8 @@ const DICTS: Record<string, Dict> = {
     "No extensions yet": "Расширений пока нет",
     "Hune already blocks ads and trackers. Add more from Manage extensions.":
       "Hune уже блокирует рекламу и трекеры. Добавьте другие в разделе «Управление расширениями».",
+    "Hune blocks trackers. Add more from Manage extensions.":
+      "Hune блокирует трекеры. Добавьте другие в разделе «Управление расширениями».",
     "Remove": "Убрать",
     "Save": "Сохранить",
     "Shopping": "Покупки",
@@ -1420,6 +1442,8 @@ const DICTS: Record<string, Dict> = {
     "Custom colour": "Своё значение цвета",
     "Hue": "Оттенок",
     "Brightness": "Яркость",
+    "Ads and trackers": "Реклама и трекеры",
+    "Blocked: {n}": "Заблокировано: {n}",
     "tracker blocked": "трекер заблокирован",
     "trackers blocked": "трекера заблокировано",
     "trackers blocked|few": "трекера заблокировано",
@@ -1649,6 +1673,8 @@ const DICTS: Record<string, Dict> = {
     "No extensions yet": "还没有扩展",
     "Hune already blocks ads and trackers. Add more from Manage extensions.":
       "Hune 已拦截广告和跟踪器。可在“管理扩展”中添加更多。",
+    "Hune blocks trackers. Add more from Manage extensions.":
+      "Hune 会拦截跟踪器。可在“管理扩展”中添加更多。",
     "Remove": "移除",
     "Save": "保存",
     "Shopping": "购物",
@@ -1678,6 +1704,8 @@ const DICTS: Record<string, Dict> = {
     "Custom colour": "自定义颜色",
     "Hue": "色相",
     "Brightness": "亮度",
+    "Ads and trackers": "广告和跟踪器",
+    "Blocked: {n}": "已拦截：{n}",
     "tracker blocked": "个跟踪器已拦截",
     "trackers blocked": "个跟踪器已拦截",
     "Saturation and brightness": "饱和度和亮度",
@@ -1901,6 +1929,8 @@ const DICTS: Record<string, Dict> = {
     "No extensions yet": "拡張機能はまだありません",
     "Hune already blocks ads and trackers. Add more from Manage extensions.":
       "Hune はすでに広告とトラッカーをブロックしています。「拡張機能を管理」から追加できます。",
+    "Hune blocks trackers. Add more from Manage extensions.":
+      "Hune はトラッカーをブロックします。「拡張機能を管理」から追加できます。",
     "Remove": "削除",
     "Save": "保存",
     "Shopping": "買い物",
@@ -1930,6 +1960,8 @@ const DICTS: Record<string, Dict> = {
     "Custom colour": "カスタムの色",
     "Hue": "色相",
     "Brightness": "明るさ",
+    "Ads and trackers": "広告とトラッカー",
+    "Blocked: {n}": "ブロック済み: {n}",
     "tracker blocked": "件のトラッカーをブロック",
     "trackers blocked": "件のトラッカーをブロック",
     "Saturation and brightness": "彩度と明度",
@@ -2156,6 +2188,8 @@ const DICTS: Record<string, Dict> = {
     "No extensions yet": "아직 확장 기능이 없습니다",
     "Hune already blocks ads and trackers. Add more from Manage extensions.":
       "Hune은 이미 광고와 추적기를 차단합니다. 확장 기능 관리에서 더 추가하세요.",
+    "Hune blocks trackers. Add more from Manage extensions.":
+      "Hune은 추적기를 차단합니다. 확장 기능 관리에서 더 추가하세요.",
     "Remove": "제거",
     "Save": "저장",
     "Shopping": "쇼핑",
@@ -2185,6 +2219,8 @@ const DICTS: Record<string, Dict> = {
     "Custom colour": "사용자 지정 색",
     "Hue": "색조",
     "Brightness": "밝기",
+    "Ads and trackers": "광고 및 추적기",
+    "Blocked: {n}": "차단됨: {n}",
     "tracker blocked": "개의 추적기 차단됨",
     "trackers blocked": "개의 추적기 차단됨",
     "Saturation and brightness": "채도 및 밝기",
@@ -2410,6 +2446,8 @@ const DICTS: Record<string, Dict> = {
     "No extensions yet": "अभी कोई एक्सटेंशन नहीं",
     "Hune already blocks ads and trackers. Add more from Manage extensions.":
       "Hune पहले से ही विज्ञापन और ट्रैकर रोकता है। एक्सटेंशन प्रबंधित करें से और जोड़ें।",
+    "Hune blocks trackers. Add more from Manage extensions.":
+      "Hune ट्रैकर रोकता है। एक्सटेंशन प्रबंधित करें से और जोड़ें।",
     "Remove": "हटाएँ",
     "Save": "सहेजें",
     "Shopping": "खरीदारी",
@@ -2439,6 +2477,8 @@ const DICTS: Record<string, Dict> = {
     "Custom colour": "कस्टम रंग",
     "Hue": "ह्यू",
     "Brightness": "चमक",
+    "Ads and trackers": "विज्ञापन और ट्रैकर",
+    "Blocked: {n}": "ब्लॉक किए गए: {n}",
     "tracker blocked": "ट्रैकर ब्लॉक किया गया",
     "trackers blocked": "ट्रैकर ब्लॉक किए गए",
     "Saturation and brightness": "संतृप्ति और चमक",
@@ -2660,6 +2700,8 @@ const DICTS: Record<string, Dict> = {
     "No extensions yet": "لا توجد إضافات بعد",
     "Hune already blocks ads and trackers. Add more from Manage extensions.":
       "يحظر Hune الإعلانات والمتتبعات بالفعل. أضف المزيد من إدارة الإضافات.",
+    "Hune blocks trackers. Add more from Manage extensions.":
+      "يحظر Hune المتتبعات. أضف المزيد من إدارة الإضافات.",
     "Remove": "إزالة",
     "Save": "حفظ",
     "Shopping": "تسوّق",
@@ -2699,6 +2741,8 @@ const DICTS: Record<string, Dict> = {
     "Custom colour": "لون مخصص",
     "Hue": "تدرج اللون",
     "Brightness": "السطوع",
+    "Ads and trackers": "الإعلانات والمتتبعات",
+    "Blocked: {n}": "المحظور: {n}",
     "tracker blocked": "متتبع محظور",
     "trackers blocked": "متتبعات محظورة",
     "trackers blocked|zero": "متتبع محظور",

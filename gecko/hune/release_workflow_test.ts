@@ -380,8 +380,10 @@ Deno.test("latest: stable links are rewritten from main or release/* only, appro
   assert(job.includes("release-upload.ts --phase latest"));
   assert(job.includes("release-verify.ts --base https://dl.hunebrowser.app/"));
   // Every action is pinned by commit.
-  for (const m of text.matchAll(/uses: (S+)/g)) {
-    assert(/@[0-9a-f]{40}$/.test(m[1]), m[1]);
+  const actions = [...text.matchAll(/uses: (\S+)/g)].map((m) => m[1]);
+  assert(actions.length > 0);
+  for (const action of actions) {
+    assert(/@[0-9a-f]{40}$/.test(action), action);
   }
   // The stable links are written with the files, before the manifest.
   const release = read("release.yml");

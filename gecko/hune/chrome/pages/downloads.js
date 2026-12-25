@@ -191,7 +191,9 @@
     queued = setTimeout(draw, 150);
   }
 
-  await list.addView({
+  // The list outlives the page: a view left in it keeps the closed page in
+  // memory (#425).
+  const view = {
     onDownloadAdded(d) {
       all.add(d);
       redraw();
@@ -202,7 +204,9 @@
       opened.delete(d);
       redraw();
     },
-  });
+  };
+  addEventListener("unload", () => list.removeView(view));
+  await list.addView(view);
 
   drawHead();
   draw();

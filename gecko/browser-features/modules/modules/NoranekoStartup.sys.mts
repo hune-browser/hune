@@ -79,7 +79,7 @@ try {
   console.error("[Hune] chrome colour scheme not set:", error);
 }
 // Hune: the frame's colour on the first frame, until the theme runs.
-try {
+const firstPaint = () =>
   registerFirstPaint(
     Cc["@mozilla.org/content/style-sheet-service;1"].getService(
       Ci.nsIStyleSheetService,
@@ -87,6 +87,9 @@ try {
     (spec: string) => Services.io.newURI(spec),
     Services.prefs.getStringPref("hune.theme.mode", "system"),
   );
+try {
+  firstPaint();
+  Services.prefs.addObserver("hune.theme.mode", firstPaint);
 } catch (error) {
   console.error("[Hune] first-paint sheet not registered:", error);
 }
@@ -95,7 +98,15 @@ try {
 // frame (#125).
 try {
   migrateTopbarMode(Services.prefs);
-  watchEarlyLayout(Services.ww, Services.prefs);
+  watchEarlyLayout(
+    Services.ww,
+    Services.prefs,
+    (win) =>
+      (ChromeUtils.importESModule(
+        "resource://gre/modules/PrivateBrowsingUtils.sys.mjs",
+      ) as { PrivateBrowsingUtils: { isWindowPrivate(w: unknown): boolean } })
+        .PrivateBrowsingUtils.isWindowPrivate(win),
+  );
 } catch (error) {
   console.error("[Hune] early layout not watched:", error);
 }
@@ -119,6 +130,14 @@ try {
   ChromeUtils.importESModule("resource://hune-modules/HuneLanguages.sys.mjs");
 } catch (error) {
   console.error("[Hune] built-in languages not registered:", error);
+}
+
+// Hune: before the first top sites are computed (#408).
+try {
+  ChromeUtils.importESModule("resource://hune-modules/HuneTopSiteIcons.sys.mjs")
+    .init();
+} catch (error) {
+  console.error("[Hune] site icon forms not set:", error);
 }
 
 const { AppConstants } = ChromeUtils.importESModule(

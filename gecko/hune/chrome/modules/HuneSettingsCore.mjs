@@ -17,7 +17,7 @@ export const IDLE_RECLAIM_PREF = "hune.memory.idleReclaim";
 export const BACKUP_DEFAULTS = {
   enabled: true,
   intervalMinutes: 15,
-  retentionDays: 7,
+  retentionDays: 14,
   maxPreRestoreBackups: 10,
 };
 
@@ -116,6 +116,32 @@ export function sortBackups(list) {
       workspaceCount: Number.isFinite(b.workspaceCount) ? b.workspaceCount : 0,
     }))
     .sort((a, b) => b.capturedAt - a.capturedAt);
+}
+
+/** The rows the list shows before "Show more" (#411). */
+export const BACKUP_ROWS = 5;
+
+/**
+ * The first `rows` copies of a sorted list, in local days: newest first,
+ * each day with the time of its newest copy.
+ */
+export function backupDays(list, rows = list.length) {
+  const days = [];
+  let last = "";
+  for (const b of list.slice(0, rows)) {
+    const day = new Date(b.capturedAt).toDateString();
+    if (day !== last) days.push({ at: b.capturedAt, items: [] });
+    last = day;
+    days.at(-1).items.push(b);
+  }
+  return days;
+}
+
+/** How many days lie between a copy's day and today's (0 today, -1 yesterday). */
+export function dayOffset(at, now) {
+  const start = (time) => new Date(time).setHours(0, 0, 0, 0);
+  // Rounded: a day that changes clocks is not 24 hours.
+  return Math.round((start(at) - start(now)) / 86_400_000);
 }
 
 /**

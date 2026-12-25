@@ -356,6 +356,21 @@
     });
   }
 
+  // Opera's bookmarks the migrator does not read (core.operaBookmarks), from
+  // its Bookmarks file; none for another browser.
+  async function chromiumOperaBookmarks(key, profileId) {
+    if (!core.OPERA_KEYS.includes(key)) return [];
+    try {
+      const dir = await chromiumProfileDir(key, profileId);
+      if (!dir) return [];
+      const { PlacesUtils } = load("resource://gre/modules/PlacesUtils.sys.mjs");
+      const json = await IOUtils.readJSON(PathUtils.join(dir, "Bookmarks"));
+      return core.operaBookmarks(json, PlacesUtils.bookmarks.TYPE_FOLDER);
+    } catch (_) {
+      return [];
+    }
+  }
+
   // A History in WAL mode keeps its latest visits in History-wal, which
   // Firefox's migrator never reads (it opens the file without locks, and the
   // file alone lacks them, #76). Such a profile is read from a copy of both
@@ -472,6 +487,9 @@
           const bits = await migrator.getMigrateData(p ?? "");
           let kinds = chromiumTypes(MigrationUtils, bits);
           if (!kinds.includes("history") && await chromiumWalHistory(key, p?.id)) kinds.push("history");
+          if (!kinds.includes("bookmarks") && (await chromiumOperaBookmarks(key, p?.id)).length) {
+            kinds.push("bookmarks");
+          }
           const sidebar = key === "arc" ? await arcSidebarFile() : null;
           if (sidebar && await arcHasSpaces(p?.id)) kinds.push("spaces");
           // Offered when a session file is there, encrypted or not: the row
@@ -1183,15 +1201,58 @@
     } finally {
       await db.close();
     }
+    addActivations(
+      rows.map((r) => {
+        const site = col(r, "siteHost", "");
+        const j = storedJarOf(col(r, "originAttributeSuffix", ""));
+        return { site, time: col(r, "timeStamp", 0), jars: j && !j.partitionKey ? homes(site, j.jar) : [] };
+      }),
+      sites,
+      now,
+    );
+  }
+
+  // The same from a Chromium profile: its own bounce tracking protection
+  // keeps in DIPS (btm_database.cc) the last click or key on each site, and
+  // the last sign-in with a passkey, which counts as a click in Gecko too.
+  // Before Chromium 134 (2025) the column had another name and its first dates
+  // were made up from a score of the site: such a file brings nothing.
+  async function chromiumActivationsInto(profileDir, sites, now) {
+    await withCopies(profileDir, ["DIPS"], async (tmp) => {
+      const copy = PathUtils.join(tmp, "DIPS");
+      if (!(await exists(copy))) return;
+      const db = await openCopy(copy);
+      let rows;
+      try {
+        rows = await db.execute("SELECT site, last_user_activation_time, last_web_authn_assertion_time FROM bounces");
+      } catch (_) {
+        return;
+      } finally {
+        await db.close();
+      }
+      addActivations(
+        rows.map((r) => ({
+          site: col(r, "site", ""),
+          time: 1000 * core.chromiumTimeMs(
+            Math.max(col(r, "last_user_activation_time", 0), col(r, "last_web_authn_assertion_time", 0)),
+          ),
+          jars: [0],
+        })),
+        sites,
+        now,
+      );
+    });
+  }
+
+  // Clicks ([{ site, time in microseconds, jars }]) on `sites` into Hune's
+  // bounce tracking protection; a more recent one in Hune stays.
+  function addActivations(clicks, sites, now) {
     const service = Cc["@mozilla.org/bounce-tracking-protection;1"].getService(Ci.nsIBounceTrackingProtection);
     const jarOf = (jar) => jar ? { userContextId: jar } : {};
     const known = new Map(); // jar -> site -> time
-    for (const r of rows) {
-      const site = col(r, "siteHost", "");
-      const time = col(r, "timeStamp", 0); // microseconds
-      const j = storedJarOf(col(r, "originAttributeSuffix", ""));
-      if (!j || j.partitionKey || !sites.has(site) || !(time > 0 && time <= now * 1000)) continue;
-      for (const jar of homes(site, j.jar)) {
+    for (const { site, time, jars } of clicks) {
+      if (!sites.has(site) || !(time > 0 && time <= now * 1000)) continue;
+      for (const jar of jars) {
         if (!known.has(jar)) {
           known.set(jar, new Map(service.testGetUserActivationHosts(jarOf(jar)).map((e) => [e.siteHost, e.timeStamp])));
         }
@@ -1437,13 +1498,14 @@
   // session cookies. "v20" cookies are app-bound (Chrome 127 and later):
   // only the browser itself can open them, and Hune does not try; they are
   // counted, and the row says so. Partitioned cookies stay behind. Local
-  // storage, which Chromium does not encrypt, comes too (chromiumStorage).
+  // storage, which Chromium does not encrypt, comes too (chromiumStorage), and
+  // when the user last used the sites that come in (chromiumActivationsInto).
   // Returns { count, left }.
   async function chromiumSignins(source, profile) {
     const dir = await chromiumProfileDir(source.key, profile.id);
     const file = dir && await chromiumCookieFile(dir);
     if (!file) return { count: 0, left: 0 };
-    await chromiumStorage(dir);
+    const stored = await chromiumStorage(dir);
     const userData = CHROMIUM_EXT_DATA[source.key]?.flat ? dir : PathUtils.parent(dir);
     const name = PathUtils.filename(file);
     return await withCopies(PathUtils.parent(file), [name], async (tmp) => {
@@ -1497,17 +1559,24 @@
       }
       rows = null;
       const count = addCookies(cookies);
+      const sites = new Set([...cookies.map((c) => c.host), ...stored].map(siteOf));
       cookies.length = 0;
+      try {
+        await chromiumActivationsInto(dir, sites, now);
+      } catch (e) {
+        console.error("[HuneImport] sites in use", e?.name ?? "error");
+      }
       return { count, left };
     });
   }
 
   // A Chromium profile's local storage (#333), read in memory from its LevelDB
   // folder; a store that cannot be read is left out. Never logged; the bytes
-  // are wiped.
+  // are wiped. Returns the hosts it brought.
   async function chromiumStorage(profileDir) {
     const dir = PathUtils.join(profileDir, "Local Storage", "leveldb");
     const files = [];
+    const hosts = [];
     let store = new Map();
     try {
       const { chromiumLocalStorage, readLevelDB } = load("resource://hune-modules/HuneLevelDB.mjs");
@@ -1519,6 +1588,7 @@
       });
       for (const [origin, items] of chromiumLocalStorage(store)) {
         storeInto(origin, 0, items);
+        hosts.push(new URL(origin).hostname);
         // One site at a time: the import page keeps moving.
         await new Promise((ok) => setTimeout(ok));
       }
@@ -1528,6 +1598,7 @@
       // A value from a compressed block is a copy of its own.
       for (const bytes of [...files, ...store.values()]) bytes.fill(0);
     }
+    return hosts;
   }
 
   // The tabs that were open in a Chromium browser, as sleeping tabs: pinned
@@ -1615,34 +1686,58 @@
     );
     const ownHistory = direct.includes("history") &&
       await chromiumWalHistory(source.key, profile.id);
-    const migrated = ownHistory ? direct.filter((k) => k !== "history") : direct;
+    // Opera: the migrator reads only part of the bookmarks, sometimes none.
+    const opera = direct.includes("bookmarks")
+      ? await chromiumOperaBookmarks(source.key, profile.id)
+      : [];
+    const ownBookmarks = opera.length > 0 &&
+      !(await source.migrator.getMigrateData(profile.raw) & R.BOOKMARKS);
+    const migrated = direct.filter((k) =>
+      !(k === "history" && ownHistory) && !(k === "bookmarks" && ownBookmarks)
+    );
     if (ownHistory) {
       await step("history", report, () =>
         chromiumHistory(source.key, profile.id, options.historyDays, (n) => report("history", null, n)));
       refreshFrecency();
     }
-    for (const k of migrated) bits |= map[k] ?? 0;
-    if (!bits) return;
-    const byBit = new Map(migrated.map((k) => [map[k], k]));
-    for (const k of migrated) report(k, null);
-    const done = new Set();
-    try {
-      await source.migrator.migrate(bits, false, profile.raw, (type, success, _details, count) => {
-      const kind = byBit.get(type);
-      if (!kind) return;
-      done.add(kind);
-      // The count is what the source held, not what came in: not shown.
-      report(kind, !!success, success ? "" : t("Something went wrong."));
-    });
-    } catch (e) {
-      console.error("[HuneImport] migrate", e?.name ?? "error");
-      for (const k of migrated) {
-        if (!done.has(k)) report(k, false, t("Something went wrong."));
+    let operaFailed = false;
+    if (opera.length) {
+      if (ownBookmarks) report("bookmarks", null);
+      try {
+        const { PlacesUtils } = load("resource://gre/modules/PlacesUtils.sys.mjs");
+        await MigrationUtils.insertManyBookmarksWrapper(opera, PlacesUtils.bookmarks.unfiledGuid);
+      } catch (e) {
+        console.error("[HuneImport] bookmarks", e?.name ?? "error");
+        operaFailed = true;
       }
-      done.clear();
-      for (const k of migrated) done.add(k);
+      if (ownBookmarks) report("bookmarks", !operaFailed, operaFailed ? t("Something went wrong.") : "");
     }
-    for (const k of migrated) if (!done.has(k)) report(k, true, "");
+    for (const k of migrated) bits |= map[k] ?? 0;
+    // Never migrate(0): 0 is every resource type.
+    if (!bits && !ownBookmarks) return;
+    if (bits) {
+      const byBit = new Map(migrated.map((k) => [map[k], k]));
+      for (const k of migrated) report(k, null);
+      const done = new Set();
+      try {
+        await source.migrator.migrate(bits, false, profile.raw, (type, success, _details, count) => {
+        const kind = byBit.get(type);
+        if (!kind) return;
+        done.add(kind);
+        // The count is what the source held, not what came in: not shown.
+        const ok = !!success && !(kind === "bookmarks" && operaFailed);
+        report(kind, ok, ok ? "" : t("Something went wrong."));
+      });
+      } catch (e) {
+        console.error("[HuneImport] migrate", e?.name ?? "error");
+        for (const k of migrated) {
+          if (!done.has(k)) report(k, false, t("Something went wrong."));
+        }
+        done.clear();
+        for (const k of migrated) done.add(k);
+      }
+      for (const k of migrated) if (!done.has(k)) report(k, true, "");
+    }
     if (direct.includes("bookmarks") || direct.includes("history")) refreshFrecency();
     // The migrator may bring some icons; the rest come from a copy of the
     // profile's own icon database.

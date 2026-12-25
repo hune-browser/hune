@@ -10,11 +10,18 @@
 //                   sidebar is visible, no frame may differ from the saved
 //                   state (bookmarks bar height, sidebar width, icons only)
 //                   (#260), and the address field never overlaps the
-//                   buttons before it (#258). Nothing that is off
+//                   buttons before it (#258). The first visible frame has
+//                   its fonts and the address field's own text, in a launch
+//                   as in a new window, and the tabs' icons too with the
+//                   bookmarks bar on: only that window waits for them (#357).
+//                   Nothing that is off
 //                   shows and leaves (a button of Firefox's or Floorp's
 //                   bar), and nothing eases from another colour: the round
 //                   buttons of the new tab page started white by night, as
-//                   if pressed (#372).
+//                   if pressed (#372). The frame and the page area are
+//                   filled with Hune's colours alone, from the first frame:
+//                   day, night, another choice than Windows', a private
+//                   window, a coloured space, a choice changed since (#372).
 
 /// <reference path="../libs/@types/gecko/index.d.ts" />
 
@@ -49,7 +56,10 @@ export interface Frame {
   urlLeft: string;
   expanded: boolean | null;
   orient: string | null;
+  content?: string;
   parts?: string[];
+  frameColour?: string;
+  pageColour?: string | null;
   boxes: Record<string, Box>;
   attrs: string;
 }
@@ -81,6 +91,24 @@ const FRAMES =
   `return Services.wm.getMostRecentWindow("navigator:browser").huneStartupFrames ?? null;`;
 const EASED =
   `return Services.wm.getMostRecentWindow("navigator:browser").huneStartupTransitions ?? [];`;
+/** Opens a second window, closes it, and returns the frames it recorded. */
+const NEW_WINDOW = `return (async () => {
+  const w = OpenBrowserWindow({ private: !!arguments[0] });
+  await new Promise((r) => setTimeout(r, 3000));
+  const frames = JSON.parse(JSON.stringify(w.huneStartupFrames ?? []));
+  w.close();
+  await new Promise((r) => setTimeout(r, 1000));
+  return frames;
+})();`;
+/** Gives the current space a gradient, and leaves the session on a page. */
+const SPACE_GRADIENT = `
+  const looks = JSON.parse(Services.prefs.getStringPref("hune.spaces.looks", "{}"));
+  const id = window.workspacesFuncs.getSelectedWorkspaceID();
+  looks[id] = { icon: "briefcase", color: "sky", purpose: "work", theme: { fill: "gradient", c1: "sky", c2: "sand", angle: 135, blur: 24, transparency: 16, glow: true, follow: true } };
+  Services.prefs.setStringPref("hune.spaces.looks", JSON.stringify(looks));
+  gBrowser.selectedBrowser.loadURI(Services.io.newURI("data:text/html,<title>qa</title>page"), {
+    triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+  return id;`;
 const LOOKS =
   `return Services.wm.getMostRecentWindow("navigator:browser").huneStartupPages ?? [];`;
 
@@ -105,6 +133,51 @@ export function layoutShifts(frames: Frame[]): Frame[] {
 /** Visible frames drawn before the address field has its first placement. */
 export function unplaced(frames: Frame[]): Frame[] {
   return shown(frames).filter((fr) => !/\bhune-urlbar-placed\b/.test(fr.attrs));
+}
+
+/**
+ * The first visible frame when it lacks a text the settled window has, or an
+ * icon when the window waits for them (`icons`) (#357).
+ */
+export function unfinished(frames: Frame[], icons: boolean): Frame | null {
+  const first = shown(frames)[0];
+  const read = (fr?: Frame) =>
+    icons ? fr?.content : fr?.content?.replace(/icons \w+/, "");
+  return first && read(first) !== read(frames.at(-1)) ? first : null;
+}
+
+/** The frame's colour a window starts in, and its page area's once the theme is on. */
+const GROUND = {
+  day: ["rgb(241, 228, 209)", "rgb(251, 246, 238)"],
+  night: ["rgb(18, 16, 22)", "rgb(14, 12, 17)"],
+  private: ["rgb(18, 16, 22)", "rgb(11, 10, 9)"],
+};
+
+/**
+ * The colours the window or its page area is filled with that are not Hune's
+ * for the theme it settles in: the frame's before the theme is on, the page's
+ * own after, and nothing left of the first in the second (#372).
+ */
+export function strayGrounds(frames: Frame[], want: string): string[] {
+  const [first, page] = GROUND[want as keyof typeof GROUND];
+  const seen = new Map<string, [number, number]>();
+  const note = (what: string, t: number) =>
+    seen.set(what, [seen.get(what)?.[0] ?? t, t]);
+  for (const fr of frames) {
+    const themed = /\bhune-theme=/.test(fr.attrs);
+    if (!themed && fr.frameColour !== first) {
+      note(`frame ${fr.frameColour} before the theme`, fr.t);
+    }
+    // A private window has its theme a moment before Firefox marks it private.
+    const settling = want === "private" && fr.pageColour === GROUND.night[1];
+    if (fr.pageColour !== (themed ? page : first) && !(themed && settling)) {
+      note(
+        `page area ${fr.pageColour} ${themed ? "with" : "before"} the theme`,
+        fr.t,
+      );
+    }
+  }
+  return [...seen].map(([what, [from, to]]) => `${what}, ${from}-${to} ms`);
 }
 
 /** The parts of the window seen in a visible frame and gone from the settled one, with when (#372). */
@@ -181,7 +254,7 @@ function line(fr: Frame): string {
     b("urlbar-container")
   } spring=${b("customizableui-special-spring1")} spacer=${
     b("vertical-spacer")
-  } [${fr.attrs}]`;
+  } {${fr.content}} [${fr.attrs}]`;
 }
 
 interface Recorded {
@@ -234,7 +307,23 @@ export async function checkStartupFrames(
     f.push(
       finding("startup-frames", what, JSON.stringify(got), "visible bug", file),
     );
-  const report = (name: string, { frames, eased, looks }: Recorded) => {
+  const report = (
+    name: string,
+    { frames, eased, looks }: Omit<Recorded, "s">,
+    theme = /hune-theme=night/.test(frames.at(-1)?.attrs ?? "")
+      ? "night"
+      : "day",
+  ) => {
+    const stray = strayGrounds(frames, theme);
+    if (stray.length) {
+      bad(
+        `${name}: the window or its page area is first filled with a colour that is not Hune's ${theme}`,
+        stray,
+        `${THEME}/early.ts`,
+      );
+    }
+    const before = frames.filter((fr) => !/\bhune-theme=/.test(fr.attrs));
+    d[`${name} grounds`] = `${theme}, ${before.length} frames before the theme`;
     if (!frames.length) {
       bad(
         `${name}: the window recorded no frame`,
@@ -276,6 +365,14 @@ export async function checkStartupFrames(
         `${THEME}/topbar.ts`,
       );
     }
+    const bare = unfinished(frames, name.startsWith("bmon"));
+    if (bare) {
+      bad(
+        `${name}: the first visible frame lacks a text or an icon of the settled window`,
+        [bare.content, frames.at(-1)?.content],
+        `${THEME}/early.ts`,
+      );
+    }
     const off = leavers(frames);
     if (off.length) {
       bad(
@@ -314,6 +411,82 @@ export async function checkStartupFrames(
         `${THEME}/startup-frames.ts`,
       );
     }
+  }
+
+  // #357: a second window, three times.
+  {
+    const s = await start(bin, { prefs: QUIET });
+    try {
+      await s.m.setContext("chrome");
+      await sleep(4000);
+      for (let i = 1; i <= 3; i++) {
+        const frames = await run<Frame[]>(s.m, NEW_WINDOW);
+        report(`new window ${i}`, { frames, eased: [], looks: [] });
+      }
+    } finally {
+      await quit(s);
+    }
+  }
+
+  // #372: a day or night of its own, not Windows', then another window of
+  // each kind: a private one, and one opened after the choice changed.
+  for (const [theme, other] of [["day", "night"], ["night", "day"]]) {
+    const got = await record(bin, {
+      "hune.theme.mode": theme,
+      "ui.systemUsesDarkTheme": theme === "day" ? 1 : 0,
+    });
+    const { m } = got.s;
+    try {
+      report(`${theme}, not Windows'`, got, theme);
+      const open = async (name: string, want: string, hidden = false) => {
+        const frames = await run<Frame[]>(m, NEW_WINDOW, [hidden]);
+        report(
+          `${name}, ${theme} at start`,
+          { frames, eased: [], looks: [] },
+          want,
+        );
+      };
+      await open("private window", "private", true);
+      await run(
+        m,
+        `Services.prefs.setStringPref("hune.theme.mode", arguments[0]); return true;`,
+        [other],
+      );
+      await sleep(1500);
+      await open(`window after the choice of ${other}`, other);
+    } finally {
+      await quit(got.s);
+    }
+  }
+
+  // #372: a private window, by day, as the first one: more frames come
+  // before its theme there.
+  {
+    const got = await record(bin, {
+      "hune.theme.mode": "day",
+      "browser.privatebrowsing.autostart": true,
+    });
+    await quit(got.s);
+    report("private launch", got, "private");
+    if (!got.frames.some((fr) => /hune-early-private/.test(fr.attrs))) {
+      bad("private launch: the window is not private", {}, `${THEME}/early.ts`);
+    }
+  }
+
+  // #372: a space with its own gradient, on a page.
+  for (const theme of ["day", "night"]) {
+    const got = await relaunch(bin, { "hune.theme.mode": theme }, async (m) => {
+      await run(m, SPACE_GRADIENT);
+    });
+    const themed = await run<string>(
+      got.s.m,
+      `return document.documentElement.getAttribute("hune-space-theme");`,
+    );
+    await quit(got.s);
+    if (themed !== "on") {
+      bad(`space-${theme}: the space's gradient is not back`, themed, THEME);
+    }
+    report(`space-${theme}`, got, theme);
   }
 
   // #260: the bookmarks bar shown then hidden, the sidebar in icons only.
@@ -407,6 +580,17 @@ export async function checkStartupFrames(
           `${name}: the bookmarks bar saved on is not restored`,
           line(last),
           `${THEME}/early.ts`,
+        );
+      }
+      // Whenever it ends: shown a little sooner, the window would have it.
+      const grows = got.eased.filter((e) =>
+        e.type === "transitionrun" && e.what === "PersonalToolbar"
+      );
+      if (id === "bmon" && grows.length) {
+        bad(
+          `${name}: the bookmarks bar eases to its height as the window starts`,
+          grows.map((e) => `${e.property} ${e.t} ms`),
+          "hune/chrome/theme/topbar.css",
         );
       }
       if (id !== "compact" && last && last.expanded !== false) {

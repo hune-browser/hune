@@ -195,6 +195,16 @@ globalThis.HuneLocales.ru = {
   "Add to Split View": "Добавить в разделённый вид",
   "Asleep": "В спящем режиме",
   "Block ads (uBlock Origin)": "Блокировать рекламу (uBlock Origin)",
+  "Block ads and trackers": "Блокировать рекламу и трекеры",
+  "Built into Hune. Stops requests to the ad and tracking servers of public lists, and hides the frames they leave. Ads in YouTube videos, and ads a site serves itself, can still show.": "Встроено в Hune. Останавливает запросы к рекламным и следящим серверам из общедоступных списков и скрывает оставшиеся от них рамки. Реклама в видео YouTube и реклама, которую сайт показывает сам, может остаться.",
+  "Also blocks ads in YouTube videos, and more on each page. On downloads it from addons.mozilla.org.": "Блокирует и рекламу в видео YouTube, и больше на каждой странице. При включении загружается с addons.mozilla.org.",
+  "Getting the lists…": "Загрузка списков…",
+  "No lists yet, trying again": "Списков пока нет, новая попытка",
+  "{name} does it now": "Сейчас этим занимается {name}",
+  "Private windows only": "Только в приватных окнах",
+  "Built into Hune. Ads in YouTube videos can still show.": "Встроено в Hune. Реклама в видео YouTube может остаться.",
+  "Add uBlock Origin": "Добавить uBlock Origin",
+  "A free extension that also blocks ads in YouTube videos. It comes from the official catalogue, and you can remove it in Extensions.": "Бесплатное расширение, которое блокирует и рекламу в видео YouTube. Оно из официального каталога, его можно удалить в разделе «Расширения».",
   "Bookmark Link…": "Добавить ссылку в закладки…",
   "Bookmark Tab": "Добавить вкладку в закладки",
   "Built in": "Встроенное",
@@ -468,8 +478,6 @@ globalThis.HuneLocales.ru = {
     "Установка…",
   "Could not install. Check the connection and try again.":
     "Не удалось установить. Проверьте подключение и попробуйте снова.",
-  "On downloads it from addons.mozilla.org. Off lets ads through on every site.":
-    "Если включено, загружается с addons.mozilla.org. Если выключено, реклама показывается на всех сайтах.",
   "uBlock Origin is turned on or off in Privacy & security.":
     "uBlock Origin включается и выключается в разделе «Приватность и защита».",
 
@@ -519,9 +527,9 @@ globalThis.HuneLocales.ru = {
   "Your open tabs are saved first, then replaced by this copy.":
     "Сначала открытые вкладки сохраняются, затем заменяются этой копией.",
   "No backup yet.": "Резервных копий пока нет.",
-  "1 tab": "1 вкладка",
   "{n} tabs": "{n} вкладок",
-  "1 space": "1 пространство",
+  "{n} space": "{n} пространство",
+  "{n} spaces|few": "{n} пространства",
   "{n} spaces": "{n} пространств",
   "Not available in a private window.": "Недоступно в приватном окне.",
   "Another backup is running. Try again in a moment.":
@@ -555,7 +563,6 @@ globalThis.HuneLocales.ru = {
   ", on this computer. Hune sends them nowhere.": ", на этом компьютере. Hune никуда их не отправляет.",
   "1 extension": "1 расширение",
   "1 saved password": "1 сохранённый пароль",
-  "A free extension, installed from the official catalogue. It will show in Extensions, and you can remove it.": "Бесплатное расширение из официального каталога. Оно появится в разделе «Расширения», его можно удалить.",
   "A playing video continues in a small window above the pages. Off: changing tab leaves the video alone.": "Воспроизводимое видео продолжается в небольшом окне над страницами. Выкл.: при смене вкладки видео не трогается.",
   "A sleeping tab keeps its place and gives back almost all of its memory.": "Спящая вкладка сохраняет своё место и освобождает почти всю память.",
   "About Hune": "О Hune",
@@ -585,7 +592,6 @@ globalThis.HuneLocales.ru = {
   "Autoscroll (middle click)": "Автопрокрутка (средняя кнопка)",
   "B": "Б",
   "Background": "Фон",
-  "Block ads with uBlock Origin": "Блокировать рекламу с uBlock Origin",
   "Block pop-up windows": "Блокировать всплывающие окна",
   "Blocked: parental controls do not allow this download": "Заблокировано: родительский контроль запрещает эту загрузку",
   "Blocked: this file is known to be dangerous": "Заблокировано: этот файл известен как опасный",

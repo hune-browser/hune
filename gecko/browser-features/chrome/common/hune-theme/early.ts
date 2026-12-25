@@ -23,6 +23,7 @@ import {
   COMPACT_PREF,
   COMPACT_SIDEBAR_ATTR,
   COMPACT_SIDEBAR_PREF,
+  FIRST_FONTS,
   parseCompactSidebar,
   READY_ATTR,
   SIDEBAR_START_PREF,
@@ -66,22 +67,28 @@ export function syncChromeScheme(prefs: {
 export const FIRST_PAINT_DAY = "#F1E4D1";
 export const FIRST_PAINT_NIGHT = "#121016";
 
+/** On a private window's root from its DOMContentLoaded on. */
+export const EARLY_PRIVATE_ATTR = "hune-early-private";
+
 /**
  * The only paint a browser window gets before the theme feature runs: the
  * frame's colour on the root and on the page area until `hune-theme` is
  * set. Without it the first frame is Firefox's own (a dark system showed a
  * dark window, then the day theme; the page area showed Firefox's dark
- * panel colour, RC6 O6). A fixed day or night mode paints that colour
+ * panel colour, RC6 O6). Firefox paints that panel colour again on the
+ * containers inside the page area, from a variable: it is set too, or they
+ * cover the frame's colour with Firefox's grey for 300 ms (#372). A fixed day or night mode paints that colour
  * whatever the system says; "system" follows the media query, which the
  * colour scheme prefs (`syncChromeScheme`, already set) drive. Private
- * windows are always night.
+ * windows are always night: Firefox's own attribute comes too late,
+ * EARLY_PRIVATE_ATTR with the document (watchEarlyLayout).
  */
 export function firstPaintCss(mode: unknown = "system"): string {
   const root = `:root[windowtype="navigator:browser"]:not([hune-theme])`;
   const paint = (colour: string, sel = root) =>
-    `${sel},${sel} #tabbrowser-tabpanels{background-color:${colour}!important}`;
+    `${sel},${sel} #tabbrowser-tabpanels{--tabpanel-background-color:${colour}!important;background-color:${colour}!important}`;
   const m = parseMode(mode);
-  const priv = `${root}[privatebrowsingmode]`;
+  const priv = `${root}:is([privatebrowsingmode],[${EARLY_PRIVATE_ATTR}])`;
   const night = paint(FIRST_PAINT_NIGHT, priv);
   // Compact mode that hides the sidebar: the first frame has no sidebar
   // either (the attributes come from watchEarlyLayout), not Firefox's own
@@ -157,6 +164,41 @@ export function applyEarlyLayout(
   root.setAttribute("hune-early-layout", "");
 }
 
+/** A browser window, for what its first visible frame draws. */
+interface DrawingWindow {
+  FontFace: new (family: string, source: string, descriptors: object) => {
+    load(): Promise<unknown>;
+  };
+  Image: new () => { src: string };
+  document: { fonts: { add(font: unknown): void } };
+}
+
+/**
+ * Fetches the fonts and the tab list's icons as the first window opens. Asked
+ * at their first use, the texts came after the first visible frame (#357).
+ * A later window that does not find them in Gecko's cache waits for the font
+ * (topbar.ts).
+ */
+export function fetchFirstFrame(win: DrawingWindow): void {
+  for (const [family, file, weight] of FIRST_FONTS) {
+    const font = new win.FontFace(
+      family,
+      `url("chrome://hune-fonts/content/${file}")`,
+      { weight, style: "normal" },
+    );
+    win.document.fonts.add(font);
+    font.load().catch(console.error);
+  }
+  for (
+    const src of [
+      "chrome://hune-pages/content/favicon.svg",
+      "resource://content-accessible/close-12.svg",
+    ]
+  ) {
+    new win.Image().src = src;
+  }
+}
+
 /** How long the first-frame rules hold without the theme feature (the CSS animation uses the same 4 s). */
 const REVEAL_MS = 4000;
 
@@ -171,7 +213,9 @@ export function watchEarlyLayout(
     }): void;
   },
   prefs: Parameters<typeof applyEarlyLayout>[1],
+  isPrivate: (win: unknown) => boolean,
 ): void {
+  let fetched = false;
   const observer = {
     observe(subject: unknown, topic: string) {
       if (topic !== "domwindowopened") return;
@@ -197,8 +241,17 @@ export function watchEarlyLayout(
         }, REVEAL_MS);
         try {
           applyEarlyLayout(root, prefs);
+          if (isPrivate(win)) root.setAttribute(EARLY_PRIVATE_ATTR, "");
         } catch (error) {
           console.error("[Hune] early layout not set:", error);
+        }
+        if (!fetched) {
+          fetched = true;
+          try {
+            fetchFirstFrame(win as unknown as DrawingWindow);
+          } catch (error) {
+            console.error("[Hune] font and icons not fetched early:", error);
+          }
         }
         if (prefs.getBoolPref(STARTUP_FRAMES_PREF, false)) {
           recordStartupFrames(
@@ -255,12 +308,19 @@ export function syncNativeFill(
   }
 }
 
-/** Registers that sheet for every browser window, once, before the first one opens. */
+let firstPaint: unknown = null;
+
+/**
+ * Registers that sheet for every browser window, before the first one opens,
+ * and again in place of the last one when the mode changes: a window opened
+ * after that starts in the new mode's colour.
+ */
 export function registerFirstPaint(
   sss: {
     USER_SHEET: number;
     sheetRegistered(uri: unknown, type: number): boolean;
     loadAndRegisterSheet(uri: unknown, type: number): void;
+    unregisterSheet(uri: unknown, type: number): void;
   },
   newURI: (spec: string) => unknown,
   mode: unknown = "system",
@@ -268,9 +328,10 @@ export function registerFirstPaint(
   const uri = newURI(
     `data:text/css,${encodeURIComponent(firstPaintCss(mode))}`,
   );
-  if (!sss.sheetRegistered(uri, sss.USER_SHEET)) {
-    sss.loadAndRegisterSheet(uri, sss.USER_SHEET);
-  }
+  if (sss.sheetRegistered(uri, sss.USER_SHEET)) return;
+  if (firstPaint) sss.unregisterSheet(firstPaint, sss.USER_SHEET);
+  sss.loadAndRegisterSheet(uri, sss.USER_SHEET);
+  firstPaint = uri;
 }
 
 /** Narrowest default window (RC6, C4): the sidebar, a page and its gaps. */

@@ -22,6 +22,8 @@
   const root = document.documentElement;
   const prefs = Services.prefs;
   const t = globalThis.HuneI18n?.t ?? ((s) => s);
+  const tn = globalThis.HuneI18n?.tn ??
+    ((n, one, other) => (n === 1 ? one : other).replace("{n}", n));
 
   // --- theme (same rule as the other Hune pages) -------------------------
   const dark = matchMedia("(prefers-color-scheme: dark)");
@@ -1054,8 +1056,15 @@
             },
             {
               kind: "custom",
+              label: "Block ads and trackers",
+              hint: "Built into Hune. Stops requests to the ad and tracking servers of public lists, and hides the frames they leave. Ads in YouTube videos, and ads a site serves itself, can still show.",
+              render: renderBlocker,
+              keywords: "ads adblock blocker trackers easylist",
+            },
+            {
+              kind: "custom",
               label: "Block ads (uBlock Origin)",
-              hint: "On downloads it from addons.mozilla.org. Off lets ads through on every site.",
+              hint: "Also blocks ads in YouTube videos, and more on each page. On downloads it from addons.mozilla.org.",
               render: renderUblock,
               keywords: "ublock ads adblock blocker",
             },
@@ -1510,6 +1519,46 @@
   }
 
   // --- custom rows ------------------------------------------------------------
+  /** Hune's own blocker on or off (HuneBlocker.sys.mjs), and its lists. */
+  function renderBlocker(box) {
+    const sw = document.createElement("button");
+    sw.className = "toggle";
+    sw.setAttribute("role", "switch");
+    sw.setAttribute("aria-label", t("Block ads and trackers"));
+    const state = document.createElement("span");
+    state.className = "state";
+    box.append(state, sw);
+    const { HuneBlocker } = ChromeUtils.importESModule(
+      "resource://hune-modules/HuneBlocker.sys.mjs",
+    );
+    const refresh = () => {
+      const now = HuneBlocker.state();
+      const other = HuneBlocker.other();
+      sw.setAttribute("aria-checked", String(now !== "off"));
+      state.textContent = now === "loading"
+        ? t("Getting the lists…")
+        : now === "failed"
+        ? t("No lists yet, trying again")
+        : now === "aside"
+        ? other.privateToo
+          ? t("{name} does it now").replace("{name}", other.name)
+          : t("Private windows only")
+        : "";
+    };
+    sw.addEventListener("click", () =>
+      Services.prefs.setBoolPref(
+        "hune.blocker.enabled",
+        sw.getAttribute("aria-checked") !== "true",
+      ));
+    Services.obs.addObserver(refresh, "hune-blocker-changed");
+    Services.prefs.addObserver("hune.blocker.enabled", refresh);
+    addEventListener("unload", () => {
+      Services.obs.removeObserver(refresh, "hune-blocker-changed");
+      Services.prefs.removeObserver("hune.blocker.enabled", refresh);
+    });
+    refresh();
+  }
+
   /**
    * uBlock Origin on or off (HuneAdblock.sys.mjs): on installs it from
    * addons.mozilla.org when missing, off disables it.
@@ -1853,12 +1902,31 @@
     const list = document.createElement("ul");
     list.className = "backups";
     list.setAttribute("aria-label", t("Backup of tabs and spaces"));
-    box.append(auto, bar, list);
-
-    const when = new Intl.DateTimeFormat(globalThis.HuneI18n?.lang ?? "en", {
-      dateStyle: "medium",
-      timeStyle: "short",
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "btn sm backup-more";
+    more.textContent = t("Show more");
+    more.hidden = true;
+    let all = false;
+    more.addEventListener("click", () => {
+      all = true;
+      draw();
     });
+    box.append(auto, bar, list, more);
+
+    const lang = globalThis.HuneI18n?.lang ?? "en";
+    const clock = new Intl.DateTimeFormat(lang, { timeStyle: "short" });
+    const near = new Intl.RelativeTimeFormat(lang, { numeric: "auto" });
+    const far = new Intl.DateTimeFormat(lang, {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+    });
+    const dayName = (at) => {
+      const offset = core.dayOffset(at, Date.now());
+      const name = offset === 0 || offset === -1 ? near.format(offset, "day") : far.format(at);
+      return name.charAt(0).toLocaleUpperCase(lang) + name.slice(1);
+    };
     const KIND = {
       auto: "Automatic",
       manual: "Saved by you",
@@ -1873,16 +1941,15 @@
       status.textContent = t(ERRORS[error] ?? "That did not work. Try again.");
     };
     const counts = (b) => {
-      const tabs = b.tabCount === 1 ? t("1 tab") : t("{n} tabs").replace("{n}", b.tabCount);
-      const spaces = b.workspaceCount === 1
-        ? t("1 space")
-        : t("{n} spaces").replace("{n}", b.workspaceCount);
+      const tabs = tn(b.tabCount, "{n} tab", "{n} tabs");
+      const spaces = tn(b.workspaceCount, "{n} space", "{n} spaces");
       return `${tabs} · ${spaces}`;
     };
 
     async function draw() {
       const r = await api.list();
       list.replaceChildren();
+      more.hidden = true;
       if (!r.ok) {
         fail(r.error);
         return;
@@ -1894,59 +1961,69 @@
         list.append(li);
         return;
       }
-      for (const b of r.data) {
-        const li = document.createElement("li");
-        const text = document.createElement("span");
-        text.className = "backup-text";
-        const date = document.createElement("strong");
-        date.textContent = when.format(b.capturedAt);
-        const meta = document.createElement("span");
-        meta.className = "hint";
-        meta.textContent = `${t(KIND[b.kind])} · ${counts(b)}`;
-        text.append(date, meta);
-
-        const restore = document.createElement("button");
-        restore.className = "btn sm";
-        restore.textContent = t("Restore");
-        let armed = null;
-        restore.addEventListener("click", async () => {
-          if (!armed) {
-            restore.textContent = t("Click again to confirm");
-            status.textContent = t("Your open tabs are saved first, then replaced by this copy.");
-            armed = setTimeout(() => {
-              armed = null;
-              restore.textContent = t("Restore");
-            }, 5000);
-            return;
-          }
-          clearTimeout(armed);
-          armed = null;
-          restore.disabled = true;
-          const done = await api.restore(b.fileName);
-          restore.disabled = false;
-          restore.textContent = t("Restore");
-          if (!done.ok) return fail(done.error);
-          status.textContent = done.data.skipped
-            ? t("Restored. {n} tabs could not be reopened.").replace("{n}", done.data.skipped)
-            : t("Restored.");
-          draw();
-        });
-
-        const del = document.createElement("button");
-        del.className = "remove";
-        del.type = "button";
-        del.textContent = "×";
-        del.title = t("Delete");
-        del.setAttribute("aria-label", `${t("Delete")} ${date.textContent}`);
-        del.addEventListener("click", async () => {
-          const done = await api.remove(b.fileName);
-          if (!done.ok) return fail(done.error);
-          status.textContent = "";
-          draw();
-        });
-        li.append(text, restore, del);
-        list.append(li);
+      more.hidden = all || r.data.length <= core.BACKUP_ROWS;
+      const rows = all ? r.data.length : core.BACKUP_ROWS;
+      for (const day of core.backupDays(r.data, rows)) {
+        const head = document.createElement("li");
+        head.className = "backup-day";
+        head.textContent = dayName(day.at);
+        list.append(head);
+        for (const b of day.items) row(b, head.textContent);
       }
+    }
+
+    function row(b, day) {
+      const li = document.createElement("li");
+      const text = document.createElement("span");
+      text.className = "backup-text";
+      const date = document.createElement("strong");
+      date.textContent = clock.format(b.capturedAt);
+      const meta = document.createElement("span");
+      meta.className = "hint";
+      meta.textContent = `${t(KIND[b.kind])} · ${counts(b)}`;
+      text.append(date, meta);
+
+      const restore = document.createElement("button");
+      restore.className = "btn sm";
+      restore.textContent = t("Restore");
+      let armed = null;
+      restore.addEventListener("click", async () => {
+        if (!armed) {
+          restore.textContent = t("Click again to confirm");
+          status.textContent = t("Your open tabs are saved first, then replaced by this copy.");
+          armed = setTimeout(() => {
+            armed = null;
+            restore.textContent = t("Restore");
+          }, 5000);
+          return;
+        }
+        clearTimeout(armed);
+        armed = null;
+        restore.disabled = true;
+        const done = await api.restore(b.fileName);
+        restore.disabled = false;
+        restore.textContent = t("Restore");
+        if (!done.ok) return fail(done.error);
+        status.textContent = done.data.skipped
+          ? t("Restored. {n} tabs could not be reopened.").replace("{n}", done.data.skipped)
+          : t("Restored.");
+        draw();
+      });
+
+      const del = document.createElement("button");
+      del.className = "remove";
+      del.type = "button";
+      del.textContent = "×";
+      del.title = t("Delete");
+      del.setAttribute("aria-label", `${t("Delete")} ${day} ${date.textContent}`);
+      del.addEventListener("click", async () => {
+        const done = await api.remove(b.fileName);
+        if (!done.ok) return fail(done.error);
+        status.textContent = "";
+        draw();
+      });
+      li.append(text, restore, del);
+      list.append(li);
     }
 
     now.addEventListener("click", async () => {
@@ -2598,12 +2675,18 @@
       list.replaceChildren();
       let store = {};
       try {
-        store = JSON.parse(prefs.getStringPref(SPACES_STORE_PREF, "{}"));
+        store = JSON.parse(prefs.getStringPref(SPACES_STORE_PREF, "{}")) ?? {};
       } catch (_) { /* no spaces yet */ }
       const ids = Array.isArray(store.order) ? store.order : [];
+      // The store keeps its spaces as [id, space] pairs; broken ones are skipped.
+      const spaces = new Map(
+        (Array.isArray(store.data) ? store.data : []).filter((pair) =>
+          Array.isArray(pair) && typeof pair[1]?.name === "string"
+        ),
+      );
       const all = looks();
       ids.forEach((id, i) => {
-        const space = store.data?.[id];
+        const space = spaces.get(id);
         if (!space) return;
         const line = make("div", "space-line");
         const name = make("span", "space-name", space.name);

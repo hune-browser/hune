@@ -8,7 +8,7 @@
 //
 //   deno test -A hune/library_test.ts
 
-import { assertEquals, assertStringIncludes } from "@std/assert";
+import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import * as path from "@std/path";
 
 interface Core {
@@ -345,4 +345,35 @@ Deno.test("UX 06-1 : a removed history row comes back with every visit", () => {
     { date: d1, transition: 1 },
     { date: d2, transition: 5 },
   ]);
+});
+
+// Thomas does not like the small wave over an empty list: the sentence alone.
+// The gust line is for loading only.
+Deno.test("empty lists and pages draw no wave over their words", () => {
+  const read = (f: string) =>
+    Deno.readTextFileSync(new URL(f, import.meta.url));
+  for (
+    const page of [
+      "bookmarks",
+      "downloads",
+      "history",
+      "passwords",
+      "hune-test",
+    ]
+  ) {
+    const html = read(`./chrome/pages/${page}.html`);
+    assert(!html.includes('class="gust"'), `${page}.html`);
+  }
+  for (const css of ["pages/library", "pages/hune-test", "pages/base"]) {
+    assert(!read(`./chrome/${css}.css`).includes(".gust"), `${css}.css`);
+  }
+  const box = read("./chrome/theme/topbar.css").split(
+    "/* ------------------------------------------------------------ extensions panel */",
+  )[1].split(
+    "/* ------------------------------------------------------------",
+  )[0];
+  assert(
+    !box.includes("::before") && !box.includes("url("),
+    "extensions panel",
+  );
 });

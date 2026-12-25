@@ -181,6 +181,9 @@ Do not:
 - Move or restyle what already works.
 - Put bookmarks beside the address field: the row stays under it.
 - Draw heavy plates or lines.
+- Draw a wave anywhere but in a loading state: an icon stands alone, and an
+  empty list or page is its words alone, with no drawing above them
+  (`theme-errors`, `ux-pages`). The moving gust is for loading.
 - Turn on by default a layout change that hides something: a setting, off.
 - Stack navigation buttons or the address in the icons-only column.
 - Remove "Report a problem".

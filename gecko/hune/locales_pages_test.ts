@@ -179,6 +179,27 @@ Deno.test("#376 : the memory page's counts agree with their number", () => {
   assertEquals(tabs("ar", 2), "لسانان");
 });
 
+Deno.test("the backup list's tab and space counts agree with their number", () => {
+  const src = Deno.readTextFileSync(path.join(dir, "..", "settings.js"));
+  for (const word of ["tab", "space"]) {
+    assertEquals(
+      src.includes(`t("{n} ${word}s")`),
+      false,
+      `${word}s: not tn()`,
+    );
+    assertEquals(src.includes(`"{n} ${word}", "{n} ${word}s"`), true, word);
+  }
+  const spaces = (lang: string, n: number) =>
+    counter(lang)(n, "{n} space", "{n} spaces");
+  assertEquals(spaces("fr", 1), "1 espace");
+  assertEquals([1, 2, 5].map((n) => spaces("ru", n)), [
+    "1 пространство",
+    "2 пространства",
+    "5 пространств",
+  ]);
+  assertEquals(spaces("ar", 2), "مساحتان");
+});
+
 Deno.test("CA-02 : a mouse word in a settings shortcut is translated", () => {
   const settings = Deno.readTextFileSync(
     path.join(dir, "..", "settings.js"),

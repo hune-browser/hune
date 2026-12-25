@@ -64,7 +64,7 @@ return (async () => {
   const out = { theme: root.getAttribute("hune-theme"), mode: root.getAttribute("privatebrowsingmode"), frame, surfaces: [], missing: [], notes: [] };
   const add = (name, el, opts = {}) => {
     if (!el) { out.missing.push(name); return; }
-    const view = el.ownerGlobal ?? w;
+    const view = el.documentGlobal ?? w;
     const cs = view.getComputedStyle(el);
     out.surfaces.push({ name,
       bg: clear(cs.backgroundColor) ? "" : over(cs.backgroundColor, opts.under),

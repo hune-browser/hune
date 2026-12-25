@@ -730,6 +730,64 @@ export function zoomPillFaults(x: PillRead, want: string, ink: Ink): string[] {
 const ZOOM_PAGE =
   "data:text/html,<title>Zoom</title><body style='margin:0;height:3000px;width:3000px;font:20px sans-serif'><p>zoom</p>";
 
+/**
+ * Why a window did not zoom, read once when it fails: seen on CI in 2 of
+ * 126 windows of #358, where Ctrl+L did not reach the field either, and
+ * never explained. Says whether the input stops at the window (a dialog, an
+ * element over the page), on its way to the page, or in Hune's zoom.
+ */
+async function inputEvidence(m: M): Promise<unknown> {
+  try {
+    await m.setContext("chrome");
+    const chrome = await run<Record<string, unknown>>(
+      m,
+      `return (async () => {
+       const b = gBrowser.selectedBrowser, r = b.getBoundingClientRect();
+       const hit = document.elementFromPoint(r.left + 300, r.top + 200);
+       window.__huneQaWheel = 0;
+       window.addEventListener("wheel", () => window.__huneQaWheel++, true);
+       const actor = (() => {
+         try { return b.browsingContext.currentWindowGlobal.getActor("HuneZoom"); }
+         catch (e) { return String(e); }
+       })();
+       const state = typeof actor === "string" ? actor : await Promise.race([
+         actor.sendQuery("HuneZoom:State").catch(String),
+         new Promise((ok) => setTimeout(ok, 2000, "no answer")),
+       ]);
+       return {
+         uri: b.currentURI.spec.slice(0, 40), pid: b.browsingContext.currentWindowGlobal?.osPid,
+         hit: hit === b ? "the page" : hit?.id || hit?.localName,
+         activeWindow: Services.focus.activeWindow === window,
+         focused: document.activeElement?.id || document.activeElement?.localName,
+         dialog: !!window.gDialogBox?.isOpen,
+         inert: [...document.querySelectorAll("[inert]")].map((e) => e.id || e.localName),
+         windows: [...Services.wm.getEnumerator(null)].map((w) => w.location.href),
+         state,
+       };
+       })();`,
+    );
+    await m.setContext("content");
+    await m.executeScript(
+      `window.__huneQaWheel = 0; addEventListener("wheel", () => window.__huneQaWheel++, true);`,
+    );
+    await m.setContext("chrome");
+    await notches(m, 1, 1);
+    const chromeAfter = await run(
+      m,
+      `return { wheel: window.__huneQaWheel, zoom: ZoomManager.zoom };`,
+    );
+    await m.setContext("content");
+    const page = await m.executeScript(
+      `return { wheel: window.__huneQaWheel, hidden: document.hidden };`,
+    );
+    return { ...chrome, afterOneMoreNotch: { window: chromeAfter, page } };
+  } catch (e) {
+    return String(e).slice(0, 300);
+  } finally {
+    await m.setContext("chrome");
+  }
+}
+
 /** `n` real Ctrl+wheel notches over the page, out (1) or in (-1). */
 async function notches(m: M, dir: number, n: number) {
   for (let i = 0; i < n; i++) {
@@ -884,6 +942,13 @@ export async function checkZoomPillShown(
             );
             await m.setContext("chrome");
             d[`${theme}, ${layout.name}, zoom after ${want}`] = { z, vv };
+            if (z === 1) {
+              const key = `${theme}, ${layout.name}, ${want}`;
+              bad(
+                `${key}: Ctrl+wheel did not zoom the page`,
+                await inputEvidence(m),
+              );
+            }
             await look(want, want, false);
             await look(want, want, true);
           }

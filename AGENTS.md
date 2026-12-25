@@ -12,7 +12,7 @@ Code, comments, commits and documentation are in English.
 
 ## Status
 
-Hune 1.0.4 is the current release (2026-12-23; 1.0.0 was 2026-12-12), unsigned: GitHub release `v1.0.4` and
+Hune 1.0.5 is the current release (2026-12-25; 1.0.0 was 2026-12-12), unsigned: GitHub release `v1.0.5` and
 the update server at `dl.hunebrowser.app`. `main` is the default branch and
 holds everything; the `gecko` branch stays a few days, then goes. `gecko/`
 holds Floorp v12.21.6 plus Hune's layer, packaged on Floorp's prebuilt Firefox
@@ -116,8 +116,7 @@ pictures) and `design/refonte/` the screen mock-ups.
 - **Shape:** soft rounding (12 / 16 / 24 / 28 px), subtle blur and gradients.
 - **Logo:** two mirrored flowing strokes next to the "Hune" wordmark
   (`design/brand/logo*.svg`). Check it at 16 and 32 px.
-- **Motif:** the gust line, used for loading, new tabs and empty states.
-  No mascot.
+- **Motif:** the gust line, used for loading only. No mascot.
 - **Day and night are equal:** every screen is designed in both.
 - **Original work only:** never reuse another product's assets, icons or
   wallpapers.
@@ -163,7 +162,7 @@ a pull request (human or agent) sets them before anything else:
   view <n> --json labels,milestone`). If it has no issue, set a type label
   (`bug`, `enhancement`, `documentation`), one `area:*`, a priority (`p1` for
   the next release, `p2` after, `p3` later) and a milestone.
-- Milestones (`gh api repos/hune-browser/hune/milestones`): the next patch milestone (`v1.0.5`) for a
+- Milestones (`gh api repos/hune-browser/hune/milestones`): the next patch milestone (`v1.0.6`) for a
   patch that changes nothing a user must be told about (no approval click to
   release), `v1.1` for a feature or a platform, `v1.0 announcement` for the
   launch only.

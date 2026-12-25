@@ -195,6 +195,16 @@ globalThis.HuneLocales.pt = {
   "Add to Split View": "Adicionar à visualização dividida",
   "Asleep": "Em repouso",
   "Block ads (uBlock Origin)": "Bloquear anúncios (uBlock Origin)",
+  "Block ads and trackers": "Bloquear anúncios e rastreadores",
+  "Built into Hune. Stops requests to the ad and tracking servers of public lists, and hides the frames they leave. Ads in YouTube videos, and ads a site serves itself, can still show.": "Integrado ao Hune. Interrompe os pedidos aos servidores de anúncios e de rastreamento das listas públicas e oculta os quadros que eles deixam. Anúncios em vídeos do YouTube, e os que um site serve por conta própria, ainda podem aparecer.",
+  "Also blocks ads in YouTube videos, and more on each page. On downloads it from addons.mozilla.org.": "Também bloqueia anúncios em vídeos do YouTube, e mais em cada página. Ao ativar, é baixado de addons.mozilla.org.",
+  "Getting the lists…": "Obtendo as listas…",
+  "No lists yet, trying again": "Ainda sem listas, tentando de novo",
+  "{name} does it now": "O {name} cuida disso agora",
+  "Private windows only": "Só nas janelas privadas",
+  "Built into Hune. Ads in YouTube videos can still show.": "Integrado ao Hune. Anúncios em vídeos do YouTube ainda podem aparecer.",
+  "Add uBlock Origin": "Adicionar o uBlock Origin",
+  "A free extension that also blocks ads in YouTube videos. It comes from the official catalogue, and you can remove it in Extensions.": "Uma extensão gratuita que também bloqueia anúncios em vídeos do YouTube. Vem do catálogo oficial e pode ser removida em Extensões.",
   "Bookmark Link…": "Adicionar link aos favoritos…",
   "Bookmark Tab": "Adicionar aba aos favoritos",
   "Built in": "Integrado",
@@ -468,8 +478,6 @@ globalThis.HuneLocales.pt = {
     "Instalando…",
   "Could not install. Check the connection and try again.":
     "Não foi possível instalar. Verifique a conexão e tente de novo.",
-  "On downloads it from addons.mozilla.org. Off lets ads through on every site.":
-    "Ativado, é baixado de addons.mozilla.org. Desativado, deixa passar anúncios em todos os sites.",
   "uBlock Origin is turned on or off in Privacy & security.":
     "O uBlock Origin é ativado ou desativado em Privacidade e segurança.",
 
@@ -517,9 +525,8 @@ globalThis.HuneLocales.pt = {
   "Your open tabs are saved first, then replaced by this copy.":
     "Suas abas abertas são salvas primeiro e depois substituídas por esta cópia.",
   "No backup yet.": "Nenhum backup ainda.",
-  "1 tab": "1 aba",
   "{n} tabs": "{n} abas",
-  "1 space": "1 espaço",
+  "{n} space": "{n} espaço",
   "{n} spaces": "{n} espaços",
   "Not available in a private window.": "Não disponível em uma janela privativa.",
   "Another backup is running. Try again in a moment.":
@@ -553,7 +560,6 @@ globalThis.HuneLocales.pt = {
   ", on this computer. Hune sends them nowhere.": ", neste computador. O Hune não as envia para lugar nenhum.",
   "1 extension": "1 extensão",
   "1 saved password": "1 senha guardada",
-  "A free extension, installed from the official catalogue. It will show in Extensions, and you can remove it.": "Uma extensão gratuita, instalada do catálogo oficial. Aparece em Extensões e pode ser removida.",
   "A playing video continues in a small window above the pages. Off: changing tab leaves the video alone.": "Um vídeo em reprodução continua numa pequena janela sobre as páginas. Desligado: mudar de aba deixa o vídeo como está.",
   "A sleeping tab keeps its place and gives back almost all of its memory.": "Um separador em repouso mantém o seu lugar e liberta quase toda a memória.",
   "About Hune": "Sobre o Hune",
@@ -583,7 +589,6 @@ globalThis.HuneLocales.pt = {
   "Autoscroll (middle click)": "Deslocamento automático (clique do meio)",
   "B": "B",
   "Background": "Fundo",
-  "Block ads with uBlock Origin": "Bloquear anúncios com o uBlock Origin",
   "Block pop-up windows": "Bloquear janelas pop-up",
   "Blocked: parental controls do not allow this download": "Bloqueado: o controlo parental não permite este transferência",
   "Blocked: this file is known to be dangerous": "Bloqueado: este ficheiro é conhecido por ser perigoso",
