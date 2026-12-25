@@ -120,7 +120,7 @@
 //   pages-glow  no radial gradient (glow, stars) behind Hune's pages, day
 //               and night (v0.9 CA-60).
 //   ux-pages    the library pages (UX 06): history, downloads and bookmarks
-//               draw the gust line and one sentence when empty (bookmarks
+//               show one sentence alone when empty (bookmarks
 //               also offer the import); a history row and a bookmark folder
 //               go without a question, the note holds Undo, and Undo brings
 //               them back whole.

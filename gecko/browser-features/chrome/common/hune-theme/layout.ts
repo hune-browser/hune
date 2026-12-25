@@ -182,11 +182,11 @@ const AD_BLOCKERS = [
 
 /**
  * The extensions panel with no extension: Firefox's illustration and its
- * invitation to recommendations give way to Hune's words (the gust line is
- * drawn by hune.css). Firefox sets its Fluent ids in its own ViewShowing
- * handler, after this one, and Fluent writes its text later still: the
- * box is watched and Hune's words written back each time (#57, P5's
- * report: Firefox's text showed). Returns the function that stops it.
+ * invitation to recommendations give way to Hune's words. Firefox sets its
+ * Fluent ids in its own ViewShowing handler, after this one, and Fluent
+ * writes its text later still: the box is watched and Hune's words written
+ * back each time (#57, P5's report: Firefox's text showed). Returns the
+ * function that stops it.
  */
 export function extensionsEmptyState(doc: Document): () => void {
   // Ads are named only with a blocker installed and on (#404).

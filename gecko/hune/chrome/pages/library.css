@@ -37,10 +37,8 @@ html.ui body.hp-page {
 .hp-page .detail[hidden],
 .hp-page .list[hidden] { display: none; }
 
-/* An empty list: the gust line, one sentence, and the one action that helps. */
+/* An empty list: one sentence and the one action that helps. */
 .hp-page .empty { margin: var(--s-6) 0; text-align: center; color: var(--muted); }
-.hp-page .empty .gust { display: block; margin: 0 auto var(--s-2); width: 96px; height: 20px; }
-.hp-page .empty .gust path { stroke: var(--dusk); stroke-width: 1.5; fill: none; stroke-linecap: round; opacity: .8; }
 .hp-page .empty-note { margin: 0; color: var(--text); font-weight: 500; }
 .hp-page .empty-help { margin: var(--s-1) 0 0; }
 .hp-page .empty .btn { margin-top: var(--s-3); }
