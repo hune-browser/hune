@@ -972,9 +972,62 @@ export const RUNTIME_FIXES = [
     from: `"${page}": "chrome://branding/content/icon32.png"`,
     to: `"${page}": "chrome://hune-pages/content/favicon.svg"`,
   })),
+  {
+    // Called with the first window, it waits for the region before it does
+    // anything. Hune never asks for it (browser.region.network.url is empty):
+    // the wait had no end, and kept that window in memory once closed (#425).
+    // The caller no longer waits; what runs once a region is known is the same.
+    file: path.join(
+      "moz-src",
+      "toolkit",
+      "components",
+      "doh",
+      "DoHController.sys.mjs",
+    ),
+    from:
+      "  async init() {\n    await lazy.DoHConfigController.initComplete;\n",
+    to:
+      "  init() {\n    this._start();\n  },\n\n  async _start() {\n    await lazy.DoHConfigController.initComplete;\n",
+    required: true,
+  },
+  {
+    // reset() stops and starts again, and init() above no longer says when
+    // the start is done: two resets close together would overlap.
+    file: path.join(
+      "moz-src",
+      "toolkit",
+      "components",
+      "doh",
+      "DoHController.sys.mjs",
+    ),
+    from: "      await this._uninit();\n      await this.init();\n",
+    to: "      await this._uninit();\n      await this._start();\n",
+    required: true,
+  },
+  {
+    // A window closes: the extensions' tab tracker forgets its tabs, but a tab
+    // no extension ever asked about has no number, and giving it one throws in
+    // a closed window. The loop stopped there and kept every tab after it, and
+    // the window with them (#425).
+    file: path.join(
+      "browser",
+      "chrome",
+      "browser",
+      "content",
+      "browser",
+      "parent",
+      "ext-browser.js",
+    ),
+    from:
+      "      if (!this.adoptedTabs.has(nativeTab)) {\n        this.emitRemoved(nativeTab, true);\n",
+    to:
+      "      if (!this.adoptedTabs.has(nativeTab) && this._tabs.has(nativeTab)) {\n        this.emitRemoved(nativeTab, true);\n",
+    required: true,
+  },
 ];
 
-function applyRuntimeFixes(binDir: string, options: ApplyOptions): void {
+/** A required fix that no longer applies stops the package: its fault would come back unseen. */
+export function applyRuntimeFixes(binDir: string, options: ApplyOptions): void {
   const log = options.log ?? console.log;
   for (const fix of RUNTIME_FIXES) {
     const file = path.join(binDir, fix.file);
@@ -983,6 +1036,9 @@ function applyRuntimeFixes(binDir: string, options: ApplyOptions): void {
       Deno.writeTextFileSync(file, text.replace(fix.from, fix.to));
       log(`[hune] runtime fix: ${fix.file}`);
     } else if (!text.includes(fix.to)) {
+      if ("required" in fix) {
+        throw new Error(`runtime fix: text not found in ${fix.file}`);
+      }
       log(`[hune] runtime fix skipped, text not found: ${fix.file}`);
     }
   }

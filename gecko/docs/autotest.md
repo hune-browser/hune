@@ -176,6 +176,13 @@ GC, CC, caches dropped), then measured. More than 25 % and more than
 run". To find what holds it, replay the seed and save about:memory reports
 at both points.
 
+Closed windows and Marionette. While its session is open, Marionette keeps
+every closed window (8 MB each): its `WindowManager` maps each tab's context
+to its window. Firefox's own new tab page does the same without Marionette.
+So the monkey stops that tracking, and the `closed-windows` check ends the
+connection first and measures from inside the browser (#425). Do the same in
+any measure that closes windows.
+
 ## Results and comparing runs
 
 Each run is a folder named by its start time (`20261208-010203Z`) holding
