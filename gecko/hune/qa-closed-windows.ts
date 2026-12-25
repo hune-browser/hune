@@ -123,7 +123,8 @@ export async function checkClosedWindows(
        const box = new G.Cu.Sandbox(G.Services.scriptSecurityManager.getSystemPrincipal());
        for (const n of ["Services", "Cc", "Ci", "Cu", "IOUtils"]) box[n] = G[n];
        Object.assign(box, { OUT: out, PAGES: Cu.cloneInto(pages, box), ROUNDS: rounds });
-       Cu.evalInSandbox(code, box);
+       // Gecko refuses a system script whose file is not one of its own.
+       Cu.evalInSandbox(code, box, null, "chrome://hune/content/qa-closed-windows.js", 1);
        return true;`,
       [SCRIPT, file, PAGES, ROUNDS],
     );
