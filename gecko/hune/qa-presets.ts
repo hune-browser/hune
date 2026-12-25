@@ -228,6 +228,7 @@ export const ALL_CHECKS = [
   "zoom-pan-select",
   "rc17-spacing",
   "urlbar-typed",
+  "urlbar-icons",
   "urlbar-rest",
   "backup-thin",
   "fullscreen-keys",

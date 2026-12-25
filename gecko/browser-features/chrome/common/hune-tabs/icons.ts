@@ -54,6 +54,19 @@ export function darkIcon(data: ArrayLike<number>): boolean {
   return l !== null && l < DARK_ICON && iconLightShare(data) < LIGHT_SHARE;
 }
 
+/** Above this, an icon is too light for the day lists. */
+export const LIGHT_ICON = 0.8;
+
+/**
+ * True when RGBA data is too light for a day surface and has next to no
+ * darker pixels to read it by.
+ */
+export function lightIcon(data: ArrayLike<number>): boolean {
+  const l = iconLightness(data);
+  return l !== null && l > LIGHT_ICON &&
+    iconLightShare(data) > 1 - LIGHT_SHARE;
+}
+
 const ATTR = "hune-dark-icon";
 
 type Tab = XULElement & { image?: string };
