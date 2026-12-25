@@ -151,6 +151,7 @@ const STEPS: [string, string[]][] = [
     "hune/devurls_test.ts",
   ]],
   ["autotest tests", ["test", "-A", "hune/autotest_test.ts"]],
+  ["deep sweep tests", ["test", "-A", "hune/sweep_test.ts"]],
   ["code map tests", ["test", "-A", "hune/codemap_test.ts"]],
   ["affected QA tests", ["test", "-A", "hune/qa-affected_test.ts"]],
   ["health gate tests", ["test", "-A", "hune/health-gate_test.ts"]],
