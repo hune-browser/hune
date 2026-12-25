@@ -26,7 +26,10 @@ function serve(): { port: number; refused(): number; close(): void } {
   const listener = Deno.listen({ hostname: "127.0.0.1", port: 0 });
   const port = (listener.addr as Deno.NetAddr).port;
   const page = `<!doctype html><title>start</title><a id="link" target="_blank"
-    href="https://127.0.0.1:${port}/">Open the site</a>`;
+    href="https://127.0.0.1:${port}/">Open the site</a><a id="framed"
+    target="_blank" href="/framed">Open a page with a frame</a>`;
+  const framed = `<!doctype html><title>framed</title><iframe width="800"
+    height="600" src="https://127.0.0.1:${port}/"></iframe>`;
   const answer = async (conn: Deno.Conn) => {
     const buffer = new Uint8Array(4096);
     const read = await conn.read(buffer);
@@ -34,9 +37,11 @@ function serve(): { port: number; refused(): number; close(): void } {
       refused++;
       await conn.write(new Uint8Array([0x15, 3, 3, 0, 2, 2, 0x28]));
     } else if (read) {
+      const request = new TextDecoder().decode(buffer.subarray(0, read));
+      const body = request.startsWith("GET /framed ") ? framed : page;
       await conn.write(new TextEncoder().encode(
         "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n" +
-          `Content-Length: ${page.length}\r\nConnection: close\r\n\r\n${page}`,
+          `Content-Length: ${body.length}\r\nConnection: close\r\n\r\n${body}`,
       ));
     }
     conn.close();
@@ -62,10 +67,13 @@ const MEASURE = `
   const buttons = [...back.parentElement.children]
     .filter((b) => b.getBoundingClientRect().width)
     .map(box).sort((a, b) => a.x - b.x);
+  const focused = root.activeElement;
   return {
+    focus: focused?.id ?? "",
+    ring: !!focused?.shadowRoot?.activeElement?.matches(":focus-visible"),
     title: box(root.querySelector("h1")).x,
     note: root.querySelector("#hune-no-way-on")?.textContent ?? "",
-    retry: !!root.querySelector("#tryAgainButton")?.getBoundingClientRect().width,
+    retry: !!root.querySelector("#hune-retry")?.getBoundingClientRect().width,
     buttons,
   };`;
 
@@ -83,6 +91,8 @@ const LABEL = `
     below: round(b.bottom - Math.max(i.bottom, t.bottom)) };`;
 
 interface Measure {
+  focus: string;
+  ring: boolean;
   title: number;
   note: string;
   retry: boolean;
@@ -118,12 +128,14 @@ async function onErrorPage(m: MarionetteClient): Promise<Measure | null> {
     handle: handles.includes(id) ? id : handles[handles.length - 1],
   });
   await m.setContext("content");
-  const measure = await poll(
+  await poll(
     () => m.executeScript(MEASURE) as Promise<Measure | null>,
     Boolean,
     15,
   );
+  // The focus comes after the card.
   await sleep(600);
+  const measure = await m.executeScript(MEASURE) as Measure | null;
   await m.setContext("chrome");
   return measure;
 }
@@ -156,6 +168,167 @@ async function oneTab(m: MarionetteClient, url: string): Promise<void> {
     "for (const o of [...gBrowser.tabs]) if (o !== gBrowser.selectedTab) gBrowser.removeTab(o);",
   );
   await sleep(1500);
+}
+
+/** A new tab opened by a link of the start page. */
+async function fromLink(
+  m: MarionetteClient,
+  site: string,
+  id: string,
+): Promise<void> {
+  await oneTab(m, site);
+  await m.setContext("content");
+  const link = await m.send("WebDriver:FindElement", {
+    using: "css selector",
+    value: id,
+  });
+  await m.send("WebDriver:ElementClick", {
+    id: Object.values(link.value as Record<string, string>)[0],
+  });
+  await sleep(1500);
+  await m.setContext("chrome");
+}
+
+const chrome = async (m: MarionetteClient, script: string) => {
+  await m.setContext("chrome");
+  const result = await m.executeScript(script);
+  await sleep(1500);
+  return result;
+};
+
+/**
+ * The tabs "Go back" must not close, the HTTPS-only page's own way on, and
+ * no sentence with TLS settings of the user's own.
+ */
+async function checkKept(
+  bin: string,
+  d: Record<string, unknown>,
+  fail: (title: string, evidence: string) => void,
+  server: { port: number },
+  site: string,
+): Promise<void> {
+  const rows: Record<string, unknown> = {};
+  d.kept = rows;
+  const base = {
+    "browser.aboutwelcome.enabled": false,
+    "hune.onboarding.done": true,
+  };
+  let s: Session = await start(bin, { prefs: base });
+  try {
+    const keeps = async (name: string) => {
+      rows[name] = await goBack(s.m);
+      if (!String(rows[name]).startsWith("2 ")) {
+        fail(`Go back closed ${name}`, String(rows[name]));
+      }
+    };
+    const prepared: [string, string][] = [
+      ["a pinned tab", "gBrowser.pinTab(gBrowser.selectedTab);"],
+      [
+        "a tab with typed text",
+        "gBrowser.selectedBrowser.userTypedValue = 'x';",
+      ],
+    ];
+    for (const [name, script] of prepared) {
+      await fromLink(s.m, site, "#link");
+      await onErrorPage(s.m);
+      await chrome(s.m, script);
+      await keeps(name);
+    }
+
+    await fromLink(s.m, site, "#link");
+    await onErrorPage(s.m);
+    await chrome(
+      s.m,
+      "gBrowser.selectedBrowser.fixupAndLoadURIString(" +
+        JSON.stringify(site) +
+        ", { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });",
+    );
+    await chrome(s.m, "gBrowser.selectedBrowser.goBack();");
+    await onErrorPage(s.m);
+    await keeps("a tab with forward history");
+
+    await fromLink(s.m, site, "#framed");
+    await sleep(2000);
+    const handles: string[] = await s.m.send("WebDriver:GetWindowHandles");
+    await s.m.send("WebDriver:SwitchToWindow", {
+      handle: handles[handles.length - 1],
+    });
+    await s.m.setContext("content");
+    const frame = await s.m.send("WebDriver:FindElement", {
+      using: "css selector",
+      value: "iframe",
+    });
+    await s.m.send("WebDriver:SwitchToFrame", {
+      element: Object.values(frame.value as Record<string, string>)[0],
+    });
+    await poll(
+      () => s.m.executeScript(MEASURE) as Promise<Measure | null>,
+      Boolean,
+      15,
+    );
+    await keeps("the tab of a framed error");
+  } finally {
+    await quit(s);
+  }
+
+  // A TLS setting of the user's own can be why nothing matches: "only the
+  // site can fix it" would not be true, so the sentence stays away.
+  s = await start(bin, {
+    prefs: {
+      ...base,
+      "security.ssl3.ecdhe_ecdsa_aes_128_gcm_sha256": false,
+    },
+  });
+  try {
+    await oneTab(s.m, `https://127.0.0.1:${server.port}/`);
+    const page = await onErrorPage(s.m);
+    rows.reset = page;
+    if (!page || page.note || !page.retry) {
+      fail(
+        "the sentence with TLS settings of the user's own",
+        `sentence "${page?.note}", Try again ${page?.retry}`,
+      );
+    }
+  } finally {
+    await quit(s);
+  }
+
+  // HTTPS-only mode (on by default) upgraded the address: Firefox's page
+  // offers the unencrypted one, with its warning.
+  s = await start(bin, {
+    // Not the loopback address: that one is never upgraded.
+    prefs: { ...base, "network.dns.localDomains": "secure.test" },
+  });
+  try {
+    await openTab(s.m, site.replace("127.0.0.1", "secure.test")).catch(
+      () => {},
+    );
+    await chrome(s.m, "return 0;");
+    const handles: string[] = await s.m.send("WebDriver:GetWindowHandles");
+    await s.m.send("WebDriver:SwitchToWindow", {
+      handle: handles[handles.length - 1],
+    });
+    await s.m.setContext("content");
+    const offer = await poll(
+      () =>
+        s.m.executeScript(
+          "const b = document.getElementById('openInsecure'); return b && " +
+            "b.getBoundingClientRect().width ? { button: b.textContent || " +
+            "b.label, page: document.body.innerText.slice(0, 300) } : null;",
+        ) as Promise<{ page: string } | null>,
+      Boolean,
+      15,
+    );
+    rows.httpsOnly = offer;
+    if (!offer) {
+      fail(
+        "HTTPS-only mode's page offers no unencrypted address",
+        String(await s.m.executeScript("return document.documentURI;")),
+      );
+    }
+  } finally {
+    await quit(s);
+  }
 }
 
 export async function checkSecureFailed(
@@ -219,6 +392,12 @@ export async function checkSecureFailed(
               `sentence "${page.note}", Try again ${page.retry}`,
             );
           }
+          if (page.focus !== "returnButton" || page.ring) {
+            fail(
+              `the page does not open on "Go back", ringless (${name})`,
+              `focus "${page.focus}", ring ${page.ring}`,
+            );
+          }
           const [first, ...others] = page.buttons;
           if (Math.abs(first.x - page.title) > 2) {
             fail(
@@ -228,9 +407,9 @@ export async function checkSecureFailed(
           }
           let right = first.x + first.w;
           for (const b of others) {
-            if (b.y === first.y && b.x - right > 9) {
+            if (b.y === first.y && (b.x - right < 10 || b.x - right > 12)) {
               fail(
-                `buttons too far apart (${name})`,
+                `buttons not 10 to 12 px apart (${name})`,
                 `${b.x - right} px between them`,
               );
             }
@@ -238,7 +417,8 @@ export async function checkSecureFailed(
           }
           if (
             !label || label.before < 9 ||
-            Math.abs(label.after - label.before) > 1
+            Math.abs(label.after - label.before) > 1 ||
+            label.above < 4 || Math.abs(label.above - label.below) > 1
           ) {
             fail(
               `"${label?.text}" is tight in its box (${name})`,
@@ -250,7 +430,7 @@ export async function checkSecureFailed(
           await s.m.setContext("content");
           await s.m.executeScript(
             "document.querySelector('net-error-card').shadowRoot" +
-              ".querySelector('#tryAgainButton')?.click();",
+              ".querySelector('#hune-retry')?.click();",
           );
           await s.m.setContext("chrome");
           await sleep(1500);
@@ -288,6 +468,7 @@ export async function checkSecureFailed(
         }
       }
     }
+    await checkKept(bin, d, fail, server, site);
   } finally {
     server.close();
   }

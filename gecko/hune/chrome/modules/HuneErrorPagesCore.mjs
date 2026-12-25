@@ -10,20 +10,23 @@
  */
 export const NO_WAY_ON = new Set([
   "SSL_ERROR_NO_CYPHER_OVERLAP",
-  "SSL_ERROR_NO_CIPHERS_SUPPORTED",
   "SSL_ERROR_UNSUPPORTED_VERSION",
   "SSL_ERROR_PROTOCOL_VERSION_ALERT",
-  "SSL_ERROR_SSL_DISABLED",
 ]);
 
 /**
- * Where "Go back" leads from an error page: the page before; with none, the
- * tab that opened this one (this one closes); else a New Tab.
+ * Where "Go back" leads from an error page: Firefox's way, except that a tab
+ * another one opened, with nothing of its own to lose, closes and shows that
+ * one. Never for an error inside a frame, a pinned tab, a tab whose history
+ * holds another entry or one with text typed in its address.
+ *
+ * @param {{ canGoBack: boolean, opener: boolean, frame: boolean,
+ *   pinned: boolean, entries: number, typed: boolean }} tab
  */
-/** @param {{ canGoBack: boolean, opener?: boolean }} tab */
-export function wayBack({ canGoBack, opener }) {
-  if (canGoBack) return "back";
-  return opener ? "close" : "newtab";
+export function wayBack(tab) {
+  const keep = tab.canGoBack || !tab.opener || tab.frame || tab.pinned ||
+    tab.entries > 1 || tab.typed;
+  return keep ? "firefox" : "close";
 }
 
 const SENTENCE = {

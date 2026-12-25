@@ -223,7 +223,7 @@
  * about:tabcrashed), design/refonte/09-error.html and the error-page mockup
  * of lot 13. Firefox draws an illustration beside the text (a background on
  * #errorPageContainer, an icon on .title); here the page is one calm
- * 520 px column at 22 % of the height, under the gust line in dusk (violet
+ * 520 px column at 22 % of the height, under an icon in dusk (violet
  * at night), with the colours of pages.css (light-dark(), so day and night
  * follow the theme) and the buttons under the text, on the left. The newer
  * pages draw it in net-error-card's shadow tree, which a user sheet
@@ -302,45 +302,32 @@
 
     #text-container { margin: 0 !important; width: 100% !important; }
 
-    /* The gust line, Hune's motif, in dusk by day and violet at night. */
-    #errorPageContainer::before, .felt-privacy-container::before,
-    body > #main.container::before {
-      content: "";
-      display: block;
-      width: 120px;
-      height: 24px;
-      margin-bottom: 24px;
-      background: var(--link-color) !important;
-      /* A chrome: file: the pages' policy (default-src chrome:) refuses data:. */
-      mask: url("chrome://hune/content/gust.svg") center / contain no-repeat;
-    }
-
-    /* One icon per kind of error, Hune's own line drawings with the gust
-       under them (hune/chrome/theme/errors/): the lines in the text's
-       colour, the gust in dusk (violet at night), through SVG context
-       properties. Firefox's illustration tells the kind: no-connection
-       (the server or the network cannot be reached), security-error (a
-       certificate, a refused secure connection, and every error Firefox
-       gives no illustration of its own, a refused port for one:
-       net-error-card.mjs falls back to it); the crashed tab has its own.
-       The network error pages replace their body with net-error-card:
-       .felt-privacy-container and its image are inside its shadow tree,
-       and these selectors match them there (this sheet's rules reach
-       shadow trees; theme-errors reads the element through shadowRoot).
-       body > #main.container is the crashed tab's page
+    /* One icon per kind of error, Hune's own line drawings alone
+       (hune/chrome/theme/errors/), in the text's colour through SVG context
+       properties, its left edge on the text's (design rule 12). Firefox's
+       illustration tells the kind: no-connection (the server or the network
+       cannot be reached), security-error (a certificate, a refused secure
+       connection, and every error Firefox gives no illustration of its own,
+       a refused port for one: net-error-card.mjs falls back to it); the
+       crashed tab has its own. The network error pages replace their body
+       with net-error-card: .felt-privacy-container and its image are inside
+       its shadow tree, and these selectors match them there (this sheet's
+       rules reach shadow trees; theme-errors reads the element through
+       shadowRoot). body > #main.container is the crashed tab's page
        (aboutTabCrashed.xhtml); its icon is in a block of its own, below.
-       Pages without an illustration keep the gust line alone. */
+       Pages without an illustration have no icon. */
     .felt-privacy-container:has(> .img-container img.no-connection)::before,
     .felt-privacy-container:has(> .img-container img[src*="security-error"])::before,
     body > #main.container::before {
-      width: 64px;
-      height: 64px;
+      content: "";
+      display: block;
+      width: 48px;
+      height: 48px;
       margin-bottom: 20px;
-      mask: none !important;
-      background: center / contain no-repeat !important;
-      -moz-context-properties: fill, stroke;
+      background: left center / contain no-repeat !important;
+      -moz-context-properties: stroke, fill;
       fill: var(--text-color);
-      stroke: var(--link-color);
+      stroke: var(--text-color);
     }
     .felt-privacy-container:has(> .img-container img.no-connection)::before {
       background-image: url("chrome://hune/content/errors/offline.svg") !important;
@@ -394,9 +381,14 @@
       display: flex !important;
       flex-wrap: wrap;
       justify-content: flex-start !important;
-      gap: 8px;
+      gap: 12px;
       margin: 24px 0 0 !important;
       padding: 0 !important;
+    }
+
+    /* #432: 12 px, so a focus ring never touches the next button. */
+    moz-button-group > moz-button:not(:first-child) {
+      margin-inline-start: 12px !important;
     }
 
     button {

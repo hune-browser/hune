@@ -10,10 +10,29 @@ import {
   wayBack,
 } from "./chrome/modules/HuneErrorPagesCore.mjs";
 
-Deno.test("Go back: the page before, else the opener, else a New Tab", () => {
-  assertEquals(wayBack({ canGoBack: true, opener: true }), "back");
-  assertEquals(wayBack({ canGoBack: false, opener: true }), "close");
-  assertEquals(wayBack({ canGoBack: false, opener: undefined }), "newtab");
+const linked = {
+  canGoBack: false,
+  opener: true,
+  frame: false,
+  pinned: false,
+  entries: 1,
+  typed: false,
+};
+
+Deno.test("Go back closes only a linked tab with nothing to lose", () => {
+  assertEquals(wayBack(linked), "close");
+  for (
+    const [name, change] of Object.entries({
+      "a page before": { canGoBack: true },
+      "no opener": { opener: false },
+      "an error inside a frame": { frame: true },
+      "a pinned tab": { pinned: true },
+      "another entry in history": { entries: 2 },
+      "typed text": { typed: true },
+    })
+  ) {
+    assertEquals(wayBack({ ...linked, ...change }), "firefox", name);
+  }
 });
 
 Deno.test("no certificate error is one Hune adds a way to", () => {

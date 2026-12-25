@@ -2,8 +2,8 @@
 // @ts-nocheck: plain JavaScript for Gecko; tested by hune/error_pages_test.ts
 //
 // Hune's error pages (#432). "Go back" on a page that opened in its own tab
-// used to turn the tab into a New Tab: it now closes it and shows the tab
-// that opened it. The actor adds what is left to do when nothing passes.
+// used to turn the tab into a New Tab: with nothing in it to lose, it now
+// closes and shows the tab that opened it. The actor adds what is left to do when nothing passes.
 
 import { wayBack } from "resource://hune-modules/HuneErrorPagesCore.mjs";
 
@@ -20,9 +20,14 @@ export const HuneErrorPages = {
         const gBrowser = browser.documentGlobal.gBrowser;
         const tab = gBrowser?.getTabForBrowser(browser);
         const opener = tab?.openerTab;
+        const typed = browser.userTypedValue;
         const way = wayBack({
           canGoBack: allowGoingBack && browser.canGoBack,
-          opener: opener?.isConnected && !opener.closing,
+          opener: !!opener?.isConnected && !opener.closing,
+          frame: !!this.browsingContext.parent,
+          pinned: !!tab?.pinned,
+          entries: browser.browsingContext.sessionHistory?.count ?? Infinity,
+          typed: !!typed && typed !== browser.currentURI.spec,
         });
         if (way !== "close") {
           return firefox.call(this, browser, allowGoingBack);

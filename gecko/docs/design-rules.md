@@ -181,6 +181,8 @@ Do not:
 - Move or restyle what already works.
 - Put bookmarks beside the address field: the row stays under it.
 - Draw heavy plates or lines.
+- Join an icon to a wave: an icon stands alone; the gust line is used by
+  itself, for loading, empty states or as a rule (`theme-errors`).
 - Turn on by default a layout change that hides something: a setting, off.
 - Stack navigation buttons or the address in the icons-only column.
 - Remove "Report a problem".

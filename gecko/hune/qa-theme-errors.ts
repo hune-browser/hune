@@ -5,7 +5,7 @@
 // design (the error block and the about: lists of hune/chrome/theme/
 // pages.css), day and night. A refused connection, a refused port and the
 // crashed-tab page are one 520 px column at 22 % of the height under Hune's
-// icon of their kind (a line drawing over the gust: errors/offline.svg,
+// icon of their kind (a line drawing alone: errors/offline.svg,
 // security.svg, crashed.svg), the buttons on the left; about:about,
 // about:processes and about:policies are in Hune's type. Shots in shots/theme-errors-<page>-<theme>.png.
 
@@ -63,7 +63,7 @@ export function errorFaults(m: ErrorMeasure, icon: string): string[] {
   if (!m.gust.includes(icon)) {
     out.push(`not Hune's ${icon} (${m.gust.slice(0, 80)})`);
   }
-  if (m.gustWidth !== "64px") out.push(`icon ${m.gustWidth} wide, not 64px`);
+  if (m.gustWidth !== "48px") out.push(`icon ${m.gustWidth} wide, not 48px`);
   if (m.buttonOffset !== null && Math.abs(m.buttonOffset) > 2) {
     out.push(`buttons ${m.buttonOffset} px from the block's left edge`);
   }

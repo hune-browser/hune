@@ -436,7 +436,7 @@
 //   theme-errors  the error pages and the last about: pages wear Hune's
 //               design (hune/qa-theme-errors.ts), day and night: a refused
 //               connection and the crashed tab's page at 22 % of the
-//               height under the gust line, buttons on the left;
+//               height under an icon, buttons on the left;
 //               about:about, about:processes, about:policies in Hune's
 //               type; shots.
 //   secure-failed  a connection refused on every cipher (#432): a sentence
