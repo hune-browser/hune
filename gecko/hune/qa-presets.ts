@@ -147,6 +147,7 @@ export const ALL_CHECKS = [
   "translate-offer",
   "launcher-links",
   "launcher-still",
+  "launcher-loading",
   "extensions-icons",
   "private-extensions",
   "private-favicon",
