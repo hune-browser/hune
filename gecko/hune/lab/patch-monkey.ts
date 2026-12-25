@@ -28,4 +28,25 @@ swap(
           console.log("[lab] ping", Date.now(), await ping(s.m, 5_000));
         }`,
 );
+swap(
+  `return (await minimizedMemory(x.m)).mb;`,
+  `const all = await minimizedMemory(x.m);
+    console.log("[lab] settled", JSON.stringify(all));
+    console.log("[lab] made of", await chrome(x.m, \`
+      const mgr = Cc["@mozilla.org/memory-reporter-manager;1"].getService(Ci.nsIMemoryReporterManager);
+      const by = {};
+      await new Promise((r) => mgr.getReports((process, path, kind, units, amount) => {
+        if (units !== 0) return;
+        const p = process.replace(/\\\\(pid.*/, "").trim() || "Main";
+        const top = path.match(/^explicit\\\\/window-objects\\\\/top\\\\(none\\\\)/) ? "DETACHED"
+          : path.startsWith("explicit/") ? path.split("/").slice(0, 2).join("/")
+          : /^(resident-unique|gfx-|gpu|canvas|images)/.test(path) ? path : "";
+        if (!top) return;
+        const k = p + " | " + top;
+        by[k] = (by[k] ?? 0) + amount / 1048576;
+      }, null, r, null, false));
+      return JSON.stringify(Object.entries(by).filter(([, v]) => v >= 3).sort((a, b) => b[1] - a[1]).slice(0, 45).map(([k, v]) => k + " " + v.toFixed(1)));
+    \`));
+    return all.mb;`,
+);
 Deno.writeTextFileSync(file, src);
