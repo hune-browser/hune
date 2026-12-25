@@ -264,9 +264,13 @@
    (hune-theme/sidebar-drag.ts): pulled out, the full sidebar comes back.
    Hiding the edge in the middle of a drag left Firefox's drag never ended
    and icons only stuck on. The edge lies over the column's last 6 px and
-   takes no room: the page card stays where it was. */
+   takes no room: the page card stays where it was. Lying over the column,
+   it must be drawn above it, which rises over the toolbox at z-index 7
+   (topbar.css, #440). */
 :root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #sidebar-launcher-splitter {
   margin-inline: -6px 0 !important;
+  position: relative;
+  z-index: 8;
 }
 
 :root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #sidebar-container[sidebar-positionend] + #sidebar-launcher-splitter {

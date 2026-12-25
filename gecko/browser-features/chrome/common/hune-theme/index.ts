@@ -40,6 +40,7 @@ import { alignTopBar } from "./topbar.ts";
 import { ICONS_MOTION_ATTR, iconsOnlyMotion } from "./icons-motion.ts";
 import { reloadButton } from "./reload.ts";
 import { darkBookmarkIcons } from "./bookmark-icons.ts";
+import { urlbarIcons } from "./urlbar-icons.ts";
 import {
   type FullScreenWindow,
   inFullScreen,
@@ -531,6 +532,7 @@ export default class HuneTheme extends NoraComponentBase {
     const topBarBack = alignTopBar(document);
     const reloadBack = reloadButton(document);
     const bookmarkIconsBack = darkBookmarkIcons(document);
+    const urlbarIconsBack = urlbarIcons(document);
     const narrowBack = iconsOnlyAfterResize(win);
     const edgeBack = sidebarEdgeDrag(
       win,
@@ -711,6 +713,7 @@ export default class HuneTheme extends NoraComponentBase {
       topBarBack();
       reloadBack();
       bookmarkIconsBack();
+      urlbarIconsBack();
       narrowBack();
       edgeBack();
       responsiveBack();

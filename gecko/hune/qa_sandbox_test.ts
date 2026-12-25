@@ -269,6 +269,9 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
     '"powershell"':
       "moves and clicks the cursor, turns the wheel with Ctrl, reads the double-click time (user32), CI runner only",
   },
+  "qa-105bugs.ts": {
+    '"powershell"': "screen capture, popups included (CI runner only)",
+  },
   "qa-sandbox.ts": {
     '"tasklist"': "looks for the user's running browsers",
     '"ps"': "same",
@@ -301,6 +304,7 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
   "release-cut.ts": { "cmd": "git, gh and deno (`deno task release`)" },
   "release-upload.ts": { '"aws"': "uploads to the R2 bucket" },
   "residue.ts": { "unpacker()": "tar or unzip, opens omni.ja to count names" },
+  "sweep.ts": { "Deno.execPath()": "runs qa-explore.ts and qa-monkey.ts" },
   "update-smoke.ts": {
     '"powershell"': "stops the updated Hune of the scratch folder",
   },

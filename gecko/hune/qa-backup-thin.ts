@@ -26,16 +26,32 @@ const PREFS = {
   "layout.css.devPixelsPerPx": "1.25",
 };
 
-/** Ten copies a day over twelve days, the seventh of each day the fullest. */
-const WRITE = `
+/**
+ * When the 120 copies were made, for a clock reading `now`: ten a day over
+ * twelve days, from noon back by half hours. The newest day is two days ago,
+ * so every copy is more than a day old at any hour and in any time zone, and
+ * the rule that keeps one copy an hour over the last day never counts them.
+ */
+export function backupThinTimes(now: number): number[] {
+  const today = new Date(now);
+  return Array.from({ length: 120 }, (_, i) =>
+    new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate() - Math.floor(i / 10) - 2,
+      12,
+      -30 * (i % 10),
+    ).getTime());
+}
+
+/** Writes them, the seventh of each day the fullest. */
+const write = (times: number[]) => `
   const dir = PathUtils.join(PathUtils.profileDir, "workspaces", "backup");
   return (async () => {
     await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });
-    const noon = new Date();
-    noon.setHours(12, 0, 0, 0);
+    const times = ${JSON.stringify(times)};
     for (let i = 0; i < 120; i++) {
-      const day = Math.floor(i / 10) + 1, slot = i % 10;
-      const at = noon.getTime() - day * 86400000 - slot * 1800000;
+      const at = times[i], slot = i % 10;
       const tabs = Array.from({ length: slot === 6 ? 9 : 2 }, (_, n) => ({
         url: "https://example.com/" + i + "/" + n, title: "t", pinned: false,
         isSelected: n === 0, userContextId: 0, lastShownWorkspaceId: null, state: null,
@@ -73,7 +89,7 @@ export async function checkBackupThin(
   const profile = s.profile;
   try {
     await s.m.setContext("chrome");
-    data.written = await s.m.executeScript(WRITE);
+    data.written = await s.m.executeScript(write(backupThinTimes(Date.now())));
     await quit(s);
     s = await start(bin, { prefs: PREFS, profile });
     const m = s.m;

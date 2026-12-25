@@ -648,7 +648,7 @@ export const BROWSER_STATE = `(b, tab) => {
     remoteTab: !!b.frameLoader?.remoteTab,
     loadingDocument,
     busy: tab ? tab.hasAttribute("busy") : null,
-    selected: tab ? tab === tab.ownerGlobal.gBrowser.selectedTab : null,
+    selected: tab ? tab === tab.documentGlobal.gBrowser.selectedTab : null,
     processes: ChromeUtils.getAllDOMProcesses().map((p) => p.remoteType || "parent"),
   };
 }`;

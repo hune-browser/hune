@@ -7,7 +7,7 @@
     "tooltiptext": "Letzten geschlossenen Tab wieder öffnen {{shortcut}}"
   },
   "floorpHubWarning": {
-    "message": "Hune-spezifische Einstellungen wie die Seitenleiste, Arbeitsbereiche und Mausgesten werden im Hune-Hub verwaltet.",
+    "message": "Hune-spezifische Einstellungen wie die Seitenleiste, Bereiche und Mausgesten werden im Hune-Hub verwaltet.",
     "openButton": "Hune-Hub öffnen"
   },
   "floorpStartWarning": {
@@ -23,7 +23,8 @@
       "icon": "Symbol",
       "edit-title": "Bereich bearbeiten",
       "save": "Änderungen speichern",
-      "cancel": "Abbrechen"
+      "cancel": "Abbrechen",
+      "unavailable-container": "Container nicht verfügbar (ID {{id}})"
     },
     "icons": {
       "article": "Artikel",
@@ -62,41 +63,41 @@
       "user": "Benutzer"
     },
     "service": {
-      "new-workspace": "Neuer Arbeitsbereich ({{count}})"
+      "new-workspace": "Neuer Bereich ({{count}})"
     },
     "sync": {
-      "help": "Sync this workspace and its web tabs with your Mozilla Account.",
-      "error-title": "Workspace Sync",
-      "incoming-failed": "Some synced data could not be read. Existing tabs are kept until sync succeeds.",
-      "invalid-workspace": "This workspace could not sync. Use a name and icon of at most 256 characters, then try again. Other workspaces continue syncing.",
-      "deleted-workspace": "This workspace was deleted from Sync. Restore it from an archive or create a new workspace to sync it again.",
-      "indicator-selected": "{{name}} — Included in workspace sync",
-      "indicator-attention": "{{name}} — Workspace sync error: {{error}}",
-      "status-selected": "Included in sync",
-      "status-error": "Sync error",
-      "status-paused": "Sync paused",
-      "indicator-paused": "{{name}} — Workspace sync paused: {{error}}",
-      "engine-disabled": "Workspace sync is turned off. Choose Resume Workspace Sync in the workspace menu to sync your selected workspaces."
+      "help": "Diesen Bereich und seine Web-Tabs mit deinem Mozilla-Konto synchronisieren.",
+      "error-title": "Bereichssynchronisierung",
+      "incoming-failed": "Einige synchronisierte Daten konnten nicht gelesen werden. Vorhandene Tabs bleiben, bis die Synchronisierung gelingt.",
+      "invalid-workspace": "Dieser Bereich konnte nicht synchronisiert werden. Verwende Name und Symbol mit höchstens 256 Zeichen und versuche es erneut. Andere Bereiche werden weiter synchronisiert.",
+      "deleted-workspace": "Dieser Bereich wurde aus Sync gelöscht. Stelle ihn aus einem Archiv wieder her oder erstelle einen neuen Bereich, um ihn erneut zu synchronisieren.",
+      "indicator-selected": "{{name}} – In der Bereichssynchronisierung",
+      "indicator-attention": "{{name}} – Fehler bei der Bereichssynchronisierung: {{error}}",
+      "status-selected": "In der Synchronisierung",
+      "status-error": "Synchronisierungsfehler",
+      "status-paused": "Synchronisierung pausiert",
+      "indicator-paused": "{{name}} – Bereichssynchronisierung pausiert: {{error}}",
+      "engine-disabled": "Die Bereichssynchronisierung ist aus. Wähle „Bereichssynchronisierung fortsetzen“ im Bereichsmenü, um die ausgewählten Bereiche zu synchronisieren."
     },
     "context-menu": {
-      "move-up": "Diesen Arbeitsbereich nach oben verschieben",
-      "move-down": "Diesen Arbeitsbereich nach unten verschieben",
-      "delete": "Arbeitsbereich löschen",
-      "manage": "Arbeitsbereich verwalten",
-      "archive": "Arbeitsbereich archivieren",
-      "sync": "Sync This Workspace and Its Tabs",
-      "sync-paused": "Workspace Sync Needs Attention",
-      "sync-resume": "Resume Workspace Sync"
+      "move-up": "Diesen Bereich nach oben verschieben",
+      "move-down": "Diesen Bereich nach unten verschieben",
+      "delete": "Bereich löschen",
+      "manage": "Bereich verwalten",
+      "archive": "Bereich archivieren",
+      "sync": "Diesen Bereich und seine Tabs synchronisieren",
+      "sync-paused": "Bereichssynchronisierung braucht Aufmerksamkeit",
+      "sync-resume": "Bereichssynchronisierung fortsetzen"
     },
     "popup": {
-      "create-new": "Neuen Arbeitsbereich erstellen …",
-      "manage": "Arbeitsbereiche verwalten",
-      "restore": "Archivierte Arbeitsbereiche anzeigen",
+      "create-new": "Neuen Bereich erstellen …",
+      "manage": "Bereiche verwalten",
+      "restore": "Archivierte Bereiche anzeigen",
       "restore-cancel": "Wiederherstellungsmodus beenden",
-      "restore-title": "Archivierte Arbeitsbereiche",
-      "restore-loading": "Archivierte Arbeitsbereiche werden geladen …",
-      "restore-empty": "Keine archivierten Arbeitsbereiche",
-      "restore-error": "Archivierte Arbeitsbereiche konnten nicht geladen werden",
+      "restore-title": "Archivierte Bereiche",
+      "restore-loading": "Archivierte Bereiche werden geladen …",
+      "restore-empty": "Keine archivierten Bereiche",
+      "restore-error": "Archivierte Bereiche konnten nicht geladen werden",
       "restore-tooltip": "Wiederherstellungsmodus umschalten",
       "restore-item": "\"{{name}}\" wiederherstellen",
       "restore-delete-tooltip": "Dieses Archiv löschen",
@@ -120,34 +121,35 @@
       "invalidWorkspaceID": "Ungültige ID für Bereiche (Reihenfolge evtl. nicht aktualisiert)"
     },
     "containers": {
-      "title": "Workspace Containers",
-      "setup": "Set Up Workspace Containers…",
-      "reopen": "Reopen a Tab in Its Synced Container…",
-      "status-pending": "Container setup needed",
-      "indicator-pending": "{{name}} — Container setup needed: {{error}}",
-      "definition-missing": "The container information has not arrived yet. Tabs will open after it is available.",
-      "legacy-unresolved": "Some older synced tabs have no container assignment. Use Set Up Workspace Containers to choose where they should open.",
-      "confirmation": "Choose the container to use for “{{name}}”. Its existing sign-ins will be used on this device.",
-      "deleted": "The container linked to “{{name}}” was deleted. Link another container, create one, or stop syncing this workspace.",
-      "creating": "The workspace container is being created. Its tabs are waiting.",
-      "disabled": "Containers are disabled on this device. Enable containers to open these tabs.",
-      "deleting": "The linked container is being removed. Its tabs are waiting.",
-      "creation-failed": "The container “{{name}}” could not be created or saved. Choose an existing container or try creating it again.",
-      "confirm": "Use the existing container “{{name}}” for this synced container? Tabs will use its sign-ins on this device.",
-      "create": "Create a new “{{name}}” container (sign-in required)",
-      "unsubscribe": "Stop syncing this workspace",
-      "operation-failed": "The container operation could not be completed. Check its status in the workspace menu and try again.",
-      "reopen-needed": "Some existing tabs need to be reopened in their synced container. Choose the reopen action in the workspace menu.",
-      "reopen-select": "Choose a tab to reopen in its synced container.",
-      "reopen-confirm": "Reopen this tab in its synced container? The current tab will be replaced after the new page loads. Unsaved form input and page state may be lost.",
-      "default-unavailable": "Container — use Set Up Workspace Containers in the workspace menu first.",
-      "legacy-scope": "Which missing container assignments should be set? Tabs means every tab in this workspace whose container is still unknown.",
-      "legacy-scope-default": "Workspace default only",
-      "legacy-scope-tabs": "All tabs with unknown containers",
-      "legacy-scope-all": "Workspace default and all tabs with unknown containers",
-      "legacy-target": "Choose the container for the selected assignments. Existing sign-ins on this device will be used.",
-      "legacy-none": "No container (normal browsing)",
-      "legacy-create": "Create a container using the workspace name (sign-in required)"
+      "title": "Bereichscontainer",
+      "setup": "Bereichscontainer einrichten …",
+      "reopen": "Tab in seinem synchronisierten Container neu öffnen …",
+      "status-pending": "Container einrichten",
+      "indicator-pending": "{{name}} – Container muss eingerichtet werden: {{error}}",
+      "definition-missing": "Die Containerdaten sind noch nicht da. Die Tabs öffnen sich, sobald sie verfügbar sind.",
+      "legacy-unresolved": "Einige ältere synchronisierte Tabs haben keinen Container. Lege über „Bereichscontainer einrichten“ fest, wo sie sich öffnen.",
+      "confirmation": "Wähle den Container für „{{name}}“. Seine vorhandenen Anmeldungen werden auf diesem Gerät verwendet.",
+      "deleted": "Der mit „{{name}}“ verknüpfte Container wurde gelöscht. Verknüpfe einen anderen, erstelle einen oder beende die Synchronisierung dieses Bereichs.",
+      "creating": "Der Bereichscontainer wird erstellt. Seine Tabs warten.",
+      "disabled": "Container sind auf diesem Gerät deaktiviert. Aktiviere sie, um diese Tabs zu öffnen.",
+      "deleting": "Der verknüpfte Container wird gerade entfernt. Seine Tabs warten.",
+      "creation-failed": "Der Container „{{name}}“ konnte nicht erstellt oder gespeichert werden. Wähle einen vorhandenen Container oder versuche es erneut.",
+      "confirm": "Vorhandenen Container „{{name}}“ für diesen synchronisierten Container verwenden? Die Tabs nutzen seine Anmeldungen auf diesem Gerät.",
+      "create": "Neuen Container „{{name}}“ erstellen (Anmeldung nötig)",
+      "unsubscribe": "Synchronisierung dieses Bereichs beenden",
+      "operation-failed": "Der Containervorgang konnte nicht abgeschlossen werden. Prüfe den Status im Bereichsmenü und versuche es erneut.",
+      "reopen-needed": "Einige Tabs müssen in ihrem synchronisierten Container neu geöffnet werden. Wähle die Aktion im Bereichsmenü.",
+      "reopen-select": "Wähle einen Tab, der in seinem synchronisierten Container neu geöffnet werden soll.",
+      "reopen-confirm": "Diesen Tab in seinem synchronisierten Container neu öffnen? Der aktuelle Tab wird ersetzt, sobald die neue Seite geladen ist. Ungespeicherte Eingaben und der Seitenzustand können verloren gehen.",
+      "default-unavailable": "Container – zuerst „Bereichscontainer einrichten“ im Bereichsmenü verwenden.",
+      "legacy-scope": "Welche fehlenden Containerzuordnungen sollen gesetzt werden? „Tabs“ meint alle Tabs in diesem Bereich, deren Container noch unbekannt ist.",
+      "legacy-scope-default": "Nur Standard des Bereichs",
+      "legacy-scope-tabs": "Alle Tabs ohne bekannten Container",
+      "legacy-scope-all": "Standard des Bereichs und alle Tabs ohne bekannten Container",
+      "legacy-target": "Wähle den Container für die ausgewählten Zuordnungen. Vorhandene Anmeldungen auf diesem Gerät werden verwendet.",
+      "legacy-none": "Kein Container (normales Surfen)",
+      "legacy-create": "Container mit dem Namen des Bereichs erstellen (Anmeldung nötig)",
+      "choose-new-tab": "Der Standardcontainer des Bereichs ist nicht verfügbar. Wähle einen Container für diesen Tab. Vorhandene Anmeldungen in diesem Container werden verwendet."
     }
   },
   "profile-manager-button": {
@@ -176,7 +178,7 @@
     },
     "window": {
       "container-tooltip": "Container: {{name}}",
-      "container-fallback": "Container #{{id}}"
+      "container-fallback": "Container Nr. {{id}}"
     }
   },
   "privateContainer": {
@@ -186,7 +188,7 @@
   },
   "tabInlineEdit": {
     "contextMenu": "Tab-URL bearbeiten",
-    "inputLabel": "Tab URL",
+    "inputLabel": "Tab-Adresse",
     "keyboardAction": "Tab-URL bearbeiten"
   },
   "mouseGesture": {
@@ -244,7 +246,7 @@
       "gecko-toggle-bookmark-toolbar": "Lesezeichen-Symbolleiste umschalten",
       "gecko-open-general-preferences": "Allgemeine Einstellungen öffnen",
       "gecko-open-privacy-preferences": "Datenschutzeinstellungen öffnen",
-      "gecko-open-workspaces-preferences": "Arbeitsbereich-Einstellungen öffnen",
+      "gecko-open-workspaces-preferences": "Bereich-Einstellungen öffnen",
       "gecko-open-containers-preferences": "Container-Einstellungen öffnen",
       "gecko-open-search-preferences": "Sucheinstellungen öffnen",
       "gecko-open-sync-preferences": "Sync-Einstellungen öffnen",
@@ -270,8 +272,8 @@
       "gecko-scroll-left": "Nach links scrollen",
       "gecko-scroll-to-top": "Zum Seitenanfang scrollen",
       "gecko-scroll-to-bottom": "Zum Seitenende scrollen",
-      "gecko-workspace-next": "Zum nächsten Arbeitsbereich wechseln",
-      "gecko-workspace-previous": "Zum vorherigen Arbeitsbereich wechseln",
+      "gecko-workspace-next": "Zum nächsten Bereich wechseln",
+      "gecko-workspace-previous": "Zum vorherigen Bereich wechseln",
       "floorp-toggle-zen-mode": "Zen-Modus umschalten",
       "floorp-toggle-command-palette": "Befehlspalette ein-/ausblenden",
       "floorp-open-settings": "Einstellungen öffnen",
@@ -331,11 +333,11 @@
   "qrcode-generate-page-action": "QR-Code für diese Seite generieren",
   "qrcode-generate-page-action-title": "QR-Code-Generator",
   "firefoxSidebar": {
-    "edgeToggle": "Open or pin the Firefox sidebar",
-    "resize": "Resize Firefox sidebar"
+    "edgeToggle": "Browser-Seitenleiste öffnen oder anheften",
+    "resize": "Größe der Browser-Seitenleiste ändern"
   },
   "panelSidebar": {
-    "resize": "Resize panel sidebar",
+    "resize": "Größe der Panel-Seitenleiste ändern",
     "modal": {
       "type": "Panel-Typ",
       "typeOptions": {
@@ -353,7 +355,15 @@
       "sideBarTool": "Seitenleisten-Werkzeug anzeigen",
       "title": "Panel hinzufügen",
       "add": "Hinzufügen",
-      "cancel": "Abbrechen"
+      "cancel": "Abbrechen",
+      "staticPanels": {
+        "browser-manager-sidebar": "Browserverwaltung",
+        "bookmark-sidebar": "Lesezeichen",
+        "history-sidebar": "Verlauf",
+        "download-sidebar": "Downloads",
+        "notes-sidebar": "Notizen",
+        "floorp-os-sidebar": "Hune OS"
+      }
     },
     "contextMenu": {
       "unload": "Dieses Webpanel entladen",
@@ -555,7 +565,7 @@
       "window": "Fenster",
       "tools": "Extras",
       "downloads": "Downloads",
-      "workspace": "Arbeitsbereiche",
+      "workspace": "Bereiche",
       "floorp": "Hune",
       "media": "Medien",
       "open-tabs": "Geöffnete Tabs",
@@ -570,8 +580,8 @@
     "openUrl": "URL öffnen",
     "openUrlContainerStepLabel": "In Container öffnen",
     "openUrlContainerStepPlaceholder": "Wähle einen Container...",
-    "openUrlContainerWorkspaceDefault": "Arbeitsbereich-Standard",
-    "openUrlContainerWorkspaceDefaultDesc": "Verwendet den Standard-Kontext des Arbeitsbereiches",
+    "openUrlContainerWorkspaceDefault": "Bereich-Standard",
+    "openUrlContainerWorkspaceDefaultDesc": "Verwendet den Standard-Kontext des Bereiches",
     "openUrlDescription": "URL in einem neuen Tab öffnen",
     "openUrlStepLabel": "URL zum Öffnen eingeben",
     "openUrlStepPlaceholder": "https://example.com",
@@ -620,7 +630,7 @@
     "windowSwitcherStepLabel": "Fenster auswählen",
     "windowSwitcherStepPlaceholder": "Wähle ein Fenster...",
     "windowSwitcherCurrent": "aktuell",
-    "windowSwitcherTabCount": "{count, plural, one {# Tab} other {# Tabs}}",
+    "windowSwitcherTabCount": "Tabs: {{count}}",
     "closedTabSwitcher": "Geschlossenen Tab wiederherstellen",
     "closedTabSwitcherDescription": "Einen kürzlich geschlossenen Tab wieder öffnen",
     "closedTabSwitcherStepLabel": "Geschlossenen Tab auswählen",
@@ -649,10 +659,10 @@
     "bookmarkSwitcherWherePlaceholder": "Anzeigeort auswählen...",
     "shortcutLabel": "@{{prefix}}",
     "shortcutWithArgsLabel": "@{{prefix}} {{args}}",
-    "searchShortcutDescription": "Search \"{{query}}\"",
+    "searchShortcutDescription": "Nach „{{query}}“ suchen",
     "shortcuts": {
-      "reservedTabSearch": "Search Open Tabs",
-      "reservedBookmarkSearch": "Search Bookmarks",
+      "reservedTabSearch": "Offene Tabs durchsuchen",
+      "reservedBookmarkSearch": "Lesezeichen durchsuchen",
       "reservedHistorySearch": "Verlauf durchsuchen"
     }
   },

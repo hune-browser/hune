@@ -35,6 +35,7 @@ class i18nUtils {
   private readonly localeMap: Record<string, string> = {
     // Ensure 'ja' maps to 'ja-JP' so Japanese prefers Japan regional variant
     ja: "ja-JP", // --- 拡張例 ---
+    ar: "ar-SA", // Hune: its Arabic pack is "ar" (hune/langpacks.lock.json)
     de: "de-DE", // ドイツ語 -> ドイツ
     fr: "fr-FR", // フランス語 -> フランス
     it: "it-IT", // イタリア語 -> イタリア

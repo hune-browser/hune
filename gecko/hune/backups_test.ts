@@ -10,6 +10,7 @@ import {
   selectExpiredBackups,
 } from "../browser-features/chrome/common/workspaces/utils/workspaces-backup-helpers.ts";
 import { backupDays, dayOffset } from "./chrome/modules/HuneSettingsCore.mjs";
+import { backupThinTimes } from "./qa-backup-thin.ts";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -63,6 +64,53 @@ Deno.test("#411: the first thinning of 120 copies", () => {
   for (const recent of ["d0-0", "d0-1", "d0-2"]) assert(!gone.has(recent));
   // Today: 3 newest, the newest of the 4 last hours, the fullest.
   assert(kept.length <= 12 + 7 + 1, `short enough: ${kept.length}`);
+});
+
+// The list the backup-thin check writes, then the copy made at the next start:
+// what stays must not depend on when or where the check runs.
+Deno.test("#411: backup-thin keeps the same copies at any hour", () => {
+  const zone = Deno.env.get("TZ");
+  const fullest = Array.from({ length: 12 }, (_, d) => `${d * 10 + 6}`);
+  const expected = ["0", "1", ...fullest, "hand", "new"].sort();
+  // An ordinary day, then the two nights the clocks change in Paris.
+  const days = [[2026, 11, 25], [2027, 2, 28], [2026, 9, 25]] as const;
+  try {
+    for (const tz of ["UTC", "Europe/Paris", "Pacific/Auckland"]) {
+      Deno.env.set("TZ", tz);
+      for (const [year, month, day] of days) {
+        for (let hour = 0; hour < 24; hour++) {
+          for (const minute of [0, 59]) {
+            const now = new Date(year, month, day, hour, minute).getTime();
+            const copies = backupThinTimes(now).map((at, i) =>
+              copy(
+                i === 3 ? "hand" : `${i}`,
+                i === 3 ? "manual" : "auto",
+                at,
+                i % 10 === 6 ? 9 : 2,
+              )
+            );
+            copies.push(copy("new", "auto", now));
+            const gone = new Set(
+              selectExpiredBackups(copies, 14, now).map((c) => c.fileName),
+            );
+            assertEquals(
+              copies.map((c) => c.fileName).filter((n) => !gone.has(n)).sort(),
+              expected,
+              `${tz} ${new Date(now)}`,
+            );
+          }
+        }
+      }
+    }
+    // Deno on Windows ignores TZ: there the loop runs in the machine's zone.
+    if (Deno.build.os !== "windows") {
+      Deno.env.set("TZ", "Pacific/Auckland");
+      assertEquals(new Date(2026, 11, 25).getTimezoneOffset(), -780, "TZ");
+    }
+  } finally {
+    if (zone === undefined) Deno.env.delete("TZ");
+    else Deno.env.set("TZ", zone);
+  }
 });
 
 Deno.test("#411: two weeks at most, never the only copies", () => {

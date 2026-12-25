@@ -50,6 +50,12 @@ const STEPS: [string, string[]][] = [
     "hune/qa_small104_test.ts",
   ]],
   ["1.0.5 bugs tests", ["test", "-A", SLOPPY, "hune/bugs105_test.ts"]],
+  ["translation tests", [
+    "test",
+    "-A",
+    SLOPPY,
+    "hune/translations_test.ts",
+  ]],
   ["backup tests", ["test", "-A", SLOPPY, "hune/backups_test.ts"]],
   ["qa shard tests", [
     "test",
@@ -141,6 +147,7 @@ const STEPS: [string, string[]][] = [
   ["panel theme tests", ["test", "-A", "hune/theme_panels_test.ts"]],
   ["notice theme tests", ["test", "-A", "hune/theme_notices_test.ts"]],
   ["error page theme tests", ["test", "-A", "hune/theme_errors_test.ts"]],
+  ["error page tests", ["test", "-A", "hune/error_pages_test.ts"]],
   ["media theme tests", ["test", "-A", "hune/theme_media_test.ts"]],
   ["size tests", ["test", "-A", "hune/sizes_test.ts"]],
   ["qa tests", [
@@ -151,6 +158,7 @@ const STEPS: [string, string[]][] = [
     "hune/devurls_test.ts",
   ]],
   ["autotest tests", ["test", "-A", "hune/autotest_test.ts"]],
+  ["deep sweep tests", ["test", "-A", "hune/sweep_test.ts"]],
   ["code map tests", ["test", "-A", "hune/codemap_test.ts"]],
   ["affected QA tests", ["test", "-A", "hune/qa-affected_test.ts"]],
   ["health gate tests", ["test", "-A", "hune/health-gate_test.ts"]],
@@ -189,6 +197,12 @@ const STEPS: [string, string[]][] = [
   ]],
   ["first paint tests", ["test", "-A", SLOPPY, "hune/first_paint_test.ts"]],
   ["layout rc6 tests", ["test", "-A", SLOPPY, "hune/layout_rc6_test.ts"]],
+  ["top site icon tests", [
+    "test",
+    "-A",
+    SLOPPY,
+    "hune/top_site_icons_test.ts",
+  ]],
   ["icon plate tests", ["test", "-A", SLOPPY, "hune/icon_plate_test.ts"]],
   ["first launch tests", ["test", "-A", "hune/firstrun_test.ts"]],
   ["rename check", ["run", "-A", "hune/rename.ts", "--check"]],
