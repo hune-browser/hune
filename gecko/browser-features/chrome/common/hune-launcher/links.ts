@@ -69,7 +69,8 @@ export function launcherLinks(): {
       }).wrappedJSObject.recalculateSomeFrecencies();
       const found = await NewTabUtils.activityStreamLinks.getTopSites({
         numItems: MAX_LINKS,
-        includeFavicon: false,
+        // The list draws the icon it is given: none means a globe (#408).
+        includeFavicon: true,
         onePerDomain: true,
         topsiteFrecency: PlacesUtils.history.pageFrecencyThreshold(
           30,

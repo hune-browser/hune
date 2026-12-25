@@ -78,6 +78,25 @@
   box-shadow: inset -3px 0 0 var(--hune-dusk) !important;
 }
 
+/* #408: an icon too dark for the night list sits on the tabs' light plate,
+   one too light for the day list on an ink plate (hune-theme/
+   urlbar-icons.ts). The others have none. A background and a spread shadow:
+   the icon keeps its box. */
+:root[hune-theme="night"] .urlbarView-favicon[hune-dark-icon],
+:root[hune-theme="day"] .urlbarView-favicon[hune-light-icon] {
+  border-radius: calc(var(--icon-plate-r, 5px) - var(--icon-plate-pad, 2px)) !important;
+  background-color: var(--icon-plate) !important;
+  box-shadow: 0 0 0 var(--icon-plate-pad, 2px) var(--icon-plate) !important;
+}
+
+:root[hune-theme="night"] .urlbarView-favicon[hune-dark-icon] {
+  --icon-plate: #F3EADF;
+}
+
+:root[hune-theme="day"] .urlbarView-favicon[hune-light-icon] {
+  --icon-plate: var(--hune-text);
+}
+
 /* ------------------------------------------------------------ popups, forced */
 
 /* Popups carry their own colour scheme ("light dark") and draw their

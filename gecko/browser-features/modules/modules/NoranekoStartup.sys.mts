@@ -132,6 +132,14 @@ try {
   console.error("[Hune] built-in languages not registered:", error);
 }
 
+// Hune: before the first top sites are computed (#408).
+try {
+  ChromeUtils.importESModule("resource://hune-modules/HuneTopSiteIcons.sys.mjs")
+    .init();
+} catch (error) {
+  console.error("[Hune] site icon forms not set:", error);
+}
+
 const { AppConstants } = ChromeUtils.importESModule(
   "resource://gre/modules/AppConstants.sys.mjs",
 );

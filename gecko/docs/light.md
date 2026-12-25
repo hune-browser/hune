@@ -520,12 +520,9 @@ still reads the next page.
 
 ### Next cuts, by estimated gain
 
-1. **Trim tabs left awake**, about 85 MB for 10 pages (measured: 1053 to 967
-   MB of page processes when each background process is told once to give
-   its memory back; the way back to the tab is as fast, 13 ms). To do after
-   a few minutes in the background, once, never on a tab with sound, a call
-   or a form being filled; to check first: scripts slower just after coming
-   back.
+1. ~~Trim tabs left awake~~: built and measured, no gain after 5 minutes, not
+   shipped ("Tabs left awake" below). The 85 MB expected here (1053 to 967 MB
+   of page processes) were read 90 s after the tabs were left.
 2. **Idle reclaim sooner** (5 min away and 600 MB today). A minimisation
    brings 745 to 469 MB here, of which 179 is the runner's software drawing
    and 58 the spares: about 40 MB on a PC beyond the spares. The spares are
@@ -555,6 +552,74 @@ revocation lists (19 MB, security), site isolation.
   to 281 MB asleep, Firefox's 274 to 348. Totals are not compared: once
   every tab has been shown, the Firefox of the runner had no process left
   for its awake tab (cause unknown), about 65 MB missing.
+
+## Tabs left awake: measured, not shipped (2026-12-24, issue #374)
+
+The idea: a tab left for 5 minutes, still awake, gives back once the memory it
+can do without (about:memory's "Minimize memory usage" for its process alone),
+before it sleeps at 30 minutes. It worked and it was safe, but it gains nothing
+that lasts: **by then the pages have given most of it back by themselves.**
+
+The code (module, page actor, QA check `tab-trim`, bench) is in the history of
+pull request #402, commit 9ffcca52.
+
+Method: that build and the one before it, in turn, 2 rounds on each of 3
+runners, so 6 sessions each
+([run 51649661300](https://github.com/hune-browser/hune/actions/runs/51649661300)),
+uBlock Origin, the ten pages of the sections above, a window drawn, sleeping and
+the idle reclaim off. 8 minutes with nobody touching anything, then 8 minutes
+using three tabs without a stop. The run is red: its guard saw the runner's own
+Firefox folder change, which this job did not prevent as the `measure` job
+does; the measures were complete by then.
+
+Page processes, MB, median (lowest to highest):
+
+| Seconds after the tabs were left | Rest, before | Rest, after | Use, before | Use, after |
+| --- | --- | --- | --- | --- |
+| 90 | 1096 (1067 to 1116) | 1079 (1062 to 1114) | 1097 (1064 to 1125) | 1103 (1098 to 1118) |
+| 240 | 1097 (1073 to 1138) | 1083 (1067 to 1129) | 1181 (1168 to 1222) | 1177 (1135 to 1191) |
+| 270 | 1034 (1005 to 1049) | 1021 (1011 to 1046) | 1155 (1141 to 1188) | 1151 (1131 to 1153) |
+| 330 | 1003 (991 to 1028) | 1026 (1007 to 1028) | 1150 (1143 to 1165) | 1142 (1133 to 1157) |
+| 480 | 1012 (1002 to 1037) | 1014 (1005 to 1025) | 1173 (1156 to 1181) | 1152 (1108 to 1174) |
+
+- At rest, the build before loses 64 to 133 MB by itself between 240 and 330 s,
+  in each of its six sessions. What does it in the engine was not looked for. The trims
+  ran from 292 to 316 s: nothing was left to gain.
+- In use, 7 to 51 MB less at the end in each of the six pairs, but the ranges
+  overlap, and the pair with one of the two largest gaps already had it before
+  the first trim.
+
+Every other line, memory from 390 s into each phase:
+
+| | Before | After |
+| --- | --- | --- |
+| Rest: all processes, MB | 1790 (1770 to 1803) | 1782 (1774 to 1807) |
+| Rest: main process, MB | 339 (331 to 356) | 339 (334 to 353) |
+| Rest: processor time in 8 min, ms | 8025 (6271 to 9880) | 8515 (7283 to 10301) |
+| Use: all processes, MB | 1943 (1931 to 1947) | 1933 (1881 to 1939) |
+| Use: main process, MB | 343 (332 to 362) | 348 (336 to 370) |
+| Use: processor time in 8 min, ms | 53748 (42836 to 59202) | 54135 (47749 to 59724) |
+| Use: window frames, 99th centile, ms | 31.6 (31.4 to 31.7) | 31.6 (31.4 to 31.7) |
+| Use: window frames over 33 ms | 8 (4 to 21) | 5 (3 to 11) |
+| Use: window frames over 50 ms | 1 (0 to 2) | 0 (0 to 1) |
+| Use: longest window frame, ms | 51 (45 to 60) | 47 (38 to 52) |
+| Use: longest window frame during a trim, ms | - | 31 (31 to 32) |
+| Back to a tab after rest: shown, ms | 12 (9 to 26) | 12 (9 to 25) |
+| the page's first frame, ms | 12 (1 to 25) | 14 (1 to 29) |
+| its longest freeze in 2 s, ms | 32 (31 to 33) | 32 (31 to 33) |
+| processor time of the ten pages, 3 s each, ms | 437 (364 to 526) | 427 (369 to 492) |
+| Back to a tab after use: shown, ms | 12 (9 to 20) | 14 (10 to 21) |
+| the page's first frame, ms | 13 (1 to 26) | 13 (1 to 26) |
+| its longest freeze in 2 s, ms | 32 (31 to 33) | 32 (31 to 34) |
+| processor time of the ten pages, 3 s each, ms | 425 (281 to 448) | 449 (334 to 593) |
+
+Eleven processes gave memory back at rest and eight in use, 11 to 284 ms each. So it costs next to nothing, and gains next to nothing.
+
+Trimming after 1 minute instead was not measured. From these curves it could
+bring at most about 95 MB earlier by some 3 minutes, then nothing. Worth knowing
+before trying again: a `beforeunload` handler does not mean unsaved work (six of
+the ten pages have one all the time), and sites share processes, so a tab can
+only be trimmed when no tab on screen, nor any frame of one, uses its process.
 
 ## Package size
 
