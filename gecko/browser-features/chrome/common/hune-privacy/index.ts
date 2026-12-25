@@ -3,11 +3,6 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 // Privacy tools in the browser window:
-// - Cookie banners hidden on web pages (hune/chrome/theme/cookies.css), on
-//   by default, switched in Settings > Privacy & security
-//   (hune.cookies.hideBanners). Firefox 161 no longer has its own cookie
-//   banner service, so Hune does it with a style sheet: nothing is clicked,
-//   nothing accepted.
 // - Strict tracking protection on a new profile. A default value is not
 //   enough: at startup Firefox works the category out again from the
 //   separate tracking prefs and writes "standard". Choosing the category
@@ -23,24 +18,10 @@ import { siteToForget } from "./site.ts";
 import { currentSiteToForget, forgetCurrentSite } from "./forget.ts";
 import {
   CATEGORY_PREF,
-  COOKIE_BANNERS_PREF,
-  COOKIE_SHEET,
   FORGET_BUTTON_ID,
   STRICT_DONE_PREF,
 } from "./types.ts";
 import { tr } from "../hune-theme/locale.ts";
-
-const SHEET_SERVICE = "@mozilla.org/content/style-sheet-service;1";
-
-/** Registers or removes the cookie banner sheet for every page. */
-function applyCookieSheet(): void {
-  const sss = Cc[SHEET_SERVICE].getService(Ci.nsIStyleSheetService);
-  const uri = Services.io.newURI(COOKIE_SHEET);
-  const on = Services.prefs.getBoolPref(COOKIE_BANNERS_PREF, true);
-  const has = sss.sheetRegistered(uri, sss.USER_SHEET);
-  if (on && !has) sss.loadAndRegisterSheet(uri, sss.USER_SHEET);
-  if (!on && has) sss.unregisterSheet(uri, sss.USER_SHEET);
-}
 
 interface CategoryPrefs {
   switchingCategory: boolean;
@@ -102,14 +83,6 @@ export default class HunePrivacy extends NoraComponentBase {
       else win.addEventListener("load", applyStrictOnce, { once: true });
     }
 
-    try {
-      applyCookieSheet();
-    } catch (e) {
-      console.error("[HunePrivacy] cookie sheet", e);
-    }
-    const prefObserver = { observe: () => applyCookieSheet() };
-    Services.prefs.addObserver(COOKIE_BANNERS_PREF, prefObserver);
-
     // "Forget this site" in the site panel, above "More information". The
     // panel is built from a template the first time it opens, so the button
     // is added then.
@@ -151,7 +124,6 @@ export default class HunePrivacy extends NoraComponentBase {
     document.addEventListener("popupshowing", onShowing, true);
 
     onCleanup(() => {
-      Services.prefs.removeObserver(COOKIE_BANNERS_PREF, prefObserver);
       document.removeEventListener("popupshowing", onShowing, true);
       button.remove();
     });

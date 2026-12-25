@@ -755,6 +755,7 @@ import {
   checkBlockerTour,
   checkBlockerUblock,
 } from "./qa-blocker.ts";
+import { checkConsent } from "./qa-consent.ts";
 import {
   checkPrivateSpaces,
   checkSpacesRc10,
@@ -1175,6 +1176,7 @@ async function main(): Promise<void> {
     await go("private-allow", (d, f) => checkPrivateAllow(bin, d, f));
     await go("ext-site-access", (d, f) => checkExtSiteAccess(bin, d, f));
     await go("blocker", (d, f) => checkBlocker(bin, d, f));
+    await go("consent", (d, f) => checkConsent(bin, d, f));
     await go("blocker-launch", (d, f) => checkBlockerLaunch(bin, d, f));
     await go("blocker-lists", (d, f) => checkBlockerLists(bin, d, f));
     await go("blocker-tour", (d, f) => checkBlockerTour(bin, d, f));
