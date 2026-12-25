@@ -127,8 +127,8 @@ in 8 rounds of 10. Two changes pass it.
 
 - **The bars' fonts are loaded once.** The face fetched as the window opens
   (`early.ts`) was in Gecko's font cache when the theme began, but the theme's
-  own face did not find it there and read the file again: 70 to 120 ms during
-  which the window was ready but for its fonts. Gecko's cache tells a width
+  own face did not find it there and read the file again, while the window was
+  ready but for its fonts. Gecko's cache tells a width
   written from one left out, and a face made by a script always has one:
   `font-stretch: normal` in `theme/frame.css` and `theme/tokens.css` makes them
   the same font (`first_paint_test.ts`).
@@ -165,7 +165,7 @@ Tried and dropped the same day:
 | Hune's words in one language instead of 12 (the most it can give: none loaded) | +30, sooner in 7 of 20 | nothing to gain |
 | Floorp's dialog page not loaded with the window (the most it can give) | -17, 13 of 20 | under the rule |
 | The bookmarks bar's bookmarks asked for as the theme loads | nothing more than the fonts alone | first launch: session restored later |
-| The command palette loaded at its first use | -17, 22 of 30 | under the rule, and 70 to 90 ms at the first F2 of a window; a new window gains 27 ms in 25 of 30: worth taking up again |
+| The command palette loaded at its first use | -17, 22 of 30 | under the rule, and the first F2 of each window then waits for the script (not measured on CI); a new window gains 27 ms in 25 of 30: worth taking up again |
 
 The two "most it can give" lines are from a first bench of 20 rounds of one
 launch, whose noise was large (two copies of one build: +1 ms, 10 of 20)
