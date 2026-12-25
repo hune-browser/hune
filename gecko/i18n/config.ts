@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { parse } from "@std/toml";
 import { createRootHMR } from "@nora/solid-xul";
 import i18next from "i18next";
 import { createEffect, createSignal, onCleanup } from "solid-js";
@@ -28,11 +27,14 @@ const _meta = import.meta.glob("./*/_meta.toml", {
   eager: true,
   query: "?raw",
 });
+// Hune: one line is read, without a TOML parser in every window. The parser's
+// date expression has named groups, which the engine keeps for every window
+// with the first one's objects: that window stayed in memory (#425).
 const fallbackLng: Record<string, string> = {};
 for (const path in _meta) {
-  fallbackLng[path.replaceAll("./", "").replaceAll("/_meta.toml", "")] = parse(
-    (_meta[path] as { default: string }).default,
-  )["fallback-language"] as string;
+  const text = (_meta[path] as { default: string }).default;
+  fallbackLng[path.replaceAll("./", "").replaceAll("/_meta.toml", "")] = JSON
+    .parse(/^fallback-language = (\[.*\])/m.exec(text)![1]);
 }
 
 // deno-lint-ignore no-explicit-any

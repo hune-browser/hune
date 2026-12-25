@@ -972,6 +972,23 @@ export const RUNTIME_FIXES = [
     from: `"${page}": "chrome://branding/content/icon32.png"`,
     to: `"${page}": "chrome://hune-pages/content/favicon.svg"`,
   })),
+  {
+    // Called with the first window, it waits for the region before it does
+    // anything. Hune never asks for it (browser.region.network.url is empty):
+    // the wait had no end, and kept that window in memory once closed (#425).
+    // The caller no longer waits; what runs once a region is known is the same.
+    file: path.join(
+      "moz-src",
+      "toolkit",
+      "components",
+      "doh",
+      "DoHController.sys.mjs",
+    ),
+    from:
+      "  async init() {\n    await lazy.DoHConfigController.initComplete;\n",
+    to:
+      "  init() {\n    this._start();\n  },\n\n  async _start() {\n    await lazy.DoHConfigController.initComplete;\n",
+  },
 ];
 
 function applyRuntimeFixes(binDir: string, options: ApplyOptions): void {

@@ -11,6 +11,7 @@ import {
   startPlan,
 } from "./chrome/modules/HuneLinkStart.sys.mjs";
 import { HuneLauncherLinks } from "./chrome/modules/HuneLauncherLinks.sys.mjs";
+import { HuneWidgets } from "./chrome/modules/HuneWidgets.sys.mjs";
 
 const read = (p) => Deno.readTextFileSync(new URL(`../${p}`, import.meta.url));
 
@@ -166,4 +167,44 @@ Deno.test("#425: the Downloads page takes its view out of the list when it close
     js.includes('addEventListener("unload", () => list.removeView(view));'),
   );
   assertEquals(js.match(/\.addView\(/g).length, 1);
+});
+
+Deno.test("#425: a button shared by the windows calls the window it is in", () => {
+  let widget;
+  const CustomizableUI = { createWidget: (w) => widget = w };
+  globalThis.ChromeUtils = { importESModule: () => ({ CustomizableUI }) };
+  try {
+    const calls = [];
+    const functions = (name) => ({
+      onCreated: () => calls.push(`${name} created`),
+      onViewShowing: () => calls.push(`${name} showing`),
+    });
+    const [a, b, c] = [{}, {}, {}];
+    HuneWidgets.bind(a, "button", functions("a"));
+    HuneWidgets.createView("button", "panel", "nav-bar");
+    HuneWidgets.bind(b, "button", functions("b"));
+    widget.onCreated({ ownerGlobal: a });
+    widget.onViewShowing({ target: { ownerGlobal: b } });
+    // A window whose functions are not there yet.
+    widget.onCreated({ ownerGlobal: c });
+    assertEquals(calls, ["a created", "b showing"]);
+  } finally {
+    delete globalThis.ChromeUtils;
+  }
+});
+
+Deno.test("#425: every language's fallback is the one line the window reads", () => {
+  const config = read("i18n/config.ts");
+  assert(!config.includes("@std/toml"));
+  const line = /JSON\s*\.parse\(\/(.+)\/m\.exec/.exec(config)[1];
+  const folder = new URL("../i18n/", import.meta.url);
+  let languages = 0;
+  for (const e of Deno.readDirSync(folder)) {
+    if (!e.isDirectory) continue;
+    const text = Deno.readTextFileSync(new URL(`${e.name}/_meta.toml`, folder));
+    const list = JSON.parse(new RegExp(line, "m").exec(text)[1]);
+    assert(list.length > 0 && list.every((l) => typeof l === "string"), e.name);
+    languages++;
+  }
+  assert(languages >= 12);
 });

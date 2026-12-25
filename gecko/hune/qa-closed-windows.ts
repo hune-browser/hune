@@ -33,7 +33,7 @@ interface Report {
   detached: Record<string, number>;
 }
 
-/** Runs in a sandbox of the browser: `OUT`, `PAGES`, `ROUNDS` are its globals. */
+/** Runs in a sandbox of its own in the browser: `OUT`, `PAGES`, `ROUNDS` are its globals. */
 const SCRIPT = `
 const timers = new Set();
 const wait = (ms) => new Promise((done) => {
@@ -79,6 +79,8 @@ const report = async (label) => {
 (async () => {
   const out = [];
   try {
+    // The session ends meanwhile.
+    await wait(4000);
     for (const [label, options] of [["normal windows", {}], ["private windows", { private: true }]]) {
       for (let i = 0; i < ROUNDS; i++) await used(options, i ? [] : PAGES);
       out.push(await report(label));
@@ -116,12 +118,12 @@ export async function checkClosedWindows(
     await sleep(3000);
     await s.m.executeScript(
       `const [code, out, pages, rounds] = arguments;
-       const box = new Cu.Sandbox(Services.scriptSecurityManager.getSystemPrincipal(), {
-         wantGlobalProperties: ["ChromeUtils", "IOUtils"] });
-       Object.assign(box, { Services, Cc, Ci, Cu, OUT: out, PAGES: Cu.cloneInto(pages, box), ROUNDS: rounds });
-       const { setTimeout } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
-       // After the session is over.
-       setTimeout(() => Cu.evalInSandbox(code, box), 3000);
+       // Nothing of this script's own scope: Marionette destroys it with the session.
+       const G = Cu.getGlobalForObject(Services);
+       const box = new G.Cu.Sandbox(G.Services.scriptSecurityManager.getSystemPrincipal());
+       for (const n of ["Services", "Cc", "Ci", "Cu", "IOUtils"]) box[n] = G[n];
+       Object.assign(box, { OUT: out, PAGES: Cu.cloneInto(pages, box), ROUNDS: rounds });
+       Cu.evalInSandbox(code, box);
        return true;`,
       [SCRIPT, file, PAGES, ROUNDS],
     );
