@@ -80,6 +80,7 @@ const roots = async () => {
         path.join(here, "roots.ts"),
         gc,
         cc,
+        id.startsWith("first") ? "closed-first" : "middle",
       ],
     }).output();
     const text = new TextDecoder().decode(r.stdout) +

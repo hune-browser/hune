@@ -60,7 +60,8 @@ for await (const l of lines(gcLog)) {
     }
   } else if (inRoots) {
     const m = l.match(/^(\S+) (\S) (.*)$/);
-    if (m && m[2] === "B") roots.set(id(m[1]), m[3]);
+    // "holder" roots are black because their C++ holder is: the CC log has it.
+    if (m && m[2] === "B" && !/holder 0x/.test(m[3])) roots.set(id(m[1]), m[3]);
   } else if (l.startsWith("> ")) {
     const m = l.match(/^> (\S+) (\S) (.*)$/);
     if (m && cur >= 0) {
@@ -143,11 +144,17 @@ if (windows.length > 1) {
       : "";
     return (names[i].slice(0, 170) + extra).slice(0, 420);
   };
-  for (const target of [windows[Math.floor(windows.length / 2)]]) {
+  // "closed-first": the window opened first is the closed one.
+  const first = Deno.args[2] === "closed-first";
+  for (
+    const target of [windows[first ? 0 : Math.floor(windows.length / 2)]]
+  ) {
     console.log(`== target ${names[target]}`);
     const cuts = new Set<string>();
     for (let round = 0; round < 45; round++) {
-      const others = new Set(windows.filter((w) => w !== target).slice(1));
+      const others = new Set(
+        windows.filter((w) => w !== target).slice(first ? 0 : 1),
+      );
       const prev = new Map<number, [number, string]>();
       let queue: number[] = [];
       for (const [r, why] of roots) {

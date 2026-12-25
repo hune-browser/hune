@@ -563,9 +563,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: acts, browser: hune, steps: '[{"n":2,"acts":"all","dump":"acts"},{"first":true,"dump":"first"}]' }
-          - { name: acts-private, browser: hune, steps: '[{"n":2,"acts":"all","private":true,"dump":"actsp"}]' }
-          - { name: firefox-blank, browser: firefox, more: '--blank', steps: '[{"n":8,"dump":"b8"},{"n":16},{"n":8,"private":true},{"n":16,"private":true}]' }
+          - { name: first, browser: hune, steps: '[{"first":true,"dump":"first"}]' }
+          - { name: first-tabs, browser: hune, steps: '[{"first":true,"dump":"first","urls":["https://example.com/","about:settings","about:history"]}]' }
+          - { name: firefox-first, browser: firefox, more: '--blank', steps: '[{"first":true,"dump":"first"}]' }
+          - { name: downloads, browser: hune, steps: '[{"n":4,"acts":["downloads"],"dump":"dl"}]' }
     defaults:
       run:
         shell: pwsh
