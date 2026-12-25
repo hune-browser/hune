@@ -53,6 +53,7 @@ interface BrowserWindow {
     ): void;
     controller?: UrlbarController;
     handleRevert?(): void;
+    setURI?(...args: unknown[]): void;
   };
 }
 
@@ -80,6 +81,18 @@ export default class HuneLauncher extends NoraComponentBase {
     doc.body?.append(backdrop);
 
     const isOpen = () => root.hasAttribute(LAUNCHER_ATTR);
+    /** Open over the page, the field emptied: not Ctrl+L's (HERE), which keeps the address. */
+    const floating = () =>
+      isOpen() && root.getAttribute(LAUNCHER_ATTR) !== HERE;
+    // #436: a page loading behind would write its address in the floating
+    // field: Firefox's own writing waits until the launcher ends.
+    const urlbar = win.gURLBar;
+    const setURI = urlbar?.setURI;
+    if (urlbar && setURI) {
+      urlbar.setURI = (...args: unknown[]) => {
+        if (!floating()) setURI.apply(urlbar, args);
+      };
+    }
     /** Enter was pressed in the launcher; the address bar may defer it until its first result is ready. */
     let going = false;
     let goingTimer = 0;
@@ -112,8 +125,10 @@ export default class HuneLauncher extends NoraComponentBase {
       going = false;
       win.clearTimeout(goingTimer);
       if (isOpen()) holdSidebar();
+      const wasFloating = floating();
       root.removeAttribute(LAUNCHER_ATTR);
       row()?.style.removeProperty("min-height");
+      if (wasFloating) win.gURLBar?.setURI?.();
     };
 
     // What the field validates opens in a new tab while the launcher is up
@@ -270,6 +285,7 @@ export default class HuneLauncher extends NoraComponentBase {
     onCleanup(() => {
       finish();
       links.restore();
+      if (urlbar && setURI) urlbar.setURI = setURI;
       if (controller && askedWhere) controller.whereToOpen = askedWhere;
       win.removeEventListener("keydown", onKey, true);
       field?.removeEventListener("blur", onBlur);
