@@ -200,7 +200,7 @@ globalThis.HuneLocales.zh = {
   "Getting the lists…": "正在获取列表…",
   "No lists yet, trying again": "暂无列表，正在重试",
   "{name} does it now": "现在由 {name} 处理",
-  "{name} does it, Hune in private windows": "由 {name} 处理，隐私窗口由 Hune 处理",
+  "Private windows only": "仅在隐私窗口中",
   "Built into Hune. Ads in YouTube videos can still show.": "内置于 Hune。YouTube 视频中的广告仍可能显示。",
   "Add uBlock Origin": "添加 uBlock Origin",
   "A free extension that also blocks ads in YouTube videos. It comes from the official catalogue, and you can remove it in Extensions.": "免费扩展，还能拦截 YouTube 视频中的广告。它来自官方目录，你可以在“扩展”中将其移除。",

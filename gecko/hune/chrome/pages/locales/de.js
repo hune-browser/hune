@@ -201,7 +201,7 @@ globalThis.HuneLocales.de = {
   "Getting the lists…": "Listen werden geladen…",
   "No lists yet, trying again": "Noch keine Listen, neuer Versuch",
   "{name} does it now": "{name} übernimmt das jetzt",
-  "{name} does it, Hune in private windows": "{name} übernimmt das, Hune in privaten Fenstern",
+  "Private windows only": "Nur in privaten Fenstern",
   "Built into Hune. Ads in YouTube videos can still show.": "In Hune eingebaut. Werbung in YouTube-Videos kann weiterhin erscheinen.",
   "Add uBlock Origin": "uBlock Origin hinzufügen",
   "A free extension that also blocks ads in YouTube videos. It comes from the official catalogue, and you can remove it in Extensions.": "Eine kostenlose Erweiterung, die auch Werbung in YouTube-Videos blockiert. Sie kommt aus dem offiziellen Katalog und kann unter Erweiterungen entfernt werden.",

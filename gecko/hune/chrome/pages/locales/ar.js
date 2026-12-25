@@ -201,7 +201,7 @@ globalThis.HuneLocales.ar = {
   "Getting the lists…": "جارٍ جلب القوائم…",
   "No lists yet, trying again": "لا قوائم بعد، تُعاد المحاولة",
   "{name} does it now": "يتولى {name} ذلك الآن",
-  "{name} does it, Hune in private windows": "يتولى {name} ذلك، وHune في النوافذ الخاصة",
+  "Private windows only": "في النوافذ الخاصة فقط",
   "Built into Hune. Ads in YouTube videos can still show.": "مدمج في Hune. قد تظل الإعلانات داخل فيديوهات YouTube ظاهرة.",
   "Add uBlock Origin": "إضافة uBlock Origin",
   "A free extension that also blocks ads in YouTube videos. It comes from the official catalogue, and you can remove it in Extensions.": "امتداد مجاني يحظر أيضًا الإعلانات داخل فيديوهات YouTube. يأتي من الكتالوج الرسمي، ويمكنك إزالته من الامتدادات.",

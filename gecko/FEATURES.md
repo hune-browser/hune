@@ -11,7 +11,9 @@ Linux package; Windows checks are pending (TESTER.md).
   or "Firefox" except in the credits (`hune/strings.ts --check`).
 - Privacy at LibreWolf's level: strict tracking protection, no telemetry,
   no Google or Microsoft services, Floorp's own services off; an empty
-  profile talks to 6 hosts, all listed in `docs/connections.md`.
+  profile left idle talks to 7 hosts (Windows, 25 December 2026), then to the
+  2 of the blocker's lists once the welcome tour is past that step; all are
+  listed in `docs/connections.md`.
 - Ads and trackers blocked by Hune itself, on by default, without an
   extension; off in Settings, or for one site from the shield. Ads in
   YouTube videos still show (`docs/blocker.md`).

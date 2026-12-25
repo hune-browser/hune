@@ -201,7 +201,7 @@ globalThis.HuneLocales.hi = {
   "Getting the lists…": "सूचियाँ लाई जा रही हैं…",
   "No lists yet, trying again": "अभी सूचियाँ नहीं, फिर कोशिश जारी",
   "{name} does it now": "अभी यह काम {name} कर रहा है",
-  "{name} does it, Hune in private windows": "यह काम {name} कर रहा है, निजी विंडो में Hune",
+  "Private windows only": "केवल निजी विंडो में",
   "Built into Hune. Ads in YouTube videos can still show.": "Hune में पहले से मौजूद। YouTube वीडियो के विज्ञापन फिर भी दिख सकते हैं।",
   "Add uBlock Origin": "uBlock Origin जोड़ें",
   "A free extension that also blocks ads in YouTube videos. It comes from the official catalogue, and you can remove it in Extensions.": "मुफ़्त एक्सटेंशन, जो YouTube वीडियो के विज्ञापन भी ब्लॉक करता है। यह आधिकारिक कैटलॉग से आता है और आप इसे एक्सटेंशन में हटा सकते हैं।",
