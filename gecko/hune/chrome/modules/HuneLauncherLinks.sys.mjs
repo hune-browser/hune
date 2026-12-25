@@ -8,42 +8,93 @@
 // answers with the new tab's own "Recent links": the most frecent pages of
 // the history and bookmarks, one per site.
 //
-// AboutNewTab is one object for every browser window, so what replaces its
-// function lives here and not in a window: made in the first window, it kept
-// that window in memory once closed, as long as another was open (#425).
+// AboutNewTab and the address bar's providers are shared by every browser
+// window, so what replaces their functions lives here and not in a window:
+// made in the first window, it kept that window in memory once closed, as
+// long as another was open (#425).
+
+/** With history off, how far down the frecent sites a bookmark is looked for. */
+const BOOKMARK_SEARCH = 500;
+
+const PURGED = [
+  "browser:purge-session-history",
+  "browser:purge-session-history-for-domain",
+];
 
 /** Only pages the address bar can open in a tab. */
 export function usableLinks(links, max) {
   return links.filter((l) => /^https?:/.test(l.url)).slice(0, max);
 }
 
+/**
+ * What the settings leave of the links: none with top sites, or both of
+ * their sources, turned off; the bookmarked ones alone with history off.
+ */
+export function allowedLinks(links, on) {
+  if (!on.topSites || (!on.history && !on.bookmarks)) return [];
+  return on.history ? links : links.filter((l) => l.bookmarkGuid);
+}
+
+const pref = (name) =>
+  Services.prefs.getBoolPref(`browser.urlbar.suggest.${name}`, true);
+
 let links = [];
 let windows = 0;
-let original = null;
+/** Puts Firefox's functions back; set while a window uses the links. */
+let undo = null;
 
-const newTab = () =>
-  ChromeUtils.importESModule("resource:///modules/AboutNewTab.sys.mjs")
-    .AboutNewTab;
+// Cleared history leaves nothing in memory either.
+const forget = () => {
+  links = [];
+};
+
+function patch() {
+  const { AboutNewTab } = ChromeUtils.importESModule(
+    "resource:///modules/AboutNewTab.sys.mjs",
+  );
+  const { getTopSites } = AboutNewTab;
+  AboutNewTab.getTopSites = () => links;
+
+  // A private window's empty field lists none of them. The address bar asks
+  // for the top sites without saying for which window, so the provider that
+  // lists them is told; it stays the one that answers, so nothing else fills
+  // the empty field in its place.
+  const provider = ChromeUtils.importESModule(
+    "moz-src:///browser/components/urlbar/UrlbarProviderTopSites.sys.mjs",
+  ).UrlbarProviderTopSites.prototype;
+  const { startQuery } = provider;
+  provider.startQuery = async function (context, add) {
+    if (!context.isPrivate) await startQuery.call(this, context, add);
+  };
+
+  for (const topic of PURGED) Services.obs.addObserver(forget, topic);
+  PlacesObservers.addListener(["history-cleared"], forget);
+
+  return () => {
+    AboutNewTab.getTopSites = getTopSites;
+    provider.startQuery = startQuery;
+    for (const topic of PURGED) Services.obs.removeObserver(forget, topic);
+    PlacesObservers.removeListener(["history-cleared"], forget);
+    forget();
+  };
+}
 
 export const HuneLauncherLinks = {
   /** A window uses the links: the first one puts them in Firefox's place. */
   addWindow() {
-    if (windows++ > 0) return;
-    const target = newTab();
-    original = target.getTopSites;
-    target.getTopSites = () => links;
+    if (windows++ === 0) undo = patch();
   },
 
-  /** A window goes: the last one puts Firefox's function back. */
+  /** A window goes: the last one puts Firefox's functions back. */
   removeWindow() {
     if (--windows > 0) return;
-    newTab().getTopSites = original;
-    original = null;
-    links = [];
+    undo?.();
+    undo = null;
   },
 
-  /** Reads the links again (before each launcher), at most `max`. */
+  /** Reads the links again, at most `max`; true when they changed. */
   async refresh(max) {
+    const before = links.map((l) => l.url).join(" ");
     try {
       const { NewTabUtils } = ChromeUtils.importESModule(
         "resource://gre/modules/NewTabUtils.sys.mjs",
@@ -57,7 +108,10 @@ export const HuneLauncherLinks = {
         .getService(Ci.nsIObserver)
         .wrappedJSObject.recalculateSomeFrecencies();
       const found = await NewTabUtils.activityStreamLinks.getTopSites({
-        numItems: max,
+        // History off keeps bookmarked sites only: looked for further down,
+        // or the cut to `max` would leave them out.
+        numItems: pref("history") ? max : BOOKMARK_SEARCH,
+        // The icons are read below, for the links kept only.
         includeFavicon: false,
         onePerDomain: true,
         topsiteFrecency: PlacesUtils.history.pageFrecencyThreshold(
@@ -66,9 +120,20 @@ export const HuneLauncherLinks = {
           false,
         ),
       });
-      links = usableLinks(found ?? [], max);
+      const kept = usableLinks(
+        allowedLinks(found ?? [], {
+          topSites: pref("topsites"),
+          history: pref("history"),
+          bookmarks: pref("bookmark"),
+        }),
+        max,
+      );
+      // The list draws the icon it is given: none means a globe (#408).
+      const icons = NewTabUtils.activityStreamProvider;
+      links = icons._faviconBytesToDataURI(await icons._addFavicons(kept));
     } catch (e) {
       console.error("[HuneLauncher] links", e);
     }
+    return links.map((l) => l.url).join(" ") !== before;
   },
 };

@@ -11,7 +11,7 @@ interface LauncherLinksModule {
   HuneLauncherLinks: {
     addWindow(): void;
     removeWindow(): void;
-    refresh(max: number): Promise<void>;
+    refresh(max: number): Promise<boolean>;
   };
 }
 
@@ -20,7 +20,8 @@ interface LauncherLinksModule {
  * refreshes them (before each launcher) and what puts Firefox's back.
  */
 export function launcherLinks(): {
-  refresh(): Promise<void>;
+  /** Reads the links again; true when they changed. */
+  refresh(): Promise<boolean>;
   restore(): void;
 } {
   const { HuneLauncherLinks } = ChromeUtils.importESModule(

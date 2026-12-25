@@ -117,8 +117,8 @@ export async function checkClosedWindows(
     await s.m.executeScript(
       `const [code, out, pages, rounds] = arguments;
        const box = new Cu.Sandbox(Services.scriptSecurityManager.getSystemPrincipal(), {
-         wantGlobalProperties: ["ChromeUtils", "IOUtils"], freshCompartment: false });
-       Object.assign(box, { OUT: out, PAGES: Cu.cloneInto(pages, box), ROUNDS: rounds });
+         wantGlobalProperties: ["ChromeUtils", "IOUtils"] });
+       Object.assign(box, { Services, Cc, Ci, Cu, OUT: out, PAGES: Cu.cloneInto(pages, box), ROUNDS: rounds });
        const { setTimeout } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
        // After the session is over.
        setTimeout(() => Cu.evalInSandbox(code, box), 3000);

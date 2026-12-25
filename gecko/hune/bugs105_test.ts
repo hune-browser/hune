@@ -110,27 +110,54 @@ Deno.test("#405: running, only the single empty tab is replaced", () => {
   assert(!replaceable([[empty()]], -1));
 });
 
-Deno.test("#425: the launcher's links go back with the last window, whatever the order", () => {
-  const firefox = () => ["firefox"];
-  const AboutNewTab = { getTopSites: firefox };
-  globalThis.ChromeUtils = { importESModule: () => ({ AboutNewTab }) };
+Deno.test("#425: Firefox's functions go back with the last window, whatever the order", async () => {
+  const getTopSites = () => ["firefox"];
+  const asked = [];
+  const startQuery = (context) => asked.push(context);
+  const AboutNewTab = { getTopSites };
+  class UrlbarProviderTopSites {}
+  UrlbarProviderTopSites.prototype.startQuery = startQuery;
+  const provider = UrlbarProviderTopSites.prototype;
+  const listeners = new Set();
+  const watch = {
+    addObserver: (_fn, topic) => listeners.add(topic),
+    removeObserver: (_fn, topic) => listeners.delete(topic),
+  };
+  Object.assign(globalThis, {
+    ChromeUtils: {
+      importESModule: () => ({ AboutNewTab, UrlbarProviderTopSites }),
+    },
+    Services: { obs: watch },
+    PlacesObservers: {
+      addListener: ([type]) => listeners.add(type),
+      removeListener: ([type]) => listeners.delete(type),
+    },
+  });
   try {
     HuneLauncherLinks.addWindow();
     const shared = AboutNewTab.getTopSites;
-    assert(shared !== firefox);
+    assert(shared !== getTopSites);
+    assertEquals(listeners.size, 3);
     HuneLauncherLinks.addWindow();
     HuneLauncherLinks.removeWindow();
     assertEquals(AboutNewTab.getTopSites, shared);
+    await provider.startQuery({ isPrivate: true });
+    await provider.startQuery({ isPrivate: false });
+    assertEquals(asked, [{ isPrivate: false }]);
     HuneLauncherLinks.removeWindow();
-    assertEquals(AboutNewTab.getTopSites, firefox);
+    assertEquals(AboutNewTab.getTopSites, getTopSites);
+    assertEquals(provider.startQuery, startQuery);
+    assertEquals(listeners.size, 0);
   } finally {
-    delete globalThis.ChromeUtils;
+    for (const k of ["ChromeUtils", "Services", "PlacesObservers"]) {
+      delete globalThis[k];
+    }
   }
 });
 
-Deno.test("#425: nothing of a window is put on Firefox's shared new tab module", () => {
+Deno.test("#425: a window puts nothing of its own on Firefox's shared modules", () => {
   const links = read("browser-features/chrome/common/hune-launcher/links.ts");
-  assert(!/AboutNewTab/.test(links));
+  assert(!/AboutNewTab|UrlbarProvider|prototype/.test(links));
 });
 
 Deno.test("#425: the Downloads page takes its view out of the list when it closes", () => {

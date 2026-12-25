@@ -151,8 +151,9 @@ if (windows.length > 1) {
   ) {
     console.log(`== target ${names[target]}`);
     const cuts = new Set<string>();
+    let through = false;
     for (let round = 0; round < 45; round++) {
-      const others = new Set(
+      const others = through ? new Set<number>() : new Set(
         windows.filter((w) => w !== target).slice(first ? 0 : 1),
       );
       const prev = new Map<number, [number, string]>();
@@ -186,7 +187,10 @@ if (windows.length > 1) {
       }
       if (!prev.has(target)) {
         console.log(`-- no more path after ${round} cut(s)`);
-        break;
+        // Then through the other windows' own objects.
+        if (through) break;
+        through = true;
+        continue;
       }
       const chain: [number, string][] = [];
       let x = target;
