@@ -565,6 +565,8 @@ jobs:
         include:
           - { name: hune, browser: hune, steps: '[{"n":8,"dump":"n8"},{"n":16},{"n":8,"private":true,"dump":"p8"},{"n":16,"private":true}]' }
           - { name: hune-act, browser: hune, steps: '[{"n":8,"act":"tab","dump":"a8"},{"n":8,"act":"tab","private":true}]' }
+          - { name: hune-marionette, browser: hune, more: '--marionette', steps: '[{"n":8,"dump":"m8"}]' }
+          - { name: firefox-marionette, browser: firefox, more: '--marionette', steps: '[{"n":8,"dump":"m8"}]' }
           - { name: firefox, browser: firefox, steps: '[{"n":8,"dump":"n8"},{"n":16},{"n":8,"private":true},{"n":16,"private":true},{"n":8,"act":"tab"}]' }
     defaults:
       run:
@@ -617,7 +619,7 @@ jobs:
         run: |
           $exe = if ('${{ matrix.browser }}' -eq 'firefox') { $env:FIREFOX_EXE } else { $env:HUNE_EXE }
           $env:STEPS | Out-File -Encoding ascii steps.json
-          deno run -A hune/lab/leak.ts --exe $exe --out "$env:BENCH\lab" --steps-file steps.json --minutes 25
+          deno run -A hune/lab/leak.ts --exe $exe --out "$env:BENCH\lab" --steps-file steps.json --minutes 25 ${{ matrix.more }}
 
       - uses: actions/upload-artifact@v7
         if: ${{ always() }}

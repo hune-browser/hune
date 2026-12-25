@@ -6,6 +6,7 @@
 
 import * as path from "@std/path";
 import { launchHune } from "../qa-sandbox.ts";
+import { MarionetteClient } from "../../tools/src/browser_connector.ts";
 
 function arg(name: string, fallback: string): string {
   const i = Deno.args.indexOf(name);
@@ -23,7 +24,9 @@ Deno.copyFileSync(
   path.join(dir, "defaults", "pref", "lab-prefs.js"),
 );
 const profile = Deno.makeTempDirSync({ prefix: "hune-lab-profile-" });
+const marionette = Deno.args.includes("--marionette");
 const prefs = {
+  ...(marionette ? { "marionette.port": 3377 } : {}),
   "hune.onboarding.done": true,
   "browser.shell.checkDefaultBrowser": false,
   "browser.aboutwelcome.enabled": false,
@@ -38,7 +41,13 @@ Deno.writeTextFileSync(
   ).join("\n") + "\n",
 );
 const { child } = launchHune(exe, {
-  args: ["--headless", "--no-remote", "-profile", profile],
+  args: [
+    "--headless",
+    ...(marionette ? ["--marionette"] : []),
+    "--no-remote",
+    "-profile",
+    profile,
+  ],
   env: {
     MOZ_CRASHREPORTER_DISABLE: "1",
     MOZ_HEADLESS: "1",
@@ -79,6 +88,7 @@ const roots = async () => {
     }
   }
 };
+if (marionette) await MarionetteClient.connect(3377);
 const deadline = Date.now() + Number(arg("--minutes", "20")) * 60_000;
 let done = false;
 void child.status.then(() => done = true);
@@ -89,3 +99,4 @@ if (!done) child.kill();
 await child.status;
 console.log(read("leak.txt") || "NO REPORT");
 await roots();
+Deno.exit(0);
