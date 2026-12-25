@@ -563,8 +563,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: first-before, browser: hune, run: before, steps: '[{"first":true,"dump":"first"}]' }
-          - { name: first-after, browser: hune, run: after, steps: '[{"first":true,"dump":"first"}]' }
+          - { name: before, browser: hune, run: before, steps: '[{"n":8},{"n":16},{"n":8,"private":true},{"n":16,"private":true},{"n":2,"acts":["downloads"]},{"first":true}]' }
+          - { name: after, browser: hune, run: after, steps: '[{"n":8},{"n":16},{"n":8,"private":true},{"n":16,"private":true},{"n":2,"acts":["downloads"]},{"first":true,"dump":"first"}]' }
+          - { name: after-acts, browser: hune, run: after, steps: '[{"n":1,"acts":"all"},{"n":1,"acts":"all","private":true},{"first":true,"dump":"first"}]' }
           - { name: check-before, browser: check, run: before, steps: '[]' }
           - { name: check-after, browser: check, run: after, steps: '[]' }
     defaults:
