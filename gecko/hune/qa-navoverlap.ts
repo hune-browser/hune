@@ -872,6 +872,35 @@ const NEW_TAB_CLICK = `
   }, 800));
 `;
 
+/**
+ * New tab clicked again and again, its tabs left open, at the top, middle and
+ * bottom of the row: each click finds the row, lit, and opens a tab.
+ */
+const NEW_TAB_AGAIN = `
+  const row = document.getElementById("vertical-tabs-newtab-button");
+  const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+  return (async () => {
+    const before = new Set(gBrowser.tabs), was = gBrowser.selectedTab, clicks = [];
+    for (const k of [0.5, 0.15, 0.85, 0.5]) {
+      const b = row.getBoundingClientRect();
+      const x = b.x + b.width / 2, y = b.y + b.height * k;
+      const send = (type, buttons) => window.synthesizeMouseEvent(type, x, y, { button: 0, buttons, clickCount: type === "mousemove" ? 0 : 1 }, { toWindow: true, isAsyncEnabled: false });
+      const at = document.elementFromPoint(x, y);
+      const tabs = gBrowser.tabs.length;
+      send("mousemove", 0);
+      await wait(150);
+      const lit = row.matches(":hover");
+      send("mousedown", 1);
+      send("mouseup", 0);
+      await wait(800);
+      clicks.push({ k, found: !!at && row.contains(at), lit, opened: gBrowser.tabs.length - tabs });
+    }
+    gBrowser.selectedTab = was;
+    for (const t of [...gBrowser.tabs]) if (!before.has(t)) gBrowser.removeTab(t, { animate: false });
+    return clicks;
+  })();
+`;
+
 const HIT_LAYOUTS: (Layout & { full?: boolean })[] = [
   { name: "top, bookmarks", prefs: { ...MARKS } },
   {
@@ -982,6 +1011,14 @@ export async function checkSidebarHits(
             if (!launcher) {
               bad(`${key}: New tab does not answer a click`, click);
             }
+          }
+          // The peek set by hand has no pointer to hold it: newtab-click.
+          const again = layout.peek === "hune-sidebar-peek" ? [] : await run<
+            { found: boolean; lit: boolean; opened: number }[]
+          >(m, NEW_TAB_AGAIN);
+          d[`${key}, New tab again`] = again;
+          if (again.some((c) => !c.found || !c.lit || c.opened !== 1)) {
+            bad(`${key}: New tab does not answer every click`, again);
           }
           if (right.menu !== "hune-layout-menu") {
             bad(
