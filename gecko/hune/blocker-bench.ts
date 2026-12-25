@@ -458,7 +458,7 @@ if (modes.includes("sites")) {
              const top = [...seen].filter((e) => { for (let p = e.parentElement; p; p = p.parentElement) if (seen.has(p)) return false; return true; });
              const filled = top.filter((e) => [e, ...e.querySelectorAll("iframe,img,video,canvas")].some((x) => /^(IFRAME|IMG|VIDEO|CANVAS)$/.test(x.tagName) && big(x)));
              const n = performance.getEntriesByType("navigation")[0];
-             return { title: document.title.slice(0, 60), loadMs: n && n.loadEventEnd ? Math.round(n.loadEventEnd) : null, dclMs: n ? Math.round(n.domContentLoadedEventEnd) : null, adBoxes: top.length, adFilled: filled.length, text: document.body.innerText.length };`,
+             return { title: document.title.slice(0, 60), loadMs: n && n.loadEventEnd ? Math.round(n.loadEventEnd) : null, dclMs: n ? Math.round(n.domContentLoadedEventEnd) : null, adBoxes: top.length, adFilled: filled.length, wall: /ad.?block|allow ads|disable your/i.test(document.body.innerText), text: document.body.innerText.length };`,
             [selectors(host)],
           ) as Record<string, unknown>;
           if (r === 0) {

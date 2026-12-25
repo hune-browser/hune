@@ -10,6 +10,7 @@ lists come from, and what to check when Firefox or the lists change.
 | --- | --- | --- |
 | Requests | Gecko's own request classifier (`etp_engine`, the adblock-rust library), which Firefox ships and leaves off in its release channel, reads the filter lists kept in the profile. It runs off the main thread. | `hune/chrome/modules/HuneBlocker.sys.mjs` |
 | What the ads leave | The frames and pictures that were blocked, and the boxes the lists name, are hidden. The rules are compiled into small tables in memory shared by every process; a page reads the few that concern it, without a message to another process. | `hune/chrome/actors/HuneBlockerChild.sys.mjs`, `hune/chrome/modules/HuneBlockerCore.mjs` |
+| Walls | Some sites turn away people who block ads with a script written in the page. When the lists name it, on that site only, it is emptied before it runs (`remove-node-text` on scripts) or ends when it touches the name it needs (`abort-current-script`, plain names). | `HuneBlockerChild.sys.mjs`, `stop()` and `guard()` |
 | Lists | Downloaded, checked and compiled in a worker that then ends. | `hune/chrome/modules/HuneBlocker.worker.mjs` |
 | Launch | A page's requests to other sites wait until the rules are in place (3 s at most); the page itself is not held back. | `HuneBlocker.sys.mjs`, `hold()` |
 
@@ -28,8 +29,8 @@ wins.
   and YouTube changes often. uBlock Origin does it; Hune does not.
 - Ads a site serves from its own address: Gecko's classifier only stops
   requests to other sites. Their boxes are hidden when a list names them.
-- Rules that need a stand-in script (`redirect=`), a script in the page
-  (`+js()`), or a selector CSS does not have (`:has-text()`, `:upward()`...)
+- Rules that need a stand-in script (`redirect=`), a script put in the page
+  (the other `+js()` rules: some walls stay), or a selector CSS does not have (`:has-text()`, `:upward()`...)
   are left out, not half applied. Pop-up windows are not blocked by the
   lists (Firefox's own pop-up blocker is on).
 

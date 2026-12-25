@@ -5,7 +5,9 @@
 // Gecko's classifier stopped, and the boxes the filter lists name. The rules
 // are read from memory shared by all processes, a small part per page
 // (HuneBlockerCore.mjs); no message is sent, nothing leaves the page. A site
-// turned off from the shield is left alone.
+// turned off from the shield is left alone. An inline script the lists name as
+// a wall against ad blockers is emptied before it runs, or stops at the name
+// it needs, on that site only.
 
 import {
   Hider,
@@ -67,6 +69,9 @@ export class HuneBlockerChild extends JSWindowActorChild {
     if (!host) return;
     this.seen = new Set();
     this.site = rulesNow.forHost(host);
+    for (const [name, test] of this.site.stops?.names ?? []) {
+      this.guard(name, test);
+    }
     this.add(this.site.selectors);
     if (this.site.generic) {
       const all = rulesNow.always();
@@ -82,6 +87,8 @@ export class HuneBlockerChild extends JSWindowActorChild {
       for (const record of records) {
         if (record.type === "attributes") this.fresh.push(record.target);
         for (const node of record.addedNodes) {
+          // The parser lets this run between a script's text and its start.
+          if (this.site.stops) this.stop(node);
           if (node.nodeType === 1) this.fresh.push(node);
         }
       }
@@ -101,6 +108,42 @@ export class HuneBlockerChild extends JSWindowActorChild {
       sheetURI(selectors),
       this.contentWindow.windowUtils.AGENT_SHEET,
     );
+  }
+
+  /** Empties an inline script the lists name, or its text just added. */
+  stop(node) {
+    const script = node.nodeType === 3 ? node.parentNode : node;
+    if (script?.localName !== "script" || script.src) return;
+    const text = script.textContent;
+    if (text && this.site.stops.empties(text)) script.textContent = "";
+  }
+
+  /** An inline script that touches window[name] and passes the test ends. */
+  guard(name, test) {
+    const win = this.contentWindow;
+    const doc = this.document;
+    const page = Cu.waiveXrays(win);
+    // Never one of the browser's own names, nor one already guarded.
+    if (name in page) return;
+    let value;
+    const check = () => {
+      const script = doc.currentScript;
+      if (script && !script.src && test(script.textContent)) {
+        throw new win.ReferenceError(name + " is not defined");
+      }
+    };
+    Object.defineProperty(page, name, {
+      configurable: true,
+      enumerable: true,
+      get: Cu.exportFunction(() => {
+        check();
+        return value;
+      }, win),
+      set: Cu.exportFunction((v) => {
+        check();
+        value = v;
+      }, win),
+    });
   }
 
   schedule() {

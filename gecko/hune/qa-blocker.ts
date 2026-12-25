@@ -4,8 +4,9 @@
 // made-up pages and a made-up list, served by this machine only. The proof
 // of a blocked request is what reached the server.
 //   blocker         requests, exceptions, frames, boxes (late ones too),
-//                   what must stay, a site turned off, the setting off and
-//                   on, private windows, Settings' row
+//                   the wall against ad blockers, what must stay, a site
+//                   turned off, the setting off and on, private windows,
+//                   Settings' row, the site panel's
 //   blocker-launch  a page opened with Hune: no ad request gets out
 //   blocker-lists   no network, a page instead of a list, half a list, a
 //                   list that blocks everything, damaged files: the last
@@ -53,6 +54,8 @@ site.example##.site-ad
 ~site.example##.elsewhere
 ##.kept
 site.example#@#.kept
+site.example##+js(rmnt, script, qaWall)
+site.example##+js(acs, qaMaker)
 @@||calm.example^$generichide
 ${extra}`;
 
@@ -80,6 +83,10 @@ function serve() {
 <script src="${ads}/a.js"></script><script src="${ads}/allowed.js"></script>
 <script src="http://partner.example:${port}/half.js"></script>
 <script src="http://partner.example:${port}/app.js"></script>
+<script>document.write('<div id=wall>Turn off your ad blocker</div>'); /* qaWall */</script>
+<script>const before = document.createElement("div"); before.id = "before"; before.textContent = "x"; document.body.append(before);
+window.qaMaker = 1; document.write('<div id=second>Turn off your ad blocker</div>');</script>
+<script>window.qaOther = 1; document.write('<div id=other>x</div>');</script>
 <iframe id=frame width=300 height=250 src="${ads}/frame"></iframe>
 <iframe id=player width=300 height=250 src="http://partner.example:${port}/player"></iframe>
 <img id=pic width=50 height=50 src="http://pics.example:${port}/i.png">
@@ -158,6 +165,10 @@ const IDS = [
   "pic",
   "late",
   "turned",
+  "wall",
+  "before",
+  "second",
+  "other",
 ];
 
 interface Seen {
@@ -186,7 +197,7 @@ async function visit(
 }
 
 const CLEAN: Seen = {
-  shown: ["elsewhere", "kept", "text", "player"],
+  shown: ["elsewhere", "kept", "text", "player", "before", "other"],
   out: [
     "ads.example/allowed.js",
     "partner.example/app.js",

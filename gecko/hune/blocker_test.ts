@@ -20,6 +20,8 @@ import {
   NO_SPECIFIC,
   rulesOf,
   safeSelector,
+  scriptArguments,
+  scriptRule,
   sheetOf,
   splitSelector,
 } from "./chrome/modules/HuneBlockerCore.mjs";
@@ -191,6 +193,49 @@ Deno.test("generic rules: found by class or id, minus the site's exceptions", ()
   assertEquals([...h.forHost("site.example").except], [".ad"]);
   assertEquals([...h.forHost("calm.example").except], [".loud"]);
   assert(h.forHost("site.example").generic);
+});
+
+Deno.test("walls against ad blockers: which inline scripts are stopped, and where", () => {
+  assertEquals(scriptArguments("rmnt, script, a\\,b, excludes, 'x, y'"), [
+    "rmnt",
+    "script",
+    "a,b",
+    "excludes",
+    "x, y",
+  ]);
+  for (
+    const kept of [
+      "+js(set, a.b, true)",
+      "+js(rmnt, style, wall)",
+      "+js(rmnt, script)",
+      "+js(rmnt, script, wall, condition, x)",
+      "+js(acs, document.write)",
+      "+js(acs, document.createElement, adblock)",
+      "+js(acs, brickMaker, needle, /context/)",
+      "+js()",
+    ]
+  ) assertEquals(scriptRule(kept), null, kept);
+  const h = hider([
+    "site.example,~free.site.example##+js(rmnt, script, /wall(er)?/i, excludes, keep)",
+    "site.example##+js(acs, brickMaker)",
+    "site.example##+js(acs, $, adblock)",
+    "calm.site.example#@#+js()",
+    "##+js(rmnt, script, everywhere)",
+  ].join("\n"));
+  const { empties, names } = h.forHost("www.site.example").stops! as {
+    empties: (text: string) => boolean;
+    names: [string, (text: string) => boolean][];
+  };
+  assert(empties("const x = 'WALLER';"));
+  assert(!empties("const x = 'waller'; // keep"));
+  assert(!empties("window.brickMaker = 1"), "stops by itself, is not emptied");
+  assert(!empties("everywhere"));
+  assertEquals(names.map(([n]) => n), ["brickMaker", "$"]);
+  assert(names[0][1]("any text"));
+  assert(names[1][1]("$('adblock')") && !names[1][1]("$('menu')"));
+  assertEquals(h.forHost("calm.site.example").stops, null);
+  assertEquals(h.forHost("other.example").stops, null);
+  assert(!h.forHost("free.site.example").stops!.empties("waller"));
 });
 
 Deno.test("sites whose lists ask to hide less are left alone", () => {
