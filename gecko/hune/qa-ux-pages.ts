@@ -136,6 +136,16 @@ export async function checkUxPages(
       }
     }
 
+    // The same empty states by night, for the shots.
+    const mode = (v: string) =>
+      chrome(m, `Services.prefs.setStringPref("hune.theme.mode", "${v}");`);
+    await mode("night");
+    for (const name of ["history", "bookmarks"]) {
+      await openPage(m, `about:${name}`);
+      await shot(m, `empty-${name}-night`);
+    }
+    await mode("day");
+
     // ---- 06-1: a history row goes, and Undo brings it back.
     await chrome(
       m,
