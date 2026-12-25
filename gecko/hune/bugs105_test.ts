@@ -10,6 +10,9 @@ import {
   replaceable,
   startPlan,
 } from "./chrome/modules/HuneLinkStart.sys.mjs";
+import { HuneLauncherLinks } from "./chrome/modules/HuneLauncherLinks.sys.mjs";
+
+const read = (p) => Deno.readTextFileSync(new URL(`../${p}`, import.meta.url));
 
 const tab = (url, more = {}) => ({ url, entries: [{ url }], ...more });
 const empty = (more = {}) => tab("about:newtab", more);
@@ -105,4 +108,35 @@ Deno.test("#405: running, only the single empty tab is replaced", () => {
   assert(!replaceable([[empty(), empty()]], 0));
   assert(!replaceable([[empty({ inFolder: true })]], 0));
   assert(!replaceable([[empty()]], -1));
+});
+
+Deno.test("#425: the launcher's links go back with the last window, whatever the order", () => {
+  const firefox = () => ["firefox"];
+  const AboutNewTab = { getTopSites: firefox };
+  globalThis.ChromeUtils = { importESModule: () => ({ AboutNewTab }) };
+  try {
+    HuneLauncherLinks.addWindow();
+    const shared = AboutNewTab.getTopSites;
+    assert(shared !== firefox);
+    HuneLauncherLinks.addWindow();
+    HuneLauncherLinks.removeWindow();
+    assertEquals(AboutNewTab.getTopSites, shared);
+    HuneLauncherLinks.removeWindow();
+    assertEquals(AboutNewTab.getTopSites, firefox);
+  } finally {
+    delete globalThis.ChromeUtils;
+  }
+});
+
+Deno.test("#425: nothing of a window is put on Firefox's shared new tab module", () => {
+  const links = read("browser-features/chrome/common/hune-launcher/links.ts");
+  assert(!/AboutNewTab/.test(links));
+});
+
+Deno.test("#425: the Downloads page takes its view out of the list when it closes", () => {
+  const js = read("hune/chrome/pages/downloads.js");
+  assert(
+    js.includes('addEventListener("unload", () => list.removeView(view));'),
+  );
+  assertEquals(js.match(/\.addView\(/g).length, 1);
 });
