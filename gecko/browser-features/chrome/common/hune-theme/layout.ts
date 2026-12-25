@@ -171,15 +171,6 @@ export function extensionsInUrlbar(doc: Document): () => void {
   };
 }
 
-/** uBlock Origin and Lite, AdBlock, Adblock Plus, AdGuard (ids from addons.mozilla.org). */
-const AD_BLOCKERS = [
-  "uBlock0@raymondhill.net",
-  "uBOLiteRedux@raymondhill.net",
-  "jid1-NIfFY2CA8fy1tg@jetpack",
-  "{d10d0bf8-f5b5-c8b4-a8b2-2b9879e08c5d}",
-  "adguardadblocker@adguard.com",
-];
-
 /**
  * The extensions panel with no extension: Firefox's illustration and its
  * invitation to recommendations give way to Hune's words. Firefox sets its
@@ -189,7 +180,7 @@ const AD_BLOCKERS = [
  * function that stops it.
  */
 export function extensionsEmptyState(doc: Document): () => void {
-  // Ads are named only with a blocker installed and on (#404).
+  // Ads are named only with a blocker at work, Hune's or another (#404).
   let blocker = false;
   const words = (): [string, string][] => [
     ["h2", "No extensions yet"],
@@ -204,8 +195,12 @@ export function extensionsEmptyState(doc: Document): () => void {
     const { AddonManager } = ChromeUtils.importESModule(
       "resource://gre/modules/AddonManager.sys.mjs",
     );
-    const found = await AddonManager.getAddonsByIDs(AD_BLOCKERS);
-    blocker = found.some((a: { isActive?: boolean } | null) => a?.isActive);
+    const { HuneBlocker } = ChromeUtils.importESModule(
+      "resource://hune-modules/HuneBlocker.sys.mjs",
+    ) as { HuneBlocker: { state(): string; others: string[] } };
+    const found = await AddonManager.getAddonsByIDs(HuneBlocker.others);
+    blocker = HuneBlocker.state() === "on" ||
+      found.some((a: { isActive?: boolean } | null) => a?.isActive);
     fill();
   };
   let watched: Element | null = null;

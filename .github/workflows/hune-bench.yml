@@ -29,9 +29,9 @@ on:
         type: string
         default: ""
       mode:
-        description: "bench: Hune against the others. measure: start and sleeping-tab memory by process, with and without extensions (issue 270). aged: aged profiles (issue 203). endurance: long uptime (issue 203)."
+        description: "bench: Hune against the others. measure: start and sleeping-tab memory by process, with and without extensions (issue 270). aged: aged profiles (issue 203). endurance: long uptime (issue 203). blocker: Hune's blocker against uBlock Origin, needs hune_run (issue 407)."
         type: choice
-        options: [bench, measure, aged, endurance]
+        options: [bench, measure, aged, endurance, blocker]
         default: bench
       minutes:
         description: "With endurance: minutes per browser"
@@ -218,6 +218,67 @@ jobs:
         with:
           path: ${{ env.DENO_DIR }}
           key: ${{ steps.deno-cache.outputs.cache-primary-key }}
+
+  # Hune's blocker against uBlock Origin (#407): nothing, uBlock Origin, both,
+  # Hune's, in turn, on one runner per kind of measure. Dispatch with
+  # mode = blocker and hune_run = a Windows build run. Method:
+  # gecko/docs/blocker.md.
+  blocker:
+    if: ${{ inputs.mode == 'blocker' }}
+    runs-on: windows-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        measure: ["start,latency,memory", "sites"]
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: gecko
+    env:
+      HUNE_RUN: ${{ inputs.hune_run }}
+      ROUNDS: ${{ inputs.rounds || '5' }}
+      MEASURE: ${{ matrix.measure }}
+      BENCH: C:\bench
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Keep line endings as committed
+        working-directory: .
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: gecko
+          persist-credentials: false
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+
+      - name: Install dependencies
+        run: deno install
+
+      - name: Get Hune and uBlock Origin
+        run: |
+          gh run download $env:HUNE_RUN -R ${{ github.repository }} -p '*portable*' -D "$env:BENCH\dl"
+          $zip = Get-ChildItem "$env:BENCH\dl" -Recurse -File -Filter *portable*.zip | Select-Object -First 1
+          Expand-Archive $zip.FullName "$env:BENCH\hune"
+          $exe = Get-ChildItem "$env:BENCH\hune" -Recurse -Filter hune.exe | Select-Object -First 1
+          if (-not $exe) { throw "hune.exe not in $($zip.Name)" }
+          "HUNE_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+          Invoke-WebRequest https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi -OutFile "$env:BENCH\ublock.xpi"
+
+      - name: Measure
+        run: |
+          deno run -A hune/blocker-bench.ts --exe "$env:HUNE_EXE" --xpi "$env:BENCH\ublock.xpi" --headed --mode $env:MEASURE --rounds $env:ROUNDS --out _dist/blocker
+          if ($LASTEXITCODE) { throw "blocker-bench.ts exit $LASTEXITCODE" }
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: hune-blocker-${{ strategy.job-index }}
+          path: gecko/_dist/blocker/
+          if-no-files-found: warn
 
   # Start-up and sleeping-tab memory, by process (issue #270): Hune and the
   # Firefox of its runtime, with no extension, with uBlock Origin and with

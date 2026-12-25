@@ -80,6 +80,12 @@
 //               extension that asks for all sites offers "Site access" on
 //               hune://extensions, and the choice reaches the running
 //               extension at once; a V2 one shows it, not editable.
+//   blocker, blocker-launch, blocker-lists, blocker-tour, blocker-ublock  #407
+//               (hune/qa-blocker.ts): Hune's own blocker on made-up pages
+//               and lists: what is blocked, hidden and kept, the shield and
+//               Settings, no ad request at launch, a broken or missing list
+//               never breaks a page, no list before the welcome tour's
+//               answer, and uBlock Origin beside it.
 //   tab-search-space  #219: a tab picked from another space through the
 //               address bar "switch to tab" path is selected and its space
 //               shown (normal, pinned and folder tabs; hune/qa-rc10spaces.ts).
@@ -743,6 +749,13 @@ import { checkPrivateSurfaces } from "./qa-private.ts";
 import { checkPrivateAllow } from "./qa-private-ext.ts";
 import { checkExtSiteAccess } from "./qa-site-access.ts";
 import {
+  checkBlocker,
+  checkBlockerLaunch,
+  checkBlockerLists,
+  checkBlockerTour,
+  checkBlockerUblock,
+} from "./qa-blocker.ts";
+import {
   checkPrivateSpaces,
   checkSpacesRc10,
   checkTabSearchSpace,
@@ -871,6 +884,7 @@ export * from "./qa-geometry.ts";
 export * from "./qa-private.ts";
 export * from "./qa-private-ext.ts";
 export * from "./qa-site-access.ts";
+export * from "./qa-blocker.ts";
 export * from "./qa-rc10spaces.ts";
 export * from "./qa-rc10c.ts";
 export * from "./qa-rc13.ts";
@@ -1160,6 +1174,11 @@ async function main(): Promise<void> {
     await go("private-surfaces", (d, f) => checkPrivateSurfaces(bin, d, f));
     await go("private-allow", (d, f) => checkPrivateAllow(bin, d, f));
     await go("ext-site-access", (d, f) => checkExtSiteAccess(bin, d, f));
+    await go("blocker", (d, f) => checkBlocker(bin, d, f));
+    await go("blocker-launch", (d, f) => checkBlockerLaunch(bin, d, f));
+    await go("blocker-lists", (d, f) => checkBlockerLists(bin, d, f));
+    await go("blocker-tour", (d, f) => checkBlockerTour(bin, d, f));
+    await go("blocker-ublock", (d, f) => checkBlockerUblock(bin, d, f));
     await go("spaces-rc10", (d, f) => checkSpacesRc10(bin, d, f));
     await go("private-spaces", (d, f) => checkPrivateSpaces(bin, d, f));
     await go("tab-search-space", (d, f) => checkTabSearchSpace(bin, d, f));

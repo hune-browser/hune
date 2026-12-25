@@ -195,6 +195,16 @@ globalThis.HuneLocales.de = {
   "Add to Split View": "Zur geteilten Ansicht hinzufügen",
   "Asleep": "Schlafend",
   "Block ads (uBlock Origin)": "Werbung blockieren (uBlock Origin)",
+  "Block ads and trackers": "Werbung und Tracker blockieren",
+  "Built into Hune. Stops requests to the ad and tracking servers of public lists, and hides the frames they leave. Ads in YouTube videos, and ads a site serves itself, can still show.": "In Hune eingebaut. Stoppt Anfragen an die Werbe- und Tracking-Server öffentlicher Listen und blendet die leeren Rahmen aus. Werbung in YouTube-Videos und Werbung, die eine Website selbst ausliefert, kann weiterhin erscheinen.",
+  "Also blocks ads in YouTube videos, and more on each page. On downloads it from addons.mozilla.org.": "Blockiert auch Werbung in YouTube-Videos und mehr auf jeder Seite. Eingeschaltet wird es von addons.mozilla.org geladen.",
+  "Getting the lists…": "Listen werden geladen…",
+  "No lists yet, trying again": "Noch keine Listen, neuer Versuch",
+  "{name} does it now": "{name} übernimmt das jetzt",
+  "Private windows only": "Nur in privaten Fenstern",
+  "Built into Hune. Ads in YouTube videos can still show.": "In Hune eingebaut. Werbung in YouTube-Videos kann weiterhin erscheinen.",
+  "Add uBlock Origin": "uBlock Origin hinzufügen",
+  "A free extension that also blocks ads in YouTube videos. It comes from the official catalogue, and you can remove it in Extensions.": "Eine kostenlose Erweiterung, die auch Werbung in YouTube-Videos blockiert. Sie kommt aus dem offiziellen Katalog und kann unter Erweiterungen entfernt werden.",
   "Bookmark Link…": "Lesezeichen für Link hinzufügen…",
   "Bookmark Tab": "Lesezeichen für Tab hinzufügen",
   "Built in": "Integriert",
@@ -468,8 +478,6 @@ globalThis.HuneLocales.de = {
     "Wird installiert…",
   "Could not install. Check the connection and try again.":
     "Installation fehlgeschlagen. Verbindung prüfen und erneut versuchen.",
-  "On downloads it from addons.mozilla.org. Off lets ads through on every site.":
-    "Eingeschaltet wird es von addons.mozilla.org geladen. Ausgeschaltet wird auf jeder Website Werbung angezeigt.",
   "uBlock Origin is turned on or off in Privacy & security.":
     "uBlock Origin wird unter Datenschutz & Sicherheit ein- oder ausgeschaltet.",
 
@@ -554,7 +562,6 @@ globalThis.HuneLocales.de = {
   ", on this computer. Hune sends them nowhere.": ", auf diesem Computer. Hune sendet sie nirgendwohin.",
   "1 extension": "1 Erweiterung",
   "1 saved password": "1 gespeichertes Passwort",
-  "A free extension, installed from the official catalogue. It will show in Extensions, and you can remove it.": "Eine kostenlose Erweiterung aus dem offiziellen Katalog. Sie erscheint unter Erweiterungen und kann entfernt werden.",
   "A playing video continues in a small window above the pages. Off: changing tab leaves the video alone.": "Ein laufendes Video läuft in einem kleinen Fenster über den Seiten weiter. Aus: Beim Tabwechsel bleibt das Video unberührt.",
   "A sleeping tab keeps its place and gives back almost all of its memory.": "Ein schlafender Tab behält seinen Platz und gibt fast seinen gesamten Speicher frei.",
   "About Hune": "Über Hune",
@@ -584,7 +591,6 @@ globalThis.HuneLocales.de = {
   "Autoscroll (middle click)": "Automatisches Scrollen (Mittelklick)",
   "B": "B",
   "Background": "Hintergrund",
-  "Block ads with uBlock Origin": "Werbung mit uBlock Origin blockieren",
   "Block pop-up windows": "Pop-up-Fenster blockieren",
   "Blocked: parental controls do not allow this download": "Blockiert: Die Kindersicherung erlaubt diesen Download nicht",
   "Blocked: this file is known to be dangerous": "Blockiert: Diese Datei ist bekanntermaßen gefährlich",

@@ -52,9 +52,9 @@ The full list is in [`gecko/FEATURES.md`](gecko/FEATURES.md).
   Ctrl+Tab with page previews. One button by the address holds the tools of a
   site: link, screenshot, bookmarks, extensions and permissions. Shortcuts are in
   [`gecko/docs/shortcuts.md`](gecko/docs/shortcuts.md).
-- **Privacy.** Strict tracking protection, no telemetry, uBlock Origin offered
-  on first start, a site panel (the shield) with a switch for tracking
-  protection, "Forget this site". A primary password can lock saved passwords. `hune://memory` shows what each tab and
+- **Privacy.** Ads and trackers blocked by Hune itself, with a switch per site
+  (the shield); uBlock Origin offered on first start, for YouTube's video ads
+  too. Strict tracking protection, no telemetry, "Forget this site". A primary password can lock saved passwords. `hune://memory` shows what each tab and
   extension costs.
 - **Switching.** One-shot import of bookmarks, history, cookies, passwords and
   open tabs from Firefox-family browsers; from Arc and Zen (experimental) with

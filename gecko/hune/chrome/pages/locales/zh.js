@@ -194,6 +194,16 @@ globalThis.HuneLocales.zh = {
   "Add to Split View": "添加到分屏视图",
   "Asleep": "休眠中",
   "Block ads (uBlock Origin)": "拦截广告（uBlock Origin）",
+  "Block ads and trackers": "拦截广告和跟踪器",
+  "Built into Hune. Stops requests to the ad and tracking servers of public lists, and hides the frames they leave. Ads in YouTube videos, and ads a site serves itself, can still show.": "内置于 Hune。阻止向公开列表中的广告和跟踪服务器发出请求，并隐藏它们留下的空框。YouTube 视频中的广告以及网站自行投放的广告仍可能显示。",
+  "Also blocks ads in YouTube videos, and more on each page. On downloads it from addons.mozilla.org.": "还能拦截 YouTube 视频中的广告，并在每个页面上拦截更多内容。开启后会从 addons.mozilla.org 下载。",
+  "Getting the lists…": "正在获取列表…",
+  "No lists yet, trying again": "暂无列表，正在重试",
+  "{name} does it now": "现在由 {name} 处理",
+  "Private windows only": "仅在隐私窗口中",
+  "Built into Hune. Ads in YouTube videos can still show.": "内置于 Hune。YouTube 视频中的广告仍可能显示。",
+  "Add uBlock Origin": "添加 uBlock Origin",
+  "A free extension that also blocks ads in YouTube videos. It comes from the official catalogue, and you can remove it in Extensions.": "免费扩展，还能拦截 YouTube 视频中的广告。它来自官方目录，你可以在“扩展”中将其移除。",
   "Bookmark Link…": "为链接添加书签…",
   "Bookmark Tab": "为标签页添加书签",
   "Built in": "内置",
@@ -467,8 +477,6 @@ globalThis.HuneLocales.zh = {
     "正在安装…",
   "Could not install. Check the connection and try again.":
     "无法安装。请检查网络连接后重试。",
-  "On downloads it from addons.mozilla.org. Off lets ads through on every site.":
-    "开启时从 addons.mozilla.org 下载。关闭后所有网站都会显示广告。",
   "uBlock Origin is turned on or off in Privacy & security.":
     "在“隐私与安全”中开启或关闭 uBlock Origin。",
 
@@ -545,7 +553,6 @@ globalThis.HuneLocales.zh = {
   ", on this computer. Hune sends them nowhere.": "，仅保存在本机。Hune 不会将其发送到任何地方。",
   "1 extension": "1 扩展",
   "1 saved password": "1 条已保存的密码",
-  "A free extension, installed from the official catalogue. It will show in Extensions, and you can remove it.": "来自官方目录的免费扩展。它会显示在“扩展”中，你可以将其移除。",
   "A playing video continues in a small window above the pages. Off: changing tab leaves the video alone.": "正在播放的视频会在页面上方的小窗口中继续播放。关闭时：切换标签页不影响视频。",
   "A sleeping tab keeps its place and gives back almost all of its memory.": "休眠中のタブは位置を保ち、メモリのほぼすべてを返します。",
   "About Hune": "关于 Hune",
@@ -575,7 +582,6 @@ globalThis.HuneLocales.zh = {
   "Autoscroll (middle click)": "自动滚动（中键）",
   "B": "B",
   "Background": "背景",
-  "Block ads with uBlock Origin": "使用 uBlock Origin 拦截广告",
   "Block pop-up windows": "拦截弹出窗口",
   "Blocked: parental controls do not allow this download": "已阻止：家长控制不允许此下载",
   "Blocked: this file is known to be dangerous": "已阻止：此文件已知具有危险性",

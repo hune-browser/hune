@@ -64,7 +64,8 @@ export const EXPECTED_HOSTS: Array<[RegExp, string]> = [
   [/^ciscobinary\.openh264\.org$/, "OpenH264"],
   // uBlock Origin is no longer installed at first start (it is offered in
   // the welcome tour, which an idle run never ends), so neither AMO's
-  // download nor its filter lists belong here.
+  // download nor its filter lists belong here. Nor do the lists of Hune's
+  // own blocker (#407): they wait for the tour too.
   [/^(versioncheck(-bg)?\.)?addons\.mozilla\.org$/, "add-on updates"],
   [
     /^dl\.hunebrowser\.app$/,
@@ -429,6 +430,9 @@ async function startOnce(
   const prefs = {
     "hune.ui.reduceTransparency": "off",
     "ui.prefersReducedMotion": 0,
+    // Hune's blocker is on, without lists: hundreds of starts must not each
+    // download them (hune/qa-blocker.ts serves its own).
+    "hune.blocker.sources": "https://lists.invalid/none.txt",
     ...opts.prefs,
   };
   for (const [k, v] of Object.entries(prefs)) {
