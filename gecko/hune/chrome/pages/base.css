@@ -130,30 +130,6 @@ main {
   box-shadow: 0 10px 30px -14px var(--shadow), 0 0 0 4px var(--glow);
 }
 
-/* The gust line under the field: passes once when the page opens. */
-.search .gust {
-  position: absolute;
-  left: 16px;
-  right: 16px;
-  bottom: -1px;
-  height: 2px;
-  overflow: hidden;
-  border-radius: 1px;
-  pointer-events: none;
-}
-
-.search .gust::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 36%;
-  background: linear-gradient(90deg, transparent, var(--dusk) 70%, transparent);
-  transform: translateX(-100%);
-  animation: gust 1.6s 1s var(--ease-wind) 1 both;
-}
-
-@keyframes gust { to { transform: translateX(290%); } }
-
 .sites {
   list-style: none;
   margin: 34px 0 0;

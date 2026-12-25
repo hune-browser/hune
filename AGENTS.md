@@ -116,8 +116,7 @@ pictures) and `design/refonte/` the screen mock-ups.
 - **Shape:** soft rounding (12 / 16 / 24 / 28 px), subtle blur and gradients.
 - **Logo:** two mirrored flowing strokes next to the "Hune" wordmark
   (`design/brand/logo*.svg`). Check it at 16 and 32 px.
-- **Motif:** the gust line, used for loading, new tabs and empty states.
-  No mascot.
+- **Motif:** the gust line, used for loading only. No mascot.
 - **Day and night are equal:** every screen is designed in both.
 - **Original work only:** never reuse another product's assets, icons or
   wallpapers.
