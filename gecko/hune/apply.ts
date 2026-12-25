@@ -988,6 +988,21 @@ export const RUNTIME_FIXES = [
       "  async init() {\n    await lazy.DoHConfigController.initComplete;\n",
     to:
       "  init() {\n    this._start();\n  },\n\n  async _start() {\n    await lazy.DoHConfigController.initComplete;\n",
+    required: true,
+  },
+  {
+    // reset() stops and starts again, and init() above no longer says when
+    // the start is done: two resets close together would overlap.
+    file: path.join(
+      "moz-src",
+      "toolkit",
+      "components",
+      "doh",
+      "DoHController.sys.mjs",
+    ),
+    from: "      await this._uninit();\n      await this.init();\n",
+    to: "      await this._uninit();\n      await this._start();\n",
+    required: true,
   },
   {
     // A window closes: the extensions' tab tracker forgets its tabs, but a tab
@@ -1007,10 +1022,12 @@ export const RUNTIME_FIXES = [
       "      if (!this.adoptedTabs.has(nativeTab)) {\n        this.emitRemoved(nativeTab, true);\n",
     to:
       "      if (!this.adoptedTabs.has(nativeTab) && this._tabs.has(nativeTab)) {\n        this.emitRemoved(nativeTab, true);\n",
+    required: true,
   },
 ];
 
-function applyRuntimeFixes(binDir: string, options: ApplyOptions): void {
+/** A required fix that no longer applies stops the package: its fault would come back unseen. */
+export function applyRuntimeFixes(binDir: string, options: ApplyOptions): void {
   const log = options.log ?? console.log;
   for (const fix of RUNTIME_FIXES) {
     const file = path.join(binDir, fix.file);
@@ -1019,6 +1036,9 @@ function applyRuntimeFixes(binDir: string, options: ApplyOptions): void {
       Deno.writeTextFileSync(file, text.replace(fix.from, fix.to));
       log(`[hune] runtime fix: ${fix.file}`);
     } else if (!text.includes(fix.to)) {
+      if ("required" in fix) {
+        throw new Error(`runtime fix: text not found in ${fix.file}`);
+      }
       log(`[hune] runtime fix skipped, text not found: ${fix.file}`);
     }
   }

@@ -109,6 +109,7 @@ export const ALL_CHECKS = [
   "chrome-align",
   "sidebar-right",
   "spaces-switcher",
+  "spaces-button",
   "space-tint",
   "newtab-links",
   "layout-menu",

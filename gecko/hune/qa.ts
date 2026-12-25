@@ -232,6 +232,9 @@
 //   spaces-switcher  one, four and six spaces keep the open space's name whole
 //               to 8 letters or hide it with a tooltip (RC2 test, defect C,
 //               hune/qa-spaces.ts).
+//   spaces-button  put back in the toolbar, the spaces button says the name and
+//               icon of its own window's space after 10 s, in a second window
+//               too (#425, hune/qa-spaces.ts).
 //   site-panel-http  the site panel of a local http page says "not secure",
 //               not "secure" with a lock (v0.9 behaviour test, defect 8,
 //               hune/qa-site.ts).
@@ -701,6 +704,7 @@ import { checkLauncherStill } from "./qa-launcher-still.ts";
 import { checkLauncherLoading } from "./qa-launcher-loading.ts";
 import { checkTranslateOffer } from "./qa-translate.ts";
 import {
+  checkSpacesButton,
   checkSpacesLocale,
   checkSpacesSwitcher,
   checkSpacesWindows,
@@ -1218,6 +1222,7 @@ async function main(): Promise<void> {
       (d, f) => checkSpaceSigninPrivate(bin, d, f),
     );
     await go("spaces-switcher", (d, f) => checkSpacesSwitcher(bin, d, f));
+    await go("spaces-button", (d, f) => checkSpacesButton(bin, d, f));
     await go("space-tint", (d, f) => checkSpaceTint(bin, d, f));
     await go("layout-menu", (d, f) => checkLayoutMenu(bin, d, f));
     await go("frame-seamless", (d, f) => checkFrameSeamless(bin, d, f));

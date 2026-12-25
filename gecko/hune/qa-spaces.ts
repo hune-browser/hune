@@ -561,6 +561,121 @@ export async function checkSpacesSwitcher(
   }
 }
 
+const BUTTON_SPACES = [
+  {
+    id: "11111111-1111-4111-8111-111111111111",
+    name: "Personnel",
+    icon: "briefcase",
+  },
+  {
+    id: "22222222-2222-4222-8222-222222222222",
+    name: "Musique",
+    icon: "music",
+  },
+];
+
+/** What the spaces button of window \`w\` says, and that window's space. */
+const BUTTON_READ = `
+  const read = (w) => {
+    const b = w.document.getElementById("workspaces-toolbar-button");
+    return {
+      space: w.workspacesFuncs?.getSelectedWorkspaceID() ?? null,
+      label: b?.getAttribute("label") ?? null,
+      icon: b?.style.listStyleImage ?? "",
+    };
+  };
+`;
+
+/**
+ * #425: the button's description is shared by every window. Put back in the
+ * toolbar, it follows the space of the window it is in, name and icon, past
+ * the 10 s during which each window looks for it: in the first window and in
+ * one opened afterwards.
+ */
+export async function checkSpacesButton(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const store = JSON.stringify({
+    defaultID: BUTTON_SPACES[0].id,
+    data: BUTTON_SPACES.map(({ id, name, icon }) => [id, {
+      name,
+      icon: `floorp-icon:v1:${icon}`,
+      userContextId: 0,
+      isSelected: null,
+      isDefault: null,
+    }]),
+    order: BUTTON_SPACES.map((s) => s.id),
+  });
+  const s: Session = await start(bin, {
+    prefs: {
+      "browser.aboutwelcome.enabled": false,
+      "hune.onboarding.done": true,
+      "hune.onboarding.shown": true,
+      "hune.workspaces.v4.store": store,
+    },
+  });
+  type Button = { space: string; label: string | null; icon: string };
+  try {
+    const { m } = s;
+    await m.setContext("chrome");
+    // Hune takes the button out of the toolbar once: put it back after that.
+    await poll(
+      () =>
+        m.executeScript(
+          `return Services.prefs.getBoolPref("hune.layout.spacesButtonRemoved", false);`,
+        ),
+      (v) => v === true,
+      30,
+    );
+    await m.executeScript(
+      `CustomizableUI.addWidgetToArea("workspaces-toolbar-button", "nav-bar"); return true;`,
+    );
+    await m.executeScript(
+      "window.huneQaSecond = OpenBrowserWindow(); return true;",
+    );
+    await sleep(14_000);
+    for (
+      const [window, w] of [["second", "window.huneQaSecond"], [
+        "first",
+        "window",
+      ]]
+    ) {
+      const read = async () =>
+        await m.executeScript(
+          `${BUTTON_READ} return read(${w});`,
+        ) as Button;
+      const before = await read();
+      const target = BUTTON_SPACES.find((x) => x.id !== before.space)!;
+      const open = BUTTON_SPACES.find((x) => x.id === before.space);
+      await m.executeScript(
+        `${w}.workspacesFuncs.changeWorkspace(arguments[0]); return true;`,
+        [target.id],
+      );
+      await sleep(2500);
+      const after = await read();
+      d[window] = { before, after };
+      if (
+        !open || before.label !== open.name || after.label !== target.name ||
+        !before.icon || !after.icon || after.icon === before.icon
+      ) {
+        f.push(
+          finding(
+            "spaces-button",
+            `the spaces button does not follow the space of the ${window} window`,
+            JSON.stringify({ before, after }),
+            "visible bug",
+            "hune/chrome/modules/HuneWidgets.sys.mjs",
+          ),
+        );
+      }
+    }
+  } finally {
+    await quit(s);
+  }
+}
+
 /** The colour of the window's frame as the day theme paints it, read from a probe on `var(--hune-frame)`. */
 const TINT_READ = `
   const probe = document.createElement("div");

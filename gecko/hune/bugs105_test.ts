@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // @ts-nocheck: the module is plain JavaScript for Gecko; the tabs here are partial states
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals, assertThrows } from "@std/assert";
+import * as path from "@std/path";
+import { applyRuntimeFixes } from "./apply.ts";
 import {
   hasDocument,
   isEmptyTab,
@@ -183,17 +185,150 @@ Deno.test("#425: a button shared by the windows calls the window it is in", () =
       onCreated: () => calls.push(`${name} created`),
       onViewShowing: () => calls.push(`${name} showing`),
     });
-    const [a, b, c] = [{}, {}, {}];
+    const win = (node = null) => ({ document: { getElementById: () => node } });
+    const [a, b, c] = [win(), win(), win()];
     HuneWidgets.bind(a, "button", functions("a"));
     HuneWidgets.createView("button", "panel", "nav-bar");
     HuneWidgets.bind(b, "button", functions("b"));
-    widget.onCreated({ ownerGlobal: a });
-    widget.onViewShowing({ target: { ownerGlobal: b } });
+    widget.onCreated({ documentGlobal: a });
+    widget.onViewShowing({ target: { documentGlobal: b } });
     // A window whose functions are not there yet.
-    widget.onCreated({ ownerGlobal: c });
+    widget.onCreated({ documentGlobal: c });
     assertEquals(calls, ["a created", "b showing"]);
+    // A window that had the button built before its functions came.
+    HuneWidgets.bind(win({ id: "button" }), "button", functions("d"));
+    assertEquals(calls.at(-1), "d created");
   } finally {
     delete globalThis.ChromeUtils;
+  }
+});
+
+// A node of this engine has no such property: reading it gives undefined, and a
+// test with hand-made objects does not see it. It passed twice.
+Deno.test("#425: a node's window is documentGlobal in our code", () => {
+  const found = [];
+  const walk = (folder) => {
+    for (const e of Deno.readDirSync(new URL(folder, import.meta.url))) {
+      if (e.isDirectory) {
+        if (!["node_modules", "_dist"].includes(e.name)) {
+          walk(`${folder}${e.name}/`);
+        }
+        continue;
+      }
+      if (!/\.(m?js|m?ts|tsx)$/.test(e.name)) continue;
+      const lines = read(`hune/${folder}${e.name}`).split("\n");
+      lines.forEach((line, i) => {
+        if (/\bowner[G]lobal\b/.test(line) && !/^\s*(\/\/|\/?\*)/.test(line)) {
+          found.push(`${folder}${e.name}:${i + 1}`);
+        }
+      });
+    }
+  };
+  walk("./");
+  walk("../browser-features/chrome/");
+  assertEquals(found, []);
+});
+
+// The two texts as Firefox 162.0.1 (the pinned runtime) has them.
+const DOH = "moz-src/toolkit/components/doh/DoHController.sys.mjs";
+const DOH_TEXT = `  async init() {
+    await lazy.DoHConfigController.initComplete;
+
+    Services.obs.addObserver(this, lazy.DoHConfigController.kConfigUpdateTopic);
+  },
+
+  async reset() {
+    this.resetPromise = this.resetPromise.then(async () => {
+      await this._uninit();
+      await this.init();
+      Services.obs.notifyObservers(null, "doh:controller-reloaded");
+    });
+
+    return this.resetPromise;
+  },
+`;
+const TABS = "browser/chrome/browser/content/browser/parent/ext-browser.js";
+const TABS_TEXT = `  _handleWindowClose(window) {
+    for (let nativeTab of window.gBrowser.tabs) {
+      if (!this.adoptedTabs.has(nativeTab)) {
+        this.emitRemoved(nativeTab, true);
+      }
+    }
+  }
+`;
+
+function runtime(files) {
+  const dir = Deno.makeTempDirSync();
+  for (const [name, text] of Object.entries(files)) {
+    const file = path.join(dir, name);
+    Deno.mkdirSync(path.dirname(file), { recursive: true });
+    Deno.writeTextFileSync(file, text);
+  }
+  return dir;
+}
+
+const fixRuntime = (dir) =>
+  applyRuntimeFixes(dir, { target: "windows", log: () => {} });
+
+Deno.test("#425: the two Firefox texts are replaced, and a reset waits for the start", async () => {
+  const dir = runtime({ [DOH]: DOH_TEXT, [TABS]: TABS_TEXT });
+  try {
+    fixRuntime(dir);
+    const doh = Deno.readTextFileSync(path.join(dir, DOH));
+    const tabs = Deno.readTextFileSync(path.join(dir, TABS));
+    assert(tabs.includes("&& this._tabs.has(nativeTab)) {"));
+    // Applied twice (a package built again over itself): nothing to do.
+    fixRuntime(dir);
+
+    const log = [];
+    let started;
+    const lazy = {
+      DoHConfigController: {
+        initComplete: new Promise((done) => started = done),
+        kConfigUpdateTopic: "topic",
+      },
+    };
+    const Services = {
+      obs: {
+        addObserver: () => log.push("started"),
+        notifyObservers: () => log.push("reloaded"),
+      },
+    };
+    const controller = new Function("lazy", "Services", `return {${doh}};`)(
+      lazy,
+      Services,
+    );
+    controller.resetPromise = Promise.resolve();
+    controller._uninit = async () => {};
+    const reset = controller.reset();
+    await new Promise((done) => setTimeout(done, 0));
+    assertEquals(log, []);
+    started();
+    await reset;
+    assertEquals(log, ["started", "reloaded"]);
+  } finally {
+    Deno.removeSync(dir, { recursive: true });
+  }
+});
+
+Deno.test("#425: the package stops when one of those texts has changed", () => {
+  for (
+    const files of [
+      { [DOH]: DOH_TEXT.replace("initComplete", "ready"), [TABS]: TABS_TEXT },
+      {
+        [DOH]: DOH_TEXT.replace("this.init()", "this.start()"),
+        [TABS]: TABS_TEXT,
+      },
+      { [DOH]: DOH_TEXT, [TABS]: TABS_TEXT.replace("adoptedTabs", "moved") },
+      { [DOH]: DOH_TEXT },
+    ]
+  ) {
+    const dir = runtime(files);
+    try {
+      assertThrows(() => fixRuntime(dir), Error, "runtime fix");
+    } finally {
+      Deno.removeSync(dir, { recursive: true });
+    }
   }
 });
 

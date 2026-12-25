@@ -15,13 +15,17 @@ export const HuneWidgets = {
   bind(win, id, functions) {
     if (!windows.has(id)) windows.set(id, new WeakMap());
     windows.get(id).set(win, functions);
+    // A window opened with the button in its bar had it built before these
+    // functions were there: onCreated was missed.
+    const node = win.document.getElementById(id);
+    if (node) functions.onCreated(node);
   },
 
   createView(id, viewId, defaultArea) {
     const { CustomizableUI } = ChromeUtils.importESModule(
       "moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs",
     );
-    const own = (node) => windows.get(id)?.get(node.ownerGlobal);
+    const own = (node) => windows.get(id)?.get(node.documentGlobal);
     CustomizableUI.createWidget({
       id,
       type: "view",
