@@ -301,6 +301,7 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
   "release-cut.ts": { "cmd": "git, gh and deno (`deno task release`)" },
   "release-upload.ts": { '"aws"': "uploads to the R2 bucket" },
   "residue.ts": { "unpacker()": "tar or unzip, opens omni.ja to count names" },
+  "sweep.ts": { "Deno.execPath()": "runs qa-explore.ts and qa-monkey.ts" },
   "update-smoke.ts": {
     '"powershell"': "stops the updated Hune of the scratch folder",
   },
