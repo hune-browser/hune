@@ -463,3 +463,87 @@ export async function checkPaletteLanguage(
     await quit(s);
   }
 }
+
+/** The whole screen: Marionette's screenshot leaves popups out. */
+async function screenShot(file: string): Promise<void> {
+  const script = `
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    $v = [System.Windows.Forms.SystemInformation]::VirtualScreen
+    $b = New-Object System.Drawing.Bitmap $v.Width, $v.Height
+    [System.Drawing.Graphics]::FromImage($b).CopyFromScreen($v.Left, $v.Top, 0, 0, $b.Size)
+    $b.Save('${file.replaceAll("'", "''")}')`;
+  const out = await new Deno.Command("powershell", {
+    args: ["-NoProfile", "-NonInteractive", "-Command", script],
+  }).output();
+  if (!out.success) throw new Error(new TextDecoder().decode(out.stderr));
+}
+
+/**
+ * #434: the palette, the tab menu and the About page (all inherited) in
+ * Italian, Arabic and Hindi, with a screenshot of each and nothing cut off.
+ */
+export async function checkLanguageShots(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const shots = path.join(OUT, "shots", "languages");
+  Deno.mkdirSync(shots, { recursive: true });
+  for (const lang of ["it", "ar", "hi"]) {
+    const s = await start(bin, {
+      prefs: { ...PREFS, "intl.locale.requested": lang },
+    });
+    const m = s.m;
+    const cut = async (what: string, roots: string) => {
+      const lines = await chrome<string[]>(
+        m,
+        `return [...document.querySelectorAll(${JSON.stringify(roots)})]
+           .filter((e) => e.clientWidth && e.scrollWidth > e.clientWidth + 1)
+           .map((e) => e.textContent.trim().slice(0, 60));`,
+      );
+      d[`${lang} ${what} cut`] = lines;
+      if (lines.length) {
+        f.push(finding(
+          "language-shots",
+          `${lang}: text cut off in the ${what}`,
+          JSON.stringify(lines),
+          "visible bug",
+          "i18n",
+        ));
+      }
+    };
+    try {
+      await sleep(3000);
+      await chrome(
+        m,
+        `window.dispatchEvent(new Event("floorp-command-palette-toggle"));`,
+      );
+      await sleep(2000);
+      await cut("palette", ".command-palette-item, [class*=category]");
+      await screenShot(path.join(shots, `${lang}-palette.png`));
+      await chrome(
+        m,
+        `window.dispatchEvent(new Event("floorp-command-palette-toggle"));
+         for (let i = 0; i < 2; i++) {
+           gBrowser.addTab("about:blank", { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+         }
+         const menu = document.getElementById("tabContextMenu");
+         const tab = gBrowser.tabs[0];
+         gBrowser.addRangeToMultiSelectedTabs(tab, gBrowser.tabs.at(-1));
+         tab.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, button: 2, screenX: window.mozInnerScreenX + 200, screenY: window.mozInnerScreenY + 100 }));
+         if (menu.state === "closed") menu.openPopupAtScreen(window.mozInnerScreenX + 200, window.mozInnerScreenY + 100, true);`,
+      );
+      await sleep(2000);
+      await screenShot(path.join(shots, `${lang}-menu.png`));
+      await chrome(
+        m,
+        `document.getElementById("tabContextMenu").hidePopup();
+         gBrowser.selectedTab = gBrowser.addTab("chrome://noraneko-pages-aboutdialog/content/aboutDialog.html", { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });`,
+      );
+      await sleep(3000);
+      await screenShot(path.join(shots, `${lang}-about.png`));
+    } finally {
+      await quit(s);
+    }
+  }
+}

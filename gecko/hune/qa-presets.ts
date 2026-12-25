@@ -59,6 +59,7 @@ export const ALL_CHECKS = [
   "link-start",
   "shift-tab",
   "palette-language",
+  "language-shots",
   "settings-spaces",
   "space-colour",
   "mica",
