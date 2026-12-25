@@ -989,6 +989,25 @@ export const RUNTIME_FIXES = [
     to:
       "  init() {\n    this._start();\n  },\n\n  async _start() {\n    await lazy.DoHConfigController.initComplete;\n",
   },
+  {
+    // A window closes: the extensions' tab tracker forgets its tabs, but a tab
+    // no extension ever asked about has no number, and giving it one throws in
+    // a closed window. The loop stopped there and kept every tab after it, and
+    // the window with them (#425).
+    file: path.join(
+      "browser",
+      "chrome",
+      "browser",
+      "content",
+      "browser",
+      "parent",
+      "ext-browser.js",
+    ),
+    from:
+      "      if (!this.adoptedTabs.has(nativeTab)) {\n        this.emitRemoved(nativeTab, true);\n",
+    to:
+      "      if (!this.adoptedTabs.has(nativeTab) && this._tabs.has(nativeTab)) {\n        this.emitRemoved(nativeTab, true);\n",
+  },
 ];
 
 function applyRuntimeFixes(binDir: string, options: ApplyOptions): void {
