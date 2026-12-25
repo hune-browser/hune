@@ -147,6 +147,7 @@ const STEPS: [string, string[]][] = [
   ["panel theme tests", ["test", "-A", "hune/theme_panels_test.ts"]],
   ["notice theme tests", ["test", "-A", "hune/theme_notices_test.ts"]],
   ["error page theme tests", ["test", "-A", "hune/theme_errors_test.ts"]],
+  ["error page tests", ["test", "-A", "hune/error_pages_test.ts"]],
   ["media theme tests", ["test", "-A", "hune/theme_media_test.ts"]],
   ["size tests", ["test", "-A", "hune/sizes_test.ts"]],
   ["qa tests", [
