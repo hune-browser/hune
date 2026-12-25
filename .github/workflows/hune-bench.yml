@@ -31,7 +31,7 @@ on:
       mode:
         description: "bench: Hune against the others. measure: start and sleeping-tab memory by process, with and without extensions (issue 270). aged: aged profiles (issue 203). endurance: long uptime (issue 203)."
         type: choice
-        options: [bench, measure, aged, endurance]
+        options: [bench, measure, aged, endurance, lab]
         default: bench
       minutes:
         description: "With endurance: minutes per browser"
@@ -553,3 +553,154 @@ jobs:
           name: hune-perf-endurance
           path: gecko/_dist/endurance/
           if-no-files-found: warn
+
+  # Temporary (issue #425), removed before the pull request is ready.
+  lab-leak:
+    if: ${{ inputs.mode == 'lab' }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: hune, browser: hune, steps: '[{"n":8,"dump":"n8"},{"n":16},{"n":8,"private":true,"dump":"p8"},{"n":16,"private":true}]' }
+          - { name: hune-act, browser: hune, steps: '[{"n":8,"act":"tab","dump":"a8"},{"n":8,"act":"tab","private":true}]' }
+          - { name: firefox, browser: firefox, steps: '[{"n":8,"dump":"n8"},{"n":16},{"n":8,"private":true},{"n":16,"private":true},{"n":8,"act":"tab"}]' }
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: gecko
+    env:
+      HUNE_RUN: ${{ inputs.hune_run }}
+      BENCH: C:\bench
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Keep line endings as committed
+        working-directory: .
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: gecko
+          persist-credentials: false
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+
+      - name: Install dependencies
+        run: deno install
+
+      - name: Get Hune and the Firefox of its runtime
+        run: |
+          New-Item -ItemType Directory -Force "$env:BENCH\dl\hune", "$env:BENCH\hune", "$env:BENCH\lab" | Out-Null
+          gh run download $env:HUNE_RUN -R ${{ github.repository }} -p '*portable*' -D "$env:BENCH\dl\hune"
+          $zip = Get-ChildItem "$env:BENCH\dl\hune" -Recurse -File -Filter *portable*.zip | Select-Object -First 1
+          Expand-Archive $zip.FullName "$env:BENCH\hune"
+          $exe = Get-ChildItem "$env:BENCH\hune" -Recurse -Filter hune.exe | Select-Object -First 1
+          $v = ((Get-Content (Join-Path $exe.DirectoryName application.ini)) | Select-String '^Version=(.+)$').Matches.Groups[1].Value
+          "HUNE_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+          "HUNE_DIR=$($exe.DirectoryName)" >> $env:GITHUB_ENV
+          if ('${{ matrix.browser }}' -eq 'firefox') {
+            $setup = "$env:BENCH\dl\firefox-setup.exe"
+            Invoke-WebRequest "https://download.mozilla.org/?product=firefox-$v-SSL&os=win64&lang=en-US" -OutFile $setup
+            $sig = Get-AuthenticodeSignature $setup
+            if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Mozilla') { throw "Firefox installer signature: $($sig.Status)" }
+            $p = Start-Process $setup -ArgumentList '/S', "/InstallDirectoryPath=$env:BENCH\firefox" -Wait -PassThru
+            if ($p.ExitCode) { throw "Firefox installer exit $($p.ExitCode)" }
+            "FIREFOX_EXE=$env:BENCH\firefox\firefox.exe" >> $env:GITHUB_ENV
+          }
+
+      - name: Closed windows
+        env:
+          STEPS: ${{ matrix.steps }}
+        run: |
+          $exe = if ('${{ matrix.browser }}' -eq 'firefox') { $env:FIREFOX_EXE } else { $env:HUNE_EXE }
+          $env:STEPS | Out-File -Encoding ascii steps.json
+          deno run -A hune/lab/leak.ts --exe $exe --out "$env:BENCH\lab" --steps-file steps.json --minutes 25
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: lab-leak-${{ matrix.name }}
+          path: C:\bench\lab
+          retention-days: 3
+
+  lab-freeze:
+    if: ${{ inputs.mode == 'lab' }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        copy: [1, 2, 3, 4]
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: sweep/gecko
+    env:
+      HUNE_RUN: ${{ inputs.hune_run }}
+      BENCH: C:\bench
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Keep line endings as committed
+        working-directory: .
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: gecko
+          persist-credentials: false
+
+      # The monkey as it found the freeze (#414).
+      - uses: actions/checkout@v7
+        with:
+          ref: ci/deep-sweep
+          path: sweep
+          sparse-checkout: gecko
+          persist-credentials: false
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+
+      - name: Install dependencies
+        run: deno install
+
+      - name: Keep the runner's own Firefox out of the real browser folders
+        continue-on-error: true
+        run: ./hune/ci/runner-folders.ps1 -Prepare
+
+      - name: A larger screen
+        continue-on-error: true
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+
+      - name: Get Hune, with the lab in it
+        run: |
+          New-Item -ItemType Directory -Force "$env:BENCH\dl\hune", "$env:BENCH\hune", "$env:BENCH\lab" | Out-Null
+          gh run download $env:HUNE_RUN -R ${{ github.repository }} -p '*portable*' -D "$env:BENCH\dl\hune"
+          $zip = Get-ChildItem "$env:BENCH\dl\hune" -Recurse -File -Filter *portable*.zip | Select-Object -First 1
+          Expand-Archive $zip.FullName "$env:BENCH\hune"
+          $dir = (Get-ChildItem "$env:BENCH\hune" -Recurse -Filter hune.exe | Select-Object -First 1).DirectoryName
+          New-Item -ItemType Directory -Force "$dir\defaults\pref" | Out-Null
+          Copy-Item "$env:GITHUB_WORKSPACE\gecko\hune\lab\lab.cfg" $dir
+          Copy-Item "$env:GITHUB_WORKSPACE\gecko\hune\lab\lab-prefs.js" "$dir\defaults\pref\"
+          "HUNE_DIR=$dir" >> $env:GITHUB_ENV
+          deno run -A "$env:GITHUB_WORKSPACE\gecko\hune\lab\patch-monkey.ts" hune/qa-monkey.ts
+
+      - name: Seed 22
+        continue-on-error: true
+        env:
+          HUNE_LAB_DIR: C:\bench\lab
+          HUNE_LAB_MODE: beat
+        run: |
+          $w = Start-Process pwsh -ArgumentList '-NoProfile','-File',"$env:GITHUB_WORKSPACE\gecko\hune\lab\watch.ps1",'-Dir',"$env:BENCH\lab",'-Minutes','40' -PassThru -WindowStyle Hidden
+          deno run -A hune/sweep.ts run --shard monkey-2 --bin $env:HUNE_DIR --out "$env:BENCH\lab\sweep" --minutes 12 --seed 22 2>&1 | Tee-Object "$env:BENCH\lab\monkey.txt" | Select-String 'lab|monkey\]'
+          Stop-Process -Id $w.Id -Force -ErrorAction SilentlyContinue
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: lab-freeze-${{ matrix.copy }}
+          path: C:\bench\lab
+          retention-days: 3
