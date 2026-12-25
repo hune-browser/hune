@@ -563,16 +563,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: first, browser: hune, steps: '[{"first":true,"dump":"first"}]' }
-          - { name: first-tabs, browser: hune, steps: '[{"first":true,"dump":"first","urls":["https://example.com/","about:settings","about:history"]}]' }
-          - { name: firefox-first, browser: firefox, more: '--blank', steps: '[{"first":true,"dump":"first"}]' }
-          - { name: downloads, browser: hune, steps: '[{"n":4,"acts":["downloads"],"dump":"dl"}]' }
+          - { name: before, browser: hune, run: before, steps: '[{"n":8},{"n":16},{"n":8,"private":true},{"n":16,"private":true},{"n":2,"acts":["downloads"]},{"first":true,"dump":"first"}]' }
+          - { name: after, browser: hune, run: after, steps: '[{"n":8},{"n":16},{"n":8,"private":true},{"n":16,"private":true},{"n":2,"acts":["downloads"]},{"first":true,"dump":"first"}]' }
+          - { name: after-acts, browser: hune, run: after, steps: '[{"n":1,"acts":"all"},{"n":1,"acts":"all","private":true},{"first":true,"dump":"first"}]' }
+          - { name: check-before, browser: check, run: before, steps: '[]' }
+          - { name: check-after, browser: check, run: after, steps: '[]' }
     defaults:
       run:
         shell: pwsh
         working-directory: gecko
     env:
-      HUNE_RUN: ${{ inputs.hune_run }}
+      HUNE_RUN: ${{ matrix.run == 'before' && inputs.hune_run || inputs.hune_run_b }}
       BENCH: C:\bench
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -612,7 +613,15 @@ jobs:
             "FIREFOX_EXE=$env:BENCH\firefox\firefox.exe" >> $env:GITHUB_ENV
           }
 
+      - name: The QA check
+        if: ${{ matrix.browser == 'check' }}
+        continue-on-error: true
+        run: |
+          deno run -A hune/qa.ts --bin $env:HUNE_DIR --out "$env:BENCH\lab" --only closed-windows
+          Get-Content "$env:BENCH\lab\qa-closed-windows.json"
+
       - name: Closed windows
+        if: ${{ matrix.browser != 'check' }}
         env:
           STEPS: ${{ matrix.steps }}
         run: |
@@ -634,7 +643,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        copy: [1, 2, 3, 4, 5, 6]
+        copy: [1, 2, 3, 4]
     defaults:
       run:
         shell: pwsh
@@ -687,6 +696,7 @@ jobs:
           Copy-Item "$env:GITHUB_WORKSPACE\gecko\hune\lab\lab.cfg" $dir
           Copy-Item "$env:GITHUB_WORKSPACE\gecko\hune\lab\lab-prefs.js" "$dir\defaults\pref\"
           "HUNE_DIR=$dir" >> $env:GITHUB_ENV
+          Copy-Item "$env:GITHUB_WORKSPACE\gecko\hune\qa-monkey.ts" hune\qa-monkey.ts -Force
           deno run -A "$env:GITHUB_WORKSPACE\gecko\hune\lab\patch-monkey.ts" hune/qa-monkey.ts
 
       - name: Seed 22
