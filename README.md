@@ -19,9 +19,9 @@ to be your main browser.
 
 ## Status
 
-**Version 1.** The current release is Hune 1.0.4
+**Version 1.** The current release is Hune 1.0.5
 ([changelog](CHANGELOG.md)). Hune is ready for daily use and passes the project's checks on
-Windows (more than 190 automated checks, run in a real window on CI).
+Windows (more than 280 automated checks, run in a real window on CI).
 Download the installer from the
 [latest release](https://github.com/hune-browser/hune/releases/latest).
 
@@ -108,7 +108,7 @@ faster and wins the JavaScript test; Zen is also faster on that test. Chrome
 and Edge use about a third of Hune's memory at idle and start nearly three
 times faster. On a brand new profile (another runner of the same run) Firefox
 uses slightly less memory than Hune (328 MB against 338 MB at idle). Hune
-1.0.0 runs Gecko 161, one version behind Firefox 162 (Hune 1.0.4 is built on
+1.0.0 runs Gecko 161, one version behind Firefox 162 (Hune 1.0.5 is built on
 Firefox 162.0.1). The method, both tables
 and what they do not show are on the
 [compare page](https://hunebrowser.app/compare) and in
