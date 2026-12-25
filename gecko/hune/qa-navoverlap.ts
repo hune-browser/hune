@@ -16,11 +16,9 @@
 
 /// <reference path="../libs/@types/gecko/index.d.ts" />
 
-import * as path from "@std/path";
 import {
   type Finding,
   finding,
-  OUT,
   poll,
   quit,
   type Session,
@@ -864,50 +862,6 @@ const NEW_TAB_CLICK = `
   }, 800));
 `;
 
-/** The New tab row under the pointer, day and night, with #423's rules undone and as fixed: the pictures of the change. */
-async function hitShots(m: M, layout: string): Promise<void> {
-  if (
-    !["top, bookmarks", "sidebar address", "compact top, top bar peeking"]
-      .includes(layout)
-  ) return;
-  const before = "data:text/css," + encodeURIComponent(
-    `:root[hune-theme] #sidebar-container { z-index: 1 !important; }
-     :root[hune-theme][hune-compact-mode="top"] #sidebar-container { margin-top: 0 !important; }`,
-  );
-  Deno.mkdirSync(path.join(OUT, "shots"), { recursive: true });
-  for (const theme of ["day", "night"]) {
-    for (const when of ["before", "after"]) {
-      await run(
-        m,
-        `const [theme, sheet, on] = arguments;
-         Services.prefs.setStringPref("hune.theme.mode", theme);
-         const u = Services.io.newURI(sheet);
-         if (on) window.windowUtils.loadSheet(u, window.windowUtils.USER_SHEET);
-         return new Promise((res) => setTimeout(() => {
-           const b = document.getElementById("vertical-tabs-newtab-button").getBoundingClientRect();
-           window.synthesizeMouseEvent("mousemove", b.x + b.width / 2, b.y + b.height / 2, { button: 0, buttons: 0, clickCount: 0 }, { toWindow: true, isAsyncEnabled: false });
-           setTimeout(() => res(true), 400);
-         }, 800));`,
-        [theme, before, when === "before"],
-      );
-      const name = `hits-${
-        layout.replace(/[^a-z]+/g, "-")
-      }-${theme}-${when}.png`;
-      await Deno.writeFile(
-        path.join(OUT, "shots", name),
-        await m.takeScreenshot({ full: false }),
-      );
-      if (when === "before") {
-        await run(
-          m,
-          `window.windowUtils.removeSheet(Services.io.newURI(arguments[0]), window.windowUtils.USER_SHEET); return true;`,
-          [before],
-        );
-      }
-    }
-  }
-}
-
 const HIT_LAYOUTS: (Layout & { full?: boolean })[] = [
   { name: "top, bookmarks", prefs: { ...MARKS } },
   {
@@ -990,7 +944,6 @@ export async function checkSidebarHits(
         await sleep(1200);
         const got = await run<{ seen: string[]; covered: string[] }>(m, HITS);
         d[key] = got;
-        if (locale === "en-US") await hitShots(m, layout.name);
         if (!got.seen.length) bad(`${key}: no control measured`, got);
         if (got.covered.length) bad(`${key}: a control is covered`, got);
         // The compact top bar peeks alone: the sidebar's New tab is there
