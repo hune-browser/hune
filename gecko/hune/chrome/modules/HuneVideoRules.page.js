@@ -126,7 +126,6 @@
       apply(target, self, args) {
         const [callback, delay] = args;
         const rule = typeof callback === "function" &&
-          onTimer.find((r) => r.delay === delay) &&
           onTimer.find((r) =>
             r.delay === delay && apply(source, callback, []).includes(r.text)
           );
