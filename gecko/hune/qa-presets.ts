@@ -98,6 +98,7 @@ export const ALL_CHECKS = [
   "site-panel-http",
   "site-tools",
   "nav-overlap",
+  "sidebar-hits",
   "compact-stays-hidden",
   "stream-upload",
   "compact-key",

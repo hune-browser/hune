@@ -821,3 +821,172 @@ export async function checkNavOverlap(
     }
   }
 }
+
+/** Every control of the sidebar and the bookmarks bar that is drawn in the window, and what is under its centre when it is not itself. */
+const HITS = `
+  const all = document.querySelectorAll("#sidebar-container :is(toolbarbutton, .tabbrowser-tab), #PersonalToolbar toolbarbutton");
+  const name = (el) => el.id || el.getAttribute("label") || el.className || el.localName;
+  const out = { seen: [], covered: [] };
+  for (const el of all) {
+    const b = el.getBoundingClientRect();
+    const x = b.x + b.width / 2, y = b.y + b.height / 2;
+    if (b.width < 8 || b.height < 8 || x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
+    if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) || getComputedStyle(el).pointerEvents === "none") continue;
+    const at = document.elementFromPoint(x, y);
+    out.seen.push(name(el));
+    if (at !== el && !el.contains(at)) out.covered.push(name(el) + " under " + (at ? name(at) : "nothing"));
+  }
+  return out;
+`;
+
+/** A click at the New tab row's centre: the tabs it opens, or the menu a right click shows. */
+const NEW_TAB_CLICK = `
+  const [button] = arguments;
+  const b = document.getElementById("vertical-tabs-newtab-button").getBoundingClientRect();
+  const x = b.x + b.width / 2, y = b.y + b.height / 2;
+  const send = (type, buttons) => window.synthesizeMouseEvent(type, x, y, { button, buttons, clickCount: type === "mousemove" ? 0 : 1 }, { toWindow: true, isAsyncEnabled: false });
+  const tabs = gBrowser.tabs.length;
+  let menu = null;
+  const shown = (e) => { if (e.target.localName === "menupopup") menu = e.target.id; };
+  window.addEventListener("popupshown", shown);
+  send("mousemove", 0);
+  send("mousedown", button === 2 ? 2 : 1);
+  if (button === 2) send("contextmenu", 2);
+  send("mouseup", 0);
+  return new Promise((res) => setTimeout(() => {
+    window.removeEventListener("popupshown", shown);
+    const opened = gBrowser.tabs.length - tabs;
+    if (opened) gBrowser.removeTab(gBrowser.selectedTab);
+    if (menu) document.getElementById(menu).hidePopup();
+    res({ opened, menu });
+  }, 800));
+`;
+
+const HIT_LAYOUTS: (Layout & { full?: boolean })[] = [
+  { name: "top, bookmarks", prefs: { ...MARKS } },
+  {
+    name: "top, sidebar right",
+    prefs: { ...MARKS, "sidebar.position_start": false },
+  },
+  { name: "top, icons only", prefs: { ...MARKS }, iconsOnly: true },
+  { name: "top, bookmarks hidden", prefs: {} },
+  { name: "sidebar address", prefs: { ...SIDE, ...MARKS } },
+  {
+    name: "sidebar address, reduced bar",
+    prefs: { ...SIDE, ...MARKS, "hune.topbar.mode": "reduced" },
+  },
+  {
+    name: "sidebar address, icons only",
+    prefs: { ...SIDE, ...MARKS },
+    iconsOnly: true,
+  },
+  {
+    name: "compact, sidebar peeking",
+    prefs: { ...MARKS, "hune.compact.enabled": true },
+    peek: "hune-sidebar-peek",
+  },
+  {
+    name: "compact top, top bar peeking",
+    prefs: {
+      ...MARKS,
+      "hune.compact.enabled": true,
+      "hune.compact.mode": "top",
+    },
+    peek: "hune-topbar-peek",
+  },
+  { name: "full screen", prefs: { ...MARKS }, full: true },
+];
+
+/**
+ * #423: every control of the sidebar and of the bookmarks bar answers where
+ * it is drawn, in every layout, left to right and in Arabic; the New tab row
+ * opens a tab and its right click the layout menu.
+ */
+export async function checkSidebarHits(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const bad = (what: string, got: unknown) =>
+    f.push(
+      finding(
+        "sidebar-hits",
+        what,
+        JSON.stringify(got),
+        "blocks daily use",
+        "hune/chrome/theme/topbar.css",
+      ),
+    );
+  for (const locale of ["en-US", "ar"]) {
+    const s = await start(bin, {
+      prefs: {
+        ...QUIET,
+        "intl.locale.requested": locale,
+        // Full screen keeps its bars, so there is something to measure.
+        "browser.fullscreen.autohide": false,
+      },
+    });
+    const m = s.m;
+    try {
+      await m.setContext("chrome");
+      await sleep(2000);
+      await run(
+        m,
+        `for (let i = 0; i < 3; i++) gBrowser.addTrustedTab("about:blank");
+         const parentGuid = PlacesUtils.bookmarks.toolbarGuid;
+         return (async () => { for (let i = 0; i < 4; i++) await PlacesUtils.bookmarks.insert({ parentGuid, url: "https://example.org/" + i, title: "qa bookmark " + i }); return true; })();`,
+      );
+      await m.send("WebDriver:SetWindowRect", { width: 1280, height: 800 });
+      for (const layout of HIT_LAYOUTS) {
+        const key = `${locale}, ${layout.name}`;
+        await apply(m, layout);
+        if (layout.full) await run(m, `window.fullScreen = true; return true;`);
+        await sleep(1200);
+        const got = await run<{ seen: string[]; covered: string[] }>(m, HITS);
+        d[key] = got;
+        if (!got.seen.length) bad(`${key}: no control measured`, got);
+        if (got.covered.length) bad(`${key}: a control is covered`, got);
+        // The compact top bar peeks alone: the sidebar's New tab is there
+        // all along, as in every other layout.
+        if (got.seen.includes("vertical-tabs-newtab-button")) {
+          const click = await run<{ opened: number; menu: string | null }>(
+            m,
+            NEW_TAB_CLICK,
+            [0],
+          );
+          const right = await run<{ opened: number; menu: string | null }>(
+            m,
+            NEW_TAB_CLICK,
+            [2],
+          );
+          d[`${key}, New tab`] = { click, right };
+          if (click.opened !== 1 && click.menu === null) {
+            // The row opens the launcher instead of a tab (hune-launcher).
+            const launcher = await run<boolean>(
+              m,
+              `const root = document.documentElement;
+               const on = root.hasAttribute("hune-launcher");
+               gBrowser.selectedBrowser.focus();
+               return on;`,
+            );
+            if (!launcher) {
+              bad(`${key}: New tab does not answer a click`, click);
+            }
+          }
+          if (right.menu !== "hune-layout-menu") {
+            bad(
+              `${key}: New tab's right click does not open the layout menu`,
+              right,
+            );
+          }
+        }
+        if (layout.full) {
+          await run(m, `window.fullScreen = false; return true;`);
+          await sleep(1200);
+        }
+      }
+    } finally {
+      await quit(s).catch(console.error);
+    }
+  }
+}
