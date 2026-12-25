@@ -441,9 +441,12 @@
 //   theme-errors  the error pages and the last about: pages wear Hune's
 //               design (hune/qa-theme-errors.ts), day and night: a refused
 //               connection and the crashed tab's page at 22 % of the
-//               height under the gust line, buttons on the left;
+//               height under an icon, buttons on the left;
 //               about:about, about:processes, about:policies in Hune's
 //               type; shots.
+//   secure-failed  a connection refused on every cipher (#432): a sentence
+//               and "Try again", buttons in line, "Go back" closes a tab a
+//               link opened, room in the "Not secure" label; shots.
 //   theme-media  a page's video controls, the picture-in-picture player
 //               and the PDF viewer in Hune's colours (hune/qa-theme-media.ts),
 //               day and night: the played part of the bar in dusk (read in
@@ -792,6 +795,7 @@ import { checkThemeDialogs } from "./qa-theme-dialogs.ts";
 import { checkThemePanels } from "./qa-theme-panels.ts";
 import { checkThemeNotices } from "./qa-theme-notices.ts";
 import { checkThemeErrors } from "./qa-theme-errors.ts";
+import { checkSecureFailed } from "./qa-secure-failed.ts";
 import { checkThemeMedia } from "./qa-theme-media.ts";
 import { checkUpdateCheckButton, checkUpdatePopup } from "./qa-update.ts";
 import { checkNotices } from "./qa-notices.ts";
@@ -873,6 +877,7 @@ export * from "./qa-theme-dialogs.ts";
 export * from "./qa-theme-panels.ts";
 export * from "./qa-theme-notices.ts";
 export * from "./qa-theme-errors.ts";
+export * from "./qa-secure-failed.ts";
 export * from "./qa-theme-media.ts";
 export * from "./qa-theme-security.ts";
 export * from "./qa-update.ts";
@@ -1349,6 +1354,7 @@ async function main(): Promise<void> {
     await go("theme-panels", (d, f) => checkThemePanels(bin, d, f));
     await go("theme-notices", (d, f) => checkThemeNotices(bin, d, f));
     await go("theme-errors", (d, f) => checkThemeErrors(bin, d, f));
+    await go("secure-failed", (d, f) => checkSecureFailed(bin, d, f));
     await go("theme-media", (d, f) => checkThemeMedia(bin, d, f));
     await go(
       "theme-security-dialogs",

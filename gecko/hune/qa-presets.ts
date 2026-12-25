@@ -258,6 +258,7 @@ export const ALL_CHECKS = [
   "theme-panels",
   "theme-notices",
   "theme-errors",
+  "secure-failed",
   "theme-media",
   "theme-security-dialogs",
   "video-click",
