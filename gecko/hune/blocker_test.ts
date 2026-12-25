@@ -3,7 +3,8 @@
 // Tests of Hune's blocker without Gecko (hune/chrome/modules/
 // HuneBlockerCore.mjs, the very file the worker and pages load): what is
 // kept of a filter list, what is left out, and what a page is told to hide.
-// Made-up rules only: no list is copied here.
+// Made-up rules only: no list is copied here. At the end, the module that
+// downloads and tries the lists, over several starts (hune/blocker-fake.ts).
 //
 //   deno test -A hune/blocker_test.ts
 
@@ -29,6 +30,7 @@ import {
   siteKeys,
   splitSelector,
 } from "./chrome/modules/HuneBlockerCore.mjs";
+import { launch, newProfile, TRIED, USED } from "./blocker-fake.ts";
 
 const hider = (text: string) => {
   const made = compile([text]);
@@ -114,6 +116,11 @@ Deno.test("hiding selectors: CSS only, never the page itself, never out of the s
       "^script:has-text(ad)",
       "@import",
       ".a\\{",
+      ".ab)(",
+      ".a), (.b",
+      ".a[b)",
+      ".a[b=(c]d)]",
+      ".a:is(.b",
     ]
   ) assert(!safeSelector(bad), bad);
   assertEquals(splitSelector('.a, .b:is(.c, .d), [t="x,y"]'), [
@@ -121,6 +128,15 @@ Deno.test("hiding selectors: CSS only, never the page itself, never out of the s
     ".b:is(.c, .d)",
     '[t="x,y"]',
   ]);
+});
+
+Deno.test("a rule with its brackets in disorder is left out, the others stay", () => {
+  const h = hider(
+    "##.ab)(\n##.ad[x)\n##.ad\nsite.example##.b)(\nsite.example##.c",
+  );
+  assertEquals(h.forToken(".ab"), []);
+  assertEquals(h.forToken(".ad"), [".ad"]);
+  assertEquals(h.forHost("site.example", "example").selectors, [".c"]);
 });
 
 Deno.test("a selector for every site must single out what it hides", () => {
@@ -204,6 +220,9 @@ Deno.test("patterns that could keep a page busy are refused", () => {
       ["window\\['(?:\\\\x[0-9a-f]{2}){2}", 0],
       ["==undefined.*body", 1],
       ["pushState[\\s\\S]+popstate", 1],
+      ["\\(async\\s*\\(\\)\\s*=>\\s*\\{\\s*try\\s*\\{\\s*(const|var)", 1],
+      ["a(b|c|d)e(f|g)(h|i)", 0],
+      ["ad(?:s|vert)?-(?:top|side)", 0],
     ] as const
   ) assertEquals(patternReach(pattern), reach, pattern);
   for (
@@ -217,6 +236,16 @@ Deno.test("patterns that could keep a page busy are refused", () => {
       "a?a?a?a?aaaa",
       "\\w+x",
       ".*",
+      "(?:a|a)".repeat(40),
+      "(?:a|a)".repeat(5),
+      "(?:a|a){9}",
+      "((ab?){9}){9}",
+      "wall" + "\\s*\\n".repeat(9),
+      "wall" + "\\s* ".repeat(9),
+      "wall" + "\\s*\\B".repeat(9),
+      "wall" + "\\s*\\x20".repeat(9),
+      "(?:\\s*x)",
+      " \\s*x",
       "x".repeat(501),
     ]
   ) {
@@ -357,6 +386,18 @@ Deno.test("walls against ad blockers: which inline scripts are stopped, and wher
   assert(!h.forHost("free.site.example", "example").stops!.empties("waller"));
 });
 
+Deno.test("an argument whose quote never closes is read at once", () => {
+  const start = performance.now();
+  scriptArguments('"' + "\\".repeat(40));
+  const took = performance.now() - start;
+  assert(took < 500, took + " ms");
+  assertEquals(scriptArguments(`rmnt, "a\\"b, c", 'd'`), [
+    "rmnt",
+    'a\\"b, c',
+    "d",
+  ]);
+});
+
 Deno.test("sites whose lists ask to hide less are left alone", () => {
   assertEquals(hidingException("@@||site.example^$generichide"), [
     NO_GENERIC,
@@ -393,6 +434,16 @@ Deno.test("a page that is not a list, or half of one, is refused", () => {
     assert(looksLikeList(good, known), "a step back stays possible");
   }
   assert(!looksLikeList(good + " ".repeat(10_000_000)));
+  // The two made for a time can lose most of their rules, not the others.
+  const short = LISTS.filter((l: { shrinks?: boolean }) =>
+    looksLikeList(good, good.length * 5, l.shrinks)
+  );
+  assertEquals(short.map((l: { id: string }) => l.id), [
+    "ublock-unbreak",
+    "ublock-quick-fixes",
+  ]);
+  assert(!looksLikeList("", good.length, true));
+  assert(!looksLikeList(good, good.length / 3, true));
 });
 
 Deno.test("an answer is read up to a limit, not to its end", async () => {
@@ -425,4 +476,158 @@ Deno.test("the lists come over https, from their authors", () => {
     assert(/^https:\/\/(easylist\.to|ublockorigin\.github\.io)\//.test(url));
   }
   assertEquals(new Set(LISTS.map((l: { id: string }) => l.id)).size, 7);
+});
+
+// ------------------------------------------------------ over several starts
+const EASY = "easylist.txt";
+const QUICK = "quick-fixes.min.txt";
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const names = LISTS.map(({ url }: { url: string }) => url.split("/").at(-1)!);
+const list = (rules: string, comments = 40) =>
+  "! Title: made up\n" + "! ........\n".repeat(comments) + rules + "\n";
+/** Every list, each with a host of its own, and `more`. */
+const net = (more: Record<string, string> = {}) => ({
+  ...Object.fromEntries(
+    names.map((name: string, i: number) => [name, list(`||ads${i}.example^`)]),
+  ),
+  ...more,
+});
+/** The time of the next check has come for every list. */
+function due({ files }: ReturnType<typeof newProfile>) {
+  const state = JSON.parse(files.get("profile/hune-blocker/state.json")!);
+  for (const one of Object.values(state.lists)) {
+    (one as { checked: number }).checked = 0;
+  }
+  files.set("profile/hune-blocker/state.json", JSON.stringify(state));
+}
+
+for (
+  const [when, host, known] of [
+    ["on trial", "crash.example", true],
+    ["on trial, in a new profile", "crash.example", false],
+    ["once put to use", "crash-in-use.example", true],
+  ] as const
+) {
+  Deno.test(`a new list that ends Hune ${when} does it twice, not more`, async () => {
+    const profile = newProfile();
+    if (known) {
+      assertEquals(await (await launch(profile, net())).next(), 6 * HOUR);
+      due(profile);
+    }
+    const bad = net({
+      [EASY]: list(`||${host}^`),
+      [QUICK]: list("||new.example^"),
+    });
+    const ends: unknown[] = [];
+    let hune;
+    for (let i = 0; i < 5; i++) {
+      hune = await launch(profile, bad);
+      ends.push(await hune.next());
+    }
+    assertEquals(ends, ["crash", "crash", 6 * HOUR, 6 * HOUR, 6 * HOUR]);
+    assertEquals(hune!.state(), known || host === "crash.example" ? "on" : "");
+    assert(!hune!.rules().includes(host));
+    assertEquals(hune!.rules().includes("||ads0.example^"), known);
+    // One at a time, the others came through.
+    if (host === "crash.example") {
+      assert(hune!.rules().includes("||new.example^"));
+    }
+    // Its authors mend it.
+    if (profile.files.has("profile/hune-blocker/state.json")) due(profile);
+    hune = await launch(
+      profile,
+      net({
+        [EASY]: list("||mended.example^"),
+        [QUICK]: list("||new.example^"),
+      }),
+    );
+    assertEquals(await hune.next(), 6 * HOUR);
+    assert(hune.rules().includes("||mended.example^"));
+  });
+}
+
+Deno.test("turned off and on while bad lists are tried, the blocker stays on", async () => {
+  const profile = newProfile();
+  await (await launch(profile, net())).next();
+  due(profile);
+  const hune = await launch(profile, net({ [EASY]: list("||jquery.com^") }));
+  const hold = (pref: string) => {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    hune.gates.set(pref, promise);
+    return resolve;
+  };
+  const trial = hold(TRIED);
+  while (!hune.trying()) await new Promise((r) => setTimeout(r, 5));
+  const restart = hold(USED);
+  hune.set("hune.blocker.enabled", false);
+  assertEquals(hune.rules(), "");
+  hune.set("hune.blocker.enabled", true);
+  await new Promise((r) => setTimeout(r, 50));
+  assert(hune.rules().includes("||ads0.example^"), "started again");
+  trial();
+  await new Promise((r) => setTimeout(r, 50));
+  assert(hune.rules().includes("||ads0.example^"), "the end of the trial");
+  restart();
+  await new Promise((r) => setTimeout(r, 50));
+  assertEquals(hune.state(), "on");
+});
+
+Deno.test("a rule Gecko cannot look for holds back its list, not the others", async () => {
+  const profile = newProfile();
+  await (await launch(profile, net())).next();
+  due(profile);
+  const hune = await launch(
+    profile,
+    net({
+      [EASY]: list("||new-easy.example^\n##.gecko-throws"),
+      [QUICK]: list("||new-quick.example^"),
+    }),
+  );
+  await hune.next();
+  assertEquals(hune.state(), "on");
+  assert(hune.rules().includes("||new-quick.example^"));
+  assert(!hune.rules().includes("||new-easy.example^"));
+  assert(hune.rules().includes("||ads0.example^"));
+});
+
+Deno.test("a list missing from the first download is asked for again soon", async () => {
+  const profile = newProfile();
+  const some: Record<string, string> = net();
+  delete some[QUICK];
+  const hune = await launch(profile, some);
+  assertEquals(await hune.next(), 10 * MINUTE);
+  assertEquals(hune.state(), "on");
+  // Less and less often: its address may be gone for good.
+  assertEquals(await hune.wait(), 20 * MINUTE);
+  some[QUICK] = list("||late.example^");
+  assertEquals(await hune.wait(), 6 * HOUR);
+  assert(hune.rules().includes("||late.example^"));
+  // Known already, a list that does not answer can wait.
+  delete some[QUICK];
+  due(profile);
+  assertEquals(await hune.wait(), 6 * HOUR);
+  assert(hune.rules().includes("||late.example^"));
+});
+
+Deno.test("quick fixes can lose most of their rules, EasyList cannot", async () => {
+  const profile = newProfile();
+  const long = (host: string) => list(`||${host}^`, 400);
+  await (await launch(
+    profile,
+    net({
+      [EASY]: long("old-easy.example"),
+      [QUICK]: long("old-quick.example"),
+    }),
+  )).next();
+  due(profile);
+  const hune = await launch(
+    profile,
+    net({ [EASY]: list("||cut.example^"), [QUICK]: list("||short.example^") }),
+  );
+  await hune.next();
+  assert(hune.rules().includes("||old-easy.example^"));
+  assert(!hune.rules().includes("||cut.example^"));
+  assert(hune.rules().includes("||short.example^"));
+  assert(!hune.rules().includes("||old-quick.example^"));
 });

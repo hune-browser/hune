@@ -13,7 +13,8 @@
 //                   far too long, one from another host, one that blocks or
 //                   hides ordinary things, damaged files: the last good
 //                   lists stay, untouched, and pages open; one bad list
-//                   does not hold back the others
+//                   does not hold back the others, and one that ended Hune
+//                   twice is left out
 //   blocker-tour    no list is asked for before the welcome tour's blocker
 //                   step was seen, or the tour closed
 //   blocker-ublock  uBlock Origin on (a stand-in with its id, that blocks
@@ -35,6 +36,7 @@ import {
 } from "./qa-core.ts";
 import { screenPng } from "./qa-rc14.ts";
 import { realPointer } from "./qa-sidebar.ts";
+import { hash, rulesOf } from "./chrome/modules/HuneBlockerCore.mjs";
 
 const FILE = "hune/chrome/modules/HuneBlocker.sys.mjs";
 const UBLOCK_ID = "uBlock0@raymondhill.net";
@@ -706,11 +708,22 @@ export const checkBlockerLists: Check = async (bin, d, f) => {
     is("closing Hune meanwhile counts as a crash", reads(), false);
     // Lists that ended Hune twice while Gecko read them: not read again
     // until one of them changes.
+    const counted = path.join(dir, "reading.json");
+    for (const times of [1, 2]) {
+      s = await start(bin, { profile, prefs });
+      const count = () =>
+        Promise.resolve(
+          Object.values(JSON.parse(Deno.readTextFileSync(counted))),
+        );
+      is(
+        `Hune ended while reading, ${times}: the count`,
+        await poll(count, (v) => same(v, [times]), 10),
+        [times],
+      );
+      s.child.kill();
+      await s.child.status;
+    }
     Deno.writeTextFileSync(network, text);
-    Deno.writeTextFileSync(
-      path.join(dir, "reading.json"),
-      JSON.stringify({ mark: text.split("\n")[0].split(" ")[2], tries: 2 }),
-    );
     s = await start(bin, { profile, prefs });
     is(
       "lists that ended Hune: the state",
@@ -723,6 +736,22 @@ export const checkBlockerLists: Check = async (bin, d, f) => {
     is("one of them changed: the state", await settled(s), "on");
     is("one of them changed", d.changed = await visit(s, web), CLEAN);
     await quit(s);
+    // A new list that ended Hune twice: left out, start after start, and the
+    // ones in use go on.
+    const ending = LIST(wrong);
+    const mark = hash([...rulesOf(ending)].join("\n")).toString(36);
+    Deno.writeTextFileSync(counted, JSON.stringify({ [mark]: 2 }));
+    web.state.list = () => new Response(ending);
+    for (const times of [1, 2]) {
+      s = await start(bin, { profile, prefs });
+      await chrome(s, `return ${BLOCKER}.update();`);
+      is(
+        `a new list that ended Hune, start ${times}`,
+        await visit(s, web),
+        CLEAN,
+      );
+      await quit(s);
+    }
     // Files damaged on disk: made again from the network, pages still open.
     for (const e of Deno.readDirSync(dir)) {
       Deno.writeTextFileSync(path.join(dir, e.name), "\u0000damaged");

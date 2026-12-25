@@ -8,14 +8,15 @@
 // blocker. Run by HuneBlocker.worker.mjs, tested by hune/blocker_test.ts.
 
 /** Raised when the files' format changes: the lists are compiled again. */
-export const FORMAT = 3;
+export const FORMAT = 4;
 
 const UBO = "https://ublockorigin.github.io/uAssets/filters/";
 const DAY = 24 * 60 * 60 * 1000;
 
 /**
  * The lists, downloaded by each user from their authors (never shipped with
- * Hune). `every` follows the lists' own "Expires" line. Licences:
+ * Hune). `every` follows the lists' own "Expires" line; `shrinks`: made of
+ * rules for a time, so that it can lose most of them in a day. Licences:
  * docs/blocker.md.
  */
 export const LISTS = [
@@ -24,8 +25,8 @@ export const LISTS = [
   { id: "ublock-filters", url: UBO + "filters.min.txt", every: 4 * DAY },
   { id: "ublock-privacy", url: UBO + "privacy.min.txt", every: 4 * DAY },
   { id: "ublock-badware", url: UBO + "badware.min.txt", every: 4 * DAY },
-  { id: "ublock-unbreak", url: UBO + "unbreak.min.txt", every: DAY },
-  { id: "ublock-quick-fixes", url: UBO + "quick-fixes.min.txt", every: DAY },
+  { id: "ublock-unbreak", url: UBO + "unbreak.min.txt", every: DAY, shrinks: true },
+  { id: "ublock-quick-fixes", url: UBO + "quick-fixes.min.txt", every: DAY, shrinks: true },
 ];
 
 /**
@@ -110,13 +111,15 @@ export const MAX_LIST = 10_000_000;
 /**
  * true when a downloaded text can be a filter list. `previousLength` is the
  * length of the last copy that was put to use: a list cut in half, or twice
- * as long, is a bad mirror or a bad day of its authors.
+ * as long, is a bad mirror or a bad day of its authors. One that `shrinks`
+ * may be cut.
  */
-export function looksLikeList(text, previousLength = 0) {
+export function looksLikeList(text, previousLength = 0, shrinks = false) {
   if (text.length < 200 || text.length > MAX_LIST) return false;
   if (!/^(\[Adblock|!)/.test(text)) return false;
   return !previousLength ||
-    text.length > previousLength / 2 && text.length < previousLength * 2;
+    (shrinks || text.length > previousLength / 2) &&
+      text.length < previousLength * 2;
 }
 
 /** The body of an answer as text; an error past `max` bytes, read or not. */
@@ -276,21 +279,25 @@ const ALTERNATIVES = /^:(is|where|matches|-moz-any|-webkit-any)\(/i;
 /** Cuts a selector at `separator`, outside brackets; null: it is broken. */
 function cut(selector, separator) {
   const out = [""];
-  let depth = 0;
+  /** What closes the brackets open here, the last one first. */
+  let open = "";
   let quote = "";
   for (const c of selector) {
     if (quote) {
       if (c === quote) quote = "";
     } else if (c === '"' || c === "'") quote = c;
-    else if (c === "(" || c === "[") depth++;
-    else if (c === ")" || c === "]") depth--;
-    else if (!depth && separator.test(c)) {
+    else if (c === "(") open = ")" + open;
+    else if (c === "[") open = "]" + open;
+    else if (c === ")" || c === "]") {
+      if (open[0] !== c) return null;
+      open = open.slice(1);
+    } else if (!open && separator.test(c)) {
       out.push("");
       continue;
     }
     out[out.length - 1] += c;
   }
-  return depth || quote ? null : out.map((s) => s.trim()).filter(Boolean);
+  return open || quote ? null : out.map((s) => s.trim()).filter(Boolean);
 }
 
 /** The parts between combinators: "a > .b c" as ["a", ".b", "c"]. */
@@ -391,7 +398,7 @@ export function scriptArguments(text) {
   const out = [];
   let rest = text.trim();
   while (rest) {
-    const quoted = /^(["'`])((?:\\.|(?!\1).)*)\1\s*(?:,\s*|$)/.exec(rest);
+    const quoted = /^(["'`])((?:\\.|(?!\1)[^\\])*)\1\s*(?:,\s*|$)/.exec(rest);
     const plain = quoted ?? /^()((?:\\.|[^\\,])*)(?:,\s*|$)/.exec(rest);
     if (!plain) return null;
     out.push(plain[2].trim().replaceAll("\\,", ","));
@@ -405,27 +412,53 @@ const MAX_PATTERN = 500;
 const MAX_SCRIPT = 1_000_000;
 /** The same for a pattern that can look ahead over the whole script. */
 const MAX_SCRIPT_WIDE = 100_000;
+/** "|" inside brackets: each can double the ways to read a text. */
+const MAX_CHOICES = 4;
 
 /**
  * How far a list's regular expression looks for the end of a match, from
  * each place it can start at: 0 for a few letters, 1 for one ".*". null for
- * those that could keep a page busy: a repeated group, a reference to one,
- * several parts of free length, or one that can start anywhere. Spaces between two letters ("a\s*b") are
- * no such part.
+ * those that could keep a page busy: a repeated group that is not always read
+ * the same way, a reference to one, many choices ("(a|b)", "a?"), several
+ * parts of free length, or one that can start anywhere. Spaces between two
+ * letters ("a\s*b") are no such part: they end in one place only.
  */
 export function patternReach(source) {
   if (source.length > MAX_PATTERN) return null;
-  // One letter for each escape and character class: "s" for spaces, "." for
-  // what is wide, "x" for a letter.
+  // One letter for each escape and character class: "\x01" for spaces, "." for
+  // what is wide, "\x02" for what can be a space or nothing, "x" for a letter.
   const plain = source
     .replace(/\\(x[0-9a-f]{2}|u[0-9a-f]{4}|[^])/gi, (_, e) =>
-      /[1-9k]/.test(e[0]) ? "\\" : e === "s" ? "\x01" : /[wWSD]/.test(e) ? "." : "x")
+      /[1-9k]/.test(e[0])
+        ? "\\"
+        : e === "s"
+        ? "\x01"
+        : /[wWSD]/.test(e)
+        ? "."
+        : /[bBtnrfv0cxupP]/.test(e[0])
+        ? "\x02"
+        : "x")
     .replace(/\[[^\]]*\]/g, ".")
-    .replace(/(?<=[^\x01.?*+}|()])\x01[*+]\??(?=[^\x01.?*+{|()](?![?*{]))/g, "x");
+    // "(?:", "(?=", "(?<name>": the head of a group is no letter.
+    .replace(/\(\?(?:[a-z-]*:|<?[=!]|<[^>]*>)/g, "(")
+    .replace(
+      /(?<=[^\s\x01\x02.?*+{}|()^$])\x01[*+]\??(?=[^\s\x01\x02.?*+{|()^$](?![?*{]))/g,
+      "x",
+    );
+  const repeats = plain.includes("){");
   if (/\\|\)([*+]|\{(?!\d\}))/.test(plain)) return null;
-  if (plain.match(/(?<![(*+}?])\?/g)?.length > 3) return null;
+  const optional = plain.match(/(?<![(*+}?])\?/g)?.length ?? 0;
+  if (optional > (repeats ? 0 : 3)) return null;
+  let depth = 0;
+  let choices = 0;
+  for (const c of plain) {
+    if (c === "(") depth++;
+    else if (c === ")") depth--;
+    else if (c === "|" && depth) choices++;
+  }
+  if (choices > (repeats ? 0 : MAX_CHOICES)) return null;
   const free = plain.match(/[*+]|\{\d+,\d*\}|\{\d{3,}\}/g) ?? [];
-  if (free.length > (plain.includes("){") ? 0 : 1)) return null;
+  if (free.length > (repeats ? 0 : 1)) return null;
   if (!free.length || /^\{\d{1,2}(,\d{1,2})?\}$/.test(free[0])) return 0;
   // It starts at a word of its own, not at every letter of the script.
   const before = plain.slice(0, plain.indexOf(free[0]) - 1);
@@ -669,6 +702,8 @@ export class Hider {
     for (const raw of scripts) {
       if (except.has(raw)) continue;
       const rule = scriptRule(raw);
+      // Tables made by a Hune that took it.
+      if (!rule) continue;
       const has = rule.has.map(matcher);
       const not = rule.not.map(matcher);
       const max = Math.min(MAX_SCRIPT, ...[...has, ...not].map((m) => m.max));

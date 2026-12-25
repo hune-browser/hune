@@ -16,6 +16,7 @@ import {
   hash,
   looksLikeList,
   readText,
+  rulesOf,
 } from "resource://hune-modules/HuneBlockerCore.mjs";
 
 const TIMEOUT_MS = 60000;
@@ -29,6 +30,8 @@ let state = { lists: {} };
 const fresh = new Map();
 /** When each list that answered was asked, by id. */
 const checked = new Map();
+
+const markOf = (rules) => hash(rules).toString(36);
 
 const statePath = () => PathUtils.join(dir, "state.json");
 const copyPath = (list) => PathUtils.join(dir, list.id + ".txt.lz4");
@@ -50,17 +53,22 @@ async function fetchList(list, length) {
   });
   if (!response.ok) throw new Error("HTTP " + response.status);
   const text = await readText(response);
-  if (!looksLikeList(text, length)) throw new Error("not a list");
+  if (!looksLikeList(text, length, list.shrinks)) throw new Error("not a list");
   return text;
 }
 
-/** { ids, stale, build, errors }: the lists that changed, the last build. */
+/**
+ * { ids, marks, stale, build, errors, partial }: the lists that changed, the
+ * mark of the rules of each, the last build; partial: one that never came yet
+ * failed.
+ */
 async function download(message) {
   ({ dir, lists } = message);
   await IOUtils.makeDirectory(dir);
   state = await IOUtils.readJSON(statePath()).catch(() => null) ?? state;
   const now = Date.now();
   const errors = [];
+  let partial = false;
   await Promise.all(lists.map(async (list) => {
     const known = state.lists[list.id];
     const copy = await copyOf(list);
@@ -74,13 +82,18 @@ async function download(message) {
       if (text !== copy) fresh.set(list.id, text);
     } catch (e) {
       errors.push(list.id + ": " + e);
+      partial ||= !copy;
     }
   }));
   return {
     ids: [...fresh.keys()],
+    marks: Object.fromEntries(
+      Array.from(fresh, ([id, text]) => [id, markOf([...rulesOf(text)].join("\n"))]),
+    ),
     build: state.build ?? 0,
     stale: state.format !== FORMAT || state.build !== message.last,
     errors,
+    partial,
   };
 }
 
@@ -106,7 +119,7 @@ async function make({ build, ids }) {
     IOUtils.writeUTF8(PathUtils.join(dir, `${file}-${build}.txt`), text);
   await write(
     "network",
-    `! ${name}.invalid ${hash(network).toString(36)}\n` +
+    `! ${name}.invalid ${markOf(network)}\n` +
       `||${name}.invalid^\n${network}`,
   );
   await write(
