@@ -245,5 +245,425 @@
       "reservedBookmarkSearch": "बुकमार्क में खोजें",
       "reservedHistorySearch": "इतिहास में खोजें"
     }
+  },
+  "tab-refresh": {
+    "reload": "टैब फिर से लोड करें"
+  },
+  "undo-closed-tab": {
+    "label": "बंद टैब वापस लाएँ",
+    "tooltiptext": "पिछला बंद टैब फिर खोलें {{shortcut}}"
+  },
+  "floorpHubWarning": {
+    "message": "साइडबार पैनल, स्पेस और माउस जेस्चर जैसी Hune की सेटिंग Hune Hub में प्रबंधित होती हैं।",
+    "openButton": "Hune Hub खोलें"
+  },
+  "floorpStartWarning": {
+    "message": "\"होम\" सेटिंग बदलने के लिए Hune Hub (about:hub#/features/design) से Hune Start बंद करें।",
+    "openButton": "Hune Hub — डिज़ाइन खोलें"
+  },
+  "workspaces": {
+    "modal": {
+      "name": "नाम",
+      "name-placeholder": "इस स्पेस का नाम लिखें",
+      "container": "कंटेनर",
+      "no-container": "कोई कंटेनर नहीं",
+      "unavailable-container": "कंटेनर उपलब्ध नहीं है (ID {{id}})",
+      "icon": "आइकन",
+      "edit-title": "स्पेस संपादित करें",
+      "save": "बदलाव सहेजें",
+      "cancel": "रद्द करें"
+    },
+    "icons": {
+      "article": "लेख",
+      "book": "किताब",
+      "briefcase": "ब्रीफ़केस",
+      "cart": "शॉपिंग कार्ट",
+      "chat": "चैट",
+      "chill": "आराम",
+      "circle": "वृत्त",
+      "compass": "कम्पास",
+      "code": "कोड",
+      "dollar": "डॉलर",
+      "fence": "बाड़",
+      "fingerprint": "फ़िंगरप्रिंट",
+      "food": "खाना",
+      "fruit": "फल",
+      "game": "खेल",
+      "gear": "सेटिंग",
+      "gift": "उपहार",
+      "key": "चाबी",
+      "lightning": "बिजली",
+      "network": "नेटवर्क",
+      "notes": "नोट",
+      "paint": "पेंट",
+      "photo": "फ़ोटो",
+      "pin": "पिन",
+      "pet": "पालतू",
+      "question": "सवाल",
+      "smartphone": "स्मार्टफ़ोन",
+      "star": "तारा",
+      "tree": "पेड़",
+      "vacation": "छुट्टी",
+      "love": "प्यार",
+      "moon": "चाँद",
+      "music": "संगीत",
+      "user": "उपयोगकर्ता"
+    },
+    "service": {
+      "new-workspace": "नया स्पेस ({{count}})"
+    },
+    "sync": {
+      "help": "इस स्पेस और इसके वेब टैब को अपने Mozilla खाते से सिंक करें।",
+      "error-title": "स्पेस सिंक",
+      "incoming-failed": "कुछ सिंक किया डेटा पढ़ा नहीं जा सका। सिंक सफल होने तक मौजूदा टैब बने रहेंगे।",
+      "invalid-workspace": "यह स्पेस सिंक नहीं हो सका। अधिकतम 256 अक्षरों का नाम और आइकन रखें, फिर दोबारा कोशिश करें। बाकी स्पेस सिंक होते रहेंगे।",
+      "deleted-workspace": "यह स्पेस सिंक से हटा दिया गया था। इसे संग्रह से बहाल करें या दोबारा सिंक करने के लिए नया स्पेस बनाएँ।",
+      "indicator-selected": "{{name}} — स्पेस सिंक में शामिल",
+      "indicator-attention": "{{name}} — स्पेस सिंक त्रुटि: {{error}}",
+      "status-selected": "सिंक में शामिल",
+      "status-error": "सिंक त्रुटि",
+      "status-paused": "सिंक रुका हुआ",
+      "indicator-paused": "{{name}} — स्पेस सिंक रुका: {{error}}",
+      "engine-disabled": "स्पेस सिंक बंद है। चुने हुए स्पेस सिंक करने के लिए स्पेस मेनू में \"स्पेस सिंक फिर शुरू करें\" चुनें।"
+    },
+    "context-menu": {
+      "move-up": "इस स्पेस को ऊपर ले जाएँ",
+      "move-down": "इस स्पेस को नीचे ले जाएँ",
+      "delete": "स्पेस हटाएँ",
+      "manage": "स्पेस प्रबंधित करें",
+      "archive": "स्पेस संग्रहित करें",
+      "sync": "इस स्पेस और इसके टैब सिंक करें",
+      "sync-paused": "स्पेस सिंक पर ध्यान दें",
+      "sync-resume": "स्पेस सिंक फिर शुरू करें"
+    },
+    "popup": {
+      "create-new": "नया स्पेस बनाएँ...",
+      "manage": "स्पेस प्रबंधित करें",
+      "restore": "संग्रहित स्पेस दिखाएँ",
+      "restore-cancel": "बहाली मोड से बाहर निकलें",
+      "restore-title": "संग्रहित स्पेस",
+      "restore-loading": "संग्रहित स्पेस लोड हो रहे हैं…",
+      "restore-empty": "कोई संग्रहित स्पेस नहीं",
+      "restore-error": "संग्रहित स्पेस लोड नहीं हो सके",
+      "restore-tooltip": "बहाली मोड चालू/बंद करें",
+      "restore-item": "\"{{name}}\" बहाल करें",
+      "restore-delete-tooltip": "यह संग्रह हटाएँ",
+      "restore-tab-count": "टैब: {{count}}",
+      "restore-tab-count_plural": "टैब: {{count}}",
+      "restore-time-just-now": "अभी",
+      "restore-time-minutes": "{{minutes}} मिनट पहले",
+      "restore-time-minutes_plural": "{{minutes}} मिनट पहले",
+      "restore-time-hours": "{{hours}} घंटे पहले",
+      "restore-time-hours_plural": "{{hours}} घंटे पहले",
+      "restore-time-days": "{{days}} दिन पहले",
+      "restore-time-days_plural": "{{days}} दिन पहले"
+    },
+    "menu": {
+      "moveTabToAnotherWorkspace": "टैब को दूसरे स्पेस में ले जाएँ",
+      "openLinkInWorkspace": "लिंक को दूसरे स्पेस में खोलें",
+      "noOtherWorkspace": "कोई और स्पेस नहीं",
+      "moveTabToAnotherWorkspaceAccessKey": "A"
+    },
+    "error": {
+      "invalidWorkspaceID": "स्पेस की ID मान्य नहीं (शायद क्रम अपडेट नहीं हुआ)"
+    },
+    "containers": {
+      "title": "स्पेस कंटेनर",
+      "setup": "स्पेस कंटेनर सेट करें…",
+      "reopen": "सिंक वाले कंटेनर में टैब फिर खोलें…",
+      "status-pending": "कंटेनर सेटअप ज़रूरी",
+      "choose-new-tab": "इस स्पेस का डिफ़ॉल्ट कंटेनर उपलब्ध नहीं है। इस टैब के लिए कोई कंटेनर चुनें। उस कंटेनर के मौजूदा साइन-इन इस्तेमाल होंगे।",
+      "indicator-pending": "{{name}} — कंटेनर सेटअप ज़रूरी: {{error}}",
+      "definition-missing": "कंटेनर की जानकारी अभी नहीं पहुँची। उपलब्ध होने पर टैब खुलेंगे।",
+      "legacy-unresolved": "कुछ पुराने सिंक टैब का कोई कंटेनर तय नहीं है। वे कहाँ खुलें, यह चुनने के लिए \"स्पेस कंटेनर सेट करें\" का उपयोग करें।",
+      "confirmation": "“{{name}}” के लिए कंटेनर चुनें। इस डिवाइस पर उसके मौजूदा साइन-इन इस्तेमाल होंगे।",
+      "deleted": "“{{name}}” से जुड़ा कंटेनर हटा दिया गया। दूसरा कंटेनर जोड़ें, नया बनाएँ या इस स्पेस का सिंक बंद करें।",
+      "creating": "स्पेस कंटेनर बन रहा है। इसके टैब प्रतीक्षा में हैं।",
+      "disabled": "इस डिवाइस पर कंटेनर बंद हैं। ये टैब खोलने के लिए कंटेनर चालू करें।",
+      "deleting": "जुड़ा कंटेनर हटाया जा रहा है। उसके टैब प्रतीक्षा में हैं।",
+      "creation-failed": "कंटेनर “{{name}}” बन या सहेजा नहीं जा सका। कोई मौजूदा कंटेनर चुनें या फिर से बनाएँ।",
+      "confirm": "इस सिंक कंटेनर के लिए मौजूदा कंटेनर “{{name}}” इस्तेमाल करें? टैब इस डिवाइस पर उसके साइन-इन इस्तेमाल करेंगे।",
+      "create": "नया कंटेनर “{{name}}” बनाएँ (साइन-इन ज़रूरी)",
+      "unsubscribe": "इस स्पेस का सिंक बंद करें",
+      "operation-failed": "कंटेनर की कार्रवाई पूरी नहीं हुई। स्पेस मेनू में उसकी स्थिति देखें और फिर कोशिश करें।",
+      "reopen-needed": "कुछ मौजूदा टैब को उनके सिंक कंटेनर में फिर खोलना होगा। स्पेस मेनू में फिर खोलने का विकल्प चुनें।",
+      "reopen-select": "सिंक कंटेनर में फिर खोलने के लिए टैब चुनें।",
+      "reopen-confirm": "यह टैब उसके सिंक कंटेनर में फिर खोलें? नया पेज लोड होने पर मौजूदा टैब बदल जाएगा। बिना सहेजा फ़ॉर्म डेटा और पेज की स्थिति खो सकती है।",
+      "default-unavailable": "कंटेनर — पहले स्पेस मेनू में \"स्पेस कंटेनर सेट करें\" का उपयोग करें।",
+      "legacy-scope": "किन गायब कंटेनरों को तय करें? \"टैब\" यानी इस स्पेस के वे सभी टैब जिनका कंटेनर अज्ञात है।",
+      "legacy-scope-default": "केवल स्पेस का डिफ़ॉल्ट",
+      "legacy-scope-tabs": "अज्ञात कंटेनर वाले सभी टैब",
+      "legacy-scope-all": "स्पेस का डिफ़ॉल्ट और अज्ञात कंटेनर वाले सभी टैब",
+      "legacy-target": "चुने गए असाइनमेंट के लिए कंटेनर चुनें। इस डिवाइस के मौजूदा साइन-इन इस्तेमाल होंगे।",
+      "legacy-none": "कोई कंटेनर नहीं (सामान्य ब्राउज़िंग)",
+      "legacy-create": "स्पेस के नाम से कंटेनर बनाएँ (साइन-इन ज़रूरी)"
+    }
+  },
+  "profile-manager-button": {
+    "label": "प्रोफ़ाइल प्रबंधक",
+    "tooltiptext": "प्रोफ़ाइल प्रबंधक खोलें"
+  },
+  "statusbar": {
+    "toggle": "स्थिति पट्टी{{mark}}"
+  },
+  "ssb": {
+    "menu": {
+      "webapps": "वेब ऐप",
+      "install-current": "इस पेज को प्रोग्रेसिव वेब ऐप के रूप में इंस्टॉल करें",
+      "open-current": "चुने कंटेनर में ऐप खोलें",
+      "open-installed": "इंस्टॉल किए ऐप खोलें",
+      "container": "कंटेनर"
+    },
+    "page-action": {
+      "title": "ऐप खोलें",
+      "install": "ऐप इंस्टॉल करें",
+      "open": "ऐप खोलें",
+      "cancel": "रद्द करें",
+      "site-icon": "साइट आइकन",
+      "container": "कंटेनर",
+      "no-container": "कोई कंटेनर नहीं"
+    },
+    "window": {
+      "container-tooltip": "कंटेनर: {{name}}",
+      "container-fallback": "कंटेनर #{{id}}"
+    }
+  },
+  "privateContainer": {
+    "openInPrivateContainer": "निजी कंटेनर में खोलें",
+    "reopenInPrivateContainer": "निजी कंटेनर में फिर खोलें",
+    "name": "निजी कंटेनर"
+  },
+  "tabInlineEdit": {
+    "contextMenu": "टैब का URL संपादित करें",
+    "inputLabel": "टैब URL",
+    "keyboardAction": "टैब का URL संपादित करें"
+  },
+  "qrCode": {
+    "pageAction": "QR कोड बनाएँ",
+    "modalTitle": "QR कोड जनरेटर",
+    "loading": "QR कोड बन रहा है...",
+    "copyButton": "छवि कॉपी करें",
+    "downloadButton": "डाउनलोड करें",
+    "closeButton": "बंद करें",
+    "copySuccess": "QR कोड क्लिपबोर्ड पर कॉपी हो गया!",
+    "copyError": "QR कोड कॉपी नहीं हो सका",
+    "generateError": "QR कोड नहीं बन सका"
+  },
+  "qrcode-generate-page-action": "इस पेज का QR कोड बनाएँ",
+  "qrcode-generate-page-action-title": "QR कोड जनरेटर",
+  "firefoxSidebar": {
+    "edgeToggle": "ब्राउज़र साइडबार खोलें या पिन करें",
+    "resize": "ब्राउज़र साइडबार का आकार बदलें"
+  },
+  "panelSidebar": {
+    "resize": "पैनल साइडबार का आकार बदलें",
+    "modal": {
+      "type": "पैनल का प्रकार",
+      "typeOptions": {
+        "web": "वेब पेज",
+        "sidebar-tool": "टूल साइडबार",
+        "extension": "एक्सटेंशन साइडबार",
+        "builtin": "अंतर्निहित पेज (डाउनलोड, बुकमार्क, इतिहास)"
+      },
+      "width": "पैनल की चौड़ाई",
+      "url": "वेब पेज का URL",
+      "container": "कंटेनर",
+      "noContainer": "कोई कंटेनर नहीं",
+      "userAgent": "मोबाइल यूज़र एजेंट इस्तेमाल करें",
+      "extension": "एक्सटेंशन दिखाएँ",
+      "sideBarTool": "साइडबार टूल दिखाएँ",
+      "staticPanels": {
+        "browser-manager-sidebar": "ब्राउज़र प्रबंधन टूल",
+        "bookmark-sidebar": "बुकमार्क",
+        "history-sidebar": "इतिहास",
+        "download-sidebar": "डाउनलोड",
+        "notes-sidebar": "नोट",
+        "floorp-os-sidebar": "Hune OS"
+      },
+      "title": "पैनल जोड़ें",
+      "add": "जोड़ें",
+      "cancel": "रद्द करें"
+    },
+    "contextMenu": {
+      "unload": "इस वेब पैनल को मेमोरी से हटाएँ",
+      "mute": "इस पैनल की आवाज़ बंद/चालू करें",
+      "changeZoom": "ज़ूम स्तर बदलें",
+      "zoomIn": "ज़ूम इन",
+      "zoomOut": "ज़ूम आउट",
+      "resetZoom": "ज़ूम रीसेट करें",
+      "changeUA": "इस पैनल में मोबाइल/डेस्कटॉप यूज़र एजेंट बदलें",
+      "delete": "यह पैनल हटाएँ"
+    }
+  },
+  "chrome_css": {
+    "menu": "शैली",
+    "rebuild": "स्टाइल शीट फिर बनाएँ",
+    "create": "नई स्टाइल शीट बनाएँ",
+    "open_folder": "स्टाइल शीट फ़ोल्डर खोलें",
+    "edit_user_chrome": "userChrome.css संपादित करें",
+    "edit_user_content": "userContent.css संपादित करें",
+    "rebuild_complete": "स्टाइल शीट फिर बन गईं",
+    "editor_path_not_found": "एडिटर का पथ नहीं मिला",
+    "set_pref_description": "एडिटर का पथ सेट करें",
+    "please_enter_filename": "फ़ाइल का नाम लिखें",
+    "file_created": "फ़ाइल बन गई",
+    "file_created_successfully": "फ़ाइल सफलतापूर्वक बन गई",
+    "open_file_in_editor": "फ़ाइल एडिटर में खोलें?",
+    "error_title": "त्रुटि",
+    "folder_open_failed": "CSS फ़ोल्डर नहीं खुल सका",
+    "edit_failed": "फ़ाइल संपादित नहीं हो सकी"
+  },
+  "reboot": {
+    "menu": {
+      "title": "फिर से शुरू करें",
+      "normal-restart": "फिर से शुरू करें",
+      "restart-cache-clear": "कैश साफ़ करके फिर शुरू करें",
+      "restart-safe-mode": "सुरक्षित मोड में फिर शुरू करें",
+      "restart-profile-manager": "प्रोफ़ाइल प्रबंधक के साथ फिर शुरू करें"
+    }
+  },
+  "nr-webscraper": {
+    "panelTitle": "{{productName}} काम कर रहा है",
+    "panelDefaultMessage": "{{action}} जारी है...",
+    "panelProgressSummary": "{{count}} तत्वों पर असर",
+    "formSummary": "फ़ॉर्म भरा जा रहा है: {{count}} फ़ील्ड",
+    "formFieldProgress": "फ़ील्ड {{current}}/{{total}}: \"{{value}}\"",
+    "inputValueSet": "इनपुट मान सेट: \"{{value}}\"",
+    "clickElementWithText": "{{tag}} पर क्लिक: \"{{text}}\"",
+    "clickElementNoText": "{{tag}} तत्व पर क्लिक हो रहा है",
+    "inspectPageHtml": "पूरे पेज का HTML मिल गया",
+    "inspectGetElement": "तत्व मिला: {{selector}}",
+    "inspectGetElements": "{{count}} तत्व मेल खाते हैं: {{selector}}",
+    "inspectGetElementByText": "टेक्स्ट से मेल खाता तत्व मिला: \"{{text}}\"",
+    "inspectGetElementText": "यहाँ से टेक्स्ट मिला: {{selector}}",
+    "inspectGetValue": "मान मिला: {{selector}}",
+    "submitForm": "फ़ॉर्म भेजा जा रहा है: {{name}}",
+    "actionLabelHighlight": "हाइलाइट",
+    "actionLabelInspect": "जाँचें",
+    "actionLabelFill": "भरें",
+    "actionLabelInput": "इनपुट",
+    "actionLabelClick": "क्लिक",
+    "actionLabelSubmit": "भेजें"
+  },
+  "externalBrowser": {
+    "menu": {
+      "openTabIn": "टैब को बाहरी ब्राउज़र में खोलें",
+      "openLinkIn": "लिंक को बाहरी ब्राउज़र में खोलें",
+      "defaultBrowser": "सिस्टम का डिफ़ॉल्ट ब्राउज़र",
+      "noBrowsers": "कोई बाहरी ब्राउज़र नहीं मिला",
+      "noValidUrl": "खोलने के लिए कोई मान्य URL नहीं"
+    }
+  },
+  "chromeWebStore": {
+    "button": {
+      "addToFloorp": "Hune में जोड़ें",
+      "installing": "इंस्टॉल हो रहा है...",
+      "success": "जुड़ गया!",
+      "error": "त्रुटि हुई",
+      "installed": "इंस्टॉल है"
+    },
+    "error": {
+      "title": "इंस्टॉलेशन त्रुटि",
+      "compatibilityNote": "यह एक्सटेंशन शायद Hune के साथ संगत न हो।",
+      "alreadyInstalled": "यह एक्सटेंशन पहले से इंस्टॉल है ({{name}})",
+      "downloadFailed": "CRX फ़ाइल डाउनलोड नहीं हो सकी",
+      "conversionFailed": "एक्सटेंशन बदला नहीं जा सका: {{error}}",
+      "conversionFailedGeneric": "CRX को XPI में बदला नहीं जा सका",
+      "installError": "इंस्टॉलेशन त्रुटि: {{error}}",
+      "installFailed": "इंस्टॉलेशन विफल",
+      "noData": "इंस्टॉलेशन डेटा नहीं मिला",
+      "addonManagerUnavailable": "AddonManager उपलब्ध नहीं है",
+      "noBrowserWindow": "इंस्टॉल के लिए ब्राउज़र विंडो नहीं मिली",
+      "createInstallFailed": "इंस्टॉलेशन शुरू नहीं हो सका",
+      "cancelledByUser": "उपयोगकर्ता ने इंस्टॉलेशन रद्द किया",
+      "downloadCancelled": "डाउनलोड रद्द किया गया",
+      "timeout": "इंस्टॉलेशन का समय समाप्त",
+      "xpiInstallError": "XPI इंस्टॉलेशन त्रुटि: {{error}}",
+      "errorWithCode": "इंस्टॉलेशन त्रुटि (कोड: {{code}})",
+      "experimentDisabled": "यह सुविधा अभी उपलब्ध नहीं है"
+    },
+    "installErrors": {
+      "downloadFailed": "डाउनलोड विफल",
+      "signatureVerifyFailed": "एक्सटेंशन के हस्ताक्षर की पुष्टि नहीं हुई",
+      "corruptOrIncompatible": "एक्सटेंशन खराब या असंगत है",
+      "incompatible": "यह एक्सटेंशन Hune के साथ संगत नहीं है",
+      "blocked": "यह एक्सटेंशन अवरुद्ध है",
+      "timeout": "एक्सटेंशन इंस्टॉल करने का समय समाप्त",
+      "installFailed": "एक्सटेंशन इंस्टॉल नहीं हुआ",
+      "parseFailed": "एक्सटेंशन पढ़ा नहीं जा सका",
+      "invalidFile": "अमान्य एक्सटेंशन फ़ाइल",
+      "networkError": "नेटवर्क त्रुटि हुई"
+    }
+  },
+  "addons": {
+    "notification": {
+      "chromeExtensionMessage": "क्या Chrome एक्सटेंशन \"{{name}}\" जोड़ना है? इसे Chrome Web Store से बदला गया है।",
+      "chromeExtensionPrompt": "क्या Chrome एक्सटेंशन \"{{name}}\" जोड़ना है?",
+      "defaultExtensionName": "यह एक्सटेंशन",
+      "compatibilityWarning": "इस Chrome एक्सटेंशन को Hune के अनुकूल प्रारूप में बदला गया है। कुछ सुविधाएँ ठीक से न चलें।",
+      "chromeBadge": "[Chrome]"
+    }
+  },
+  "splitView": {
+    "contextMenu": {
+      "openInSplitView": "स्प्लिट व्यू में खोलें",
+      "paneLimit": "स्प्लिट व्यू में खोलें (अधिकतम {{max}} टैब)",
+      "addPane": "स्प्लिट व्यू में पेन जोड़ें",
+      "moveToPane": "पेन में ले जाएँ",
+      "moveToPaneN": "पेन {{n}} ({{title}})"
+    },
+    "layoutPicker": {
+      "horizontal": "क्षैतिज विभाजन",
+      "vertical": "लंबवत विभाजन",
+      "grid3paneLeftMain": "ग्रिड (बड़ा बाईं ओर)",
+      "grid3paneRightMain": "ग्रिड (बड़ा दाईं ओर)",
+      "grid3paneTopMain": "ग्रिड (बड़ा ऊपर)",
+      "grid3paneBottomMain": "ग्रिड (बड़ा नीचे)",
+      "grid2x2": "ग्रिड (2×2)",
+      "addPane": "पेन जोड़ें",
+      "removePane": "आखिरी पेन हटाएँ"
+    },
+    "dropZone": {
+      "newWindow": "नई विंडो में खोलने के लिए यहाँ छोड़ें"
+    }
+  },
+  "zen-mode": {
+    "label": "Zen मोड",
+    "tooltiptext": "Zen मोड चालू/बंद करें",
+    "menu-label": "Zen मोड चालू/बंद करें"
+  },
+  "ipProtection": {
+    "title": "ब्राउज़र VPN",
+    "toolbar": {
+      "activeTooltip": "Hune में पात्र वेब ट्रैफ़िक के लिए ब्राउज़र VPN चालू है",
+      "inactiveTooltip": "ब्राउज़र VPN बंद है — वेब ट्रैफ़िक सुरक्षित नहीं है",
+      "excludedTooltip": "इस साइट के लिए ब्राउज़र VPN बंद है — साइट सुरक्षित नहीं है",
+      "pausedTooltip": "ब्राउज़र VPN रुका है — वेब ट्रैफ़िक सुरक्षित नहीं है",
+      "errorTooltip": "ब्राउज़र VPN — कनेक्शन त्रुटि; पात्र वेब ट्रैफ़िक सुरक्षित नहीं है",
+      "helpTooltip": "ब्राउज़र VPN सहायता पेज खोलें"
+    },
+    "scope": {
+      "summary": "चालू होने पर ब्राउज़र VPN, Hune में पात्र वेब ट्रैफ़िक की सुरक्षा कर सकता है। इसमें आपका ऑपरेटिंग सिस्टम या दूसरे ऐप शामिल नहीं हैं।",
+      "fullDisclosure": "यह सुविधा Mozilla खाते और Mozilla की सेवा अवसंरचना का उपयोग करती है। Hune एक स्वतंत्र प्रोजेक्ट है, जो Mozilla से संबद्ध, समर्थित या प्रायोजित नहीं है। उपलब्धता आपके क्षेत्र, खाते की स्थिति और Mozilla की सेवा पात्रता शर्तों पर निर्भर है।"
+    },
+    "unauthenticated": {
+      "title": "ब्राउज़र VPN आज़माएँ"
+    },
+    "settings": {
+      "promoHeading": "ब्राउज़र VPN आज़माएँ",
+      "promoMessage": "साइन इन करके और सेवा की उपलब्धता पक्की करके Hune में पात्र वेब ट्रैफ़िक सुरक्षित करें।"
+    },
+    "terms": {
+      "prefix": "जारी रखकर आप सहमत होते हैं: ",
+      "termsOfUse": "Mozilla Firefox उपयोग की शर्तें",
+      "conjunction": " और यह स्वीकार करते हैं: ",
+      "privacyNotice": "Mozilla Firefox गोपनीयता सूचना",
+      "suffix": "."
+    }
+  },
+  "hub": {
+    "menu": {
+      "title": "Hune Hub"
+    }
   }
 }

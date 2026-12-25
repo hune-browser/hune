@@ -30,6 +30,7 @@
 // Checks:
 //   link-start, settings-spaces  #405, #403 (hune/qa-105bugs.ts).
 //   shift-tab, palette-language  #424 (hune/qa-105bugs.ts).
+//   language-shots  #434: it, ar, hi captures (hune/qa-105bugs.ts).
 //   pages       Hune's pages and the main about: pages, in each language and
 //               theme: loaded, 0 console errors from Hune, a screenshot.
 //   onboarding  welcome's language follows the system; "nl" falls back to
@@ -498,6 +499,7 @@
 // one report holds every step of the CI workflow.
 
 import {
+  checkLanguageShots,
   checkLinkStart,
   checkPaletteLanguage,
   checkSettingsSpaces,
@@ -1173,6 +1175,7 @@ async function main(): Promise<void> {
     await go("link-start", (d, f) => checkLinkStart(bin, d, f));
     await go("shift-tab", (d, f) => checkShiftTab(bin, d, f));
     await go("palette-language", (d, f) => checkPaletteLanguage(bin, d, f));
+    await go("language-shots", (d, f) => checkLanguageShots(bin, d, f));
     await go("settings-spaces", (d, f) => checkSettingsSpaces(bin, d, f));
     await go("folders", (d, f) => checkFolders(bin, d, f));
     await go("tab-sleep", (d, f) => checkTabSleep(bin, d, f));
