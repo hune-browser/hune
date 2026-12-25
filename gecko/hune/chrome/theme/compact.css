@@ -280,6 +280,17 @@
   transition: margin var(--hune-anim) var(--hune-ease-wind);
 }
 
+/* #423: with only the top bar hidden the sidebar stays, and the peeking bar
+   came down over its first rows. It gives up the bar's height too, as the
+   page card does (--hune-card-top above), in the same time and ease. */
+:root[hune-theme][hune-compact="true"][hune-compact-mode="top"] #sidebar-container {
+  transition: margin var(--hune-anim) var(--hune-ease-wind);
+}
+
+:root[hune-theme][hune-compact="true"][hune-compact-mode="top"]:not([hune-compact-sidebar="float"]):is([hune-topbar-peek], :not([hune-launcher]):has(#navigator-toolbox:focus-within)) #sidebar-container {
+  margin-top: var(--hune-toolbox-h, calc(var(--hune-bar) + var(--hune-bookmarks-h, 0px))) !important;
+}
+
 :root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"], [hune-compact-sidebar="float"])[hune-topbar-peek] #navigator-toolbox,
 :root[hune-theme]:not([hune-launcher])[hune-compact="true"]:not([hune-compact-mode="left"], [hune-compact-sidebar="float"]) #navigator-toolbox:focus-within {
   top: var(--hune-toolbox-h, calc(var(--hune-bar) + var(--hune-bookmarks-h, 0px)));

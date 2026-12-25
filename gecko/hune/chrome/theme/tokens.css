@@ -23,6 +23,7 @@
   font-family: "JetBrains Mono";
   src: url("chrome://hune-fonts/content/JetBrainsMono-Medium.woff2") format("woff2");
   font-weight: 500;
+  font-stretch: normal; /* as in frame.css (#357) */
   font-style: normal;
 }
 

@@ -29,6 +29,8 @@
 //
 // Checks:
 //   link-start, settings-spaces  #405, #403 (hune/qa-105bugs.ts).
+//   shift-tab, palette-language  #424 (hune/qa-105bugs.ts).
+//   language-shots  #434: it, ar, hi captures (hune/qa-105bugs.ts).
 //   pages       Hune's pages and the main about: pages, in each language and
 //               theme: loaded, 0 console errors from Hune, a screenshot.
 //   onboarding  welcome's language follows the system; "nl" falls back to
@@ -125,7 +127,7 @@
 //   pages-glow  no radial gradient (glow, stars) behind Hune's pages, day
 //               and night (v0.9 CA-60).
 //   ux-pages    the library pages (UX 06): history, downloads and bookmarks
-//               draw the gust line and one sentence when empty (bookmarks
+//               show one sentence alone when empty (bookmarks
 //               also offer the import); a history row and a bookmark folder
 //               go without a question, the note holds Undo, and Undo brings
 //               them back whole.
@@ -252,6 +254,10 @@
 //               bar, bookmarks on its row, search for the field when away
 //               and the centred field it opens; the field away, its shield
 //               and site tools at the end of the top bar (#335).
+//   sidebar-hits  every control of the sidebar and of the bookmarks bar is
+//               what is under its own centre, in every layout, left to
+//               right and in Arabic; New tab answers both clicks (#423,
+//               hune/qa-navoverlap.ts).
 //   compact-stays-hidden  compact "Hide the sidebar" from the sidebar's
 //               menu or Ctrl+B (from a tab or the address field in the
 //               sidebar): it stays hidden with no pointer, comes at the
@@ -392,6 +398,8 @@
 //   urlbar-rest  #410: a text left unvalidated in the address field, and
 //               the page's address, shield and tools still shown out of it
 //               (hune/qa-urlbar-rest.ts).
+//   launcher-loading  #436: Ctrl+T while a page loads: the floating field
+//               holds only what is typed in it (hune/qa-launcher-loading.ts).
 //   backup-thin  #411: 120 copies of tabs and spaces thinned at the next
 //               start, and listed in days (hune/qa-backup-thin.ts).
 //   urlbar-typed, zoom-pill-shown, icon-fade  Thomas's RC16 test (RC17,
@@ -442,9 +450,12 @@
 //   theme-errors  the error pages and the last about: pages wear Hune's
 //               design (hune/qa-theme-errors.ts), day and night: a refused
 //               connection and the crashed tab's page at 22 % of the
-//               height under the gust line, buttons on the left;
+//               height under an icon, buttons on the left;
 //               about:about, about:processes, about:policies in Hune's
 //               type; shots.
+//   secure-failed  a connection refused on every cipher (#432): a sentence
+//               and "Try again", buttons in line, "Go back" closes a tab a
+//               link opened, room in the "Not secure" label; shots.
 //   theme-media  a page's video controls, the picture-in-picture player
 //               and the PDF viewer in Hune's colours (hune/qa-theme-media.ts),
 //               day and night: the played part of the bar in dusk (read in
@@ -493,7 +504,13 @@
 // writes step-<name>.json with its exit code and the end of its output, so
 // one report holds every step of the CI workflow.
 
-import { checkLinkStart, checkSettingsSpaces } from "./qa-105bugs.ts";
+import {
+  checkLanguageShots,
+  checkLinkStart,
+  checkPaletteLanguage,
+  checkSettingsSpaces,
+  checkShiftTab,
+} from "./qa-105bugs.ts";
 import * as path from "@std/path";
 import { ALL_CHECKS, NAMED_ONLY, selectChecks, shardOf } from "./qa-presets.ts";
 import { checkSessionSmoke } from "./qa-session.ts";
@@ -688,6 +705,7 @@ import {
   checkTranslatePage,
 } from "./qa-small104.ts";
 import { checkLauncherStill } from "./qa-launcher-still.ts";
+import { checkLauncherLoading } from "./qa-launcher-loading.ts";
 import { checkTranslateOffer } from "./qa-translate.ts";
 import {
   checkSpacesLocale,
@@ -702,7 +720,11 @@ import {
 } from "./qa-signin.ts";
 import { checkSitePanelHttp } from "./qa-site.ts";
 import { checkSiteTools } from "./qa-sitetools.ts";
-import { checkCompactStaysHidden, checkNavOverlap } from "./qa-navoverlap.ts";
+import {
+  checkCompactStaysHidden,
+  checkNavOverlap,
+  checkSidebarHits,
+} from "./qa-navoverlap.ts";
 import { checkStreamUpload } from "./qa-stream-upload.ts";
 import {
   checkFolderStays,
@@ -791,6 +813,7 @@ import { checkThemeDialogs } from "./qa-theme-dialogs.ts";
 import { checkThemePanels } from "./qa-theme-panels.ts";
 import { checkThemeNotices } from "./qa-theme-notices.ts";
 import { checkThemeErrors } from "./qa-theme-errors.ts";
+import { checkSecureFailed } from "./qa-secure-failed.ts";
 import { checkThemeMedia } from "./qa-theme-media.ts";
 import { checkUpdateCheckButton, checkUpdatePopup } from "./qa-update.ts";
 import { checkNotices } from "./qa-notices.ts";
@@ -807,6 +830,7 @@ import {
   checkUrlbarTyped,
   checkZoomPillShown,
 } from "./qa-rc17urlbar.ts";
+import { checkUrlbarIcons } from "./qa-urlbar-icons.ts";
 import { checkUrlbarRest } from "./qa-urlbar-rest.ts";
 import { checkBackupThin } from "./qa-backup-thin.ts";
 import {
@@ -864,6 +888,7 @@ export * from "./qa-rc16misc.ts";
 export * from "./qa-rc17spacing.ts";
 export * from "./qa-rc17urlbar.ts";
 export * from "./qa-urlbar-rest.ts";
+export * from "./qa-launcher-loading.ts";
 export * from "./qa-backup-thin.ts";
 export * from "./qa-scale.ts";
 export * from "./qa-rc18.ts";
@@ -872,6 +897,7 @@ export * from "./qa-theme-dialogs.ts";
 export * from "./qa-theme-panels.ts";
 export * from "./qa-theme-notices.ts";
 export * from "./qa-theme-errors.ts";
+export * from "./qa-secure-failed.ts";
 export * from "./qa-theme-media.ts";
 export * from "./qa-theme-security.ts";
 export * from "./qa-update.ts";
@@ -1166,6 +1192,9 @@ async function main(): Promise<void> {
     await go("menu-hover", (d, f) => checkMenuHover(bin, d, f));
     await go("extensions-empty", (d, f) => checkExtensionsEmpty(bin, d, f));
     await go("link-start", (d, f) => checkLinkStart(bin, d, f));
+    await go("shift-tab", (d, f) => checkShiftTab(bin, d, f));
+    await go("palette-language", (d, f) => checkPaletteLanguage(bin, d, f));
+    await go("language-shots", (d, f) => checkLanguageShots(bin, d, f));
     await go("settings-spaces", (d, f) => checkSettingsSpaces(bin, d, f));
     await go("folders", (d, f) => checkFolders(bin, d, f));
     await go("tab-sleep", (d, f) => checkTabSleep(bin, d, f));
@@ -1189,6 +1218,7 @@ async function main(): Promise<void> {
     await go("launcher-search", (d, f) => checkLauncherSearch(bin, d, f));
     await go("launcher-links", (d, f) => checkLauncherLinks(bin, d, f));
     await go("launcher-still", (d, f) => checkLauncherStill(bin, d, f));
+    await go("launcher-loading", (d, f) => checkLauncherLoading(bin, d, f));
     await go("translate-page", (d, f) => checkTranslatePage(bin, d, f));
     await go("translate-offer", (d, f) => checkTranslateOffer(bin, d, f));
     await go("extensions-icons", (d, f) => checkExtensionIcons(bin, d, f));
@@ -1229,6 +1259,7 @@ async function main(): Promise<void> {
     await go("site-panel-http", (d, f) => checkSitePanelHttp(bin, d, f));
     await go("site-tools", (d, f) => checkSiteTools(bin, d, f));
     await go("nav-overlap", (d, f) => checkNavOverlap(bin, d, f));
+    await go("sidebar-hits", (d, f) => checkSidebarHits(bin, d, f));
     await go(
       "compact-stays-hidden",
       (d, f) => checkCompactStaysHidden(bin, d, f),
@@ -1309,6 +1340,7 @@ async function main(): Promise<void> {
     await go("zoom-pan-select", (d, f) => checkZoomPanSelect(bin, d, f));
     await go("rc17-spacing", (d, f) => checkRc17Spacing(bin, d, f));
     await go("urlbar-typed", (d, f) => checkUrlbarTyped(bin, d, f));
+    await go("urlbar-icons", (d, f) => checkUrlbarIcons(bin, d, f));
     await go("urlbar-rest", (d, f) => checkUrlbarRest(bin, d, f));
     await go("backup-thin", (d, f) => checkBackupThin(bin, d, f));
     await go("fullscreen-keys", (d, f) => checkFullscreenKeys(bin, d, f));
@@ -1349,6 +1381,7 @@ async function main(): Promise<void> {
     await go("theme-panels", (d, f) => checkThemePanels(bin, d, f));
     await go("theme-notices", (d, f) => checkThemeNotices(bin, d, f));
     await go("theme-errors", (d, f) => checkThemeErrors(bin, d, f));
+    await go("secure-failed", (d, f) => checkSecureFailed(bin, d, f));
     await go("theme-media", (d, f) => checkThemeMedia(bin, d, f));
     await go(
       "theme-security-dialogs",

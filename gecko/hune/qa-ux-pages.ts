@@ -2,8 +2,8 @@
 //
 // QA module of hune/qa.ts, check `ux-pages` (UX 06-1 and 06-2): Hune's
 // library pages, on a fresh profile.
-//   empty states   history, downloads and bookmarks draw the gust line and one
-//                  sentence; bookmarks also say how to get some and offer the
+//   empty states   history, downloads and bookmarks draw one sentence, with no
+//                  drawing over it; bookmarks also say how to get some and offer the
 //                  import.
 //   undo           a history row and a bookmark folder (with a bookmark in
 //                  it) go without a question (no native confirm), the note at
@@ -74,7 +74,7 @@ const EMPTY = `
   const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
   return {
     shown: shown(n),
-    gust: shown(n?.querySelector("svg.gust")),
+    drawing: !!n?.querySelector("svg, img"),
     text: n?.querySelector(".empty-note")?.textContent ?? "",
     help: shown(document.getElementById("nothing-help")),
     action: shown(document.getElementById("nothing-import")),
@@ -83,7 +83,7 @@ const EMPTY = `
 
 interface Empty {
   shown: boolean;
-  gust: boolean;
+  drawing: boolean;
   text: string;
   help: boolean;
   action: boolean;
@@ -125,8 +125,8 @@ export async function checkUxPages(
       );
       d[`empty-${name}`] = r;
       await shot(m, `empty-${name}`);
-      if (!r?.shown || !r.gust || !r.text) {
-        fail(`${name}: the empty state has no gust line and sentence`, r);
+      if (!r?.shown || r.drawing || !r.text) {
+        fail(`${name}: the empty state is not one sentence alone`, r);
       }
       if (help && (!r?.help || !r.action)) {
         fail(`${name}: no way to bring bookmarks when there are none`, r);
@@ -135,6 +135,16 @@ export async function checkUxPages(
         fail(`${name}: an action nobody asked for in the empty state`, r);
       }
     }
+
+    // The same empty states by night, for the shots.
+    const mode = (v: string) =>
+      chrome(m, `Services.prefs.setStringPref("hune.theme.mode", "${v}");`);
+    await mode("night");
+    for (const name of ["history", "bookmarks"]) {
+      await openPage(m, `about:${name}`);
+      await shot(m, `empty-${name}-night`);
+    }
+    await mode("day");
 
     // ---- 06-1: a history row goes, and Undo brings it back.
     await chrome(
