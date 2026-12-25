@@ -31,7 +31,7 @@ on:
       mode:
         description: "bench: Hune against the others. measure: start and sleeping-tab memory by process, with and without extensions (issue 270). aged: aged profiles (issue 203). endurance: long uptime (issue 203)."
         type: choice
-        options: [bench, measure, aged, endurance, lab]
+        options: [bench, measure, aged, endurance]
         default: bench
       minutes:
         description: "With endurance: minutes per browser"
@@ -553,72 +553,3 @@ jobs:
           name: hune-perf-endurance
           path: gecko/_dist/endurance/
           if-no-files-found: warn
-
-  # Temporary (issue #425), removed before the pull request is ready.
-  lab-leak:
-    if: ${{ inputs.mode == 'lab' }}
-    runs-on: windows-latest
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        kind: [check]
-        copy: [1, 2, 3, 4]
-    defaults:
-      run:
-        shell: pwsh
-        working-directory: gecko
-    env:
-      HUNE_RUN: ${{ inputs.hune_run }}
-      BENCH: C:\bench
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - name: Keep line endings as committed
-        working-directory: .
-        run: git config --global core.autocrlf false
-
-      - uses: actions/checkout@v7
-        with:
-          sparse-checkout: gecko
-          persist-credentials: false
-
-      - uses: denoland/setup-deno@v2
-        with:
-          deno-version: v2.9.x
-
-      - name: Install dependencies
-        run: deno install
-
-      - name: Get Hune and the Firefox of its runtime
-        run: |
-          New-Item -ItemType Directory -Force "$env:BENCH\dl\hune", "$env:BENCH\hune", "$env:BENCH\lab" | Out-Null
-          gh run download $env:HUNE_RUN -R ${{ github.repository }} -p '*portable*' -D "$env:BENCH\dl\hune"
-          $zip = Get-ChildItem "$env:BENCH\dl\hune" -Recurse -File -Filter *portable*.zip | Select-Object -First 1
-          Expand-Archive $zip.FullName "$env:BENCH\hune"
-          $exe = Get-ChildItem "$env:BENCH\hune" -Recurse -Filter hune.exe | Select-Object -First 1
-          $v = ((Get-Content (Join-Path $exe.DirectoryName application.ini)) | Select-String '^Version=(.+)$').Matches.Groups[1].Value
-          "HUNE_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
-          "HUNE_DIR=$($exe.DirectoryName)" >> $env:GITHUB_ENV
-
-      - name: The first window, five times
-        env:
-          MOZ_CC_LOG_DIRECTORY: C:\bench\lab
-        run: |
-          if ('${{ matrix.kind }}' -eq 'check') { deno run -A hune/lab/patch-check.ts }
-          '[{"first":true}]' | Out-File -Encoding ascii steps.json
-          foreach ($n in 1..3) {
-            if ('${{ matrix.kind }}' -eq 'check') {
-              deno run -A hune/qa.ts --bin $env:HUNE_DIR --out "$env:BENCH\out$n" --only closed-windows --no-retry
-              $r = Get-Content "$env:BENCH\out$n\qa-closed-windows.json" -Raw | ConvertFrom-Json
-              "RESULT $n " + ($r.details.reports | ConvertTo-Json -Depth 5 -Compress)
-              $gc = Get-ChildItem "$env:BENCH\lab" -Filter 'gc-edges*' | Select-Object -First 1
-              $cc = Get-ChildItem "$env:BENCH\lab" -Filter 'cc-edges*' | Select-Object -First 1
-              if ($gc -and $cc) {
-                deno run -A --v8-flags=--max-old-space-size=11000 hune/lab/roots.ts $gc.FullName $cc.FullName closed-first
-                break
-              }
-            } else {
-              deno run -A hune/lab/leak.ts --exe $env:HUNE_EXE --out "$env:BENCH\out$n" --steps-file steps.json --minutes 5
-            }
-          }
-          exit 0
