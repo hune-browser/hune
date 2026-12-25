@@ -171,15 +171,6 @@ export function extensionsInUrlbar(doc: Document): () => void {
   };
 }
 
-/** uBlock Origin and Lite, AdBlock, Adblock Plus, AdGuard (ids from addons.mozilla.org). */
-const AD_BLOCKERS = [
-  "uBlock0@raymondhill.net",
-  "uBOLiteRedux@raymondhill.net",
-  "jid1-NIfFY2CA8fy1tg@jetpack",
-  "{d10d0bf8-f5b5-c8b4-a8b2-2b9879e08c5d}",
-  "adguardadblocker@adguard.com",
-];
-
 /**
  * The extensions panel with no extension: Firefox's illustration and its
  * invitation to recommendations give way to Hune's words (the gust line is
@@ -206,8 +197,8 @@ export function extensionsEmptyState(doc: Document): () => void {
     );
     const { HuneBlocker } = ChromeUtils.importESModule(
       "resource://hune-modules/HuneBlocker.sys.mjs",
-    ) as { HuneBlocker: { state(): string } };
-    const found = await AddonManager.getAddonsByIDs(AD_BLOCKERS);
+    ) as { HuneBlocker: { state(): string; others: string[] } };
+    const found = await AddonManager.getAddonsByIDs(HuneBlocker.others);
     blocker = HuneBlocker.state() === "on" ||
       found.some((a: { isActive?: boolean } | null) => a?.isActive);
     fill();

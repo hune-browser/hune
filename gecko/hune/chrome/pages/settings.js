@@ -1533,13 +1533,18 @@
     );
     const refresh = () => {
       const now = HuneBlocker.state();
+      const other = HuneBlocker.other();
       sw.setAttribute("aria-checked", String(now !== "off"));
       state.textContent = now === "loading"
         ? t("Getting the lists…")
         : now === "failed"
         ? t("No lists yet, trying again")
-        : now === "ublock"
-        ? t("uBlock Origin does it now")
+        : now === "aside"
+        ? t(
+          other.privateToo
+            ? "{name} does it now"
+            : "{name} does it, Hune in private windows",
+        ).replace("{name}", other.name)
         : "";
     };
     sw.addEventListener("click", () =>

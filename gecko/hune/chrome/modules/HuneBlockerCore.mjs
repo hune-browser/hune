@@ -8,7 +8,7 @@
 // blocker. Run by HuneBlocker.worker.mjs, tested by hune/blocker_test.ts.
 
 /** Raised when the files' format changes: the lists are compiled again. */
-export const FORMAT = 3;
+export const FORMAT = 4;
 
 const UBO = "https://ublockorigin.github.io/uAssets/filters/";
 const DAY = 24 * 60 * 60 * 1000;
@@ -19,14 +19,57 @@ const DAY = 24 * 60 * 60 * 1000;
  * docs/blocker.md.
  */
 export const LISTS = [
-  { id: "easylist", url: "https://easylist.to/easylist/easylist.txt", every: 4 * DAY },
-  { id: "easyprivacy", url: "https://easylist.to/easylist/easyprivacy.txt", every: 4 * DAY },
+  {
+    id: "easylist",
+    url: "https://easylist.to/easylist/easylist.txt",
+    every: 4 * DAY,
+  },
+  {
+    id: "easyprivacy",
+    url: "https://easylist.to/easylist/easyprivacy.txt",
+    every: 4 * DAY,
+  },
   { id: "ublock-filters", url: UBO + "filters.min.txt", every: 4 * DAY },
   { id: "ublock-privacy", url: UBO + "privacy.min.txt", every: 4 * DAY },
   { id: "ublock-badware", url: UBO + "badware.min.txt", every: 4 * DAY },
   { id: "ublock-unbreak", url: UBO + "unbreak.min.txt", every: DAY },
   { id: "ublock-quick-fixes", url: UBO + "quick-fixes.min.txt", every: DAY },
 ];
+
+/**
+ * A page as many are, made up: a rule for every site that hides a part of it
+ * would hide what people read (HuneBlocker.sys.mjs, hidesOrdinary).
+ */
+export const ORDINARY_PAGE = `<!DOCTYPE html>
+<html lang="en" dir="ltr" class="js no-touch" data-theme="light"><head>
+<meta charset="utf-8"><title>Dune</title><link rel="stylesheet" href="/app.css">
+<style>p{margin:0}</style></head><body class="home page" id="top">
+<div id="root"><div id="app" class="app"><div id="page" class="wrapper container">
+<header id="header" class="header site-header" role="banner">
+<a class="logo" href="/" title="Home"><img class="logo-image" src="/logo.svg" alt="Dune" width="120" height="40"></a>
+<nav id="nav" class="nav navbar menu" role="navigation" aria-label="Main"><ul class="menu-list">
+<li class="menu-item active"><a class="link" href="https://www.example.org/news" target="_blank" rel="noopener">News</a></li>
+<li class="menu-item"><a href="/about">About</a></li></ul></nav>
+<form id="search" class="search form" role="search" action="/search" method="get">
+<label for="q">Search</label><input id="q" class="input" type="search" name="q" placeholder="Search">
+<button class="button btn btn-primary" type="submit">Go</button></form></header>
+<main id="main" class="main content" role="main" tabindex="-1"><div class="row"><section class="section col">
+<article id="article" class="article post card" data-id="1"><h1 class="title headline">Wind over the dune</h1>
+<p class="meta"><time class="date" datetime="2026-01-01">1 January</time> <span class="author">Ada</span></p>
+<figure class="image media"><picture><img class="photo" src="/dune.jpg" alt="A dune" loading="lazy" style="width:100%"></picture>
+<figcaption class="caption">A dune</figcaption></figure>
+<div class="text body"><h2>First</h2><p>Sand and <em>light</em>, <strong>always</strong>.</p><blockquote>So.</blockquote>
+<ul><li>One</li></ul><table class="table"><thead><tr><th>A</th></tr></thead><tbody><tr><td>B</td></tr></tbody></table>
+<pre><code>x = 1</code></pre></div>
+<div class="video player"><video class="video-player" src="/dune.mp4" controls></video></div>
+<iframe class="embed" src="https://player.vimeo.com/video/76979871" width="640" height="360" allowfullscreen></iframe>
+<div class="comments" id="comments"><div class="comment">Nice.</div></div></article></section>
+<aside id="sidebar" class="sidebar"><div class="widget"><h3>More</h3><a href="/more">More</a></div></aside></div></main>
+<div class="modal dialog" role="dialog" aria-modal="true"><form class="login" action="/login" method="post">
+<input type="email" name="email" class="email"><input type="password" name="password"><select name="lang"><option>en</option></select>
+<textarea name="message"></textarea></form></div>
+<footer id="footer" class="footer" role="contentinfo"><p>2026</p><a href="/privacy">Privacy</a></footer>
+</div></div></div><script src="/app.js"></script></body></html>`;
 
 /** Shards of each table: one page reads a few, never the whole table. */
 export const SHARDS = 256;
@@ -44,6 +87,18 @@ export function hash(s) {
   return h >>> 0;
 }
 
+/**
+ * The names of a site that a rule which touches its scripts may use: no
+ * public suffix ("com", "co.uk"), and as an entity only the name before it
+ * ("example.*", never "www.*").
+ */
+export function siteKeys(host, suffix) {
+  if (!suffix || !host.endsWith("." + suffix)) return [host];
+  const parts = host.slice(0, -suffix.length - 1).split(".");
+  const names = parts.map((_, i) => parts.slice(i).join("."));
+  return names.flatMap((name) => [name + "." + suffix, name + ".*"]);
+}
+
 /** The host and its parents, then its entity forms ("example.*"). */
 export function hostKeys(host) {
   const keys = [];
@@ -57,13 +112,37 @@ export function hostKeys(host) {
   return keys;
 }
 
-/** true when a downloaded text can be a filter list. */
+/** The largest list Hune reads, in bytes: the real ones are under 3 MB. */
+export const MAX_LIST = 10_000_000;
+
+/**
+ * true when a downloaded text can be a filter list. `previousLength` is the
+ * length of the last copy that was put to use: a list cut in half, or twice
+ * as long, is a bad mirror or a bad day of its authors.
+ */
 export function looksLikeList(text, previousLength = 0) {
-  if (text.length < 200 || text.length > 20_000_000) return false;
-  if (/^\s*</.test(text)) return false;
+  if (text.length < 200 || text.length > MAX_LIST) return false;
   if (!/^(\[Adblock|!)/.test(text)) return false;
-  // A list cut in half by a bad mirror or a bad day of its authors.
-  return text.length > previousLength / 2;
+  return !previousLength ||
+    text.length > previousLength / 2 && text.length < previousLength * 2;
+}
+
+/** The body of an answer as text; an error past `max` bytes, read or not. */
+export async function readText(response, max = MAX_LIST) {
+  const decoder = new TextDecoder();
+  const reader = response.body.getReader();
+  let text = "";
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel().catch(() => {});
+      throw new Error("too large");
+    }
+    text += decoder.decode(value, { stream: true });
+  }
 }
 
 /** The conditions of `!#if`: Hune is Firefox on a desktop, without scriptlets. */
@@ -198,25 +277,87 @@ export const NO_SPECIFIC = 2;
 const NOT_CSS =
   /:(has-text|contains|upward|matches-|xpath|style|remove|-abp-|min-text-length|others|watch-attr|nth-ancestor|if|if-not)\b|[{}\\]|\/\*|<|@/;
 
-/** true for a selector that only hides elements, and never the page. */
-export function safeSelector(selector) {
+/** The page itself, or its main part. */
+const PAGE = /^(html|body|head|main|:root|\*)(?![\w-])/i;
+const ALTERNATIVES = /^:(is|where|matches|-moz-any|-webkit-any)\(/i;
+
+/** Cuts a selector at `separator`, outside brackets; null: it is broken. */
+function cut(selector, separator) {
+  const out = [""];
+  let depth = 0;
+  let quote = "";
+  for (const c of selector) {
+    if (quote) {
+      if (c === quote) quote = "";
+    } else if (c === '"' || c === "'") quote = c;
+    else if (c === "(" || c === "[") depth++;
+    else if (c === ")" || c === "]") depth--;
+    else if (!depth && separator.test(c)) {
+      out.push("");
+      continue;
+    }
+    out[out.length - 1] += c;
+  }
+  return depth || quote ? null : out.map((s) => s.trim()).filter(Boolean);
+}
+
+/** The parts between combinators: "a > .b c" as ["a", ".b", "c"]. */
+const compounds = (one) => cut(one, /[\s>+~]/) ?? [];
+/** ".a[b]:is(c)" as [".a", "[b]", ":is(c)"]. */
+const simples = (compound) =>
+  (cut(compound.replace(/(?<!:)(?=[.#[:])/g, "\0"), /\0/) ?? [])
+    .map((s) => s.replaceAll("\0", ""));
+/** What the brackets of ":is(a, b)" hold, one by one. */
+const branches = (simple) =>
+  splitSelector(simple.slice(simple.indexOf("(") + 1, -1));
+
+/** true when what this part matches can be the page itself. */
+const canBePage = (compound) => {
+  const all = simples(compound);
+  return !all.length || PAGE.test(compound) ||
+    all.some((s) =>
+      /^:root/i.test(s) ||
+      ALTERNATIVES.test(s) &&
+        branches(s).some((one) => canBePage(compounds(one).at(-1) ?? ""))
+    ) || all.every((s) => /^:not\(/i.test(s));
+};
+
+/**
+ * true when this singles something out: a class, an id, an element of the
+ * site's own, an attribute other than those any page has. What an element is
+ * not says nothing, nor does what it holds somewhere below.
+ */
+function tells(simple) {
+  if (/^[.#]./.test(simple) || /^[a-z]+-/i.test(simple)) return true;
+  if (simple[0] === "[") {
+    const m =
+      /^\[\s*([\w-]+)\s*(?:([~|^$*]?=)\s*["']?(.*?)["']?\s*(?:\s[is])?)?\]$/i
+        .exec(simple);
+    if (!m) return false;
+    const [, name, sign = "=", value] = m;
+    return value?.trim().length > 2 ||
+      sign === "=" && name.includes("-") && !/^aria-/i.test(name);
+  }
+  if (ALTERNATIVES.test(simple)) return branches(simple).every(singlesOut);
+  return /^:has\(/i.test(simple) &&
+    branches(simple).every((one) => /^[>+~]/.test(one) && singlesOut(one));
+}
+const singlesOut = (one) =>
+  compounds(one).some((compound) => simples(compound).some(tells));
+
+/**
+ * true for a selector that only hides elements, and never the page. One for
+ * every site (`generic`) must also single out what it hides.
+ */
+export function safeSelector(selector, generic = false) {
   if (!selector || selector.length > 1000 || NOT_CSS.test(selector)) {
     return false;
   }
   if (selector.startsWith("+js") || selector.startsWith("^")) return false;
-  return splitSelector(selector).every((one) => {
-    let depth = 0;
-    let last = 0;
-    for (let i = 0; i < one.length; i++) {
-      if (one[i] === "(" || one[i] === "[") depth++;
-      else if (one[i] === ")" || one[i] === "]") depth--;
-      else if (!depth && /[\s>+~]/.test(one[i])) last = i + 1;
-    }
-    const target = one.slice(last);
-    return depth === 0 && !!target &&
-      !/^(html|body|head|main|:root|\*)(?![\w-])/i.test(target) &&
-      !/^[a-z]+$/i.test(one);
-  });
+  return splitSelector(selector).every((one) =>
+    !canBePage(compounds(one).at(-1) ?? "") && !/^[a-z]+$/i.test(one) &&
+    (!generic || singlesOut(one))
+  );
 }
 
 /** A selector list cut at its own commas, not those inside brackets. */
@@ -268,16 +409,61 @@ export function scriptArguments(text) {
   return out;
 }
 
+/** The longest pattern of a script rule, and the longest script it reads. */
+const MAX_PATTERN = 500;
+const MAX_SCRIPT = 1_000_000;
+/** The same for a pattern that can look ahead over the whole script. */
+const MAX_SCRIPT_WIDE = 100_000;
+
+/**
+ * How far a list's regular expression looks for the end of a match, from
+ * each place it can start at: 0 for a few letters, 1 for one ".*". null for
+ * those that could keep a page busy: a repeated group, a reference to one,
+ * several parts of free length, or one that can start anywhere. Spaces between two letters ("a\s*b") are
+ * no such part.
+ */
+export function patternReach(source) {
+  if (source.length > MAX_PATTERN) return null;
+  // One letter for each escape and character class: "s" for spaces, "." for
+  // what is wide, "x" for a letter.
+  const plain = source
+    .replace(
+      /\\(x[0-9a-f]{2}|u[0-9a-f]{4}|[^])/gi,
+      (_, e) =>
+        /[1-9k]/.test(e[0])
+          ? "\\"
+          : e === "s"
+          ? "\x01"
+          : /[wWSD]/.test(e)
+          ? "."
+          : "x",
+    )
+    .replace(/\[[^\]]*\]/g, ".")
+    .replace(
+      /(?<=[^\x01.?*+}|()])\x01[*+]\??(?=[^\x01.?*+{|()](?![?*{]))/g,
+      "x",
+    );
+  if (/\\|\)([*+]|\{(?!\d\}))/.test(plain)) return null;
+  if (plain.match(/(?<![(*+}?])\?/g)?.length > 3) return null;
+  const free = plain.match(/[*+]|\{\d+,\d*\}|\{\d{3,}\}/g) ?? [];
+  if (free.length > (plain.includes("){") ? 0 : 1)) return null;
+  if (!free.length || /^\{\d{1,2}(,\d{1,2})?\}$/.test(free[0])) return 0;
+  // It starts at a word of its own, not at every letter of the script.
+  const before = plain.slice(0, plain.indexOf(free[0]) - 1);
+  return /[^\x01.?*+{}|()^$]{3}/.test(before.split("|").at(-1)) ? 1 : null;
+}
+
 /**
  * An inline script a site uses to turn away people who block ads, as the
  * lists name it. "remove-node-text" on scripts: { has, not }, patterns its
  * text must hold and must not. "abort-current-script": { name, has }, the
  * script stops when it touches window[name]; only plain names, not the
- * browser's own objects. null for the other rules.
+ * browser's own objects. null for the other rules, and for a pattern that
+ * could keep a page busy (patternReach).
  */
 export function scriptRule(selector) {
   const args = scriptArguments(/^\+js\((.*)\)$/.exec(selector)?.[1] ?? "");
-  if (!args?.length) return null;
+  if (!args?.length || args.slice(1).some((a) => !matcher(a))) return null;
   const [name, first, second, ...more] = args;
   if (/^(rmnt|remove-node-text)(\.js)?$/.test(name)) {
     if (first !== "script" || !second) return null;
@@ -294,19 +480,36 @@ export function scriptRule(selector) {
   return null;
 }
 
-/** "text" or "/regular expression/flags", as a test on a script's text. */
+/**
+ * "text" or "/regular expression/flags", as { test, max }: a test on a
+ * script's text, and the longest text it may read. null when it is refused.
+ */
 function matcher(pattern) {
   const re = /^\/(.+)\/([a-z]*)$/.exec(pattern);
-  if (!re) return (text) => text.includes(pattern);
-  const compiled = new RegExp(re[1], re[2].replace(/[gy]/g, ""));
-  return (text) => compiled.test(text);
+  if (!re) {
+    return pattern.length > MAX_PATTERN
+      ? null
+      : { max: MAX_SCRIPT, test: (text) => text.includes(pattern) };
+  }
+  const reach = patternReach(re[1]);
+  if (reach === null) return null;
+  try {
+    const compiled = new RegExp(re[1], re[2].replace(/[gy]/g, ""));
+    return {
+      max: reach ? MAX_SCRIPT_WIDE : MAX_SCRIPT,
+      test: (text) => compiled.test(text),
+    };
+  } catch {
+    return null; // Not one this engine knows.
+  }
 }
 
 const isHiding = (rule) => /^[^/|@"'\s]*#@?[$?%^+]*#/.test(rule);
 
 /**
- * Compiles lists: `network`, the text for Gecko's classifier, and `tables`,
- * [name, string] pairs for pages:
+ * Compiles lists: `network`, the text for Gecko's classifier, `everywhere`,
+ * the selectors used on every site, and `tables`, [name, string] pairs for
+ * pages:
  *   h0..h255  hosts: {host: {s: selectors, x: exceptions, f: flags,
  *             j: inline scripts to stop, by number}}
  *   s0..       the rules of those scripts, 32 a table: a few are shared by
@@ -315,7 +518,7 @@ const isHiding = (rule) => /^[^/|@"'\s]*#@?[$?%^+]*#/.test(rule);
  *   filter    which classes and ids have a rule, one bit each (base64)
  *   always    the generic selectors that start with neither
  */
-export function compile(texts, extra = []) {
+export function compile(texts) {
   const network = [];
   const hosts = new Map();
   const generic = new Set();
@@ -337,17 +540,22 @@ export function compile(texts, extra = []) {
         if (!parsed) continue;
         const [domains, exception, selector] = parsed;
         const script = !exception && scriptRule(selector);
-        if (!exception && !script && !safeSelector(selector)) continue;
         // ">>", a frame's ancestors, and regular expressions: not supported.
         const named = domains.map((d) => d.toLowerCase());
         const only = named.filter((d) => /^[a-z0-9.*-]+$/.test(d) && d !== "*");
         const not = named.filter((d) => /^~[a-z0-9.*-]+$/.test(d));
+        if (
+          !exception && !script && !safeSelector(selector, !only.length)
+        ) continue;
         if (exception) {
           if (!named.length) dropped.add(selector);
           for (const d of only) at(d).x.add(selector);
         } else if (script) {
-          for (const d of only) at(d).j.add(selector);
-          if (only.length) for (const d of not) at(d.slice(1)).x.add(selector);
+          // A site, never a whole "com".
+          for (const d of only) if (d.includes(".")) at(d).j.add(selector);
+          if (only.length) {
+            for (const d of not) at(d.slice(1)).x.add(selector);
+          }
         } else if (only.length) {
           for (const d of only) at(d).s.add(selector);
           for (const d of not) at(d.slice(1)).x.add(selector);
@@ -386,10 +594,10 @@ export function compile(texts, extra = []) {
   const tokenShards = Array.from({ length: SHARDS }, () => ({}));
   const bits = new Uint8Array(FILTER_BITS / 8);
   const always = [];
-  let kept = 0;
+  const everywhere = [];
   for (const selector of generic) {
     if (dropped.has(selector)) continue;
-    kept++;
+    everywhere.push(selector);
     // One rule can hide several things: each part has its own first token.
     for (const one of splitSelector(selector)) {
       const token = tokenOf(one);
@@ -408,14 +616,22 @@ export function compile(texts, extra = []) {
   const tables = [["filter", btoa(binary)], ["always", always.join("\n")]];
   const rules = [...scripts.keys()];
   for (let i = 0; i < rules.length; i += SCRIPTS) {
-    tables.push(["s" + i / SCRIPTS, JSON.stringify(rules.slice(i, i + SCRIPTS))]);
+    tables.push([
+      "s" + i / SCRIPTS,
+      JSON.stringify(rules.slice(i, i + SCRIPTS)),
+    ]);
   }
   hostShards.forEach((s, i) => tables.push(["h" + i, JSON.stringify(s)]));
   tokenShards.forEach((s, i) => tables.push(["t" + i, JSON.stringify(s)]));
   return {
-    network: [...new Set(network), ...extra].join("\n") + "\n",
+    network: [...new Set(network)].join("\n") + "\n",
     tables,
-    counts: { network: network.length, generic: kept, hosts: hosts.size },
+    everywhere,
+    counts: {
+      network: network.length,
+      generic: everywhere.length,
+      hosts: hosts.size,
+    },
   };
 }
 
@@ -440,18 +656,22 @@ export class Hider {
     return table;
   }
 
-  /** The rules of a host: { selectors, except, generic, stops }. */
-  forHost(host) {
+  /**
+   * The rules of a host: { selectors, except, generic, stops }. `suffix` is
+   * its public suffix: scripts are stopped for a site, not for a whole "com".
+   */
+  forHost(host, suffix) {
     const selectors = new Set();
     const except = new Set();
     const scripts = new Set();
     let flags = 0;
+    const site = siteKeys(host, suffix);
     for (const key of hostKeys(host)) {
       const entry = this.table("h" + hash(key) % SHARDS)[key];
       if (!entry) continue;
       for (const s of entry.s ?? []) selectors.add(s);
       for (const x of entry.x ?? []) except.add(x);
-      for (const j of entry.j ?? []) {
+      for (const j of site.includes(key) ? entry.j ?? [] : []) {
         scripts.add(this.table("s" + Math.floor(j / SCRIPTS))[j % SCRIPTS]);
       }
       flags |= entry.f ?? 0;
@@ -474,17 +694,15 @@ export class Hider {
     const names = [];
     for (const raw of scripts) {
       if (except.has(raw)) continue;
-      try {
-        const rule = scriptRule(raw);
-        const has = rule.has.map(matcher);
-        const not = rule.not.map(matcher);
-        const test = (text) =>
-          has.every((m) => m(text)) && !not.some((m) => m(text));
-        if (rule.name) names.push([rule.name, test]);
-        else tests.push(test);
-      } catch {
-        // A regular expression this engine does not know.
-      }
+      const rule = scriptRule(raw);
+      const has = rule.has.map(matcher);
+      const not = rule.not.map(matcher);
+      const max = Math.min(MAX_SCRIPT, ...[...has, ...not].map((m) => m.max));
+      const test = (text) =>
+        text.length <= max && has.every((m) => m.test(text)) &&
+        !not.some((m) => m.test(text));
+      if (rule.name) names.push([rule.name, test]);
+      else tests.push(test);
     }
     if (!tests.length && !names.length) return null;
     return { empties: (text) => tests.some((t) => t(text)), names };

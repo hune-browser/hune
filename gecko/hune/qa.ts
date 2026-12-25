@@ -78,11 +78,12 @@
 //               extension that asks for all sites offers "Site access" on
 //               hune://extensions, and the choice reaches the running
 //               extension at once; a V2 one shows it, not editable.
-//   blocker, blocker-launch, blocker-lists, blocker-ublock  #407
+//   blocker, blocker-launch, blocker-lists, blocker-tour, blocker-ublock  #407
 //               (hune/qa-blocker.ts): Hune's own blocker on made-up pages
 //               and lists: what is blocked, hidden and kept, the shield and
 //               Settings, no ad request at launch, a broken or missing list
-//               never breaks a page, and uBlock Origin beside it.
+//               never breaks a page, no list before the welcome tour's
+//               answer, and uBlock Origin beside it.
 //   blocker-video  #407 (hune/qa-blocker-video.ts): the ads YouTube's videos
 //               bring as data are taken out, on a made-up page; its requests
 //               stay the same, and other sites are left alone.
@@ -725,6 +726,7 @@ import {
   checkBlocker,
   checkBlockerLaunch,
   checkBlockerLists,
+  checkBlockerTour,
   checkBlockerUblock,
 } from "./qa-blocker.ts";
 import { checkBlockerVideo } from "./qa-blocker-video.ts";
@@ -1146,6 +1148,7 @@ async function main(): Promise<void> {
     await go("blocker", (d, f) => checkBlocker(bin, d, f));
     await go("blocker-launch", (d, f) => checkBlockerLaunch(bin, d, f));
     await go("blocker-lists", (d, f) => checkBlockerLists(bin, d, f));
+    await go("blocker-tour", (d, f) => checkBlockerTour(bin, d, f));
     await go("blocker-ublock", (d, f) => checkBlockerUblock(bin, d, f));
     await go("blocker-video", (d, f) => checkBlockerVideo(bin, d, f));
     await go("spaces-rc10", (d, f) => checkSpacesRc10(bin, d, f));

@@ -18,11 +18,15 @@ import {
   networkRule,
   NO_GENERIC,
   NO_SPECIFIC,
+  ORDINARY_PAGE,
+  patternReach,
+  readText,
   rulesOf,
   safeSelector,
   scriptArguments,
   scriptRule,
   sheetOf,
+  siteKeys,
   splitSelector,
 } from "./chrome/modules/HuneBlockerCore.mjs";
 
@@ -117,6 +121,120 @@ Deno.test("hiding selectors: CSS only, never the page itself, never out of the s
     ".b:is(.c, .d)",
     '[t="x,y"]',
   ]);
+});
+
+Deno.test("a selector for every site must single out what it hides", () => {
+  for (
+    const good of [
+      ".ad",
+      "#ad > div",
+      "ad-slot",
+      'a[href^="https://ads.example/"]',
+      "[data-ad-slot]",
+      '[data-block-type="ad"]',
+      "div:has(> .ad)",
+      ":is(.ad, #ad)",
+      "div:not(.x) > .ad",
+    ]
+  ) assert(safeSelector(good, true), good);
+  for (
+    const page of [
+      ":is(body)",
+      ":where(html)",
+      "div, :is(.ad, body)",
+      ".site :is(main)",
+      ":not(html)",
+      ":not(.zz):not(.yy)",
+    ]
+  ) assert(!safeSelector(page), page);
+  for (
+    const wide of [
+      "[class]",
+      "[id]",
+      '[class*="a"]',
+      '[href^="/"]',
+      '[lang="en"]',
+      "[aria-label]",
+      "div:not(.zz)",
+      "div > p",
+      "p:first-child",
+      "div:has(.ad)",
+      "div:has(> p)",
+      ":is(.ad, p)",
+    ]
+  ) assert(!safeSelector(wide, true), wide);
+  // One site may name its own things so.
+  assert(safeSelector("div > p"));
+  const h = hider("##:is(body)\n##[class]\nsite.example##div > p\n##.ad");
+  assertEquals(h.always(), []);
+  assertEquals(h.forHost("site.example", "example").selectors, ["div > p"]);
+  assert(!/<script[^>]*>[^<]/.test(ORDINARY_PAGE));
+});
+
+Deno.test("a rule on scripts is for a site, never for a whole suffix", () => {
+  assertEquals(siteKeys("a.b.co.uk", "co.uk"), [
+    "a.b.co.uk",
+    "a.b.*",
+    "b.co.uk",
+    "b.*",
+  ]);
+  assertEquals(siteKeys("localhost", ""), ["localhost"]);
+  const h = hider([
+    "com##+js(rmnt, script, /./)",
+    "co.uk##+js(rmnt, script, /./)",
+    "www.*##+js(rmnt, script, /./)",
+    "shop.*##+js(rmnt, script, wall)",
+    "news.co.uk##+js(rmnt, script, wall)",
+  ].join("\n"));
+  assertEquals(h.forHost("www.any.com", "com").stops, null);
+  assertEquals(h.forHost("www.any.co.uk", "co.uk").stops, null);
+  for (const site of ["www.shop.co.uk", "news.co.uk"]) {
+    const { stops } = h.forHost(site, "co.uk");
+    assert(stops!.empties("wall") && !stops!.empties("menu"), site);
+  }
+});
+
+Deno.test("patterns that could keep a page busy are refused", () => {
+  for (
+    const [pattern, reach] of [
+      ["adblock|wall(er)?", 0],
+      ["ads?Block", 0],
+      ["\\(async\\s*\\(\\)\\s*=>", 0],
+      ["\\w{4,13}", 0],
+      ["window\\['(?:\\\\x[0-9a-f]{2}){2}", 0],
+      ["==undefined.*body", 1],
+      ["pushState[\\s\\S]+popstate", 1],
+    ] as const
+  ) assertEquals(patternReach(pattern), reach, pattern);
+  for (
+    const bad of [
+      "(a+)+$",
+      "(a|a)*b",
+      "(a*){2}",
+      "(ab)\\1",
+      "a.*b.*c",
+      "\\s*\\s*x",
+      "a?a?a?a?aaaa",
+      "\\w+x",
+      ".*",
+      "x".repeat(501),
+    ]
+  ) {
+    assertEquals(patternReach(bad), null, bad);
+    assertEquals(scriptRule(`+js(rmnt, script, /${bad}/)`), null, bad);
+  }
+  // A rule whose exception is refused is refused too.
+  assertEquals(scriptRule("+js(rmnt, script, wall, excludes, /(a+)+/)"), null);
+  assertEquals(scriptRule(`+js(rmnt, script, ${"x".repeat(501)})`), null);
+  // Very long scripts are left alone, sooner for a pattern that looks far.
+  const h = hider(
+    "a.example##+js(rmnt, script, wall)\nb.example##+js(rmnt, script, /wall.*up/)",
+  );
+  const a = h.forHost("a.example", "example").stops!;
+  const b = h.forHost("b.example", "example").stops!;
+  const long = "wall up" + " ".repeat(100_000);
+  assert(a.empties(long) && !b.empties(long) && b.empties("wall up"));
+  assert(!a.empties("wall" + " ".repeat(1_000_000)));
 });
 
 Deno.test("!#if: the lines meant for Firefox, not for another browser", () => {
@@ -222,10 +340,11 @@ Deno.test("walls against ad blockers: which inline scripts are stopped, and wher
     "calm.site.example#@#+js()",
     "##+js(rmnt, script, everywhere)",
   ].join("\n"));
-  const { empties, names } = h.forHost("www.site.example").stops! as {
-    empties: (text: string) => boolean;
-    names: [string, (text: string) => boolean][];
-  };
+  const { empties, names } = h.forHost("www.site.example", "example")
+    .stops! as {
+      empties: (text: string) => boolean;
+      names: [string, (text: string) => boolean][];
+    };
   assert(empties("const x = 'WALLER';"));
   assert(!empties("const x = 'waller'; // keep"));
   assert(!empties("window.brickMaker = 1"), "stops by itself, is not emptied");
@@ -233,9 +352,9 @@ Deno.test("walls against ad blockers: which inline scripts are stopped, and wher
   assertEquals(names.map(([n]) => n), ["brickMaker", "$"]);
   assert(names[0][1]("any text"));
   assert(names[1][1]("$('adblock')") && !names[1][1]("$('menu')"));
-  assertEquals(h.forHost("calm.site.example").stops, null);
-  assertEquals(h.forHost("other.example").stops, null);
-  assert(!h.forHost("free.site.example").stops!.empties("waller"));
+  assertEquals(h.forHost("calm.site.example", "example").stops, null);
+  assertEquals(h.forHost("other.example", "example").stops, null);
+  assert(!h.forHost("free.site.example", "example").stops!.empties("waller"));
 });
 
 Deno.test("sites whose lists ask to hide less are left alone", () => {
@@ -268,6 +387,30 @@ Deno.test("a page that is not a list, or half of one, is refused", () => {
   assert(!looksLikeList("<!doctype html>" + good));
   assert(!looksLikeList("Not found\n" + good));
   assert(!looksLikeList(good, good.length * 3));
+  // Nor a list grown out of measure: the true one would then look cut.
+  assert(!looksLikeList(good, good.length / 3));
+  for (const known of [good.length / 1.9, good.length * 1.9]) {
+    assert(looksLikeList(good, known), "a step back stays possible");
+  }
+  assert(!looksLikeList(good + " ".repeat(10_000_000)));
+});
+
+Deno.test("an answer is read up to a limit, not to its end", async () => {
+  const text = (max?: number, times = 3) => {
+    let sent = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(c) {
+        if (sent++ === times) c.close();
+        else c.enqueue(new TextEncoder().encode("é".repeat(500)));
+      },
+    }, { highWaterMark: 0 });
+    return readText(new Response(body), max).then(
+      (t: string) => [t.length, sent],
+      (e: Error) => [e.message, sent],
+    );
+  };
+  assertEquals(await text(), [1500, 4]);
+  assertEquals(await text(2500, Infinity), ["too large", 3]);
 });
 
 Deno.test("the sheet keeps one rule per selector: a bad one drops alone", () => {
