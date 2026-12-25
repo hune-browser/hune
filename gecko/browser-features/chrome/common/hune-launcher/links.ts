@@ -18,6 +18,8 @@ import { MAX_LINKS } from "./types.ts";
  * are kept on it, and Firefox's function goes back only when the last
  * window is gone.
  */
+type Bookmarked = { bookmarkGuid?: string | null };
+
 interface Shared {
   links: LauncherLink[];
   windows: number;
@@ -34,11 +36,27 @@ export function usableLinks<T extends { url: string }>(links: T[]): T[] {
 }
 
 /**
+ * What the settings leave of the links: none with top sites, or both of
+ * their sources, turned off; the bookmarked ones alone with history off.
+ */
+export function allowedLinks<T extends { bookmarkGuid?: string | null }>(
+  links: T[],
+  on: { topSites: boolean; history: boolean; bookmarks: boolean },
+): T[] {
+  if (!on.topSites || (!on.history && !on.bookmarks)) return [];
+  return on.history ? links : links.filter((l) => l.bookmarkGuid);
+}
+
+const pref = (name: string) =>
+  Services.prefs.getBoolPref(`browser.urlbar.suggest.${name}`, true);
+
+/**
  * Makes the address bar's top sites the launcher's links; returns what
  * refreshes them (before each launcher) and what puts Firefox's back.
  */
 export function launcherLinks(): {
-  refresh(): Promise<void>;
+  /** Reads the links again; true when they changed. */
+  refresh(): Promise<boolean>;
   restore(): void;
 } {
   const { AboutNewTab } = ChromeUtils.importESModule(
@@ -53,6 +71,7 @@ export function launcherLinks(): {
   let restored = false;
 
   const refresh = async () => {
+    const before = shared.links.map((l) => l.url).join(" ");
     try {
       const { NewTabUtils } = ChromeUtils.importESModule(
         "resource://gre/modules/NewTabUtils.sys.mjs",
@@ -78,10 +97,17 @@ export function launcherLinks(): {
           false,
         ),
       });
-      shared.links = usableLinks((found ?? []) as LauncherLink[]);
+      shared.links = usableLinks(
+        allowedLinks((found ?? []) as (LauncherLink & Bookmarked)[], {
+          topSites: pref("topsites"),
+          history: pref("history"),
+          bookmarks: pref("bookmark"),
+        }),
+      );
     } catch (e) {
       console.error("[HuneLauncher] links", e);
     }
+    return shared.links.map((l) => l.url).join(" ") !== before;
   };
 
   return {

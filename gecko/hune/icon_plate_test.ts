@@ -15,6 +15,7 @@ import {
   DARK_ICON,
   darkIcon,
   iconLightness,
+  lightIcon,
 } from "../browser-features/chrome/common/hune-tabs/icons.ts";
 
 const here = (p: string) => new URL(p, import.meta.url);
@@ -25,6 +26,7 @@ function pageRule(): {
   lightness: (d: number[]) => number | null;
   dark: number;
   isDark: (d: number[]) => boolean;
+  isLight: (d: number[]) => boolean;
 } {
   const start = newtab.indexOf("const DARK_ICON");
   const end = newtab.indexOf("async function markDark");
@@ -32,7 +34,7 @@ function pageRule(): {
   return new Function(
     `${
       newtab.slice(start, end)
-    }; return { lightness: iconLightness, dark: DARK_ICON, isDark: darkIcon };`,
+    }; return { lightness: iconLightness, dark: DARK_ICON, isDark: darkIcon, isLight: lightIcon };`,
   )();
 }
 
@@ -59,7 +61,10 @@ Deno.test("E4: the new tab reads an icon as the tabs and the bookmarks do", () =
     ...pixels([255, 255, 255, 255], 64),
   ];
   assertEquals(darkIcon(disc), false);
-  for (const s of [...samples, disc]) assertEquals(page.isDark(s), darkIcon(s));
+  for (const s of [...samples, disc]) {
+    assertEquals(page.isDark(s), darkIcon(s));
+    assertEquals(page.isLight(s), lightIcon(s));
+  }
 });
 
 Deno.test("E4: the plate goes under dark icons only, on every surface", () => {
