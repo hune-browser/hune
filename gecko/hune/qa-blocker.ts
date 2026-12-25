@@ -641,6 +641,20 @@ export const checkBlockerLists: Check = async (bin, d, f) => {
     const first = hostOf(build);
     is("the build's own host", /^[a-z0-9]{16,}\.invalid$/.test(first), true);
 
+    // The same length refused for 30 days: the list has really changed.
+    const statePath = path.join(dir, "state.json");
+    const state = JSON.parse(Deno.readTextFileSync(statePath));
+    state.lists["source-0"].kept -= 31 * 24 * 3600 * 1000;
+    Deno.writeTextFileSync(statePath, JSON.stringify(state));
+    web.state.list = () =>
+      new Response(LIST("! ...\n".repeat(LIST().length / 3)));
+    await chrome(s, `return ${BLOCKER}.update();`);
+    is("a longer list after 30 days", await buildOf(s) > build, true);
+    // Back to its length a month later: taken in the same way.
+    const later = JSON.parse(Deno.readTextFileSync(statePath));
+    later.lists["source-0"].kept -= 31 * 24 * 3600 * 1000;
+    Deno.writeTextFileSync(statePath, JSON.stringify(later));
+
     // Two lists, one of them bad: the other one is used all the same.
     web.state.list = () => new Response(LIST("||partner.example^*/player\n"));
     web.state.second = () => new Response(SECOND("||jquery.com^\n"));
