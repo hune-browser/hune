@@ -1,45 +1,45 @@
 {
   "aboutDialog": {
     "ariaLabel": "Acerca de Hune",
-    "version": "Version",
+    "version": "Versión",
     "channel": {
       "nightly": "Nightly",
       "esr": "ESR"
     },
     "update": {
-      "idle": "Check for updates",
-      "checking": "Checking for updates…",
-      "checkFailed": "Couldn't check for updates. Try again later.",
-      "upToDate": "You're up to date.",
-      "downloading": "Downloading update… {{progress}}",
-      "applying": "Installing update…",
-      "readyToRestart": "Update ready — restart to apply.",
-      "restarting": "Restarting…",
-      "policyDisabled": "Updates are managed by your organisation.",
-      "downloadFailed": "Download failed. Please try again.",
-      "noUpdater": "Updates are managed externally.",
-      "available": "Download update {{version}}",
-      "tryAgain": "Try again",
-      "restartToApply": "Restart to apply update"
+      "idle": "Buscar actualizaciones",
+      "checking": "Buscando actualizaciones…",
+      "checkFailed": "No se pudo buscar actualizaciones. Inténtalo más tarde.",
+      "upToDate": "Tienes la última versión.",
+      "downloading": "Descargando actualización… {{progress}}",
+      "applying": "Instalando actualización…",
+      "readyToRestart": "Actualización lista: reinicia para aplicarla.",
+      "restarting": "Reiniciando…",
+      "policyDisabled": "Tu organización gestiona las actualizaciones.",
+      "downloadFailed": "La descarga falló. Inténtalo de nuevo.",
+      "noUpdater": "Las actualizaciones se gestionan externamente.",
+      "available": "Descargar actualización {{version}}",
+      "tryAgain": "Reintentar",
+      "restartToApply": "Reiniciar para actualizar"
     },
     "community": {
-      "title": "Join the Community"
+      "title": "Únete a la comunidad"
     },
     "help": {
-      "title": "Help & Support",
+      "title": "Ayuda y soporte",
       "support": "Asistencia"
     },
     "sponsor": {
-      "title": "Support the Project",
-      "button": "Become a Sponsor"
+      "title": "Apoya el proyecto",
+      "button": "Patrocinar"
     },
     "links": {
-      "releaseNotes": "Release Notes",
-      "help": "Hune Help",
-      "feedback": "Submit Feedback",
-      "licensing": "License",
-      "terms": "Terms of Service",
-      "privacy": "Privacy Policy"
+      "releaseNotes": "Notas de la versión",
+      "help": "Ayuda de Hune",
+      "feedback": "Enviar comentarios",
+      "licensing": "Licencia",
+      "terms": "Condiciones del servicio",
+      "privacy": "Política de privacidad"
     },
     "trademark": "Hune, de Flukx Studio. Basado en Floorp y Mozilla Firefox, sin afiliación ni respaldo de su parte."
   }

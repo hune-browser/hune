@@ -50,6 +50,12 @@ const STEPS: [string, string[]][] = [
     "hune/qa_small104_test.ts",
   ]],
   ["1.0.5 bugs tests", ["test", "-A", SLOPPY, "hune/bugs105_test.ts"]],
+  ["translation tests", [
+    "test",
+    "-A",
+    SLOPPY,
+    "hune/translations_test.ts",
+  ]],
   ["backup tests", ["test", "-A", SLOPPY, "hune/backups_test.ts"]],
   ["qa shard tests", [
     "test",

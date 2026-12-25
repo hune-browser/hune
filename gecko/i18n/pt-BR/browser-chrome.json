@@ -23,7 +23,8 @@
       "icon": "Ícone",
       "edit-title": "Editar espaço",
       "save": "Salvar mudanças",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "unavailable-container": "Contêiner indisponível (ID {{id}})"
     },
     "icons": {
       "article": "Artigo",
@@ -147,7 +148,8 @@
       "legacy-scope-all": "Padrão do espaço de trabalho e todas as guias com contêineres desconhecidos",
       "legacy-target": "Escolha o contêiner para as atribuições selecionadas. Serão utilizadas as sessões de login existentes neste dispositivo.",
       "legacy-none": "Sem contêiner (navegação normal)",
-      "legacy-create": "Crie um contêiner usando o nome do espaço de trabalho (é necessário fazer login)"
+      "legacy-create": "Crie um contêiner usando o nome do espaço de trabalho (é necessário fazer login)",
+      "choose-new-tab": "O contêiner padrão do espaço está indisponível. Escolha um contêiner para esta aba. Os logins já feitos nesse contêiner serão usados."
     }
   },
   "profile-manager-button": {
@@ -353,7 +355,15 @@
       "sideBarTool": "Exibir barra lateral",
       "title": "Adicionar painel",
       "add": "Adicionar",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "staticPanels": {
+        "browser-manager-sidebar": "Gerenciador do navegador",
+        "bookmark-sidebar": "Favoritos",
+        "history-sidebar": "Histórico",
+        "download-sidebar": "Downloads",
+        "notes-sidebar": "Notas",
+        "floorp-os-sidebar": "Hune OS"
+      }
     },
     "contextMenu": {
       "unload": "Descarregar este painel da web",

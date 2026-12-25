@@ -23,7 +23,8 @@
       "icon": "아이콘",
       "edit-title": "공간 편집",
       "save": "저장",
-      "cancel": "취소"
+      "cancel": "취소",
+      "unavailable-container": "사용할 수 없는 컨테이너(ID {{id}})"
     },
     "icons": {
       "article": "기사",
@@ -147,7 +148,8 @@
       "legacy-scope-all": "워크스페이스 기본값 및 컨테이너를 알 수 없는 모든 탭",
       "legacy-target": "할당할 컨테이너를 선택하세요. 이 기기에 저장된 로그인 정보를 사용합니다.",
       "legacy-none": "컨테이너 없음 (일반 브라우징)",
-      "legacy-create": "워크스페이스 이름으로 컨테이너 생성 (로그인 필요)"
+      "legacy-create": "워크스페이스 이름으로 컨테이너 생성 (로그인 필요)",
+      "choose-new-tab": "이 스페이스의 기본 컨테이너를 사용할 수 없습니다. 이 탭에 사용할 컨테이너를 선택하세요. 해당 컨테이너의 기존 로그인이 사용됩니다."
     }
   },
   "profile-manager-button": {
@@ -353,7 +355,15 @@
       "sideBarTool": "사이드바 도구 표시",
       "title": "패널 추가",
       "add": "추가",
-      "cancel": "취소"
+      "cancel": "취소",
+      "staticPanels": {
+        "browser-manager-sidebar": "브라우저 관리 도구",
+        "bookmark-sidebar": "북마크",
+        "history-sidebar": "방문 기록",
+        "download-sidebar": "다운로드",
+        "notes-sidebar": "메모",
+        "floorp-os-sidebar": "Hune OS"
+      }
     },
     "contextMenu": {
       "unload": "이 웹 패널 비활성화",

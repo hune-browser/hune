@@ -1,18 +1,18 @@
 {
   "tab-refresh": {
-    "reload": "Reload tab"
+    "reload": "إعادة تحميل اللسان"
   },
   "undo-closed-tab": {
-    "label": "Undo Closed Tab",
-    "tooltiptext": "Reopen the last closed tab {{shortcut}}"
+    "label": "التراجع عن إغلاق اللسان",
+    "tooltiptext": "إعادة فتح آخر لسان مغلق {{shortcut}}"
   },
   "floorpHubWarning": {
     "message": "Hune-specific settings such as the panel sidebar, Workspaces, and mouse gestures are managed in Hune Hub.",
-    "openButton": "Open Hune Hub"
+    "openButton": "فتح Hune Hub"
   },
   "floorpStartWarning": {
-    "message": "To change the \"Home\" setting, disable Hune Start from Hune Hub (about:hub#/features/design).",
-    "openButton": "Open Hune Hub — Design"
+    "message": "لتغيير إعداد \"الصفحة الرئيسية\"، عطّل Hune Start من Hune Hub (about:hub#/features/design).",
+    "openButton": "فتح Hune Hub — التصميم"
   },
   "workspaces": {
     "modal": {
@@ -23,43 +23,44 @@
       "icon": "الأيقونة",
       "edit-title": "تعديل المساحة",
       "save": "حفظ التغييرات",
-      "cancel": "إلغاء"
+      "cancel": "إلغاء",
+      "unavailable-container": "الحاوية غير متاحة (المعرّف {{id}})"
     },
     "icons": {
-      "article": "Article",
-      "book": "Book",
-      "briefcase": "Briefcase",
-      "cart": "Shopping Cart",
-      "chat": "Chat",
-      "chill": "Chill",
-      "circle": "Circle",
-      "compass": "Compass",
-      "code": "Code",
-      "dollar": "Dollar",
-      "fence": "Fence",
-      "fingerprint": "Fingerprint",
-      "food": "Food",
-      "fruit": "Fruit",
-      "game": "Game",
-      "gear": "Settings",
-      "gift": "Gift",
-      "key": "Key",
-      "lightning": "Lightning",
-      "network": "Network",
-      "notes": "Notes",
-      "paint": "Paint",
-      "photo": "Photo",
-      "pin": "Pin",
-      "pet": "Pet",
-      "question": "Question",
-      "smartphone": "Smartphone",
-      "star": "Star",
-      "tree": "Tree",
-      "vacation": "Vacation",
-      "love": "Love",
-      "moon": "Moon",
-      "music": "Music",
-      "user": "User"
+      "article": "مقالة",
+      "book": "كتاب",
+      "briefcase": "حقيبة أوراق",
+      "cart": "عربة تسوق",
+      "chat": "دردشة",
+      "chill": "استرخاء",
+      "circle": "دائرة",
+      "compass": "بوصلة",
+      "code": "برمجة",
+      "dollar": "دولار",
+      "fence": "سياج",
+      "fingerprint": "بصمة",
+      "food": "طعام",
+      "fruit": "فاكهة",
+      "game": "لعبة",
+      "gear": "الإعدادات",
+      "gift": "هدية",
+      "key": "مفتاح",
+      "lightning": "برق",
+      "network": "شبكة",
+      "notes": "ملاحظات",
+      "paint": "رسم",
+      "photo": "صورة",
+      "pin": "دبوس",
+      "pet": "حيوان أليف",
+      "question": "سؤال",
+      "smartphone": "هاتف ذكي",
+      "star": "نجمة",
+      "tree": "شجرة",
+      "vacation": "عطلة",
+      "love": "حب",
+      "moon": "قمر",
+      "music": "موسيقى",
+      "user": "مستخدم"
     },
     "service": {
       "new-workspace": "New Workspace ({{count}})"
@@ -67,14 +68,14 @@
     "sync": {
       "help": "Sync this workspace and its web tabs with your Mozilla Account.",
       "error-title": "Workspace Sync",
-      "incoming-failed": "Some synced data could not be read. Existing tabs are kept until sync succeeds.",
+      "incoming-failed": "تعذرت قراءة بعض البيانات المزامَنة. تبقى الألسنة الحالية حتى تنجح المزامنة.",
       "invalid-workspace": "This workspace could not sync. Use a name and icon of at most 256 characters, then try again. Other workspaces continue syncing.",
       "deleted-workspace": "This workspace was deleted from Sync. Restore it from an archive or create a new workspace to sync it again.",
       "indicator-selected": "{{name}} — Included in workspace sync",
       "indicator-attention": "{{name}} — Workspace sync error: {{error}}",
-      "status-selected": "Included in sync",
-      "status-error": "Sync error",
-      "status-paused": "Sync paused",
+      "status-selected": "مشمول في المزامنة",
+      "status-error": "خطأ في المزامنة",
+      "status-paused": "المزامنة متوقفة مؤقتًا",
       "indicator-paused": "{{name}} — Workspace sync paused: {{error}}",
       "engine-disabled": "Workspace sync is turned off. Choose Resume Workspace Sync in the workspace menu to sync your selected workspaces."
     },
@@ -92,23 +93,23 @@
       "create-new": "Create New Workspace...",
       "manage": "Manage Workspaces",
       "restore": "Show Archived Workspaces",
-      "restore-cancel": "Exit Restore Mode",
+      "restore-cancel": "الخروج من وضع الاستعادة",
       "restore-title": "Archived Workspaces",
       "restore-loading": "Loading archived workspaces…",
       "restore-empty": "No archived workspaces",
       "restore-error": "Failed to load archived workspaces",
-      "restore-tooltip": "Toggle restore mode",
-      "restore-item": "Restore \"{{name}}\"",
-      "restore-delete-tooltip": "Delete this archive",
-      "restore-tab-count": "{{count}} tab",
-      "restore-tab-count_plural": "{{count}} tabs",
-      "restore-time-just-now": "Just now",
-      "restore-time-minutes": "{{minutes}} minute ago",
-      "restore-time-minutes_plural": "{{minutes}} minutes ago",
-      "restore-time-hours": "{{hours}} hour ago",
-      "restore-time-hours_plural": "{{hours}} hours ago",
-      "restore-time-days": "{{days}} day ago",
-      "restore-time-days_plural": "{{days}} days ago"
+      "restore-tooltip": "تبديل وضع الاستعادة",
+      "restore-item": "استعادة \"{{name}}\"",
+      "restore-delete-tooltip": "حذف هذا الأرشيف",
+      "restore-tab-count": "الألسنة: {{count}}",
+      "restore-tab-count_plural": "الألسنة: {{count}}",
+      "restore-time-just-now": "الآن",
+      "restore-time-minutes": "قبل {{minutes}} د",
+      "restore-time-minutes_plural": "قبل {{minutes}} د",
+      "restore-time-hours": "قبل {{hours}} س",
+      "restore-time-hours_plural": "قبل {{hours}} س",
+      "restore-time-days": "قبل {{days}} ي",
+      "restore-time-days_plural": "قبل {{days}} ي"
     },
     "menu": {
       "moveTabToAnotherWorkspace": "نقل علامة التبويب إلى مساحة أخرى",
@@ -122,72 +123,73 @@
     "containers": {
       "title": "Workspace Containers",
       "setup": "Set Up Workspace Containers…",
-      "reopen": "Reopen a Tab in Its Synced Container…",
-      "status-pending": "Container setup needed",
-      "indicator-pending": "{{name}} — Container setup needed: {{error}}",
-      "definition-missing": "The container information has not arrived yet. Tabs will open after it is available.",
+      "reopen": "إعادة فتح لسان في حاويته المزامَنة…",
+      "status-pending": "يلزم إعداد الحاوية",
+      "indicator-pending": "{{name}} — يلزم إعداد الحاوية: {{error}}",
+      "definition-missing": "لم تصل معلومات الحاوية بعد. ستُفتح الألسنة عند توفرها.",
       "legacy-unresolved": "Some older synced tabs have no container assignment. Use Set Up Workspace Containers to choose where they should open.",
-      "confirmation": "Choose the container to use for “{{name}}”. Its existing sign-ins will be used on this device.",
+      "confirmation": "اختر الحاوية المستخدمة لـ“{{name}}”. ستُستخدم عمليات تسجيل الدخول الموجودة فيها على هذا الجهاز.",
       "deleted": "The container linked to “{{name}}” was deleted. Link another container, create one, or stop syncing this workspace.",
       "creating": "The workspace container is being created. Its tabs are waiting.",
-      "disabled": "Containers are disabled on this device. Enable containers to open these tabs.",
-      "deleting": "The linked container is being removed. Its tabs are waiting.",
-      "creation-failed": "The container “{{name}}” could not be created or saved. Choose an existing container or try creating it again.",
-      "confirm": "Use the existing container “{{name}}” for this synced container? Tabs will use its sign-ins on this device.",
-      "create": "Create a new “{{name}}” container (sign-in required)",
+      "disabled": "الحاويات معطلة على هذا الجهاز. فعّلها لفتح هذه الألسنة.",
+      "deleting": "تجري إزالة الحاوية المرتبطة. ألسنتها في الانتظار.",
+      "creation-failed": "تعذر إنشاء الحاوية “{{name}}” أو حفظها. اختر حاوية موجودة أو حاول إنشاءها مجددًا.",
+      "confirm": "استخدام الحاوية الموجودة “{{name}}” لهذه الحاوية المزامَنة؟ ستستخدم الألسنة تسجيلات دخولها على هذا الجهاز.",
+      "create": "إنشاء حاوية “{{name}}” جديدة (يلزم تسجيل الدخول)",
       "unsubscribe": "Stop syncing this workspace",
       "operation-failed": "The container operation could not be completed. Check its status in the workspace menu and try again.",
       "reopen-needed": "Some existing tabs need to be reopened in their synced container. Choose the reopen action in the workspace menu.",
-      "reopen-select": "Choose a tab to reopen in its synced container.",
-      "reopen-confirm": "Reopen this tab in its synced container? The current tab will be replaced after the new page loads. Unsaved form input and page state may be lost.",
+      "reopen-select": "اختر لسانًا لإعادة فتحه في حاويته المزامَنة.",
+      "reopen-confirm": "إعادة فتح هذا اللسان في حاويته المزامَنة؟ سيُستبدل اللسان الحالي بعد تحميل الصفحة الجديدة. قد تُفقد مدخلات النماذج غير المحفوظة وحالة الصفحة.",
       "default-unavailable": "Container — use Set Up Workspace Containers in the workspace menu first.",
       "legacy-scope": "Which missing container assignments should be set? Tabs means every tab in this workspace whose container is still unknown.",
       "legacy-scope-default": "Workspace default only",
-      "legacy-scope-tabs": "All tabs with unknown containers",
+      "legacy-scope-tabs": "كل الألسنة ذات الحاويات غير المعروفة",
       "legacy-scope-all": "Workspace default and all tabs with unknown containers",
-      "legacy-target": "Choose the container for the selected assignments. Existing sign-ins on this device will be used.",
-      "legacy-none": "No container (normal browsing)",
-      "legacy-create": "Create a container using the workspace name (sign-in required)"
+      "legacy-target": "اختر الحاوية للتعيينات المحددة. ستُستخدم تسجيلات الدخول الموجودة على هذا الجهاز.",
+      "legacy-none": "بلا حاوية (تصفح عادي)",
+      "legacy-create": "Create a container using the workspace name (sign-in required)",
+      "choose-new-tab": "الحاوية الافتراضية للمساحة غير متاحة. اختر حاوية لهذا اللسان. ستُستخدم عمليات تسجيل الدخول الموجودة في تلك الحاوية."
     }
   },
   "profile-manager-button": {
-    "label": "Profile Manager",
-    "tooltiptext": "Open Profile Manager"
+    "label": "مدير الملفات الشخصية",
+    "tooltiptext": "فتح مدير الملفات الشخصية"
   },
   "statusbar": {
-    "toggle": "Status Bar{{mark}}"
+    "toggle": "شريط الحالة{{mark}}"
   },
   "ssb": {
     "menu": {
-      "webapps": "Web Apps",
-      "install-current": "Install Current Page as Progressive Web App",
-      "open-current": "Open app in selected container",
-      "open-installed": "Open Installed Apps",
-      "container": "Container"
+      "webapps": "تطبيقات الويب",
+      "install-current": "تثبيت الصفحة الحالية كتطبيق ويب تقدمي",
+      "open-current": "فتح التطبيق في الحاوية المحددة",
+      "open-installed": "فتح التطبيقات المثبتة",
+      "container": "الحاوية"
     },
     "page-action": {
-      "title": "Open Application",
-      "install": "Install Application",
-      "open": "Open Application",
-      "cancel": "Cancel",
-      "site-icon": "Site icon",
-      "container": "Container",
-      "no-container": "No container"
+      "title": "فتح التطبيق",
+      "install": "تثبيت التطبيق",
+      "open": "فتح التطبيق",
+      "cancel": "إلغاء",
+      "site-icon": "أيقونة الموقع",
+      "container": "الحاوية",
+      "no-container": "بلا حاوية"
     },
     "window": {
-      "container-tooltip": "Container: {{name}}",
-      "container-fallback": "Container #{{id}}"
+      "container-tooltip": "الحاوية: {{name}}",
+      "container-fallback": "الحاوية رقم {{id}}"
     }
   },
   "privateContainer": {
-    "openInPrivateContainer": "Open in Private Container",
-    "reopenInPrivateContainer": "Reopen in Private Container",
-    "name": "Private Container"
+    "openInPrivateContainer": "فتح في حاوية خاصة",
+    "reopenInPrivateContainer": "إعادة الفتح في حاوية خاصة",
+    "name": "حاوية خاصة"
   },
   "tabInlineEdit": {
-    "contextMenu": "Edit Tab URL",
-    "inputLabel": "Tab URL",
-    "keyboardAction": "Edit Tab URL"
+    "contextMenu": "تحرير عنوان اللسان",
+    "inputLabel": "عنوان اللسان",
+    "keyboardAction": "تحرير عنوان اللسان"
   },
   "mouseGesture": {
     "actions": {
@@ -318,161 +320,169 @@
     }
   },
   "qrCode": {
-    "pageAction": "Generate QR Code",
-    "modalTitle": "QR Code Generator",
-    "loading": "Generating QR Code...",
-    "copyButton": "Copy Image",
-    "downloadButton": "Download",
-    "closeButton": "Close",
-    "copySuccess": "QR code copied to clipboard!",
-    "copyError": "Failed to copy QR code",
-    "generateError": "Failed to generate QR code"
+    "pageAction": "إنشاء رمز QR",
+    "modalTitle": "مولّد رموز QR",
+    "loading": "جارٍ إنشاء رمز QR...",
+    "copyButton": "نسخ الصورة",
+    "downloadButton": "تنزيل",
+    "closeButton": "إغلاق",
+    "copySuccess": "نُسخ رمز QR إلى الحافظة.",
+    "copyError": "تعذر نسخ رمز QR",
+    "generateError": "تعذر إنشاء رمز QR"
   },
-  "qrcode-generate-page-action": "Generate QR Code for this page",
-  "qrcode-generate-page-action-title": "QR Code Generator",
+  "qrcode-generate-page-action": "إنشاء رمز QR لهذه الصفحة",
+  "qrcode-generate-page-action-title": "مولّد رموز QR",
   "firefoxSidebar": {
-    "edgeToggle": "Open or pin the Firefox sidebar",
-    "resize": "Resize Firefox sidebar"
+    "edgeToggle": "فتح الشريط الجانبي للمتصفح أو تثبيته",
+    "resize": "تغيير حجم الشريط الجانبي للمتصفح"
   },
   "panelSidebar": {
-    "resize": "Resize panel sidebar",
+    "resize": "تغيير حجم شريط اللوحات",
     "modal": {
-      "type": "Panel Type",
+      "type": "نوع اللوحة",
       "typeOptions": {
-        "web": "Web Page",
-        "sidebar-tool": "Tool Sidebar",
-        "extension": "Extension Sidebar",
-        "builtin": "Built-in Pages (Downloads, Bookmarks, History)"
+        "web": "صفحة ويب",
+        "sidebar-tool": "شريط الأدوات الجانبي",
+        "extension": "شريط الامتداد الجانبي",
+        "builtin": "الصفحات المدمجة (التنزيلات والعلامات والسجل)"
       },
-      "width": "Panel Width",
-      "url": "Web Page URL",
-      "container": "Container",
-      "noContainer": "No Container",
-      "userAgent": "Use Mobile User Agent",
-      "extension": "Display Extension",
-      "sideBarTool": "Display Sidebar Tool",
-      "title": "Add Panel",
-      "add": "Add",
-      "cancel": "Cancel"
+      "width": "عرض اللوحة",
+      "url": "رابط صفحة الويب",
+      "container": "الحاوية",
+      "noContainer": "بلا حاوية",
+      "userAgent": "استخدام وكيل مستخدم للمحمول",
+      "extension": "عرض الامتداد",
+      "sideBarTool": "عرض أداة الشريط الجانبي",
+      "title": "إضافة لوحة",
+      "add": "إضافة",
+      "cancel": "إلغاء",
+      "staticPanels": {
+        "browser-manager-sidebar": "أداة إدارة المتصفح",
+        "bookmark-sidebar": "العلامات",
+        "history-sidebar": "السجل",
+        "download-sidebar": "التنزيلات",
+        "notes-sidebar": "الملاحظات",
+        "floorp-os-sidebar": "Hune OS"
+      }
     },
     "contextMenu": {
-      "unload": "Unload this webpanel",
-      "mute": "Mute/Unmute this webpanel",
-      "changeZoom": "Change zoom level",
-      "zoomIn": "Zoom in",
-      "zoomOut": "Zoom out",
-      "resetZoom": "Reset zoom",
-      "changeUA": "Switch User agent to Mobile/Desktop Version at this Webpanel",
-      "delete": "Delete this panel"
+      "unload": "إلغاء تحميل هذه اللوحة",
+      "mute": "كتم/إلغاء كتم هذه اللوحة",
+      "changeZoom": "تغيير مستوى التكبير",
+      "zoomIn": "تكبير",
+      "zoomOut": "تصغير",
+      "resetZoom": "إعادة ضبط التكبير",
+      "changeUA": "التبديل بين وكيل المحمول وسطح المكتب في هذه اللوحة",
+      "delete": "حذف هذه اللوحة"
     }
   },
   "chrome_css": {
-    "menu": "Style",
-    "rebuild": "Rebuild Style Sheets",
-    "create": "Create New Style Sheet",
-    "open_folder": "Open Style Sheets Folder",
-    "edit_user_chrome": "Edit userChrome.css",
-    "edit_user_content": "Edit userContent.css",
-    "rebuild_complete": "Style sheets rebuilt",
-    "editor_path_not_found": "Editor Path Not Found",
-    "set_pref_description": "Please set the editor path",
-    "please_enter_filename": "Please enter a filename",
-    "file_created": "File Created",
-    "file_created_successfully": "File created successfully",
-    "open_file_in_editor": "Open file in editor?",
-    "error_title": "Error",
-    "folder_open_failed": "Failed to open CSS folder",
-    "edit_failed": "Failed to edit file"
+    "menu": "النمط",
+    "rebuild": "إعادة بناء أوراق الأنماط",
+    "create": "إنشاء ورقة أنماط جديدة",
+    "open_folder": "فتح مجلد أوراق الأنماط",
+    "edit_user_chrome": "تحرير userChrome.css",
+    "edit_user_content": "تحرير userContent.css",
+    "rebuild_complete": "أُعيد بناء أوراق الأنماط",
+    "editor_path_not_found": "لم يُعثر على مسار المحرر",
+    "set_pref_description": "حدّد مسار المحرر",
+    "please_enter_filename": "أدخل اسم الملف",
+    "file_created": "أُنشئ الملف",
+    "file_created_successfully": "أُنشئ الملف بنجاح",
+    "open_file_in_editor": "فتح الملف في المحرر؟",
+    "error_title": "خطأ",
+    "folder_open_failed": "تعذر فتح مجلد CSS",
+    "edit_failed": "تعذر تحرير الملف"
   },
   "reboot": {
     "menu": {
-      "title": "Restart",
-      "normal-restart": "Restart",
-      "restart-cache-clear": "Restart with Cache Clear",
-      "restart-safe-mode": "Restart in Safe Mode",
-      "restart-profile-manager": "Restart with Profile Manager"
+      "title": "إعادة التشغيل",
+      "normal-restart": "إعادة التشغيل",
+      "restart-cache-clear": "إعادة التشغيل مع مسح الخبيئة",
+      "restart-safe-mode": "إعادة التشغيل في الوضع الآمن",
+      "restart-profile-manager": "إعادة التشغيل مع مدير الملفات الشخصية"
     }
   },
   "nr-webscraper": {
-    "panelTitle": "{{productName}} is operating",
-    "panelDefaultMessage": "{{action}} in progress...",
-    "panelProgressSummary": "Affects {{count}} element(s)",
-    "formSummary": "Filling form: {{count}} field(s)",
-    "formFieldProgress": "Field {{current}}/{{total}}: \"{{value}}\"",
-    "inputValueSet": "Set input value: \"{{value}}\"",
-    "clickElementWithText": "Click {{tag}}: \"{{text}}\"",
-    "clickElementNoText": "Clicking {{tag}} element",
-    "inspectPageHtml": "Retrieved full page HTML",
-    "inspectGetElement": "Retrieved element: {{selector}}",
-    "inspectGetElements": "{{count}} element(s) matched: {{selector}}",
-    "inspectGetElementByText": "Retrieved element matching text: \"{{text}}\"",
-    "inspectGetElementText": "Retrieved text from: {{selector}}",
-    "inspectGetValue": "Retrieved value: {{selector}}",
-    "submitForm": "Submitting form: {{name}}",
-    "actionLabelHighlight": "Highlight",
-    "actionLabelInspect": "Inspect",
-    "actionLabelFill": "Fill",
-    "actionLabelInput": "Input",
-    "actionLabelClick": "Click",
-    "actionLabelSubmit": "Submit"
+    "panelTitle": "{{productName}} يعمل الآن",
+    "panelDefaultMessage": "جارٍ {{action}}...",
+    "panelProgressSummary": "يؤثر على {{count}} من العناصر",
+    "formSummary": "ملء النموذج: {{count}} من الحقول",
+    "formFieldProgress": "الحقل {{current}}/{{total}}: \"{{value}}\"",
+    "inputValueSet": "ضبط قيمة الإدخال: \"{{value}}\"",
+    "clickElementWithText": "نقر {{tag}}: \"{{text}}\"",
+    "clickElementNoText": "جارٍ النقر على العنصر {{tag}}",
+    "inspectPageHtml": "جُلب HTML الصفحة كاملًا",
+    "inspectGetElement": "جُلب العنصر: {{selector}}",
+    "inspectGetElements": "العناصر المطابقة: {{count}} ({{selector}})",
+    "inspectGetElementByText": "جُلب العنصر المطابق للنص: \"{{text}}\"",
+    "inspectGetElementText": "جُلب النص من: {{selector}}",
+    "inspectGetValue": "جُلبت القيمة: {{selector}}",
+    "submitForm": "إرسال النموذج: {{name}}",
+    "actionLabelHighlight": "إبراز",
+    "actionLabelInspect": "فحص",
+    "actionLabelFill": "ملء",
+    "actionLabelInput": "إدخال",
+    "actionLabelClick": "نقر",
+    "actionLabelSubmit": "إرسال"
   },
   "externalBrowser": {
     "menu": {
-      "openTabIn": "Open Tab in External Browser",
-      "openLinkIn": "Open Link in External Browser",
-      "defaultBrowser": "System Default Browser",
-      "noBrowsers": "No external browsers detected",
-      "noValidUrl": "No valid URL to open"
+      "openTabIn": "فتح اللسان في متصفح خارجي",
+      "openLinkIn": "فتح الرابط في متصفح خارجي",
+      "defaultBrowser": "متصفح النظام الافتراضي",
+      "noBrowsers": "لم يُكتشف أي متصفح خارجي",
+      "noValidUrl": "لا يوجد رابط صالح للفتح"
     }
   },
   "chromeWebStore": {
     "button": {
-      "addToFloorp": "Add to Hune",
-      "installing": "Installing...",
-      "success": "Added!",
-      "error": "Error occurred",
-      "installed": "Installed"
+      "addToFloorp": "إضافة إلى Hune",
+      "installing": "جارٍ التثبيت...",
+      "success": "أُضيف!",
+      "error": "حدث خطأ",
+      "installed": "مثبّت"
     },
     "error": {
-      "title": "Installation Error",
-      "compatibilityNote": "This extension may not be compatible with Firefox/Floorp.",
-      "alreadyInstalled": "This extension is already installed ({{name}})",
-      "downloadFailed": "Failed to download CRX file",
-      "conversionFailed": "Failed to convert extension: {{error}}",
-      "conversionFailedGeneric": "Failed to convert CRX to XPI",
-      "installError": "Installation error: {{error}}",
-      "installFailed": "Installation failed",
-      "noData": "No installation data provided",
-      "addonManagerUnavailable": "AddonManager is not available",
-      "noBrowserWindow": "Could not find browser window for installation",
-      "createInstallFailed": "Failed to create installation object",
-      "cancelledByUser": "Installation cancelled by user",
-      "downloadCancelled": "Download cancelled",
-      "timeout": "Installation timed out",
-      "xpiInstallError": "XPI installation error: {{error}}",
-      "errorWithCode": "Installation error (code: {{code}})",
-      "experimentDisabled": "This feature is not currently available"
+      "title": "خطأ في التثبيت",
+      "compatibilityNote": "قد لا يكون هذا الامتداد متوافقًا مع Hune.",
+      "alreadyInstalled": "هذا الامتداد مثبت بالفعل ({{name}})",
+      "downloadFailed": "تعذر تنزيل ملف CRX",
+      "conversionFailed": "تعذر تحويل الامتداد: {{error}}",
+      "conversionFailedGeneric": "تعذر تحويل CRX إلى XPI",
+      "installError": "خطأ في التثبيت: {{error}}",
+      "installFailed": "فشل التثبيت",
+      "noData": "لا توجد بيانات تثبيت",
+      "addonManagerUnavailable": "AddonManager غير متاح",
+      "noBrowserWindow": "لم يُعثر على نافذة متصفح للتثبيت",
+      "createInstallFailed": "تعذر إنشاء عملية التثبيت",
+      "cancelledByUser": "ألغى المستخدم التثبيت",
+      "downloadCancelled": "أُلغي التنزيل",
+      "timeout": "انتهت مهلة التثبيت",
+      "xpiInstallError": "خطأ في تثبيت XPI: {{error}}",
+      "errorWithCode": "خطأ في التثبيت (الرمز: {{code}})",
+      "experimentDisabled": "هذه الميزة غير متاحة حاليًا"
     },
     "installErrors": {
-      "downloadFailed": "Download failed",
-      "signatureVerifyFailed": "Failed to verify extension signature",
-      "corruptOrIncompatible": "Extension is corrupted or incompatible",
-      "incompatible": "This extension is not compatible with Hune",
-      "blocked": "This extension is blocked",
-      "timeout": "Extension installation timed out",
-      "installFailed": "Extension installation failed",
-      "parseFailed": "Failed to parse extension",
-      "invalidFile": "Invalid extension file",
-      "networkError": "A network error occurred"
+      "downloadFailed": "فشل التنزيل",
+      "signatureVerifyFailed": "تعذر التحقق من توقيع الامتداد",
+      "corruptOrIncompatible": "الامتداد تالف أو غير متوافق",
+      "incompatible": "هذا الامتداد غير متوافق مع Hune",
+      "blocked": "هذا الامتداد محجوب",
+      "timeout": "انتهت مهلة تثبيت الامتداد",
+      "installFailed": "فشل تثبيت الامتداد",
+      "parseFailed": "تعذر تحليل الامتداد",
+      "invalidFile": "ملف امتداد غير صالح",
+      "networkError": "حدث خطأ في الشبكة"
     }
   },
   "addons": {
     "notification": {
-      "chromeExtensionMessage": "Do you want to add Chrome extension \"{{name}}\"? This extension has been converted from Chrome Web Store.",
-      "chromeExtensionPrompt": "Do you want to add Chrome extension \"{{name}}\"?",
-      "defaultExtensionName": "this extension",
+      "chromeExtensionMessage": "أتريد إضافة امتداد Chrome \"{{name}}\"؟ حُوّل هذا الامتداد من Chrome Web Store.",
+      "chromeExtensionPrompt": "أتريد إضافة امتداد Chrome \"{{name}}\"؟",
+      "defaultExtensionName": "هذا الامتداد",
       "chromeBadge": "[Chrome]",
-      "compatibilityWarning": "This Chrome extension has been converted to Firefox compatible format. Some features may not work properly."
+      "compatibilityWarning": "حُوّل امتداد Chrome هذا إلى صيغة متوافقة مع Hune. قد لا تعمل بعض المزايا جيدًا."
     }
   },
   "hub": {
@@ -482,58 +492,58 @@
   },
   "splitView": {
     "contextMenu": {
-      "openInSplitView": "Open in Split View",
-      "paneLimit": "Open in Split View (up to {{max}} tabs)",
-      "addPane": "Add Pane to Split View",
-      "moveToPane": "Move to Pane",
-      "moveToPaneN": "Pane {{n}} ({{title}})"
+      "openInSplitView": "فتح في العرض المنقسم",
+      "paneLimit": "فتح في العرض المنقسم (حتى {{max}} ألسنة)",
+      "addPane": "إضافة جزء إلى العرض المنقسم",
+      "moveToPane": "نقل إلى جزء",
+      "moveToPaneN": "الجزء {{n}} ({{title}})"
     },
     "layoutPicker": {
-      "horizontal": "Horizontal Split",
-      "vertical": "Vertical Split",
-      "grid3paneLeftMain": "Grid (Large Left)",
-      "grid3paneRightMain": "Grid (Large Right)",
-      "grid3paneTopMain": "Grid (Large Top)",
-      "grid3paneBottomMain": "Grid (Large Bottom)",
-      "grid2x2": "Grid (2×2)",
-      "addPane": "Add Pane",
-      "removePane": "Remove Last Pane"
+      "horizontal": "تقسيم أفقي",
+      "vertical": "تقسيم رأسي",
+      "grid3paneLeftMain": "شبكة (الكبير يسارًا)",
+      "grid3paneRightMain": "شبكة (الكبير يمينًا)",
+      "grid3paneTopMain": "شبكة (الكبير أعلى)",
+      "grid3paneBottomMain": "شبكة (الكبير أسفل)",
+      "grid2x2": "شبكة (2×2)",
+      "addPane": "إضافة جزء",
+      "removePane": "إزالة آخر جزء"
     },
     "dropZone": {
-      "newWindow": "Drop here to open in new window"
+      "newWindow": "أفلت هنا للفتح في نافذة جديدة"
     }
   },
   "zen-mode": {
-    "label": "Zen Mode",
-    "tooltiptext": "Toggle Zen Mode",
-    "menu-label": "Toggle Zen Mode"
+    "label": "وضع Zen",
+    "tooltiptext": "تبديل وضع Zen",
+    "menu-label": "تبديل وضع Zen"
   },
   "ipProtection": {
-    "title": "Browser VPN",
+    "title": "VPN المتصفح",
     "toolbar": {
-      "activeTooltip": "Browser VPN is on for eligible web browsing traffic in Hune",
-      "inactiveTooltip": "Browser VPN is off — web browsing traffic is not protected",
-      "excludedTooltip": "Browser VPN is off for this site — this site is not protected",
-      "pausedTooltip": "Browser VPN is paused — web browsing traffic is not protected",
-      "errorTooltip": "Browser VPN — connection error; eligible web browsing traffic is not protected",
-      "helpTooltip": "Open Browser VPN support page"
+      "activeTooltip": "‏VPN المتصفح مفعّلة لحركة الويب المؤهلة في Hune",
+      "inactiveTooltip": "‏VPN المتصفح متوقفة — حركة تصفح الويب غير محمية",
+      "excludedTooltip": "‏VPN المتصفح متوقفة لهذا الموقع — الموقع غير محمي",
+      "pausedTooltip": "‏VPN المتصفح متوقفة مؤقتًا — حركة تصفح الويب غير محمية",
+      "errorTooltip": "‏VPN المتصفح — خطأ في الاتصال؛ حركة الويب المؤهلة غير محمية",
+      "helpTooltip": "فتح صفحة دعم VPN المتصفح"
     },
     "scope": {
-      "summary": "When active, Browser VPN can protect eligible web browsing traffic in Hune. Its scope does not include your operating system or other apps.",
-      "fullDisclosure": "This feature uses a Mozilla account and Mozilla service infrastructure. Floorp is an independent project and is not affiliated with, endorsed by, or sponsored by Mozilla. Availability depends on your region, account status, and Mozilla’s service eligibility requirements."
+      "summary": "عند تفعيلها، يمكن لـVPN المتصفح حماية حركة الويب المؤهلة في Hune. لا يشمل نطاقها نظام التشغيل أو التطبيقات الأخرى.",
+      "fullDisclosure": "تستخدم هذه الميزة حساب Mozilla وبنية خدمات Mozilla. Hune مشروع مستقل لا تربطه بـMozilla تبعية ولا تأييد ولا رعاية. يعتمد التوفر على منطقتك وحالة حسابك وشروط أهلية خدمة Mozilla."
     },
     "unauthenticated": {
-      "title": "Try Browser VPN"
+      "title": "جرّب VPN المتصفح"
     },
     "settings": {
-      "promoHeading": "Try Browser VPN",
-      "promoMessage": "Protect eligible web browsing traffic in Hune after signing in and confirming service availability."
+      "promoHeading": "جرّب VPN المتصفح",
+      "promoMessage": "احمِ حركة الويب المؤهلة في Hune بعد تسجيل الدخول وتأكيد توفر الخدمة."
     },
     "terms": {
-      "prefix": "By continuing, you agree to ",
-      "termsOfUse": "Mozilla Firefox Terms of Use",
-      "conjunction": " and acknowledge ",
-      "privacyNotice": "Mozilla Firefox Privacy Notice",
+      "prefix": "بالمتابعة، فإنك توافق على ",
+      "termsOfUse": "شروط استخدام Mozilla Firefox",
+      "conjunction": " وتقرّ بـ",
+      "privacyNotice": "إشعار خصوصية Mozilla Firefox",
       "suffix": "."
     }
   },
