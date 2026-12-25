@@ -200,7 +200,7 @@ globalThis.HuneLocales.ja = {
   "Getting the lists…": "リストを取得しています…",
   "No lists yet, trying again": "リスト未取得、再試行中",
   "{name} does it now": "現在は {name} が担当しています",
-  "{name} does it, Hune in private windows": "{name} が担当、プライベートウィンドウでは Hune",
+  "Private windows only": "プライベートウィンドウのみ",
   "Built into Hune. Ads in YouTube videos can still show.": "Hune に内蔵。YouTube 動画内の広告は表示されることがあります。",
   "Add uBlock Origin": "uBlock Origin を追加",
   "A free extension that also blocks ads in YouTube videos. It comes from the official catalogue, and you can remove it in Extensions.": "YouTube 動画内の広告もブロックする無料の拡張機能です。公式カタログから入手し、「拡張機能」で削除できます。",

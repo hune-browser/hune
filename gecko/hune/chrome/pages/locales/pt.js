@@ -201,7 +201,7 @@ globalThis.HuneLocales.pt = {
   "Getting the lists…": "Obtendo as listas…",
   "No lists yet, trying again": "Ainda sem listas, tentando de novo",
   "{name} does it now": "O {name} cuida disso agora",
-  "{name} does it, Hune in private windows": "O {name} cuida disso; o Hune, nas janelas privadas",
+  "Private windows only": "Só nas janelas privadas",
   "Built into Hune. Ads in YouTube videos can still show.": "Integrado ao Hune. Anúncios em vídeos do YouTube ainda podem aparecer.",
   "Add uBlock Origin": "Adicionar o uBlock Origin",
   "A free extension that also blocks ads in YouTube videos. It comes from the official catalogue, and you can remove it in Extensions.": "Uma extensão gratuita que também bloqueia anúncios em vídeos do YouTube. Vem do catálogo oficial e pode ser removida em Extensões.",

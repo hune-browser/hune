@@ -1540,11 +1540,9 @@
         : now === "failed"
         ? t("No lists yet, trying again")
         : now === "aside"
-        ? t(
-          other.privateToo
-            ? "{name} does it now"
-            : "{name} does it, Hune in private windows",
-        ).replace("{name}", other.name)
+        ? other.privateToo
+          ? t("{name} does it now").replace("{name}", other.name)
+          : t("Private windows only")
         : "";
     };
     sw.addEventListener("click", () =>
