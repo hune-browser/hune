@@ -43,6 +43,7 @@ import { localKeys } from "../hune-theme/key-names.ts";
 import { iconSvg } from "../hune-spaces/dialog.ts";
 import { tabsToSleep } from "./sleep.ts";
 import { closeClickTooEarly, cssMs } from "./closeguard.ts";
+import { installShiftTab } from "./ctrltab.ts";
 import {
   AWAKE_FOLDERS_PREF,
   awakeEntry,
@@ -177,6 +178,9 @@ export default class HuneTabs extends NoraComponentBase {
     if (!gb) return;
     const doc = document;
     const strip = gb.tabContainer;
+    onCleanup(
+      installShiftTab(win as unknown as Parameters<typeof installShiftTab>[0]),
+    );
 
     const readLooks = () =>
       parseFolderLooks(Services.prefs.getStringPref(FOLDERS_PREF, "{}"));

@@ -560,8 +560,8 @@
       "media": "媒体",
       "open-tabs": "打开的标签页",
       "switcher": "切换",
-      "history-suggestions": "History (Dynamic Search)",
-      "bookmark-suggestions": "Bookmarks (Dynamic Search)"
+      "history-suggestions": "历史记录（动态搜索）",
+      "bookmark-suggestions": "书签（动态搜索）"
     },
     "noResults": "未找到任何命令",
     "noResultsHint": "不妨试试其他搜索词",
@@ -649,10 +649,10 @@
     "bookmarkSwitcherWherePlaceholder": "选择打开位置……",
     "shortcutLabel": "@{{prefix}}",
     "shortcutWithArgsLabel": "@{{prefix}} {{args}}",
-    "searchShortcutDescription": "Search \"{{query}}\"",
+    "searchShortcutDescription": "搜索“{{query}}”",
     "shortcuts": {
-      "reservedTabSearch": "Search Open Tabs",
-      "reservedBookmarkSearch": "Search Bookmarks",
+      "reservedTabSearch": "搜索打开的标签页",
+      "reservedBookmarkSearch": "搜索书签",
       "reservedHistorySearch": "搜索历史"
     }
   },
