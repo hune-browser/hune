@@ -649,10 +649,10 @@
     "bookmarkSwitcherWherePlaceholder": "Anzeigeort auswählen...",
     "shortcutLabel": "@{{prefix}}",
     "shortcutWithArgsLabel": "@{{prefix}} {{args}}",
-    "searchShortcutDescription": "Search \"{{query}}\"",
+    "searchShortcutDescription": "Nach „{{query}}“ suchen",
     "shortcuts": {
-      "reservedTabSearch": "Search Open Tabs",
-      "reservedBookmarkSearch": "Search Bookmarks",
+      "reservedTabSearch": "Offene Tabs durchsuchen",
+      "reservedBookmarkSearch": "Lesezeichen durchsuchen",
       "reservedHistorySearch": "Verlauf durchsuchen"
     }
   },

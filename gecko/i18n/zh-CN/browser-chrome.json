@@ -560,8 +560,8 @@
       "media": "媒体",
       "open-tabs": "打开的标签页",
       "switcher": "切换",
-      "history-suggestions": "History (Dynamic Search)",
-      "bookmark-suggestions": "Bookmarks (Dynamic Search)"
+      "history-suggestions": "历史记录（动态搜索）",
+      "bookmark-suggestions": "书签（动态搜索）"
     },
     "noResults": "未找到任何命令",
     "noResultsHint": "不妨试试其他搜索词",
@@ -571,7 +571,7 @@
     "openUrlContainerStepLabel": "在身份中打开",
     "openUrlContainerStepPlaceholder": "选择一个身份……",
     "openUrlContainerWorkspaceDefault": "工作空间默认值",
-    "openUrlContainerWorkspaceDefaultDesc": "Uses the workspace's default context",
+    "openUrlContainerWorkspaceDefaultDesc": "使用空间的默认上下文",
     "openUrlDescription": "在新标签中打开网址",
     "openUrlStepLabel": "输入要打开的网址",
     "openUrlStepPlaceholder": "https://example.com",
@@ -649,10 +649,10 @@
     "bookmarkSwitcherWherePlaceholder": "选择打开位置……",
     "shortcutLabel": "@{{prefix}}",
     "shortcutWithArgsLabel": "@{{prefix}} {{args}}",
-    "searchShortcutDescription": "Search \"{{query}}\"",
+    "searchShortcutDescription": "搜索“{{query}}”",
     "shortcuts": {
-      "reservedTabSearch": "Search Open Tabs",
-      "reservedBookmarkSearch": "Search Bookmarks",
+      "reservedTabSearch": "搜索打开的标签页",
+      "reservedBookmarkSearch": "搜索书签",
       "reservedHistorySearch": "搜索历史"
     }
   },
