@@ -72,6 +72,25 @@ function serve() {
       const port = server.addr.port;
       state.hits.push(u.hostname + u.pathname);
       const headers = { "cache-control": "no-store" };
+      if (u.pathname === "/slow") {
+        // A wall whose script comes in two network packets.
+        const parts = [
+          "<!doctype html><title>slow</title><script>" +
+          "/* ... */".repeat(2000),
+          "document.write('<div id=wall>Turn off</div>'); /* qaWall */</script><p id=text>x</p>",
+        ];
+        return new Response(
+          new ReadableStream<Uint8Array>({
+            async pull(c) {
+              const part = parts.shift();
+              if (!part) return c.close();
+              if (!parts.length) await sleep(800);
+              c.enqueue(new TextEncoder().encode(part));
+            },
+          }),
+          { headers: { ...headers, "content-type": "text/html" } },
+        );
+      }
       if (u.pathname === "/page") {
         const ads = `http://ads.example:${port}`;
         return new Response(
@@ -180,10 +199,11 @@ async function visit(
   s: Session,
   web: ReturnType<typeof serve>,
   host = "site.example",
+  page = "page",
 ): Promise<Seen> {
   web.state.hits = [];
   await s.m.setContext("content");
-  await s.m.navigate(`http://${host}:${web.port}/page`);
+  await s.m.navigate(`http://${host}:${web.port}/${page}`);
   await sleep(1800);
   const shown = await s.m.executeScript(
     `return arguments[0].filter((id) => { const e = document.getElementById(id); return e && getComputedStyle(e).display !== "none"; });`,
@@ -299,6 +319,13 @@ export const checkBlocker: Check = async (bin, d, f) => {
       d.page = await visit(s, web),
       CLEAN,
     );
+
+    is(
+      "a wall whose script comes in two parts",
+      d.slow = (await visit(s, web, "site.example", "slow")).shown,
+      ["text"],
+    );
+    await visit(s, web);
 
     const panel = [
       await panelRow(s, "day", real),
