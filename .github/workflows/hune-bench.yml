@@ -31,7 +31,7 @@ on:
       mode:
         description: "bench: Hune against the others. measure: start and sleeping-tab memory by process, with and without extensions (issue 270). aged: aged profiles (issue 203). endurance: long uptime (issue 203)."
         type: choice
-        options: [bench, measure, aged, endurance, lab]
+        options: [bench, measure, aged, endurance, lab, lab-freeze]
         default: bench
       minutes:
         description: "With endurance: minutes per browser"
@@ -64,7 +64,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: hune-bench-${{ github.ref }}
+  group: hune-bench-${{ github.ref }}-${{ inputs.mode }}
   cancel-in-progress: true
 
 jobs:
@@ -563,11 +563,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: hune, browser: hune, steps: '[{"n":8,"dump":"n8"},{"n":16},{"n":8,"private":true,"dump":"p8"},{"n":16,"private":true}]' }
-          - { name: hune-act, browser: hune, steps: '[{"n":8,"act":"tab","dump":"a8"},{"n":8,"act":"tab","private":true}]' }
-          - { name: hune-marionette, browser: hune, more: '--marionette', steps: '[{"n":8,"dump":"m8"}]' }
-          - { name: firefox-marionette, browser: firefox, more: '--marionette', steps: '[{"n":8,"dump":"m8"}]' }
-          - { name: firefox, browser: firefox, steps: '[{"n":8,"dump":"n8"},{"n":16},{"n":8,"private":true},{"n":16,"private":true},{"n":8,"act":"tab"}]' }
+          - { name: acts, browser: hune, steps: '[{"n":2,"acts":"all","dump":"acts"},{"first":true,"dump":"first"}]' }
+          - { name: acts-private, browser: hune, steps: '[{"n":2,"acts":"all","private":true,"dump":"actsp"}]' }
+          - { name: firefox-blank, browser: firefox, more: '--blank', steps: '[{"n":8,"dump":"b8"},{"n":16},{"n":8,"private":true},{"n":16,"private":true}]' }
     defaults:
       run:
         shell: pwsh
@@ -629,7 +627,7 @@ jobs:
           retention-days: 3
 
   lab-freeze:
-    if: ${{ inputs.mode == 'lab' }}
+    if: ${{ inputs.mode == 'lab-freeze' }}
     runs-on: windows-latest
     timeout-minutes: 60
     strategy:

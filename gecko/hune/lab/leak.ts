@@ -32,7 +32,10 @@ const prefs = {
   "browser.aboutwelcome.enabled": false,
   "datareporting.policy.dataSubmissionEnabled": false,
   "browser.sessionstore.resume_from_crash": false,
-  ...JSON.parse(arg("--prefs", "{}")),
+  // No new tab page: Firefox's own keeps every closed window.
+  ...(Deno.args.includes("--blank")
+    ? { "browser.startup.page": 0, "browser.newtabpage.enabled": false }
+    : {}),
 };
 Deno.writeTextFileSync(
   path.join(profile, "user.js"),
