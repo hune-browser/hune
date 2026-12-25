@@ -180,7 +180,7 @@ Closed windows and Marionette. While its session is open, Marionette keeps
 every closed window (8 MB each): its `WindowManager` maps each tab's context
 to its window. Firefox's own new tab page does the same without Marionette.
 So the monkey stops that tracking, and the `closed-windows` check ends the
-session first and measures from inside the browser (#425). Do the same in
+connection first and measures from inside the browser (#425). Do the same in
 any measure that closes windows.
 
 ## Results and comparing runs

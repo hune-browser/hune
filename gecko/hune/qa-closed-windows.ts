@@ -8,7 +8,7 @@
 // Marionette keeps every closed window itself while its session is open
 // (its WindowManager maps each tab's context to its window): measured
 // through it, Hune seems to hold 8 MB per window it does not hold. So the
-// session ends first, and the script below runs inside the browser on its
+// connection ends first, and the script below runs inside the browser on its
 // own, writes its report to a file and quits.
 
 import * as path from "@std/path";
@@ -79,7 +79,7 @@ const report = async (label) => {
 (async () => {
   const out = [];
   try {
-    // The session ends meanwhile.
+    // The connection ends meanwhile.
     await wait(4000);
     for (const [label, options] of [["normal windows", {}], ["private windows", { private: true }]]) {
       for (let i = 0; i < ROUNDS; i++) await used(options, i ? [] : PAGES);
@@ -128,7 +128,8 @@ export async function checkClosedWindows(
        return true;`,
       [SCRIPT, file, PAGES, ROUNDS],
     );
-    await s.m.send("WebDriver:DeleteSession");
+    // The connection too: its driver holds the window it was in.
+    await s.m.close();
     const quit = await Promise.race([
       exited.then(() => true),
       sleep(180_000).then(() => false),
