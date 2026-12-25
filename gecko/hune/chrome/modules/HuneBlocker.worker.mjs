@@ -94,9 +94,7 @@ async function download(message) {
 async function make({ build, ids }) {
   const texts = [];
   for (const list of lists) {
-    const text = ids.includes(list.id)
-      ? fresh.get(list.id)
-      : await copyOf(list);
+    const text = ids.includes(list.id) ? fresh.get(list.id) : await copyOf(list);
     if (text) texts.push(text);
   }
   if (!texts.length) return null;

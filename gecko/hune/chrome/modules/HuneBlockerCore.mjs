@@ -19,16 +19,8 @@ const DAY = 24 * 60 * 60 * 1000;
  * docs/blocker.md.
  */
 export const LISTS = [
-  {
-    id: "easylist",
-    url: "https://easylist.to/easylist/easylist.txt",
-    every: 4 * DAY,
-  },
-  {
-    id: "easyprivacy",
-    url: "https://easylist.to/easylist/easyprivacy.txt",
-    every: 4 * DAY,
-  },
+  { id: "easylist", url: "https://easylist.to/easylist/easylist.txt", every: 4 * DAY },
+  { id: "easyprivacy", url: "https://easylist.to/easylist/easyprivacy.txt", every: 4 * DAY },
   { id: "ublock-filters", url: UBO + "filters.min.txt", every: 4 * DAY },
   { id: "ublock-privacy", url: UBO + "privacy.min.txt", every: 4 * DAY },
   { id: "ublock-badware", url: UBO + "badware.min.txt", every: 4 * DAY },
@@ -314,12 +306,11 @@ const branches = (simple) =>
 /** true when what this part matches can be the page itself. */
 const canBePage = (compound) => {
   const all = simples(compound);
-  return !all.length || PAGE.test(compound) ||
-    all.some((s) =>
-      /^:root/i.test(s) ||
-      ALTERNATIVES.test(s) &&
-        branches(s).some((one) => canBePage(compounds(one).at(-1) ?? ""))
-    ) || all.every((s) => /^:not\(/i.test(s));
+  return !all.length || PAGE.test(compound) || all.some((s) =>
+    /^:root/i.test(s) ||
+    ALTERNATIVES.test(s) &&
+      branches(s).some((one) => canBePage(compounds(one).at(-1) ?? ""))
+  ) || all.every((s) => /^:not\(/i.test(s));
 };
 
 /**
@@ -427,22 +418,10 @@ export function patternReach(source) {
   // One letter for each escape and character class: "s" for spaces, "." for
   // what is wide, "x" for a letter.
   const plain = source
-    .replace(
-      /\\(x[0-9a-f]{2}|u[0-9a-f]{4}|[^])/gi,
-      (_, e) =>
-        /[1-9k]/.test(e[0])
-          ? "\\"
-          : e === "s"
-          ? "\x01"
-          : /[wWSD]/.test(e)
-          ? "."
-          : "x",
-    )
+    .replace(/\\(x[0-9a-f]{2}|u[0-9a-f]{4}|[^])/gi, (_, e) =>
+      /[1-9k]/.test(e[0]) ? "\\" : e === "s" ? "\x01" : /[wWSD]/.test(e) ? "." : "x")
     .replace(/\[[^\]]*\]/g, ".")
-    .replace(
-      /(?<=[^\x01.?*+}|()])\x01[*+]\??(?=[^\x01.?*+{|()](?![?*{]))/g,
-      "x",
-    );
+    .replace(/(?<=[^\x01.?*+}|()])\x01[*+]\??(?=[^\x01.?*+{|()](?![?*{]))/g, "x");
   if (/\\|\)([*+]|\{(?!\d\}))/.test(plain)) return null;
   if (plain.match(/(?<![(*+}?])\?/g)?.length > 3) return null;
   const free = plain.match(/[*+]|\{\d+,\d*\}|\{\d{3,}\}/g) ?? [];
@@ -553,9 +532,7 @@ export function compile(texts) {
         } else if (script) {
           // A site, never a whole "com".
           for (const d of only) if (d.includes(".")) at(d).j.add(selector);
-          if (only.length) {
-            for (const d of not) at(d.slice(1)).x.add(selector);
-          }
+          if (only.length) for (const d of not) at(d.slice(1)).x.add(selector);
         } else if (only.length) {
           for (const d of only) at(d).s.add(selector);
           for (const d of not) at(d.slice(1)).x.add(selector);
@@ -616,10 +593,7 @@ export function compile(texts) {
   const tables = [["filter", btoa(binary)], ["always", always.join("\n")]];
   const rules = [...scripts.keys()];
   for (let i = 0; i < rules.length; i += SCRIPTS) {
-    tables.push([
-      "s" + i / SCRIPTS,
-      JSON.stringify(rules.slice(i, i + SCRIPTS)),
-    ]);
+    tables.push(["s" + i / SCRIPTS, JSON.stringify(rules.slice(i, i + SCRIPTS))]);
   }
   hostShards.forEach((s, i) => tables.push(["h" + i, JSON.stringify(s)]));
   tokenShards.forEach((s, i) => tables.push(["t" + i, JSON.stringify(s)]));

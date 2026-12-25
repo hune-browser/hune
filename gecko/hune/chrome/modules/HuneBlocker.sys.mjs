@@ -142,9 +142,7 @@ async function stops(url, requestType, onTrial) {
   const service = Cc["@mozilla.org/content-classifier-service;1"]
     .getService(Ci.nsIContentClassifierService);
   const report = await service[onTrial ? "probeAnnotate" : "probeBlocking"]({
-    QueryInterface: ChromeUtils.generateQI([
-      "nsIContentClassifierProbeRequest",
-    ]),
+    QueryInterface: ChromeUtils.generateQI(["nsIContentClassifierProbeRequest"]),
     url,
     sourceUrl: source,
     topWindowUrl: source,
