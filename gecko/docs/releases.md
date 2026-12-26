@@ -534,7 +534,8 @@ SHA-256 and how to check it; every release has a `SHA256SUMS` asset.
 **Dry run** (no tag, no approval, no secret, nothing published):
 `gh workflow run release.yml --ref <branch>` (or "Run workflow" on the
 Actions page). The same guard, build, installer and smoke tests, then the
-manifest signed with a throwaway key, copied to a local folder under
+manifest signed with a throwaway key (and, having no tag, with the
+message `deno task release` would put on it), copied to a local folder under
 `ci-selftest/<run id>/` laid out like the bucket, and checked there by
 `release-verify.ts`. Its summary shows the notes as they would be
 published and the exact `aws` commands of the real upload. A dispatch
