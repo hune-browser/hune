@@ -26,7 +26,6 @@ function serve() {
     { hostname: "127.0.0.1", port: 0, onListen() {} },
     (req) => {
       const u = new URL(req.url);
-      const port = server.addr.port;
       const html = (body: string) =>
         new Response("<!doctype html><meta charset=utf-8>" + body, {
           headers: { "content-type": "text/html", "cache-control": "no-store" },
@@ -44,13 +43,13 @@ function serve() {
       // As many shops do: the tag manager loads the banner, then trackers.
       if (u.pathname === "/tags") {
         return html(
-          `<title>tags</title><p>x</p><script src="http://${TAGS}:${port}/gtm.js?id=GTM-QA"></script>`,
+          `<title>tags</title><p>x</p><script src="http://${TAGS}/gtm.js?id=GTM-QA"></script>`,
         );
       }
       if (u.pathname === "/gtm.js") {
         return new Response(
           `const b = document.createElement("div"); b.className = "banner"; b.textContent = "Cookies?"; document.body.append(b);
-const s = document.createElement("script"); s.src = "http://tracker.example:${port}/t.js"; document.body.append(s);`,
+const s = document.createElement("script"); s.src = "http://tracker.example/t.js"; document.body.append(s);`,
           { headers: { "content-type": "text/javascript" } },
         );
       }
@@ -76,10 +75,13 @@ export async function checkConsent(
   f: Finding[],
 ): Promise<void> {
   const web = serve();
-  const url = (page: string) => `http://site.example:${web.port}/${page}`;
+  const url = (page: string) => `http://site.example/${page}`;
   const prefs = {
     ...prefsFor(web.port),
-    "network.dns.localDomains": `site.example,tracker.example,${TAGS}`,
+    // Every host is this machine, without a port: the lists' rules name none.
+    "network.proxy.type": 1,
+    "network.proxy.http": "127.0.0.1",
+    "network.proxy.http_port": web.port,
     // The browser knows Google's host as https only; here it is this machine.
     "network.stricttransportsecurity.preloadlist": false,
   };
