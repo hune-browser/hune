@@ -34,7 +34,8 @@ export const ADDED: Record<
             [1] انقل إلى
             [two] انقل اللسانين إلى
             [few] انقل { $tabCount } ألسنة إلى
-           *[other] انقل { $tabCount } لسانًا إلى
+            [many] انقل { $tabCount } لسانًا إلى
+           *[other] انقل { $tabCount } لسان إلى
         }`,
       ),
     },
@@ -45,7 +46,8 @@ export const ADDED: Record<
             [1] أضف إلى مجموعة
             [two] أضف اللسانين إلى مجموعة
             [few] أضف { $tabCount } ألسنة إلى مجموعة
-           *[other] أضف { $tabCount } لسانًا إلى مجموعة
+            [many] أضف { $tabCount } لسانًا إلى مجموعة
+           *[other] أضف { $tabCount } لسان إلى مجموعة
         }`,
       ),
       "tab-context-add-split-view-to-group": label("أضف الألسنة إلى مجموعة"),
