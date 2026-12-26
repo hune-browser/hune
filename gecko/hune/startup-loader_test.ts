@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
-import { assertEquals, assertStringIncludes, assertThrows } from "@std/assert";
 import {
+  assertEquals,
+  assertRejects,
+  assertStringIncludes,
+  assertThrows,
+} from "@std/assert";
+import * as path from "@std/path";
+import * as esbuild from "esbuild";
+import {
+  applyStartupLoader,
   cachedImports,
   classicStartup,
   STARTUP_SCRIPT,
@@ -10,26 +18,84 @@ import { transformBrowserXhtml } from "../tools/scripts/xhtml.ts";
 const sync = (rel: string) =>
   `Promise.resolve(ChromeUtils.importESModule(new URL('${rel}', import.meta.url).href, { global: "current" }))`;
 
-Deno.test("startup loader: lazy chunks come from the startup cache", () => {
+const LAZY =
+  `export const load = () => __vitePreload(() => import('./assets/js/index.js'),true              ?__vite__mapDeps([0,12]):void 0);`;
+
+const refused = async (code: string, why: string) => {
+  try {
+    await assertRejects(
+      () => cachedImports(code, "core.js"),
+      Error,
+      `core.js: ${why}`,
+    );
+  } finally {
+    await esbuild.stop();
+  }
+};
+
+Deno.test("startup loader: lazy chunks come from the startup cache", async () => {
   const built = [
-    `{"./a/index.ts": () => __vitePreload(() => import('./assets/js/index.js'),true              ?__vite__mapDeps([0,12]):void 0),`,
+    `const chunks = {"./a/index.ts": () => __vitePreload(() => import('./assets/js/index.js'),true              ?__vite__mapDeps([0,12]):void 0),`,
     `"./b/index.ts": () => __vitePreload(() => import('./assets/js/index25.js').then(n => n.i),true              ?[]:void 0)}`,
   ].join("");
   assertEquals(
-    cachedImports(built, "core.js"),
-    `{"./a/index.ts": () => ${sync("./assets/js/index.js")},` +
+    await cachedImports(built, "core.js"),
+    `const chunks = {"./a/index.ts": () => ${sync("./assets/js/index.js")},` +
       `"./b/index.ts": () => ${sync("./assets/js/index25.js")}.then(n => n.i)}`,
   );
+  await esbuild.stop();
 });
 
-Deno.test("startup loader: static imports stay, an unknown import() stops the package", () => {
-  const code = `import { a } from '../../core.js';\nexport { a };`;
-  assertEquals(cachedImports(code, "assets/js/a.js"), code);
-  assertThrows(
-    () => cachedImports("const m = await import('./b.js');", "core.js"),
-    Error,
-    "core.js: an import() is not rewritten",
-  );
+Deno.test("startup loader: static imports, comments and methods named import stay", async () => {
+  const code = `import { a } from '../../core.js';
+// import(name) in a comment
+const load = async () => await a.import(name);
+export { a, load };`;
+  assertEquals(await cachedImports(code, "assets/js/a.js"), code);
+  await esbuild.stop();
+});
+
+Deno.test("startup loader: any import() left stops the package", async () => {
+  const left = "an import() is not rewritten";
+  await refused("const load = () => import('./b.js');", left);
+  await refused("const load = (name) => import(name);", left);
+  await refused("const load = (n) => import(/* x */ `./${n}.js`);", left);
+});
+
+Deno.test("startup loader: a top-level await stops the package", async () => {
+  await refused("const a = await start();", "importESModule cannot load it");
+});
+
+Deno.test("startup loader: a chunk's style sheet stops the package", async () => {
+  const dir = Deno.makeTempDirSync({ prefix: "hune-loader-" });
+  const write = (rel: string, text: string) => {
+    const file = path.join(dir, rel);
+    Deno.mkdirSync(path.dirname(file), { recursive: true });
+    Deno.writeTextFileSync(file, text);
+  };
+  try {
+    const xhtml = "browser/chrome/browser/content/browser/browser.xhtml";
+    write("noraneko/content/core.js", LAZY);
+    write("noraneko/content/assets/svg/a.svg", "<svg/>");
+    write("noraneko/startup/chrome_root.js", "");
+    write(
+      xhtml,
+      `<script src="chrome://noraneko-startup/content/chrome_root.js" type="module" async="async" />`,
+    );
+    assertEquals(await applyStartupLoader(dir), 1);
+    assertStringIncludes(
+      Deno.readTextFileSync(path.join(dir, xhtml)),
+      STARTUP_SCRIPT,
+    );
+    write("noraneko/content/assets/css/panel.css", "a{}");
+    await assertRejects(
+      () => applyStartupLoader(dir),
+      Error,
+      "noraneko/content/assets/css/panel.css",
+    );
+  } finally {
+    Deno.removeSync(dir, { recursive: true });
+  }
 });
 
 Deno.test("startup loader: Floorp's injected module script becomes a classic one", () => {

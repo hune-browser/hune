@@ -137,6 +137,8 @@ function testProductionOrder(): void {
 }
 
 function testDevOrder(): void {
+  // Hune: a release build drops the sheets' text (utils/css.ts).
+  if (!import.meta.env.DEV) return;
   for (const design of LEPTON_DESIGNS) {
     const css = getCSSFromConfig(makeConfig(design), true);
     assertEquals(

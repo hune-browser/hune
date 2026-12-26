@@ -454,9 +454,9 @@ async function main(): Promise<void> {
   applyFloorpPrefs(binDir);
   injectUi(binDir);
   log(
-    `start: ${
-      applyStartupLoader(binDir)
-    } scripts load their chunks from the startup cache`,
+    `start: ${await applyStartupLoader(
+      binDir,
+    )} scripts load their chunks from the startup cache`,
   );
   if (Deno.args.includes("--skip-langpacks")) {
     // Development only, where archive.mozilla.org cannot be reached: a

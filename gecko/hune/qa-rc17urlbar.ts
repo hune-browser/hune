@@ -17,6 +17,10 @@
 //                  the field, focused or not, address on top, in the
 //                  sidebar and in compact mode; a real click goes back to
 //                  100 % and the pill goes.
+//   zoom-relaunch  the launches zoom-pill-shown does not make: the same
+//                  profile started again, its features read back from
+//                  Gecko's startup cache, and a second window opened in the
+//                  session: each takes Ctrl+wheel and Ctrl+L (#357).
 //   icon-fade      icons that come and go fade, sampled every frame: a
 //                  tab's close button on hover (in and out), the zoom pill
 //                  at a zoom change and back to 100 % (in and out); never
@@ -1020,6 +1024,122 @@ export async function checkZoomPillShown(
         },
       );
     }
+  }
+}
+
+/** Whether Gecko's startup cache of a profile holds the features (closed browser). */
+function featuresCached(profile: string): boolean {
+  const dir = path.join(profile, "startupCache");
+  const latin1 = new TextDecoder("latin1");
+  try {
+    return [...Deno.readDirSync(dir)].some((e) =>
+      e.isFile &&
+      latin1.decode(Deno.readFileSync(path.join(dir, e.name)))
+        .includes("noraneko/content/core.js")
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function checkZoomRelaunch(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const bad = (what: string, got: unknown) =>
+    f.push(
+      finding(
+        "zoom-relaunch",
+        what,
+        JSON.stringify(got).slice(0, 3000),
+        "visible bug",
+        "hune/chrome/startup/startup.js",
+      ),
+    );
+  const profile = Deno.makeTempDirSync({ prefix: "hune-qa-relaunch-" });
+  const prefs = {
+    ...QUIET,
+    "hune.compact.enabled": false,
+    "layout.css.devPixelsPerPx": "-1.0",
+  };
+  const takesInput = async (m: M, key: string) => {
+    await openTab(m, ZOOM_PAGE);
+    await m.setContext("chrome");
+    await sleep(2500);
+    await run(
+      m,
+      `FullZoom.reset(); gBrowser.selectedBrowser.focus(); return true;`,
+    );
+    await sleep(900);
+    await notches(m, 1, 1);
+    const zoom = await run<number>(m, `return ZoomManager.zoom;`);
+    await keys(m, ["ctrl-l"]);
+    await sleep(600);
+    const field = await run<boolean>(
+      m,
+      `return document.getElementById("urlbar").hasAttribute("focused");`,
+    );
+    d[key] = { zoom, field };
+    if (zoom === 1 || !field) {
+      await keys(m, ["escape", "escape"]);
+      await run(m, `gBrowser.selectedBrowser.focus(); return true;`);
+      bad(
+        `${key}: ${zoom === 1 ? "Ctrl+wheel did not zoom the page" : ""}${
+          zoom === 1 && !field ? "; " : ""
+        }${field ? "" : "Ctrl+L did not reach the address field"}`,
+        await inputEvidence(m),
+      );
+    }
+    await run(m, `FullZoom.reset(); return true;`);
+  };
+  try {
+    // Twice: Gecko writes its startup cache during the first start and
+    // reads it from the second on (perf-start.ts).
+    for (let i = 0; i < 2; i++) {
+      const s = await start(bin, { profile, prefs });
+      await sleep(8000);
+      await quit(s);
+    }
+    d.cached = featuresCached(profile);
+    if (!d.cached) {
+      bad(
+        "the features are not in the startup cache after two starts",
+        profile,
+      );
+    }
+    for (const layout of PILL_LAYOUTS) {
+      const s = await start(bin, {
+        profile,
+        prefs: { ...prefs, ...layout.prefs },
+      });
+      try {
+        const m = s.m;
+        await m.setContext("chrome");
+        await sleep(3000);
+        await takesInput(m, `${layout.name}, later launch`);
+        const before: string[] = await m.send("WebDriver:GetWindowHandles");
+        await run(m, `OpenBrowserWindow(); return true;`);
+        await sleep(5000);
+        const after: string[] = await m.send("WebDriver:GetWindowHandles");
+        const handle = after.find((h) => !before.includes(h));
+        if (!handle) throw new Error("the new window has no tab");
+        await m.send("WebDriver:SwitchToWindow", { handle });
+        await takesInput(m, `${layout.name}, new window`);
+        const other = await run<boolean>(
+          m,
+          `const all = [...Services.wm.getEnumerator("navigator:browser")];
+           return all.length === 2 && all[1] === window;`,
+        );
+        if (!other) throw new Error("the second window was not the one tested");
+      } finally {
+        await quit(s);
+      }
+    }
+  } finally {
+    try {
+      Deno.removeSync(profile, { recursive: true });
+    } catch { /* still held by Windows: a temporary folder */ }
   }
 }
 

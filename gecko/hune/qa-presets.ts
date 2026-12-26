@@ -251,6 +251,7 @@ export const ALL_CHECKS = [
   "backup-thin",
   "fullscreen-keys",
   "zoom-pill-shown",
+  "zoom-relaunch",
   "icon-fade",
   "interface-scale",
   "scale-warning",

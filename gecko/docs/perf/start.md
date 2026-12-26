@@ -219,7 +219,11 @@ imports the features with `importESModule` in the window's load event, after
 Firefox's own handler; the built chunks import theirs the same way. No module
 is ever pending. Floorp's sources are not touched for it; dev and test builds
 keep Floorp's loader. The step throws if the built files are not what it
-expects. The text of Lepton's sheets, which only a dev build reads, leaves the
+expects: an `import()` it did not rewrite, whatever its form, a top-level
+`await` (`importESModule` refuses it) or a style sheet among the built scripts
+(only Vite's own loader links those). `zoom-relaunch` checks that the features
+are in the startup cache and that a window started from it takes the wheel and
+the keys. The text of Lepton's sheets, which only a dev build reads, leaves the
 release build (`designs/utils/css.ts`). On its own it gained nothing (above); with
 this loader it was not measured apart: the figures below have both.
 
