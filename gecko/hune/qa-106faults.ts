@@ -14,6 +14,7 @@ const PREFS = {
   "hune.onboarding.done": true,
   "hune.onboarding.shown": true,
   "hune.theme.mode": "day",
+  "browser.newtab.preload": false,
 };
 
 async function chrome<T>(m: MarionetteClient, script: string): Promise<T> {
@@ -75,6 +76,13 @@ async function checkCutTexts(
   note: Note,
   lang: string,
 ): Promise<void> {
+  // The toolbar's folder, the longest name, is listed once it holds something.
+  await chrome(
+    m,
+    `const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
+     await PlacesUtils.bookmarks.insert({ parentGuid: PlacesUtils.bookmarks.toolbarGuid, url: "https://toolbar.example/", title: "qa" });
+     return true;`,
+  );
   await open(m, "about:bookmarks");
   const folders = await content<string[]>(
     m,
@@ -258,13 +266,14 @@ async function checkShortTitles(
   await chrome(
     m,
     `const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
-     await PlacesUtils.history.clear();
      const titles = ["Docs", "A very long title of a page that takes its room", "Another long title of a page read often", "The third long title among the recent links", "The fourth long title among the recent links"];
      await PlacesUtils.history.insertMany(titles.map((title, i) => ({
        url: "https://site" + i + ".example/", title,
        visits: [{ transition: 2 }, { transition: 2 }, { transition: 2 }],
      })));
-     await PlacesUtils.history.recalculateFrecencies?.();
+     // Without a frecency a page is not listed; the page does not wait for it.
+     await Cc["@mozilla.org/places/frecency-recalculator;1"].getService(Ci.nsIObserver)
+       .wrappedJSObject.recalculateSomeFrecencies();
      return true;`,
   );
   await sleep(2000);
@@ -305,13 +314,14 @@ export async function checkSmallFaults(
     });
     try {
       await sleep(3000);
+      // First: the New tab page shows what this profile has visited.
+      if (lang === "en-US") await checkShortTitles(s.m, note);
       await checkCutTexts(s.m, note, lang);
       if (lang === "en-US") {
         await checkContainerPanel(s.m, note);
         await checkAddressColour(s.m, note);
         await checkThemeTwice(s.m, note);
         await checkMemoryLine(s.m, note);
-        await checkShortTitles(s.m, note);
         await checkPages(s.m, note);
       }
     } finally {

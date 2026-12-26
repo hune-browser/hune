@@ -205,12 +205,14 @@
 
 /* The figure comes after the menu is up: its room is there before, so
    nothing moves (#426). */
-:root[hune-theme] #hune-appmenu-memory::after {
+:root[hune-theme] #appMenu-mainView #hune-appmenu-memory.subviewbutton::after {
   content: attr(shortcut);
   min-width: 8ch;
   margin-inline-start: auto;
   text-align: end;
   font: 500 var(--t-sm)/var(--l-xs) var(--font-mono);
+  color: var(--muted);
+  letter-spacing: .02em;
 }
 
 :root[hune-theme] :is(#appMenu-mainView, #hune-appmenu-historyView) .toolbarbutton-text {
