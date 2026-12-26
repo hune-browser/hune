@@ -32,7 +32,6 @@ Deno.test("CA-56: the usual shortcuts are listed", () => {
       "Ctrl+Shift+Delete",
       "F11",
       "Ctrl+Shift+P",
-      "Ctrl+Shift+N",
       "Ctrl+Shift+O",
       "Ctrl+H",
       "Ctrl+F",

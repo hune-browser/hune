@@ -61,6 +61,7 @@ export const ALL_CHECKS = [
   "shift-tab",
   "palette-language",
   "language-shots",
+  "small-faults",
   "settings-spaces",
   "space-colour",
   "mica",

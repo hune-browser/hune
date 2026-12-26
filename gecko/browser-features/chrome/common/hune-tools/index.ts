@@ -298,7 +298,8 @@ export default class HuneTools extends NoraComponentBase {
     // the grid's first row reaches it, ArrowDown goes back.
     headAdd.tabIndex = -1;
     const headTitle = h(doc, "span", "", tr("Extensions"));
-    headTitle.append(" · ", extCount);
+    const extDot = h(doc, "span", "", " · ");
+    headTitle.append(extDot, extCount);
     extHead.append(headTitle, headAdd);
     const grid = h(doc, "div", "hune-tools-grid");
     grid.setAttribute("role", "group");
@@ -660,6 +661,7 @@ export default class HuneTools extends NoraComponentBase {
       } catch (e) {
         console.error("[HuneTools] extensions", e);
       }
+      extDot.hidden = !policies.length;
       extCount.textContent = policies.length
         ? policies.length.toLocaleString(doc.documentElement.lang || "en")
         : "";

@@ -113,6 +113,7 @@
       el("span", "t", isAll ? t("All bookmarks") : titleOf(node)),
       el("span", "n", String(count)),
     );
+    if (!isAll) row.querySelector(".t").title = titleOf(node);
     const id = isAll ? "all" : node.guid;
     row.classList.toggle("sel", selected === id && !query);
     const go = () => {

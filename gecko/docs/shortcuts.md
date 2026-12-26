@@ -48,7 +48,6 @@ previews (`browser.ctrlTab.sortByRecentlyUsed`). A page that uses Ctrl+H
 | Ctrl+Shift+Tab | Previous tab, with previews |
 | Ctrl+M | Mute or unmute the tab |
 | Ctrl+N | New window |
-| Ctrl+Shift+N | Reopen the last closed window |
 | Ctrl+Shift+P | New private window |
 | Ctrl+Shift+W | Close the window |
 | Ctrl+Shift+Q | Quit |

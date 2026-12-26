@@ -166,13 +166,18 @@ export default class HuneTheme extends NoraComponentBase {
       // Day and night cross-fade when one turns into the other; the first
       // paint is not animated.
       const doc = document as Document & {
-        startViewTransition?: (update: () => void) => unknown;
+        startViewTransition?: (
+          update: () => void,
+        ) => { ready?: Promise<unknown> } | undefined;
       };
       const reduce = !!win.matchMedia("(prefers-reduced-motion: reduce)")
         ?.matches;
       if (prev && prev !== next && doc.startViewTransition && !reduce) {
         try {
-          doc.startViewTransition(() => root.setAttribute(THEME_ATTR, next));
+          // A change right after another skips the first cross-fade: the
+          // theme is set all the same, and nothing is wrong (#426).
+          doc.startViewTransition(() => root.setAttribute(THEME_ATTR, next))
+            ?.ready?.catch(() => {});
         } catch {
           root.setAttribute(THEME_ATTR, next);
         }

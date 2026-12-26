@@ -40,10 +40,6 @@ globalThis.HuneShortcutList = [
         "New window"
       ],
       [
-        "Ctrl+Shift+N",
-        "Reopen the last closed window"
-      ],
-      [
         "Ctrl+Shift+P",
         "New private window"
       ],

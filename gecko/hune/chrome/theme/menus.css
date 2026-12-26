@@ -61,6 +61,11 @@
   color: var(--hune-muted) !important;
 }
 
+/* By day the sunset of the links is 2.96:1 on the list: a deeper one (#426). */
+:root[hune-theme="day"] .urlbarView-row:not([selected]) .urlbarView-url {
+  color: #A8501F;
+}
+
 :root[hune-theme] .urlbarView-row:hover:not([selected]) > .urlbarView-row-inner {
   background-color: var(--hune-hover) !important;
   border-radius: var(--r-sm) !important;
@@ -198,8 +203,16 @@
   letter-spacing: .02em;
 }
 
-#hune-appmenu-memory[shortcut]::after {
-  font-size: var(--t-sm);
+/* The figure comes after the menu is up: its room is there before, so
+   nothing moves (#426). */
+:root[hune-theme] #appMenu-mainView #hune-appmenu-memory.subviewbutton::after {
+  content: attr(shortcut);
+  min-width: 8ch;
+  margin-inline-start: auto;
+  text-align: end;
+  font: 500 var(--t-sm)/var(--l-xs) var(--font-mono);
+  color: var(--muted);
+  letter-spacing: .02em;
 }
 
 :root[hune-theme] :is(#appMenu-mainView, #hune-appmenu-historyView) .toolbarbutton-text {
