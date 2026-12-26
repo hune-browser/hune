@@ -29,9 +29,27 @@ const SLEEP_AFTER_A_MINUTE = {
   }),
 };
 
-/** Types in a field, as the keyboard does; "sent" then empties it by script, as a chat does. */
+/** Classic editors (TinyMCE, CKEditor 4) write in a frame of their own with no address. */
+const EDITOR = (what: string) =>
+  `<!doctype html><title>${what}</title><iframe id="e"${
+    what === "srcdoc" ? ' srcdoc="<body>"' : ""
+  }></iframe><script>
+addEventListener("load", () => setTimeout(() => {
+  const { contentWindow: win, contentDocument: doc } = e;
+  doc.body.contentEditable = true;
+  win.focus();
+  doc.body.focus();
+  doc.execCommand("insertText", false, "a message");
+  document.title = "${what}: " + doc.body.textContent;
+}, 500));
+</script>`;
+
+/** Types in a field, as the keyboard does; "sent" then empties it by script,
+ *  as a chat does, but for the mark an editor leaves in an empty field. */
 const DRAFTS = (what: string) =>
-  what === "frame"
+  what === "blank" || what === "srcdoc"
+    ? EDITOR(what)
+    : what === "frame"
     ? `<!doctype html><title>frame</title><iframe src="/rich"></iframe>`
     : `<!doctype html><title>${what}</title>
 <${what === "form" ? "textarea" : "div contenteditable"} id="f"></${
@@ -44,7 +62,7 @@ const type = () => {
   focus();
   f.focus();
   document.execCommand("insertText", false, "a message");
-  if ("${what}" === "sent") f.textContent = "";
+  if ("${what}" === "sent") f.textContent = "\\ufeff\\u200b";
   tell();
 };
 // Once drawn: a frame takes the focus only then.
@@ -53,9 +71,9 @@ addEventListener("load", () => setTimeout(typed ? tell : type, 500));
 </script>`;
 
 /**
- * A message being written keeps its tab awake (#461). Of four tabs last used
- * five minutes ago, the two with text left in a rich text field, one of them
- * in a frame, stay awake; the one whose text was sent sleeps, and so does the
+ * A message being written keeps its tab awake (#461). Of six tabs last used
+ * five minutes ago, the four with text left in a rich text field, three of
+ * them in a frame, stay awake; the one whose text was sent sleeps, and so does the
  * one with a form field, which has its text again once awake. The same in a
  * folded folder, whose tabs sleep after a delay of its own.
  */
@@ -83,7 +101,8 @@ export async function checkTabSleepDraft(
   );
   const s = await start(bin, { prefs: SLEEP_AFTER_A_MINUTE });
   const { m } = s;
-  const all = ["rich", "frame", "sent", "form"];
+  const written = ["rich", "frame", "blank", "srcdoc"];
+  const all = [...written, "sent", "form"];
   const state = () =>
     m.executeScript(
       `return Object.fromEntries(Object.entries(window.__drafts).map(([name, t]) =>
@@ -105,12 +124,13 @@ export async function checkTabSleepDraft(
     const before = await state();
     d.before = before;
     for (
-      const [name, text] of [["rich", "a message"], ["frame", "a message"], [
-        "sent",
-        "",
-      ]]
+      const [name, text] of [
+        ...written.map((name) => [name, "a message"]),
+        ["sent", ""],
+      ]
     ) {
-      if ((before[name].title.split(":")[1] ?? "").trim() !== text) {
+      const got = before[name].title.split(":")[1] ?? "";
+      if (got.replace(/[\s\u200b\ufeff]/g, " ").trim() !== text) {
         fail(`${name}: the test page did not type its text`, before);
       }
     }
@@ -126,7 +146,7 @@ export async function checkTabSleepDraft(
       100,
     );
     d.after = after;
-    for (const name of ["rich", "frame"]) {
+    for (const name of written) {
       if (after[name].asleep) {
         fail(
           `${name}: a tab with a message being written went to sleep`,

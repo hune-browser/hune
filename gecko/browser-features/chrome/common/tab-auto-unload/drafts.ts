@@ -33,7 +33,15 @@ export function registerDraftActor(): void {
         events: { input: { capture: true, mozSystemGroup: true } },
       },
       allFrames: true,
-      matches: ["http://*/*", "https://*/*", "file:///*"],
+      // The last two: the frame a classic editor (TinyMCE, CKEditor 4) makes
+      // in the page to write in.
+      matches: [
+        "http://*/*",
+        "https://*/*",
+        "file:///*",
+        "about:blank",
+        "about:srcdoc",
+      ],
       safeForUntrustedWebProcess: true,
     });
   } catch (e) {

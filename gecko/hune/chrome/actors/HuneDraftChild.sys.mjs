@@ -5,6 +5,9 @@
 // that of a contenteditable: the sleep timer asks here first (#461). Only
 // yes or no leaves the page.
 
+/** What an editor leaves in an empty field, and the eye does not see. */
+const INVISIBLE = /[\s\u200b-\u200d\u2060\ufeff]/g;
+
 export class HuneDraftChild extends JSWindowActorChild {
   #fields = [];
 
@@ -17,6 +20,6 @@ export class HuneDraftChild extends JSWindowActorChild {
   }
 
   receiveMessage() {
-    return this.#fields.some((f) => f.get()?.isConnected && f.get().textContent.trim() !== "");
+    return this.#fields.some((f) => f.get()?.isConnected && f.get().textContent.replace(INVISIBLE, "") !== "");
   }
 }
