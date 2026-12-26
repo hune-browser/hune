@@ -154,14 +154,24 @@ function visible(el: Element): boolean {
 
 export const LAYOUT_MENU_ID = "hune-layout-menu";
 
+type Target = { closest(selector: string): unknown } | null;
+
+/**
+ * The element an event target stands for: a text node, its parent; the
+ * document or the window, none (they have no `closest`, #467).
+ */
+function elementOf(target: Target): Target {
+  if (!target || typeof target.closest === "function") return target;
+  return (target as { parentElement?: Target }).parentElement ?? null;
+}
+
 /**
  * Whether a right-click on `target` opens the layout menu: the bar itself
  * and its empty space do; the address field, buttons and window controls
  * keep their own menus.
  */
-export function opensLayoutMenu(
-  target: { closest(selector: string): unknown } | null,
-): boolean {
+export function opensLayoutMenu(from: Target): boolean {
+  const target = elementOf(from);
   if (!target) return false;
   if (
     target.closest(
@@ -178,7 +188,9 @@ export const SIDEBAR_BUTTON_ID = "sidebar-button";
 export function sidebarButtonOf<
   T extends { closest(selector: string): unknown },
 >(target: T | null): Element | null {
-  return (target?.closest(`#${SIDEBAR_BUTTON_ID}`) as Element | null) ?? null;
+  return (elementOf(target)?.closest(`#${SIDEBAR_BUTTON_ID}`) as
+    | Element
+    | null) ?? null;
 }
 
 type PopupMenu = Element & {

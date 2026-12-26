@@ -220,6 +220,11 @@ export function afterRetry(
   };
 }
 
+/** What a flaky check found at its first try. */
+export function firstFailures(check: CheckResult): Finding[] {
+  return (check.details?.firstRun as { findings?: Finding[] })?.findings ?? [];
+}
+
 /** The Markdown of a report for the CI job summary: failures, then flakes. */
 export function summaryMarkdown(
   report: ReturnType<typeof mergeReport>,
@@ -260,9 +265,14 @@ export function summaryMarkdown(
       "| --- | --- |",
     );
     for (const c of flaky) {
-      const first = (c.details?.firstRun as { findings?: Finding[] })
-        ?.findings?.[0];
-      out.push(`| \`${c.check}\` | ${first ? cell(first.what) : ""} |`);
+      const first = firstFailures(c)[0];
+      out.push(
+        `| \`${c.check}\` | ${
+          first
+            ? cell([first.what, first.error].filter(Boolean).join(": "))
+            : ""
+        } |`,
+      );
     }
     out.push("");
   }

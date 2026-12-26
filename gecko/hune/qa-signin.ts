@@ -209,6 +209,17 @@ export async function checkSpaceSignin(
     await toSelected();
     return await m.executeScript(script, args) as T;
   };
+  /** Waits, in the content context, for `selector`: a tab has its URL before its page is there. */
+  const ready = (selector: string) =>
+    poll(
+      () =>
+        m.executeScript(
+          `return document.readyState === "complete" && !!document.querySelector(arguments[0]);`,
+          [selector],
+        ),
+      (v) => v === true,
+      20,
+    );
   const title = () => run<string>("return gBrowser.selectedTab.label;");
   /** The window, day and night, in <out>/shots/space-signin-<name>-<theme>.png. */
   const shots = async (name: string) => {
@@ -370,6 +381,8 @@ export async function checkSpaceSignin(
 
     // Sign in from Work.
     await openHere(`${origin}/login`, work.uc);
+    await toSelected();
+    await ready("#p");
     await content(
       `document.getElementById("u").value = "qa-user";
        document.getElementById("p").value = "made-up-secret";
@@ -415,12 +428,14 @@ export async function checkSpaceSignin(
     const framed = `http://localhost:${server.addr.port}/framed`;
     await openHere(framed, work.uc);
     await toSelected();
+    await ready("iframe");
     const frame = await m.send("WebDriver:FindElement", {
       using: "css selector",
       value: "iframe",
     });
     const frameRef = Object.values(frame.value ?? frame)[0];
     await m.send("WebDriver:SwitchToFrame", { element: frameRef });
+    await ready("#p");
     d.framedSent = await m.executeScript(
       `document.getElementById("u").value = "qa-user";
        document.getElementById("p").value = "made-up-secret";

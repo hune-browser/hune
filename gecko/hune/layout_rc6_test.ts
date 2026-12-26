@@ -30,8 +30,10 @@ import { holdsPointer } from "../browser-features/chrome/common/hune-theme/popup
 import {
   askFirstFonts,
   fontsSettled,
+  opensLayoutMenu,
   parseUrlbarWidth,
   placeUrlbar,
+  sidebarButtonOf,
   URLBAR_MAX,
 } from "../browser-features/chrome/common/hune-theme/topbar.ts";
 import {
@@ -644,4 +646,15 @@ Deno.test("topbar: a window asks its bars' faces before it shows (#357)", () => 
     '300 1em "Red Hat Display"',
     '500 1em "JetBrains Mono"',
   ]);
+});
+
+Deno.test("layout menu: a right click on the document or on text does not throw (#467)", () => {
+  // What a Document and a Window are to closest: nothing to call.
+  for (const target of [{ parentElement: null }, {}]) {
+    assertEquals(sidebarButtonOf(target as never), null);
+    assertEquals(opensLayoutMenu(target as never), false);
+  }
+  // A text node answers for the element that holds it.
+  const bar = { closest: (s: string) => s.includes("#nav-bar") ? {} : null };
+  assertEquals(opensLayoutMenu({ parentElement: bar } as never), true);
 });

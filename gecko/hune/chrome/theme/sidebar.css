@@ -260,6 +260,17 @@
   padding-inline: var(--s-2) !important;
 }
 
+/* Firefox's list, and the folder's tile, are wider than Hune's icons-only
+   column: hidden, the column could still be scrolled sideways, and right to
+   left it stayed a few pixels off in a narrow window. Clipped, it cuts the
+   same and cannot scroll. The minimums are those a hidden box had: without
+   them a long list grows past the column (#468). */
+:root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #vertical-tabs {
+  overflow: clip !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+}
+
 /* RC15: the column keeps its edge, which Hune's own pull handles
    (hune-theme/sidebar-drag.ts): pulled out, the full sidebar comes back.
    Hiding the edge in the middle of a drag left Firefox's drag never ended
