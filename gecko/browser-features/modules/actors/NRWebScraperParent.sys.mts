@@ -34,7 +34,7 @@ export class NRWebScraperParent extends JSWindowActorParent {
     const browser = this.browsingContext?.top?.embedderElement;
     if (!browser) return;
 
-    const win = browser.documentGlobal;
+    const { documentGlobal: win } = browser as { documentGlobal?: Window };
     if (!win?.document) return;
 
     const contextMenu = win.document.getElementById("contentAreaContextMenu");
@@ -57,7 +57,7 @@ export class NRWebScraperParent extends JSWindowActorParent {
     const browser = this.browsingContext?.top?.embedderElement;
     if (!browser) return;
 
-    const win = browser.documentGlobal;
+    const { documentGlobal: win } = browser as { documentGlobal?: Window };
     if (!win?.document) return;
 
     const contextMenu = win.document.getElementById("contentAreaContextMenu");
