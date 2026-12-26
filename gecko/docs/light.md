@@ -218,7 +218,8 @@ Window actors (`browser-features/modules/modules/BrowserGlue.sys.mts`):
 | `NRExperimemmt`, `NRPanelSidebar`, `NRTabManager`, `NRSyncManager`, `NRAppConstants`, `NRRestartBrowser`, `NRProfileManager`, `NROSAutomotor`, `NRI18n`, `NRSettings`, `NRPwaManager` | Floorp's hub (`about:hub`) only | the hub, which is no longer packaged (issue #51) | Removed | Registration and sources deleted; Hune's settings page needs none of them |
 | `NRStartPage`, `NRWelcomePage`, `NRSearchEngine` | same | Floorp's new tab and welcome pages, not packaged | Removed from about: pages | Their own `chrome://` pages keep them |
 | `NRAboutPreferences`, `NRContextMenu`, `NRChromeModal` | `about:preferences`, the bookmarks windows, the modal dialog | Firefox's settings, menus, space editing | Kept | Only on their pages |
-| `NRChromeWebStore`, `NRPluginStore` | only on the Chrome Web Store and Floorp's plugin store | | Kept | Nothing on other pages |
+| `NRChromeWebStore` | only on the Chrome Web Store | | Kept | Nothing on other pages |
+| `NRPluginStore` | only on Floorp's plugin store | | Removed (1.0.6) | Broken since Firefox 162; Hune does not use that store |
 | Hune's `HuneGlance`, `HuneZoom` | a frame's first click; a tab's `pageshow` | Glance, zoom at the pointer | Kept | Hune features |
 | Hune's `HuneDraft` (1.0.6) | a frame's first typed character | the sleep timer keeps a tab awake while text typed in a rich text field is still there (#461) | | Session restore brings back form fields, not `contenteditable` |
 
