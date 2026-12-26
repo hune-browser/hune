@@ -14,7 +14,8 @@
 //                   hides ordinary things, damaged files: the last good
 //                   lists stay, untouched, and pages open; one bad list
 //                   does not hold back the others, and one that ended Hune
-//                   twice is left out
+//                   twice is left out; Hune closed while it reads them
+//                   keeps them
 //   blocker-tour    no list is asked for before the welcome tour's blocker
 //                   step was seen, or the tour closed
 //   blocker-ublock  uBlock Origin on (a stand-in with its id, that blocks
@@ -722,6 +723,13 @@ export const checkBlockerLists: Check = async (bin, d, f) => {
     );
     await quit(s);
     is("closing Hune meanwhile counts as a crash", reads(), false);
+    is(
+      "closing Hune meanwhile: the build it forgets",
+      /"hune\.blocker\.build", (\d+)/.exec(
+        Deno.readTextFileSync(path.join(profile, "prefs.js")),
+      )?.[1],
+      String(n),
+    );
     // Lists that ended Hune twice while Gecko read them: not read again
     // until one of them changes.
     const counted = path.join(dir, "reading.json");
@@ -780,6 +788,7 @@ export const checkBlockerLists: Check = async (bin, d, f) => {
     s = await start(bin, { profile, prefs });
     is("damaged files: the state", await settled(s), "on");
     is("damaged files", d.damaged = await visit(s, web), CLEAN);
+
   } finally {
     await quit(s);
     await web.stop();
