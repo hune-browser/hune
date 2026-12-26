@@ -66,7 +66,7 @@ jobs:
       planned: ${{ steps.plan.outputs.planned }}
       build: ${{ steps.package.outputs.build }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           sparse-checkout: gecko
           persist-credentials: false
@@ -139,7 +139,7 @@ jobs:
         working-directory: .
         run: git config --global core.autocrlf false
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           sparse-checkout: gecko
           persist-credentials: false
@@ -209,7 +209,7 @@ jobs:
         shell: bash
         working-directory: gecko
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           sparse-checkout: gecko
           persist-credentials: false
