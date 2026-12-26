@@ -1165,7 +1165,6 @@ globalThis.HuneLocales.ar = {
   "Tab groups without a name open as ordinary tabs.": "تُفتح مجموعات الألسنة التي لا اسم لها كألسنة عادية.",
   "Containers are not kept: their tabs open as ordinary tabs.": "لا تُنقل الحاويات: تُفتح ألسنتها كألسنة عادية.",
   "Workspaces and collections are not kept.": "لا تُنقل مساحات العمل ولا المجموعات.",
-  "Workspaces and tab stacks are not kept.": "لا تُنقل مساحات العمل ولا أكوام الألسنة.",
   "Workspaces are not kept.": "لا تُنقل مساحات العمل.",
   "Nothing to import: no web page was open.": "لا شيء للاستيراد: لم تكن أي صفحة ويب مفتوحة.",
   "The browser encrypts its open tabs: they cannot be read.": "يشفّر المتصفح ألسنته المفتوحة: لا يمكن قراءتها.",

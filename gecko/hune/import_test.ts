@@ -109,6 +109,8 @@ import {
   topFolder,
   uniqueNames,
   unseenArcTabs,
+  vivaldiSpaces,
+  vivaldiWorkspaces,
 } from "./chrome/modules/HuneImportCore.mjs";
 import { MAX_TABS } from "./chrome/modules/HuneFirstRun.sys.mjs";
 import {
@@ -117,6 +119,9 @@ import {
   GROUP,
   OTHER_GROUP,
   Snss,
+  vivaldiPreferences,
+  vivaldiSession,
+  vivaldiSpacesTabs,
 } from "./snss_fixture.ts";
 
 const NOW = Date.UTC(2026, 11, 5, 12);
@@ -2419,6 +2424,7 @@ Deno.test("import: the spaces row replaces Arc's bookmarks and Zen's open tabs",
   assertEquals(skippedForSpaces("arc", ["bookmarks", "spaces"]), "bookmarks");
   assertEquals(skippedForSpaces("firefox", zen), "");
   assertEquals(skippedForSpaces("toString", zen), "");
+  assertEquals(skippedForSpaces("vivaldi", zen), "tabs");
   assertEquals(rowToUntick("zen", zen, "spaces"), "tabs");
   assertEquals(rowToUntick("zen", zen, "tabs"), "spaces");
   assertEquals(rowToUntick("zen", zen, "bookmarks"), "");
@@ -2820,10 +2826,8 @@ Deno.test("import: every browser the importer can list has a capability entry, a
     "cookies",
   ]]);
   // What each browser keeps that Hune does not (#171): Edge's workspaces
-  // and collections, Vivaldi's workspaces and stacks, Opera's workspaces,
-  // Firefox's containers.
+  // and collections, Opera's workspaces, Firefox's containers.
   assert(IMPORT_CAPABILITIES["chromium-edge"].notes.includes("edgeWorkspaces"));
-  assert(IMPORT_CAPABILITIES.vivaldi.notes.includes("vivaldiWorkspaces"));
   assert(IMPORT_CAPABILITIES.opera.notes.includes("operaWorkspaces"));
   assert(IMPORT_CAPABILITIES["opera-gx"].notes.includes("operaWorkspaces"));
   for (const k of ["firefox", "librewolf", "waterfox", "zen"] as const) {
@@ -2869,7 +2873,6 @@ Deno.test("import: the capability note strings are in every language", () => {
     "Tab groups without a name open as ordinary tabs.",
     "Containers are not kept: their tabs open as ordinary tabs.",
     "Workspaces and collections are not kept.",
-    "Workspaces and tab stacks are not kept.",
     "Workspaces are not kept.",
     "Nothing to import: no web page was open.",
     "The browser encrypts its open tabs: they cannot be read.",
@@ -2961,6 +2964,57 @@ Deno.test("CA-01 chromium tabs: two windows, six open tabs, pinned, a collapsed 
   // Closed tab, closed window and pop-up left out.
   for (const gone of ["closed-tab", "closed-window", "popup"]) {
     assert(!got.tabs.some((t) => t.url.includes(gone)), gone);
+  }
+});
+
+const vivaldi = (bytes: Uint8Array) =>
+  chromiumSessionTabs([{ bytes }], MAX_TABS, true);
+
+Deno.test("Vivaldi (#171): its workspaces come in as spaces, their tabs in them, named stacks as folders; no web panel", () => {
+  const got = vivaldi(vivaldiSession());
+  assertEquals(got.status, "ok");
+  const { spaces, tabs } = vivaldiSpaces(
+    vivaldiWorkspaces(vivaldiPreferences()),
+    got.tabs,
+  );
+  assertEquals(spaces, [{ name: "QA Desk" }, { name: "QA Home" }]);
+  assertEquals(tabs, vivaldiSpacesTabs());
+});
+
+Deno.test("Vivaldi (#171): Chromium's tab groups at Vivaldi's command ids; a Chromium file is not read with them", () => {
+  const session = (forVivaldi: boolean) =>
+    new Snss(3, forVivaldi).windowType(1)
+      .tab(1, 1, 0, "https://a.example/").group(1, GROUP)
+      .groupMeta(GROUP, "QA Work").marker().bytes();
+  assertEquals(vivaldi(session(true)).tabs[0].folder, "QA Work");
+  assertEquals(ok(session(false)).tabs[0].folder, "QA Work");
+  assertEquals(vivaldi(session(false)).tabs[0].folder, "");
+});
+
+Deno.test("Vivaldi (#171): more than six workspaces, a deleted one, data that cannot be read: no tab is lost", () => {
+  const names = ["A", "B", "C", "D", "E", "F", "G"];
+  const id = (i: number) => 1700000000001 + i;
+  const s = new Snss(3, true).windowType(1)
+    .tab(1, 1, 0, "https://seventh.example/").pinned(1)
+    .vivaldiTab(1, { workspaceId: id(6) })
+    .tab(1, 2, 1, "https://deleted.example/")
+    .vivaldiTab(2, { workspaceId: 5 })
+    .tab(1, 3, 2, "https://broken.example/")
+    .raw(21, new Uint8Array(3))
+    .marker().bytes();
+  const { spaces, tabs } = vivaldiSpaces(
+    vivaldiWorkspaces(vivaldiPreferences(names)),
+    vivaldi(s).tabs,
+  );
+  assertEquals(spaces.map((x) => x.name), names.slice(0, 6));
+  type Placed = { space: string; folder: string; pinned: boolean };
+  assertEquals(tabs.map((x: Placed) => [x.space, x.folder, x.pinned]), [
+    ["A", "G", false],
+    ["", "", false],
+    ["", "", false],
+  ]);
+  for (const none of [null, {}, { vivaldi: { workspaces: { list: [{}] } } }]) {
+    assertEquals(vivaldiWorkspaces(none), []);
   }
 });
 
@@ -3172,14 +3226,14 @@ Deno.test("CA-04 chromium tabs: an encrypted session says so, an unreadable one 
     src.indexOf("async function chromiumTabs("),
     src.indexOf("async function runChromium("),
   );
-  assert(body.includes('report("tabs", true, outcome.count)'));
+  assert(body.includes("report(row, true, outcome.count)"));
   assert(
     body.includes(
       't("The browser encrypts its open tabs: they cannot be read.")',
     ),
   );
   assert(body.includes('t("Nothing to import: no web page was open.")'));
-  assert(!/report\("tabs", true, 0\)/.test(body));
+  assert(!/report\(row, true, 0\)/.test(body));
 });
 
 // CA-05 (copies removed, nothing logged) is a behaviour of the page's file

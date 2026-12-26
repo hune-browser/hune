@@ -86,7 +86,6 @@
     if (c.notes.includes("unnamedGroups") && tabs) parts.push(t("Tab groups without a name open as ordinary tabs."));
     if (c.notes.includes("containers") && tabs) parts.push(t("Containers are not kept: their tabs open as ordinary tabs."));
     if (c.notes.includes("edgeWorkspaces")) parts.push(t("Workspaces and collections are not kept."));
-    if (c.notes.includes("vivaldiWorkspaces")) parts.push(t("Workspaces and tab stacks are not kept."));
     if (c.notes.includes("operaWorkspaces")) parts.push(t("Workspaces are not kept."));
     return parts.join(" ");
   }
@@ -325,6 +324,7 @@
   // chromiumSessionTabs), read from copies of its session files in a
   // temporary folder removed after; no address or title is logged.
   async function chromiumSessionRead(key, profileId) {
+    const vivaldi = key === "vivaldi";
     const files = await chromiumSessionFiles(key, profileId);
     // A file past SNSS_MAX_BYTES is not even copied.
     const clear = [];
@@ -352,8 +352,19 @@
         }
         read.push({ bytes });
       }
-      return core.chromiumSessionTabs(read, MAX_TABS);
+      return core.chromiumSessionTabs(read, MAX_TABS, vivaldi);
     });
+  }
+
+  // Vivaldi's workspaces (core.vivaldiWorkspaces); none for another browser.
+  async function vivaldiWorkspacesOf(key, profileId) {
+    if (key !== "vivaldi") return [];
+    try {
+      const dir = await chromiumProfileDir(key, profileId);
+      return core.vivaldiWorkspaces(await IOUtils.readJSON(PathUtils.join(dir, "Preferences")));
+    } catch (_) {
+      return [];
+    }
   }
 
   // Opera's bookmarks the migrator does not read (core.operaBookmarks), from
@@ -494,7 +505,10 @@
           if (sidebar && await arcHasSpaces(p?.id)) kinds.push("spaces");
           // Offered when a session file is there, encrypted or not: the row
           // then says what came in, or why nothing could.
-          if ((await chromiumSessionFiles(key, p?.id)).length) kinds.push("tabs");
+          if ((await chromiumSessionFiles(key, p?.id)).length) {
+            kinds.push("tabs");
+            if ((await vivaldiWorkspacesOf(key, p?.id)).length) kinds.push("spaces");
+          }
           // No date for a browser whose folder is unknown: it stays shown.
           const dated = await chromiumUsed(key, p?.id);
           const used = dated === null && !sidebar
@@ -1604,28 +1618,40 @@
   // The tabs that were open in a Chromium browser, as sleeping tabs: pinned
   // ones pinned, those of a named tab group in a collapsed folder of that
   // name. An encrypted or unreadable session says so on its row, and a
-  // session with no web page open says there was nothing to import.
-  async function chromiumTabs(source, profile, win, report) {
-    report("tabs", null);
+  // session with no web page open says there was nothing to import. On
+  // Vivaldi's "Spaces and pinned tabs" row (`row`), its workspaces come in as
+  // spaces, their tabs in them.
+  async function chromiumTabs(source, profile, win, report, row = "tabs") {
+    report(row, null);
     let outcome;
     try {
       const { status, tabs } = await chromiumSessionRead(source.key, profile.id);
-      const opened = tabs.length ? (win?.gBrowser ? firstRun.openTabs(win, tabs) : firstRun.addTabs(tabs)) : 0;
+      let opened = 0;
+      if (row === "spaces" && status === "ok") {
+        const found = core.vivaldiSpaces(await vivaldiWorkspacesOf(source.key, profile.id), tabs);
+        firstRun.setupSpaces(found.spaces, found.tabs, { append: true });
+        opened = tabs.length;
+      } else if (tabs.length) {
+        opened = win?.gBrowser ? firstRun.openTabs(win, tabs) : firstRun.addTabs(tabs);
+      }
       outcome = core.chromiumTabsOutcome(status, tabs.length, opened);
     } catch (e) {
       console.error("[HuneImport] tabs", e?.name ?? "error");
       outcome = { row: "failed" };
     }
-    if (outcome.row === "done") report("tabs", true, outcome.count);
-    else if (outcome.row === "nothing") report("tabs", "skipped", t("Nothing to import: no web page was open."));
-    else if (outcome.row === "encrypted") report("tabs", false, t("The browser encrypts its open tabs: they cannot be read."));
-    else if (outcome.row === "unreadable") report("tabs", false, t("Could not be read. Close the browser and try again."));
-    else report("tabs", false, t("Something went wrong."));
+    if (outcome.row === "done") report(row, true, outcome.count);
+    else if (outcome.row === "nothing") report(row, "skipped", t("Nothing to import: no web page was open."));
+    else if (outcome.row === "encrypted") report(row, false, t("The browser encrypts its open tabs: they cannot be read."));
+    else if (outcome.row === "unreadable") report(row, false, t("Could not be read. Close the browser and try again."));
+    else report(row, false, t("Something went wrong."));
   }
 
   async function runChromium(source, profile, kinds, win, report, options = {}) {
-    await chromiumMigrate(source, profile, kinds, report, options);
-    if (kinds.includes("tabs")) await chromiumTabs(source, profile, win, report);
+    // Arc's spaces are its sidebar (chromiumMigrate); Vivaldi's, its session.
+    const spaces = source.key === "vivaldi" && kinds.includes("spaces");
+    await chromiumMigrate(source, profile, spaces ? kinds.filter((k) => k !== "spaces") : kinds, report, options);
+    if (spaces) await chromiumTabs(source, profile, win, report, "spaces");
+    else if (kinds.includes("tabs")) await chromiumTabs(source, profile, win, report);
   }
 
   async function chromiumMigrate(source, profile, kinds, report, options = {}) {

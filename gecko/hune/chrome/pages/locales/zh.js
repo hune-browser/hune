@@ -1152,7 +1152,6 @@ globalThis.HuneLocales.zh = {
   "Tab groups without a name open as ordinary tabs.": "没有名称的标签页组会作为普通标签页打开。",
   "Containers are not kept: their tabs open as ordinary tabs.": "容器不会保留：其中的标签页会作为普通标签页打开。",
   "Workspaces and collections are not kept.": "工作区和集锦不会保留。",
-  "Workspaces and tab stacks are not kept.": "工作区和标签页堆叠不会保留。",
   "Workspaces are not kept.": "工作区不会保留。",
   "Nothing to import: no web page was open.": "没有可导入的内容：当时没有打开任何网页。",
   "The browser encrypts its open tabs: they cannot be read.": "该浏览器加密了其打开的标签页：无法读取。",

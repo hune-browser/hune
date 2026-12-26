@@ -1154,7 +1154,6 @@ globalThis.HuneLocales.ko = {
   "Tab groups without a name open as ordinary tabs.": "이름이 없는 탭 그룹은 일반 탭으로 열립니다.",
   "Containers are not kept: their tabs open as ordinary tabs.": "컨테이너는 유지되지 않습니다. 해당 탭은 일반 탭으로 열립니다.",
   "Workspaces and collections are not kept.": "작업 공간과 컬렉션은 유지되지 않습니다.",
-  "Workspaces and tab stacks are not kept.": "작업 공간과 탭 스택은 유지되지 않습니다.",
   "Workspaces are not kept.": "작업 공간은 유지되지 않습니다.",
   "Nothing to import: no web page was open.": "가져올 항목이 없습니다. 열려 있던 웹 페이지가 없습니다.",
   "The browser encrypts its open tabs: they cannot be read.": "브라우저가 열린 탭을 암호화하므로 읽을 수 없습니다.",

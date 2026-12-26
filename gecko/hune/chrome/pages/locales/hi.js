@@ -1160,7 +1160,6 @@ globalThis.HuneLocales.hi = {
   "Tab groups without a name open as ordinary tabs.": "बिना नाम वाले टैब समूह सामान्य टैब की तरह खुलते हैं।",
   "Containers are not kept: their tabs open as ordinary tabs.": "कंटेनर नहीं रखे जाते: उनके टैब सामान्य टैब की तरह खुलते हैं।",
   "Workspaces and collections are not kept.": "वर्कस्पेस और संग्रह नहीं रखे जाते।",
-  "Workspaces and tab stacks are not kept.": "वर्कस्पेस और टैब स्टैक नहीं रखे जाते।",
   "Workspaces are not kept.": "वर्कस्पेस नहीं रखे जाते।",
   "Nothing to import: no web page was open.": "आयात करने के लिए कुछ नहीं: कोई वेब पेज खुला नहीं था।",
   "The browser encrypts its open tabs: they cannot be read.": "ब्राउज़र अपने खुले टैब एन्क्रिप्ट करता है: उन्हें पढ़ा नहीं जा सकता।",
