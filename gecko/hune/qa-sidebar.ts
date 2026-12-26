@@ -410,14 +410,18 @@ export async function checkIconsOnly(
     );
     d.geometry = geo;
     // #468: a column that can scroll sideways is left scrolled in right to left.
-    const column = await chrome<{ scroll: number; client: number }>(
+    const scrolled = await chrome<number>(
       m,
       `const v = document.getElementById("vertical-tabs");
-       return { scroll: v.scrollWidth, client: v.clientWidth };`,
+       const rtl = getComputedStyle(v).direction === "rtl";
+       v.scrollLeft = rtl ? -100 : 100;
+       const got = v.scrollLeft;
+       v.scrollLeft = 0;
+       return got;`,
     );
-    d.column = column;
-    if (column.scroll > column.client) {
-      fail("the tab list is wider than its column", column, "visible bug");
+    d.scrolled = scrolled;
+    if (scrolled) {
+      fail("the tab list can be scrolled sideways", scrolled, "visible bug");
     }
     if (!geo.checked) {
       fail(

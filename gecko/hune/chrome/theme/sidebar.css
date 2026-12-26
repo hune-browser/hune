@@ -260,12 +260,12 @@
   padding-inline: var(--s-2) !important;
 }
 
-/* Firefox sizes the list for its own collapsed column, wider than Hune's:
-   the column then scrolls sideways, and right to left it stayed a few pixels
-   scrolled until something set it back (#468). */
-:root[hune-theme] #tabbrowser-tabs[orient="vertical"]:not([expanded]) {
-  min-width: 0 !important;
-  max-width: 100% !important;
+/* Firefox's list, and the folder's tile, are wider than Hune's icons-only
+   column: hidden, the column could still be scrolled sideways, and right to
+   left it stayed a few pixels off in a narrow window. Clipped, it cuts the
+   same and cannot scroll (#468). */
+:root[hune-theme]:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) #vertical-tabs {
+  overflow: clip !important;
 }
 
 /* RC15: the column keeps its edge, which Hune's own pull handles
