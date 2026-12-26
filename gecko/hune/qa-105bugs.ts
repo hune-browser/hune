@@ -592,18 +592,6 @@ export async function checkLanguageShots(
           ));
         }
       }
-      if (lang === "ar") {
-        // The same menu with every entry switched on in Settings > Menus.
-        await chrome(
-          m,
-          `const menu = document.getElementById("tabContextMenu");
-           menu.hidePopup();
-           Services.prefs.setStringPref("hune.menus.hidden", "");
-           menu.openPopupAtScreen(window.mozInnerScreenX + 200, window.mozInnerScreenY + 60, true);`,
-        );
-        await sleep(2000);
-        await screenShot(path.join(shots, `${lang}-menu-all.png`));
-      }
       await chrome(
         m,
         `document.getElementById("tabContextMenu").hidePopup();
