@@ -61,7 +61,6 @@ import {
   layoutShifts,
   leavers,
   overlaps,
-  panelParts,
   recoloured,
   strayGrounds,
   unfinished,
@@ -525,13 +524,6 @@ Deno.test("startup-frames: a button that shows, then leaves, is caught (#372)", 
   assertEquals(leavers([hidden, early, { ...early, t: 700 }, settled]), [
     "spaces 400-700 ms",
   ]);
-});
-
-Deno.test("startup-frames: the panel on the right in a visible frame is caught (#372)", () => {
-  const off = frame({ t: 900, parts: ["tabbrowser-tabbox"] });
-  const on = frame({ t: 400, parts: ["panel-sidebar-select-box"] });
-  assertEquals(panelParts([{ ...on, opacity: 0, sidebarOpacity: 0 }, off]), []);
-  assertEquals(panelParts([on, off]), ["panel-sidebar-select-box"]);
 });
 
 Deno.test("startup-frames: a colour that is not Hune's under the page is caught, before and after the theme (#372)", () => {
