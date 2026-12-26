@@ -33,7 +33,14 @@ wins.
   requests to other sites. Their boxes are hidden when a list names them.
 - Rules that need a stand-in script (`redirect=`), a script put in the page
   (the other `+js()` rules: some walls stay), or a selector CSS does not have (`:has-text()`, `:upward()`...)
-  are left out, not half applied. Pop-up windows are not blocked by the
+  are left out, not half applied. Of the rules that change a style (`:style()`),
+  only one kind is applied: `margin-top` or `padding-top`, from 0 to 99 pixels,
+  on a site the rule names (`roomRule`). Some pages leave room for an ad above
+  themselves: 300 px on ouest-france.fr. When a list lets a script through only
+  to put its stand-in there (`redirect=` with `important`), that exception is
+  left out with the rule: else the French list would let through ad scripts
+  that EasyList blocks (Outbrain's and Amazon's on commentcamarche.net, Amazon's
+  on maxisciences.com). Pop-up windows are not blocked by the
   lists (Firefox's own pop-up blocker is on).
 
 This is why uBlock Origin stays offered in the welcome tour.
@@ -160,6 +167,7 @@ it is.
 | EasyList, EasyPrivacy | `easylist.to` | 4 days | GPL-3.0-or-later or CC BY-SA 3.0-or-later |
 | uBlock filters, Privacy, Badware risks | `ublockorigin.github.io` | 4 days | GPL-3.0 |
 | uBlock Unbreak, Quick fixes | `ublockorigin.github.io` | 1 day | GPL-3.0 |
+| AdGuard French (holds Liste FR), for who reads French | `filters.adtidy.org` | 5 days | GPL-3.0 (Liste FR alone: CC BY-SA 3.0) |
 
 Each user's browser downloads them from their authors, as uBlock Origin
 does; Hune ships and hosts none. The hosts see an IP address, a time, the
@@ -168,6 +176,29 @@ referrer, nothing about the sites visited (`docs/connections.md`). Hune does
 not send back the version mark a server gives with a list (its "ETag"), which
 could tell one browser from another: a list that is due is downloaded whole,
 about 2 MB in all. A redirect is refused, so no other host is reached.
+
+**The list of a language** (`lang` in `LISTS`, #478). The seven lists for
+everyone are made for sites in English: on French sites the ads go but their
+boxes stay, empty. The French list names them. It is used when Hune is in
+French, or when French is among the languages websites are asked for
+(Settings > Language), whatever the interface: who asks sites for French
+reads French sites. With neither, its host is never reached.
+
+- It comes and goes with the language, without a restart. The other lists go
+  on meanwhile, and are not downloaded again. Gone, its copy is deleted.
+- If it does not come, or fails its trial, the others are used without it.
+- What it adds to what the hosts see: `filters.adtidy.org` (AdGuard) gets the
+  same as the others, and the file asked for says that French is read, which
+  `Accept-Language` already says unless French was taken out of it. As with any
+  blocker, a site can find out which boxes are hidden, so which lists are used.
+- Measured on 26 December 2026, with it against without: 0.21 MB more to
+  download, 132,608 blocking rules against 121,279, 0.22 s against 0.19 to read
+  the rules at launch, 6.3 MB against 5.7 for them in memory.
+- It also hides more than ads: on commentcamarche.net the right column of the
+  articles, on ouest-france.fr some blocks of its partners and of local news.
+  uBlock Origin, which adds the same list in French, hides them too.
+
+No other language has one yet: their lists were not measured.
 
 **The first download** waits until the welcome tour's step about the blocker
 was seen, or the tour closed. After an update from a version without the
@@ -210,6 +241,8 @@ still:
 
 - **stop any request to another site and hide any part of a page**, on the
   sites a rule names, or everywhere for what the trial does not hold;
+- **move a part of a page** by 0 to 99 pixels from the top, on a site the rule
+  names;
 - **stop scripts written in the page of a site the rule names**, its security
   code included. They cannot add or change code: a script is emptied or ends,
   nothing else. Such a rule must name a site (`shop.example`, `shop.*`);

@@ -34,16 +34,19 @@ let count = 0;
  * Starts Hune's blocker. `net` gives each list by its file name; without a
  * text the host does not answer. Reading a rule on crash.example ends Hune
  * (on crash-in-use.example: only once the lists are put to use): nothing it
- * had begun goes on.
+ * had begun goes on. `locale`: the language of the interface.
  */
 export async function launch(
   { files, prefs }: ReturnType<typeof newProfile>,
   net: Record<string, string>,
+  locale = "en-US",
 ) {
   const defaults = new Map<string, any>();
   const observers = new Map<string, () => void>();
   /** Holds back the engine's answers, by the pref that names its lists. */
   const gates = new Map<string, Promise<void>>();
+  const languages = { appLocaleAsBCP47: locale, acceptLanguages: "en-US, en" };
+  const asked: string[] = [];
   let dead = false;
   let closing = false;
   let check = () => {};
@@ -150,7 +153,13 @@ export async function launch(
         addObserver: (name: string, run: () => void) =>
           observers.set(name, run),
       },
-      obs: { addObserver() {}, removeObserver() {}, notifyObservers() {} },
+      locale: languages,
+      obs: {
+        addObserver: (run: () => void, topic: string) =>
+          observers.set(topic, run),
+        removeObserver() {},
+        notifyObservers() {},
+      },
       ppmm: { sharedData: { set() {}, flush() {} } },
       tm: { idleDispatchToMainThread: (run: () => void) => run() },
     },
@@ -167,7 +176,8 @@ export async function launch(
       inside: any = {
         IOUtils: io,
         fetch: (url: string) => {
-          const answer = net[url.split("/").at(-1)!];
+          asked.push(url.split("/").at(-1)!);
+          const answer = net[asked.at(-1)!];
           return Promise.resolve(
             new Response(answer ?? "", { status: answer ? 200 : 503 }),
           );
@@ -216,6 +226,19 @@ export async function launch(
     /** The rules Gecko blocks with now. */
     rules: () => files.get(defaults.get(USED)) ?? "",
     trying: () => !!defaults.get(TRIED),
+    /** The lists asked for, by file name. */
+    asked,
+    /** Another language for the interface, or for pages: the next check. */
+    speak(change: Partial<typeof languages>) {
+      listen();
+      Object.assign(languages, change);
+      observers.get(
+        change.acceptLanguages
+          ? "intl.accept_languages"
+          : "intl:app-locales-changed",
+      )!();
+      return told;
+    },
     gates,
     /** Hune is being closed. */
     close: () => void (closing = true),

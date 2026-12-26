@@ -23,6 +23,7 @@ import {
   OWN,
   patternReach,
   readText,
+  roomRule,
   rulesOf,
   safeSelector,
   scriptArguments,
@@ -74,6 +75,28 @@ Deno.test("network rules: left out when only half of them would apply", () => {
       "||ads.example^$something-new",
     ]
   ) assertEquals(networkRule(rule), null, rule);
+});
+
+Deno.test("an exception made for a stand-in script goes with it", () => {
+  const { network } = compile([
+    "||ads.example^\n",
+    [
+      "@@||ads.example/a.js$domain=one.example",
+      "||ads.example/a.js$script,redirect=noop.js,important,domain=one.example",
+      "@@||ads.example/b.gif",
+      "||ads.example/b.gif$redirect=noop.txt,important,image",
+      // Not the same sites, not `important`: the exception counts.
+      "@@||ads.example/a.js$domain=two.example",
+      "@@||ads.example/c.js$domain=one.example",
+      "||ads.example/c.js$script,redirect=noop.js,domain=one.example",
+      "",
+    ].join("\n"),
+  ]);
+  assertEquals(network.split("\n").filter((r) => r.includes("ads.example")), [
+    "||ads.example^",
+    "@@||ads.example/a.js$domain=two.example",
+    "@@||ads.example/c.js$domain=one.example",
+  ]);
 });
 
 Deno.test("a rule that would block nearly everything is refused", () => {
@@ -510,6 +533,47 @@ Deno.test("an answer is read up to a limit, not to its end", async () => {
   assertEquals(await text(2500, Infinity), ["too large", 3]);
 });
 
+Deno.test("the room above a page: two styles in pixels, on a named site only", () => {
+  for (
+    const [rule, want] of [
+      [".main:style(margin-top: 10px!important;)", ["margin-top", "10px"]],
+      ["#a > .b:style(padding-top:0 !important)", ["padding-top", "0"]],
+      [".a:style(margin-top: 0px)", ["margin-top", "0px"]],
+    ] as const
+  ) {
+    assertEquals(roomRule(rule), [rule.split(":style")[0], want.join(":")]);
+  }
+  for (
+    const rule of [
+      ".a:style(margin-top: -10px !important)",
+      ".a:style(margin-top: 100px !important)",
+      ".a:style(margin-top: 10vh !important)",
+      ".a:style(margin-top: calc(1px))",
+      ".a:style(margin-top: 10px; position: fixed)",
+      ".a:style(margin-top: 10px} * {color: red)",
+      ".a:style(margin: 10px)",
+      ".a:style(height: 0px)",
+      ".a:style(background: url(https://ads.example/))",
+      ".a{}.b:style(margin-top: 10px)",
+      ".a:has-text(x):style(margin-top: 10px)",
+      "body:style(margin-top: 0px)",
+      ".a",
+    ]
+  ) assertEquals(roomRule(rule), null, rule);
+  const h = hider(
+    "site.example##.a:style(margin-top: 10px !important;)\n" +
+      "site.example##.b\n" +
+      "sub.site.example#@#.a:style(margin-top: 10px !important;)\n" +
+      "##.c:style(margin-top: 10px !important;)",
+  );
+  assertEquals(
+    sheetOf(h.forHost("site.example", "example").selectors),
+    ".a{margin-top:10px!important}\n.b{display:none!important}",
+  );
+  assertEquals(h.forHost("sub.site.example", "example").selectors, [".b"]);
+  assertEquals(h.forToken(".c"), []);
+});
+
 Deno.test("the sheet keeps one rule per selector: a bad one drops alone", () => {
   assertEquals(
     sheetOf([".a", ".b:unknown()"]),
@@ -519,9 +583,12 @@ Deno.test("the sheet keeps one rule per selector: a bad one drops alone", () => 
 
 Deno.test("the lists come over https, from their authors", () => {
   for (const { url } of LISTS) {
-    assert(/^https:\/\/(easylist\.to|ublockorigin\.github\.io)\//.test(url));
+    assert(
+      /^https:\/\/(easylist\.to|ublockorigin\.github\.io|filters\.adtidy\.org)\//
+        .test(url),
+    );
   }
-  assertEquals(new Set(LISTS.map((l: { id: string }) => l.id)).size, 7);
+  assertEquals(new Set(LISTS.map((l: { id: string }) => l.id)).size, 8);
 });
 
 // ------------------------------------------------------ over several starts
@@ -693,4 +760,113 @@ Deno.test("closed while it reads its rules, Hune keeps them", async () => {
   await after.next();
   assertEquals(after.state(), "on");
   assert(after.rules().includes("||ads0.example^"));
+});
+
+const FRENCH = "16.txt";
+const FRENCH_COPY = "profile/hune-blocker/adguard-french.txt.lz4";
+
+Deno.test("a language's list: read in that language only, gone with it", async () => {
+  const profile = newProfile();
+  const lists = net({ [FRENCH]: list("||pub.example^") });
+  const hune = await launch(profile, lists);
+  assertEquals(await hune.next(), 6 * HOUR);
+  assert(!hune.asked.includes(FRENCH), "asked for in English");
+  assert(!hune.rules().includes("||pub.example^"));
+  const comes = async (change: Parameters<typeof hune.speak>[0]) => {
+    hune.asked.length = 0;
+    assertEquals(await hune.speak(change), 6 * HOUR);
+    // It alone is downloaded: the others are not due.
+    assertEquals(hune.asked, [FRENCH]);
+    assert(hune.rules().includes("||pub.example^"));
+    assert(hune.rules().includes("||ads0.example^"));
+    assert(profile.files.has(FRENCH_COPY));
+  };
+  const goes = async (change: Parameters<typeof hune.speak>[0]) => {
+    hune.asked.length = 0;
+    assertEquals(await hune.speak(change), 6 * HOUR);
+    assertEquals(hune.asked, []);
+    assert(!hune.rules().includes("||pub.example^"));
+    assert(hune.rules().includes("||ads0.example^"));
+    assert(!profile.files.has(FRENCH_COPY));
+    assertEquals(hune.state(), "on");
+  };
+  /** A change that brings no list and takes none: no new build. */
+  const same = async (change: Parameters<typeof hune.speak>[0]) => {
+    const rules = hune.rules();
+    assertEquals(await hune.speak(change), 6 * HOUR);
+    assertEquals(hune.rules(), rules);
+  };
+  await comes({ appLocaleAsBCP47: "fr" });
+  await goes({ appLocaleAsBCP47: "en-US" });
+  await comes({ acceptLanguages: "en-US, fr-CA" });
+  await same({ appLocaleAsBCP47: "de" });
+  await goes({ acceptLanguages: "en-US, en" });
+  await same({ appLocaleAsBCP47: "ar" });
+});
+
+Deno.test("a language changed during a check: its list comes after it", async () => {
+  const profile = newProfile();
+  const lists = net({ [FRENCH]: list("||pub.example^") });
+  const hune = await launch(profile, lists);
+  const { promise, resolve } = Promise.withResolvers<void>();
+  hune.gates.set(TRIED, promise);
+  while (!hune.trying()) await new Promise((r) => setTimeout(r, 5));
+  hune.speak({ appLocaleAsBCP47: "fr" });
+  resolve();
+  await hune.next();
+  while (!hune.rules().includes("||pub.example^")) {
+    await new Promise((r) => setTimeout(r, 5));
+  }
+});
+
+Deno.test("a language's list that fails holds back no other", async () => {
+  for (const known of [true, false]) {
+    for (
+      const [bad, wait] of [
+        ["", 10 * MINUTE],
+        ["<!doctype html>" + "<p>wifi login</p>".repeat(99), 10 * MINUTE],
+        [list("||jquery.com^"), 6 * HOUR],
+        [list("##.gecko-throws"), 6 * HOUR],
+      ] as const
+    ) {
+      const profile = newProfile();
+      if (known) {
+        // The lists a Hune without this one left.
+        await (await launch(profile, net())).next();
+        due(profile);
+      }
+      const hune = await launch(
+        profile,
+        net({ [EASY]: list("||new-easy.example^"), [FRENCH]: bad }),
+        "fr",
+      );
+      assertEquals(await hune.next(), wait);
+      assertEquals(hune.state(), "on");
+      assert(hune.rules().includes("||new-easy.example^"));
+      assert(hune.rules().includes("||ads6.example^"));
+      assert(!hune.rules().includes("||jquery.com^"));
+      assert(!profile.files.has(FRENCH_COPY));
+    }
+  }
+});
+
+Deno.test("an update from a Hune without a language's list: the others go on", async () => {
+  const profile = newProfile();
+  await (await launch(profile, net())).next();
+  const hune = await launch(
+    profile,
+    net({ [FRENCH]: list("||pub.example^") }),
+    "fr",
+  );
+  const { promise, resolve } = Promise.withResolvers<void>();
+  hune.gates.set(TRIED, promise);
+  while (!hune.trying()) await new Promise((r) => setTimeout(r, 5));
+  assertEquals(hune.state(), "on");
+  assert(hune.rules().includes("||ads0.example^"));
+  assert(!hune.rules().includes("||pub.example^"));
+  assertEquals(hune.asked, [FRENCH]);
+  resolve();
+  await hune.next();
+  assert(hune.rules().includes("||pub.example^"));
+  assert(hune.rules().includes("||ads0.example^"));
 });

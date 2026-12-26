@@ -15,7 +15,7 @@
 //                   lists stay, untouched, and pages open; one bad list
 //                   does not hold back the others, and one that ended Hune
 //                   twice is left out; Hune closed while it reads them
-//                   keeps them
+//                   keeps them; a language's list comes and goes with it
 //   blocker-tour    no list is asked for before the welcome tour's blocker
 //                   step was seen, or the tour closed
 //   blocker-ublock  uBlock Origin on (a stand-in with its id, that blocks
@@ -789,6 +789,63 @@ export const checkBlockerLists: Check = async (bin, d, f) => {
     is("damaged files: the state", await settled(s), "on");
     is("damaged files", d.damaged = await visit(s, web), CLEAN);
 
+    // A list for who reads French.
+    let asked = 0;
+    web.state.second = () => {
+      asked++;
+      return new Response(
+        SECOND(
+          "||partner.example^*/player\n" +
+            "site.example###text:style(margin-top: 42px !important;)\n",
+        ),
+      );
+    };
+    const url = `http://127.0.0.1:${web.port}`;
+    await chrome(
+      s,
+      `Services.prefs.setStringPref("hune.blocker.sources", arguments[0]); return ${BLOCKER}.update();`,
+      [`${url}/list.txt|${url}/second.txt fr`],
+    );
+    is("a list for French, in English", d.english = await visit(s, web), CLEAN);
+    is("a list for French, asked for in English", asked, 0);
+    const FRENCH = {
+      shown: CLEAN.shown.filter((id) => id !== "player"),
+      out: CLEAN.out.filter((h) => !h.endsWith("/player")),
+    };
+    const margin = async () => {
+      await s.m.setContext("content");
+      return await s.m.executeScript(
+        `return getComputedStyle(document.getElementById("text")).marginTop;`,
+      );
+    };
+    const locale = (l: string) =>
+      `Services.locale.requestedLocales = ["${l}"];`;
+    const pages = (l: string) =>
+      `Services.prefs.setStringPref("intl.accept_languages", "${l}");`;
+    for (
+      const [what, act, want] of [
+        ["Hune in French", locale("fr"), FRENCH],
+        ["Hune back in English", locale("en-US"), CLEAN],
+        ["pages in French too", pages("en-US, fr-CA"), FRENCH],
+        ["pages in English only", pages("en-US, en"), CLEAN],
+      ] as const
+    ) {
+      const before = await buildOf(s);
+      await chrome(s, act);
+      await poll(() => buildOf(s), (v) => v !== before, 20);
+      is(`${what}: the state`, await settled(s), "on");
+      is(what, await visit(s, web), want);
+      is(
+        `${what}: the room left above`,
+        await margin(),
+        want === FRENCH ? "42px" : "16px",
+      );
+      is(
+        `${what}: the copy kept`,
+        [...Deno.readDirSync(dir)].some((e) => e.name.startsWith("source-1")),
+        want === FRENCH,
+      );
+    }
   } finally {
     await quit(s);
     await web.stop();

@@ -8,7 +8,7 @@
 // blocker. Run by HuneBlocker.worker.mjs, tested by hune/blocker_test.ts.
 
 /** Raised when the files' format changes: the lists are compiled again. */
-export const FORMAT = 7;
+export const FORMAT = 8;
 
 const UBO = "https://ublockorigin.github.io/uAssets/filters/";
 const DAY = 24 * 60 * 60 * 1000;
@@ -16,8 +16,9 @@ const DAY = 24 * 60 * 60 * 1000;
 /**
  * The lists, downloaded by each user from their authors (never shipped with
  * Hune). `every` follows the lists' own "Expires" line; `shrinks`: made of
- * rules for a time, so that it can lose most of them in a day. Licences:
- * docs/blocker.md.
+ * rules for a time, so that it can lose most of them in a day. `lang`: only
+ * for who reads that language (HuneBlocker.sys.mjs, lists); French is the one
+ * measured so far. Licences: docs/blocker.md.
  */
 export const LISTS = [
   { id: "easylist", url: "https://easylist.to/easylist/easylist.txt", every: 4 * DAY },
@@ -27,6 +28,7 @@ export const LISTS = [
   { id: "ublock-badware", url: UBO + "badware.min.txt", every: 4 * DAY },
   { id: "ublock-unbreak", url: UBO + "unbreak.min.txt", every: DAY, shrinks: true },
   { id: "ublock-quick-fixes", url: UBO + "quick-fixes.min.txt", every: DAY, shrinks: true },
+  { id: "adguard-french", url: "https://filters.adtidy.org/extension/ublock/filters/16.txt", every: 5 * DAY, lang: "fr" },
 ];
 
 /**
@@ -258,6 +260,26 @@ export function networkRule(rule) {
   return pattern + (kept.length ? "$" + kept.join(",") : "");
 }
 
+/** What a rule is about: its address pattern and its sites. */
+const subject = (rule) => {
+  const [pattern, options] = splitOptions(rule);
+  return pattern.replace(/^@@/, "") + " " +
+    (options.find((o) => /^(domain|from)=/.test(o)) ?? "");
+};
+
+/**
+ * What a list blocks with a stand-in script marked `important`. It often lets
+ * the same thing through first, for the blockers that have no stand-ins: that
+ * exception alone would open the site to what the other lists block there.
+ */
+const standIns = (rules) =>
+  new Set(
+    rules.filter((r) =>
+      !r.startsWith("@@") && /[$,]redirect=/.test(r) &&
+      /[$,]important(,|$)/.test(r)
+    ).map(subject),
+  );
+
 /** `@@…$generichide` and its kin: [flag, hosts] or null. */
 export function hidingException(rule) {
   if (!rule.startsWith("@@")) return null;
@@ -383,6 +405,18 @@ export function safeSelector(selector, generic = false) {
     !canBePage(compounds(one).at(-1) ?? "") && !/^[a-z]+$/i.test(one) &&
     (!generic || singlesOut(one))
   );
+}
+
+/**
+ * ".main:style(margin-top: 10px !important)": the room a page leaves above
+ * itself for an ad. [selector, declaration], or null: of all the styles a
+ * list can ask for, only these two, from 0 to 99 pixels.
+ */
+export function roomRule(rule) {
+  const m =
+    /^(.+):style\(\s*((?:margin|padding)-top)\s*:\s*(0|\d{1,2}px)\s*(?:!\s*important\s*)?;?\s*\)$/
+      .exec(rule);
+  return m && safeSelector(m[1]) ? [m[1], `${m[2]}:${m[3]}`] : null;
 }
 
 /** A selector list cut at its own commas, not those inside brackets. */
@@ -573,7 +607,9 @@ export function compile(texts) {
     return entry;
   };
   for (const text of texts) {
-    for (const rule of rulesOf(text)) {
+    const rules = [...rulesOf(text)];
+    const replaced = standIns(rules);
+    for (const rule of rules) {
       if (isHiding(rule)) {
         const parsed = hidingRule(rule);
         if (!parsed) continue;
@@ -584,7 +620,8 @@ export function compile(texts) {
         const only = named.filter((d) => /^[a-z0-9.*-]+$/.test(d) && d !== "*");
         const not = named.filter((d) => /^~[a-z0-9.*-]+$/.test(d));
         if (
-          !exception && !script && !safeSelector(selector, !only.length)
+          !exception && !script && !safeSelector(selector, !only.length) &&
+          !(only.length && roomRule(selector))
         ) continue;
         if (exception) {
           if (!named.length) dropped.add(selector);
@@ -607,6 +644,7 @@ export function compile(texts) {
         for (const host of hiding[1]) at(host.toLowerCase()).f |= hiding[0];
         continue;
       }
+      if (rule.startsWith("@@") && replaced.has(subject(rule))) continue;
       const kept = networkRule(rule);
       if (kept) network.push(kept);
     }
@@ -765,4 +803,7 @@ export class Hider {
 
 /** One rule per selector: one Gecko does not know drops alone. */
 export const sheetOf = (selectors) =>
-  selectors.map((s) => s + "{display:none!important}").join("\n");
+  selectors.map((s) => {
+    const [selector, style] = roomRule(s) ?? [s, "display:none"];
+    return `${selector}{${style}!important}`;
+  }).join("\n");
