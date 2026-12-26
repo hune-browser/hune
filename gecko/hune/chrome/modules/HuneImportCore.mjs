@@ -2404,9 +2404,10 @@ export function vivaldiWorkspaces(preferences) {
  * Vivaldi's workspaces and its open tabs (chromiumSessionTabs), for the
  * "Spaces and pinned tabs" row: { spaces: [{ name }], tabs: [{ url, title,
  * space, pinned, folder }] }. A tab in no workspace has no space: it opens
- * in the current one. Hune shows six spaces: the tabs of a seventh and
- * later workspace go into a folder named after it, in the first space, as
- * Zen's do (HuneFirstRun.spacesFromSessions).
+ * in the current one. Hune holds six spaces, its own counted: the tabs of a
+ * workspace with no place go into a folder named after it, in the current
+ * space (here past six, in HuneFirstRun.tabsForRoom for the rest). A page
+ * open twice at the same place comes in once (HuneFirstRun.waitingSpaceTabs).
  */
 export function vivaldiSpaces(workspaces, tabs) {
   const names = [...new Set(workspaces.map((w) => w.name))];
@@ -2418,7 +2419,7 @@ export function vivaldiSpaces(workspaces, tabs) {
       const space = nameOf.get(workspace) ?? "";
       return !space || kept.includes(space)
         ? { url, title, space, pinned, folder }
-        : { url, title, space: kept[0], pinned: false, folder: space };
+        : { url, title, space: "", pinned: false, folder: space };
     }),
   };
 }

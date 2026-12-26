@@ -1626,12 +1626,15 @@
     let outcome;
     try {
       const { status, tabs } = await chromiumSessionRead(source.key, profile.id);
+      const found = row === "spaces" && status === "ok"
+        ? core.vivaldiSpaces(await vivaldiWorkspacesOf(source.key, profile.id), tabs)
+        : null;
       let opened = 0;
-      if (row === "spaces" && status === "ok") {
-        const found = core.vivaldiSpaces(await vivaldiWorkspacesOf(source.key, profile.id), tabs);
+      if (found?.spaces.length) {
         firstRun.setupSpaces(found.spaces, found.tabs, { append: true });
-        opened = tabs.length;
+        opened = firstRun.waitingSpaceTabs([], found.tabs).length;
       } else if (tabs.length) {
+        // Also when Vivaldi's list of workspaces is gone since it was offered.
         opened = win?.gBrowser ? firstRun.openTabs(win, tabs) : firstRun.addTabs(tabs);
       }
       outcome = core.chromiumTabsOutcome(status, tabs.length, opened);

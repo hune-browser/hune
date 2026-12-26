@@ -622,10 +622,24 @@ export async function checkImportVivaldiSpaces(
   d: Record<string, unknown>,
   f: Finding[],
 ): Promise<void> {
+  await importVivaldi(bin, d, f, false);
+  // Vivaldi's list of workspaces gone once they were offered: the tabs still
+  // come in, as the open tabs row brings them.
+  await importVivaldi(bin, d, f, true);
+}
+
+async function importVivaldi(
+  bin: string,
+  details: Record<string, unknown>,
+  f: Finding[],
+  gone: boolean,
+): Promise<void> {
+  const d: Record<string, unknown> = {};
+  details[gone ? "list gone" : "workspaces"] = d;
   const bad = (what: string, got: unknown) =>
     f.push(finding(
       "import-vivaldi-spaces",
-      what,
+      gone ? `list of workspaces gone: ${what}` : what,
       JSON.stringify(got).slice(0, 3000),
       "visible bug",
       "hune/chrome/pages/import.js",
@@ -665,9 +679,21 @@ export async function checkImportVivaldiSpaces(
         rows,
       );
     }
+    if (gone) {
+      await m.executeScript(
+        `return IOUtils.writeJSON(PathUtils.join(arguments[0], "Local", "Vivaldi", "User Data", "Default", "Preferences"), {}).then(() => true);`,
+        [base],
+      );
+    }
     d.summary = await importOnly(m, ["spaces"]);
+    d.count = await m.executeScript(
+      `return document.querySelector('.what input.check[value="spaces"]')?.closest(".srow")?.dataset.count ?? null;`,
+    );
     await m.setContext("chrome");
-    const want = vivaldiSpacesTabs();
+    const want = vivaldiSpacesTabs().map((t) => gone ? { ...t, space: "" } : t);
+    if (d.count !== String(want.length)) {
+      bad(`the row does not say ${want.length} tabs came in`, d.count);
+    }
     const tabs = await poll(
       () => m.executeScript(TABS.replace("qa-zen", "qa-chromium")),
       (t: unknown[]) => Array.isArray(t) && t.length >= want.length,
@@ -695,7 +721,7 @@ export async function checkImportVivaldiSpaces(
       t,
     ) => [t.url, t.space || current!, String(t.pinned), t.folder]);
     if (sorted(got) !== sorted(expected)) {
-      bad("the workspaces' tabs did not come in, each in its space", {
+      bad("the tabs did not come in, each in its space", {
         got,
         expected,
       });

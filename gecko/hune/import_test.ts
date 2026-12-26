@@ -3009,7 +3009,7 @@ Deno.test("Vivaldi (#171): more than six workspaces, a deleted one, data that ca
   assertEquals(spaces.map((x) => x.name), names.slice(0, 6));
   type Placed = { space: string; folder: string; pinned: boolean };
   assertEquals(tabs.map((x: Placed) => [x.space, x.folder, x.pinned]), [
-    ["A", "G", false],
+    ["", "G", false],
     ["", "", false],
     ["", "", false],
   ]);
