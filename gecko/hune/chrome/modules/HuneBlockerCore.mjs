@@ -8,7 +8,7 @@
 // blocker. Run by HuneBlocker.worker.mjs, tested by hune/blocker_test.ts.
 
 /** Raised when the files' format changes: the lists are compiled again. */
-export const FORMAT = 4;
+export const FORMAT = 5;
 
 const UBO = "https://ublockorigin.github.io/uAssets/filters/";
 const DAY = 24 * 60 * 60 * 1000;
@@ -27,6 +27,23 @@ export const LISTS = [
   { id: "ublock-badware", url: UBO + "badware.min.txt", every: 4 * DAY },
   { id: "ublock-unbreak", url: UBO + "unbreak.min.txt", every: DAY, shrinks: true },
   { id: "ublock-quick-fixes", url: UBO + "quick-fixes.min.txt", every: DAY, shrinks: true },
+];
+
+/**
+ * Hune's own rules, after the lists': the tools that ask for consent are let
+ * through. Many sites load theirs through Google's tag manager, and wait for
+ * its answer: without it no banner comes, and part of the page may never
+ * start. The lists' authors block it with a stand-in script, which Gecko's
+ * classifier cannot give. What the tag manager then asks for (Google
+ * Analytics, ads) stays blocked by its own rules. Why each one is here:
+ * docs/blocker.md.
+ */
+export const OWN = [
+  "@@||googletagmanager.com/gtm.js$script",
+  "@@||collector.appconsent.io/hello",
+  "@@||trustcommander.net/iab-tcfapi/tcfapi.js$script",
+  "@@||cdn.tagcommander.com/cmp-api/cmp.js$script",
+  "@@||cdn.privacy-mgmt.com^$script,xhr,subdocument",
 ];
 
 /**
@@ -631,7 +648,7 @@ export function compile(texts) {
   hostShards.forEach((s, i) => tables.push(["h" + i, JSON.stringify(s)]));
   tokenShards.forEach((s, i) => tables.push(["t" + i, JSON.stringify(s)]));
   return {
-    network: [...new Set(network)].join("\n") + "\n",
+    network: [...new Set([...network, ...OWN])].join("\n") + "\n",
     tables,
     everywhere,
     counts: {

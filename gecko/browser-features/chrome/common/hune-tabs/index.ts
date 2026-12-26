@@ -42,6 +42,7 @@ import { huneLang, tr } from "../hune-theme/locale.ts";
 import { localKeys } from "../hune-theme/key-names.ts";
 import { iconSvg } from "../hune-spaces/dialog.ts";
 import { tabsToSleep } from "./sleep.ts";
+import { hasDraft } from "../tab-auto-unload/drafts.ts";
 import { closeClickTooEarly, cssMs } from "./closeguard.ts";
 import { installShiftTab } from "./ctrltab.ts";
 import {
@@ -464,8 +465,21 @@ export default class HuneTabs extends NoraComponentBase {
     };
 
     const sleepTimers = new Map<Folder, number>();
-    const sleepTabs = (group: Folder) => {
-      const tabs = tabsToSleep(group.tabs ?? []);
+    const sleepTabs = async (group: Folder) => {
+      // No one asked for this sleep: a message being written stays (#461).
+      const drafts = new Set<StripTab>();
+      await Promise.all(
+        tabsToSleep(group.tabs ?? []).map(async (tab) => {
+          if (
+            await hasDraft(tab.linkedBrowser as Parameters<typeof hasDraft>[0])
+          ) {
+            drafts.add(tab);
+          }
+        }),
+      );
+      // Unfolded while its pages answered: its tabs are in use again.
+      if (!group.collapsed) return;
+      const tabs = tabsToSleep(group.tabs ?? []).filter((t) => !drafts.has(t));
       const probe =
         ((doc.defaultView as unknown as { __huneFolderSleep?: unknown[] })
           .__huneFolderSleep ??= []);
@@ -485,13 +499,13 @@ export default class HuneTabs extends NoraComponentBase {
         Services.prefs.getIntPref(FOLDER_SLEEP_DELAY_PREF, 600),
       );
       clearTimeout(sleepTimers.get(group));
-      if (!seconds) return sleepTabs(group);
+      if (!seconds) return void sleepTabs(group);
       sleepTimers.set(
         group,
         setTimeout(() => {
           sleepTimers.delete(group);
           // Opened again, or gone, while it waited: nothing to do.
-          if (group.isConnected && group.collapsed) sleepTabs(group);
+          if (group.isConnected && group.collapsed) void sleepTabs(group);
         }, seconds * 1000),
       );
     };

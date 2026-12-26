@@ -40,6 +40,32 @@ Firefox's strict tracking protection goes on beside it, with its own lists:
 the check `blocker` has a tracker that only Firefox's lists name, and sees it
 blocked.
 
+## Cookie banners
+
+Two things decide whether a site's banner shows.
+
+**Hune's blocker lets the consent tools through** (`OWN` in
+`HuneBlockerCore.mjs`, added after the lists). A site that never gets an
+answer may keep a part of itself off, so a blocked banner is worse than a
+banner. On 26 December 2026, of 40 large sites opened from France (a few showed only a robot check), 4 lost
+theirs with 1.0.5's rules (journaldunet.com, linternaute.com,
+commentcamarche.net, ldlc.com) and have it back with these:
+
+| Let through | Why |
+| --- | --- |
+| `googletagmanager.com/gtm.js` | Google's tag manager loads the banner of many sites. EasyPrivacy blocks it everywhere; uBlock Origin puts a stand-in script instead, which Gecko's classifier cannot. Google gets the request (an IP address, the page's origin). Its container then runs in the page; the requests the lists name, such as Google Analytics or ads, are still blocked. |
+| `collector.appconsent.io/hello`, `trustcommander.net/iab-tcfapi/tcfapi.js`, `cdn.tagcommander.com/cmp-api/cmp.js`, `cdn.privacy-mgmt.com` | Consent tools (AppConsent, Commanders Act, Sourcepoint) that the lists block in general, or on some sites, and let through on others. |
+
+A list's rule marked `important` still wins. Google's Funding Choices stays
+blocked, as in uBlock Origin: it also serves the walls against ad blockers.
+
+**"Hide cookie banners"** (Settings > Privacy & security, on by default) then
+hides the banners of the common tools with a style sheet
+(`theme/cookies.css`), and undoes the lock some of them put on the page.
+Nothing is answered for the user. `HuneConsentChild.sys.mjs` adds the sheet
+page by page: turned off from the shield, a site shows its banner. The check
+is `consent` (`hune/qa-consent.ts`).
+
 ## With another ad blocker
 
 Two blockers at work would undo what the user chooses in the other one. So
@@ -151,7 +177,8 @@ more.
   classifier off there. Hune pins both off (`hune/prefs/hune.js`): look at
   them again at each update.
 - **Sites that break.** The shield turns the blocker off for the site. A rule
-  at fault is fixed by the lists' authors; Hune has no list of its own.
+  at fault is fixed by the lists' authors; Hune's own rules (`OWN`) only let
+  consent tools through.
 - **Lists.** The addresses are in `LISTS` (`HuneBlockerCore.mjs`). If one
   moves, the last copy goes on until a Hune update.
 

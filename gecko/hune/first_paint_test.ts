@@ -15,6 +15,7 @@ import {
   migrateTopbarMode,
   NATIVE_FILL_PREFS,
   registerFirstPaint,
+  REVEAL_MS,
   syncNativeFill,
   watchEarlyLayout,
 } from "../browser-features/chrome/common/hune-theme/early.ts";
@@ -22,6 +23,7 @@ import { STARTUP_FRAMES_PREF } from "../browser-features/chrome/common/hune-them
 import {
   FIRST_FONTS,
   LEAVING_ATTR,
+  READY_ATTR,
   SPACES_BUTTON,
   SPACES_LEAVING_ATTR,
 } from "../browser-features/chrome/common/hune-theme/types.ts";
@@ -208,12 +210,13 @@ Deno.test("first paint: a compact window has no sidebar before the theme runs (#
   assertEquals(root.get("hune-compact-mode"), "full");
 });
 
-Deno.test("first paint: Firefox's own bars are hidden, then shown anyway after 4 s (#125)", () => {
+Deno.test("first paint: Firefox's own bars are hidden, and never for good (#125)", () => {
   const css = firstPaintCss("night");
   assert(css.includes("#navigator-toolbox"));
   assert(css.includes("opacity:0;"));
   assert(css.includes('chromehidden~="toolbar"'));
-  assert(css.includes("animation:hune-reveal 0s 4s forwards"));
+  // Long after a slow start (#372).
+  assert(css.includes("animation:hune-reveal 0s 30s forwards"));
   const attrs = new Map<string, string>();
   applyEarlyLayout(
     { setAttribute: (k, v) => attrs.set(k, v) },
@@ -252,7 +255,8 @@ Deno.test("first paint: the compact sidebar comes back after 4 s without the the
       hasAttribute: (k: string) => attrs.has(k),
     };
     let loaded = () => {};
-    let timer: [() => void, number] | null = null;
+    let timer: (() => void) | null = null;
+    let waited = 0;
     const fetched: string[] = [];
     const win = {
       document: { documentElement: root, fonts: { add: () => {} } },
@@ -268,7 +272,10 @@ Deno.test("first paint: the compact sidebar comes back after 4 s without the the
         }
       },
       addEventListener: (_: string, fn: () => void) => (loaded = fn),
-      setTimeout: (fn: () => void, ms: number) => (timer = [fn, ms]),
+      setTimeout: (fn: () => void, ms: number) => {
+        timer = fn;
+        waited = ms;
+      },
     };
     let observer: { observe(s: unknown, t: string): void } | null = null;
     watchEarlyLayout(
@@ -289,8 +296,13 @@ Deno.test("first paint: the compact sidebar comes back after 4 s without the the
     observer!.observe(win, "domwindowopened");
     loaded();
     assertEquals(fetched.length, FIRST_FONTS.length + 2);
-    assertEquals(timer![1], 4000);
-    timer![0]();
+    // One step at a time: stuck for 5 s, the window counts one of eight.
+    for (let i = 1; i < REVEAL_MS / waited; i++) {
+      timer!();
+      assertEquals(attrs.has(READY_ATTR), false, `step ${i}`);
+    }
+    timer!();
+    assertEquals(attrs.has(READY_ATTR), true, "the bars show");
     return attrs.has("hune-early-expired");
   };
   assertEquals(run(false), true);

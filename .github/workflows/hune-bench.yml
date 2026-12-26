@@ -29,9 +29,9 @@ on:
         type: string
         default: ""
       mode:
-        description: "bench: Hune against the others. measure: start and sleeping-tab memory by process, with and without extensions (issue 270). aged: aged profiles (issue 203). endurance: long uptime (issue 203). blocker: Hune's blocker against uBlock Origin, needs hune_run (issue 407)."
+        description: "bench: Hune against the others. measure: start and sleeping-tab memory by process, with and without extensions (issue 270). aged: aged profiles (issue 203). endurance: long uptime (issue 203). blocker: Hune's blocker against uBlock Origin, needs hune_run (issue 407). random: memory left by random use, against the Firefox of Hune's runtime (issue 426)."
         type: choice
-        options: [bench, measure, aged, endurance, blocker]
+        options: [bench, measure, aged, endurance, blocker, random]
         default: bench
       minutes:
         description: "With endurance: minutes per browser"
@@ -46,7 +46,7 @@ on:
         type: string
         default: ""
       endurance_args:
-        description: "With endurance or measure: more arguments of perf-endurance.ts or measure.ts (--only hune, --prefs a=1+b=true, --variants x:a=1)"
+        description: "With endurance, measure or random: more arguments of perf-endurance.ts, measure.ts or perf-random.ts (--only hune, --prefs a=1+b=true, --variants x:a=1)"
         type: string
         default: ""
       rounds:
@@ -467,7 +467,7 @@ jobs:
   # Hune's). Dispatch with mode = endurance. Method: gecko/docs/light.md,
   # "Long uptime".
   endurance:
-    if: ${{ inputs.mode == 'endurance' }}
+    if: ${{ inputs.mode == 'endurance' || inputs.mode == 'random' }}
     runs-on: windows-latest
     timeout-minutes: 200
     defaults:
@@ -585,8 +585,17 @@ jobs:
             Get-Content "$out/results.md" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
           }
 
+      - name: Random use
+        if: ${{ inputs.mode == 'random' }}
+        run: |
+          $more = @($env:ENDURANCE_ARGS -split ' ' | Where-Object { $_ })
+          deno run -A hune/perf-random.ts --hune $env:HUNE_DIR --exe "firefox=$env:FIREFOX_EXE" --rounds $env:ROUNDS --out _dist/endurance @more
+          if ($LASTEXITCODE) { throw "perf-random.ts exit $LASTEXITCODE" }
+          "## Random use, Hune $(if ($env:HUNE_RUN) { "run $env:HUNE_RUN" } else { $env:HUNE_TAG }) and Firefox $env:RUNTIME_VERSION, GitHub Windows runner $env:ENDURANCE_ARGS" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          Get-Content _dist/endurance/results.md | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+
       - name: Long uptime
-        if: ${{ !inputs.startup }}
+        if: ${{ inputs.mode == 'endurance' && !inputs.startup }}
         run: |
           # endurance_args: several runs one after another, separated by ";".
           $runs = @(($env:ENDURANCE_ARGS -split ';') | ForEach-Object { $_.Trim() })

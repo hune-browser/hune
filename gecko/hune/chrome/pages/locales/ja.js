@@ -1154,7 +1154,6 @@ globalThis.HuneLocales.ja = {
   "Tab groups without a name open as ordinary tabs.": "名前のないタブグループは通常のタブとして開きます。",
   "Containers are not kept: their tabs open as ordinary tabs.": "コンテナーは引き継がれません。そのタブは通常のタブとして開きます。",
   "Workspaces and collections are not kept.": "ワークスペースとコレクションは引き継がれません。",
-  "Workspaces and tab stacks are not kept.": "ワークスペースとタブスタックは引き継がれません。",
   "Workspaces are not kept.": "ワークスペースは引き継がれません。",
   "Nothing to import: no web page was open.": "インポートするものはありません。開いていたウェブページがありません。",
   "The browser encrypts its open tabs: they cannot be read.": "このブラウザーは開いているタブを暗号化しているため、読み取れません。",

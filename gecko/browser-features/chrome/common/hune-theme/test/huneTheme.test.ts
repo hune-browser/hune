@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 // @colocated-env browser
 
+import { accelKey, isMac } from "../accel.ts";
 import { parseShortcuts, SPACE_KEYS } from "../shortcuts.ts";
 import {
   compactChoice,
   compactPrefs,
   dayGroups,
   earlierSleepers,
-  isCompactShortcut,
-  isPaletteShortcut,
   nextMode,
   parseAnimationMs,
   parseCompactMode,
@@ -82,24 +81,21 @@ function testNextMode(): void {
   assertEquals(nextMode("night"), "system", "night -> system");
 }
 
-function testCompactShortcut(): void {
-  const key = (k: string, ctrl: boolean, shift: boolean, alt = false) => ({
-    key: k,
-    ctrlKey: ctrl,
-    metaKey: false,
-    shiftKey: shift,
-    altKey: alt,
-  });
-  assertEquals(isCompactShortcut(key("b", true, false)), true, "Ctrl+B");
-  assertEquals(isCompactShortcut(key("B", true, true)), false, "Ctrl+Shift+B");
-  assertEquals(isCompactShortcut(key("b", true, false, true)), false, "+Alt");
-  assertEquals(isCompactShortcut(key("b", false, false)), false, "B alone");
-  assertEquals(isCompactShortcut(key("s", true, false)), false, "Ctrl+S");
+function testCompactMode(): void {
   assertEquals(parseCompactMode("top"), "top", "top");
   assertEquals(parseCompactMode("left"), "left", "left");
   assertEquals(parseCompactMode("other"), "full", "unknown is full");
-  assertEquals(isPaletteShortcut(key("k", true, false)), true, "Ctrl+K");
-  assertEquals(isPaletteShortcut(key("K", true, true)), false, "Ctrl+Shift+K");
+}
+
+function testAccelKey(): void {
+  const ctrl = { ctrlKey: true, metaKey: false };
+  const meta = { ctrlKey: false, metaKey: true };
+  for (const os of ["WINNT", "Linux", "FreeBSD"]) {
+    assertEquals(accelKey(ctrl, isMac(os)), true, `Ctrl on ${os}`);
+    assertEquals(accelKey(meta, isMac(os)), false, `Windows key on ${os}`);
+  }
+  assertEquals(accelKey(ctrl, isMac("Darwin")), false, "Ctrl on macOS");
+  assertEquals(accelKey(meta, isMac("Darwin")), true, "Cmd on macOS");
 }
 
 function testDayGroups(): void {
@@ -788,7 +784,8 @@ export async function runAllTests(): Promise<void> {
     { name: "nextMode", fn: testNextMode },
     { name: "earlierSleepers", fn: testEarlierSleepers },
     { name: "trCount", fn: testTrCount },
-    { name: "compact shortcut", fn: testCompactShortcut },
+    { name: "compact mode", fn: testCompactMode },
+    { name: "accelerator per system", fn: testAccelKey },
     { name: "day groups", fn: testDayGroups },
     { name: "locale", fn: testLocale },
     { name: "placeUrlbar", fn: testPlaceUrlbar },

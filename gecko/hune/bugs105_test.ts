@@ -229,7 +229,7 @@ Deno.test("#425: a node's window is documentGlobal in our code", () => {
   assertEquals(found, []);
 });
 
-// The two texts as Firefox 162.0.1 (the pinned runtime) has them.
+// The texts as Firefox 162.0.1 (the pinned runtime) has them.
 const DOH = "moz-src/toolkit/components/doh/DoHController.sys.mjs";
 const DOH_TEXT = `  async init() {
     await lazy.DoHConfigController.initComplete;
@@ -256,6 +256,9 @@ const TABS_TEXT = `  _handleWindowClose(window) {
     }
   }
 `;
+// #426, a fix of the same kind.
+const BREACH = "browser/chrome/browser/content/browser/browser-trustPanel.js";
+const BREACH_TEXT = "  #breachAlertsData = new BreachAlertsData();\n";
 
 function runtime(files) {
   const dir = Deno.makeTempDirSync();
@@ -270,13 +273,22 @@ function runtime(files) {
 const fixRuntime = (dir) =>
   applyRuntimeFixes(dir, { target: "windows", log: () => {} });
 
-Deno.test("#425: the two Firefox texts are replaced, and a reset waits for the start", async () => {
-  const dir = runtime({ [DOH]: DOH_TEXT, [TABS]: TABS_TEXT });
+Deno.test("#425: the Firefox texts are replaced, and a reset waits for the start", async () => {
+  const dir = runtime({
+    [DOH]: DOH_TEXT,
+    [TABS]: TABS_TEXT,
+    [BREACH]: BREACH_TEXT,
+  });
   try {
     fixRuntime(dir);
     const doh = Deno.readTextFileSync(path.join(dir, DOH));
     const tabs = Deno.readTextFileSync(path.join(dir, TABS));
     assert(tabs.includes("&& this._tabs.has(nativeTab)) {"));
+    assert(
+      Deno.readTextFileSync(path.join(dir, BREACH)).includes(
+        "BreachAlertsData.shared ??=",
+      ),
+    );
     // Applied twice (a package built again over itself): nothing to do.
     fixRuntime(dir);
 
@@ -312,15 +324,18 @@ Deno.test("#425: the two Firefox texts are replaced, and a reset waits for the s
 });
 
 Deno.test("#425: the package stops when one of those texts has changed", () => {
+  const all = {
+    [DOH]: DOH_TEXT,
+    [TABS]: TABS_TEXT,
+    [BREACH]: BREACH_TEXT,
+  };
   for (
     const files of [
-      { [DOH]: DOH_TEXT.replace("initComplete", "ready"), [TABS]: TABS_TEXT },
-      {
-        [DOH]: DOH_TEXT.replace("this.init()", "this.start()"),
-        [TABS]: TABS_TEXT,
-      },
-      { [DOH]: DOH_TEXT, [TABS]: TABS_TEXT.replace("adoptedTabs", "moved") },
-      { [DOH]: DOH_TEXT },
+      { ...all, [DOH]: DOH_TEXT.replace("initComplete", "ready") },
+      { ...all, [DOH]: DOH_TEXT.replace("this.init()", "this.start()") },
+      { ...all, [TABS]: TABS_TEXT.replace("adoptedTabs", "moved") },
+      { ...all, [BREACH]: BREACH_TEXT.replace("new ", "await ") },
+      { [DOH]: DOH_TEXT, [BREACH]: BREACH_TEXT },
     ]
   ) {
     const dir = runtime(files);

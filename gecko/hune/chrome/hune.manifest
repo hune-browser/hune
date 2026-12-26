@@ -19,5 +19,6 @@ category browser-idle-startup resource://hune-modules/HuneBookmarkDefaults.sys.m
 category browser-idle-startup resource://hune-modules/HunePasswordLock.sys.mjs HunePasswordLock.startup
 category browser-before-ui-startup resource://hune-modules/HunePasswordGuard.sys.mjs HunePasswordGuard.beforeUI
 category browser-before-ui-startup resource://hune-modules/HuneBlocker.sys.mjs HuneBlocker.beforeUI
+category browser-before-ui-startup resource://hune-modules/HuneConsent.sys.mjs HuneConsent.beforeUI
 category browser-idle-startup resource://hune-modules/HuneBlocker.sys.mjs HuneBlocker.startup
 category browser-before-ui-startup resource://hune-modules/HuneErrorPages.sys.mjs HuneErrorPages.startup

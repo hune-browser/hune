@@ -220,6 +220,7 @@ Window actors (`browser-features/modules/modules/BrowserGlue.sys.mts`):
 | `NRAboutPreferences`, `NRContextMenu`, `NRChromeModal` | `about:preferences`, the bookmarks windows, the modal dialog | Firefox's settings, menus, space editing | Kept | Only on their pages |
 | `NRChromeWebStore`, `NRPluginStore` | only on the Chrome Web Store and Floorp's plugin store | | Kept | Nothing on other pages |
 | Hune's `HuneGlance`, `HuneZoom` | a frame's first click; a tab's `pageshow` | Glance, zoom at the pointer | Kept | Hune features |
+| Hune's `HuneDraft` (1.0.6) | a frame's first typed character | the sleep timer keeps a tab awake while text typed in a rich text field is still there (#461) | | Session restore brings back form fields, not `contenteditable` |
 
 On a build before the change, Hune's new tab created 15 Floorp actors
 (the 13 above, `NRKeyboardShortcutFocus` and `NRWebScraper`), and a web
@@ -1236,7 +1237,8 @@ is `none`.
 
 ### Pages: the cookie banner sheet
 
-`cookies.css` is a user sheet on every http(s) page (on by default). It
+`cookies.css` is a user sheet on every http(s) page (on by default; added by
+`HuneConsentChild.sys.mjs` since 1.0.6, parsed once per process). It
 unlocked scrolling with `html:has(…)` over ten selectors, one an attribute
 test (`[id^="sp_message_container_"]`). Gecko re-checks an `html:has()` when an
 element that could match is added, and an attribute test on `id` can match any
@@ -1631,3 +1633,52 @@ visible window (#184: the stutter needs a window, not headless), GPU
 memory. The 8 to 24 hour run on Thomas's PC stays to do (#203), with the
 same tool: `deno run -A hune/perf-endurance.ts --hune <Hune> --minutes 480
 --every 15`.
+
+## Random use (2026-12-26, issues #426 and #374)
+
+The deep sweep ends its random bursts with more memory than it began with
+(314 to 551 MB in one run, back to one tab). Does Hune keep something, or the
+engine?
+
+**Method.** `hune/perf-random.ts`: the sweep's own actions
+(`qa-monkey.ts`: tabs, folders, private windows, sleep, zoom, split view,
+theme, clicks...) from the same seed on Hune and on Firefox 162.0.1, the
+engine of its runtime. A new profile each pass, headless, local pages, the
+browsers taking turns going first. Memory with every tab the run can close
+closed, idle, after about:memory's "Minimize memory usage", two minutes after the last
+action. What Firefox does not have (spaces, compact mode) does nothing there;
+its own pages stand for Hune's. The two do not end alike: Hune keeps a
+sleeping tab for each folder and space left behind, so it ends with 31 to 38
+tabs after 1700 actions and 113 or 114 after 5100 (one in the last line of the
+table), Firefox with one. GitHub Windows runner: Actions, "Browser
+bench", `random` (`hune_run`, `rounds`, `endurance_args`).
+
+**Results.** Hune at 03c1eebc, MB, all processes. The first line is the median
+of three passes (lowest to highest), the others one pass each:
+
+| Actions | Hune: start, end | Gained | Firefox: start, end | Gained | Run |
+| --- | --- | --- | --- | --- | --- |
+| 1700 | 302, 521 | 218 (195 to 220) | 346, 567 | 221 (207 to 223) | [51871638070](https://github.com/hune-browser/hune/actions/runs/51871638070) |
+| 5100 | 304, 742 | 438 | 357, 660 | 303 | [51878243053](https://github.com/hune-browser/hune/actions/runs/51878243053) |
+| 5100, no new space, no random click | 302, 682 | 380 | 358, 591 | 233 | [51883899162](https://github.com/hune-browser/hune/actions/runs/51883899162) |
+| 5100, no new folder either | 303, 568 | 265 | 355, 589 | 234 | [51889615416](https://github.com/hune-browser/hune/actions/runs/51889615416) |
+
+- **At the sweep's length, Firefox gains about as much**: 221 MB against 218.
+  The totals are close, not what makes them up: Hune's main process grows more,
+  with 31 to 38 tabs against one. No ghost window on either side.
+- **Three times longer, Hune gains more, and much of it goes with the
+  folders.** A folder stays until it is deleted, with a sleeping new tab when
+  its last tab closes; the third run ended with 113 tabs, nearly all of them
+  such tabs. Without folders the gain falls from 380 to 265 MB: roughly 1 MB
+  each, an estimate from two single passes. Hune still gained 31 MB more than
+  Firefox there, in one pass, not explained further.
+- **One leak, fixed.** Firefox's site panel reads the list of known data
+  breaches in every window and listens to its updates for good: each window
+  closed left its copy, about 200 KB. Hune's package now makes the windows
+  share one (`apply.ts`); the check `closed-windows` counts the listeners. In
+  the last run, with 77 private windows, the memory of the shared modules grew
+  by 13 MB in Hune, probably these copies for the most part. Firefox ended at
+  about the same size (28 against 27 MB) from a higher start, so it may well
+  hold them too. The random run was not repeated with the fix.
+
+Not covered: real sites, a visible window, days of use ("Long uptime" above).
