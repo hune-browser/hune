@@ -791,7 +791,8 @@ async function inputEvidence(m: M): Promise<unknown> {
       `return { wheel: window.__huneQaWheel, keys: window.__huneQaKeys, hidden: document.hidden, focus: document.hasFocus() };`,
     );
     // The same page in another tab: is it this page or the whole window?
-    const handle = await m.send("WebDriver:GetWindowHandle");
+    const got = await m.send("WebDriver:GetWindowHandle");
+    const handle = String(got?.value ?? got);
     await m.setContext("chrome");
     await run(m, `window.__huneQaTab = gBrowser.selectedTab; return true;`);
     await openTab(m, ZOOM_PAGE);
