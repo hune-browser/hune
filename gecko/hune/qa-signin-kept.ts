@@ -7,7 +7,8 @@
 //                redirect there and back, a pop-up) work, and what each kind
 //                of site keeps of it is still there when its tab wakes up
 //                from sleep, after a restart, after a crash and after bounce
-//                tracking protection has run.
+//                tracking protection has run. And once the user clears a
+//                site, or every site, its sleeping tab gives nothing back.
 //
 // Local test sites and temporary profiles only; no real site, no account.
 
@@ -242,21 +243,31 @@ const CLICK = `
 const WINDOW =
   `const win = Services.wm.getMostRecentWindow("navigator:browser");`;
 const TITLE = `${WINDOW} return win.gBrowser.selectedBrowser.contentTitle;`;
-/** The tab of a site goes to sleep behind another one, then is shown again. */
+/** The tab of a site goes to sleep behind another one, then is shown again (unless `stay`). */
 const SLEEP = `
-  const [host] = arguments;
+  const [host, stay] = arguments;
   return (async () => {
     const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
-    const tab = gBrowser.tabs.find((t) => t.linkedBrowser.currentURI.asciiHost === host);
+    const tab = stay ? gBrowser.selectedTab : gBrowser.tabs.find((t) => t.linkedBrowser.currentURI.asciiHost === host);
+    (window.__asleep ??= {})[host] = tab;
     gBrowser.selectedTab = gBrowser.addTrustedTab("about:blank");
     await wait(1000);
     await gBrowser.prepareDiscardBrowser(tab);
     gBrowser.discardBrowser(tab);
     const slept = tab.hasAttribute("pending");
     await wait(300);
-    gBrowser.selectedTab = tab;
+    if (!stay) gBrowser.selectedTab = tab;
     return slept;
   })();`;
+/** "Forget this site" (hune-privacy/forget.ts), without its question. */
+const FORGET = `
+  return ChromeUtils.importESModule("moz-src:///toolkit/components/forgetaboutsite/ForgetAboutSite.sys.mjs")
+    .ForgetAboutSite.removeDataFromBaseDomain(arguments[0]).then(() => true);`;
+/** Settings, "Clear cookies and site data" (settings.js, renderClearSiteData). */
+const CLEAR = `
+  return new Promise((ok) => Services.clearData.deleteData(
+    Ci.nsIClearDataService.CLEAR_COOKIES | Ci.nsIClearDataService.CLEAR_DOM_STORAGES,
+    { onDataDeleted: () => ok(true) }));`;
 const SHOW = `
   const [host] = arguments;
   const tab = gBrowser.tabs.find((t) => SessionStore.getTabState(t).includes("//" + host + ":"));
@@ -374,6 +385,20 @@ export async function checkSigninKept(
     await open(m, at(CLUB, "/club"), "club");
     await click(m, "popup");
     await click(m, "club in");
+    // This page keeps cookies only.
+    const cookies = (got: { lost: string[] }) =>
+      got.lost.filter((x) => x.startsWith("cookie"));
+    const club = async (when: string) => {
+      const got = await kept(
+        when,
+        CLUB,
+        () => open(m, at(CLUB, "/home"), "reported"),
+      );
+      if (cookies(got).length) {
+        bad(`${CLUB}: signed in through a pop-up, lost ${when}`, got);
+      }
+    };
+    await club("at once");
     for (const host of [APP, SHOP]) {
       const got = await kept(
         "awake again",
@@ -417,6 +442,7 @@ export async function checkSigninKept(
         bad(`${host}: bounce tracking protection took the sign-in`, got);
       }
     }
+    await club("after the trackers' purge");
     // A new sign-in, and Hune gone three seconds later without closing.
     await m.executeScript(`Services.cookies.removeAll(); return true;`);
     await open(m, at(APP, "/login"), "login");
@@ -433,6 +459,42 @@ export async function checkSigninKept(
     // A cookie with no expiry date is saved with the session, once a minute.
     const lost = got.lost.filter((x) => x !== "cookie ses");
     if (lost.length) bad(`${APP}: the sign-in is lost after a crash`, got);
+    // Cleared by the user while their tabs sleep.
+    const wake = async (when: string, host: string) => {
+      const got = await kept(
+        when,
+        host,
+        () =>
+          m.executeScript(
+            `gBrowser.selectedTab = window.__asleep[arguments[0]]; return true;`,
+            [host],
+          ),
+      );
+      return { ...got, all: got.tab.length === Object.keys(SIZES).length };
+    };
+    const asleep = async (host: string) => {
+      await open(m, at(host, "/home?fresh"), "reported");
+      await sleep(1500);
+      if (!await m.executeScript(SLEEP, [host, true])) {
+        bad(`${host}: its tab did not sleep`, {});
+      }
+    };
+    for (const host of [APP, SHOP]) await asleep(host);
+    await m.executeScript(FORGET, [SHOP]);
+    const forgotten = await wake("forgotten asleep", SHOP);
+    if (!forgotten.all) {
+      bad(`${SHOP}: forgotten, its sleeping tab gave its data back`, forgotten);
+    }
+    const other = await wake("another site forgotten", APP);
+    if (other.tab.length) {
+      bad(`${APP}: another site was forgotten, this one lost data`, other);
+    }
+    await asleep(APP);
+    await m.executeScript(CLEAR);
+    const cleared = await wake("everything cleared asleep", APP);
+    if (!cleared.all) {
+      bad(`${APP}: site data cleared, its sleeping tab gave it back`, cleared);
+    }
   } finally {
     if (s) await quit(s);
     await web.close();

@@ -4,11 +4,28 @@
 // (hune-modules/HuneSigninNotes.sys.mjs), with no window open.
 
 import { assertEquals } from "@std/assert";
+import { storageLeft } from "./chrome/modules/HuneClearedStorage.sys.mjs";
 import {
   HuneSigninNotes,
   IGNORED_PREF,
   NOTES_PREF,
 } from "./chrome/modules/HuneSigninNotes.sys.mjs";
+
+Deno.test("cleared sites leave what a sleeping tab keeps for them, the others stay (#174)", () => {
+  const kept = {
+    "https://a.example:8080": { token: "1" },
+    "https://www.a.example^userContextId=2": { token: "2" },
+    "https://b.example": { token: "3" },
+  };
+  const only = (site: string) => (h: string) =>
+    h === site || h.endsWith(`.${site}`);
+  assertEquals(storageLeft(kept, only("a.example")), {
+    "https://b.example": { token: "3" },
+  });
+  assertEquals(storageLeft(kept, () => true), null);
+  assertEquals(storageLeft(kept, only("c.example")) === kept, true);
+  assertEquals(storageLeft(undefined, () => true), undefined);
+});
 
 const NOTES = [
   { site: "a.example", space: "work", at: 1000 },
