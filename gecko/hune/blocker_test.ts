@@ -633,3 +633,20 @@ Deno.test("quick fixes can lose most of their rules, EasyList cannot", async () 
   assert(hune.rules().includes("||short.example^"));
   assert(!hune.rules().includes("||old-quick.example^"));
 });
+
+Deno.test("closed while it reads its rules, Hune keeps them", async () => {
+  const profile = newProfile();
+  await (await launch(profile, net())).next();
+  const hune = await launch(profile, {});
+  const { promise, reject } = Promise.withResolvers<void>();
+  hune.gates.set(USED, promise);
+  await new Promise((r) => setTimeout(r, 50));
+  hune.close();
+  reject(new Error("the engine is shutting down"));
+  await new Promise((r) => setTimeout(r, 50));
+  assertEquals(profile.prefs.get("hune.blocker.build"), 1);
+  const after = await launch(profile, {});
+  await after.next();
+  assertEquals(after.state(), "on");
+  assert(after.rules().includes("||ads0.example^"));
+});
