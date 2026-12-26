@@ -10,6 +10,8 @@
 import { FIRST_FONTS } from "./types.ts";
 
 export const STARTUP_FRAMES_PREF = "hune.qa.startupFrames";
+/** The QA's slow computer: the window is stuck this long, in ms, at its second frame. */
+const STARTUP_STALL_ENV = "HUNE_QA_STARTUP_STALL";
 
 /** How long a window records, from its DOMContentLoaded. */
 const RECORD_MS = 9000;
@@ -48,6 +50,7 @@ interface FrameWindow extends Listenable {
   requestAnimationFrame(fn: () => void): number;
   setTimeout(fn: () => void, ms: number): void;
   Services: {
+    env: { get(name: string): string };
     obs: {
       addObserver(observer: object, topic: string): void;
       removeObserver(observer: object, topic: string): void;
@@ -218,7 +221,12 @@ export function recordStartupFrames(win: FrameWindow): void {
       }`,
     ].join(", ");
   };
+  const stall = Number(win.Services.env.get(STARTUP_STALL_ENV));
   const tick = () => {
+    if (stall && frames.length === 1) {
+      const until = win.performance.now() + stall;
+      while (win.performance.now() < until);
+    }
     const t = Math.round(win.performance.now() - t0);
     const toolbox = doc.getElementById("navigator-toolbox");
     const sidebar = doc.getElementById("sidebar-container");

@@ -5,6 +5,7 @@
 
 import { onCleanup } from "solid-js";
 import { noraComponent, NoraComponentBase } from "#features-chrome/utils/base";
+import { hasDraft, registerDraftActor } from "./drafts.ts";
 import {
   CHECK_INTERVAL_MS,
   DEFAULT_SETTINGS,
@@ -510,11 +511,15 @@ export default class TabAutoUnload extends NoraComponentBase {
   declare private stopWatchingPins: (() => void) | null;
   declare private checkTimerId: ReturnType<typeof setInterval> | null;
   declare private checking: boolean;
+  /** When a tab was last seen with a draft: asked again after the delay. */
+  declare private draftAt: WeakMap<BrowserTab, number>;
   declare private disposed: boolean;
 
   /** Wires up prefs, tab listeners, and the memory check timer. */
   init(): void {
     this.settings = { ...DEFAULT_SETTINGS, excludePatterns: [] };
+    this.draftAt = new WeakMap();
+    registerDraftActor();
     this.prefObserver = null;
     this.progressListener = null;
     this.tabOpenListener = null;
@@ -807,7 +812,7 @@ export default class TabAutoUnload extends NoraComponentBase {
       // no reading of every process's memory every 30 s at idle.
       if (
         !hasSleepCandidate(
-          this.allWindowTabs(),
+          [...this.allWindowTabs()].filter((tab) => !this.hadDraft(tab)),
           now,
           sleepDelayMs(this.settings),
         )
@@ -822,6 +827,11 @@ export default class TabAutoUnload extends NoraComponentBase {
     } finally {
       this.checking = false;
     }
+  }
+
+  private hadDraft(tab: BrowserTab): boolean {
+    const at = this.draftAt.get(tab);
+    return at !== undefined && Date.now() - at < sleepDelayMs(this.settings);
   }
 
   /** Puts to sleep the unused tabs that Firefox allows to be discarded. */
@@ -869,8 +879,13 @@ export default class TabAutoUnload extends NoraComponentBase {
       if (url && shouldExcludeUrl(url, this.settings.excludePatterns)) {
         continue;
       }
+      if (this.hadDraft(tab)) continue;
 
       try {
+        if (await hasDraft(tab.linkedBrowser)) {
+          this.draftAt.set(tab, Date.now());
+          continue;
+        }
         await tabInfo.gBrowser.prepareDiscardBrowser(tab);
         // prepareDiscardBrowser yields; the feature may have been disabled or
         // torn down and the tab's eligibility may have changed meanwhile.

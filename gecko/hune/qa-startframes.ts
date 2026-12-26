@@ -287,8 +287,9 @@ async function record(
   bin: string,
   prefs: Record<string, string | number | boolean>,
   profile?: string,
+  env?: Record<string, string>,
 ): Promise<Recorded> {
-  const s = await start(bin, { profile, prefs: { ...QUIET, ...prefs } });
+  const s = await start(bin, { profile, prefs: { ...QUIET, ...prefs }, env });
   await s.m.setContext("chrome");
   // The window records 9 s from its DOMContentLoaded.
   await sleep(10000);
@@ -410,6 +411,21 @@ export async function checkStartupFrames(
         {},
         `${THEME}/startup-frames.ts`,
       );
+    }
+  }
+
+  // #372: a slow start, the window stuck for 4.5 s before the theme is on:
+  // Firefox's own bars never show, however long it takes.
+  {
+    const got = await record(bin, {}, undefined, {
+      HUNE_QA_STARTUP_STALL: "4500",
+    });
+    await quit(got.s);
+    report("stalled launch", got);
+    if (
+      !got.frames.some((fr, i) => fr.t - (got.frames[i - 1]?.t ?? 0) > 4000)
+    ) {
+      bad("stalled launch: the window was not stuck", {}, `${THEME}/early.ts`);
     }
   }
 

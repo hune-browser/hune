@@ -11,6 +11,7 @@ import {
   isNeverSleep,
   NEVER_SLEEP_ATTR,
 } from "../browser-features/chrome/common/tab-auto-unload/types.ts";
+import { hasDraft } from "../browser-features/chrome/common/tab-auto-unload/drafts.ts";
 import {
   awakeEntry,
   parseAwake,
@@ -18,6 +19,30 @@ import {
 } from "../browser-features/chrome/common/hune-tabs/awake.ts";
 import { tabsToSleep } from "../browser-features/chrome/common/hune-tabs/sleep.ts";
 import { sleepable } from "../browser-features/chrome/common/hune-tabs/menus.ts";
+
+Deno.test("drafts (#461): a tab stays awake for text left in any frame, or a page that does not answer", async () => {
+  type Answer = () => Promise<unknown>;
+  const browser = (...frames: Array<Answer | null>) => ({
+    browsingContext: {
+      getAllBrowsingContextsInSubtree: () =>
+        frames.map((answer) => ({
+          currentWindowGlobal: {
+            getExistingActor: () => answer ? { sendQuery: answer } : null,
+          },
+        })),
+    },
+  });
+  const yes = () => Promise.resolve(true);
+  const no = () => Promise.resolve(false);
+  assertEquals(await hasDraft(undefined), false);
+  assertEquals(await hasDraft(browser(null)), false, "nobody typed");
+  assertEquals(await hasDraft(browser(no)), false, "sent, or erased");
+  assertEquals(await hasDraft(browser(null, no, yes)), true, "in a frame");
+  const gone = () => Promise.reject(new Error("AbortError"));
+  assertEquals(await hasDraft(browser(gone)), false, "the frame is gone");
+  const hung = () => new Promise(() => {});
+  assertEquals(await hasDraft(browser(no, hung), 20), true, "hung");
+});
 
 const attrs = (list: string[] = []) => ({
   getAttribute: (n: string) => (list.includes(n) ? "true" : null),

@@ -46,6 +46,18 @@ import {
   writeFileSet,
 } from "./release.ts";
 
+/** Removes a test's folder; Windows may hold a file of a script just ended (10 s at most). */
+async function clean(dir: string) {
+  for (let left = 20;; left--) {
+    try {
+      return Deno.removeSync(dir, { recursive: true });
+    } catch (e) {
+      if (!(e instanceof Deno.errors.PermissionDenied) || !left) throw e;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  }
+}
+
 const BODY: ReleaseBody & { seq: number } = {
   product: "hune",
   version: "0.1.0-gecko.2",
@@ -435,7 +447,7 @@ Deno.test({
       assertEquals(exists(`${f.app}.update`), false);
       assertEquals(exists(f.zip), false);
     } finally {
-      Deno.removeSync(f.base, { recursive: true });
+      await clean(f.base);
     }
   },
 });
@@ -455,7 +467,7 @@ Deno.test({
       assertEquals(r.version, "old");
       assertEquals(exists(`${f.app}.update`), false);
     } finally {
-      Deno.removeSync(f.base, { recursive: true });
+      await clean(f.base);
     }
   },
 });
@@ -504,7 +516,7 @@ Deno.test({
       reader.releaseLock();
       await holder.stdout.cancel();
       await holder.status;
-      Deno.removeSync(f.base, { recursive: true });
+      await clean(f.base);
     }
   },
 });
@@ -564,7 +576,7 @@ Deno.test({
       assertEquals(exists(`${f.app}\\mozinference.dll`), false);
       assertEquals(exists(`${f.app}.old`), false);
     } finally {
-      Deno.removeSync(f.base, { recursive: true });
+      await clean(f.base);
     }
   },
 });
@@ -586,7 +598,7 @@ Deno.test({
         "compiler v2",
       );
     } finally {
-      Deno.removeSync(f.base, { recursive: true });
+      await clean(f.base);
     }
   },
 });
@@ -1124,7 +1136,7 @@ Deno.test({
       assertEquals(exists(`${f.app}.old`), false);
       assertEquals(exists(f.stage), false);
     } finally {
-      Deno.removeSync(f.base, { recursive: true });
+      await clean(f.base);
     }
   },
 });
@@ -1150,7 +1162,7 @@ Deno.test({
         assertEquals(exists(f.stage), false);
         assertEquals(exists(`${f.app}.old`), false);
       } finally {
-        Deno.removeSync(f.base, { recursive: true });
+        await clean(f.base);
       }
     }
   },
@@ -1188,7 +1200,7 @@ Deno.test({
       assertEquals(exists(`${f.app}.old`), false);
       assertEquals(exists(f.stage), false);
     } finally {
-      Deno.removeSync(f.base, { recursive: true });
+      await clean(f.base);
     }
   },
 });
