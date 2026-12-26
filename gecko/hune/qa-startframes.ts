@@ -582,9 +582,9 @@ export async function checkStartupFrames(
       await sleep(1500);
       was = await run<boolean>(
         m,
-        `const key = "hune.panelSidebar.config";
-         const config = JSON.parse(Services.prefs.getStringPref(key));
-         Services.prefs.setStringPref(key, JSON.stringify({ ...config, overlay: true }));
+        `Services.prefs.setStringPref("hune.panelSidebar.config", JSON.stringify({
+           globalWidth: 400, autoUnload: false, position_start: false, displayed: true,
+           webExtensionRunningEnabled: false, overlay: true }));
          return !!document.getElementById("panel-sidebar-select-box");`,
       );
       await sleep(1000);
