@@ -14,7 +14,7 @@ import {
   SHADOW_CLIP_MARGIN,
   shadowLayers,
 } from "./qa-small104.ts";
-import { usableLinks } from "../browser-features/chrome/common/hune-launcher/links.ts";
+import { usableLinks } from "./chrome/modules/HuneLauncherLinks.sys.mjs";
 import { MAX_LINKS } from "../browser-features/chrome/common/hune-launcher/types.ts";
 
 const root = path.fromFileUrl(new URL("../", import.meta.url));
@@ -83,9 +83,12 @@ Deno.test("#190: the launcher lists usable links only, at most MAX_LINKS", () =>
     { url: "file:///c:/x" },
     ...Array.from({ length: 20 }, (_, i) => ({ url: `http://s${i}.test/` })),
   ];
-  const links = usableLinks(rows);
+  const links = usableLinks(rows, MAX_LINKS);
   assertEquals(links.length, MAX_LINKS);
-  assertEquals(links.every((l) => /^https?:/.test(l.url)), true);
+  assertEquals(
+    links.every((l: { url: string }) => /^https?:/.test(l.url)),
+    true,
+  );
 });
 
 Deno.test("#123: an extension's icon is exempt from Hune's button rounding", () => {

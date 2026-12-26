@@ -86,7 +86,6 @@
     if (c.notes.includes("unnamedGroups") && tabs) parts.push(t("Tab groups without a name open as ordinary tabs."));
     if (c.notes.includes("containers") && tabs) parts.push(t("Containers are not kept: their tabs open as ordinary tabs."));
     if (c.notes.includes("edgeWorkspaces")) parts.push(t("Workspaces and collections are not kept."));
-    if (c.notes.includes("vivaldiWorkspaces")) parts.push(t("Workspaces and tab stacks are not kept."));
     if (c.notes.includes("operaWorkspaces")) parts.push(t("Workspaces are not kept."));
     return parts.join(" ");
   }
@@ -325,6 +324,7 @@
   // chromiumSessionTabs), read from copies of its session files in a
   // temporary folder removed after; no address or title is logged.
   async function chromiumSessionRead(key, profileId) {
+    const vivaldi = key === "vivaldi";
     const files = await chromiumSessionFiles(key, profileId);
     // A file past SNSS_MAX_BYTES is not even copied.
     const clear = [];
@@ -352,8 +352,34 @@
         }
         read.push({ bytes });
       }
-      return core.chromiumSessionTabs(read, MAX_TABS);
+      return core.chromiumSessionTabs(read, MAX_TABS, vivaldi);
     });
+  }
+
+  // Vivaldi's workspaces (core.vivaldiWorkspaces); none for another browser.
+  async function vivaldiWorkspacesOf(key, profileId) {
+    if (key !== "vivaldi") return [];
+    try {
+      const dir = await chromiumProfileDir(key, profileId);
+      return core.vivaldiWorkspaces(await IOUtils.readJSON(PathUtils.join(dir, "Preferences")));
+    } catch (_) {
+      return [];
+    }
+  }
+
+  // Opera's bookmarks the migrator does not read (core.operaBookmarks), from
+  // its Bookmarks file; none for another browser.
+  async function chromiumOperaBookmarks(key, profileId) {
+    if (!core.OPERA_KEYS.includes(key)) return [];
+    try {
+      const dir = await chromiumProfileDir(key, profileId);
+      if (!dir) return [];
+      const { PlacesUtils } = load("resource://gre/modules/PlacesUtils.sys.mjs");
+      const json = await IOUtils.readJSON(PathUtils.join(dir, "Bookmarks"));
+      return core.operaBookmarks(json, PlacesUtils.bookmarks.TYPE_FOLDER);
+    } catch (_) {
+      return [];
+    }
   }
 
   // A History in WAL mode keeps its latest visits in History-wal, which
@@ -472,11 +498,17 @@
           const bits = await migrator.getMigrateData(p ?? "");
           let kinds = chromiumTypes(MigrationUtils, bits);
           if (!kinds.includes("history") && await chromiumWalHistory(key, p?.id)) kinds.push("history");
+          if (!kinds.includes("bookmarks") && (await chromiumOperaBookmarks(key, p?.id)).length) {
+            kinds.push("bookmarks");
+          }
           const sidebar = key === "arc" ? await arcSidebarFile() : null;
           if (sidebar && await arcHasSpaces(p?.id)) kinds.push("spaces");
           // Offered when a session file is there, encrypted or not: the row
           // then says what came in, or why nothing could.
-          if ((await chromiumSessionFiles(key, p?.id)).length) kinds.push("tabs");
+          if ((await chromiumSessionFiles(key, p?.id)).length) {
+            kinds.push("tabs");
+            if ((await vivaldiWorkspacesOf(key, p?.id)).length) kinds.push("spaces");
+          }
           // No date for a browser whose folder is unknown: it stays shown.
           const dated = await chromiumUsed(key, p?.id);
           const used = dated === null && !sidebar
@@ -948,10 +980,11 @@
   // The sign-ins of a profile (#174), with the "Cookies" row: cookies of
   // every container and partitioned ones (cookies.sqlite), session cookies
   // (kept by the newest session file, as the browser restores them), local
-  // storage (storage/default/*/ls) and the permissions that keep a sign-in
-  // working (permissions.sqlite). Containers come into the default one, one
-  // container per site (core.chooseJars); a container with a second account
-  // of a site also comes in whole, for a space with its own cookies (#332).
+  // storage (storage/default/*/ls) and the permissions and site use that keep
+  // a sign-in working (permissions.sqlite, BOUNCE_DB). Containers come into
+  // the default one, one container per site (core.chooseJars); a container
+  // with a second account of a site also comes in whole, for a space with its
+  // own cookies (#332).
   // Values are never logged; the copies are in `tmp`, removed after. `db` is
   // the copy of cookies.sqlite, closed here. Returns the cookies brought in
   // and those containers.
@@ -1068,6 +1101,12 @@
     } catch (e) {
       console.error("[HuneImport] permissions", e?.name ?? "error");
     }
+    try {
+      const sites = new Set(entries.filter((e) => !e.partitioned).map((e) => e.site));
+      await activationsInto(PathUtils.join(tmp, BOUNCE_DB), homes, sites, now);
+    } catch (e) {
+      console.error("[HuneImport] sites in use", e?.name ?? "error");
+    }
     return { count, containers };
   }
 
@@ -1151,6 +1190,88 @@
       }
     } finally {
       browser.close();
+    }
+  }
+
+  // When the user last clicked or typed on each site whose sign-in comes in,
+  // as the profile's bounce tracking protection remembers it. Without it, a
+  // sign-in provider crossed by a redirect before any click there in Hune
+  // counts as a tracker, and its cookies are deleted about an hour later
+  // (#174). The time stays the profile's, so it lapses when it would have
+  // there (45 days); a site never clicked brings nothing and stays purged.
+  // The service's one way in is a method named for tests.
+  const BOUNCE_DB = "bounce-tracking-protection.sqlite";
+  const USER_ACTIVATION = 1; // BounceTrackingProtectionStorage's EntryType
+  async function activationsInto(copy, homes, sites, now) {
+    if (!(await exists(copy))) return;
+    let rows;
+    const db = await openCopy(copy);
+    try {
+      rows = await db.execute("SELECT originAttributeSuffix, siteHost, timeStamp FROM sites WHERE entryType = :type", {
+        type: USER_ACTIVATION,
+      });
+    } catch (_) {
+      return;
+    } finally {
+      await db.close();
+    }
+    addActivations(
+      rows.map((r) => {
+        const site = col(r, "siteHost", "");
+        const j = storedJarOf(col(r, "originAttributeSuffix", ""));
+        return { site, time: col(r, "timeStamp", 0), jars: j && !j.partitionKey ? homes(site, j.jar) : [] };
+      }),
+      sites,
+      now,
+    );
+  }
+
+  // The same from a Chromium profile: its own bounce tracking protection
+  // keeps in DIPS (btm_database.cc) the last click or key on each site, and
+  // the last sign-in with a passkey, which counts as a click in Gecko too.
+  // Before Chromium 134 (2025) the column had another name and its first dates
+  // were made up from a score of the site: such a file brings nothing.
+  async function chromiumActivationsInto(profileDir, sites, now) {
+    await withCopies(profileDir, ["DIPS"], async (tmp) => {
+      const copy = PathUtils.join(tmp, "DIPS");
+      if (!(await exists(copy))) return;
+      const db = await openCopy(copy);
+      let rows;
+      try {
+        rows = await db.execute("SELECT site, last_user_activation_time, last_web_authn_assertion_time FROM bounces");
+      } catch (_) {
+        return;
+      } finally {
+        await db.close();
+      }
+      addActivations(
+        rows.map((r) => ({
+          site: col(r, "site", ""),
+          time: 1000 * core.chromiumTimeMs(
+            Math.max(col(r, "last_user_activation_time", 0), col(r, "last_web_authn_assertion_time", 0)),
+          ),
+          jars: [0],
+        })),
+        sites,
+        now,
+      );
+    });
+  }
+
+  // Clicks ([{ site, time in microseconds, jars }]) on `sites` into Hune's
+  // bounce tracking protection; a more recent one in Hune stays.
+  function addActivations(clicks, sites, now) {
+    const service = Cc["@mozilla.org/bounce-tracking-protection;1"].getService(Ci.nsIBounceTrackingProtection);
+    const jarOf = (jar) => jar ? { userContextId: jar } : {};
+    const known = new Map(); // jar -> site -> time
+    for (const { site, time, jars } of clicks) {
+      if (!sites.has(site) || !(time > 0 && time <= now * 1000)) continue;
+      for (const jar of jars) {
+        if (!known.has(jar)) {
+          known.set(jar, new Map(service.testGetUserActivationHosts(jarOf(jar)).map((e) => [e.siteHost, e.timeStamp])));
+        }
+        if (!(known.get(jar).get(site) >= time)) service.testAddUserActivation(jarOf(jar), site, time);
+      }
     }
   }
 
@@ -1281,7 +1402,7 @@
     let containers = [];
     const files = ["places.sqlite"];
     if (kinds.includes("bookmarks")) files.push("favicons.sqlite");
-    if (kinds.includes("cookies")) files.push("cookies.sqlite", "permissions.sqlite");
+    if (kinds.includes("cookies")) files.push("cookies.sqlite", "permissions.sqlite", BOUNCE_DB);
     const zenSpacesRow = source.key === "zen" && kinds.includes("spaces");
     let placesSpaces = [];
     await withCopies(profile.dir, files, async (tmp) => {
@@ -1391,13 +1512,14 @@
   // session cookies. "v20" cookies are app-bound (Chrome 127 and later):
   // only the browser itself can open them, and Hune does not try; they are
   // counted, and the row says so. Partitioned cookies stay behind. Local
-  // storage, which Chromium does not encrypt, comes too (chromiumStorage).
+  // storage, which Chromium does not encrypt, comes too (chromiumStorage), and
+  // when the user last used the sites that come in (chromiumActivationsInto).
   // Returns { count, left }.
   async function chromiumSignins(source, profile) {
     const dir = await chromiumProfileDir(source.key, profile.id);
     const file = dir && await chromiumCookieFile(dir);
     if (!file) return { count: 0, left: 0 };
-    await chromiumStorage(dir);
+    const stored = await chromiumStorage(dir);
     const userData = CHROMIUM_EXT_DATA[source.key]?.flat ? dir : PathUtils.parent(dir);
     const name = PathUtils.filename(file);
     return await withCopies(PathUtils.parent(file), [name], async (tmp) => {
@@ -1451,17 +1573,24 @@
       }
       rows = null;
       const count = addCookies(cookies);
+      const sites = new Set([...cookies.map((c) => c.host), ...stored].map(siteOf));
       cookies.length = 0;
+      try {
+        await chromiumActivationsInto(dir, sites, now);
+      } catch (e) {
+        console.error("[HuneImport] sites in use", e?.name ?? "error");
+      }
       return { count, left };
     });
   }
 
   // A Chromium profile's local storage (#333), read in memory from its LevelDB
   // folder; a store that cannot be read is left out. Never logged; the bytes
-  // are wiped.
+  // are wiped. Returns the hosts it brought.
   async function chromiumStorage(profileDir) {
     const dir = PathUtils.join(profileDir, "Local Storage", "leveldb");
     const files = [];
+    const hosts = [];
     let store = new Map();
     try {
       const { chromiumLocalStorage, readLevelDB } = load("resource://hune-modules/HuneLevelDB.mjs");
@@ -1473,6 +1602,7 @@
       });
       for (const [origin, items] of chromiumLocalStorage(store)) {
         storeInto(origin, 0, items);
+        hosts.push(new URL(origin).hostname);
         // One site at a time: the import page keeps moving.
         await new Promise((ok) => setTimeout(ok));
       }
@@ -1482,33 +1612,49 @@
       // A value from a compressed block is a copy of its own.
       for (const bytes of [...files, ...store.values()]) bytes.fill(0);
     }
+    return hosts;
   }
 
   // The tabs that were open in a Chromium browser, as sleeping tabs: pinned
   // ones pinned, those of a named tab group in a collapsed folder of that
   // name. An encrypted or unreadable session says so on its row, and a
-  // session with no web page open says there was nothing to import.
-  async function chromiumTabs(source, profile, win, report) {
-    report("tabs", null);
+  // session with no web page open says there was nothing to import. On
+  // Vivaldi's "Spaces and pinned tabs" row (`row`), its workspaces come in as
+  // spaces, their tabs in them.
+  async function chromiumTabs(source, profile, win, report, row = "tabs") {
+    report(row, null);
     let outcome;
     try {
       const { status, tabs } = await chromiumSessionRead(source.key, profile.id);
-      const opened = tabs.length ? (win?.gBrowser ? firstRun.openTabs(win, tabs) : firstRun.addTabs(tabs)) : 0;
+      const found = row === "spaces" && status === "ok"
+        ? core.vivaldiSpaces(await vivaldiWorkspacesOf(source.key, profile.id), tabs)
+        : null;
+      let opened = 0;
+      if (found?.spaces.length) {
+        firstRun.setupSpaces(found.spaces, found.tabs, { append: true });
+        opened = firstRun.waitingSpaceTabs([], found.tabs).length;
+      } else if (tabs.length) {
+        // Also when Vivaldi's list of workspaces is gone since it was offered.
+        opened = win?.gBrowser ? firstRun.openTabs(win, tabs) : firstRun.addTabs(tabs);
+      }
       outcome = core.chromiumTabsOutcome(status, tabs.length, opened);
     } catch (e) {
       console.error("[HuneImport] tabs", e?.name ?? "error");
       outcome = { row: "failed" };
     }
-    if (outcome.row === "done") report("tabs", true, outcome.count);
-    else if (outcome.row === "nothing") report("tabs", "skipped", t("Nothing to import: no web page was open."));
-    else if (outcome.row === "encrypted") report("tabs", false, t("The browser encrypts its open tabs: they cannot be read."));
-    else if (outcome.row === "unreadable") report("tabs", false, t("Could not be read. Close the browser and try again."));
-    else report("tabs", false, t("Something went wrong."));
+    if (outcome.row === "done") report(row, true, outcome.count);
+    else if (outcome.row === "nothing") report(row, "skipped", t("Nothing to import: no web page was open."));
+    else if (outcome.row === "encrypted") report(row, false, t("The browser encrypts its open tabs: they cannot be read."));
+    else if (outcome.row === "unreadable") report(row, false, t("Could not be read. Close the browser and try again."));
+    else report(row, false, t("Something went wrong."));
   }
 
   async function runChromium(source, profile, kinds, win, report, options = {}) {
-    await chromiumMigrate(source, profile, kinds, report, options);
-    if (kinds.includes("tabs")) await chromiumTabs(source, profile, win, report);
+    // Arc's spaces are its sidebar (chromiumMigrate); Vivaldi's, its session.
+    const spaces = source.key === "vivaldi" && kinds.includes("spaces");
+    await chromiumMigrate(source, profile, spaces ? kinds.filter((k) => k !== "spaces") : kinds, report, options);
+    if (spaces) await chromiumTabs(source, profile, win, report, "spaces");
+    else if (kinds.includes("tabs")) await chromiumTabs(source, profile, win, report);
   }
 
   async function chromiumMigrate(source, profile, kinds, report, options = {}) {
@@ -1569,34 +1715,58 @@
     );
     const ownHistory = direct.includes("history") &&
       await chromiumWalHistory(source.key, profile.id);
-    const migrated = ownHistory ? direct.filter((k) => k !== "history") : direct;
+    // Opera: the migrator reads only part of the bookmarks, sometimes none.
+    const opera = direct.includes("bookmarks")
+      ? await chromiumOperaBookmarks(source.key, profile.id)
+      : [];
+    const ownBookmarks = opera.length > 0 &&
+      !(await source.migrator.getMigrateData(profile.raw) & R.BOOKMARKS);
+    const migrated = direct.filter((k) =>
+      !(k === "history" && ownHistory) && !(k === "bookmarks" && ownBookmarks)
+    );
     if (ownHistory) {
       await step("history", report, () =>
         chromiumHistory(source.key, profile.id, options.historyDays, (n) => report("history", null, n)));
       refreshFrecency();
     }
-    for (const k of migrated) bits |= map[k] ?? 0;
-    if (!bits) return;
-    const byBit = new Map(migrated.map((k) => [map[k], k]));
-    for (const k of migrated) report(k, null);
-    const done = new Set();
-    try {
-      await source.migrator.migrate(bits, false, profile.raw, (type, success, _details, count) => {
-      const kind = byBit.get(type);
-      if (!kind) return;
-      done.add(kind);
-      // The count is what the source held, not what came in: not shown.
-      report(kind, !!success, success ? "" : t("Something went wrong."));
-    });
-    } catch (e) {
-      console.error("[HuneImport] migrate", e?.name ?? "error");
-      for (const k of migrated) {
-        if (!done.has(k)) report(k, false, t("Something went wrong."));
+    let operaFailed = false;
+    if (opera.length) {
+      if (ownBookmarks) report("bookmarks", null);
+      try {
+        const { PlacesUtils } = load("resource://gre/modules/PlacesUtils.sys.mjs");
+        await MigrationUtils.insertManyBookmarksWrapper(opera, PlacesUtils.bookmarks.unfiledGuid);
+      } catch (e) {
+        console.error("[HuneImport] bookmarks", e?.name ?? "error");
+        operaFailed = true;
       }
-      done.clear();
-      for (const k of migrated) done.add(k);
+      if (ownBookmarks) report("bookmarks", !operaFailed, operaFailed ? t("Something went wrong.") : "");
     }
-    for (const k of migrated) if (!done.has(k)) report(k, true, "");
+    for (const k of migrated) bits |= map[k] ?? 0;
+    // Never migrate(0): 0 is every resource type.
+    if (!bits && !ownBookmarks) return;
+    if (bits) {
+      const byBit = new Map(migrated.map((k) => [map[k], k]));
+      for (const k of migrated) report(k, null);
+      const done = new Set();
+      try {
+        await source.migrator.migrate(bits, false, profile.raw, (type, success, _details, count) => {
+        const kind = byBit.get(type);
+        if (!kind) return;
+        done.add(kind);
+        // The count is what the source held, not what came in: not shown.
+        const ok = !!success && !(kind === "bookmarks" && operaFailed);
+        report(kind, ok, ok ? "" : t("Something went wrong."));
+      });
+      } catch (e) {
+        console.error("[HuneImport] migrate", e?.name ?? "error");
+        for (const k of migrated) {
+          if (!done.has(k)) report(k, false, t("Something went wrong."));
+        }
+        done.clear();
+        for (const k of migrated) done.add(k);
+      }
+      for (const k of migrated) if (!done.has(k)) report(k, true, "");
+    }
     if (direct.includes("bookmarks") || direct.includes("history")) refreshFrecency();
     // The migrator may bring some icons; the rest come from a copy of the
     // profile's own icon database.

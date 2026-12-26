@@ -22,6 +22,7 @@ import {
   hiddenBars,
   PEEK_LINGER_MS,
 } from "./controller.ts";
+import { LAUNCHER_ATTR } from "../hune-launcher/types.ts";
 
 export const SIDEBAR_PEEK = "hune-sidebar-peek";
 export const TOPBAR_PEEK = "hune-topbar-peek";
@@ -144,6 +145,9 @@ export function compactPeek(
     };
     const onFocusIn = () => {
       win.clearTimeout(linger);
+      // #391: the launcher's field sits in the bar but floats over the page:
+      // bringing the bar out would push the page behind the launcher.
+      if (root.hasAttribute(LAUNCHER_ATTR)) return;
       if (!root.hasAttribute(attr) && hides()) root.setAttribute(attr, "");
     };
     const onFocusOut = (e: FocusEvent) => {

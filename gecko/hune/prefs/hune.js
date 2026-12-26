@@ -54,7 +54,8 @@ pref("hune.update.enabled", true);
 pref("hune.update.auto", false);
 // Set by Hune: the version the user said yes to ("Download and update"). The
 // files already staged are checked again at the next launch (and the
-// missing ones fetched) without asking a second time; another version asks.
+// missing ones fetched) without asking a second time, even with automatic
+// updates off; another version asks and clears it.
 pref("hune.update.accepted", "");
 pref("hune.update.manifest", "https://github.com/hune-browser/hune/releases/latest/download/hune-release.json");
 // Update server (https, ends with /): when set, the manifest, the zip and
@@ -207,6 +208,9 @@ pref("browser.vpn_promo.enabled", false);
 pref("browser.promo.focus.enabled", false);
 pref("browser.promo.pin.enabled", false);
 pref("browser.contentblocking.report.vpn.enabled", false);
+// about:protections still drew Firefox's VPN banner and mobile app card (#412).
+pref("browser.contentblocking.report.hide_vpn_banner", true);
+pref("browser.contentblocking.report.show_mobile_app", false);
 // The local AI engine stays off. The page translator (hune://translations,
 // Translate in the site panel) runs on its own engine (Bergamot, WebAssembly,
 // not onnxruntime.dll), gated only by browser.translations.enable: on, set
@@ -255,7 +259,9 @@ pref("browser.region.network.url", "");
 pref("browser.region.update.enabled", false);
 pref("media.gmp-gmpopenh264.enabled", true);
 pref("media.gmp-manager.updateEnabled", true);
-pref("browser.translations.automaticallyPopup", false);
+// #101: on a page in another language, the translator's panel opens by
+// itself (once per site and session); Settings > General turns it off.
+pref("browser.translations.automaticallyPopup", true);
 pref("browser.contentanalysis.enabled", false);
 pref("dom.push.connection.enabled", true);
 pref("toolkit.backgroundtasks.enabled", false);
@@ -330,6 +336,15 @@ pref("browser.eme.ui.enabled", true);
 // about 60 MB saved (docs/light.md, "Long uptime").
 pref("dom.ipc.processPrelaunch.enabled", true);
 pref("dom.ipc.processPrelaunch.fission.number", 3);
+// Firefox keeps one "privileged about" process alive for about:newtab. Hune's
+// new tab and home pages are served in the main process, so it stayed empty:
+// about 20 MB for nothing. Private windows and about:protections still use
+// it and now start it: 25 to 50 ms more for a private window
+// (docs/light.md, "First cuts in memory").
+pref("dom.ipc.keepProcessesAlive.privilegedabout", 0);
+// The cached copy of Firefox's home page, built in that process during the
+// session and at exit: Hune never shows that page.
+pref("browser.startup.homepage.abouthome_cache.enabled", false);
 pref("browser.tabs.unloadOnLowMemory", true);
 pref("browser.low_commit_space_threshold_percent", 20);
 // Firefox's low-memory unloader waits this long before unloading a tab (30
@@ -478,6 +493,8 @@ pref("pdfjs.featuresNotificationDismissed", true);
 // Firefox 161 decides with an impression budget, not the pref above
 // (chrome/pdfjs/content/PdfJsFeaturesNotification.sys.mjs): 0 means never.
 pref("pdfjs.featuresNotificationImpressionLimit", 0);
+// about:pdf: no "Make Hune your go-to PDF editor" card at its foot (#420).
+pref("browser.aboutpdf.promo.dismissed", true);
 
 // Ctrl+T opens the launcher (blurred window, floating address field) over the
 // current page and opens no tab until a destination is validated there
@@ -642,3 +659,23 @@ pref("ui.textHighlightBackground", "#F3D2BC");
 pref("ui.textHighlightForeground", "#2B2118");
 pref("ui.textSelectAttentionBackground", "#E0763A");
 pref("ui.textSelectAttentionForeground", "#FFFFFF");
+
+// ---------------------------------------------------------------------------
+// Hune's blocker (#407, docs/blocker.md)
+// ---------------------------------------------------------------------------
+// Ads and trackers blocked by Hune itself, without an extension
+// (HuneBlocker.sys.mjs); Settings > Privacy & security turns it off.
+pref("hune.blocker.enabled", true);
+// The compiled lists in use (0: none yet).
+pref("hune.blocker.build", 0);
+// Another ad blocker that was on when last seen (its id), and where Hune's
+// goes on beside it: "all" windows, "private" ones only, or "none".
+pref("hune.blocker.other", "");
+pref("hune.blocker.windows", "all");
+// "|" separated list addresses instead of the built-in ones (tests).
+pref("hune.blocker.sources", "");
+// Gecko's request classifier, used by the blocker, must stay its own: no
+// copy of the tracking protection prefs over it, and Firefox's tracking
+// protection goes on beside it (both are on in Nightly only).
+pref("privacy.trackingprotection.content.mirror.mode", 0);
+pref("privacy.trackingprotection.urlclassifier.disable_for_channel_classifier", false);

@@ -12,8 +12,13 @@ category browser-first-window-ready resource://hune-modules/HuneSigninNotes.sys.
 category browser-idle-startup resource://hune-modules/HuneSigninNotes.sys.mjs HuneSigninNotes.watchSender
 category browser-idle-startup resource://hune-modules/HuneDefaultReminder.sys.mjs HuneDefaultReminder.startup
 category browser-window-delayed-startup resource://hune-modules/HuneDefaultBrowser.sys.mjs HuneDefaultBrowser.startup
+category browser-idle-startup resource://hune-modules/HuneDefaultBrowser.sys.mjs HuneDefaultBrowser.fixFileIcons
 category browser-idle-startup resource://hune-modules/HuneStartupCache.sys.mjs HuneStartupCache.startup
 category browser-idle-startup resource://hune-modules/HunePacks.sys.mjs HunePacks.startup
 category browser-idle-startup resource://hune-modules/HuneBookmarkDefaults.sys.mjs HuneBookmarkDefaults.startup
 category browser-idle-startup resource://hune-modules/HunePasswordLock.sys.mjs HunePasswordLock.startup
 category browser-before-ui-startup resource://hune-modules/HunePasswordGuard.sys.mjs HunePasswordGuard.beforeUI
+category browser-before-ui-startup resource://hune-modules/HuneBlocker.sys.mjs HuneBlocker.beforeUI
+category browser-before-ui-startup resource://hune-modules/HuneConsent.sys.mjs HuneConsent.beforeUI
+category browser-idle-startup resource://hune-modules/HuneBlocker.sys.mjs HuneBlocker.startup
+category browser-before-ui-startup resource://hune-modules/HuneErrorPages.sys.mjs HuneErrorPages.startup

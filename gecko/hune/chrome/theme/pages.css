@@ -27,7 +27,20 @@
   url-prefix("about:blocked"), url-prefix("about:certificate"),
   url-prefix("about:sync-log"), url-prefix("about:robots"),
   url-prefix("about:about"), url-prefix("about:processes"),
-  url-prefix("about:policies") {
+  url-prefix("about:policies"),
+  url-prefix("about:pdf"), url-prefix("about:translations"),
+  url-prefix("about:firefoxview"), url-prefix("about:keyboard"),
+  url-prefix("about:loginsimportreport"), url-prefix("about:studies"),
+  url-prefix("about:welcomeback"), url-prefix("about:restricted"),
+  url-prefix("about:buildconfig"), url-prefix("about:cache"),
+  url-prefix("about:compat"), url-prefix("about:crashes"),
+  url-prefix("about:debugging"), url-prefix("about:logging"),
+  url-prefix("about:memory"), url-prefix("about:networking"),
+  url-prefix("about:serviceworkers"), url-prefix("about:telemetry"),
+  url-prefix("about:third-party"), url-prefix("about:unloads"),
+  url-prefix("about:url-classifier"), url-prefix("about:webrtc"),
+  url-prefix("about:windows-messages"), url-prefix("about:glean"),
+  url-prefix("about:checkerboard"), url-prefix("about:fingerprintingprotection") {
   @font-face {
     font-family: "Red Hat Display";
     src: url("chrome://hune-fonts/content/RedHatDisplay.ttf") format("truetype");
@@ -48,7 +61,20 @@
   url-prefix("about:blocked"), url-prefix("about:certificate"),
   url-prefix("about:sync-log"), url-prefix("about:robots"),
   url-prefix("about:about"), url-prefix("about:processes"),
-  url-prefix("about:policies") {
+  url-prefix("about:policies"),
+  url-prefix("about:pdf"), url-prefix("about:translations"),
+  url-prefix("about:firefoxview"), url-prefix("about:keyboard"),
+  url-prefix("about:loginsimportreport"), url-prefix("about:studies"),
+  url-prefix("about:welcomeback"), url-prefix("about:restricted"),
+  url-prefix("about:buildconfig"), url-prefix("about:cache"),
+  url-prefix("about:compat"), url-prefix("about:crashes"),
+  url-prefix("about:debugging"), url-prefix("about:logging"),
+  url-prefix("about:memory"), url-prefix("about:networking"),
+  url-prefix("about:serviceworkers"), url-prefix("about:telemetry"),
+  url-prefix("about:third-party"), url-prefix("about:unloads"),
+  url-prefix("about:url-classifier"), url-prefix("about:webrtc"),
+  url-prefix("about:windows-messages"), url-prefix("about:glean"),
+  url-prefix("about:checkerboard"), url-prefix("about:fingerprintingprotection") {
 
   @media not (forced-colors: active) {
     :root {
@@ -69,6 +95,7 @@
       --table-row-background-color: light-dark(#FBF6EE, #0E0C11) !important;
       --table-row-background-color-alternate: light-dark(#F6EDE0, #15121A) !important;
       --background-color-list-item-hover: light-dark(#F3E7D6, #221E29) !important;
+      --background-color-information: light-dark(#F3E7D6, #2A2530) !important;
       --border-radius-small: 8px !important;
       --border-radius-medium: 12px !important;
       --border-radius-large: 16px !important;
@@ -95,6 +122,17 @@
 
     #about-config-search {
       border-radius: 12px !important;
+    }
+  }
+}
+
+/* Firefox View names its own backgrounds (a grey night). */
+@-moz-document url-prefix("about:firefoxview") {
+  @media not (forced-colors: active) {
+    :root {
+      --newtab-background-color: light-dark(#FBF6EE, #0E0C11) !important;
+      --newtab-background-color-secondary: light-dark(#FFFCF7, #1A1720) !important;
+      --fxview-background-color-secondary: light-dark(#FFFCF7, #1A1720) !important;
     }
   }
 }
@@ -185,7 +223,7 @@
  * about:tabcrashed), design/refonte/09-error.html and the error-page mockup
  * of lot 13. Firefox draws an illustration beside the text (a background on
  * #errorPageContainer, an icon on .title); here the page is one calm
- * 520 px column at 22 % of the height, under the gust line in dusk (violet
+ * 520 px column at 22 % of the height, under an icon in dusk (violet
  * at night), with the colours of pages.css (light-dark(), so day and night
  * follow the theme) and the buttons under the text, on the left. The newer
  * pages draw it in net-error-card's shadow tree, which a user sheet
@@ -264,45 +302,32 @@
 
     #text-container { margin: 0 !important; width: 100% !important; }
 
-    /* The gust line, Hune's motif, in dusk by day and violet at night. */
-    #errorPageContainer::before, .felt-privacy-container::before,
-    body > #main.container::before {
-      content: "";
-      display: block;
-      width: 120px;
-      height: 24px;
-      margin-bottom: 24px;
-      background: var(--link-color) !important;
-      /* A chrome: file: the pages' policy (default-src chrome:) refuses data:. */
-      mask: url("chrome://hune/content/gust.svg") center / contain no-repeat;
-    }
-
-    /* One icon per kind of error, Hune's own line drawings with the gust
-       under them (hune/chrome/theme/errors/): the lines in the text's
-       colour, the gust in dusk (violet at night), through SVG context
-       properties. Firefox's illustration tells the kind: no-connection
-       (the server or the network cannot be reached), security-error (a
-       certificate, a refused secure connection, and every error Firefox
-       gives no illustration of its own, a refused port for one:
-       net-error-card.mjs falls back to it); the crashed tab has its own.
-       The network error pages replace their body with net-error-card:
-       .felt-privacy-container and its image are inside its shadow tree,
-       and these selectors match them there (this sheet's rules reach
-       shadow trees; theme-errors reads the element through shadowRoot).
-       body > #main.container is the crashed tab's page
+    /* One icon per kind of error, Hune's own line drawings alone
+       (hune/chrome/theme/errors/), in the text's colour through SVG context
+       properties, its left edge on the text's (design rule 12). Firefox's
+       illustration tells the kind: no-connection (the server or the network
+       cannot be reached), security-error (a certificate, a refused secure
+       connection, and every error Firefox gives no illustration of its own,
+       a refused port for one: net-error-card.mjs falls back to it); the
+       crashed tab has its own. The network error pages replace their body
+       with net-error-card: .felt-privacy-container and its image are inside
+       its shadow tree, and these selectors match them there (this sheet's
+       rules reach shadow trees; theme-errors reads the element through
+       shadowRoot). body > #main.container is the crashed tab's page
        (aboutTabCrashed.xhtml); its icon is in a block of its own, below.
-       Pages without an illustration keep the gust line alone. */
+       Pages without an illustration have no icon. */
     .felt-privacy-container:has(> .img-container img.no-connection)::before,
     .felt-privacy-container:has(> .img-container img[src*="security-error"])::before,
     body > #main.container::before {
-      width: 64px;
-      height: 64px;
+      content: "";
+      display: block;
+      width: 48px;
+      height: 48px;
       margin-bottom: 20px;
-      mask: none !important;
-      background: center / contain no-repeat !important;
-      -moz-context-properties: fill, stroke;
+      background: left center / contain no-repeat !important;
+      -moz-context-properties: stroke, fill;
       fill: var(--text-color);
-      stroke: var(--link-color);
+      stroke: var(--text-color);
     }
     .felt-privacy-container:has(> .img-container img.no-connection)::before {
       background-image: url("chrome://hune/content/errors/offline.svg") !important;
@@ -356,9 +381,14 @@
       display: flex !important;
       flex-wrap: wrap;
       justify-content: flex-start !important;
-      gap: 8px;
+      gap: 12px;
       margin: 24px 0 0 !important;
       padding: 0 !important;
+    }
+
+    /* #432: 12 px, so a focus ring never touches the next button. */
+    moz-button-group > moz-button:not(:first-child) {
+      margin-inline-start: 12px !important;
     }
 
     button {
@@ -370,6 +400,18 @@
       font-size: 13px !important;
       font-weight: 500 !important;
     }
+
+    /* #432: in moz-button's shadow tree the button is a bare frame around
+       the drawn background: padded, it pushed the buttons off the text and
+       apart. */
+    button:has(> .button-background) {
+      padding: 0 !important;
+    }
+    .button-background {
+      padding-inline: 16px !important;
+      border-radius: 12px !important;
+    }
+    #hune-no-way-on { margin: 8px 0 0; }
 
     /* The advanced details, in a card. */
     #advancedPanelContainer, #badCertAdvancedPanel, #errorLongContent,
@@ -405,6 +447,12 @@
    keeps its box. */
 @-moz-document url-prefix("chrome://hune-pages/content/newtab.html"),
   url-prefix("about:newtab"), url-prefix("about:home") {
+  :root[hune-theme="day"] .sites img[hune-light-icon] {
+    border-radius: calc(var(--icon-plate-r, 5px) - var(--icon-plate-pad, 2px)) !important;
+    background-color: var(--text) !important;
+    box-shadow: 0 0 0 var(--icon-plate-pad, 2px) var(--text) !important;
+  }
+
   :root[hune-theme="night"] .sites img[hune-dark-icon] {
     border-radius: calc(var(--icon-plate-r, 5px) - var(--icon-plate-pad, 2px)) !important;
     background-color: var(--icon-plate, #F5ECDF) !important;

@@ -28,6 +28,7 @@ import {
 } from "../hune-privacy/forget.ts";
 import { isCopyable } from "../hune-copy/link.ts";
 import { zoomLabel } from "../hune-zoom/types.ts";
+import { translatePanel } from "./translate-panel.ts";
 import {
   blockedTrackers,
   BUTTON_ID,
@@ -199,6 +200,10 @@ export default class HuneTools extends NoraComponentBase {
     const sp = () => win.SitePermissions;
     const browser = () => win.gBrowser.selectedBrowser;
 
+    const translatePanelBack = translatePanel(
+      win as unknown as Window & typeof globalThis,
+    );
+
     // ------------------------------------------------------------ button
     const button = doc.createXULElement("hbox");
     button.id = BUTTON_ID;
@@ -321,6 +326,13 @@ export default class HuneTools extends NoraComponentBase {
     moreButton.title = tr("More");
     moreButton.setAttribute("aria-label", tr("More"));
     moreButton.setAttribute("aria-haspopup", "menu");
+    // #101: shown where the engine shows its own translate button, which is
+    // on a page in another language.
+    const translate = h(doc, "button", "hune-tools-translate");
+    translate.type = "button";
+    translate.title = tr("Translate page");
+    translate.setAttribute("aria-label", tr("Translate page"));
+    translate.hidden = true;
     // 13-6: the page's zoom, − 100 % +, beside the domain; a click on the
     // level goes back to 100 % (hune-zoom's own reset, visual zoom too).
     const zoom = h(doc, "div", "hune-tools-zoom");
@@ -336,7 +348,7 @@ export default class HuneTools extends NoraComponentBase {
     zoomIn.title = tr("Zoom in");
     zoomIn.setAttribute("aria-label", tr("Zoom in"));
     zoom.append(zoomOut, zoomLevel, zoomIn);
-    foot.append(host, zoom, moreButton);
+    foot.append(host, translate, zoom, moreButton);
 
     body.append(
       tiles,
@@ -591,10 +603,31 @@ export default class HuneTools extends NoraComponentBase {
       }
     };
 
+    /** Hune's own blocker is at work: what is stopped is not only trackers. */
+    const huneBlocks = () => {
+      try {
+        const { HuneBlocker } = ChromeUtils.importESModule(
+          "resource://hune-modules/HuneBlocker.sys.mjs",
+        ) as { HuneBlocker: { state(isPrivate: boolean): string } };
+        const { PrivateBrowsingUtils } = ChromeUtils.importESModule(
+          "resource://gre/modules/PrivateBrowsingUtils.sys.mjs",
+        ) as { PrivateBrowsingUtils: { isWindowPrivate(w: Window): boolean } };
+        return HuneBlocker.state(PrivateBrowsingUtils.isWindowPrivate(win)) ===
+          "on";
+      } catch (_) {
+        return false;
+      }
+    };
+
     const trackersText = (n: number) =>
-      `${n.toLocaleString(doc.documentElement.lang || "en")} ${
-        trCount(n, "tracker blocked", "trackers blocked")
-      }`;
+      huneBlocks()
+        ? tr("Blocked: {n}").replace(
+          "{n}",
+          n.toLocaleString(doc.documentElement.lang || "en"),
+        )
+        : `${n.toLocaleString(doc.documentElement.lang || "en")} ${
+          trCount(n, "tracker blocked", "trackers blocked")
+        }`;
 
     const drawTiles = () => {
       const uri = win.gBrowser.currentURI;
@@ -782,12 +815,15 @@ export default class HuneTools extends NoraComponentBase {
       // Tracking protection: Firefox's site exception, as its own switch.
       const list = allowList();
       const on = protectionOn();
+      const protName = tr(
+        huneBlocks() ? "Ads and trackers" : "Tracking protection",
+      );
       const prot = row(
         "hune-tools-protection",
-        tr("Tracking protection"),
+        protName,
         on ? trackersText(trackers()) : tr("Protection off"),
       );
-      const protSwitch = toggle(on, tr("Tracking protection"), (next) => {
+      const protSwitch = toggle(on, protName, (next) => {
         if (next) list.remove(b);
         else list.add(b);
         panel.hidePopup();
@@ -962,6 +998,27 @@ export default class HuneTools extends NoraComponentBase {
     };
     siteRow.addEventListener("click", () => fold(siteBody.hidden === true));
 
+    const drawTranslate = () => {
+      const engine = doc.getElementById("translations-button");
+      translate.hidden = !engine || !!(engine as XULElement).hidden;
+    };
+    // The language is found after the page loads: the panel may be open.
+    const engineButton = doc.getElementById("translations-button");
+    const translateWatch = new MutationObserver(drawTranslate);
+    if (engineButton) {
+      translateWatch.observe(engineButton, {
+        attributes: true,
+        attributeFilter: ["hidden"],
+      });
+    }
+    translate.addEventListener("click", () => {
+      afterClose(() =>
+        (doc.getElementById("cmd_translate") as XULElement & {
+          doCommand(): void;
+        }).doCommand()
+      );
+    });
+
     const draw = () => {
       const uri = win.gBrowser.currentURI;
       const web = isWebPage(uri?.scheme ?? "");
@@ -976,6 +1033,7 @@ export default class HuneTools extends NoraComponentBase {
         name = uri?.host ?? "";
       } catch (_) { /* no host */ }
       host.textContent = footHost(name);
+      drawTranslate();
       const link = tileButtons.get("link")!;
       win.clearTimeout(copiedTimer);
       link.removeAttribute("copied");
@@ -1017,11 +1075,26 @@ export default class HuneTools extends NoraComponentBase {
           Math.round(urlbar.getBoundingClientRect().width)
         }px`;
       } else body.style.removeProperty("width");
+      // Never anchored on #urlbar itself: the engine puts [open] on a
+      // popup's anchor, and on the field that attribute opens the address
+      // suggestions (#370). Its input row stands in, with the offsets that
+      // keep the panel where it was.
+      const row = urlbar?.querySelector(".urlbar-input-container");
+      let anchor: Element = button;
+      let x = 0;
+      let y = narrow ? 6 : 8;
+      if (!inCapsule() && urlbar && row) {
+        const outer = urlbar.getBoundingClientRect();
+        const inner = row.getBoundingClientRect();
+        anchor = row;
+        x = narrow ? outer.left - inner.left : outer.right - inner.right;
+        y += outer.bottom - inner.bottom;
+      }
       panel.openPopup(
-        inCapsule() ? button : urlbar ?? button,
+        anchor,
         narrow ? "after_start" : "after_end",
-        0,
-        narrow ? 6 : 8,
+        x,
+        y,
         false,
         false,
         e,
@@ -1144,6 +1217,8 @@ export default class HuneTools extends NoraComponentBase {
       win.removeEventListener("aftercustomization", place);
       win.removeEventListener(CAPSULE_EVENT, place);
       starWatch.disconnect();
+      translateWatch.disconnect();
+      translatePanelBack();
       win.removeEventListener("FullZoomChange", onZoom);
       win.removeEventListener("HuneZoomScale", onZoom);
       win.gBrowser.removeProgressListener(progress);

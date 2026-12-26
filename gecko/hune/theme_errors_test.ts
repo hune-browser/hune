@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 //
 // The error pages wear Hune's design: pages.css covers them and the last
-// about: pages, the gust line is a chrome: file (the pages' policy refuses
+// about: pages, the icons are chrome: files (the pages' policy refuses
 // data:), and the QA check `theme-errors` tells Firefox's page from Hune's
 // (hune/qa-theme-errors.ts).
 
@@ -21,20 +21,44 @@ Deno.test("errors: pages.css covers the crashed tab and the last about: pages", 
       'url-prefix("about:httpsonlyerror"), url-prefix("about:tabcrashed") {',
     ),
   );
-  assert(css.includes('mask: url("chrome://hune/content/gust.svg")'));
-  assert(read("gust.svg").startsWith("<svg"));
+  assert(!css.includes("gust.svg"));
   for (const icon of ["offline", "security", "crashed"]) {
     assert(
       css.includes(`url("chrome://hune/content/errors/${icon}.svg")`),
       icon,
     );
     const svg = read(`errors/${icon}.svg`);
+    // The icon alone: no second colour, which was the wave under it.
     assert(
-      svg.includes('stroke="context-fill"') &&
-        svg.includes('stroke="context-stroke"'),
+      svg.includes('stroke="context-fill"') && !svg.includes("context-stroke"),
       icon,
     );
   }
+});
+
+Deno.test("built-in pages (#412): every page a user can meet has Hune's colours", () => {
+  const css = read("pages.css");
+  for (
+    const page of [
+      "about:pdf",
+      "about:translations",
+      "about:firefoxview",
+      "about:keyboard",
+      "about:loginsimportreport",
+      "about:studies",
+      "about:welcomeback",
+      "about:restricted",
+    ]
+  ) {
+    assert(css.split(`url-prefix("${page}")`).length - 1 >= 2, page);
+  }
+});
+
+Deno.test("about:pdf (#420): the PDF editor card is dismissed from the start", () => {
+  const prefs = Deno.readTextFileSync(
+    new URL("./prefs/hune.js", import.meta.url),
+  );
+  assert(prefs.includes('pref("browser.aboutpdf.promo.dismissed", true);'));
 });
 
 // Firefox's look as Hune 1.0.3 shows it, written by hand: the block in the
@@ -51,7 +75,7 @@ const firefox: ErrorMeasure = {
 const hune: ErrorMeasure = {
   top: 0.22,
   gust: 'url("chrome://hune/content/errors/offline.svg") none',
-  gustWidth: "64px",
+  gustWidth: "48px",
   buttonOffset: 0,
   font: "Red Hat Display, system-ui, sans-serif",
 };

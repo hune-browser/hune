@@ -176,6 +176,13 @@ GC, CC, caches dropped), then measured. More than 25 % and more than
 run". To find what holds it, replay the seed and save about:memory reports
 at both points.
 
+Closed windows and Marionette. While its session is open, Marionette keeps
+every closed window (8 MB each): its `WindowManager` maps each tab's context
+to its window. Firefox's own new tab page does the same without Marionette.
+So the monkey stops that tracking, and the `closed-windows` check ends the
+connection first and measures from inside the browser (#425). Do the same in
+any measure that closes windows.
+
 ## Results and comparing runs
 
 Each run is a folder named by its start time (`20261208-010203Z`) holding
@@ -236,6 +243,51 @@ The autotest finds what can be measured. These stay with a person:
   no shutdown happens.
 - The bench is on local pages only: no network, no real sites.
 
+## Deep sweep
+
+The whole interface under many configurations, on GitHub, at the end of a
+version (`.github/workflows/hune-deep-sweep.yml`, #187 and #61). It is run
+by hand only, reports and never blocks a release.
+
+```
+gh workflow run hune-deep-sweep.yml                       # the latest main package
+gh workflow run hune-deep-sweep.yml -f release=v1.0.4     # a release
+gh workflow run hune-deep-sweep.yml -f only=menus,tour-*  # a few shards
+```
+
+Shards (`hune/sweep-report.ts`, `SHARDS`), one Windows runner each:
+
+| Shard | What it does |
+| --- | --- |
+| `tour-*` | Every screen (window states, menus and panels, every Hune page, settings section and welcome step, error pages, a private and a second window, split view, full screen, compact) and a few at 500x500 to 1920x1080, each tour under one configuration: day or night, en, fr, de, ru or ar (right to left), 100 to 200 %, address on top or in the sidebar, sidebar full, icons only, compact, reduced top bar or on the right, fresh or used profile |
+| `menus` | Every entry of every menu, activated; an entry that changes nothing is a finding (`MENU_SKIP` lists the ones left alone, with the reason) |
+| `shortcuts` | Every shortcut of `shortcut-list.ts`, sent and its effect checked (`PROBES`, with the reason of each one not sent) |
+| `explore-*` | The autotest's explore pass (every settings control switched and put back) |
+| `monkey-*` | The autotest's monkey, a seed per shard, the memory left at the end |
+
+Every screen is judged by `hune/sweep-rules.ts`: text cut off or past its
+control, raw keys and English left in another language, elements past the
+window or cut by their box, controls covered and texts over each other,
+contrast under 3:1 (read from the screenshot), elements that move or blink
+while nothing happens, the layout rules and the console errors of Hune's
+and Floorp's layers, hangs and crashes. Each tour first runs the rules on a
+page with one planted defect of each kind and on a healthy one; a miss is
+reported as a failure of the tool.
+
+The artifact `deep-sweep-report` holds `deep-sweep-report.md` and `.json`:
+one line per defect wherever it was seen, ranked by severity, with a marked
+screenshot, the steps and the command that replays it. Each shard's artifact
+(`sweep-<shard>`) holds every screen it captured. What is noise for a
+reason goes in `hune/sweep-exceptions.json` (check, pattern, reason): the
+report lists it apart.
+
+One shard on a PC, with no window:
+
+```
+deno run -A hune/sweep.ts run --shard tour-night-ar-200 --bin <Hune folder> --out <dir> --quiet
+deno run -A hune/sweep.ts report --shards <folder of shard outputs> --out <dir>
+```
+
 ## Before a full CI run
 
 The CI runs the QA in 5 shards (`hune/qa-shard.ts`, weights in
@@ -246,7 +298,7 @@ shows in minutes:
 - On a build that holds the change (the last installer, or a local package),
   run only the checks it touches: `deno run -A hune/qa.ts --bin <Hune folder> --only <check,check> --out <dir>`.
   Replay the checks that were red in the last `qa-report.json` the same way.
-- On the CI, a fast run for one fix: `gh workflow run hune-gecko-windows.yml --ref gecko -f test=true -f visual=false -f qa_only=<check,check>`.
+- On the CI, a fast run for one fix: `gh workflow run hune-gecko-test.yml --ref <branch> -f qa_only=<check,check>`.
 - A check whose findings are all the first-page-blank signature (#49) is run a
   second time; the first attempt stays in the result as
   `details.retriedAfterBlankFirstPage`, so the flake is counted, not hidden.

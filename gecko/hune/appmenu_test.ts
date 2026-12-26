@@ -91,6 +91,38 @@ Deno.test("CA-01 : every entry of the order is allowed by the stylesheet", () =>
   }
 });
 
+// Every entry draws an icon of its own (#369): without a rule the engine's
+// empty icon shows as a grey square. The update line is tinted text, without
+// one on purpose.
+Deno.test("#369 : every entry of the menus has an icon", () => {
+  const drawn = (selector: string) =>
+    new RegExp(`${selector}(::before)?\\s*\\{[^}]*(--hune-mi|mask):`).test(css);
+  const bare = MENU_ORDER.filter((id) =>
+    id !== "-" && id !== "hune-appmenu-update" && !drawn(`#${id}`)
+  );
+  assertEq(bare, [], "main menu entries without an icon");
+  const tools = Deno.readTextFileSync(
+    path.join(root, "browser-features/chrome/common/hune-tools/index.ts"),
+  );
+  const topbar = Deno.readTextFileSync(
+    path.join(root, "hune/chrome/theme/topbar.css"),
+  );
+  const items = [
+    ...tools.matchAll(
+      /"(hune-tools-[a-z]+)(?: hune-tools-danger)?",\s*(?:\(\) =>)/g,
+    ),
+  ]
+    .map((m) => m[1]);
+  assertEq(items.length, 4, "the site tools menu's entries");
+  assertEq(
+    items.filter((c) =>
+      !topbar.includes(`#hune-site-tools-more > .${c} { list-style-image:`)
+    ),
+    [],
+    "site tools menu entries without an icon",
+  );
+});
+
 Deno.test("CA-01 : the pages of the menu are routes of Hune's pages", () => {
   for (const p of PAGE_ITEMS) {
     assertEq(Object.hasOwn(HUNE_ROUTES, p.page), true, `${p.page} is a route`);

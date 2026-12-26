@@ -43,7 +43,7 @@ gh run list -R $R --branch gecko -L 3        # the tip's checks: green, no "in p
   can still turn a run red: re-run until the tip of the merged `main` is
   green, do not tag a red tip.
 - Installer smoke on the exact commit: one run of
-  `gh workflow run hune-gecko-windows.yml --ref gecko -f test=true` (the
+  `gh workflow run hune-gecko-test.yml --ref gecko` (the
   Windows test pass builds the installer and runs `hune/installer/smoke.ps1`),
   or take the run of the commit's CI. Thomas installs that installer by hand
   once (`TESTER.md` short list).

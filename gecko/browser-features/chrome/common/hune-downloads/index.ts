@@ -23,7 +23,7 @@ interface Download {
 }
 interface DownloadList {
   addView(v: object): Promise<void>;
-  removeView(v: object): Promise<void>;
+  removeView(v: object): void;
 }
 
 @noraComponent(import.meta.hot)
@@ -92,7 +92,7 @@ export default class HuneDownloads extends NoraComponentBase {
     }).catch((e) => console.error("[HuneDownloads] list", e));
 
     onCleanup(() => {
-      list?.removeView(view).catch(() => {});
+      list?.removeView(view);
     });
   }
 }

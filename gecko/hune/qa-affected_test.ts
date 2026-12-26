@@ -224,6 +224,13 @@ Deno.test("affected: pref names on the changed lines of a diff", () => {
 const ROOT = path.resolve(path.fromFileUrl(new URL("../..", import.meta.url)));
 const realMap = await buildMap(ROOT, { issues: [] });
 
+Deno.test("affected (today's map): the first frames are checked when the new tab page changes (#372)", () => {
+  const p = `${G}hune/chrome/pages/newtab.js`;
+  assert(
+    affected(realMap, [p]).files[0].checks.includes("startup-frames"),
+  );
+});
+
 Deno.test("affected (today's map): never fewer checks than the smoke set and the area's preset", () => {
   const smoke = presetChecks("smoke");
   let n = 0;
@@ -241,20 +248,6 @@ Deno.test("affected (today's map): never fewer checks than the smoke set and the
     n++;
   }
   assert(n > 100, `${n} runtime files`);
-});
-
-Deno.test("affected (today's map): the first frames are checked when a file they depend on changes", () => {
-  const theme = `${G}browser-features/chrome/common/hune-theme/`;
-  for (
-    const p of [
-      `${theme}topbar.ts`,
-      `${theme}layout.ts`,
-      `${theme}early.ts`,
-    ]
-  ) {
-    const reached = affected(realMap, [p]).files[0].checks;
-    assert(reached.includes("startup-frames"), p);
-  }
 });
 
 const shallow = (() => {

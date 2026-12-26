@@ -23,6 +23,7 @@ import {
 } from "./workspaces-static-names.ts";
 import { PrivateContainer } from "../../private-container/PrivateContainer.ts";
 import {
+  backupSignature,
   buildBackupFile,
   buildBackupSummary,
   formatBackupFileName,
@@ -626,6 +627,10 @@ export class WorkspacesBackupService {
       // destructive restore would proceed without a usable safety net.
       throw new Error("backup-capture-invalid");
     }
+    if (kind === "auto" && await this.sameAsNewestBackup(file)) {
+      // The scheduler takes this as a run with nothing to do.
+      throw new Error("nothing-to-back-up");
+    }
     const directory = getBackupDirectory();
     await ensureDirectory(directory);
 
@@ -654,6 +659,19 @@ export class WorkspacesBackupService {
       workspacesTruncated,
       storeFingerprint,
     };
+  }
+
+  /** #411: whether the newest copy, automatic or by hand, holds the same. */
+  private async sameAsNewestBackup(
+    file: WorkspaceBackupFile,
+  ): Promise<boolean> {
+    const newest = (await this.listBackups()).find((summary) =>
+      summary.kind !== "pre-restore"
+    );
+    if (!newest) return false;
+    const previous = await this.loadBackup(newest.fileName);
+    return "file" in previous &&
+      backupSignature(previous.file) === backupSignature(file);
   }
 
   public async listBackups(): Promise<WorkspaceBackupSummary[]> {

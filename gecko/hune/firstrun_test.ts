@@ -1938,6 +1938,9 @@ async function loadWelcome(onboardingDone: boolean) {
             requestLanguage() {},
           };
         }
+        if (uri.includes("HuneBlocker")) {
+          return { HuneBlocker: { toured() {} } };
+        }
         if (uri.includes("HuneAdblock")) {
           return {
             CHOICE_PREF: "hune.adblock.choice",

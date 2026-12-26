@@ -1265,19 +1265,6 @@ export async function buildMap(
           const [cf, cn] = c.split("#");
           if (cf === file) text += "\n" + (host.fns.get(cn)?.body ?? "");
         }
-        // The file a finding blames: `${THEME}/topbar.ts` (#372).
-        const consts = new Map(
-          [...host.text.matchAll(/^const ([A-Z_]+) = "([^"]+)";/gm)].map((
-            m,
-          ) => [
-            m[1],
-            m[2],
-          ]),
-        );
-        text = text.replace(
-          /\$\{([A-Z_]+)\}(?=\/)/g,
-          (m, name) => consts.get(name) ?? m,
-        );
         exercisedBy(map, ctx, text, check, idMakers, attrSetters, isPref);
         const named = new Set(
           [...text.matchAll(/(?<![\w/.-])(hune-[a-z][\w-]*)/gi)].map((m) =>

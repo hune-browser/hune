@@ -74,7 +74,6 @@ export interface Metrics {
   firstPaintMs: number | null;
   restoredMs: number | null;
   usableMs: number | null;
-  shownMs: number | null;
   newTabMs: number | null;
   newTabLinksMs: number | null;
   newTabWarmMs: number | null;
@@ -95,7 +94,6 @@ export const COLUMNS: [MetricKey, string][] = [
   ["readyMs", "Window ready"],
   ["restoredMs", "Session restored"],
   ["usableMs", "First tab usable"],
-  ["shownMs", "Interface shown"],
   ["newTabMs", "New tab (first)"],
   ["newTabLinksMs", "New tab links"],
   ["newTabWarmMs", "New tab (warm)"],
@@ -270,15 +268,6 @@ export const SETTLE = `return (async () => {
 const STARTUP_INFO = `const i = Services.startup.getStartupInfo();
   const n = (d) => (d instanceof Date ? d.getTime() : null);
   return { process: n(i.process), firstPaint: n(i.firstPaint), restored: n(i.sessionRestored) };`;
-
-/**
- * Hune's bars on screen, from the process start: the first frame that shows
- * them in the start-up recorder (hune-theme/startup-frames.ts), which only
- * runs with --also '{"hune.qa.startupFrames":true}'. Null otherwise.
- */
-const SHOWN =
-  `const f = (window.huneStartupFrames ?? []).find((x) => x.opacity > 0);
-  return f ? performance.timing.domContentLoadedEventStart + f.t - Services.startup.getStartupInfo().process.getTime() : null;`;
 
 const NEW_TAB = `return (async () => {
   const system = Services.scriptSecurityManager.getSystemPrincipal();
@@ -548,7 +537,6 @@ async function measure(
   await sleep(idleSec * 1000);
   const idleMB = await run<number>(s, MEMORY).catch(() => null);
   const counts = await run(s, COUNTS).catch(() => null);
-  const shownMs = await run<number | null>(s, SHOWN).catch(() => null);
 
   const nt = await run<
     { first: { loadMs: number | null; linksMs: number | null }; warm: number[] }
@@ -582,7 +570,6 @@ async function measure(
     firstPaintMs: since(info.firstPaint),
     restoredMs: since(info.restored),
     usableMs,
-    shownMs,
     newTabMs: nt?.first.loadMs ?? null,
     newTabLinksMs: nt?.first.linksMs ?? null,
     newTabWarmMs: medianOf(nt?.warm ?? []),

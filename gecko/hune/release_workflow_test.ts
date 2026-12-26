@@ -303,6 +303,22 @@ Deno.test("release: approval is a separate job, needed only for minor, major and
   assert(guard.includes("Approval: "), "the decision is in the summary");
 });
 
+Deno.test("release: every job after the skippable approve job has its own status check (#367)", () => {
+  const all = jobs(read("release.yml"));
+  const head = (id: string) => (all.get(id) ?? "").split("\n    steps:\n")[0];
+  const needs = (id: string) =>
+    /^ {4}needs: \[?([^\]\n]+)/m.exec(head(id))?.[1].split(", ") ?? [];
+  // A skipped ancestor skips a job whose `if` leaves the implicit success().
+  const after = (id: string): boolean =>
+    needs(id).some((n) => n === "approve" || after(n));
+  const downstream = [...all.keys()].filter(after);
+  assertEquals(downstream, ["release", "verify", "site"]);
+  for (const id of downstream) {
+    assert(head(id).includes("!cancelled()"), `${id}: skipped with approve`);
+  }
+  assert(head("verify").includes("needs.release.result == 'success'"));
+});
+
 /** The guard's bump and approval rules, run for real in bash. */
 async function decide(
   version: string,
@@ -364,8 +380,10 @@ Deno.test("latest: stable links are rewritten from main or release/* only, appro
   assert(job.includes("release-upload.ts --phase latest"));
   assert(job.includes("release-verify.ts --base https://dl.hunebrowser.app/"));
   // Every action is pinned by commit.
-  for (const m of text.matchAll(/uses: (S+)/g)) {
-    assert(/@[0-9a-f]{40}$/.test(m[1]), m[1]);
+  const actions = [...text.matchAll(/uses: (\S+)/g)].map((m) => m[1]);
+  assert(actions.length > 0);
+  for (const action of actions) {
+    assert(/@[0-9a-f]{40}$/.test(action), action);
   }
   // The stable links are written with the files, before the manifest.
   const release = read("release.yml");

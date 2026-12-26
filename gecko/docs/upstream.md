@@ -89,7 +89,8 @@ After `--write`, on the `gecko` branch:
 JavaScript (today: a Firefox 161 policies bug in `ServiceRequest.sys.mjs`).
 After a runtime change the package log says `runtime fix skipped, text not
 found` when upstream changed that code: check whether upstream fixed the
-bug, and remove the entry if so.
+bug, and remove the entry if so. An entry marked `required` stops the package
+instead: its fault would come back unseen.
 
 ## Scheduled watch
 

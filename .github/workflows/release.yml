@@ -198,7 +198,8 @@ jobs:
         run: |
           if [ "$DRY_RUN" = "true" ]; then
             version="$(jq -r .version hune/version.json)"
-            : > "$RUNNER_TEMP/tag-message.txt"
+            # No tag: the message deno task release would put on it.
+            deno run -A hune/release-cut.ts tag-message "$version" > "$RUNNER_TEMP/tag-message.txt"
           else
             version="${TAG#v}"
             # The tag's message (an annotated tag) may hold "rollout: <0-100>"
@@ -838,9 +839,11 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   # The release as installs see it, from the outside, after publishing.
+  # !cancelled(): without a status check, the approve job skipped by a patch
+  # release skips this one too (#367).
   verify:
     needs: [guard, release]
-    if: ${{ needs.guard.outputs.dry_run != 'true' && vars.HUNE_R2 != 'off' }}
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.guard.outputs.dry_run != 'true' && vars.HUNE_R2 != 'off' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -972,7 +975,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: site
-          sparse-checkout: site/content
+          sparse-checkout: |
+            site/content
+            site/app/docs
           path: site-branch
           token: ${{ secrets.HUNE_BOT_TOKEN || github.token }}
 
@@ -1008,7 +1013,7 @@ jobs:
           git push origin "$BRANCH"
           gh pr create --base site --head "$BRANCH" \
             --title "site: release pages for Hune $VERSION" \
-            --body "Hune $VERSION is published. This adds it to site/content/releases.json (Every release) and site/content/roadmap.js (Changelog), written from gecko/docs/notes-$VERSION.md by the release workflow (#278)."
+            --body "Hune $VERSION is published. This adds it to site/content/releases.json (Every release) and site/content/roadmap.js (Changelog), written from gecko/docs/notes-$VERSION.md, and moves the version shown by site/content/site.js and the docs page to it (release workflow, #278)."
           if [ "$SITE_AUTOMERGE" = "true" ]; then
             # The site branch has no required check: merge now.
             gh pr merge "$BRANCH" --squash --delete-branch || gh pr merge "$BRANCH" --squash --delete-branch --auto

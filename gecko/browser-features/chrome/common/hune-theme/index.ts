@@ -17,7 +17,7 @@ import Workspaces from "../workspaces/index.ts";
 import { workspacesDataStore } from "../workspaces/data/data.ts";
 import { enabled as spacesEnabled } from "../workspaces/data/config.ts";
 import {
-  applyDefaultToolbar,
+  clearTopBar,
   earlierFoldToggle,
   extensionsEmptyState,
   extensionsInUrlbar,
@@ -26,7 +26,6 @@ import {
   labelTabGroups,
   layoutMenu,
   plainPlaceholder,
-  removeSpacesTopBarButton,
   sidebarHeadLayout,
 } from "./layout.ts";
 import { tr } from "./locale.ts";
@@ -41,6 +40,7 @@ import { alignTopBar } from "./topbar.ts";
 import { ICONS_MOTION_ATTR, iconsOnlyMotion } from "./icons-motion.ts";
 import { reloadButton } from "./reload.ts";
 import { darkBookmarkIcons } from "./bookmark-icons.ts";
+import { urlbarIcons } from "./urlbar-icons.ts";
 import {
   type FullScreenWindow,
   inFullScreen,
@@ -512,9 +512,9 @@ export default class HuneTheme extends NoraComponentBase {
     // tab list.
     const wait = (ms: number) =>
       new Promise<void>((resolve) => win.setTimeout(resolve, ms));
-    applyDefaultToolbar(wait)
-      .then(() => removeSpacesTopBarButton(wait))
-      .catch((e) => console.error("[HuneTheme] layout", e));
+    clearTopBar(root, wait).catch((e) =>
+      console.error("[HuneTheme] layout", e)
+    );
     hideSidebarTools(document, wait).catch((e) =>
       console.error("[HuneTheme] sidebar tools", e)
     );
@@ -532,6 +532,7 @@ export default class HuneTheme extends NoraComponentBase {
     const topBarBack = alignTopBar(document);
     const reloadBack = reloadButton(document);
     const bookmarkIconsBack = darkBookmarkIcons(document);
+    const urlbarIconsBack = urlbarIcons(document);
     const narrowBack = iconsOnlyAfterResize(win);
     const edgeBack = sidebarEdgeDrag(
       win,
@@ -712,6 +713,7 @@ export default class HuneTheme extends NoraComponentBase {
       topBarBack();
       reloadBack();
       bookmarkIconsBack();
+      urlbarIconsBack();
       narrowBack();
       edgeBack();
       responsiveBack();

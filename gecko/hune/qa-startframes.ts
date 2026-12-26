@@ -11,7 +11,17 @@
 //                   state (bookmarks bar height, sidebar width, icons only)
 //                   (#260), and the address field never overlaps the
 //                   buttons before it (#258). The first visible frame has
-//                   its texts and icons (#357).
+//                   its fonts and the address field's own text, in a launch
+//                   as in a new window, and the tabs' icons too with the
+//                   bookmarks bar on: only that window waits for them (#357).
+//                   Nothing that is off
+//                   shows and leaves (a button of Firefox's or Floorp's
+//                   bar), and nothing eases from another colour: the round
+//                   buttons of the new tab page started white by night, as
+//                   if pressed (#372). The frame and the page area are
+//                   filled with Hune's colours alone, from the first frame:
+//                   day, night, another choice than Windows', a private
+//                   window, a coloured space, a choice changed since (#372).
 
 /// <reference path="../libs/@types/gecko/index.d.ts" />
 
@@ -47,8 +57,30 @@ export interface Frame {
   expanded: boolean | null;
   orient: string | null;
   content?: string;
+  parts?: string[];
+  frameColour?: string;
+  pageColour?: string | null;
   boxes: Record<string, Box>;
   attrs: string;
+}
+
+/** A colour or a size that eased while the window recorded. */
+export interface Eased {
+  t: number;
+  type: string;
+  page: string;
+  what: string;
+  /** One per element: two of one name are told apart. */
+  el: string;
+  property: string;
+}
+
+/** What a new tab page painted, each time it changed. */
+export interface Look {
+  doc: number;
+  t: number;
+  theme: string | null;
+  colour: string;
 }
 
 async function run<T>(m: M, script: string, args: unknown[] = []): Promise<T> {
@@ -57,6 +89,28 @@ async function run<T>(m: M, script: string, args: unknown[] = []): Promise<T> {
 
 const FRAMES =
   `return Services.wm.getMostRecentWindow("navigator:browser").huneStartupFrames ?? null;`;
+const EASED =
+  `return Services.wm.getMostRecentWindow("navigator:browser").huneStartupTransitions ?? [];`;
+/** Opens a second window, closes it, and returns the frames it recorded. */
+const NEW_WINDOW = `return (async () => {
+  const w = OpenBrowserWindow({ private: !!arguments[0] });
+  await new Promise((r) => setTimeout(r, 3000));
+  const frames = JSON.parse(JSON.stringify(w.huneStartupFrames ?? []));
+  w.close();
+  await new Promise((r) => setTimeout(r, 1000));
+  return frames;
+})();`;
+/** Gives the current space a gradient, and leaves the session on a page. */
+const SPACE_GRADIENT = `
+  const looks = JSON.parse(Services.prefs.getStringPref("hune.spaces.looks", "{}"));
+  const id = window.workspacesFuncs.getSelectedWorkspaceID();
+  looks[id] = { icon: "briefcase", color: "sky", purpose: "work", theme: { fill: "gradient", c1: "sky", c2: "sand", angle: 135, blur: 24, transparency: 16, glow: true, follow: true } };
+  Services.prefs.setStringPref("hune.spaces.looks", JSON.stringify(looks));
+  gBrowser.selectedBrowser.loadURI(Services.io.newURI("data:text/html,<title>qa</title>page"), {
+    triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+  return id;`;
+const LOOKS =
+  `return Services.wm.getMostRecentWindow("navigator:browser").huneStartupPages ?? [];`;
 
 /** Frames where the top bar or the sidebar can be seen. */
 export function shown(frames: Frame[]): Frame[] {
@@ -81,10 +135,99 @@ export function unplaced(frames: Frame[]): Frame[] {
   return shown(frames).filter((fr) => !/\bhune-urlbar-placed\b/.test(fr.attrs));
 }
 
-/** The first visible frame when it lacks a text or an icon the settled window has. */
-export function unfinished(frames: Frame[]): Frame | null {
+/**
+ * The first visible frame when it lacks a text the settled window has, or an
+ * icon when the window waits for them (`icons`) (#357).
+ */
+export function unfinished(frames: Frame[], icons: boolean): Frame | null {
   const first = shown(frames)[0];
-  return first && first.content !== frames.at(-1)?.content ? first : null;
+  const read = (fr?: Frame) =>
+    icons ? fr?.content : fr?.content?.replace(/icons \w+/, "");
+  return first && read(first) !== read(frames.at(-1)) ? first : null;
+}
+
+/** The frame's colour a window starts in, and its page area's once the theme is on. */
+const GROUND = {
+  day: ["rgb(241, 228, 209)", "rgb(251, 246, 238)"],
+  night: ["rgb(18, 16, 22)", "rgb(14, 12, 17)"],
+  private: ["rgb(18, 16, 22)", "rgb(11, 10, 9)"],
+};
+
+/**
+ * The colours the window or its page area is filled with that are not Hune's
+ * for the theme it settles in: the frame's before the theme is on, the page's
+ * own after, and nothing left of the first in the second (#372).
+ */
+export function strayGrounds(frames: Frame[], want: string): string[] {
+  const [first, page] = GROUND[want as keyof typeof GROUND];
+  const seen = new Map<string, [number, number]>();
+  const note = (what: string, t: number) =>
+    seen.set(what, [seen.get(what)?.[0] ?? t, t]);
+  for (const fr of frames) {
+    const themed = /\bhune-theme=/.test(fr.attrs);
+    if (!themed && fr.frameColour !== first) {
+      note(`frame ${fr.frameColour} before the theme`, fr.t);
+    }
+    // A private window has its theme a moment before Firefox marks it private.
+    const settling = want === "private" && fr.pageColour === GROUND.night[1];
+    if (fr.pageColour !== (themed ? page : first) && !(themed && settling)) {
+      note(
+        `page area ${fr.pageColour} ${themed ? "with" : "before"} the theme`,
+        fr.t,
+      );
+    }
+  }
+  return [...seen].map(([what, [from, to]]) => `${what}, ${from}-${to} ms`);
+}
+
+/** The parts of the window seen in a visible frame and gone from the settled one, with when (#372). */
+export function leavers(frames: Frame[]): string[] {
+  const kept = new Set(frames.at(-1)?.parts);
+  const seen = new Map<string, [number, number]>();
+  for (const fr of shown(frames)) {
+    for (const part of fr.parts ?? []) {
+      if (kept.has(part)) continue;
+      seen.set(part, [seen.get(part)?.[0] ?? fr.t, fr.t]);
+    }
+  }
+  return [...seen].map(([part, [from, to]]) => `${part} ${from}-${to} ms`);
+}
+
+/** New tab pages that were painted in another theme or colour, then turned (#372). */
+export function recoloured(looks: Look[]): string[] {
+  const pages = new Map<number, string[]>();
+  for (const l of looks) {
+    const seen = pages.get(l.doc) ?? [];
+    pages.set(l.doc, [...seen, `${l.theme} ${l.colour} at ${l.t} ms`]);
+  }
+  return [...pages.values()].filter((p) => p.length > 1)
+    .map((p) => p.join(", then "));
+}
+
+const NEW_TAB = /^about:(home|newtab|privatebrowsing)|\/newtab\.html/;
+
+/**
+ * What starts in another colour or size than its own and eases to it before
+ * anyone touched it (#372): anything on the new tab page as it opens, and in
+ * the window what was still easing at the first visible frame. The field's
+ * loading line alone is meant to fade.
+ */
+export function easing(frames: Frame[], eased: Eased[]): string[] {
+  const first = shown(frames)[0]?.t ?? Infinity;
+  const running = new Map<string, string>();
+  const out = new Set<string>();
+  for (const e of eased) {
+    const name = `${e.what} ${e.property}`;
+    const key = `${e.el} ${name}`;
+    if (NEW_TAB.test(e.page)) {
+      if (e.type === "transitionrun") out.add(`new tab page: ${name}`);
+    } else if (e.what !== "urlbar-container::after") {
+      if (e.type === "transitionrun" && e.t <= first) running.set(key, name);
+      else if (e.t < first) running.delete(key);
+    }
+  }
+  for (const name of running.values()) out.add(`window: ${name}`);
+  return [...out];
 }
 
 const BEFORE = ["back-button", "forward-button", "stop-reload-button"];
@@ -114,11 +257,18 @@ function line(fr: Frame): string {
   } {${fr.content}} [${fr.attrs}]`;
 }
 
+interface Recorded {
+  frames: Frame[];
+  eased: Eased[];
+  looks: Look[];
+  s: Session;
+}
+
 async function relaunch(
   bin: string,
   prefs: Record<string, string | number | boolean>,
   save: (m: M) => Promise<void>,
-): Promise<{ frames: Frame[]; s: Session }> {
+): Promise<Recorded> {
   const profile = Deno.makeTempDirSync({ prefix: "hune-qa-startup-" });
   const first = await start(bin, { profile, prefs: { ...QUIET, ...prefs } });
   try {
@@ -129,12 +279,24 @@ async function relaunch(
   } finally {
     await quit(first);
   }
-  const s = await start(bin, { profile, prefs: { ...QUIET, ...prefs } });
+  return await record(bin, prefs, profile);
+}
+
+/** Starts Hune and reads what its first window recorded. */
+async function record(
+  bin: string,
+  prefs: Record<string, string | number | boolean>,
+  profile?: string,
+  env?: Record<string, string>,
+): Promise<Recorded> {
+  const s = await start(bin, { profile, prefs: { ...QUIET, ...prefs }, env });
   await s.m.setContext("chrome");
   // The window records 9 s from its DOMContentLoaded.
   await sleep(10000);
   const frames = (await run<Frame[] | null>(s.m, FRAMES)) ?? [];
-  return { frames, s };
+  const eased = await run<Eased[]>(s.m, EASED);
+  const looks = await run<Look[]>(s.m, LOOKS);
+  return { frames, eased, looks, s };
 }
 
 export async function checkStartupFrames(
@@ -146,10 +308,44 @@ export async function checkStartupFrames(
     f.push(
       finding("startup-frames", what, JSON.stringify(got), "visible bug", file),
     );
-  const report = (name: string, frames: Frame[]) => {
+  const report = (
+    name: string,
+    { frames, eased, looks }: Omit<Recorded, "s">,
+    theme = /hune-theme=night/.test(frames.at(-1)?.attrs ?? "")
+      ? "night"
+      : "day",
+  ) => {
+    const stray = strayGrounds(frames, theme);
+    if (stray.length) {
+      bad(
+        `${name}: the window or its page area is first filled with a colour that is not Hune's ${theme}`,
+        stray,
+        `${THEME}/early.ts`,
+      );
+    }
+    const before = frames.filter((fr) => !/\bhune-theme=/.test(fr.attrs));
+    d[`${name} grounds`] = `${theme}, ${before.length} frames before the theme`;
+    if (!frames.length) {
+      bad(
+        `${name}: the window recorded no frame`,
+        {},
+        `${THEME}/startup-frames.ts`,
+      );
+    }
+    d[`${name} new tab looks`] = looks.slice(0, 20);
+    const turned = recoloured(looks);
+    if (turned.length) {
+      bad(
+        `${name}: the new tab page is first painted in another theme or colour, then turns`,
+        turned,
+        "hune/chrome/pages/newtab-theme.js",
+      );
+    }
     const vis = shown(frames);
     d[`${name} frames`] = frames.length;
     d[`${name} first visible`] = vis[0] ? line(vis[0]) : null;
+    d[`${name} eased`] = eased.filter((e) => e.type === "transitionrun")
+      .map((e) => `t=${e.t} ${e.page} ${e.what} ${e.property}`).slice(0, 60);
     d[`${name} last`] = frames.at(-1) ? line(frames.at(-1)!) : null;
     // Every frame where something changed, for the record.
     const changes: string[] = [];
@@ -170,12 +366,28 @@ export async function checkStartupFrames(
         `${THEME}/topbar.ts`,
       );
     }
-    const bare = unfinished(frames);
+    const bare = unfinished(frames, name.startsWith("bmon"));
     if (bare) {
       bad(
         `${name}: the first visible frame lacks a text or an icon of the settled window`,
         [bare.content, frames.at(-1)?.content],
-        `${THEME}/topbar.ts`,
+        `${THEME}/early.ts`,
+      );
+    }
+    const off = leavers(frames);
+    if (off.length) {
+      bad(
+        `${name}: something the settled window does not have shows, then leaves`,
+        off,
+        "browser-features/chrome/common/hune-theme/layout.ts",
+      );
+    }
+    const fades = easing(frames, eased);
+    if (fades.length) {
+      bad(
+        `${name}: a button or a field starts in another colour, as if pressed, then fades to its own`,
+        fades,
+        "hune/chrome/pages/newtab.js",
       );
     }
     const last = frames.at(-1);
@@ -188,9 +400,114 @@ export async function checkStartupFrames(
     }
   };
 
+  // #372: a new profile's first window, with the bar Firefox and Floorp give it.
+  {
+    const got = await record(bin, { "hune.theme.mode": "night" });
+    await quit(got.s);
+    report("first launch", got);
+    if (!got.looks.length) {
+      bad(
+        "first launch: the new tab page recorded no frame",
+        {},
+        `${THEME}/startup-frames.ts`,
+      );
+    }
+  }
+
+  // #372: a slow start, the window stuck for 4.5 s before the theme is on:
+  // Firefox's own bars never show, however long it takes.
+  {
+    const got = await record(bin, {}, undefined, {
+      HUNE_QA_STARTUP_STALL: "4500",
+    });
+    await quit(got.s);
+    report("stalled launch", got);
+    if (
+      !got.frames.some((fr, i) => fr.t - (got.frames[i - 1]?.t ?? 0) > 4000)
+    ) {
+      bad("stalled launch: the window was not stuck", {}, `${THEME}/early.ts`);
+    }
+  }
+
+  // #357: a second window, three times.
+  {
+    const s = await start(bin, { prefs: QUIET });
+    try {
+      await s.m.setContext("chrome");
+      await sleep(4000);
+      for (let i = 1; i <= 3; i++) {
+        const frames = await run<Frame[]>(s.m, NEW_WINDOW);
+        report(`new window ${i}`, { frames, eased: [], looks: [] });
+      }
+    } finally {
+      await quit(s);
+    }
+  }
+
+  // #372: a day or night of its own, not Windows', then another window of
+  // each kind: a private one, and one opened after the choice changed.
+  for (const [theme, other] of [["day", "night"], ["night", "day"]]) {
+    const got = await record(bin, {
+      "hune.theme.mode": theme,
+      "ui.systemUsesDarkTheme": theme === "day" ? 1 : 0,
+    });
+    const { m } = got.s;
+    try {
+      report(`${theme}, not Windows'`, got, theme);
+      const open = async (name: string, want: string, hidden = false) => {
+        const frames = await run<Frame[]>(m, NEW_WINDOW, [hidden]);
+        report(
+          `${name}, ${theme} at start`,
+          { frames, eased: [], looks: [] },
+          want,
+        );
+      };
+      await open("private window", "private", true);
+      await run(
+        m,
+        `Services.prefs.setStringPref("hune.theme.mode", arguments[0]); return true;`,
+        [other],
+      );
+      await sleep(1500);
+      await open(`window after the choice of ${other}`, other);
+    } finally {
+      await quit(got.s);
+    }
+  }
+
+  // #372: a private window, by day, as the first one: more frames come
+  // before its theme there.
+  {
+    const got = await record(bin, {
+      "hune.theme.mode": "day",
+      "browser.privatebrowsing.autostart": true,
+    });
+    await quit(got.s);
+    report("private launch", got, "private");
+    if (!got.frames.some((fr) => /hune-early-private/.test(fr.attrs))) {
+      bad("private launch: the window is not private", {}, `${THEME}/early.ts`);
+    }
+  }
+
+  // #372: a space with its own gradient, on a page.
+  for (const theme of ["day", "night"]) {
+    const got = await relaunch(bin, { "hune.theme.mode": theme }, async (m) => {
+      await run(m, SPACE_GRADIENT);
+    });
+    const themed = await run<string>(
+      got.s.m,
+      `return document.documentElement.getAttribute("hune-space-theme");`,
+    );
+    await quit(got.s);
+    if (themed !== "on") {
+      bad(`space-${theme}: the space's gradient is not back`, themed, THEME);
+    }
+    report(`space-${theme}`, got, theme);
+  }
+
   // #260: the bookmarks bar shown then hidden, the sidebar in icons only.
   {
-    const { frames, s } = await relaunch(bin, {}, async (m) => {
+    const got = await relaunch(bin, {}, async (m) => {
       await run(
         m,
         `const bar = document.getElementById("PersonalToolbar");
@@ -200,11 +517,9 @@ export async function checkStartupFrames(
          return SidebarController.updateUIState({ ...st, launcherExpanded: false }).then(() => true);`,
       );
     });
+    const { frames, s } = got;
     await quit(s);
-    report("icons", frames);
-    if (!frames.length) {
-      bad("the window recorded no frame", {}, `${THEME}/startup-frames.ts`);
-    }
+    report("icons", got);
     const last = frames.at(-1);
     if (last && last.expanded !== false) {
       bad(
@@ -226,7 +541,7 @@ export async function checkStartupFrames(
   // #260: the bookmarks bar on the new tab only (Firefox's choice from the
   // bar's menu), the session on a page.
   {
-    const { frames, s } = await relaunch(bin, {}, async (m) => {
+    const got = await relaunch(bin, {}, async (m) => {
       await run(
         m,
         `setToolbarVisibility(document.getElementById("PersonalToolbar"), "newtab", false);
@@ -235,8 +550,9 @@ export async function checkStartupFrames(
          return true;`,
       );
     });
+    const { frames, s } = got;
     await quit(s);
-    report("newtab", frames);
+    report("newtab", got);
     const shifts = layoutShifts(frames);
     if (shifts.length) {
       bad(
@@ -264,21 +580,33 @@ export async function checkStartupFrames(
   for (const theme of ["day", "night"]) {
     for (const [id, extra, script] of cases) {
       const name = `${id}-${theme}`;
-      const { frames, s } = await relaunch(
+      const got = await relaunch(
         bin,
         { "hune.theme.mode": theme, ...extra },
         async (m) => {
           await run(m, script);
         },
       );
+      const { frames, s } = got;
       await quit(s);
-      report(name, frames);
+      report(name, got);
       const last = frames.at(-1);
       if (id === "bmon" && last && !(last.bookmarks && last.bookmarks > 0)) {
         bad(
           `${name}: the bookmarks bar saved on is not restored`,
           line(last),
           `${THEME}/early.ts`,
+        );
+      }
+      // Whenever it ends: shown a little sooner, the window would have it.
+      const grows = got.eased.filter((e) =>
+        e.type === "transitionrun" && e.what === "PersonalToolbar"
+      );
+      if (id === "bmon" && grows.length) {
+        bad(
+          `${name}: the bookmarks bar eases to its height as the window starts`,
+          grows.map((e) => `${e.property} ${e.t} ms`),
+          "hune/chrome/theme/topbar.css",
         );
       }
       if (id !== "compact" && last && last.expanded !== false) {
@@ -310,9 +638,10 @@ export async function checkStartupFrames(
   // #258: compact "full" saved, relaunched.
   {
     const prefs = { "hune.compact.enabled": true, "hune.compact.mode": "full" };
-    const { frames, s } = await relaunch(bin, prefs, async () => {});
+    const got = await relaunch(bin, prefs, async () => {});
+    const { s } = got;
     try {
-      report("full", frames);
+      report("full", got);
       // The same bar after a live toggle, for comparison.
       const BAR =
         `const r = (id) => { const e = document.getElementById(id); if (!e) return null; const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right), Math.round(b.height)]; };

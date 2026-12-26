@@ -9,6 +9,23 @@ const { CustomizableUI } = ChromeUtils.importESModule(
   "moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs",
 );
 
+// Hune: the description of a button outlives the window that wrote it (#425).
+const { HuneWidgets } = ChromeUtils.importESModule(
+  "resource://hune-modules/HuneWidgets.sys.mjs",
+) as unknown as {
+  HuneWidgets: {
+    bind(
+      win: object,
+      id: string,
+      functions: {
+        onCreated(node: XULElement): void;
+        onViewShowing(event: Event): void;
+      },
+    ): void;
+    createView(id: string, viewId: string, area: string): void;
+  };
+};
+
 // deno-lint-ignore no-namespace
 export namespace BrowserActionUtils {
   export function createToolbarClickActionButton(
@@ -66,8 +83,7 @@ export namespace BrowserActionUtils {
         return;
       }
 
-      const hasUserCustomized =
-        typeof Services !== "undefined" &&
+      const hasUserCustomized = typeof Services !== "undefined" &&
         Services.prefs?.prefHasUserValue?.("browser.uiCustomization.state");
 
       if (hasUserCustomized) {
@@ -84,7 +100,7 @@ export namespace BrowserActionUtils {
 
   export function createMenuToolbarButton(
     widgetId: string,
-    l10nId: string,
+    _l10nId: string,
     targetViewId: string,
     popupElement: JSXElement,
     onViewShowingFunc?: ((event: Event) => void) | null,
@@ -105,28 +121,20 @@ export namespace BrowserActionUtils {
       });
     }
 
+    const owner = getOwner();
+    HuneWidgets.bind(globalThis, widgetId, {
+      onCreated: (aNode) => createRoot(() => onCreatedFunc?.(aNode), owner),
+      onViewShowing: (event) =>
+        createRoot(() => onViewShowingFunc?.(event), owner),
+    });
+
     const widget = CustomizableUI.getWidget(widgetId);
     if (widget && widget.type !== "custom") {
       return;
     }
 
-    const owner = getOwner();
     (async () => {
-      CustomizableUI.createWidget({
-        id: widgetId,
-        type: "view",
-        viewId: targetViewId,
-        tooltiptext: document?.l10n?.formatValue(l10nId) ?? "",
-        label: document?.l10n?.formatValue(l10nId) ?? "",
-        removable: true,
-        onCreated: (aNode: XULElement) => {
-          createRoot(() => onCreatedFunc?.(aNode), owner);
-        },
-        onViewShowing: (event: Event) => {
-          createRoot(() => onViewShowingFunc?.(event), owner);
-        },
-        defaultArea: area,
-      });
+      HuneWidgets.createView(widgetId, targetViewId, area);
 
       try {
         await (CustomizableUI.readyPromise ?? Promise.resolve());
@@ -139,8 +147,7 @@ export namespace BrowserActionUtils {
         return;
       }
 
-      const hasUserCustomized =
-        typeof Services !== "undefined" &&
+      const hasUserCustomized = typeof Services !== "undefined" &&
         Services.prefs?.prefHasUserValue?.("browser.uiCustomization.state");
 
       if (hasUserCustomized) {

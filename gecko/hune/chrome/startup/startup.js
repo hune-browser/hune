@@ -14,25 +14,6 @@
   Services.prefs.setStringPref("nora.startup.loader", "");
   Services.prefs.setStringPref("nora.startup.test", "");
   Services.prefs.setStringPref("nora.startup.error", "");
-  // The interface's font (theme/frame.css, the same descriptors), fetched
-  // while the window loads: the theme's sheet asks for it only once a text
-  // uses it, and the first visible frame waits for it (hune-theme/topbar.ts).
-  const font = new FontFace(
-    "Red Hat Display",
-    'url("chrome://hune-fonts/content/RedHatDisplay.ttf")',
-    { weight: "300 900", style: "normal" },
-  );
-  document.fonts.add(font);
-  font.load().catch(console.error);
-  // The same for the icons the tab list draws in its first frame.
-  for (
-    const src of [
-      "chrome://hune-pages/content/favicon.svg",
-      "resource://content-accessible/close-12.svg",
-    ]
-  ) {
-    new Image().src = src;
-  }
   // Registered after Firefox's own load handler (browser-main.js), so the
   // window and its first tab exist before any feature runs.
   window.addEventListener("load", () => {

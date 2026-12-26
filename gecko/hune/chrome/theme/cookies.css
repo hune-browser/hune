@@ -3,9 +3,9 @@
    Hides the consent banners of the common consent tools on web pages.
    Nothing is clicked and nothing is accepted: the banner is simply not
    shown, so the site gets no answer. Some sites keep a page locked until
-   they get one; turn this off in Settings > Privacy & security for them.
+   they get one: the shield, turned off for the site, brings its banner back.
 
-   Loaded as a user style sheet for web pages only. The selectors are the
+   Added to each web page as a user style sheet (HuneConsentChild.sys.mjs). The selectors are the
    consent tools' own element names, written for Hune. */
 
 @-moz-document regexp("https?://.*") {
@@ -78,6 +78,12 @@
      caught by the class it sets instead. */
   html:has(#onetrust-consent-sdk, #CybotCookiebotDialog, #didomi-host, #usercentrics-root, .qc-cmp2-container, .fc-consent-root, #cmpbox, #axeptio_overlay, #tarteaucitronRoot),
   html:has(#onetrust-consent-sdk, #CybotCookiebotDialog, #didomi-host, #usercentrics-root, .qc-cmp2-container, .fc-consent-root, #cmpbox, #axeptio_overlay, #tarteaucitronRoot) body {
+    overflow: auto !important;
+    position: static !important;
+  }
+
+  /* Sourcepoint also pins the page where it was. */
+  html.sp-message-open body {
     overflow: auto !important;
     position: static !important;
   }

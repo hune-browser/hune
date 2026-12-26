@@ -14,11 +14,9 @@ export const COMPACT_PREF = "hune.compact.enabled";
 export const URLBAR_POSITION_PREF = "hune.urlbar.position";
 /** Set on a window once its layout has settled; the first-paint sheet shows the bars then (early.ts, topbar.ts). */
 export const READY_ATTR = "hune-ready";
-/** Firefox's text id for an address field that names the search engine (layout.ts puts the plain one back). */
-export const NAMED_PLACEHOLDER = "urlbar-placeholder-with-name";
 /** The longest a window waits for its layout to settle before showing (ms). */
 export const READY_MAX_MS = 1500;
-/** The part of it the tabs' icons can hold (ms): with 30 tabs they are in after about 150. */
+/** The part of it the tabs' icons can hold, with the bookmarks bar on (ms): with 30 tabs they are in after about 150. */
 export const ICONS_MAX_MS = 250;
 export const TOPBAR_MODE_PREF = "hune.topbar.mode";
 export const SIDEBAR_START_PREF = "sidebar.position_start";
@@ -54,6 +52,12 @@ export const SPACES_BUTTON = "workspaces-toolbar-button";
 /** Set once that button has been taken out of the top bar. */
 export const SPACES_BUTTON_PREF = "hune.layout.spacesButtonRemoved";
 
+/** On the root while buttons Hune takes out of the top bar are still in it. */
+export const LEAVING_ATTR = "hune-buttons-leaving";
+
+/** The same for Floorp's space button, which its own pass takes out. */
+export const SPACES_LEAVING_ATTR = "hune-spaces-button-leaving";
+
 /** A horizontal span, in CSS pixels from the window's left edge. */
 export type Span = { left: number; right: number };
 
@@ -78,3 +82,9 @@ export const CAPSULE_ID = "hune-site-capsule";
 export const CAPSULE_ON = "filled";
 /** Sent on the window when the capsule fills or empties. */
 export const CAPSULE_EVENT = "hune-site-capsule";
+
+/** The faces of theme/frame.css the bars draw with: family, file, weight. */
+export const FIRST_FONTS = [
+  ["Red Hat Display", "RedHatDisplay.ttf", "300 900"],
+  ["JetBrains Mono", "JetBrainsMono-Medium.woff2", "500"],
+] as const;

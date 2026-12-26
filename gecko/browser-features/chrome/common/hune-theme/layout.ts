@@ -32,10 +32,11 @@ import {
   FOLD_EARLIER_PREF,
   LAYOUT_PREF,
   LAYOUT_VERSION,
-  NAMED_PLACEHOLDER,
+  LEAVING_ATTR,
   SIDEBAR_START_PREF,
   SPACES_BUTTON,
   SPACES_BUTTON_PREF,
+  SPACES_LEAVING_ATTR,
   TOPBAR_MODE_PREF,
   URLBAR_POSITION_PREF,
 } from "./types.ts";
@@ -80,7 +81,7 @@ function removeFromTopBar(ids: string[]): void {
  * asynchronously after CustomizableUI is ready, so this waits for that,
  * then a little more, before moving anything.
  */
-export async function applyDefaultToolbar(
+async function applyDefaultToolbar(
   wait: (ms: number) => Promise<void>,
 ): Promise<void> {
   if (Services.prefs.getIntPref(LAYOUT_PREF, 0) >= LAYOUT_VERSION) return;
@@ -172,24 +173,40 @@ export function extensionsInUrlbar(doc: Document): () => void {
 
 /**
  * The extensions panel with no extension: Firefox's illustration and its
- * invitation to recommendations give way to Hune's words (the gust line is
- * drawn by hune.css). Firefox sets its Fluent ids in its own ViewShowing
- * handler, after this one, and Fluent writes its text later still: the
- * box is watched and Hune's words written back each time (#57, P5's
- * report: Firefox's text showed). Returns the function that stops it.
+ * invitation to recommendations give way to Hune's words. Firefox sets its
+ * Fluent ids in its own ViewShowing handler, after this one, and Fluent
+ * writes its text later still: the box is watched and Hune's words written
+ * back each time (#57, P5's report: Firefox's text showed). Returns the
+ * function that stops it.
  */
 export function extensionsEmptyState(doc: Document): () => void {
-  const words: [string, string][] = [
+  // Ads are named only with a blocker at work, Hune's or another (#404).
+  let blocker = false;
+  const words = (): [string, string][] => [
     ["h2", "No extensions yet"],
     [
       "description",
-      "Hune already blocks ads and trackers. Add more from Manage extensions.",
+      blocker
+        ? "Hune already blocks ads and trackers. Add more from Manage extensions."
+        : "Hune blocks trackers. Add more from Manage extensions.",
     ],
   ];
+  const findBlocker = async () => {
+    const { AddonManager } = ChromeUtils.importESModule(
+      "resource://gre/modules/AddonManager.sys.mjs",
+    );
+    const { HuneBlocker } = ChromeUtils.importESModule(
+      "resource://hune-modules/HuneBlocker.sys.mjs",
+    ) as { HuneBlocker: { state(): string; others: string[] } };
+    const found = await AddonManager.getAddonsByIDs(HuneBlocker.others);
+    blocker = HuneBlocker.state() === "on" ||
+      found.some((a: { isActive?: boolean } | null) => a?.isActive);
+    fill();
+  };
   let watched: Element | null = null;
   const fill = () => {
     if (!watched) return;
-    for (const [selector, text] of words) {
+    for (const [selector, text] of words()) {
       const el = watched.querySelector(selector);
       if (!el) continue;
       if (el.hasAttribute("data-l10n-id")) el.removeAttribute("data-l10n-id");
@@ -212,6 +229,7 @@ export function extensionsEmptyState(doc: Document): () => void {
       });
     }
     fill();
+    findBlocker().catch((e) => console.error("[HuneTheme] blocker", e));
   };
   doc.addEventListener("ViewShowing", onShowing);
   return () => {
@@ -226,7 +244,7 @@ export function extensionsEmptyState(doc: Document): () => void {
  * at the bottom of the sidebar instead: remove the button the first time it
  * shows up, once, so a user who puts it back keeps it.
  */
-export async function removeSpacesTopBarButton(
+async function removeSpacesTopBarButton(
   wait: (ms: number) => Promise<void>,
 ): Promise<void> {
   if (Services.prefs.getBoolPref(SPACES_BUTTON_PREF, false)) return;
@@ -239,6 +257,33 @@ export async function removeSpacesTopBarButton(
     }
   } catch (e) {
     console.error("[HuneTheme] could not move", SPACES_BUTTON, e);
+  }
+}
+
+/**
+ * Takes out of the top bar what Hune's does not have. Floorp and Firefox add
+ * those buttons late, so both passes wait seconds: until it has run, what a
+ * pending pass takes out is hidden (topbar.css), not shown and then taken
+ * away (#372). Nothing else is: a button the user put back stays.
+ */
+export async function clearTopBar(
+  root: Element,
+  wait: (ms: number) => Promise<void>,
+): Promise<void> {
+  if (Services.prefs.getIntPref(LAYOUT_PREF, 0) < LAYOUT_VERSION) {
+    root.setAttribute(LEAVING_ATTR, "");
+  }
+  // With spaces off Floorp never places it, so this stays pending.
+  if (!Services.prefs.getBoolPref(SPACES_BUTTON_PREF, false)) {
+    root.setAttribute(SPACES_LEAVING_ATTR, "");
+  }
+  try {
+    await applyDefaultToolbar(wait);
+    root.removeAttribute(LEAVING_ATTR);
+    await removeSpacesTopBarButton(wait);
+  } finally {
+    root.removeAttribute(LEAVING_ATTR);
+    root.removeAttribute(SPACES_LEAVING_ATTR);
   }
 }
 
@@ -368,8 +413,9 @@ const plainText: Promise<string | null | undefined> = (async () => {
 export function plainPlaceholder(doc: Document): () => void {
   const field = doc.getElementById("urlbar-input");
   if (!field) return () => {};
+  const NAMED = "urlbar-placeholder-with-name";
   const swap = () => {
-    if (field.getAttribute("data-l10n-id") === NAMED_PLACEHOLDER) {
+    if (field.getAttribute("data-l10n-id") === NAMED) {
       doc.l10n?.setAttributes(field, PLAIN_PLACEHOLDER);
     }
   };

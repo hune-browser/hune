@@ -194,7 +194,9 @@
 :root[hune-theme][hune-sidebar-rises]:not([hune-compact="true"]) #sidebar-container {
   margin-top: calc(-1 * var(--hune-bookmarks-h, 0px)) !important;
   position: relative;
-  z-index: 1;
+  /* Over the toolbox (z-index 6, notices.css), whose bookmarks row it rises
+     into: under it, the row took the clicks of New tab (#423). */
+  z-index: 7;
 }
 
 :root[hune-theme] #urlbar-input,
@@ -213,8 +215,23 @@
    holds copy, the bookmark and the extensions. Zoom, reader view and translation are in
    the main menu (hune-theme/appmenu.ts); picture-in-picture is in the
    video itself. */
-:root[hune-theme] #urlbar :is(#reader-mode-button, #translations-button, #urlbar-zoom-button, #picture-in-picture-button, #pageActionButton, #share-button, #taskbar-tabs-button, #split-view-button) {
+:root[hune-theme] #urlbar :is(#reader-mode-button, #urlbar-zoom-button, #picture-in-picture-button, #pageActionButton, #share-button, #taskbar-tabs-button, #split-view-button) {
   display: none !important;
+}
+
+/* #101: the translator's button has no width but stays displayed: its panel
+   opens on it, and the engine shows it only on a page in another language
+   (the site tools panel reads that). Not visibility: hidden: Gecko closes a
+   panel whose anchor is. */
+:root[hune-theme] #urlbar #translations-button {
+  width: 0 !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: clip;
+  opacity: 0;
+  -moz-user-focus: none;
+  pointer-events: none;
 }
 
 /* ------------------------------------------------------------ toolbar buttons */
@@ -251,6 +268,13 @@
   opacity: 0 !important;
   visibility: hidden;
   pointer-events: none;
+}
+
+/* Buttons Hune takes out of the bar a few seconds into a first start
+   (hune-theme/layout.ts, clearTopBar): never seen meanwhile (#372). */
+:root[hune-theme][hune-buttons-leaving] :is(#fxa-toolbar-menu-button, #alltabs-button, #profile-manager-button, #undo-closed-tab, #ai-window-toggle, #smartwindow-group-tabs-button, #hune-theme-button, #preferences-button),
+:root[hune-theme][hune-spaces-button-leaving] #workspaces-toolbar-button {
+  display: none !important;
 }
 
 /* ------------------------------------------------------------ Floorp parts */
@@ -901,7 +925,32 @@
 }
 
 :root[hune-theme] #hune-site-tools-button > .urlbar-icon {
+  /* The engine's .urlbar-icon takes the text's colour: the button's own. */
+  fill: inherit;
+  fill-opacity: 1;
   list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='context-fill' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='2.5' width='4.5' height='4.5' rx='1.4'/%3E%3Crect x='9' y='2.5' width='4.5' height='4.5' rx='1.4'/%3E%3Crect x='2.5' y='9' width='4.5' height='4.5' rx='1.4'/%3E%3Cpath d='M11.25 9.2v4.1M9.2 11.25h4.1'/%3E%3C/svg%3E");
+}
+
+/* #410: the shield beside it in the same colour, at rest and under the
+   pointer (Firefox draws it in its own text colour). */
+:root[hune-theme] #urlbar #trust-icon-container,
+:root[hune-theme] #hune-site-capsule > #trust-icon-container {
+  fill: var(--hune-muted);
+  fill-opacity: 1;
+}
+
+:root[hune-theme] #urlbar #trust-icon-container:is(:hover, [open]),
+:root[hune-theme] #hune-site-capsule > #trust-icon-container:is(:hover, [open]) {
+  fill: var(--hune-text);
+}
+
+/* #432: "Not secure" has the same room on both sides of its pill. */
+:root[hune-theme] #urlbar #trust-icon-container.insecure {
+  padding-inline: 10px !important;
+}
+
+:root[hune-theme] #urlbar #trust-icon-container.insecure > #trust-label {
+  margin-inline-end: 0 !important;
 }
 
 /* 13-1: a saved page fills the "+" square in the detail colour (orange by
@@ -914,9 +963,16 @@
 
 :root[hune-theme] #hune-site-tools-button[saved]:is(:hover, [open]) {
   stroke: var(--hune-text);
+  fill: var(--hune-dusk);
 }
 
 :root[hune-theme] #hune-site-tools-button[saved] > .urlbar-icon {
+  /* The engine's .urlbar-icon passes only the fill, in the text's colour:
+     the three outlined squares need the stroke, the fourth the button's
+     fill (#368). */
+  -moz-context-properties: fill, stroke;
+  fill: inherit;
+  fill-opacity: 1;
   list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='context-stroke' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='2.5' width='4.5' height='4.5' rx='1.4'/%3E%3Crect x='9' y='2.5' width='4.5' height='4.5' rx='1.4'/%3E%3Crect x='2.5' y='9' width='4.5' height='4.5' rx='1.4'/%3E%3Crect x='9' y='9' width='4.5' height='4.5' rx='1.4' fill='context-fill' stroke='context-fill'/%3E%3C/svg%3E");
 }
 
@@ -1423,7 +1479,7 @@
 }
 
 #hune-site-tools-panel .hune-tools-host {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   color: var(--muted);
   font: 400 var(--t-sm)/1 var(--font-mono);
@@ -1438,8 +1494,35 @@
   flex: none;
 }
 
-#hune-site-tools-panel .hune-tools-host[hidden] + .hune-tools-zoom {
+#hune-site-tools-panel .hune-tools-zoom {
   margin-inline-start: auto;
+}
+
+/* #101: beside the domain, on a page in another language only. */
+#hune-site-tools-panel .hune-tools-translate {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 28px;
+  margin-inline-start: -4px;
+  border-radius: var(--r-sm);
+}
+
+#hune-site-tools-panel .hune-tools-translate[hidden] {
+  display: none;
+}
+
+#hune-site-tools-panel .hune-tools-translate:hover {
+  background: var(--hover);
+}
+
+#hune-site-tools-panel .hune-tools-translate::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  background-color: var(--icon);
+  mask: url("chrome://browser/skin/translations.svg") center / 14px no-repeat;
 }
 
 #hune-site-tools-panel :is(.hune-tools-zoom-out, .hune-tools-zoom-in) {
@@ -1513,16 +1596,18 @@
 :root[hune-theme][hune-urlbar-placed] #sidebar-container {
   margin-top: calc(-1 * var(--hune-bookmarks-h, 0px)) !important;
   position: relative;
-  z-index: 1;
+  z-index: 7; /* over the toolbox, as above (#423) */
 }
 
 /* Right under the address field and exactly as wide (hune-theme/topbar.ts
    sets the two variables). */
 :root[hune-theme] #PersonalToolbar {
-  --hune-bookmarks-height: 26px;
+  --hune-bookmarks-height: 28px;
   min-height: var(--hune-bookmarks-height) !important;
   max-height: var(--hune-bookmarks-height) !important;
-  padding: 0 12px !important;
+  /* 2 px under the bookmarks: with the card's own 2 px, the room under
+     them matches the room between them and the address field. */
+  padding: 0 12px 2px !important;
 }
 
 /* The bookmarks start where the field does (over the page), or, with the
@@ -1532,6 +1617,12 @@
   /* -1px: the first button's 1px margin, so its edge meets the field's. */
   padding-inline-start: calc(var(--hune-url-left, 12px) - 1px) !important;
   padding-inline-end: 12px !important;
+}
+
+/* Firefox eases this bar's height. Not while the window starts
+   (hune-fades): it could show before the end, with the bar still growing. */
+:root[hune-theme]:not([hune-fades]) #navigator-toolbox #PersonalToolbar {
+  transition: none;
 }
 
 :root[hune-theme][hune-urlbar-placed] #PersonalToolbar {
@@ -1645,21 +1736,10 @@
 
 /* ------------------------------------------------------------ extensions panel */
 
-/* With no extension: Hune's gust line in place of Firefox's illustration
-   (words set by hune-theme/layout.ts). */
+/* With no extension: words alone (hune-theme/layout.ts), without Firefox's
+   illustration. */
 #unified-extensions-empty-state > img.extensions-onboardingpanel-state {
   display: none !important;
-}
-
-#unified-extensions-empty-state::before {
-  content: "";
-  display: block;
-  width: 56px;
-  height: 56px;
-  margin: 8px auto 4px;
-  border-radius: 18px;
-  background-color: var(--hune-dusk);
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M3 15c4-5 8-5 12-2s5 2 6 1M3 19c4-3 8-3 12-1M7 9c3-3 6-3 9-1'/%3E%3C/svg%3E") center / 40px no-repeat;
 }
 
 /* ------------------------------------------------------------ top bar modes */
@@ -1700,9 +1780,10 @@
    stands for it, first in the icons column or after the navigation in the
    top bar. The field keeps its place in the sidebar's head with no size,
    to take the focus: Ctrl+L or the button open it centred (hune-launcher,
-   "here", misc.css). The sidebar peeking in compact mode is the full panel:
+   "here", misc.css). The row stays empty under the floating field, so nothing
+   moves (#391). The sidebar peeking in compact mode is the full panel:
    its field shows, and a click on it opens the same centred field. */
-:root[hune-theme][hune-field-away]:not([hune-launcher], [hune-sidebar-peek]) #hune-sidebar-urlbar {
+:root[hune-theme][hune-field-away]:not([hune-sidebar-peek]) #hune-sidebar-urlbar {
   min-height: 0 !important;
   height: 0 !important;
   padding: 0 !important;

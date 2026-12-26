@@ -746,6 +746,10 @@ async function inputEvidence(m: M): Promise<unknown> {
        const hit = document.elementFromPoint(r.left + 300, r.top + 200);
        window.__huneQaWheel = 0;
        window.addEventListener("wheel", () => window.__huneQaWheel++, true);
+       window.__huneQaKeys = [];
+       for (const type of ["keydown", "keyup"]) {
+         window.addEventListener(type, (e) => window.__huneQaKeys.push(type + " " + e.key + (e.defaultPrevented ? " taken" : "")), { capture: true, mozSystemGroup: true });
+       }
        const actor = (() => {
          try { return b.browsingContext.currentWindowGlobal.getActor("HuneZoom"); }
          catch (e) { return String(e); }
@@ -768,19 +772,47 @@ async function inputEvidence(m: M): Promise<unknown> {
     );
     await m.setContext("content");
     await m.executeScript(
-      `window.__huneQaWheel = 0; addEventListener("wheel", () => window.__huneQaWheel++, true);`,
+      `window.__huneQaWheel = 0; addEventListener("wheel", () => window.__huneQaWheel++, true);
+       window.__huneQaKeys = []; addEventListener("keydown", (e) => window.__huneQaKeys.push(e.key), true);`,
     );
     await m.setContext("chrome");
+    await shot(m, `zoom-failed-${Date.now()}`);
     await notches(m, 1, 1);
+    await keys(m, ["ctrl-l"]);
+    await sleep(600);
     const chromeAfter = await run(
       m,
-      `return { wheel: window.__huneQaWheel, zoom: ZoomManager.zoom };`,
+      `return { wheel: window.__huneQaWheel, zoom: ZoomManager.zoom, keys: window.__huneQaKeys,
+        field: document.getElementById("urlbar").hasAttribute("focused"),
+        focused: document.activeElement?.id || document.activeElement?.localName };`,
     );
     await m.setContext("content");
     const page = await m.executeScript(
-      `return { wheel: window.__huneQaWheel, hidden: document.hidden };`,
+      `return { wheel: window.__huneQaWheel, keys: window.__huneQaKeys, hidden: document.hidden, focus: document.hasFocus() };`,
     );
-    return { ...chrome, afterOneMoreNotch: { window: chromeAfter, page } };
+    // The same page in another tab: is it this page or the whole window?
+    const handle = await m.send("WebDriver:GetWindowHandle");
+    await m.setContext("chrome");
+    await run(m, `window.__huneQaTab = gBrowser.selectedTab; return true;`);
+    await openTab(m, ZOOM_PAGE);
+    await m.setContext("chrome");
+    await sleep(2500);
+    await run(m, `gBrowser.selectedBrowser.focus(); return true;`);
+    await notches(m, 1, 1);
+    const nextTab = await run(m, `return ZoomManager.zoom;`);
+    await run(
+      m,
+      `const t = gBrowser.selectedTab;
+       gBrowser.selectedTab = window.__huneQaTab;
+       gBrowser.removeTab(t, { animate: false });
+       return true;`,
+    );
+    await m.send("WebDriver:SwitchToWindow", { handle });
+    return {
+      ...chrome,
+      afterOneMoreNotch: { window: chromeAfter, page },
+      zoomInAnotherTab: nextTab,
+    };
   } catch (e) {
     return String(e).slice(0, 300);
   } finally {
