@@ -79,7 +79,7 @@ export function sequence(seed: number, n: number): MonkeyAction[] {
   return Array.from({ length: n }, () => pickWeighted(r, WEIGHTS));
 }
 
-const ONE_TAB =
+export const ONE_TAB =
   "for (const t of [...gBrowser.tabs]) if (t !== gBrowser.selectedTab) gBrowser.removeTab(t, { animate: false });";
 
 const HUNE_PAGES = [
@@ -113,14 +113,200 @@ const CLICKABLE = MOUSE + `
  * A session whose Marionette does not follow the windows: it would keep each
  * closed private window (8 MB) in the memory measured at the end (#425).
  */
-async function openMonkey(o: PhaseOptions): Promise<Session> {
-  const s = await open(o);
+export async function openMonkey(
+  o: PhaseOptions,
+  prefs = {},
+  exe?: string,
+): Promise<Session> {
+  const s = await open(o, prefs, exe);
   await chrome(
     s.m,
     `ChromeUtils.importESModule("chrome://remote/content/shared/WindowManager.sys.mjs")
        .windowManager.stopTracking();`,
   );
   return s;
+}
+
+/** One action. `pages`: the browser's own pages, Firefox's in perf-random.ts. */
+export async function act(
+  m: MarionetteClient,
+  a: MonkeyAction,
+  random: () => number,
+  base: string,
+  pages = HUNE_PAGES,
+): Promise<void> {
+  const x = random();
+  switch (a) {
+    case "newTab":
+      await chrome(
+        m,
+        "gBrowser.selectedTab = gBrowser.addTrustedTab(arguments[0]);",
+        [
+          `${base}/m${Math.floor(x * 1000)}`,
+        ],
+      );
+      break;
+    case "closeTab":
+      await chrome(
+        m,
+        "if (gBrowser.tabs.length > 1) gBrowser.removeTab(gBrowser.selectedTab, { animate: false });",
+      );
+      break;
+    case "selectTab":
+      await chrome(
+        m,
+        "const t = gBrowser.visibleTabs; if (t.length) gBrowser.selectedTab = t[Math.floor(arguments[0] * t.length)];",
+        [x],
+      );
+      break;
+    case "tabs30":
+      await chrome(
+        m,
+        "for (let i = 0; i < 30; i++) gBrowser.addTrustedTab(arguments[0] + '/b' + i, { inBackground: true });",
+        [base],
+      );
+      break;
+    case "closeMany":
+      await chrome(
+        m,
+        "const keep = gBrowser.selectedTab; for (const t of [...gBrowser.tabs].slice(0, -1)) if (t !== keep && !t.pinned) gBrowser.removeTab(t, { animate: false });",
+      );
+      break;
+    case "ctrlT":
+      await press(m, "ctrl+t");
+      await sleep(200);
+      await press(m, "escape");
+      break;
+    case "ctrlB":
+      await press(m, "ctrl+b");
+      break;
+    case "ctrlDigit":
+      await press(m, `ctrl+${1 + Math.floor(x * 9)}`);
+      break;
+    case "ctrlTab":
+      await press(m, "ctrl+tab");
+      break;
+    case "ctrlShiftT":
+      await press(m, "ctrl+shift+t");
+      break;
+    case "ctrlL":
+      await press(m, "ctrl+l");
+      await press(m, "escape");
+      break;
+    case "escape":
+      await press(m, "escape");
+      break;
+    case "clicks":
+      for (let i = 0; i < 8; i++) {
+        await chrome(m, CLICKABLE, [random()]);
+        await sleep(30);
+      }
+      await press(m, "escape");
+      break;
+    case "resizeJitter":
+      await m.setContext("chrome");
+      for (let i = 0; i < 6; i++) {
+        await m.send("WebDriver:SetWindowRect", {
+          width: 600 + Math.floor(random() * 1000),
+          height: 500 + Math.floor(random() * 500),
+        });
+      }
+      await m.send("WebDriver:SetWindowRect", { width: 1440, height: 900 });
+      break;
+    case "compactToggle":
+      await chrome(
+        m,
+        "Services.prefs.setBoolPref('hune.compact.enabled', !Services.prefs.getBoolPref('hune.compact.enabled', false));",
+      );
+      break;
+    case "sidebarSide":
+      await chrome(
+        m,
+        "Services.prefs.setBoolPref('sidebar.position_start', !Services.prefs.getBoolPref('sidebar.position_start', true));",
+      );
+      break;
+    case "urlbarPlace":
+      await chrome(
+        m,
+        "const p = 'hune.urlbar.position'; Services.prefs.setStringPref(p, Services.prefs.getStringPref(p, 'top') === 'sidebar' ? 'top' : 'sidebar');",
+      );
+      break;
+    case "newSpace":
+      await chrome(
+        m,
+        "document.getElementById('hune-key-space-new')?.doCommand?.();",
+      );
+      await sleep(300);
+      await press(m, "escape");
+      break;
+    case "folder":
+      await chrome(
+        m,
+        `const tabs = gBrowser.visibleTabs.filter((t) => !t.group && !t.pinned).slice(0, 2);
+         if (tabs.length === 2) gBrowser.addTabGroup(tabs, { label: "M" + Math.floor(arguments[0] * 99) });`,
+        [x],
+      );
+      break;
+    case "foldFolder":
+      await chrome(
+        m,
+        "const g = gBrowser.getAllTabGroups(); if (g.length) { const f = g[Math.floor(arguments[0] * g.length)]; f.collapsed = !f.collapsed; }",
+        [x],
+      );
+      break;
+    case "sleepTab":
+      await chrome(
+        m,
+        "const t = gBrowser.visibleTabs.filter((t) => t !== gBrowser.selectedTab); if (t.length) gBrowser.discardBrowser(t[Math.floor(arguments[0] * t.length)]);",
+        [x],
+      );
+      break;
+    case "zoom":
+      await chrome(
+        m,
+        `const b = gBrowser.selectedBrowser.getBoundingClientRect();
+         window.windowUtils.sendWheelEvent(b.left + b.width / 2, b.top + b.height / 2, 0, arguments[0] < 0.5 ? -3 : 3, 0, WheelEvent.DOM_DELTA_LINE, 0x02, 0, arguments[0] < 0.5 ? -3 : 3, 0);`,
+        [x],
+      );
+      if (x > 0.7) await press(m, "ctrl+0");
+      break;
+    case "split":
+      await chrome(
+        m,
+        `if (gBrowser.activeSplitView) gBrowser.activeSplitView.unsplitTabs();
+         else { const t = gBrowser.visibleTabs.filter((t) => !t.pinned).slice(-2); if (t.length === 2) gBrowser.addTabSplitView(t); }`,
+      );
+      break;
+    case "privateWindow":
+      await chrome(
+        m,
+        `const w = OpenBrowserWindow({ private: true });
+         await new Promise((r) => setTimeout(r, 1500));
+         w.close();`,
+      );
+      break;
+    case "findBar":
+      await press(m, "ctrl+f");
+      await sleep(150);
+      await press(m, "escape");
+      break;
+    case "hunePage":
+      await chrome(
+        m,
+        "gBrowser.selectedTab = gBrowser.addTrustedTab(arguments[0]);",
+        [
+          pages[Math.floor(x * pages.length)],
+        ],
+      );
+      break;
+    case "theme":
+      await chrome(
+        m,
+        "Services.prefs.setStringPref('hune.theme.mode', arguments[0] < 0.5 ? 'day' : 'night');",
+        [x],
+      );
+      break;
+  }
 }
 
 export async function monkey(o: PhaseOptions): Promise<void> {
@@ -182,181 +368,6 @@ export async function monkey(o: PhaseOptions): Promise<void> {
       notes: [`monkey seed ${seed}`, ...rec.notes()],
     });
 
-  const run = async (m: MarionetteClient, a: MonkeyAction) => {
-    const x = random();
-    switch (a) {
-      case "newTab":
-        await chrome(
-          m,
-          "gBrowser.selectedTab = gBrowser.addTrustedTab(arguments[0]);",
-          [
-            `${site.base}/m${Math.floor(x * 1000)}`,
-          ],
-        );
-        break;
-      case "closeTab":
-        await chrome(
-          m,
-          "if (gBrowser.tabs.length > 1) gBrowser.removeTab(gBrowser.selectedTab, { animate: false });",
-        );
-        break;
-      case "selectTab":
-        await chrome(
-          m,
-          "const t = gBrowser.visibleTabs; if (t.length) gBrowser.selectedTab = t[Math.floor(arguments[0] * t.length)];",
-          [x],
-        );
-        break;
-      case "tabs30":
-        await chrome(
-          m,
-          "for (let i = 0; i < 30; i++) gBrowser.addTrustedTab(arguments[0] + '/b' + i, { inBackground: true });",
-          [site.base],
-        );
-        break;
-      case "closeMany":
-        await chrome(
-          m,
-          "const keep = gBrowser.selectedTab; for (const t of [...gBrowser.tabs].slice(0, -1)) if (t !== keep && !t.pinned) gBrowser.removeTab(t, { animate: false });",
-        );
-        break;
-      case "ctrlT":
-        await press(m, "ctrl+t");
-        await sleep(200);
-        await press(m, "escape");
-        break;
-      case "ctrlB":
-        await press(m, "ctrl+b");
-        break;
-      case "ctrlDigit":
-        await press(m, `ctrl+${1 + Math.floor(x * 9)}`);
-        break;
-      case "ctrlTab":
-        await press(m, "ctrl+tab");
-        break;
-      case "ctrlShiftT":
-        await press(m, "ctrl+shift+t");
-        break;
-      case "ctrlL":
-        await press(m, "ctrl+l");
-        await press(m, "escape");
-        break;
-      case "escape":
-        await press(m, "escape");
-        break;
-      case "clicks":
-        for (let i = 0; i < 8; i++) {
-          await chrome(m, CLICKABLE, [random()]);
-          await sleep(30);
-        }
-        await press(m, "escape");
-        break;
-      case "resizeJitter":
-        await m.setContext("chrome");
-        for (let i = 0; i < 6; i++) {
-          await m.send("WebDriver:SetWindowRect", {
-            width: 600 + Math.floor(random() * 1000),
-            height: 500 + Math.floor(random() * 500),
-          });
-        }
-        await m.send("WebDriver:SetWindowRect", { width: 1440, height: 900 });
-        break;
-      case "compactToggle":
-        await chrome(
-          m,
-          "Services.prefs.setBoolPref('hune.compact.enabled', !Services.prefs.getBoolPref('hune.compact.enabled', false));",
-        );
-        break;
-      case "sidebarSide":
-        await chrome(
-          m,
-          "Services.prefs.setBoolPref('sidebar.position_start', !Services.prefs.getBoolPref('sidebar.position_start', true));",
-        );
-        break;
-      case "urlbarPlace":
-        await chrome(
-          m,
-          "const p = 'hune.urlbar.position'; Services.prefs.setStringPref(p, Services.prefs.getStringPref(p, 'top') === 'sidebar' ? 'top' : 'sidebar');",
-        );
-        break;
-      case "newSpace":
-        await chrome(
-          m,
-          "document.getElementById('hune-key-space-new')?.doCommand?.();",
-        );
-        await sleep(300);
-        await press(m, "escape");
-        break;
-      case "folder":
-        await chrome(
-          m,
-          `const tabs = gBrowser.visibleTabs.filter((t) => !t.group && !t.pinned).slice(0, 2);
-           if (tabs.length === 2) gBrowser.addTabGroup(tabs, { label: "M" + Math.floor(arguments[0] * 99) });`,
-          [x],
-        );
-        break;
-      case "foldFolder":
-        await chrome(
-          m,
-          "const g = gBrowser.getAllTabGroups(); if (g.length) { const f = g[Math.floor(arguments[0] * g.length)]; f.collapsed = !f.collapsed; }",
-          [x],
-        );
-        break;
-      case "sleepTab":
-        await chrome(
-          m,
-          "const t = gBrowser.visibleTabs.filter((t) => t !== gBrowser.selectedTab); if (t.length) gBrowser.discardBrowser(t[Math.floor(arguments[0] * t.length)]);",
-          [x],
-        );
-        break;
-      case "zoom":
-        await chrome(
-          m,
-          `const b = gBrowser.selectedBrowser.getBoundingClientRect();
-           window.windowUtils.sendWheelEvent(b.left + b.width / 2, b.top + b.height / 2, 0, arguments[0] < 0.5 ? -3 : 3, 0, WheelEvent.DOM_DELTA_LINE, 0x02, 0, arguments[0] < 0.5 ? -3 : 3, 0);`,
-          [x],
-        );
-        if (x > 0.7) await press(m, "ctrl+0");
-        break;
-      case "split":
-        await chrome(
-          m,
-          `if (gBrowser.activeSplitView) gBrowser.activeSplitView.unsplitTabs();
-           else { const t = gBrowser.visibleTabs.filter((t) => !t.pinned).slice(-2); if (t.length === 2) gBrowser.addTabSplitView(t); }`,
-        );
-        break;
-      case "privateWindow":
-        await chrome(
-          m,
-          `const w = OpenBrowserWindow({ private: true });
-           await new Promise((r) => setTimeout(r, 1500));
-           w.close();`,
-        );
-        break;
-      case "findBar":
-        await press(m, "ctrl+f");
-        await sleep(150);
-        await press(m, "escape");
-        break;
-      case "hunePage":
-        await chrome(
-          m,
-          "gBrowser.selectedTab = gBrowser.addTrustedTab(arguments[0]);",
-          [
-            HUNE_PAGES[Math.floor(x * HUNE_PAGES.length)],
-          ],
-        );
-        break;
-      case "theme":
-        await chrome(
-          m,
-          "Services.prefs.setStringPref('hune.theme.mode', arguments[0] < 0.5 ? 'day' : 'night');",
-          [x],
-        );
-        break;
-    }
-  };
-
   const restart = async (why: string) => {
     restarts++;
     await close(s);
@@ -388,7 +399,7 @@ export async function monkey(o: PhaseOptions): Promise<void> {
         const a = actions[next++];
         done.push(a);
         try {
-          await withTimeout(run(s.m, a), 20_000, a);
+          await withTimeout(act(s.m, a, random, site.base), 20_000, a);
         } catch (e) {
           failed = `${a}: ${e instanceof Error ? e.message : e}`;
           break;

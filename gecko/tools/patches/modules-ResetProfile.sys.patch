@@ -1,5 +1,5 @@
 diff --git a/modules/ResetProfile.sys.mjs b/modules/ResetProfile.sys.mjs
-index e1b8ae6..9b4c7e4 100755
+index e1b8ae6..9b4c7e4 100644
 --- ./modules/ResetProfile.sys.mjs
 +++ ./modules/ResetProfile.sys.mjs
 @@ -40,7 +40,7 @@ export var ResetProfile = {

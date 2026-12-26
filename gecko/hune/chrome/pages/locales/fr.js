@@ -1159,7 +1159,6 @@ globalThis.HuneLocales.fr = {
   "Tab groups without a name open as ordinary tabs.": "Les groupes d'onglets sans nom s'ouvrent comme des onglets ordinaires.",
   "Containers are not kept: their tabs open as ordinary tabs.": "Les conteneurs ne sont pas conservés : leurs onglets s'ouvrent comme des onglets ordinaires.",
   "Workspaces and collections are not kept.": "Les espaces de travail et les collections ne sont pas conservés.",
-  "Workspaces and tab stacks are not kept.": "Les espaces de travail et les piles d'onglets ne sont pas conservés.",
   "Workspaces are not kept.": "Les espaces de travail ne sont pas conservés.",
   "Nothing to import: no web page was open.": "Rien à importer : aucune page web n'était ouverte.",
   "The browser encrypts its open tabs: they cannot be read.": "Le navigateur chiffre ses onglets ouverts : ils ne peuvent pas être lus.",

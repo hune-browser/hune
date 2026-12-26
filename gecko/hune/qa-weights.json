@@ -2,6 +2,7 @@
   "adblock-unpinned": 6,
   "blocker": 30,
   "blocker-launch": 30,
+  "consent": 30,
   "blocker-lists": 90,
   "blocker-tour": 60,
   "blocker-ublock": 110,

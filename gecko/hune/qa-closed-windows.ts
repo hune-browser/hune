@@ -3,7 +3,8 @@
 // QA module of hune/qa.ts: check `closed-windows` (#425). A closed window
 // must give all its memory back: windows are opened, used and closed, then
 // the first window is closed with another left, and about:memory's
-// window-objects may hold no detached document.
+// window-objects may hold no detached document. Nor may a window leave a
+// listener on the list of data breaches, with its copy of it (#426).
 //
 // Marionette keeps every closed window itself while its session is open
 // (its WindowManager maps each tab's context to its window): measured
@@ -31,6 +32,8 @@ interface Report {
   alive: number;
   /** MB of the detached documents, by address. */
   detached: Record<string, number>;
+  /** Listeners on the list of data breaches the site panel reads. */
+  breachListeners: number;
 }
 
 /** Runs in a sandbox of its own in the browser: `OUT`, `PAGES`, `ROUNDS` are its globals. */
@@ -74,7 +77,9 @@ const report = async (label) => {
     const url = path.match(/^explicit\\/window-objects\\/top\\(none\\).*?\\/window\\(([^)]*)\\)/)?.[1];
     if (url) detached[url.replaceAll("\\\\", "/")] = (detached[url.replaceAll("\\\\", "/")] ?? 0) + amount / 1048576;
   }, null, r, null, false));
-  return { label, closed: closed.length, alive: closed.filter((i) => Services.wm.getOuterWindowWithId(i)).length, detached };
+  const { RemoteSettings } = ChromeUtils.importESModule("resource://services-settings/remote-settings.sys.mjs");
+  const breachListeners = RemoteSettings("fxmonitor-breaches")._listeners.get("sync").length;
+  return { label, breachListeners, closed: closed.length, alive: closed.filter((i) => Services.wm.getOuterWindowWithId(i)).length, detached };
 };
 (async () => {
   const out = [];
@@ -121,7 +126,7 @@ export async function checkClosedWindows(
        // Nothing of this script's own scope: Marionette destroys it with the session.
        const G = Cu.getGlobalForObject(Services);
        const box = new G.Cu.Sandbox(G.Services.scriptSecurityManager.getSystemPrincipal());
-       for (const n of ["Services", "Cc", "Ci", "Cu", "IOUtils"]) box[n] = G[n];
+       for (const n of ["Services", "Cc", "Ci", "Cu", "ChromeUtils", "IOUtils"]) box[n] = G[n];
        Object.assign(box, { OUT: out, PAGES: Cu.cloneInto(pages, box), ROUNDS: rounds });
        // Gecko refuses a system script whose file is not one of its own.
        Cu.evalInSandbox(code, box, null, "chrome://hune/content/qa-closed-windows.js", 1);
@@ -160,5 +165,8 @@ export async function checkClosedWindows(
     if (r.alive || Object.keys(r.detached).length) {
       bad(`closed windows stay in memory: ${r.label}`, r);
     }
+  }
+  if (reports[1].breachListeners > reports[0].breachListeners) {
+    bad("closed windows leave their copy of the list of breaches", reports);
   }
 }
