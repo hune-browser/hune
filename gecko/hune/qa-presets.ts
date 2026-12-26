@@ -165,6 +165,7 @@ export const ALL_CHECKS = [
   "private-allow",
   "ext-site-access",
   "blocker",
+  "consent",
   "blocker-launch",
   "blocker-lists",
   "blocker-tour",

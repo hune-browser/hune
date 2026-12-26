@@ -1235,7 +1235,8 @@ is `none`.
 
 ### Pages: the cookie banner sheet
 
-`cookies.css` is a user sheet on every http(s) page (on by default). It
+`cookies.css` is a user sheet on every http(s) page (on by default; added by
+`HuneConsentChild.sys.mjs` since 1.0.6, parsed once per process). It
 unlocked scrolling with `html:has(…)` over ten selectors, one an attribute
 test (`[id^="sp_message_container_"]`). Gecko re-checks an `html:has()` when an
 element that could match is added, and an attribute test on `id` can match any

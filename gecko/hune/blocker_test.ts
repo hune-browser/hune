@@ -20,6 +20,7 @@ import {
   NO_GENERIC,
   NO_SPECIFIC,
   ORDINARY_PAGE,
+  OWN,
   patternReach,
   readText,
   rulesOf,
@@ -81,6 +82,16 @@ Deno.test("a rule that would block nearly everything is refused", () => {
   }
   // An exception that wide only blocks less.
   assertEquals(networkRule("@@*$image"), "@@*$image");
+});
+
+Deno.test("the tools that ask for consent are let through, whatever the lists say", () => {
+  const { network } = compile(["/gtm.js\n||ads.example^\n"]);
+  const rules = network.trim().split("\n");
+  assertEquals(rules, ["/gtm.js", "||ads.example^", ...OWN]);
+  for (const rule of OWN) {
+    assert(rule.startsWith("@@||"), rule);
+    assertEquals(networkRule(rule), rule);
+  }
 });
 
 Deno.test("hiding selectors: CSS only, never the page itself, never out of the sheet", () => {
