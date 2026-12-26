@@ -275,6 +275,8 @@ html.ui body.hp-page {
   .hp-page .two,
   .hp-page .two.pw { grid-template-columns: minmax(0, 1fr); }
   .hp-page .hp-head { flex-wrap: wrap; }
+  /* The title keeps its width: the tools go to the next line, not over it. */
+  .hp-page .hp-head .titles { flex: 1 0 auto; max-width: 100%; }
 }
 
 /* An unticked box is an empty box: the tick only shows when selected. */

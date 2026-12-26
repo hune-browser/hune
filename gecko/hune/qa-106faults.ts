@@ -94,6 +94,28 @@ async function checkCutTexts(
     !folders.length,
     "a folder's name is cut",
   );
+  await chrome(m, `window.resizeTo(800, 600); return true;`);
+  await sleep(1500);
+  const covered = await content<string[]>(
+    m,
+    `const title = document.querySelector(".hp-head h1");
+     const range = document.createRange();
+     range.selectNodeContents(title);
+     const a = range.getBoundingClientRect();
+     return [...document.querySelectorAll(".hp-head :is(.field, button, .select)")]
+       .filter((e) => {
+         const b = e.getBoundingClientRect();
+         return b.width && b.left < a.right - 1 && b.right > a.left + 1 &&
+           b.top < a.bottom - 1 && b.bottom > a.top + 1;
+       }).map((e) => e.className);`,
+  );
+  note(
+    `${lang} title 800x600`,
+    covered,
+    !covered.length,
+    "the page's title is under its tools",
+  );
+  await chrome(m, `window.resizeTo(1440, 900); return true;`);
   await open(m, "data:text/html,<title>qa</title><p>qa");
   await chrome(
     m,
