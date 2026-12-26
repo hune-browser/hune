@@ -544,6 +544,7 @@ import {
   closeOtherTabs,
   consoleErrors,
   type Finding,
+  firstFailures,
   measuredWeights,
   mergeReport,
   mergeShardArtifacts,
@@ -1044,6 +1045,11 @@ async function main(): Promise<void> {
     }
     for (const name of report.flaky) {
       console.log(`  [flaky] ${name}: failed, then passed when run again`);
+      for (const x of report.checks.filter((c) => c.check === name)) {
+        for (const first of firstFailures(x)) {
+          console.log(`    first try: ${first.what}: ${first.error ?? ""}`);
+        }
+      }
     }
     // The CI job summary (GITHUB_STEP_SUMMARY), or --summary <file>.
     const summary = arg("--summary", Deno.env.get("GITHUB_STEP_SUMMARY") ?? "");

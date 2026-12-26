@@ -90,7 +90,7 @@ const failed: CheckResult = {
   findings: [{
     check: "urlbar-typed",
     what: "the field holds about:robots",
-    error: "",
+    error: "got x",
     severity: "visible bug",
   }],
 };
@@ -132,7 +132,10 @@ Deno.test("report: flaky checks listed, the run green; summary names them", () =
   assertEquals(report.flaky, ["urlbar-typed"]);
   let md = summaryMarkdown(report);
   assert(md.includes("all green"), md);
-  assert(md.includes("| `urlbar-typed` | the field holds about:robots |"), md);
+  assert(
+    md.includes("| `urlbar-typed` | the field holds about:robots: got x |"),
+    md,
+  );
   write({ ...afterRetry(failed, failed), check: "zoom-pan" });
   report = mergeReport(dir);
   assert(!report.ok);
