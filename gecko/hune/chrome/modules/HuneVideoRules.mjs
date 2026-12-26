@@ -27,6 +27,10 @@ const MAX_RULES = 60;
 const MAX_PATHS = 30;
 const MAX_DEPTH = 12;
 const MAX_PATTERN = 120;
+/** Steps of a path that go through everything at their level. */
+const MAX_WIDE = 3;
+/** "?" and "|" in a pattern: each can double the ways to read an address. */
+const MAX_CHOICES = 4;
 
 const NAME = /^[\w$-]{1,80}$/;
 const FORBIDDEN = /^(__proto__|prototype|constructor)$/;
@@ -39,7 +43,8 @@ function path(text) {
     s === "[]" || s === "[-]" || s === "{}" || s === "*" ||
     (NAME.test(s) && !FORBIDDEN.test(s))
   );
-  return good && NAME.test(steps.at(-1)) ? steps : null;
+  const wide = steps.filter((s) => /^[[{*]/.test(s)).length;
+  return good && wide <= MAX_WIDE && NAME.test(steps.at(-1)) ? steps : null;
 }
 
 /** Space-separated paths; null when one of them is not understood. */
@@ -51,7 +56,8 @@ function paths(text) {
 /**
  * The part of an address a rule asks for: { text } or { re }. A regular
  * expression must run in a time bounded by the address: no group repeated,
- * no look-around, no back reference, one open-ended repetition at most.
+ * no look-around, no back reference, one repetition of free length and a few
+ * choices at most.
  */
 export function addressPattern(raw) {
   const text = raw.replace(/^url:/, "");
@@ -61,7 +67,8 @@ export function addressPattern(raw) {
   const bare = re.replace(/\\./g, "x").replace(/\[[^\]]*\]/g, "x");
   if (
     /\(\?[^:]/.test(bare) || /\)[*+{]/.test(bare) || /\\[1-9k]/.test(re) ||
-    (bare.match(/[*+]|\{\d+,\d*\}/g) ?? []).length > 1
+    (bare.match(/[*+]|\{\d+,\d*\}/g) ?? []).length > 1 ||
+    (bare.replaceAll("(?:", "(").match(/[?|]/g) ?? []).length > MAX_CHOICES
   ) return null;
   try {
     new RegExp(re);

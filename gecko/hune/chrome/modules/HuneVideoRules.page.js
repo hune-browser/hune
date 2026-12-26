@@ -69,13 +69,17 @@
     return gone;
   }
 
-  /** Applies rules to a value the page is about to get. */
+  /** Applies rules to a value the page is about to get. Never throws. */
   function clean(value, list) {
     let gone = false;
     for (const rule of list) {
-      if (rule.key && takeKey(value, rule.key, KEY_DEPTH)) gone = true;
-      for (const steps of rule.take ?? []) {
-        if (takePath(value, steps, 0)) gone = true;
+      try {
+        if (rule.key && takeKey(value, rule.key, KEY_DEPTH)) gone = true;
+        for (const steps of rule.take ?? []) {
+          if (takePath(value, steps, 0)) gone = true;
+        }
+      } catch {
+        // A value the page has locked (Object.freeze): left as it is.
       }
     }
     return gone;

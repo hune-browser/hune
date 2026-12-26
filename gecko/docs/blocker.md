@@ -60,13 +60,17 @@ documented syntax:
 What a list cannot do, whatever it says: bring code, add or change a value,
 change or read what the page sends, send anything, name another site than
 `VIDEO_HOSTS` (in full), repeat a slow pattern on the page's thread (a
-pattern with nested or several open-ended repetitions is refused), or bring
-more than 60 rules for a page. The other rules are left out, among them those
+pattern with nested or several open-ended repetitions, or more than four
+choices, is refused; so is a path with more than three steps that go through
+everything), or bring more than 60 rules for a page. The other rules are left out, among them those
 that change YouTube's requests so that it takes the page for another one:
 Hune does not give a false answer to YouTube.
 
 A bad rule can still take out something the page needs: the shield turns all
 of it off for YouTube.
+
+Other sites pay nothing for it: their processes do not read this part
+(`blocker-video` checks it).
 
 ## With another ad blocker
 

@@ -13,16 +13,23 @@ const SCRIPT = "resource://hune-modules/HuneVideoRules.page.js";
 let script = null;
 let loading = null;
 
+const failed = (e) => console.error("[HuneBlocker] video", e);
+
+/** Never throws: the rest of the blocker goes on in this page. */
 function run(win, rules) {
-  const install = script.executeInGlobal(win);
-  // The page's own copy of the rules: nothing of Hune's is shared with it.
-  install(Cu.cloneInto(rules, win));
+  try {
+    const install = script.executeInGlobal(win);
+    // The page's own copy of the rules: nothing of Hune's is shared with it.
+    install(Cu.cloneInto(rules, win));
+  } catch (e) {
+    failed(e);
+  }
 }
 
-/** `tables`: the "video" table of the lists' build, as text. */
-export function takeVideoAds(win, host, tables) {
+/** `table`: the "video" table of the lists' build, as text. */
+export function takeVideoAds(win, host, table) {
   if (!VIDEO_HOSTS.includes(host)) return;
-  const rules = JSON.parse(tables() || "{}")[host];
+  const rules = JSON.parse(table || "{}")[host];
   if (!rules) return;
   if (script) {
     run(win, rules);
@@ -34,7 +41,7 @@ export function takeVideoAds(win, host, tables) {
   win.document.blockParsing(
     loading.then(() => {
       if (!Cu.isDeadWrapper(win)) run(win, rules);
-    }).catch((e) => console.error("[HuneBlocker] video", e)),
+    }).catch(failed),
     { blockScriptCreated: false },
   );
 }

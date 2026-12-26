@@ -7,8 +7,9 @@
 //                   receives (fetch, XMLHttpRequest), the rest is there; a
 //                   wait is shortened; the page asks for exactly the same
 //                   things as without Hune; an embedded player too; left
-//                   alone: another site, a site turned off from the shield,
-//                   the blocker off
+//                   alone: another site (its process does not even read
+//                   YouTube's part), a site turned off from the shield, the
+//                   blocker off
 
 import {
   type Finding,
@@ -168,6 +169,18 @@ const settled = (s: Session, want: string) =>
 const ALLOW = (method: string) =>
   `ChromeUtils.importESModule("moz-src:///toolkit/components/antitracking/ContentBlockingAllowList.sys.mjs").ContentBlockingAllowList.${method}(gBrowser.selectedBrowser);`;
 
+/** Whether the shown page's process has read YouTube's part. */
+const READ = `return new Promise((done) => {
+  const { messageManager } = gBrowser.selectedBrowser;
+  messageManager.addMessageListener("hune-qa:video", function got({ data }) {
+    messageManager.removeMessageListener("hune-qa:video", got);
+    done(data);
+  });
+  messageManager.loadFrameScript("data:," + encodeURIComponent(
+    'sendAsyncMessage("hune-qa:video", Cu.isESModuleLoaded("resource://hune-actors/HuneVideoAds.sys.mjs"));'
+  ), false);
+});`;
+
 export async function checkBlockerVideo(
   bin: string,
   d: Record<string, unknown>,
@@ -217,7 +230,14 @@ export async function checkBlockerVideo(
   };
   try {
     is("the lists are not in place", await settled(s, "on"), "on");
+    await visit(OTHER);
+    is(
+      "another site's process reads YouTube's part",
+      d.readElsewhere = await chrome(s, READ),
+      false,
+    );
     const on = d.on = await visit(PLAYER);
+    is("YouTube's part is not read there", await chrome(s, READ), true);
     is("a video's page keeps ads, or loses its own data", on.seen, CLEAN);
     // A second page: the script is already read.
     is("the next video's page", (d.again = await visit(PLAYER)).seen, CLEAN);

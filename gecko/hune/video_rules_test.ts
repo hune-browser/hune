@@ -97,6 +97,8 @@ Deno.test("video rules: a list can only take something out", () => {
       "+js(json-prune, a.constructor.b)",
       "+js(json-prune, a.[])",
       "+js(json-prune, [-])",
+      // Everything of everything, again and again.
+      "+js(json-prune, *.*.*.*.a)",
       // Conditions Hune does not read: the rule would do more than meant.
       "+js(json-prune, a.b, needle)",
       "+js(json-prune, a.b, , stack)",
@@ -124,6 +126,8 @@ Deno.test("video rules: an address pattern runs in a bounded time", () => {
       "/a.*b{2,}/",
       "/(?=a)b/",
       "/(a)\\1/",
+      "/" + "a?".repeat(20) + "a".repeat(20) + "$/",
+      "/(a|a)(a|a)(a|a)(a|a)(a|a)$/",
       "/[/",
       "/" + "a".repeat(200) + "/",
     ]
@@ -269,6 +273,20 @@ Deno.test("page: the names, JSON.parse", async () => {
       assertEquals(JSON.parse('{"a":{"gone":1,"b":2}}'), { a: { b: 2 } });
       assertEquals(JSON.parse("[1,2]", (_, v) => v === 1 ? 5 : v), [5, 2]);
       assertEquals(JSON.parse("null"), null);
+    },
+  );
+});
+
+Deno.test("page: a value the page has locked does not break the page", async () => {
+  await inPage(
+    ["+js(set, first.ads, undefined)", "+js(json-prune, ads)"],
+    ANSWER,
+    (page) => {
+      const locked = Object.freeze({ ads: 1, video: "v" });
+      page.first = locked;
+      assertEquals(page.first, locked);
+      const lock = (_: string, v: unknown) => Object.freeze(v);
+      assertEquals(JSON.parse('{"ads":1}', lock), { ads: 1 });
     },
   );
 });
