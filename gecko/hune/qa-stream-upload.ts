@@ -35,7 +35,7 @@ const PAGE = `<!doctype html><title>sending</title><script>
 })().catch((e) => { document.title = "failed: " + e; });
 </script>`;
 
-function makeCertificate(dir: string): { cert: string; key: string } {
+export function makeCertificate(dir: string): { cert: string; key: string } {
   const key = path.join(dir, "key.pem");
   const cert = path.join(dir, "cert.pem");
   const out = new Deno.Command("openssl", {
