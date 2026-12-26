@@ -37,6 +37,10 @@ const markOf = (rules) => hash(rules).toString(36);
 const statePath = () => PathUtils.join(dir, "state.json");
 const copyPath = (list) => PathUtils.join(dir, list.id + ".txt.lz4");
 
+/** The lists in use that are not asked for any more: their language is gone. */
+const gone = () =>
+  Object.keys(state.lists).filter((id) => !lists.some((l) => l.id === id));
+
 /** The copy on disk, or null: never downloaded, damaged, or another list. */
 const copyOf = (list) =>
   state.lists[list.id]?.url !== list.url
@@ -92,7 +96,8 @@ async function download(message) {
       Array.from(fresh, ([id, text]) => [id, markOf([...rulesOf(text)].join("\n"))]),
     ),
     build: state.build ?? 0,
-    stale: state.format !== FORMAT || state.build !== message.last,
+    stale: state.format !== FORMAT || state.build !== message.last ||
+      gone().length > 0,
     errors,
     partial,
   };
@@ -106,12 +111,15 @@ async function download(message) {
  */
 async function make({ build, ids }) {
   const texts = [];
+  const langs = [];
   for (const list of lists) {
     const text = ids.includes(list.id) ? fresh.get(list.id) : await copyOf(list);
-    if (text) texts.push(text);
+    if (!text) continue;
+    texts.push(text);
+    langs.push(list.lang);
   }
   if (!texts.length) return null;
-  const { network, tables, everywhere, counts } = compile(texts);
+  const { network, tables, everywhere, counts } = compile(texts, langs);
   tables.push(["video", videoTable(texts)]);
   const name = Array.from(
     crypto.getRandomValues(new Uint32Array(4)),
@@ -150,7 +158,13 @@ async function keep({ build, ids }) {
       kept: now,
     };
   }
-  if (build) Object.assign(state, { format: FORMAT, build });
+  if (build) {
+    Object.assign(state, { format: FORMAT, build });
+    for (const id of gone()) {
+      delete state.lists[id];
+      await IOUtils.remove(copyPath({ id }));
+    }
+  }
   await IOUtils.writeJSON(statePath(), state, {
     tmpPath: statePath() + ".tmp",
   });

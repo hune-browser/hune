@@ -38,7 +38,10 @@ const OTHER = "hune.blocker.other";
  * windows, "private" ones only, or "none".
  */
 const WINDOWS = "hune.blocker.windows";
-/** "|" separated addresses instead of the built-in lists (tests, a mirror). */
+/**
+ * "|" separated addresses instead of the built-in lists (tests, a mirror);
+ * "address fr": only for who reads French.
+ */
 const SOURCES = "hune.blocker.sources";
 
 /** The other ad blockers, by their id on addons.mozilla.org. */
@@ -491,14 +494,20 @@ function openWorker() {
   };
 }
 
+/**
+ * The lists for every language, and those of the languages the user reads:
+ * the interface's and the ones websites are asked for (Accept-Language).
+ */
 function lists() {
   const sources = Services.prefs.getStringPref(SOURCES, "");
-  if (!sources) return lazy.LISTS;
-  return sources.split("|").map((url, i) => ({
-    id: "source-" + i,
-    url,
-    every: 24 * 60 * 60 * 1000,
-  }));
+  const all = !sources ? lazy.LISTS : sources.split("|").map((source, i) => {
+    const [url, lang] = source.split(" ");
+    return { id: "source-" + i, url, lang, every: 24 * 60 * 60 * 1000 };
+  });
+  const { appLocaleAsBCP47, acceptLanguages } = Services.locale;
+  const read = [appLocaleAsBCP47, ...acceptLanguages.split(",")]
+    .map((tag) => tag.trim().split("-")[0]);
+  return all.filter(({ lang }) => !lang || read.includes(lang));
 }
 
 /** true when a list that never came yet failed again. */
@@ -644,6 +653,10 @@ export const HuneBlocker = {
       touring = false;
       follow();
     });
+    // A language's list comes and goes with it, after a check under way.
+    const speak = () => Promise.resolve(updating).then(() => check());
+    Services.obs.addObserver(speak, "intl:app-locales-changed");
+    Services.prefs.addObserver("intl.accept_languages", speak);
   },
 
   /** The welcome tour's blocker step was seen, or the tour closed. */
