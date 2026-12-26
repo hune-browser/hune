@@ -56,7 +56,8 @@ addEventListener("load", () => setTimeout(typed ? tell : type, 500));
  * A message being written keeps its tab awake (#461). Of four tabs last used
  * five minutes ago, the two with text left in a rich text field, one of them
  * in a frame, stay awake; the one whose text was sent sleeps, and so does the
- * one with a form field, which has its text again once awake.
+ * one with a form field, which has its text again once awake. The same in a
+ * folded folder, whose tabs sleep after a delay of its own.
  */
 export async function checkTabSleepDraft(
   bin: string,
@@ -149,6 +150,28 @@ export async function checkTabSleepDraft(
     d.woken = woken.form;
     if (!/a message$/.test(woken.form.title)) {
       fail("form: the text of a form field is not back after sleep", woken);
+    }
+    // A folded folder puts its tabs to sleep too, after its own delay.
+    await m.executeScript(
+      `const { rich, form } = window.__drafts;
+       Services.prefs.setIntPref("hune.tabs.folderSleepDelay", 1);
+       const folder = gBrowser.addTabGroup([rich, form], { label: "QA" });
+       gBrowser.selectedTab = gBrowser.addTrustedTab("about:blank");
+       setTimeout(() => { folder.collapsed = true; }, 500);
+       return true;`,
+    );
+    const folded = await poll(state, (v) => v.form.asleep, 20);
+    // The two go to sleep in one batch.
+    await sleep(1000);
+    d.folded = { ...folded, rich: (await state()).rich };
+    if (!folded.form.asleep) {
+      fail("form: its folder is folded and it did not sleep", folded);
+    }
+    if ((await state()).rich.asleep) {
+      fail(
+        "rich: a tab with a message being written went to sleep with its folder",
+        d.folded,
+      );
     }
   } finally {
     await quit(s);
