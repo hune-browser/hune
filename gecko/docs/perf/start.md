@@ -220,8 +220,26 @@ Firefox's own handler; the built chunks import theirs the same way. No module
 is ever pending. Floorp's sources are not touched for it; dev and test builds
 keep Floorp's loader. The step throws if the built files are not what it
 expects. The text of Lepton's sheets, which only a dev build reads, leaves the
-release build (`designs/utils/css.ts`): on its own it gained nothing (above),
-but here it would be read back from the cache in every window.
+release build (`designs/utils/css.ts`). On its own it gained nothing (above); with
+this loader it was not measured apart: the figures below have both.
+
+One CI runner, both builds alternated, 14 rounds
+([51915923919](https://github.com/hune-browser/hune/actions/runs/51915923919)):
+before = `main` at 5ca246b6 (run 51913745986), after = this change on it (run
+51915272704). Medians and ranges, ms from the process start (from the call for
+a new window); the last column is the median of the differences, round by round.
+
+| | before | after | difference |
+| --- | --- | --- | --- |
+| Later launch: shown, complete | 905 (867-951) | 837 (803-1087) | **-52, sooner in 11 of 14** |
+| Later launch: session restored | 805 (754-854) | 738 (692-989) | -46, sooner in 12 of 14 |
+| Later launch: document loaded | 526 (402-570) | 421 (406-662) | -103, sooner in 12 of 14 |
+| New window: shown and in place | 540 (525-609) | 394 (386-412) | **-143, sooner in 14 of 14** |
+| Bookmarks bar always on: shown, complete | 995 (952-1195) | 953 (890-1256) | -60, sooner in 11 of 14 |
+| First launch: shown, complete | 1667 (1586-3121) | 1733 (1634-3727) | **+35, sooner in 2 of 14** |
+| First launch: session restored | 1303 (1225-1917) | 1332 (1277-2385) | +45, sooner in 3 of 14 |
+
+No first frame was incomplete, in either build.
 
 **The first launch of a profile, and the first one after each update (Gecko
 drops its caches then), is slower**: the scripts are compiled on the main
