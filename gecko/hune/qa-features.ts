@@ -72,14 +72,13 @@ export async function checkFeatures(
       fail("trimmed Floorp actors still on a web page", actors, "cosmetic");
     }
 
-    // Registering a name twice throws: how to ask whether it is registered.
+    // An unregistered name is "not found"; a registered one that does not
+    // match this page throws another error.
     const registered = await run(
-      `return arguments[0].filter((n) => {
-         try {
-           ChromeUtils.registerWindowActor(n, {});
-           ChromeUtils.unregisterWindowActor(n);
-           return false;
-         } catch { return true; }
+      `const wg = gBrowser.selectedBrowser.browsingContext.currentWindowGlobal;
+       return arguments[0].filter((n) => {
+         try { wg.getActor(n); return true; }
+         catch (e) { return e.name !== "NotFoundError"; }
        });`,
       [["NRWorkspaces", "NRPluginStore"]],
     );
