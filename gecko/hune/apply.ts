@@ -1028,7 +1028,8 @@ export const RUNTIME_FIXES = [
     // Every window reads the list of data breaches for its site panel, and
     // listens to its updates for good: each closed window left its copy, about
     // 200 KB (#426). One copy for all of them; the closed-windows check
-    // counts the listeners.
+    // counts the listeners. If its first load fails, the list stays empty for
+    // every window until the next sync or restart.
     file: path.join(
       "browser",
       "chrome",
@@ -1040,6 +1041,7 @@ export const RUNTIME_FIXES = [
     from: "  #breachAlertsData = new BreachAlertsData();\n",
     to:
       "  #breachAlertsData = (BreachAlertsData.shared ??= new BreachAlertsData());\n",
+    required: true,
   },
 ];
 

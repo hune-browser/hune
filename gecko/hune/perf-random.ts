@@ -10,9 +10,9 @@
 //       [--seed 100] [--skip hunePage,theme] [--only hune] [--out <dir>]
 //
 // Each round starts a new profile, and the browsers take turns going first.
-// Memory is read with one tab left, idle, after about:memory's "Minimize
+// Memory is read with the tabs closed, idle, after about:memory's "Minimize
 // memory usage": at the start, after the actions, and once more two minutes
-// later. What Firefox does not have (spaces, compact mode) does nothing
+// later. Hune keeps a sleeping tab for each folder and space left. What Firefox does not have (spaces, compact mode) does nothing
 // there. Method and results: docs/light.md, "Random use".
 
 import * as path from "@std/path";
@@ -152,7 +152,7 @@ export function report(rows: Row[]): string {
     })`;
   const names = [...new Set(rows.map((r) => r.browser))];
   const lines = [
-    `| MB, one tab, minimised | ${names.join(" | ")} |`,
+    `| MB, tabs closed, minimised | ${names.join(" | ")} |`,
     `| --- |${" --- |".repeat(names.length)}`,
   ];
   const line = (what: string, of: (r: Row) => number) =>
