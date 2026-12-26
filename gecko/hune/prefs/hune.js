@@ -356,6 +356,13 @@ pref("browser.sessionstore.restore_on_demand", true);
 pref("browser.sessionstore.restore_pinned_tabs_on_demand", true);
 pref("browser.sessionstore.restore_tabs_lazily", true);
 pref("browser.sessionstore.interval", 60000);
+// What a page keeps in sessionStorage comes back with a tab that slept or was
+// restored only if the site's total is under this size, in bytes; past it
+// nothing does. Firefox's 2 KB is less than one signed token (4 KB): a site
+// that keeps its sign-in there asked to sign in again after every sleep, which
+// Firefox does only when memory is short and Hune after 30 minutes (#174).
+// 20 such sites of 80 KB asleep: 10 ms more per session save (docs/light.md).
+pref("browser.sessionstore.dom_storage_limit", 262144);
 pref("media.autoplay.default", 1);
 // Full screen (a video, a game): no black fade in and out (Firefox's
 // "200 200" ms). The "is now full screen" notice guards against a page
