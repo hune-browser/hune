@@ -2,7 +2,8 @@
 //
 // QA module of hune/qa.ts: cookie banners (docs/blocker.md, "Cookie banners")
 // on made-up pages, served by this machine only.
-//   consent  a hidden banner leaves no page locked, from the first page on; the
+//   consent  a hidden banner leaves no page locked, from the first page on, and
+//            the page's sticky header still sticks; the
 //            shield, turned off for the site, brings the banner back, and so
 //            does the setting; the tag manager that loads a banner is let
 //            through by Hune's blocker, the trackers it asks for are not
@@ -19,6 +20,25 @@ import { ALLOW, LIST, prefsFor, settled } from "./qa-blocker.ts";
 
 const FILE = "hune/chrome/modules/HuneConsent.sys.mjs";
 const TAGS = "www.googletagmanager.com";
+
+/** The marks these tools leave on a page, and how they pin it. */
+const TOOLS: Record<string, { lock: string; banner: string }> = {
+  didomi: {
+    lock: "didomi-popup-open",
+    banner: '<div id="didomi-host"><div class="banner">Cookies?</div></div>',
+  },
+  commanders: {
+    lock: "tc-modal-open",
+    banner:
+      `<div id="tc-privacy-wrapper"><div class="banner tc-privacy-banner">Cookies?</div></div>
+<div class="tc-privacy-overlay banner" style="position:fixed;inset:0">x</div>`,
+  },
+  appconsent: {
+    lock: "appconsent_noscroll",
+    banner:
+      '<div id="appconsent"><div class="banner" style="position:fixed;inset:0">Cookies?</div></div>',
+  },
+};
 
 function serve() {
   const hits: string[] = [];
@@ -39,6 +59,15 @@ function serve() {
         return html(`<html class="sp-message-open"><title>pinned</title>
 <style>.sp-message-open body { position: fixed; overflow: hidden; width: 100% }</style>
 <div id="sp_message_container_1" class="banner">Cookies?</div><p style="height:5000px">x</p>`);
+      }
+      // Three tools as they are, with the page's own header, which sticks to
+      // the top of the window (Didomi, Commanders Act, AppConsent).
+      const tool = TOOLS[u.pathname.slice(1)];
+      if (tool) {
+        return html(`<html><title>tool</title>
+<style>body { margin: 0; overflow: hidden } .tc-modal-open { position: fixed; width: 100% }</style>
+<body class="${tool.lock}"><header style="position:sticky;top:0;height:40px">Dune</header>
+<p style="height:5000px">x</p>${tool.banner}`);
       }
       // As many shops do: the tag manager loads the banner, then trackers.
       if (u.pathname === "/tags") {
@@ -68,6 +97,13 @@ const s = document.createElement("script"); s.src = "http://tracker.example/t.js
 const LOOK = `const b = getComputedStyle(document.body);
   return { banner: !!document.querySelector(".banner")?.checkVisibility(),
     locked: b.position === "fixed" || b.overflowY === "hidden" };`;
+
+/** Scrolls as a user does (the wheel): where the page and its header are. */
+const HEADER = `return new Promise((done) => setTimeout(() => done({
+  banner: [...document.querySelectorAll(".banner")].some((e) => e.checkVisibility()),
+  scrolls: scrollY > 0,
+  headerAtTop: document.querySelector("header").getBoundingClientRect().top === 0,
+}), 600));`;
 
 export async function checkConsent(
   bin: string,
@@ -116,6 +152,21 @@ export async function checkConsent(
     is("the shield off: the banner shows", await look("pinned"), SHOWN);
     await chrome(ALLOW("remove"));
     is("the shield on again", await look("pinned"), HIDDEN);
+    for (const tool of Object.keys(TOOLS)) {
+      await look(tool);
+      await s.m.send("WebDriver:PerformActions", {
+        actions: [{
+          type: "wheel",
+          id: "wheel",
+          actions: [{ type: "scroll", x: 300, y: 300, deltaX: 0, deltaY: 600 }],
+        }],
+      });
+      is(
+        `${tool}: hidden, and the page's header still sticks to the top`,
+        await s.m.executeScript(HEADER),
+        { banner: false, scrolls: true, headerAtTop: true },
+      );
+    }
     const pref = (on: boolean) =>
       chrome(`Services.prefs.setBoolPref("hune.cookies.hideBanners", ${on});`);
     const now = async () => {

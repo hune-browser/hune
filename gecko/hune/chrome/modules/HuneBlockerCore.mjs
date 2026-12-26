@@ -8,7 +8,7 @@
 // blocker. Run by HuneBlocker.worker.mjs, tested by hune/blocker_test.ts.
 
 /** Raised when the files' format changes: the lists are compiled again. */
-export const FORMAT = 6;
+export const FORMAT = 7;
 
 const UBO = "https://ublockorigin.github.io/uAssets/filters/";
 const DAY = 24 * 60 * 60 * 1000;
@@ -44,6 +44,7 @@ export const OWN = [
   "@@||trustcommander.net/iab-tcfapi/tcfapi.js$script",
   "@@||cdn.tagcommander.com/cmp-api/cmp.js$script",
   "@@||cdn.privacy-mgmt.com^$script,xhr,subdocument",
+  "@@||tra.scds.pmdstatic.net/sourcepoint/$script,xhr",
 ];
 
 /**
@@ -360,16 +361,21 @@ function tells(simple) {
 const singlesOut = (one) =>
   compounds(one).some((compound) => simples(compound).some(tells));
 
+/** A sign written "\\[" in a class name or a quoted value, not "\\7b" or "\\{". */
+const ESCAPED = /\\[^\w\s{}<]/g;
+
 /**
  * true for a selector that only hides elements, and never the page. One for
- * every site (`generic`) must also single out what it hides.
+ * every site (`generic`) must also single out what it hides, and hold no
+ * escaped sign: it is looked up by its class (tokenOf).
  */
 export function safeSelector(selector, generic = false) {
-  if (!selector || selector.length > 1000 || NOT_CSS.test(selector)) {
-    return false;
-  }
+  if (!selector || selector.length > 1000) return false;
+  // An escaped sign is a letter of the name, for all that follows.
+  const plain = generic ? selector : selector.replace(ESCAPED, "x");
+  if (NOT_CSS.test(plain)) return false;
   if (selector.startsWith("+js") || selector.startsWith("^")) return false;
-  return splitSelector(selector).every((one) =>
+  return splitSelector(plain).every((one) =>
     !canBePage(compounds(one).at(-1) ?? "") && !/^[a-z]+$/i.test(one) &&
     (!generic || singlesOut(one))
   );

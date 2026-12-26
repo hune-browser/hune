@@ -134,6 +134,32 @@ Deno.test("hiding selectors: CSS only, never the page itself, never out of the s
       ".a:is(.b",
     ]
   ) assert(!safeSelector(bad), bad);
+  // Class names with signs in them, as Tailwind's: for a site's own rules.
+  for (
+    const named of [
+      ".h-\\[250px\\]",
+      ".lg\\:w-billboard",
+      ".group\\/ads > .a",
+      '[data-context*="\\"promoted\\":true"]',
+    ]
+  ) {
+    assert(safeSelector(named), named);
+    assert(!safeSelector(named, true), named);
+  }
+  for (
+    const bad of [
+      ".a\\",
+      ".a\\\n{color:red}",
+      ".a\\7b",
+      ".a\\}",
+      ".a\\[}",
+      ".a\\:x:has-text(Ad)",
+      "body\\",
+      '[a="\\"]',
+      '.a[b="\\\\"}]',
+      ".x\\:y, body",
+    ]
+  ) assert(!safeSelector(bad), bad);
   assertEquals(splitSelector('.a, .b:is(.c, .d), [t="x,y"]'), [
     ".a",
     ".b:is(.c, .d)",
