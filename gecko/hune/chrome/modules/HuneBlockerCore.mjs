@@ -374,7 +374,7 @@ const ESCAPED_PSEUDO = /:[\w-]*\0/;
 export function safeSelector(selector, generic = false) {
   if (!selector || selector.length > 1000) return false;
   const marked = generic ? selector : selector.replace(ESCAPED, "\0");
-  if (ESCAPED_PSEUDO.test(marked)) return false;
+  if (ESCAPED_PSEUDO.test(marked.replace(/"[^"]*"|'[^']*'/g, ""))) return false;
   // Elsewhere an escaped sign is a letter of the name, for all that follows.
   const plain = marked.replaceAll("\0", "x");
   if (NOT_CSS.test(plain)) return false;

@@ -141,6 +141,7 @@ Deno.test("hiding selectors: CSS only, never the page itself, never out of the s
       ".lg\\:w-billboard",
       ".group\\/ads > .a",
       '[data-context*="\\"promoted\\":true"]',
+      '[data-context*="\\"promoted\\":\\"yes\\""]',
     ]
   ) {
     assert(safeSelector(named), named);
@@ -163,6 +164,7 @@ Deno.test("hiding selectors: CSS only, never the page itself, never out of the s
       ":\\-webkit-any(html)",
       ".a :\\-moz-any(.b)",
       "::\\-moz-x",
+      `[a='"'] :\\-moz-any(body)[b='"']`,
     ]
   ) assert(!safeSelector(bad), bad);
   assertEquals(splitSelector('.a, .b:is(.c, .d), [t="x,y"]'), [
