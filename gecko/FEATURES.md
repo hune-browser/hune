@@ -16,7 +16,8 @@ Linux package; Windows checks are pending (TESTER.md).
   listed in `docs/connections.md`.
 - Ads and trackers blocked by Hune itself, on by default, without an
   extension; off in Settings, or for one site from the shield. Ads in
-  YouTube videos still show (`docs/blocker.md`).
+  YouTube videos are taken out; YouTube makes such a video wait, 4 to 5 s
+  in 15 loads of 26, 12 to 21 s in ten (`docs/blocker.md`).
 - uBlock Origin offered in the welcome tour (ticked by default) and in
   settings; cookie banners hidden; "Forget this site"; DRM off until the
   user turns it on.

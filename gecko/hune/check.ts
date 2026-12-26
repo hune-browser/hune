@@ -192,6 +192,7 @@ const STEPS: [string, string[]][] = [
     "-A",
     "hune/adblock_test.ts",
     "hune/blocker_test.ts",
+    "hune/video_rules_test.ts",
   ]],
   ["minify tests", ["test", "-A", "hune/minify_test.ts"]],
   ["pack tests", ["test", "-A", "hune/packs_test.ts"]],

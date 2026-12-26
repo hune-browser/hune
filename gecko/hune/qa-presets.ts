@@ -172,6 +172,7 @@ export const ALL_CHECKS = [
   "blocker-lists",
   "blocker-tour",
   "blocker-ublock",
+  "blocker-video",
   "onboarding-rings",
   "import-names",
   "import-signins",

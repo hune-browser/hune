@@ -11,6 +11,7 @@ lists come from, and what to check when Firefox or the lists change.
 | Requests | Gecko's own request classifier (`etp_engine`, the adblock-rust library), which Firefox ships and leaves off in its release channel, reads the filter lists kept in the profile. It runs off the main thread. | `hune/chrome/modules/HuneBlocker.sys.mjs` |
 | What the ads leave | The frames and pictures that were blocked, and the boxes the lists name, are hidden. The rules are compiled into small tables in memory shared by every process; a page reads the few that concern it, without a message to another process. | `hune/chrome/actors/HuneBlockerChild.sys.mjs`, `hune/chrome/modules/HuneBlockerCore.mjs` |
 | Walls | Some sites turn away people who block ads with a script written in the page. When the lists name it, on that site only, it is emptied before it runs (`remove-node-text` on scripts) or ends when it touches the name it needs (`abort-current-script`, plain names). How far lists are trusted there: below. | `HuneBlockerChild.sys.mjs`, `stop()` and `guard()` |
+| YouTube's video ads | They come as data next to the video's own. A small script of Hune's, put in YouTube's pages before their scripts, takes out the ads the lists name, before the player reads it ("YouTube", below). | `hune/chrome/modules/HuneVideoRules.mjs`, `HuneVideoRules.page.js`, `hune/chrome/actors/HuneVideoAds.sys.mjs` |
 | Lists | Downloaded, checked and compiled in a worker that then ends, and tried before use. | `hune/chrome/modules/HuneBlocker.worker.mjs` |
 | Launch | A page's requests to other sites wait until the rules are in place (3 s at most); the page itself is not held back. | `HuneBlocker.sys.mjs`, `hold()` |
 
@@ -25,8 +26,9 @@ wins.
 
 ## What still gets through
 
-- **Ads in YouTube videos.** Only a script put in the page can remove them,
-  and YouTube changes often. uBlock Origin does it; Hune does not.
+- **A wait on YouTube.** The ads of its videos are taken out, but YouTube
+  makes a video that had one wait before it starts: 4 to 5 s in 15 loads of
+  26, 12 to 21 s in ten ("YouTube", below).
 - Ads a site serves from its own address: Gecko's classifier only stops
   requests to other sites. Their boxes are hidden when a list names them.
 - Rules that need a stand-in script (`redirect=`), a script put in the page
@@ -65,6 +67,65 @@ hides the banners of the common tools with a style sheet
 Nothing is answered for the user. `HuneConsentChild.sys.mjs` adds the sheet
 page by page: turned off from the shield, a site shows its banner. The check
 is `consent` (`hune/qa-consent.ts`).
+
+## YouTube
+
+The lists hold rules for YouTube, updated by their authors when it changes.
+Hune applies a closed set of them, with its own code, written from the
+documented syntax:
+
+| In the lists | What Hune does |
+| --- | --- |
+| `set, name.path, undefined` | takes the path out of a value the page writes in its HTML |
+| `json-prune, paths` | takes the paths out of what `JSON.parse` gives the page |
+| `json-prune-fetch-response`, `json-prune-xhr-response` | takes the paths out of the answers whose address matches |
+| `trusted-rpfr`, `trusted-replace-xhr-response`, a quoted name for another | takes that name out of the same answers |
+
+**What a list can take out, whatever it says:** `playerAds`, `adPlacements`
+and `adSlots`, YouTube's names for the ads of a video, and the entries of a
+list marked `isAd`, the ads among Shorts, whole (`AD_NAMES`); an entry whose
+`isAd` is false stays. A rule that names
+anything else is refused whole. The exceptions of the lists are followed,
+those for every site included.
+
+**What it cannot do:** bring code, add or change a value, touch a request,
+send anything, or name another site than `VIDEO_HOSTS` (in full). It cannot
+keep the page busy either: address patterns that could are refused, and so is
+what goes past the limits for a page (60 rules, 120 paths, 20 that look
+through a whole list or everywhere, 4 of them for `JSON.parse`).
+
+**What the page sends.** Hune touches no request. But the page acts on what it
+reads: without the ads' data it asks for no ad, and sends none of their
+measures. And `json-prune` works on all the page reads with `JSON.parse`: if
+it makes a copy that way of something it is about to send, the three names and
+the entries marked as ads are missing from the copy too, nothing else.
+
+The other rules are left out, among them those that change YouTube's requests
+so that it takes the page for another one, and those that shorten a wait of
+the page (`nano-stb`): tried on ten videos, with and without, these did not
+make the video start sooner.
+
+**Why the video waits.** Measured on 26 December 2026, on ten videos with an
+ad, one PC, no account. Less than a second after the page opens, YouTube's
+video server answers the player's first request with no video (105 bytes) and
+an order to wait before asking again: 4 to 5 s in 15 loads of 26, 12 to 21 s
+in ten, none in one. It changes from one load to the next: the same video got
+4 s, then 20. The picture starts one or two seconds after that. The order
+came too for the four videos opened with Hune's rules for YouTube off, while
+their ad played (4 or 12 s; one load each). On the day before, over 21 videos
+with an ad, the wait was longer than with uBlock Origin: 6.9 s against 3.7
+(medians). The lists' rules that shorten it change what the page asks YouTube;
+uBlock Origin applies them.
+
+If YouTube's player comes to need one of those names, a video can fail: the
+shield turns all of it off for YouTube, and loads the page again.
+
+**A tab already open keeps it.** The blocker turned off in Settings, or another
+one installed, while YouTube is open: that tab goes on without ads until it is
+loaded again. Hune does not reload it, which would stop the video.
+
+Other sites pay nothing for it: their processes do not read this part
+(`blocker-video` checks it).
 
 ## With another ad blocker
 
@@ -184,9 +245,11 @@ more.
 
 ## Checks
 
-`hune/blocker_test.ts` (the lists' syntax), and in the browser, on made-up
+`hune/blocker_test.ts` and `hune/video_rules_test.ts` (the lists' syntax,
+YouTube's script), and in the browser, on made-up
 pages and lists only (`hune/qa-blocker.ts`): `blocker`, `blocker-launch`,
-`blocker-lists`, `blocker-tour`, `blocker-ublock`. Every other check runs with the blocker on
+`blocker-lists`, `blocker-tour`, `blocker-ublock`, and `blocker-video`
+(`hune/qa-blocker-video.ts`). Every other check runs with the blocker on
 and no list, so that CI does not download them hundreds of times.
 
 `hune/blocker-bench.ts` compares nothing, uBlock Origin, both and Hune's
