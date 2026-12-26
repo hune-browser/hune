@@ -77,8 +77,8 @@ Deno.test("network rules: left out when only half of them would apply", () => {
   ) assertEquals(networkRule(rule), null, rule);
 });
 
-Deno.test("an exception made for a stand-in script goes with it", () => {
-  const { network } = compile([
+Deno.test("an exception made for a stand-in script goes with it, in a language's list only", () => {
+  const texts = [
     "||ads.example^\n",
     [
       "@@||ads.example/a.js$domain=one.example",
@@ -91,9 +91,20 @@ Deno.test("an exception made for a stand-in script goes with it", () => {
       "||ads.example/c.js$script,redirect=noop.js,domain=one.example",
       "",
     ].join("\n"),
-  ]);
-  assertEquals(network.split("\n").filter((r) => r.includes("ads.example")), [
+  ];
+  const kept = (langs: string[]) =>
+    compile(texts, langs).network.split("\n")
+      .filter((r: string) => r.includes("ads.example"));
+  assertEquals(kept(["", "fr"]), [
     "||ads.example^",
+    "@@||ads.example/a.js$domain=two.example",
+    "@@||ads.example/c.js$domain=one.example",
+  ]);
+  // In a list for everyone, the exception stays.
+  assertEquals(kept([]), [
+    "||ads.example^",
+    "@@||ads.example/a.js$domain=one.example",
+    "@@||ads.example/b.gif",
     "@@||ads.example/a.js$domain=two.example",
     "@@||ads.example/c.js$domain=one.example",
   ]);
@@ -767,7 +778,12 @@ const FRENCH_COPY = "profile/hune-blocker/adguard-french.txt.lz4";
 
 Deno.test("a language's list: read in that language only, gone with it", async () => {
   const profile = newProfile();
-  const lists = net({ [FRENCH]: list("||pub.example^") });
+  const standIn = (host: string) =>
+    `@@||${host}/a.js\n||${host}/a.js$script,redirect=noop.js,important`;
+  const lists = net({
+    [EASY]: list("||ads0.example^\n" + standIn("every.example")),
+    [FRENCH]: list("||pub.example^\n" + standIn("ads0.example")),
+  });
   const hune = await launch(profile, lists);
   assertEquals(await hune.next(), 6 * HOUR);
   assert(!hune.asked.includes(FRENCH), "asked for in English");
@@ -779,6 +795,8 @@ Deno.test("a language's list: read in that language only, gone with it", async (
     assertEquals(hune.asked, [FRENCH]);
     assert(hune.rules().includes("||pub.example^"));
     assert(hune.rules().includes("||ads0.example^"));
+    assert(!hune.rules().includes("@@||ads0.example/a.js"));
+    assert(hune.rules().includes("@@||every.example/a.js"));
     assert(profile.files.has(FRENCH_COPY));
   };
   const goes = async (change: Parameters<typeof hune.speak>[0]) => {

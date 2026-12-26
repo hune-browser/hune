@@ -111,12 +111,15 @@ async function download(message) {
  */
 async function make({ build, ids }) {
   const texts = [];
+  const langs = [];
   for (const list of lists) {
     const text = ids.includes(list.id) ? fresh.get(list.id) : await copyOf(list);
-    if (text) texts.push(text);
+    if (!text) continue;
+    texts.push(text);
+    langs.push(list.lang);
   }
   if (!texts.length) return null;
-  const { network, tables, everywhere, counts } = compile(texts);
+  const { network, tables, everywhere, counts } = compile(texts, langs);
   tables.push(["video", videoTable(texts)]);
   const name = Array.from(
     crypto.getRandomValues(new Uint32Array(4)),

@@ -36,11 +36,12 @@ wins.
   are left out, not half applied. Of the rules that change a style (`:style()`),
   only one kind is applied: `margin-top` or `padding-top`, from 0 to 99 pixels,
   on a site the rule names (`roomRule`). Some pages leave room for an ad above
-  themselves: 300 px on ouest-france.fr. When a list lets a script through only
-  to put its stand-in there (`redirect=` with `important`), that exception is
-  left out with the rule: else the French list would let through ad scripts
-  that EasyList blocks (Outbrain's and Amazon's on commentcamarche.net, Amazon's
-  on maxisciences.com). Pop-up windows are not blocked by the
+  themselves: 300 px on ouest-france.fr. When the list of a
+  language lets a script through only to put its stand-in there (`redirect=`
+  with `important`), that exception is left out with the rule: else the French
+  list would let through ad scripts that EasyList blocks (Outbrain's and
+  Amazon's on commentcamarche.net, Amazon's on maxisciences.com). The lists for
+  everyone keep such exceptions (four in EasyPrivacy). Pop-up windows are not blocked by the
   lists (Firefox's own pop-up blocker is on).
 
 This is why uBlock Origin stays offered in the welcome tour.
@@ -192,7 +193,7 @@ reads French sites. With neither, its host is never reached.
   `Accept-Language` already says unless French was taken out of it. As with any
   blocker, a site can find out which boxes are hidden, so which lists are used.
 - Measured on 26 December 2026, with it against without: 0.21 MB more to
-  download, 132,608 blocking rules against 121,279, 0.22 s against 0.19 to read
+  download, 132,612 blocking rules against 121,283, 0.22 s against 0.19 to read
   the rules at launch, 6.3 MB against 5.7 for them in memory.
 - It also hides more than ads: on commentcamarche.net the right column of the
   articles, on ouest-france.fr some blocks of its partners and of local news.

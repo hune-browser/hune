@@ -271,6 +271,7 @@ const subject = (rule) => {
  * What a list blocks with a stand-in script marked `important`. It often lets
  * the same thing through first, for the blockers that have no stand-ins: that
  * exception alone would open the site to what the other lists block there.
+ * For the list of a language only: those for everyone are left as they are.
  */
 const standIns = (rules) =>
   new Set(
@@ -580,7 +581,8 @@ function matcher(pattern) {
 const isHiding = (rule) => /^[^/|@"'\s]*#@?[$?%^+]*#/.test(rule);
 
 /**
- * Compiles lists: `network`, the text for Gecko's classifier, `everywhere`,
+ * Compiles lists (`langs`: the language of each, for those that have one):
+ * `network`, the text for Gecko's classifier, `everywhere`,
  * the selectors used on every site, and `tables`, [name, string] pairs for
  * pages:
  *   h0..h255  hosts: {host: {s: selectors, x: exceptions, f: flags,
@@ -591,7 +593,7 @@ const isHiding = (rule) => /^[^/|@"'\s]*#@?[$?%^+]*#/.test(rule);
  *   filter    which classes and ids have a rule, one bit each (base64)
  *   always    the generic selectors that start with neither
  */
-export function compile(texts) {
+export function compile(texts, langs = []) {
   const network = [];
   const hosts = new Map();
   const generic = new Set();
@@ -606,9 +608,9 @@ export function compile(texts) {
     }
     return entry;
   };
-  for (const text of texts) {
+  for (const [i, text] of texts.entries()) {
     const rules = [...rulesOf(text)];
-    const replaced = standIns(rules);
+    const replaced = langs[i] ? standIns(rules) : new Set();
     for (const rule of rules) {
       if (isHiding(rule)) {
         const parsed = hidingRule(rule);
