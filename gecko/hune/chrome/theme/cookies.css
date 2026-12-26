@@ -89,21 +89,40 @@
      (consentmanager) by what holds it.
      The window scrolls (html), never the body: a body with "auto" of its own
      becomes a second scrolling box, and what the site sticks to the top of
-     the window (its header, its menu) scrolls away with the page. What the
-     site cuts on the sides (overflow-x) stays cut. */
+     the window (its header, its menu) scrolls away with the page. */
   html:has(#onetrust-consent-sdk, #CybotCookiebotDialog, #didomi-host, #usercentrics-root, .qc-cmp2-container, .fc-consent-root, #cmpbox, #cmpwrapper, #axeptio_overlay, #tarteaucitronRoot, #appconsent, #tc-privacy-wrapper, #lanyard_root, #ketch-consent-overlay, #fides-overlay),
   html.sp-message-open {
     overflow-y: auto !important;
     position: static !important;
+
+    body {
+      overflow: visible !important;
+    }
+
+    /* A site can cut what is too wide on its body only, which this undoes:
+       cut at the window instead. Not in a narrow window, where a page made for
+       a wide one could no longer be reached whole: a site that cuts nothing
+       looks the same from here. */
+    @media (min-width: 1200px) {
+      overflow-x: hidden !important;
+    }
+
+    /* Ketch pins the page where it was, in the body's own style. */
+    body[style*="position: fixed"] {
+      position: static !important;
+    }
   }
 
-  /* Sourcepoint, Commanders Act and Ketch also pin the page where it was. */
-  html:has(#onetrust-consent-sdk, #CybotCookiebotDialog, #didomi-host, #usercentrics-root, .qc-cmp2-container, .fc-consent-root, #cmpbox, #cmpwrapper, #axeptio_overlay, #tarteaucitronRoot, #appconsent, #tc-privacy-wrapper, #lanyard_root, #ketch-consent-overlay, #fides-overlay) body,
-  html.sp-message-open body,
   body.didomi-popup-open,
   body.sp-message-open,
   body.qc-cmp-ui-showing {
     overflow: visible !important;
+  }
+
+  /* Sourcepoint and Commanders Act pin it with a class. The other tools do
+     not: a body that is "relative" stays so, its children are placed in it. */
+  html.sp-message-open body,
+  body.tc-modal-open {
     position: static !important;
   }
 }

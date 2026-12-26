@@ -44,7 +44,7 @@ export const OWN = [
   "@@||trustcommander.net/iab-tcfapi/tcfapi.js$script",
   "@@||cdn.tagcommander.com/cmp-api/cmp.js$script",
   "@@||cdn.privacy-mgmt.com^$script,xhr,subdocument",
-  "@@||tra.scds.pmdstatic.net/sourcepoint/$script,xhr",
+  "@@||tra.scds.pmdstatic.net/sourcepoint/$script,xhr,domain=cuisineaz.com|femmeactuelle.fr|harpersbazaar.fr|hbrfrance.fr",
 ];
 
 /**
@@ -361,8 +361,10 @@ function tells(simple) {
 const singlesOut = (one) =>
   compounds(one).some((compound) => simples(compound).some(tells));
 
-/** A sign written "\\[" in a class name or a quoted value, not "\\7b" or "\\{". */
+/** A sign written "\[" in a class name or a quoted value, not "\7b" or "\{". */
 const ESCAPED = /\\[^\w\s{}<]/g;
+/** One in the name of a pseudo-class: Gecko reads ":\-moz-any(body)". */
+const ESCAPED_PSEUDO = /:[\w-]*\0/;
 
 /**
  * true for a selector that only hides elements, and never the page. One for
@@ -371,8 +373,10 @@ const ESCAPED = /\\[^\w\s{}<]/g;
  */
 export function safeSelector(selector, generic = false) {
   if (!selector || selector.length > 1000) return false;
-  // An escaped sign is a letter of the name, for all that follows.
-  const plain = generic ? selector : selector.replace(ESCAPED, "x");
+  const marked = generic ? selector : selector.replace(ESCAPED, "\0");
+  if (ESCAPED_PSEUDO.test(marked)) return false;
+  // Elsewhere an escaped sign is a letter of the name, for all that follows.
+  const plain = marked.replaceAll("\0", "x");
   if (NOT_CSS.test(plain)) return false;
   if (selector.startsWith("+js") || selector.startsWith("^")) return false;
   return splitSelector(plain).every((one) =>

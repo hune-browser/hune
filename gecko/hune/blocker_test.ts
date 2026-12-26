@@ -158,6 +158,11 @@ Deno.test("hiding selectors: CSS only, never the page itself, never out of the s
       '[a="\\"]',
       '.a[b="\\\\"}]',
       ".x\\:y, body",
+      // An escape in the name of a pseudo-class: Gecko reads ":-moz-any(body)".
+      ":\\-moz-any(body)",
+      ":\\-webkit-any(html)",
+      ".a :\\-moz-any(.b)",
+      "::\\-moz-x",
     ]
   ) assert(!safeSelector(bad), bad);
   assertEquals(splitSelector('.a, .b:is(.c, .d), [t="x,y"]'), [
