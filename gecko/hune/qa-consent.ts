@@ -33,6 +33,18 @@ const TOOLS: Record<string, { lock: string; banner: string }> = {
       `<div id="tc-privacy-wrapper"><div class="banner tc-privacy-banner">Cookies?</div></div>
 <div class="tc-privacy-overlay banner" style="position:fixed;inset:0">x</div>`,
   },
+  ketch: {
+    lock: "ketch-pinned",
+    banner:
+      `<div id="lanyard_root"><div class="banner" style="position:fixed;inset:0">Cookies?</div></div>
+<div id="ketch-consent-overlay" class="banner" style="position:fixed;inset:0">x</div>`,
+  },
+  // Its banner is in a shadow tree: the page scrolling again is what shows.
+  consentmanager: {
+    lock: "",
+    banner:
+      '<div id="cmpwrapper"><template shadowrootmode="open"><div id="cmpbox" style="position:fixed;inset:0">Cookies?</div></template></div>',
+  },
   appconsent: {
     lock: "appconsent_noscroll",
     banner:
@@ -60,12 +72,12 @@ function serve() {
 <style>.sp-message-open body { position: fixed; overflow: hidden; width: 100% }</style>
 <div id="sp_message_container_1" class="banner">Cookies?</div><p style="height:5000px">x</p>`);
       }
-      // Three tools as they are, with the page's own header, which sticks to
-      // the top of the window (Didomi, Commanders Act, AppConsent).
+      // A tool's banner over a page whose own header sticks to the top of the
+      // window.
       const tool = TOOLS[u.pathname.slice(1)];
       if (tool) {
         return html(`<html><title>tool</title>
-<style>body { margin: 0; overflow: hidden } .tc-modal-open { position: fixed; width: 100% }</style>
+<style>body { margin: 0; overflow: hidden } .tc-modal-open, .ketch-pinned { position: fixed; width: 100% }</style>
 <body class="${tool.lock}"><header style="position:sticky;top:0;height:40px">Dune</header>
 <p style="height:5000px">x</p>${tool.banner}`);
       }

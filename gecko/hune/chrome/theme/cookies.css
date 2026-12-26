@@ -67,6 +67,7 @@
   /* Admiral, LiveRamp, Ketch */
   #lanyard_root,
   #ketch-banner,
+  #ketch-consent-overlay,
   /* AppConsent */
   #appconsent,
   /* Commanders Act (TrustCommander): its banner, not its settings */
@@ -74,9 +75,8 @@
   .tc-privacy-overlay,
   /* Orejime (French public services): the same */
   .orejime-Notice,
-  /* EU Cookie Compliance (Drupal), and the veil caf.fr adds to it */
-  #sliding-popup,
-  .filter-eu-compliance-popup {
+  /* Fides */
+  #fides-overlay {
     display: none !important;
   }
 
@@ -85,18 +85,19 @@
      element that could match is added, and an attribute test such as
      [id^="..."] matches any element with an id, so every insertion on a
      page re-ran it (docs/light.md, "RC5 speed pass 2"). Sourcepoint is
-     caught by the class it sets instead.
+     caught by the class it sets instead, a banner in a shadow tree
+     (consentmanager) by what holds it.
      The window scrolls (html), never the body: a body with "auto" of its own
      becomes a second scrolling box, and what the site sticks to the top of
      the window (its header, its menu) scrolls away with the page. */
-  html:has(#onetrust-consent-sdk, #CybotCookiebotDialog, #didomi-host, #usercentrics-root, .qc-cmp2-container, .fc-consent-root, #cmpbox, #axeptio_overlay, #tarteaucitronRoot, #appconsent, #tc-privacy-wrapper, #sliding-popup),
+  html:has(#onetrust-consent-sdk, #CybotCookiebotDialog, #didomi-host, #usercentrics-root, .qc-cmp2-container, .fc-consent-root, #cmpbox, #cmpwrapper, #axeptio_overlay, #tarteaucitronRoot, #appconsent, #tc-privacy-wrapper, #lanyard_root, #ketch-consent-overlay, #fides-overlay),
   html.sp-message-open {
     overflow: auto !important;
     position: static !important;
   }
 
-  /* Sourcepoint and Commanders Act also pin the page where it was. */
-  html:has(#onetrust-consent-sdk, #CybotCookiebotDialog, #didomi-host, #usercentrics-root, .qc-cmp2-container, .fc-consent-root, #cmpbox, #axeptio_overlay, #tarteaucitronRoot, #appconsent, #tc-privacy-wrapper, #sliding-popup) body,
+  /* Sourcepoint, Commanders Act and Ketch also pin the page where it was. */
+  html:has(#onetrust-consent-sdk, #CybotCookiebotDialog, #didomi-host, #usercentrics-root, .qc-cmp2-container, .fc-consent-root, #cmpbox, #cmpwrapper, #axeptio_overlay, #tarteaucitronRoot, #appconsent, #tc-privacy-wrapper, #lanyard_root, #ketch-consent-overlay, #fides-overlay) body,
   html.sp-message-open body,
   body.didomi-popup-open,
   body.sp-message-open,
