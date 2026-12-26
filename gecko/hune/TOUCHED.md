@@ -332,3 +332,4 @@ No Floorp file. Hune's files:
 | `browser-features/chrome/utils/browser-action.tsx` (`createMenuToolbarButton`), `hune/chrome/modules/HuneWidgets.sys.mjs` (new) | A button with a panel is described in a system module and calls the window it is in: described in the first window, it kept that window in memory once closed | #425 |
 | `i18n/config.ts` | The fallback languages are read without a TOML parser in every window, whose date expression kept the first window in memory | #425 |
 | `tools/patches/modules-ResetProfile.sys.patch` | The file mode in the header is the one the runtime ships (100644): no warning at each packaging | 1.0.6 |
+| `browser-features/chrome/common/split-view/patches/activate-split-pane-browsers.ts` | The window is read as `documentGlobal`; a tab cycle stopped by a hidden window gives the selected tab back (`hune/split_select_test.ts`) | 1.0.6 |

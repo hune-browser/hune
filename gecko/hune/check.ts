@@ -111,6 +111,13 @@ const STEPS: [string, string[]][] = [
   ]],
   ["release notes tests", ["test", "-A", "hune/notes_test.ts"]],
   ["site release tests", ["test", "-A", "hune/site-release_test.ts"]],
+  ["split selection tests", [
+    "test",
+    "-A",
+    "--no-check",
+    SLOPPY,
+    "hune/split_select_test.ts",
+  ]],
   ["upstream tests", ["test", "-A", "hune/upstream_test.ts"]],
   ["language tests", ["test", "-A", "hune/locales_test.ts"]],
   ["page locale tests", ["test", "-A", "hune/locales_pages_test.ts"]],

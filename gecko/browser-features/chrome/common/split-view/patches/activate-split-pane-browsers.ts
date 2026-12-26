@@ -301,6 +301,8 @@ export function scheduleSequentialSplitTabSelectionForLoad(
   const step = (): void => {
     if (tabOwnerDocumentHidden(anchor)) {
       logger.debug("[splitPaneCycle] aborted: window hidden");
+      // Hune: the panes stop loading, the selection still goes back.
+      gb.selectedTab = saved;
       return;
     }
 
