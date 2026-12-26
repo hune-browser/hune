@@ -307,6 +307,14 @@ Deno.test("page: the names, JSON.parse", async () => {
         deep: { adSlots: 1, kept: 1 },
       });
       assertEquals(JSON.parse('[{"playerAds":1,"b":2}]'), [{ b: 2 }]);
+      // Marked, but not as an ad: the entry stays.
+      const marks = [false, "false", 0, null, true, "true"];
+      assertEquals(
+        JSON.parse(
+          JSON.stringify({ list: marks.map((isAd) => ({ x: { isAd } })) }),
+        ),
+        { list: marks.slice(0, 4).map((isAd) => ({ x: { isAd } })) },
+      );
       assertEquals(JSON.parse("[1,2]", (_, v) => v === 1 ? 5 : v), [5, 2]);
       assertEquals(JSON.parse("null"), null);
     },

@@ -44,9 +44,9 @@
     return last ? delete value[step] : takePath(value[step], steps, at + 1);
   }
 
-  /** true when the value has something at this path. */
+  /** true when the value at this path is a yes: "isAd: false" is no ad. */
   function holds(value, steps, at) {
-    if (at === steps.length) return true;
+    if (at === steps.length) return !!value && value !== "false";
     if (value === null || typeof value !== "object") return false;
     const step = steps[at];
     return Object.hasOwn(value, step) && holds(value[step], steps, at + 1);

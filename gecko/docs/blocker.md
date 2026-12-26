@@ -27,8 +27,8 @@ wins.
 ## What still gets through
 
 - **A wait on YouTube.** The ads of its videos are taken out, but YouTube
-  makes a video that had one wait before it starts: 4 to 5 s most often, up
-  to 21 s, on ten videos ("YouTube", below).
+  makes a video that had one wait before it starts: 4 to 5 s in 15 loads of
+  26, 12 to 21 s in ten ("YouTube", below).
 - Ads a site serves from its own address: Gecko's classifier only stops
   requests to other sites. Their boxes are hidden when a list names them.
 - Rules that need a stand-in script (`redirect=`), a script put in the page
@@ -57,7 +57,8 @@ documented syntax:
 
 **What a list can take out, whatever it says:** `playerAds`, `adPlacements`
 and `adSlots`, YouTube's names for the ads of a video, and the entries of a
-list marked `isAd`, the ads among Shorts (`AD_NAMES`). A rule that names
+list marked `isAd`, the ads among Shorts, whole (`AD_NAMES`); an entry whose
+`isAd` is false stays. A rule that names
 anything else is refused whole. The exceptions of the lists are followed,
 those for every site included.
 
@@ -70,8 +71,8 @@ through a whole list or everywhere, 4 of them for `JSON.parse`).
 **What the page sends.** Hune touches no request. But the page acts on what it
 reads: without the ads' data it asks for no ad, and sends none of their
 measures. And `json-prune` works on all the page reads with `JSON.parse`: if
-it makes a copy that way of something it is about to send, the names above are
-missing from the copy too, nothing else.
+it makes a copy that way of something it is about to send, the three names and
+the entries marked as ads are missing from the copy too, nothing else.
 
 The other rules are left out, among them those that change YouTube's requests
 so that it takes the page for another one, and those that shorten a wait of
