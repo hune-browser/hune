@@ -7,6 +7,7 @@
 // row, the memory line of the menu and the New tab page's short titles.
 
 import { type Finding, finding, quit, sleep, start } from "./qa-core.ts";
+import { serve } from "./qa-onboarding.ts";
 import type { MarionetteClient } from "../tools/src/browser_connector.ts";
 
 const PREFS = {
@@ -75,6 +76,7 @@ async function checkCutTexts(
   m: MarionetteClient,
   note: Note,
   lang: string,
+  site: string,
 ): Promise<void> {
   // The toolbar's folder, the longest name, is listed once it holds something.
   await chrome(
@@ -128,7 +130,8 @@ async function checkCutTexts(
     "the tools take two lines",
   );
   await chrome(m, `window.resizeTo(1440, 900); return true;`);
-  await open(m, "data:text/html,<title>qa</title><p>qa");
+  // A site: the panel has no summary on another kind of page.
+  await open(m, site);
   await chrome(
     m,
     `document.getElementById("hune-site-tools-button").click(); return true;`,
@@ -354,24 +357,33 @@ export async function checkSmallFaults(
       "hune/chrome",
     ));
   };
-  for (const lang of ["en-US", "de", "ar"]) {
-    const s = await start(bin, {
-      prefs: { ...PREFS, "intl.locale.requested": lang },
-    });
-    try {
-      await sleep(3000);
-      // First: the New tab page shows what this profile has visited.
-      if (lang === "en-US") await checkShortTitles(s.m, note);
-      await checkCutTexts(s.m, note, lang);
-      if (lang === "en-US") {
-        await checkContainerPanel(s.m, note);
-        await checkAddressColour(s.m, note);
-        await checkThemeTwice(s.m, note);
-        await checkMemoryLine(s.m, note);
-        await checkPages(s.m, note);
+  const site = serve(() =>
+    new Response("<!doctype html><title>qa</title><p>qa", {
+      headers: { "content-type": "text/html" },
+    })
+  );
+  try {
+    for (const lang of ["en-US", "fr", "de", "ar"]) {
+      const s = await start(bin, {
+        prefs: { ...PREFS, "intl.locale.requested": lang },
+      });
+      try {
+        await sleep(3000);
+        // First: the New tab page shows what this profile has visited.
+        if (lang === "en-US") await checkShortTitles(s.m, note);
+        await checkCutTexts(s.m, note, lang, `${site.origin}/`);
+        if (lang === "en-US") {
+          await checkContainerPanel(s.m, note);
+          await checkAddressColour(s.m, note);
+          await checkThemeTwice(s.m, note);
+          await checkMemoryLine(s.m, note);
+          await checkPages(s.m, note);
+        }
+      } finally {
+        await quit(s);
       }
-    } finally {
-      await quit(s);
     }
+  } finally {
+    await site.close();
   }
 }
