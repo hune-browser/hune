@@ -24,7 +24,7 @@
   .legend i { width: 10px; height: 10px; border-radius: 3px; }
   .legend b { font: 500 var(--t-sm)/1 var(--font-mono); color: var(--muted); }
   .cols { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 20px; align-items: start; }
-  .gh { display: flex; align-items: center; gap: 8px; margin: 24px 0 8px; font: 600 var(--t-sm)/var(--l-sm) var(--font-sans); color: var(--text); }
+  .gh { display: flex; align-items: center; gap: 8px; margin: 24px 0 8px; font: 600 var(--t-sm)/var(--l-sm) var(--font-sans); color: var(--text); overflow-wrap: anywhere; }
   .gh .mono { font: 500 var(--t-sm)/var(--l-sm) var(--font-mono); color: var(--muted); }
   .gh .sp { flex: 1; }
   .gh .dot { width: 20px; height: 8px; border-radius: 4px; background: var(--ink, var(--muted)); flex: none; }
@@ -46,7 +46,8 @@
   .explain b { display: block; font-size: var(--t-body); margin-bottom: 6px; color: var(--text); }
   .explain ul { margin: 0; padding-left: 16px; color: var(--text-2); }
   .empty { color: var(--muted); font-size: var(--t-ui); margin: 0 0 0 40px; }
-  @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } .total { grid-template-columns: 1fr; } }
+  /* minmax: a long title must not widen the column past a narrow window. */
+  @media (max-width: 760px) { .cols { grid-template-columns: minmax(0, 1fr); } .total { grid-template-columns: minmax(0, 1fr); } }
 </style>
 </head>
 <body>

@@ -85,7 +85,12 @@ html.ui body.hp-page {
 .hp-page .folders { display: flex; flex-direction: column; }
 .hp-page .folders .drow { color: var(--text-2); }
 .hp-page .folders .drow svg.i { color: var(--icon); }
-.hp-page .folders .drow .t { flex: 1; max-width: none; color: inherit; }
+.hp-page .folders .drow { height: auto; min-height: var(--h-md); }
+/* A long name wraps: the column is narrow ("Lesezeichen-Symbolleiste"). */
+.hp-page .folders .drow .t { flex: 1; max-width: none; color: inherit; white-space: normal; overflow-wrap: anywhere; line-height: var(--l-ui); }
+/* A tooltip nobody sees still widens the page: at the end of a row or of the
+   header it grows inwards (#426). */
+.hp-page :is(.hp-head, .acts, .drow, .row) [data-tip]::after { inset-inline: auto 0; transform: none; }
 .hp-page .folders .drow.sel { color: var(--text); }
 .hp-page .folders .n { font: 500 var(--t-xs)/1 var(--font-mono); color: var(--muted); }
 .hp-page .folders .sub { padding-left: 18px; }

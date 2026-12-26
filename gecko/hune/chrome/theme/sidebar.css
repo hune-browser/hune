@@ -944,8 +944,9 @@
 }
 
 /* RC12 (Thomas): the container's name next to the address: the space's
-   theme already says where you are. */
-:root[hune-theme] :is(#userContext-label, #userContext-indicator, #userContext-icons) {
+   theme already says where you are. The icons' box stays for the "Add a new
+   container" panel, which opens on it (#426). */
+:root[hune-theme] :is(#userContext-label, #userContext-indicator, #userContext-icons:not(.container-anchor-pinned)) {
   display: none !important;
 }
 

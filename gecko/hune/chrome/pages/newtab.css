@@ -315,16 +315,20 @@ main {
   animation: rise .9s .62s var(--ease-soft) both;
 }
 
+/* A grid: short names are whole and only the long ones give up room, where
+   flex shrank them all alike, "Docs" to "D..." (#426). */
 .sites {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, max-content);
   justify-content: center;
   gap: 8px;
 }
 
-.sites li { flex: 0 1 auto; min-width: 0; max-width: 144px; display: flex; }
+.sites li { min-width: 0; max-width: 144px; display: flex; }
 
 .sites a {
   display: flex;

@@ -1475,10 +1475,6 @@ export const PROBES: Record<string, Probe> = {
   "Ctrl+Shift+Tab": { setup: textPage },
   "Ctrl+M": { setup: textPage },
   "Ctrl+N": {},
-  "Ctrl+Shift+N": {
-    skip:
-      "a window closed while another is open gives it its tabs and is forgotten (#303)",
-  },
   "Ctrl+Shift+P": {},
   "Ctrl+Shift+W": {
     send: (c) =>

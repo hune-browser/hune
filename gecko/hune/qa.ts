@@ -30,6 +30,7 @@
 // Checks:
 //   link-start, settings-spaces  #405, #403 (hune/qa-105bugs.ts).
 //   shift-tab, palette-language  #424 (hune/qa-105bugs.ts).
+//   small-faults  #426 (hune/qa-106faults.ts).
 //   language-shots  #434: it, ar, hi captures (hune/qa-105bugs.ts).
 //   pages       Hune's pages and the main about: pages, in each language and
 //               theme: loaded, 0 console errors from Hune, a screenshot.
@@ -516,6 +517,7 @@ import {
   checkSettingsSpaces,
   checkShiftTab,
 } from "./qa-105bugs.ts";
+import { checkSmallFaults } from "./qa-106faults.ts";
 import * as path from "@std/path";
 import { ALL_CHECKS, NAMED_ONLY, selectChecks, shardOf } from "./qa-presets.ts";
 import { checkSessionSmoke } from "./qa-session.ts";
@@ -1204,6 +1206,7 @@ async function main(): Promise<void> {
     await go("shift-tab", (d, f) => checkShiftTab(bin, d, f));
     await go("palette-language", (d, f) => checkPaletteLanguage(bin, d, f));
     await go("language-shots", (d, f) => checkLanguageShots(bin, d, f));
+    await go("small-faults", (d, f) => checkSmallFaults(bin, d, f));
     await go("settings-spaces", (d, f) => checkSettingsSpaces(bin, d, f));
     await go("folders", (d, f) => checkFolders(bin, d, f));
     await go("tab-sleep", (d, f) => checkTabSleep(bin, d, f));
