@@ -716,6 +716,7 @@ import {
 import { checkLauncherStill } from "./qa-launcher-still.ts";
 import { checkLauncherLoading } from "./qa-launcher-loading.ts";
 import { checkTranslateOffer } from "./qa-translate.ts";
+import { checkMemoryParts } from "./qa-memory.ts";
 import {
   checkSpacesButton,
   checkSpacesLocale,
@@ -1235,6 +1236,7 @@ async function main(): Promise<void> {
     await go("launcher-loading", (d, f) => checkLauncherLoading(bin, d, f));
     await go("translate-page", (d, f) => checkTranslatePage(bin, d, f));
     await go("translate-offer", (d, f) => checkTranslateOffer(bin, d, f));
+    await go("memory-parts", (d, f) => checkMemoryParts(bin, d, f));
     await go("extensions-icons", (d, f) => checkExtensionIcons(bin, d, f));
     await go(
       "private-extensions",

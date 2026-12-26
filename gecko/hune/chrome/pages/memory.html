@@ -2,7 +2,7 @@
 <html lang="en" class="ui">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src chrome:; img-src chrome: data: page-icon:; style-src chrome: 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src chrome:; img-src chrome: data: page-icon: moz-icon: moz-extension:; style-src chrome: 'unsafe-inline'">
 <title>Memory</title>
 <link rel="icon" href="chrome://hune-pages/content/favicon.svg">
 <link rel="stylesheet" href="chrome://hune-pages/content/base.css">
@@ -35,7 +35,13 @@
   .row:is(:hover, :focus-within) .acts { visibility: visible; }
   .row .mb { font: 500 var(--t-sm)/1 var(--font-mono); color: var(--text-2); width: 64px; text-align: right; flex: none; }
   .row.asleep .main .t { color: var(--muted); }
-  .row.asleep .fav { opacity: .55; }
+  .row.asleep .fav, .row.off .fav { opacity: .55; }
+  .row.off .main .t { color: var(--muted); }
+  .row .main { min-width: 0; }
+  #extensions .main { cursor: default; }
+  /* Unseen, not gone: the keyboard has nothing else to reach in the row. */
+  #extensions .acts { visibility: visible; opacity: 0; }
+  #extensions .row:is(:hover, :focus-within) .acts { opacity: 1; }
   .explain { border-radius: var(--r-tile); background: var(--tint-sand); color: var(--tint-sand-ink); padding: 16px; margin-top: 24px; font-size: var(--t-ui); line-height: 1.55; }
   .explain b { display: block; font-size: var(--t-body); margin-bottom: 6px; color: var(--text); }
   .explain ul { margin: 0; padding-left: 16px; color: var(--text-2); }
@@ -60,6 +66,8 @@
       <ul>
         <li>Every space, even the ones you are not looking at.</li>
         <li>A sleeping tab keeps its place and gives back almost all of its memory.</li>
+        <li>An extension’s own figure is a floor: what can be traced to it. The rest of the extensions’ process is shared between them.</li>
+        <li>What an extension adds inside your pages is already counted in the tabs.</li>
         <li>The figure is the private memory of each Hune process, added up: the same as in Windows Task Manager.</li>
         <li id="given" hidden></li>
       </ul>
