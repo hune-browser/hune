@@ -148,6 +148,7 @@ export const ALL_CHECKS = [
   "translations-name",
   "translate-page",
   "translate-offer",
+  "memory-parts",
   "launcher-links",
   "launcher-still",
   "launcher-loading",
@@ -303,7 +304,7 @@ export const PRESETS: Record<string, RegExp[]> = {
     /import|^onboarding|^engines-|^logo-plates$|tour|^bookmark-icons$|^favicons-auto$/,
   ],
   pages: [
-    /pages|^newtab|^routes$|^neterror$|^selects$|settings|history|^ext(ensions)?-|^test-page$|^translations-name$|^translate-page$|^translate-offer$|^extensions-icons$|^shortcuts$|bookmarks|^mods-/,
+    /pages|^newtab|^routes$|^neterror$|^selects$|settings|history|^ext(ensions)?-|^test-page$|^translations-name$|^translate-page$|^translate-offer$|^extensions-icons$|^memory-parts$|^shortcuts$|bookmarks|^mods-/,
   ],
   urlbar: [
     /urlbar|address|site-panel|site-tools|star-panel|^reload-place$|^launcher-|^nav-overlap$/,
