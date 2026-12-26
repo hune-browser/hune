@@ -17,6 +17,10 @@
 //                  the field, focused or not, address on top, in the
 //                  sidebar and in compact mode; a real click goes back to
 //                  100 % and the pill goes.
+//   zoom-relaunch  the launches zoom-pill-shown does not make: the same
+//                  profile started again, its features read back from
+//                  Gecko's startup cache, and a second window opened in the
+//                  session: each takes Ctrl+wheel and Ctrl+L (#357).
 //   icon-fade      icons that come and go fade, sampled every frame: a
 //                  tab's close button on hover (in and out), the zoom pill
 //                  at a zoom change and back to 100 % (in and out); never
@@ -746,6 +750,10 @@ async function inputEvidence(m: M): Promise<unknown> {
        const hit = document.elementFromPoint(r.left + 300, r.top + 200);
        window.__huneQaWheel = 0;
        window.addEventListener("wheel", () => window.__huneQaWheel++, true);
+       window.__huneQaKeys = [];
+       for (const type of ["keydown", "keyup"]) {
+         window.addEventListener(type, (e) => window.__huneQaKeys.push(type + " " + e.key + (e.defaultPrevented ? " taken" : "")), { capture: true, mozSystemGroup: true });
+       }
        const actor = (() => {
          try { return b.browsingContext.currentWindowGlobal.getActor("HuneZoom"); }
          catch (e) { return String(e); }
@@ -768,19 +776,48 @@ async function inputEvidence(m: M): Promise<unknown> {
     );
     await m.setContext("content");
     await m.executeScript(
-      `window.__huneQaWheel = 0; addEventListener("wheel", () => window.__huneQaWheel++, true);`,
+      `window.__huneQaWheel = 0; addEventListener("wheel", () => window.__huneQaWheel++, true);
+       window.__huneQaKeys = []; addEventListener("keydown", (e) => window.__huneQaKeys.push(e.key), true);`,
     );
     await m.setContext("chrome");
+    await shot(m, `zoom-failed-${Date.now()}`);
     await notches(m, 1, 1);
+    await keys(m, ["ctrl-l"]);
+    await sleep(600);
     const chromeAfter = await run(
       m,
-      `return { wheel: window.__huneQaWheel, zoom: ZoomManager.zoom };`,
+      `return { wheel: window.__huneQaWheel, zoom: ZoomManager.zoom, keys: window.__huneQaKeys,
+        field: document.getElementById("urlbar").hasAttribute("focused"),
+        focused: document.activeElement?.id || document.activeElement?.localName };`,
     );
     await m.setContext("content");
     const page = await m.executeScript(
-      `return { wheel: window.__huneQaWheel, hidden: document.hidden };`,
+      `return { wheel: window.__huneQaWheel, keys: window.__huneQaKeys, hidden: document.hidden, focus: document.hasFocus() };`,
     );
-    return { ...chrome, afterOneMoreNotch: { window: chromeAfter, page } };
+    // The same page in another tab: is it this page or the whole window?
+    const got = await m.send("WebDriver:GetWindowHandle");
+    const handle = String(got?.value ?? got);
+    await m.setContext("chrome");
+    await run(m, `window.__huneQaTab = gBrowser.selectedTab; return true;`);
+    await openTab(m, ZOOM_PAGE);
+    await m.setContext("chrome");
+    await sleep(2500);
+    await run(m, `gBrowser.selectedBrowser.focus(); return true;`);
+    await notches(m, 1, 1);
+    const nextTab = await run(m, `return ZoomManager.zoom;`);
+    await run(
+      m,
+      `const t = gBrowser.selectedTab;
+       gBrowser.selectedTab = window.__huneQaTab;
+       gBrowser.removeTab(t, { animate: false });
+       return true;`,
+    );
+    await m.send("WebDriver:SwitchToWindow", { handle });
+    return {
+      ...chrome,
+      afterOneMoreNotch: { window: chromeAfter, page },
+      zoomInAnotherTab: nextTab,
+    };
   } catch (e) {
     return String(e).slice(0, 300);
   } finally {
@@ -987,6 +1024,129 @@ export async function checkZoomPillShown(
         },
       );
     }
+  }
+}
+
+/** Whether Gecko's startup cache of a profile holds the features (closed browser). */
+function featuresCached(profile: string): boolean {
+  const dir = path.join(profile, "startupCache");
+  const latin1 = new TextDecoder("latin1");
+  try {
+    return [...Deno.readDirSync(dir)].some((e) =>
+      e.isFile &&
+      latin1.decode(Deno.readFileSync(path.join(dir, e.name)))
+        .includes("noraneko/content/core.js")
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function checkZoomRelaunch(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const bad = (what: string, got: unknown) =>
+    f.push(
+      finding(
+        "zoom-relaunch",
+        what,
+        JSON.stringify(got).slice(0, 3000),
+        "visible bug",
+        "hune/chrome/startup/startup.js",
+      ),
+    );
+  const profile = Deno.makeTempDirSync({ prefix: "hune-qa-relaunch-" });
+  const prefs = {
+    ...QUIET,
+    "hune.compact.enabled": false,
+    "layout.css.devPixelsPerPx": "-1.0",
+  };
+  const takesInput = async (m: M, key: string) => {
+    await openTab(m, ZOOM_PAGE);
+    await m.setContext("chrome");
+    await sleep(2500);
+    await run(
+      m,
+      `FullZoom.reset(); gBrowser.selectedBrowser.focus(); return true;`,
+    );
+    await sleep(900);
+    await notches(m, 1, 1);
+    const zoom = await run<number>(m, `return ZoomManager.zoom;`);
+    await keys(m, ["ctrl-l"]);
+    await sleep(600);
+    const field = await run<boolean>(
+      m,
+      `return document.getElementById("urlbar").hasAttribute("focused");`,
+    );
+    d[key] = { zoom, field };
+    if (zoom === 1 || !field) {
+      await keys(m, ["escape", "escape"]);
+      await run(m, `gBrowser.selectedBrowser.focus(); return true;`);
+      bad(
+        `${key}: ${zoom === 1 ? "Ctrl+wheel did not zoom the page" : ""}${
+          zoom === 1 && !field ? "; " : ""
+        }${field ? "" : "Ctrl+L did not reach the address field"}`,
+        await inputEvidence(m),
+      );
+    }
+    await run(m, `FullZoom.reset(); return true;`);
+  };
+  try {
+    // Twice: Gecko writes its startup cache during the first start and
+    // reads it from the second on (perf-start.ts).
+    for (let i = 0; i < 2; i++) {
+      const s = await start(bin, { profile, prefs });
+      await sleep(8000);
+      await quit(s);
+    }
+    d.cached = featuresCached(profile);
+    if (!d.cached) {
+      bad(
+        "the features are not in the startup cache after two starts",
+        profile,
+      );
+    }
+    for (const layout of PILL_LAYOUTS) {
+      const s = await start(bin, {
+        profile,
+        prefs: { ...prefs, ...layout.prefs },
+      });
+      try {
+        const m = s.m;
+        await m.setContext("chrome");
+        await sleep(3000);
+        await takesInput(m, `${layout.name}, later launch`);
+        const before: string[] = await m.send("WebDriver:GetWindowHandles");
+        await run(
+          m,
+          `window.__huneQaSecond = OpenBrowserWindow(); return true;`,
+        );
+        await sleep(5000);
+        const after: string[] = await m.send("WebDriver:GetWindowHandles");
+        const handle = after.find((h) => !before.includes(h));
+        if (!handle) throw new Error("the new window has no tab");
+        await m.send("WebDriver:SwitchToWindow", { handle });
+        await takesInput(m, `${layout.name}, new window`);
+        // It was the second one; closed, so the next launch restores one window.
+        const second = await run<boolean>(
+          m,
+          `const first = [...Services.wm.getEnumerator("navigator:browser")].find((w) => w.__huneQaSecond);
+           return first?.__huneQaSecond === window;`,
+        );
+        if (!second) throw new Error("the window tested is not the second one");
+        await m.send("WebDriver:SwitchToWindow", { handle: before[0] });
+        await run(m, `window.__huneQaSecond.close(); return true;`);
+        await sleep(500);
+      } finally {
+        await quit(s);
+      }
+    }
+  } finally {
+    try {
+      Deno.removeSync(profile, { recursive: true });
+    } catch { /* still held by Windows: a temporary folder */ }
   }
 }
 

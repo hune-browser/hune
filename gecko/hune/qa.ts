@@ -424,6 +424,9 @@
 //               mode and full screen; the zoom pill drawn at 90, 50 and
 //               30 % and a click on it back to 100 %; icons that come and
 //               go fade, sampled every frame.
+//   zoom-relaunch  #357: a profile started again, its startup cache written:
+//               the window and a second one opened in the session take
+//               Ctrl+wheel and Ctrl+L (hune/qa-rc17urlbar.ts).
 //   rc18-zoom-free, rc18-star-panel, rc18-fades, rc18-default-bookmarks,
 //   rc18-site-panel  Thomas's RC17 test (RC18, hune/qa-rc18.ts), real
 //               Windows input on CI: free zoom above 100 % from every
@@ -855,6 +858,7 @@ import {
   checkIconFade,
   checkUrlbarTyped,
   checkZoomPillShown,
+  checkZoomRelaunch,
 } from "./qa-rc17urlbar.ts";
 import { checkUrlbarIcons } from "./qa-urlbar-icons.ts";
 import { checkUrlbarRest } from "./qa-urlbar-rest.ts";
@@ -1384,6 +1388,7 @@ async function main(): Promise<void> {
     await go("backup-thin", (d, f) => checkBackupThin(bin, d, f));
     await go("fullscreen-keys", (d, f) => checkFullscreenKeys(bin, d, f));
     await go("zoom-pill-shown", (d, f) => checkZoomPillShown(bin, d, f));
+    await go("zoom-relaunch", (d, f) => checkZoomRelaunch(bin, d, f));
     await go("icon-fade", (d, f) => checkIconFade(bin, d, f));
     await go("interface-scale", (d, f) => checkInterfaceScale(bin, d, f));
     await go("scale-warning", (d, f) => checkScaleWarning(bin, d, f));

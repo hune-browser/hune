@@ -1,8 +1,8 @@
 # Start-up: what a window waits for before it shows (issue #357, part of #270)
 
-The figures before it are in `uptime.md`, "Start-up (#270)". This page holds
-the changes that leave alone how a window loads its features (the order, and
-Floorp's async module script). Changing that is pull request #358.
+The figures before it are in `uptime.md`, "Start-up (#270)". How a window
+loads its features is the section "The features come from the startup cache";
+the rest of this page leaves that alone.
 
 ## How it is measured
 
@@ -198,9 +198,59 @@ fonts and bookmarks -31, 11; no palette at all -26, 14; Lepton, fonts and
 bookmarks -32, 13
 ([51675137822](https://github.com/hune-browser/hune/actions/runs/51675137822)).
 
+## The features come from the startup cache
+
+A Gecko profile (1 ms samples) of a later launch against Firefox 162.0.1:
+
+- Floorp starts the features with an **async module script** in
+  `browser.xhtml`, whose chunks are fetched with `import()`. Gecko's startup
+  cache keeps neither: 44 scripts compiled again per launch and per window.
+- That compile is off the main thread. What stops the main thread is
+  Firefox's `browser.js`: it imports modules into the window with
+  `ChromeUtils.importESModule(..., { global: "current" })`, which **waits for
+  every module still being fetched in that window** (`SpinEventLoopUntil
+  importESModule for current global`: 65 ms in Hune, none in Firefox). A
+  build whose chunks were cached but which kept the async script still waited
+  79 ms: one pending module is enough.
+
+`hune/startup-loader.ts`, a step of `package.ts`, gives the packaged
+`browser.xhtml` a classic script (`hune/chrome/startup/startup.js`) that
+imports the features with `importESModule` in the window's load event, after
+Firefox's own handler; the built chunks import theirs the same way. No module
+is ever pending. Floorp's sources are not touched for it; dev and test builds
+keep Floorp's loader. The step throws if the built files are not what it
+expects: an `import()` it did not rewrite, whatever its form, a top-level
+`await` (`importESModule` refuses it) or a style sheet among the built scripts
+(only Vite's own loader links those). `zoom-relaunch` checks that the features
+are in the startup cache and that a window started from it takes the wheel and
+the keys. The text of Lepton's sheets, which only a dev build reads, leaves the
+release build (`designs/utils/css.ts`). On its own it gained nothing (above); with
+this loader it was not measured apart: the figures below have both.
+
+One CI runner, both builds alternated, 14 rounds
+([51915923919](https://github.com/hune-browser/hune/actions/runs/51915923919)):
+before = `main` at 5ca246b6 (run 51913745986), after = this change on it (run
+51915272704). Medians and ranges, ms from the process start (from the call for
+a new window); the last column is the median of the differences, round by round.
+
+| | before | after | difference |
+| --- | --- | --- | --- |
+| Later launch: shown, complete | 905 (867-951) | 837 (803-1087) | **-52, sooner in 11 of 14** |
+| Later launch: session restored | 805 (754-854) | 738 (692-989) | -46, sooner in 12 of 14 |
+| Later launch: document loaded | 526 (402-570) | 421 (406-662) | -103, sooner in 12 of 14 |
+| New window: shown and in place | 540 (525-609) | 394 (386-412) | **-143, sooner in 14 of 14** |
+| Bookmarks bar always on: shown, complete | 995 (952-1195) | 953 (890-1256) | -60, sooner in 11 of 14 |
+| First launch: shown, complete | 1667 (1586-3121) | 1733 (1634-3727) | **+35, sooner in 2 of 14** |
+| First launch: session restored | 1303 (1225-1917) | 1332 (1277-2385) | +45, sooner in 3 of 14 |
+
+No first frame was incomplete, in either build.
+
+**The first launch of a profile, and the first one after each update (Gecko
+drops its caches then), is slower**: the scripts are compiled on the main
+thread that once, not off it. Accepted: once per update, against every other
+launch.
+
 ## Left
 
-- What holds a later launch back is how the features load (65 ms of waiting
-  in Firefox's own `browser.js`): #358.
 - The new window that showed 110 ms before it was in place (above) is not
   explained, and `startup-frames` does not check for it.

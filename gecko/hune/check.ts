@@ -195,6 +195,7 @@ const STEPS: [string, string[]][] = [
     "hune/video_rules_test.ts",
   ]],
   ["minify tests", ["test", "-A", "hune/minify_test.ts"]],
+  ["startup loader tests", ["test", "-A", "hune/startup-loader_test.ts"]],
   ["pack tests", ["test", "-A", "hune/packs_test.ts"]],
   ["rename tests", ["test", "-A", "hune/rename_test.ts"]],
   ["pref migration tests", ["test", "-A", "hune/pref_migration_test.ts"]],
