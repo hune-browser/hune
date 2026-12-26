@@ -138,3 +138,31 @@ Deno.test("sign-in notes: the browser a form was sent from is known while the fo
     [sent.name, null],
   ]);
 });
+
+Deno.test("the file of an archived space holds no sessionStorage (#174)", async () => {
+  // Not a plain import: this file's type check does not know Gecko's globals.
+  const { toWorkspaceSnapshotTab } = await import(
+    new URL(
+      "../browser-features/chrome/common/workspaces/utils/workspace-snapshot.ts",
+      import.meta.url,
+    ).href
+  );
+  const state = {
+    entries: [{ url: "https://a.example/", title: "A" }],
+    index: 1,
+    storage: { "https://a.example": { token: "secret" } },
+  };
+  const tab = {
+    getAttribute: () => null,
+    hasAttribute: (name: string) => name === "pending",
+  };
+  const got = toWorkspaceSnapshotTab(
+    tab,
+    state,
+    { isWorkspaceID: () => true },
+    false,
+  );
+  assertEquals(got.url, "https://a.example/");
+  assertEquals(JSON.stringify(got).includes("secret"), false);
+  assertEquals("storage" in state, true);
+});
