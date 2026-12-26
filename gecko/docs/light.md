@@ -219,6 +219,7 @@ Window actors (`browser-features/modules/modules/BrowserGlue.sys.mts`):
 | `NRAboutPreferences`, `NRContextMenu`, `NRChromeModal` | `about:preferences`, the bookmarks windows, the modal dialog | Firefox's settings, menus, space editing | Kept | Only on their pages |
 | `NRChromeWebStore`, `NRPluginStore` | only on the Chrome Web Store and Floorp's plugin store | | Kept | Nothing on other pages |
 | Hune's `HuneGlance`, `HuneZoom` | a frame's first click; a tab's `pageshow` | Glance, zoom at the pointer | Kept | Hune features |
+| Hune's `HuneDraft` (1.0.6) | a frame's first typed character | the sleep timer keeps a tab awake while text typed in a rich text field is still there (#461) | | Session restore brings back form fields, not `contenteditable` |
 
 On a build before the change, Hune's new tab created 15 Floorp actors
 (the 13 above, `NRKeyboardShortcutFocus` and `NRWebScraper`), and a web

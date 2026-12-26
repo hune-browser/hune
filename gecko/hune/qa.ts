@@ -187,6 +187,9 @@
 //               folding, moving, deleting; only in their space; no "group"
 //               in English or French (v0.9 P3, CA-30 to CA-32,
 //               hune/qa-folders.ts).
+//   tab-sleep-draft  #461: a tab with text left in a rich text field stays
+//               awake, a sent message or a form field does not keep it
+//               (hune/qa-sleep.ts).
 //   tab-sleep   a tab unused for the sleep delay goes to sleep with the memory
 //               far below the threshold; the tab in front and a tab used a
 //               moment ago stay awake (v0.9 behaviour test, defect 3,
@@ -689,7 +692,7 @@ import {
   checkSandboxDirs,
 } from "./qa-startup.ts";
 import { checkFolders } from "./qa-folders.ts";
-import { checkTabSleep } from "./qa-sleep.ts";
+import { checkTabSleep, checkTabSleepDraft } from "./qa-sleep.ts";
 import { checkNeverSleep, checkNeverSleepRing } from "./qa-never-sleep.ts";
 import { checkSettingsDialogs } from "./qa-settings-dialogs.ts";
 import { checkPasswordLock } from "./qa-password-lock.ts";
@@ -1207,6 +1210,7 @@ async function main(): Promise<void> {
     await go("settings-spaces", (d, f) => checkSettingsSpaces(bin, d, f));
     await go("folders", (d, f) => checkFolders(bin, d, f));
     await go("tab-sleep", (d, f) => checkTabSleep(bin, d, f));
+    await go("tab-sleep-draft", (d, f) => checkTabSleepDraft(bin, d, f));
     await go("never-sleep", (d, f) => checkNeverSleep(bin, d, f));
     await go("mods-two-windows", (d, f) => checkModsTwoWindows(bin, d, f));
     await go("space-delete-data", (d, f) => checkSpaceDeleteData(bin, d, f));
