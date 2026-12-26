@@ -28,6 +28,7 @@ import {
   MENU_ITEM_ID,
   SCALE_EVENT,
 } from "./types.ts";
+import { accelKey } from "../hune-theme/accel.ts";
 import { tr } from "../hune-theme/locale.ts";
 import { showToast, TOAST_BRIEF_MS } from "../hune-theme/toast.ts";
 
@@ -264,7 +265,7 @@ export default class HuneZoom extends NoraComponentBase {
       );
     };
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      if (!accelKey(e) || e.altKey) return;
       if (["+", "=", "-", "_", "0"].includes(e.key)) keyAt = Date.now();
     };
     win.addEventListener("keydown", onKey, true);

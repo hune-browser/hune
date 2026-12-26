@@ -42,6 +42,8 @@
 //   import-chromium-tabs  #171: a Chrome session file brings exactly its
 //               open tabs (pinned, a collapsed group), never Tabs_ or Apps_
 //               (qa-import-structure.ts).
+//   import-vivaldi-spaces  #171: Vivaldi's workspaces come in as spaces,
+//               their tabs in them (qa-import-structure.ts).
 //   import-opera-bookmarks  #171: Opera's bookmarks outside the bar come in
 //               (qa-import-structure.ts).
 //   import-chromium-history  #76: a Chromium History in rollback-journal, WAL
@@ -86,6 +88,9 @@
 //               Settings, no ad request at launch, a broken or missing list
 //               never breaks a page, no list before the welcome tour's
 //               answer, and uBlock Origin beside it.
+//   blocker-video  #407 (hune/qa-blocker-video.ts): the ads YouTube's videos
+//               bring as data are taken out, on a made-up page; its requests
+//               stay the same, and other sites are left alone.
 //   tab-search-space  #219: a tab picked from another space through the
 //               address bar "switch to tab" path is selected and its space
 //               shown (normal, pinned and folder tabs; hune/qa-rc10spaces.ts).
@@ -187,6 +192,9 @@
 //               folding, moving, deleting; only in their space; no "group"
 //               in English or French (v0.9 P3, CA-30 to CA-32,
 //               hune/qa-folders.ts).
+//   tab-sleep-draft  #461: a tab with text left in a rich text field stays
+//               awake, a sent message or a form field does not keep it
+//               (hune/qa-sleep.ts).
 //   tab-sleep   a tab unused for the sleep delay goes to sleep with the memory
 //               far below the threshold; the tab in front and a tab used a
 //               moment ago stay awake (v0.9 behaviour test, defect 3,
@@ -330,6 +338,10 @@
 //               others get a close chip in the corner (a click too soon
 //               selects the tab), clear of the sleep and sound badges, left
 //               to right and right to left; the full list's 150 ms wait.
+//   signin-kept  #174 (hune/qa-signin-kept.ts): a sign-in made in Hune, at
+//               the site, through another site or in a pop-up, is still there
+//               when its tab wakes up, after a restart, after a crash and
+//               after bounce tracking protection has run.
 //   tab-close-linger  #184 (hune/qa-tab-close.ts): a closed tab leaves the
 //               list on the next frame and the row under it takes its place.
 //   icons-peek  Thomas's RC14 test (hune/qa-rc14.ts): icons only in compact
@@ -621,6 +633,7 @@ import {
   checkImportAutofill,
   checkImportChromiumTabs,
   checkImportOperaBookmarks,
+  checkImportVivaldiSpaces,
   checkImportZenSpaces,
 } from "./qa-import-structure.ts";
 import { checkImportChromiumHistory } from "./qa-import-history.ts";
@@ -689,7 +702,7 @@ import {
   checkSandboxDirs,
 } from "./qa-startup.ts";
 import { checkFolders } from "./qa-folders.ts";
-import { checkTabSleep } from "./qa-sleep.ts";
+import { checkTabSleep, checkTabSleepDraft } from "./qa-sleep.ts";
 import { checkNeverSleep, checkNeverSleepRing } from "./qa-never-sleep.ts";
 import { checkSettingsDialogs } from "./qa-settings-dialogs.ts";
 import { checkPasswordLock } from "./qa-password-lock.ts";
@@ -713,6 +726,7 @@ import {
 import { checkLauncherStill } from "./qa-launcher-still.ts";
 import { checkLauncherLoading } from "./qa-launcher-loading.ts";
 import { checkTranslateOffer } from "./qa-translate.ts";
+import { checkMemoryParts } from "./qa-memory.ts";
 import {
   checkSpacesButton,
   checkSpacesLocale,
@@ -741,6 +755,7 @@ import {
   checkUndoToast,
 } from "./qa-rc6sidebar.ts";
 import { checkTabCloseDelay } from "./qa-close-delay.ts";
+import { checkSigninKept } from "./qa-signin-kept.ts";
 import { checkTabCloseLinger } from "./qa-tab-close.ts";
 import { checkZoomSiteOwns } from "./qa-zoom-site.ts";
 import { checkZoomDefault } from "./qa-zoom-default.ts";
@@ -755,6 +770,8 @@ import {
   checkBlockerTour,
   checkBlockerUblock,
 } from "./qa-blocker.ts";
+import { checkConsent } from "./qa-consent.ts";
+import { checkBlockerVideo } from "./qa-blocker-video.ts";
 import {
   checkPrivateSpaces,
   checkSpacesRc10,
@@ -885,6 +902,7 @@ export * from "./qa-private.ts";
 export * from "./qa-private-ext.ts";
 export * from "./qa-site-access.ts";
 export * from "./qa-blocker.ts";
+export * from "./qa-blocker-video.ts";
 export * from "./qa-rc10spaces.ts";
 export * from "./qa-rc10c.ts";
 export * from "./qa-rc13.ts";
@@ -1095,6 +1113,10 @@ async function main(): Promise<void> {
     await go("import-autofill", (d, f) => checkImportAutofill(bin, d, f));
     await go("import-zen-spaces", (d, f) => checkImportZenSpaces(bin, d, f));
     await go(
+      "import-vivaldi-spaces",
+      (d, f) => checkImportVivaldiSpaces(bin, d, f),
+    );
+    await go(
       "import-chromium-tabs",
       (d, f) => checkImportChromiumTabs(bin, d, f),
     );
@@ -1175,10 +1197,12 @@ async function main(): Promise<void> {
     await go("private-allow", (d, f) => checkPrivateAllow(bin, d, f));
     await go("ext-site-access", (d, f) => checkExtSiteAccess(bin, d, f));
     await go("blocker", (d, f) => checkBlocker(bin, d, f));
+    await go("consent", (d, f) => checkConsent(bin, d, f));
     await go("blocker-launch", (d, f) => checkBlockerLaunch(bin, d, f));
     await go("blocker-lists", (d, f) => checkBlockerLists(bin, d, f));
     await go("blocker-tour", (d, f) => checkBlockerTour(bin, d, f));
     await go("blocker-ublock", (d, f) => checkBlockerUblock(bin, d, f));
+    await go("blocker-video", (d, f) => checkBlockerVideo(bin, d, f));
     await go("spaces-rc10", (d, f) => checkSpacesRc10(bin, d, f));
     await go("private-spaces", (d, f) => checkPrivateSpaces(bin, d, f));
     await go("tab-search-space", (d, f) => checkTabSearchSpace(bin, d, f));
@@ -1206,6 +1230,7 @@ async function main(): Promise<void> {
     await go("settings-spaces", (d, f) => checkSettingsSpaces(bin, d, f));
     await go("folders", (d, f) => checkFolders(bin, d, f));
     await go("tab-sleep", (d, f) => checkTabSleep(bin, d, f));
+    await go("tab-sleep-draft", (d, f) => checkTabSleepDraft(bin, d, f));
     await go("never-sleep", (d, f) => checkNeverSleep(bin, d, f));
     await go("mods-two-windows", (d, f) => checkModsTwoWindows(bin, d, f));
     await go("space-delete-data", (d, f) => checkSpaceDeleteData(bin, d, f));
@@ -1229,6 +1254,7 @@ async function main(): Promise<void> {
     await go("launcher-loading", (d, f) => checkLauncherLoading(bin, d, f));
     await go("translate-page", (d, f) => checkTranslatePage(bin, d, f));
     await go("translate-offer", (d, f) => checkTranslateOffer(bin, d, f));
+    await go("memory-parts", (d, f) => checkMemoryParts(bin, d, f));
     await go("extensions-icons", (d, f) => checkExtensionIcons(bin, d, f));
     await go(
       "private-extensions",
@@ -1325,6 +1351,7 @@ async function main(): Promise<void> {
     await go("labels-reveal", (d, f) => checkLabelsReveal(bin, d, f));
     await go("tab-close-delay", (d, f) => checkTabCloseDelay(bin, d, f));
     await go("tab-close-linger", (d, f) => checkTabCloseLinger(bin, d, f));
+    await go("signin-kept", (d, f) => checkSigninKept(bin, d, f));
     await go("folder-plate", (d, f) => checkFolderPlate(bin, d, f));
     await go("folder-band", (d, f) => checkFolderBand(bin, d, f));
     await go("topbar-push", (d, f) => checkTopbarPush(bin, d, f));

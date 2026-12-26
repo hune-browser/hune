@@ -3,7 +3,9 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import * as path from "@std/path";
 import { FluentParser } from "@fluent/syntax";
+import { ADDED } from "./fluent-added.ts";
 import {
+  addMessages,
   setMessages,
   TEXT_IDS,
   TEXT_LOCALES,
@@ -168,5 +170,22 @@ Deno.test("CA-01 : the passwords intro and the remove-all dialog lose Sync and b
     new FluentParser().parse(out.text).body.filter((e) => e.type === "Junk")
       .length,
     0,
+  );
+});
+
+Deno.test("added messages: valid Fluent, appended only where missing", () => {
+  for (const files of Object.values(ADDED)) {
+    for (const texts of Object.values(files)) {
+      const { text, count } = addMessages("kept = here\n", texts);
+      assertEquals(count, Object.keys(texts).length);
+      const body = new FluentParser().parse(text).body;
+      assertEquals(body.filter((e) => e.type === "Junk"), []);
+      assertEquals(body.length, count + 1);
+      assertEquals(addMessages(text, texts), { text, count: 0 });
+    }
+  }
+  assertEquals(
+    addMessages("reload-tab2 = pack\n", { "reload-tab2": " mine" }),
+    { text: "reload-tab2 = pack\n", count: 0 },
   );
 });

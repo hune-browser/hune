@@ -45,6 +45,7 @@ export async function launch(
   /** Holds back the engine's answers, by the pref that names its lists. */
   const gates = new Map<string, Promise<void>>();
   let dead = false;
+  let closing = false;
   let check = () => {};
   let tell: (what: number | "crash") => void;
   let told: Promise<number | "crash">;
@@ -130,6 +131,11 @@ export async function launch(
     Cc: new Proxy({}, { get: () => ({ getService: () => service }) }),
     Ci: { nsIContentClassifierService: { Hit: 1, ImportantHit: 2 } },
     Services: {
+      startup: {
+        get shuttingDown() {
+          return closing;
+        },
+      },
       prefs: {
         getDefaultBranch: () => ({
           setBoolPref: setDefault,
@@ -173,14 +179,13 @@ export async function launch(
         const name = `blockerWorker${++count}`;
         (globalThis as any)[name] = this.inside;
         const file = Deno.makeTempFileSync({ suffix: ".mjs" });
-        const core = path.join(MODULES, "HuneBlockerCore.mjs");
         Deno.writeTextFileSync(
           file,
           `const self = globalThis.${name}, { fetch, IOUtils } = self;\n` +
             Deno.readTextFileSync(path.join(MODULES, "HuneBlocker.worker.mjs"))
-              .replace(
-                "resource://hune-modules/HuneBlockerCore.mjs",
-                path.toFileUrl(core).href,
+              .replaceAll(
+                "resource://hune-modules",
+                path.toFileUrl(MODULES).href,
               ),
         );
         this.loaded = import(path.toFileUrl(file).href)
@@ -212,6 +217,8 @@ export async function launch(
     rules: () => files.get(defaults.get(USED)) ?? "",
     trying: () => !!defaults.get(TRIED),
     gates,
+    /** Hune is being closed. */
+    close: () => void (closing = true),
     set,
   };
 }

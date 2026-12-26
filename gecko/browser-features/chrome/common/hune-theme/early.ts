@@ -97,9 +97,12 @@ export function firstPaintCss(mode: unknown = "system"): string {
   // first frames are the frame's colour, then Hune's layout in the saved
   // state. Transparent, not hidden: the address field keeps the focus Firefox
   // gives it at start (Ctrl+N). Pop-ups with no toolbar are left alone. A
-  // window whose theme feature fails shows its bars after 4 s.
+  // window whose theme feature fails shows its bars after REVEAL_MS
+  // (watchEarlyLayout). The animation is the last resort, for a window where
+  // that did not run either: its clock goes on while the window is stuck, and
+  // 4 s of it showed Firefox's bars at the end of a slow start (#372).
   const hide =
-    `:root[windowtype="navigator:browser"]:not([${READY_ATTR}]):not([chromehidden~="toolbar"]) :is(#navigator-toolbox,#sidebar-container,#sidebar-launcher-splitter){opacity:0;animation:hune-reveal 0s 4s forwards}@keyframes hune-reveal{to{opacity:1}}`;
+    `:root[windowtype="navigator:browser"]:not([${READY_ATTR}]):not([chromehidden~="toolbar"]) :is(#navigator-toolbox,#sidebar-container,#sidebar-launcher-splitter){opacity:0;animation:hune-reveal 0s 30s forwards}@keyframes hune-reveal{to{opacity:1}}`;
   const compact =
     `${root}:not([hune-early-expired])[${COMPACT_ATTR}="true"]:not([${COMPACT_MODE_ATTR}="top"]) #sidebar-container{display:none!important}`;
   if (m === "day") return paint(FIRST_PAINT_DAY) + night + compact + hide;
@@ -199,8 +202,10 @@ export function fetchFirstFrame(win: DrawingWindow): void {
   }
 }
 
-/** How long the first-frame rules hold without the theme feature (the CSS animation uses the same 4 s). */
-const REVEAL_MS = 4000;
+/** How long the first-frame rules hold without the theme feature. */
+export const REVEAL_MS = 4000;
+/** Counted in steps, one at a time: a window stuck for seconds counts one. */
+export const REVEAL_STEP_MS = 500;
 
 /** Held for the session: the window watcher does not keep an observer alive. */
 const watchers: unknown[] = [];
@@ -233,12 +238,20 @@ export function watchEarlyLayout(
       win.addEventListener("DOMContentLoaded", () => {
         const root = win.document?.documentElement;
         if (root?.getAttribute("windowtype") !== "navigator:browser") return;
-        // The theme feature never ran: the sidebar of a compact window comes back.
-        win.setTimeout(() => {
+        // The theme feature never ran: the bars show, and the sidebar of a
+        // compact window comes back.
+        let steps = REVEAL_MS / REVEAL_STEP_MS;
+        const step = () => {
+          if (--steps) {
+            win.setTimeout(step, REVEAL_STEP_MS);
+            return;
+          }
           if (!root.hasAttribute("hune-theme")) {
             root.setAttribute("hune-early-expired", "");
           }
-        }, REVEAL_MS);
+          root.setAttribute(READY_ATTR, "");
+        };
+        win.setTimeout(step, REVEAL_STEP_MS);
         try {
           applyEarlyLayout(root, prefs);
           if (isPrivate(win)) root.setAttribute(EARLY_PRIVATE_ATTR, "");

@@ -9,10 +9,14 @@
 // a wall against ad blockers is emptied before it runs, or stops at the name
 // it needs, on that site only.
 
-import {
-  Hider,
-  sheetOf,
-} from "resource://hune-modules/HuneBlockerCore.mjs";
+import { Hider, sheetOf } from "resource://hune-modules/HuneBlockerCore.mjs";
+
+/** YouTube's part is read on YouTube only: another page pays nothing for it. */
+const lazy = {};
+ChromeUtils.defineESModuleGetters(lazy, {
+  takeVideoAds: "resource://hune-actors/HuneVideoAds.sys.mjs",
+});
+const YOUTUBE = /(^|\.)youtube(-nocookie)?\.com$/;
 
 /** New elements are looked at together, at most this often. */
 const EVERY_MS = 100;
@@ -81,6 +85,9 @@ export class HuneBlockerChild extends JSWindowActorChild {
     if (!host) return;
     this.seen = new Set();
     this.site = rulesNow.forHost(host, suffixOf(host));
+    if (YOUTUBE.test(host)) {
+      lazy.takeVideoAds(this.contentWindow, host, shared("video"));
+    }
     for (const [name, test] of this.site.stops?.names ?? []) {
       this.guard(name, test);
     }

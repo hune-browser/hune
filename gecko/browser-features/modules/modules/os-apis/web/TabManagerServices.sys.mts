@@ -314,7 +314,7 @@ class TabManager {
 
     if (entry) {
       // Verify tab is still alive.
-      // NOTE: a null `ownerGlobal` is NOT treated as "tab closed" — on
+      // NOTE: a null `documentGlobal` is NOT treated as "tab closed" — on
       // Gecko 153 it can transiently be null (e.g. during process swaps or
       // for panel windows), and deleting the instance here would permanently
       // orphan it, breaking every subsequent per-instance operation
@@ -328,7 +328,7 @@ class TabManager {
         TAB_MANAGER_ACTOR_SETS.delete(entry.browser);
         return null;
       }
-      const ownerWin = browser.ownerGlobal;
+      const ownerWin = browser.documentGlobal;
       if (ownerWin?.closed) {
         this._browserInstances.delete(instanceId);
         this._tabToInstanceId.delete(entry.tab);
@@ -374,7 +374,7 @@ class TabManager {
         return;
       }
 
-      const win = (entry.browser.ownerGlobal as
+      const win = (entry.browser.documentGlobal as
         | (Window & { gBrowser: GBrowser })
         | null) ?? (getBrowserWindow() as Window & { gBrowser: GBrowser });
       if (win.closed) {
@@ -593,7 +593,7 @@ class TabManager {
     if (
       !currentBrowser ||
       !tab.isConnected ||
-      (currentBrowser.ownerGlobal as Window | null)?.closed
+      (currentBrowser.documentGlobal as Window | null)?.closed
     ) {
       throw new Error("Tab was closed during load");
     }
@@ -691,7 +691,7 @@ class TabManager {
     instanceId: string,
   ): Promise<TabInstanceInfo | null> {
     const { tab, browser } = this._getInstance(instanceId);
-    const win = (browser.ownerGlobal as Window & { gBrowser: GBrowser }) ??
+    const win = (browser.documentGlobal as Window & { gBrowser: GBrowser }) ??
       (getBrowserWindow() as Window & { gBrowser: GBrowser });
     const gBrowser = win?.gBrowser;
     if (!gBrowser) {
@@ -782,7 +782,7 @@ class TabManager {
 
       // Actually close the tab
       try {
-        const win = browser.ownerGlobal as Window & { gBrowser: GBrowser };
+        const win = browser.documentGlobal as Window & { gBrowser: GBrowser };
         if (win && !win.closed && win.gBrowser) {
           win.gBrowser.removeTab(tab);
         }
@@ -1404,8 +1404,8 @@ class TabManager {
     if (!entry) return Promise.resolve(null);
 
     try {
-      // Try to find gBrowser from the browser's ownerGlobal
-      const win = entry.browser.ownerGlobal as Window & {
+      // Try to find gBrowser from the browser's documentGlobal
+      const win = entry.browser.documentGlobal as Window & {
         gBrowser?: GBrowser & {
           getTabDialogBox?: (tab: BrowserTab) => {
             getTabDialogManager?: () => {
@@ -1460,8 +1460,8 @@ class TabManager {
     if (!entry) return Promise.resolve(null);
 
     try {
-      // Try to find gBrowser from the browser's ownerGlobal
-      const win = entry.browser.ownerGlobal as Window & {
+      // Try to find gBrowser from the browser's documentGlobal
+      const win = entry.browser.documentGlobal as Window & {
         gBrowser?: GBrowser & {
           getTabDialogBox?: (tab: BrowserTab) => {
             getTabDialogManager?: () => {

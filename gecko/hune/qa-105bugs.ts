@@ -542,6 +542,30 @@ export async function checkLanguageShots(
       );
       await sleep(2000);
       await screenShot(path.join(shots, `${lang}-menu.png`));
+      if (lang !== "it") {
+        // #441: a line with Latin letters and none of the language's own
+        // script stayed in English; names apart.
+        const lines = await chrome<string[]>(
+          m,
+          `return [...document.querySelectorAll("#tabContextMenu > menuitem, #tabContextMenu > menu")]
+             .filter((e) => e.getBoundingClientRect().height)
+             .map((e) => e.getAttribute("label") ?? "");`,
+        );
+        d[`${lang} menu lines`] = lines;
+        const own = lang === "hi" ? /[\u0900-\u097F]/ : /[\u0600-\u06FF]/;
+        const english = lines.filter((l) =>
+          /[A-Za-z]/.test(l.replace(/Hune/g, "")) && !own.test(l)
+        );
+        if (!lines.length || english.length) {
+          f.push(finding(
+            "language-shots",
+            `${lang}: the tab menu has lines in English`,
+            JSON.stringify(english),
+            "visible bug",
+            "i18n",
+          ));
+        }
+      }
       await chrome(
         m,
         `document.getElementById("tabContextMenu").hidePopup();

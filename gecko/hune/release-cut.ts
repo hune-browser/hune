@@ -240,6 +240,35 @@ export function tagMessage(
   ].join("\n");
 }
 
+/**
+ * The message `deno task release` puts on a version's tag, from the tree at
+ * `root`: its CHANGELOG.md entry and the note lines of its notes file. The
+ * release rehearsal (release.yml without a tag) signs with the same one.
+ */
+export function releaseMessage(
+  root: string,
+  version: string,
+  rollout: number,
+  security: boolean,
+): string {
+  let notes = "";
+  try {
+    notes = changelogEntry(
+      Deno.readTextFileSync(path.join(root, "CHANGELOG.md")),
+      version,
+    );
+  } catch { /* no changelog */ }
+  const notesPath = path.join(root, "gecko", "docs", `notes-${version}.md`);
+  if (existsSync(notesPath)) {
+    notes = tagNotes(notes, Deno.readTextFileSync(notesPath));
+  } else if (notes.includes(FOLDED)) {
+    throw new Stop(
+      `${notesPath} is missing: the signed manifest would carry no notes. Commit the notes file (gecko/docs/releases.md) and run this again.`,
+    );
+  }
+  return tagMessage(version, rollout, security, notes);
+}
+
 // ---------------------------------------------------------------------------
 // Commands
 
@@ -602,7 +631,6 @@ export async function release(o: Options, d: Deps): Promise<number> {
       rollout,
       tested,
       runTests,
-      changelog: changelogPath,
     });
   }
 
@@ -626,7 +654,6 @@ export async function release(o: Options, d: Deps): Promise<number> {
     rollout,
     tested,
     runTests,
-    changelog: path.join(d.root, "CHANGELOG.md"),
   });
 }
 
@@ -701,7 +728,6 @@ async function pushAndTag(
     rollout: number;
     tested: boolean;
     runTests: () => void;
-    changelog: string;
   },
 ): Promise<number> {
   const { sh, log: say } = d;
@@ -772,24 +798,7 @@ async function pushAndTag(
   }
   if (!s.tested) s.runTests();
 
-  let notes = "";
-  try {
-    notes = changelogEntry(Deno.readTextFileSync(s.changelog), s.version);
-  } catch { /* no changelog */ }
-  const notesPath = path.join(
-    path.dirname(s.changelog),
-    "gecko",
-    "docs",
-    `notes-${s.version}.md`,
-  );
-  if (existsSync(notesPath)) {
-    notes = tagNotes(notes, Deno.readTextFileSync(notesPath));
-  } else if (notes.includes(FOLDED)) {
-    throw new Stop(
-      `${notesPath} is missing: the signed manifest would carry no notes. Commit the notes file (gecko/docs/releases.md) and run this again.`,
-    );
-  }
-  const message = tagMessage(s.version, s.rollout, o.security, notes);
+  const message = releaseMessage(d.root, s.version, s.rollout, o.security);
   const file = Deno.makeTempFileSync({ prefix: "hune-tag-", suffix: ".txt" });
   try {
     Deno.writeTextFileSync(file, message);
@@ -829,6 +838,15 @@ if (import.meta.main && Deno.args[0] === "notes") {
   } catch { /* no CHANGELOG.md */ }
   if (text) console.log(text);
   Deno.exit(text ? 0 : 3);
+} else if (import.meta.main && Deno.args[0] === "tag-message") {
+  // The rehearsal's tag message (release.yml: a dispatch has no tag).
+  const root = realShell(Deno.cwd()).run("git", [
+    "rev-parse",
+    "--show-toplevel",
+  ])
+    .out.trim();
+  const version = Deno.args[1] ?? "";
+  console.log(releaseMessage(root, version, initialRollout(version), false));
 } else if (import.meta.main) {
   let code = 1;
   try {

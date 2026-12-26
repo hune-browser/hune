@@ -10,10 +10,12 @@ import { assert, assertEquals } from "@std/assert";
 import {
   awakeReason,
   buildReport,
+  extensionAttributor,
   readSpaces,
   shareMemory,
   SPACES_LOOKS_PREF,
   SPACES_STORE_PREF,
+  splitProcesses,
 } from "./chrome/modules/HuneMemoryCore.mjs";
 
 const prefs = (values: Record<string, string>) => ({
@@ -159,4 +161,51 @@ Deno.test("#223 : a tab marked Never sleep is kept by its mark, not offered the 
     }),
     "pinned",
   );
+});
+
+Deno.test("#375 : interface, graphics, extensions, tabs and the rest add up to the total", () => {
+  const { parts, tabProcs } = splitProcesses([
+    { pid: 1, type: "browser", memory: 400 },
+    { pid: 2, type: "gpu", memory: 100 },
+    { pid: 3, type: "extension", memory: 200 },
+    { pid: 4, type: "webIsolated", memory: 250 },
+    { pid: 5, type: "utility", memory: 30 },
+  ]);
+  assertEquals(parts, { interface: 400, graphics: 100, extensions: 200 });
+  assertEquals([...tabProcs.keys()], [4, 5]);
+  const r = buildReport({
+    total: 980,
+    tabs: [{ spaceId: "", asleep: false, memory: 250 }],
+    spaces: [],
+    defaultId: "",
+    parts,
+  });
+  assertEquals(r.other, 30);
+  assertEquals(
+    r.groups[0].memory + r.interface + r.graphics + r.extensions + r.other,
+    r.total,
+  );
+});
+
+Deno.test("#375 : a report counts for the extension its path names, own or in pages", () => {
+  const a = extensionAttributor([
+    { id: "x@y", host: "1111" },
+    { id: "z@y", host: "2222" },
+  ]);
+  const url = "moz-extension:\\\\1111\\background.html";
+  const dom = "explicit/window-objects/top(" + url + ", id=2)/dom";
+  a.add("extension (pid 3)", dom, 0, 50);
+  a.add(
+    "webIsolated=https://a.test (pid 4)",
+    "explicit/js/realm(" + url + ")",
+    0,
+    20,
+  );
+  // Not counted: the parent process, another unit, another tree, no extension.
+  a.add("Main Process (pid 1)", dom, 0, 9);
+  a.add("extension (pid 3)", dom, 1, 9);
+  a.add("extension (pid 3)", "js-main-runtime/x(" + url + ")", 0, 9);
+  a.add("extension (pid 3)", "explicit/heap-unclassified", 0, 9);
+  assertEquals(a.result().get("x@y"), { own: 50, pages: 20 });
+  assertEquals(a.result().get("z@y"), { own: 0, pages: 0 });
 });
