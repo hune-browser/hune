@@ -5,6 +5,12 @@ State of the `gecko` branch for whoever picks it up next. Plan:
 milestone: `PROGRESS.md`. Windows checks for Thomas: `TESTER.md`.
 
 
+## Where it stands (2026-12-25, 1.0.5 released)
+
+- **1.0.5** is published, offered to 25 % of installs at first (`release-rollout.yml` widens it); the installer on the site is 1.0.5 for everyone. Next patch: milestone `v1.0.6`.
+- New: Hune's own ad and tracker blocker (`docs/blocker.md`). It lets the ads in YouTube videos through: #439 handles them, for 1.0.6; uBlock Origin stays ticked in the welcome tour meanwhile.
+- Known after release: #426 (small faults of the interface), #448 (a release rehearsal cannot sign).
+
 ## Where it stands (2026-12-23, 1.0.4 released)
 
 - **1.0.4** is published (rollout 100 %) and `main` holds all of it. Next patch: milestone `v1.0.5`; the memory and speed work is #374 (1.1).

@@ -5,6 +5,166 @@ What changed in each Hune release, newest first. Written by
 the merged pull requests, then reworded by hand where it helps people. The
 GitHub release and the site's release notes are made from the same text.
 
+## 1.0.5 (2026-12-25)
+
+Hune 1.0.5 blocks ads and trackers by itself, offers to translate pages in another language, keeps more sign-ins after an import, and fixes many small faults.
+
+### Fixed
+
+- Sign-ins brought over by an import, from Firefox, Zen, a close relative or a Chromium-based browser, are no longer lost later to tracking protection for services you had clicked in your old browser. Chrome locks its cookies, so those do not come over. (#174)
+- Import from Opera now brings the bookmarks kept outside its bookmarks bar. (#171)
+- A closed tab leaves the list at once. (#184)
+- Opening Ctrl+T no longer shifts the interface up. (#391)
+- The site tools button no longer opens the address suggestions too. (#370)
+- The site tools icon is drawn correctly on bookmarked pages. (#368)
+- At start, things that are turned off no longer flash, and the new tab page's buttons no longer look pressed. (#372)
+- With icons only, the space menu shows the names, and tooltips no longer cover it. (#371)
+- The memory page translates its counts, with the right plurals. (#376)
+- After an update from inside Hune, PDF and web page files get their own icons. (#153)
+- With automatic updates off, a failed download no longer blocks the update check, and an accepted update is not forgotten. (#366)
+- The New tab button answers over its whole height when the bookmarks bar is shown. (#423)
+- Opening a link while Hune is closed no longer opens a new tab page as well. (#405)
+- Settings lists your spaces again. (#403)
+- The address list shows your usual sites with their icons from the first click, and the Ctrl+T field stays empty while a page loads. (#408)
+- Ctrl+Shift+Tab opens the tab switcher, and the command palette is translated. (#424)
+- When a site and Hune share no secure way to connect, the page now says so, and Go back also works in a tab opened by a link. (#432)
+- As a window opens, the page area no longer flashes white or grey, and private windows no longer start in day colors. (#372)
+- A closed window gives its memory back. (#425)
+
+### Added
+
+- Hune blocks ads and trackers by itself, on by default. Ads in YouTube videos can still show. uBlock Origin, if you have it, takes over. Turn it off in Settings, or for one site from the shield. (#407)
+- Pages in another language now offer a translation, with a button beside the domain in site tools. It stays on your device. (#101)
+- Settings has a Translation section: turn the offer off, or remove languages translated automatically. (#101)
+
+### Changed
+
+- The translation panel now opens at the top right, with switches to always or never translate. (#101)
+- Sleeping tabs take a little less memory. (#374)
+- The window's text and icons are there as soon as it shows, and it shows sooner when the bookmarks bar is always on. (#357)
+- Hune is translated more completely in its other languages. Tell us about a translation that sounds wrong. (#434)
+- Backups of tabs and spaces are listed by day, and old automatic ones are thinned out. (#411)
+- More built-in pages, such as the PDF tools and translation pages, follow Hune's colors. (#412)
+
+<details>
+<summary>Developer changelog</summary>
+
+### Feat
+
+- Hune's own ad and tracker blocker (#407) (#413)
+- Page translation offered, with a button beside the domain (#385)
+
+### Fix
+
+- Memory: closed windows leave nothing behind, the monkey's freeze explained (#425) (#431)
+- A secure connection that cannot be made says so and leaves a way back (#432) (#435)
+- The usual sites from the first click, and the new tab links with their icons (#427) (#428)
+- Site icons in the address list, readable day and night (#408) (#415)
+- Pages: no PDF editor card at the foot of about:pdf (#420) (#422)
+- A window starts in Hune's colours, page area and coloured spaces included (#372) (#416)
+- Backups: old automatic copies of tabs and spaces thin out, the list is in days (#411) (#419)
+- Built-in pages in Hune's colours, about:rights opens the licences (#418)
+- Import: sign-in providers stay signed in after an import from a Chromium browser (#409)
+- A link opens alone, Settings lists the spaces, ads named only with a blocker (#406)
+- Backup counts, cut import button, globe at night, stuck routes check, action pin test (#399) (#401)
+- Nothing moves behind the Ctrl+T launcher (#393)
+- Import: sign-in providers stay signed in after an import (#390)
+- A closed tab leaves the list on the next frame (#184) (#389)
+- Space menu names, tooltips and separators, memory page plurals (#371, #376) (#384)
+- Nothing that is off shows at start, and the new tab page's buttons no longer start as if pressed (#383)
+- Theme: 2 px more under the bookmarks bar (#386)
+- Address bar site tools button and Translate page icon (#381)
+- Document icons and accepted updates after an in-app update (#382)
+
+### Import
+
+- Opera's bookmarks come in; measure start-up and sleeping tabs (#171, #270) (#387)
+
+### Perf
+
+- The bars' fonts are loaded once per start, not twice (#357) (#421)
+- A start that no longer waits for the bookmarks bar, with a complete first frame (#357) (#397)
+- First cuts in memory, and what each process holds (#374) (#395)
+
+### Other changes
+
+- The icons-only sidebar's edge can be dragged again (#440) (#443)
+- Empty lists and pages: the words alone, no wave (#442)
+- No interface text left in English in the 11 languages (#434) (#437)
+- Ctrl+T while a page loads: the floating field stays empty (#438)
+- Ctrl+Shift+Tab opens the switcher, the command palette is translated (#424) (#430)
+- The bookmarks bar no longer covers the sidebar's New tab (#423) (#429)
+- Address bar: the site tools, shield and icon stay after a text left unvalidated (#417)
+- Installer smoke test: read the icon line as soon as it is logged (#153) (#396)
+
+### Behind the scenes
+
+- ci: Check.ts once per commit, visual bench in 8 shards, blank error pages (#388)
+- docs: The 1.0.5 notes, complete in 12 languages (#445)
+- docs: Tabs left awake, measured and not shipped (#374) (#402)
+- docs: Release notes for 1.0.5 (#392)
+- docs: Features, handoff and release status after 1.0.4; product taste in the design rules (#379)
+- docs: README without the old recordings, headed changelog for 1.0.3 and 1.0.4 (#373)
+- docs: README and project status for 1.0.4 (#364)
+- qa: Blocker-lists kills Hune while it really reads the lists (#407) (#446)
+- qa: Deep sweep of the interface, run by hand at the end of a version (#414)
+- release: Verify after patches, headed notes, site version follows (#380)
+- test: New tab answers every click, at every height, with a real cursor too (#423) (#444)
+- test: Backup-thin gives the same result at any hour (#411) (#433)
+- test: Browsers started by the scripts get pipes, not the null device (#398) (#400)
+
+### Pull requests
+
+- release: 1.0.4 (#361)
+- docs: README and project status for 1.0.4 (#364)
+- docs: README without the old recordings, headed changelog for 1.0.3 and 1.0.4 (#373)
+- docs: state after 1.0.4 and product taste in the design rules (#379)
+- release: verify after patches, headed notes, site version follows (#380)
+- fix: site tools button (suggestions, saved icon) and Translate page icon (#381)
+- fix: document icons and accepted updates after an in-app update (#382)
+- fix: nothing that is off shows at start, and the new tab page's buttons no longer start as if pressed (#383)
+- fix: space menu names, tooltips and separators, memory page plurals (#371, #376) (#384)
+- feat: page translation offered, with a button beside the domain (#385)
+- fix(theme): more room under the bookmarks bar (#386)
+- import: Opera's bookmarks come in; measure start-up and sleeping tabs (#171, #270) (#387)
+- ci: check.ts once per commit, visual bench in 8 shards, blank error pages (#388)
+- fix: a closed tab leaves the list on the next frame (#389)
+- fix(import): sign-in providers stay signed in after an import (#390)
+- docs: release notes for 1.0.5 (#392)
+- fix: nothing moves behind the Ctrl+T launcher (#393)
+- perf: first cuts in memory, and what each process holds (#374) (#395)
+- installer smoke test: read the icon line as soon as it is logged (#153) (#396)
+- perf: a start that no longer waits for the bookmarks bar, with a complete first frame (#357) (#397)
+- test: browsers started by the scripts get pipes, not the null device (#398) (#400)
+- fix: small 1.0.5 bugs (backup counts, import button, globe at night, stuck routes check) (#401)
+- docs: tabs left awake, measured and not shipped (#374) (#402)
+- fix: a link opens alone, Settings lists the spaces, ads named only with a blocker (#406)
+- fix(import): sign-in providers stay signed in after an import from a Chromium browser (#409)
+- feat: Hune's own ad and tracker blocker (#407) (#413)
+- qa: deep sweep of the interface, run by hand at the end of a version (#414)
+- fix: site icons in the address list, readable day and night (#408) (#415)
+- fix: a window starts in Hune's colours, page area and coloured spaces included (#372) (#416)
+- Address bar: the site tools, shield and icon stay after a text left unvalidated (#417)
+- fix: built-in pages in Hune's colours, about:rights opens the licences (#418)
+- Backups of tabs and spaces: old copies thin out, the list is short and in days (#419)
+- perf: the bars' fonts are loaded once per start, not twice (#357) (#421)
+- fix(pages): remove the PDF editor card from about:pdf (#422)
+- fix: the usual sites from the first click, and the new tab links with their icons (#427) (#428)
+- The bookmarks bar no longer covers the sidebar's New tab (#423) (#429)
+- Ctrl+Shift+Tab opens the switcher, the command palette is translated (#424) (#430)
+- fix(memory): closed windows leave nothing behind, the monkey's freeze explained (#425) (#431)
+- test: backup-thin gives the same result at any hour (#433)
+- fix: a secure connection that cannot be made says so and leaves a way back (#432) (#435)
+- No interface text left in English in the 11 languages (#434) (#437)
+- Ctrl+T while a page loads: the floating field stays empty (#438)
+- Empty lists and pages: the words alone, no wave (#442)
+- The icons-only sidebar's edge can be dragged again (#440) (#443)
+- test: New tab answers every click, at every height, with a real cursor too (#423) (#444)
+- docs: the 1.0.5 notes, complete in 12 languages (#445)
+- qa: blocker-lists kills Hune while it really reads the lists (#407) (#446)
+
+</details>
+
 ## 1.0.4 (2026-12-23)
 
 Hune 1.0.4 brings a tidier design, a site tools button, a primary password, more of your old browser when you import, faster waking of sleeping tabs, and many fixes.
