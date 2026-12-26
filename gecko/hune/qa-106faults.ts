@@ -18,7 +18,8 @@ const PREFS = {
 
 async function chrome<T>(m: MarionetteClient, script: string): Promise<T> {
   await m.setContext("chrome");
-  return await m.executeScript(script) as T;
+  // A function, so that a script may await.
+  return await m.executeScript(`return (async () => {${script}})();`) as T;
 }
 
 async function content<T>(m: MarionetteClient, script: string): Promise<T> {
