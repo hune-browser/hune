@@ -18,6 +18,7 @@ import {
   parseArgs,
   realShell,
   release,
+  releaseMessage,
   type Result,
   type Shell,
   Stop,
@@ -506,6 +507,48 @@ Deno.test("release: the tag carries every language of the notes file, the CHANGE
 Deno.test("release: signing refuses a manifest with fewer languages than the build's notes", () => {
   assertEquals(missingNoteLanguages(["en", "fr", "de"], ["en"]), ["fr", "de"]);
   assertEquals(missingNoteLanguages(["en", "fr"], ["en", "fr", "de"]), []);
+});
+
+Deno.test("release: the rehearsal's tag message is the one the tag would carry (#448)", async () => {
+  const root = Deno.makeTempDirSync();
+  try {
+    const file =
+      "Intro.\n\nnote: fixed: A fix (#1)\nnote.fr: fixed: Un correctif (#1)\n";
+    Deno.mkdirSync(path.join(root, "gecko", "docs"), { recursive: true });
+    Deno.writeTextFileSync(
+      path.join(root, "gecko", "docs", "notes-1.0.1.md"),
+      file,
+    );
+    Deno.writeTextFileSync(
+      path.join(root, "CHANGELOG.md"),
+      `# Changelog\n\n${
+        changelogSection("1.0.1", "2026-01-01", "### Fixes", [], file)
+      }`,
+    );
+    git(root, "init", "-q");
+    const run = await new Deno.Command(Deno.execPath(), {
+      args: [
+        "run",
+        "-A",
+        path.fromFileUrl(new URL("./release-cut.ts", import.meta.url)),
+        "tag-message",
+        "1.0.1",
+      ],
+      cwd: root,
+    }).output();
+    assertEquals(run.code, 0, new TextDecoder().decode(run.stderr));
+    const message = releaseMessage(root, "1.0.1", 100, false);
+    assertEquals(
+      new TextDecoder().decode(run.stdout).replaceAll("\r\n", "\n").trimEnd(),
+      message.trimEnd(),
+    );
+    assertEquals(
+      Object.keys(releaseNotesFromTag(message).changes!.lines!).sort(),
+      ["en", "fr"],
+    );
+  } finally {
+    Deno.removeSync(root, { recursive: true });
+  }
 });
 
 /** Commits and pushes gecko/docs/notes-<v>.md, as the release flow asks. */
