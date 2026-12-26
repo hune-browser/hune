@@ -121,9 +121,10 @@ async function checkCutTexts(
     if (page === "history") await open(m, "about:history");
     const lines = await content<number>(
       m,
-      `return new Set([...document.querySelectorAll(".hp-head :is(h1, .field, button, .select)")]
+      `const y = [...document.querySelectorAll(".hp-head :is(h1, .field, button, .select)")]
          .map((e) => e.getBoundingClientRect()).filter((b) => b.width)
-         .map((b) => Math.round((b.top + b.bottom) / 40))).size;`,
+         .map((b) => (b.top + b.bottom) / 2);
+       return Math.max(...y) - Math.min(...y) < 24 ? 1 : 2;`,
     );
     note(
       `${lang} ${page} header 800x600`,
