@@ -21,6 +21,39 @@ export const ADDED: Record<
   string,
   Record<string, Record<string, string>>
 > = {
+  // Arabic (#441): the tab menu messages its pack lacks and Windows can use.
+  // Not reviewed by an Arabic speaker.
+  "ar": {
+    "browser/tabContextMenu.ftl": {
+      "tab-context-add-tab-to-group-new-group": label("مجموعة جديدة"),
+      "tab-context-add-tab-to-group-closed-groups": label("المجموعات المغلقة"),
+      "tab-context-open-in-container": label("افتح في حاوٍ"),
+      "tab-context-move-tabs3": label(
+        `
+        { $tabCount ->
+            [1] انقل إلى
+            [two] انقل اللسانين إلى
+            [few] انقل { $tabCount } ألسنة إلى
+            [many] انقل { $tabCount } لسانًا إلى
+           *[other] انقل { $tabCount } لسان إلى
+        }`,
+      ),
+    },
+    "browser/tabbrowser.ftl": {
+      "tab-context-add-tab-to-group": label(
+        `
+        { $tabCount ->
+            [1] أضف إلى مجموعة
+            [two] أضف اللسانين إلى مجموعة
+            [few] أضف { $tabCount } ألسنة إلى مجموعة
+            [many] أضف { $tabCount } لسانًا إلى مجموعة
+           *[other] أضف { $tabCount } لسان إلى مجموعة
+        }`,
+      ),
+      "tab-context-add-split-view-to-group": label("أضف الألسنة إلى مجموعة"),
+      "tab-context-separate-split-view-alt": label("افصل الألسنة"),
+    },
+  },
   "hi-IN": {
     "browser/tabContextMenu.ftl": {
       "tab-context-new-tab-open": label("दाईं ओर नया टैब"),

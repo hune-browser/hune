@@ -72,6 +72,25 @@ export async function checkFeatures(
       fail("trimmed Floorp actors still on a web page", actors, "cosmetic");
     }
 
+    // An unregistered name is "not found"; a registered one that does not
+    // match this page throws another error.
+    const registered = await run(
+      `const wg = gBrowser.selectedBrowser.browsingContext.currentWindowGlobal;
+       return arguments[0].filter((n) => {
+         try { wg.getActor(n); return true; }
+         catch (e) { return e.name !== "NotFoundError"; }
+       });`,
+      [["NRWorkspaces", "NRPluginStore"]],
+    );
+    d.registeredActors = registered;
+    if (JSON.stringify(registered) !== '["NRWorkspaces"]') {
+      fail(
+        "Floorp's plugin store actor is still registered",
+        registered,
+        "cosmetic",
+      );
+    }
+
     const spaces = await run(
       `return { id: window.workspacesFuncs?.getSelectedWorkspaceID?.() ?? null,
         switcher: !!document.getElementById("hune-spaces") };`,

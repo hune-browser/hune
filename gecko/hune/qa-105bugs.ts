@@ -566,6 +566,32 @@ export async function checkLanguageShots(
           ));
         }
       }
+      if (lang !== "it") {
+        // Lines the default menu does not show (another setting, a split
+        // view, a folder): asked from the engine's own messages.
+        const rare = await chrome<string[]>(
+          m,
+          `const l10n = new Localization(["browser/tabContextMenu.ftl", "browser/tabbrowser.ftl"], true);
+           const ids = ["tab-context-move-tabs3", "tab-context-open-in-container",
+             "tab-context-add-tab-to-group", "tab-context-add-tab-to-group-new-group",
+             "tab-context-add-tab-to-group-closed-groups",
+             "tab-context-add-split-view-to-group", "tab-context-separate-split-view-alt"];
+           return l10n.formatMessagesSync(ids.map((id) => ({ id, args: { tabCount: 3 } })))
+             .map((msg, i) => msg?.attributes?.find((a) => a.name === "label")?.value ?? ids[i]);`,
+        );
+        d[`${lang} rare menu lines`] = rare;
+        const own = lang === "hi" ? /[\u0900-\u097F]/ : /[\u0600-\u06FF]/;
+        const english = rare.filter((l) => !own.test(l));
+        if (english.length) {
+          f.push(finding(
+            "language-shots",
+            `${lang}: tab menu messages in English`,
+            JSON.stringify(english),
+            "visible bug",
+            "i18n",
+          ));
+        }
+      }
       await chrome(
         m,
         `document.getElementById("tabContextMenu").hidePopup();
