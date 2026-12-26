@@ -221,6 +221,23 @@ export function textsFor(locale: string): Record<string, string> {
   };
 }
 
+/**
+ * Appends the given messages (hune/fluent-added.ts) that the file does not
+ * have; one it has keeps its own wording.
+ */
+export function addMessages(
+  src: string,
+  texts: Record<string, string>,
+): { text: string; count: number } {
+  const has = new Set(new FluentParser().parse(src).body.map(entryId));
+  const add = Object.entries(texts).filter(([id]) => !has.has(id));
+  const text = add.map(([id, value]) => `${id} =${value}\n`).join("");
+  return {
+    text: add.length ? `${src.replace(/\n*$/, "\n")}${text}` : src,
+    count: add.length,
+  };
+}
+
 function entryId(entry: Entry): string | undefined {
   return entry.type === "Message" ? entry.id.name : undefined;
 }
