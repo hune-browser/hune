@@ -18,7 +18,8 @@
 //                   shows and leaves (a button of Firefox's or Floorp's
 //                   bar), and nothing eases from another colour: the round
 //                   buttons of the new tab page started white by night, as
-//                   if pressed (#372). The frame and the page area are
+//                   if pressed (#372). The panel on the right, turned on
+//                   then off, is not painted (#372). The frame and the page area are
 //                   filled with Hune's colours alone, from the first frame:
 //                   day, night, another choice than Windows', a private
 //                   window, a coloured space, a choice changed since (#372).
@@ -191,6 +192,12 @@ export function leavers(frames: Frame[]): string[] {
     }
   }
   return [...seen].map(([part, [from, to]]) => `${part} ${from}-${to} ms`);
+}
+
+/** The parts of the panel on the right seen in any visible frame (#372). */
+export function panelParts(frames: Frame[]): string[] {
+  const names = shown(frames).flatMap((fr) => fr.parts ?? []);
+  return [...new Set(names.filter((n) => n.startsWith("panel-sidebar")))];
 }
 
 /** New tab pages that were painted in another theme or colour, then turned (#372). */
@@ -559,6 +566,48 @@ export async function checkStartupFrames(
         "the bookmarks bar shown on the new tab only flashes over a restored page",
         shifts.slice(0, 8).map(line),
         `${THEME}/early.ts`,
+      );
+    }
+  }
+
+  // #372: the panel on the right turned on, set to lie over the page, then
+  // turned off: relaunched, none of it is painted.
+  {
+    let was = false;
+    const got = await relaunch(bin, {}, async (m) => {
+      await run(
+        m,
+        `Services.prefs.setBoolPref("hune.panelSidebar.enabled", true); return true;`,
+      );
+      await sleep(1500);
+      was = await run<boolean>(
+        m,
+        `const key = "hune.panelSidebar.config";
+         const config = JSON.parse(Services.prefs.getStringPref(key));
+         Services.prefs.setStringPref(key, JSON.stringify({ ...config, overlay: true }));
+         return !!document.getElementById("panel-sidebar-select-box");`,
+      );
+      await sleep(1000);
+      await run(
+        m,
+        `Services.prefs.setBoolPref("hune.panelSidebar.enabled", false); return true;`,
+      );
+    });
+    await quit(got.s);
+    report("panel off", got);
+    if (!was) {
+      bad(
+        "panel off: the panel was not there before it was turned off",
+        was,
+        "browser-features/chrome/common/panel-sidebar",
+      );
+    }
+    const painted = panelParts(got.frames);
+    if (painted.length) {
+      bad(
+        "panel off: the panel on the right is painted although it is off",
+        painted,
+        "browser-features/chrome/common/panel-sidebar",
       );
     }
   }
