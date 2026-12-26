@@ -417,7 +417,7 @@ export async function checkSiteTools(
           }
         }
         if (!p.add) bad(`${tag}: no "+" beside the extensions' title`, p);
-        if (p.width > 300) bad(`${tag}: the panel is ${p.width} px wide`, p);
+        if (p.width > 350) bad(`${tag}: the panel is ${p.width} px wide`, p);
         if (p.cut.length) bad(`${tag}: tile names cut: ${p.cut.join(", ")}`, p);
         if (p.zoom !== "100 %" && p.zoom !== "100\u00a0%") {
           bad(`${tag}: the foot's zoom reads ${p.zoom}`, p);

@@ -154,7 +154,9 @@ async function checkCutTexts(
          const sum = p.querySelector(".hune-tools-sum");
          const range = document.createRange();
          range.selectNodeContents(sum);
-         return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+         // By height: Arabic letters and digits do not share a top.
+         return Math.round(range.getBoundingClientRect().height /
+           parseFloat(getComputedStyle(sum).lineHeight));
        })(),
        extensions: [...head.childNodes]
          .filter((n) => !n.hidden).map((n) => n.textContent).join(""),

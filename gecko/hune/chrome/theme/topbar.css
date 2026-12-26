@@ -1005,7 +1005,7 @@
   display: none !important;
 }
 
-/* The panel: 320 px (232 with the address in the sidebar), Hune's panel
+/* The panel: 340 px (232 with the address in the sidebar), Hune's panel
    surface, one ring, radius 16 (menus.css sets them on every panel). */
 #hune-site-tools-panel {
   --panel-padding: 0;
