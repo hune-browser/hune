@@ -117,18 +117,21 @@ async function checkCutTexts(
     !covered.length,
     "the page's title is under its tools",
   );
-  const lines = await content<number>(
-    m,
-    `return new Set([...document.querySelectorAll(".hp-head :is(h1, .field, button, .select)")]
-       .map((e) => e.getBoundingClientRect()).filter((b) => b.width)
-       .map((b) => Math.round((b.top + b.bottom) / 40))).size;`,
-  );
-  note(
-    `${lang} header 800x600`,
-    lines,
-    lines === 1,
-    "the tools take two lines",
-  );
+  for (const page of ["bookmarks", "history"]) {
+    if (page === "history") await open(m, "about:history");
+    const lines = await content<number>(
+      m,
+      `return new Set([...document.querySelectorAll(".hp-head :is(h1, .field, button, .select)")]
+         .map((e) => e.getBoundingClientRect()).filter((b) => b.width)
+         .map((b) => Math.round((b.top + b.bottom) / 40))).size;`,
+    );
+    note(
+      `${lang} ${page} header 800x600`,
+      lines,
+      lines === 1,
+      "the tools take two lines",
+    );
+  }
   await chrome(m, `window.resizeTo(1440, 900); return true;`);
   // A site: the panel has no summary on another kind of page.
   await open(m, site);
