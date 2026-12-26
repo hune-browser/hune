@@ -1592,9 +1592,9 @@ function arcProfileOf(value) {
  * The row the "Spaces and pinned tabs" row replaces, per browser: the same
  * tabs would otherwise come in twice. Arc's bookmarks are its sidebar
  * (Firefox's Arc migrator turns the spaces and Favorites into bookmark
- * folders); Zen's open tabs are the tabs of its spaces.
+ * folders); the open tabs of Zen and Vivaldi are the tabs of their spaces.
  */
-export const SPACES_REPLACE = { arc: "bookmarks", zen: "tabs" };
+export const SPACES_REPLACE = { arc: "bookmarks", zen: "tabs", vivaldi: "tabs" };
 
 /** The kind skipped because the spaces bring it, "" when none. */
 export function skippedForSpaces(sourceKey, kinds) {
@@ -1917,7 +1917,7 @@ export const IMPORT_CAPABILITIES = {
   "chromium-edge-beta": { ...CHROMIUM, notes: [...CHROMIUM_NOTES, "edgeWorkspaces"] },
   "chromium-360se": CHROMIUM,
   brave: CHROMIUM,
-  vivaldi: { ...CHROMIUM, notes: [...CHROMIUM_NOTES, "vivaldiWorkspaces"] },
+  vivaldi: CHROMIUM,
   opera: { ...CHROMIUM, notes: [...CHROMIUM_NOTES, "operaWorkspaces"] },
   "opera-gx": { ...CHROMIUM, notes: [...CHROMIUM_NOTES, "operaWorkspaces"] },
   safari: { cannot: CHROMIUM_CANNOT, notes: ["visits"] },
@@ -2064,8 +2064,21 @@ const CMD = {
   setTabGroup: 25,
   setTabGroupMetadata2: 27,
 };
-/** The commands read; the others are skipped without being kept. */
-const CMD_USED = new Set(Object.values(CMD));
+/** Vivaldi's own data on a tab or a window, JSON; no id of Chromium's. */
+const VIVALDI_TAB = 1021;
+const VIVALDI_WINDOW = 1022;
+/** The commands read, by their id in the file; the others are skipped without being kept. */
+const CMD_USED = new Map(Object.values(CMD).map((id) => [id, id]));
+/**
+ * Vivaldi put its own data at 21 and 22 and moved Chromium's later commands
+ * up by two (its published session_service_commands.cc: "must not change or
+ * we must migrate data").
+ */
+const VIVALDI_USED = new Map([
+  ...Object.values(CMD).map((id) => [id < 21 ? id : id + 2, id]),
+  [21, VIVALDI_TAB],
+  [22, VIVALDI_WINDOW],
+]);
 /** SessionWindow::TYPE_NORMAL; pop-ups, apps and devtools are left out. */
 const WINDOW_NORMAL = 0;
 const SESSION_FILE = /^Session_(\d{1,24})$/;
@@ -2093,8 +2106,9 @@ export function newestSessionFiles(entries) {
  * such a file either), "encrypted", or "unreadable" (not a session file, a
  * version not read, more than SNSS_MAX_COMMANDS commands). A file cut short
  * keeps the commands read before the cut, as Chromium does; nothing throws.
+ * `vivaldi`: the file is Vivaldi's, whose command ids differ.
  */
-export function readSnss(bytes) {
+export function readSnss(bytes, vivaldi = false) {
   const none = (status) => ({ status, commands: [] });
   // The bytes come from the page's IOUtils.read: another realm than this
   // module's, where `instanceof Uint8Array` would be false.
@@ -2105,6 +2119,7 @@ export function readSnss(bytes) {
   const version = view.getInt32(4, true);
   if (version === SNSS_ENCRYPTED) return none("encrypted");
   if (version !== SNSS_VERSION) return none("unreadable");
+  const used = vivaldi ? VIVALDI_USED : CMD_USED;
   const commands = [];
   let marker = false;
   let at = 8;
@@ -2115,9 +2130,9 @@ export function readSnss(bytes) {
     if (size < 1 || at + 2 + size > bytes.length) break;
     const id = bytes[at + 2];
     if (id === SNSS_MARKER) marker = true;
-    else if (CMD_USED.has(id)) {
+    else if (used.has(id)) {
       if (commands.length >= SNSS_MAX_COMMANDS) return none("unreadable");
-      commands.push({ id, body: bytes.subarray(at + 3, at + 2 + size) });
+      commands.push({ id: used.get(id), body: bytes.subarray(at + 3, at + 2 + size) });
     }
     at += 2 + size;
   }
@@ -2205,13 +2220,16 @@ function pruneNavigations(t, index, count) {
  * ftp, file). Each tab: { url, title, pinned, folder }. `folder` is the name
  * of its tab group ("" for none or a group without a name); a tab in a group
  * is not pinned (Hune's folders are tab groups, which pinned tabs cannot
- * join). A command that cannot be read is skipped.
+ * join). A command that cannot be read is skipped. Vivaldi's tabs also have
+ * `workspace`, the id of theirs (null for none); their folder is their tab
+ * stack, and its web panels, kept as tabs, are left out.
  */
 export function snssTabs(commands, max) {
   const windows = new Map();
   const closedWindows = new Set();
   const tabs = new Map();
   const groups = new Map();
+  const stacks = new Map();
   const tab = (id) => {
     if (!tabs.has(id)) {
       tabs.set(id, { id, order: tabs.size, window: null, index: 0, pinned: false, group: "", current: 0, navs: new Map() });
@@ -2302,6 +2320,19 @@ export function snssTabs(commands, max) {
           groups.set(key, p.string16().trim().slice(0, 80));
           break;
         }
+        case VIVALDI_TAB: {
+          const p = pickleReader(body);
+          tab(p.int()).vivaldi = JSON.parse(p.string() || "{}");
+          break;
+        }
+        // Where Vivaldi kept the names of its stacks before it gave them to the tabs.
+        case VIVALDI_WINDOW: {
+          const p = pickleReader(body);
+          p.int();
+          const { groupTitles } = JSON.parse(p.string() || "{}");
+          for (const [id, name] of Object.entries(groupTitles ?? {})) stacks.set(id, name);
+          break;
+        }
       }
     } catch (_) { /* a command that cannot be read is skipped */ }
   }
@@ -2310,10 +2341,14 @@ export function snssTabs(commands, max) {
     .sort((a, b) => a.id - b.id);
   const byWindow = new Map();
   for (const t of tabs.values()) {
-    if (!t.navs.size) continue;
+    if (!t.navs.size || t.vivaldi?.panelId) continue;
     if (!byWindow.has(t.window)) byWindow.set(t.window, []);
     byWindow.get(t.window).push(t);
   }
+  const stackName = (v) => {
+    const name = v?.group ? v.fixedGroupTitle || stacks.get(v.group) : "";
+    return typeof name === "string" ? name.trim().slice(0, 80) : "";
+  };
   const out = [];
   for (const w of open) {
     const list = (byWindow.get(w.id) ?? []).sort((a, b) => a.index - b.index || a.order - b.order);
@@ -2322,8 +2357,9 @@ export function snssTabs(commands, max) {
       const at = indexes.find((i) => i >= t.current) ?? indexes[indexes.length - 1];
       const { url, title } = t.navs.get(at);
       if (!/^(https?|ftp|file):/i.test(url)) continue;
-      const folder = t.group ? groups.get(t.group) ?? "" : "";
-      out.push({ url, title: title || url, pinned: !folder && t.pinned, folder });
+      const folder = (t.group && groups.get(t.group)) || stackName(t.vivaldi);
+      const found = { url, title: title || url, pinned: !folder && t.pinned, folder };
+      out.push(t.vivaldi ? { ...found, workspace: t.vivaldi.workspaceId ?? null } : found);
       if (out.length >= max) return out;
     }
   }
@@ -2339,18 +2375,53 @@ export function snssTabs(commands, max) {
  * read from the disk stops there ("unreadable"). Only a file Chromium would
  * pass over too (no marker, not a session file) gives way to an older one.
  * { status, tabs }: "ok" (tabs may be empty: no web page was open),
- * "encrypted", "unreadable" or "none" (no file).
+ * "encrypted", "unreadable" or "none" (no file). `vivaldi`: see readSnss.
  */
-export function chromiumSessionTabs(files, max) {
+export function chromiumSessionTabs(files, max, vivaldi = false) {
   const list = Array.isArray(files) ? files : [];
   for (const f of list.slice(0, SNSS_MAX_FILES)) {
     if (f?.encrypted) return { status: "encrypted", tabs: [] };
     if (f?.bytes == null) return { status: "unreadable", tabs: [] };
-    const { status, commands } = readSnss(f?.bytes);
+    const { status, commands } = readSnss(f?.bytes, vivaldi);
     if (status === "encrypted") return { status, tabs: [] };
     if (status === "ok") return { status, tabs: snssTabs(commands, max) };
   }
   return { status: list.length ? "unreadable" : "none", tabs: [] };
+}
+
+/**
+ * Vivaldi's workspaces, in its order, from its Preferences file
+ * (`vivaldi.workspaces.list`: id, name): [{ id, name }], those with a name.
+ */
+export function vivaldiWorkspaces(preferences) {
+  const list = preferences?.vivaldi?.workspaces?.list;
+  return (Array.isArray(list) ? list : [])
+    .map((w) => ({ id: w?.id, name: typeof w?.name === "string" ? w.name.trim().slice(0, 40) : "" }))
+    .filter((w) => w.id != null && w.name);
+}
+
+/**
+ * Vivaldi's workspaces and its open tabs (chromiumSessionTabs), for the
+ * "Spaces and pinned tabs" row: { spaces: [{ name }], tabs: [{ url, title,
+ * space, pinned, folder }] }. A tab in no workspace has no space: it opens
+ * in the current one. Hune holds six spaces, its own counted: the tabs of a
+ * workspace with no place go into a folder named after it, in the current
+ * space (here past six, in HuneFirstRun.tabsForRoom for the rest). A page
+ * open twice at the same place comes in once (HuneFirstRun.waitingSpaceTabs).
+ */
+export function vivaldiSpaces(workspaces, tabs) {
+  const names = [...new Set(workspaces.map((w) => w.name))];
+  const kept = names.slice(0, ARC_MAX_SPACES);
+  const nameOf = new Map(workspaces.map((w) => [w.id, w.name]));
+  return {
+    spaces: kept.map((name) => ({ name })),
+    tabs: tabs.map(({ url, title, pinned, folder, workspace }) => {
+      const space = nameOf.get(workspace) ?? "";
+      return !space || kept.includes(space)
+        ? { url, title, space, pinned, folder }
+        : { url, title, space: "", pinned: false, folder: space };
+    }),
+  };
 }
 
 /**

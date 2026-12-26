@@ -4,11 +4,28 @@
 // (hune-modules/HuneSigninNotes.sys.mjs), with no window open.
 
 import { assertEquals } from "@std/assert";
+import { storageLeft } from "./chrome/modules/HuneClearedStorage.sys.mjs";
 import {
   HuneSigninNotes,
   IGNORED_PREF,
   NOTES_PREF,
 } from "./chrome/modules/HuneSigninNotes.sys.mjs";
+
+Deno.test("cleared sites leave what a sleeping tab keeps for them, the others stay (#174)", () => {
+  const kept = {
+    "https://a.example:8080": { token: "1" },
+    "https://www.a.example^userContextId=2": { token: "2" },
+    "https://b.example": { token: "3" },
+  };
+  const only = (site: string) => (h: string) =>
+    h === site || h.endsWith(`.${site}`);
+  assertEquals(storageLeft(kept, only("a.example")), {
+    "https://b.example": { token: "3" },
+  });
+  assertEquals(storageLeft(kept, () => true), null);
+  assertEquals(storageLeft(kept, only("c.example")) === kept, true);
+  assertEquals(storageLeft(undefined, () => true), undefined);
+});
 
 const NOTES = [
   { site: "a.example", space: "work", at: 1000 },
@@ -120,4 +137,32 @@ Deno.test("sign-in notes: the browser a form was sent from is known while the fo
     ["PasswordManager:findLogins", null],
     [sent.name, null],
   ]);
+});
+
+Deno.test("the file of an archived space holds no sessionStorage (#174)", async () => {
+  // Not a plain import: this file's type check does not know Gecko's globals.
+  const { toWorkspaceSnapshotTab } = await import(
+    new URL(
+      "../browser-features/chrome/common/workspaces/utils/workspace-snapshot.ts",
+      import.meta.url,
+    ).href
+  );
+  const state = {
+    entries: [{ url: "https://a.example/", title: "A" }],
+    index: 1,
+    storage: { "https://a.example": { token: "secret" } },
+  };
+  const tab = {
+    getAttribute: () => null,
+    hasAttribute: (name: string) => name === "pending",
+  };
+  const got = toWorkspaceSnapshotTab(
+    tab,
+    state,
+    { isWorkspaceID: () => true },
+    false,
+  );
+  assertEquals(got.url, "https://a.example/");
+  assertEquals(JSON.stringify(got).includes("secret"), false);
+  assertEquals("storage" in state, true);
 });

@@ -198,7 +198,8 @@ jobs:
         run: |
           if [ "$DRY_RUN" = "true" ]; then
             version="$(jq -r .version hune/version.json)"
-            : > "$RUNNER_TEMP/tag-message.txt"
+            # No tag: the message deno task release would put on it.
+            deno run -A hune/release-cut.ts tag-message "$version" > "$RUNNER_TEMP/tag-message.txt"
           else
             version="${TAG#v}"
             # The tag's message (an annotated tag) may hold "rollout: <0-100>"

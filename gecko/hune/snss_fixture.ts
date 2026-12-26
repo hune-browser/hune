@@ -77,9 +77,18 @@ function struct(size: number, fill: (v: DataView) => void): Uint8Array {
 
 export class Snss {
   #commands: Uint8Array[] = [];
-  constructor(readonly version = 3) {}
+  /**
+   * `vivaldi`: the command ids of Vivaldi's published source
+   * (session_service_commands.cc): its own data at 21 and 22, Chromium's
+   * from 21 on two higher.
+   */
+  constructor(readonly version = 3, readonly vivaldi = false) {}
 
   command(id: number, body: Uint8Array) {
+    const late = id >= 21 && id !== CMD.marker;
+    return this.raw(this.vivaldi && late ? id + 2 : id, body);
+  }
+  raw(id: number, body: Uint8Array) {
     const c = new Uint8Array(3 + body.length);
     new DataView(c.buffer).setUint16(0, 1 + body.length, true);
     c[2] = id;
@@ -183,6 +192,19 @@ export class Snss {
         .bool(collapsed).bool(false).bytes(),
     );
   }
+  /** Vivaldi's data on a tab: its workspace, its stack, a web panel. */
+  vivaldiTab(tab: number, data: unknown) {
+    return this.raw(
+      21,
+      new Pickle().int(tab).string(JSON.stringify(data)).bytes(),
+    );
+  }
+  vivaldiWindow(window: number, data: unknown) {
+    return this.raw(
+      22,
+      new Pickle().int(window).string(JSON.stringify(data)).bytes(),
+    );
+  }
   marker() {
     return this.command(CMD.marker, new Uint8Array());
   }
@@ -244,6 +266,72 @@ export function chromiumSession(host = "qa-chromium.example"): Uint8Array {
     .tab(4, 41, 0, u("popup"), "Pop-up")
     .marker()
     .bytes();
+}
+
+/** Vivaldi's Preferences for vivaldiSession: `ids` workspaces, in order. */
+export function vivaldiPreferences(names = ["QA Desk", "QA Home"]) {
+  return {
+    vivaldi: {
+      workspaces: {
+        list: names.map((name, i) => ({ id: 1700000000001 + i, name })),
+      },
+    },
+  };
+}
+
+/**
+ * A Vivaldi session with the workspaces of vivaldiPreferences: a tab in
+ * none, a pinned tab and a named stack in the first, two tabs of a stack
+ * without a name in the second, a stack named the old way (on the window),
+ * and a web panel.
+ */
+export function vivaldiSession(host = "qa-chromium.example"): Uint8Array {
+  const u = (path: string) => `https://${path}.${host}/`;
+  const [desk, home] = [1700000000001, 1700000000002];
+  const stack = { group: "s1", fixedGroupTitle: "QA Stack" };
+  return new Snss(3, true)
+    .windowType(1)
+    .vivaldiWindow(1, { groupTitles: { s3: "QA Old" } })
+    .tab(1, 11, 0, u("loose"), "Loose").vivaldiTab(11, {})
+    .tab(1, 12, 1, u("pinned"), "Pinned").pinned(12)
+    .vivaldiTab(12, { workspaceId: desk })
+    .tab(1, 13, 2, u("stack-a"), "Stack A")
+    .vivaldiTab(13, { workspaceId: desk, ...stack })
+    .tab(1, 14, 3, u("stack-b"), "Stack B")
+    .vivaldiTab(14, { workspaceId: desk, ...stack })
+    // Moved to another workspace: the last data counts.
+    .tab(1, 15, 4, u("moved"), "Moved").vivaldiTab(15, { workspaceId: desk })
+    .vivaldiTab(15, { workspaceId: home, group: "s2" })
+    .tab(1, 16, 5, u("unnamed"), "Unnamed")
+    .vivaldiTab(16, { workspaceId: home, group: "s2" })
+    .tab(1, 17, 6, u("old-stack"), "Old stack")
+    .vivaldiTab(17, { workspaceId: home, group: "s3" })
+    .tab(1, 18, 7, u("panel"), "Panel")
+    .vivaldiTab(18, { panelId: "WEBPANEL_1" })
+    // Chromium's own late commands, at Vivaldi's ids.
+    .nav(12, 1, u("cut"), "Cut").selected(12, 1).pruned(12, 1, 1)
+    .marker()
+    .bytes();
+}
+
+/** What the "Spaces and pinned tabs" row brings from vivaldiSession, in order. */
+export function vivaldiSpacesTabs(host = "qa-chromium.example") {
+  const tab = (path: string, title: string, space: string, folder = "") => ({
+    url: `https://${path}.${host}/`,
+    title,
+    space,
+    pinned: path === "pinned",
+    folder,
+  });
+  return [
+    tab("loose", "Loose", ""),
+    tab("pinned", "Pinned", "QA Desk"),
+    tab("stack-a", "Stack A", "QA Desk", "QA Stack"),
+    tab("stack-b", "Stack B", "QA Desk", "QA Stack"),
+    tab("moved", "Moved", "QA Home"),
+    tab("unnamed", "Unnamed", "QA Home"),
+    tab("old-stack", "Old stack", "QA Home", "QA Old"),
+  ];
 }
 
 /** CA-01's expected tabs, in order. */

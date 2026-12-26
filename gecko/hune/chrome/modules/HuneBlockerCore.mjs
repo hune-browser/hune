@@ -30,6 +30,23 @@ export const LISTS = [
 ];
 
 /**
+ * Hune's own rules, after the lists': the tools that ask for consent are let
+ * through. Many sites load theirs through Google's tag manager, and wait for
+ * its answer: without it no banner comes, and part of the page may never
+ * start. The lists' authors block it with a stand-in script, which Gecko's
+ * classifier cannot give. What the tag manager then asks for (Google
+ * Analytics, ads) stays blocked by its own rules. Why each one is here:
+ * docs/blocker.md.
+ */
+export const OWN = [
+  "@@||googletagmanager.com/gtm.js$script",
+  "@@||collector.appconsent.io/hello",
+  "@@||trustcommander.net/iab-tcfapi/tcfapi.js$script",
+  "@@||cdn.tagcommander.com/cmp-api/cmp.js$script",
+  "@@||cdn.privacy-mgmt.com^$script,xhr,subdocument",
+];
+
+/**
  * A page as many are, made up: a rule for every site that hides a part of it
  * would hide what people read (HuneBlocker.sys.mjs, hidesOrdinary).
  */
@@ -631,7 +648,7 @@ export function compile(texts) {
   hostShards.forEach((s, i) => tables.push(["h" + i, JSON.stringify(s)]));
   tokenShards.forEach((s, i) => tables.push(["t" + i, JSON.stringify(s)]));
   return {
-    network: [...new Set(network)].join("\n") + "\n",
+    network: [...new Set([...network, ...OWN])].join("\n") + "\n",
     tables,
     everywhere,
     counts: {

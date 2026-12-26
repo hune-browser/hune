@@ -49,7 +49,7 @@ const HOSTS = [
   "strict.example",
 ];
 
-const LIST = (extra = "") =>
+export const LIST = (extra = "") =>
   `[Adblock Plus 2.0]
 ! Title: made up for hune/qa-blocker.ts
 ${"! ............................................\n".repeat(8)}||ads.example^
@@ -180,7 +180,7 @@ setTimeout(() => {
   };
 }
 
-const prefsFor = (port: number) => ({
+export const prefsFor = (port: number) => ({
   "hune.onboarding.done": true,
   "hune.onboarding.shown": true,
   "hune.blocker.enabled": true,
@@ -208,7 +208,7 @@ async function chrome<T>(
 const stateOf = (s: Session) => chrome<string>(s, `return ${BLOCKER}.state();`);
 const buildOf = (s: Session) =>
   chrome<number>(s, `return Services.prefs.getIntPref("hune.blocker.build");`);
-const settled = (s: Session, want = "on") =>
+export const settled = (s: Session, want = "on") =>
   poll(() => stateOf(s), (v) => v === want, 40);
 
 const IDS = [
@@ -374,7 +374,7 @@ async function panelRow(s: Session, name: string, real: boolean) {
   return seen.row;
 }
 
-const ALLOW = (method: string) =>
+export const ALLOW = (method: string) =>
   `ChromeUtils.importESModule("moz-src:///toolkit/components/antitracking/ContentBlockingAllowList.sys.mjs").ContentBlockingAllowList.${method}(gBrowser.selectedBrowser);`;
 
 export const checkBlocker: Check = async (bin, d, f) => {

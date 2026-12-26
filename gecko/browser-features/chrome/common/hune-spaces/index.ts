@@ -30,6 +30,7 @@ import {
 } from "../workspaces/data/data.ts";
 import { enabled } from "../workspaces/data/config.ts";
 import { WORKSPACE_TAB_ATTRIBUTION_ID } from "../workspaces/utils/workspaces-static-names.ts";
+import { isMac } from "../hune-theme/accel.ts";
 import { tr, trCount } from "../hune-theme/locale.ts";
 import { spaceShortcut } from "../hune-theme/controller.ts";
 import { isIconsOnly as iconsOnlyIn } from "../hune-theme/layout.ts";
@@ -611,7 +612,7 @@ export default class HuneSpaces extends NoraComponentBase {
       void editCurrent("name");
     };
     globalThis.addEventListener(EDIT_EVENT, onEditRequest);
-    const mac = Services.appinfo.OS === "Darwin";
+    const mac = isMac();
     const menu = spaceMenu(
       (focus) => void editCurrent(focus),
       deleteCurrent,

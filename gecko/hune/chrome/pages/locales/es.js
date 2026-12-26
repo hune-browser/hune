@@ -1161,7 +1161,6 @@ globalThis.HuneLocales.es = {
   "Tab groups without a name open as ordinary tabs.": "Los grupos de pestañas sin nombre se abren como pestañas normales.",
   "Containers are not kept: their tabs open as ordinary tabs.": "Los contenedores no se conservan: sus pestañas se abren como pestañas normales.",
   "Workspaces and collections are not kept.": "Los espacios de trabajo y las colecciones no se conservan.",
-  "Workspaces and tab stacks are not kept.": "Los espacios de trabajo y las pilas de pestañas no se conservan.",
   "Workspaces are not kept.": "Los espacios de trabajo no se conservan.",
   "Nothing to import: no web page was open.": "Nada que importar: no había ninguna página web abierta.",
   "The browser encrypts its open tabs: they cannot be read.": "El navegador cifra sus pestañas abiertas: no se pueden leer.",
