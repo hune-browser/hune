@@ -492,11 +492,6 @@ Deno.test("a window waits for a font on its way, not for the set's own status (#
   assertEquals(fontsSettled(set("loaded", "loaded", "unloaded")), true);
   assertEquals(fontsSettled(set("loaded", "error")), true);
   assertEquals(fontsSettled(set("loaded", "loading")), false);
-  // A face of the bars asked too early to be found: not there yet (#372).
-  const own = { family: "JetBrains Mono", weight: "500" };
-  assertEquals(fontsSettled([{ ...own, status: "unloaded" }]), false);
-  assertEquals(fontsSettled([{ ...own, status: "loaded" }]), true);
-  assertEquals(fontsSettled([{ ...own, status: "error" }]), true);
   const topbar = Deno.readTextFileSync(
     new URL(
       "../browser-features/chrome/common/hune-theme/topbar.ts",

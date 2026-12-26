@@ -127,22 +127,11 @@ function px(win: Window, el: Element, prop: string): number {
 }
 
 /**
- * No font is on its way, and the bars' own have come. Face by face: the set's
- * own status also says "loading" for a face already in Gecko's cache, with
- * every text drawn (#357). A face of the bars still "unloaded" was asked
- * before the sheet that names it was in: the window showed without its texts
- * (#372).
+ * No font is on its way. Face by face: the set's own status also says
+ * "loading" for a face already in Gecko's cache, with every text drawn (#357).
  */
-export function fontsSettled(
-  fonts: Iterable<{ status: string; family?: string; weight?: string }>,
-): boolean {
-  return Array.from(fonts).every((face) =>
-    face.status !== "loading" &&
-    (face.status !== "unloaded" ||
-      !FIRST_FONTS.some(([family, , weight]) =>
-        face.family === family && face.weight === weight
-      ))
-  );
+export function fontsSettled(fonts: Iterable<{ status: string }>): boolean {
+  return Array.from(fonts).every((face) => face.status !== "loading");
 }
 
 /**
@@ -607,7 +596,7 @@ export function alignTopBar(doc: Document): () => void {
     // The first window's fonts are fetched early (early.ts); the next window
     // can still wait a few frames for its own (#357).
     const fonts = doc.fonts as unknown as
-      & Parameters<typeof fontsSettled>[0]
+      & Iterable<{ status: string }>
       & Parameters<typeof askFirstFonts>[0];
     askFirstFonts(fonts);
     if (key === lastKey && marksSettled() && fontsSettled(fonts)) markReady();
