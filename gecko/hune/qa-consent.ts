@@ -77,7 +77,7 @@ function serve() {
       const tool = TOOLS[u.pathname.slice(1)];
       if (tool) {
         return html(`<html><title>tool</title>
-<style>body { margin: 0; overflow: hidden } .tc-modal-open, .ketch-pinned { position: fixed; width: 100% }</style>
+<style>html { overflow-x: hidden } body { margin: 0; overflow: hidden } .tc-modal-open, .ketch-pinned { position: fixed; width: 100% }</style>
 <body class="${tool.lock}"><header style="position:sticky;top:0;height:40px">Dune</header>
 <p style="height:5000px">x</p>${tool.banner}`);
       }
@@ -114,6 +114,7 @@ const LOOK = `const b = getComputedStyle(document.body);
 const HEADER = `return new Promise((done) => setTimeout(() => done({
   banner: [...document.querySelectorAll(".banner")].some((e) => e.checkVisibility()),
   scrolls: scrollY > 0,
+  sideways: getComputedStyle(document.documentElement).overflowX !== "hidden",
   headerAtTop: document.querySelector("header").getBoundingClientRect().top === 0,
 }), 600));`;
 
@@ -176,7 +177,7 @@ export async function checkConsent(
       is(
         `${tool}: hidden, and the page's header still sticks to the top`,
         await s.m.executeScript(HEADER),
-        { banner: false, scrolls: true, headerAtTop: true },
+        { banner: false, scrolls: true, sideways: false, headerAtTop: true },
       );
     }
     const pref = (on: boolean) =>
