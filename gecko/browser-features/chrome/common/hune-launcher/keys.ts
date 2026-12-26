@@ -2,12 +2,13 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+import { accelKey } from "../hune-theme/accel.ts";
 import type { KeyLike } from "./types.ts";
 
 /** Ctrl+T (Cmd+T on macOS), without Shift or Alt. */
-export function isNewTabKey(e: KeyLike, mac = false): boolean {
-  const mod = mac ? e.metaKey : e.ctrlKey;
-  return !!mod && !e.shiftKey && !e.altKey && e.key?.toLowerCase() === "t";
+export function isNewTabKey(e: KeyLike, mac?: boolean): boolean {
+  return accelKey(e, mac) && !e.shiftKey && !e.altKey &&
+    e.key?.toLowerCase() === "t";
 }
 
 /** Pages a new tab shows before anything was typed. */
