@@ -1161,7 +1161,6 @@ globalThis.HuneLocales.de = {
   "Tab groups without a name open as ordinary tabs.": "Tab-Gruppen ohne Namen öffnen sich als normale Tabs.",
   "Containers are not kept: their tabs open as ordinary tabs.": "Container werden nicht übernommen: Ihre Tabs öffnen sich als normale Tabs.",
   "Workspaces and collections are not kept.": "Arbeitsbereiche und Sammlungen werden nicht übernommen.",
-  "Workspaces and tab stacks are not kept.": "Arbeitsbereiche und Tab-Stapel werden nicht übernommen.",
   "Workspaces are not kept.": "Arbeitsbereiche werden nicht übernommen.",
   "Nothing to import: no web page was open.": "Nichts zu importieren: Es war keine Webseite geöffnet.",
   "The browser encrypts its open tabs: they cannot be read.": "Der Browser verschlüsselt seine geöffneten Tabs: Sie können nicht gelesen werden.",

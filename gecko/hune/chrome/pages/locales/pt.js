@@ -1159,7 +1159,6 @@ globalThis.HuneLocales.pt = {
   "Tab groups without a name open as ordinary tabs.": "Os grupos de abas sem nome abrem como abas comuns.",
   "Containers are not kept: their tabs open as ordinary tabs.": "Os contêineres não são mantidos: suas abas abrem como abas comuns.",
   "Workspaces and collections are not kept.": "Os espaços de trabalho e as coleções não são mantidos.",
-  "Workspaces and tab stacks are not kept.": "Os espaços de trabalho e as pilhas de abas não são mantidos.",
   "Workspaces are not kept.": "Os espaços de trabalho não são mantidos.",
   "Nothing to import: no web page was open.": "Nada para importar: nenhuma página da web estava aberta.",
   "The browser encrypts its open tabs: they cannot be read.": "O navegador criptografa suas abas abertas: elas não podem ser lidas.",

@@ -16,6 +16,10 @@
 //                    window closed) brings exactly its open tabs, in order;
 //                    an older session file, Tabs_ and Apps_ are not read;
 //                    the temporary copies are gone after.
+//   import-vivaldi-spaces #171: a Vivaldi profile with two workspaces, a
+//                    stack, a pinned tab and a web panel comes in as two
+//                    spaces with their tabs, a tab in no workspace in the
+//                    current space.
 //   import-opera-bookmarks #171: an Opera profile whose bookmarks are only
 //                    in custom_root brings them, in order, not the trash.
 //
@@ -26,7 +30,14 @@
 
 import { type Finding, finding, poll, quit, start } from "./qa-core.ts";
 import { FIREFOX, openWelcome, plant, unplant } from "./qa-onboarding.ts";
-import { chromiumSession, chromiumSessionTabs, Snss } from "./snss_fixture.ts";
+import {
+  chromiumSession,
+  chromiumSessionTabs,
+  Snss,
+  vivaldiPreferences,
+  vivaldiSession,
+  vivaldiSpacesTabs,
+} from "./snss_fixture.ts";
 
 type M = Awaited<ReturnType<typeof start>>["m"];
 
@@ -443,7 +454,8 @@ export async function checkImportZenSpaces(
   }
 }
 
-// A Chrome profile under the check's own LocalAppData (plant points it
+// A profile of Chrome, or of another browser built on it (`vendor`, its
+// folder and `preferences`), under the check's own LocalAppData (plant points it
 // there): a Local State and a Bookmarks file holding one bookmark, so
 // Firefox's Chrome migrator lists it (as visual.ts does: its
 // GetBookmarksResource gives nothing for a file without bookmarks, and a
@@ -452,9 +464,9 @@ export async function checkImportZenSpaces(
 // CA-01, an older session file, and newer Tabs_ and Apps_ files that must
 // never be read.
 const PLANT_CHROME = `
-  const [base, files] = arguments;
+  const [base, files, vendor = ["Google", "Chrome"], preferences = {}] = arguments;
   return (async () => {
-    const userData = PathUtils.join(base, "Local", "Google", "Chrome", "User Data");
+    const userData = PathUtils.join(base, "Local", ...vendor, "User Data");
     const dir = PathUtils.join(userData, "Default");
     await IOUtils.makeDirectory(PathUtils.join(dir, "Sessions"), { createAncestors: true });
     await IOUtils.writeJSON(PathUtils.join(userData, "Local State"), {
@@ -465,6 +477,7 @@ const PLANT_CHROME = `
         { type: "url", name: "QA", url: "https://bookmark.qa-other.example/" }] },
       other: { type: "folder", name: "Other", children: [] },
       synced: { type: "folder", name: "Mobile", children: [] } } });
+    await IOUtils.writeJSON(PathUtils.join(dir, "Preferences"), preferences);
     for (const [name, bytes] of Object.entries(files)) {
       await IOUtils.write(PathUtils.join(dir, "Sessions", name), new Uint8Array(bytes));
     }
@@ -598,6 +611,121 @@ export async function checkImportChromiumTabs(
     const left = after.filter((n) => !before.includes(n));
     d.copiesLeft = left.length;
     if (left.length) bad("the temporary copies of the session are left", left);
+  } finally {
+    await unplant(s, base);
+    await quit(s);
+  }
+}
+
+export async function checkImportVivaldiSpaces(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  await importVivaldi(bin, d, f, false);
+  // Vivaldi's list of workspaces gone once they were offered: the tabs still
+  // come in, as the open tabs row brings them.
+  await importVivaldi(bin, d, f, true);
+}
+
+async function importVivaldi(
+  bin: string,
+  details: Record<string, unknown>,
+  f: Finding[],
+  gone: boolean,
+): Promise<void> {
+  const d: Record<string, unknown> = {};
+  details[gone ? "list gone" : "workspaces"] = d;
+  const bad = (what: string, got: unknown) =>
+    f.push(finding(
+      "import-vivaldi-spaces",
+      gone ? `list of workspaces gone: ${what}` : what,
+      JSON.stringify(got).slice(0, 3000),
+      "visible bug",
+      "hune/chrome/pages/import.js",
+    ));
+  const s = await start(bin, {
+    prefs: {
+      "browser.aboutwelcome.enabled": false,
+      "hune.import.defaultBrowser": "vivaldi",
+    },
+  });
+  const { m } = s;
+  let base: string | undefined;
+  try {
+    base = await plant(s, {
+      browsers: [],
+      origins: ["http://127.0.0.1:9"],
+      bookmarks: 0,
+      history: 0,
+      cookies: 0,
+    });
+    await m.executeScript(PLANT_CHROME, [
+      base,
+      { "Session_13300000000000001": [...vivaldiSession()] },
+      ["Vivaldi"],
+      vivaldiPreferences(),
+    ]);
+    await openWelcome(m, "import");
+    await poll(() => m.executeScript(ROWS), (n: number) => n > 0, 30);
+    const rows = await m.executeScript(
+      `return [...document.querySelectorAll(".what input.check")].map((i) => [i.value, i.checked]);`,
+    ) as Array<[string, boolean]>;
+    d.rows = rows;
+    const ticked = Object.fromEntries(rows);
+    if (ticked.spaces !== true || ticked.tabs !== false) {
+      bad(
+        "Vivaldi offers its workspaces ticked, and the open tabs row unticked",
+        rows,
+      );
+    }
+    if (gone) {
+      await m.executeScript(
+        `return IOUtils.writeJSON(PathUtils.join(arguments[0], "Local", "Vivaldi", "User Data", "Default", "Preferences"), {}).then(() => true);`,
+        [base],
+      );
+    }
+    d.summary = await importOnly(m, ["spaces"]);
+    d.count = await m.executeScript(
+      `return document.querySelector('.what input.check[value="spaces"]')?.closest(".srow")?.dataset.count ?? null;`,
+    );
+    await m.setContext("chrome");
+    const want = vivaldiSpacesTabs().map((t) => gone ? { ...t, space: "" } : t);
+    if (d.count !== String(want.length)) {
+      bad(`the row does not say ${want.length} tabs came in`, d.count);
+    }
+    const tabs = await poll(
+      () => m.executeScript(TABS.replace("qa-zen", "qa-chromium")),
+      (t: unknown[]) => Array.isArray(t) && t.length >= want.length,
+      30,
+    ) as Array<
+      {
+        url: string;
+        space: string | null;
+        pinned: boolean;
+        folder: string | null;
+      }
+    >;
+    d.tabs = tabs;
+    const current = await m.executeScript(
+      `const id = window.workspacesFuncs.getSelectedWorkspaceID();
+       const store = JSON.parse(Services.prefs.getStringPref("hune.workspaces.v4.store", "{}"));
+       return new Map(store.data ?? []).get(id)?.name ?? null;`,
+    ) as string | null;
+    d.current = current;
+    const sorted = (list: string[][]) => JSON.stringify(list.sort());
+    const got = tabs.map((
+      t,
+    ) => [t.url, t.space ?? "", String(t.pinned), t.folder ?? ""]);
+    const expected = want.map((
+      t,
+    ) => [t.url, t.space || current!, String(t.pinned), t.folder]);
+    if (sorted(got) !== sorted(expected)) {
+      bad("the tabs did not come in, each in its space", {
+        got,
+        expected,
+      });
+    }
   } finally {
     await unplant(s, base);
     await quit(s);
