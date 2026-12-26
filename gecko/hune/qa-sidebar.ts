@@ -409,6 +409,16 @@ export async function checkIconsOnly(
          checked: document.getElementById("hune-layout-compact-icons").getAttribute("checked") === "true" };`,
     );
     d.geometry = geo;
+    // #468: a column that can scroll sideways is left scrolled in right to left.
+    const column = await chrome<{ scroll: number; client: number }>(
+      m,
+      `const v = document.getElementById("vertical-tabs");
+       return { scroll: v.scrollWidth, client: v.clientWidth };`,
+    );
+    d.column = column;
+    if (column.scroll > column.client) {
+      fail("the tab list is wider than its column", column, "visible bug");
+    }
     if (!geo.checked) {
       fail(
         'the layout menu does not show "Icons only" as chosen',
