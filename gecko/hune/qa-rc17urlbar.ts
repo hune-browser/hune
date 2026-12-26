@@ -1119,19 +1119,26 @@ export async function checkZoomRelaunch(
         await sleep(3000);
         await takesInput(m, `${layout.name}, later launch`);
         const before: string[] = await m.send("WebDriver:GetWindowHandles");
-        await run(m, `OpenBrowserWindow(); return true;`);
+        await run(
+          m,
+          `window.__huneQaSecond = OpenBrowserWindow(); return true;`,
+        );
         await sleep(5000);
         const after: string[] = await m.send("WebDriver:GetWindowHandles");
         const handle = after.find((h) => !before.includes(h));
         if (!handle) throw new Error("the new window has no tab");
         await m.send("WebDriver:SwitchToWindow", { handle });
         await takesInput(m, `${layout.name}, new window`);
-        const other = await run<boolean>(
+        // It was the second one; closed, so the next launch restores one window.
+        const second = await run<boolean>(
           m,
-          `const all = [...Services.wm.getEnumerator("navigator:browser")];
-           return all.length === 2 && all[1] === window;`,
+          `const first = [...Services.wm.getEnumerator("navigator:browser")].find((w) => w.__huneQaSecond);
+           return first?.__huneQaSecond === window;`,
         );
-        if (!other) throw new Error("the second window was not the one tested");
+        if (!second) throw new Error("the window tested is not the second one");
+        await m.send("WebDriver:SwitchToWindow", { handle: before[0] });
+        await run(m, `window.__huneQaSecond.close(); return true;`);
+        await sleep(500);
       } finally {
         await quit(s);
       }
