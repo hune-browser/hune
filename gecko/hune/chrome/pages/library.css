@@ -81,13 +81,13 @@ html.ui body.hp-page {
 .hp-page .drow { cursor: pointer; }
 
 /* Bookmarks */
-.hp-page .two { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--s-5); align-items: start; }
+.hp-page .two { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: var(--s-5); align-items: start; }
 .hp-page .folders { display: flex; flex-direction: column; }
 .hp-page .folders .drow { color: var(--text-2); }
 .hp-page .folders .drow svg.i { color: var(--icon); }
-.hp-page .folders .drow { height: auto; min-height: var(--h-md); }
-/* A long name wraps: the column is narrow ("Lesezeichen-Symbolleiste"). */
-.hp-page .folders .drow .t { flex: 1; max-width: none; color: inherit; white-space: normal; overflow-wrap: anywhere; line-height: var(--l-ui); }
+/* One line: the column is wide enough for "Lesezeichen-Symbolleiste", the
+   whole of a longer name is in its tooltip. */
+.hp-page .folders .drow .t { flex: 1; max-width: none; color: inherit; }
 /* A tooltip nobody sees still widens the page: at the end of a row or of the
    header it grows inwards (#426). */
 .hp-page :is(.hp-head, .acts, .drow, .row) [data-tip]::after { inset-inline: auto 0; transform: none; }
@@ -275,8 +275,10 @@ html.ui body.hp-page {
   .hp-page .two,
   .hp-page .two.pw { grid-template-columns: minmax(0, 1fr); }
   .hp-page .hp-head { flex-wrap: wrap; }
-  /* The title keeps its width: the tools go to the next line, not over it. */
+  /* The title keeps its width and the search field gives up its own, so that
+     all stays on one line; the tools wrap only when even that is not enough. */
   .hp-page .hp-head .titles { flex: 1 0 auto; max-width: 100%; }
+  .hp-page .hp-head .field { flex: 99 1 120px; width: auto; min-width: 0; max-width: 240px; }
 }
 
 /* An unticked box is an empty box: the tick only shows when selected. */

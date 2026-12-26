@@ -1013,7 +1013,8 @@
 
 #hune-site-tools-panel .hune-tools-body {
   box-sizing: border-box;
-  width: 296px;
+  /* Wide enough for the summary of "This site" on one line. */
+  width: 340px;
   padding: 8px;
   font: 400 var(--t-ui)/var(--l-ui) var(--font-sans);
   color: var(--text);

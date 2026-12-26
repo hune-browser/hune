@@ -115,6 +115,18 @@ async function checkCutTexts(
     !covered.length,
     "the page's title is under its tools",
   );
+  const lines = await content<number>(
+    m,
+    `return new Set([...document.querySelectorAll(".hp-head :is(h1, .field, button, .select)")]
+       .map((e) => e.getBoundingClientRect()).filter((b) => b.width)
+       .map((b) => Math.round((b.top + b.bottom) / 40))).size;`,
+  );
+  note(
+    `${lang} header 800x600`,
+    lines,
+    lines === 1,
+    "the tools take two lines",
+  );
   await chrome(m, `window.resizeTo(1440, 900); return true;`);
   await open(m, "data:text/html,<title>qa</title><p>qa");
   await chrome(
@@ -123,7 +135,7 @@ async function checkCutTexts(
   );
   await sleep(2000);
   const panel = await chrome<
-    { open: string; cut: string[]; extensions: string }
+    { open: string; cut: string[]; lines: number; extensions: string }
   >(
     m,
     `const p = document.getElementById("hune-site-tools-panel");
@@ -135,6 +147,12 @@ async function checkCutTexts(
         "#hune-site-tools-panel :is(.hune-tools-sum, .hune-tools-tile > span:last-child)",
       )
     },
+       lines: (() => {
+         const sum = p.querySelector(".hune-tools-sum");
+         const range = document.createRange();
+         range.selectNodeContents(sum);
+         return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+       })(),
        extensions: [...head.childNodes]
          .filter((n) => !n.hidden).map((n) => n.textContent).join(""),
      };`,
@@ -144,6 +162,12 @@ async function checkCutTexts(
     panel,
     panel.open === "open" && !panel.cut.length,
     "a text of the site panel is cut",
+  );
+  note(
+    `${lang} site summary`,
+    panel.lines,
+    panel.lines === 1,
+    "the summary of the site takes two lines",
   );
   note(
     `${lang} extensions title`,
