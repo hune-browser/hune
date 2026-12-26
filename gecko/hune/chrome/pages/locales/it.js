@@ -1159,7 +1159,6 @@ globalThis.HuneLocales.it = {
   "Tab groups without a name open as ordinary tabs.": "I gruppi di schede senza nome si aprono come schede normali.",
   "Containers are not kept: their tabs open as ordinary tabs.": "I contenitori non vengono conservati: le loro schede si aprono come schede normali.",
   "Workspaces and collections are not kept.": "Gli spazi di lavoro e le raccolte non vengono conservati.",
-  "Workspaces and tab stacks are not kept.": "Gli spazi di lavoro e le pile di schede non vengono conservati.",
   "Workspaces are not kept.": "Gli spazi di lavoro non vengono conservati.",
   "Nothing to import: no web page was open.": "Niente da importare: nessuna pagina web era aperta.",
   "The browser encrypts its open tabs: they cannot be read.": "Il browser cifra le sue schede aperte: non possono essere lette.",

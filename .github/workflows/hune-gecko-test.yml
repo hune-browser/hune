@@ -776,7 +776,10 @@ jobs:
           name: hune-qa-steps
           path: gecko/_dist/hune-qa
 
+      # Skipped when the checks run of this commit already passed (checks-gate):
+      # no artifact then, and no error on the run page.
       - uses: actions/download-artifact@v8
+        if: ${{ needs.check.result != 'skipped' }}
         continue-on-error: true
         with:
           name: hune-qa-check

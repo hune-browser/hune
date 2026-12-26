@@ -1024,6 +1024,25 @@ export const RUNTIME_FIXES = [
       "      if (!this.adoptedTabs.has(nativeTab) && this._tabs.has(nativeTab)) {\n        this.emitRemoved(nativeTab, true);\n",
     required: true,
   },
+  {
+    // Every window reads the list of data breaches for its site panel, and
+    // listens to its updates for good: each closed window left its copy, about
+    // 200 KB (#426). One copy for all of them; the closed-windows check
+    // counts the listeners. If its first load fails, the list stays empty for
+    // every window until the next sync or restart.
+    file: path.join(
+      "browser",
+      "chrome",
+      "browser",
+      "content",
+      "browser",
+      "browser-trustPanel.js",
+    ),
+    from: "  #breachAlertsData = new BreachAlertsData();\n",
+    to:
+      "  #breachAlertsData = (BreachAlertsData.shared ??= new BreachAlertsData());\n",
+    required: true,
+  },
 ];
 
 /** A required fix that no longer applies stops the package: its fault would come back unseen. */

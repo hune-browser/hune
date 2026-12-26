@@ -1162,7 +1162,6 @@ globalThis.HuneLocales.ru = {
   "Tab groups without a name open as ordinary tabs.": "Группы вкладок без названия открываются как обычные вкладки.",
   "Containers are not kept: their tabs open as ordinary tabs.": "Контейнеры не переносятся: их вкладки открываются как обычные.",
   "Workspaces and collections are not kept.": "Рабочие пространства и коллекции не переносятся.",
-  "Workspaces and tab stacks are not kept.": "Рабочие пространства и стопки вкладок не переносятся.",
   "Workspaces are not kept.": "Рабочие пространства не переносятся.",
   "Nothing to import: no web page was open.": "Нечего импортировать: не было открыто ни одной веб-страницы.",
   "The browser encrypts its open tabs: they cannot be read.": "Браузер шифрует свои открытые вкладки: их нельзя прочитать.",

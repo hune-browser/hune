@@ -63,7 +63,6 @@ export default class HuneLauncher extends NoraComponentBase {
     const win = globalThis as unknown as BrowserWindow & Window;
     const doc = document;
     const root = doc.documentElement;
-    const mac = Services.appinfo.OS === "Darwin";
 
     let tabsBefore = 0;
     const links = launcherLinks();
@@ -217,7 +216,7 @@ export default class HuneLauncher extends NoraComponentBase {
         goingTimer = win.setTimeout(finish, 1500);
         return;
       }
-      if (!isNewTabKey(e, mac)) return;
+      if (!isNewTabKey(e)) return;
       if (!Services.prefs.getBoolPref(LAUNCHER_PREF, true)) return;
       e.preventDefault();
       e.stopImmediatePropagation();

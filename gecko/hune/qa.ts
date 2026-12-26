@@ -42,6 +42,8 @@
 //   import-chromium-tabs  #171: a Chrome session file brings exactly its
 //               open tabs (pinned, a collapsed group), never Tabs_ or Apps_
 //               (qa-import-structure.ts).
+//   import-vivaldi-spaces  #171: Vivaldi's workspaces come in as spaces,
+//               their tabs in them (qa-import-structure.ts).
 //   import-opera-bookmarks  #171: Opera's bookmarks outside the bar come in
 //               (qa-import-structure.ts).
 //   import-chromium-history  #76: a Chromium History in rollback-journal, WAL
@@ -187,6 +189,9 @@
 //               folding, moving, deleting; only in their space; no "group"
 //               in English or French (v0.9 P3, CA-30 to CA-32,
 //               hune/qa-folders.ts).
+//   tab-sleep-draft  #461: a tab with text left in a rich text field stays
+//               awake, a sent message or a form field does not keep it
+//               (hune/qa-sleep.ts).
 //   tab-sleep   a tab unused for the sleep delay goes to sleep with the memory
 //               far below the threshold; the tab in front and a tab used a
 //               moment ago stay awake (v0.9 behaviour test, defect 3,
@@ -621,6 +626,7 @@ import {
   checkImportAutofill,
   checkImportChromiumTabs,
   checkImportOperaBookmarks,
+  checkImportVivaldiSpaces,
   checkImportZenSpaces,
 } from "./qa-import-structure.ts";
 import { checkImportChromiumHistory } from "./qa-import-history.ts";
@@ -689,7 +695,7 @@ import {
   checkSandboxDirs,
 } from "./qa-startup.ts";
 import { checkFolders } from "./qa-folders.ts";
-import { checkTabSleep } from "./qa-sleep.ts";
+import { checkTabSleep, checkTabSleepDraft } from "./qa-sleep.ts";
 import { checkNeverSleep, checkNeverSleepRing } from "./qa-never-sleep.ts";
 import { checkSettingsDialogs } from "./qa-settings-dialogs.ts";
 import { checkPasswordLock } from "./qa-password-lock.ts";
@@ -756,6 +762,7 @@ import {
   checkBlockerTour,
   checkBlockerUblock,
 } from "./qa-blocker.ts";
+import { checkConsent } from "./qa-consent.ts";
 import {
   checkPrivateSpaces,
   checkSpacesRc10,
@@ -1096,6 +1103,10 @@ async function main(): Promise<void> {
     await go("import-autofill", (d, f) => checkImportAutofill(bin, d, f));
     await go("import-zen-spaces", (d, f) => checkImportZenSpaces(bin, d, f));
     await go(
+      "import-vivaldi-spaces",
+      (d, f) => checkImportVivaldiSpaces(bin, d, f),
+    );
+    await go(
       "import-chromium-tabs",
       (d, f) => checkImportChromiumTabs(bin, d, f),
     );
@@ -1176,6 +1187,7 @@ async function main(): Promise<void> {
     await go("private-allow", (d, f) => checkPrivateAllow(bin, d, f));
     await go("ext-site-access", (d, f) => checkExtSiteAccess(bin, d, f));
     await go("blocker", (d, f) => checkBlocker(bin, d, f));
+    await go("consent", (d, f) => checkConsent(bin, d, f));
     await go("blocker-launch", (d, f) => checkBlockerLaunch(bin, d, f));
     await go("blocker-lists", (d, f) => checkBlockerLists(bin, d, f));
     await go("blocker-tour", (d, f) => checkBlockerTour(bin, d, f));
@@ -1207,6 +1219,7 @@ async function main(): Promise<void> {
     await go("settings-spaces", (d, f) => checkSettingsSpaces(bin, d, f));
     await go("folders", (d, f) => checkFolders(bin, d, f));
     await go("tab-sleep", (d, f) => checkTabSleep(bin, d, f));
+    await go("tab-sleep-draft", (d, f) => checkTabSleepDraft(bin, d, f));
     await go("never-sleep", (d, f) => checkNeverSleep(bin, d, f));
     await go("mods-two-windows", (d, f) => checkModsTwoWindows(bin, d, f));
     await go("space-delete-data", (d, f) => checkSpaceDeleteData(bin, d, f));
