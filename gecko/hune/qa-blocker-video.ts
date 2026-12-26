@@ -4,8 +4,8 @@
 // docs/blocker.md), on a made-up page at YouTube's address and a made-up
 // list, served by this machine only.
 //   blocker-video   the ads are out of what the page writes, parses and
-//                   receives (fetch, XMLHttpRequest), the rest is there; a
-//                   wait is shortened; the page asks for exactly the same
+//                   receives (fetch, XMLHttpRequest), the rest is there; its
+//                   own waits are left alone; the page asks for exactly the same
 //                   things as without Hune; an embedded player too; left
 //                   alone: another site (its process does not even read
 //                   YouTube's part), a site turned off from the shield, the
@@ -134,7 +134,7 @@ const ALL = "video ads slots nested";
 const CLEAN = {
   written: "video slots nested|own",
   parsed: "video slots nested",
-  waited: true,
+  waited: false,
   fetched: "video slots nested",
   request: "video slots nested",
   answer: "r?z200keptbasic",
@@ -150,7 +150,6 @@ const OPEN = {
   ...CLEAN,
   written: ALL + "|own",
   parsed: ALL,
-  waited: false,
   fetched: ALL,
   request: ALL,
   renamed: ALL,

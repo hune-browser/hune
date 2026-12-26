@@ -26,10 +26,9 @@ wins.
 
 ## What still gets through
 
-- **A wait on YouTube.** The ads of its videos are taken out ("YouTube",
-  below), but a video that had one starts a few seconds later than a video
-  without. The lists hold rules that shorten this wait by changing what the
-  page asks YouTube; uBlock Origin applies them, Hune does not.
+- **A wait on YouTube.** The ads of its videos are taken out, but YouTube
+  makes a video that had one wait a few seconds before it starts ("YouTube",
+  below).
 - Ads a site serves from its own address: Gecko's classifier only stops
   requests to other sites. Their boxes are hidden when a list names them.
 - Rules that need a stand-in script (`redirect=`), a script put in the page
@@ -55,7 +54,6 @@ documented syntax:
 | `json-prune, paths` | takes the paths out of what `JSON.parse` gives the page |
 | `json-prune-fetch-response`, `json-prune-xhr-response` | takes the paths out of the answers whose address matches |
 | `trusted-rpfr`, `trusted-replace-xhr-response`, a quoted name for another | takes that name out of the same answers |
-| `nano-stb, text, delay, factor` | shortens a wait of the page of exactly that length |
 
 What a list cannot do, whatever it says: bring code, add or change a value,
 change or read what the page sends, send anything, name another site than
@@ -64,7 +62,18 @@ pattern with nested or several open-ended repetitions, or more than four
 choices, is refused; so is a path with more than three steps that go through
 everything), or bring more than 60 rules for a page. The other rules are left out, among them those
 that change YouTube's requests so that it takes the page for another one:
-Hune does not give a false answer to YouTube.
+Hune does not give a false answer to YouTube. Those that shorten a wait of
+the page (`nano-stb`) are left out too: tried on ten videos, with and
+without, they did not make the video start sooner.
+
+**Why the video waits.** Measured on 26 December 2026, on ten videos with an
+ad, one PC, no account. Less than a second after the page opens, YouTube's
+video server answers the player's first request with no video (105 bytes) and
+an order to wait before asking again: 4 to 5 s for six videos, 17 to 21 s for
+two, 4 or 12 s for the last two. The picture starts one or two seconds after
+that. The two videos opened with Hune's rules for YouTube off got the same
+order, while their ad played: it is not a cost of Hune's. The lists' rules that
+avoid it change what the page asks YouTube.
 
 A bad rule can still take out something the page needs: the shield turns all
 of it off for YouTube.

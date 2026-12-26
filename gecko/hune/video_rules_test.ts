@@ -52,25 +52,6 @@ Deno.test("video rules: the forms Hune applies, as data", () => {
   }
 });
 
-Deno.test("video rules: a wait of the page, shortened", async () => {
-  const rule = "+js(nano-stb, [native code], 17000, 0.001)";
-  assertEquals(videoRule(rule), {
-    on: "timer",
-    text: "[native code]",
-    delay: 17000,
-    by: 0.001,
-  });
-  await inPage([rule], "", (page) => {
-    const set = page.setTimeout as (...a: unknown[]) => unknown;
-    const bound = (() => {}).bind(null);
-    assertEquals(set(bound, 17000, "x"), [bound, 17, "x"]);
-    assertEquals(set(bound, 16000), [bound, 16000]);
-    const own = () => {};
-    assertEquals(set(own, 17000), [own, 17000]);
-    assertEquals(set("code", 17000), ["code", 17000]);
-  });
-});
-
 Deno.test("video rules: a list can only take something out", () => {
   for (
     const rule of [
@@ -85,11 +66,8 @@ Deno.test("video rules: a list can only take something out", () => {
       "+js(trusted-rpfr, a, <script>, player?)",
       "+js(trusted-rpfr, /ads.*/, , player?)",
       "+js(trusted-rpfr, '\"ads\"', '{\"x\":1}', player?)",
-      "+js(nano-stb, x, 17000, 20)",
-      "+js(nano-stb, x, *, 0.001)",
-      "+js(nano-stb, x, 10, 0.001)",
-      "+js(nano-stb, , 17000, 0.001)",
-      "+js(nano-stb)",
+      // One of the page's own waits.
+      "+js(nano-stb, [native code], 17000, 0.001)",
       // The page itself, or its prototypes.
       "+js(set, first, undefined)",
       "+js(set, Object.prototype.x, undefined)",
@@ -206,7 +184,6 @@ async function inPage(
   }
   const page: Page = {
     fetch: () => Promise.resolve(new Response(body, { status: 200 })),
-    setTimeout: (...args: unknown[]) => args,
   };
   const parse = JSON.parse;
   try {

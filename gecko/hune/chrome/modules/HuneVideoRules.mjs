@@ -6,11 +6,10 @@
 // sends a video's ads as data, next to the video's own; the lists name that
 // data, and Hune takes it out before the player reads it.
 //
-// A list can only take something out, or shorten one of the page's own
-// waits. It cannot add a value, change what the page sends, bring code of its
-// own, or name another site: whatever is not in the small forms below is left
-// out. Hune's own code, written from
-// the documented syntax of the lists: no code of another blocker.
+// A list can only take something out. It cannot add a value, change what the
+// page sends, bring code of its own, or name another site: whatever is not in
+// the small forms below is left out. Hune's own code, written from the
+// documented syntax of the lists: no code of another blocker.
 
 import { rulesOf, scriptArguments } from "./HuneBlockerCore.mjs";
 
@@ -83,8 +82,6 @@ export function addressPattern(raw) {
  *   { on: "name", name, take }   window[name], as the page sets it
  *   { on: "parse", take }        what JSON.parse gives the page
  *   { on: "fetch" | "xhr", url, take | key }  the answer to a request
- *   { on: "timer", text, delay, by }  a wait of the page of exactly this
- *     length, started with a function whose source holds this text
  * `take`: the paths to take out; `key`: a name, wherever it is.
  */
 export function videoRule(selector) {
@@ -103,15 +100,6 @@ export function videoRule(selector) {
   if (name === "json-prune") {
     const take = paths(a);
     return take?.length && !b && !more.length ? { on: "parse", take } : null;
-  }
-  if (/^(nano-stb|nano-setTimeout-booster|adjust-setTimeout)$/.test(name)) {
-    const by = Number(more[0]);
-    if (!a || a.length > MAX_PATTERN || a[0] === "/" || a[0] === "!") {
-      return null;
-    }
-    if (!/^[1-9]\d{3,5}$/.test(b) || more.length !== 1) return null;
-    if (!(by >= 0.001 && by < 1)) return null;
-    return { on: "timer", text: a, delay: Number(b), by };
   }
   const pruned = /^json-prune-(fetch|xhr)-response$/.exec(name);
   if (pruned) {

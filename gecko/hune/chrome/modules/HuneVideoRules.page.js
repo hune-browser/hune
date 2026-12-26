@@ -4,9 +4,8 @@
 // Takes the ads out of what YouTube's page receives (#407): the rules of
 // HuneVideoRules.mjs, applied in the page before its own scripts. Fixed
 // code: a rule is data, never run. It takes things out of answers on their
-// way to the page and shortens the waits that stand in for an ad, nothing
-// else: it changes no request, keeps nothing, sends nothing. Anything
-// unexpected leaves the answer as it came.
+// way to the page, nothing else: it changes no request, keeps nothing, sends
+// nothing. Anything unexpected leaves the answer as it came.
 (function (rules) {
   "use strict";
   const { apply, defineProperty, getOwnPropertyDescriptor } = Reflect;
@@ -119,22 +118,6 @@
         const value = apply(target, self, args);
         if (value !== null && typeof value === "object") clean(value, onParse);
         return value;
-      },
-    });
-  }
-
-  const onTimer = of("timer");
-  if (onTimer.length) {
-    const source = Function.prototype.toString;
-    globalThis.setTimeout = new Proxy(globalThis.setTimeout, {
-      apply(target, self, args) {
-        const [callback, delay] = args;
-        const rule = typeof callback === "function" &&
-          onTimer.find((r) =>
-            r.delay === delay && apply(source, callback, []).includes(r.text)
-          );
-        if (rule) args[1] = delay * rule.by;
-        return apply(target, self, args);
       },
     });
   }
