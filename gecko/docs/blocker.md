@@ -81,11 +81,11 @@ make the video start sooner.
 **Why the video waits.** Measured on 26 December 2026, on ten videos with an
 ad, one PC, no account. Less than a second after the page opens, YouTube's
 video server answers the player's first request with no video (105 bytes) and
-an order to wait before asking again: 4 to 5 s for six videos, 17 to 21 s for
-two, 4 or 12 s for the last two. The picture starts one or two seconds after
-that. The order came too, for the four videos opened with Hune's rules for
-YouTube off, while their ad played (4 or 12 s; one load each). On the day
-before, over 21 videos with an ad, the wait was longer than with uBlock
+an order to wait before asking again: 4 to 5 s in 15 loads of 26, 12 to 21 s
+in ten, none in one. It changes from one load to the next: the same video got
+4 s, then 20. The picture starts one or two seconds after that. The order
+came too for the four videos opened with Hune's rules for YouTube off, while
+their ad played (4 or 12 s; one load each). On the day before, over 21 videos with an ad, the wait was longer than with uBlock
 Origin: 6.9 s against 3.7 (medians). The lists' rules that shorten it change
 what the page asks YouTube; uBlock Origin applies them.
 
