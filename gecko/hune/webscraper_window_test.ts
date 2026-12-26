@@ -29,4 +29,11 @@ Deno.test("web scraper actor: the context menu is blocked in the page's window",
   assertEquals([...listeners], ["popupshowing"]);
   actor.receiveMessage({ name: "WebScraper:UnblockContextMenu" });
   assertEquals([...listeners], []);
+
+  // The tab closes while the menu is blocked: the window gets its menu back.
+  actor.receiveMessage({ name: "WebScraper:BlockContextMenu" });
+  assertEquals([...listeners], ["popupshowing"]);
+  Object.assign(actor, { browsingContext: { top: { embedderElement: null } } });
+  actor.didDestroy();
+  assertEquals([...listeners], []);
 });

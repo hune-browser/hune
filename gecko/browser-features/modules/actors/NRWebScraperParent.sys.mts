@@ -4,7 +4,8 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 export class NRWebScraperParent extends JSWindowActorParent {
-  private contextMenuBlocked = false;
+  /** The menu being blocked, kept: once the tab is closed, its window is not found from here. */
+  private blockedMenu: Element | null = null;
   private contextMenuHandler: ((e: Event) => void) | null = null;
 
   receiveMessage(message: { name: string; data?: Record<string, unknown> }) {
@@ -29,7 +30,7 @@ export class NRWebScraperParent extends JSWindowActorParent {
   }
 
   private blockContextMenu(): void {
-    if (this.contextMenuBlocked) return;
+    if (this.blockedMenu) return;
 
     const browser = this.browsingContext?.top?.embedderElement;
     if (!browser) return;
@@ -48,29 +49,19 @@ export class NRWebScraperParent extends JSWindowActorParent {
     };
 
     contextMenu.addEventListener("popupshowing", this.contextMenuHandler, true);
-    this.contextMenuBlocked = true;
+    this.blockedMenu = contextMenu;
   }
 
   private unblockContextMenu(): void {
-    if (!this.contextMenuBlocked || !this.contextMenuHandler) return;
+    if (!this.blockedMenu || !this.contextMenuHandler) return;
 
-    const browser = this.browsingContext?.top?.embedderElement;
-    if (!browser) return;
-
-    const { documentGlobal: win } = browser as { documentGlobal?: Window };
-    if (!win?.document) return;
-
-    const contextMenu = win.document.getElementById("contentAreaContextMenu");
-    if (contextMenu) {
-      contextMenu.removeEventListener(
-        "popupshowing",
-        this.contextMenuHandler,
-        true,
-      );
-    }
-
+    this.blockedMenu.removeEventListener(
+      "popupshowing",
+      this.contextMenuHandler,
+      true,
+    );
     this.contextMenuHandler = null;
-    this.contextMenuBlocked = false;
+    this.blockedMenu = null;
   }
 
   didDestroy(): void {
