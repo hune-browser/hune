@@ -72,6 +72,26 @@ export async function checkFeatures(
       fail("trimmed Floorp actors still on a web page", actors, "cosmetic");
     }
 
+    // Registering a name twice throws: how to ask whether it is registered.
+    const registered = await run(
+      `return arguments[0].filter((n) => {
+         try {
+           ChromeUtils.registerWindowActor(n, {});
+           ChromeUtils.unregisterWindowActor(n);
+           return false;
+         } catch { return true; }
+       });`,
+      [["NRWorkspaces", "NRPluginStore"]],
+    );
+    d.registeredActors = registered;
+    if (JSON.stringify(registered) !== '["NRWorkspaces"]') {
+      fail(
+        "Floorp's plugin store actor is still registered",
+        registered,
+        "cosmetic",
+      );
+    }
+
     const spaces = await run(
       `return { id: window.workspacesFuncs?.getSelectedWorkspaceID?.() ?? null,
         switcher: !!document.getElementById("hune-spaces") };`,
