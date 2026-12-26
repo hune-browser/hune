@@ -18,6 +18,7 @@ import {
   readText,
   rulesOf,
 } from "resource://hune-modules/HuneBlockerCore.mjs";
+import { videoTable } from "resource://hune-modules/HuneVideoRules.mjs";
 
 const TIMEOUT_MS = 60000;
 /** A list refused for its length for that long has really changed. */
@@ -111,6 +112,7 @@ async function make({ build, ids }) {
   }
   if (!texts.length) return null;
   const { network, tables, everywhere, counts } = compile(texts);
+  tables.push(["video", videoTable(texts)]);
   const name = Array.from(
     crypto.getRandomValues(new Uint32Array(4)),
     (n) => n.toString(36),

@@ -179,14 +179,13 @@ export async function launch(
         const name = `blockerWorker${++count}`;
         (globalThis as any)[name] = this.inside;
         const file = Deno.makeTempFileSync({ suffix: ".mjs" });
-        const core = path.join(MODULES, "HuneBlockerCore.mjs");
         Deno.writeTextFileSync(
           file,
           `const self = globalThis.${name}, { fetch, IOUtils } = self;\n` +
             Deno.readTextFileSync(path.join(MODULES, "HuneBlocker.worker.mjs"))
-              .replace(
-                "resource://hune-modules/HuneBlockerCore.mjs",
-                path.toFileUrl(core).href,
+              .replaceAll(
+                "resource://hune-modules",
+                path.toFileUrl(MODULES).href,
               ),
         );
         this.loaded = import(path.toFileUrl(file).href)
