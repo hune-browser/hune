@@ -74,6 +74,8 @@ const DETAIL = `
     parent: mb(parent, 524288),
     state: {
       tabs: gBrowser.tabs.length,
+      // Hune keeps a tab in each.
+      spaces: document.querySelectorAll("#hune-spaces .hune-spaces-dot").length,
       windows: [...Services.wm.getEnumerator(null)].length,
       ghostWindows: count(() => mgr.ghostWindows),
       nodes: document.getElementsByTagName("*").length,
