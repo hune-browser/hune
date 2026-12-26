@@ -11,7 +11,7 @@ lists come from, and what to check when Firefox or the lists change.
 | Requests | Gecko's own request classifier (`etp_engine`, the adblock-rust library), which Firefox ships and leaves off in its release channel, reads the filter lists kept in the profile. It runs off the main thread. | `hune/chrome/modules/HuneBlocker.sys.mjs` |
 | What the ads leave | The frames and pictures that were blocked, and the boxes the lists name, are hidden. The rules are compiled into small tables in memory shared by every process; a page reads the few that concern it, without a message to another process. | `hune/chrome/actors/HuneBlockerChild.sys.mjs`, `hune/chrome/modules/HuneBlockerCore.mjs` |
 | Walls | Some sites turn away people who block ads with a script written in the page. When the lists name it, on that site only, it is emptied before it runs (`remove-node-text` on scripts) or ends when it touches the name it needs (`abort-current-script`, plain names). How far lists are trusted there: below. | `HuneBlockerChild.sys.mjs`, `stop()` and `guard()` |
-| YouTube's video ads | They come as data next to the video's own. A small script of Hune's, put in YouTube's pages before their scripts, takes out the data the lists name, before the player reads it ("YouTube", below). | `hune/chrome/modules/HuneVideoRules.mjs`, `HuneVideoRules.page.js`, `hune/chrome/actors/HuneVideoAds.sys.mjs` |
+| YouTube's video ads | They come as data next to the video's own. A small script of Hune's, put in YouTube's pages before their scripts, takes out the ads the lists name, before the player reads it ("YouTube", below). | `hune/chrome/modules/HuneVideoRules.mjs`, `HuneVideoRules.page.js`, `hune/chrome/actors/HuneVideoAds.sys.mjs` |
 | Lists | Downloaded, checked and compiled in a worker that then ends, and tried before use. | `hune/chrome/modules/HuneBlocker.worker.mjs` |
 | Launch | A page's requests to other sites wait until the rules are in place (3 s at most); the page itself is not held back. | `HuneBlocker.sys.mjs`, `hold()` |
 
@@ -27,8 +27,8 @@ wins.
 ## What still gets through
 
 - **A wait on YouTube.** The ads of its videos are taken out, but YouTube
-  makes a video that had one wait a few seconds before it starts ("YouTube",
-  below).
+  makes a video that had one wait before it starts: 4 to 5 s most often, up
+  to 21 s, on ten videos ("YouTube", below).
 - Ads a site serves from its own address: Gecko's classifier only stops
   requests to other sites. Their boxes are hidden when a list names them.
 - Rules that need a stand-in script (`redirect=`), a script put in the page
@@ -55,28 +55,46 @@ documented syntax:
 | `json-prune-fetch-response`, `json-prune-xhr-response` | takes the paths out of the answers whose address matches |
 | `trusted-rpfr`, `trusted-replace-xhr-response`, a quoted name for another | takes that name out of the same answers |
 
-What a list cannot do, whatever it says: bring code, add or change a value,
-change or read what the page sends, send anything, name another site than
-`VIDEO_HOSTS` (in full), repeat a slow pattern on the page's thread (a
-pattern with nested or several open-ended repetitions, or more than four
-choices, is refused; so is a path with more than three steps that go through
-everything), or bring more than 60 rules for a page. The other rules are left out, among them those
-that change YouTube's requests so that it takes the page for another one:
-Hune does not give a false answer to YouTube. Those that shorten a wait of
-the page (`nano-stb`) are left out too: tried on ten videos, with and
-without, they did not make the video start sooner.
+**What a list can take out, whatever it says:** `playerAds`, `adPlacements`
+and `adSlots`, YouTube's names for the ads of a video, and the entries of a
+list marked `isAd`, the ads among Shorts (`AD_NAMES`). A rule that names
+anything else is refused whole. The exceptions of the lists are followed,
+those for every site included.
+
+**What it cannot do:** bring code, add or change a value, touch a request,
+send anything, or name another site than `VIDEO_HOSTS` (in full). It cannot
+keep the page busy either: address patterns that could are refused, and so is
+what goes past the limits for a page (60 rules, 120 paths, 20 that look
+through a whole list or everywhere, 4 of them for `JSON.parse`).
+
+**What the page sends.** Hune touches no request. But the page acts on what it
+reads: without the ads' data it asks for no ad, and sends none of their
+measures. And `json-prune` works on all the page reads with `JSON.parse`: if
+it makes a copy that way of something it is about to send, the names above are
+missing from the copy too, nothing else.
+
+The other rules are left out, among them those that change YouTube's requests
+so that it takes the page for another one, and those that shorten a wait of
+the page (`nano-stb`): tried on ten videos, with and without, these did not
+make the video start sooner.
 
 **Why the video waits.** Measured on 26 December 2026, on ten videos with an
 ad, one PC, no account. Less than a second after the page opens, YouTube's
 video server answers the player's first request with no video (105 bytes) and
 an order to wait before asking again: 4 to 5 s for six videos, 17 to 21 s for
 two, 4 or 12 s for the last two. The picture starts one or two seconds after
-that. The two videos opened with Hune's rules for YouTube off got the same
-order, while their ad played: it is not a cost of Hune's. The lists' rules that
-avoid it change what the page asks YouTube.
+that. The order came too, for the four videos opened with Hune's rules for
+YouTube off, while their ad played (4 or 12 s; one load each). On the day
+before, over 21 videos with an ad, the wait was longer than with uBlock
+Origin: 6.9 s against 3.7 (medians). The lists' rules that shorten it change
+what the page asks YouTube; uBlock Origin applies them.
 
-A bad rule can still take out something the page needs: the shield turns all
-of it off for YouTube.
+If YouTube's player comes to need one of those names, a video can fail: the
+shield turns all of it off for YouTube, and loads the page again.
+
+**A tab already open keeps it.** The blocker turned off in Settings, or another
+one installed, while YouTube is open: that tab goes on without ads until it is
+loaded again. Hune does not reload it, which would stop the video.
 
 Other sites pay nothing for it: their processes do not read this part
 (`blocker-video` checks it).

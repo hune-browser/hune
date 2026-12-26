@@ -19,34 +19,36 @@ const table = (...lines: string[]) =>
   JSON.parse(videoTable([lines.join("\n")]));
 
 Deno.test("video rules: the forms Hune applies, as data", () => {
-  assertEquals(videoRule("+js(set, first.ads, undefined)"), {
+  assertEquals(videoRule("+js(set, first.adSlots, undefined)"), {
     on: "name",
     name: "first",
-    take: [["ads"]],
+    take: [["adSlots"]],
   });
-  assertEquals(videoRule("+js(json-prune, a.ads list.[-].x.isAd)"), {
+  assertEquals(videoRule("+js(json-prune, a.adSlots list.[-].x.isAd)"), {
     on: "parse",
-    take: [["a", "ads"], ["list", "[-]", "x", "isAd"]],
+    take: [["a", "adSlots"], ["list", "[-]", "x", "isAd"]],
   });
   assertEquals(
-    videoRule("+js(json-prune-fetch-response, ads, , propsToMatch, /player?)"),
-    { on: "fetch", url: { text: "/player?" }, take: [["ads"]] },
+    videoRule(
+      "+js(json-prune-fetch-response, adSlots, , propsToMatch, /player?)",
+    ),
+    { on: "fetch", url: { text: "/player?" }, take: [["adSlots"]] },
   );
   assertEquals(
     videoRule(
-      "+js(json-prune-xhr-response, ads, , propsToMatch, url:/\\/player(?:\\?.+)?$/)",
+      "+js(json-prune-xhr-response, adSlots, , propsToMatch, url:/\\/player(?:\\?.+)?$/)",
     ),
-    { on: "xhr", url: { re: "\\/player(?:\\?.+)?$" }, take: [["ads"]] },
+    { on: "xhr", url: { re: "\\/player(?:\\?.+)?$" }, take: [["adSlots"]] },
   );
   for (
     const [name, on] of [["rpfr", "fetch"], ["replace-xhr-response", "xhr"]]
   ) {
     assertEquals(
-      videoRule(`+js(trusted-${name}, '"ads"', '"none"', player?)`),
+      videoRule(`+js(trusted-${name}, '"adSlots"', '"none"', player?)`),
       {
         on,
         url: { text: "player?" },
-        key: "ads",
+        key: "adSlots",
       },
     );
   }
@@ -65,7 +67,7 @@ Deno.test("video rules: a list can only take something out", () => {
       "+js(trusted-json-edit-fetch-request, .a+={}, /x)",
       "+js(trusted-rpfr, a, <script>, player?)",
       "+js(trusted-rpfr, /ads.*/, , player?)",
-      "+js(trusted-rpfr, '\"ads\"', '{\"x\":1}', player?)",
+      "+js(trusted-rpfr, '\"adSlots\"', '{\"x\":1}', player?)",
       // One of the page's own waits.
       "+js(nano-stb, [native code], 17000, 0.001)",
       // The page itself, or its prototypes.
@@ -76,7 +78,18 @@ Deno.test("video rules: a list can only take something out", () => {
       "+js(json-prune, a.[])",
       "+js(json-prune, [-])",
       // Everything of everything, again and again.
-      "+js(json-prune, *.*.*.*.a)",
+      "+js(json-prune, [].[].adSlots)",
+      "+js(json-prune, *.adSlots)",
+      "+js(json-prune, {}.adSlots)",
+      // Anything that is not an ad's name.
+      "+js(json-prune, context.client.visitorData)",
+      "+js(json-prune, adSlots videoDetails)",
+      "+js(set, first.videoDetails, undefined)",
+      "+js(json-prune-xhr-response, streamingData, , propsToMatch, /player)",
+      "+js(trusted-rpfr, '\"streamingData\"', '\"none\"', player?)",
+      "+js(json-prune, important)",
+      // The whole answer, for the ads it holds.
+      "+js(json-prune, [-].playerResponse.adSlots)",
       // Conditions Hune does not read: the rule would do more than meant.
       "+js(json-prune, a.b, needle)",
       "+js(json-prune, a.b, , stack)",
@@ -90,7 +103,12 @@ Deno.test("video rules: a list can only take something out", () => {
 
 Deno.test("video rules: an address pattern runs in a bounded time", () => {
   for (
-    const good of ["player?", "/\\/player(\\?|$)/", "/^\\W+$/", "/a[+*]b.+/"]
+    const good of [
+      "player?",
+      "/\\/player(\\?|$)/",
+      "/^\\W+$/",
+      "/\\/player(?:\\?.+)?$/",
+    ]
   ) {
     assert(addressPattern(good), good);
   }
@@ -108,12 +126,15 @@ Deno.test("video rules: an address pattern runs in a bounded time", () => {
       "/(a|a)(a|a)(a|a)(a|a)(a|a)$/",
       "/[/",
       "/" + "a".repeat(200) + "/",
+      "/a?a?a?a?a{0,999}b/",
+      "/a{0,999}b/",
+      "/^x|a{0,999}b/",
     ]
   ) assertEquals(addressPattern(bad), null, bad);
 });
 
 Deno.test("video rules: YouTube's pages only, named in full", () => {
-  const rule = "+js(json-prune, ads)";
+  const rule = "+js(json-prune, adSlots)";
   const kept = (domains: string) => Object.keys(table(domains + "##" + rule));
   assertEquals(kept("youtube.com"), VIDEO_HOSTS.slice(0, 3));
   assertEquals(kept("www.youtube.com,other.example"), ["www.youtube.com"]);
@@ -133,31 +154,61 @@ Deno.test("video rules: YouTube's pages only, named in full", () => {
   ) assertEquals(kept(none), [], none);
 });
 
-Deno.test("video rules: exceptions, and a list with too many rules", () => {
+Deno.test("video rules: the exceptions of the lists", () => {
+  const [a, b, c] = ["playerAds", "adPlacements", "adSlots"]
+    .map((name) => `+js(json-prune, ${name})`);
   assertEquals(
     table(
-      "youtube.com##+js(json-prune, a)",
-      "youtube.com##+js(json-prune, b)",
-      "youtube.com,~m.youtube.com##+js(json-prune, c)",
-      "www.youtube.com#@#+js(json-prune, a)",
+      "youtube.com##" + a,
+      "youtube.com##" + b,
+      "youtube.com,~m.youtube.com##" + c,
+      "www.youtube.com#@#" + a,
       "music.youtube.com#@#+js()",
     ),
     {
-      "www.youtube.com": [
-        { on: "parse", take: [["b"]] },
-        { on: "parse", take: [["c"]] },
-      ],
-      "m.youtube.com": [
-        { on: "parse", take: [["a"]] },
-        { on: "parse", take: [["b"]] },
-      ],
+      "www.youtube.com": [b, c].map(videoRule),
+      "m.youtube.com": [a, b].map(videoRule),
     },
   );
-  const many = Array.from(
-    { length: 500 },
-    (_, i) => `m.youtube.com##+js(json-prune, a${i})`,
+  // Wider than a rule may be: every site, any ending.
+  const left = (...exceptions: string[]) =>
+    Object.keys(table("youtube.com##" + a, ...exceptions));
+  for (const wide of ["", "*", "com", "youtube.*", "other.example,youtube.*"]) {
+    assertEquals(left(wide + "#@#" + a), [], wide);
+    assertEquals(left(wide + "#@#+js()"), [], wide);
+    assertEquals(left(wide + "#@#" + b), VIDEO_HOSTS.slice(0, 3), wide);
+  }
+  assertEquals(left("m.youtube.*#@#" + a), [
+    "www.youtube.com",
+    "music.youtube.com",
+  ]);
+  assertEquals(left("~m.youtube.com#@#" + a), ["m.youtube.com"]);
+  assertEquals(left("notyoutube.*,other.example#@#" + a).length, 3);
+});
+
+Deno.test("video rules: a list with too many rules, or too wide ones", () => {
+  const count = (make: (i: number) => string) =>
+    table(
+      ...Array.from({ length: 500 }, (_, i) => "m.youtube.com##" + make(i)),
+    )["m.youtube.com"].length;
+  assertEquals(count((i) => `+js(json-prune, a${i}.adSlots)`), 60);
+  const many = (i: number, step: string) =>
+    Array.from({ length: 10 }, (_, k) => `${step}.a${i}x${k}.adSlots`).join(
+      " ",
+    );
+  assertEquals(count((i) => `+js(json-prune, ${many(i, "b")})`), 12);
+  const wide = (i: number) => `[].a${i}.adSlots [].b${i}.adSlots`;
+  assertEquals(count((i) => `+js(json-prune, ${wide(i)})`), 2);
+  assertEquals(
+    count((i) =>
+      `+js(json-prune-fetch-response, ${wide(i)}, , propsToMatch, /p)`
+    ),
+    10,
   );
-  assertEquals(table(...many)["m.youtube.com"].length, 60);
+  assertEquals(
+    count((i) => `+js(trusted-rpfr, '"adSlots"', '"none"', player${i}?)`),
+    20,
+  );
 });
 
 // ------------------------------------------------------- the page's script
@@ -183,7 +234,15 @@ async function inPage(
     }
   }
   const page: Page = {
-    fetch: () => Promise.resolve(new Response(body, { status: 200 })),
+    fetch: (what: URL | RequestInfo) =>
+      Promise.resolve(Object.defineProperties(
+        new Response(body, { status: 200 }),
+        {
+          url: { value: what instanceof Request ? what.url : `${what}` },
+          type: { value: "basic" },
+          redirected: { value: true },
+        },
+      )),
   };
   const parse = JSON.parse;
   try {
@@ -192,7 +251,7 @@ async function inPage(
       "XMLHttpRequest",
       "return " + SOURCE.slice(SOURCE.indexOf("(function")),
     )(page, FakeXhr);
-    install(rules.map(videoRule));
+    install(rules.map(videoRule).filter(Boolean));
     await run(page, Xhr);
   } finally {
     JSON.parse = parse;
@@ -225,60 +284,101 @@ const FAKE = Object.getOwnPropertyDescriptors(FakeXhr.prototype);
 
 const ANSWER = JSON.stringify({
   video: "v",
-  ads: [1],
+  adSlots: [1],
   list: [{ x: { isAd: true } }, { x: { id: 2 } }],
-  deep: { ads: 1, kept: 1 },
+  deep: { adSlots: 1, kept: 1 },
 });
 
 Deno.test("page: the names, JSON.parse", async () => {
   await inPage(
     [
-      "+js(set, first.ads, undefined)",
-      "+js(json-prune, ads list.[-].x.isAd *.gone)",
+      "+js(set, first.adSlots, undefined)",
+      "+js(json-prune, adSlots list.[-].x.isAd [].playerAds)",
     ],
     ANSWER,
     (page) => {
       page.first = null;
       assertEquals(page.first, null);
-      page.first = { ads: 1, video: "v" };
+      page.first = { adSlots: 1, video: "v" };
       assertEquals(page.first, { video: "v" });
       assertEquals(JSON.parse(ANSWER), {
         video: "v",
         list: [{ x: { id: 2 } }],
-        deep: { ads: 1, kept: 1 },
+        deep: { adSlots: 1, kept: 1 },
       });
-      assertEquals(JSON.parse('{"a":{"gone":1,"b":2}}'), { a: { b: 2 } });
+      assertEquals(JSON.parse('[{"playerAds":1,"b":2}]'), [{ b: 2 }]);
       assertEquals(JSON.parse("[1,2]", (_, v) => v === 1 ? 5 : v), [5, 2]);
       assertEquals(JSON.parse("null"), null);
     },
   );
 });
 
+Deno.test("page: what the page is about to send keeps all but ads", async () => {
+  const body = {
+    context: { client: { visitorData: "v" } },
+    videoId: "x",
+    playbackContext: { signature: 1 },
+  };
+  await inPage(
+    [
+      "+js(json-prune, context.client.visitorData)",
+      "+js(json-prune, playbackContext)",
+      "+js(json-prune, adSlots)",
+    ],
+    "",
+    () => {
+      assertEquals(JSON.parse(JSON.stringify(body)), body);
+      assertEquals(JSON.parse(JSON.stringify({ ...body, adSlots: 1 })), body);
+    },
+  );
+});
+
+Deno.test("page: a cleaned answer and its copies say the same of themselves", async () => {
+  const url = "https://y.example/player?a";
+  await inPage(
+    ["+js(json-prune-fetch-response, adSlots, , propsToMatch, /player?)"],
+    ANSWER,
+    async (page) => {
+      const made = await page.fetch(url);
+      const copy = made.clone();
+      for (const r of [made, copy, copy.clone()]) {
+        assertEquals([r.url, r.type, r.redirected, r.status], [
+          url,
+          "basic",
+          true,
+          200,
+        ]);
+        assertEquals("adSlots" in JSON.parse(await r.text()), false);
+      }
+    },
+  );
+});
+
 Deno.test("page: a value the page has locked does not break the page", async () => {
   await inPage(
-    ["+js(set, first.ads, undefined)", "+js(json-prune, ads)"],
+    ["+js(set, first.adSlots, undefined)", "+js(json-prune, adSlots)"],
     ANSWER,
     (page) => {
-      const locked = Object.freeze({ ads: 1, video: "v" });
+      const locked = Object.freeze({ adSlots: 1, video: "v" });
       page.first = locked;
       assertEquals(page.first, locked);
       const lock = (_: string, v: unknown) => Object.freeze(v);
-      assertEquals(JSON.parse('{"ads":1}', lock), { ads: 1 });
+      assertEquals(JSON.parse('{"adSlots":1}', lock), { adSlots: 1 });
     },
   );
 });
 
 Deno.test("page: the answers to fetch and XMLHttpRequest, by address", async () => {
   const rules = [
-    "+js(json-prune-fetch-response, ads, , propsToMatch, /player?)",
-    "+js(trusted-rpfr, '\"ads\"', '\"none\"', /watch?)",
-    "+js(json-prune-xhr-response, ads, , propsToMatch, /\\/player$/)",
+    "+js(json-prune-fetch-response, adSlots, , propsToMatch, /player?)",
+    "+js(trusted-rpfr, '\"adSlots\"', '\"none\"', /watch?)",
+    "+js(json-prune-xhr-response, adSlots, , propsToMatch, /\\/player$/)",
   ];
   await inPage(rules, ANSWER, async (page, Xhr) => {
     const get = async (what: string | Request) =>
       JSON.parse(await (await page.fetch(what)).text());
     const without = JSON.parse(ANSWER);
-    delete without.ads;
+    delete without.adSlots;
     assertEquals(await get("https://y.example/player?a"), without);
     assertEquals(await get(new Request("https://y.example/player?a")), without);
     assertEquals(await get("https://y.example/watch?v=1"), {

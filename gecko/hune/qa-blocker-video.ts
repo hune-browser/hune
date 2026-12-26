@@ -28,18 +28,25 @@ const OTHER = "site.example";
 const LIST = `[Adblock Plus 2.0]
 ! Title: made up for hune/qa-blocker-video.ts
 ${"! ............................................\n".repeat(8)}
-${PLAYER}##+js(set, qaInitial.ads, undefined)
-youtube.com##+js(json-prune, ads)
-${PLAYER}##+js(json-prune-fetch-response, ads [].ads, , propsToMatch, /\\/player(\\?|$)/)
-${PLAYER}##+js(trusted-rpfr, '"slots"', '"none"', /watch?)
-${PLAYER}##+js(json-prune-xhr-response, ads, , propsToMatch, /player)
+${PLAYER}##+js(set, qaInitial.adSlots, undefined)
+youtube.com##+js(json-prune, adSlots)
+${PLAYER}##+js(json-prune-fetch-response, adSlots [].adSlots, , propsToMatch, /\\/player(\\?|$)/)
+${PLAYER}##+js(trusted-rpfr, '"playerAds"', '"none"', /watch?)
+${PLAYER}##+js(json-prune-xhr-response, adSlots, , propsToMatch, /player)
 ${PLAYER}##+js(nano-stb, [native code], 17000, 0.001)
-${OTHER},*,com##+js(json-prune, ads)
+${OTHER},*,com##+js(json-prune, adSlots)
 ${PLAYER}##+js(set, qaTitle.text, 'changed')
+${PLAYER}##+js(json-prune, context.client)
+${PLAYER}##+js(json-prune-xhr-response, video, , propsToMatch, /player)
 ${PLAYER}##+js(rpnt, script, qa, document.title='code')
 `;
 
-const DATA = { video: "v", ads: ["ad"], slots: ["ad"], nested: { ads: 1 } };
+const DATA = {
+  video: "v",
+  adSlots: ["ad"],
+  playerAds: ["ad"],
+  nested: { adSlots: 1 },
+};
 
 /** What the page saw, one line each. */
 const PAGE = `<!doctype html><meta charset=utf-8><title>page</title>
@@ -66,7 +73,8 @@ Promise.all([
   text(fetch(new Request("/api/player?y", { method: "POST", body: "body" }))),
   fetch("/api/player?z").then((r) => r.url.slice(-3) + r.status + r.headers.get("x-qa") + r.type),
   text(fetch("/api/watch?x")),
-  text(fetch("/api/other?x")),
+  // A copy made as pages do, then sent.
+  text(fetch("/api/other?x", { method: "POST", body: JSON.stringify(JSON.parse(JSON.stringify({ context: { client: "kept" } }))) })),
   fetch("/api/text/player?x").then((r) => r.text()),
   ask("player", "POST"),
   ask("player", "PUT"),
@@ -130,19 +138,19 @@ function serve() {
   };
 }
 
-const ALL = "video ads slots nested";
+const ALL = "video adSlots playerAds nested";
 const CLEAN = {
-  written: "video slots nested|own",
-  parsed: "video slots nested",
+  written: "video playerAds nested|own",
+  parsed: "video playerAds nested",
   waited: false,
-  fetched: "video slots nested",
-  request: "video slots nested",
+  fetched: "video playerAds nested",
+  request: "video playerAds nested",
   answer: "r?z200keptbasic",
-  renamed: "video ads nested",
+  renamed: "video adSlots nested",
   other: ALL,
   plain: "not JSON: ads",
-  xhr: "video slots nested",
-  xhrJson: "video slots nested",
+  xhr: "video playerAds nested",
+  xhrJson: "video playerAds nested",
   xhrOther: ALL,
   done: true,
 };

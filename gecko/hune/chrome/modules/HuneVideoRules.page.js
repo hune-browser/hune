@@ -3,9 +3,11 @@
 //
 // Takes the ads out of what YouTube's page receives (#407): the rules of
 // HuneVideoRules.mjs, applied in the page before its own scripts. Fixed
-// code: a rule is data, never run. It takes things out of answers on their
-// way to the page, nothing else: it changes no request, keeps nothing, sends
-// nothing. Anything unexpected leaves the answer as it came.
+// code: a rule is data, never run. It takes the names of ads out of what the
+// page reads, nothing else: it touches no request, keeps nothing, sends
+// nothing. A copy the page reads again with JSON.parse is cleaned like any
+// other, even one it is about to send. Anything unexpected leaves the answer
+// as it came.
 (function (rules) {
   "use strict";
   const { apply, defineProperty, getOwnPropertyDescriptor } = Reflect;
@@ -30,11 +32,11 @@
       }
       return gone;
     }
-    if (step === "[]" || step === "{}" || step === "*") {
-      if (step === "[]" && !isArray(value)) return false;
+    if (step === "[]") {
+      if (!isArray(value)) return false;
       let gone = false;
-      for (const key in value) {
-        if (takePath(value[key], steps, at + 1)) gone = true;
+      for (let i = 0; i < value.length; i++) {
+        if (takePath(value[i], steps, at + 1)) gone = true;
       }
       return gone;
     }
@@ -47,12 +49,6 @@
     if (at === steps.length) return true;
     if (value === null || typeof value !== "object") return false;
     const step = steps[at];
-    if (/^[[{*]/.test(step)) {
-      for (const key in value) {
-        if (holds(value[key], steps, at + 1)) return true;
-      }
-      return false;
-    }
     return Object.hasOwn(value, step) && holds(value[step], steps, at + 1);
   }
 
@@ -135,6 +131,15 @@
   const onFetch = of("fetch");
   if (onFetch.length) {
     const { clone, text } = Response.prototype;
+    /** Gives a made answer, and its copies, what the real one says of itself. */
+    const dress = (made, { url, type, redirected }) => {
+      const copy = () =>
+        dress(apply(clone, made, []), { url, type, redirected });
+      for (
+        const [k, v] of Object.entries({ url, type, redirected, clone: copy })
+      ) defineProperty(made, k, { value: v });
+      return made;
+    };
     const asked = getOwnPropertyDescriptor(Request.prototype, "url").get;
     globalThis.fetch = new Proxy(globalThis.fetch, {
       apply(target, self, args) {
@@ -158,13 +163,11 @@
               list,
             );
             if (cleaned === null) return response;
-            const { status, statusText, headers, url, type, redirected } =
-              response;
-            const made = new Response(cleaned, { status, statusText, headers });
-            for (const [k, v] of Object.entries({ url, type, redirected })) {
-              defineProperty(made, k, { value: v });
-            }
-            return made;
+            const { status, statusText, headers } = response;
+            return dress(
+              new Response(cleaned, { status, statusText, headers }),
+              response,
+            );
           } catch {
             return response;
           }
