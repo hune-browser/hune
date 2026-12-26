@@ -425,7 +425,8 @@ async function start({ launch = false } = {}) {
   setActor(true);
   const good = await use(build);
   holding?.();
-  if (good !== false) return;
+  // Closed while Gecko read them, the rules are not at fault.
+  if (good !== false || Services.startup.shuttingDown) return;
   // The next check makes a new build.
   failed = true;
   Services.prefs.clearUserPref(BUILD);
