@@ -1,54 +1,54 @@
 {
     "title": "Hune Start",
     "topSites": {
-        "addSite": "Add site",
-        "addNewSite": "Add new site",
-        "url": "URL",
-        "label": "Label",
-        "cancel": "Cancel",
-        "add": "Add",
-        "close": "Close",
-        "labelPlaceholder": "Website name",
-        "pin": "Pin",
-        "unpin": "Unpin",
-        "block": "Block",
-        "blockTitle": "Block \"{{title}}\"?",
-        "blockConfirm": "This site will be removed from your Top Sites and won't be suggested again. You can manage blocked sites in settings.",
-        "invalidUrl": "Invalid URL"
+        "addSite": "إضافة موقع",
+        "addNewSite": "إضافة موقع جديد",
+        "url": "الرابط",
+        "label": "الاسم",
+        "cancel": "إلغاء",
+        "add": "إضافة",
+        "close": "إغلاق",
+        "labelPlaceholder": "اسم الموقع",
+        "pin": "تثبيت",
+        "unpin": "إلغاء التثبيت",
+        "block": "حظر",
+        "blockTitle": "حظر \"{{title}}\"؟",
+        "blockConfirm": "سيُزال هذا الموقع من المواقع المميزة ولن يُقترح مرة أخرى. يمكنك إدارة المواقع المحظورة في الإعدادات.",
+        "invalidUrl": "رابط غير صالح"
     },
     "settings": {
-        "newTabSettings": "New Tab Settings",
-        "displayComponents": "Display Components",
-        "topSites": "Top Sites",
-        "clock": "Clock",
-        "searchBar": "Search Bar",
-        "backgroundSettings": "Background Settings",
-        "noBackground": "No Background",
-        "randomImage": "Random Image",
-        "customImage": "Custom Image",
-        "folderImages": "Images from Folder",
-        "floorpImages": "Hune Images",
-        "currentImage": "Current image:",
-        "imageRecommendation": "Recommended: 1920x1080 or higher",
-        "currentFolder": "Current folder:",
-        "selectFolder": "Select Folder",
-        "selected": "Selected",
-        "enableSlideshow": "Enable Slideshow",
-        "slideshowInterval": "Slideshow Interval",
+        "newTabSettings": "إعدادات علامة التبويب الجديدة",
+        "displayComponents": "مكونات العرض",
+        "topSites": "المواقع المميزة",
+        "clock": "الساعة",
+        "searchBar": "شريط البحث",
+        "backgroundSettings": "إعدادات الخلفية",
+        "noBackground": "بلا خلفية",
+        "randomImage": "صورة عشوائية",
+        "customImage": "صورة مخصصة",
+        "folderImages": "صور من مجلد",
+        "floorpImages": "صور Hune",
+        "currentImage": "الصورة الحالية:",
+        "imageRecommendation": "الموصى به: 1920x1080 أو أعلى",
+        "currentFolder": "المجلد الحالي:",
+        "selectFolder": "اختيار مجلد",
+        "selected": "محدد",
+        "enableSlideshow": "تفعيل عرض الشرائح",
+        "slideshowInterval": "الفاصل الزمني لعرض الشرائح",
         "floorpStart": "Hune Start",
-        "disableFloorpStart": "Disable Hune Start (use classic about:newtab)",
-        "disableFloorpStartDescription": "When enabled, Hune Start will be replaced by the classic Firefox new tab / home page.",
-        "restartRequired": "Requires browser restart to take full effect.",
-        "firefoxLayout": "Use Legacy Layout (Like Firefox Home)"
+        "disableFloorpStart": "تعطيل Hune Start (استخدام about:newtab الكلاسيكية)",
+        "disableFloorpStartDescription": "عند التفعيل، ستُستبدل Hune Start بعلامة تبويب Firefox الجديدة / الصفحة الرئيسية الكلاسيكية.",
+        "restartRequired": "يلزم إعادة تشغيل المتصفح ليُطبَّق بالكامل.",
+        "firefoxLayout": "استخدام التخطيط القديم (مثل Firefox Home)"
     },
     "searchBar": {
-        "searchOrEnterUrl": "Search or enter URL",
-        "loadingSearchEngines": "Loading search engines..."
+        "searchOrEnterUrl": "ابحث أو أدخل رابطًا",
+        "loadingSearchEngines": "جارٍ تحميل محركات البحث..."
     },
     "settingsButton": {
-        "settings": "Settings"
+        "settings": "الإعدادات"
     },
     "modal": {
-        "close": "Close"
+        "close": "إغلاق"
     }
 }
