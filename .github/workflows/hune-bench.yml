@@ -369,6 +369,16 @@ jobs:
 
       - name: Measure
         run: |
+          if ($env:MEASURE_ARGS -match '^shorts') {
+            gh release download v1.0.5 -R ${{ github.repository }} -p '*portable.zip' -D "$env:BENCH\dl\release"
+            $zip = Get-ChildItem "$env:BENCH\dl\release" -File -Filter *.zip | Select-Object -First 1
+            Expand-Archive $zip.FullName "$env:BENCH\release"
+            $release = Get-ChildItem "$env:BENCH\release" -Recurse -Filter hune.exe | Select-Object -First 1
+            $rest = @($env:MEASURE_ARGS -split ' ' | Select-Object -Skip 1 | Where-Object { $_ })
+            deno run -A hune/diag-shorts.ts --hune $env:HUNE_EXE --release $release.FullName --firefox $env:FIREFOX_EXE --rounds $env:ROUNDS --out _dist/measure @rest
+            if ($LASTEXITCODE) { throw "diag-shorts.ts exit $LASTEXITCODE" }
+            exit 0
+          }
           $more = @($env:MEASURE_ARGS -split ' ' | Where-Object { $_ })
           $prof = if ($more) { @() } else { @('--profile') }
           $exes = "hune=$env:HUNE_EXE,firefox=$env:FIREFOX_EXE" + $(if ($env:BEFORE_EXE) { ",before=$env:BEFORE_EXE" } else { "" })
