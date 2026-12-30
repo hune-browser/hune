@@ -7,6 +7,7 @@
 import { assert, assertEquals } from "@std/assert";
 import {
   backupSignature,
+  isEmptySession,
   selectExpiredBackups,
 } from "../browser-features/chrome/common/workspaces/utils/workspaces-backup-helpers.ts";
 import { backupDays, dayOffset } from "./chrome/modules/HuneSettingsCore.mjs";
@@ -146,6 +147,33 @@ Deno.test("#411: what changes by itself does not make a new copy", () => {
   const first = backupSignature(file("https://a.test/", "A", true));
   assertEquals(backupSignature(file("https://a.test/", "(1) A", false)), first);
   assert(backupSignature(file("https://b.test/", "A", true)) !== first);
+});
+
+Deno.test("#378: no automatic copy of an empty session", () => {
+  const file = (urls: string[], spaces = 1) => ({
+    version: 2 as const,
+    kind: "auto" as const,
+    mode: "workspaces" as const,
+    capturedAt: NOW,
+    windows: [{
+      isFocused: true,
+      tabs: urls.map((url) => ({
+        url,
+        title: "",
+        isSelected: false,
+        pinned: false,
+        userContextId: 0,
+        lastShownWorkspaceId: null,
+        state: null,
+      })),
+    }],
+    workspaceState: {
+      order: Array.from({ length: spaces }, (_, i) => `s${i}`),
+    } as never,
+  });
+  assert(isEmptySession(file(["about:newtab", "about:blank"])));
+  assert(!isEmptySession(file(["about:newtab", "https://a.test/"])));
+  assert(!isEmptySession(file(["about:newtab"], 2)), "spaces are kept");
 });
 
 Deno.test("#411: the list in days", () => {

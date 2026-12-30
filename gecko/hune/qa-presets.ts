@@ -250,6 +250,7 @@ export const ALL_CHECKS = [
   "urlbar-icons",
   "urlbar-rest",
   "backup-thin",
+  "backup-kill",
   "fullscreen-keys",
   "zoom-pill-shown",
   "zoom-relaunch",

@@ -30,6 +30,7 @@ import {
   FUTURE_CAPTURE_TOLERANCE_MS,
   getBaseName,
   isBackupFileName,
+  isEmptySession,
   isRestorableTabUrl,
   isTabStateWithinLimit,
   isWorkspaceBackupFile,
@@ -627,7 +628,10 @@ export class WorkspacesBackupService {
       // destructive restore would proceed without a usable safety net.
       throw new Error("backup-capture-invalid");
     }
-    if (kind === "auto" && await this.sameAsNewestBackup(file)) {
+    if (
+      kind === "auto" &&
+      (isEmptySession(file) || await this.sameAsNewestBackup(file))
+    ) {
       // The scheduler takes this as a run with nothing to do.
       throw new Error("nothing-to-back-up");
     }

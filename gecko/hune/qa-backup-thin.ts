@@ -5,6 +5,9 @@
 //                the next start thins them and keeps the one made by hand and
 //                each day's fullest; the settings show five rows in days,
 //                "Show more", and a line between every row at 125 %.
+//   backup-kill  #378: no copy of a blank session; then tabs in two spaces,
+//                the automatic copy, Hune killed: the next start still has
+//                the copy, with its tabs and spaces and no private tab.
 
 /// <reference path="../libs/@types/gecko/index.d.ts" />
 
@@ -138,6 +141,93 @@ export async function checkBackupThin(
       path.join(OUT, "shots", "backup-thin.png"),
       await m.takeScreenshot({ full: false }),
     );
+  } finally {
+    await quit(s);
+  }
+}
+
+const URLS = ["https://example.com/?kept=1", "https://example.org/?kept=2"];
+const SECRET = "https://example.net/?private";
+
+const COPIES = `
+  return (async () => {
+    const dir = PathUtils.join(PathUtils.profileDir, "workspaces", "backup");
+    if (!await IOUtils.exists(dir)) return [];
+    const names = (await IOUtils.getChildren(dir)).filter((p) => p.endsWith(".jsonlz4"));
+    return Promise.all(names.map((p) => IOUtils.readJSON(p, { decompress: true })));
+  })();`;
+
+interface Copy {
+  kind: string;
+  windows: { tabs: { url: string; workspaceId?: string }[] }[];
+  workspaceState?: { order: string[] };
+}
+
+/** #378: a copy made by itself survives Hune being killed. */
+export async function checkBackupKill(
+  bin: string,
+  data: Record<string, unknown>,
+  findings: Finding[],
+): Promise<void> {
+  const bad = (what: string, error: unknown) =>
+    findings.push(
+      finding("backup-kill", what, JSON.stringify(error), "blocks daily use"),
+    );
+  const prefs = {
+    ...PREFS,
+    "hune.workspaces.backup.config": JSON.stringify({ intervalMinutes: 1 }),
+  };
+  let s = await start(bin, { prefs });
+  const profile = s.profile;
+  try {
+    await s.m.setContext("chrome");
+    // The first run is 5 s after the start, on a new tab alone.
+    await sleep(15_000);
+    const blank = await s.m.executeScript(COPIES) as Copy[];
+    if (blank.length) bad("a copy of a blank session was made", blank);
+
+    const spaces = await s.m.executeScript(
+      `const [urls, secret] = arguments;
+       const first = window.workspacesFuncs.getSelectedWorkspaceID();
+       gBrowser.selectedTab = gBrowser.addTrustedTab(urls[0]);
+       const second = window.workspacesFuncs.createNoNameWorkspace();
+       window.workspacesFuncs.changeWorkspace(second);
+       gBrowser.selectedTab = gBrowser.addTrustedTab(urls[1]);
+       const w = OpenBrowserWindow({ private: true });
+       return new Promise((done) => w.addEventListener("load", () => setTimeout(() => {
+         w.gBrowser.addTrustedTab(secret);
+         done([first, second]);
+       }, 3000), { once: true }));`,
+      [URLS, SECRET],
+    ) as string[];
+    const holds = (c: Copy) =>
+      URLS.every((u, i) =>
+        c.windows.some((w) =>
+          w.tabs.some((t) => t.url === u && t.workspaceId === spaces[i])
+        )
+      ) && spaces.every((id) => c.workspaceState?.order.includes(id));
+    const made = await poll(
+      async () => await s.m.executeScript(COPIES) as Copy[],
+      (all) => all.some(holds),
+      150,
+    );
+    if (!made?.some(holds)) {
+      bad("no automatic copy of the tabs and spaces", made);
+      return;
+    }
+
+    s.child.kill();
+    await s.child.status;
+    s = await start(bin, { prefs, profile });
+    await s.m.setContext("chrome");
+    const after = await s.m.executeScript(COPIES) as Copy[];
+    data.copies = after.length;
+    if (!after.some((c) => c.kind === "auto" && holds(c))) {
+      bad("the copy is gone after the kill", after);
+    }
+    if (JSON.stringify(after).includes(SECRET)) {
+      bad("a private tab is in a copy", after);
+    }
   } finally {
     await quit(s);
   }
