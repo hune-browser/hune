@@ -195,14 +195,102 @@ interface WindowView {
   tabs: { url: string; space: string | null; hidden: boolean }[];
 }
 
+type Run = <T>(script: string, args?: unknown[]) => Promise<T>;
+
+/**
+ * #483: a second window with a single tab, closed by its close button or by
+ * Ctrl+W on that tab, gives nothing to the window that stays, and comes back
+ * with "reopen closed window".
+ */
+async function checkOneTabWindow(
+  run: Run,
+  url: string,
+  d: Record<string, unknown>,
+  fail: (what: string, got: unknown) => void,
+): Promise<void> {
+  const views = () => run<WindowView[]>(WINDOWS_VIEW);
+  const shape = (w?: WindowView) => w?.tabs.map((t) => [t.url, t.space]);
+  const steps: unknown[] = d.oneTab = [];
+  const before = await views();
+  await run(
+    `return (async () => {
+      const w = OpenBrowserWindow();
+      for (let i = 0; i < 100; i++) {
+        if (w.delayedStartupPromise && w.workspacesFuncs?.getSelectedWorkspaceID()) break;
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      await w.delayedStartupPromise;
+      w.gBrowser.selectedBrowser.fixupAndLoadURIString(arguments[0], {
+        triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+    })();`,
+    [url],
+  );
+  const OTHER =
+    `const other = [...Services.wm.getEnumerator("navigator:browser")].find((w) => w !== window);`;
+  for (
+    const [how, close] of [
+      ["the window's close button", "other.close();"],
+      [
+        "Ctrl+W on its tab",
+        `other.document.getElementById("cmd_close").doCommand();`,
+      ],
+    ]
+  ) {
+    const open = await poll(
+      views,
+      (v) => v.find((w) => !w.me)?.tabs.some((t) => t.url === url) ?? false,
+      15,
+    );
+    await sleep(1500);
+    const second = open.filter((w) => !w.me);
+    if (second.length !== 1 || second[0].tabs.length !== 1) {
+      fail(`${how}: the second window does not hold its single tab`, open);
+      return;
+    }
+    await run(OTHER + close);
+    await sleep(3000);
+    const after = await views();
+    const closed = await run<string[][]>(
+      `return SessionStore.getClosedWindowData().map((w) => w.tabs.map((t) => t.entries[t.index - 1]?.url));`,
+    );
+    steps.push({ how, open, after, closed });
+    if (
+      after.length !== 1 ||
+      JSON.stringify(shape(after[0])) !== JSON.stringify(shape(before[0]))
+    ) {
+      fail(`${how}: a window with a single tab changed the other one`, {
+        before,
+        after,
+      });
+    }
+    if (JSON.stringify(closed) !== JSON.stringify([[url]])) {
+      fail(`${how}: the closed window cannot be reopened`, closed);
+      return;
+    }
+    await run(`SessionStore.undoCloseWindow(0);`);
+  }
+  const back = await poll(
+    views,
+    (v) => v.find((w) => !w.me)?.tabs.some((t) => t.url === url) ?? false,
+    15,
+  );
+  steps.push({ back });
+  if (back.length !== 2 || back.find((w) => !w.me)?.tabs.length !== 1) {
+    fail("the reopened window does not hold its single tab", back);
+  }
+  await run(OTHER + "other.close();");
+  await sleep(3000);
+  await run(`SessionStore.forgetClosedWindow(0);`);
+}
+
 /**
  * #303: window 1 shows the Work space, window 2 the Personal space; closing
  * window 1 left Work empty in window 2 (its tabs were only in "reopen closed
  * window"). Closing a window while another stays open moves its tabs into
- * the one that stays, each in its own space; a private window's tabs never
- * move; after a quit with two windows both come back and every tab is
- * there once; closing the last window still brings everything back at the
- * next start.
+ * the one that stays, each in its own space; a window with a single tab
+ * gives nothing (#483); a private window's tabs never move; after a quit
+ * with two windows both come back and every tab is there once; closing the
+ * last window still brings everything back at the next start.
  */
 export async function checkSpacesWindows(
   bin: string,
@@ -367,6 +455,8 @@ export async function checkSpacesWindows(
     if (count(afterPrivate, [PRIVATE])[PRIVATE] !== 0) {
       fail("a private window's tab came into the normal window", afterPrivate);
     }
+
+    await checkOneTabWindow(run, base + "/one-tab", d, fail);
 
     // A quit with two windows open, then a start: both windows come back
     // and every page is there once (quitting moves nothing).

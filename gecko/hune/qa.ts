@@ -226,8 +226,10 @@
 //   spaces-locale  hot language changes in two spaces keep every tab in its
 //               own space (v0.9 behaviour test, defect 4, hune/qa-spaces.ts).
 //   spaces-windows  closing one of two windows moves its tabs, each in its
-//               space, into the window that stays; private tabs never move;
-//               nothing lost or doubled after a restart (hune/qa-spaces.ts).
+//               space, into the window that stays; a window with a single
+//               tab closes for good and can be reopened (#483); private tabs
+//               never move; nothing lost or doubled after a restart
+//               (hune/qa-spaces.ts).
 //   space-signin  spaces with their own cookies (UX page 14): the tour's
 //               space isolated like "+", a sign-in noted for its space, the
 //               offer under the sign-in field and in the site panel, a moved

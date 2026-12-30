@@ -23,15 +23,32 @@ const tab = (space?: string, hidden = false) => ({
 
 Deno.test("spaces windows: only normal windows closed since this window watches", () => {
   const closed: ClosedWindow[] = [
-    { closedId: 1, closedAt: 200, tabs: [tab("w")] },
-    { closedId: 2, closedAt: 50, tabs: [tab("w")] },
-    { closedId: 3, closedAt: 300, isPopup: true, tabs: [tab()] },
-    { closedId: 4, closedAt: 300, isPrivate: true, tabs: [tab()] },
-    { closedId: 5, closedAt: 300, isTaskbarTab: true, tabs: [tab()] },
+    { closedId: 1, closedAt: 200, tabs: [tab("w"), tab("w")] },
+    { closedId: 2, closedAt: 50, tabs: [tab("w"), tab("w")] },
+    { closedId: 3, closedAt: 300, isPopup: true, tabs: [tab(), tab()] },
+    { closedId: 4, closedAt: 300, isPrivate: true, tabs: [tab(), tab()] },
+    { closedId: 5, closedAt: 300, isTaskbarTab: true, tabs: [tab(), tab()] },
     { closedId: 6, closedAt: 300, tabs: [] },
-    { closedId: 7, closedAt: 100, tabs: [tab("p")] },
+    { closedId: 7, closedAt: 100, tabs: [tab("p"), tab("w", true)] },
   ];
   assertEquals(windowsToTake(closed, 100).map((w) => w.closedId), [1, 7]);
+});
+
+Deno.test("spaces windows: a window closed with a single tab is not taken (#483)", () => {
+  const closed: ClosedWindow[] = [
+    { closedId: 1, closedAt: 200, tabs: [tab("w")] },
+    { closedId: 2, closedAt: 200, tabs: [{ ...tab("w"), pinned: true }] },
+    {
+      closedId: 3,
+      closedAt: 200,
+      tabs: [{ ...tab("w"), groupId: "g" }],
+      groups: [{ id: "g" }],
+    },
+    { closedId: 4, closedAt: 200, tabs: [tab("p", true)] },
+    { closedId: 5, closedAt: 200, tabs: [tab()] },
+    { closedId: 6, closedAt: 200, tabs: [tab("w"), tab("p", true)] },
+  ];
+  assertEquals(windowsToTake(closed, 100).map((w) => w.closedId), [6]);
 });
 
 Deno.test("spaces windows: tabs shown in the space in front, hidden in the others", () => {

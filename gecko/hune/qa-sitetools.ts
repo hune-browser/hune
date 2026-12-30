@@ -28,8 +28,8 @@ import {
   start,
 } from "./qa-core.ts";
 import { serve } from "./qa-onboarding.ts";
-import { activate, screenPng } from "./qa-rc14.ts";
-import { realPointer } from "./qa-sidebar.ts";
+import { screenPng } from "./qa-rc14.ts";
+import { activate, realPointer } from "./qa-sidebar.ts";
 
 type M = Session["m"];
 

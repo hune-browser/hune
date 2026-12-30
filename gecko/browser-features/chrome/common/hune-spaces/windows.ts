@@ -7,8 +7,10 @@
 // "reopen closed window" only, so the space looked empty in the window that
 // stayed. Now the window in front takes the closed window's tabs, each in
 // its own space, asleep until opened, and the closed window is forgotten so
-// reopening it cannot double them. Closing the last window changes nothing
-// (the session restores it); private windows give and take nothing.
+// reopening it cannot double them. A window closed with a single tab is not
+// taken (#483): its user closes that tab, and "reopen closed window" keeps
+// it. Closing the last window changes nothing (the session restores it);
+// private windows give and take nothing.
 
 import { WORKSPACE_TAB_ATTRIBUTION_ID } from "../workspaces/utils/workspaces-static-names.ts";
 
@@ -31,14 +33,14 @@ export interface ClosedWindow {
   splitViews?: unknown[];
 }
 
-/** The closed windows to take in: normal windows with tabs, closed since `since`. */
+/** The closed windows to take in: normal ones with several tabs, closed since `since`. */
 export function windowsToTake(
   closed: ClosedWindow[],
   since: number,
 ): ClosedWindow[] {
   return closed.filter((w) =>
     w.closedAt >= since && !w.isPopup && !w.isPrivate && !w.isTaskbarTab &&
-    (w.tabs?.length ?? 0) > 0
+    (w.tabs?.length ?? 0) > 1
   );
 }
 
